@@ -256,7 +256,7 @@ async def test_what_the_service_understood_becomes_the_reading(rows):
         "page": 1,
     }
     assert row.dossier == {
-        "version": 1,
+        "version": 2,
         "document_type": "fire_safety_concept",
         "title": "Brandschutzkonzept",
         "summary": "Brandschutzkonzept für das Wohnhaus.",
@@ -265,10 +265,66 @@ async def test_what_the_service_understood_becomes_the_reading(rows):
         "place": {"address": "Hauptstraße 1", "municipality": "Wien", "state": None},
         "facts": [{"key": "building_class", "value": "3", "unit": None, "page": 2, "quote": "Gebäudeklasse 3"}],
     }
-    assert rows.get_provenance(SCOPE, NAME, document_id=document["id"]) == {
+    assert json.loads(rows._get_column(SCOPE, NAME, "provenance", document_id=document["id"])) == {
         "authored_by": "agent",
         "approved_by": "Ada",
     }
+
+
+MAIL_ORIGIN = {
+    "sent_at": "2026-10-19T08:12:00Z",
+    "from_name": "Maria Huber",
+    "from_domain": "example.com",
+    "sender_trust": "external_unverified",
+    "locale": "de",
+}
+MAIL_THREAD = {"latest_sent_at": "2026-10-19T08:12:00Z", "message_count": 3, "locale": "de"}
+
+
+def filed_from_a_mail(document: dict[str, Any], **facts: Any) -> dict[str, Any]:
+    reading = {**document["reading"], "facts": {**document["reading"]["facts"], "filed_mail": True, **facts}}
+    return {**document, "reading": reading}
+
+
+@pytest.mark.parametrize(("fact", "told"), [("mail_origin", MAIL_ORIGIN), ("mail_thread", MAIL_THREAD)])
+async def test_a_document_filed_from_a_mail_keeps_what_the_mail_said(rows, fact, told):
+    document = by_state(fixture())["searchable"][0]
+    passages(document["id"], "Der Plan zeigt das Erdgeschoss.")
+
+    await push({"documents": [filed_from_a_mail(document, **{fact: told})]})
+
+    assert getattr(stored()[document["id"]], fact) == told
+
+
+async def test_only_a_file_that_came_without_a_mail_clears_what_the_mail_said(rows):
+    document = by_state(fixture())["searchable"][0]
+    passages(document["id"], "Der Plan zeigt das Erdgeschoss.")
+    await push({"documents": [filed_from_a_mail(document, mail_origin=MAIL_ORIGIN)]})
+
+    told_by_an_older_web_app = {**filed_from_a_mail(document), "revision": document["revision"] + 1}
+    await push({"documents": [told_by_an_older_web_app]})
+    assert stored()[document["id"]].mail_origin == MAIL_ORIGIN
+    await push({"documents": [{**document, "revision": document["revision"] + 2}]})
+
+    assert stored()[document["id"]].mail_origin is None
+
+
+async def test_a_photo_keeps_when_and_where_it_was_taken_until_another_file_replaces_it(rows):
+    photo = by_state(fixture())["searchable"][0]
+    place = {"latitude": 48.208367, "longitude": 16.366667}
+    taken = {"captured_at": "2026-08-27T10:15:30+02:00", "position": place, "camera": "Canon EOS R6"}
+    passages(photo["id"], "Eine Baustelle mit Kran.")
+
+    await push({"documents": [{**photo, "learned": {**photo["learned"], "capture": taken}}]})
+    assert stored()[photo["id"]].capture == {
+        "captured_at": "2026-08-27T10:15:30+02:00",
+        **place,
+        "camera": "Canon EOS R6",
+    }
+    scan = {**photo["learned"], "capture": None}
+    await push({"documents": [{**photo, "learned": scan, "revision": photo["revision"] + 1}]})
+
+    assert stored()[photo["id"]].capture is None
 
 
 async def test_a_forgotten_document_loses_its_row_and_a_late_push_does_not_bring_it_back(rows):
@@ -284,6 +340,27 @@ async def test_a_forgotten_document_loses_its_row_and_a_late_push_does_not_bring
     assert response.json() == {"removed": 1}
     assert searchable["id"] not in stored()
     assert (await push({"documents": [searchable]})).json() == {"stale": 1}
+    assert searchable["id"] not in stored()
+
+
+async def test_a_forgotten_document_whose_row_would_not_go_is_asked_for_again(rows):
+    states = by_state(fixture())
+    searchable, forgotten = states["searchable"][0], states["forgotten"][0]
+    passages(searchable["id"], "Der Plan zeigt das Erdgeschoss.")
+    await push({"documents": [searchable]})
+    gone = {**forgotten, "id": searchable["id"], "revision": searchable["revision"] + 1}
+
+    with rows._sync_engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TRIGGER locked BEFORE DELETE ON document_metadata BEGIN SELECT RAISE(ABORT, 'locked'); END"
+        )
+    refused = await push({"documents": [gone]})
+    with rows._sync_engine.begin() as conn:
+        conn.exec_driver_sql("DROP TRIGGER locked")
+    again = await push({"documents": [gone]})
+
+    assert refused.json() == {"not_written": 1, "refused": [searchable["id"]]}
+    assert again.json() == {"removed": 1}
     assert searchable["id"] not in stored()
 
 
@@ -378,6 +455,20 @@ async def test_a_searchable_document_without_a_passage_keeps_no_row(rows):
 
     assert response.json() == {"removed": 1}
     assert stored() == {}
+
+
+async def test_a_document_read_again_keeps_the_day_it_was_added(rows):
+    document = by_state(fixture())["searchable"][0]
+    document["reading"]["facts"]["added"] = "2026-10-19T10:49:00Z"
+    passages(document["id"], "Der Plan zeigt das Erdgeschoss.")
+    failed = {**by_state(fixture())["failed"][0], "id": document["id"], "revision": document["revision"] + 1}
+
+    await push({"documents": [document]})
+    await push({"documents": [failed]})
+    assert stored() == {}
+    await push({"documents": [{**document, "revision": document["revision"] + 2}]})
+
+    assert stored()[document["id"]].added_at == "2026-10-19"
 
 
 async def test_only_an_internal_caller_may_push(rows):

@@ -15,8 +15,8 @@ export interface ViewerSliderProps {
   onChange: (value: number) => void
   onCommit?: (value: number) => void
   action?: React.ReactNode
-  disabled?: boolean
   className?: string
+  orientation?: 'horizontal' | 'vertical'
 }
 
 export function ViewerSlider({
@@ -29,10 +29,11 @@ export function ViewerSlider({
   onChange,
   onCommit,
   action,
-  disabled = false,
   className,
+  orientation = 'horizontal',
 }: ViewerSliderProps): JSX.Element {
   const id = useId()
+  const upright = orientation === 'vertical'
 
   const committed = useRef(value)
   const commit = (): void => {
@@ -44,7 +45,8 @@ export function ViewerSlider({
   return (
     <ViewerSurface
       className={cn(
-        'pointer-events-auto flex max-w-full items-center gap-2 px-3 py-2 sm:gap-3',
+        'pointer-events-auto flex max-w-full items-center',
+        upright ? 'flex-col gap-2 px-1.5 py-2' : 'gap-2 px-3 py-2 sm:gap-3',
         'animate-in fade-in-0 slide-in-from-bottom-1 duration-base ease-entrance motion-reduce:animate-none',
         className
       )}
@@ -56,19 +58,24 @@ export function ViewerSlider({
         and a visible caption is the one part a reader can infer from the
         building changing under it.
       */}
-      <label htmlFor={id} className="text-muted-foreground sr-only text-xs whitespace-nowrap sm:not-sr-only">
+      <label htmlFor={id} className={cn('text-muted-foreground sr-only text-xs whitespace-nowrap', !upright && 'sm:not-sr-only')}>
         {label}
       </label>
       <input
         id={id}
         type="range"
-        className="accent-foreground h-1 w-24 min-w-0 flex-1 cursor-pointer pointer-coarse:h-11 sm:w-56 sm:flex-none"
+        className={cn(
+          'accent-foreground min-w-0 cursor-pointer',
+          upright
+            ? 'h-40 w-5 [direction:rtl] [writing-mode:vertical-lr] pointer-coarse:w-11'
+            : 'h-1 w-24 flex-1 pointer-coarse:h-11 sm:w-56 sm:flex-none'
+        )}
+        aria-orientation={orientation}
         min={min}
         max={max}
         step={step}
         value={value}
         aria-valuetext={display}
-        disabled={disabled}
         onChange={(event) => onChange(Number(event.target.value))}
         onPointerUp={commit}
         onKeyUp={commit}
@@ -79,7 +86,11 @@ export function ViewerSlider({
         value a second time on every step of a drag now that the range itself
         carries `aria-valuetext`.
       */}
-      <output aria-live="off" htmlFor={id} className="w-16 text-right font-mono text-xs tabular-nums">
+      <output
+        aria-live="off"
+        htmlFor={id}
+        className={cn('font-mono text-xs tabular-nums', upright ? 'order-first text-center' : 'w-16 text-right')}
+      >
         {display}
       </output>
       {action}

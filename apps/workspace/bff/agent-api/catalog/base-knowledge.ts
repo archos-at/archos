@@ -100,7 +100,7 @@ export const baseKnowledgeOperations = [
     method: 'POST',
     path: '/api/base-knowledge/upload',
     body: uploadBodySchemaWith({
-      folderId: z.string().optional().describe('From base-knowledge-folder-list; omit for the base-knowledge root folder.'),
+      folderId: z.string().optional().describe('From base-knowledge-get `view: folders`; omit for the base-knowledge root folder.'),
     }),
     bodyEncoding: 'multipart',
     load: () => import('@/app/api/base-knowledge/upload/route'),
@@ -139,7 +139,7 @@ export const baseKnowledgeOperations = [
   {
     name: 'base-knowledge-settle',
     domain: 'knowledge',
-    summary: 'Confirm or drop the proposals of base-knowledge-recognize',
+    summary: 'Confirm or drop the proposals of norm-sort `act: recognize`',
     description:
       'Per proposal: confirm into its topic folder (`topicId`; a new edition goes to its work’s folder), delete a ' +
       'duplicate, or `notNorm` to leave an ordinary file where it lies. ' +
@@ -169,7 +169,7 @@ export const baseKnowledgeOperations = [
     summary: 'List the folders of the office’s base knowledge',
     description:
       'The base-knowledge root folder on the office shelf (`rootId`, null until first used) and every folder below ' +
-      'it. They are office shelf folders: rename or delete one with office-shelf-folder-update or -delete; the root ' +
+      'it. They are office shelf folders: rename or bin one with folder-change (`shelf: office_shelf`); the root ' +
       'keeps its name and place. Any member may read.',
     method: 'GET',
     path: '/api/base-knowledge/folders',
@@ -194,7 +194,7 @@ export const baseKnowledgeOperations = [
     summary: 'Check, move or remove many base-knowledge entries at once',
     description:
       'One action over up to 50 entries: `check` records a check with its result, `move` files them into a folder ' +
-      'from base-knowledge-folder-list, `remove` deletes them and their documents. Answers one result per entry; a ' +
+      'from base-knowledge-get `view: folders`, `remove` deletes them and their documents. Answers one result per entry; a ' +
       'refused entry does not stop the others. Needs org:office_shelf:manage.',
     method: 'POST',
     path: '/api/base-knowledge/bulk',
@@ -291,11 +291,9 @@ export const baseKnowledgeOperations = [
       'context withholds law, `undetermined` with its `gate`. Needs project:view.',
     method: 'POST',
     path: '/api/projects/[id]/classification-evaluations',
-    params: z.object({ id: z.string().describe('The project id, from project-list.') }),
+    params: z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') }),
     body: classificationEvaluateRequestSchema,
     readOnly: true,
     load: () => import('@/app/api/projects/[id]/classification-evaluations/route'),
   },
 ] as const satisfies readonly AgentOperation[]
-
-export type BaseKnowledgeOperationName = (typeof baseKnowledgeOperations)[number]['name']

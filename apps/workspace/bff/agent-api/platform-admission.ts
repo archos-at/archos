@@ -3,7 +3,7 @@ import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
 import { rolesOf } from '@/lib/auth/types'
 import { getPlatformOrganizationId } from '@/lib/authz/platform'
 import { authkitDomain, authkitIssuer } from './mcp-config'
-import { type PrincipalDeps, authkitKeys } from './principal'
+import { type PrincipalDeps, authkitKeys, keysUnavailable } from './principal'
 
 export type PlatformAdmission =
   | { admitted: true; userId: string }
@@ -21,6 +21,7 @@ async function verifiedSubject(authorization: string | null, deps: PrincipalDeps
     const { payload } = await jwtVerify(token, authkitKeys(domain, deps), { issuer, algorithms: ['RS256'] })
     return typeof payload.sub === 'string' && payload.sub ? payload.sub : refused(401, 'The token names no user.')
   } catch (error) {
+    if (keysUnavailable(error)) return refused(503, 'The sign-in keys could not be fetched, so the token was not checked. Try again shortly.')
     return refused(401, error instanceof joseErrors.JOSEError ? error.message : 'The token could not be verified.')
   }
 }

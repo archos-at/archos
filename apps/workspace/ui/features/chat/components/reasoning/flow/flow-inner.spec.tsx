@@ -1,14 +1,15 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { describe, expect, test } from 'vitest'
 import { render, screen } from '@/test-utils'
 import { buildGraph } from './build-graph'
 import { edgeEnds, FlowInner } from './flow-inner'
-import { stepPath } from './flow-edges'
-import { planFan } from './flow-layout'
+import { spinePath } from './flow-edges'
+import { SPINE_Y, GUTTER, SPINE_X, planFan } from './flow-layout'
 import { DESKTOP_W, base, card, t } from './reasoning-flow.fixtures'
 
 const graph = () => {
   const layout = planFan(DESKTOP_W, 2)
-  return { layout, built: buildGraph({ ...base, answerConfidence: 'high' }, t, layout, [card('a'), card('b')]) }
+  return { layout, built: buildGraph({ ...base, escalationReason: 'Zu breit' }, t, layout, [card('a'), card('b')]) }
 }
 
 describe('the Herleitung lays itself out before the first paint', () => {
@@ -38,33 +39,25 @@ describe('the Herleitung lays itself out before the first paint', () => {
   })
 })
 
-describe('a connector joins the boxes the browser laid out', () => {
+describe('the spine joins the nodes of the boxes the browser laid out', () => {
   const { built } = graph()
-  const nodes = new Map(built.nodes.map((n) => [n.id, n]))
   const boxes = new Map([
     ['framing', { left: 0, top: 0, width: 600, height: 80 }],
     ['col-1', { left: 320, top: 120, width: 200, height: 140 }],
     ['findings', { left: 0, top: 300, width: 600, height: 90 }],
   ])
 
-  test('a split leaves the framing at its bottom centre and enters a column below its folder tab', () => {
-    const split = built.edges.find((e) => e.source === 'framing' && e.target === 'col-1')!
-    const inTop = (nodes.get('col-1')!.data as { inTop: number }).inTop
-    expect(edgeEnds(split, nodes, boxes)).toEqual({ from: { x: 300, y: 80 }, to: { x: 420, y: 120 + inTop } })
+  test('a segment leaves one node and enters the next, on the gutter', () => {
+    expect(edgeEnds(built.edges[0]!, boxes)).toEqual({
+      from: { x: SPINE_X, y: SPINE_Y },
+      to: { x: SPINE_X, y: 300 + SPINE_Y },
+    })
+    expect(spinePath({ x: SPINE_X, y: SPINE_Y }, { x: SPINE_X, y: 310 })).toBe(`M ${SPINE_X},${SPINE_Y} L ${SPINE_X},310`)
   })
 
-  test('a merge leaves a column at its bottom centre and enters the findings at their top centre', () => {
-    const merge = built.edges.find((e) => e.source === 'col-1' && e.target === 'findings')!
-    expect(edgeEnds(merge, nodes, boxes)).toEqual({ from: { x: 420, y: 260 }, to: { x: 300, y: 300 } })
-  })
-
-  test('the step turns half a row gap below a split and above a merge, with rounded bends', () => {
-    expect(stepPath({ x: 300, y: 80 }, { x: 420, y: 130 }, 'split')).toBe(
-      'M 300,80 L 300,88 Q 300,100 312,100 L 408,100 Q 420,100 420,112 L 420,130'
-    )
-    expect(stepPath({ x: 420, y: 260 }, { x: 300, y: 300 }, 'merge')).toBe(
-      'M 420,260 L 420,268 Q 420,280 408,280 L 312,280 Q 300,280 300,292 L 300,300'
-    )
-    expect(stepPath({ x: 300, y: 80 }, { x: 300, y: 120 }, 'merge')).toBe('M 300,80 L 300,120')
+  test('every document stands right of the gutter, so the spine passes beside it', () => {
+    for (const node of built.nodes.filter((n) => n.type === 'sourceColumn')) {
+      expect(node.position.x).toBeGreaterThanOrEqual(GUTTER)
+    }
   })
 })

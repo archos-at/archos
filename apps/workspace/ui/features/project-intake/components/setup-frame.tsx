@@ -229,7 +229,7 @@ function StepRail({
                 aria-label={summary.note ? `${i + 1}. ${label} — ${summary.note}` : `${i + 1}. ${label}`}
                 title={summary.note}
                 className={cn(
-                  'focus-visible:ring-ring/60 flex shrink-0 items-center gap-2 rounded-md text-[13px] focus-visible:outline-none focus-visible:ring-2',
+                  'focus-visible:ring-ring/60 flex shrink-0 items-center gap-2 rounded-md text-[13px] focus-visible:ring-2',
                   active ? 'text-foreground font-medium' : done ? 'text-foreground' : 'text-muted-foreground',
                   'hover:text-foreground',
                 )}

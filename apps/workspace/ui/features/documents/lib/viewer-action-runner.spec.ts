@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ViewerActionCall, ViewerActionName } from '@/features/chat/lib/viewer-actions'
 import { useChatStore } from '@/features/chat/store'
@@ -92,6 +93,18 @@ describe('the read before anything moves', () => {
 })
 
 describe('a place beside the chat', () => {
+  it('opens nothing when the person went to another chat during the read (KAN-111)', async () => {
+    const read = documents([row('doc-1', 'Baubeschreibung.pdf')])
+    const slow = vi.fn(async (input: RequestInfo | URL) => {
+      useChatStore.setState({ currentConversation: { id: 'other' } as never })
+      return read(input)
+    })
+    const outcome = await createViewerActionRunner(deps(slow as never)).run(call('open_document'))
+    useChatStore.setState({ currentConversation: null })
+    expect(outcome).toEqual({ outcome: 'superseded' })
+    expect(useFilePreviewStore.getState().file).toBeNull()
+  })
+
   it('opens the passage in the peek without taking over the composer, and the undo shuts it', async () => {
     const runner = createViewerActionRunner(deps(documents([row('doc-1', 'Baubeschreibung.pdf')])))
 
@@ -106,6 +119,16 @@ describe('a place beside the chat', () => {
     expect(outcome.where).toBe('beside')
     expect(outcome.undo()).toBe(true)
     expect(useFilePreviewStore.getState().file).toBeNull()
+  })
+
+  it.each([
+    ['highlight_passage', { page: 2, passage: '**Frist** am 3. Mai' }, '**Frist** am 3. Mai'],
+    ['highlight_region', { page: 2, region: [0.1, 0.2, 0.3, 0.4] }, null],
+    ['open_document', { page: 2 }, null],
+  ] as const)('drops the page the agent names in a text file, and any box on it (%s)', async (name, args, passage) => {
+    const runner = createViewerActionRunner(deps(documents([row('doc-1', 'Protokoll.md', { contentType: 'text/markdown' })])))
+    await runner.run(call(name, { ...args, region: 'region' in args ? [...args.region] : null }))
+    expect(useFilePreviewStore.getState().viewerTarget).toEqual({ fileId: 'doc-1', page: null, passage, regions: null, key: `va_${name}` })
   })
 
   it('puts back the document that was open before', async () => {

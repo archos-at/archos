@@ -1,10 +1,13 @@
 import type { StateCreator } from 'zustand'
 import type { ChatMessage, ChatStore, Conversation } from '../types'
 import type { SessionsSlice } from './sessions-store'
-import { getActiveLocale } from '@/i18n'
-import { updateConversationInList } from '../lib/conversation-updates'
+import { toast } from 'sonner'
+import { getActiveLocale, getStoreTranslator } from '@/i18n'
+import { chatCopy } from '@/i18n/namespaces/chat'
+import { isConversationOnServer } from '../conversation-on-server'
+import { conversationById } from '../lib/conversation-records'
 import { getConversationsClient } from '../lib/conversations-client-access'
-import { named, settledTitle } from '../lib/conversation-title'
+import { isRenamed, named, settledTitle } from '../lib/conversation-title'
 
 const namedConversations = new Set<string>()
 
@@ -18,7 +21,6 @@ export const createConversationMetadataSlice: StateCreator<
     SessionsSlice,
     | 'updateConversationTitle'
     | 'maybeGenerateConversationName'
-    | 'saveDataSourcesToConversation'
     | 'markConversationShared'
   >
 > = (set, get) => {
@@ -30,12 +32,17 @@ export const createConversationMetadataSlice: StateCreator<
     set({ conversations: listed, currentConversation: open }, false, action)
   }
 
-  const syncTitle = (conversationId: string, title: string): void => {
-    void getConversationsClient().then((conversationsClient) => {
-      conversationsClient.updateTitle(conversationId, title).catch((err) => {
+  const syncTitle = (conversationId: string, title: string, before: Conversation): void => {
+    void getConversationsClient()
+      .then((conversationsClient) => conversationsClient.updateTitle(conversationId, title))
+      .catch((err) => {
         console.warn('[updateConversationTitle] Failed to sync title to server:', err)
+        if (!isConversationOnServer(conversationId)) return
+        const restored = (conversation: Conversation): Conversation =>
+          conversation.title === title ? { ...conversation, title: before.title, titleProvisional: before.titleProvisional } : conversation
+        changeConversation(conversationId, restored, 'revertConversationTitle')
+        toast.error(getStoreTranslator(chatCopy)('breadcrumb.renameFailed'))
       })
-    })
   }
 
   return {
@@ -48,8 +55,10 @@ export const createConversationMetadataSlice: StateCreator<
   },
 
   updateConversationTitle: (conversationId: string, title: string) => {
-    changeConversation(conversationId, (conversation) => ({ ...named(conversation, title), updatedAt: new Date() }), 'updateConversationTitle')
-    syncTitle(conversationId, title)
+    const before = conversationById(get(), conversationId)
+    if (!before) return
+    changeConversation(conversationId, (conversation) => named(conversation, title), 'updateConversationTitle')
+    syncTitle(conversationId, title, before)
   },
 
   maybeGenerateConversationName: (conversationId: string) => {
@@ -66,7 +75,7 @@ export const createConversationMetadataSlice: StateCreator<
     const firstAnswer = conversation.messages.find(
       (m) => m.messageType === 'agent_response' && messagePlainText(m).length > 0
     )
-    if (hasRun || !firstQuestion || !firstAnswer) return settle()
+    if (hasRun || !firstQuestion || !firstAnswer || isRenamed(conversation, firstQuestion)) return settle()
 
     namedConversations.add(conversationId)
     const askedOver = conversation.title
@@ -90,39 +99,12 @@ export const createConversationMetadataSlice: StateCreator<
         const stillAsked = (c: Conversation): boolean => c.title === askedOver
         if (!get().conversations.some((c) => c.id === conversationId && stillAsked(c))) return
         changeConversation(conversationId, (c) => (stillAsked(c) ? named(c, title) : c), 'nameConversation')
-        syncTitle(conversationId, title)
       })
       .catch((err) => {
         namedConversations.delete(conversationId)
         settle()
         console.warn('[maybeGenerateConversationName] Failed to generate name:', err)
       })
-  },
-
-  saveDataSourcesToConversation: (ids: string[]) => {
-    let { currentConversation, conversations } = get()
-
-    if (!currentConversation) {
-      const sessionId = get().ensureSession()
-      if (!sessionId) return
-      currentConversation = get().currentConversation
-      conversations = get().conversations
-      if (!currentConversation) return
-    }
-
-    const updatedConversation: Conversation = {
-      ...currentConversation,
-      enabledDataSourceIds: ids,
-    }
-
-    set(
-      {
-        currentConversation: updatedConversation,
-        conversations: updateConversationInList(conversations, updatedConversation),
-      },
-      false,
-      'saveDataSourcesToConversation'
-    )
   },
   }
 }

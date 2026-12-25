@@ -17,16 +17,20 @@ export const LICENSED_SNIPPET_NOTE =
 
 type Licence = NonNullable<Awaited<ReturnType<typeof licenceOfDocument>>>
 
-async function guardedCopyForAgent(session: AuthorizedSession, documentId: string): Promise<Licence | null> {
-  if (!actingReaderIsAgent()) return null
-  await getAccessibleDocument(session, documentId)
+async function guardedCopy(organizationId: string, documentId: string): Promise<Licence | null> {
   let licence: Awaited<ReturnType<typeof licenceOfDocument>>
   try {
-    licence = await licenceOfDocument(session.organizationId, documentId)
+    licence = await licenceOfDocument(organizationId, documentId)
   } catch {
     throw notSent('LICENSED_COPY_UNKNOWN', 'Whether this document is a licensed copy could not be read; try again.')
   }
   return licence?.licensed || licence?.held ? licence : null
+}
+
+async function guardedCopyForAgent(session: AuthorizedSession, documentId: string): Promise<Licence | null> {
+  if (!actingReaderIsAgent()) return null
+  await getAccessibleDocument(session, documentId)
+  return guardedCopy(session.organizationId, documentId)
 }
 
 function held(): ApiError {
@@ -41,8 +45,7 @@ function notSent(code: string, message: string): ApiError {
   return new ApiError(403, code, message)
 }
 
-export async function refuseLicensedFileForAgent(session: AuthorizedSession, documentId: string): Promise<void> {
-  const copy = await guardedCopyForAgent(session, documentId)
+function refuseFileOf(copy: Licence | null): void {
   if (!copy) return
   if (copy.held) throw held()
   throw notSent(
@@ -50,6 +53,14 @@ export async function refuseLicensedFileForAgent(session: AuthorizedSession, doc
     'This is the office’s licensed copy of a standard: its file, versions and links are not sent to an agent. ' +
       'Search it with knowledge-search to find the place, and name the document, page and clause.'
   )
+}
+
+export async function refuseLicensedFileForAgent(session: AuthorizedSession, documentId: string): Promise<void> {
+  refuseFileOf(await guardedCopyForAgent(session, documentId))
+}
+
+export async function refuseLicensedFileForScript(organizationId: string, documentId: string): Promise<void> {
+  refuseFileOf(await guardedCopy(organizationId, documentId))
 }
 
 function doorQuoteKey(session: AuthorizedSession, licence: Licence, documentId: string): string {

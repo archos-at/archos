@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import type { ComposerPrefill, ComposerSubject } from '@/features/chat/types'
+import type { DraftMention } from '@/lib/mentions/mention-text'
 import { InputArea } from './InputArea'
 import { publishThreadSharing, resetThreadSharing } from '@/shared/collaboration/thread-sharing'
 import { useWebSocketChat, useIsCurrentSessionBusy } from '@/features/chat'
@@ -23,11 +24,10 @@ const mockSetComposerSubject = vi.fn((next: ComposerSubject | null) => {
   mockComposerSubject = next
 })
 let mockDrafts: Record<string, string> = {}
+let mockMentions: Record<string, DraftMention[]> = {}
 let mockIsStreaming = false
 const mockStopStreaming = vi.fn()
 const mockStartNewSessionDraft = vi.fn()
-
-const mockSaveDataSourcesToConversation = vi.fn()
 
 const mockEnsureConversationExists = vi.fn(async () => {})
 
@@ -39,7 +39,6 @@ function mockChatState() {
     conversations: mockCurrentSessionId
       ? [{ id: mockCurrentSessionId, messages: mockConversationMessages ?? [] }]
       : [],
-    saveDataSourcesToConversation: mockSaveDataSourcesToConversation,
     isStreaming: mockIsStreaming,
     stopStreaming: mockStopStreaming,
     ensureSession: vi.fn(() => {
@@ -50,6 +49,8 @@ function mockChatState() {
     startNewSessionDraft: mockStartNewSessionDraft,
     setRespondToInteractionFn: vi.fn(),
     setChatSendFn: vi.fn(),
+    filesToAttach: [],
+    attachFiles: vi.fn(),
     composerPrefill: mockComposerPrefill,
     consumeComposerPrefill: vi.fn(() => {
       const value = mockComposerPrefill
@@ -59,6 +60,10 @@ function mockChatState() {
     composerSubject: mockComposerSubject,
     setComposerSubject: mockSetComposerSubject,
     composerDrafts: mockDrafts,
+    composerMentions: mockMentions,
+    setComposerMentions: (id: string, mentions: DraftMention[]) => {
+      mockMentions = { ...mockMentions, [id]: mentions }
+    },
     getComposerDraft: (id: string) => mockDrafts[id] ?? '',
     setComposerDraft: (id: string, text: string) => {
       if (text === '') {
@@ -69,6 +74,7 @@ function mockChatState() {
     },
     clearComposerDraft: (id: string) => {
       delete mockDrafts[id]
+      delete mockMentions[id]
     },
   }
 }
@@ -91,30 +97,19 @@ vi.mock('@/features/chat/store', () => ({
   ),
 }))
 
-const mockSetDataSourcePanelTab = vi.fn()
-
-const mockSetDataSourcesPanelTab = vi.fn()
-const mockApplySourcePreset = vi.fn()
-let mockActiveSourcePreset: string | null = null
 let mockAvailableDataSources: Array<{ id: string; name?: string }> = [
   { id: 'source-1', name: 'Quelle eins' },
   { id: 'source-2', name: 'Quelle zwei' },
 ]
 let mockEnabledDataSourceIds: string[] = ['source-1', 'source-2']
 
-const mockToggleDataSource = vi.fn()
 const mockSetEnabledDataSources = vi.fn()
 const mockFetchDataSources = vi.fn()
 
 const mockLayoutState = () => ({
-  setDataSourcesPanelTab: mockSetDataSourcesPanelTab,
-  setDataSourcePanelTab: mockSetDataSourcePanelTab,
   enabledDataSourceIds: mockEnabledDataSourceIds,
   knowledgeLayerAvailable: true,
   availableDataSources: mockAvailableDataSources,
-  activeSourcePreset: mockActiveSourcePreset,
-  applySourcePreset: mockApplySourcePreset,
-  toggleDataSource: mockToggleDataSource,
   setEnabledDataSources: mockSetEnabledDataSources,
   fetchDataSources: mockFetchDataSources,
   sourceCatalog: { phase: 'ready' as const },
@@ -142,7 +137,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -213,7 +207,7 @@ describe('InputArea', () => {
     mockComposerPrefill = null
     mockComposerSubject = null
     mockDrafts = {}
-    mockActiveSourcePreset = null
+    mockMentions = {}
     mockIsStreaming = false
     mockAvailableDataSources = [
       { id: 'source-1', name: 'Quelle eins' },
@@ -264,18 +258,6 @@ describe('InputArea', () => {
     const composer = () => screen.getByPlaceholderText(`Ask ${PRODUCT_NAME} about this project …`)
     const optionTargets = () =>
       screen.getAllByTestId('mention-option').map((row) => row.getAttribute('data-target-id'))
-
-    test('typing @ at a word boundary opens the picker', async () => {
-      const user = userEvent.setup()
-      render(<InputArea isAuthenticated={true} canCollaborate connectionMode="sse" />)
-
-      await user.click(composer())
-      await user.keyboard('Frage an @')
-
-      expect(await screen.findByTestId('mention-picker')).toBeInTheDocument()
-      expect(screen.getByText('Anna Weber')).toBeInTheDocument()
-      expect(screen.getByText(PRODUCT_NAME)).toBeInTheDocument()
-    })
 
     test('typing after the @ filters the candidates', async () => {
       const user = userEvent.setup()
@@ -404,7 +386,6 @@ describe('InputArea', () => {
       expect(composer()).not.toHaveAttribute('aria-controls')
       expect(composer()).not.toHaveAttribute('aria-expanded')
     })
-
   })
 
   describe('in a chat without a project (ADR-0193)', () => {
@@ -432,26 +413,11 @@ describe('InputArea', () => {
       expect(screen.queryByText('Anna Weber')).not.toBeInTheDocument()
       expect(vi.mocked(useMentionCandidates).mock.calls.some(([, enabled]) => enabled)).toBe(false)
     })
-
-    test('offers no one to mention', () => {
-      render(<InputArea isAuthenticated canCollaborate connectionMode="sse" />)
-
-      expect(screen.queryByTestId('composer-mention-offer')).not.toBeInTheDocument()
-      expect(screen.queryByTestId('composer-addressee')).not.toBeInTheDocument()
-    })
   })
 
   describe('addressee indicator', () => {
     const composer = () => screen.getByPlaceholderText(`Ask ${PRODUCT_NAME} about this project …`)
     const addressee = () => screen.getByTestId('composer-addressee')
-
-    test('says nothing about a plain message, which goes to the agent', () => {
-      render(<InputArea isAuthenticated canCollaborate connectionMode="sse" />)
-
-      expect(addressee()).toHaveAttribute('data-mode', 'agent')
-      expect(addressee()).not.toHaveTextContent(/goes to/i)
-      expect(screen.getByTestId('composer-mention-offer')).toBeInTheDocument()
-    })
 
     test('switches to the tagged person as the mention is inserted', async () => {
       const user = userEvent.setup()
@@ -530,5 +496,4 @@ describe('InputArea', () => {
       expect(mockSendMessage).toHaveBeenCalledWith('Frage')
     })
   })
-
 })

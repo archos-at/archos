@@ -1,4 +1,5 @@
-// @disk-inputs: backfills/*/*.sql, migrations/*.sql
+// @vitest-environment node
+// @disk-inputs: backfills/**, backfills/*/*.sql, migrations/**, migrations/*.sql
 
 import { readdirSync } from 'node:fs'
 import { PgDialect, getTableConfig } from 'drizzle-orm/pg-core'

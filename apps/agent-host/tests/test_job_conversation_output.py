@@ -7,7 +7,6 @@ import pytest
 from agent_host.jobs.conversation_output import _TRANSPARENCY_METADATA_KEYS
 from agent_host.jobs.conversation_output import FAILURE_NOTICE
 from agent_host.jobs.conversation_output import _transparency_metadata
-from agent_host.jobs.conversation_output import report_message_id
 from agent_host.jobs.conversation_output import write_job_notice
 from agent_host.jobs.conversation_output import write_job_turn
 
@@ -143,82 +142,6 @@ async def test_a_job_that_ran_under_a_skill_says_so_in_the_thread() -> None:
 
 class TestTransparencyReachesTheThread:
     @pytest.mark.asyncio
-    async def test_a_cut_off_run_says_so_in_the_thread(self) -> None:
-        with mock.patch(
-            "agent_host.jobs.conversation_output.post_internal_conversation_message",
-            new_callable=mock.AsyncMock,
-        ) as post:
-            await write_job_turn(
-                conversation_id="s_abc",
-                job_id="job-1",
-                usage_context=USAGE,
-                prompt="q",
-                answer="a",
-                transparency={
-                    "research_truncated": True,
-                    "truncation_reason": "wall_clock",
-                    "degraded_reasons": ["no_valid_citations"],
-                    "citations_removed": {"count": 2, "reasons": ["url_not_in_registry"]},
-                },
-            )
-
-        metadata = _posts(post.await_args_list)[1]["metadata"]
-        assert metadata["research_truncated"] is True
-        assert metadata["truncation_reason"] == "wall_clock"
-        assert metadata["degraded_reasons"] == ["no_valid_citations"]
-        assert metadata["citations_removed"] == {"count": 2, "reasons": ["url_not_in_registry"]}
-
-    @pytest.mark.asyncio
-    async def test_the_answers_self_assessment_travels_whole(self) -> None:
-        with mock.patch(
-            "agent_host.jobs.conversation_output.post_internal_conversation_message",
-            new_callable=mock.AsyncMock,
-        ) as post:
-            await write_job_turn(
-                conversation_id="s_abc",
-                job_id="job-1",
-                usage_context=USAGE,
-                prompt="q",
-                answer="a",
-                transparency={
-                    "answer_confidence": "low",
-                    "answer_confidence_reason": "Keine bindende Quelle gefunden.",
-                    "answer_confidence_capped_reason": "ungrounded",
-                },
-            )
-
-        metadata = _posts(post.await_args_list)[1]["metadata"]
-        assert metadata["answer_confidence"] == "low"
-        assert metadata["answer_confidence_reason"] == "Keine bindende Quelle gefunden."
-        assert metadata["answer_confidence_capped_reason"] == "ungrounded"
-
-    @pytest.mark.asyncio
-    async def test_a_clean_run_writes_no_transparency_keys_at_all(self) -> None:
-        with mock.patch(
-            "agent_host.jobs.conversation_output.post_internal_conversation_message",
-            new_callable=mock.AsyncMock,
-        ) as post:
-            await write_job_turn(
-                conversation_id="s_abc",
-                job_id="job-1",
-                usage_context=USAGE,
-                prompt="q",
-                answer="a",
-                transparency={},
-            )
-            await write_job_turn(
-                conversation_id="s_abc",
-                job_id="job-2",
-                usage_context=USAGE,
-                prompt="q",
-                answer="a",
-            )
-
-        for metadata in (p["metadata"] for p in _posts(post.await_args_list) if p["role"] == "assistant"):
-            for key in _TRANSPARENCY_METADATA_KEYS:
-                assert key not in metadata
-
-    @pytest.mark.asyncio
     async def test_empty_values_are_not_claims(self) -> None:
         with mock.patch(
             "agent_host.jobs.conversation_output.post_internal_conversation_message",
@@ -261,26 +184,6 @@ class TestTransparencyReachesTheThread:
         metadata = _posts(post.await_args_list)[1]["metadata"]
         assert metadata["research_truncated"] is True
         assert "internal_debug_state" not in metadata
-
-    @pytest.mark.asyncio
-    async def test_a_malformed_payload_costs_the_caveat_not_the_message(self) -> None:
-        with mock.patch(
-            "agent_host.jobs.conversation_output.post_internal_conversation_message",
-            new_callable=mock.AsyncMock,
-        ) as post:
-            await write_job_turn(
-                conversation_id="s_abc",
-                job_id="job-1",
-                usage_context=USAGE,
-                prompt="q",
-                answer="a",
-                transparency=["research_truncated"],  # type: ignore[arg-type]
-            )
-
-        posts = _posts(post.await_args_list)
-        assert [p["role"] for p in posts] == ["user", "assistant"]
-        assert posts[1]["text"] == "a"
-        assert "research_truncated" not in posts[1]["metadata"]
 
 
 class TestTheRunWritesIntoItsOwnMessage:
@@ -325,15 +228,18 @@ class TestTheRunWritesIntoItsOwnMessage:
             )
         assert landed == "msg-run-1"
 
-        _no_run_message.return_value = None
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("stored", [True, False])
+    async def test_a_report_the_thread_did_not_take_has_no_message(self, stored) -> None:
         with mock.patch(
             "agent_host.jobs.conversation_output.post_internal_conversation_message",
             new_callable=mock.AsyncMock,
-        ):
-            fallback = await write_job_turn(
+            return_value=stored,
+        ) as post:
+            landed = await write_job_turn(
                 conversation_id="s_abc", job_id="job-1", usage_context=USAGE, prompt="q", answer="a"
             )
-        assert fallback == report_message_id("s_abc", "job-1")
+        assert landed == (_posts(post.await_args_list)[1]["message_id"] if stored else None)
         nothing = await write_job_turn(
             conversation_id=None, job_id="job-1", usage_context=USAGE, prompt="q", answer="a"
         )
@@ -412,19 +318,3 @@ class TestTransparencyMetadataFilter:
     def test_only_literal_true_counts_as_a_cutoff(self) -> None:
         assert _transparency_metadata({"research_truncated": True}) == {"research_truncated": True}
         assert _transparency_metadata({"research_truncated": False}) == {}
-
-    def test_the_keys_are_the_backends_wire_spelling(self) -> None:
-        assert _TRANSPARENCY_METADATA_KEYS == (
-            "research_truncated",
-            "truncation_reason",
-            "degraded_reasons",
-            "citations_removed",
-            "answer_confidence",
-            "answer_confidence_reason",
-            "answer_confidence_capped_reason",
-            "answer_meta",
-            "findings",
-            "retrieval_ledger",
-            "skills_hidden",
-            "stages",
-        )

@@ -1,3 +1,4 @@
+// @disk-inputs: shared/brand/fonts/Switzer-Semibold.woff2
 /**
  * @vitest-environment node
  */
@@ -5,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
-vi.mock('@/lib/documents/version-repository', () => ({ listDocumentVersions: vi.fn() }))
+vi.mock('@/lib/documents/version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), listDocumentVersions: vi.fn() }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/i18n/server', async () => {
@@ -62,7 +63,7 @@ const reply = (overrides: Partial<AnnotationReplyView> = {}): AnnotationReplyVie
   createdBy: 'user_bernd',
   createdByName: 'Bernd Huber',
   createdAt: '2026-10-08T09:00:00.000Z',
-  addressesPiloti: false,
+  addressesAgent: false,
   ...overrides,
 })
 
@@ -441,6 +442,13 @@ describe('a finding in the protocol (migration 0286)', () => {
     expect(text).toContain('Also in')
     expect(text).toContain('Elevation East.pdf')
     expect(text).not.toContain('Basis')
+  })
+
+  it('names the words a mark on a passage of a text is about, not a page of it', () => {
+    const text = blocksToMarkdown(entryBlocks(mark({ number: 4, passage: { exact: 'Raumhöhe 2,50 m', prefix: '', suffix: '' } }), en, f))
+    expect(text).toContain('No. 4 · Passage')
+    expect(text).toContain('On “Raumhöhe 2,50 m”')
+    expect(text).not.toContain('Page 1')
   })
 
   it('leaves an ordinary annotation as it was: its basis is labelled Basis, and no state is named', () => {

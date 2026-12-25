@@ -4,10 +4,13 @@ import { getBudgetStatus } from '@/lib/budgets/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { resolveRunConversationContext } from '@/lib/conversation-context/resolve'
 import { getEffectiveModelOverrides } from '@/lib/model-config/service'
+import { isWebSearchEnabledForOrg } from '@/lib/organizations/service'
 import { resolveOrgInstructions } from '@/lib/org-instructions/service'
-import { loadProjectFederalState, loadProjectPromptView } from '@/lib/project-profile/prompt-view'
+import { loadProjectFederalState } from '@/lib/project-profile/prompt-view'
+import { loadProjectPromptView } from '@/lib/project-profile/prompt-view-load'
 import { buildProjectMemoryDigest } from '@/lib/projects/memory-service'
-import { requesterOf, type BudgetSnapshot, type RequestContextInput } from '@/lib/request-context'
+import type { BudgetSnapshot, RequestContextInput } from '@/lib/request-context'
+import { requesterOf } from '@/lib/turns/turn-headers.js'
 import { isMemoryReflectionEnabled } from '@/lib/workos/feature-flags'
 
 export interface RunSubject {
@@ -35,6 +38,7 @@ export async function resolveRunContext(
     memoryReflectionEnabled,
     orgInstructions,
     requester,
+    webSearchEnabled,
   ] = await Promise.all([
     resolveBudgetSnapshot(organizationId, userId, projectId),
     getEffectiveModelOverrides(organizationId).catch(() => null),
@@ -47,12 +51,14 @@ export async function resolveRunContext(
     isMemoryReflectionEnabled(organizationId).catch(() => false),
     resolveOrgInstructions(organizationId),
     resolvePerson(organizationId, userId),
+    isWebSearchEnabledForOrg(organizationId).catch(() => false),
   ])
-  const shelves = decided?.may.shelves.map((entry) => entry.collection) ?? []
+  const shelves = decided?.may.shelves ?? []
+  const collectionScope: RequestContextInput['collectionScope'] = shelves.length > 0 ? shelves : null
   return {
     kind: decision.kind,
     conversationId: decided?.conversationId ?? null,
-    collectionScope: shelves.length > 0 ? shelves : null,
+    collectionScope,
     budget,
     modelOverrides,
     projectContext,
@@ -61,6 +67,7 @@ export async function resolveRunContext(
     memoryReflectionEnabled,
     orgInstructions,
     requester: requesterOf(requester),
+    disabledSources: webSearchEnabled ? null : ['web_search'],
   }
 }
 
@@ -87,6 +94,7 @@ export function runRequestContextInput(
     issuedAt,
     requester: context.requester,
     contextKind: context.kind,
+    disabledSources: context.disabledSources,
   }
 }
 
@@ -112,12 +120,8 @@ async function resolveBudgetSnapshot(
 
 export const RUN_ENVELOPE_WARN_BYTES = 12 * 1024
 
-export function warnIfRunEnvelopeLarge(headers: Record<string, string> | string | undefined, runId: string): void {
-  if (!headers) return
-  const bytes =
-    typeof headers === 'string'
-      ? headers.length
-      : Object.entries(headers).reduce((sum, [name, value]) => sum + name.length + String(value ?? '').length, 0)
+export function warnIfRunEnvelopeLarge(headers: Record<string, string>, runId: string): void {
+  const bytes = Object.entries(headers).reduce((sum, [name, value]) => sum + name.length + String(value ?? '').length, 0)
   if (bytes > RUN_ENVELOPE_WARN_BYTES) {
     console.warn(
       `[runs] run ${runId}: its request context headers are ${bytes} bytes; ` +

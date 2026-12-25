@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@/test-utils'
+import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
+import { PhoneFloatingBar } from '@/components/shell/phone-floating-bar'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import { FolderBreadcrumbRow } from './folder-navigation'
 import type { FolderItem } from '../file-types'
@@ -19,27 +20,34 @@ const FOLDERS: FolderItem[] = [
 
 function renderAt(currentFolderId: string, onNavigate = vi.fn()) {
   render(
+    <>
+    <PhoneFloatingBar onChat={false} newChatHref="/app" back={null} />
     <ProjectSectionFrame projectId="p1" projectName="Holzbau Wien">
-      <FolderBreadcrumbRow folders={FOLDERS} currentFolderId={currentFolderId} onNavigate={onNavigate} rootToolsElsewhere />
+      <FolderBreadcrumbRow folders={FOLDERS} currentFolderId={currentFolderId} onNavigate={onNavigate} />
     </ProjectSectionFrame>
+    </>
   )
   return onNavigate
 }
 
-describe('a phone’s crumb inside a folder', () => {
-  it('names the parent, folds the levels above it into „…“, and names no project', async () => {
+describe('an opened folder on a phone', () => {
+  it('stands in the bar, and its name opens the levels above, nearest first', async () => {
     const onNavigate = renderAt('e')
-    const crumb = screen.getByTestId('page-header-crumb')
-    expect(crumb).not.toHaveTextContent('Holzbau Wien')
-    const trail = within(crumb).getByTestId('folder-trail-phone')
-    expect(within(trail).getByRole('button', { name: 'Fluchtwegnachweise Tiefgarage' })).toBeInTheDocument()
-    await userEvent.click(within(trail).getByTestId('folder-trail-phone-more'))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Gutachten' }))
+    await userEvent.click(screen.getByTestId('phone-folder'))
+    const levels = await screen.findAllByRole('menuitem')
+    expect(levels.map((level) => level.textContent)).toEqual(['Fluchtwegnachweise Tiefgarage', 'Nachreichungen 2026', 'Gutachten', 'Grundlagen', 'Documents'])
+    await userEvent.click(levels[2]!)
     expect(onNavigate).toHaveBeenCalledWith('b')
   })
 
-  it('one level down, names the top level itself', () => {
+  it('goes one level up with the bar’s back button', async () => {
+    const onNavigate = renderAt('a')
+    await userEvent.click(screen.getByTestId('page-header-up'))
+    expect(onNavigate).toHaveBeenCalledWith(null)
+  })
+
+  it('leaves no search of the whole app beside the folder’s own', () => {
     renderAt('a')
-    expect(within(screen.getByTestId('folder-trail-phone')).getByRole('button', { name: 'Documents' })).toBeInTheDocument()
+    expect(screen.queryByTestId('shell-search')).toBeNull()
   })
 })

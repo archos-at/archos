@@ -5,7 +5,10 @@ import { useCallback } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { useOfferNewPageInProject } from '@/hooks/use-new-page-offer'
 import { useFileDragDrop } from '../hooks/use-file-drag-drop'
+import { useNewPage } from '../hooks/use-new-page'
+import { documentFilesHref } from '../lib/document-question'
 import { handOverDroppedFiles } from '../lib/dropped-file-handover'
 import type { FolderAccessLevel } from '../lib/file-shelf'
 import { FileDropOverlay, useWindowDragGuard } from './file-drop-overlay'
@@ -51,6 +54,8 @@ export function ProjectFileDrop({
     acceptMailArchives: mailArchives,
   })
   useWindowDragGuard()
+  const newPage = useNewPage({ shelf: { projectId }, folderId: null, onCreated: (page) => router.push(documentFilesHref(projectId, page.id)) })
+  useOfferNewPageInProject(!disabled && rootAccess === 'write' ? newPage : null, projectId)
 
   return (
     <div className="contents" {...(active ? dragHandlers : {})} data-testid="project-file-drop">
@@ -62,7 +67,7 @@ export function ProjectFileDrop({
         refusal={refusal}
         testId="project-drop-overlay"
       />
-      {children}
+      <div className="page-slot contents">{children}</div>
     </div>
   )
 }

@@ -11,7 +11,7 @@ const COLLAPSED_KEY = 'sidebar.collapsed'
 function Fixture(): React.JSX.Element {
   return (
     <SidebarProvider>
-      <Sidebar collapsible="icon">
+      <Sidebar>
         <SidebarRail />
       </Sidebar>
     </SidebarProvider>
@@ -160,6 +160,22 @@ describe('SidebarRail - pointer', () => {
     expect(publishedWidth()).toBe('352px')
   })
 
+  test('takes the next press after a drag that ended off the rail', () => {
+    render(<Fixture />)
+    drag(272, 120)
+    expect(sidebarState()).toBe('collapsed')
+
+    fireEvent.pointerDown(rail(), { button: 0, clientX: 64 })
+    fireEvent.pointerUp(window, { clientX: 64 })
+    fireEvent.click(rail())
+    expect(sidebarState()).toBe('expanded')
+
+    drag(272, 900)
+    fireEvent.keyDown(rail(), { key: 'Enter' })
+    fireEvent.click(rail())
+    expect(sidebarState()).toBe('collapsed')
+  })
+
   test('releases the cursor and the selection lock it takes for the drag', () => {
     render(<Fixture />)
 
@@ -233,24 +249,6 @@ describe('SidebarRail - keyboard', () => {
     expect(publishedWidth()).toBe('200px')
   })
 
-  test('mirrors the directions on a right-hand rail', () => {
-    render(
-      <SidebarProvider>
-        <Sidebar side="right" collapsible="icon">
-          <SidebarRail />
-        </Sidebar>
-      </SidebarProvider>
-    )
-
-    fireEvent.keyDown(rail(), { key: 'ArrowLeft' })
-    expect(publishedWidth()).toBe('288px')
-
-    fireEvent.pointerDown(rail(), { button: 0, clientX: 1000 })
-    fireEvent.pointerMove(window, { clientX: 940 })
-    fireEvent.pointerUp(window, { clientX: 940 })
-    expect(publishedWidth()).toBe('348px')
-  })
-
   test('leaves keys it does not own to the page', () => {
     render(<Fixture />)
 
@@ -261,18 +259,31 @@ describe('SidebarRail - keyboard', () => {
   })
 })
 
+describe('SidebarRail - unfolding', () => {
+  const unfolding = () => document.querySelector('[data-slot="sidebar"]')!.hasAttribute('data-unfolding')
+
+  test('uncovers the rail on the press that opens it, and only then', () => {
+    render(<Fixture />)
+    expect(unfolding()).toBe(false)
+
+    fireEvent.click(rail())
+    expect(sidebarState()).toBe('collapsed')
+    expect(unfolding()).toBe(false)
+
+    fireEvent.click(rail())
+    expect(sidebarState()).toBe('expanded')
+    expect(unfolding()).toBe(true)
+  })
+})
+
 describe('useSidebar width', () => {
-  test('a controlled `open` still restores the dragged width', () => {
+  test('a rail left collapsed still restores the dragged width', () => {
     window.localStorage.setItem(WIDTH_KEY, '408')
+    window.localStorage.setItem(COLLAPSED_KEY, 'true')
 
-    render(
-      <SidebarProvider open={false} onOpenChange={() => {}}>
-        <Sidebar collapsible="icon">
-          <SidebarRail />
-        </Sidebar>
-      </SidebarProvider>
-    )
+    render(<Fixture />)
 
+    expect(sidebarState()).toBe('collapsed')
     expect(publishedWidth()).toBe('408px')
   })
 })
@@ -283,7 +294,7 @@ describe('Sidebar - on a phone', () => {
     try {
       const { container } = render(
         <SidebarProvider>
-          <Sidebar collapsible="icon">
+          <Sidebar>
             <nav>Chat</nav>
           </Sidebar>
         </SidebarProvider>

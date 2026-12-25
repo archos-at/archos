@@ -5,7 +5,7 @@ from agent_testing import law_lookup_portal as xa
 
 REPEALED_URL = f"https://{xa.DOCS}/documents/national/XAN50000001.html"
 CURRENT_URL = f"https://{xa.DOCS}/documents/national/XAN50000002.html"
-_ARGS = {"question": "Which editions bind?", "instrument": "§ 1 Technical Ordinance", "application": "National"}
+_ARGS = {"instrument": "Technical Ordinance", "provisions": ["§ 1"]}
 
 
 def _ordinance() -> xa.Portal:
@@ -41,10 +41,11 @@ async def test_a_law_and_its_section_read_the_section_in_force_today():
 
 
 @pytest.mark.asyncio
-async def test_a_title_no_version_answers_falls_back_to_the_search():
+async def test_an_unknown_law_is_a_miss_after_its_title_search():
     portal = _ordinance()
-    output = await _ask(portal, **{**_ARGS, "instrument": "§ 1 Unknown Ordinance"})
+    output = await _ask(portal, instrument="Unknown Ordinance", provisions=["§ 1"])
 
     assert portal.documents_requested == []
-    assert any(search.get("q") for search in portal.searches)
+    assert portal.searches
     assert "Guidelines" not in output
+    assert "No Statutes passage answered" in output

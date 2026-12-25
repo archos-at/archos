@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { dueOnOf, kindOf, statusOf, textOf, topicKey } from './bcf-map'
 import { MAX_ANNOTATION_BODY } from './types'
@@ -29,6 +30,13 @@ describe('textOf and titleOf', () => {
     const long = textOf(null, 'x'.repeat(MAX_ANNOTATION_BODY + 10), 'BCF topic')
     expect(long.cut).toBe(true)
     expect(long.body).toHaveLength(MAX_ANNOTATION_BODY)
+    expect(textOf('x'.repeat(150), 'Bearing missing', 'BCF topic')).toMatchObject({ body: 'Bearing missing', cut: true })
+  })
+
+  it('cuts nothing off a long title that is the body itself', () => {
+    const heading = 'x'.repeat(150)
+    expect(textOf(heading, null, 'BCF topic')).toEqual({ title: null, body: heading, cut: false })
+    expect(textOf(heading, `${heading} at axis C`, 'BCF topic')).toEqual({ title: null, body: `${heading} at axis C`, cut: false })
   })
 })
 

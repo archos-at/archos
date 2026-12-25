@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import ts from 'typescript-api'
-import { srcEntries, srcPath } from './source-tree'
+import { asWrittenAndAsRead } from './source-text'
+import { listedOnce, srcEntries, srcPath } from './source-tree'
 
 export { ts }
 
@@ -12,7 +13,8 @@ const TEST = /\.(spec|test|fixtures?)\.[cm]?[jt]sx?$|(^|\/)(test-utils|mocks|__t
 
 export function parseSourceText(text: string, fileName = 'module.tsx'): ts.SourceFile {
   const kind = /\.tsx$|\.jsx$/.test(fileName) ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  return ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, kind)
+  const options = { languageVersion: ts.ScriptTarget.Latest, jsDocParsingMode: ts.JSDocParsingMode.ParseNone }
+  return ts.createSourceFile(fileName, text, options, true, kind)
 }
 
 export function parseSource(file: string, root: string = process.cwd()): ts.SourceFile {
@@ -20,11 +22,44 @@ export function parseSource(file: string, root: string = process.cwd()): ts.Sour
   return parseSourceText(readFileSync(path, 'utf8'), relative(root, path).replace(/\\/g, '/'))
 }
 
-export function productionSources(root: string = process.cwd()): string[] {
-  return srcEntries(root)
+const parsed = new Map<string, ts.SourceFile>()
+
+export function parseSourceOnce(file: string): ts.SourceFile {
+  const source = parsed.get(file) ?? parseSource(file)
+  parsed.set(file, source)
+  return source
+}
+
+export const productionSources = listedOnce((root, under) =>
+  srcEntries(root, under)
     .filter((key) => SCRIPT.test(key) && !key.endsWith('.d.ts') && !TEST.test(key))
     .map((key) => relative(root, srcPath(key, root)).replace(/\\/g, '/'))
-    .sort()
+    .sort(),
+)
+
+const texts = new Map<string, string>()
+
+function textOf(path: string): string {
+  const text = texts.get(path) ?? asWrittenAndAsRead(readFileSync(path, 'utf8'))
+  texts.set(path, text)
+  return text
+}
+
+export function textNames(text: string, words: readonly string[]): boolean {
+  return words.some((word) => text.includes(word))
+}
+
+export function fileMatches(path: string, pattern: RegExp): boolean {
+  return pattern.test(textOf(path))
+}
+
+export function fileNames(path: string, words: readonly string[]): boolean {
+  return textNames(textOf(path), words)
+}
+
+// Parsing every source costs a guard 5 to 15 s of CPU (measured 2026-12-22).
+export function sourcesNaming(words: readonly string[], root: string = process.cwd(), under?: readonly string[]): string[] {
+  return productionSources(root, under).filter((file) => fileNames(join(root, file), words))
 }
 
 export function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
@@ -97,6 +132,25 @@ export function exportedNames(source: ts.SourceFile): string[] {
     }
   }
   return names
+}
+
+export function declaredExports(file: ts.SourceFile): string[] {
+  const values = file.statements.flatMap((statement) => {
+    if (ts.isVariableStatement(statement)) return statement.declarationList.declarations.flatMap((d) => (ts.isIdentifier(d.name) ? [d.name.text] : []))
+    if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) return [statement.name.text]
+    return []
+  })
+  return exportedNames(file).filter((name) => values.includes(name))
+}
+
+const exportsByFile = new Map<string, readonly string[]>()
+
+export function sourcesDeclaring(name: string): string[] {
+  return sourcesNaming([name]).filter((file) => {
+    const declared = exportsByFile.get(file) ?? declaredExports(parseSource(file))
+    exportsByFile.set(file, declared)
+    return declared.includes(name)
+  })
 }
 
 export function stringValues(root: ts.Node): string[] {

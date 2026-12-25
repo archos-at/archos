@@ -1,39 +1,35 @@
 from __future__ import annotations
 
 import contextvars
-import json
-from pathlib import Path
 from typing import Any
 
 import pytest
-from jsonschema import Draft202012Validator
-from jsonschema import FormatChecker
 
 from agent.common.bff_http import SignedEnvelope
+from agent.common.wire_v2 import FocusPassage
 from agent.common.wire_v2 import FocusRegion
 from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import TurnResult
+from agent.common.wire_v2 import TurnTrigger
 from agent.common.wire_v2 import UserMessage
 from agent.knowledge.restricted_use import RestrictedUse
 from agent.knowledge.restricted_use import bind_cross_project_turn
 from agent.knowledge.restricted_use import bind_restricted_use
 from agent.knowledge.restricted_use import reset_cross_project_turn
 from agent.knowledge.restricted_use import reset_restricted_use
-from agent.tools.canvas.client import CanvasRequestError
+from agent.tools.workspace import client
+from agent.tools.workspace.client import ToolResult
+from agent.tools.workspace.client import WorkspaceError
 from agent.turn import annotation_reply
 from agent.turn.annotation_reply import MAX_REPLY_CHARS
 from agent.turn.annotation_reply import ThreadReply
 from agent.turn.annotation_reply import bind_thread_reply
-from agent.turn.annotation_reply import current_thread_reply
 from agent.turn.annotation_reply import fallback_reply_request
 from agent.turn.annotation_reply import note_thread_post
 from agent.turn.annotation_reply import post_fallback_reply
 from agent.turn.annotation_reply import reset_thread_reply
 from agent.turn.annotation_reply import settle_thread_reply
 from agent.turn.annotation_reply import thread_text
-
-ROOT = Path(__file__).resolve().parents[4]
-ANNOTATIONS_SCHEMA = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "document-annotations.schema.json"
 
 ANNOTATION = "33333333-0000-4000-8000-000000000003"
 DOCUMENT = "11111111-0000-4000-8000-000000000001"
@@ -73,14 +69,14 @@ def _nothing_restricted():
 
 
 @pytest.fixture
-def posted(monkeypatch) -> list[tuple[dict[str, Any], SignedEnvelope]]:
-    made: list[tuple[dict[str, Any], SignedEnvelope]] = []
+def posted(monkeypatch) -> list[tuple[str, dict[str, Any], SignedEnvelope, str | None]]:
+    made: list[tuple[str, dict[str, Any], SignedEnvelope, str | None]] = []
 
-    def fake(payload: dict[str, Any], envelope: SignedEnvelope, **_: Any) -> dict[str, Any]:
-        made.append((payload, envelope))
-        return {"documentId": DOCUMENT, "documentName": "x.pdf", "annotationId": ANNOTATION, "number": 4}
+    def fake(name: str, arguments: dict[str, Any], envelope: SignedEnvelope, **kwargs: Any) -> ToolResult:
+        made.append((name, arguments, envelope, kwargs.get("answer_message_id")))
+        return ToolResult(text="{}", structured={"id": "r_1", "annotationId": ANNOTATION})
 
-    monkeypatch.setattr(annotation_reply, "post_canvas", fake)
+    monkeypatch.setattr(client, "call_tool_result", fake)
     return made
 
 
@@ -92,10 +88,25 @@ class TestWhichTurnAsks:
         assert (record.annotation_id, record.document_id) == (ANNOTATION, DOCUMENT)
         assert not record.answered and not record.settled
 
+    def test_a_wake_about_words_names_its_thread_by_what_woke_it(self) -> None:
+        record = ThreadReply.requested_by(
+            _message(
+                focus_passage=FocusPassage(text="Die Tür ist breit"),
+                reply_in_thread=True,
+                trigger=TurnTrigger(kind="thread_mention", event_id="r-1", annotation_id=ANNOTATION),
+                focus_document_id=DOCUMENT,
+            )
+        )
+
+        assert record is not None
+        assert (record.annotation_id, record.document_id) == (ANNOTATION, DOCUMENT)
+
     @pytest.mark.parametrize(
         "fields",
         [
             {},
+            {"trigger": TurnTrigger(kind="thread_mention", event_id="r-1", annotation_id=ANNOTATION)},
+            {"reply_in_thread": True, "trigger": TurnTrigger(kind="assigned", event_id="r-1")},
             {"reply_in_thread": True},
             {"focus_region": FocusRegion(page=1, x=0, y=0, w=1, h=1, annotation_id=ANNOTATION)},
             {"focus_region": FocusRegion(page=1, x=0, y=0, w=1, h=1), "reply_in_thread": True},
@@ -110,24 +121,20 @@ class TestTheDecision:
         request = fallback_reply_request(_settled(), _finished(), answer_message_id=ANSWER)
 
         assert request == {
-            "op": "reply",
-            "annotationId": ANNOTATION,
-            "body": "Die Breite reicht nicht.",
-            "answerMessageId": ANSWER,
-            "documentId": DOCUMENT,
+            "name": "issue-comment-change",
+            "input": {
+                "act": "add",
+                "id": DOCUMENT,
+                "annotationId": ANNOTATION,
+                "body": "Die Breite reicht nicht.",
+                "idempotencyKey": f"{ANSWER}:thread-reply",
+            },
         }
 
-    def test_the_body_is_one_the_route_accepts(self) -> None:
-        schema = json.loads(ANNOTATIONS_SCHEMA.read_text(encoding="utf-8"))
-        validator = Draft202012Validator(
-            {**schema["$defs"]["InternalAnnotationRequest"], "$defs": schema["$defs"]}, format_checker=FormatChecker()
-        )
-        long_answer = _finished("Absatz. " * 600)
+    def test_a_thread_without_its_document_posts_nothing(self) -> None:
+        record = _settled(ThreadReply(annotation_id=ANNOTATION))
 
-        request = fallback_reply_request(_settled(), long_answer, answer_message_id=ANSWER)
-
-        assert request is not None
-        validator.validate(request)
+        assert fallback_reply_request(record, _finished(), answer_message_id=ANSWER) is None
 
     def test_a_turn_the_tool_already_answered_posts_nothing(self) -> None:
         record = _settled()
@@ -153,7 +160,7 @@ class TestTheDecision:
     def test_a_turn_that_asked_nothing_posts_nothing(self) -> None:
         assert fallback_reply_request(None, _finished(), answer_message_id=ANSWER) is None
 
-    @pytest.mark.parametrize("outcome", ["cancelled", "refused", "handed_off"])
+    @pytest.mark.parametrize("outcome", ["cancelled", "refused"])
     def test_only_an_answered_turn_posts(self, outcome) -> None:
         assert fallback_reply_request(_settled(), _finished(outcome=outcome), answer_message_id=ANSWER) is None
 
@@ -209,20 +216,29 @@ class TestThePost:
     async def test_it_goes_out_as_the_asker_with_the_envelope_echoed(self, posted) -> None:
         assert await post_fallback_reply(_settled(), _finished(), answer_message_id=ANSWER, envelope=ENVELOPE)
 
-        [(payload, envelope)] = posted
-        assert envelope is ENVELOPE
-        assert (payload["op"], payload["annotationId"], payload["answerMessageId"]) == ("reply", ANNOTATION, ANSWER)
+        [(name, arguments, envelope, answer)] = posted
+        assert (name, envelope, answer) == ("call-operation", ENVELOPE, ANSWER)
+        assert (arguments["name"], arguments["input"]["act"]) == ("issue-comment-change", "add")
+        assert arguments["input"]["annotationId"] == ANNOTATION
 
     async def test_without_an_envelope_nothing_is_sent(self, posted) -> None:
         assert not await post_fallback_reply(_settled(), _finished(), answer_message_id=ANSWER, envelope=None)
         assert posted == []
 
-    @pytest.mark.parametrize("error", [CanvasRequestError("gone", status=404), RuntimeError("boom")])
+    @pytest.mark.parametrize("error", [WorkspaceError("gone", status=404), RuntimeError("boom")])
     async def test_a_refused_or_broken_post_never_raises(self, monkeypatch, error) -> None:
-        def failing(*_: Any, **__: Any) -> dict[str, Any]:
+        def failing(*_: Any, **__: Any) -> ToolResult:
             raise error
 
-        monkeypatch.setattr(annotation_reply, "post_canvas", failing)
+        monkeypatch.setattr(client, "call_tool_result", failing)
+
+        assert not await post_fallback_reply(_settled(), _finished(), answer_message_id=ANSWER, envelope=ENVELOPE)
+
+    async def test_a_refusal_from_the_door_is_not_a_reply(self, monkeypatch) -> None:
+        def refusing(*_: Any, **__: Any) -> ToolResult:
+            return ToolResult(text="Error: Not possible.", is_error=True, problem={"status": 403})
+
+        monkeypatch.setattr(client, "call_tool_result", refusing)
 
         assert not await post_fallback_reply(_settled(), _finished(), answer_message_id=ANSWER, envelope=ENVELOPE)
 
@@ -230,21 +246,24 @@ class TestThePost:
 class TestPerTurn:
     def test_a_record_bound_for_one_turn_is_not_the_next_turns(self) -> None:
         first = ThreadReply.requested_by(_thread_message())
+        assert first is not None
 
-        def turn(record: ThreadReply | None) -> ThreadReply | None:
+        def turn(record: ThreadReply | None) -> None:
             bind_thread_reply(record)
             note_thread_post(ANNOTATION)
-            return current_thread_reply()
 
-        assert contextvars.copy_context().run(turn, first) is first
-        assert first is not None and first.answered
-        assert current_thread_reply() is None
-        second = ThreadReply.requested_by(_thread_message())
-        assert contextvars.copy_context().run(turn, None) is None
-        assert second is not None and not second.answered
+        contextvars.copy_context().run(turn, None)
+        assert not first.answered
+        contextvars.copy_context().run(turn, first)
+        assert first.answered
+        settle_thread_reply()
+        assert not first.settled
 
-    def test_marking_outside_a_thread_turn_is_a_no_op(self) -> None:
+    def test_a_turn_without_a_thread_marks_and_settles_nothing(self, monkeypatch) -> None:
+        emitted: list[Any] = []
+        monkeypatch.setattr(annotation_reply, "emit_scores", lambda *scores, **_: emitted.append(scores))
+
         note_thread_post(ANNOTATION)
         settle_thread_reply()
 
-        assert current_thread_reply() is None
+        assert emitted == []

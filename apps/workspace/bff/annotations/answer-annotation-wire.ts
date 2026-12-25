@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { photoIdsSchema } from '@/lib/annotation-photos/wire'
 import { PERSON_KINDS } from './item-facts'
+import { passageSchema } from './passage-wire'
 import { content, markMentionsSchema, MAX_ANNOTATION_BODY, REPLY_TAKEN_UP_REASON, unit } from './types'
 
 export const ANSWER_REFUSAL = {
@@ -49,22 +50,26 @@ export const answerAnnotationRequestSchema = z
     versionId: z
       .guid()
       .optional()
-      .describe('The document version on screen, from the draft. A newer one since is refused with version_changed.'),
+      .describe('The document version on screen, from the draft. A newer one since is refused with version_changed, except for a passage of a page.'),
     place: answerPlaceSchema
       .optional()
       .describe('Where on the page to set it. Omit for the draft’s place.'),
+    passage: passageSchema
+      .optional()
+      .describe('On a text file (Markdown, CSV, plain text), in place of `place`: the words of it the answer is about.'),
     kind: z
       .enum(PERSON_KINDS)
       .optional()
       .describe('Omit for defect, the kind every new annotation gets.'),
     mentions: markMentionsSchema.optional().describe('The people the text @mentions, who are told.'),
     title: content.title.describe('A short title above the text.'),
-    assigneeUserId: content.assigneeUserId.describe('Who is to answer it, from project-member-list.'),
+    assigneeUserId: content.assigneeUserId.describe('Who is to answer it: `me`, or a user id from people-list `of: project-members`.'),
     dueOn: content.dueOn.describe('By when, as YYYY-MM-DD.'),
     photoIds: photoIdsSchema.optional().describe('Photos the person added to the draft.'),
   })
   .strict()
 export type AnswerAnnotationRequest = z.infer<typeof answerAnnotationRequestSchema>
+export type AnswerAnnotationSent = z.input<typeof answerAnnotationRequestSchema>
 
 export const answerAnnotationDraftSchema = z.object({
   draft: z.object({

@@ -8,13 +8,14 @@ import { AnimatePresence, motion, motionEntrance } from '@/components/motion'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { documentTitle } from '@/lib/documents/display-name'
 import { sourceBase, sourceTint } from '@/lib/ui/source-tint'
 import { cn } from '@/lib/utils'
 import type { ComposerSubject } from '@/features/chat/types'
 import { DOCUMENT_VERSION_STATES, type DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import { documentFilesHref } from '../lib/document-question'
 
-const SUBJECT_SHELVES = ['project', 'office_shelf', 'session'] as const
+const SUBJECT_SHELVES = ['project', 'office_shelf', 'personal', 'session'] as const
 
 interface DocumentSubjectStatus {
   filename?: string
@@ -64,7 +65,7 @@ export function ComposerSubjectBar({
       .then((body: DocumentSubjectStatus | null) => {
         if (cancelled || !body) return
         const filename = body.filename?.trim() || null
-        const title = body.displayName?.trim() || filename
+        const title = filename && documentTitle({ filename, displayName: body.displayName })
         const shelf = SUBJECT_SHELVES.find((value) => value === body.scope)
         const open = body.openVersion ?? null
         const versionState = DOCUMENT_VERSION_STATES.find((value) => value === open?.state) ?? null
@@ -129,7 +130,7 @@ export function ComposerSubjectBar({
             onClick={onClear}
             aria-label={t('assignment.subjectClear')}
             className={cn(
-              'focus-visible:ring-ring/60 text-muted-foreground hover:text-foreground duration-quick pointer-coarse:inline-flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:p-0 shrink-0 rounded-control p-1.5 transition-colors ease-out focus-visible:outline-none focus-visible:ring-2',
+              'focus-visible:ring-ring/60 text-muted-foreground hover:text-foreground duration-quick pointer-coarse:inline-flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:p-0 shrink-0 rounded-control p-1.5 transition-colors ease-out focus-visible:ring-2',
               !onShowFile && 'ml-auto'
             )}
           >

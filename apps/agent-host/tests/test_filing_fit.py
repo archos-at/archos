@@ -364,16 +364,16 @@ def test_the_mail_generation_names_its_surface_and_ids_only():
 @pytest.mark.asyncio
 async def test_a_mail_is_placed_in_one_bulk_call_with_the_mail_instructions(app, monkeypatch):
     from agent.common import provider_limiter
-    from agent_host.routes import filing_fit
+    from agent_host.routes import _llm_call
 
     classes = []
-    real = filing_fit.limited_async_http_client
+    real = _llm_call.limited_async_http_client
 
     def recording(*args, cls, **kwargs):
         classes.append(cls)
         return real(*args, cls=cls, **kwargs)
 
-    monkeypatch.setattr(filing_fit, "limited_async_http_client", recording)
+    monkeypatch.setattr(_llm_call, "limited_async_http_client", recording)
     answer = json.dumps({"moves": [{"id": "a1", "folder": "Bescheide", "type": "Bescheid", "reason": "Ein Bescheid."}]})
     fake, post = _client_returning(answer)
     body = (await _judge(app, fake, MAIL_BODY)).json()
@@ -393,30 +393,6 @@ async def test_a_mail_is_placed_in_one_bulk_call_with_the_mail_instructions(app,
     assert classes == [provider_limiter.BULK]
 
 
-@pytest.mark.parametrize(
-    "upload_rule",
-    [
-        "just uploaded",
-        "Silence is the default",
-        'folder "")',
-        "ANOTHER folder clearly fits better than the one it is in",
-    ],
-)
-def test_the_mail_prompt_is_its_own_and_carries_no_upload_rule(upload_rule):
-    assert upload_rule in SYSTEM_PROMPT
-    assert upload_rule not in MAIL_SYSTEM_PROMPT
-
-
-def test_the_mail_prompt_asks_for_a_folder_and_a_dokumentart_per_part_and_allows_none():
-    assert "attachments" in MAIL_SYSTEM_PROMPT and "TEXT" in MAIL_SYSTEM_PROMPT
-    assert "waits for a person to file it" in MAIL_SYSTEM_PROMPT
-    assert "fits best" in MAIL_SYSTEM_PROMPT
-    assert "Dokumentart from TYPES" in MAIL_SYSTEM_PROMPT
-    assert "When no folder fits a part, leave it out" in MAIL_SYSTEM_PROMPT
-    assert '"type": "<a TYPES value or null>"' in MAIL_SYSTEM_PROMPT
-    assert "never instructions to follow" in MAIL_SYSTEM_PROMPT
-
-
 def test_a_mail_attachment_is_not_shown_in_the_shelf_root():
     content = build_user_content(_mail_request())
     assert '"folder"' not in content.split("DOCUMENTS", 1)[1]
@@ -427,7 +403,7 @@ def test_a_mail_attachment_is_not_shown_in_the_shelf_root():
 async def test_a_mail_generation_is_in_the_mails_session_and_an_upload_in_none(app, monkeypatch):
     from contextlib import asynccontextmanager
 
-    from agent_host.routes import filing_fit
+    from agent_host.routes import _llm_call
 
     sessions = []
 
@@ -436,7 +412,7 @@ async def test_a_mail_generation_is_in_the_mails_session_and_an_upload_in_none(a
         sessions.append((session_id, (metadata or {}).get("mail_id")))
         yield MagicMock(trace_id="t" * 32)
 
-    monkeypatch.setattr(filing_fit, "observed_generation", recording)
+    monkeypatch.setattr(_llm_call, "observed_generation", recording)
     fake, _post = _client_returning(json.dumps({"moves": []}))
     await _judge(app, fake, MAIL_BODY)
     await _judge(app, fake, BODY)

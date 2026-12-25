@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type RefObject } from 'react'
 import { useAnswerOnPlan } from '@/features/chat/answer-on-plan'
-import { askFrameOn, dropAskFrame, useAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
+import { askFrameOn, dropAskFrame, regionOf, useAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { askedAreaShown, dropAskedArea, useAskedArea } from '@/features/chat/asked-area'
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
@@ -11,18 +11,21 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 import { cn } from '@/lib/utils'
 import type { AnswerOnPlan } from '@/shared/cards/answer-places'
 import type { DocumentReview } from '../../hooks/use-document-review'
+import { useElementSize, type ElementSize } from '../../hooks/use-element-size'
 import { box, onPage, pointIn } from '../../lib/review-overlay-geometry'
 import { REVISIONS_LOADING, type PlanAnswerOptions } from './plan-answer'
 import type { ViewLayout } from './view-layout'
 
 export const MIN_FRAME = 0.012
 
+const WORD = '[data-testid="pdf-text-layer"] span:not([role="img"])'
+
 const PRESSES = 'button, a, input, textarea, select, [role="button"], [role="dialog"], [data-zoom-tap="off"]'
 
 const NEUTRAL_FRAME: CSSProperties = { backgroundColor: 'color-mix(in oklch, var(--paper-ink) 6%, transparent)' }
 
 export type FrameOutcome = 'asked' | 'annotated' | 'abandoned'
-export type FrameStart = 'drag' | 'word'
+export type FrameStart = 'drag' | 'word' | 'menu'
 
 export interface PlanFrame {
   enabled: boolean
@@ -36,7 +39,7 @@ export interface PlanFrame {
   ask: (region: FramedRegion, started?: FrameStart) => void
   annotate: (region: FramedRegion) => void
   drawnWithWord: (outcome: Exclude<FrameOutcome, 'abandoned'>, region: FramedRegion) => void
-  stepBack: () => boolean
+  dropOffered: () => void
   dropHeld: () => boolean
   frameKey: (key: string) => boolean
 }
@@ -72,7 +75,7 @@ export function usePlanFrame({
   onAsk: (region: FramedRegion) => void
 }): PlanFrame {
   const [offered, setOffered] = useState<FramedRegion | null>(null)
-  const held = useAskFrame((state) => (state.frame?.documentId === documentId ? state.frame.region : null))
+  const held = useAskFrame((state) => (state.frame?.documentId === documentId ? regionOf(state.frame) : null))
   const offeredAt = useRef(0)
   const canAnnotate = review.canAnnotate
 
@@ -151,11 +154,10 @@ export function usePlanFrame({
     },
     [record]
   )
-  const stepBack = useCallback((): boolean => {
-    if (!shown) return false
+  const dropOffered = useCallback(() => {
+    if (!shown) return
     record('abandoned', shown, 'drag')
     setOffered(null)
-    return true
   }, [record, shown])
   const dropHeld = useCallback((): boolean => {
     if (askFrameOn(documentId)) {
@@ -187,7 +189,7 @@ export function usePlanFrame({
     ask,
     annotate,
     drawnWithWord,
-    stepBack,
+    dropOffered,
     dropHeld,
     frameKey,
   }
@@ -209,7 +211,7 @@ const spanOf = ({ x0, y0, x1, y1 }: Drag) => ({
 
 function usePaperDrag(
   layer: RefObject<HTMLDivElement | null>,
-  { page, enabled, overText, onFramed }: { page: number; enabled: boolean; overText: boolean; onFramed: (region: FramedRegion) => void }
+  { page, enabled, onFramed }: { page: number; enabled: boolean; onFramed: (region: FramedRegion) => void }
 ): Drag | null {
   const [drag, setDrag] = useState<Drag | null>(null)
   const framed = useRef(onFramed)
@@ -227,7 +229,7 @@ function usePaperDrag(
       if (!(target instanceof Element)) return
       const pressable = target.closest(PRESSES)
       if (pressable && sheet.contains(pressable) && !pressable.hasAttribute('data-frame-through')) return
-      if (overText && target.closest('[data-testid="pdf-text-layer"] span')) return
+      if (!event.altKey && target.closest(WORD)) return
       const start = pointIn(surface, event)
       if (!start) return
       event.preventDefault()
@@ -261,7 +263,7 @@ function usePaperDrag(
       release?.()
       setDrag(null)
     }
-  }, [layer, enabled, overText, page])
+  }, [layer, enabled, page])
   return drag
 }
 
@@ -278,11 +280,11 @@ function KeptFrame({ region, label, testId }: { region: FramedRegion; label: str
   )
 }
 
-export function PlanFrameLayer({ page, frame, drawing }: { page: number; frame: PlanFrame; drawing: boolean }): JSX.Element {
+export function PlanFrameLayer({ page, frame }: { page: number; frame: PlanFrame }): JSX.Element {
   const t = useTranslations(filesCopy)
   const layer = useRef<HTMLDivElement | null>(null)
-  const drag = usePaperDrag(layer, { page, enabled: frame.enabled, overText: !drawing, onFramed: frame.offer })
-  const sheet = useSheetSize(layer)
+  const drag = usePaperDrag(layer, { page, enabled: frame.enabled, onFramed: frame.offer })
+  const sheet = useElementSize(layer)
   const held = frame.held?.page === page ? frame.held : null
   const asked = frame.asked?.page === page ? frame.asked : null
   const offered = frame.offered?.page === page ? frame.offered : null
@@ -304,33 +306,9 @@ export function PlanFrameLayer({ page, frame, drawing }: { page: number; frame: 
   )
 }
 
-interface Size {
-  width: number
-  height: number
-}
-
-function useSheetSize(layer: RefObject<HTMLDivElement | null>): Size {
-  const [size, setSize] = useState<Size>({ width: 0, height: 0 })
-  useLayoutEffect(() => {
-    const node = layer.current
-    if (!node) return
-    const measure = () => {
-      const width = node.offsetWidth
-      const height = node.offsetHeight
-      setSize((current) => (current.width === width && current.height === height ? current : { width, height }))
-    }
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [layer])
-  return size
-}
-
 const GAP = 8
 
-export function offerSpot(region: FramedRegion, sheet: Size, pill: Size): { left: number; top: number } {
+export function offerSpot(region: FramedRegion, sheet: ElementSize, pill: ElementSize): { left: number; top: number } {
   const centre = (region.x + region.w / 2) * sheet.width
   const left = Math.min(Math.max(0, centre - pill.width / 2), Math.max(0, sheet.width - pill.width))
   const top = region.y * sheet.height
@@ -346,11 +324,11 @@ function pixels(left: number, top: number): { left: number; top: number } {
 
 const WELL = '[data-testid="file-preview-well"]'
 
-function FrameOffer({ region, frame, sheet }: { region: FramedRegion; frame: PlanFrame; sheet: Size }): JSX.Element {
+function FrameOffer({ region, frame, sheet }: { region: FramedRegion; frame: PlanFrame; sheet: ElementSize }): JSX.Element {
   const t = useTranslations(filesCopy)
   const group = useRef<HTMLDivElement | null>(null)
   const first = useRef<HTMLButtonElement | null>(null)
-  const [pill, setPill] = useState<Size>({ width: 0, height: 0 })
+  const [pill, setPill] = useState<ElementSize>({ width: 0, height: 0 })
   useLayoutEffect(() => {
     const node = group.current
     if (!node) return
@@ -375,7 +353,7 @@ function FrameOffer({ region, frame, sheet }: { region: FramedRegion; frame: Pla
   }, [])
   const spot = offerSpot(region, sheet, pill)
   const word =
-    'text-paper-ink-foreground/85 hover:text-paper-ink-foreground focus-visible:text-paper-ink-foreground underline-offset-2 hover:underline focus-visible:underline px-2.5 py-1.5 font-medium outline-none pointer-coarse:min-h-11'
+    'text-paper-ink-foreground/85 hover:text-paper-ink-foreground focus-visible:text-paper-ink-foreground underline-offset-2 hover:underline focus-visible:underline px-2.5 py-1.5 font-medium pointer-coarse:min-h-11'
   return (
     <div
       ref={group}

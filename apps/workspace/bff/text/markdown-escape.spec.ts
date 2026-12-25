@@ -140,10 +140,8 @@ describe('escapeMarkdown on hostile input', () => {
     ['spaces', '   \n'],
     ['tabs and form feeds', '\t \f'],
     ['line separators', ' \u2028 \u2029'],
-  ])('stays linear over 20,000 lines of %s', (_name, line) => {
-    const body = `${line.repeat(20_000)}x`
-    const started = performance.now()
-    escapeMarkdown(body)
-    expect(performance.now() - started).toBeLessThan(1_000)
+  ])('finishes half a million lines of %s, which only a linear scan does', (_name, line) => {
+    const body = `${line.repeat(500_000)}x`
+    expect(escapeMarkdown(body).trimEnd().endsWith('x')).toBe(true)
   })
 })

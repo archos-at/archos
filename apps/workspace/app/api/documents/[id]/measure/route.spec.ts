@@ -27,10 +27,11 @@ vi.mock('@/lib/internal-auth', () => ({
 }))
 
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { RequestError } from '@/lib/api/json-client'
 import { isDrawingMeasureEnabled } from '@/lib/authz/feature-flags'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
-import { measureOnSheet, TapeRequestError } from '@/lib/drawing-tape/client'
+import { measureOnSheet } from '@/lib/drawing-tape/client'
 import type { MeasureRequest } from '@/lib/drawing-tape/wire'
 import { signedEnvelopeHeaders } from '@/lib/turns/signed-envelope'
 import { TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
@@ -84,13 +85,13 @@ beforeEach(() => {
   backend.mockImplementation(async () => Response.json(ENGINE_MEASUREMENT))
 })
 
-const refusal = async (act: Promise<unknown>): Promise<TapeRequestError> => {
+const refusal = async (act: Promise<unknown>): Promise<RequestError> => {
   const error = await act.then(
     () => null,
     (caught: unknown) => caught
   )
-  expect(error).toBeInstanceOf(TapeRequestError)
-  return error as TapeRequestError
+  expect(error).toBeInstanceOf(RequestError)
+  return error as RequestError
 }
 
 describe('POST /api/documents/{id}/measure', () => {
@@ -109,7 +110,11 @@ describe('POST /api/documents/{id}/measure', () => {
     await measureOnSheet('doc_1', DISTANCE, run)
 
     expect(getAccessibleDocument).toHaveBeenCalledWith(session, 'doc_1', 'read')
-    expect(signedEnvelopeHeaders).toHaveBeenCalledWith(session, 'proj_1', 'secret-for-test', 'chat')
+    expect(signedEnvelopeHeaders).toHaveBeenCalledWith(session, 'secret-for-test', {
+      projectId: 'proj_1',
+      kind: 'chat',
+      document: expect.objectContaining({ collectionName: 'p_proj_1' }),
+    })
     expect(backend).toHaveBeenCalledTimes(1)
     const [url, init] = backend.mock.calls[0]
     expect(url).toBe('http://backend.internal:8000/v1/internal/drawing-tape')
@@ -154,8 +159,8 @@ describe('POST /api/documents/{id}/measure', () => {
     expect(backend).not.toHaveBeenCalled()
   })
 
-  it('refuses a file that is no PDF', async () => {
-    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename: 'site.dxf' })
+  it('refuses a file without pages', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename: 'Haus.ifc', contentType: 'application/octet-stream' })
 
     expect((await refusal(measureOnSheet('doc_1', DISTANCE, run))).status).toBe(422)
     expect(backend).not.toHaveBeenCalled()

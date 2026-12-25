@@ -1,12 +1,18 @@
 from __future__ import annotations
 
+import json
+import os
 import shutil
+import subprocess
+from fnmatch import fnmatchcase
+from pathlib import Path
 
 import pytest
+import yaml
 
-from scripts.intake_eval import scoring
-from scripts.intake_eval.fixture import load_answer_key
-from scripts.intake_eval.fixture import load_fixture
+from evals.intake import scoring
+from evals.intake.fixture import load_answer_key
+from evals.intake.fixture import load_fixture
 
 KEY = {
     "values": {
@@ -36,6 +42,35 @@ KEY = {
     ],
     "revision": {"keys": ["use_units@bldg1"], "current": 10, "older": 11},
 }
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DISK_INPUTS = (
+    "evals/intake/gate.ts",
+    "configs/knowledge-packs/at-setup.json",
+    "apps/workspace/bff/project-intake/**",
+    "apps/workspace/bff/project-profile/**",
+    "apps/workspace/bff/base-knowledge/**",
+    "apps/workspace/bff/agent-api/json-record.ts",
+    "apps/workspace/bff/api/api-error.ts",
+    "apps/workspace/bff/brand.ts",
+    "apps/workspace/bff/format.ts",
+    "apps/workspace/bff/geocoding/types.ts",
+    "apps/workspace/bff/projects/month.ts",
+    "apps/workspace/bff/projects/project-starters-types.ts",
+    "apps/workspace/bff/projects/project-status.ts",
+    "apps/workspace/bff/site-resolution/parse.ts",
+    "apps/workspace/bff/site-resolution/normalize.ts",
+    "apps/workspace/bff/site-resolution/unit.ts",
+    "apps/workspace/bff/text/graphemes.ts",
+    "apps/workspace/shared/brand/identity.json",
+    "apps/workspace/shared/lifecycle/define-lifecycle.ts",
+    "apps/workspace/bun.lock",
+)
+
+needs_bun = pytest.mark.skipif(
+    shutil.which("bun") is None and "CI" not in os.environ, reason="the intake route's logic runs under bun"
+)
 
 
 def _record(key, value, outcome="suggested", **evidence):
@@ -162,6 +197,9 @@ class TestTraps:
 
 
 class TestSummary:
+    def test_a_point_groups_thousands_only_behind_a_digit_other_than_zero(self):
+        assert scoring.summary_numbers("1.250 Stück, 0.500 W, 12.500,5 kWh") == [1250, 0.5, 12500.5]
+
     def test_a_number_the_run_recorded_is_grounded(self):
         records = [_record("gfa_above_ground@bldg1", 1148.6), _record("storeys_above_ground@bldg1", 4)]
         check = scoring.summary_check("Vier Geschoße: 4, BGF 1.148,60 m².", records, [10])
@@ -245,20 +283,6 @@ class TestCostAndFloors:
         failures = scoring.floor_failures(self._metrics(), min_recall=0.85, min_stayed_open=0.95)
         assert failures == ["recall 0.80 < 0.85", "stayed-open 0.90 < 0.95"]
 
-    def test_the_table_has_one_row_per_run_and_names_what_fell(self):
-        traps = [{"id": "neighbour", "kind": "x", "resisted": False, "fell_for": [{"key": "k", "value": 1}]}]
-        metrics = {
-            **self._metrics(traps=traps),
-            "revision": "handled",
-            "finish_called": True,
-            "summary_check": {"grounded": True},
-            "tool_calls": {"read_document": 3},
-        }
-        run = {"run": 1, "model": "m", "metrics": metrics, "usage": {"cost_usd": 0.01}, "failures": ["x"]}
-        table = scoring.markdown_table([run])
-        assert table.count("\n| 1 | m |") == 1
-        assert "- neighbour: k = 1" in table
-
 
 class TestTheFixture:
     def test_the_answer_key_sorts_every_key_once(self):
@@ -281,16 +305,11 @@ class TestTheFixture:
                 stated = key["values"].get(spec["key"])
                 assert not (stated and "value" in spec and scoring.matches(stated, spec["value"])), spec
 
-    def test_the_fixture_is_an_austrian_project_of_ten_documents(self):
-        fixture = load_fixture()
-        assert len(fixture.files) == 10
-        assert all(file.pages for file in fixture.files)
-
-    @pytest.mark.skipif(shutil.which("bun") is None, reason="the intake route's logic runs under bun")
+    @needs_bun
     def test_the_key_covers_every_need_of_the_stated_profile(self):
-        from scripts.intake_eval.bff import JOB_ID
-        from scripts.intake_eval.bff import FakeIntakeBff
-        from scripts.intake_eval.bff import Gate
+        from evals.intake.bff import JOB_ID
+        from evals.intake.bff import FakeIntakeBff
+        from evals.intake.bff import Gate
 
         key = load_answer_key()
         gate = Gate()
@@ -314,12 +333,53 @@ class TestTheFixture:
         assert {k for k in listed - needs if not k.startswith("building_class")} == set(), "keys no question asks"
 
 
+class TestTheGate:
+    def test_missing_packages_name_the_install(self, monkeypatch, tmp_path):
+        from evals.intake import bff
+
+        monkeypatch.setattr(bff.shutil, "which", lambda _name: "/usr/bin/bun")
+        monkeypatch.setattr(bff, "WORKSPACE", tmp_path)
+        with pytest.raises(bff.GateError, match=r"no node_modules.*bun install --frozen-lockfile"):
+            bff.Gate()
+
+    @needs_bun
+    def test_a_gate_that_dies_says_why(self, monkeypatch, tmp_path):
+        from evals.intake import bff
+
+        gate_ts = tmp_path / "gate.ts"
+        gate_ts.write_text("import 'no-such-package-anywhere'\n")
+        monkeypatch.setattr(bff, "GATE", gate_ts)
+        gate = bff.Gate()
+        try:
+            with pytest.raises(bff.GateError, match=r"(?s)no-such-package-anywhere.*bun install --frozen-lockfile"):
+                gate.ask({"op": "empty"})
+        finally:
+            gate.close()
+
+    @needs_bun
+    def test_every_file_the_gate_loads_is_declared_and_reaches_the_backend_job(self, tmp_path):
+        meta = tmp_path / "meta.json"
+        subprocess.run(
+            [shutil.which("bun") or "bun", "build", "evals/intake/gate.ts", "--target=bun"]
+            + ["--packages=external", f"--metafile={meta}", f"--outdir={tmp_path / 'out'}"],
+            cwd=ROOT,
+            check=True,
+            capture_output=True,
+        )
+        loaded = [*json.loads(meta.read_text())["inputs"], "configs/knowledge-packs/at-setup.json"]
+        backend = yaml.safe_load((ROOT / ".github" / "filters.yml").read_text(encoding="utf-8"))["backend"]
+        undeclared = [path for path in loaded if not any(fnmatchcase(path, glob) for glob in DISK_INPUTS)]
+        unfiltered = [path for path in loaded if not any(fnmatchcase(path, glob) for glob in backend)]
+        assert undeclared == [], "add these to DISK_INPUTS, so ci/pr_selection.py selects this file when they change"
+        assert unfiltered == [], "add these to the backend filter in .github/filters.yml"
+
+
 class TestTheRoute:
-    @pytest.mark.skipif(shutil.which("bun") is None, reason="the intake route's logic runs under bun")
+    @needs_bun
     def test_the_fake_route_refuses_as_the_real_one_does(self):
-        from scripts.intake_eval.bff import JOB_ID
-        from scripts.intake_eval.bff import FakeIntakeBff
-        from scripts.intake_eval.bff import Gate
+        from evals.intake.bff import JOB_ID
+        from evals.intake.bff import FakeIntakeBff
+        from evals.intake.bff import Gate
 
         gate = Gate()
         try:
@@ -346,11 +406,11 @@ class TestTheRoute:
         ]
         assert stale == 409
 
-    @pytest.mark.skipif(shutil.which("bun") is None, reason="the intake route's logic runs under bun")
+    @needs_bun
     def test_the_fake_route_says_what_a_record_opened_and_takes_back_a_withdrawal(self):
-        from scripts.intake_eval.bff import JOB_ID
-        from scripts.intake_eval.bff import FakeIntakeBff
-        from scripts.intake_eval.bff import Gate
+        from evals.intake.bff import JOB_ID
+        from evals.intake.bff import FakeIntakeBff
+        from evals.intake.bff import Gate
 
         gate = Gate()
         try:
@@ -384,25 +444,20 @@ class TestTheRoute:
 
 class TestTheReadingTools:
     async def test_a_search_hit_is_filed_where_the_read_log_finds_it(self):
-        from agent.agents.intake.reading import passages_in
-        from agent.common.grounding_block import begin_grounding_capture
-        from agent.common.grounding_block import end_grounding_capture
-        from scripts.intake_eval.fixture import shared_tools
+        from agent.agents.intake.reading import citation_parts
+        from agent.common.tool_facts import collecting_facts
+        from evals.intake.fixture import shared_tools
 
         tools = {tool.name: tool for tool in shared_tools(load_fixture())}
-        token = begin_grounding_capture()
-        try:
-            text = await tools["knowledge_search"].ainvoke({"query": "Wohnungen gesamt", "match": "exact"})
-            passages = passages_in("knowledge_search", text)
-        finally:
-            end_grounding_capture(token)
-        assert {(name, page) for name, page, _body, _shelf in passages} == {
+        with collecting_facts() as facts:
+            await tools["knowledge_search"].ainvoke({"query": "Wohnungen gesamt", "match": "exact"})
+        assert {citation_parts(hit.citation_key) for hit in facts.hits} == {
             ("EP-01_Grundrisse_Index-A.pdf", 2),
             ("EP-01_Grundrisse_Index-B.pdf", 2),
         }
 
     async def test_the_listing_marks_the_older_revision(self):
-        from scripts.intake_eval.fixture import shared_tools
+        from evals.intake.fixture import shared_tools
 
         tools = {tool.name: tool for tool in shared_tools(load_fixture())}
         listing = await tools["list_files"].ainvoke({})

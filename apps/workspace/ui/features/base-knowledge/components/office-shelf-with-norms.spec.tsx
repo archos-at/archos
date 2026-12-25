@@ -48,7 +48,7 @@ const bodyOf = (fetchMock: ReturnType<typeof stubRecognition>) => {
 
 const renderShelf = (canManage = true) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <OfficeShelfWithNorms canManage={canManage} />
     </I18nProvider>,
   )

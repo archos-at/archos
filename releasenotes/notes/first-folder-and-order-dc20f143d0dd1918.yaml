@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-22
+fixes:
+  - >
+    An empty project now lets you create its first folder, not only upload a file. Folders stand in name order, so 01 comes before 02 however the files are sorted.

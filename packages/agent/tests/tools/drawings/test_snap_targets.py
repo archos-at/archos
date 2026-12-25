@@ -8,6 +8,7 @@ from agent_testing.file_service import stand_in_file_service
 from knowledge_layer_testing.drawing_sheets import FloorSheet
 from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 
+from agent.common import bff_http
 from agent.common import turn_file_kinds
 from agent.tools.drawings import sheet_source
 from agent.tools.drawings import snap_targets
@@ -46,7 +47,7 @@ def stored(monkeypatch: pytest.MonkeyPatch) -> list[list[dict[str, Any]]]:
 
     monkeypatch.setattr(sheet_source, "licence_of", no_licence)
     monkeypatch.setattr(sheet_source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
-    monkeypatch.setattr(sheet_source.bff_http, "get_json", get_json)
+    monkeypatch.setattr(bff_http, "get_json", get_json)
     service = stand_in_file_service(monkeypatch)
     service.hold(data=PDF)
     monkeypatch.setattr(snap_targets, "file_service_stand_in", service, raising=False)
@@ -88,8 +89,10 @@ async def test_a_call_the_bff_stated_no_pdf_for_reads_nothing(stored) -> None:
     assert snap_targets.file_service_stand_in.reads == 0
 
 
-async def test_a_file_that_is_no_pdf_is_unavailable_with_its_sentence(stored) -> None:
-    assert "is no PDF" in (await _targets("site.dxf"))["unavailable"]["reason"]
+async def test_a_file_without_pages_is_unavailable_with_its_sentence(stored) -> None:
+    snap_targets.file_service_stand_in.hold(data=b"ISO-10303-21;", media="application/x-step")  # type: ignore[attr-defined]
+
+    assert "has no pages to read" in (await _targets("Haus.ifc"))["unavailable"]["reason"]
 
 
 async def test_a_drawing_the_bff_names_by_id_is_read_by_that_id(stored) -> None:

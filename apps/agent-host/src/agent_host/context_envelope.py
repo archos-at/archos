@@ -15,10 +15,6 @@ from agent.project_context import REQUEST_CONTEXT_ENVELOPE_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_SIG_HEADER
 from agent.project_context import RequestContext
 
-from .auth.middleware import _load_external_hostnames
-from .auth.middleware import resolve_request_user
-from .legacy_headers import legacy_name
-
 logger = logging.getLogger(__name__)
 
 ENVELOPE_EXEMPT_HTTP_PATH_PREFIXES: tuple[str, ...] = (
@@ -26,7 +22,6 @@ ENVELOPE_EXEMPT_HTTP_PATH_PREFIXES: tuple[str, ...] = (
     "/v1/collections",
     "/v1/documents",
     "/v1/data_sources",
-    "/v1/jobs/async/agents",
     "/v1/jobs/async/job",
     "/v1/drafts",
 )
@@ -34,7 +29,7 @@ ENVELOPE_EXEMPT_WEBSOCKET_PATH_PREFIXES: tuple[str, ...] = ()
 
 _WS_POLICY_VIOLATION = 1008
 
-_INTERNAL_TOKEN_HEADER_NAMES: tuple[bytes, ...] = (legacy_name(b"x-internal-token"), b"x-internal-token")
+_INTERNAL_TOKEN_HEADER_NAMES: tuple[bytes, ...] = (b"x-internal-token",)
 
 
 def _path_matches(path: str, prefixes: tuple[str, ...]) -> bool:
@@ -75,17 +70,11 @@ class RequestContextEnvelopeMiddleware:
         app: ASGIApp,
         *,
         require_auth: bool = False,
-        validators: list | None = None,
-        external_hostnames: set[str] | None = None,
         exempt_http_path_prefixes: tuple[str, ...] = ENVELOPE_EXEMPT_HTTP_PATH_PREFIXES,
         exempt_websocket_path_prefixes: tuple[str, ...] = ENVELOPE_EXEMPT_WEBSOCKET_PATH_PREFIXES,
     ) -> None:
         self.app = app
         self._require_auth = require_auth
-        self._validators: list = validators or []
-        self._external_hostnames: set[str] = (
-            external_hostnames if external_hostnames is not None else _load_external_hostnames()
-        )
         self._exempt_http = tuple(exempt_http_path_prefixes)
         self._exempt_websocket = tuple(exempt_websocket_path_prefixes)
         logger.info(
@@ -113,43 +102,30 @@ class RequestContextEnvelopeMiddleware:
 
         headers: dict[bytes, bytes] = dict(scope.get("headers") or [])
 
-        if scope_type == "http":
-            state = scope.get("state") or {}
-            user: dict[str, Any] = state.get("user") or {}
-        else:
-            user, _status, _is_external, _err = await resolve_request_user(
-                headers,
-                validators=self._validators,
-                require_auth=self._require_auth,
-                external_hostnames=self._external_hostnames,
-            )
-            user = user or {}
-
-        if user.get("type") != "jwt":
-            await self.app(scope, receive, send)
-            return
-
-        if _is_internal_token_call(headers):
-            await self.app(scope, receive, send)
-            return
-
-        if _has_valid_envelope(headers):
+        if not self._needs_proof(scope) or _is_internal_token_call(headers) or _has_valid_envelope(headers):
             await self.app(scope, receive, send)
             return
 
         logger.warning(
-            "Rejecting %s %s: authenticated request missing a valid X-Grid-Request-Context envelope",
+            "Rejecting %s %s: neither a valid X-Request-Context envelope nor the internal token",
             scope_type,
             path,
         )
         await self._reject(scope_type, receive, send)
 
     @staticmethod
+    def _needs_proof(scope: Scope) -> bool:
+        if scope["type"] == "websocket":
+            return True
+        user: dict[str, Any] = (scope.get("state") or {}).get("user") or {}
+        return user.get("type") == "jwt"
+
+    @staticmethod
     async def _reject(scope_type: str, receive: Receive, send: Send) -> None:
         if scope_type == "http":
             payload = json.dumps(
                 {
-                    "detail": "missing or invalid X-Grid-Request-Context envelope",
+                    "detail": "missing or invalid X-Request-Context envelope",
                     "error": "context_envelope_required",
                 }
             ).encode()

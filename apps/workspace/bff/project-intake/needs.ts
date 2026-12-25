@@ -1,9 +1,12 @@
 import { answerKeyFor, isBuildingId, modeKeyFor, type BuildingInstance } from '@/lib/project-profile/intake-building-keys'
 import { evaluateIntakeCondition } from '@/lib/project-profile/intake-conditions'
 import { answersFromProfile } from '@/lib/project-profile/intake-profile'
+import { formatIntakeAnswer } from '@/lib/project-profile/intake-vocabulary'
+import { foundInKinds } from '@/lib/project-profile/intake-options'
 import { PROCEDURE_DATE_QUESTIONS, PROCEDURE_IDS } from '@/lib/project-profile/intake-stages/project-basis'
 import { siteCountry } from '@/lib/project-profile/site'
-import type { ProjectIntakeDefinition, ProjectIntakeQuestion, ProjectIntakeStage } from '@/lib/project-profile/intake-types'
+import { truncateGraphemes } from '@/lib/text/graphemes'
+import type { ProjectIntakeDefinition, ProjectIntakeOption, ProjectIntakeQuestion, ProjectIntakeStage } from '@/lib/project-profile/intake-types'
 import type {
   ProjectFact,
   ProjectPrimitiveValue,
@@ -14,6 +17,7 @@ import { buildingClassificationOf, classificationInputs, setupScopeOf, type Buil
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 import {
   INTAKE_NEED_TYPES,
+  MAX_DISPLAY_LENGTH,
   MAX_INTAKE_NEEDS,
   type IntakeMode,
   type IntakeNeedType,
@@ -105,9 +109,9 @@ function buildingCandidates(
   return [...own, ...zones].filter((candidate): candidate is Candidate => candidate !== null)
 }
 
-function procedureCandidates(): Candidate[] {
+function procedureCandidates(questions: readonly ProjectIntakeQuestion[]): Candidate[] {
   return PROCEDURE_IDS.flatMap((procedureId) =>
-    PROCEDURE_DATE_QUESTIONS.flatMap((question) => {
+    questions.flatMap((question) => {
       const baseKey = baseKeyOf(question)
       if (!baseKey || !isNeedType(question.type)) return []
       return [{ question, type: question.type, key: `${baseKey}@${procedureId}`, baseKey, buildingId: null, zone: null }]
@@ -127,13 +131,11 @@ function candidatesFor(
       .map((question) => candidateFor(question, answers, {}))
       .filter((candidate): candidate is Candidate => candidate !== null)
   })
-  return [...staged, ...procedureCandidates()]
+  return [...staged, ...procedureCandidates(definition.procedureDates ?? PROCEDURE_DATE_QUESTIONS)]
 }
 
-function isUndecidedOption(option: { value: string; label: string }): boolean {
-  return (
-    (option.value === 'open' || option.value === 'undecided') && option.label.startsWith('noch')
-  )
+function undecidedValueOf(options: readonly ProjectIntakeOption[]): string {
+  return options.some((option) => option.value === 'undecided') ? 'undecided' : 'open'
 }
 
 export function needOptionsFor(
@@ -142,11 +144,12 @@ export function needOptionsFor(
   dismissed: ComputeNeedsOptions['dismissed']
 ): NeedOption[] | undefined {
   if (!question.options) return undefined
+  const undecided = undecidedValueOf(question.options)
   const refused = new Set(
     dismissed.filter((entry) => entry.key === key).map((entry) => String(entry.value))
   )
   return question.options
-    .filter((option) => !isUndecidedOption(option) && !refused.has(option.value))
+    .filter((option) => option.value !== undecided && !refused.has(option.value))
     .map((option) => ({ token: option.value, label: option.label }))
 }
 
@@ -291,9 +294,16 @@ function toNeed(
     ...(question.unit ? { unit: question.unit } : {}),
     ...(question.why ? { why: question.why } : {}),
     foundIn: question.foundIn ?? [],
+    sourceDocuments: foundInKinds(question.foundIn ?? []),
+    ...(state === 'confirmed' ? { display: confirmedDisplay(question, profile.facts[candidate.key]?.value) } : {}),
     decisive: decisive && state !== 'confirmed',
     state,
   }
+}
+
+function confirmedDisplay(question: ProjectIntakeQuestion, value: unknown): string {
+  if (value === null || value === undefined) return ''
+  return truncateGraphemes(formatIntakeAnswer(question, value as Parameters<typeof formatIntakeAnswer>[1]), MAX_DISPLAY_LENGTH, '…')
 }
 
 function needState(key: string, profile: ProjectProfile): NeedState {

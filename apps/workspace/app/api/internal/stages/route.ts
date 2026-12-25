@@ -16,20 +16,17 @@ export const GET = internalApiRoute(
   'post-answer-stages',
   async ({ request }) => {
     const { organizationId, projectId } = parseQuery(request, querySchema)
-    const [enabled, entitlement, folderCards, licensedSeam] = await Promise.all([
+    const [enabled, entitlement, folderCards] = await Promise.all([
       enabledPostAnswerStages(organizationId),
       featureEntitlement(organizationId, projectId),
       isOrgFeatureEnabled(FEATURE_FLAGS.folderCards, organizationId),
-      isOrgFeatureEnabled(FEATURE_FLAGS.licensedSeam, organizationId),
     ])
     return {
       enabled,
       features: {
-        deepResearch: false,
         tasks: entitlement.tasks,
         folderCards,
-        licensedSeam,
-        timeEditions: true,
+        licensedSeam: entitlement.licensedText,
       },
     }
   },

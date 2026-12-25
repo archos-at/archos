@@ -13,7 +13,6 @@ from agent.knowledge.project_memory import record_turn_memory_write
 from agent.knowledge.project_memory import turn_memory_writes
 from agent.turn import registries as registries_mod
 from agent.turn.registries import load_session_registry
-from agent.turn.registries import pending_persist_tasks
 from agent.turn.registries import turn_registries
 
 
@@ -25,7 +24,7 @@ def persisted(monkeypatch):
 
 
 async def _settle():
-    for task in pending_persist_tasks():
+    for task in list(registries_mod._persist_tasks):
         await task
 
 
@@ -49,10 +48,10 @@ class TestTurnRegistries:
     async def test_the_notes_the_turn_created_and_its_answer_are_on_the_log(self, persisted):
         from agent.knowledge import project_memory as pm
 
-        payload = {"scope": "project", "kind": "decision", "content": "Flachdach."}
+        payload = {"kind": "decision", "content": "Flachdach."}
         async with turn_registries("conv-6", SourceRegistry(), answer_message_id="answer-1") as registries:
             assert pm.turn_answer_message() == "answer-1"
-            pm._record_write({"item": {"id": "n-1"}, "created": True}, payload)
+            pm.record_note_write({"item": {"id": "n-1"}, "created": True}, payload, scope="project")
         assert pm.turn_answer_message() is None
         assert registries.memory_notes == (
             pm.TurnMemoryNote(id="n-1", kind="decision", content="Flachdach.", scope="project"),
@@ -113,3 +112,12 @@ class TestLoadSessionRegistry:
 
         assert isinstance(fallback, SourceRegistry)
         assert seen_threads and seen_threads[0] != calling_thread
+
+    async def test_a_resumed_turn_keeps_the_cards_its_first_half_was_handed(self, persisted):
+        async with turn_registries("conv-7", SourceRegistry()) as registries:
+            registries.cards.add({"type": "table", "title": "vor der Frage"})
+        async with turn_registries("conv-7", SourceRegistry(), resumes=True) as registries:
+            assert [card["title"] for card in registries.cards.snapshot()] == ["vor der Frage"]
+        async with turn_registries("conv-7", SourceRegistry()) as registries:
+            assert registries.cards.snapshot() == []
+        await _settle()

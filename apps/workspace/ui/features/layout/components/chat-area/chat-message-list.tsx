@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChatThinking } from '@/features/chat'
 import { AnswerExcerptAsk } from '@/features/chat/answer-excerpt'
+import { holdsDrawnDesign } from '@/features/design-systems/drawn-design'
 import { FollowUpsRail } from '@/features/chat/components/FollowUpsRail'
 import { offersFileNote } from '@/features/chat/lib/file-note-chip'
+import { endsOnApproval, endsOnPrompt } from '@/features/chat/turn-rows'
 import { previousRunFindings } from '@/features/runs/lib/carry-forward'
 import { cn } from '@/lib/utils'
 import { THREAD_COLUMN, THREAD_GUTTER } from '@/components/ui/thread-column'
@@ -111,32 +113,34 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                   initial={switchedFrom === null ? false : { opacity: 0 }}
                   animate={{ opacity: 1, transition: controller.arrivalFade }}
                   data-testid="thread-turns"
+                  data-morph-flow
                 >
                 <AnimatePresence initial={false} presenceAffectsLayout={false}>
                   {controller.displayableMessages.map((message) => {
                     const isUserMessage = message.messageType === 'user' || message.role === 'user'
-                    const messageSteps = isUserMessage
-                      ? controller.getStepsForUserMessage(message.id)
-                      : []
+                    const turn = controller.threadLayout.byRow.get(message.id)
+                    const messageSteps = turn ? controller.getStepsForUserMessage(message.id) : []
                     const hasThinkingSteps = messageSteps.length > 0
 
                     const isCurrentlyStreaming =
-                      isUserMessage &&
+                      turn !== undefined &&
                       controller.turnLive &&
-                      message.id === controller.currentUserMessageId
+                      turn.turnId === controller.currentUserMessageId
                     if (isCurrentlyStreaming) controller.liveShownIdsRef.current.add(message.id)
-                    const showDerivation =
-                      isUserMessage &&
-                      (hasThinkingSteps || controller.liveShownIdsRef.current.has(message.id))
+                    const turnMessages = turn?.messages ?? NO_MESSAGES
 
-                    const turnMessages =
-                      (isUserMessage && controller.threadLayout.turnOf.get(message.id)) ||
-                      NO_MESSAGES
+                    const shouldCheckPostState = turn !== undefined && !isCurrentlyStreaming
 
-                    const shouldCheckPostState = isUserMessage && !isCurrentlyStreaming
-
+                    const asksForYes = turnMessages.some(endsOnApproval)
+                    const endedOnPrompt = turnMessages.some(endsOnPrompt)
+                    const repliedTo = message.isPromptResponded === true && endsOnPrompt(message)
+                    const carriesOn = isUserMessage || (repliedTo && !endsOnApproval(message))
+                    const isRecovering =
+                      controller.isRecoveryPending ||
+                      (turn !== undefined && turn.turnId === controller.resumableTurnId)
                     const isWaiting =
                       shouldCheckPostState &&
+                      !asksForYes &&
                       turnMessages.some((m) => m.messageType === 'prompt' && !m.isPromptResponded)
 
                     const agentMsg = shouldCheckPostState
@@ -145,33 +149,51 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                         )
                       : undefined
 
-                    const turnView = controller.turns?.[message.id]
+                    const turnView = turn && controller.turns?.[turn.turnId]
                     const explainedByError = turnMessages.some(
                       (m) =>
                         m.messageType === 'error' &&
                         m.errorData?.errorCode !== 'agent.response_interrupted'
                     )
                     const hasResponse =
-                      agentMsg !== undefined || turnMessages.some((m) => m.runLedger)
+                      endedOnPrompt || agentMsg !== undefined || turnMessages.some((m) => m.runLedger)
                     const failedHere =
                       Boolean(agentMsg?.failed) ||
                       turnView?.phase === 'failed' ||
-                      controller.failedTurnIdsRef.current.has(message.id)
-                    const isInterrupted =
+                      (turn !== undefined && controller.failedTurnIdsRef.current.has(turn.turnId))
+                    const restarted =
                       shouldCheckPostState &&
-                      !isWaiting &&
-                      !hasResponse &&
-                      turnView === undefined &&
-                      !explainedByError &&
-                      !failedHere
+                      (agentMsg?.interrupted === true ||
+                        turnView?.result?.interrupted === true ||
+                        (!agentMsg && message.interrupted === true))
+                    const isInterrupted =
+                      restarted ||
+                      (shouldCheckPostState &&
+                        (carriesOn || (repliedTo && isRecovering)) &&
+                        !isWaiting &&
+                        !hasResponse &&
+                        turnView === undefined &&
+                        !explainedByError &&
+                        !failedHere)
+                    const askedAgent = message.addressees
+                      ? message.addressees.agent
+                      : message.mentions === undefined
+                    const answering = isCurrentlyStreaming && controller.answerHasBegun
+                    const answersRightAway =
+                      !isUserMessage && !hasThinkingSteps && (answering || agentMsg !== undefined)
+                    const showDerivation =
+                      turn !== undefined &&
+                      !answersRightAway &&
+                      (hasThinkingSteps ||
+                        controller.liveShownIdsRef.current.has(message.id) ||
+                        (isInterrupted && askedAgent && message.id === controller.threadLayout.lastRowId))
                     const isStopped =
                       shouldCheckPostState &&
+                      !restarted &&
                       (agentMsg?.stopped === true || turnView?.outcome === 'cancelled')
                     const endedAs = shouldCheckPostState
                       ? turnEnding(turnView, turnMessages, failedHere || explainedByError)
                       : undefined
-
-                    const answering = isCurrentlyStreaming && controller.answerHasBegun
 
                     const answerSettled =
                       message.messageType === 'agent_response' &&
@@ -184,9 +206,6 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                         projectId: controller.activeProjectId,
                         body: message.content,
                       })
-
-                    if (message.id === controller.heldAnswerId) return null
-                    controller.renderedIdsRef.current.add(message.id)
 
                     const isAnchorTarget = isUserMessage && message.id === controller.anchorId
 
@@ -221,6 +240,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                           message={message}
                           conversationId={controller.currentConversation?.id}
                           projectId={controller.activeProjectId}
+                          files={controller.filesByMessage.get(message.id)}
                           previousFindings={
                             message.runLedger
                               ? previousRunFindings(controller.messages ?? [], message.id)
@@ -228,7 +248,6 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                           }
                           onErrorDismiss={controller.dismissErrorCard}
                           onErrorRetry={controller.handleErrorRetry}
-                          showReasoning={controller.showReasoningSkills}
                           author={messageAuthorship?.author}
                           grouped={messageAuthorship?.grouped}
                           currentUserId={controller.currentUserId}
@@ -242,27 +261,31 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                         {/* Assistant-side thread spine: the Herleitung shares the
                             answer card's width and left alignment, so the reasoning and
                             the answer stack as ONE left column (the user bubble stays
-                            right-aligned). Shown from the send, open while the turn
-                            works, folded to its one-line bar when the answer's first
-                            words arrive; the bar stays live until the settle, which
-                            then changes only its status. */}
+                            right-aligned). Shown from the send as one line that opens
+                            only when the reader asks; the line stays live until the
+                            settle, which then changes only its status. */}
                         {showDerivation && (
                           <div className="w-full">
                             <ChatThinking
                               steps={messageSteps}
                               isThinking={isCurrentlyStreaming}
-                              autoOpen={isCurrentlyStreaming && hasThinkingSteps && !answering}
                               answering={answering}
-                              since={message.timestamp}
+                              since={message.promptRespondedAt ?? message.timestamp}
                               answerDurationMs={agentMsg?.answerDurationMs}
                               isWaiting={isWaiting}
                               isInterrupted={isInterrupted}
                               isStopped={isStopped}
+                              restarted={restarted}
+                              onContinue={
+                                isInterrupted && carriesOn && message.id === controller.threadLayout.lastRowId
+                                  ? controller.handleContinue
+                                  : undefined
+                              }
                               endedAs={endedAs}
-                              isRecoveryPending={controller.isRecoveryPending}
-                              enabledDataSources={message.enabledDataSources}
-                              messageFiles={message.messageFiles}
-                              userQuestion={message.content}
+                              isRecoveryPending={isRecovering}
+                              messageFiles={turn?.question.messageFiles}
+                              userQuestion={turn?.question.content}
+                              besidePrompt={endedOnPrompt || endsOnApproval(message)}
                               answerConfidence={agentMsg?.answerConfidence}
                               citations={agentMsg?.citations}
                               confidenceCheck={agentMsg?.confidenceCheck}
@@ -274,29 +297,11 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                           </div>
                         )}
 
-                        {/* The questions this answer made askable, BELOW the
-                            answer and outside its surface — the product owner's
-                            ruling, and §6 of docs/architecture/post-answer-stages.md.
-                            Same column, same edges, same full width as the answer and
-                            the Herleitung; no new layout concept.
-
-                            LAST in the message column on purpose. A stage delivers
-                            this seconds after the answer, so it appears under a
-                            reader who is already reading — and it may do that without
-                            reserving space only because nothing sits below it to
-                            move. The other half of that guarantee (nothing below it
-                            in the THREAD either, the answer no longer streaming, the
-                            reader not already typing) is enforced where the stage
-                            arrives, in `lib/turn-projection.ts`. */}
-                        {/* One more chip beside them, decided in the browser: the
-                            offer to file this answer as an Aktenvermerk. It rides the
-                            rail rather than getting a surface of its own, because it
-                            is the same gesture the questions are (fill the composer,
-                            the reader presses send) and a second block under the
-                            answer would be a second thing to learn. Decided in the
-                            answer's row once it has settled, so the chip cannot
-                            appear mid-stream, and appears below the answer. */}
-                        {(message.stages?.followUps || fileNote) && (
+                        {/* Last in the message column, and nothing below it in the thread
+                            either: the questions arrive seconds after the answer, under a
+                            reader who is already reading, and may move nothing. The offer to
+                            file the answer rides the same rail once the answer has settled. */}
+                        {(message.stages?.followUps || fileNote) && !holdsDrawnDesign(message.cards) && (
                           <FollowUpsRail
                             items={message.stages?.followUps?.items}
                             offerFileNote={fileNote}
@@ -330,17 +335,9 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                   />
                 )}
 
-                {/* The thread is WAITING on a named person (spec MN-8). Without this
-                    mounted, the agent's silence has no explanation on screen, and
-                    "Ohne Antwort weitermachen" — the release that ADR-0034 names as the
-                    mitigation for its own worst risk, a wait nobody ever answers — has no
-                    affordance at all. The component existed, was tested and was
-                    screenshotted for a while before anything rendered it; unit-green is
-                    not reachable.
-
-                    Mutually exclusive with the hand-back offer by construction: this
-                    returns null once `pending` is empty, which is exactly when the offer
-                    becomes eligible. */}
+                {/* The thread is WAITING on a named person (spec MN-8), with the way to go
+                    on without them (ADR-0034). Never beside the hand-back offer, which
+                    needs an empty `pending`. */}
                 {/* Entrance owned here, like a thread row's: only a wait that
                             begins while the thread is open arrives; one already
                             pending when it opens is simply there. */}
@@ -362,10 +359,8 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                   )}
                 </AnimatePresence>
 
-                {/* The colleague has answered and the agent is out of the loop — the one
-                    moment the thread is worth handing on, and until now the only
-                    transition with no affordance on screen (see HandbackOffer). Anchored
-                    here, directly under the answer it is about. */}
+                {/* The colleague has answered and the agent is out of the loop: the thread
+                    can be handed on, directly under the answer it is about. */}
                 <AnimatePresence initial={false}>
                   {controller.showHandback && handback && (
                     <motion.div
@@ -420,6 +415,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                           <SpectatedTurn
                             turn={spectatedTurn}
                             label={controller.turnInFlightLabel}
+                            question={controller.messages?.find((m) => m.id === spectatedTurn.turnId)?.content}
                             since={
                               controller.messages?.find((m) => m.id === spectatedTurn.turnId)?.timestamp
                             }

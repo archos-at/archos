@@ -46,12 +46,7 @@ export const ExcerptMargin: FC<{ title: ReactNode; locus?: ReactNode; action?: R
   )
 }
 
-export const QuoteStampLine: FC<{ verbatim: boolean; number?: number; locus?: string; action?: ReactNode }> = ({
-  verbatim,
-  number,
-  locus,
-  action,
-}) => {
+export const QuoteStampLine: FC<{ verbatim: boolean; number?: number }> = ({ verbatim, number }) => {
   const t = useTranslations(commonCopy)
   return (
     <p data-testid="quote-stamp" data-status={verbatim ? 'verbatim' : 'not_found'} className="flex flex-wrap items-center gap-1.5 pl-4">
@@ -63,8 +58,6 @@ export const QuoteStampLine: FC<{ verbatim: boolean; number?: number; locus?: st
             : t('markdown.stamp.verbatim')
           : t('markdown.stamp.notFound')}
       </Chip>
-      {locus && <span className="card-meta text-muted-foreground">{locus}</span>}
-      {action}
     </p>
   )
 }
@@ -76,7 +69,7 @@ export const OpenPassageButton: FC<{ onOpen: () => void }> = ({ onOpen }) => {
       type="button"
       data-testid="open-passage"
       onClick={onOpen}
-      className="card-meta inline-flex items-center gap-1 rounded text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 touch-target print:hidden"
+      className="card-meta inline-flex items-center gap-1 rounded text-brand underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 touch-target print:hidden"
     >
       <ExternalLink aria-hidden="true" className="size-3" />
       {t('markdown.stamp.open')}

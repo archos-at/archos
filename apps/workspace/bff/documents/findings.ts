@@ -1,10 +1,12 @@
+import { documentTitle } from './display-name'
 import { DOCUMENT_TYPE_TAGS } from './tag-vocabulary'
 import {
   profileDisagreements,
   PROFILE_COMPARED_KEYS,
   type ProfileComparedKey,
-  type ProfileFacts,
+  withoutThousandsSeparators,
 } from './profile-contradictions'
+import type { ProfileFacts } from '@/lib/project-profile/fact-values'
 import type {
   CoverageReason,
   DocumentReference,
@@ -41,7 +43,7 @@ export interface FindingsRow {
 export function toFindingsDocument(row: FindingsRow): FindingsDocument {
   return {
     id: row.id,
-    name: row.displayName ?? row.filename,
+    name: documentTitle(row),
     filename: row.filename,
     superseded: Boolean(row.revision?.supersededBy),
     tags: row.tags ?? [],
@@ -64,7 +66,6 @@ export interface FindingSource extends DocumentPointer {
 }
 
 export const DOCUMENT_FINDING_KINDS = ['profile_contradiction', 'contradiction', 'missing_document', 'missing_plan', 'incomplete_read'] as const
-export type DocumentFindingKind = (typeof DOCUMENT_FINDING_KINDS)[number]
 
 export type DocumentFinding =
   | { kind: 'missing_document'; documentType: DossierDocumentType; label: string; sources: FindingSource[] }
@@ -218,7 +219,7 @@ export function referencedBy(document: FindingsDocument, documents: readonly Fin
 }
 
 export function normalizeFactValue(value: string): string {
-  const text = value.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase().replace(/(\d),(\d)/g, '$1.$2')
+  const text = withoutThousandsSeparators(value.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()).replace(/(\d),(\d)/g, '$1.$2')
   return /^-?\d+(\.\d+)?$/.test(text) ? String(Number(text)) : text
 }
 
@@ -348,8 +349,4 @@ export function findingIdentity(finding: DocumentFinding): string {
     case 'incomplete_read':
       return `${finding.kind}:${finding.sources[0]?.documentId ?? ''}`
   }
-}
-
-export function findingConcerns(finding: DocumentFinding, documentId: string): boolean {
-  return finding.sources.some((source) => source.documentId === documentId)
 }

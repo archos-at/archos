@@ -1,12 +1,13 @@
-pub mod alike;
+mod cell;
 mod footprint;
 mod geometry;
 mod layout;
 mod pdf;
 mod render;
-pub mod rooms;
+mod stack;
 mod tables;
 mod text;
+mod tint;
 
 use hayro::hayro_interpret::InterpreterCache;
 use hayro::hayro_syntax::object::{Array, Stream};
@@ -25,8 +26,8 @@ pub use footprint::Footprint;
 use footprint::Shrunk;
 pub use geometry::{Rect, SMALLEST_PART};
 pub use image::ImageError;
-pub use pdf::{Linework, Stroke};
 pub use render::Raster;
+pub use tint::{Colour, Tint, Tinted, extend as extend_tints, within as tints_within};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum OpenError {
@@ -79,12 +80,16 @@ pub struct Line {
     pub bounds: Rect,
     pub size: f32,
     pub bold: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tints: Vec<Tint>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Table {
     pub bounds: Rect,
     pub rows: Vec<Vec<Option<String>>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tints: Vec<Vec<Vec<Tint>>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -142,24 +147,30 @@ impl Page {
 
 impl Table {
     pub fn markdown(&self) -> String {
-        let mut out = String::new();
+        self.painted().text
+    }
+
+    pub fn cell(&self, row: usize, column: usize) -> Tinted {
+        let text = self.rows.get(row).and_then(|cells| cells.get(column)).cloned().flatten().unwrap_or_default();
+        let tints = self.tints.get(row).and_then(|cells| cells.get(column)).cloned().unwrap_or_default();
+        Tinted { text, tints }
+    }
+
+    pub fn painted(&self) -> Tinted {
+        let mut out = Tinted::default();
         for (index, row) in self.rows.iter().enumerate() {
-            out.push('|');
-            for cell in row {
-                out.push(' ');
-                if let Some(text) = cell {
-                    out.push_str(&text.replace('\n', " ").replace('|', "\\|"));
-                }
+            out.push_str("|");
+            for column in 0..row.len() {
+                out.push_str(" ");
+                out.push(&self.cell(index, column).replaced('\n', " ").replaced('|', "\\|"));
                 out.push_str(" |");
             }
-            out.push('\n');
+            out.push_str("\n");
             if index == 0 {
-                out.push('|');
-                out.push_str(&" --- |".repeat(row.len()));
-                out.push('\n');
+                out.push_str(&format!("|{}\n", " --- |".repeat(row.len())));
             }
         }
-        out.pop();
+        out.truncate(out.text.len().saturating_sub(1));
         out
     }
 }
@@ -187,6 +198,10 @@ impl Pdf {
 
     pub fn page_count(&self) -> u32 {
         u32::try_from(self.parsed.pages().len()).unwrap_or(u32::MAX)
+    }
+
+    pub fn page_sizes(&self) -> Vec<(f32, f32)> {
+        guarded(0, || self.parsed.pages().iter().map(printed_size).collect()).unwrap_or_default()
     }
 
     pub fn pages(&self) -> Vec<Result<Page, PageError>> {
@@ -223,12 +238,6 @@ impl Pdf {
     pub fn page_reading_bytes(&self, number: u32) -> Result<u64, PageError> {
         let page = self.parsed.pages().get(index_of(number)?).ok_or(PageError::OutOfRange(number))?;
         Ok(guarded(number, || content_bytes(page))? + READING_OVERHEAD)
-    }
-
-    pub fn linework(&self, number: u32) -> Result<Linework, PageError> {
-        let parsed = self.parsed_again(number)?;
-        let (page, _) = source(&parsed, number)?;
-        guarded(number, || pdf::linework(page, &InterpreterCache::new()))
     }
 
     pub fn render(&self, number: u32, long_side: u32) -> Result<Raster, PageError> {
@@ -334,6 +343,11 @@ fn content_bytes(page: &hayro::hayro_syntax::page::Page<'_>) -> u64 {
 
 fn user_unit(page: &hayro::hayro_syntax::page::Page<'_>) -> f32 {
     page.raw().get::<f32>(b"UserUnit".as_slice()).filter(|unit| unit.is_finite() && *unit > 0.0).unwrap_or(1.0)
+}
+
+fn printed_size(page: &hayro::hayro_syntax::page::Page<'_>) -> (f32, f32) {
+    let (width, height) = page.render_dimensions();
+    (width * user_unit(page), height * user_unit(page))
 }
 
 fn guarded<T>(page: u32, work: impl FnOnce() -> T) -> Result<T, PageError> {

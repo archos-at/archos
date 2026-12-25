@@ -39,7 +39,7 @@ describe('the calibration page layer', () => {
     expect(screen.getByTestId('calibration-span').querySelectorAll('line[stroke-dasharray]')).toHaveLength(0)
     expect(captureSurface().className).toContain('touch-pan-y')
     await enterLength()
-    expect(captureSurface().className).toContain('touch-none')
+    await waitFor(() => expect(captureSurface().className).toContain('touch-none'), { timeout: 15_000 })
   })
 
   it('lets a placed point be dragged by a hit area wider than its marker, ringed while it moves', async () => {

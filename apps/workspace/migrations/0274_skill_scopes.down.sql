@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0274: every skill an office skill again. Refused while a personal or
 -- project skill exists: dropping its holder would hand a person's or a
 -- project's skill to the whole office, or collide with an office skill's name.

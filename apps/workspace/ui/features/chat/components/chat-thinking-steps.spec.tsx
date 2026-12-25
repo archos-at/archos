@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { render, screen } from '@/test-utils'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { ChatThinking } from './ChatThinking'
@@ -15,10 +16,8 @@ describe('ChatThinking', () => {
     motionPref.reduced = false
   })
 
-  describe('enabled data sources are never rendered as activity', () => {
-    const enabled = ['web_search', 'knowledge_layer', 'ris']
-
-    test('a turn with sources enabled but no executed search renders no source-activity chip', () => {
+  describe('only an executed search is reported as activity', () => {
+    test('a turn with no executed search renders no source-activity chip', () => {
       const steps = [storedStep({ id: 'status:synthesis', kind: 'status', slot: 'synthesis', key: 'status.synthesis' })]
 
       render(
@@ -26,7 +25,6 @@ describe('ChatThinking', () => {
           steps={steps}
           isThinking={false}
           defaultOpen
-          enabledDataSources={enabled}
         />
       )
 
@@ -40,9 +38,9 @@ describe('ChatThinking', () => {
       expect(screen.queryByTestId('reasoning-flow')).not.toBeInTheDocument()
     })
 
-    test('an executed web search IS reported — the fix removes the false claim, not the true one', () => {
+    test('an executed web search IS reported', () => {
       const steps = [
-        createStep({ tool: 'web_search_tool', isComplete: true }),
+        createStep({ tool: 'web_search', isComplete: true }),
       ]
 
       render(
@@ -50,16 +48,15 @@ describe('ChatThinking', () => {
           steps={steps}
           isThinking={false}
           defaultOpen
-          enabledDataSources={enabled}
         />
       )
 
       expect(screen.getByText('Web search')).toBeVisible()
     })
 
-    test('enabled sources alone never conjure a derivation panel', () => {
+    test('a turn without steps draws no derivation panel', () => {
       const { container } = render(
-        <ChatThinking steps={[]} isThinking={false} enabledDataSources={enabled} />
+        <ChatThinking steps={[]} isThinking={false} />
       )
 
       expect(container).toBeEmptyDOMElement()

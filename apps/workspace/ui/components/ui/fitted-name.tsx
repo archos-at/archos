@@ -8,13 +8,11 @@ import { cn } from '@/lib/utils'
 export function FittedName({
   text,
   lines = 1,
-  cut = 'middle',
   firstLineInset = 0,
   className,
 }: {
   text: string
   lines?: number
-  cut?: 'middle' | 'end'
   firstLineInset?: number
   className?: string
 }): JSX.Element {
@@ -26,16 +24,19 @@ export function FittedName({
     if (!element || !measure) return
     const width = element.getBoundingClientRect().width
     if (width <= 0) return
-    const next = fitName(text, { width: width - 0.5, lines, measure, cut, firstLineInset })
+    const next = fitName(text, { width: width - 0.5, lines, measure, firstLineInset })
     setFitted((current) => (current && sameLines(current, next) ? current : next))
-  }, [text, lines, cut, firstLineInset])
+  }, [text, lines, firstLineInset])
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return
     fit()
     const stop = observeWidth(element, fit)
-    void document.fonts?.ready.then(fit)
-    return stop
+    document.fonts?.addEventListener('loadingdone', fit)
+    return () => {
+      stop()
+      document.fonts?.removeEventListener('loadingdone', fit)
+    }
   }, [fit])
 
   return (
@@ -48,6 +49,7 @@ export function FittedName({
       {fitted ? (
         <>
           <span className="sr-only">{text}</span>
+          <span data-whole-name={text} className="invisible block h-0 overflow-hidden whitespace-pre before:content-[attr(data-whole-name)]" />
           {fitted.lines.map((line, index) => (
             <span key={index} aria-hidden className="block overflow-hidden whitespace-pre">
               {line}
@@ -76,6 +78,11 @@ function measurerFor(element: HTMLElement): ((text: string) => number) | null {
     } catch {
       canvas = null
     }
+    // Widths taken in the fallback font are wrong once the web font is there, under the same font string.
+    document.fonts?.addEventListener('loadingdone', () => {
+      widths.clear()
+      fontSet = ''
+    })
   }
   const ctx = canvas
   if (!ctx) return null

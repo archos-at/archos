@@ -1,5 +1,5 @@
 import type { FileItem, FolderItem } from '../components/project-file-workspace'
-import { folderMatchKey, pathSegments } from '@/lib/projects/folders'
+import { folderMatchKey, folderPathRefusal, pathSegments, type FolderPathRefusal } from '@/lib/projects/folders'
 import { documentNameKey, documentNameMatchKey } from '@/lib/documents/name-match'
 import { documentReadFamily } from '@/lib/documents/document-status'
 import type { RevisionCandidateMatch } from '@/lib/documents/name-probe-types'
@@ -29,6 +29,7 @@ export interface PlannedRevision {
   candidates: RevisionTarget[]
   of: RevisionTarget
   newer: boolean
+  higherIndex: boolean
   unambiguous: boolean
   chosen: boolean
 }
@@ -37,6 +38,8 @@ export interface RevisionChoice {
   chosen?: boolean
   targetId?: string
 }
+
+export type PlannedRefusal = UploadRefusal | { code: 'FOLDER_PATH'; reason: FolderPathRefusal }
 
 export interface PlannedFile {
   file: File
@@ -52,7 +55,7 @@ export interface PlannedFile {
   screening?: NameMatch[]
   screeningReleased?: true
   revisionOf?: PlannedRevision
-  refusal?: UploadRefusal
+  refusal?: PlannedRefusal
 }
 
 export interface PlannedFolder {
@@ -84,7 +87,7 @@ export interface FolderUploadCounts {
 
 export type PlanDocument = Pick<
   FileItem,
-  'id' | 'filename' | 'displayName' | 'fileSize' | 'contentHash' | 'folderId' | 'authoredBy' | 'status'
+  'id' | 'filename' | 'displayName' | 'fileSize' | 'contentHash' | 'folderId' | 'status'
 > & { lifecycle?: FileItem['lifecycle'] }
 
 export interface FolderUploadPlanInput {
@@ -94,7 +97,7 @@ export interface FolderUploadPlanInput {
   currentFolderId: string | null
   digests?: ReadonlyMap<File, string>
   screening?: PlanScreening
-  revisionOffers?: ReadonlyMap<string, RevisionCandidateMatch>
+  revisionOffers?: ReadonlyMap<File, RevisionCandidateMatch>
   revisionChoices?: ReadonlyMap<File, RevisionChoice>
   conflictChoices?: ReadonlyMap<File, ConflictChoice>
   refusalOf?: (file: File) => UploadRefusal | null
@@ -122,6 +125,11 @@ function archivedMark(document: PlanDocument): { existingArchived?: true } {
   return document.lifecycle === 'archived' ? { existingArchived: true } : {}
 }
 
+function pathRefusal(directory: string): PlannedRefusal | null {
+  const reason = folderPathRefusal(directory)
+  return reason && { code: 'FOLDER_PATH', reason }
+}
+
 export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploadPlan {
   const { files, documents, folders, currentFolderId, digests } = input
 
@@ -130,13 +138,6 @@ export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploa
     : null
 
   const entries = files.map((file) => ({ file, path: droppedPath(file) }))
-  const refusals = new Map<File, UploadRefusal>()
-  for (const { file } of entries) {
-    const refusal = input.refusalOf?.(file)
-    if (refusal) refusals.set(file, refusal)
-  }
-  const accepted = entries.filter((entry) => !refusals.has(entry.file))
-
   const rootSegments = new Set(
     entries.map((entry) => pathSegments(entry.path)[0]).filter((segment): segment is string => !!segment),
   )
@@ -152,6 +153,13 @@ export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploa
     const directories = segments.slice(0, -1)
     return (mergedIntoCurrentFolder ? directories.slice(1) : directories).join('/')
   }
+
+  const refusals = new Map<File, PlannedRefusal>()
+  for (const { file, path } of entries) {
+    const refusal = input.refusalOf?.(file) ?? pathRefusal(relativeDirectory(path))
+    if (refusal) refusals.set(file, refusal)
+  }
+  const accepted = entries.filter((entry) => !refusals.has(entry.file))
 
   const screened = new Map<File, NameMatch[]>()
   if (input.screening) {
@@ -220,7 +228,6 @@ export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploa
     takenIn(folderKey).add(key)
   }
   for (const document of documents) {
-    if (document.authoredBy === 'agent') continue
     const folderKey = `id:${document.folderId ?? ''}`
     hold(heldByFilename, folderKey, document.filename, document)
     if (document.displayName) hold(heldByDisplayName, folderKey, document.displayName, document)
@@ -341,13 +348,13 @@ export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploa
 
 function contestedOffers(
   files: readonly File[],
-  offers: ReadonlyMap<string, RevisionCandidateMatch> | undefined,
+  offers: ReadonlyMap<File, RevisionCandidateMatch> | undefined,
 ): ReadonlySet<File> {
   const contested = new Set<File>()
   if (!offers) return contested
   const byDocument = new Map<string, File[]>()
   for (const file of files) {
-    const offer = offers.get(file.name)
+    const offer = offers.get(file)
     if (offer) byDocument.set(offer.candidates[0].id, [...(byDocument.get(offer.candidates[0].id) ?? []), file])
   }
   for (const group of byDocument.values()) {
@@ -361,7 +368,7 @@ function contestedOffers(
 }
 
 function withRevision(planned: PlannedFile, input: FolderUploadPlanInput, contested: ReadonlySet<File>): PlannedFile {
-  const offer = planned.action === 'new' ? input.revisionOffers?.get(planned.file.name) : undefined
+  const offer = planned.action === 'new' ? input.revisionOffers?.get(planned.file) : undefined
   if (!offer) return planned
   const candidates: RevisionTarget[] = offer.candidates.map((candidate) => ({
     id: candidate.id,
@@ -377,6 +384,7 @@ function withRevision(planned: PlannedFile, input: FolderUploadPlanInput, contes
       candidates,
       of: candidates.find((candidate) => candidate.id === choice?.targetId) ?? candidates[0],
       newer: offer.newer,
+      higherIndex: offer.higherIndex,
       unambiguous,
       chosen: choice?.chosen ?? unambiguous,
     },
@@ -422,10 +430,6 @@ export function admittedFiles(plan: Pick<FolderUploadPlan, 'files'>): File[] {
 
 export function filesToUpload(plan: Pick<FolderUploadPlan, 'files'>): PlannedFile[] {
   return plan.files.filter((file) => file.action === 'new' || (file.conflict !== undefined && file.conflict.choice !== 'skip'))
-}
-
-export function conflictedFiles(plan: Pick<FolderUploadPlan, 'files'>): PlannedFile[] {
-  return plan.files.filter((file) => file.conflict !== undefined)
 }
 
 export function samePlanOutcome(a: FolderUploadPlan, b: FolderUploadPlan): boolean {

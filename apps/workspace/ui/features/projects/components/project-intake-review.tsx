@@ -1,7 +1,7 @@
-
-
+import { useEffect, useRef } from 'react'
 import { AlertTriangle, Loader2, PencilLine, Sparkles } from 'lucide-react'
 
+import { scrollTravel } from '@/components/motion'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -37,7 +37,7 @@ export function reviewItemsFor(
 ): ReviewItem[] {
   const items: ReviewItem[] = []
   for (const q of questions) {
-    if (q.type === 'info_placeholder' || q.type === 'upload' || q.type === 'document_role') continue
+    if (q.type === 'info_placeholder' || q.type === 'document_role') continue
     if (!q.writesTo) continue
     if (!evaluateIntakeCondition(q, answers, instanceId)) continue
     const key = keyOf(q)
@@ -58,7 +58,7 @@ export function reviewItemsFor(
     if (q.type === 'yes_no_open') {
       if (raw === 'open') items.push({ label: q.label, value: '—', mode: 'open' })
       else if (raw === 'yes' || raw === 'no')
-        items.push({ label: q.label, value: raw === 'yes' ? 'Ja' : 'Nein' })
+        items.push({ label: q.label, value: formatIntakeAnswer(q, raw === 'yes') })
       continue
     }
     if (answers[modeKeyFor(key)] === 'open') {
@@ -246,10 +246,17 @@ export function ConflictFindings({
   onProceed: () => void
 }) {
   const t = useTranslations(projectsCopy)
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    panel.current?.focus({ preventScroll: true })
+    panel.current?.scrollIntoView?.({ block: 'nearest', behavior: scrollTravel() })
+  }, [])
   return (
     <section
+      ref={panel}
+      tabIndex={-1}
       aria-label={t('intake.consistency.title')}
-      className="bg-card rounded-surface p-5 shadow-xs"
+      className="bg-card arrives mb-10 scroll-mb-40 scroll-mt-6 rounded-surface p-5 shadow-xs"
     >
       <div className="flex items-start gap-2">
         <AlertTriangle className="text-warning size-4 shrink-0 translate-y-0.5" aria-hidden />
@@ -298,7 +305,13 @@ export function ConflictFindings({
       </ul>
 
       <div className="mt-4 flex items-center justify-end">
-        <Button type="button" onClick={onProceed} disabled={saving} className="min-w-36">
+        <Button
+          type="button"
+          onClick={saving ? undefined : onProceed}
+          aria-disabled={saving || undefined}
+          aria-busy={saving || undefined}
+          className="aria-disabled:cursor-default min-w-36"
+        >
           <Loader2
             className={
               saving ? 'size-4 animate-spin motion-reduce:animate-none' : 'size-4 opacity-0'

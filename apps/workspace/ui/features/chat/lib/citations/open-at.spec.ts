@@ -134,61 +134,6 @@ describe('a citation opens where the document was read (#621)', () => {
   })
 })
 
-describe('a cited document with no viewer says so and hands over the file (#623)', () => {
-  const cited = (fileName: string, page?: number) => {
-    const [document] = buildCitationModel({
-      citations: [
-        wire({
-          fileName,
-          title: fileName.replace(/\.[^.]+$/, ''),
-          shelf: 'project',
-          page,
-          isCited: true,
-        }),
-      ],
-    })
-    return document!
-  }
-
-  test('resolves to a download rather than to a dead info popover', () => {
-    const target = resolveCitationTarget(cited('Bestandsplan_EG.dwg'), {
-      storedDocuments: [
-        {
-          id: 'doc-9',
-          filename: 'Bestandsplan_EG.dwg',
-          contentType: 'image/vnd.dwg',
-          shelf: 'project',
-        },
-      ],
-    })
-
-    expect(target).toMatchObject({
-      kind: 'download',
-      fileName: 'Bestandsplan_EG.dwg',
-      document: { type: 'stored', id: 'doc-9' },
-    })
-  })
-
-  test('a citation that resolves to nothing is still `info`, not a download', () => {
-    const target = resolveCitationTarget(cited('Bestandsplan_EG.dwg'), { storedDocuments: [] })
-    expect(target.kind).toBe('info')
-  })
-
-  test('a previewable document still opens in the viewer', () => {
-    const target = resolveCitationTarget(cited('Raumprogramm_Schulbau.docx'), {
-      storedDocuments: [
-        {
-          id: 'doc-9',
-          filename: 'Raumprogramm_Schulbau.docx',
-          contentType: 'application/pdf',
-          shelf: 'project',
-        },
-      ],
-    })
-    expect(target.kind).toBe('document')
-  })
-})
-
 describe('a cited office document opens on its PDF rendition (ADR-0070)', () => {
   const cited = (fileName: string, page?: number) => {
     const [document] = buildCitationModel({
@@ -207,24 +152,6 @@ describe('a cited office document opens on its PDF rendition (ADR-0070)', () => 
   const stored = (filename: string, contentType: string | null) => [
     { id: 'doc-9', filename, contentType, shelf: 'project' as const },
   ]
-
-  test('a Word file is a `document`, not a download, and keeps its original type', () => {
-    const target = resolveCitationTarget(cited('Raumprogramm_Schulbau.docx', 1), {
-      storedDocuments: stored(
-        'Raumprogramm_Schulbau.docx',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-      ),
-    })
-    expect(target).toMatchObject({
-      kind: 'document',
-      page: 1,
-      document: {
-        type: 'stored',
-        id: 'doc-9',
-        contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      },
-    })
-  })
 
   test('the extension alone is enough when the stored type is empty', () => {
     const target = resolveCitationTarget(cited('Kostenschaetzung.xlsx'), {
@@ -267,29 +194,6 @@ describe('a cited office document opens on its PDF rendition (ADR-0070)', () => 
       })
       expect(target, fileName).toMatchObject({ kind: 'document', page: 1 })
     }
-  })
-})
-
-describe('a RIS source opens inside the app (#622)', () => {
-  const risCitation = (url: string) => {
-    const [document] = buildCitationModel({
-      citations: [
-        wire({
-          url,
-          title: 'Arbeitsstättenverordnung § 22',
-          origin: 'ris',
-          isCited: true,
-          content: 'Arbeitsstättenverordnung § 22',
-        }),
-      ],
-    })
-    return document!
-  }
-
-  test('resolves to the reader, carrying the authoritative URL with it', () => {
-    const url =
-      'https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=20001234'
-    expect(resolveCitationTarget(risCitation(url))).toMatchObject({ kind: 'ris', url })
   })
 })
 

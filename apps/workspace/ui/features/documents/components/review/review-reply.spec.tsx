@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
@@ -6,6 +7,7 @@ import { render, screen, waitFor, within } from '@/test-utils'
 import { server } from '@/mocks/server'
 import type { AnnotationView } from '@/lib/annotations/types'
 import { useDocumentReview } from '../../hooks/use-document-review'
+import { GuestAccessProvider } from './guests/guest-access'
 import { useChatStore } from '@/features/chat/store'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { view, pickerOption, scriptedRoom, scriptedAgent, Harness, serve, serveConversation } from './review.fixtures'
@@ -26,7 +28,7 @@ describe('one’s own reply in the thread', () => {
     createdBy: 'user_me',
     createdByName: 'Miriam Hofer',
     createdAt: '2026-10-01T09:00:00.000Z',
-    addressesPiloti: false,
+    addressesAgent: false,
     mentions: [ANNA_MENTION],
     editedAt: null,
     ...overrides,
@@ -163,7 +165,7 @@ describe('one’s own reply in the thread', () => {
   })
 
   it('offers no change of a reply that mentions the agent while this tab’s own ask of the agent about it is thinking (wakes off)', async () => {
-    const asked = reply({ id: 'r1', body: `@${PRODUCT_NAME} Stimmt die Breite?`, mentions: [], addressesPiloti: true })
+    const asked = reply({ id: 'r1', body: `@${PRODUCT_NAME} Stimmt die Breite?`, mentions: [], addressesAgent: true })
     serve([view({ id: 'ann_1', shape: 'region', x: 0.1, y: 0.2, w: 0.3, h: 0.25 })])
     serveConversation()
     server.use(
@@ -196,7 +198,7 @@ describe('one’s own reply in the thread', () => {
   })
 
   it('offers no change of a colleague’s reply, of the agent’s, on a closed mark, or of one the agent answered', async () => {
-    const forAgent = reply({ body: `@${PRODUCT_NAME} stimmt das?`, mentions: [], addressesPiloti: true })
+    const forAgent = reply({ body: `@${PRODUCT_NAME} stimmt das?`, mentions: [], addressesAgent: true })
     const answer = reply({
       id: 'rep_2',
       authorKind: 'piloti',
@@ -220,5 +222,52 @@ describe('one’s own reply in the thread', () => {
       expect(within(thread).queryByTestId('thread-reply-more')).toBeNull()
       unmount()
     }
+  })
+})
+
+describe('a guest on the review page', () => {
+  const session = {
+    guest: { id: 'guest_lena', name: 'Lena Gruber', label: null },
+    document: { id: 'doc_1', name: 'Ground floor', picture: false },
+    reviewOpen: true,
+    expiresAt: '2026-12-05T09:00:00.000Z',
+  }
+
+  it('answers in an item shared with them, though they may not edit it', async () => {
+    serve([view({ id: 'ann_1', kind: 'question', canEdit: false })])
+    const sent: unknown[] = []
+    server.use(
+      http.get('/api/documents/:id/review', () =>
+        HttpResponse.json({
+          review: {
+            id: 'rev_1',
+            documentId: 'doc_1',
+            revisionNumber: null,
+            dueOn: null,
+            note: null,
+            startedBy: 'user_me',
+            startedAt: '2026-12-01T09:00:00.000Z',
+            closedAt: null,
+            people: [],
+          },
+          previousVisitAt: null,
+        })
+      ),
+      http.post('/api/documents/:id/annotations/:annotationId/replies', async ({ request }) => {
+        sent.push(await request.json())
+        return HttpResponse.json({ annotation: view({ id: 'ann_1', canEdit: false }), replyId: 'rep_2', wake: 'none' })
+      })
+    )
+    render(
+      <GuestAccessProvider session={session}>
+        <Harness transport={scriptedRoom().transport} />
+      </GuestAccessProvider>
+    )
+
+    await userEvent.click(await screen.findByTestId('review-row'))
+    const box = await screen.findByTestId('thread-reply')
+    await userEvent.type(box, 'Two metres.{Enter}')
+
+    await waitFor(() => expect(sent).toEqual([{ body: 'Two metres.' }]))
   })
 })

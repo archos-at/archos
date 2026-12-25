@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -127,7 +128,7 @@ describe('the review', () => {
                 createdBy: 'user_me',
                 createdByName: 'Miriam Hofer',
                 createdAt: '2026-10-01T09:00:00.000Z',
-                addressesPiloti: true,
+                addressesAgent: true,
               },
             ],
           }),
@@ -151,7 +152,7 @@ describe('the review', () => {
       expect(replies).toEqual([
         {
           body: `@${PRODUCT_NAME} Stimmt die Breite?`,
-          addressesPiloti: true,
+          addressesAgent: true,
           mentions: [{ targetId: 'agent:core', display: PRODUCT_NAME }],
         },
       ])
@@ -182,7 +183,7 @@ describe('the review', () => {
       createdBy: 'user_me',
       createdByName: 'Miriam Hofer',
       createdAt: '2026-10-01T09:00:00.000Z',
-      addressesPiloti: true,
+      addressesAgent: true,
     }
     serve([mark], true, true)
     const posted = serveConversation()
@@ -230,7 +231,7 @@ describe('the review', () => {
       ...mark,
       replies: [
         asked,
-        { ...asked, id: 'r2', authorKind: 'piloti' as const, body: '1,20 m im Schnitt B-B.', addressesPiloti: false },
+        { ...asked, id: 'r2', authorKind: 'piloti' as const, body: '1,20 m im Schnitt B-B.', addressesAgent: false },
       ],
     }
     serve([answered], true, true)
@@ -298,7 +299,7 @@ describe('the review', () => {
     await userEvent.click(within(thread).getByRole('button', { name: 'More' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: `Delegate to ${PRODUCT_NAME}` }))
 
-    await waitFor(() => expect(patches).toEqual([{ delegateToPiloti: true }]))
+    await waitFor(() => expect(patches).toEqual([{ delegateToAgent: true }]))
     expect(await within(screen.getByTestId('review-thread')).findByTestId('thread-delegate')).toHaveTextContent(
       `${PRODUCT_NAME} is working on it · for Miriam Hofer`
     )
@@ -311,7 +312,7 @@ describe('the review', () => {
     await userEvent.click(await screen.findByTestId('review-row'))
     const thread = await screen.findByTestId('review-thread')
     await userEvent.click(within(thread).getByRole('button', { name: 'More' }))
-    expect(await screen.findByRole('menuitem', { name: 'Copy link' }).catch(() => null)).toBeDefined()
+    expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: `Delegate to ${PRODUCT_NAME}` })).toBeNull()
   })
 
@@ -438,7 +439,7 @@ describe('The agent checks what is fixed in the current Fassung', () => {
       createdBy: 'user_me',
       createdByName: 'Miriam Hofer',
       createdAt: '2026-10-18T09:00:00.000Z',
-      addressesPiloti: false,
+      addressesAgent: false,
       mentions: [],
     })
     lists.doc_b = lists.doc_b.map((annotation) =>

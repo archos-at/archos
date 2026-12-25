@@ -10,8 +10,7 @@
  * says, so the unit specs pin the statements and this suite runs the races.
  * It runs under `task db:test:rls`, through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/documents/document-versions.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/documents/document-versions.integration.spec.ts
  */
 
 import { randomUUID } from 'node:crypto'
@@ -164,7 +163,7 @@ describe.skipIf(!url)('document versions under concurrency', () => {
     const approved = await inTenant(() =>
       repo.insertDocumentVersion({
         ...baseVersion(doc.id, randomUUID()),
-        state: 'approved',
+        state: 'draft',
         approvedBy: USER,
         approvedAt: new Date(),
       }),
@@ -172,8 +171,8 @@ describe.skipIf(!url)('document versions under concurrency', () => {
     const stamp = { state: 'published' as const, publishedBy: USER, publishedAt: new Date() }
 
     const outcomes = await Promise.all([
-      inTenant(() => repo.promoteVersionToPublished(approved.id, doc.id, ORG, 'approved', stamp)),
-      inTenant(() => repo.promoteVersionToPublished(approved.id, doc.id, ORG, 'approved', stamp)),
+      inTenant(() => repo.promoteVersionToPublished(approved.id, doc.id, ORG, { state: 'draft', round: 'none' }, stamp)),
+      inTenant(() => repo.promoteVersionToPublished(approved.id, doc.id, ORG, { state: 'draft', round: 'none' }, stamp)),
     ])
 
     expect(outcomes.filter((outcome) => outcome === null)).toHaveLength(1)
@@ -196,12 +195,13 @@ describe.skipIf(!url)('document versions under concurrency', () => {
     const draft = await inTenant(() =>
       repo.insertDocumentVersion({ ...baseVersion(doc.id, randomUUID()), state: 'draft' }),
     )
-    const submit = { state: 'in_review' as const, submittedBy: 'user_author', submittedByActor: 'agent' as const, submittedAt: new Date() }
+    const submit = { state: 'draft' as const, submittedBy: 'user_author', submittedByActor: 'agent' as const, submittedAt: new Date() }
     await inTenant(() =>
-      repo.compareAndSwapVersionState(draft.id, ORG, 'draft', submit, {
+      repo.compareAndSwapVersionState(draft.id, ORG, { state: 'draft', round: 'none' }, submit, {
         kind: 'open',
         requestedBy: 'user_author',
         requestedByActor: 'agent',
+        requestedInConversationId: null,
         reviewerUserIds: ['user_reviewer'],
       }),
     )
@@ -209,11 +209,11 @@ describe.skipIf(!url)('document versions under concurrency', () => {
       { outcome: 'requested', requested_by: 'user_author', decided_by: null, comment: null },
     ])
 
-    const refuse = { state: 'changes_requested' as const, reviewedBy: 'user_reviewer', reviewedAt: new Date(), reviewComment: 'Maße prüfen' }
+    const refuse = { state: 'draft' as const, reviewedBy: 'user_reviewer', reviewedAt: new Date(), reviewComment: 'Maße prüfen' }
     const decide = { kind: 'decide' as const, outcome: 'changes_requested' as const, decidedBy: 'user_reviewer', comment: 'Maße prüfen' }
     const outcomes = await Promise.all([
-      inTenant(() => repo.compareAndSwapVersionState(draft.id, ORG, 'in_review', refuse, decide)),
-      inTenant(() => repo.compareAndSwapVersionState(draft.id, ORG, 'in_review', refuse, decide)),
+      inTenant(() => repo.compareAndSwapVersionState(draft.id, ORG, { state: 'draft', round: 'open' }, refuse, decide)),
+      inTenant(() => repo.compareAndSwapVersionState(draft.id, ORG, { state: 'draft', round: 'open' }, refuse, decide)),
     ])
 
     expect(outcomes.filter((outcome) => outcome === null)).toHaveLength(1)
@@ -264,8 +264,24 @@ describe.skipIf(!url)('document versions under concurrency', () => {
     )
     const stamp = { state: 'published' as const, origin: 'filing' as const, publishedBy: USER, publishedAt: new Date() }
 
-    expect(await inTenant(() => repo.promoteVersionToPublished(draft.id, doc.id, ORG, 'draft', stamp))).not.toBeNull()
+    expect(await inTenant(() => repo.promoteVersionToPublished(draft.id, doc.id, ORG, { state: 'draft', round: 'none' }, stamp))).not.toBeNull()
     expect(await versionsOf(doc.id)).toMatchObject([{ state: 'superseded' }, { state: 'published' }])
+  })
+
+  it('promotes a draft only while the version it checked is still current, so a later upload is never superseded', async () => {
+    const doc = await seedDocument()
+    const v3 = await inTenant(() => repo.insertPublishedVersion(published(doc.id, randomUUID())))
+    const draft = await inTenant(() =>
+      repo.insertDocumentVersion({ ...baseVersion(doc.id, randomUUID()), state: 'draft', origin: 'draft', baseVersionId: v3.version.id }),
+    )
+    const stamp = { state: 'published' as const, origin: 'filing' as const, publishedBy: USER, publishedAt: new Date() }
+
+    const stale = await inTenant(() =>
+      repo.promoteVersionToPublished(draft.id, doc.id, ORG, { state: 'draft', round: 'none' }, stamp, undefined, randomUUID()),
+    )
+
+    expect(stale).toBeNull()
+    expect((await versionsOf(doc.id)).map((row) => row.state)).toEqual(['published', 'draft'])
   })
 
   it('approves in one step: the promotion and the round decision land together, or neither does', async () => {
@@ -274,12 +290,13 @@ describe.skipIf(!url)('document versions under concurrency', () => {
     const draft = await inTenant(() =>
       repo.insertDocumentVersion({ ...baseVersion(doc.id, randomUUID()), state: 'draft' }),
     )
-    const submit = { state: 'in_review' as const, submittedBy: 'user_author', submittedByActor: 'human' as const, submittedAt: new Date() }
+    const submit = { state: 'draft' as const, submittedBy: 'user_author', submittedByActor: 'human' as const, submittedAt: new Date() }
     await inTenant(() =>
-      repo.compareAndSwapVersionState(draft.id, ORG, 'draft', submit, {
+      repo.compareAndSwapVersionState(draft.id, ORG, { state: 'draft', round: 'none' }, submit, {
         kind: 'open',
         requestedBy: 'user_author',
         requestedByActor: 'human',
+        requestedInConversationId: null,
         reviewerUserIds: [],
       }),
     )
@@ -296,8 +313,8 @@ describe.skipIf(!url)('document versions under concurrency', () => {
     }
     const decide = { kind: 'decide' as const, outcome: 'approved' as const, decidedBy: 'user_reviewer', comment: null }
     const outcomes = await Promise.all([
-      inTenant(() => repo.promoteVersionToPublished(draft.id, doc.id, ORG, 'in_review', approve, decide)),
-      inTenant(() => repo.promoteVersionToPublished(draft.id, doc.id, ORG, 'in_review', approve, decide)),
+      inTenant(() => repo.promoteVersionToPublished(draft.id, doc.id, ORG, { state: 'draft', round: 'open' }, approve, decide)),
+      inTenant(() => repo.promoteVersionToPublished(draft.id, doc.id, ORG, { state: 'draft', round: 'open' }, approve, decide)),
     ])
 
     expect(outcomes.filter((outcome) => outcome === null)).toHaveLength(1)

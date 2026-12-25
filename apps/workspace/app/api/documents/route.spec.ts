@@ -25,6 +25,7 @@ vi.mock('@/lib/documents/lifecycle', () => ({
 }))
 
 import { listDocumentsPage } from '@/lib/documents/document-listing'
+import { withNearestSpelling } from '@/lib/documents/level-spelling'
 import { encodeDocumentLevelCursor } from '@/lib/documents/list-cursor'
 import { GET } from './route'
 
@@ -48,6 +49,12 @@ describe('GET /api/documents', () => {
     expect(response.status).toBe(200)
     expect(vi.mocked(listDocumentsPage).mock.calls.at(-1)?.[2]).toMatchObject({ level: { cursor } })
     expect(await response.json()).toMatchObject({ documents: [], nextCursor: 'next-page' })
+  })
+
+  it('has the shelf offer the nearest spelling, and answers with it', async () => {
+    vi.mocked(listDocumentsPage).mockResolvedValueOnce({ documents: [], nextCursor: null, suggestion: 'Grundriss' })
+    expect(await (await call('?projectId=proj_1&q=Grundris')).json()).toMatchObject({ documents: [], suggestion: 'Grundriss' })
+    expect(vi.mocked(listDocumentsPage).mock.calls.at(-1)?.[3]).toBe(withNearestSpelling)
   })
 
   describe('a level read', () => {

@@ -6,7 +6,9 @@ import {
   QUESTIONS_READING,
   QUESTIONS_READY,
   QUESTIONS_TYPED_ADDRESS,
+  QUESTIONS_UNREADABLE,
 } from '@/app/dev/_fixtures/project-setup-questions'
+import { PRODUCT_NAME } from '@/lib/brand'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { QuestionsStep, questionRound } from './questions-step'
 import type { SetupStepProps } from './types'
@@ -16,7 +18,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -114,6 +115,49 @@ describe('QuestionsStep', () => {
     expect(within(list()).getByRole('button', { current: true })).toHaveTextContent('Brutto-Grundfläche')
   })
 
+  it('asks for the document the value is usually in, and says what the value is needed for', () => {
+    setup(QUESTIONS_READY)
+    const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
+    expect(within(card).getByTestId('document-hand-in-ask')).toHaveTextContent(
+      'Please upload the title block of the submission drawings or the building description. ' +
+        `${PRODUCT_NAME} reads this value from it, and the value decides the building class.`
+    )
+    expect(within(card).queryByTestId('unreadable-sources')).toBeNull()
+  })
+
+  it('asks for the same document on a phone, inside the one target that picks the file', () => {
+    setup(QUESTIONS_READY)
+    const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
+    const pick = within(card).getAllByRole('button', { name: /^Choose file for:/ }).find((button) => button.dataset.attr === 'intake-pick')
+    expect(pick).toBeDefined()
+    expect(within(pick as HTMLElement).getByTestId('document-hand-in-ask-phone')).toHaveTextContent(
+      'Please upload the title block of the submission drawings or the building description.'
+    )
+    expect(pick).not.toHaveTextContent('Usually found in')
+  })
+
+  it('names the files that should hold the value but could not be read, and still takes an upload or an answer', async () => {
+    setup(QUESTIONS_UNREADABLE)
+    const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
+    const unreadable = within(card).getByTestId('unreadable-sources')
+    expect(unreadable).toHaveTextContent(
+      'Could not be read: EP_Plankopf_Einreichung.pdf. Upload a readable copy or enter the value.'
+    )
+    expect(unreadable).toHaveTextContent(
+      'Read only in part: Baubeschreibung_Scan.pdf. Upload a readable copy or enter the value.'
+    )
+    const file = new File(['%PDF'], 'EP_Plankopf_lesbar.pdf', { type: 'application/pdf' })
+    await userEvent.upload(within(card).getByTestId('document-hand-in-input'), file)
+    expect(onFiles).toHaveBeenCalledWith([file])
+  })
+
+  it('names an unreadable file even to a reader who may not upload', () => {
+    setup(QUESTIONS_UNREADABLE, { canUpload: false })
+    const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
+    expect(within(card).getByTestId('unreadable-sources')).toBeInTheDocument()
+    expect(within(card).queryByTestId('document-hand-in')).toBeNull()
+  })
+
   it('answers with the typed number, only once there is one, and moves on with the value in the list', async () => {
     setup(QUESTIONS_READY)
     const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
@@ -124,7 +168,7 @@ describe('QuestionsStep', () => {
     expect(onDecide).toHaveBeenCalledWith([{ key: 'gfa_above_ground@bldg1', action: 'answer', value: 1250 }])
     expect(await screen.findByTestId('intake-question-units_over_400@bldg1')).toHaveTextContent('Question 2 of 9')
     const done = within(screen.getByTestId('questions-group-missing')).getAllByRole('listitem')[0]
-    expect(done).toHaveTextContent('1 250') // German grouping
+    expect(done).toHaveTextContent('1,250')
     expect(done).toHaveTextContent('done')
   })
 

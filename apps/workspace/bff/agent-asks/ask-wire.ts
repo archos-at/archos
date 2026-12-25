@@ -1,31 +1,14 @@
+import type { PageRegion } from '@/shared/page-region'
 import { z } from 'zod'
-import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
 import { conversationIdSchema } from '@/lib/session-documents/conversation-id'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { pagePointSchema, spansAnArea } from '@/lib/annotations/measure-shapes'
+import type { AskState } from './ask-states'
 import type { SOURCE_KINDS } from '@/shared/vocabularies.generated'
 
+export * from './ask-states'
+
 type SourceKind = (typeof SOURCE_KINDS)[number]
-
-export const ASK_STATES = ['submitted', 'working', 'completed', 'canceled', 'failed', 'rejected'] as const
-export type AskState = (typeof ASK_STATES)[number]
-
-export const ASK_LIFECYCLE = defineLifecycle<AskState, 'start' | 'complete' | 'cancel' | 'fail' | 'reject'>({
-  id: 'agent-ask',
-  initial: 'submitted',
-  states: {
-    submitted: { on: { start: 'working', complete: 'completed', cancel: 'canceled', fail: 'failed', reject: 'rejected' } },
-    working: { on: { complete: 'completed', cancel: 'canceled', fail: 'failed', reject: 'rejected' } },
-    completed: { type: 'final' },
-    canceled: { type: 'final' },
-    failed: { type: 'final' },
-    rejected: { type: 'final' },
-  },
-})
-
-export const TERMINAL_ASK_STATES: ReadonlySet<AskState> = new Set<AskState>(ASK_LIFECYCLE.finalStates)
-
-export const isTerminalAskState = (state: AskState): boolean => TERMINAL_ASK_STATES.has(state)
 
 export const AGENT_ASK_OPERATIONS = ['agent-ask-create', 'agent-ask-get', 'agent-ask-cancel'] as const
 
@@ -59,17 +42,53 @@ export const askRegionSchema = z
   })
   .strict()
 
+export const askElementSchema = z
+  .object({
+    globalId: z
+      .string()
+      .regex(/^[0-9A-Za-z_$]{22}$/, 'An IFC GlobalId has 22 characters.')
+      .describe('Its IFC GlobalId, from bim-model-query or an earlier answer.'),
+  })
+  .strict()
+
+export const askPassageSchema = z
+  .object({
+    text: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2000)
+      .describe('The passage, word for word as the document has it, at most 2000 characters.'),
+  })
+  .strict()
+
 export const askFocusSchema = z
   .object({
-    documentId: z.guid().describe('The document the question is about, from document-list or document-search.'),
+    documentId: z.guid().describe('The document the question is about, from document-list or workspace-search.'),
     region: askRegionSchema
       .optional()
       .describe(
         'A place on one of its pages: the answer looks at that place cropped from the page first, and is about ' +
           'what lies within it. Omit to ask about the whole document.',
       ),
+    element: askElementSchema
+      .optional()
+      .describe(
+        'An element of the document when it is an IFC model: the answer reads that element from the model first ' +
+          'and is about it. Not with region.',
+      ),
+    passage: askPassageSchema
+      .optional()
+      .describe(
+        'A passage of the document when it is a text file (Markdown, CSV, plain text): the answer is about that ' +
+          'passage. Not with region or element.',
+      ),
   })
   .strict()
+  .refine(
+    (focus) => [focus.region, focus.element, focus.passage].filter(Boolean).length <= 1,
+    'Name one place: a region on a page, an element of a model or a passage of a text, not two.',
+  )
 export type AskFocus = z.infer<typeof askFocusSchema>
 
 export const createAskSchema = z
@@ -96,7 +115,7 @@ export const createAskSchema = z
     conversationId: conversationIdSchema
       .optional()
       .describe(
-        'Continue an earlier ask: its conversationId, from agent-ask-create or agent-ask-get. ' +
+        'Continue an earlier ask: its conversationId, from agent-ask `act: ask` or agent-ask-get. ' +
           PRODUCT_NAME + ' then sees the earlier questions and answers. Omit to start a new conversation.',
       ),
     focus: askFocusSchema
@@ -120,7 +139,7 @@ export const createAskSchema = z
 export type CreateAskRequest = z.infer<typeof createAskSchema>
 
 export const askParamsSchema = z.object({
-  id: z.guid().describe('The ask id, from agent-ask-create.'),
+  id: z.guid().describe('The ask id, from agent-ask `act: ask`.'),
 })
 
 export const getAskQuerySchema = z
@@ -146,12 +165,24 @@ export interface AskDocument {
 
 export interface AskSource {
   documentId: string
+  storedDocumentId?: string
   name: string
   page?: number
   clause?: string
   kind: SourceKind
   url: string
   citation: string
+  binding?: string
+  numbers?: number[]
+  /** The passage as the source prints it; left out for a licensed copy. */
+  quote?: string
+  /** Where the passage stands on its page, as shares of the page. */
+  regions?: PageRegion[]
+}
+
+export interface AskDoubt {
+  statement: string
+  reason: string
 }
 
 export interface AskConfidence {
@@ -164,6 +195,9 @@ export interface AskConfidence {
 export interface AskAnswerEvidence {
   sources?: AskSource[]
   confidence?: AskConfidence
+  confidencePending?: true
+  doubts?: AskDoubt[]
+  conditionsNotMentioned?: AskDoubt[]
 }
 
 export interface AskView {
@@ -173,7 +207,7 @@ export interface AskView {
   state: AskState
   question: string | null
   reason: string | null
-  answer: ({ messageId: string; text: string } & AskAnswerEvidence) | null
+  answer: ({ messageId: string; text: string; drawnCards?: Record<string, unknown>[] } & AskAnswerEvidence) | null
   documents: AskDocument[]
   createdAt: string
   updatedAt: string

@@ -1,3 +1,4 @@
+import { directoryNames } from '@/lib/annotations/annotation-views'
 import { normalizeProfileKey, normalizeProfileValue } from '@/lib/project-profile/legacy-names'
 import 'server-only'
 import { captureServer } from '@/lib/analytics/posthog-server'
@@ -11,6 +12,10 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { fetchBackendJobOutcome, JobProbeError } from '@/lib/jobs/backend-client'
 import { recordDecisionScore } from '@/lib/langfuse/decision-score'
 import { extractableDocuments, type ExtractableDocument } from '@/lib/project-experience/readable-files'
+import { withUnreadableSources } from './source-documents'
+import { getLocale } from '@/i18n/server'
+import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
+import { intakeDefinitionIn } from '@/lib/project-profile/intake-words'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { emptyProjectProfile } from '@/lib/project-profile/patch-engine'
 import { patchProjectProfile } from '@/lib/project-profile/profile-service'
@@ -26,6 +31,8 @@ import { planDecisions } from './decisions'
 import { documentEvidence, reasonFromEvidence } from './evidence'
 import { computeNeeds } from './needs'
 import { readSetupRecords } from './setup-records'
+import { intakeStart } from './start'
+import { isBeingRead } from './reading-state'
 import { planRecord, planWithdraw, staticRefusal, type ScreenedValue } from './record'
 import { setupUnpublished } from './setup-scope'
 import { patchForKeys } from './profile-edits'
@@ -72,9 +79,9 @@ const PROFILE_WRITE: readonly ProjectPermission[] = ['project:memory:write', 'pr
 
 export const STALE_READING_AFTER_MS = 30 * 60 * 1000
 
-export const MAX_WRITE_ATTEMPTS = 3
+export const MAX_WRITE_ATTEMPTS = 8
 
-const definition = projectIntakeDefinitionV1
+export const definition = projectIntakeDefinitionV1
 
 async function requireIntake(organizationId: string, projectId: string): Promise<ProjectIntakeRow> {
   const row = await findProjectIntake(organizationId, projectId)
@@ -82,10 +89,14 @@ async function requireIntake(organizationId: string, projectId: string): Promise
   return row
 }
 
-async function loadProfile(organizationId: string, projectId: string): Promise<ProjectProfile> {
+async function loadProfileState(organizationId: string, projectId: string): Promise<{ profile: ProjectProfile; version: number }> {
   const state = await findProjectProfileInOrg(projectId, organizationId)
   if (!state) throw new NotFoundError()
-  return salvageProjectProfile(state.profile).profile ?? emptyProjectProfile()
+  return { profile: salvageProjectProfile(state.profile).profile ?? emptyProjectProfile(), version: state.profileVersion }
+}
+
+export async function loadProfile(organizationId: string, projectId: string): Promise<ProjectProfile> {
+  return (await loadProfileState(organizationId, projectId)).profile
 }
 
 async function requireProject(organizationId: string, projectId: string) {
@@ -94,7 +105,7 @@ async function requireProject(organizationId: string, projectId: string) {
   return project
 }
 
-async function readableDocuments(organizationId: string, projectId: string): Promise<ExtractableDocument[]> {
+export async function readableDocuments(organizationId: string, projectId: string): Promise<ExtractableDocument[]> {
   const project = await requireProject(organizationId, projectId)
   return withTenant({ organizationId }, () => extractableDocuments(organizationId, projectId, project.collectionName))
 }
@@ -108,7 +119,7 @@ export function unreadDocuments(documents: readonly ExtractableDocument[], read:
   return documents.filter((document) => !seen.has(`${document.documentId}\u0000${contentKeyOf(document)}`))
 }
 
-const needsOf = (profile: ProjectProfile, row: ProjectIntakeRow, records: Awaited<ReturnType<typeof readSetupRecords>>): Need[] => computeNeeds(profile, definition, { mode: row.mode, dismissed: row.dismissed, records })
+const needsOf = (profile: ProjectProfile, row: ProjectIntakeRow, records: Awaited<ReturnType<typeof readSetupRecords>>, asked: ProjectIntakeDefinition = definition): Need[] => computeNeeds(profile, asked, { mode: row.mode, dismissed: row.dismissed, records })
 
 async function holds(
   session: AuthorizedSession,
@@ -124,7 +135,7 @@ async function holds(
   }
 }
 
-async function requireProfileWriter(session: AuthorizedSession, projectId: string): Promise<void> {
+export async function requireProfileWriter(session: AuthorizedSession, projectId: string): Promise<void> {
   try {
     await requireProjectAccess(session, projectId, PROFILE_WRITE)
   } catch (error) {
@@ -160,52 +171,66 @@ async function tellRequester(ended: ProjectIntakeRow): Promise<void> {
   }
 }
 
-const staleReading = () =>
+export const staleReading = () =>
   new ConflictError('This reading is no longer the intake’s current one.', { reason: STALE_READING_REASON })
 
 const intakeCompleted = () =>
   new ConflictError('The review of this intake was finished.', { reason: 'intake-completed' })
 
-async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow): Promise<IntakeView> {
+export async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow): Promise<IntakeView> {
   const { organizationId } = session
-  const [profile, documents, canDecide, canManage, applicableLaw, records] = await Promise.all([
+  const [profile, documents, canDecide, canManage, applicableLaw, records, names] = await Promise.all([
     loadProfile(organizationId, row.projectId),
     readableDocuments(organizationId, row.projectId),
     holds(session, row.projectId, PROFILE_WRITE),
     row.mode === 'closing' ? holds(session, row.projectId, 'project:manage') : Promise.resolve(false),
     projectLawFor(organizationId, row.projectId), readSetupRecords(organizationId),
+    directoryNames(organizationId),
   ])
   const unread = unreadDocuments(documents, row.documentsRead)
+  const shown = intakeDefinitionIn(await getLocale())
   return buildIntakeView({
-    row, profile, definition, applicableLaw,
-    needs: needsOf(profile, row, records), records,
+    start: await intakeStart(session, row, documents),
+    row, profile, definition: shown, applicableLaw,
+    needs: withUnreadableSources(needsOf(profile, row, records, shown), documents), records,
     unreadDocuments: unread.length,
     readingDocuments: { readable: documents, unread },
+    reader: { userId: session.userId, names },
     canDecide,
     canComplete: row.status !== 'completed' && (row.mode === 'closing' ? canManage : canDecide),
   })
 }
 
-async function reconcileStaleReading(row: ProjectIntakeRow, now: Date): Promise<ProjectIntakeRow> {
-  if (row.status !== 'reading' || !row.jobId || !row.startedAt) return row
-  if (now.getTime() - new Date(row.startedAt).getTime() < STALE_READING_AFTER_MS) return row
+async function reconcileStaleReading(row: ProjectIntakeRow, now: Date): Promise<{ row: ProjectIntakeRow; ended: boolean }> {
+  const asItIs = { row, ended: false }
+  if (!isBeingRead(row) || !row.jobId || !row.startedAt) return asItIs
+  if (now.getTime() - new Date(row.startedAt).getTime() < STALE_READING_AFTER_MS) return asItIs
   let outcome: Awaited<ReturnType<typeof fetchBackendJobOutcome>>
   try {
     outcome = await fetchBackendJobOutcome(row.jobId, row.organizationId)
   } catch (error) {
-    if (error instanceof JobProbeError) return row
+    if (error instanceof JobProbeError) return asItIs
     throw error
   }
-  if (outcome && (outcome.status === 'submitted' || outcome.status === 'running')) return row
+  if (outcome && (outcome.status === 'submitted' || outcome.status === 'running')) return asItIs
   const status = outcome?.status === 'success' ? 'ready' : 'failed'
   const ended = await endIntakeReading(row.organizationId, row.projectId, row.jobId, { status, now })
-  if (ended) await tellRequester(ended)
-  return ended ?? (await requireIntake(row.organizationId, row.projectId))
+  if (!ended) return { row: await requireIntake(row.organizationId, row.projectId), ended: false }
+  await tellRequester(ended)
+  return { row: ended, ended: true }
+}
+
+async function queueRequestedRerun(ended: ProjectIntakeRow): Promise<void> {
+  if (!ended.rerunRequested || !ended.requestedBy) return
+  await enqueueIntakeRead(ended.organizationId, ended.projectId, ended.requestedBy).catch((error: unknown) =>
+    console.warn(`[project-intake] the rerun of ${ended.projectId} could not be queued:`, error)
+  )
 }
 
 export async function getIntakeView(session: AuthorizedSession, projectId: string): Promise<IntakeView> {
   await requireProjectAccess(session, projectId, 'project:view')
-  const row = await reconcileStaleReading(await requireIntake(session.organizationId, projectId), new Date())
+  const { row, ended } = await reconcileStaleReading(await requireIntake(session.organizationId, projectId), new Date())
+  if (ended) await queueRequestedRerun(row)
   return viewOf(session, row)
 }
 
@@ -259,9 +284,9 @@ async function startReading(
   trigger: IntakeTrigger
 ): Promise<ProjectIntakeRow> {
   await requireProfileWriter(session, projectId)
-  const row = await requireIntake(session.organizationId, projectId)
-  if (row.status === 'completed') throw intakeCompleted()
-  if (row.status === 'reading') {
+  const { row } = await reconcileStaleReading(await requireIntake(session.organizationId, projectId), new Date())
+  if (row.status === 'completed' && row.mode === 'closing') throw intakeCompleted()
+  if (isBeingRead(row)) {
     return (await requestIntakeRerun(session.organizationId, projectId)) ?? (await requireIntake(session.organizationId, projectId))
   }
   return beginReading(session, projectId, scope, trigger)
@@ -290,18 +315,18 @@ export async function runIntakeReadSlice<TPayload extends { projectId: string }>
   return { done: true, payload }
 }
 
-async function writeProfile<TPlan>(
+export async function writeProfile<TPlan>(
   session: AuthorizedSession,
   projectId: string,
   plan: (profile: ProjectProfile) => { value: TPlan; before: ProjectProfile; after: ProjectProfile; keys: string[] }
 ): Promise<TPlan> {
   for (let attempt = 1; ; attempt += 1) {
-    const profile = await loadProfile(session.organizationId, projectId)
+    const { profile, version } = await loadProfileState(session.organizationId, projectId)
     const planned = plan(profile)
     const operations = patchForKeys(planned.before, planned.after, planned.keys)
     if (operations.length === 0) return planned.value
     try {
-      await patchProjectProfile(session, projectId, operations)
+      await patchProjectProfile(session, projectId, operations, undefined, { expectedVersion: version })
       return planned.value
     } catch (error) {
       if (!(error instanceof ConflictError) || attempt >= MAX_WRITE_ATTEMPTS) throw error
@@ -342,9 +367,14 @@ export async function applyIntakeDecisions(
       : { ...decision, key: normalizeProfileKey(decision.key) }
   )
   await requireProfileWriter(session, projectId)
-  const row = await requireIntake(session.organizationId, projectId)
+  const [row, lawWithheld, records] = await Promise.all([
+    requireIntake(session.organizationId, projectId),
+    lawWithheldAt(session.organizationId, projectId),
+    readSetupRecords(session.organizationId),
+  ])
   const plan = await writeProfile(session, projectId, (profile) => {
-    const planned = planDecisions(profile, decisions, { userId: session.userId, now: new Date().toISOString() })
+    const context = { userId: session.userId, now: new Date().toISOString(), definition, lawWithheld, records, dismissed: row.dismissed }
+    const planned = planDecisions(profile, decisions, context)
     return { value: planned, before: profile, after: planned.profile, keys: planned.changedKeys }
   })
   const updated = plan.dismissed.length > 0 ? await addIntakeDismissed(session.organizationId, projectId, plan.dismissed) : null
@@ -352,7 +382,7 @@ export async function applyIntakeDecisions(
   return { results: plan.results, intake: await viewOf(session, updated ?? row) }
 }
 
-function buildingRefused(refusal: BuildingRefusal): Error {
+export function buildingRefused(refusal: BuildingRefusal): Error {
   if (refusal === BUILDING_REFUSALS.unknownBuilding) return new NotFoundError('This project has no such building.')
   return new ConflictError('The building could not be changed.', { reason: refusal })
 }
@@ -418,11 +448,11 @@ export async function saveSetupStep(
   return { step }
 }
 
-async function requireCurrentReading(session: AuthorizedSession, projectId: string, jobId: string): Promise<ProjectIntakeRow> {
+export async function requireCurrentReading(session: AuthorizedSession, projectId: string, jobId: string): Promise<ProjectIntakeRow> {
   await requireProjectAccess(session, projectId, 'project:view')
   const row = await findProjectIntake(session.organizationId, projectId)
   if (!row) throw new NotFoundError('This project has no intake.')
-  if (row.status !== 'reading' || row.jobId !== jobId) throw staleReading()
+  if (!isBeingRead(row) || row.jobId !== jobId) throw staleReading()
   return row
 }
 
@@ -494,10 +524,10 @@ export async function withdrawIntakeValues(
   sentKeys: readonly string[]
 ): Promise<InternalIntakeWithdrawResponse> {
   const keys = sentKeys.map(normalizeProfileKey)
-  await requireCurrentReading(session, projectId, jobId)
+  const { dismissed } = await requireCurrentReading(session, projectId, jobId)
   const [lawWithheld, records] = await Promise.all([lawWithheldAt(session.organizationId, projectId), readSetupRecords(session.organizationId)])
   const results = await writeProfile(session, projectId, (current) => {
-    const plan = planWithdraw(current, definition, keys, { now: new Date().toISOString(), readingId: jobId, lawWithheld, records })
+    const plan = planWithdraw(current, definition, keys, { now: new Date().toISOString(), readingId: jobId, lawWithheld, records, dismissed })
     return { value: plan.results, before: current, after: plan.profile, keys: plan.changedKeys }
   })
   return { results }
@@ -558,7 +588,7 @@ export async function finishIntakeReading(
     traceId: input.traceId,
   })
   if (!ended) throw staleReading()
-  await onIntakeReady({
+  if (ended.status !== 'completed') await onIntakeReady({
     organizationId,
     projectId,
     intakeId: ended.id,
@@ -584,16 +614,13 @@ export async function settleIntakeOutcome(
 ): Promise<ProjectIntakeRow | null> {
   const row = await findProjectIntakeByJobId(organizationId, jobId)
   if (!row) return null
-  if (row.status !== 'reading') return row
+  if (!isBeingRead(row)) return row
   const ended = await endIntakeReading(organizationId, row.projectId, jobId, {
     status: status === 'success' ? 'ready' : 'failed',
     now: new Date(),
   })
-  if (ended) await tellRequester(ended)
-  if (ended?.rerunRequested && ended.requestedBy) {
-    await enqueueIntakeRead(organizationId, ended.projectId, ended.requestedBy).catch((error: unknown) =>
-      console.warn(`[project-intake] the rerun of ${ended.projectId} could not be queued:`, error)
-    )
-  }
-  return ended ?? row
+  if (!ended) return row
+  await tellRequester(ended)
+  await queueRequestedRerun(ended)
+  return ended
 }

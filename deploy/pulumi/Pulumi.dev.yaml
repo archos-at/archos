@@ -4,7 +4,7 @@ config:
   grid-oib:namespace: grid
   grid-oib:imageRegistry: ghcr.io/archos-at
   grid-oib:imageTag: latest
-  grid-oib:storageClass: single-replica
+  grid-oib:storageClass: premium # IPAX retired single-replica in 2026-12
   grid-oib:baseDomain: dev.archos.tech
   grid-oib:formerBaseDomain: dev.piloti.at
   grid-oib:letsEncryptEmail: matthias@bigls.net
@@ -19,8 +19,6 @@ config:
   grid-oib:seaweedfsGrowVolume: "true"
   grid-oib:seaweedfsBucket: grid-documents
   grid-oib:seaweedfsAccessKey: grid
-  grid-oib:seaweedfsBackendReadSecretKey:
-    secure: AAABAMgLCSPRIGVbS+2Qqu/PaTFNt6j3hrxVVJ5q4noYPVAHqbOErFG7vBMa8KN/e+wmVSy5uybmUvk0FgSeE0TNvRELoEnJLMf+Az7WREs=
   grid-oib:seaweedfsFilerStore: postgres
   grid-oib:seaweedfsFilerStorageSize: 10Gi
   grid-oib:seaweedfsPerOrgBuckets: "true"
@@ -28,7 +26,9 @@ config:
   grid-oib:qdrantReplicas: "1"
   grid-oib:qdrantCpu: "1"
   grid-oib:qdrantMemory: 4Gi
-  grid-oib:qdrantStorageSize: 20Gi
+  grid-oib:qdrantStorageSize: 5Gi # 0.3 GB in use on 2026-12-15
+  grid-oib:clickhouseStorageSize: 20Gi # 9.4 GB in use on 2026-12-15
+  grid-oib:backgroundWorkPgInstances: "1" # staging needs no Hatchet replica; drops a 20Gi volume
   # Every CPU request x0.25: idle staging requested its 4x4-vCPU app nodes full, so no surge pod fit (2026-11-18).
   grid-oib:cpuRequestScale: "0.25"
   grid-oib:backendRequestsCpu: "500m"
@@ -65,6 +65,7 @@ config:
   grid-oib:err2issueEnabled: "true"
   grid-oib:err2issueGithubRepo: GRID-check/grid-oib-agent
   grid-oib:cmsEnabled: "true"
+  grid-oib:cmsWriteAt: https://cms.archos.tech
   grid-oib:cmsAdminEmail: biglmatthias@gmail.com
   grid-oib:mcpGatewayEnabled: "true"
   grid-oib:mcpGatewayPlatformOrgId: org_01KX06QQJN3KA25R9G2PNFBGXV

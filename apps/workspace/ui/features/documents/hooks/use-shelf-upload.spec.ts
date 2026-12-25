@@ -84,6 +84,32 @@ beforeEach(() => {
 })
 
 describe('useShelfUpload — where a drop lands', () => {
+  it('hands a drop to the page import first and uploads what it leaves, holding the next drop until its dialog closes', async () => {
+    const takePageExport = vi.fn(async (files: File[]) => files.filter(({ name }) => name !== 'Export.zip'))
+    const { result, uploadFiles, rerender } = setup({ takePageExport })
+    act(() => result.current.handleUpload([new File(['x'], 'Export.zip'), pdf('Notiz.pdf')]))
+    await flush()
+    expect(takePageExport).toHaveBeenCalledWith([expect.objectContaining({ name: 'Export.zip' }), expect.objectContaining({ name: 'Notiz.pdf' })], 'f2')
+    expect(filed(uploadFiles).map(({ name }) => name)).toEqual(['Notiz.pdf'])
+
+    rerender({ takePageExport, importingPages: true })
+    act(() => result.current.handleUpload([pdf('Plan.pdf')]))
+    await flush()
+    expect(filed(uploadFiles)).toHaveLength(1)
+    rerender({ takePageExport, importingPages: false })
+    await flush()
+    expect(filed(uploadFiles).map(({ name }) => name)).toEqual(['Notiz.pdf', 'Plan.pdf'])
+  })
+
+  it('does not offer the page import again for files that go up as files', async () => {
+    const takePageExport = vi.fn(async (files: File[]) => files)
+    const { result, uploadFiles } = setup({ takePageExport })
+    act(() => result.current.handleUpload([pdf('Plan.pdf')], { asFiles: true }))
+    await flush()
+    expect(takePageExport).not.toHaveBeenCalled()
+    expect(filed(uploadFiles)).toHaveLength(1)
+  })
+
   it('files a drop on the workspace in the folder on screen', async () => {
     const { result, uploadFiles } = setup()
     act(() => result.current.handleUpload([pdf('a.pdf')]))
@@ -97,6 +123,20 @@ describe('useShelfUpload — where a drop lands', () => {
     await flush()
     expect(filed(uploadFiles)).toEqual([{ name: 'a.pdf', folderId: 'f1', path: 'Planung' }])
     expect(decision.propose.mock.calls[0][0]).toMatchObject({ currentFolderId: 'f1', screeningBasePath: 'Planung' })
+  })
+
+  it('names the folder the files go to, not the one on screen, also after the person moves on', async () => {
+    const { result, rerender } = setup()
+    act(() => result.current.handleUpload([pdf('a.pdf')], { folderId: 'f1' }))
+    await flush()
+    expect(result.current.plannedFolderName).toBe('Planung')
+
+    rerender({ selectedFolderId: null })
+    expect(result.current.plannedFolderName).toBe('Planung')
+
+    act(() => result.current.handleUpload([pdf('b.pdf')]))
+    await flush()
+    expect(result.current.plannedFolderName).toBeNull()
   })
 
   it('plans with the uploader\'s own refusals, so the plan skips what the upload would refuse', async () => {
@@ -184,6 +224,16 @@ describe('useShelfUpload — what a drop could not hand over', () => {
     await flush()
     expect(toast.warning).toHaveBeenCalledTimes(2)
     expect(uploadFiles).toHaveBeenCalledTimes(1)
+  })
+
+  it('names an Outlook archive where none is taken, and files the rest of the drop', async () => {
+    const uploadFiles = vi.fn(async (files: File[], _options?: UploadFilesOptions) => files.length)
+    const refusalOf = (file: File) => (file.name.endsWith('.pst') ? ('type' as never) : null)
+    const { result } = setup({ upload: { uploadFiles, refusalOf } })
+    act(() => result.current.handleUpload([pdf('postfach.pst'), pdf('a.pdf')]))
+    await flush()
+    expect(vi.mocked(toast.error).mock.calls).toEqual([[expect.stringContaining('“postfach.pst” is an Outlook archive')]])
+    expect(filed(uploadFiles).map((file) => file.name)).toEqual(['a.pdf'])
   })
 
   it('still says so when nothing at all could be read', async () => {

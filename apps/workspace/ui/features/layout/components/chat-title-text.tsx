@@ -36,7 +36,7 @@ export function ChatTitleText({ title, conversationId }: { title: string; conver
         size="sm"
         className={cn(
           'ml-1.5 shrink-0 transition-opacity duration-quick ease-out motion-reduce:transition-none',
-          temporary ? 'opacity-100' : 'opacity-0 sm:@max-sm/chat:hidden'
+          temporary ? 'opacity-100' : 'ml-0 w-0 overflow-hidden border-0 px-0 opacity-0 sm:@max-sm/chat:hidden'
         )}
         title={temporary ? t('temporary.statement') : undefined}
         aria-hidden={temporary ? undefined : true}

@@ -13,7 +13,7 @@ import {
   type InboundSenderTrust,
   type SenderFlag,
 } from '@/lib/inbound-mail/inbound-mail-vocabulary'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
   senderDisplayName,
@@ -136,7 +136,7 @@ export function SenderTrustLine({
           <TooltipTrigger asChild>
             <button
               type="button"
-              className="text-muted-foreground hover:text-foreground touch-target inline-flex size-4 shrink-0 items-center justify-center rounded-inline align-[-3px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60"
+              className="text-muted-foreground hover:text-foreground touch-target inline-flex size-4 shrink-0 items-center justify-center rounded-inline align-[-3px] transition-colors focus-visible:ring-2 focus-visible:ring-ring/60"
               aria-label={explain}
             >
               <Info className="size-3.5" aria-hidden />
@@ -189,7 +189,7 @@ export function SenderWaitLine({
       <span className="min-w-0 max-w-[64ch] [overflow-wrap:anywhere]" /* a measure: across a 750px reader it ran two lines of 120 characters */>
         {t(`waitReason.${key}`, {
           name,
-          date: view.expiresAt ? formatCalendarDate(view.expiresAt, locale) : '',
+          date: view.expiresAt ? formatDate(view.expiresAt, locale) : '',
           reminderDays: INBOUND_MAIL_EXPIRING_NOTICE_DAYS,
           restoreDays: INBOUND_MAIL_RESTORE_DAYS,
         })}

@@ -15,14 +15,11 @@ import { installClickHouse } from "./src/data/clickhouse";
 import { installSeaweedFS, type SeaweedFS } from "./src/data/seaweedfs";
 import { installSeaweedFSBackup } from "./src/data/seaweedfs-backup";
 import { installQdrant } from "./src/data/qdrant";
-import { installWorkloadAlerts } from "./src/platform/workload-alerts";
 import { AppWiring, PULL_SECRET_NAME, buildRegistryPullSecret, buildSecrets } from "./src/app/config";
 import { runMigrations } from "./src/app/migrations-job";
-import { buildOnlineIndexes } from "./src/app/online-indexes-job";
 import { runKnowledgeCarry } from "./src/app/knowledge-carry-job";
 import { installBackfills } from "./src/app/backfills";
-import { reconcileAuditSchemas } from "./src/app/audit-schemas-job";
-import { reconcileAuthzCatalog } from "./src/app/workos-authz-jobs";
+import { reconcileAuditSchemas, reconcileAuthzCatalog } from "./src/app/workos-authz-jobs";
 import { installBackend } from "./src/app/backend";
 import { installBackendScaling } from "./src/app/backend-scaling";
 import { installApi } from "./src/app/api";
@@ -45,7 +42,6 @@ import { installBackgroundWorkPostgres } from "./src/data/background-work-pg";
 import { installHatchet, installHatchetNamespace } from "./src/platform/hatchet";
 import { installHatchetNetworkPolicies } from "./src/platform/hatchet-network-policies";
 import { installRabbitmq, installRabbitmqOperator } from "./src/platform/rabbitmq";
-import { installBackgroundWorkAlerts } from "./src/platform/background-work-alerts";
 import { installKeda } from "./src/platform/keda";
 import { installCiRunners } from "./src/platform/ci-runners";
 import { installHttpRoutes } from "./src/app/httproutes";
@@ -115,7 +111,7 @@ if (filerNeedsPostgres) {
   );
 }
 
-installScheduledBackup(cfg, provider, namespace, [postgres.cluster, seaweed.bucketInitJob]);
+installScheduledBackup(cfg, provider, namespace, [...postgres.ready, seaweed.bucketInitJob]);
 
 installSeaweedFSBackup(
   cfg,
@@ -130,11 +126,10 @@ const backgroundWorkNs = installHatchetNamespace(provider);
 const backgroundWorkPg = installBackgroundWorkPostgres(cfg, provider, [backgroundWorkNs, postgres.cluster]);
 const rabbitmqOperator = installRabbitmqOperator(provider, [certManager.release]);
 const rabbitmq = installRabbitmq(cfg, provider, [backgroundWorkNs, rabbitmqOperator]);
-installBackgroundWorkAlerts(provider, [backgroundWorkNs]);
 const hatchet = installHatchet(cfg, provider, namespace, backgroundWorkPg.ownerDsn, [
   backgroundWorkNs,
-  backgroundWorkPg.cluster,
-  rabbitmq.cluster,
+  ...backgroundWorkPg.ready,
+  ...rabbitmq.ready,
 ]);
 const hatchetGrants = backgroundWorkPg.grants([hatchet.release]);
 if (cfg.networkPolicies) {
@@ -149,15 +144,14 @@ const langfuseQueue = cfg.langfuse.enabled
 const rateLimitStore = cfg.rateLimit.enabled
   ? installRateLimitStore(cfg, provider, namespace)
   : undefined;
-installWorkloadAlerts(provider, namespace);
 const qdrant = installQdrant(cfg, provider, namespace, seaweed.internalEndpoint, [seaweed.bucketInitJob]);
+const pullSecret = buildRegistryPullSecret(cfg, provider, namespace);
 const gotenberg = cfg.gotenberg.enabled
-  ? installGotenberg(cfg, provider, namespace, [ns])
+  ? installGotenberg(cfg, provider, namespace, [ns, ...(pullSecret ? [pullSecret] : [])], pullSecret ? [{ name: PULL_SECRET_NAME }] : [])
   : undefined;
 const clamav = cfg.malwareScan.enabled
   ? installClamAV(cfg, provider, namespace, [ns])
   : undefined;
-const pullSecret = buildRegistryPullSecret(cfg, provider, namespace);
 const publicSourceFetcher = installPublicSourceFetcher(cfg, provider, namespace, [ns, ...(pullSecret ? [pullSecret] : [])], pullSecret ? [{ name: PULL_SECRET_NAME }] : []);
 const browserRenderer = cfg.browserRenderer.enabled
   ? installBrowserRenderer(cfg, provider, namespace, [ns, ...(pullSecret ? [pullSecret] : [])], pullSecret ? [{ name: PULL_SECRET_NAME }] : [])
@@ -182,15 +176,13 @@ const wiring: AppWiring = {
 
 const secrets = buildSecrets(wiring);
 
-const onlineIndexes = buildOnlineIndexes(wiring, cfg, secrets, [postgres.cluster, postgres.initJob]);
 const migratedSchema = runMigrations(wiring, cfg, secrets, [
-  postgres.cluster,
+  ...postgres.ready,
   postgres.initJob,
   postgres.pooler,
-  onlineIndexes,
 ]);
 const migrations = postgres.renameRlsRoles([migratedSchema]);
-const backfillsBefore = installBackfills(wiring, cfg, secrets, "before-readers", [migrations, qdrant.service]);
+const backfillsBefore = installBackfills(wiring, cfg, secrets, "before-readers", [migrations, ...qdrant.ready]);
 const afterBackfills = backfillsBefore ? [backfillsBefore] : [];
 
 if (cfg.auth.requireAuth) {
@@ -205,7 +197,7 @@ const apiDependsOn = [
   postgres.initJob,
   seaweed.bucketInitJob,
   dragonfly.service,
-  qdrant.service,
+  ...qdrant.ready,
   ...afterBackfills,
 ];
 const api = installApi(wiring, cfg, secrets, apiDependsOn);
@@ -218,7 +210,7 @@ const backendDependsOn = [
   postgres.pooler,
   seaweed.bucketInitJob,
   dragonfly.service,
-  qdrant.service,
+  ...qdrant.ready,
   ...afterBackfills,
 ];
 const backend = installBackend(wiring, cfg, secrets, backendDependsOn);
@@ -238,7 +230,7 @@ const files = installFiles(wiring, cfg, secrets, [
   ...postgres.filesStoreDeps,
   seaweed.bucketInitJob,
   dragonfly.service,
-  qdrant.service,
+  ...qdrant.ready,
   api.deployment,
   frontend.deployment,
 ]);
@@ -276,7 +268,7 @@ const agentWorker = installAgentWorker(wiring, cfg, secrets, [
   postgres.pooler,
   dragonfly.service,
   seaweed.bucketInitJob,
-  qdrant.service,
+  ...qdrant.ready,
   ...queueScalerDeps,
   ...afterBackfills,
 ]);
@@ -286,7 +278,7 @@ const folderCardsWorker = installFolderCardsWorker(wiring, cfg, secrets, [
   postgres.pooler,
   dragonfly.service,
   seaweed.bucketInitJob,
-  qdrant.service,
+  ...qdrant.ready,
   ...queueScalerDeps,
   ...afterBackfills,
 ]);
@@ -333,12 +325,9 @@ const gatewayResources = installGatewayResources(cfg, provider, namespace, certM
   gatewayController,
   certManager.release,
   certManager.issuer,
-]);
+], [frontend.service, seaweed.service, web.service]);
 const routes = installHttpRoutes(cfg, provider, namespace, [
   gatewayResources.gateway,
-  frontend.service,
-  seaweed.service,
-  web.service,
   ...(rateLimitStore ? [rateLimitStore.service] : []),
 ]);
 const cmsTier = cfg.cms.enabled
@@ -365,6 +354,7 @@ if (cfg.observability.enabled) {
           [
             gatewayResources.gateway,
             clickhouse.service,
+            clickhouse.move,
             langfuseQueue.service,
             seaweed.bucketInitJob,
             ...postgres.langfuseStoreDeps,
@@ -447,6 +437,7 @@ export const deployedImages = {
   "code-runner": cfg.codeRunner.image,
   "browser-renderer": cfg.browserRenderer.image,
   files: cfg.files.image,
+  gotenberg: cfg.gotenberg.image,
 };
 export const folderCardsWorkerDeployment = folderCardsWorker.deployment.metadata.name;
 export const bffJobsDeployment = bffJobs.deployment.metadata.name;

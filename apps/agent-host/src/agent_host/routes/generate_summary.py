@@ -1,19 +1,13 @@
 import asyncio
 import logging
-import os
 
-import httpx
 from fastapi import APIRouter
 from fastapi import Header
 
-from agent.common import provider_limiter
-from agent.common.credential_resolution import ResolvedCredential
-from agent.common.openrouter import DataPolicy
-from agent.common.openrouter import limited_async_http_client
-from agent.observability.direct_trace import observed_generation
-
 from ..models.writing_requests import GenerateSummaryRequest
 from ..models.writing_requests import GenerateSummaryResponse
+from ._llm_call import complete
+from ._llm_call import llm_settings
 
 logger = logging.getLogger(__name__)
 
@@ -24,30 +18,6 @@ SYSTEM_PROMPT = (
     "characteristics, and primary goals. Write in a professional, natural tone. "
     "Do not use bullet points, lists, or markdown. Output only the summary sentence."
 )
-
-
-def _llm_settings(organization_id: str | None = None, *, data_policy: DataPolicy | None = None) -> ResolvedCredential:
-    from agent.common.credential_resolution import read_api_key_env
-    from agent.common.credential_resolution import resolve_llm_credential
-
-    openrouter_key = read_api_key_env("OPENROUTER_API_KEY")
-    default_model = "openai/gpt-6-luna" if openrouter_key else "gpt-4o-mini"
-    default_base = "https://openrouter.ai/api/v1" if openrouter_key else "https://api.openai.com/v1"
-
-    model = os.getenv("SUMMARY_LLM_MODEL", os.getenv("LLM_MODEL", default_model))
-    base_url = os.getenv("SUMMARY_LLM_BASE_URL", os.getenv("LLM_BASE_URL", default_base))
-
-    cred = resolve_llm_credential(
-        primary_env="SUMMARY_LLM_API_KEY",
-        fallback_envs=("LLM_API_KEY", "OPENROUTER_API_KEY"),
-        default_base_url=base_url,
-        default_model=model,
-        organization_id=organization_id,
-        data_policy=data_policy,
-    )
-    if not cred.api_key:
-        logger.warning("No API key for summary LLM (BYOK / SUMMARY_LLM_API_KEY / LLM_API_KEY / OPENROUTER_API_KEY)")
-    return cred
 
 
 def add_generate_summary_routes(router: APIRouter) -> None:
@@ -64,62 +34,34 @@ def add_generate_summary_routes(router: APIRouter) -> None:
     )
     async def generate_summary(
         request: GenerateSummaryRequest,
-        x_grid_organization_id: str | None = Header(default=None),
+        x_organization_id: str | None = Header(default=None),
     ) -> GenerateSummaryResponse:
         profile_text = request.profile_text.strip()
         if not profile_text:
             return GenerateSummaryResponse(summary="")
 
-        cred = await asyncio.to_thread(_llm_settings, x_grid_organization_id)
+        cred = await asyncio.to_thread(llm_settings, x_organization_id)
         if not cred.api_key:
             return GenerateSummaryResponse(summary="", error="llm_not_configured")
-
-        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {cred.api_key}"}
 
         language = "German" if request.locale.lower().startswith("de") else "English"
         user_content = f"Write the summary in {language}.\n\n{profile_text}"
 
-        payload = cred.request_body(
-            {
-                "model": cred.model,
-                "temperature": 0.3,
-                "max_tokens": 150,
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": user_content},
-                ],
-            }
-        )
+        payload = {
+            "model": cred.model,
+            "temperature": 0.3,
+            "max_tokens": 150,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": user_content},
+            ],
+        }
 
-        try:
-            async with (
-                observed_generation(
-                    "project-summary", model=cred.model, messages=payload.get("messages")
-                ) as generation,
-                limited_async_http_client(cls=provider_limiter.INTERACTIVE, timeout=30.0) as client,
-            ):
-                response = await client.post(f"{cred.base_url}/chat/completions", json=payload, headers=headers)
-                response.raise_for_status()
-                data = response.json()
-                generation.finish(data)
-        except httpx.HTTPStatusError as exc:
-            logger.warning(
-                "Summary LLM returned an error status: %s (%s)",
-                exc.response.status_code if exc.response is not None else "unknown",
-                type(exc).__name__,
-            )
-            return GenerateSummaryResponse(summary="", error="llm_request_failed")
-        except httpx.RequestError as exc:
-            logger.warning("Summary LLM request failed: %s", type(exc).__name__)
-            return GenerateSummaryResponse(summary="", error="llm_request_failed")
-        except Exception:
-            logger.exception("Unexpected error calling summary LLM")
-            return GenerateSummaryResponse(summary="", error="llm_request_failed")
-
-        try:
-            summary = data["choices"][0]["message"]["content"].strip()
-        except KeyError, IndexError, AttributeError, TypeError:
-            logger.warning("Summary LLM response had an unexpected shape")
+        answer = await complete(cred, payload, trace="project-summary")
+        if answer.error:
+            return GenerateSummaryResponse(summary="", error=answer.error)
+        if answer.content is None:
+            logger.warning("Summary LLM answered without text (finish_reason=%s)", answer.finish_reason)
             return GenerateSummaryResponse(summary="", error="llm_response_malformed")
 
-        return GenerateSummaryResponse(summary=summary)
+        return GenerateSummaryResponse(summary=answer.content.strip())

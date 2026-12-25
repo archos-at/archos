@@ -1,12 +1,5 @@
 import type { Instrumentation } from "next";
-
-const SHUTDOWN_HOOKS_KEY = "__appShutdownHooks";
-
-const registerShutdownHook = (hook: () => Promise<void>): void => {
-  const holder = globalThis as Record<string, unknown>;
-  const hooks = (holder[SHUTDOWN_HOOKS_KEY] ??= []) as Array<() => Promise<void>>;
-  hooks.push(hook);
-};
+import { registerShutdownHook } from "./bff/shutdown-hooks";
 
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;

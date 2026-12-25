@@ -12,12 +12,15 @@ import ts from 'typescript-api'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { germanProseWords } from '@/test-utils/german-words'
 import { AGENT_OPERATIONS } from './catalog'
+import { describeOperation } from './discovery'
+import { isMerged } from './operation'
 import { buildMcpServer } from './mcp-server'
-import { isExposedTo } from './exposure'
+import { visibleBackendOperations, visibleOperations } from './policy'
 import { buildOpenApiDocument } from './openapi'
 import { sensitiveProposalRefusal } from './operation-proposals'
 import type { AgentPrincipal } from './principal'
 import { READ_REFUSALS } from './conversation-audience'
+import { DISCIPLINE_TAGS, DOCUMENT_TYPE_TAGS } from '@/lib/documents/tag-vocabulary'
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const SURFACE_DIRS = ['bff/agent-api', 'app/api/mcp']
@@ -25,7 +28,10 @@ const SURFACE_DIRS = ['bff/agent-api', 'app/api/mcp']
 const DOMAIN_DATA: readonly { text: string; reason: string }[] = [
   { text: 'OIB-Richtlinie', reason: 'the published title of the OIB guidelines, a legal citation' },
   { text: 'ÖNORM', reason: 'the prefix of an Austrian standard’s designation (ÖNORM B 1600), a citation' },
+  { text: 'Archivo', reason: 'the name of a typeface that comes with the product' },
 ]
+
+const STORED_TAGS: ReadonlySet<string> = new Set([...DOCUMENT_TYPE_TAGS, ...DISCIPLINE_TAGS])
 
 interface Found {
   where: string
@@ -43,7 +49,9 @@ function strings(value: unknown, where: string, into: Found[]): Found[] {
 
 function germanIn(found: readonly Found[]): string[] {
   return found.flatMap(({ where, text }) => {
-    const scrubbed = DOMAIN_DATA.reduce((rest, { text: data }) => rest.split(data).join(''), text)
+    if (STORED_TAGS.has(text)) return []
+    const quotedTags = [...STORED_TAGS].reduce((rest, tag) => rest.split(JSON.stringify(tag)).join(''), text)
+    const scrubbed = DOMAIN_DATA.reduce((rest, { text: data }) => rest.split(data).join(''), quotedTags)
     const words = germanProseWords(scrubbed)
     return words.length > 0 ? [`${where}: ${[...new Set(words)].join(', ')}`] : []
   })
@@ -51,9 +59,9 @@ function germanIn(found: readonly Found[]): string[] {
 
 const principal: AgentPrincipal = {
   actor: 'external_agent',
+  credential: 'person',
   clientId: 'c',
   scopes: ['documents:sensitive'],
-  sensitiveOptIns: ['access', 'secret'],
   session: {
     userId: 'user_1',
     email: 'a@example.test',
@@ -71,8 +79,8 @@ beforeAll(() => {
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true })
 })
 
-async function rpc(mode: 'search' | 'tools', method: string, params: Record<string, unknown>): Promise<unknown> {
-  const handler = createMcpHandler(() => buildMcpServer(principal, mode), { responseMode: 'json' })
+async function rpc(method: string, params: Record<string, unknown>): Promise<unknown> {
+  const handler = createMcpHandler(() => buildMcpServer(principal), { responseMode: 'json' })
   const response = await handler.fetch(
     new Request('https://x.test/api/mcp', {
       method: 'POST',
@@ -133,18 +141,26 @@ describe('everything an agent reads is English', () => {
 
   it('in the server instructions and every tool of search mode', async () => {
     const found = [
-      ...strings(await rpc('search', 'initialize', INITIALIZE), 'initialize', []),
-      ...strings(await rpc('search', 'tools/list', {}), 'search/tools', []),
+      ...strings(await rpc('initialize', INITIALIZE), 'initialize', []),
+      ...strings(await rpc('tools/list', {}), 'search/tools', []),
     ]
     expect(found.length).toBeGreaterThan(10)
     expect(germanIn(found)).toEqual([])
   })
 
-  it('in every tool of tools mode: names, titles, descriptions and input schemas', async () => {
-    const listed = (await rpc('tools', 'tools/list', {})) as { tools: { name: string }[] }
-    const offered = AGENT_OPERATIONS.filter((op) => isExposedTo('external', op.name) && !op.sensitivity && !op.feature).length
-    expect(listed.tools.length).toBeGreaterThan(offered)
-    expect(germanIn(strings(listed, 'tools', []))).toEqual([])
+  it('in everything describe-operation shows of an operation: names, summaries, descriptions and input schemas', () => {
+    const asked = [
+      ...visibleOperations(principal).flatMap((op) => [
+        { name: op.name },
+        ...(isMerged(op) ? Object.keys(op.variants).map((variant) => ({ name: op.name, variant })) : []),
+      ]),
+      ...visibleBackendOperations(principal).map((op) => ({ name: op.name })),
+    ]
+    expect(asked.length).toBeGreaterThan(100)
+    const found = asked.flatMap((args) =>
+      strings(describeOperation({ principal }, args), `describe-operation ${args.name}${'variant' in args ? `#${args.variant}` : ''}`, []),
+    )
+    expect(germanIn(found)).toEqual([])
   })
 
   it('in the OpenAPI document', () => {

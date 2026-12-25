@@ -134,7 +134,7 @@ export function Harness({
     enabled: true,
     transport,
     revision,
-    piloti: agent ? { projectId: 'proj_1', fileName: 'Grundriss.pdf', createClient: agent.createClient } : undefined,
+    agent: agent ? { projectId: 'proj_1', fileName: 'Grundriss.pdf', createClient: agent.createClient } : undefined,
   })
   const checkFixed = useCheckFixed(review, { documentName: 'Grundriss Index C.pdf', revisionLabel: 'Revision 3' })
   useEffect(() => {
@@ -185,7 +185,6 @@ export const listBody = ({
   annotations: AnnotationView[]
   canAnnotate?: boolean
   canMeasure?: boolean
-  measureNeedsPdf?: boolean
   canInvite?: boolean
   canMeet?: boolean
   canMention?: boolean

@@ -39,21 +39,6 @@ export function countEntries(entries: readonly BaseKnowledgeEntry[]): EntryCount
   }
 }
 
-export function subtreeOf(folderId: string, folders: readonly { id: string; parentId: string | null }[]): Set<string> {
-  const subtree = new Set([folderId])
-  let grew = true
-  while (grew) {
-    grew = false
-    for (const folder of folders) {
-      if (folder.parentId && subtree.has(folder.parentId) && !subtree.has(folder.id)) {
-        subtree.add(folder.id)
-        grew = true
-      }
-    }
-  }
-  return subtree
-}
-
 const fold = (text: string) => text.toLocaleLowerCase('de').normalize('NFC')
 
 function searched(entry: BaseKnowledgeEntry, text: string): boolean {

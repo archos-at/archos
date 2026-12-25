@@ -31,7 +31,7 @@ vi.mock('@/lib/projects/repository', () => ({
 import { requireProjectAccess } from './projects'
 import { setCacheStore, type CacheStore } from '@/lib/cache'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { NotFoundError } from '@/lib/api/errors'
+import { NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 
 class TestStore implements CacheStore {
   map = new Map<string, string>()
@@ -145,6 +145,19 @@ describe('requireProjectAccess', () => {
         requireProjectAccess(session(), PROJECT_ID, ['project:members:manage', 'project:manage'])
       ).resolves.toEqual({ role: 'project-admin', closed: false, readsBecauseClosed: false })
     })
+  })
+
+  it('tells an unread permission from a missing one when the caller asks for it', async () => {
+    findProjectTenancy.mockResolvedValue({ id: PROJECT_ID, organizationId: 'org_1', deletedAt: null })
+    effective.mockRejectedValue(new Error('WorkOS is away'))
+    await expect(requireProjectAccess(session(), PROJECT_ID)).rejects.toBeInstanceOf(NotFoundError)
+    await expect(
+      requireProjectAccess(session(), PROJECT_ID, 'project:view', { unavailableWhenUnread: true })
+    ).rejects.toBeInstanceOf(ServiceUnavailableError)
+    holds()
+    await expect(
+      requireProjectAccess(session(), PROJECT_ID, 'project:view', { unavailableWhenUnread: true })
+    ).rejects.toBeInstanceOf(NotFoundError)
   })
 
   it('asks WorkOS once per project, whatever it asks for', async () => {

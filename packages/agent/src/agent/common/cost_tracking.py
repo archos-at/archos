@@ -9,7 +9,6 @@ from concurrent.futures import Future
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from contextvars import ContextVar
-from contextvars import copy_context
 from dataclasses import dataclass
 from threading import Lock
 from types import SimpleNamespace
@@ -21,10 +20,10 @@ from agent.common import bff_http
 from agent.common.budget_snapshot import INGEST_ACTIVITY
 from agent.common.budget_snapshot import BudgetExceededError
 from agent.common.budget_snapshot import BudgetSnapshot
-from agent.common.provider_usage import ACCOUNTING_FIELDS
 from agent.common.provider_usage import PROVIDER_GENERATION_ID_KEY
 from agent.common.provider_usage import PROVIDER_USAGE_KEY
 from agent.common.provider_usage import as_int as _as_int
+from agent.common.provider_usage import chunk_accounting
 from agent.common.provider_usage import install_chat_stream_cost_carrier
 from agent.common.provider_usage import model_id_once
 from agent.common.provider_usage import reported_cost as _reported_cost
@@ -32,8 +31,8 @@ from agent.common.provider_usage import usage_from_langchain_metadata as _usage_
 
 logger = logging.getLogger(__name__)
 
-BUDGET_HEADER = "x-grid-budget"
-USER_ID_HEADER = "x-grid-user-id"
+BUDGET_HEADER = "x-budget"
+USER_ID_HEADER = "x-user-id"
 
 RESPONSES_ACCOUNTING_KEY = "grid_usage_accounting"
 
@@ -339,20 +338,8 @@ try:
     from langchain_core.tracers.context import register_configure_hook
 
     register_configure_hook(cost_tracker_var, inheritable=True)
-    _CONFIGURE_HOOK_INSTALLED = True
 except Exception:  # pragma: no cover - defensive against langchain-core API drift
     logger.exception("Could not install LangChain configure hook; LLM cost tracking is DISABLED")
-    _CONFIGURE_HOOK_INSTALLED = False
-
-
-def _provider_accounting(usage: Any) -> dict[str, Any] | None:
-    if usage is None:
-        return None
-    raw = usage if isinstance(usage, dict) else getattr(usage, "model_extra", None) or {}
-    if not isinstance(raw, dict):
-        return None
-    accounting = {key: raw[key] for key in ACCOUNTING_FIELDS if raw.get(key) is not None}
-    return accounting or None
 
 
 def _carry_responses_usage(message: Any, accounting: dict[str, Any] | None) -> None:
@@ -379,7 +366,7 @@ def install_responses_cost_carrier() -> bool:
     def construct(response: Any, *args: Any, **kwargs: Any) -> Any:
         result = original(response, *args, **kwargs)
         try:
-            accounting = _provider_accounting(getattr(response, "usage", None))
+            accounting = chunk_accounting(getattr(response, "usage", None))
             for generation in result.generations:
                 _carry_responses_usage(generation.message, accounting)
         except Exception:  # noqa: BLE001 - accounting must never break an answer
@@ -520,10 +507,6 @@ def meter_openai_client(client: Any, *, role: str) -> Any:
     return client
 
 
-def submit_in_context(executor: Any, fn: Any, /, *args: Any, **kwargs: Any) -> Future[Any]:
-    return executor.submit(copy_context().run, fn, *args, **kwargs)
-
-
 def _read_identity_from_context() -> dict[str, str | None]:
     from agent.project_context import _read_header
     from agent.project_context import get_conversation_id_from_context
@@ -604,6 +587,6 @@ def track_llm_costs(
             tracker.log_prompt_cache_summary()
         if tracker is not None and inline_flush:
             try:
-                tracker.flush(wait=True)
+                tracker.flush(wait=not bff_http.on_event_loop())
             except Exception:
                 logger.warning("Failed to flush usage events at end of turn", exc_info=True)

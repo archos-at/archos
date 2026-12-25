@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StoredEntry } from '../store/repository'
 import { editionOnDay, editionsByWork, editionsForDay, editionsOf } from './work-editions'

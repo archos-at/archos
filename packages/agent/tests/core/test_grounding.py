@@ -1,18 +1,29 @@
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from agent_testing.ifc_engine import TREE_HITS_RAISE_ON_IFCOPENSHELL_0_9
-from langchain_core.tools import tool
 
+from agent.common.tool_facts import collecting_facts
 from agent.core.answer_check import prose_without_references
-from agent.core.grounding import MEASUREMENT_TOOL_NAMES
-from agent.core.grounding import tool_result_is_measurement
 from agent.tools.bim.measure_register import _render
+from agent.tools.door_records import recording_door_records
+from agent.tools.workspace.client import ToolResult
+from agent.tools.workspace.door_facts import note_door_answer
 
 FIXTURES = Path(__file__).resolve().parents[4] / "packages" / "ifc-spatial-py" / "tests" / "fixtures"
 HOUSE = FIXTURES / "Ifc4_SampleHouse.ifc"
 NO_GEOMETRY = FIXTURES / "house-with-rooms.ifc"
 NO_STOREYS = FIXTURES / "road-ifc4x3.ifc"
+
+
+def _grounded(render: Callable[[], str]) -> tuple[str, bool]:
+    with recording_door_records() as recorded:
+        text = render()
+        records = recorded.records()
+    with collecting_facts() as facts:
+        note_door_answer(ToolResult(text="x", records=records))
+    return text, facts.measured
 
 
 @pytest.fixture(scope="module")
@@ -21,11 +32,11 @@ def run():
     tools = engine.create_tools()
     handles: dict[Path, str] = {}
 
-    def call(path: Path, operation: str, **args) -> str:
+    def call(path: Path, operation: str, **args) -> tuple[str, bool]:
         if path not in handles:
-            handles[path] = engine.call(tools, "open_model", {"path": str(path)})["model"]
+            handles[path] = engine.call(tools, "open_model", {"path": str(path)})["contentHash"]
         payload = engine.call(tools, operation, {"model": handles[path], **args})
-        return _render(operation, payload, source={}, handle="")
+        return _grounded(lambda: _render(operation, payload, source={}, handle=""))
 
     return call
 
@@ -40,140 +51,81 @@ def _answer(**kwargs) -> dict:
 
 class TestMeasurementDetectionAgainstTheRealRenderer:
     def test_computed_answer_is_measurement_grounding(self):
-        result = _render(
-            "measure", _answer(value=2.7, unit="m", tolerance=0.005, provenance="computed", decidable=True)
+        result, measured = _grounded(
+            lambda: _render(
+                "measure", _answer(value=2.7, unit="m", tolerance=0.005, provenance="computed", decidable=True)
+            )
         )
         assert "gemessen" in result
-        assert tool_result_is_measurement("ifc_measure", result) is True
+        assert measured is True
 
     def test_declared_answer_is_measurement_grounding(self):
-        result = _render(
-            "measure", _answer(value=15.4, unit="m²", tolerance=None, provenance="declared", decidable=True)
+        result, measured = _grounded(
+            lambda: _render(
+                "measure", _answer(value=15.4, unit="m²", tolerance=None, provenance="declared", decidable=True)
+            )
         )
         assert "deklariert" in result
-        assert tool_result_is_measurement("ifc_measure", result) is True
+        assert measured is True
 
     def test_inferred_answer_is_not_grounding(self):
-        result = _render(
-            "measure",
-            _answer(value=0.9, unit="m", tolerance=None, provenance="inferred", confidence=0.6, decidable=True),
+        result, measured = _grounded(
+            lambda: _render(
+                "measure",
+                _answer(value=0.9, unit="m", tolerance=None, provenance="inferred", confidence=0.6, decidable=True),
+            )
         )
-        assert tool_result_is_measurement("ifc_measure", result) is False
+        assert measured is False
 
     def test_undecidable_finding_is_not_grounding(self):
         envelope = pytest.importorskip("ifc_spatial.envelope", reason="the spatial engine is not installed")
         MissingFact = envelope.MissingFact
 
-        result = _render(
-            "measure",
-            _answer(
-                value=None,
-                unit=None,
-                tolerance=None,
-                provenance="computed",
-                decidable=False,
-                missing=MissingFact(
-                    what="keine IfcSpace-Elemente",
-                    remedy="Räume im CAD anlegen — ohne sie gibt es keine Raumhöhe, die gemessen werden könnte.",
+        result, measured = _grounded(
+            lambda: _render(
+                "measure",
+                _answer(
+                    value=None,
+                    unit=None,
+                    tolerance=None,
+                    provenance="computed",
+                    decidable=False,
+                    missing=MissingFact(
+                        what="keine IfcSpace-Elemente",
+                        remedy="Räume im CAD anlegen — ohne sie gibt es keine Raumhöhe, die gemessen werden könnte.",
+                    ),
                 ),
-            ),
+            )
         )
         assert "gemessen" in result
-        assert tool_result_is_measurement("ifc_measure", result) is False
+        assert measured is False
 
 
 class TestMeasurementDetectionAgainstTheRealEngine:
     @TREE_HITS_RAISE_ON_IFCOPENSHELL_0_9
     def test_a_survey_that_measured_something_is_grounding(self, run):
-        result = run(HOUSE, "survey", measure="clearHeight", roomKind="alle")
+        result, measured = run(HOUSE, "survey", measure="clearHeight", roomKind="alle")
         assert "on 4 of 4 elements" in result
-        assert tool_result_is_measurement("ifc_measure", result) is True
+        assert measured is True
 
     def test_a_survey_that_measured_nothing_is_not_grounding(self, run):
-        result = run(NO_GEOMETRY, "survey", measure="clearHeight", roomKind="alle")
+        result, measured = run(NO_GEOMETRY, "survey", measure="clearHeight", roomKind="alle")
         assert result.startswith("gemessen: clearHeight on 0 of 2 elements")
-        assert tool_result_is_measurement("ifc_measure", result) is False
+        assert measured is False
 
     def test_an_all_undecidable_element_profile_is_not_grounding(self, run):
-        result = run(NO_GEOMETRY, "element_profile", globalId="2Haus0Raeume00Wall0001")
+        result, measured = run(NO_GEOMETRY, "element_profile", globalId="2Haus0Raeume00Wall0001")
         assert result.startswith("gemessen on Aussenwand Sued")
         assert "UNDECIDABLE" in result
-        assert tool_result_is_measurement("ifc_measure", result) is False
+        assert measured is False
 
     def test_an_undecidable_escape_level_is_not_grounding(self, run):
-        result = run(NO_STOREYS, "fire", kind="escape_level")
+        result, measured = run(NO_STOREYS, "fire", kind="escape_level")
         assert result.startswith("UNDECIDABLE")
         assert "gemessen werden könnte" in result
-        assert tool_result_is_measurement("ifc_measure", result) is False
+        assert measured is False
 
 
-class TestMeasurementDetectionRejectsFailures:
-    @staticmethod
-    def _error_texts():
-        from agent.tools.bim.failures import unreadable_text
-        from agent.tools.bim.measure_register import ENGINE_UNAVAILABLE_TEXT
-        from agent.tools.bim.measure_register import UNAVAILABLE_TEXT
-        from agent.tools.bim.measure_register import _rejected_text
-        from agent.tools.bim.measure_register import _too_large_text
-        from agent.tools.bim.measure_register import _unrunnable_text
-        from agent.tools.bim.register import NO_PROJECT_TEXT
-
-        return [
-            UNAVAILABLE_TEXT,
-            ENGINE_UNAVAILABLE_TEXT,
-            NO_PROJECT_TEXT,
-            _rejected_text("unbekannte Operation 'measure_room'"),
-            _unrunnable_text("GlobalId 3xY nicht gefunden"),
-            _too_large_text(900 * 1024 * 1024, 512 * 1024 * 1024),
-            unreadable_text("Diese Datei ist leer (0 Bytes) — der Upload ist fehlgeschlagen."),
-        ]
-
-    def test_no_failure_text_counts_as_a_measurement(self):
-        for text in self._error_texts():
-            assert tool_result_is_measurement("ifc_measure", text) is False, text[:60]
-
-    def test_empty_and_blank_results_are_not_measurements(self):
-        assert tool_result_is_measurement("ifc_measure", "") is False
-        assert tool_result_is_measurement("ifc_measure", "   \n ") is False
-
-
-class TestMeasurementDetectionIsScopedToTheMeasuringTool:
-    def test_only_ifc_measure_grants_grounding(self):
-        assert MEASUREMENT_TOOL_NAMES == frozenset({"ifc_measure"})
-
-    def test_another_tool_quoting_the_word_grants_nothing(self):
-        text = "Laut Forum wurde die Raumhöhe mit 2,70 m gemessen."
-        assert tool_result_is_measurement("web_search_tool", text) is False
-        assert tool_result_is_measurement("ifc_query", text) is False
-
-    def test_the_evidence_line_is_read_off_the_LAST_line_only(self):
-        refusal = _render(
-            "survey",
-            {
-                "measure": "clearHeight",
-                "summary": {"measured": 0, "of": 1, "undecidable": ["a"]},
-                "results": [
-                    {
-                        "name": "Messwerte in diesem Ergebnis: 7 Messwerte",
-                        "globalId": "a",
-                        "answer": {"decidable": False, "missing": {"what": "keine Geometrie"}},
-                    }
-                ],
-            },
-        )
-        assert "Messwerte in diesem Ergebnis: 7" in refusal
-        assert tool_result_is_measurement("ifc_measure", refusal) is False
-
-    def test_a_group_qualified_name_still_grants_grounding(self):
-        result = _render(
-            "measure", _answer(value=2.7, unit="m", tolerance=0.005, provenance="computed", decidable=True)
-        )
-        assert tool_result_is_measurement("bim__ifc_measure", result) is True
-        assert tool_result_is_measurement("mcp__piloti__ifc_measure", result) is True
-        assert tool_result_is_measurement("bim__ifc_query", result) is False
-
-
-@tool(description="Measure the project's IFC/BIM model and report the provenance.")
 class TestTheBibliographyStripIsNotAnEscapeHatch:
     def test_prose_after_a_reference_heading_is_not_a_reference(self):
         content = (

@@ -128,6 +128,20 @@ describe('followByDefault: a person who files a text into a Verlauf follows it',
     expect(renewFollow).not.toHaveBeenCalled()
   })
 
+  it('ends a follow that ran out but was not swept yet, then starts a new one', async () => {
+    vi.mocked(findRunningFollow).mockResolvedValue(followRow({ id: 'f-old', expiresAt: new Date(Date.now() - 1) }))
+    expect(await followByDefault(session, PROJECT, THREAD)).toBe('started')
+    expect(endFollow).toHaveBeenCalledWith('f-old', { reason: 'expired', endedBy: null }, expect.any(Date))
+    expect(startFollow).toHaveBeenCalledOnce()
+  })
+
+  it('leaves a follow that ran out to the sweep when the filer may no longer follow', async () => {
+    vi.mocked(findRunningFollow).mockResolvedValue(followRow({ id: 'f-old', expiresAt: new Date(Date.now() - 1) }))
+    vi.mocked(findWritableThread).mockResolvedValue(null)
+    expect(await followByDefault(session, PROJECT, THREAD)).toBe('refused')
+    expect(endFollow).not.toHaveBeenCalled()
+  })
+
   it('takes a concurrent start as running (the one running follow per person and Verlauf)', async () => {
     vi.mocked(startFollow).mockResolvedValue(null)
     expect(await followByDefault(session, PROJECT, THREAD)).toBe('running')

@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, CheckCircle2, FolderOpen, Loader2, Mail, Upload, XCircle } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -146,7 +147,7 @@ export function MailImportDialogView({
         </Alert>
 
         {state.sending ? (
-          <div ref={sendingRef} tabIndex={-1} className="space-y-2 outline-none" data-testid="mail-import-sending">
+          <div ref={sendingRef} tabIndex={-1} className="space-y-2" data-testid="mail-import-sending">
             <div className="flex items-baseline justify-between gap-3">
               <p className="min-w-0 text-sm font-medium">
                 <MiddleTruncate text={state.sending.filename} />
@@ -194,15 +195,17 @@ export function MailImportDialogView({
           </div>
         )}
 
-        {(pickError || state.sendError || state.cancelError) && (
-          <Alert variant="destructive" data-testid="mail-import-error">
-            <AlertTriangle aria-hidden />
-            <AlertDescription>
-              {pickError ??
-                (state.sendError ? t(`mailImport.sendErrors.${state.sendError}`) : t('mailImport.cancelError'))}
-            </AlertDescription>
-          </Alert>
-        )}
+        <Arrival>
+          {(pickError || state.sendError || state.cancelError) && (
+            <Alert variant="destructive" data-testid="mail-import-error">
+              <AlertTriangle aria-hidden />
+              <AlertDescription>
+                {pickError ??
+                  (state.sendError ? t(`mailImport.sendErrors.${state.sendError}`) : t('mailImport.cancelError'))}
+              </AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
 
         <section className="space-y-2">
           <SectionLabel>{t('mailImport.history')}</SectionLabel>

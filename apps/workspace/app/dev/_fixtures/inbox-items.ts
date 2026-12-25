@@ -1,7 +1,12 @@
-import type { InboxItemView } from '@/lib/inbox/types'
+import { placeOfItem, type InboxPlace } from '@/lib/inbox/inbox-state'
+import { applyPushPreferencesPatch, DEFAULT_PUSH_PREFERENCES, type PushPreferences, type PushPreferencesPatch } from '@/lib/inbox/push-categories'
+import { matterKeyOf } from '@/lib/inbox/inbox-matter'
+import { pushCategoryOf } from '@/lib/inbox/push-policy'
+import type { InboxItemView, WaitingOnView } from '@/lib/inbox/types'
 import type { ProposalResponse } from '@/lib/proposals/types'
 import { MENTIONABLE, VIEWER_ID, markThread, replyToMark, withProjects } from './inbox-rows'
 import { a1SheetPdf } from './a1-sheet'
+import { MIXED_SUMMARY } from './upload-batches'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const now = Date.now()
@@ -373,7 +378,7 @@ export const ITEMS: InboxItemView[] = [
     state: 'unread',
     archived: false,
     read: false,
-    actionable: false,
+    actionable: true,
     resourceType: 'organization',
     resourceId: 'org-1',
     anchorId: null,
@@ -396,7 +401,7 @@ export const ITEMS: InboxItemView[] = [
     state: 'unread',
     archived: false,
     read: false,
-    actionable: false,
+    actionable: true,
     resourceType: 'organization',
     resourceId: 'org-1',
     anchorId: 'd-scan',
@@ -824,24 +829,97 @@ const MAIL_ITEMS: InboxItemView[] = [
   mailRow('m-follow-ended', 'mail_thread.follow_ended', { variant: 'thread_full', anchorId: 'follow-2', updatedAt: ago(260) }),
 ]
 
+const waitingOn = (id: string, type: InboxItemView['type'], people: WaitingOnView['people'], days: number, over: Partial<WaitingOnView>): WaitingOnView => ({
+  id, type, people, subject: null, related: null, excerpt: null, href: '/app/projects/p1/files?doc=d-eg-c', projectId: 'p1', projectName: 'Wohnanlage Linzer Straße',
+  dueOn: null, since: ago(days * 1440), external: false, remindedOn: null, canRemind: true, ...over,
+})
+
+const dayFromNow = (days: number): string => new Date(now + days * 86_400_000).toISOString().slice(0, 10)
+
+const WAITING_ON: WaitingOnView[] = [
+  waitingOn('w1', 'drawing_review.response_requested', [{ userId: 'guest_1', name: 'Dipl.-Ing. Reiter' }], 9, { excerpt: 'Statik zu Index C: passt die Decke über EG?', dueOn: dayFromNow(-2), external: true, canRemind: false }),
+  waitingOn('w2', 'annotation.assigned_to_you', [{ userId: 'u-jakob', name: 'Jakob Huber', promisedFor: new Date(now + 2 * 86_400_000).toISOString() }], 4, { canRemind: false, excerpt: 'Schachtgrößen mit der Haustechnik abgleichen' }),
+  waitingOn('w3', 'document.review_requested', [{ userId: 'u-anna', name: 'Anna Weber' }, { userId: 'u-markus', name: 'Markus Hofer' }], 1, { subject: 'Baubeschreibung Einreichung' }),
+]
+
+const ARRIVING = [{ id: MIXED_SUMMARY.id, scope: 'project', projectId: 'p1', projectName: 'Wohnanlage Linzer Straße', createdAt: ago(3), sending: false, expected: 46, read: 31, failed: 2, held: 0 }]
+
+const change3 = (id: string, words: string, guard: string | null, area: string | null) => ({
+  id, comparisonId: '1', page: 1, olderPage: 1, foundAt: 1, kind: 'changed', guard, area, words, wordsBy: 'rule', newerBox: { x: 0, y: 0, w: 0.1, h: 0.1 }, olderBox: null, figures: [], shiftMm: null, inkBefore: [], annotationId: null,
+})
+
+const REVISION_CHANGES = {
+  status: 'compared',
+  askAgainInSeconds: null,
+  unlisted: 0,
+  pagesCut: false,
+  comparisons: [],
+  changes: [
+    change3('c1', 'Wand im Kern B: 25 cm statt 30 cm', 'dimension', 'Stiegenhaus'),
+    change3('c2', 'Tür zum Technikraum: EI₂ 30-C statt E 30-C', 'fire_rating', 'EG'),
+    change3('c3', 'Fenster Zimmer 2 um 40 cm nach Osten verschoben', null, 'Top 4'),
+  ],
+  answers: [],
+  revision: null,
+  bulkNotes: [],
+}
+
 const isMailVariant = (): boolean =>
   typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('variant') === 'mail'
 
 const NEWEST_FIRST = [...withProjects(ITEMS)].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
 
-const isOpenRequest = (item: InboxItemView) => item.actionable && item.state !== 'resolved' && item.state !== 'inert'
+const POSTPONED = new Set(['i3'])
 
-const PENDING = NEWEST_FIRST.filter((item) => isOpenRequest(item) || (!item.read && item.state !== 'inert'))
+/** The fixtures, moved by what is pressed on the page, so the preview behaves as the inbox does. */
+let shelf: InboxItemView[] = NEWEST_FIRST.map((item) => ({
+  ...item,
+  matterKey: matterKeyOf({ ...item, groupKey: item.id }),
+  askedBy: item.type.startsWith('agent.') || item.type.startsWith('base_knowledge') ? null : item.actorUserId,
+  askedByName: item.actorName,
+  category: pushCategoryOf(item.type, {}),
+  doneAt: item.state === 'resolved' || item.state === 'inert' ? item.updatedAt : null,
+  snoozedUntil: POSTPONED.has(item.id) ? new Date(now + 40 * 3_600_000).toISOString() : null,
+}))
 
-const BY_FILTER: Record<string, InboxItemView[]> = {
-  pending: PENDING,
-  requests: NEWEST_FIRST.filter(isOpenRequest),
-  unread: NEWEST_FIRST.filter((item) => !item.read && item.state !== 'inert'),
-  all: NEWEST_FIRST,
-  archived: [],
+const inPlace = (place: InboxPlace): InboxItemView[] => shelf.filter((item) => placeOfItem(item) === place)
+const mattersIn = (place: InboxPlace): number => new Set(inPlace(place).map((item) => item.matterKey)).size
+const askersIn = (place: InboxPlace): number => new Set(inPlace(place).map((item) => item.askedBy ?? '')).size
+const change = (matches: (item: InboxItemView) => boolean, next: Partial<InboxItemView>): void => {
+  shelf = shelf.map((item) => (matches(item) ? { ...item, ...next } : item))
 }
 
-const PAGE = 12
+const BY_FILTER: Record<string, () => InboxItemView[]> = {
+  requests: () => inPlace('todo'),
+  news: () => inPlace('news'),
+  later: () => inPlace('later'),
+  done: () => inPlace('done'),
+}
+
+let rules: PushPreferences = DEFAULT_PUSH_PREFERENCES
+
+function moveOnShelf(url: string, init: RequestInit | undefined): Response | null {
+  const method = init?.method ?? 'GET'
+  if (method === 'GET') return null
+  const body = JSON.parse(String(init?.body ?? '{}')) as { itemIds?: string[]; until?: string; news?: true; archivedAt?: string }
+  const at = new Date().toISOString()
+  const named = (item: InboxItemView): boolean => body.itemIds?.includes(item.id) ?? false
+  const one = /^\/api\/inbox\/([^/]+)\/(archive|snooze)$/.exec(url)
+  if (one) {
+    const [, id, act] = one
+    const isIt = (item: InboxItemView): boolean => item.id === decodeURIComponent(id)
+    if (act === 'snooze') change(isIt, { snoozedUntil: method === 'POST' ? body.until : null })
+    else change(isIt, method === 'POST' ? { archived: true, doneAt: at } : { archived: false, doneAt: null })
+  } else if (url === '/api/inbox/archive') {
+    if (method === 'POST') change(named, { archived: true, doneAt: at })
+    else change((item) => item.doneAt === body.archivedAt, { archived: false, doneAt: null })
+  } else if (url === '/api/inbox/read') change(named, { read: true })
+  else if (url === '/api/inbox/unread') change(named, { read: false })
+  else return null
+  return Response.json({ affected: 1, pending: mattersIn('todo'), archivedAt: at })
+}
+
+const PAGE = 50
 
 const MARK_TOPICS: Record<string, string> = { 'mark-7': 'Brüstungshöhe im 2. OG unter 1,00 m' }
 
@@ -850,35 +928,45 @@ export const isEmptyVariant = (): boolean =>
 
 export function installInboxShim(): void {
   if (typeof window === 'undefined' || process.env.NODE_ENV !== 'development') return
-  const w = window as unknown as { __inboxShim?: boolean; __inboxCleared?: boolean }
+  const w = window as unknown as { __inboxShim?: boolean }
   if (!w.__inboxShim) {
     w.__inboxShim = true
     const real = window.fetch.bind(window)
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-      if (url === '/api/inbox/archive') {
-        w.__inboxCleared = init?.method === 'POST'
-        return Response.json({ affected: PENDING.length, pending: w.__inboxCleared ? 0 : PENDING.length, archivedAt: new Date().toISOString() })
-      }
-      const empty = isEmptyVariant() || w.__inboxCleared === true
+      const empty = isEmptyVariant()
+      const moved = moveOnShelf(url, init)
+      if (moved) return moved
       if (url.startsWith('/api/inbox/summary')) {
-        return Response.json({ pending: empty ? 0 : PENDING.length })
+        return Response.json({ pending: empty ? 0 : askersIn('todo'), unread: empty ? 0 : inPlace('news').filter((item) => !item.read).length })
       }
-      if (url.startsWith('/api/inbox') && (init?.method ?? 'GET') !== 'GET') {
-        return Response.json({ affected: 1, pending: empty ? 0 : PENDING.length })
+      if (url === '/api/notifications/push/config') return Response.json({ enabled: true, publicKey: 'preview' })
+      if (url === '/api/notifications/push/devices') return Response.json({ devices: [] })
+      if (url === '/api/notifications/push/preferences') {
+        if (init?.method === 'PUT') rules = applyPushPreferencesPatch(rules, JSON.parse(String(init.body)) as PushPreferencesPatch)
+        return Response.json({ preferences: rules })
       }
+      if (url === '/api/upload-batches') return Response.json({ arriving: empty ? [] : ARRIVING })
+      if (/^\/api\/upload-batches\/[^/]+$/.test(url)) return Response.json({ ...MIXED_SUMMARY, projectId: 'p1' })
+      if (url === '/api/projects/p1') return Response.json({ name: 'Wohnanlage Linzer Straße' })
+      if (url === '/api/inbox/waiting') return Response.json({ waiting: empty ? [] : WAITING_ON })
+      if (/^\/api\/inbox\/waiting\/[^/]+\/remind$/.test(url)) return Response.json({ reminded: 1 })
+      if (/\/review\/changes$/.test(url)) return Response.json(REVISION_CHANGES)
       if (url.startsWith('/api/inbox')) {
+        const news = inPlace('news')
         const counts = {
-          requests: empty ? 0 : BY_FILTER.requests.length,
-          unread: empty ? 0 : PENDING.filter((item) => !item.read && item.state !== 'inert').length,
+          requests: empty ? 0 : mattersIn('todo'),
+          news: empty ? 0 : mattersIn('news'),
+          unread: empty ? 0 : news.filter((item) => !item.read).length,
+          later: empty ? 0 : mattersIn('later'),
         }
         if (empty) return Response.json({ items: [], pending: 0, counts, hasMore: false, nextCursor: null })
         const params = new URL(url, window.location.origin).searchParams
-        const rows = isMailVariant() ? MAIL_ITEMS : (BY_FILTER[params.get('filter') ?? 'all'] ?? NEWEST_FIRST)
+        const rows = isMailVariant() ? MAIL_ITEMS : (BY_FILTER[params.get('filter') ?? 'requests'] ?? BY_FILTER.requests)()
         const start = Number(params.get('cursor') ?? 0)
         const items = rows.slice(start, start + PAGE)
         const hasMore = start + PAGE < rows.length
-        return Response.json({ items, pending: PENDING.length, counts, hasMore, nextCursor: hasMore ? String(start + PAGE) : null })
+        return Response.json({ items, pending: askersIn('todo'), counts, hasMore, nextCursor: hasMore ? String(start + PAGE) : null })
       }
       const decision = /^\/api\/proposals\/([^/]+)(?:\/(apply|dismiss))?$/.exec(url)
       if (decision && decodeURIComponent(decision[1]) === NORM_PROPOSAL_ID) {

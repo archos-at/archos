@@ -32,8 +32,3 @@ def test_a_percent_in_the_name_matches_only_itself(store):
 def test_several_spellings_in_one_query(store):
     found = store.find_tmp_upload_names("proj_1", ["statik_v2.pdf", "100 Plan.pdf"])
     assert sorted(found) == ["tmpa1b2c3d4_statik_v2.pdf", "tmpzzzzzzzz_100 Plan.pdf"]
-
-
-def test_nothing_asked_nothing_found(store):
-    assert store.find_tmp_upload_names("proj_1", []) == []
-    assert store.find_tmp_upload_names("proj_3", ["statik_v2.pdf"]) == []

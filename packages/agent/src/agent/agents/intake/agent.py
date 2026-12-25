@@ -9,9 +9,9 @@ from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
 
 from agent.common.brand import PRODUCT_NAME
-from agent.common.budget_guard import RunBudgetExceededError
 from agent.common.cost_tracking import BudgetExceededError
 from agent.common.message_utils import content_to_text
+from agent.common.model_retry import model_retry
 from agent.common.prompt_utils import load_prompt
 from agent.common.prompt_utils import render_prompt_template
 
@@ -53,7 +53,6 @@ def system_prompt(max_steps: int = DEFAULT_MAX_TOOL_STEPS, max_run_seconds: floa
         load_prompt(PROMPTS_DIR, "system.j2"),
         max_steps=max_steps,
         max_minutes=max(1, round(max_run_seconds / 60)),
-        document_inventory="",
     )
 
 
@@ -134,12 +133,10 @@ class ProjectIntakeAgent:
         self._job_id = job_id
 
     def _model(self) -> Any:
-        from agent.common import LLMRole
-
         if self.llm_provider is None:
             return None
         try:
-            return self.llm_provider.get(LLMRole.ORCHESTRATOR)
+            return self.llm_provider.get()
         except ValueError:
             return None
 
@@ -151,6 +148,7 @@ class ProjectIntakeAgent:
             finish_tool=FINISH_INTAKE_TOOL,
             finished=lambda: session.finished,
             after_call=lambda: report_progress(session),
+            max_seconds=self.max_run_seconds,
         )
         own = [*make_intake_tools(session, budget_spent=lambda: middleware.budget_spent), make_read_document_tool()]
         names = {tool.name for tool in own}
@@ -159,7 +157,7 @@ class ProjectIntakeAgent:
             model=model,
             tools=[*own, *shared],
             system_prompt=system_prompt(self.max_tool_steps, self.max_run_seconds),
-            middleware=[middleware],
+            middleware=[model_retry(), middleware],
             name="project_intake",
         )
 
@@ -181,7 +179,7 @@ class ProjectIntakeAgent:
         except TimeoutError:
             logger.warning("Project intake %s hit its time budget", session.job_id)
             return "time_budget", []
-        except (BudgetExceededError, RunBudgetExceededError) as error:
+        except BudgetExceededError as error:
             logger.info("Project intake %s stopped: %s", session.job_id, error)
             return "llm_budget", []
         except Exception:  # noqa: BLE001 — the run still finishes, with what it recorded
@@ -192,7 +190,7 @@ class ProjectIntakeAgent:
     async def _read(self, state: IntakeAgentState, session: IntakeSession) -> tuple[str, str]:
         if not session.job_id:
             return "no_job", "Die Erfassung konnte nicht starten: der Lauf hat keine Job-ID."
-        reply = await client.call_intake("needs", client.needs_request(session.job_id))
+        reply = await client.call_needs(session.job_id)
         if not reply.ok:
             if reply.reason == "no_envelope" or reply.stale or reply.status in (401, 403):
                 session.stale = reply.stale
@@ -207,7 +205,8 @@ class ProjectIntakeAgent:
             ended, messages = await self._loop(model, session, first_message(_instruction(state), reply.body))
         if not session.finished and not session.stale:
             read = len(current_documents_read())
-            await finish_intake(session, fallback_summary(ended, session, read, _last_words(messages)))
+            summary = session.summary or fallback_summary(ended, session, read, _last_words(messages))
+            await finish_intake(session, summary)
             ended = ended if ended != "model" else "model_without_finish"
         return ended, session.summary or fallback_summary(ended, session, len(current_documents_read()))
 
@@ -243,6 +242,7 @@ def _outcome(ended: str, session: IntakeSession, documents_read: list[str]) -> d
         "corroborated": session.outcomes.get("corroborated", 0),
         "contradictions": session.outcomes.get("contradiction", 0),
         "withdrawn": session.outcomes.get("withdrawn", 0),
+        "buildings_proposed": session.outcomes.get("building_proposed", 0),
         "finish_held": session.finish_held,
         "refusals": dict(session.refusals),
         "decisive_open": session.decisive_open,
@@ -262,6 +262,7 @@ def _record_trace(outcome: dict[str, Any]) -> None:
         intake_corroborated=outcome["corroborated"],
         intake_contradictions=outcome["contradictions"],
         intake_withdrawn=outcome["withdrawn"],
+        intake_buildings_proposed=outcome["buildings_proposed"],
         intake_finish_held=outcome["finish_held"],
         intake_refusals=refusals or None,
         intake_decisive_open=outcome["decisive_open"],

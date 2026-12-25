@@ -57,6 +57,12 @@ impl Breakers {
         .collect()
     }
 
+    pub(crate) fn waiting_on_their_own_key(&self, dependency: &Dependency) -> Vec<Org> {
+        let open = self.open();
+        let alike = open.keys().filter(|known| dependency.own_key.is_none() && known.waiting == dependency.waiting);
+        alike.filter_map(|known| known.own_key.clone()).collect()
+    }
+
     pub(crate) fn first_open<'a>(&self, dependencies: impl IntoIterator<Item = &'a Dependency>) -> Option<Waiting> {
         let now = Instant::now();
         let open = self.open();
@@ -145,6 +151,22 @@ mod tests {
         breakers.tripped(own.clone());
         assert_eq!(breakers.first_open([&platform(Waiting::ProviderBusy)]), None);
         assert_eq!(breakers.first_open([&own]), Some(Waiting::ProviderBusy));
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_platform_outage_is_not_tried_with_an_office_whose_own_provider_is_down_too() -> Result<(), crate::domain::BadName> {
+        let breakers = Breakers::default();
+        let own = Dependency { waiting: Waiting::ProviderBusy, own_key: Some(Org::parse("org_own")?) };
+        breakers.tripped(own.clone());
+        breakers.tripped(platform(Waiting::ProviderBusy));
+        tokio::time::sleep(FIRST_PAUSE).await;
+        assert_eq!(breakers.probes_due().len(), 2);
+        assert_eq!(breakers.waiting_on_their_own_key(&platform(Waiting::ProviderBusy)), [Org::parse("org_own")?]);
+        assert!(breakers.waiting_on_their_own_key(&platform(Waiting::ProviderRefusedPayment)).is_empty(), "this office waits for something else");
+        assert!(breakers.waiting_on_their_own_key(&own).is_empty(), "the office's own documents try its own key");
+        assert!(breakers.answered(&own));
+        assert!(breakers.waiting_on_their_own_key(&platform(Waiting::ProviderBusy)).is_empty());
         Ok(())
     }
 

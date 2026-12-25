@@ -35,7 +35,7 @@ vi.mock('@/lib/authz/project-membership', () => ({
   }),
 }))
 
-import { audienceReach, audienceReachAmong, REACH_MAX_OTHER_READERS } from './audience-reach'
+import { audienceReach, audienceReachAmong, personReach, REACH_MAX_OTHER_READERS } from './audience-reach'
 
 const session = { userId: OWNER, organizationId: 'org_1' } as AuthorizedSession
 const solo: ConversationAudienceRow = { exists: true, projectId: 'own', createdBy: OWNER, visibility: 'private', grantees: [], version: 7 }
@@ -55,7 +55,7 @@ describe('audienceReach', () => {
     const reach = await audienceReach(session, 's_conv')
 
     expect(ids(reach.projects)).toEqual(['own', 'running', 'foreign', 'archive'])
-    expect(reach).toMatchObject({ restrictedFolders: true, version: 7, ownProjectId: 'own' })
+    expect(reach).toMatchObject({ restrictedFolders: true, version: 7 })
     expect(state.checks).toBe(0)
   })
 
@@ -105,5 +105,15 @@ describe('audienceReachAmong', () => {
     expect(reach).toMatchObject({ restrictedFolders: false, version: shared.version })
     expect(state.checks).toBe(2)
     expect(ids((await audienceReachAmong(session, 's_c', solo, ['foreign'])).projects)).toEqual(['foreign'])
+  })
+})
+
+describe('personReach', () => {
+  it('reaches what the person may chat in, restricted folders included, with no conversation to judge or record', async () => {
+    const reach = await personReach(session)
+
+    expect(ids(reach.projects)).toEqual(['own', 'running', 'foreign', 'archive'])
+    expect(reach).toEqual(expect.objectContaining({ restrictedFolders: true, version: null }))
+    expect(state.checks).toBe(0)
   })
 })

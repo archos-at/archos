@@ -75,7 +75,7 @@ def model(monkeypatch):
         reading, "limited_async_http_client", lambda **kw: real(inner=httpx.MockTransport(handler), **kw)
     )
     cred = ResolvedCredential(api_key="sk-vlm", base_url="https://vlm.test/v1", model="vision-1", source="test")
-    monkeypatch.setattr(reading, "_vision_settings", lambda _org: cred)
+    monkeypatch.setattr(reading, "resolve_office_vlm_credential", lambda _org: cred)
     state["requests"] = requests
     return state
 
@@ -86,7 +86,7 @@ def stored(monkeypatch, calls):
     monkeypatch.setenv("VLM_API_KEY", "sk-test")
     monkeypatch.setattr(view, "_corpus_file", lambda _name: None)
 
-    async def locate(collection, file_name, organization_id=None, document_id=None):
+    async def locate(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
         return StoredFile(ORGANISATION, FILE_ID) if collection == "proj_1" else None
 
     monkeypatch.setattr(view, "locate", locate)
@@ -278,7 +278,7 @@ class TestAPageOfALicensedCopy:
         cred = ResolvedCredential(
             api_key="sk-vlm", base_url="https://openrouter.ai/api/v1", model="vision-1", source="test"
         )
-        monkeypatch.setattr(reading, "_vision_settings", lambda _org: cred)
+        monkeypatch.setattr(reading, "resolve_office_vlm_credential", lambda _org: cred)
         return terms
 
     async def _look(self):

@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 from collections.abc import Sequence
+from typing import Annotated
 from typing import Any
 from typing import Literal
 
@@ -10,12 +11,6 @@ from pydantic import model_validator
 
 from agent.common.tool_calls import CONCLUSION_ARG
 from agent.common.tool_calls import CONCLUSION_DESCRIPTION
-from agent.common.tool_declaration import Restricted
-from agent.common.tool_declaration import RestrictedKind
-from agent.common.tool_declaration import Scripts
-from agent.common.tool_declaration import Source
-from agent.common.tool_declaration import ToolDeclaration
-from agent.common.tool_declaration import declare
 from knowledge_layer.search import KnowledgeSearch
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
@@ -24,27 +19,42 @@ from nat.plugin_api import register_function
 
 logger = logging.getLogger(__name__)
 
+SearchShelf = Literal["project", "office", "office_shelf", "session", "base", "personal"]
+
+MatchMode = Literal["meaning", "exact", "regex"]
+
 SCOPE_PARAGRAPH = (
-    "Inputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user "
-    "message. Narrow with `file_name=` (an indexed name from the inventory or the user; never invent one), "
-    "`folder=` (a path as the inventory prints it after 'Ordner:'; includes everything filed beneath it; never "
-    "invent one), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, "
-    "office, personal or base; omitted, every shelf is read), or with `path=` as a hit's "
-    "`Path:` line names a place, a folder or one file. "
+    "Inputs: `query`, a search query in the documents' language (topic, year), not the raw user "
+    "message. `jurisdiction` names the Land whose binding editions are searched (a full name, alias or territory "
+    "id from the binding data); omitted, the project's site or the office's default. Narrow with "
+    "`file_name=` (a name from the inventory, a listing or the person; a name that is not "
+    "there matches nothing, so never invent one), "
+    "`folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), "
+    "`doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, `document_type=` (a document kind "
+    "recognised at upload, `fire_safety_concept`), `refers_to=` (a norm, law or plan number the document cites) "
+    "and `shelf=` (project, "
+    "office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's "
+    "document line names a place, a folder or one file. "
 )
 
 
 CONCLUSION_LINE = f"\n`{CONCLUSION_ARG}=`: {CONCLUSION_DESCRIPTION}"
 
+RETURNS_PARAGRAPH = (
+    "Returns: each document once, best first, with its id, its place and where its edition binds; under it the "
+    "passages as `[n]` with clause and page, the text in lines that start with `> `. A query "
+    "that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with what "
+    "it applies to and its contents; a clause in it opens by number with read_passage `clause`."
+)
+
 
 _KNOWLEDGE_SEARCH_DESCRIPTION = (
-    "Searches the ingested knowledge base (the office's files and the OIB corpus) and returns quotable "
-    "passages, each with a Citation key: the evidence tool. It does not put a file on screen "
-    "(`surface_documents` does).\n"
+    "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as "
+    "evidence.\n"
     + SCOPE_PARAGRAPH
     + '`group_by="document"` (ranked search only) returns one entry per document: its best passage and how many '
     "passages of the ranked pool it held.\n"
-    '`match="exact"` returns EVERY passage that contains the query literally, plus a table of the matching files '
+    '`match="exact"` returns every passage that contains the query literally, plus a table of the matching files '
     "with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by "
     "'|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two "
     "or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it "
@@ -54,10 +64,8 @@ _KNOWLEDGE_SEARCH_DESCRIPTION = (
     "It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or "
     "`doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around "
     "every hit. A search that stops at its limit says so, and its counts are then lower bounds.\n"
-    "Returns: numbered passages with Source, Citation (cite this key verbatim), Dokumentart, Ordner, page and "
-    "text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus "
-    "holds, each with its Geltungsbereich and Gliederung: every member is then open at the level a read of one "
-    "document opens it, and what is left to open is a Punkt by number." + CONCLUSION_LINE
+    + RETURNS_PARAGRAPH
+    + CONCLUSION_LINE
 )
 
 
@@ -67,15 +75,13 @@ _EXACT_PARAGRAPH = _KNOWLEDGE_SEARCH_DESCRIPTION[
 
 
 _REGEX_PARAGRAPH = _KNOWLEDGE_SEARCH_DESCRIPTION[
-    _KNOWLEDGE_SEARCH_DESCRIPTION.index('`match="regex"`') : _KNOWLEDGE_SEARCH_DESCRIPTION.index("Returns: numbered")
+    _KNOWLEDGE_SEARCH_DESCRIPTION.index('`match="regex"`') : _KNOWLEDGE_SEARCH_DESCRIPTION.index("Returns: ")
 ]
 
 
-def knowledge_search_description(match_modes: Sequence[str], scope: str | None = None) -> str:
+def knowledge_search_description(match_modes: Sequence[str]) -> str:
     modes = set(match_modes)
     text = _KNOWLEDGE_SEARCH_DESCRIPTION
-    if scope is not None:
-        text = text.replace(SCOPE_PARAGRAPH, scope).replace(CONCLUSION_LINE, "")
     if "exact" not in modes:
         text = text.replace(_EXACT_PARAGRAPH, "")
     if "regex" not in modes:
@@ -92,43 +98,16 @@ def result_budget(top_k: int, max_per_document: int) -> str:
     else:
         diversity = "ranked purely by relevance, with no per-document diversity cap."
     return (
-        f"Returns up to {top_k} excerpts by default (platform-configurable up to 50; the result header counts "
-        f"them), {diversity}"
+        f"Returns up to {top_k} passages, as the result header counts them, {diversity} "
+        "A commentary among the first of them brings the rule it explains, on top of that number."
     )
 
 
 BACKEND = "llamaindex"
 
 
-declare(
-    ToolDeclaration(
-        name="knowledge_search",
-        nat_type="knowledge_retrieval",
-        chat=True,
-        evidence=Source(source="knowledge_layer"),
-        corpus="knowledge",
-        status=None,
-        step="corpus",
-        writes_project_state=False,
-        needs=frozenset(),
-        scripts=Scripts.IN_THE_RUN,
-        restricted=Restricted(
-            RestrictedKind.REPORTS,
-            "tests/knowledge_layer_tests/test_restricted_reads.py::test_exact_search_reports_every_collection_its_match_table_names",
-        ),
-    )
-)
-
-
 class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
     collection_name: str = Field(default="default", description="Name of the collection/index to search")
-    use_fixed_collection: bool = Field(
-        default=False,
-        description=(
-            "When true, always search the configured collection_name and ignore the per-session "
-            "conversation_id collection. Use for fixed, persistent corpora."
-        ),
-    )
     include_base_collection: bool = Field(
         default=False,
         description=(
@@ -157,15 +136,6 @@ class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
             "other documents get a slot; any remaining slots up to top_k are then filled with the "
             "highest-scoring chunks regardless of source. Prevents one high-scoring PDF from "
             "crowding out other documents on cross-cutting questions. 0 disables the cap."
-        ),
-    )
-    exclude_file_names: list[str] = Field(
-        default_factory=list,
-        description=(
-            "File names whose chunks are excluded from results of the base collection "
-            "(e.g. OIB Änderungsdokumente and superseded editions). Applied as a "
-            "metadata filter (file_name NOT IN ...) on the base collection only; "
-            "session and project collections are never filtered."
         ),
     )
     generate_summary: bool = Field(
@@ -212,13 +182,6 @@ class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
             "None falls back to the RERANKER_PROVIDER environment default, which is "
             "'none'. When one resolves it becomes the primary reranker and rerank_llm "
             "becomes the fallback; a missing key or any provider error degrades to the judge."
-        ),
-    )
-    reranker_model: str | None = Field(
-        default=None,
-        description=(
-            "Cross-encoder model id (default qwen/qwen3-reranker-8b: multilingual, which a German corpus "
-            "needs, and with a zero-data-retention endpoint, which every rerank is pinned to)."
         ),
     )
     rerank_candidates: int = Field(
@@ -270,20 +233,6 @@ class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
             "reaches this. Lower = fewer requeries; the decision eval sweeps it."
         ),
     )
-    hyde_enabled: bool = Field(
-        default=False,
-        description=(
-            "HyDE-as-channel experiment (backlog item 14), default OFF. When true, a "
-            "query with no exact identifier shape drafts a hypothetical norm-register "
-            "passage that is retrieved and fused as one extra RRF channel beside the "
-            "original query (which always stays in the mix and is what the reranker "
-            "judges). The draft reuses the resolved rerank_llm handle — greedy, "
-            "reasoning-free, already paid for — so enabling this adds no model "
-            "plumbing and re-points no model. Draft failure/slowness degrades to the "
-            "baseline silently. Ship as default behaviour only if the golden harness "
-            "shows an overview lift with no exact-id/paraphrase regression."
-        ),
-    )
     drop_ocr_noise: bool | None = Field(
         default=None,
         description=(
@@ -292,16 +241,6 @@ class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
             "pool, before the reranker and the per-document cap, so their slots go to real passages. "
             'Never touches `match="exact"`/`"regex"`. None = environment default DROP_OCR_NOISE '
             "(off). Switch it on only after the answer suite has measured it."
-        ),
-    )
-    hyde_timeout_seconds: float = Field(
-        default=8.0,
-        ge=1.0,
-        le=30.0,
-        description=(
-            "Upper bound on the HyDE draft call. It runs beside the first retrieval "
-            "fan-out, so a fast draft costs no latency; past this it reads as no "
-            "draft and the search is the baseline."
         ),
     )
 
@@ -352,7 +291,7 @@ def _warm_search_path_sync(retriever: Any) -> None:
     import agent.observability.retrieval_trace  # noqa: F401 - warm-up import
     from knowledge_layer.browse import list_files  # noqa: F401 - warm-up import
     from knowledge_layer.read_passage import read_passage  # noqa: F401 - warm-up import
-    from knowledge_layer.search import folder_routes  # noqa: F401 - warm-up import
+    from knowledge_layer.search import folder_matches  # noqa: F401 - warm-up import
     from knowledge_layer.search import judge_sufficiency  # noqa: F401 - warm-up import
 
 
@@ -421,7 +360,7 @@ def _cross_encoder(config: KnowledgeRetrievalConfig):
     try:
         from knowledge_layer.search import resolve_cross_encoder
 
-        return resolve_cross_encoder(config.reranker_provider, model=config.reranker_model)
+        return resolve_cross_encoder(config.reranker_provider)
     except Exception as e:
         logger.warning(f"Cross-encoder reranker unavailable ({type(e).__name__}: {e}); using the LLM judge")
         return None
@@ -429,57 +368,118 @@ def _cross_encoder(config: KnowledgeRetrievalConfig):
 
 async def _bound_retriever(config: KnowledgeRetrievalConfig, summary_llm_obj) -> Any:
     from agent.knowledge.factory import configure_summary_db
-    from agent.knowledge.factory import set_search_retriever
     from agent.knowledge.norm_store import configure_norm_store
 
     configure_summary_db(config.summary_db)
     configure_norm_store(config.summary_db)
     retriever = _get_retriever(config)
-    set_search_retriever(retriever)
     await _warm_search_path(retriever)
     _initialize_ingestor(config, summary_llm_obj)
     return retriever
 
 
-@register_function(config_type=KnowledgeRetrievalConfig)
-async def knowledge_retrieval(config: KnowledgeRetrievalConfig, _builder: Builder):
-    summary_llm_obj = None
-    if config.summary_model and config.generate_summary:
-        summary_llm_obj = await _platform_llm(_builder, config.summary_model)
-        logger.info("Resolved summary model: %s", config.summary_model)
-    rerank_llm_obj, requery_llm_obj = await _judge_models(config, _builder)
-    hyde_armed = bool(config.hyde_enabled and rerank_llm_obj is not None)
-    logger.info("HyDE channel: %s", "armed (draft via rerank_llm)" if hyde_armed else "disabled")
-    retriever = await _bound_retriever(config, summary_llm_obj)
-    engine = KnowledgeSearch(
-        config,
-        retriever,
-        rerank_llm=rerank_llm_obj,
-        requery_llm=requery_llm_obj,
-        cross_encoder=_cross_encoder(config),
-    )
-    top_k = config.top_k
-    max_per_document = config.max_chunks_per_document
-    logger.info(
-        "Knowledge retrieval initialized: backend=%s, collection=%s, top_k=%d", BACKEND, config.collection_name, top_k
-    )
+_SearchQuery = Annotated[
+    str, Field(description="Search terms in the documents' language: topic and year, not the raw question.")
+]
+_SearchFilters = Annotated[
+    dict | None,
+    Field(
+        description=(
+            "Indexed-metadata filter tree over stored fields (Mongo-style operators `$and`, `$or`, `$eq`, "
+            "`$ne`, `$in`, `$nin`); prefer `doc_class`, `file_name`, `folder`, `document_type` or `shelf`. "
+            "An unindexed field is refused with the names that work."
+        )
+    ),
+]
+_SearchDocClass = Annotated[str | None, Field(description="A document type key from the inventory.")]
+_SearchTitle = Annotated[str | None, Field(description="Words in the document's title.")]
+_SearchFile = Annotated[str | None, Field(description="Exact file name as the inventory or a listing shows it.")]
+_SearchFolder = Annotated[str | None, Field(description="A folder path; covers everything beneath it.")]
+_SearchMatch = Annotated[
+    MatchMode,
+    Field(
+        description=(
+            "`meaning` ranks passages by meaning; `exact` finds every literal occurrence; "
+            "`regex` takes a Python-syntax pattern."
+        )
+    ),
+]
+_SearchContext = Annotated[
+    int | None,
+    Field(ge=0, le=3, description="Exact and regex only: show this many lines around every hit (0 to 3)."),
+]
+_SearchGroupBy = Annotated[
+    Literal["document"] | None,
+    Field(description="Ranked search only: `document` returns one entry per document instead of passages."),
+]
+_SearchStemmed = Annotated[bool, Field(description="Exact mode only: also match inflected forms of each word.")]
+_SearchShelf = Annotated[
+    SearchShelf | None,
+    Field(
+        description=(
+            "One shelf only: `project` (needs projectId), `office` or `office_shelf`, `personal`, "
+            "`session` or `base` (the shared building-law corpus)."
+        )
+    ),
+]
+_SearchDocumentType = Annotated[
+    str | None, Field(description="A document kind recognised at upload, e.g. `fire_safety_concept`.")
+]
+_SearchRefersTo = Annotated[
+    str | None, Field(description="A norm, law, plan number or document kind the document cites.")
+]
+_SearchLimit = Annotated[
+    int | None,
+    Field(
+        ge=1,
+        le=50,
+        description=(
+            "At most this many passages (1 to 50); omitted, the platform's own number. With `group_by` it caps the "
+            "documents; with `exact` and `regex` the passages shown, never the counts or the list of files."
+        ),
+    ),
+]
+_SearchConclusion = Annotated[str, Field(description=CONCLUSION_DESCRIPTION)]
+_SearchPath = Annotated[
+    str | None,
+    Field(
+        description=(
+            "A place path as files-browse shows it (`/project/…`, `/office/…`, `/personal/…`, `/chat/…`, `/law/…`): "
+            "narrows shelf, folder and file name from that path; a draft or unknown mount is refused."
+        )
+    ),
+]
+_SearchJurisdiction = Annotated[
+    str | None,
+    Field(
+        description=(
+            "The state whose binding editions are searched (full name, alias or territory id); omitted, "
+            "this turn's project site or the office's default place. Never read from `query`; an unknown or "
+            "ambiguous value is refused with the accepted names."
+        )
+    ),
+]
 
+
+def _search_fn(engine: KnowledgeSearch):
     async def search(
-        query: str,
-        filters: dict | None = None,
-        doc_class: str | None = None,
-        title_contains: str | None = None,
-        file_name: str | None = None,
-        folder: str | None = None,
-        match: str = "meaning",
-        context: int | str | None = None,
-        group_by: Literal["document"] | None = None,
-        stemmed: bool = False,
-        shelf: str | None = None,
-        document_type: str | None = None,
-        refers_to: str | None = None,
-        conclusion: str = "",
-        path: str | None = None,
+        query: _SearchQuery,
+        filters: _SearchFilters = None,
+        doc_class: _SearchDocClass = None,
+        title_contains: _SearchTitle = None,
+        file_name: _SearchFile = None,
+        folder: _SearchFolder = None,
+        match: _SearchMatch = "meaning",
+        context: _SearchContext = None,
+        group_by: _SearchGroupBy = None,
+        stemmed: _SearchStemmed = False,
+        shelf: _SearchShelf = None,
+        document_type: _SearchDocumentType = None,
+        refers_to: _SearchRefersTo = None,
+        limit: _SearchLimit = None,
+        conclusion: _SearchConclusion = "",
+        path: _SearchPath = None,
+        jurisdiction: _SearchJurisdiction = None,
     ) -> str:
         return await engine.search(
             query,
@@ -495,15 +495,37 @@ async def knowledge_retrieval(config: KnowledgeRetrievalConfig, _builder: Builde
             shelf=shelf,
             document_type=document_type,
             refers_to=refers_to,
+            limit=limit,
             path=path,
         )
 
-    try:
-        yield FunctionInfo.from_fn(
-            search,
-            description=f"{knowledge_search_description(config.match_modes)} {result_budget(top_k, max_per_document)}",
-        )
-    finally:
-        from agent.knowledge.factory import clear_search_retriever
+    return search
 
-        clear_search_retriever(retriever)
+
+@register_function(config_type=KnowledgeRetrievalConfig)
+async def knowledge_retrieval(config: KnowledgeRetrievalConfig, _builder: Builder):
+    summary_llm_obj = None
+    if config.summary_model and config.generate_summary:
+        summary_llm_obj = await _platform_llm(_builder, config.summary_model)
+        logger.info("Resolved summary model: %s", config.summary_model)
+    rerank_llm_obj, requery_llm_obj = await _judge_models(config, _builder)
+    retriever = await _bound_retriever(config, summary_llm_obj)
+    engine = KnowledgeSearch(
+        config,
+        retriever,
+        rerank_llm=rerank_llm_obj,
+        requery_llm=requery_llm_obj,
+        cross_encoder=_cross_encoder(config),
+    )
+    top_k = config.top_k
+    max_per_document = config.max_chunks_per_document
+    logger.info(
+        "Knowledge retrieval initialized: backend=%s, collection=%s, top_k=%d", BACKEND, config.collection_name, top_k
+    )
+
+    search = _search_fn(engine)
+
+    yield FunctionInfo.from_fn(
+        search,
+        description=f"{knowledge_search_description(config.match_modes)} {result_budget(top_k, max_per_document)}",
+    )

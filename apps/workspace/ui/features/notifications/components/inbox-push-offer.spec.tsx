@@ -6,7 +6,7 @@ vi.mock('sonner', () => ({ toast: toastMock }))
 
 const badge = vi.hoisted(() => ({ pending: 0 }))
 vi.mock('@/features/collaboration/hooks/use-inbox', () => ({
-  useInboxBadge: () => ({ pending: badge.pending, connected: true, refresh: () => undefined }),
+  useInboxBadge: () => ({ pending: badge.pending, unread: 0 }),
 }))
 
 const push = vi.hoisted(() => ({ current: null as null | Record<string, unknown> }))
@@ -23,7 +23,7 @@ function client(newest: Partial<InboxItemView> | null): InboxClient {
     list: vi.fn(async () => ({
       items: newest ? [newest as InboxItemView] : [],
       pending: 1,
-      counts: { requests: 1, unread: 1 },
+      counts: { requests: 1, news: 0, unread: 1, later: 0 },
       hasMore: false,
       nextCursor: null,
     })),

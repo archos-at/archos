@@ -35,7 +35,7 @@ export function SelectionBar({
   const t = useTranslations(filesCopy)
   return (
     <div
-      className="bg-sheet shadow-md rounded-overlay animate-in fade-in-0 slide-in-from-bottom-2 duration-base mx-4 mb-[max(1rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] shrink-0 py-2 ease-out motion-reduce:animate-none md:mx-8 md:max-w-[1216px] @min-[90rem]/section:mx-auto!"
+      className="bg-sheet shadow-md rounded-overlay mx-4 mb-[max(1rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] shrink-0 py-2 md:mx-8 md:max-w-[1216px] @min-[90rem]/section:mx-auto!"
       data-testid="selection-bar"
     >
       <div className="flex items-center gap-3 px-4" /* presses 12px apart, as every bar */>
@@ -50,8 +50,7 @@ export function SelectionBar({
       >
         <X aria-hidden />
       </Button>
-      {/* The count, and „Alle auswählen“ as a text press after it (under it on a phone): it was a press of the move's
-          weight, and on a phone the move lost its word to make room (review of 2026-11-10, finding 18). */}
+      {/* The count, and „Alle auswählen“ as a text press after it, under it on a phone, so the move keeps its word. */}
       <div className="flex min-w-0 flex-1 items-center gap-x-3 phone:flex-col phone:items-start">
         <p
           className="whitespace-nowrap text-sm font-medium tabular-nums"

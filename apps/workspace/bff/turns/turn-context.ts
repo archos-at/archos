@@ -2,7 +2,7 @@ import 'server-only'
 import { bestEffort } from '@/lib/best-effort'
 import type { UserSession } from '@/lib/auth/types'
 import { encodeCollectionScopeHeader } from '@/lib/retrieval-scope/collection-scope'
-import { resolveConversationScope } from '@/lib/conversation-context'
+import { resolveConversationScope, type ContextRequest } from '@/lib/conversation-context'
 import { loadProjectFederalState } from '@/lib/project-profile/prompt-view'
 import { isMemoryReflectionEnabled } from '@/lib/workos/feature-flags'
 import { isWebSearchEnabledForOrg } from '@/lib/organizations/service'
@@ -10,7 +10,8 @@ import { getEffectiveModelOverrides } from '@/lib/model-config/service'
 import { getBudgetStatus } from '@/lib/budgets/service'
 import { announceBudgetBlocked } from '@/lib/budgets/budget-events'
 import type { ScopedCollection } from '@/lib/retrieval-scope/collection-scope'
-import { requesterOf, type RequestPerson, type SignedContextKind } from '@/lib/request-context'
+import type { RequestPerson, SignedContextKind } from '@/lib/request-context'
+import { requesterOf } from './turn-headers.js'
 
 export interface TurnBudget {
   remainingOrgUsd: number | null
@@ -50,15 +51,11 @@ export class TurnBudgetExhaustedError extends Error {
 
 export async function resolveTurnContext(
   session: UserSession | null,
-  request: { projectId?: string; conversationId?: string; kind?: 'chat' | SignedContextKind; shelves?: false }
+  request: Omit<ContextRequest, 'kind'> & { kind?: 'chat' | SignedContextKind; shelves?: false }
 ): Promise<TurnContext> {
-  const { projectId, conversationId } = request
-  const kind = request.kind ?? 'chat'
-  const decided = await resolveConversationScope(
-    session,
-    { projectId, conversationId, kind },
-    { withoutShelves: request.shelves === false }
-  )
+  const { shelves, kind = 'chat', ...asked } = request
+  const { conversationId } = asked
+  const decided = await resolveConversationScope(session, { ...asked, kind }, { withoutShelves: shelves === false })
   const scopedCollections = decided.shelves
   const scope = scopedCollections.map((entry) => entry.collection)
   const headerValue = encodeCollectionScopeHeader(scopedCollections)

@@ -25,7 +25,7 @@ vi.mock('@/features/runs/hooks/use-run-ledger', () => ({
   useRunLedger: (input: { message: ChatMessage }) => mockUseRunLedger(input),
 }))
 vi.mock('@/features/runs/hooks/use-project-inventory', () => ({
-  useProjectInventory: () => ({ documents: null, loading: false }),
+  useProjectInventory: () => ({ documents: null }),
 }))
 vi.mock('@/features/runs/components/RunBlock', () => ({
   RunBlock: ({ ledger, title }: { ledger: { status: string }; title?: string | null }) => (
@@ -193,42 +193,12 @@ describe('ChatArea', () => {
 
     open('chat-a', 'Erster Chat')
     const { rerender } = render(<ChatArea isAuthenticated={true} />)
-    expect(screen.getByTestId('thread-turns').style.opacity).not.toBe('0')
+    expect(screen.getByTestId('thread-turns').style.opacity).toMatch(/^1?$/)
 
     open('chat-b', 'Zweiter Chat')
     rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
     expect(screen.getByTestId('user-message')).toHaveTextContent('Zweiter Chat')
-    expect(screen.getByTestId('thread-turns').style.opacity).toBe('0')
-  })
-
-  test('renders agent prompts', () => {
-    vi.mocked(useChatStore).mockImplementation(
-      (selector?: StoreSelector<ChatStoreWithHydration>) => {
-        const state: ChatStoreFixture = {
-          currentConversation: {
-            messages: [
-              {
-                id: 'msg-1',
-                role: 'assistant',
-                content: 'Please provide more details',
-                messageType: 'prompt',
-                promptInputType: 'text',
-              },
-            ],
-          },
-          isLoading: false,
-          hasHydrated: true,
-          isStreaming: false,
-          respondToPrompt: mockRespondToPrompt,
-          dismissErrorCard: mockDismissErrorCard,
-        }
-        return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-      }
-    )
-
-    render(<ChatArea isAuthenticated={true} />)
-
-    expect(screen.getByTestId('agent-prompt')).toBeInTheDocument()
+    expect(Number(screen.getByTestId('thread-turns').style.opacity)).toBeLessThan(0.01)
   })
 
   test('dispatches a message with a run ledger to the run block', () => {

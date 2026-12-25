@@ -4,19 +4,21 @@ import type { JSX, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 
-import { projectIdFromPathname } from '@/components/shell/org-sections'
+import { projectIdFromPathname, under } from '@/components/shell/org-sections'
 import { PERSONAL_CHAT_PATH, railModeOf } from '@/components/shell/rail-mode'
 import { readLastProjectId } from '@/components/shell/recent-projects'
 import { shownSide, useRailSide } from '@/components/shell/rail-side'
 import { RAIL_CHAT_LIMIT, RailChatsSource, type RailChats } from '@/components/shell/rail-chats'
-import { serverSideKey, useChatStore } from '@/features/chat/store'
+import { serverSideKey, useChatStore, wasMintedHere, wasOnServerBefore } from '@/features/chat/store'
+import { isOnlyInThisBrowser } from '@/features/chat/unsaved-chat'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { researchCopy } from '@/i18n/namespaces/research'
-import { useSessionRows } from '../hooks/use-session-rows'
+import { useSessionRows, type SessionRow } from '../hooks/use-session-rows'
+import { useAuth } from '@/adapters/auth'
 import { useChatDeleteFeedback } from '../hooks/use-chat-delete-feedback'
 import { useLayoutStore } from '../store'
-import { DeleteSessionConfirmationModal } from './DeleteSessionConfirmationModal'
+import { DeleteConfirmationModal } from './DeleteConfirmationModal'
 
 export function chatPathOf(projectId: string | null): string {
   return projectId ? `/app/projects/${encodeURIComponent(projectId)}/chat` : PERSONAL_CHAT_PATH
@@ -29,7 +31,13 @@ export function confirmedOnSide<T extends { id: string; createdAt: Date; untouch
 ): T[] {
   const confirmed = new Set(listing?.ids ?? [])
   return rows.filter(
-    (row) => !row.untouched && (isOpen(row) || confirmed.has(row.id) || (listing !== undefined && +new Date(row.createdAt) >= listing.since))
+    (row) =>
+      !row.untouched &&
+      (isOpen(row) ||
+        (wasMintedHere(row.id) && !(listing && wasOnServerBefore(row.id, listing.since))) ||
+        isOnlyInThisBrowser(row.id) ||
+        confirmed.has(row.id) ||
+        (listing !== undefined && +new Date(row.createdAt) >= listing.since))
   )
 }
 
@@ -40,7 +48,6 @@ export function newestWithCurrent<T>(rows: readonly T[], limit: number, isCurren
   return current ? [...rows.slice(0, limit - 1), current] : newest
 }
 
-const under = (pathname: string, base: string): boolean => pathname === base || pathname.startsWith(`${base}/`)
 
 export function RailChatsProvider({
   children,
@@ -76,7 +83,10 @@ export function RailChatsProvider({
   const allHref = chatPathOf(mode === 'personal' ? null : projectId)
   const onChatPath = useCallback((rowProjectId: string | null) => under(pathname, chatPathOf(rowProjectId)), [pathname])
   const rows = useMemo(
-    () => confirmedOnSide(sideRows, listing, (row) => onChatPath(row.projectId) && row.id === openId),
+    () => {
+      const isOpen = (row: SessionRow): boolean => onChatPath(row.projectId) && row.id === openId
+      return confirmedOnSide(sideRows, listing, isOpen).filter((row) => !row.startedByAgent || isOpen(row))
+    },
     [sideRows, listing, onChatPath, openId]
   )
   const projectOf = useMemo(() => new Map(rows.map((row) => [row.id, row.projectId])), [rows])
@@ -115,6 +125,11 @@ export function RailChatsProvider({
   }, [mode, loadSide, projectIds])
 
   const userId = useChatStore((s) => s.currentUserId)
+  const setCurrentUser = useChatStore((s) => s.setCurrentUser)
+  const signedInId = useAuth().user?.id ?? null
+  useEffect(() => {
+    if (signedInId !== null) setCurrentUser(signedInId)
+  }, [signedInId, setCurrentUser])
   useEffect(() => {
     if (mode === 'personal') loadSide(null)
     else if (mode === 'project' && projectId) loadSide(projectId)
@@ -143,6 +158,7 @@ export function RailChatsProvider({
       })),
       chatOpen: rows.some((row) => onChatPath(row.projectId) && row.id === openId),
       allHref,
+      onAllHref: pathname === allHref,
       onOpen,
       onOpenAll,
       onRename: updateConversationTitle,
@@ -151,7 +167,7 @@ export function RailChatsProvider({
       more: rows.length > RAIL_CHAT_LIMIT,
       loading,
     }
-  }, [mode, rows, loading, allHref, onChatPath, openId, onOpen, onOpenAll, updateConversationTitle, onWarmOtherSide, t, tCollab])
+  }, [mode, rows, loading, allHref, pathname, onChatPath, openId, onOpen, onOpenAll, updateConversationTitle, onWarmOtherSide, t, tCollab])
 
   const confirmDelete = async (): Promise<void> => {
     if (!deleting) return
@@ -170,11 +186,12 @@ export function RailChatsProvider({
   return (
     <RailChatsSource value={value}>
       {children}
-      <DeleteSessionConfirmationModal
+      <DeleteConfirmationModal
+        what="session"
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
         onConfirm={confirmDelete}
-        sessionTitle={rows.find((row) => row.id === deleting)?.title || t('sessionsPanel.untitledSession')}
+        name={rows.find((row) => row.id === deleting)?.title || t('sessionsPanel.untitledSession')}
       />
     </RailChatsSource>
   )

@@ -1,4 +1,4 @@
-"""Every product event, catalogue row and app route names its feature in configs/product-features.yaml."""
+"""Every product event and app route names its feature in configs/product-features.yaml."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _load_generator():
-    path = REPO_ROOT / "scripts" / "generate_feature_views.py"
+    path = REPO_ROOT / "scripts" / "generate" / "feature_views.py"
     spec = importlib.util.spec_from_file_location("generate_feature_views", path)
     module = importlib.util.module_from_spec(spec)
     sys.modules["generate_feature_views"] = module
@@ -37,16 +37,6 @@ def test_feature_ids_are_unique() -> None:
 def test_every_emitted_event_is_a_use_or_named_as_none() -> None:
     missing = sorted(gen.emitted_events() - USED_EVENTS - SKIPPED_EVENTS)
     assert missing == [], f"map these events to a feature, or list them under not_a_use, in {gen.REGISTRY}: {missing}"
-
-
-def test_every_catalogue_row_is_a_use_or_named_as_none() -> None:
-    missing = sorted(gen.catalogue_events() - USED_EVENTS - SKIPPED_EVENTS)
-    assert missing == [], f"map these catalogue events in {gen.REGISTRY}: {missing}"
-
-
-def test_every_union_member_has_a_catalogue_row() -> None:
-    missing = sorted(gen.emitted_events() - gen.catalogue_events())
-    assert missing == [], f"add a row to {gen.CATALOGUE} for: {missing}"
 
 
 def test_the_registry_names_only_events_the_product_sends() -> None:
@@ -83,10 +73,7 @@ def test_a_feature_has_an_action_signal_or_names_its_gap(feature: dict) -> None:
 
 
 @pytest.mark.parametrize("feature", FEATURES, ids=lambda f: f["id"])
-def test_a_feature_belongs_to_a_capability_section(feature: dict) -> None:
-    assert feature["capability"] in gen.capability_sections(), (
-        f"{feature['capability']} is no heading of capabilities.md"
-    )
+def test_a_feature_belongs_to_an_area(feature: dict) -> None:
     assert feature["capability"] in REGISTRY["areas"], f"add {feature['capability']} to areas"
 
 
@@ -109,16 +96,13 @@ def test_the_generator_reads_the_sources_this_test_holds_it_to() -> None:
         "apps/workspace/bff/analytics/posthog.ts",
         "apps/workspace/bff/analytics/posthog-server.ts",
         "packages/agent/src/agent/observability/posthog_client.py",
-        "docs/observability/posthog-events.md",
-        "docs/product/capabilities.md",
-        "packages/brand/identity.json",
         "configs/product-features.yaml",
     }
     read = {
         path.relative_to(REPO_ROOT).as_posix()
         for path in (
             gen.APP_ROUTES, gen.BROWSER_CLIENT, gen.SERVER_CLIENT, gen.PYTHON_CLIENT,
-            gen.CATALOGUE, gen.CAPABILITIES, gen.IDENTITY, gen.REGISTRY,
+            gen.REGISTRY,
         )
     }  # fmt: skip
     assert read == sources

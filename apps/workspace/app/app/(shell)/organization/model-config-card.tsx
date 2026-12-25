@@ -4,6 +4,7 @@ import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'reac
 import { ChevronDown, History, RotateCcw, ShieldAlert } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -19,6 +20,7 @@ import { SearchField } from '@/components/ui/search-field'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { useModelSearch } from '@/hooks/use-model-search'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
@@ -41,12 +43,6 @@ interface ModelDto {
   zdrSafe: boolean | null
 }
 
-type FailureKind = 'zdr_list_unavailable' | 'other'
-
-async function failureKind(res: Response): Promise<FailureKind> {
-  return (await isZdrListUnavailableResponse(res)) ? 'zdr_list_unavailable' : 'other'
-}
-
 async function rejectionText(res: Response, t: Translator, labelOf: (groupId: string) => string): Promise<string> {
   try {
     const body = (await res.json()) as { details?: unknown }
@@ -65,62 +61,21 @@ interface VersionDto {
   createdAt: string
 }
 
+const sameModels = (a: Record<string, string>, b: Record<string, string>): boolean => JSON.stringify(a) === JSON.stringify(b)
+
 const formatContext = (tokens: number): string =>
   tokens >= 1024 ? `${Math.round(tokens / 1024)}k` : String(tokens)
 
 const ModelPicker: FC<{
   group: AgentGroupDto
-  epoch: number
   onPick: (modelId: string) => void
-}> = ({ group, epoch, onPick }) => {
+}> = ({ group, onPick }) => {
   const t = useTranslations(organizationCopy)
   const { locale } = useLocale()
-  const [query, setQuery] = useState('')
-  const [models, setModels] = useState<ModelDto[] | null>(null)
-  const [failure, setFailure] = useState<FailureKind | null>(null)
-  const [zdrFiltered, setZdrFiltered] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  const search = useCallback(
-    (q: string) => {
-      setLoading(true)
-      fetch(`/api/organization/model-config/models?group=${encodeURIComponent(group.id)}&q=${encodeURIComponent(q)}`)
-        .then(async (res) => {
-          if (!res.ok) {
-            setModels(null)
-            setFailure(await failureKind(res))
-            return
-          }
-          const body = (await res.json()) as { models: ModelDto[]; catalogSource?: { zdrOnly?: boolean } }
-          setModels(body.models)
-          setZdrFiltered(body.catalogSource?.zdrOnly === true)
-          setFailure(null)
-        })
-        .catch(() => {
-          setModels(null)
-          setFailure('other')
-        })
-        .finally(() => setLoading(false))
-    },
-    [group.id],
+  const { query, onQueryChange, models, zdrFiltered, failure, loading, inputRef } = useModelSearch<ModelDto>(
+    '/api/organization/model-config/models',
+    group.id,
   )
-
-  useEffect(() => {
-    search('')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group.id, epoch])
-
-  useEffect(() => {
-    inputRef.current?.focus()
-  }, [])
-
-  const onQueryChange = (value: string): void => {
-    setQuery(value)
-    if (debounce.current) clearTimeout(debounce.current)
-    debounce.current = setTimeout(() => search(value), 300)
-  }
 
   return (
     <div className="flex w-80 max-w-[calc(100vw-3rem)] flex-col">
@@ -181,6 +136,7 @@ export const ModelConfigCard: FC = () => {
   const [groups, setGroups] = useState<AgentGroupDto[]>([])
   const [defaults, setDefaults] = useState<Record<string, string | null>>({})
   const [saved, setSaved] = useState<Record<string, string>>({})
+  const stored = useRef<Record<string, string>>({})
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [pickerGroup, setPickerGroup] = useState<string | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -222,8 +178,10 @@ export const ModelConfigCard: FC = () => {
       for (const [groupId, value] of Object.entries(body.activeVersion?.overrides ?? {})) {
         if (value?.model) flat[groupId] = value.model
       }
+      const before = stored.current
+      stored.current = flat
       setSaved(flat)
-      setDraft(flat)
+      setDraft((edited) => (options?.quiet && !sameModels(edited, before) ? edited : flat))
       setActiveVersionId(body.activeVersion?.id ?? null)
       setLoadFailed(false)
     } catch {
@@ -251,7 +209,7 @@ export const ModelConfigCard: FC = () => {
     }
   }, [])
 
-  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved])
+  const dirty = useMemo(() => !sameModels(draft, saved), [draft, saved])
 
   const labelOf = useCallback(
     (groupId: string) => groups.find((group) => group.id === groupId)?.label ?? groupId,
@@ -261,7 +219,7 @@ export const ModelConfigCard: FC = () => {
   const refusalMessage = useCallback(
     async (res: Response, fallback: string): Promise<string> => {
       if (res.status === 422) return `${fallback} ${await rejectionText(res, t, labelOf)}`.trim()
-      if ((await failureKind(res)) === 'zdr_list_unavailable') return t('models.saveErrorZdrUnavailable')
+      if (await isZdrListUnavailableResponse(res)) return t('models.saveErrorZdrUnavailable')
       return fallback
     },
     [t, labelOf],
@@ -431,8 +389,8 @@ export const ModelConfigCard: FC = () => {
                   </PopoverTrigger>
                   <PopoverContent align="end" className="w-auto p-3">
                     <ModelPicker
+                      key={catalogEpoch}
                       group={group}
-                      epoch={catalogEpoch}
                       onPick={(modelId) => {
                         setDraft((prev) => ({ ...prev, [group.id]: modelId }))
                         setPickerGroup(null)
@@ -446,29 +404,31 @@ export const ModelConfigCard: FC = () => {
         })}
       </ul>
 
-      {dirty && (
-        <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4">
-          <p className="text-sm text-muted-foreground">{t('models.unsavedChanges')}</p>
-          <Field>
-            <FieldLabel htmlFor="model-config-comment">{t('models.comment')}</FieldLabel>
-            <Input
-              id="model-config-comment"
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder={t('models.commentPlaceholder')}
-              maxLength={500}
-            />
-          </Field>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button className="w-full sm:w-auto" onClick={() => void handleSave()} disabled={saving}>
-              {saving ? t('models.saving') : t('models.save')}
-            </Button>
-            <Button className="w-full sm:w-auto" variant="ghost" onClick={() => setDraft(saved)} disabled={saving}>
-              {t('models.discard')}
-            </Button>
+      <Arrival>
+        {dirty && (
+          <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4">
+            <p className="text-sm text-muted-foreground">{t('models.unsavedChanges')}</p>
+            <Field>
+              <FieldLabel htmlFor="model-config-comment">{t('models.comment')}</FieldLabel>
+              <Input
+                id="model-config-comment"
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder={t('models.commentPlaceholder')}
+                maxLength={500}
+              />
+            </Field>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <Button className="w-full sm:w-auto" onClick={() => void handleSave()} disabled={saving}>
+                {saving ? t('models.saving') : t('models.save')}
+              </Button>
+              <Button className="w-full sm:w-auto" variant="ghost" onClick={() => setDraft(saved)} disabled={saving}>
+                {t('models.discard')}
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </Arrival>
 
       <Separator />
 

@@ -1,11 +1,9 @@
 /**
  * @vitest-environment node
  *
- * The decisions other projects recorded (docs/roadmap/office-experience.md,
- * „Entscheidungen"), against a REAL Postgres through the restricted runtime role:
+ * The decisions other projects recorded, against a REAL Postgres through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/cross-project/decisions-repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/cross-project/decisions-repository.integration.spec.ts
  *
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  *   - the question's embedding is ranked against each item's stored one in

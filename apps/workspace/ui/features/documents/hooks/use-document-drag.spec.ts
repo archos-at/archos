@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { toast } from 'sonner'
-import { LEGACY_FOLDER_DRAG_TYPE } from './legacy-drag-types'
 import {
   DOCUMENT_DRAG_TYPE,
   DOCUMENT_IDS_DRAG_TYPE,
@@ -12,7 +11,6 @@ import {
   downloadUrlOf,
   draggedFolderId,
   folderDragProps,
-  isExternalFileDrag,
   isInternalDragActive,
   SPRING_OPEN_MS,
   useFolderDropTarget,
@@ -25,16 +23,6 @@ const transfer = (types: string[], data: Record<string, string> = {}) =>
     getData: (key: string) => data[key] ?? '',
     setData: vi.fn(),
   }) as unknown as DataTransfer
-
-describe('telling an internal drag from an upload', () => {
-  it('recognises a desktop file drag', () => {
-    expect(isExternalFileDrag(transfer(['Files']))).toBe(true)
-  })
-
-  it('does not mistake an in-app document drag for one', () => {
-    expect(isExternalFileDrag(transfer([DOCUMENT_DRAG_TYPE]))).toBe(false)
-  })
-})
 
 describe('dragging a file out of the browser', () => {
   it('names the file and where to fetch it, so the desktop or a mail can take it', () => {
@@ -273,31 +261,6 @@ describe('useFolderDropTarget', () => {
         dragEvent(
           transfer([FOLDER_DRAG_TYPE, `${FOLDER_DRAG_TYPE}:ok`], { [FOLDER_DRAG_TYPE]: 'ok' }),
         ),
-      ),
-    )
-    expect(onDropFolder).toHaveBeenCalledWith('ok', 'target')
-  })
-
-  it('takes a folder drag written under the type a tab one release old uses', () => {
-    const onDropFolder = vi.fn()
-    const { result } = renderHook(() =>
-      useFolderDropTarget({
-        folderId: 'target',
-        onDropDocument: vi.fn(),
-        onDropFolder,
-      }),
-    )
-
-    act(() =>
-      result.current.dropProps.onDragOver(
-        dragEvent(transfer([LEGACY_FOLDER_DRAG_TYPE, `${LEGACY_FOLDER_DRAG_TYPE}:ok`])),
-      ),
-    )
-    expect(result.current.isOver).toBe(true)
-
-    act(() =>
-      result.current.dropProps.onDrop(
-        dragEvent(transfer([LEGACY_FOLDER_DRAG_TYPE, `${LEGACY_FOLDER_DRAG_TYPE}:ok`], { [LEGACY_FOLDER_DRAG_TYPE]: 'ok' })),
       ),
     )
     expect(onDropFolder).toHaveBeenCalledWith('ok', 'target')

@@ -18,8 +18,9 @@ export function projectBuildings(
   const definitions: readonly FactDefinition[] = factDefinitionsOf(setupScopeOf(profile, { on, records }))?.facts ?? []
   if (definitions.length === 0) return NO_BUILDINGS
   const keys = definitions.map((definition) => definition.key)
+  const confirmed: ProjectProfile = { ...profile, assumptions: {} }
   const buildings: BuildingInputs[] = buildingIdsOf(profile, projectIntakeDefinitionV1).map((buildingId) => {
-    const read = buildingClassInputsFor(profile, projectIntakeDefinitionV1, buildingId, keys)
+    const read = buildingClassInputsFor(confirmed, projectIntakeDefinitionV1, buildingId, keys)
     return { buildingId, inputs: Object.fromEntries(Object.entries(read).filter(([, value]) => value !== undefined)) }
   })
   return { buildings, definitions: [...definitions] }

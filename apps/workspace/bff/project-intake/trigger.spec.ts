@@ -11,7 +11,7 @@ vi.mock('@/lib/db/tenant-context', async (original) => ({
   ...(await original<typeof import('@/lib/db/tenant-context')>()),
   withTenant: vi.fn((_scope: unknown, run: () => unknown) => run()),
 }))
-vi.mock('./repository', () => ({ listOpenIntakeProjectIds: vi.fn() }))
+vi.mock('./repository', () => ({ listProjectIdsTakingFiles: vi.fn() }))
 
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -19,7 +19,7 @@ import { userHoldsProjectPermission } from '@/lib/authz/project-membership'
 import { withTenant } from '@/lib/db/tenant-context'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, projectIntakeReadPayloadSchema } from '@/lib/jobs-queue/types'
-import { listOpenIntakeProjectIds } from './repository'
+import { listProjectIdsTakingFiles } from './repository'
 import { queueIntakeReadsAfterUpload } from './trigger'
 
 const P1 = '6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
@@ -42,11 +42,11 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(resolvePinnedRequesterSession).mockImplementation(async ({ userId }) => session(userId))
   vi.mocked(userHoldsProjectPermission).mockResolvedValue(true)
-  vi.mocked(listOpenIntakeProjectIds).mockImplementation(async (_org, ids) => [...ids])
+  vi.mocked(listProjectIdsTakingFiles).mockImplementation(async (_org, ids) => [...ids])
 })
 
 describe('queueIntakeReadsAfterUpload', () => {
-  it('queues one reading per project with an open intake, as the first batch’s uploader, at bulk priority', async () => {
+  it('queues one reading per project that takes files, as the first batch’s uploader, at bulk priority', async () => {
     const queued = await queueIntakeReadsAfterUpload('org-1', [
       { scope: 'project', startsIntake: true, projectId: P1, createdBy: 'anna' },
       { scope: 'project', startsIntake: true, projectId: P1, createdBy: 'ben' },
@@ -54,7 +54,7 @@ describe('queueIntakeReadsAfterUpload', () => {
     ])
 
     expect(queued).toEqual([P1])
-    expect(listOpenIntakeProjectIds).toHaveBeenCalledWith('org-1', [P1])
+    expect(listProjectIdsTakingFiles).toHaveBeenCalledWith('org-1', [P1])
     expect(enqueueJob).toHaveBeenCalledTimes(1)
     const job = vi.mocked(enqueueJob).mock.calls[0][0]
     expect(job).toMatchObject({ kind: 'project_intake_read', organizationId: 'org-1', priority: BFF_JOB_PRIORITY.bulk })
@@ -65,8 +65,8 @@ describe('queueIntakeReadsAfterUpload', () => {
     expect(withTenant).toHaveBeenCalledWith({ organizationId: 'org-1' }, expect.any(Function))
   })
 
-  it('queues nothing for a project whose intake is finished or that has none', async () => {
-    vi.mocked(listOpenIntakeProjectIds).mockResolvedValue([P2])
+  it('queues nothing for a project that takes no files into a profile', async () => {
+    vi.mocked(listProjectIdsTakingFiles).mockResolvedValue([P2])
     const queued = await queueIntakeReadsAfterUpload('org-1', [
       { scope: 'project', startsIntake: true, projectId: P1, createdBy: 'anna' },
       { scope: 'project', startsIntake: true, projectId: P2, createdBy: 'ben' },
@@ -90,7 +90,7 @@ describe('queueIntakeReadsAfterUpload', () => {
     expect(
       await queueIntakeReadsAfterUpload('org-1', [{ scope: 'project', startsIntake: false, projectId: P1, createdBy: 'anna' }])
     ).toEqual([])
-    expect(listOpenIntakeProjectIds).not.toHaveBeenCalled()
+    expect(listProjectIdsTakingFiles).not.toHaveBeenCalled()
 
     const queued = await queueIntakeReadsAfterUpload('org-1', [
       { scope: 'project', startsIntake: false, projectId: P1, createdBy: 'anna' },

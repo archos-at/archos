@@ -7,7 +7,9 @@ from agent_testing.deep_turn import ScriptedModel
 from agent_testing.deep_turn import settle
 from langchain.agents import create_agent
 from langchain_core.messages import AIMessage
+from langchain_core.messages import BaseMessage
 from langchain_core.messages import HumanMessage
+from langchain_core.messages import ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from agent.cards.registry import CardRegistry
@@ -141,21 +143,57 @@ async def test_a_ruling_gets_its_verdict_in_the_masthead_and_the_kind_from_code(
     assert meta["verdict"]["reference"] == {"document": "OIB-Richtlinie 2", "section": "Punkt 3.1"}
 
 
-async def test_a_ruling_whose_lookups_found_nothing_ships_without_its_verdict_instead_of_failing(monkeypatch):
-    from langchain_core.messages import ToolMessage
+def _empty_search() -> list[BaseMessage]:
+    search = AIMessage("", tool_calls=[{"id": "k1", "name": "knowledge_search", "args": {"query": "HWB"}}])
+    return [search, ToolMessage("No results.", tool_call_id="k1", name="knowledge_search")]
 
+
+async def test_a_ruling_whose_lookups_found_nothing_ships_without_its_verdict_instead_of_failing(monkeypatch):
     from agent.common import data_source_registry
 
     monkeypatch.setattr(data_source_registry, "_tool_source_map", {"knowledge_search": "knowledge_layer"})
-    search = AIMessage("", tool_calls=[{"id": "k1", "name": "knowledge_search", "args": {"query": "HWB"}}])
-    turn = [search, ToolMessage("No results.", tool_call_id="k1", name="knowledge_search")]
-
-    settled = await settle(RULING + "Ihre Checkliste nennt einen HWB unter 25 kWh/m²a.", SourceRegistry(), turn=turn)
+    settled = await settle(
+        RULING + "Ihre Checkliste nennt einen HWB unter 25 kWh/m²a.", SourceRegistry(), turn=_empty_search()
+    )
 
     assert settled.kind == "ruling" and settled.final.lookup_found_nothing
     assert "verdict" not in (settled.final.answer_meta or {})
     assert (settled.final.answer_meta or {}).get("kind") == "ruling"
     assert "HWB unter 25 kWh/m²a" in settled.content
+
+
+async def test_sources_of_an_earlier_turn_do_not_back_an_answer_that_cites_none_of_them(monkeypatch):
+    from agent.common import data_source_registry
+
+    monkeypatch.setattr(data_source_registry, "_tool_source_map", {"knowledge_search": "knowledge_layer"})
+    unbacked = RULING + "Ihre Checkliste nennt einen HWB unter 25 kWh/m²a."
+    backed = RULING + f"Höchstens **1.200 m²** je Brandabschnitt [1].\n\n{SOURCES}"
+
+    nothing_cited = await settle(unbacked, _sources(), turn=_empty_search())
+    earlier_cited = await settle(backed, _sources(), turn=_empty_search())
+
+    assert nothing_cited.final.lookup_found_nothing
+    assert "verdict" not in (nothing_cited.final.answer_meta or {})
+    assert not earlier_cited.final.lookup_found_nothing
+    assert earlier_cited.final.answer_meta["verdict"]["value"] == "1.200 m²"
+
+
+async def test_a_source_read_in_this_turn_keeps_the_note_away_even_when_a_later_lookup_is_empty(monkeypatch):
+    from agent.citations.session import begin_turn_capture
+    from agent.citations.session import end_turn_capture
+    from agent.citations.session import record_turn_capture
+    from agent.common import data_source_registry
+
+    monkeypatch.setattr(data_source_registry, "_tool_source_map", {"knowledge_search": "knowledge_layer"})
+    registry = _sources()
+    token = begin_turn_capture()
+    try:
+        record_turn_capture(registry.all_sources())
+        settled = await settle("Ihre Checkliste nennt einen HWB.", registry, turn=_empty_search())
+    finally:
+        end_turn_capture(token)
+
+    assert not settled.final.lookup_found_nothing
 
 
 async def test_a_landed_patch_still_reports_the_fake_citation_the_first_pass_removed():

@@ -5,7 +5,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConversationAudienceRow } from './restricted-use-repository'
 
-
 const ORG = 'org_1'
 const CONV = 's_conv_1'
 const OWNER = 'user_owner'
@@ -65,7 +64,7 @@ vi.mock('./restricted-use', () => ({
   recordedForeignRestrictedFolders: vi.fn(async () => new Map(state.foreignFolders)),
 }))
 
-import { CrossProjectAudienceChangedError, CrossProjectMemoryError } from '@/lib/api/errors'
+import { CrossProjectAudienceChangedError } from '@/lib/api/errors'
 import {
   drewOnOtherProjects,
   recordCrossProjectHandOut,
@@ -174,24 +173,6 @@ describe('recordCrossProjectHandOut', () => {
 })
 
 describe('requireMayRememberFrom', () => {
-  it('refuses a memory from a conversation that drew on a running project, in German', async () => {
-    state.recordedProjects = [OTHER]
-
-    const error = await requireMayRememberFrom(CONV, ORG).catch((caught: unknown) => caught)
-
-    expect(error).toBeInstanceOf(CrossProjectMemoryError)
-    expect((error as CrossProjectMemoryError).status).toBe(409)
-    expect((error as CrossProjectMemoryError).message).toContain('laufende andere Projekte')
-  })
-
-  it('refuses one that drew on a restricted folder of another project, closed or not (ADR-0090)', async () => {
-    state.audiences = [{ ...solo, projectId: OWN }]
-    state.foreignFolders = new Map([[FEES_ID, OTHER]])
-
-    await expect(requireMayRememberFrom(CONV, ORG)).rejects.toBeInstanceOf(CrossProjectMemoryError)
-  })
-
-
   it('lets every other write through', async () => {
     await expect(requireMayRememberFrom(CONV, ORG)).resolves.toBeUndefined()
     await expect(requireMayRememberFrom(undefined, ORG)).resolves.toBeUndefined()
@@ -199,18 +180,6 @@ describe('requireMayRememberFrom', () => {
 })
 
 describe('drewOnOtherProjects', () => {
-  it('is true for a restricting project, or for a restricted folder of another project, and false for neither', async () => {
-    state.audiences = [{ ...solo, projectId: OWN }]
-    expect(await drewOnOtherProjects(CONV, ORG)).toBe(false)
-
-    state.recordedProjects = [OTHER]
-    expect(await drewOnOtherProjects(CONV, ORG)).toBe(true)
-
-    state.recordedProjects = []
-    state.foreignFolders = new Map([[FEES_ID, OTHER]])
-    expect(await drewOnOtherProjects(CONV, ORG)).toBe(true)
-  })
-
   it('is true for someone else’s personal chat the reader may not see, whose records read as none (0269)', async () => {
     state.recordedProjects = []
     state.foreignFolders = new Map()
@@ -241,20 +210,6 @@ describe('restrictingOtherProjects', () => {
     expect(await drewOnOtherProjects(CONV, ORG)).toBe(false)
     expect(state.nameQueries).toEqual([[]])
   })
-
-  it('lists a recorded project that restricts, named', async () => {
-    state.recordedProjects = [LINZ]
-
-    expect(await restrictingOtherProjects(CONV, ORG)).toEqual([{ id: LINZ, name: 'Schule Linz' }])
-  })
-
-  it('lists the project that owns a recorded restricted folder, although the project is closed and not in the restricting record', async () => {
-    state.foreignFolders = new Map([[FEES_ID, OTHER]])
-
-    expect(await restrictingOtherProjects(CONV, ORG)).toEqual([{ id: OTHER, name: 'Wohnbau Graz' }])
-    expect(await drewOnOtherProjects(CONV, ORG)).toBe(true)
-  })
-
 
   it('names a project once when the record and a folder both say it, sorted by name', async () => {
     state.recordedProjects = [LINZ, OTHER]

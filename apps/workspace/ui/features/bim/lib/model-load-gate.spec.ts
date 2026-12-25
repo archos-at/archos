@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { AUTOLOAD_MAX_BYTES, AUTOLOAD_MAX_ELEMENTS, loadsOnSight } from './model-load-gate'
 import type { BimModelSummary } from '@/lib/bim/types'

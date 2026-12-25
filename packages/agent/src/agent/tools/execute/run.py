@@ -1,22 +1,24 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 from collections.abc import AsyncIterator
 from collections.abc import Container
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from dataclasses import field
+from functools import partial
 from typing import Any
 
 from agent import project_context
-from agent.common import bff_http
+from agent.common.stored_file import VERSION_REFUSALS
 from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import locate_stored_file
 from agent.common.stored_file import read_stored_file
+from agent.common.stored_file import version_refusal_message
 from agent.common.tool_errors import ReportedFailure
+from agent.common.version_ref import version_tag
 from agent.knowledge.restricted_use import note_collections_read
 from agent.skills import RUN_SKILLS_ROOT
 from agent.skills import current_skills
@@ -30,13 +32,21 @@ from ..documents.scratch import is_scratch_path
 from ..documents.scratch import read_scratch
 from ..look.resolve import resolve_document
 from .code_tools import CodeTools
+from .design import DESIGN_DIR
+from .design import DesignSystem
+from .design import DesignSystemUnavailable
+from .design import fetch_design_system
 from .progress import FileRunProgress
 from .project_state import changed_in_project
 from .runner_client import WORKSPACE
 from .runner_client import RunnerUnavailable
 from .runner_client import RunResult
 from .runner_client import run_code
+from .shown import shown_log
+from .shown import shown_value
+from .tool_data import INPUT_DIR
 from .tool_data import is_erased
+from .tool_data import keep_cut_text
 from .trace import KeptFile
 from .trace import RunFacts
 from .trace import record_run
@@ -51,11 +61,11 @@ from .workspace_files import size_text
 
 logger = logging.getLogger(__name__)
 
-INPUT_DIR = f"{WORKSPACE}in/"
-
 SKILLS_DIR = RUN_SKILLS_ROOT
 
-READ_ONLY_DIRS = (INPUT_DIR, SKILLS_DIR)
+READ_ONLY_DIRS = (INPUT_DIR, SKILLS_DIR, DESIGN_DIR)
+
+MOUNTED_DIRS = (SKILLS_DIR, DESIGN_DIR)
 
 MAX_INPUT_BYTES = 50 * 1024 * 1024
 
@@ -63,13 +73,9 @@ MAX_DOCUMENTS = 10
 
 UNNAMED_INPUT = "document"
 
-MAX_TEXT_BACK = 8_000
-
 DEFAULT_TIMEOUT_S = 60
 
-MAX_TIMEOUT_S = 180
-
-TOOL_RUN_TIMEOUT_S = MAX_TIMEOUT_S
+TOOL_RUN_TIMEOUT_S = 180
 
 
 @dataclass
@@ -85,6 +91,12 @@ NO_CONVERSATION = "execute runs only inside a conversation: there is no working 
 NO_RUNNER = "Code execution is not available in this deployment. Answer without running code."
 
 NO_ENVELOPE = "This run carries no signed request context, so no project file can be read for the script."
+
+
+LICENSED_COPY = (
+    "'{name}' is a copy of a standard that is licensed or not yet confirmed, so no script reads its file. "
+    "Search it with knowledge-search and name the document, page and clause."
+)
 
 
 class _Refusal(Exception):
@@ -115,10 +127,10 @@ def _to_drafts(path: str) -> str:
 
 
 def _headers() -> dict[str, str]:
-    header, signature = project_context.get_request_envelope_from_context()
-    if not (header and signature):
+    signed = project_context.get_signed_envelope_from_context()
+    if signed is None:
         raise _Refusal(NO_ENVELOPE, "no_envelope")
-    return bff_http.SignedEnvelope(header=header, signature=signature).headers()
+    return signed.headers()
 
 
 def _too_large(file_name: str, size: int | None, budget: int) -> _Refusal:
@@ -127,7 +139,7 @@ def _too_large(file_name: str, size: int | None, budget: int) -> _Refusal:
     return _Refusal(over_budget_message(file_name, size or budget + 1, budget, MAX_INPUT_BYTES), "too_large")
 
 
-async def _document_bytes(name: str, budget: int) -> tuple[str, str, bytes, str | None]:
+async def _document_bytes(name: str, budget: int) -> tuple[str, str, bytes, str | None, str]:
     try:
         resolved = await resolve_document(name)
     except Refused as refused:
@@ -141,19 +153,30 @@ async def _document_bytes(name: str, budget: int) -> tuple[str, str, bytes, str 
     headers = _headers()
     try:
         stored = await asyncio.to_thread(
-            locate_stored_file, resolved.collection, resolved.file_name, headers, document_id=resolved.document_id
+            locate_stored_file,
+            resolved.collection,
+            resolved.file_name,
+            headers,
+            document_id=resolved.document_id,
+            version=resolved.version,
+            for_script=True,
         )
         data = await asyncio.to_thread(read_stored_file, stored, min(budget, MAX_FILE_BYTES))
     except StoredFileUnavailable as exc:
         if exc.reason == "too_large":
             raise _too_large(resolved.file_name, exc.size, budget) from exc
+        if exc.reason == "licensed_copy":
+            raise _Refusal(LICENSED_COPY.format(name=resolved.file_name), "licensed_copy") from exc
         if exc.reason == "ambiguous":
             raise _Refusal(ambiguous_name_message(resolved.file_name), "unresolved") from exc
+        if exc.reason in VERSION_REFUSALS:
+            message = version_refusal_message(resolved.file_name, resolved.version, exc.reason)
+            raise _Refusal(message, "unreadable") from exc
         raise _Refusal(
             f"'{resolved.file_name}' could not be read for the script ({exc.reason}).", "unreadable"
         ) from exc
     note_collections_read([resolved.collection])
-    return resolved.collection, resolved.file_name, data, resolved.document_id
+    return resolved.collection, resolved.file_name, data, resolved.document_id, version_tag(stored.served)
 
 
 def input_name(file_name: str) -> str:
@@ -183,28 +206,32 @@ class _Sent:
     not_loaded: list[str] = field(default_factory=list)
     origins: dict[str, dict[str, str]] = field(default_factory=dict)
     versions: dict[str, int] = field(default_factory=dict)
+    read_versions: dict[str, str] = field(default_factory=dict)
     data: list[tuple[str, str]] = field(default_factory=list)
     skills: list[str] = field(default_factory=list)
     skills_left_out: dict[str, str] = field(default_factory=dict)
+    design: DesignSystem | None = None
+    design_left_out: str | None = None
 
 
 async def _inputs(backend: DraftBackend, documents: list[str]) -> _Sent:
-    drafts = {
-        _to_runner(path): data for path, data in await backend.afiles() if not _to_runner(path).startswith(SKILLS_DIR)
-    }
+    held = [entry for entry in await backend.afiles() if not _to_runner(entry[0]).startswith(MOUNTED_DIRS)]
+    drafts = {_to_runner(path): data for path, data, _ in held}
     sent = _Sent(dict(drafts), existing={path: len(data) for path, data in drafts.items()})
-    sent.versions = await backend.aversions([_to_drafts(path) for path in drafts])
+    sent.versions = {path: version for path, _, version in held}
     used = sum(len(data) for data in sent.files.values())
-    read: set[tuple[str, str]] = set()
+    read: set[tuple[str, str, str]] = set()
     sent.not_loaded = list(dict.fromkeys(documents[MAX_DOCUMENTS:]))
     for name in documents[:MAX_DOCUMENTS]:
-        collection, file_name, data, document_id = await _document_bytes(name, MAX_INPUT_BYTES - used)
-        if (collection, file_name) in read:
+        collection, file_name, data, document_id, tag = await _document_bytes(name, MAX_INPUT_BYTES - used)
+        if (collection, file_name, tag) in read:
             continue
-        read.add((collection, file_name))
+        read.add((collection, file_name, tag))
         path = unique_input_path(file_name, {**sent.existing, **sent.files})
         sent.files[path] = data
         sent.inputs.append((file_name, path))
+        if tag:
+            sent.read_versions[path] = tag
         sent.documents.append((file_name, document_id))
         if document_id:
             sent.origins[path] = {
@@ -216,6 +243,11 @@ async def _inputs(backend: DraftBackend, documents: list[str]) -> _Sent:
     return sent
 
 
+def _input_line(name: str, path: str, sent: _Sent) -> str:
+    tag = sent.read_versions.get(path)
+    return f"'{name}' ({tag}) at {path}" if tag else f"'{name}' at {path}"
+
+
 def dropped_inputs(sent: dict[str, bytes], result: RunResult) -> list[str]:
     return [
         _dropped_input(path, path in sent)
@@ -224,14 +256,19 @@ def dropped_inputs(sent: dict[str, bytes], result: RunResult) -> list[str]:
     ]
 
 
-def dropped_skill_changes(result: RunResult) -> str | None:
-    changed = [path for path in (*result.files, *result.deleted) if path.startswith(SKILLS_DIR)]
-    if not changed:
-        return None
-    return (
-        f"{len(changed)} change(s) under {SKILLS_DIR} were dropped: a skill's folder is read-only in a run. "
-        f"Write a changed copy elsewhere under {WORKSPACE}."
-    )
+MOUNTED_FOLDERS = {SKILLS_DIR: "a skill's folder", DESIGN_DIR: "the design system"}
+
+
+def dropped_mounted_changes(result: RunResult) -> list[str]:
+    dropped = []
+    for root, folder in MOUNTED_FOLDERS.items():
+        changed = [path for path in (*result.files, *result.deleted) if path.startswith(root)]
+        if changed:
+            dropped.append(
+                f"{len(changed)} change(s) under {root} were dropped: {folder} is read-only in a run. "
+                f"Write a changed copy elsewhere under {WORKSPACE}."
+            )
+    return dropped
 
 
 async def _keep(backend: DraftBackend, sent: _Sent, result: RunResult) -> tuple[list[KeptFile], dict[str, str]]:
@@ -242,7 +279,8 @@ async def _keep(backend: DraftBackend, sent: _Sent, result: RunResult) -> tuple[
             continue
         draft_path = _to_drafts(path)
         origin = derived_origin(path, sent.origins)
-        refusal = await backend.awrite_run_file(draft_path, data, derived_from=origin)
+        sent_version = sent.versions.get(draft_path) if path in sent.existing else None
+        refusal = await backend.awrite_run_file(draft_path, data, derived_from=origin, over_version=sent_version)
         if refusal is None:
             kept.append(KeptFile(draft_path, len(data), new=path not in sent.existing))
         else:
@@ -269,24 +307,46 @@ def _dropped_input(path: str, was_input: bool) -> str:
     return f"{path} was dropped: nothing written under {INPUT_DIR} is kept. Write it elsewhere under {WORKSPACE}."
 
 
-def _size(count: int) -> str:
-    return f"{count / 1024:.1f} KB" if count < 1024 * 1024 else f"{count / (1024 * 1024):.1f} MB"
+async def _value_lines(result: RunResult, tools: CodeTools) -> list[str]:
+    if result.value is None:
+        return []
+    keep = partial(keep_cut_text, tools.conversation_id)
+    return [f"value: {await shown_value(result.value, tools.readable(), keep)}"]
 
 
-def _clip(text: str) -> str:
-    return text if len(text) <= MAX_TEXT_BACK else text[:MAX_TEXT_BACK] + "\n… (cut)"
+async def _answers_before_it_broke_off(tools: CodeTools) -> list[str]:
+    if not tools.answers:
+        return []
+    answered = [{"call": answer.call, "text": answer.text} for answer in tools.answers]
+    keep = partial(keep_cut_text, tools.conversation_id)
+    return [
+        "answers the other calls gave before the run broke off; use them and call again only for what is missing: "
+        + await shown_value(answered, tools.answers, keep)
+    ]
+
+
+async def _shown_back(result: RunResult, tools: CodeTools) -> list[str]:
+    lines = await _value_lines(result, tools)
+    if result.status in FAILED_RUNS and tools.failures:
+        lines.extend(await _answers_before_it_broke_off(tools))
+    return lines
 
 
 def _report(
-    result: RunResult, sent: _Sent, kept: list[KeptFile], refused: dict[str, str], tools: CodeTools | None = None
+    result: RunResult,
+    sent: _Sent,
+    kept: list[KeptFile],
+    refused: dict[str, str],
+    tools: CodeTools,
+    shown_back: list[str],
 ) -> str:
     lines = [f"status: {result.status} ({result.duration_ms} ms)"]
-    if tools is not None and tools.calls:
+    if tools.calls:
         lines.append(tools.summary())
         lines.extend(tools.failed())
         lines.extend(tools.proposed())
     if sent.inputs:
-        lines.append("documents read: " + ", ".join(f"'{name}' at {path}" for name, path in sent.inputs))
+        lines.append("documents read: " + ", ".join(_input_line(name, path, sent) for name, path in sent.inputs))
     if sent.not_loaded:
         lines.append(not_loaded_message(sent.not_loaded, MAX_DOCUMENTS))
     if sent.data:
@@ -294,42 +354,25 @@ def _report(
     if sent.skills:
         lines.append("skills in the run: " + ", ".join(f"{name} at {SKILLS_DIR}{name}/" for name in sent.skills))
     lines.extend(f"skill not in the run: {name} ({reason})" for name, reason in sent.skills_left_out.items())
-    if result.value is not None:
-        lines.append("value: " + _clip(json.dumps(result.value, ensure_ascii=False, default=str)))
+    lines.extend(design_lines(sent))
+    lines.extend(shown_back)
     if result.stdout:
-        lines.append("stdout:\n" + _clip(result.stdout))
+        lines.append("stdout:\n" + shown_log(result.stdout))
     if result.stderr:
-        lines.append("stderr:\n" + _clip(result.stderr))
-    if tools is not None:
-        lines.extend(tools.cited())
-    written = ", ".join(f"{file.path} ({_size(file.size)})" for file in kept)
+        lines.append("stderr:\n" + shown_log(result.stderr))
+    lines.extend(tools.cited())
+    written = ", ".join(f"{file.path} ({size_text(file.size)})" for file in kept)
     lines.append("files written: " + (written or "none"))
     lines.extend(f"not kept: {reason}" for reason in refused.values())
     lines.extend(f"not kept: {reason}" for reason in dropped_inputs(sent.files, result))
-    skill_changes = dropped_skill_changes(result)
-    if skill_changes:
-        lines.append(f"not kept: {skill_changes}")
+    lines.extend(f"not kept: {dropped}" for dropped in dropped_mounted_changes(result))
     if kept:
         lines.append(
             "A written file stays in the working directory, unseen by the person: present_draft shows one they "
-            "asked for or will use; file_draft puts it into the project when asked."
+            "asked for or will use; `conversation-message-change` `act: draft-file` puts it into the project "
+            "when asked."
         )
     return "\n".join(lines)
-
-
-async def execute(
-    runner_url: str,
-    code: str,
-    *,
-    documents: list[str] | None = None,
-    data: list[str] | None = None,
-    timeout_seconds: int = 0,
-    tools: dict[str, Any] | None = None,
-) -> str:
-    report, _ = await execute_reported(
-        runner_url, code, documents=documents, data=data, timeout_seconds=timeout_seconds, tools=tools
-    )
-    return report
 
 
 FAILED_RUNS = frozenset({"error", "timeout"})
@@ -348,14 +391,11 @@ async def execute_reported(
     *,
     documents: list[str] | None = None,
     data: list[str] | None = None,
-    timeout_seconds: int = 0,
     tools: dict[str, Any] | None = None,
 ) -> tuple[str, bool]:
     facts = RunFacts.of(code, documents, data)
     try:
-        report = await _execute(
-            facts, runner_url, code, list(documents or []), list(data or []), timeout_seconds, dict(tools or {})
-        )
+        report = await _execute(facts, runner_url, code, list(documents or []), list(data or []), dict(tools or {}))
     finally:
         record_run(facts)
     return report, facts.status in FAILED_RUNS
@@ -395,25 +435,55 @@ async def _with_data(sent: _Sent, conversation_id: str, data: list[str]) -> _Sen
     return sent
 
 
-async def _with_skills(sent: _Sent) -> _Sent:
+def mounted_skill(name: str, files: dict[str, bytes]) -> dict[str, bytes]:
+    return {f"{SKILLS_DIR}{name}/{path}": body for path, body in files.items()}
+
+
+async def _with_skills(sent: _Sent, code: str) -> _Sent:
     runtime = current_skills()
     if runtime is None:
         return sent
-    folders, failed = await asyncio.to_thread(runtime.run_folders)
+    folders, failed = await asyncio.to_thread(runtime.run_folders, code)
     used = sum(len(body) for body in sent.files.values())
     for name, files in folders.items():
         size = sum(len(body) for body in files.values())
         if used + size > MAX_INPUT_BYTES:
             sent.skills_left_out[name] = f"its {size_text(size)} do not fit beside this run's other inputs"
             continue
-        sent.files.update({f"{SKILLS_DIR}{name}/{path}": body for path, body in files.items()})
+        sent.files.update(mounted_skill(name, files))
         sent.skills.append(name)
         used += size
     sent.skills_left_out.update(failed)
     return sent
 
 
-def _unavailable(exc: RunnerUnavailable, tools: CodeTools) -> str:
+async def _with_design(sent: _Sent, conversation_id: str) -> _Sent:
+    try:
+        design = await asyncio.to_thread(fetch_design_system, conversation_id, _headers())
+    except _Refusal:
+        sent.design_left_out = "the run carries no signed request context to ask for it"
+        return sent
+    except DesignSystemUnavailable as exc:
+        sent.design_left_out = str(exc)
+        return sent
+    if sum(len(body) for body in sent.files.values()) + design.size > MAX_INPUT_BYTES:
+        sent.design_left_out = f"its {size_text(design.size)} do not fit beside this run's other inputs"
+        return sent
+    sent.files.update(design.mounted())
+    sent.design = design
+    return sent
+
+
+def design_lines(sent: _Sent) -> list[str]:
+    if sent.design is not None:
+        design = sent.design
+        return [f"design system in the run: {design.name} (r {design.revision[:8]}) at {DESIGN_DIR}"]
+    if sent.design_left_out is not None:
+        return [f"design system not in the run: {sent.design_left_out}; the files take no look from it"]
+    return []
+
+
+async def _unavailable(exc: RunnerUnavailable, tools: CodeTools) -> str:
     if not tools.calls:
         return f"Nothing was run: {exc}. Try once more; if it fails again, answer without running code."
     return "\n".join(
@@ -423,6 +493,7 @@ def _unavailable(exc: RunnerUnavailable, tools: CodeTools) -> str:
             tools.summary(),
             *tools.failed(),
             *tools.proposed(),
+            *await _answers_before_it_broke_off(tools),
             *tools.cited(),
         ]
     )
@@ -446,7 +517,6 @@ async def _execute(
     code: str,
     documents: list[str],
     data: list[str],
-    timeout_seconds: int,
     tools: dict[str, Any],
 ) -> str:
     if not runner_url:
@@ -457,15 +527,17 @@ async def _execute(
         facts.stop("refused", "no_conversation")
         return NO_CONVERSATION
     tools = in_turn_scope(tools) if tools else tools
-    timeout_s = min(max(timeout_seconds or (TOOL_RUN_TIMEOUT_S if tools else DEFAULT_TIMEOUT_S), 1), MAX_TIMEOUT_S)
+    timeout_s = TOOL_RUN_TIMEOUT_S if tools else DEFAULT_TIMEOUT_S
     async with _lock(conversation_id):
         backend = await get_draft_backend(conversation_id)
         try:
-            sent = await _with_skills(await _with_data(await _inputs(backend, documents), conversation_id, data))
+            given = await _with_data(await _inputs(backend, documents), conversation_id, data)
+            sent = await _with_skills(await _with_design(given, conversation_id), code)
         except _Refusal as refusal:
             facts.stop("refused", refusal.code)
             return f"Nothing was run. {refusal}"
         facts.sent(sent.files, timeout_s)
+        facts.design_system = sent.design.trace() if sent.design is not None else None
         stale = await changed_in_project(backend, [_to_drafts(path) for path in sent.files if path in sent.existing])
         progress = FileRunProgress.begin(code, sent.existing, sent.documents)
         callable_here = CodeTools(tools, conversation_id)
@@ -476,7 +548,7 @@ async def _execute(
             logger.warning("execute: %s", exc)
             facts.stop("unavailable", exc.code)
             progress.finish("unavailable", kept=[], elapsed_ms=0)
-            return _unavailable(exc, callable_here)
+            return await _unavailable(exc, callable_here)
         facts.ran(result.status, result.duration_ms, result.stderr)
         facts.called(callable_here)
         if await is_erased(conversation_id):
@@ -489,9 +561,10 @@ async def _execute(
             facts.stop("refused", "erased")
             return NO_CONVERSATION
         facts.kept, facts.files_refused = kept, len(refused)
-        shown = await callable_here.after_the_run()
+        deferred = await callable_here.after_the_run()
+        shown_back = await _shown_back(result, callable_here)
         progress.finish(
             result.status, kept=kept, elapsed_ms=result.duration_ms, value=result.value, refused=tuple(refused)
         )
-    later = [*shown, *(f"removed from the working directory: {path}" for path in removed), *stale]
-    return "\n".join([_report(result, sent, kept, refused, callable_here), *later])
+    later = [*deferred, *(f"removed from the working directory: {path}" for path in removed), *stale]
+    return "\n".join([_report(result, sent, kept, refused, callable_here, shown_back), *later])

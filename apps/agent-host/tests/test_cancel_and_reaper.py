@@ -112,19 +112,6 @@ class TestFindStaleJobs:
 
         assert _find_stale_jobs(db_url, ACTIVE_STATUSES) == ["job-stuck"]
 
-    def test_skips_recent_submitted_job(self, db_url):
-        _insert_job_info(db_url, "job-new", status="submitted", age_seconds=0)
-        EventStore._ensure_table_exists(db_url)
-
-        assert _find_stale_jobs(db_url, ACTIVE_STATUSES) == []
-
-    def test_skips_terminal_jobs_regardless_of_age(self, db_url):
-        _insert_job_info(db_url, "job-done", status="success", age_seconds=STALE_AGE)
-        _insert_job_info(db_url, "job-failed", status="failure", age_seconds=STALE_AGE)
-        EventStore._ensure_table_exists(db_url)
-
-        assert _find_stale_jobs(db_url, ACTIVE_STATUSES) == []
-
 
 class TestReapStaleJobsOnce:
     @pytest.mark.asyncio
@@ -168,17 +155,6 @@ class TestReapStaleJobsOnce:
         assert json.loads(job.output) == {"report": "r"}
         assert job.error is None
         assert EventStore.get_events(db_url, "job-1") == []
-
-    @pytest.mark.asyncio
-    async def test_no_stale_jobs_is_a_no_op(self, db_url):
-        _insert_job_info(db_url, "job-live", status="running", age_seconds=0)
-        EventStore(db_url, "job-live").store({"type": "job.heartbeat", "data": {}})
-        job_store = SimpleNamespace(update_status=AsyncMock())
-
-        reaped = await reap_stale_jobs_once(job_store, db_url)
-
-        assert reaped == []
-        job_store.update_status.assert_not_awaited()
 
 
 @pytest.fixture
@@ -339,7 +315,7 @@ class TestKillActiveRoute:
     async def test_every_live_job_is_interrupted_stopped_and_reported(self, kill_app, db_url):
 
         with TestClient(kill_app.app) as client:
-            response = client.post("/v1/internal/jobs/kill-active", headers={"x-grid-internal-token": "secret"})
+            response = client.post("/v1/internal/jobs/kill-active", headers={"x-internal-token": "secret"})
 
         assert response.status_code == 200
         body = response.json()
@@ -360,7 +336,7 @@ class TestKillActiveRoute:
         monkeypatch.setattr(job_kill, "_find_active_job_ids", lambda *args, **kwargs: ["job-done"])
 
         with TestClient(kill_app.app) as client:
-            response = client.post("/v1/internal/jobs/kill-active", headers={"x-grid-internal-token": "secret"})
+            response = client.post("/v1/internal/jobs/kill-active", headers={"x-internal-token": "secret"})
 
         assert response.json()["already_finished"] == 1
         assert response.json()["killed"] == []

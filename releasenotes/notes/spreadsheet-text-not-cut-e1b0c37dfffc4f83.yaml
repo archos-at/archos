@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-23
+fixes:
+  - >
+    Text that runs past the last column of a spreadsheet, such as a note under a table, is no longer cut off at the edge of the page.

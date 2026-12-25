@@ -12,6 +12,7 @@ import { changeWords } from '@/lib/documents/revision-change-words'
 import type { CompareChange } from '@/lib/documents/revision-compare-types'
 import type { Translator } from '@/i18n/translate'
 import type { EngineChange } from './revision-changes-backend'
+import { excerptAround } from '@/lib/text/excerpt'
 
 type Box = { x: number; y: number; w: number; h: number }
 type Shift = { x: number; y: number }
@@ -68,13 +69,8 @@ const FACT_MAX = 120
 const AREA_MAX = 60
 const CM_PER_M = 100
 
-const clip = (text: string, max: number): string => {
-  const flat = text.replace(/\s+/g, ' ').trim()
-  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat
-}
-
 const fact = (text: string | null | undefined, max = FACT_MAX): string | null => {
-  const clipped = text ? clip(text, max) : ''
+  const clipped = text ? excerptAround(text, null, max) : ''
   return clipped === '' ? null : clipped
 }
 
@@ -142,7 +138,7 @@ export function changeTitle(t: Translator, found: BackendChange, locale: string)
     if (found.change.lines) return where('review.changeItem.lines', { lines: t(`compare.lines.${found.change.lines}`) })
     return where('review.changeItem.some')
   })()
-  return clip(text, MAX_ANNOTATION_TITLE)
+  return excerptAround(text, null, MAX_ANNOTATION_TITLE)
 }
 
 export interface ChangeItemContext {
@@ -153,7 +149,7 @@ export interface ChangeItemContext {
   comparisonId: string
 }
 
-/** One difference nobody asked for, as an item of kind change on the newer sheet (ADR-0215). */
+/** One difference nobody asked for, as an item of kind change on the newer sheet (ADR-0218). */
 export function changeItemOf(found: BackendChange, foundAt: number, context: ChangeItemContext): NewAnnotationValues {
   const { t } = context
   const basis = context.olderRevision
@@ -168,8 +164,8 @@ export function changeItemOf(found: BackendChange, foundAt: number, context: Cha
     h: Math.min(found.h, 1 - found.y),
     kind: 'change',
     title: changeTitle(t, found, context.locale),
-    body: clip(changeWords(t, found.change), MAX_ANNOTATION_BODY),
-    basis: clip(basis, MAX_ANNOTATION_BASIS),
+    body: excerptAround(changeWords(t, found.change), null, MAX_ANNOTATION_BODY),
+    basis: excerptAround(basis, null, MAX_ANNOTATION_BASIS),
     assigneeUserId: null,
     dueOn: null,
     sharedWith: [SHARED_WITH_ALL],

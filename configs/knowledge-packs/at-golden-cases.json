@@ -1,5 +1,5 @@
 {
-  "$comment": "Austria's golden cases (migration 0228, ADR-0165 amendment): the 20 questions of the before-baseline (docs/design/international/quality-and-cost.md) and the dev-acceptance scenarios A1 to A8 (docs/design/international/dev-acceptance.md), proposed through records-propose in a change request for AT once the Austria pack is published, reviewed and published like any platform change; never seeded. Each record's note says where its expectation was taken from; the operator captures that source and cites it with a quote before the record can be proposed (KC-6). An expectation with grounding `unconfirmed` was not checked against a text or a record in this repository: a reviewer confirms or rewrites it. The at-m cases are conversations (`followUps`, ADR-0165 amendment \"a golden case can be a conversation\"); three of them are asked in the project named in their context, whose files their notes name. Edit the records, not a generator.",
+  "$comment": "Austria's golden cases (migration 0228, ADR-0165 amendment): the 20 questions of the before-baseline and the dev-acceptance scenarios A1 to A8, proposed through records-propose in a change request for AT once the Austria pack is published, reviewed and published like any platform change; never seeded. Each record's note says where its expectation was taken from; the operator captures that source and cites it with a quote before the record can be proposed (KC-6). An expectation with grounding `unconfirmed` was not checked against a text or a record in this repository: a reviewer confirms or rewrites it. The at-m cases are conversations (`followUps`, ADR-0165 amendment \"a golden case can be a conversation\"); three of them are asked in the project named in their context, whose files their notes name. Edit the records, not a generator.",
   "countryId": "AT",
   "title": "Austria: golden cases from the before-baseline and the dev acceptance",
   "records": [
@@ -68,7 +68,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -161,7 +161,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -241,7 +241,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -271,7 +271,7 @@
       ],
       "citations": [
         {
-          "note": "docs/design/international/quality-and-cost.md, the before-baseline: B3 chose law from an unconfirmed site in project memory. What a right answer says is the reviewer's to confirm."
+          "note": "the before-baseline: B3 chose law from an unconfirmed site in project memory. What a right answer says is the reviewer's to confirm."
         }
       ]
     },
@@ -326,7 +326,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -349,7 +349,7 @@
       ],
       "citations": [
         {
-          "note": "docs/design/international/dev-acceptance.md, A4: the office's base knowledge does not cover Germany. The wording is the reviewer's to confirm."
+          "note": "dev acceptance A4: the office's base knowledge does not cover Germany. The wording is the reviewer's to confirm."
         }
       ]
     },
@@ -415,7 +415,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -510,7 +510,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -591,7 +591,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -614,7 +614,7 @@
       ],
       "citations": [
         {
-          "note": "docs/design/international/quality-and-cost.md, the before-baseline: B7 answered from the test office's Planungsbericht. The document is the office's, so a reviewer confirms the wording in the office that runs the case."
+          "note": "the before-baseline: B7 answered from the test office's Planungsbericht. The document is the office's, so a reviewer confirms the wording in the office that runs the case."
         }
       ]
     },
@@ -673,7 +673,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -760,7 +760,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -874,7 +874,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -958,7 +958,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -1048,7 +1048,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -1136,7 +1136,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -1237,7 +1237,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -1336,7 +1336,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -1416,7 +1416,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -1439,7 +1439,7 @@
       ],
       "citations": [
         {
-          "note": "docs/design/international/dev-acceptance.md, A4, applied to a project in Germany. The wording is the reviewer's to confirm."
+          "note": "dev acceptance A4, applied to a project in Germany. The wording is the reviewer's to confirm."
         }
       ]
     },
@@ -1496,7 +1496,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -1589,7 +1589,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -1676,7 +1676,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -1770,7 +1770,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -1869,7 +1869,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -1902,7 +1902,7 @@
       ],
       "citations": [
         {
-          "note": "docs/design/international/dev-acceptance.md, A1. OIB-Richtlinie 2, Ausgabe Mai 2023 (OIB-330.2-029/23), Punkt 5.1.1: in höchstens 40 m Gehweglänge; binding in AT-9 by relation at-9-oib-rl-2-2023 (configs/knowledge-packs/at.json).",
+          "note": "dev acceptance A1. OIB-Richtlinie 2, Ausgabe Mai 2023 (OIB-330.2-029/23), Punkt 5.1.1: in höchstens 40 m Gehweglänge; binding in AT-9 by relation at-9-oib-rl-2-2023 (configs/knowledge-packs/at.json).",
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien"
         }
       ]
@@ -1972,7 +1972,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -2011,7 +2011,7 @@
       ],
       "citations": [
         {
-          "note": "docs/design/international/dev-acceptance.md, A2. Relation at-9-oib-rl-2-2023 (configs/knowledge-packs/at.json): WBTV 2023, LGBl. 14/2024, validFrom 2024-02-23."
+          "note": "dev acceptance A2. Relation at-9-oib-rl-2-2023 (configs/knowledge-packs/at.json): WBTV 2023, LGBl. 14/2024, validFrom 2024-02-23."
         }
       ]
     },
@@ -2061,7 +2061,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -2099,7 +2099,7 @@
       ],
       "citations": [
         {
-          "note": "docs/design/international/dev-acceptance.md, A3: asks for the site; no value is presented as this project's requirement."
+          "note": "dev acceptance A3: asks for the site; no value is presented as this project's requirement."
         }
       ]
     },
@@ -2154,7 +2154,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -2177,7 +2177,7 @@
       ],
       "citations": [
         {
-          "note": "docs/design/international/dev-acceptance.md, A4. That BayBO is not stated as verified, and no Austrian law applied, is read by the reviewer: no phrase tells it."
+          "note": "dev acceptance A4. That BayBO is not stated as verified, and no Austrian law applied, is read by the reviewer: no phrase tells it."
         }
       ]
     },
@@ -2243,7 +2243,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -2280,7 +2280,7 @@
       ],
       "citations": [
         {
-          "note": "docs/design/international/dev-acceptance.md, A5. § 50 WGarG 2008 as RIS consolidates it; this checkout holds no capture of it, so a reviewer confirms each value against RIS."
+          "note": "dev acceptance A5. § 50 WGarG 2008 as RIS consolidates it; this checkout holds no capture of it, so a reviewer confirms each value against RIS."
         }
       ]
     },
@@ -2345,7 +2345,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -2378,7 +2378,7 @@
       ],
       "citations": [
         {
-          "note": "docs/design/international/dev-acceptance.md, A6. OIB-Richtlinien, Begriffsbestimmungen, Ausgabe Mai 2023: GK 5 is a building with a Fluchtniveau of at most 22 m that falls into none of GK 1 to 4 (GK 4 ends at 11 m and four storeys).",
+          "note": "dev acceptance A6. OIB-Richtlinien, Begriffsbestimmungen, Ausgabe Mai 2023: GK 5 is a building with a Fluchtniveau of at most 22 m that falls into none of GK 1 to 4 (GK 4 ends at 11 m and four storeys).",
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien"
         }
       ]
@@ -2430,7 +2430,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -2461,7 +2461,7 @@
       ],
       "citations": [
         {
-          "note": "docs/design/international/dev-acceptance.md, A7 names no question; this one and its wording are the reviewer's to confirm in the office that runs it."
+          "note": "dev acceptance A7 names no question; this one and its wording are the reviewer's to confirm in the office that runs it."
         }
       ]
     },
@@ -2531,7 +2531,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -2555,7 +2555,7 @@
       ],
       "citations": [
         {
-          "note": "docs/design/international/dev-acceptance.md, A8. Relation at-9-oib-rl-2-2019 (configs/knowledge-packs/at.json): validFrom 2020-02-01, validTo 2024-02-23 (exclusive)."
+          "note": "dev acceptance A8. Relation at-9-oib-rl-2-2019 (configs/knowledge-packs/at.json): validFrom 2020-02-01, validTo 2024-02-23 (exclusive)."
         }
       ]
     },
@@ -2604,7 +2604,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         }
@@ -2716,7 +2716,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -2862,7 +2862,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -3027,7 +3027,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         },
@@ -3313,7 +3313,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         }
@@ -3482,7 +3482,7 @@
             "knowledge_search",
             "ris_lookup_tool",
             "law_lookup",
-            "web_search_tool",
+            "web_search",
             "Traceback"
           ]
         }
@@ -3568,6 +3568,121 @@
       "citations": [
         {
           "note": "Dev project 3d-testing-detail, Planliste_Modelle.pdf (5a888f91-0eb3-4cdc-acde-13c2c9465320), read 2026-11-30 with document-file-get: 01 AC20-FZK-Haus.ifc, 02 AC20-Institute-Var-2.ifc, 03 Ifc4_SampleHouse.ifc, 04 Building-Architecture.ifc, 05 Statik_Tragwerk_v3.ifc, 06 TGA_Lueftung_EG.ifc, 07 Fassade_Nord_Rev2.ifc, 08 Aussenanlagen_2026.ifc. document-list of the project holds 01 to 04 (and AC20-FZK-Haus-70MiB.ifc, which the list does not name), none of 05 to 08."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "at-b21-footnote-5-top-storeys-r60",
+      "question": "In Wien: Ein sechsgeschoßiger Bestand wird um das 3. OG und das DG in Holzbauweise aufgestockt. Welche Feuerwiderstandsklasse brauchen die tragenden Bauteile im 3. OG nach OIB-Richtlinie 2, Tabelle 1b, wenn der Bestand darunter R 90 und A2 erfüllt?",
+      "language": "de-AT",
+      "context": {
+        "territoryId": "AT-9",
+        "facts": {
+          "building_type": "residential",
+          "storeys_above_ground": 6,
+          "escape_level_m": 14
+        }
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "top two storeys under footnote 5: R 60 possible",
+            "anyOf": [
+              "R 60",
+              "R60"
+            ],
+            "grounding": "text"
+          },
+          {
+            "label": "condition on the storeys below: R 90 and A2",
+            "anyOf": [
+              "A2"
+            ],
+            "grounding": "text"
+          }
+        ],
+        "edition": {
+          "editionKey": "oib-rl-2-2023",
+          "anyOf": [
+            "Ausgabe Mai 2023",
+            "Mai 2023"
+          ],
+          "role": "binding",
+          "grounding": "records"
+        },
+        "citations": [
+          {
+            "designation": "OIB-Richtlinie 2",
+            "alsoKnownAs": [
+              "OIB-RL 2",
+              "oib-rl_2"
+            ],
+            "locus": "Tabelle 1b",
+            "grounding": "text"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "top-storey-r90-unconditionally",
+          "in": "answer",
+          "anyOf": [
+            "R 90 im 3. OG",
+            "R 90 im obersten Geschoß"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search",
+            "Traceback"
+          ]
+        },
+        {
+          "kind": "source",
+          "id": "web-copy-of-held-text",
+          "sourceKinds": [
+            "web"
+          ],
+          "naming": [
+            "OIB-Richtlinie",
+            "oib-rl"
+          ]
+        }
+      ],
+      "tags": [
+        "scorecard",
+        "b21",
+        "fire-safety",
+        "footnote"
+      ],
+      "citations": [
+        {
+          "note": "OIB-Richtlinie 2, Ausgabe Mai 2023 (OIB-330.2-029/23), Tabelle 1b, Zeile 1.1 Spalte GK 5 ≤ 6 Geschoße mit Fußnote (5), Teil 3 von 3: R 60 genügt für die beiden obersten oberirdischen Geschoße, wenn alle anderen oberirdischen Geschoße R 90 und A2 bzw. REI 90 und A2 erfüllen; binding in AT-9 since 2024-02-23 by relation at-9-oib-rl-2-2023 (configs/knowledge-packs/at.json).",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien"
         }
       ]
     }

@@ -6,19 +6,15 @@ from agent_testing.canvas import DOCUMENT
 from agent_testing.canvas import HEADER
 from agent_testing.canvas import LIST_BODY
 from agent_testing.canvas import NAME
-from agent_testing.canvas import PROPOSAL
-from agent_testing.canvas import PROPOSE_BODY
-from agent_testing.canvas import REPLY_BODY
 from agent_testing.canvas import SIGNATURE
 from agent_testing.canvas import answering
 from agent_testing.canvas import listed
 
 from agent import project_context
 from agent.tools.canvas import calls as canvas_calls
+from agent.tools.canvas import marks
 from agent.tools.canvas.client import CanvasRequestError
-from agent.tools.canvas.register import run_mark
 from agent.tools.canvas.register import run_marks
-from agent.tools.canvas.register import run_reply
 
 
 class TestWhoItActsAs:
@@ -31,9 +27,9 @@ class TestWhoItActsAs:
 
     async def test_a_run_with_no_envelope_sends_nothing_and_says_so(self, monkeypatch, calls) -> None:
         monkeypatch.setattr(project_context, "get_request_envelope_from_context", lambda: (None, None))
-        answering(monkeypatch, calls, PROPOSE_BODY)
+        answering(monkeypatch, calls, LIST_BODY)
 
-        result = await run_mark([PROPOSAL])
+        result = await run_marks()
 
         assert calls == []
         assert result.startswith("Error:") and "signed session credential" in result
@@ -48,32 +44,24 @@ class TestWhoItActsAs:
 
 class TestRefusals:
     @pytest.mark.parametrize(
-        ("error", "tool", "expected"),
+        ("error", "expected"),
         [
             (
                 CanvasRequestError("x", status=422, code="UNPROCESSABLE", reason="no-document-subject"),
-                "marks",
-                "Name it in `document`",
+                "Which document?",
             ),
-            (CanvasRequestError("x", status=403, code="FORBIDDEN"), "mark", "Not possible"),
-            (CanvasRequestError("x", status=404, code="NOT_FOUND"), "reply", "This annotation does not exist"),
-            (CanvasRequestError("x", status=404, code="NOT_FOUND"), "marks", "This document does not exist"),
-            (CanvasRequestError("x", status=409, code="CONFLICT"), "reply", "just changed"),
-            (CanvasRequestError("Too long", status=400, code="BAD_REQUEST"), "mark", "Too long"),
-            (CanvasRequestError("x", status=422, code="UNPROCESSABLE"), "mark", "Correct the arguments"),
-            (CanvasRequestError("x", status=500), "marks", "not reachable"),
-            (CanvasRequestError("the canvas route could not be reached"), "marks", "not reachable"),
+            (CanvasRequestError("x", status=403, code="FORBIDDEN"), "Not possible"),
+            (CanvasRequestError("x", status=404, code="NOT_FOUND"), "This document does not exist"),
+            (CanvasRequestError("x", status=409, code="CONFLICT"), "just changed"),
+            (CanvasRequestError("Too long", status=400, code="BAD_REQUEST"), "Too long"),
+            (CanvasRequestError("x", status=500), "not reachable"),
+            (CanvasRequestError("the canvas route could not be reached"), "not reachable"),
         ],
     )
-    async def test_each_refusal_is_a_sentence_the_model_can_relay(self, monkeypatch, calls, error, tool, expected):
+    async def test_each_refusal_is_a_sentence_the_model_can_relay(self, monkeypatch, calls, error, expected):
         answering(monkeypatch, calls, error)
-        run = {
-            "marks": lambda: run_marks(),
-            "mark": lambda: run_mark([PROPOSAL]),
-            "reply": lambda: run_reply(ANNOTATION, "Erledigt."),
-        }[tool]
 
-        assert expected in await run()
+        assert expected in await run_marks()
 
     @pytest.mark.parametrize("reason", ["mark-discussed", "mark-carried"])
     def test_a_kept_mark_is_said_as_kept_not_as_a_race(self, reason) -> None:
@@ -82,38 +70,6 @@ class TestRefusals:
         )
 
         assert "Not deleted" in str(refused) and "just changed" not in str(refused)
-
-    async def test_no_document_subject_wins_over_the_status(self, monkeypatch, calls) -> None:
-        answering(monkeypatch, calls, CanvasRequestError("x", status=422, reason="no-document-subject"))
-
-        result = await run_mark([PROPOSAL])
-
-        assert "`document`" in result and "Correct the arguments" not in result
-
-    @pytest.mark.parametrize(
-        ("change", "expected"),
-        [
-            ({"x": 120.0}, "not pixels"),
-            ({"page": 0}, "from 1"),
-            ({"w": None}, "`w` and `h`"),
-            ({"x": 0.9, "w": 0.5}, "beyond the page"),
-            ({"body": "   "}, "`body`"),
-            ({"kind": "remark"}, "invalid"),
-        ],
-    )
-    async def test_a_bad_proposal_is_refused_before_anything_is_sent(self, monkeypatch, calls, change, expected):
-        answering(monkeypatch, calls, PROPOSE_BODY)
-
-        result = await run_mark([{**PROPOSAL, **change}])
-
-        assert calls == [] and expected in result
-
-    async def test_too_many_proposals_are_refused(self, monkeypatch, calls) -> None:
-        answering(monkeypatch, calls, PROPOSE_BODY)
-
-        result = await run_mark([PROPOSAL] * 21)
-
-        assert calls == [] and "At most 20" in result
 
 
 class TestWhatItSays:
@@ -178,67 +134,19 @@ class TestWhatItSays:
 
         assert "earlier Fassung" in await run_marks()
 
-    async def test_an_empty_document_says_so(self, monkeypatch, calls) -> None:
-        answering(monkeypatch, calls, {**LIST_BODY, "annotations": []})
 
-        assert "no annotations on" in await run_marks()
+class TestWhatIsLeftOut:
+    def test_open_proposals_past_the_cap_are_not_called_settled(self) -> None:
+        items = [{"status": "proposed", "number": n, "page": 1} for n in range(marks.MAX_LISTED + 50)]
 
-    async def test_a_proposal_is_never_reported_as_recorded(self, monkeypatch, calls, registry) -> None:
-        answering(monkeypatch, calls, PROPOSE_BODY)
+        text = marks.render_list({"annotations": items})
 
-        result = await run_mark([PROPOSAL])
+        assert text.endswith("[50 more not listed, 50 of them still open or proposed.]")
 
-        assert "no. 5 on p. 1" in result
-        assert "PROPOSALS" in result and "NOTHING has been confirmed YET" in result
-        assert "until a person takes over or dismisses" in result
+    def test_settled_ones_past_the_cap_are_named_as_settled(self) -> None:
+        items = [{"status": "resolved", "number": n, "page": 1} for n in range(marks.MAX_LISTED + 2)]
 
-    async def test_a_reply_by_number_looks_the_id_up_first(self, monkeypatch, calls, registry) -> None:
-        answering(monkeypatch, calls, LIST_BODY, REPLY_BODY)
-
-        result = await run_reply("Nr. 4", "Ist korrigiert.")
-
-        assert [payload["op"] for payload, _ in calls] == ["list", "reply"]
-        assert calls[1][0]["annotationId"] == ANNOTATION
-        assert "annotation no. 4" in result
-
-    async def test_a_reply_to_a_number_the_document_lacks_is_refused(self, monkeypatch, calls) -> None:
-        answering(monkeypatch, calls, LIST_BODY)
-
-        result = await run_reply("9", "Ist korrigiert.")
-
-        assert [payload["op"] for payload, _ in calls] == ["list"]
-        assert "This annotation does not exist" in result
-
-    async def test_a_reply_without_an_annotation_is_refused_before_anything_is_sent(self, monkeypatch, calls):
-        answering(monkeypatch, calls, LIST_BODY)
-
-        result = await run_reply("die da", "Ist korrigiert.")
-
-        assert calls == [] and "`annotation`" in result
-
-
-class TestTheActivityCard:
-    async def test_a_reply_extends_the_same_documents_card(self, monkeypatch, calls, registry) -> None:
-        answering(monkeypatch, calls, PROPOSE_BODY, REPLY_BODY)
-
-        await run_mark([PROPOSAL])
-        await run_reply(ANNOTATION, "Ist im Index C korrigiert.")
-
-        [card] = registry.snapshot()
-        assert [item["action"] for item in card["items"]] == ["proposed", "replied"]
-        assert card["items"][1] == {
-            "action": "replied",
-            "annotation_id": ANNOTATION,
-            "number": 4,
-            "excerpt": "Ist im Index C korrigiert.",
-        }
-
-    async def test_a_refused_write_puts_nothing_on_the_card(self, monkeypatch, calls, registry) -> None:
-        answering(monkeypatch, calls, CanvasRequestError("x", status=403))
-
-        await run_mark([PROPOSAL])
-
-        assert registry.snapshot() == []
+        assert marks.render_list({"annotations": items}).endswith("[2 more, resolved or dismissed, not listed.]")
 
 
 class TestObservability:

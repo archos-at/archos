@@ -3,18 +3,25 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import cited_keys
+from agent_testing.passages import grounding_capture  # noqa: F401
+from agent_testing.turn_decision import signed_decision
 from knowledge_layer import register as register_module
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 
 from agent.common.focus_file import set_turn_intent
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
+from agent.common.turn_decision import bind_turn_decision
+from agent.common.turn_decision import reset_turn_decision
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
+
+pytestmark = pytest.mark.usefixtures("grounding_capture")
 
 BASE = "base_corpus"
 PROJECT = "proj_1"
@@ -22,7 +29,7 @@ OFFICE = "archiv_org"
 OPEN = "Baubeschreibung.pdf"
 
 
-def _chunk(file_name: str, page: int, collection: str, shelf: str) -> Chunk:
+def _chunk(file_name: str, page: int, collection: str, shelf: str, **metadata: str) -> Chunk:
     return Chunk(
         chunk_id=f"{collection}-{file_name}-{page}",
         content="Fluchtwege sind freizuhalten.",
@@ -31,7 +38,7 @@ def _chunk(file_name: str, page: int, collection: str, shelf: str) -> Chunk:
         page_number=page,
         display_citation=f"{file_name}, p.{page}",
         content_type=ContentType.TEXT,
-        metadata={"collection": collection, "page_label": str(page), "shelf": shelf},
+        metadata={"collection": collection, "page_label": str(page), "shelf": shelf, **metadata},
     )
 
 
@@ -45,18 +52,32 @@ def _names(filters) -> set[str]:
     return found
 
 
+def _conditions(filters) -> list[dict]:
+    if not isinstance(filters, dict):
+        return []
+    return [filters, *(found for child in filters.get("$and") or [] for found in _conditions(child))]
+
+
+def _asked_documents(filters) -> set[str]:
+    return {condition["document_id"]["$eq"] for condition in _conditions(filters) if "document_id" in condition}
+
+
 class _Store:
     backend_name = "fake"
     embed_model_name = "fake-embedder"
 
     def __init__(self, pools: dict[str, list[Chunk]]):
         self.pools = pools
+        self.asked: list[dict | None] = []
 
     async def retrieve(self, query, collection_name, top_k, filters=None):
+        self.asked.append(filters)
         pool = self.pools.get(collection_name, [])
         named = _names(filters)
         if named:
             pool = [chunk for chunk in pool if chunk.file_name in named]
+        if documents := _asked_documents(filters):
+            pool = [chunk for chunk in pool if chunk.metadata.get("document_id") in documents]
         return RetrievalResult(
             chunks=[chunk.model_copy(deep=True) for chunk in pool[:top_k]],
             query=query,
@@ -90,7 +111,9 @@ def search(monkeypatch):
     )
 
     async def run(pools: dict[str, list[Chunk]], top_k: int = 4, **kwargs) -> list[str]:
-        monkeypatch.setattr(register_module, "_get_retriever", lambda config: _Store(pools))
+        store = _Store(pools)
+        run.asked = store.asked
+        monkeypatch.setattr(register_module, "_get_retriever", lambda config: store)
         config = KnowledgeRetrievalConfig(
             collection_name=BASE,
             include_base_collection=True,
@@ -101,7 +124,7 @@ def search(monkeypatch):
         )
         async with knowledge_retrieval(config, MagicMock()) as info:
             out = await info.single_fn(info.input_schema(query="Fluchtwege", **kwargs))
-        return [line.split("Citation: ", 1)[1] for line in out.splitlines() if line.startswith("Citation: ")]
+        return cited_keys(out)
 
     set_turn_intent(file_name=OPEN, shelf="project")
     yield run
@@ -146,3 +169,29 @@ async def test_the_open_file_leads_even_when_the_reranker_puts_it_last(search, r
 
     assert cited[0] == f"{OPEN}, p.7"
     assert "Brandschutzkonzept.pdf, p.1" in cited
+
+
+@pytest.fixture
+def signed_focus():
+    set_turn_intent()
+    token = bind_turn_decision(signed_decision(focus={"documentId": "doc-open"}))
+    yield
+    reset_turn_decision(token)
+
+
+async def test_the_file_the_signed_turn_names_leads_and_is_searched_on_its_own(search, signed_focus):
+    others = [_chunk("Brandschutzkonzept.pdf", page, PROJECT, "project") for page in range(1, 60)]
+    cited = await search({PROJECT: [*others, _chunk(OPEN, 7, PROJECT, "project", document_id="doc-open")]})
+
+    assert cited[0] == f"{OPEN}, p.7"
+    assert "Brandschutzkonzept.pdf, p.1" in cited
+
+
+async def test_what_the_caller_narrowed_to_holds_for_the_open_file_too(search, signed_focus):
+    await search({}, document_type="permit", filters={"content_type": "table"})
+
+    open_file_reads = [_conditions(asked) for asked in search.asked if _asked_documents(asked)]
+    assert open_file_reads
+    for conditions in open_file_reads:
+        assert {"document_type": "permit"} in conditions
+        assert {"content_type": "table"} in conditions

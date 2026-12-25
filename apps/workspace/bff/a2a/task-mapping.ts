@@ -44,7 +44,7 @@ function documentArtifact(document: AskDocument): Artifact {
   return {
     artifactId: document.versionId,
     name: document.name,
-    description: 'A document ' + PRODUCT_NAME + ' filed while answering. Read it with the agent door (document-get, document-download).',
+    description: 'A document ' + PRODUCT_NAME + ' filed while answering. Read it with the agent door (document-get `view: row` or `view: download`).',
     parts: [
       {
         content: {

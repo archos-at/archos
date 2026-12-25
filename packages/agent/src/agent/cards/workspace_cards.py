@@ -68,10 +68,10 @@ DocumentVersionState = Literal[
     "draft",
     "in_review",
     "changes_requested",
-    "approved",
     "published",
     "superseded",
     "rejected",
+    "discarded",
 ]
 
 
@@ -151,6 +151,30 @@ class DocumentDraftCard(CardModel):
                 "a card with some of them cannot say what it is offering"
             )
         return self
+
+
+class PageCard(CardModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "description": (
+                "A page of the workspace the agent made or changed in this answer.\n"
+                "\n"
+                "System-emitted by the operations that write a page, one card per page and answer:\n"
+                "a page that was made and then changed is ``made``. The page is already in its\n"
+                "place, so there is nothing to file and nothing to accept; the card opens it.\n"
+                "\n"
+                "``title`` and ``icon`` are what the page was called when the answer was written.\n"
+                "Its name, place and preview are read when the card is seen, with the reader's\n"
+                "own rights, so a page that was renamed, moved or deleted since shows as it is."
+            )
+        }
+    )
+
+    type: Literal["page"] = "page"
+    document_id: str = Field(min_length=1, description="The page's document id")
+    change: Literal["made", "changed"] = Field(description="Whether the answer made the page or changed it")
+    title: str | None = Field(default=None, max_length=300, description="The page's title when the answer was written")
+    icon: str | None = Field(default=None, max_length=64, description="Its emoji then")
 
 
 TaskKind = Literal["compliance_check", "submission_check", "document", "revision"]

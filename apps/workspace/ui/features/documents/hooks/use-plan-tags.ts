@@ -17,7 +17,7 @@ import {
 } from '../lib/plan-tag-layout'
 import { focusDots } from '../lib/review-balls'
 import type { DocumentReview } from './use-document-review'
-import { useCoarsePointer } from './use-coarse-pointer'
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 
 const SETTLE_MS = 160
 const TEXT_LAYER = '[data-testid="pdf-text-layer"]'

@@ -10,10 +10,10 @@ import {
 import type { AgentOperation } from '../operation'
 
 const projectParams = z.object({ id: z.string().describe('The project id, from project-list.') })
-const topicParams = projectParams.extend({ topicId: z.string().describe('From project-topics-get.') })
-const topicThreadParams = topicParams.extend({ threadId: z.string().describe('From mail-thread-list.') })
-const topicMailParams = topicParams.extend({ entryId: z.string().describe('A mail of a thread, from mail-thread-get.') })
-const agreementParams = topicParams.extend({ agreementId: z.string().describe('From project-topic-get, `agreements.all`.') })
+const topicParams = projectParams.extend({ topicId: z.string().describe('From mail-topic-get `view: topics`.') })
+const topicThreadParams = topicParams.extend({ threadId: z.string().describe('From mail-get `view: threads`.') })
+const topicMailParams = topicParams.extend({ entryId: z.string().describe('A mail of a thread, from mail-get `view: thread`.') })
+const agreementParams = topicParams.extend({ agreementId: z.string().describe('From mail-topic-get `view: topic`, `agreements`.') })
 const agreementProposalSchema = topicAgreementCreateSchema.omit({ confirm: true })
 
 export const mailTopicOperations = [
@@ -153,7 +153,7 @@ export const mailTopicOperations = [
     domain: 'mail',
     summary: 'Propose a passage of a mail as a topic’s agreed state',
     description:
-      'Quote the passage word for word from project-topic-mail-text-get; 400 `quote-not-in-mail` otherwise. It stays a proposal until a person confirms it in the app.',
+      'Quote the passage word for word from mail-topic-get `view: mail-text`; 400 `quote-not-in-mail` otherwise. It stays a proposal until a person confirms it in the app.',
     method: 'POST',
     path: '/api/projects/[id]/topics/[topicId]/agreements',
     params: topicParams,

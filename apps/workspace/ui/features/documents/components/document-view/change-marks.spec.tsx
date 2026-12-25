@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
-import { FOLD_COUNT_PX } from '../../lib/change-mark-layout'
 import { changePages } from '../../lib/revision-change-list'
 import { changeRow, changesResponse, comparisonRow } from '../../lib/revision-change-list.fixtures'
 import type { PinView } from '../../lib/drawn-pins'
@@ -53,17 +52,6 @@ describe('change marks too close for a finger', () => {
     await waitFor(() => expect(screen.queryByTestId('change-mark-fold-list')).toBeNull())
   })
 
-  it('carry on their corner how many changes they hold, as far out as the layout keeps free, so a finger sees there is more than one before it presses', () => {
-    marks({ width: 400, height: 280, touch: true })
-
-    const count = within(screen.getByTestId('change-mark-fold')).getByTestId('change-mark-fold-count')
-    expect(count).toHaveTextContent(/^3×$/)
-    expect(count).toHaveAttribute('aria-hidden', 'true')
-    expect(count).toHaveClass('change-mark-fold-count')
-    expect(count.style.top).toBe(`-${FOLD_COUNT_PX}px`)
-    expect(count.style.right).toBe(`-${FOLD_COUNT_PX}px`)
-  })
-
   it('are ringed as the open change while they hold it, and only then', () => {
     marks({ width: 400, height: 280, touch: true, selected: 'chg-lines' })
     expect(screen.getByTestId('change-mark-fold')).toHaveAttribute('aria-current', 'true')
@@ -88,15 +76,6 @@ describe('change marks too close for a finger', () => {
     fireEvent.click(within(patches[2]!).getByTestId('change-mark-label'))
 
     expect(select).toHaveBeenCalledExactlyOnceWith('chg-door', 'mark')
-  })
-
-  it('leaves a label\'s finger room unclipped: only the words inside it shorten', () => {
-    marks({ width: 2000, height: 1400, touch: true })
-
-    for (const label of screen.getAllByTestId('change-mark-label')) {
-      expect(label.className).not.toMatch(CLIPS)
-      expect(within(label).getByTestId('change-mark-label-text')).toHaveClass('truncate')
-    }
   })
 })
 

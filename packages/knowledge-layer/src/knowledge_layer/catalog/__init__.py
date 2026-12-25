@@ -9,7 +9,4 @@ _LAZY: dict[str, str] = {
 
 __getattr__ = lazy_exports(__name__, _LAZY, cache=False)
 
-__all__ = [
-    "KnowledgeCatalog",
-    "files_from_payloads",
-]
+__all__ = list(sorted(_LAZY))

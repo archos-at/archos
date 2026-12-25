@@ -15,7 +15,8 @@ vi.mock('@/lib/agent-api/telemetry', () => ({ recordOperationCalled: vi.fn(), re
 import { callOperation } from '@/lib/agent-api/dispatch'
 import { buildMcpServer } from '@/lib/agent-api/mcp-server'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
-import { APP_INFO, ProposalCardFrame } from './ProposalCardApp'
+import { HostFrame } from '../host/host-app'
+import { ProposalCardView } from './ProposalCardApp'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const session = {
@@ -29,7 +30,7 @@ const session = {
   permissions: [],
   featureFlags: null,
 }
-const outside: AgentPrincipal = { actor: 'external_agent', clientId: 'client_claude', scopes: [], session }
+const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', clientId: 'client_claude', scopes: [], session }
 
 const ID = '5f0c8a3e-2b7d-4e1a-9c6f-1d2e3f4a5b6c'
 const proposal = (status: 'proposed' | 'applied') => ({
@@ -52,6 +53,14 @@ const proposal = (status: 'proposed' | 'applied') => ({
   targets: [{ type: 'folder', id: 'f-1', name: 'Pläne alt' }],
 })
 
+function Card({ result, app, hostContext }: { result: CallToolResult | null; app: Parameters<typeof ProposalCardView>[0]['app']; hostContext: McpUiHostContext | undefined }) {
+  return (
+    <HostFrame name="proposal-card" hostContext={hostContext}>
+      <ProposalCardView result={result} app={app} />
+    </HostFrame>
+  )
+}
+
 const HOST: McpUiHostContext = {
   theme: 'dark',
   locale: 'de-AT',
@@ -69,7 +78,7 @@ afterEach(() => {
 
 async function connect() {
   const [doorSide, hostClientSide] = InMemoryTransport.createLinkedPair()
-  const door = buildMcpServer(outside, 'search')
+  const door = buildMcpServer(outside)
   await door.connect(doorSide)
   const client = new Client({ name: 'spec-host', version: '1.0.0' })
   await client.connect(hostClientSide)
@@ -87,7 +96,7 @@ async function connect() {
   const [hostSide, viewSide] = InMemoryTransport.createLinkedPair()
   await bridge.connect(hostSide)
 
-  const app = new App(APP_INFO, { availableDisplayModes: ['inline'] }, { autoResize: false })
+  const app = new App({ name: 'proposal-card', version: '1.0.0' }, { availableDisplayModes: ['inline'] }, { autoResize: false })
   let delivered: CallToolResult | null = null
   app.ontoolresult = (params) => {
     delivered = params as CallToolResult
@@ -117,7 +126,7 @@ describe('the proposal card in a host', () => {
     await bridge.sendToolResult(result)
     await waitFor(() => expect(delivered()).not.toBeNull())
 
-    render(<ProposalCardFrame result={delivered()} hostContext={app.getHostContext()} app={app} />)
+    render(<Card result={delivered()} hostContext={app.getHostContext()} app={app} />)
     await waitFor(() => {
       expect(screen.getByText('Rename the folder „Pläne alt“ to „Archiv 2025“')).toBeInTheDocument()
       expect(screen.getByText('Übernehmen?')).toBeInTheDocument()
@@ -154,7 +163,7 @@ describe('the proposal card in a host', () => {
     await bridge.sendToolResult(result)
     await waitFor(() => expect(delivered()).not.toBeNull())
 
-    render(<ProposalCardFrame result={delivered()} hostContext={app.getHostContext()} app={app} />)
+    render(<Card result={delivered()} hostContext={app.getHostContext()} app={app} />)
     expect(await screen.findByText('Die Aktion wurde ausgeführt.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Übernehmen' })).toBeNull()
     expect(calledOperations()).not.toContain('proposal-apply')

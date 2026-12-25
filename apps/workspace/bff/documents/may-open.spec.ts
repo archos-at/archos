@@ -11,6 +11,7 @@ vi.mock('@/lib/authz/project-membership', () => ({
 vi.mock('@/lib/authz/folder-access', () => ({ filterUsersWhoMayReadFolder: vi.fn(), filterUsersWhoMayWriteFolder: vi.fn() }))
 vi.mock('@/lib/authz/org-role-permissions', () => ({ rolesHoldPermission: vi.fn() }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn() }))
+vi.mock('@/lib/office-shelf/office-pages', () => ({ areOfficePages: vi.fn(async () => false) }))
 vi.mock('./quarantine-reviewers', () => ({ isQuarantineReviewer: vi.fn() }))
 
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -18,14 +19,20 @@ import { filterUsersWhoMayReadFolder, filterUsersWhoMayWriteFolder } from '@/lib
 import { rolesHoldPermission } from '@/lib/authz/org-role-permissions'
 import { resolveSubjectMembership, userHoldsProjectPermission } from '@/lib/authz/project-membership'
 import type { Document } from '@/lib/db/schema/documents'
+import { areOfficePages } from '@/lib/office-shelf/office-pages'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import type { DirectoryPerson } from '@/lib/sharing/types'
 import { mayOpenDocument, mayWriteDocument, type OpenableDocument } from './may-open'
+import type { ShelvedDocument } from './shelved-document'
 import { isQuarantineReviewer } from './quarantine-reviewers'
 
 const session = { userId: 'user_me', organizationId: 'org_1' } as Partial<AuthorizedSession> as AuthorizedSession
 
-const doc = (overrides: Partial<Document>): OpenableDocument => ({
+const doc = (overrides: Partial<Document>): OpenableDocument & ShelvedDocument => ({
+  id: 'doc_1',
+  organizationId: 'org_1',
+  filename: 'Plan.pdf',
+  contentType: 'application/pdf',
   scope: 'project',
   projectId: 'proj_1',
   folderId: null,
@@ -148,6 +155,15 @@ describe('mayWriteDocument', () => {
     expect(userHoldsProjectPermission).not.toHaveBeenCalled()
   })
 
+  it('on the Bürobibliothek keeps everyone in the office for a page, and nobody outside it', async () => {
+    vi.mocked(areOfficePages).mockResolvedValueOnce(true)
+    const page = doc({ scope: 'office_shelf', projectId: null, filename: 'Handbuch.md', contentType: 'text/markdown' })
+
+    expect(await mayWriteDocument(session, page, ['user_a', 'user_outside'])).toEqual(new Set(['user_a']))
+    expect(areOfficePages).toHaveBeenCalledWith([page])
+    expect(rolesHoldPermission).not.toHaveBeenCalled()
+  })
+
   it('lets nobody write a chat attachment here, and asks nothing for nobody', async () => {
     expect(await mayWriteDocument(session, doc({ scope: 'session', projectId: null }), ['user_editor'])).toEqual(new Set())
     expect(await mayWriteDocument(session, doc({}), [])).toEqual(new Set())
@@ -223,10 +239,21 @@ describe('mayOpenDocument on a held upload', () => {
     expect(allowed).toEqual(new Set(['user_uploader']))
   })
 
-  it('asks nobody about the hold once the upload has passed, and never for the agent’s own documents', async () => {
+  it('asks nobody about the hold once the upload has passed, nor for the agent’s bytes stamped as written', async () => {
     await mayOpenDocument(session, doc({}), ['user_a'])
-    await mayOpenDocument(session, doc({ authoredBy: 'agent', screeningOutcome: null, screenedHash: null }), ['user_a'])
+    await mayOpenDocument(session, doc({ authoredBy: 'agent', screeningOutcome: null, screenedHash: 'h1' }), ['user_a'])
 
     expect(isQuarantineReviewer).not.toHaveBeenCalled()
+  })
+
+  it('holds the agent’s document whose bytes are not screened as written, as it holds an upload', async () => {
+    const allowed = await mayOpenDocument(session, doc({ authoredBy: 'agent', screeningOutcome: null, screenedHash: 'h0' }), [
+      'user_uploader',
+      'user_reviewer',
+      'user_a',
+    ])
+
+    expect(allowed).toEqual(new Set(['user_uploader', 'user_reviewer']))
+    expect(isQuarantineReviewer).toHaveBeenCalledWith('org_1', expect.objectContaining({ authoredBy: 'agent' }), 'user_a')
   })
 })

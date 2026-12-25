@@ -56,7 +56,7 @@ export type ProjectTopicSplitInput = z.input<typeof projectTopicSplitSchema>
 
 export const topicAgreementCreateSchema = z
   .object({
-    entryId: z.uuid().describe('The mail the agreed state is quoted from; it must be under the topic.'),
+    entryId: z.uuid().describe('The mail the agreed state is quoted from, one under the topic: from mail-topic-get `view: topic`.'),
     quote: z
       .string()
       .trim()

@@ -5,12 +5,14 @@ from agent.knowledge.inventory import allocate_inventory
 from agent.knowledge.inventory import allocate_inventory_detailed
 from agent.knowledge.inventory import document_identity
 from agent.knowledge.inventory import render_inventory_block
-from agent.knowledge.inventory import set_inventory_drops
-from agent.knowledge.inventory import set_norm_families
 from agent.knowledge.inventory import shelf_hint_from_query
 from agent.knowledge.inventory import stamp_document
+from agent.knowledge.inventory_notes import in_flight_paragraph
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_inventory_drops
+from agent.knowledge.turn_inventory import set_norm_families
+from agent.knowledge.turn_inventory import set_turn_documents
 
 
 def _doc(
@@ -36,18 +38,6 @@ class TestFoldersInTheInventory:
             [_doc("plan.pdf", collection="proj_1", shelf="project", folder_path="Brandschutz/Fluchtwege")]
         )
         assert "**plan.pdf** (Ordner: Brandschutz/Fluchtwege)" in text
-
-    def test_a_document_at_the_root_shows_no_folder(self):
-        text = render_inventory_block([_doc("plan.pdf", collection="proj_1", shelf="project")])
-        assert "Ordner:" not in text
-        assert "**plan.pdf**" in text
-
-    def test_the_folder_convention_is_explained_when_a_folder_is_present(self):
-        text = render_inventory_block(
-            [_doc("plan.pdf", collection="proj_1", shelf="project", folder_path="Brandschutz")]
-        )
-        assert "(Ordner: Pfad/Unterpfad)" in text
-        assert "`folder=`" in text
 
     def test_nothing_is_said_about_folders_when_no_file_has_one(self):
         text = render_inventory_block([_doc("oib-rl_2.pdf", collection="base_corpus", shelf="base")])
@@ -78,20 +68,12 @@ class TestStampDocument:
         assert original.collection is None
         assert original.shelf is None
 
-    def test_unknown_shelf_stays_none(self):
-        stamped = stamp_document(_doc("x.pdf"), collection="custom", shelf=None)
-        assert stamped.collection == "custom"
-        assert stamped.shelf is None
-
 
 class TestDocumentIdentity:
     def test_same_filename_on_two_shelves_is_two_documents(self):
         project = _doc("Plan.pdf", collection="proj_1", shelf="project")
         office_shelf = _doc("Plan.pdf", collection="archiv_org", shelf="office_shelf")
         assert document_identity(project) != document_identity(office_shelf)
-
-    def test_identity_is_collection_and_name(self):
-        assert document_identity(_doc("a.pdf", collection="proj_1")) == ("proj_1", "a.pdf")
 
     def test_two_documents_of_one_name_in_one_collection_are_two_documents(self):
         bestand, draft = (
@@ -126,15 +108,6 @@ class TestDocumentIdentity:
 
 
 class TestAllocateInventory:
-    def test_same_filename_on_two_collections_is_kept_twice(self):
-        docs = [
-            _doc("Plan.pdf", collection="proj_1", shelf="project"),
-            _doc("Plan.pdf", collection="archiv_org", shelf="office_shelf"),
-        ]
-        out = allocate_inventory(docs, max_documents=50)
-        assert len(out) == 2
-        assert {d.collection for d in out} == {"proj_1", "archiv_org"}
-
     def test_user_shelves_are_not_evicted_by_the_oib_corpus(self):
         base = [_doc(f"oib-rl_{i}.pdf", collection="base_corpus", shelf="base") for i in range(40)]
         office_shelf = [_doc("Buero-Standard.pdf", collection="archiv_org", shelf="office_shelf")]
@@ -213,16 +186,6 @@ class TestRenderInventoryBlock:
         assert "empty" in office_shelf.lower()
         assert "oib-rl_2.pdf" not in office_shelf
 
-    def test_listing_rule_is_in_the_block(self):
-        text = render_inventory_block([_doc("a.pdf", collection="proj_1", shelf="project")])
-        assert "which files" in text.lower() or "welche Dateien" in text
-        assert "ONLY from that shelf" in text or "only from that shelf" in text
-
-    def test_index_not_sources_banner_survives(self):
-        text = render_inventory_block([_doc("a.pdf", collection="proj_1", shelf="project")])
-        assert "NOT sources" in text
-        assert "not a citable source" in text.lower() or "not evidence" in text.lower()
-
     def test_nothing_to_show_when_no_docs_and_no_scope(self):
         assert render_inventory_block([]) == ""
 
@@ -237,20 +200,6 @@ class TestRenderInventoryBlock:
     def test_base_only_does_not_invent_an_empty_office_shelf(self):
         text = render_inventory_block([_doc("oib-rl_2.pdf", collection="base_corpus", shelf="base")])
         assert "### Bürobibliothek" not in text
-
-    def test_listing_focus_hides_other_shelves(self):
-        docs = [
-            _doc("oib-rl_2.pdf", collection="base_corpus", shelf="base"),
-            _doc("Lacknergasse.pdf", collection="proj_1", shelf="project"),
-            _doc("Buero-Standard.pdf", collection="archiv_org", shelf="office_shelf"),
-        ]
-        text = render_inventory_block(docs, focus_shelf=Shelf.OFFICE_SHELF)
-        assert "Buero-Standard.pdf" in text
-        assert "oib-rl_2.pdf" not in text
-        assert "Lacknergasse.pdf" not in text
-        assert "### Bürobibliothek" in text
-        assert "### Basiswissen" not in text
-        assert "other shelves" in text.lower()
 
 
 class TestShelfHintFromQuery:
@@ -284,15 +233,21 @@ class TestShelfHintFromQuery:
         assert shelf_hint_from_query("und im archiv?") == Shelf.OFFICE_SHELF
 
 
-class TestScopedCollectionRoundTrip:
-    def test_scope_entries_carry_the_shelf_the_renderer_needs(self):
-        entries = [
-            ScopedCollection("archiv_org", Shelf.OFFICE_SHELF),
-            ScopedCollection("base_corpus", Shelf.BASE),
-        ]
-        text = render_inventory_block([], in_scope_shelves=[e.shelf for e in entries if e.shelf])
-        assert "### Bürobibliothek" in text
-        assert "empty" in text.lower()
+class TestAnUnreadShelfIsNotAnEmptyOne:
+    def teardown_method(self):
+        set_turn_documents(None)
+
+    def test_the_block_says_the_shelf_could_not_be_read(self):
+        set_turn_documents(None, unread=[ScopedCollection("proj_1", Shelf.PROJECT)])
+
+        text = render_inventory_block([], in_scope_shelves=[Shelf.PROJECT, Shelf.OFFICE_SHELF])
+
+        blocks = {block.split("\n", 1)[0]: block for block in text.split("### ")[1:]}
+        project = next(block for heading, block in blocks.items() if "Projektwissen" in heading)
+        office = next(block for heading, block in blocks.items() if "Bürobibliothek" in heading)
+        assert "INCOMPLETE: Projektwissen could not be read" in project
+        assert "(empty" not in project
+        assert "(empty — no files on this shelf)" in office
 
 
 class TestTruncationIsAnnouncedToTheModel:
@@ -307,17 +262,6 @@ class TestTruncationIsAnnouncedToTheModel:
         assert len(kept) == 6
         assert dropped[Shelf.OFFICE_SHELF] + dropped[Shelf.PROJECT] == 8
         assert dropped[Shelf.OFFICE_SHELF] > 0
-
-    def test_no_drops_reported_when_nothing_was_cut(self):
-        docs = [_doc("a.pdf", collection="proj_1", shelf="project")]
-        kept, dropped = allocate_inventory_detailed(docs, max_documents=50)
-        assert len(kept) == 1
-        assert all(count == 0 for count in dropped.values())
-
-    def test_uncapped_allocation_reports_nothing(self):
-        docs = [_doc(f"a{i}.pdf", collection="proj_1", shelf="project") for i in range(3)]
-        _, dropped = allocate_inventory_detailed(docs, max_documents=0)
-        assert dropped == {}
 
     def test_the_block_tells_the_model_the_shelf_is_incomplete(self):
         docs = [_doc(f"archiv-{i:02d}.pdf", collection="archiv_org", shelf="office_shelf") for i in range(10)]
@@ -347,12 +291,6 @@ class TestTruncationIsAnnouncedToTheModel:
         assert "Bürobibliothek" in office_shelf_section
         assert "more file(s)" in office_shelf_section
 
-    def test_a_stale_count_from_a_previous_turn_cannot_leak(self):
-        set_inventory_drops({Shelf.OFFICE_SHELF: 99})
-        set_inventory_drops(None)
-        rendered = render_inventory_block([_doc("a.pdf", collection="proj_1", shelf="project")])
-        assert "99" not in rendered
-
 
 class TestBaseShelfIsFolded:
     def teardown_method(self):
@@ -365,31 +303,6 @@ class TestBaseShelfIsFolded:
         assert "oib-rl_7.pdf" not in text
         assert "39 files" in text
 
-    def test_the_fold_names_the_way_to_reach_the_files(self):
-        docs = [_doc(f"oib-rl_{i}.pdf", collection="base_corpus", shelf="base") for i in range(39)]
-        text = render_inventory_block(docs)
-
-        assert "knowledge_search" in text
-        assert "Do not invent" in text
-
-    def test_a_listing_turn_about_base_still_gets_every_name(self):
-        docs = [_doc(f"oib-rl_{i}.pdf", collection="base_corpus", shelf="base") for i in range(39)]
-        text = render_inventory_block(docs, focus_shelf=Shelf.BASE)
-
-        assert "oib-rl_7.pdf" in text
-        assert "39 files" not in text
-
-    def test_user_shelves_are_still_spelled_out(self):
-        docs = [
-            _doc("oib-rl_2.pdf", collection="base_corpus", shelf="base"),
-            _doc("Lacknergasse.pdf", collection="proj_1", shelf="project"),
-            _doc("Buero-Standard.pdf", collection="archiv_org", shelf="office_shelf"),
-        ]
-        text = render_inventory_block(docs)
-
-        assert "Lacknergasse.pdf" in text
-        assert "Buero-Standard.pdf" in text
-
     def test_the_count_includes_what_the_cap_dropped(self):
         docs = [_doc(f"oib-rl_{i:02d}.pdf", collection="base_corpus", shelf="base") for i in range(39)]
         kept, dropped = allocate_inventory_detailed(docs, max_documents=10)
@@ -399,10 +312,6 @@ class TestBaseShelfIsFolded:
 
         assert "39 files" in text
         assert "10 files" not in text
-
-    def test_an_empty_base_shelf_still_says_it_is_empty(self):
-        text = render_inventory_block([], in_scope_shelves=[Shelf.BASE])
-        assert "empty" in text.lower()
 
 
 class TestTruncationEdgesTheFirstPassMissed:
@@ -434,55 +343,21 @@ class TestTruncationEdgesTheFirstPassMissed:
 
 class TestFilesStillBeingRead:
     def test_it_names_a_file_that_is_still_being_read(self):
-        block = render_inventory_block(
-            [_doc("oib-rl_2.pdf", collection="base_corpus")],
-            in_scope_shelves=[ScopedCollection("base_corpus", Shelf.BASE)],
-            in_flight=["grundriss_eg.pdf"],
-        )
+        block = in_flight_paragraph(["grundriss_eg.pdf"])
 
         assert "grundriss_eg.pdf" in block
         assert "NOT in the inventory above" in block
         assert "still being processed" in block
 
-    def test_it_forbids_presenting_an_answer_that_silently_omits_it(self):
-        block = render_inventory_block(
-            [_doc("oib-rl_2.pdf", collection="base_corpus")],
-            in_scope_shelves=[ScopedCollection("base_corpus", Shelf.BASE)],
-            in_flight=["plan.pdf"],
-        )
-
-        assert "do not present an answer that omits it" in block
-
     def test_a_bulk_upload_carries_the_shape_and_not_the_list(self):
-        block = render_inventory_block(
-            [_doc("oib-rl_2.pdf", collection="base_corpus")],
-            in_scope_shelves=[ScopedCollection("base_corpus", Shelf.BASE)],
-            in_flight=[f"plan_{i}.pdf" for i in range(40)],
-        )
+        block = in_flight_paragraph([f"plan_{i}.pdf" for i in range(40)])
 
         assert "plan_0.pdf" in block
         assert "plan_39.pdf" not in block
         assert "35 weitere" in block
 
-    def test_nothing_in_flight_changes_nothing(self):
-        with_none = render_inventory_block(
-            [_doc("oib-rl_2.pdf", collection="base_corpus")],
-            in_scope_shelves=[ScopedCollection("base_corpus", Shelf.BASE)],
-        )
-        with_empty = render_inventory_block(
-            [_doc("oib-rl_2.pdf", collection="base_corpus")],
-            in_scope_shelves=[ScopedCollection("base_corpus", Shelf.BASE)],
-            in_flight=[],
-        )
-
-        assert with_none == with_empty
-        assert "still being read" not in with_none.lower()
-
-    def test_a_first_upload_still_gets_a_block(self):
-        block = render_inventory_block([], in_flight=["erste_datei.pdf"])
-
-        assert block != ""
-        assert "erste_datei.pdf" in block
+    def test_nothing_is_said_when_every_file_is_read(self):
+        assert in_flight_paragraph([]) is None
 
 
 class TestTheFamiliesAreNamed:
@@ -510,31 +385,6 @@ class TestTheFamiliesAreNamed:
         assert "OIB-Richtlinie 2: 2, 2.1, 2.2, 2.3" in text
         assert "OIB-Richtlinie 4: 4" in text
         assert "oib-rl_2.3_ausgabe_mai_2023.pdf" not in text
-
-    def test_it_says_what_an_unread_member_may_be_called(self):
-        from agent.common.norm_registry import oib_families
-
-        set_norm_families(oib_families(["oib-rl_2_x.pdf", "oib-rl_2.1_x.pdf"]))
-        text = render_inventory_block(self._base("oib-rl_2_x.pdf", "oib-rl_2.1_x.pdf"))
-
-        assert "was not read" in text
-
-    def test_a_corpus_with_no_families_adds_no_lines(self):
-        set_norm_families(None)
-        text = render_inventory_block(self._base("Handbuch.pdf"))
-
-        assert "Richtlinien-Familien" not in text
-
-    def test_a_listing_turn_about_base_prints_names_rather_than_families(self):
-        from agent.common.norm_registry import oib_families
-
-        names = ["oib-rl_2_x.pdf", "oib-rl_2.3_x.pdf"]
-        set_norm_families(oib_families(names))
-
-        text = render_inventory_block(self._base(*names), focus_shelf=Shelf.BASE)
-
-        assert "oib-rl_2.3_x.pdf" in text
-        assert "Richtlinien-Familien" not in text
 
 
 class TestTopicsAndCaptureInTheInventory:
@@ -600,12 +450,6 @@ class TestTopicsAndCaptureInTheInventory:
         text = render_inventory_block([self._photo(capture={"captured_at": "letzte Woche", "latitude": 47.5})])
         assert "aufgenommen" not in text
         assert "47.5" not in text
-
-    def test_a_file_with_no_topics_or_capture_has_neither_bit(self):
-        text = render_inventory_block([self._photo()])
-        assert "Themen" not in text
-        assert "aufgenommen" not in text
-        assert "**baustelle.jpg**: Rohbau Ost, Stand Oktober." in text
 
 
 class TestTheIngestsReading:

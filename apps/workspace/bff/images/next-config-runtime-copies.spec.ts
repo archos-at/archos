@@ -1,4 +1,5 @@
-// @disk-inputs: deploy/Dockerfile, next.config.ts, bff/images/avatar-hosts.ts, bff/images/optimizable.ts, shared/config/request-body-limit.ts
+// @vitest-environment node
+// @disk-inputs: bff/html-views/routes.ts, bff/images/avatar-hosts.ts, bff/images/optimizable.ts, deploy/Dockerfile, next.config.ts, shared/config/request-body-limit.ts
 import { describe, expect, it } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'

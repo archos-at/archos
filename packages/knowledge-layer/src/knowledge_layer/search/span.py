@@ -28,16 +28,7 @@ def citation_key_for_span(chunk) -> str | None:
         return None
 
 
-def current_span_round() -> int | None:
-    try:
-        from agent.common.turn_status import current_retrieval_round
-
-        return current_retrieval_round()
-    except Exception:
-        return None
-
-
-def emit(search: Any, merged: Any, overview: Any, coverage: Any) -> None:
+def emit(search: Any, merged: Any, coverage: Any) -> None:
     from agent.observability.retrieval_trace import build_retrieval_input
     from agent.observability.retrieval_trace import build_retrieval_output
     from agent.observability.retrieval_trace import emit_retrieval_span
@@ -48,13 +39,13 @@ def emit(search: Any, merged: Any, overview: Any, coverage: Any) -> None:
             retrieval_query=search.retrieval_query,
             collections=search.targets,
             candidate_k=search.candidate_k,
-            top_k=search.top_k,
+            top_k=search.answer_k,
             reranked=search.engine.reranks,
             dropped_by_floor=search.dropped_by_floor,
             requery_queries=search.requery_queries,
         )
         try:
-            search_input.update(_fetch_fields(search, merged, overview, coverage))
+            search_input.update(_fetch_fields(search, merged, coverage))
         except Exception:
             logger.debug("Retrieval span enrichment skipped", exc_info=True)
         emit_retrieval_span(
@@ -66,7 +57,7 @@ def emit(search: Any, merged: Any, overview: Any, coverage: Any) -> None:
         logger.debug("Retrieval pick span failed", exc_info=True)
 
 
-def _fetch_fields(search: Any, merged: Any, overview: Any, coverage: Any) -> dict[str, Any]:
+def _fetch_fields(search: Any, merged: Any, coverage: Any) -> dict[str, Any]:
     from knowledge_layer.vector_store import RANKING
 
     args = search.args
@@ -88,8 +79,6 @@ def _fetch_fields(search: Any, merged: Any, overview: Any, coverage: Any) -> dic
     fields.update({key: value for key, value in named.items() if value})
     fields["requery_fired"] = bool(search.requery_fired)
     fields.update(_drop_fields(search))
-    if overview is not None:
-        fields["family_read"] = "fetch" if overview.structural else "retrieve"
     if coverage is not None:
         fields["coverage"] = "insufficient"
         fields["coverage_best"] = round(coverage.best, 3)
@@ -106,8 +95,6 @@ def _drop_fields(search: Any) -> dict[str, int]:
     fields = {}
     if search.dropped_by_cap:
         fields["dropped_by_cap"] = search.dropped_by_cap
-    if search.dropped_by_family:
-        fields["dropped_by_family"] = search.dropped_by_family
     if search.engine.drop_noise:
         fields["dropped_as_noise"] = search.dropped_as_noise
     return fields

@@ -8,6 +8,8 @@ from pydantic import BaseModel
 from pydantic import TypeAdapter
 from pydantic import model_validator
 
+from agent.common.tool_declaration import model_tool_name
+
 _MARKER = "__blank_is_omitted__"
 
 
@@ -60,5 +62,11 @@ async def load_agent_tools(builder: Any, tool_refs: Iterable[Any], exclude: Iter
     from nat.plugin_api import LLMFrameworkEnum
 
     tools = await builder.get_tools(tool_names=list(tool_refs), wrapper_type=LLMFrameworkEnum.LANGCHAIN)
-    excluded = set(exclude or ())
-    return [tolerate_blank_arguments(tool) for tool in tools if getattr(tool, "name", "") not in excluded]
+    excluded = {model_tool_name(name) for name in exclude or ()}
+    named = [_named_for_the_model(tolerate_blank_arguments(tool)) for tool in tools]
+    return [tool for tool in named if tool.name not in excluded]
+
+
+def _named_for_the_model(tool: Any) -> Any:
+    tool.name = model_tool_name(tool.name)
+    return tool

@@ -35,7 +35,7 @@ const MASK_BITS: u64 = 16;
 const COLOUR_KEY_BITS: u64 = 16;
 const BITS_PER_BYTE: u64 = 8;
 const SHRINKING_BYTES_PER_PIXEL: u64 = 9;
-const SHRINKS: [u32; 4] = [1, 2, 4, 8];
+pub(crate) const SHRINKS: [u32; 4] = [1, 2, 4, 8];
 const COARSEST: u32 = 8;
 const MOST_DECODED_PIXELS: u64 = 1 << 25;
 
@@ -92,6 +92,10 @@ struct Band {
 }
 
 impl Footprint {
+    pub fn size(&self) -> (f32, f32) {
+        (self.width, self.height)
+    }
+
     pub fn drawing(&self, long_side: u32) -> u64 {
         self.canvas(None, long_side).map_or(0, |canvas| self.plan(canvas).bytes)
     }

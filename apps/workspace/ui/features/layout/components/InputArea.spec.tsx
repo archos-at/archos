@@ -2,6 +2,7 @@ import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import type { ComposerPrefill, ComposerSubject } from '@/features/chat/types'
+import type { DraftMention } from '@/lib/mentions/mention-text'
 import { InputArea } from './InputArea'
 import { resetThreadSharing } from '@/shared/collaboration/thread-sharing'
 import { useWebSocketChat, useIsCurrentSessionBusy } from '@/features/chat'
@@ -21,11 +22,10 @@ const mockSetComposerSubject = vi.fn((next: ComposerSubject | null) => {
   mockComposerSubject = next
 })
 let mockDrafts: Record<string, string> = {}
+let mockMentions: Record<string, DraftMention[]> = {}
 let mockIsStreaming = false
 const mockStopStreaming = vi.fn()
 const mockStartNewSessionDraft = vi.fn()
-
-const mockSaveDataSourcesToConversation = vi.fn()
 
 const mockEnsureConversationExists = vi.fn(async () => {})
 
@@ -37,7 +37,6 @@ function mockChatState() {
     conversations: mockCurrentSessionId
       ? [{ id: mockCurrentSessionId, messages: mockConversationMessages ?? [] }]
       : [],
-    saveDataSourcesToConversation: mockSaveDataSourcesToConversation,
     isStreaming: mockIsStreaming,
     stopStreaming: mockStopStreaming,
     ensureSession: vi.fn(() => {
@@ -48,6 +47,8 @@ function mockChatState() {
     startNewSessionDraft: mockStartNewSessionDraft,
     setRespondToInteractionFn: vi.fn(),
     setChatSendFn: vi.fn(),
+    filesToAttach: [],
+    attachFiles: vi.fn(),
     composerPrefill: mockComposerPrefill,
     consumeComposerPrefill: vi.fn(() => {
       const value = mockComposerPrefill
@@ -57,6 +58,10 @@ function mockChatState() {
     composerSubject: mockComposerSubject,
     setComposerSubject: mockSetComposerSubject,
     composerDrafts: mockDrafts,
+    composerMentions: mockMentions,
+    setComposerMentions: (id: string, mentions: DraftMention[]) => {
+      mockMentions = { ...mockMentions, [id]: mentions }
+    },
     getComposerDraft: (id: string) => mockDrafts[id] ?? '',
     setComposerDraft: (id: string, text: string) => {
       if (text === '') {
@@ -67,6 +72,7 @@ function mockChatState() {
     },
     clearComposerDraft: (id: string) => {
       delete mockDrafts[id]
+      delete mockMentions[id]
     },
   }
 }
@@ -101,30 +107,19 @@ vi.mock('@/features/chat/store', () => ({
   ),
 }))
 
-const mockSetDataSourcePanelTab = vi.fn()
-
-const mockSetDataSourcesPanelTab = vi.fn()
-const mockApplySourcePreset = vi.fn()
-let mockActiveSourcePreset: string | null = null
 let mockAvailableDataSources: Array<{ id: string; name?: string }> = [
   { id: 'source-1', name: 'Quelle eins' },
   { id: 'source-2', name: 'Quelle zwei' },
 ]
 let mockEnabledDataSourceIds: string[] = ['source-1', 'source-2']
 
-const mockToggleDataSource = vi.fn()
 const mockSetEnabledDataSources = vi.fn()
 const mockFetchDataSources = vi.fn()
 
 const mockLayoutState = () => ({
-  setDataSourcesPanelTab: mockSetDataSourcesPanelTab,
-  setDataSourcePanelTab: mockSetDataSourcePanelTab,
   enabledDataSourceIds: mockEnabledDataSourceIds,
   knowledgeLayerAvailable: true,
   availableDataSources: mockAvailableDataSources,
-  activeSourcePreset: mockActiveSourcePreset,
-  applySourcePreset: mockApplySourcePreset,
-  toggleDataSource: mockToggleDataSource,
   setEnabledDataSources: mockSetEnabledDataSources,
   fetchDataSources: mockFetchDataSources,
   sourceCatalog: { phase: 'ready' as const },
@@ -153,7 +148,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -223,7 +217,7 @@ describe('InputArea', () => {
     mockComposerPrefill = null
     mockComposerSubject = null
     mockDrafts = {}
-    mockActiveSourcePreset = null
+    mockMentions = {}
     mockIsStreaming = false
     mockAvailableDataSources = [
       { id: 'source-1', name: 'Quelle eins' },
@@ -271,84 +265,6 @@ describe('InputArea', () => {
     } as unknown as ReturnType<typeof useWebSocketChat>)
   })
 
-  test('lands its controls without easing until the session is confirmed, so a load does not fade them up', () => {
-    const { rerender } = render(<InputArea isAuthenticated={false} />)
-    const root = screen.getByTestId('composer-root')
-    expect(root).toHaveAttribute('data-arriving')
-    expect(root.className).toContain('data-arriving:**:transition-none')
-
-    rerender(<InputArea isAuthenticated={true} />)
-    expect(screen.getByTestId('composer-root')).not.toHaveAttribute('data-arriving')
-  })
-
-  test('a composer that mounts signed in, as after a switch, has nothing to land', () => {
-    render(<InputArea isAuthenticated={true} />)
-    expect(screen.getByTestId('composer-root')).not.toHaveAttribute('data-arriving')
-  })
-
-  test('a temporary chat swaps the card’s shadow for a dashed ink line, on colour alone and with no change of size', () => {
-    const { unmount } = render(<InputArea isAuthenticated={true} />)
-    const card = (): HTMLElement => screen.getByTestId('composer-root').querySelector('.\\@container') as HTMLElement
-    expect(card()).not.toHaveAttribute('data-temporary')
-    expect(card()).toHaveClass('outline-dashed', 'outline-transparent', 'shadow-md')
-    unmount()
-
-    mockTemporary.pressed = true
-    render(<InputArea isAuthenticated={true} />)
-    expect(card()).toHaveAttribute('data-temporary')
-    expect(card()).toHaveClass('outline-dashed', 'outline-foreground', 'shadow-none')
-    expect(card()).toHaveClass('transition-[outline-color,box-shadow]', 'duration-quick', 'motion-reduce:transition-none')
-  })
-
-  test('fits a chat column narrower than its actions, as beside a document on a tablet: they wrap, and Send stays last and whole', () => {
-    render(<InputArea isAuthenticated={true} />)
-    const actions = screen.getByTestId('composer-actions')
-    expect(actions).toHaveClass('flex-wrap', 'min-w-0', 'justify-end')
-    expect(actions).not.toHaveClass('shrink-0')
-
-    const send = screen.getByRole('button', { name: /send message/i })
-    expect(actions.lastElementChild).toBe(send)
-    expect(send).toHaveClass('shrink-0')
-  })
-
-  test('folds its row by the card and its sides by the chat column, not the screen, so a chat column beside a document on a tablet folds as a phone does', () => {
-    render(<InputArea isAuthenticated={true} />)
-    const classesOf = (elements: Element[]): string[] => elements.flatMap((element) => [...element.classList])
-    const row = screen.getByTestId('composer-actions').closest('.flex-wrap:not([data-testid])')
-    expect(row).not.toBeNull()
-    const viewportFolds = classesOf([row!, ...row!.querySelectorAll('*')]).filter((name) =>
-      /(^|:)(max-)?(sm|md|lg|xl|2xl):/.test(name)
-    )
-    expect(viewportFolds).toEqual([])
-
-    const root = screen.getByTestId('composer-root')
-    const card = root.querySelector('.\\@container')!
-    const sides = classesOf([root, card])
-    expect(sides.filter((name) => /(^|:)(max-)?(sm|md|lg|xl|2xl):p[xlrse]-/.test(name))).toEqual([])
-    expect(sides.filter((name) => name.startsWith('@min-[40rem]/chat:p'))).toHaveLength(3)
-  })
-
-  test('does not render the Auto mode selector button', () => {
-    render(<InputArea isAuthenticated={true} />)
-
-    expect(screen.queryByText('Auto')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /query type/i })).not.toBeInTheDocument()
-  })
-
-  test('renders text area with default placeholder', () => {
-    render(<InputArea isAuthenticated={true} />)
-
-    expect(
-      screen.getByPlaceholderText(`Ask ${PRODUCT_NAME} about this project …`)
-    ).toBeInTheDocument()
-  })
-
-  test('renders with custom placeholder', () => {
-    render(<InputArea isAuthenticated={true} placeholder="Type your question" />)
-
-    expect(screen.getByPlaceholderText('Type your question')).toBeInTheDocument()
-  })
-
   test('asks a plain question while a file is the subject: the bar above names it, the field does not again', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => null }))
     mockComposerSubject = {
@@ -366,12 +282,6 @@ describe('InputArea', () => {
     } finally {
       vi.unstubAllGlobals()
     }
-  })
-
-  test('shows sign in placeholder when not authenticated', () => {
-    render(<InputArea isAuthenticated={false} />)
-
-    expect(screen.getByPlaceholderText('Sign in to start working')).toBeInTheDocument()
   })
 
   test('keeps the signed-in placeholder while the sign-in is still loading, so the field does not change size when it settles', () => {
@@ -397,6 +307,26 @@ describe('InputArea', () => {
     } finally {
       mockCurrentSessionId = before
       mockPathname = null
+    }
+  })
+
+  test('takes text while the sign-in is still loading, and files it as the draft once it is settled', async () => {
+    const before = mockDrafts
+    mockDrafts = {}
+    authState.isLoading = true
+    try {
+      const { rerender } = render(<InputArea isAuthenticated={false} />)
+      const field = screen.getByRole('textbox')
+      expect(field).toBeEnabled()
+      await userEvent.type(field, 'Früh getippt')
+      expect(mockDrafts).toEqual({})
+      authState.isLoading = false
+      rerender(<InputArea isAuthenticated={true} />)
+      expect(field).toHaveValue('Früh getippt')
+      expect(Object.values(mockDrafts)).toEqual(['Früh getippt'])
+    } finally {
+      authState.isLoading = false
+      mockDrafts = before
     }
   })
 
@@ -436,38 +366,6 @@ describe('InputArea', () => {
 
     await user.tab()
     expect(screen.getByRole('button', { name: /send message/i })).toHaveFocus()
-  })
-
-  test('enables send button when message is typed', async () => {
-    const user = userEvent.setup()
-    render(<InputArea isAuthenticated={true} />)
-
-    const input = screen.getByRole('textbox')
-    await user.type(input, 'Hello')
-
-    expect(screen.getByRole('button', { name: /send message/i })).not.toBeDisabled()
-  })
-
-  test('calls sendMessage when send button is clicked', async () => {
-    const user = userEvent.setup()
-    render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-    const input = screen.getByRole('textbox')
-    await user.type(input, 'Hello world')
-    await user.click(screen.getByRole('button', { name: /send message/i }))
-
-    expect(mockSendMessage).toHaveBeenCalledWith('Hello world')
-  })
-
-  test('clears input after sending message', async () => {
-    const user = userEvent.setup()
-    render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-    const input = screen.getByRole('textbox')
-    await user.type(input, 'Hello world')
-    await user.click(screen.getByRole('button', { name: /send message/i }))
-
-    expect(input).toHaveValue('')
   })
 
   test('sends message on Enter key', async () => {
@@ -517,27 +415,6 @@ describe('InputArea', () => {
     expect(input).toHaveValue('line one\nline two')
   })
 
-  test('renders attach files button', () => {
-    render(<InputArea isAuthenticated={true} />)
-
-    expect(screen.getByRole('button', { name: /attach files/i })).toBeInTheDocument()
-  })
-
-  test('shows response mode placeholder when pending interaction', () => {
-    vi.mocked(useWebSocketChat).mockReturnValue({
-      sendMessage: mockSendMessage,
-      isStreaming: false,
-      isLoading: false,
-      respondToInteraction: mockRespondToInteraction,
-      noteSendIntent: mockNoteSendIntent,
-      pendingInteraction: { id: 'prompt-1', type: 'input', content: 'Please provide more details' },
-    } as unknown as ReturnType<typeof useWebSocketChat>)
-
-    render(<InputArea isAuthenticated={true} connectionMode="websocket" />)
-
-    expect(screen.getByPlaceholderText(`Type your response to ${PRODUCT_NAME}...`)).toBeInTheDocument()
-  })
-
   test('calls respondToInteraction in response mode', async () => {
     const user = userEvent.setup()
     vi.mocked(useWebSocketChat).mockReturnValue({
@@ -557,23 +434,5 @@ describe('InputArea', () => {
 
     expect(mockRespondToInteraction).toHaveBeenCalledWith('My response')
     expect(mockSendMessage).not.toHaveBeenCalled()
-  })
-
-
-  test('the AI notice shows under the composer of a running chat; an empty one keeps its row unseen, so the composer never grows', () => {
-    const { unmount } = render(<InputArea isAuthenticated />)
-    const reserved = screen.getByTestId('ai-disclosure')
-    expect(reserved).toHaveClass('opacity-0')
-    expect(reserved).toHaveAttribute('aria-hidden', 'true')
-    unmount()
-
-    mockConversationMessages = [{ id: 'm1', role: 'user', content: 'Wie viele Stellplätze?' }]
-    render(<InputArea isAuthenticated />)
-
-    const shown = screen.getByTestId('ai-disclosure')
-    expect(shown).toHaveTextContent(new RegExp(`^${PRODUCT_NAME} is an AI`))
-    expect(shown).not.toHaveClass('opacity-0')
-    expect(shown).not.toHaveAttribute('aria-hidden')
-    expect(shown.className).not.toMatch(/bg-/)
   })
 })

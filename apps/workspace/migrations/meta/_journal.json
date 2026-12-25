@@ -2273,22 +2273,330 @@
     {
       "idx": 324,
       "version": "7",
-      "when": 1797132800000,
-      "tag": "0324_project_parties",
+      "when": 1797046700000,
+      "tag": "0324_address_register_streets",
       "breakpoints": true
     },
     {
       "idx": 325,
       "version": "7",
-      "when": 1797132900000,
-      "tag": "0325_project_topics",
+      "when": 1797046800000,
+      "tag": "0325_chat_moves_up_on_message",
       "breakpoints": true
     },
     {
       "idx": 326,
       "version": "7",
-      "when": 1797133000000,
-      "tag": "0326_topic_agreements",
+      "when": 1797046900000,
+      "tag": "0326_format_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 327,
+      "version": "7",
+      "when": 1797047000000,
+      "tag": "0327_design_systems",
+      "breakpoints": true
+    },
+    {
+      "idx": 328,
+      "version": "7",
+      "when": 1797133400000,
+      "tag": "0328_annotation_passages",
+      "breakpoints": true
+    },
+    {
+      "idx": 329,
+      "version": "7",
+      "when": 1797219800000,
+      "tag": "0329_pptx_composes_decks",
+      "breakpoints": true
+    },
+    {
+      "idx": 330,
+      "version": "7",
+      "when": 1797306200000,
+      "tag": "0330_pptx_embeds_faces",
+      "breakpoints": true
+    },
+    {
+      "idx": 331,
+      "version": "7",
+      "when": 1797392600000,
+      "tag": "0331_agent_tool_renames_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 332,
+      "version": "7",
+      "when": 1797393000000,
+      "tag": "0332_pptx_measures_text",
+      "breakpoints": true
+    },
+    {
+      "idx": 333,
+      "version": "7",
+      "when": 1797479000000,
+      "tag": "0333_agent_tool_merges_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 334,
+      "version": "7",
+      "when": 1797480000000,
+      "tag": "0334_pptx_distilled",
+      "breakpoints": true
+    },
+    {
+      "idx": 335,
+      "version": "7",
+      "when": 1797481000000,
+      "tag": "0335_pptx_checks_in_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1797566400000,
+      "tag": "0336_document_version_lifecycle_expand",
+      "breakpoints": true
+    },
+    {
+      "idx": 337,
+      "version": "7",
+      "when": 1797567400000,
+      "tag": "0337_agent_tool_names_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 338,
+      "version": "7",
+      "when": 1797568400000,
+      "tag": "0338_skills_share_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 339,
+      "version": "7",
+      "when": 1797569400000,
+      "tag": "0339_docx_charts_are_pictures",
+      "breakpoints": true
+    },
+    {
+      "idx": 340,
+      "version": "7",
+      "when": 1797570400000,
+      "tag": "0340_docx_chart_images",
+      "breakpoints": true
+    },
+    {
+      "idx": 341,
+      "version": "7",
+      "when": 1797571400000,
+      "tag": "0341_agent_bytes_cleared_as_written",
+      "breakpoints": true
+    },
+    {
+      "idx": 342,
+      "version": "7",
+      "when": 1797572400000,
+      "tag": "0342_retired_names_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 343,
+      "version": "7",
+      "when": 1797573400000,
+      "tag": "0343_upload_link_stagings",
+      "breakpoints": true
+    },
+    {
+      "idx": 344,
+      "version": "7",
+      "when": 1797574400000,
+      "tag": "0344_proposal_own_shelf",
+      "breakpoints": true
+    },
+    {
+      "idx": 345,
+      "version": "7",
+      "when": 1797575400000,
+      "tag": "0345_door_names_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 346,
+      "version": "7",
+      "when": 1797575460000,
+      "tag": "0346_look_at_run_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 347,
+      "version": "7",
+      "when": 1797575520000,
+      "tag": "0347_flat_input_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 348,
+      "version": "7",
+      "when": 1797575580000,
+      "tag": "0348_edition_scope_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 349,
+      "version": "7",
+      "when": 1797575640000,
+      "tag": "0349_relation_transition",
+      "breakpoints": true
+    },
+    {
+      "idx": 350,
+      "version": "7",
+      "when": 1797575700000,
+      "tag": "0350_intake_proposed_buildings",
+      "breakpoints": true
+    },
+    {
+      "idx": 351,
+      "version": "7",
+      "when": 1797575760000,
+      "tag": "0351_listen_abgleich_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 352,
+      "version": "7",
+      "when": 1797575820000,
+      "tag": "0352_task_grounding_pins_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 353,
+      "version": "7",
+      "when": 1797575880000,
+      "tag": "0353_project_issues",
+      "breakpoints": true
+    },
+    {
+      "idx": 354,
+      "version": "7",
+      "when": 1797575940000,
+      "tag": "0354_bim_model_shape",
+      "breakpoints": true
+    },
+    {
+      "idx": 355,
+      "version": "7",
+      "when": 1797576000000,
+      "tag": "0355_conversation_started_by_agent",
+      "breakpoints": true
+    },
+    {
+      "idx": 356,
+      "version": "7",
+      "when": 1797576060000,
+      "tag": "0356_project_issue_replies",
+      "breakpoints": true
+    },
+    {
+      "idx": 357,
+      "version": "7",
+      "when": 1797576120000,
+      "tag": "0357_code_mode_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 358,
+      "version": "7",
+      "when": 1797576180000,
+      "tag": "0358_inbox_places",
+      "breakpoints": true
+    },
+    {
+      "idx": 359,
+      "version": "7",
+      "when": 1797576240000,
+      "tag": "0359_office_look_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 360,
+      "version": "7",
+      "when": 1797576300000,
+      "tag": "0360_office_design_language",
+      "breakpoints": true
+    },
+    {
+      "idx": 361,
+      "version": "7",
+      "when": 1797576360000,
+      "tag": "0361_bim_model_picture",
+      "breakpoints": true
+    },
+    {
+      "idx": 362,
+      "version": "7",
+      "when": 1797576420000,
+      "tag": "0362_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1797940800000,
+      "tag": "0363_connectors",
+      "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1797944400000,
+      "tag": "0364_connector_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1797948000000,
+      "tag": "0365_page_icons",
+      "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1797951600000,
+      "tag": "0366_connector_instructions",
+      "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1797955200000,
+      "tag": "0367_connector_directory_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1797955320000,
+      "tag": "0369_project_parties",
+      "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1797955380000,
+      "tag": "0370_project_topics",
+      "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1797955440000,
+      "tag": "0371_topic_agreements",
       "breakpoints": true
     }
   ]

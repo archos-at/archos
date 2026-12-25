@@ -172,6 +172,7 @@ pub(crate) enum FactKey {
     StoreysAboveGround,
     StoreysBelowGround,
     BuildingHeight,
+    EscapeLevel,
     GrossFloorArea,
     UsableFloorArea,
     PlotArea,
@@ -390,13 +391,6 @@ fn is_a_date(text: &str) -> bool {
 }
 
 impl DocumentFacts {
-    #[cfg(test)]
-    pub(crate) fn tags(&self) -> Vec<String> {
-        let named = |value: serde_json::Result<serde_json::Value>| value.ok().and_then(|value| value.as_str().map(str::to_owned));
-        let kind = named(serde_json::to_value(self.tag));
-        kind.into_iter().chain(self.disciplines.iter().filter_map(|discipline| named(serde_json::to_value(discipline)))).collect()
-    }
-
     pub(crate) fn is_a_notice(&self) -> bool {
         self.document_type == DocumentType::Permit || self.tag == TypeTag::Bescheid
     }
@@ -520,13 +514,6 @@ mod understand_document {
         assert_eq!(understood.facts.parties.len(), 1);
         assert_eq!(understood.facts.place, Place { address: None, municipality: Some("Trebbin".to_owned()), state: None });
         assert_eq!(understood.facts.topics, vec!["Fluchtweg".to_owned()]);
-    }
-
-    #[test]
-    fn the_tags_are_the_words_todays_readers_filter_on() {
-        assert_eq!(answer().tags(), vec!["Gutachten".to_owned(), "Brandschutz".to_owned()]);
-        let law = DocumentFacts { tag: TypeTag::NormRichtlinie, disciplines: vec![Discipline::Energieeinsparung], ..answer() };
-        assert_eq!(law.tags(), vec!["Norm/Richtlinie".to_owned(), "Energieeinsparung/Wärmeschutz".to_owned()]);
     }
 
     #[test]

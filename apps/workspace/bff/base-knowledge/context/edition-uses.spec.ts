@@ -15,33 +15,12 @@ vi.mock('@/lib/db', () => ({
 }))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: async (_scope: unknown, run: () => Promise<unknown>) => run() }))
 
-import { citedFiles, citedRecords, editionUsesOf, recordEditionUses } from './edition-uses'
+import { citedRecords, editionUsesOf, recordEditionUses } from './edition-uses'
 import { packsUpdatedSince } from './last-answer'
 import type { KnowledgeContext } from './wire'
+import { contextUse } from './wire.fixtures'
 
-const editionUse = (workId: string, editionId: string | null, corpusFiles: string[]): KnowledgeContext['uses'][number] => ({
-  workId,
-  editionId,
-  role: 'binding',
-  qualifier: null,
-  via: 'relation',
-  date: '2026-12-14',
-  freshness: 'current',
-  lastCheckedAt: null,
-  connectsBy: ['site'],
-  labels: [],
-  corpusFiles,
-  designation: null,
-  editionLabel: null,
-  issuer: null,
-  sourceRefs: [],
-  sourceUrl: null,
-  route: null,
-  roleSince: null,
-  language: null,
-  textStatus: null,
-  applicability: null,
-})
+const editionUse = (workId: string, editionId: string | null, corpusFiles: string[]) => contextUse(workId, 'as held', { workId, editionId, corpusFiles })
 
 const CONTEXT: KnowledgeContext = {
   gate: { state: 'core', reason: null, leaves: [] },
@@ -62,11 +41,6 @@ const CONTEXT: KnowledgeContext = {
 
 describe('the editions an answer used', () => {
   beforeEach(() => vi.clearAllMocks())
-
-  it('reads the cited files off the backend sources, and nothing else', () => {
-    expect(citedFiles({ sources: [{ file_name: 'OIB-RL2-2019.pdf' }, { url: 'https://x' }, 'junk'] })).toEqual(new Set(['OIB-RL2-2019.pdf']))
-    expect(citedFiles(undefined)).toEqual(new Set())
-  })
 
   it('records only the uses whose text the answer cited, at the context’s pack sequences', () => {
     expect(editionUsesOf(CONTEXT, new Set(['OIB-RL2-2019.pdf']))).toEqual([

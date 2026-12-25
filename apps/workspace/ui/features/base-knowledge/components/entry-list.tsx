@@ -51,7 +51,7 @@ function AttentionFilters({ counts, value, onChange }: { counts: EntryCounts; va
           onClick={() => onChange(key)}
           data-testid={`base-knowledge-attention-${key ?? 'all'}`}
           className={cn(
-            'text-name focus-visible:ring-ring inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 pointer-coarse:h-11 transition-colors duration-quick focus-visible:outline-none focus-visible:ring-2',
+            'text-name focus-visible:ring-ring inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 pointer-coarse:h-11 transition-colors duration-quick focus-visible:ring-2',
             value === key ? 'bg-desk text-foreground font-medium' : 'text-muted-foreground hover:text-foreground'
           )}
         >
@@ -141,7 +141,7 @@ function MoveTo({ folders, onMove }: { folders: BaseKnowledgeFolders; onMove: (f
 export function EntryList(props: EntryListProps): JSX.Element {
   const { list, folders, filters, onFilters, selected } = props
   const t = useTranslations(baseKnowledgeCopy)
-  const filtered = filters.attention !== null || filters.kind !== null || filters.folderId !== null || filters.search.trim() !== ''
+  const filtered = filters.attention !== null || filters.kind !== null || filters.search.trim() !== ''
   const topicName = new Map(props.topics.map((topic) => [topic.id, topic.name]))
   return (
     <section aria-label={t('list.label')} className="flex min-w-0 flex-col gap-2" data-testid="base-knowledge-list">
@@ -156,7 +156,7 @@ export function EntryList(props: EntryListProps): JSX.Element {
           </Button>
         </SelectionBar>
       ) : (
-        <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="arrives flex min-h-8 min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <AttentionFilters counts={list.counts} value={filters.attention} onChange={(attention) => onFilters({ attention })} />
           <TopicAndKind topics={props.topics} topic={filters.folderId} onTopic={props.onTopic} kind={filters.kind} onKind={(kind) => onFilters({ kind })} />
         </div>
@@ -199,7 +199,7 @@ export function EntryList(props: EntryListProps): JSX.Element {
 function SelectionBar({ count, onClear, children }: { count: number; onClear: () => void; children: ReactNode }): JSX.Element {
   const t = useTranslations(baseKnowledgeCopy)
   return (
-    <div className="bg-desk flex min-h-11 flex-wrap items-center gap-2 rounded-surface px-3 py-1.5" data-testid="data-toolbar-selection">
+    <div className="arrives bg-desk flex min-h-11 flex-wrap items-center gap-2 rounded-surface px-3 py-1.5" data-testid="data-toolbar-selection">
       <p className="text-sm font-medium tabular-nums">{t('bulk.selected', { count })}</p>
       <div className="ml-auto flex flex-wrap items-center gap-1.5">
         {children}

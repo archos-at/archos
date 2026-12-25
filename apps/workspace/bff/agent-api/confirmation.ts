@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { createHmac } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import {
   CLIENT_CAPABILITIES_META_KEY,
@@ -23,11 +23,15 @@ import { type AgentOperation, annotationsOf } from './operation'
 import { describeTargets, targetsOf } from './operation-targets'
 import { findProjectName } from './operation-targets-repository'
 import { clip, summaryOfOperation } from './operation-proposals'
-import { callDecision, findVisibleOperation } from './policy'
+import { callDecision, findVisibleOperation, visibleRoute } from './policy'
+import { PERSON_DECISION_REQUIRED } from './person-decision'
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { problemOf } from './door-problem'
+import { ApiError } from '@/lib/api/errors'
+import { problemFailure, problemOf } from './door-problem'
+import { NOT_ALLOWED } from './first-words'
+import { isRecord } from './json-record'
 
 export const CONFIRM_INPUT = 'confirm'
 
@@ -38,8 +42,23 @@ export interface PendingCall {
   readonly input: OperationInput
 }
 
+interface PersonsYes extends PendingCall {
+  readonly key?: string
+}
+
+interface Judged {
+  readonly op: AgentOperation
+  readonly input: OperationInput
+}
+
+function routedCall(principal: AgentPrincipal, call: PendingCall): Judged | null {
+  const found = findVisibleOperation(principal, call.operation)
+  const routed = found && visibleRoute(principal, found, call.input)
+  return routed && !('refusal' in routed) ? routed : null
+}
+
 export interface Confirmation {
-  readonly codec: RequestStateCodec<PendingCall>
+  readonly codec: RequestStateCodec<PersonsYes>
 }
 
 const confirmSchema = () => ({
@@ -63,17 +82,13 @@ function bindingOf(principal: AgentPrincipal): string {
 }
 
 export function confirmationFor(principal: AgentPrincipal, key: Uint8Array | null = requestStateKey()): Confirmation | null {
-  if (principal.actor !== 'external_agent' || !key) return null
-  const codec = createRequestStateCodec<PendingCall>({
+  if (principal.credential !== 'person' || !key) return null
+  const codec = createRequestStateCodec<PersonsYes>({
     key,
     ttlSeconds: CONFIRMATION_TTL_SECONDS,
     bind: (ctx) => `${ctx.mcpReq.method}\0${bindingOf(principal)}`,
   })
   return { codec }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 export function declaresFormElicitation(req: ServerContext): boolean {
@@ -84,53 +99,83 @@ export function declaresFormElicitation(req: ServerContext): boolean {
   return elicitation.form !== undefined || elicitation.url === undefined
 }
 
-function operationToConfirm(principal: AgentPrincipal, call: PendingCall): AgentOperation | null {
-  const op = findVisibleOperation(principal, call.operation)
-  if (!op || callDecision(principal, op) !== 'run') return null
-  if (op.requiresPersonConfirmation || op.personDecides || op.personDecidesWhen?.(call.input)) return op
+function runnableCall(principal: AgentPrincipal, call: PendingCall): Judged | null {
+  const routed = routedCall(principal, call)
+  return routed && callDecision(principal, routed.op) === 'run' ? routed : null
+}
+
+function whatThePersonDecides(result: CallToolResult): string | null {
+  const problem = isRecord(result.structuredContent) ? result.structuredContent.problem : undefined
+  if (!result.isError || !isRecord(problem) || problem.code !== PERSON_DECISION_REQUIRED) return null
+  return isRecord(problem.details) && typeof problem.details.decides === 'string' ? problem.details.decides : 'This change'
+}
+
+function operationToConfirm(principal: AgentPrincipal, call: PendingCall): Judged | null {
+  const routed = runnableCall(principal, call)
+  if (!routed) return null
+  const { op, input } = routed
+  if (op.requiresPersonConfirmation || op.personDecides || op.personDecidesWhen?.(input)) return routed
   const annotations = annotationsOf(op)
-  return !annotations.readOnlyHint && annotations.destructiveHint ? op : null
+  return !annotations.readOnlyHint && annotations.destructiveHint ? routed : null
+}
+
+export function needsThePerson(principal: AgentPrincipal, call: PendingCall): boolean {
+  return operationToConfirm(principal, call) !== null
 }
 
 export function personRequiredResult(op: string, url: string | null): CallToolResult {
   const where = url
     ? ` Give the person this link, where they decide it in ${PRODUCT_NAME} themselves: ${url}`
     : ` The person decides it in ${PRODUCT_NAME} themselves.`
+  const said =
+    `${NOT_ALLOWED} ${op} runs only on the person's own yes, and this client cannot ask them for it (MCP form elicitation), ` +
+    `so nothing was changed.${where} Do not call it again unless they ask you to.`
   return {
     isError: true,
-    content: [
-      {
-        type: 'text',
-        text:
-          `${op} runs only on the person's own yes, and this client cannot ask them for it (MCP form elicitation), ` +
-          `so nothing was changed.${where} Do not call it again unless they ask you to.`,
-      },
-    ],
+    content: [{ type: 'text', text: said }],
     structuredContent: {
       decision: 'person_required',
       operation: op,
       changed: false,
       url,
-      problem: problemOf(403, { error: `${op} runs only on the person's own yes.`, code: 'PERSON_DECISION_REQUIRED' }),
+      problem: problemOf(403, { error: said, code: PERSON_DECISION_REQUIRED }),
     },
   }
 }
 
 function refusalWithoutThePerson(ctx: McpCallContext, call: PendingCall): CallToolResult | null {
-  if (ctx.principal.actor !== 'external_agent') return null
-  const op = findVisibleOperation(ctx.principal, call.operation)
-  const confirmation = op?.requiresPersonConfirmation
-  if (!op || !confirmation || callDecision(ctx.principal, op) !== 'run') return null
+  if (ctx.principal.credential !== 'person') return null
+  const routed = routedCall(ctx.principal, call)
+  const op = routed?.op
+  if (!routed || !op || callDecision(ctx.principal, op) !== 'run') return null
   let input: OperationInput
   try {
-    input = validateOperationInput(op, call.input)
+    input = validateOperationInput(op, routed.input)
   } catch (error) {
     if (error instanceof OperationInputError) return null
     throw error
   }
+  const confirmation = op.requiresPersonConfirmation
+  if (!confirmation && !op.personDecides && !op.personDecidesWhen?.(input)) return null
   const origin = configuredAppOrigin()
   recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'person_required', status: 403, startedAt: Date.now() })
-  return personRequiredResult(op.name, origin ? `${origin}${confirmation.decideAt(input)}` : null)
+  return personRequiredResult(call.operation, origin && confirmation ? `${origin}${confirmation.decideAt(input)}` : null)
+}
+
+async function refusedBeforeAsking(ctx: McpCallContext, { op, input }: Judged): Promise<CallToolResult | null> {
+  const { session } = ctx.principal
+  const check = op.checkBeforeAsking
+  if (!check) return null
+  const startedAt = Date.now()
+  try {
+    await withTenant({ organizationId: session.organizationId, userId: session.userId }, () => check(session, input))
+    return null
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error
+    const { status, code, message } = error
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status, startedAt, problemCode: code })
+    return problemFailure(message, status, code)
+  }
 }
 
 async function namedTargets(principal: AgentPrincipal, op: AgentOperation, input: OperationInput): Promise<string[]> {
@@ -208,15 +253,19 @@ export async function confirmationMessage(principal: AgentPrincipal, op: AgentOp
   return `An agent connected to ${PRODUCT_NAME} wants to make this change as you: ${what}.${on} Nothing changes unless you confirm.`
 }
 
+export const PERSON_DECLINED = 'PERSON_DECLINED'
+
 export function declinedResult(op: string): CallToolResult {
+  const said = `${NOT_ALLOWED} the person did not confirm ${op}, so nothing was changed. Do not call it again unless they ask you to.`
   return {
-    content: [
-      {
-        type: 'text',
-        text: `The person did not confirm ${op}, so nothing was changed. Do not call it again unless they ask you to.`,
-      },
-    ],
-    structuredContent: { decision: 'declined', operation: op, changed: false },
+    isError: true,
+    content: [{ type: 'text', text: said }],
+    structuredContent: {
+      decision: 'declined',
+      operation: op,
+      changed: false,
+      problem: problemOf(403, { error: said, code: PERSON_DECLINED }),
+    },
   }
 }
 
@@ -258,30 +307,39 @@ export async function confirmThenRun(
     if (refused) return refused
   }
   if (!confirmation) return run(ctx)
-  const pending = req.mcpReq.requestState<PendingCall>()
-  if (isRecord(pending)) return answered(ctx, req, confirmation, call, pending as PendingCall, run)
+  const pending = req.mcpReq.requestState<PersonsYes>()
+  if (isRecord(pending)) return answered(ctx, req, confirmation, call, pending as PersonsYes, run)
   if (!call || !declaresFormElicitation(req)) return run(ctx)
-  const op = operationToConfirm(ctx.principal, call)
-  if (!op) return run(ctx)
+  const judged = operationToConfirm(ctx.principal, call)
+  if (!judged) {
+    const result = await run(ctx)
+    const why = whatThePersonDecides(result)
+    const asked = why ? runnableCall(ctx.principal, call) : null
+    return why && asked ? ask(ctx, req, confirmation, asked, call, `${why} needs your yes. `) : result
+  }
   try {
-    validateOperationInput(op, call.input)
+    validateOperationInput(judged.op, judged.input)
   } catch (error) {
     if (error instanceof OperationInputError) return run(ctx)
     throw error
   }
-  return ask(ctx, req, confirmation, op, call)
+  const refused = await refusedBeforeAsking(ctx, judged)
+  if (refused) return refused
+  return ask(ctx, req, confirmation, judged, call)
 }
 
 async function ask(
   ctx: McpCallContext,
   req: ServerContext,
   confirmation: Confirmation,
-  op: AgentOperation,
+  judged: Judged,
   call: PendingCall,
+  why = '',
 ): Promise<InputRequiredResult> {
   const startedAt = Date.now()
-  const requestState = await confirmation.codec.mint({ operation: op.name, input: call.input }, req)
-  const message = await confirmationMessage(ctx.principal, op, call.input)
+  const { op, input } = judged
+  const requestState = await confirmation.codec.mint({ operation: call.operation, input: call.input, key: `confirmed-${randomUUID()}` }, req)
+  const message = why + (await confirmationMessage(ctx.principal, op, input))
   recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'confirm', status: 202, startedAt })
   return inputRequired({
     inputRequests: { [CONFIRM_INPUT]: inputRequired.elicit({ message, requestedSchema: confirmSchema() }) },
@@ -294,22 +352,23 @@ async function answered(
   req: ServerContext,
   confirmation: Confirmation,
   call: PendingCall | null,
-  pending: PendingCall,
+  pending: PersonsYes,
   run: (ctx: McpCallContext) => Promise<CallToolResult>,
 ): Promise<CallToolResult | InputRequiredResult> {
   if (!call || call.operation !== pending.operation || !isDeepStrictEqual(call.input ?? {}, pending.input ?? {})) {
-    return { isError: true, content: [{ type: 'text', text: MISMATCH }] }
+    return problemFailure(MISMATCH, 409, 'CONFIRMATION_MISMATCH')
   }
-  const op = operationToConfirm(ctx.principal, call)
-  if (!op) return run(ctx)
+  const judged = runnableCall(ctx.principal, call)
+  if (!judged) return run(ctx)
+  const { op, input } = judged
   const answer = inputResponse(req.mcpReq.inputResponses, CONFIRM_INPUT)
-  if (answer.kind !== 'elicit') return ask(ctx, req, confirmation, op, call)
+  if (answer.kind !== 'elicit') return ask(ctx, req, confirmation, judged, call)
   if (answer.action !== 'accept' || answer.content?.confirm !== true) {
-    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'declined', status: 200, startedAt: Date.now() })
-    auditDecision(ctx.principal, op, call.input, 'declined')
-    return declinedResult(op.name)
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'declined', status: 403, startedAt: Date.now() })
+    auditDecision(ctx.principal, op, input, 'declined')
+    return declinedResult(call.operation)
   }
-  const result = await run({ ...ctx, decisionSource: 'elicitation' })
-  auditDecision(ctx.principal, op, call.input, result.isError ? 'failed' : 'applied')
+  const result = await run({ ...ctx, decisionSource: 'elicitation', ...(pending.key ? { confirmedKey: pending.key } : {}) })
+  auditDecision(ctx.principal, op, input, result.isError ? 'failed' : 'applied')
   return result
 }

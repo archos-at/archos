@@ -102,14 +102,35 @@ export function isDrawingRenditionSource(file: { contentType?: string | null; fi
   return matchesTypeOrExtension(file, drawingTypes, drawingExtensions)
 }
 
+export const mediaTypeOf = (contentType: string | null | undefined): string =>
+  contentType?.split(';', 1)[0]?.trim().toLowerCase() ?? ''
+
+const PICTURE_BY_NAME: Record<string, PagePictureType> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+}
+
+const pictureNamed = (name: string): PagePictureType | null =>
+  PICTURE_BY_NAME[name.trim().toLowerCase().split('.').pop() ?? ''] ?? null
+
 export function storedContentType(file: { name: string; type: string }): string | null {
   if (isDrawingRenditionSource({ filename: file.name })) return 'application/dxf'
-  return file.type || null
+  const unnamed = !file.type || mediaTypeOf(file.type) === 'application/octet-stream'
+  return (unnamed ? pictureNamed(file.name) : null) ?? (file.type || null)
 }
 
 export function isRenditionSource(file: { contentType?: string | null; filename?: string | null }): boolean {
   return isOfficeRenditionSource(file) || isDrawingRenditionSource(file)
 }
+
+const textTypes = new Set<string>(TEXT_PREVIEW_CONTENT_TYPES)
+
+const MODEL_NAME = /\.(?:ifc|ifczip)\s*$/i
+
+export const isTextFile = (file: { contentType?: string | null; filename?: string | null }): boolean =>
+  !MODEL_NAME.test(file.filename ?? '') && !isRenditionSource(file) && textTypes.has(mediaTypeOf(storedContentType({ name: file.filename ?? '', type: file.contentType ?? '' })))
 
 export const RENDITION_INDEXED_EXTENSIONS = [
   '.docx',

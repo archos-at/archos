@@ -9,13 +9,10 @@ import type { DocumentReview } from '../../hooks/use-document-review'
 import type { RoomPeerState } from '../../hooks/use-document-room'
 import { IDLE_TAPE } from '../../hooks/use-sheet-tape'
 import { CURSOR_CHAT_LINGER_MS, CursorChat } from './cursor-chat'
-import { peerSide, walkPosition } from './document-review'
-import {
-  AGENT_REST_MS,
-  peerSelections,
-  agentResting,
-  ReviewPageLayer,
-} from './review-page-layer'
+import { walkPosition } from '../../lib/proposal-walk'
+import { peerSide } from '../../lib/review-peers'
+import { peerSelections } from '../../lib/review-peer-state'
+import { ReviewPageLayer } from './review-page-layer'
 import { ballGroups } from '../../lib/review-balls'
 import { fixedStore } from '@/features/realtime/use-channel'
 
@@ -63,7 +60,7 @@ function reviewWith(peers: RoomPeerState[], annotations: AnnotationView[] = []):
     sendCursor: () => {},
     sendDraft: () => {},
   }
-  const agent: Partial<DocumentReview['piloti']> = { asks: [], openId: null, compose: () => 'ask_1', open: () => {} }
+  const agent: Partial<DocumentReview['agent']> = { asks: [], openId: null, compose: () => 'ask_1', open: () => {} }
   const review: Partial<DocumentReview> = {
     annotations,
     tool: 'select',
@@ -72,7 +69,7 @@ function reviewWith(peers: RoomPeerState[], annotations: AnnotationView[] = []):
     hoveredId: null,
     focus: null,
     room: room as DocumentReview['room'],
-    piloti: agent as DocumentReview['piloti'],
+    agent: agent as DocumentReview['agent'],
     select: () => {},
     setDraft: () => {},
     hover: () => {},
@@ -112,15 +109,6 @@ afterEach(() => {
 })
 
 describe('a colleague’s pointer', () => {
-  it("parks the agent's pointer once the answer is in and it has stopped moving, never while it works", () => {
-    const rested = { activity: null, movedAt: 1_000 }
-    const later = 1_000 + AGENT_REST_MS + 1
-    expect(agentResting(rested, later, false)).toBe(true)
-    expect(agentResting(rested, later, true)).toBe(false)
-    expect(agentResting(rested, 1_000 + AGENT_REST_MS - 1, false)).toBe(false)
-    expect(agentResting({ ...rested, activity: { state: 'reading', label: null, box: null } }, later, false)).toBe(false)
-  })
-
   it('says whose box is being dragged out', () => {
     renderLayer([person(ANNA, { draft: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 } })])
     expect(within(screen.getByTestId('review-peer-draft')).getByText('Anna')).toBeInTheDocument()
@@ -231,7 +219,6 @@ describe('walking the proposals', () => {
 })
 
 describe('cursor chat', () => {
-
   it('types live into the room, and Enter lets the line linger before it clears', () => {
     vi.useFakeTimers()
     const said: Array<string | null> = []
@@ -368,14 +355,6 @@ describe('the changes lens on the sheet', () => {
       expect(quiet()).toEqual(['Annotation 1', 'Annotation 3'])
       expect(pin(1).closest('[data-annotation-id]')).toHaveClass('opacity-40')
       expect(pin(2).closest('[data-annotation-id]')).not.toHaveClass('opacity-40')
-    })
-
-    it('stands at rest whole, on its point, with a paper halo', () => {
-      renderLayerWith(lens(null), { lens: false })
-      expect(quiet()).toEqual([])
-      expect(pin(1)).toHaveClass('ring-1', 'shadow-sm')
-      expect(pin(1)).not.toHaveAttribute('data-led')
-      expect(screen.queryByTestId('plan-tag-leader')).toBeNull()
     })
 
     it('stands off its point on a short leader, a dot in the pin’s ink on the point, where the layout moves it', () => {

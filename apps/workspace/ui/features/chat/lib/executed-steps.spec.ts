@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 /**
  * @vitest-environment node
  */
@@ -6,7 +7,7 @@ import { fixtureSteps, storedStep } from '@/test-utils/wire-v2-steps'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { getByPath } from '@/i18n/translate'
 import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
-import { deriveExecutedSteps } from './executed-steps'
+import { deriveExecutedSteps, stepNameLabel } from './executed-steps'
 
 const t = (key: string) => (key === 'thinking.stepName.skill' ? 'Skill: {name}' : key)
 
@@ -24,6 +25,50 @@ describe('every declared step kind has words in every locale', () => {
       ([, kind]) => typeof getByPath(chat, `thinking.stepName.${kind}`) !== 'string'
     )
     expect(missing.map(([tool]) => tool)).toEqual([])
+  })
+})
+
+describe('a stored turn keeps its labels after a tool is renamed', () => {
+  const RECORDED_BEFORE_THE_RENAME = [
+    'web_search_tool',
+    'call',
+    'marks',
+    'room',
+    'memory_note_create',
+    'task_delegate',
+    'create_task',
+    'remember',
+    'project_lookup',
+    'file_draft',
+    'ifc_query',
+    'knowledge_search',
+    'law_lookup',
+    'look',
+    'ifc_measure',
+    'dxf_measure',
+    'drawing_measure',
+    'bim_model_query',
+    'annotation_create',
+    'conversation_draft_file',
+    'cross_project_search',
+    'cross_project_brief',
+  ]
+
+  test.each(RECORDED_BEFORE_THE_RENAME)('%s still has a step name', (name) => {
+    expect(stepNameLabel(name, t)).toMatch(/^thinking\.stepName\./)
+  })
+
+  test('the pointer reads as presence in the document, as it did before it was renamed', () => {
+    for (const name of ['presence', 'room', 'point', 'highlight']) {
+      expect(stepNameLabel(name, t)).toBe('thinking.stepName.presence')
+    }
+    expect(stepNameLabel('annotation_list', t)).toBe('thinking.stepName.annotations')
+  })
+
+  test('a stored pinned write reads as what it wrote, not as the workspace', () => {
+    expect(stepNameLabel('annotation_update', t)).toBe('thinking.stepName.annotations')
+    expect(stepNameLabel('personal_memory_create', t)).toBe('thinking.stepName.note')
+    expect(stepNameLabel('cross_project_projects', t)).toBe('thinking.stepName.otherProjects')
   })
 })
 
@@ -70,7 +115,7 @@ describe('deriveExecutedSteps', () => {
     ])
   })
 
-  test('a read of the agent’s own files is named for them, never as a document read', () => {
+  test('a read of a set-aside result, the history or a skill shows no chip', () => {
     const fileStep = (name: string, mount: string) =>
       storedStep({ id: `tool:${(n += 1)}`, kind: 'tool', tool: name, status: 'ok', mount })
     const chips = deriveExecutedSteps(
@@ -82,11 +127,7 @@ describe('deriveExecutedSteps', () => {
       ],
       t
     )
-    expect(chips.map((chip) => chip.label)).toEqual([
-      'thinking.stepName.results',
-      'thinking.stepName.history',
-      'thinking.stepName.deepResearch',
-    ])
+    expect(chips.map((chip) => chip.label)).toEqual(['thinking.stepName.deepResearch'])
   })
 
   test('the newest step under a chip decides whether it is running', () => {

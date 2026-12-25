@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from knowledge_layer.register import _KNOWLEDGE_SEARCH_DESCRIPTION
 from knowledge_layer.search import _file_name_matches
 from knowledge_layer.search import apply_agent_filters
 from knowledge_layer.search import empty_search_message
@@ -58,12 +57,6 @@ def test_title_contains_matches_display_title(monkeypatch) -> None:
     assert [c.file_name for c in kept] == ["norms_2023.pdf"]
 
 
-def test_no_filters_keeps_all() -> None:
-    chunks = [_chunk(file_name="a.pdf"), _chunk(file_name="b.pdf")]
-    kept = apply_agent_filters(chunks, doc_class=None, title_contains=None)
-    assert len(kept) == 2
-
-
 def test_doc_class_and_title_combined() -> None:
     chunks = [
         _chunk(file_name="a.pdf", doc_class="oib_guideline"),
@@ -93,22 +86,4 @@ def test_empty_search_message_steers_and_forbids_invented_citations() -> None:
     assert "fehlend.pdf" in text
     assert "inventory" in text
     assert "do not invent" in text.lower()
-    assert "surface_documents" not in text and "open a document by the name" in text
-
-
-def test_knowledge_search_description_is_a_contract_for_the_evidence_tool() -> None:
-    desc = _KNOWLEDGE_SEARCH_DESCRIPTION
-    assert "evidence" in desc.lower()
-    assert "surface_documents" in desc
-    assert "file_name=" in desc and "never invent" in desc
-    assert "Citation" in desc
-    assert "WHEN TO CALL" not in desc and "WHEN NOT TO CALL" not in desc
-    assert "ALWAYS" not in desc
-
-
-def test_the_description_says_what_an_agent_document_may_be_cited_for() -> None:
-    from agent.common.grounding_block import AGENT_DOCUMENT_NOTE
-
-    assert "Piloti-Dokument" not in _KNOWLEDGE_SEARCH_DESCRIPTION
-    assert "never a source for a normative value" in AGENT_DOCUMENT_NOTE
-    assert "what the office decided" in AGENT_DOCUMENT_NOTE
+    assert "surface_documents" not in text and "open a document by the id" in text

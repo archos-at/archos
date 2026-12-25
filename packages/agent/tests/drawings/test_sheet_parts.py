@@ -26,7 +26,7 @@ def _shifted(box: Box, rows: int) -> Box:
 
 
 def _cells(removed: np.ndarray, added: np.ndarray) -> sheet_parts.Cells:
-    diffed = Diffed(SAME, (), removed, added, (), Drawn(removed.copy(), added.copy()))
+    diffed = Diffed(SAME, (), removed, added, Drawn(removed.copy(), added.copy()))
     return sheet_parts.Cells(diffed, np.zeros((0, 4)))
 
 

@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, eq, inArray, ne, notInArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
@@ -7,14 +7,17 @@ import { projectIntakes, type NewProjectIntakeRow, type ProjectIntakeRow } from 
 import { withTenant } from '@/lib/db/tenant-context'
 import { geocodeResultSchema } from '@/lib/geocoding/types'
 import {
+  buildingProposalSchema,
   closingIntentSchema,
   dismissedValueSchema,
   documentReadSchema,
   intakeCountsSchema,
+  type BuildingProposal,
   SETUP_STEPS,
   type DismissedValue,
   type DocumentRead,
   type IntakeCounts,
+  type IntakeStatus,
   type SetupStep,
 } from './types'
 
@@ -23,6 +26,23 @@ export type { NewProjectIntakeRow, ProjectIntakeRow }
 export const MAX_OPEN_INTAKE_LOOKUP = 100
 
 export const MAX_DISMISSED_VALUES = 500
+
+const { status, mode, jobId, finishedAt } = projectIntakes
+
+const finishedButWorking = and(eq(status, 'completed'), eq(mode, 'active'))
+
+/** A finished setup stays finished: a later reading of a working project shows only in its job, which has not ended. */
+const readingRuns = or(eq(status, 'reading'), and(finishedButWorking, isNotNull(jobId), isNull(finishedAt)))
+
+const readingMayStart = or(
+  inArray(status, ['waiting', 'ready', 'failed']),
+  and(finishedButWorking, or(isNull(jobId), isNotNull(finishedAt)))
+)
+
+const takesLaterFiles = or(ne(status, 'completed'), eq(mode, 'active'))
+
+const unlessFinished = (next: Exclude<IntakeStatus, 'completed'>) =>
+  sql<IntakeStatus>`CASE WHEN ${status} = 'completed' THEN ${status} ELSE ${next} END`
 
 const lenientArray = <T extends z.ZodType>(item: T) =>
   z
@@ -38,6 +58,7 @@ const lenientArray = <T extends z.ZodType>(item: T) =>
 const documentsReadColumn = lenientArray(documentReadSchema)
 const dismissedColumn = lenientArray(dismissedValueSchema)
 const readingFilesColumn = lenientArray(z.string().min(1).max(512))
+const proposedBuildingsColumn = lenientArray(buildingProposalSchema)
 
 function toRow(row: ProjectIntakeRow): ProjectIntakeRow {
   return {
@@ -48,6 +69,7 @@ function toRow(row: ProjectIntakeRow): ProjectIntakeRow {
     documentsRead: documentsReadColumn.parse(row.documentsRead),
     dismissed: dismissedColumn.parse(row.dismissed),
     readingFiles: readingFilesColumn.parse(row.readingFiles),
+    proposedBuildings: proposedBuildingsColumn.parse(row.proposedBuildings),
     setupStep: z.enum(SETUP_STEPS).nullable().catch(null).parse(row.setupStep ?? null),
   }
 }
@@ -80,12 +102,30 @@ export async function findProjectIntakeByJobId(organizationId: string, jobId: st
   return first(rows)
 }
 
-export async function listOpenIntakeProjectIds(organizationId: string, projectIds: readonly string[]): Promise<string[]> {
+export interface OpenIntake {
+  projectId: string
+  setupStep: SetupStep | null
+}
+
+export async function listProjectIdsTakingFiles(organizationId: string, projectIds: readonly string[]): Promise<string[]> {
   const asked = [...new Set(projectIds)].slice(0, MAX_OPEN_INTAKE_LOOKUP)
   if (asked.length === 0) return []
   const rows = await withTenant({ organizationId }, () =>
     getDb()
       .select({ projectId: projectIntakes.projectId })
+      .from(projectIntakes)
+      .where(and(eq(projectIntakes.organizationId, organizationId), inArray(projectIntakes.projectId, asked), takesLaterFiles))
+      .limit(asked.length)
+  )
+  return rows.map((row) => row.projectId)
+}
+
+export async function listOpenIntakes(organizationId: string, projectIds: readonly string[]): Promise<OpenIntake[]> {
+  const asked = [...new Set(projectIds)].slice(0, MAX_OPEN_INTAKE_LOOKUP)
+  if (asked.length === 0) return []
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select({ projectId: projectIntakes.projectId, setupStep: projectIntakes.setupStep })
       .from(projectIntakes)
       .where(
         and(
@@ -96,7 +136,6 @@ export async function listOpenIntakeProjectIds(organizationId: string, projectId
       )
       .limit(asked.length)
   )
-  return rows.map((row) => row.projectId)
 }
 
 export interface IntakeReadingClaim {
@@ -115,7 +154,7 @@ export async function claimIntakeReading(
     getDb()
       .update(projectIntakes)
       .set({
-        status: 'reading',
+        status: unlessFinished('reading'),
         jobId: claim.jobId,
         requestedBy: claim.requestedBy,
         traceId: null,
@@ -126,7 +165,7 @@ export async function claimIntakeReading(
         readingFiles: [],
         ...(claim.forgetRead ? { documentsRead: [] } : {}),
       })
-      .where(and(ofProject(organizationId, projectId), notInArray(projectIntakes.status, ['reading', 'completed'])))
+      .where(and(ofProject(organizationId, projectId), readingMayStart))
       .returning()
   )
   return first(rows)
@@ -137,7 +176,7 @@ export async function requestIntakeRerun(organizationId: string, projectId: stri
     getDb()
       .update(projectIntakes)
       .set({ rerunRequested: true, updatedAt: new Date() })
-      .where(and(ofProject(organizationId, projectId), eq(projectIntakes.status, 'reading')))
+      .where(and(ofProject(organizationId, projectId), readingRuns))
       .returning()
   )
   return first(rows)
@@ -169,7 +208,7 @@ export async function setIntakeReadingFiles(
       .update(projectIntakes)
       .set({ readingFiles: [...fileNames], updatedAt: new Date() })
       .where(
-        and(ofProject(organizationId, projectId), eq(projectIntakes.jobId, jobId), eq(projectIntakes.status, 'reading'))
+        and(ofProject(organizationId, projectId), eq(projectIntakes.jobId, jobId), readingRuns)
       )
       .returning()
   )
@@ -195,7 +234,7 @@ export async function endIntakeReading(
     getDb()
       .update(projectIntakes)
       .set({
-        status: end.status,
+        status: unlessFinished(end.status),
         finishedAt: end.now,
         updatedAt: end.now,
         ...(end.documentsRead ? { documentsRead: end.documentsRead } : {}),
@@ -204,7 +243,55 @@ export async function endIntakeReading(
         ...(end.traceId !== undefined ? { traceId: end.traceId } : {}),
       })
       .where(
-        and(ofProject(organizationId, projectId), eq(projectIntakes.jobId, jobId), eq(projectIntakes.status, 'reading'))
+        and(ofProject(organizationId, projectId), eq(projectIntakes.jobId, jobId), readingRuns)
+      )
+      .returning()
+  )
+  return first(rows)
+}
+
+export interface StoredProposals {
+  row: ProjectIntakeRow
+  stored: unknown
+}
+
+export async function findIntakeProposals(organizationId: string, projectId: string): Promise<StoredProposals | null> {
+  const rows = await withTenant({ organizationId }, () =>
+    getDb().select().from(projectIntakes).where(ofProject(organizationId, projectId)).limit(1)
+  )
+  return rows[0] ? { row: toRow(rows[0]), stored: rows[0].proposedBuildings } : null
+}
+
+export interface ProposalsChange {
+  expected: unknown
+  next: readonly BuildingProposal[]
+  dismissed?: readonly DismissedValue[]
+}
+
+function keptDismissed(values: readonly DismissedValue[]) {
+  const appended = sql`${projectIntakes.dismissed} || ${JSON.stringify(values)}::jsonb`
+  return sql`(
+    SELECT coalesce(jsonb_agg(entry ORDER BY position), '[]'::jsonb)
+    FROM jsonb_array_elements(${appended}) WITH ORDINALITY AS item(entry, position)
+    WHERE position > jsonb_array_length(${appended}) - ${MAX_DISMISSED_VALUES}
+  )`
+}
+
+export async function replaceIntakeProposals(
+  organizationId: string,
+  projectId: string,
+  change: ProposalsChange
+): Promise<ProjectIntakeRow | null> {
+  const dismissed = change.dismissed && change.dismissed.length > 0 ? { dismissed: keptDismissed(change.dismissed) } : {}
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .update(projectIntakes)
+      .set({ proposedBuildings: sql`${JSON.stringify(change.next)}::jsonb`, ...dismissed, updatedAt: new Date() })
+      .where(
+        and(
+          ofProject(organizationId, projectId),
+          sql`${projectIntakes.proposedBuildings} = ${JSON.stringify(change.expected)}::jsonb`
+        )
       )
       .returning()
   )
@@ -217,12 +304,7 @@ export async function addIntakeDismissed(
   values: readonly DismissedValue[]
 ): Promise<ProjectIntakeRow | null> {
   if (values.length === 0) return findProjectIntake(organizationId, projectId)
-  const appended = sql`${projectIntakes.dismissed} || ${JSON.stringify(values)}::jsonb`
-  const kept = sql`(
-    SELECT coalesce(jsonb_agg(entry ORDER BY position), '[]'::jsonb)
-    FROM jsonb_array_elements(${appended}) WITH ORDINALITY AS item(entry, position)
-    WHERE position > jsonb_array_length(${appended}) - ${MAX_DISMISSED_VALUES}
-  )`
+  const kept = keptDismissed(values)
   const rows = await withTenant({ organizationId }, () =>
     getDb()
       .update(projectIntakes)
@@ -242,7 +324,7 @@ export async function completeProjectIntake(
   const rows = await withTenant({ organizationId }, () =>
     getDb()
       .update(projectIntakes)
-      .set({ status: 'completed', completedAt: now, completedBy, rerunRequested: false, updatedAt: now })
+      .set({ status: 'completed', completedAt: now, completedBy, updatedAt: now })
       .where(and(ofProject(organizationId, projectId), ne(projectIntakes.status, 'completed')))
       .returning()
   )

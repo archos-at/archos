@@ -25,7 +25,7 @@ const de = {
       heading: 'Wofür die Adresse da ist.',
       paragraphs: [
         'Setzen Sie die Adresse des Projekts in Cc, wenn Sie an Behörde, Statik oder Bauherrschaft schreiben: Ihre eigene E-Mail wird direkt abgelegt, die Antworten der anderen landen im E-Mail-Eingang des Projekts. Unterlagen aus Ihrem Mailprogramm können Sie an sie weiterleiten.',
-        'Sie finden die Adresse auf der Projektübersicht, unter „Adresse“ im E-Mail-Eingang, unter „Per E-Mail senden …“ beim Hochladen und in den Projekteinstellungen unter „Dokumente & Index“.',
+        'Sie finden die Adresse auf der Projektübersicht, unter „Adresse“ im E-Mail-Eingang, in den Dateien unter „Neu“ bei „Per E-Mail senden …“ und in den Projekteinstellungen unter „Dokumente & Index“.',
       ],
     },
     {
@@ -125,7 +125,7 @@ const en: typeof de = {
       heading: 'What the address is for.',
       paragraphs: [
         'Put the project’s address in Cc when you write to the authority, the structural engineer or the client: your own mail is filed directly, and the others’ replies land in Project mail. You can forward documents from your mail program to it.',
-        'You find the address on the project overview, under “Address” in Project mail, under “Send by mail …” when uploading, and in the project settings under “Documents & index”.',
+        'You find the address on the project overview, under “Address” in Project mail, in the files under “New” at “Send by mail …”, and in the project settings under “Documents & index”.',
       ],
     },
     {

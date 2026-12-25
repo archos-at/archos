@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -46,21 +47,32 @@ copy lower/ ./lower/
     ]
 
 
-def test_copying_the_whole_context_makes_the_whole_context_an_input(mod):
-    assert mod.copy_sources("FROM node\nCOPY . .\n") == ["."]
-
-
 def test_the_backend_image_watches_what_its_dockerfile_copies(mod):
     backend = next(image for image in mod.IMAGES if image.name == "backend")
     inputs = mod.inputs(backend)
 
-    assert "packages/ifc-spatial-py" in inputs
-    assert {"apps/agent-host/Dockerfile", "apps/agent-host", "packages/agent", "uv.lock"} <= set(inputs)
+    assert "packages/ifc-spatial-py/src" in inputs
+    assert {"apps/agent-host/Dockerfile", "apps/agent-host/src", "packages/agent/src", "uv.lock"} <= set(inputs)
     assert "tests" not in inputs and "docs" not in inputs
+
+
+def test_a_test_or_a_readme_of_a_package_does_not_rebuild_the_backend_image(mod):
+    backend = next(image for image in mod.IMAGES if image.name == "backend")
+    listed = mod._git("ls-files", "--", *mod.inputs(backend)).splitlines()
+    unused = [path for path in listed if "/tests/" in path or re.fullmatch(r"(packages|apps)/[^/]+/README\.md", path)]
+
+    assert unused == [], "apps/agent-host/Dockerfile copies these: COPY the package's src/, not the package"
 
 
 def test_every_image_names_only_inputs_this_commit_tracks(mod):
     assert set(mod.hashes("HEAD", week=WEEK)) == {image.name for image in mod.IMAGES}
+
+
+def test_the_command_names_the_repository_an_image_is_pushed_to(mod, capsys):
+    frontend = next(image for image in mod.IMAGES if image.name == "frontend")
+
+    assert mod.main(["repository", "frontend"]) == 0
+    assert capsys.readouterr().out == f"{frontend.repository}\n"
 
 
 def test_the_code_runner_image_is_published_where_the_stack_pulls_it(mod):
@@ -96,6 +108,28 @@ def test_the_file_service_image_is_named_by_the_lockfile_the_sources_and_the_mig
         "apps/files/service/src",
         "apps/files/service/migrations",
         "apps/files/testing/Cargo.toml",
+    }
+
+
+def test_the_converter_image_is_named_by_the_brand_faces_it_installs(mod):
+    converter = next(image for image in mod.IMAGES if image.name == "gotenberg")
+    fonts = "packages/document-design/default/fonts"
+    assert converter.repository == "gotenberg"
+    assert set(mod.inputs(converter)) == {
+        "deploy/gotenberg/Dockerfile",
+        f"{fonts}/.dockerignore",
+        *(
+            f"{fonts}/{name}"
+            for name in (
+                "GeneralSans-Regular.ttf",
+                "GeneralSans-Medium.ttf",
+                "GeneralSans-Semibold.ttf",
+                "GeneralSans-Italic.ttf",
+                "SourceCodePro-Regular.ttf",
+                "FFL.txt",
+                "OFL.txt",
+            )
+        ),
     }
 
 
@@ -145,6 +179,8 @@ def repo(mod, tmp_path, monkeypatch):
             "apps/browser-renderer/src/server.mjs": "export {}\n",
             "apps/files/Dockerfile": "FROM rust\nCOPY service/src service/src\n",
             "apps/files/service/src/main.rs": "fn main() {}\n",
+            "deploy/gotenberg/Dockerfile": "FROM gotenberg\nCOPY Face.ttf /usr/local/share/fonts/brand/\n",
+            "packages/document-design/default/fonts/Face.ttf": "face\n",
             "docs/readme.md": "hi\n",
             "deploy/pulumi/Pulumi.prod.yaml": "config:\n  proj:baseDomain: live.example.org\n  proj:replicas: 2\n",
         },
@@ -161,7 +197,7 @@ def test_only_an_input_change_renames_the_image(mod, repo):
     write(repo, {"src/app.py": "print(2)\n"})
     after = mod.hashes("HEAD", week=WEEK)
     assert after["backend"] != before["backend"]
-    unchanged = ("frontend", "web", "cms", "code-runner", "browser-renderer", "files")
+    unchanged = ("frontend", "web", "cms", "code-runner", "browser-renderer", "files", "gotenberg")
     assert {k: after[k] for k in unchanged} == {k: before[k] for k in unchanged}
 
 
@@ -215,6 +251,7 @@ def test_a_pull_request_builds_the_images_it_changes(mod, repo):
         "code-runner",
         "browser-renderer",
         "files",
+        "gotenberg",
     ]
     assert build[0]["repository"] == "grid-oib-frontend" and build[0]["context"] == "apps/workspace"
     assert next(entry for entry in images if entry["name"] == "cms")["repository"] == "cms"
@@ -223,7 +260,7 @@ def test_a_pull_request_builds_the_images_it_changes(mod, repo):
 
 
 def test_a_release_note_renames_the_app_and_website_images_on_push_only(mod, repo):
-    write(repo, {"releasenotes/notes/a.yaml": "features:\n  - one\n", "scripts/release_notes.py": "pass\n"})
+    write(repo, {"releasenotes/notes/a.yaml": "features:\n  - one\n", "scripts/release_notes/cli.py": "pass\n"})
     base = git(repo, "rev-parse", "HEAD")
     pushed = mod.hashes("HEAD", week=WEEK)
     git(repo, "checkout", "-q", "-b", "note")
@@ -233,7 +270,7 @@ def test_a_release_note_renames_the_app_and_website_images_on_push_only(mod, rep
     assert [name for name in after if after[name] != pushed[name]] == ["frontend", "web"]
     assert mod.plan_pull_request(base, week=WEEK)[0] == [], "a note alone builds no image on a pull request"
 
-    write(repo, {"scripts/release_notes.py": "print()\n"})
+    write(repo, {"scripts/release_notes/cli.py": "print()\n"})
     assert [entry["name"] for entry in mod.plan_pull_request(base, week=WEEK)[0]] == ["frontend", "web"]
 
 
@@ -262,6 +299,7 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
                 "code-runner": True,
                 "browser-renderer": True,
                 "files": True,
+                "gotenberg": True,
             },
             [],
         ),
@@ -274,6 +312,7 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
                 "code-runner": True,
                 "browser-renderer": True,
                 "files": True,
+                "gotenberg": True,
             },
             ["frontend"],
         ),
@@ -286,6 +325,7 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
                 "code-runner": True,
                 "browser-renderer": True,
                 "files": True,
+                "gotenberg": True,
             },
             ["backend"],
         ),
@@ -298,6 +338,7 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
                 "code-runner": True,
                 "browser-renderer": True,
                 "files": True,
+                "gotenberg": True,
             },
             ["cms"],
         ),
@@ -310,8 +351,22 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
                 "code-runner": None,
                 "browser-renderer": True,
                 "files": True,
+                "gotenberg": True,
             },
             ["code-runner"],
+        ),
+        (
+            {
+                "backend": True,
+                "frontend": True,
+                "web": True,
+                "cms": True,
+                "code-runner": True,
+                "browser-renderer": True,
+                "files": True,
+                "gotenberg": False,
+            },
+            ["gotenberg"],
         ),
     ],
 )
@@ -328,5 +383,5 @@ def test_a_push_builds_what_the_registry_does_not_have(mod, repo, answers, expec
     hashes = mod.hashes("HEAD", week=WEEK)
     assert asked == [
         (name, f"inputs-{hashes[name]}")
-        for name in ("backend", "frontend", "web", "cms", "code-runner", "browser-renderer", "files")
+        for name in ("backend", "frontend", "web", "cms", "code-runner", "browser-renderer", "files", "gotenberg")
     ]

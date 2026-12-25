@@ -1,17 +1,19 @@
 import 'server-only'
 import { and, desc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import type { DayInZone } from '@/lib/day-bound'
 import { getDb } from '@/lib/db'
+import { fromDayOn } from '@/lib/db/predicates'
 import { withTenant } from '@/lib/db/tenant-context'
 import { CURSOR_TIMESTAMP_FORMAT, type DocumentListCursor } from '@/lib/documents/list-cursor'
 import { SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
 import type { TaskRunReviewFilter } from './task-wire'
 import { TASK_RUN_LIFECYCLE, type TaskKind } from './task-vocabulary'
+import { projects } from '@/lib/db/schema/projects'
 import { documents } from '@/lib/db/schema/documents'
 import { taskDefinitions, taskRuns, type NewTaskDefinition, type NewTaskRun, type TaskDefinition, type TaskRun, type TaskRunStatus } from '@/lib/db/schema/task-model'
+import { isUuid } from '@/lib/ids'
 
 export const REJECTED_REVIEWS_CARRIED = 3
-
-export const RUN_LIST_LIMIT = 100
 
 export async function insertDefinition(values: NewTaskDefinition): Promise<TaskDefinition> {
   const db = getDb()
@@ -90,6 +92,7 @@ export interface RunPageFilter {
   kind?: TaskKind
   status?: TaskRunStatus
   review?: TaskRunReviewFilter
+  since?: DayInZone | null
 }
 
 function reviewCondition(review: TaskRunReviewFilter | undefined): SQL | undefined {
@@ -117,6 +120,7 @@ export async function listRunPage(
         options.kind ? eq(taskRuns.kind, options.kind) : undefined,
         options.status ? eq(taskRuns.status, options.status) : undefined,
         reviewCondition(options.review),
+        options.since ? fromDayOn(taskRuns.createdAt, options.since) : undefined,
         afterCursor(taskRuns.createdAt, taskRuns.id, options.cursor),
       ),
     )
@@ -154,6 +158,7 @@ export type DefinitionUpdate = Partial<
     | 'scheduleTimezone'
     | 'nextRunAt'
     | 'dueAt'
+    | 'pinnedAt'
     | 'updatedAt'
   >
 >
@@ -202,6 +207,21 @@ export async function touchDefinitionLastRun(definitionId: string, at: Date): Pr
     .where(eq(taskDefinitions.id, definitionId))
 }
 
+export async function ranWhenDelegated(definitionId: string, organizationId: string): Promise<boolean> {
+  const rows = await getDb()
+    .select({ id: taskRuns.id })
+    .from(taskRuns)
+    .where(
+      and(
+        eq(taskRuns.definitionId, definitionId),
+        eq(taskRuns.organizationId, organizationId),
+        eq(taskRuns.trigger, 'delegated'),
+      ),
+    )
+    .limit(1)
+  return rows.length > 0
+}
+
 export async function rearmOneShotsSkippedWhileParked(projectId: string, organizationId: string): Promise<TaskDefinition[]> {
   const db = getDb()
   const skipped = Object.values(SCHEDULE_SKIPPED_BECAUSE)
@@ -217,6 +237,7 @@ export async function rearmOneShotsSkippedWhileParked(projectId: string, organiz
           isNotNull(taskDefinitions.dueAt),
           eq(taskDefinitions.enabled, true),
           sql`${taskDefinitions.nextRunAt} IS NULL`,
+          sql`EXISTS (SELECT 1 FROM ${projects} p WHERE p.id = ${taskDefinitions.projectId} AND p.status = 'active' AND p.deleted_at IS NULL)`,
           sql`EXISTS (SELECT 1 FROM ${taskRuns} r WHERE r.definition_id = ${taskDefinitions.id} AND r.status = 'skipped' AND r.error IN (${sql.join(
             skipped.map((reason) => sql`${reason}`),
             sql`, `
@@ -236,13 +257,11 @@ export interface SubjectDocumentPlace {
 
 const SUBJECT_LOOKUP_LIMIT = 500
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 export async function findSubjectDocumentPlaces(
   organizationId: string,
   documentIds: readonly string[],
 ): Promise<Map<string, SubjectDocumentPlace>> {
-  const uuids = [...new Set(documentIds)].filter((id) => UUID_PATTERN.test(id)).slice(0, SUBJECT_LOOKUP_LIMIT)
+  const uuids = [...new Set(documentIds)].filter((id) => isUuid(id)).slice(0, SUBJECT_LOOKUP_LIMIT)
   if (uuids.length === 0) return new Map()
   const db = getDb()
   const rows = await db
@@ -254,7 +273,7 @@ export async function findSubjectDocumentPlaces(
 }
 
 export async function listRunsByIds(organizationId: string, runIds: readonly string[]): Promise<TaskRun[]> {
-  const uuids = [...new Set(runIds)].filter((id) => UUID_PATTERN.test(id)).slice(0, SUBJECT_LOOKUP_LIMIT)
+  const uuids = [...new Set(runIds)].filter((id) => isUuid(id)).slice(0, SUBJECT_LOOKUP_LIMIT)
   if (uuids.length === 0) return []
   const db = getDb()
   return db
@@ -288,22 +307,6 @@ export async function findRunInProject(
     )
     .limit(1)
   return row ?? null
-}
-
-export async function listRunsInProject(
-  projectId: string,
-  organizationId: string,
-  limit = RUN_LIST_LIMIT,
-): Promise<TaskRun[]> {
-  const db = getDb()
-  return db
-    .select()
-    .from(taskRuns)
-    .where(
-      and(eq(taskRuns.projectId, projectId), eq(taskRuns.organizationId, organizationId)),
-    )
-    .orderBy(desc(taskRuns.createdAt))
-    .limit(limit)
 }
 
 export async function countActiveRunsInProject(projectId: string, organizationId: string): Promise<number> {

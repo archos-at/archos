@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import json
 
-from scripts import loop_eval_flags
-from scripts import loop_eval_report
-from scripts import loop_eval_rows
+from evals.answer_loop import loop_eval_flags
+from evals.answer_loop import loop_eval_report
+from evals.answer_loop import loop_eval_rows
 
 
 def _steps(*payloads: tuple[str, dict]) -> list[dict]:

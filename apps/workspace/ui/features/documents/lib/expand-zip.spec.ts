@@ -2,9 +2,11 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { strFromU8, strToU8, zipSync } from 'fflate'
+import { strToU8, zipSync } from 'fflate'
+import { zipOfRawNames } from '@/test-utils/zip-raw-names'
 import { stampRelativePath } from './dropped-entries'
-import { MAX_ZIP_ENTRIES, expandZips } from './expand-zip'
+import { expandZips } from './expand-zip'
+import { MAX_ZIP_ENTRIES } from './zip-admission'
 import { isZipArchive, withZipAccepted } from './zip-types'
 
 const text = (value: string): Uint8Array => strToU8(value)
@@ -14,15 +16,8 @@ const zipFile = (name: string, entries: Record<string, Uint8Array>): File =>
 
 const pathOf = (file: File): string => file.webkitRelativePath
 
-const zipFileOfRawNames = (name: string, entries: ReadonlyArray<readonly [Uint8Array, string]>): File => {
-  const standIns = entries.map(([raw], index) => String.fromCharCode(65 + index).repeat(raw.length))
-  const packed = zipSync(Object.fromEntries(entries.map(([, content], index) => [standIns[index], text(content)])))
-  const byteByByte = strFromU8(packed, true)
-  entries.forEach(([raw], index) => {
-    for (let at = byteByByte.indexOf(standIns[index]); at >= 0; at = byteByByte.indexOf(standIns[index], at + 1)) packed.set(raw, at)
-  })
-  return new File([packed as BlobPart], name, { type: 'application/zip' })
-}
+const zipFileOfRawNames = (name: string, entries: ReadonlyArray<readonly [Uint8Array, string]>): File =>
+  new File([zipOfRawNames(entries) as BlobPart], name, { type: 'application/zip' })
 
 const CODE_PAGE_850: Readonly<Record<string, number>> = { ä: 0x84, Ü: 0x9a, ß: 0xe1 }
 

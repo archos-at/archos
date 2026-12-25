@@ -8,7 +8,7 @@ import { DocumentFindingsSection } from '@/features/documents/components/documen
 import type { FileItem } from '@/features/documents/file-types'
 import { deriveDocumentFindings, referencedBy, resolveReferences, toFindingsDocument } from '@/lib/documents/findings'
 import type { DocumentFindingsResponse, DocumentLinks } from '@/lib/documents/findings-wire'
-import type { ProfileFacts } from '@/lib/documents/profile-contradictions'
+import type { ProfileFacts } from '@/lib/project-profile/fact-values'
 import { UploadReportLines } from '@/features/uploads/components/upload-report'
 import { uploadReport, type UploadReport } from '@/lib/upload-batches/upload-report'
 
@@ -150,7 +150,7 @@ function Rail({ file, title }: { file: FileItem; title: string }): JSX.Element {
 
 export default function DocumentDossierDevPage(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="bg-muted/40 min-h-screen p-6" data-testid="dev-document-dossier">
         <div className="flex max-w-[780px] flex-col gap-6">
           {/* As the root's folder brief shows it, open: a section of its sheet. */}

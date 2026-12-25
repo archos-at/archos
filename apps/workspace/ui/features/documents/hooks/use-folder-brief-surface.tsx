@@ -53,7 +53,7 @@ export function useFolderBriefSurface({
   const missing = useMissingDocuments(shelf.projectId)
   const findingsResponse = useDocumentFindings(shelf.projectId ?? undefined, { refreshKey: String(brief?.tally.readable ?? 0) })
   const findings = shelf.projectId && findingsResponse ? { projectId: shelf.projectId, response: findingsResponse } : null
-  const sheetResponse = useSheetIndex(shelf.projectId ?? undefined, { refreshKey: String(brief?.tally.readable ?? 0) })
+  const sheetResponse = useSheetIndex(shelf.projectId ?? undefined, String(brief?.tally.readable ?? 0))
   const sheets = shelf.projectId && sheetResponse ? { projectId: shelf.projectId, response: sheetResponse } : null
   const folderName = selectedFolderId
     ? (folders.find((folder) => folder.id === selectedFolderId)?.name ?? null)

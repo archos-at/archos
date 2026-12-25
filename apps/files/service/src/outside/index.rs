@@ -1,23 +1,25 @@
 #[cfg(test)]
 mod against_stores;
+mod fields;
 
 use crate::domain::{Digest, DocumentId, Org, Scope};
 use crate::outside::provider::Secret;
-use crate::read::references::references;
+use crate::read::references::{Reference, references};
 use crate::read::understanding::Learned;
 use crate::read::understanding::document::TypeTag;
 use caseless::default_case_fold_str;
+use fields::{Wanted, missing_fields, stored_type, wanted_fields};
 use lazy_regex::{Lazy, Regex, lazy_regex};
 use passages::Passage;
-use qdrant_client::qdrant::payload_index_params::IndexParams;
+use qdrant_client::qdrant::r#match::MatchValue;
 use qdrant_client::qdrant::vector_output::Vector as StoredVector;
 use qdrant_client::qdrant::vectors_config::Config;
+use qdrant_client::qdrant::with_vectors_selector::SelectorOptions as VectorsWanted;
 use qdrant_client::qdrant::{
     CollectionInfo, Condition, CreateAliasBuilder, CreateCollectionBuilder, CreateFieldIndexCollectionBuilder, DeletePayloadPointsBuilder, DeletePointsBuilder,
-    Distance, DocumentBuilder, FieldType, Filter, HnswConfigDiffBuilder, KeywordIndexParamsBuilder, Modifier, NamedVectors, PayloadIncludeSelector,
-    PayloadSchemaType, PointId, PointStruct, ScrollPointsBuilder, SetPayloadPointsBuilder, SparseVectorParamsBuilder, SparseVectorsConfigBuilder,
-    StrictModeConfigBuilder, TextIndexParamsBuilder, TokenizerType, TurboQuantBitSize, TurboQuantizationBuilder, UpsertPointsBuilder, Vector,
-    VectorParamsBuilder, VectorsConfigBuilder, VectorsSelector,
+    Distance, DocumentBuilder, Filter, HnswConfigDiffBuilder, Modifier, NamedVectors, PayloadIncludeSelector, PointId, PointStruct, RetrievedPoint,
+    ScrollPointsBuilder, SetPayloadPointsBuilder, SparseVectorParamsBuilder, SparseVectorsConfigBuilder, StrictModeConfigBuilder, TurboQuantBitSize,
+    TurboQuantizationBuilder, UpsertPointsBuilder, Vector, VectorParamsBuilder, VectorsConfigBuilder, VectorsSelector,
 };
 use qdrant_client::{Payload, Qdrant, QdrantError};
 use redis::aio::{ConnectionManager, ConnectionManagerConfig};
@@ -50,7 +52,8 @@ const TENANT_PREFIXES: [&str; 5] = ["office_shelf_", "archiv_", "proj_", "s_", "
 const PASSAGE_NAMESPACE: Uuid = Uuid::from_u128(0x6f3f_1c0e_8a7d_5b8e_9a51_3c1d_2f7e_4b60);
 const WRITE_BATCH: usize = 64;
 const READ_PAGE: u32 = 256;
-const EMBEDDED_FROM: [&str; 9] = [TEXT_FIELD, "file_name", "doc_class", "page_label", "content_type", "chunking", "clause_id", "clause_title", "clause_path"];
+const EMBEDDED_FROM: [&str; 10] =
+    [TEXT_FIELD, "file_name", "doc_class", "page_label", "content_type", "chunking", "clause_id", "clause_ids", "clause_title", "clause_path"];
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const VERSION_WITHIN: Duration = Duration::from_secs(3);
 const PAYLOAD_M: u64 = 16;
@@ -70,13 +73,16 @@ return value";
 const TENANT_FIELD: &str = "scope";
 const TEXT_FIELD: &str = "text";
 const STEMMED_FIELD: &str = "text_stem";
+const CONTENT_HASH_FIELD: &str = "content_hash";
+const READ_FROM_A_DIGEST: [&str; 1] = ["ifc"];
 const STEMMER_LANGUAGE: &str = "german";
-const KEYWORD_FIELDS: [&str; 51] = [
+const KEYWORD_FIELDS: [&str; 46] = [
     "approved_by",
     "authored_by",
     "chunk_id",
     "chunking",
     "clause_id",
+    "clause_ids",
     "clause_parent_id",
     "clause_path",
     "clause_title",
@@ -85,16 +91,12 @@ const KEYWORD_FIELDS: [&str; 51] = [
     "doc_class",
     "document_id",
     "document_type",
-    "dossier_facts",
     "drawing_scale",
     "drawing_type",
     "file_name",
     "folder_ancestors",
-    "folder_path",
     "grid_document_id",
     "guideline",
-    "image_format",
-    "image_key",
     "kind",
     "knowledge_edition_id",
     "licence_class",
@@ -102,7 +104,6 @@ const KEYWORD_FIELDS: [&str; 51] = [
     "page_end",
     "page_label",
     "paragraph_refs",
-    "parties",
     "producer",
     "project_facts.bauweise",
     "project_facts.bundesland",
@@ -112,7 +113,6 @@ const KEYWORD_FIELDS: [&str; 51] = [
     "project_facts.uses",
     "project_facts.vorhabensart",
     "project_facts.work_type",
-    "project_id",
     "project_status",
     "punkt_id",
     "punkt_parent_id",
@@ -124,12 +124,10 @@ const KEYWORD_FIELDS: [&str; 51] = [
     "tags",
     "topics",
 ];
-const INTEGER_FIELDS: [&str; 15] = [
+const INTEGER_FIELDS: [&str; 12] = [
     "chunk_ordinal",
     "clause_depth",
-    "image_index",
     "indexed_at",
-    "pages_not_read",
     "project_facts.building_class",
     "project_facts.gebaeudeklasse",
     "punkt_depth",
@@ -137,11 +135,9 @@ const INTEGER_FIELDS: [&str; 15] = [
     "section_order",
     "section_part",
     "segment_index",
-    "stored_image_index",
     "table_index",
     "table_part",
 ];
-const DATETIME_FIELDS: [&str; 2] = ["added_at", "document_date"];
 const BOOL_FIELDS: [&str; 2] = ["released", "superseded"];
 const DOC_CLASSES_STORED_UNDER_OLD_NAMES: [(&str, &str); 9] = [
     ("oib_guideline", "oib_richtlinie"),
@@ -252,6 +248,28 @@ pub(crate) struct AgentAuthorship {
     pub(crate) producer: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub(crate) struct MailThread {
+    pub(crate) latest_sent_at: String,
+    pub(crate) message_count: Option<u32>,
+    pub(crate) locale: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub(crate) struct MailOrigin {
+    pub(crate) sent_at: String,
+    pub(crate) sender_trust: String,
+    pub(crate) received_at: Option<String>,
+    pub(crate) from_name: Option<String>,
+    pub(crate) from_domain: Option<String>,
+    pub(crate) signer_domain: Option<String>,
+    pub(crate) forwarded_by_name: Option<String>,
+    pub(crate) forwarded_by_domain: Option<String>,
+    pub(crate) forwarded_at: Option<String>,
+    pub(crate) thread_document_id: Option<String>,
+    pub(crate) locale: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
 pub(crate) struct Facts {
@@ -266,10 +284,14 @@ pub(crate) struct Facts {
     pub(crate) project: Option<Project>,
     pub(crate) written_by_agent: Option<AgentAuthorship>,
     pub(crate) filed_mail: bool,
+    pub(crate) mail_thread: Option<MailThread>,
+    pub(crate) mail_origin: Option<MailOrigin>,
     pub(crate) tags: Option<Vec<String>>,
     pub(crate) topics: Option<Vec<String>>,
     pub(crate) type_tag: Option<String>,
     pub(crate) superseded: bool,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub(crate) added: Option<OffsetDateTime>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -377,15 +399,17 @@ impl Index {
         let collection = Collection::of(entry.scope.as_str());
         let bm25 = self.opened(collection, dense_size as u64).await?;
         let mut shared = written(document_fields(entry, OffsetDateTime::now_utc().unix_timestamp()));
-        let own_type = entry.learned.and_then(|learned| learned.document.as_ref()).and_then(|understood| said_as(&understood.facts.document_type));
-        shared.insert("references".to_owned(), json!(references(passages.iter().map(|passage| passage.text.as_str()), own_type.as_deref())));
+        let own_type = entry.learned.and_then(|learned| learned.document.as_ref()).map(|understood| understood.facts.document_type);
+        let named: Vec<String> = references(passages, own_type).iter().map(Reference::indexed).collect();
+        shared.insert("references".to_owned(), json!(named));
         let document = entry.id.0.to_string();
         let version = hex::encode(&entry.sha256.0);
+        let content_hash = content_hash_of(entry);
         let mut written = Vec::with_capacity(passages.len());
         let mut points = Vec::with_capacity(passages.len());
         for ((ordinal, passage), vector) in passages.iter().enumerate().map(|(at, passage)| (from + at, passage)).zip(vectors) {
             let id = passage_id(entry.scope.as_str(), &document, &version, ordinal, &passage.text);
-            let payload = Payload::try_from(Value::Object(passage_fields(passage, ordinal, id, &shared)))?;
+            let payload = Payload::try_from(Value::Object(passage_fields(passage, ordinal, id, content_hash.as_deref(), &shared)))?;
             let mut named = NamedVectors::default().add_vector(DENSE, vector);
             if !passage.text.trim().is_empty() {
                 named = named.add_vector(LEXICAL, Vector::from(DocumentBuilder::new(passage.text.as_str(), BM25_MODEL).options(bm25.clone()).build()));
@@ -395,7 +419,7 @@ impl Index {
         }
         self.qdrant.upsert_points_chunked(UpsertPointsBuilder::new(collection.alias(), points).wait(true), WRITE_BATCH).await?;
         if others == Others::Removed {
-            let older = Filter { must_not: vec![Condition::has_id(written)], ..of_document(entry.scope, entry.id) };
+            let older = older_than(entry, written);
             self.qdrant.delete_points(DeletePointsBuilder::new(collection.alias()).points(older).wait(true)).await?;
         }
         self.raise_version(entry.scope.as_str()).await;
@@ -403,15 +427,30 @@ impl Index {
     }
 
     pub(crate) async fn stored_vectors(&self, entry: Entry<'_>, passages: &[Passage]) -> Result<Vec<Option<Vec<f32>>>, IndexError> {
-        let alias = Collection::of(entry.scope.as_str()).alias();
+        let embedded = PayloadIncludeSelector::from(EMBEDDED_FROM.map(str::to_owned).to_vec());
+        let points = self.points_of(entry, embedded, VectorsSelector::from(vec![DENSE.to_owned()])).await?;
         let mut stored: HashMap<String, Vec<f32>> = HashMap::new();
+        for point in points {
+            if let Some(StoredVector::Dense(dense)) = point.vectors.and_then(|vectors| vectors.get_vector_by_name(DENSE)) {
+                let payload: Map<String, Value> = point.payload.into_iter().map(|(key, value)| (key, Value::from(value))).collect();
+                stored.insert(embedded_from(&payload), dense.data);
+            }
+        }
+        let shared = written(document_fields(entry, 0));
+        Ok(passages.iter().map(|passage| stored.get(&embedded_from(&embedded_fields(passage, &shared))).cloned()).collect())
+    }
+
+    async fn points_of(&self, entry: Entry<'_>, fields: PayloadIncludeSelector, vectors: impl Into<VectorsWanted>) -> Result<Vec<RetrievedPoint>, IndexError> {
+        let alias = Collection::of(entry.scope.as_str()).alias();
+        let vectors = vectors.into();
+        let mut points = Vec::new();
         let mut from: Option<PointId> = None;
         loop {
             let asked = ScrollPointsBuilder::new(alias)
                 .filter(of_document(entry.scope, entry.id))
                 .limit(READ_PAGE)
-                .with_vectors(VectorsSelector::from(vec![DENSE.to_owned()]))
-                .with_payload(PayloadIncludeSelector::from(EMBEDDED_FROM.map(str::to_owned).to_vec()));
+                .with_vectors(vectors.clone())
+                .with_payload(fields.clone());
             let asked = match from.take() {
                 Some(offset) => asked.offset(offset),
                 None => asked,
@@ -420,19 +459,26 @@ impl Index {
                 Err(QdrantError::ResponseError { status }) if status.code() == Code::NotFound => break,
                 page => page?,
             };
-            for point in page.result {
-                if let Some(StoredVector::Dense(dense)) = point.vectors.and_then(|vectors| vectors.get_vector_by_name(DENSE)) {
-                    let payload: Map<String, Value> = point.payload.into_iter().map(|(key, value)| (key, Value::from(value))).collect();
-                    stored.insert(embedded_from(&payload), dense.data);
-                }
-            }
+            points.extend(page.result);
             from = page.next_page_offset;
             if from.is_none() {
                 break;
             }
         }
-        let shared = written(document_fields(entry, 0));
-        Ok(passages.iter().map(|passage| stored.get(&embedded_from(&embedded_fields(passage, &shared))).cloned()).collect())
+        Ok(points)
+    }
+
+    async fn name_version_where_missing(&self, entry: Entry<'_>) -> Result<(), IndexError> {
+        let Some(content_hash) = content_hash_of(entry) else { return Ok(()) };
+        let points = self.points_of(entry, PayloadIncludeSelector::from(vec![CONTENT_HASH_FIELD.to_owned()]), false).await?;
+        let unnamed: Vec<PointId> = points.into_iter().filter(|point| !point.payload.contains_key(CONTENT_HASH_FIELD)).filter_map(|point| point.id).collect();
+        if unnamed.is_empty() {
+            return Ok(());
+        }
+        let named = Payload::try_from(json!({ CONTENT_HASH_FIELD: content_hash }))?;
+        let alias = Collection::of(entry.scope.as_str()).alias();
+        self.qdrant.set_payload(SetPayloadPointsBuilder::new(alias, named).points_selector(unnamed).wait(true)).await?;
+        Ok(())
     }
 
     pub(crate) async fn place(&self, entry: Entry<'_>) -> Result<(), IndexError> {
@@ -451,6 +497,7 @@ impl Index {
             let emptied = DeletePayloadPointsBuilder::new(alias, cleared).points_selector(of_document(entry.scope, entry.id)).wait(true);
             self.qdrant.delete_payload(emptied).await?;
         }
+        self.name_version_where_missing(entry).await?;
         self.raise_version(entry.scope.as_str()).await;
         Ok(())
     }
@@ -477,7 +524,12 @@ impl Index {
         };
         created.get_or_try_init(|| self.create_if_missing(collection, dense_size)).await?;
         let alias = collection.alias();
-        let described = self.qdrant.collection_info(alias).await?.result.ok_or_else(|| IndexError::Unreachable(format!("{alias} was not described")))?;
+        let mut described = self.described(alias).await?;
+        let missing = missing_fields(&described);
+        if !missing.is_empty() {
+            self.add_fields(alias, missing).await?;
+            described = self.described(alias).await?;
+        }
         let differences = differences(&described, dense_size, &self.fingerprint());
         if !differences.is_empty() {
             return Err(IndexError::Different { collection: alias, differences });
@@ -496,17 +548,26 @@ impl Index {
         {
             return Err(refused.into());
         }
-        for (field, kind, params) in wanted_fields() {
-            let mut index = CreateFieldIndexCollectionBuilder::new(&name, field, kind).wait(true);
-            if let Some(params) = params {
-                index = index.field_index_params(params);
-            }
-            self.qdrant.create_field_index(index).await?;
-        }
+        self.add_fields(&name, wanted_fields()).await?;
         if let Err(refused) = self.qdrant.create_alias(CreateAliasBuilder::new(name, alias)).await
             && !self.has_alias(alias).await?
         {
             return Err(refused.into());
+        }
+        Ok(())
+    }
+
+    async fn described(&self, alias: &str) -> Result<CollectionInfo, IndexError> {
+        self.qdrant.collection_info(alias).await?.result.ok_or_else(|| IndexError::Unreachable(format!("{alias} was not described")))
+    }
+
+    async fn add_fields(&self, collection: &str, fields: Vec<Wanted>) -> Result<(), IndexError> {
+        for (field, kind, params) in fields {
+            let mut index = CreateFieldIndexCollectionBuilder::new(collection, field, kind).wait(true);
+            if let Some(params) = params {
+                index = index.field_index_params(params);
+            }
+            self.qdrant.create_field_index(index).await?;
         }
         Ok(())
     }
@@ -591,6 +652,25 @@ pub(crate) fn folder_ancestors(folder: &str) -> Vec<String> {
 
 fn of_document(scope: &Scope, id: DocumentId) -> Filter {
     Filter::must([Condition::matches(TENANT_FIELD, scope.as_str().to_owned()), Condition::matches("document_id", id.0.to_string())])
+}
+
+const CORPUS_SCOPE: &str = "base_corpus";
+const LEGACY_CORPUS_SCOPE: &str = "oib_knowledge"; // drop after 2027-W02, with the Python ingest's points that carry no document_id
+
+fn older_than(entry: Entry<'_>, written: Vec<String>) -> Filter {
+    let stamped = of_document(entry.scope, entry.id);
+    if entry.scope.as_str() != CORPUS_SCOPE {
+        return Filter { must_not: vec![Condition::has_id(written)], ..stamped };
+    }
+    let unstamped = Filter {
+        must: vec![
+            Condition::matches(TENANT_FIELD, vec![CORPUS_SCOPE.to_owned(), LEGACY_CORPUS_SCOPE.to_owned()]),
+            Condition::matches("file_name", MatchValue::Keyword(entry.name.to_owned())),
+            Condition::is_empty("document_id"),
+        ],
+        ..Filter::default()
+    };
+    Filter { should: vec![Condition::from(stamped), Condition::from(unstamped)], must_not: vec![Condition::has_id(written)], ..Filter::default() }
 }
 
 fn stored_doc_class(class: &str) -> &str {
@@ -680,42 +760,29 @@ fn embedded_fields(passage: &Passage, shared: &Map<String, Value>) -> Map<String
     fields
 }
 
-fn passage_fields(passage: &Passage, ordinal: usize, id: Uuid, shared: &Map<String, Value>) -> Map<String, Value> {
+fn read_from_its_own_file(name: &str) -> bool {
+    !name.rsplit_once('.').is_some_and(|(_, ending)| READ_FROM_A_DIGEST.iter().any(|digested| ending.trim().eq_ignore_ascii_case(digested)))
+}
+
+fn content_hash_of(entry: Entry<'_>) -> Option<String> {
+    read_from_its_own_file(entry.name).then(|| format!("sha256:{}", hex::encode(&entry.sha256.0)))
+}
+
+fn passage_fields(passage: &Passage, ordinal: usize, id: Uuid, content_hash: Option<&str>, shared: &Map<String, Value>) -> Map<String, Value> {
     let mut fields = embedded_fields(passage, shared);
+    if let Some(content_hash) = content_hash {
+        fields.insert(CONTENT_HASH_FIELD.to_owned(), json!(content_hash));
+    }
     fields.insert("text_stem".to_owned(), json!(passage.text));
     fields.insert("chunk_id".to_owned(), json!(id.to_string()));
     fields.insert("reading_order".to_owned(), json!(passage.page));
     fields.insert("chunk_ordinal".to_owned(), json!(ordinal));
     fields.insert("paragraph_refs".to_owned(), json!(paragraph_refs(&passage.text)));
-    fields
-}
-
-fn wanted_fields() -> Vec<(&'static str, FieldType, Option<IndexParams>)> {
-    let text = || TextIndexParamsBuilder::new(TokenizerType::Word).lowercase(true).ascii_folding(true).phrase_matching(true);
-    let plain = |fields: &'static [&'static str], kind: FieldType| fields.iter().map(move |field| (*field, kind, None));
-    let mut wanted = vec![
-        (TENANT_FIELD, FieldType::Keyword, Some(IndexParams::from(KeywordIndexParamsBuilder::default().is_tenant(true)))),
-        (TEXT_FIELD, FieldType::Text, Some(IndexParams::from(text()))),
-        (STEMMED_FIELD, FieldType::Text, Some(IndexParams::from(text().snowball_stemmer(STEMMER_LANGUAGE.to_owned())))),
-    ];
-    wanted.extend(plain(&KEYWORD_FIELDS, FieldType::Keyword));
-    wanted.extend(plain(&INTEGER_FIELDS, FieldType::Integer));
-    wanted.extend(plain(&DATETIME_FIELDS, FieldType::Datetime));
-    wanted.extend(plain(&BOOL_FIELDS, FieldType::Bool));
-    wanted
-}
-
-fn stored_type(kind: FieldType) -> PayloadSchemaType {
-    match kind {
-        FieldType::Keyword => PayloadSchemaType::Keyword,
-        FieldType::Integer => PayloadSchemaType::Integer,
-        FieldType::Float => PayloadSchemaType::Float,
-        FieldType::Geo => PayloadSchemaType::Geo,
-        FieldType::Text => PayloadSchemaType::Text,
-        FieldType::Bool => PayloadSchemaType::Bool,
-        FieldType::Datetime => PayloadSchemaType::Datetime,
-        FieldType::Uuid => PayloadSchemaType::Uuid,
+    if let Some(changes) = &passage.changes {
+        fields.insert("change_marks".to_owned(), json!(changes.marks));
+        fields.insert("changes_against".to_owned(), json!(changes.against));
     }
+    fields
 }
 
 fn differences(described: &CollectionInfo, dense_size: u64, fingerprint: &str) -> Vec<String> {
@@ -813,13 +880,13 @@ mod index_rules {
     #[test]
     fn every_payload_index_is_named_once() {
         let names: BTreeSet<&str> = wanted_fields().into_iter().map(|(field, _, _)| field).collect();
-        assert_eq!(names.len(), 73);
-        assert_eq!(wanted_fields().len(), 73);
+        assert_eq!(names.len(), 63);
+        assert_eq!(wanted_fields().len(), 63);
     }
 
     #[test]
     fn a_kept_vector_is_compared_on_every_field_a_passage_is_embedded_with() {
-        let heading = passages::Heading { id: "3".to_owned(), title: "Löschwasser".to_owned(), path: "3 Löschwasser".to_owned(), depth: 1 };
+        let heading = passages::Heading { id: "3".to_owned(), ids: Vec::new(), title: "Löschwasser".to_owned(), path: "3 Löschwasser".to_owned(), depth: 1 };
         let pages = passages::Pages { first: 2, last: 3 };
         let region = passages::Region { kind: "floor_plan".to_owned(), scale: Some("1:100".to_owned()), data: "{}".to_owned(), index: 0, of: 1 };
         let caption = passages::Caption { id: "T1".to_owned(), title: "Räume".to_owned() };
@@ -829,12 +896,12 @@ mod index_rules {
             passages::Place::Clause { pages, heading: heading.clone() },
             passages::Place::Section { pages, order: 1, part: 0, heading: Some(heading) },
             passages::Place::CaptionedTable { pages, caption, part: 0 },
-            passages::Place::Table { page: 1, index: 0, part: None },
+            passages::Place::Table { page: 1, index: 0, part: None, home: None },
             passages::Place::Drawing { page: 4, region },
         ];
         for place in places {
-            let embedded =
-                Passage { text: "Die Löschwasserversorgung erfolgt über den Hydranten.".to_owned(), page: 1, place }.embedded("Plan.pdf", Some("plan"));
+            let embedded = Passage { text: "Die Löschwasserversorgung erfolgt über den Hydranten.".to_owned(), page: 1, place, changes: None }
+                .embedded("Plan.pdf", Some("plan"));
             let header = embedded.split("\n\n").next().unwrap_or_default();
             for field in header.lines().filter_map(|line| line.split_once(": ").map(|(field, _)| field)) {
                 assert!(EMBEDDED_FROM.contains(&field), "{field} is part of what a passage is embedded from, so a vector kept for it is compared on it");
@@ -843,12 +910,72 @@ mod index_rules {
     }
 
     #[test]
+    fn a_vector_is_not_kept_for_a_heading_that_names_other_clauses() {
+        let under = |ids: &[&str]| {
+            let ids = ids.iter().map(|id| (*id).to_owned()).collect();
+            let heading = passages::Heading { id: "2.1".to_owned(), ids, title: "Wände".to_owned(), path: "2.1 Wände".to_owned(), depth: 1 };
+            let place = passages::Place::Clause { pages: passages::Pages { first: 1, last: 1 }, heading };
+            embedded_from(&embedded_fields(&Passage { text: "Die Wände.".to_owned(), page: 1, place, changes: None }, &Map::new()))
+        };
+        assert_eq!(under(&["2.1", "2.2"]), under(&["2.1", "2.2"]));
+        assert_ne!(under(&["2.1", "2.2"]), under(&["2.1", "2.3"]), "the header names every clause of the heading");
+    }
+
+    #[test]
+    fn a_passage_names_the_version_it_was_read_from_as_documents_name_it() -> Result<(), Box<dyn std::error::Error>> {
+        let (org, scope, facts) = (Org::parse("org_example")?, Scope::parse("proj_example")?, Facts::default());
+        let sha256 = Digest(Sha256::digest(b"%PDF-example").to_vec());
+        let entry = Entry {
+            id: DocumentId(Uuid::nil()),
+            org: &org,
+            scope: &scope,
+            name: "Plan.pdf",
+            folder: "",
+            size: 1,
+            sha256: &sha256,
+            facts: &facts,
+            learned: None,
+        };
+        let passage = Passage { text: "Der erste Rettungsweg fuehrt ins Freie.".to_owned(), page: 1, place: passages::Place::Page { page: 1 }, changes: None };
+        let content_hash = format!("sha256:{}", hex::encode(&sha256.0));
+        let fields = passage_fields(&passage, 0, Uuid::nil(), Some(content_hash.as_str()), &written(document_fields(entry, 0)));
+        assert_eq!(fields.get(CONTENT_HASH_FIELD), Some(&json!(content_hash)));
+        assert!(!document_fields(entry, 0).contains_key(CONTENT_HASH_FIELD), "a declaration restamps document fields onto passages read from an older version");
+        Ok(())
+    }
+
+    #[test]
+    fn a_passage_of_a_change_list_carries_its_marks_and_the_edition_they_are_against() {
+        let mark = passages::Mark { start: 4, end: 9, kind: passages::Kind::Content };
+        let changes = passages::Changes { against: Some("Ausgabe April 2019".to_owned()), marks: vec![mark] };
+        let marked = Passage { text: "Die Module.".to_owned(), page: 1, place: passages::Place::Page { page: 1 }, changes: Some(changes) };
+        let fields = passage_fields(&marked, 0, Uuid::nil(), None, &Map::new());
+        assert_eq!(fields.get("change_marks"), Some(&json!([{"start": 4, "end": 9, "kind": "content"}])));
+        assert_eq!(fields.get("changes_against"), Some(&json!("Ausgabe April 2019")));
+        let plain = Passage { changes: None, ..marked };
+        let fields = passage_fields(&plain, 0, Uuid::nil(), None, &Map::new());
+        assert!(!fields.contains_key("change_marks") && !fields.contains_key("changes_against"));
+    }
+
+    #[test]
+    fn a_model_read_from_its_digest_names_no_content_hash_of_its_version() {
+        assert!(!read_from_its_own_file("Bestand.IFC"), "an IFC model is indexed from its digest, whose hash no version of the model carries");
+        assert!(read_from_its_own_file("Plan.pdf"));
+        assert!(read_from_its_own_file("notiz"));
+    }
+
+    #[test]
     fn facts_read_what_they_write() -> Result<(), Box<dyn std::error::Error>> {
         let facts: Facts = serde_json::from_value(json!({
             "licence": "public_restricted", "quote_limit": 300, "country": "AT", "released": true,
             "project": { "facts": { "federal_state": "wien", "building_class": [4, 2] }, "status": "active" },
+            "added": "2026-10-19T10:49:00Z",
+            "filed_mail": true, "mail_thread": { "latest_sent_at": "2026-10-18T07:30:00Z", "message_count": 3, "locale": "en" },
+            "mail_origin": { "sent_at": "2026-10-18T07:30:00Z", "sender_trust": "external_unverified", "from_domain": "example.com" },
         }))?;
         assert_eq!(serde_json::from_value::<Facts>(serde_json::to_value(&facts)?)?, facts);
+        assert_eq!(facts.mail_thread.as_ref().and_then(|thread| thread.message_count), Some(3));
+        assert_eq!(facts.mail_origin.as_ref().and_then(|origin| origin.from_domain.as_deref()), Some("example.com"));
         assert!(serde_json::from_value::<Facts>(json!({ "country": "at" })).is_err());
         assert!(serde_json::from_value::<Facts>(json!({ "quote_limit": 0 })).is_err());
         Ok(())

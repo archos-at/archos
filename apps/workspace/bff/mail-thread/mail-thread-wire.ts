@@ -5,32 +5,22 @@ import type { MailOriginView } from '@/lib/inbound-mail/inbound-mail-wire'
 import type { PartyLabelView } from '@/lib/project-parties/project-parties-wire'
 import type { TopicLabelView } from '@/lib/project-topics/project-topics-wire'
 import type { MailThreadWaitingReason } from './mail-thread-vocabulary'
-import {
-  THREAD_MATCH_HEADERS,
-  THREAD_MATCH_STRENGTHS,
-  type MailThreadAttachmentDisposition,
-  type MailThreadAttachmentNotFiledReason,
-  type MailThreadCalendarEvent,
-  type MailThreadEntrySource,
-  type MailThreadFiledVia,
-  type MailThreadMaskedSpan,
-  type MailThreadParticipant,
-  type MailThreadQuote,
-  type ThreadMatch,
+import type {
+  MailThreadAttachmentDisposition,
+  MailThreadAttachmentNotFiledReason,
+  MailThreadCalendarEvent,
+  MailThreadEntrySource,
+  MailThreadFiledVia,
+  MailThreadMaskedSpan,
+  MailThreadParticipant,
+  MailThreadQuote,
 } from './mail-thread-vocabulary'
 
 const uuid = z.string().uuid()
 const isoDateTime = z.string().datetime({ offset: true })
 
 export {
-  MAIL_THREAD_ATTACHMENT_DISPOSITIONS,
-  MAIL_THREAD_ATTACHMENT_NOT_FILED_REASONS,
-  MAIL_THREAD_ENTRY_SOURCES,
-  MAIL_THREAD_FILED_VIA,
-  MAIL_THREAD_FOLLOW_END_REASONS,
   MAIL_THREAD_FOLLOW_DEFAULT_DAYS,
-  MAIL_THREAD_MAX_ENTRIES,
-  MAIL_THREAD_MAX_RENDERED_BYTES,
   type MailThreadAttachmentDisposition,
   type MailThreadAttachmentNotFiledReason,
   type MailThreadCalendarEvent,
@@ -76,14 +66,6 @@ export const mailThreadCalendarEventSchema = z.object({
 })
 mailThreadCalendarEventSchema satisfies z.ZodType<MailThreadCalendarEvent>
 
-export const threadMatchSchema = z.object({
-  threadId: uuid,
-  strength: z.enum(THREAD_MATCH_STRENGTHS),
-  headers: z.array(z.enum(THREAD_MATCH_HEADERS)).max(THREAD_MATCH_HEADERS.length),
-})
-threadMatchSchema satisfies z.ZodType<ThreadMatch>
-export const threadMatchListSchema = z.array(threadMatchSchema).max(50)
-
 export const mailThreadListQuerySchema = z.object({
   documentId: uuid.optional().describe('Finds this document’s thread.'),
   limit: z.coerce
@@ -123,7 +105,7 @@ export const mailThreadUnfollowQuerySchema = z.object({
 export type MailThreadUnfollowQuery = z.infer<typeof mailThreadUnfollowQuerySchema>
 
 const detachTargetSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('append'), mailThreadId: uuid.describe('From mail-thread-list.') }).strict(),
+  z.object({ action: z.literal('append'), mailThreadId: uuid.describe('From mail-get `view: threads`.') }).strict(),
   z
     .object({
       action: z.literal('create'),
@@ -227,7 +209,6 @@ export interface MailThreadView extends MailThreadSummaryView {
   topics: TopicLabelView[]
   canEditTopics: boolean
   participantDomains: string[]
-  continuesThreadId: string | null
   entries: MailThreadEntryView[]
   follows: MailThreadFollowView[]
   managesFollows: boolean

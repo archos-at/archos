@@ -130,6 +130,7 @@ const structuredData = jsonLd(siteGraph(site, locale, nodes));
     {!bare && <Footer locale={locale} />}
     <ConsentNote locale={locale} />
     <script>
+      import '../scripts/page-transition';
       import '../scripts/reveal';
     </script>
   </body>

@@ -4,6 +4,10 @@ import pytest
 from agent_testing.law_lookup_parity import Case
 from agent_testing.law_lookup_parity import Upstream
 from agent_testing.law_lookup_parity import run_law_lookup
+from public_sources.source import parse_released_source
+
+from agent.knowledge.law_lookup.ingest import safe_document_name
+from agent.knowledge.law_lookup.source import law_source_from_record
 
 pytestmark = pytest.mark.asyncio
 
@@ -45,7 +49,7 @@ def _upstream() -> Upstream:
 
 
 async def test_a_turn_in_xa_reads_the_provision_from_its_gazette():
-    case = Case("xa", {"question": "How high may a building in Xanadu be?", "instrument": "§ 2 Building Code"})
+    case = Case("xa", {"instrument": "Building Code", "provisions": ["§ 2"]})
 
     result = await run_law_lookup(case, _upstream(), turn_record=XA_GAZETTE)
 
@@ -56,11 +60,17 @@ async def test_a_turn_in_xa_reads_the_provision_from_its_gazette():
 
 
 async def test_a_provision_the_gazette_does_not_hold_is_a_miss_in_its_own_words():
-    case = Case("xa-miss", {"question": "What does § 9 say?", "instrument": "§ 9 Building Code"})
+    case = Case("xa-miss", {"instrument": "Building Code", "provisions": ["§ 9"]})
 
     result = await run_law_lookup(case, _upstream(), turn_record=XA_GAZETTE)
 
-    assert result.output.startswith("No Gazette passage answered")
+    assert result.output.startswith('"Building Code" has no § 9 in force today.')
+
+
+async def test_a_text_kept_for_the_conversation_is_named_without_a_document_path():
+    law = law_source_from_record(parse_released_source(XA_GAZETTE))
+
+    assert safe_document_name(_CODE_URL, "Building Code", law) == "xa-gazette_Building_Code.txt"
 
 
 _NUMBERED_URL = f"{_CODE_URL}?nr=42"
@@ -88,7 +98,7 @@ def _code_use(value: str):
     ],
 )
 async def test_a_passage_from_the_gazette_finds_its_work_by_a_scheme_only_records_name(declares, carried, work):
-    case = Case("xa-numbered", {"question": "How high may a building in Xanadu be?", "instrument": "§ 2 Building Code"})
+    case = Case("xa-numbered", {"instrument": "Building Code", "provisions": ["§ 2"]})
     upstream = Upstream(responses={_NUMBERED_URL: {"content_type": "text/html; charset=utf-8", "body": _PAGE}})
 
     result = await run_law_lookup(case, upstream, turn_record=_numbered(declares), uses=(_code_use(carried),))

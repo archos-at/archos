@@ -15,7 +15,6 @@ export const CROSS_PROJECT_MAX_PERMIT_REQUIREMENTS = 6
 export { PROJECT_STATUSES, type ProjectStatus }
 
 export const CROSS_PROJECT_SCOPES = ['similar', 'closed', 'all', 'named'] as const
-export type CrossProjectScope = (typeof CROSS_PROJECT_SCOPES)[number]
 
 export const isoDay = z
   .string()
@@ -67,23 +66,56 @@ export const crossProjectFactsSchema = z.preprocess(
 )
 export type CrossProjectFacts = z.infer<typeof crossProjectFactsSchema>
 
-const answerMessageId = z.guid().nullish()
+const projectFactsFilter = crossProjectFactsSchema
+  .optional()
+  .describe(
+    'Only projects with these key facts, e.g. `{ "federal_state": ["<state>"], "building_class": [4] }`: any value of a fact, ' +
+      'every fact named; projects without recorded key facts drop out.'
+  )
 
-export const crossProjectSearchRequestSchema = z.object({
-  query: z.string().trim().min(2).max(500),
-  scope: z.enum(CROSS_PROJECT_SCOPES).default('similar'),
-  projectIds: z.array(z.guid()).max(CROSS_PROJECT_MAX_NAMED).default([]),
-  documentTypes: z.array(z.enum(DOCUMENT_TYPE_TAGS)).max(DOCUMENT_TYPE_TAGS.length).default([]),
-  disciplines: z.array(z.enum(DISCIPLINE_TAGS)).max(DISCIPLINE_TAGS.length).default([]),
-  from: isoDay.optional(),
-  to: isoDay.optional(),
-  offset: z.number().int().min(0).max(10_000).default(0),
-  limit: z.number().int().min(1).max(CROSS_PROJECT_MAX_HITS).default(10),
-  answerMessageId,
-  openFoldersOnly: z.boolean().default(false),
-  order: z.array(z.guid()).max(CROSS_PROJECT_MAX_NAMED).default([]),
-  projectFacts: crossProjectFactsSchema.optional(),
-})
+const projectPeriod = {
+  from: isoDay.optional().describe('Only projects whose period reaches this day or later (YYYY-MM-DD).'),
+  to: isoDay.optional().describe('Only projects whose period began on or before this day (YYYY-MM-DD).'),
+}
+
+export const crossProjectSearchRequestSchema = z
+  .object({
+    query: z.string().trim().min(2).max(500).describe('What to look for.'),
+    scope: z
+      .enum(CROSS_PROJECT_SCOPES)
+      .default('similar')
+      .describe(
+        '`similar`: most like the project asked from first; `closed`: only closed ones, likewise; `all`: newest first; ' +
+          '`named`: only `projectIds`.'
+      ),
+    projectIds: z
+      .array(z.guid())
+      .max(CROSS_PROJECT_MAX_NAMED)
+      .default([])
+      .describe('The projects `scope: named` searches.'),
+    documentTypes: z.array(z.enum(DOCUMENT_TYPE_TAGS)).max(DOCUMENT_TYPE_TAGS.length).default([]).describe('Only documents of these types.'),
+    disciplines: z.array(z.enum(DISCIPLINE_TAGS)).max(DISCIPLINE_TAGS.length).default([]).describe('Only documents of these disciplines.'),
+    ...projectPeriod,
+    offset: z
+      .number()
+      .int()
+      .min(0)
+      .max(10_000)
+      .default(0)
+      .describe('The previous answer’s `nextOffset`, to continue.'),
+    limit: z.number().int().min(1).max(CROSS_PROJECT_MAX_HITS).default(10).describe('At most this many passages.'),
+    openFoldersOnly: z.boolean().default(false).describe('Leave out folders with their own access list.'),
+    order: z
+      .array(z.guid())
+      .max(CROSS_PROJECT_MAX_NAMED)
+      .default([])
+      .describe('Projects to search first, in this order (`similar` and `closed`).'),
+    projectFacts: projectFactsFilter,
+  })
+  .refine((request) => request.scope !== 'named' || request.projectIds.length > 0, {
+    message: '`scope: named` needs `projectIds` (from project-list `list: other-projects`)',
+    path: ['projectIds'],
+  })
 export type CrossProjectSearchRequest = z.infer<typeof crossProjectSearchRequestSchema>
 
 export const crossProjectRefSchema = z.object({
@@ -128,7 +160,6 @@ export const crossProjectPermitRequirementSchema = z.object({
   legalBasis: z.string().nullable(),
   page: z.number().int().nullable(),
 })
-export type CrossProjectPermitRequirement = z.infer<typeof crossProjectPermitRequirementSchema>
 
 export const crossProjectPermitSchema = z.object({
   project: crossProjectRefSchema,
@@ -144,6 +175,12 @@ export const crossProjectPermitSchema = z.object({
 })
 export type CrossProjectPermit = z.infer<typeof crossProjectPermitSchema>
 
+export const crossProjectHandOutSchema = z.object({
+  collections: z.array(z.string()),
+  restricting: z.boolean(),
+})
+export type CrossProjectHandOutNote = z.infer<typeof crossProjectHandOutSchema>
+
 export const crossProjectSearchResponseSchema = z.object({
   decisions: z.array(crossProjectDecisionSchema),
   permits: z.array(crossProjectPermitSchema).max(CROSS_PROJECT_MAX_PERMITS),
@@ -151,17 +188,16 @@ export const crossProjectSearchResponseSchema = z.object({
   projectsInScope: z.number().int(),
   projectsSearched: z.number().int(),
   nextOffset: z.number().int().nullable(),
+  handOut: crossProjectHandOutSchema,
 })
 export type CrossProjectSearchResponse = z.infer<typeof crossProjectSearchResponseSchema>
 
 export const crossProjectListRequestSchema = z.object({
-  query: z.string().trim().max(200).optional(),
-  status: z.enum(PROJECT_STATUSES).optional(),
-  from: isoDay.optional(),
-  to: isoDay.optional(),
-  limit: z.number().int().min(1).max(CROSS_PROJECT_MAX_LISTED).default(10),
-  projectFacts: crossProjectFactsSchema.optional(),
-  answerMessageId,
+  query: z.string().trim().max(200).optional().describe('Finds projects by name or address.'),
+  status: z.enum(PROJECT_STATUSES).optional().describe('Only projects in this status.'),
+  ...projectPeriod,
+  limit: z.number().int().min(1).max(CROSS_PROJECT_MAX_LISTED).default(10).describe('At most this many projects.'),
+  projectFacts: projectFactsFilter,
 })
 export type CrossProjectListRequest = z.infer<typeof crossProjectListRequestSchema>
 
@@ -177,12 +213,12 @@ export type CrossProjectListed = z.infer<typeof crossProjectListedSchema>
 export const crossProjectListResponseSchema = z.object({
   projects: z.array(crossProjectListedSchema),
   total: z.number().int(),
+  handOut: crossProjectHandOutSchema,
 })
 export type CrossProjectListResponse = z.infer<typeof crossProjectListResponseSchema>
 
 export const crossProjectBriefRequestSchema = z.object({
-  projectId: z.guid(),
-  answerMessageId,
+  projectId: z.guid().describe('The project to read: an id from project-list `list: other-projects` or a hit.'),
 })
 export type CrossProjectBriefRequest = z.infer<typeof crossProjectBriefRequestSchema>
 
@@ -190,6 +226,7 @@ export const crossProjectBriefResponseSchema = z.object({
   project: crossProjectListedSchema,
   summary: z.string().nullable(),
   facts: z.string(),
+  handOut: crossProjectHandOutSchema,
 })
 export type CrossProjectBriefResponse = z.infer<typeof crossProjectBriefResponseSchema>
 
@@ -201,4 +238,5 @@ export const CROSS_PROJECT_WIRE_SCHEMAS = {
   CrossProjectListResponse: crossProjectListResponseSchema,
   CrossProjectBriefRequest: crossProjectBriefRequestSchema,
   CrossProjectBriefResponse: crossProjectBriefResponseSchema,
+  CrossProjectHandOut: crossProjectHandOutSchema,
 } as const

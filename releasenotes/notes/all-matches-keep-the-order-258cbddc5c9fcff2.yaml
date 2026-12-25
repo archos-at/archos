@@ -1,0 +1,8 @@
+---
+# area: search
+# date: 2026-12-22
+fixes:
+  - >
+    Opening all matches from the search window keeps their order: the project
+    you are in still comes first. The search page says so, and one click takes
+    it off.

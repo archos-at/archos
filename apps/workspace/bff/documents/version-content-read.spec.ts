@@ -29,10 +29,12 @@ vi.mock('./version-ingest', () => ({
   ingestPublishedUpload: vi.fn(),
   purgeSupersededChunks: vi.fn(),
   agentProvenance: vi.fn(),
-  redispatchPublishedVersion: vi.fn(),
 }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), markDocumentNotIndexed: vi.fn() }))
 vi.mock('./version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   findDocumentVersion: vi.fn(),
   findDocumentVersionInOrg: vi.fn(),
   setDocumentLifecycle: vi.fn(),

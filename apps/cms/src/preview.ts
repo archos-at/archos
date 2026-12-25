@@ -3,7 +3,8 @@ import type { Endpoint } from 'payload';
 import { canDraft } from './access/roles';
 import { LOCALES, type Locale } from './fields/choices';
 
-export const PREVIEW_TTL_S = 60 * 60;
+/** As long as a session (src/collections/users.ts). A link holds for one to two of them, and its address changes only with them. */
+const PREVIEW_PERIOD_S = 8 * 60 * 60;
 
 export interface PreviewSettings {
   websiteUrl: string;
@@ -21,7 +22,7 @@ export function previewSignature(secret: string, id: string, locale: string, exp
 }
 
 export function previewUrl(settings: PreviewSettings, id: string, locale: Locale, now = Date.now()): string {
-  const expires = Math.floor(now / 1000) + PREVIEW_TTL_S;
+  const expires = (Math.floor(now / 1000 / PREVIEW_PERIOD_S) + 2) * PREVIEW_PERIOD_S;
   const url = new URL(locale === 'en' ? '/en/blog/preview/' : '/blog/preview/', settings.websiteUrl);
   url.search = new URLSearchParams({ id, locale, expires: String(expires), signature: previewSignature(settings.secret, id, locale, expires) }).toString();
   return url.href;

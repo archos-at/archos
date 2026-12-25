@@ -17,7 +17,8 @@ import type { OperationTarget } from './operation-targets'
 export interface TargetPlace {
   projectId: string | null
   conversationId: string | null
-  document?: { folderId: string | null; passedScreening: boolean; personal?: boolean }
+  personal?: boolean
+  document?: { folderId: string | null; passedScreening: boolean; collectionName?: string }
 }
 
 const place = (projectId: string | null, conversationId: string | null = null): TargetPlace => ({
@@ -50,16 +51,17 @@ export async function findTargetPlace(
       if (!doc) return null
       return {
         ...place(doc.projectId, doc.conversationId ?? null),
-        document: { folderId: doc.folderId ?? null, passedScreening: hasPassedScreening(doc), personal: doc.ownerUserId != null },
+        personal: doc.ownerUserId != null,
+        document: { folderId: doc.folderId ?? null, passedScreening: hasPassedScreening(doc), collectionName: doc.collectionName },
       }
     }
     case 'folder': {
       const [row] = await db
-        .select({ projectId: projectFolders.projectId })
+        .select({ projectId: projectFolders.projectId, ownerUserId: projectFolders.ownerUserId })
         .from(projectFolders)
         .where(and(eq(projectFolders.id, target.id), eq(projectFolders.organizationId, organizationId)))
         .limit(1)
-      return row ? place(row.projectId) : null
+      return row ? { ...place(row.projectId), personal: row.ownerUserId != null } : null
     }
     case 'bim_model': {
       const model = await findBimModelById(target.id, organizationId, memberReader(userId))

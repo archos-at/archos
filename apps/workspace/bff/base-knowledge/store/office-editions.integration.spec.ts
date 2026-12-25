@@ -4,8 +4,7 @@
  * A newer edition of an office's standard against a REAL Postgres (migration
  * 0202, `office-editions.ts`), through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/store/office-editions.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/store/office-editions.integration.spec.ts
  *
  * What must hold: the second edition joins the first one's work, so the
  * platform's edition-in-time read (`time/repository.ts` `readWorkInTime`)
@@ -46,6 +45,7 @@ describe('the suite is not silently skipped in CI', () => {
 
 describe.skipIf(!url)('a newer edition of an office standard against Postgres', () => {
   let repo: typeof import('./repository')
+  let entries: typeof import('./document-entries')
   let editions: typeof import('./office-editions')
   let time: typeof import('../time/repository')
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
@@ -88,6 +88,7 @@ describe.skipIf(!url)('a newer edition of an office standard against Postgres', 
     withPlatformAccess = tenant.withPlatformAccess
     db = (await import('@/lib/db')).getDb()
     repo = await import('./repository')
+    entries = await import('./document-entries')
     editions = await import('./office-editions')
     time = await import('../time/repository')
   })
@@ -135,7 +136,7 @@ describe.skipIf(!url)('a newer edition of an office standard against Postgres', 
       editions.insertEditionOfWork(b, first, { ...NEWER, editionLabel: '2024-01-01' }, context),
     ])
     expect(two.workId).toBe(one.workId)
-    const marks = await repo.entryIdsForDocuments(ORG, [firstDocument, a, b])
+    const marks = await entries.entryIdsForDocuments(ORG, [firstDocument, a, b])
     expect(marks).toEqual(new Map([[firstDocument, first.editionId], [a, one.editionId], [b, two.editionId]]))
   })
 

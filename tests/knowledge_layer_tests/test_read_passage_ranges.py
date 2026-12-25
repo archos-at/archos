@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -21,7 +22,6 @@ from knowledge_layer.read_passage import read_passage
 from knowledge_layer.register import KnowledgeRetrievalConfig
 
 from agent.common.source_kinds import Shelf
-from agent.common.tool_calls import fetch_signature
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.scoping import ScopedCollection
@@ -71,15 +71,47 @@ def _at(page: int, ordinal: int, file_name: str = REPORT) -> tuple:
 
 SENTENCE = "Der Fluchtweg darf an keiner Stelle länger als vierzig Meter sein und muss ins Freie führen."
 
+CUTTER = Path(__file__).resolve().parents[2] / "apps" / "files" / "passages" / "src" / "lib.rs"
+
+
+def _cutter_bound() -> int:
+    found = re.search(r"pub const MAX_PASSAGE_PAGES: u32 = (\d+);", CUTTER.read_text(encoding="utf-8"))
+    assert found, f"{CUTTER} names MAX_PASSAGE_PAGES"
+    return int(found.group(1))
+
+
+MAX_PASSAGE_PAGES = _cutter_bound()
+
+_OPERATORS = {
+    "$eq": lambda value, bound: value == bound,
+    "$in": lambda value, bound: value in bound,
+    "$gte": lambda value, bound: value >= bound,
+    "$lte": lambda value, bound: value <= bound,
+}
+
+
+def _honours(chunk: Chunk, condition: dict) -> bool:
+    if "$and" in condition:
+        return all(_honours(chunk, part) for part in condition["$and"])
+    label = str(chunk.metadata["page_label"])
+    known = {"file_name": chunk.file_name, "page_label": label, "reading_order": int(label)}
+    return all(
+        _OPERATORS[operator](known[field], bound)
+        for field, test in condition.items()
+        if field in known
+        for operator, bound in test.items()
+    )
+
 
 class _Retriever:
-    def __init__(self, chunks: list[Chunk]):
+    def __init__(self, chunks: list[Chunk], honour_filters: bool = False):
         self.chunks = chunks
+        self.honour_filters = honour_filters
         self.calls: list[dict] = []
 
     async def fetch(self, collection_name, filters, limit, order_by=None, start_from=None):
         self.calls.append({"collection": collection_name, "filters": filters, "limit": limit, "start_from": start_from})
-        ordered = _range_order(self.chunks)
+        ordered = _range_order([chunk for chunk in self.chunks if not self.honour_filters or _honours(chunk, filters)])
         if start_from is not None:
             ordered = [chunk for chunk in ordered if _chunk_position(chunk) > tuple(start_from)]
         return [chunk.model_copy(deep=True) for chunk in ordered[:limit]]
@@ -87,8 +119,8 @@ class _Retriever:
 
 @pytest.fixture
 def harness(monkeypatch):
-    def build(chunks: list[Chunk], documents: tuple[str, ...] = (REPORT,)) -> _Retriever:
-        retriever = _Retriever(chunks)
+    def build(chunks: list[Chunk], documents: tuple[str, ...] = (REPORT,), honour_filters: bool = False) -> _Retriever:
+        retriever = _Retriever(chunks, honour_filters)
 
         async def _documents(collection: str):
             return [_document(name) for name in documents]
@@ -120,7 +152,7 @@ async def _read(**kwargs) -> str:
 
 
 def _cursor_of(text: str) -> str | None:
-    match = re.search(r'cursor="([^"]+)"', text)
+    match = re.search(r'"cursor":"([^"]+)"', text)
     return match.group(1) if match else None
 
 
@@ -201,6 +233,23 @@ class TestWithoutOverlap:
         assert _without_overlap([first, table])[1].content == table.content
 
 
+class TestEveryPageOfAPassageIsRead:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("page", range(23, 23 + MAX_PASSAGE_PAGES))
+    async def test_every_page_of_the_longest_passage_the_cutter_makes_reads_it(self, harness, page):
+        harness([_chunk(23, 0, SENTENCE, end=23 + MAX_PASSAGE_PAGES - 1)], honour_filters=True)
+
+        assert SENTENCE in await _read(document=REPORT, pages=str(page), conclusion="x")
+        assert SENTENCE in await _read(document=REPORT, pages=f"{page}-{page + 4}", conclusion="x")
+        assert SENTENCE in await _read(document=REPORT, page=page)
+
+    @pytest.mark.asyncio
+    async def test_a_passage_spanning_more_pages_than_the_cutter_allows_is_lost_past_its_start(self, harness):
+        harness([_chunk(23, 0, SENTENCE, end=48)], honour_filters=True)
+
+        assert SENTENCE not in await _read(document=REPORT, pages="32-36", conclusion="x")
+
+
 class TestRangedRead:
     @pytest.mark.asyncio
     async def test_pages_come_back_in_reading_order_without_the_overlap(self, harness):
@@ -220,8 +269,8 @@ class TestRangedRead:
         assert text.count(SENTENCE) == 1
         assert "Weit hinten" not in text
         assert "Read pages 4–5." in text
-        assert "cursor=" not in text
-        assert "Citation" in text and f"{REPORT}, p.4" in text
+        assert "cursor" not in text
+        assert "\n[1] p.4\n" in text
         (call,) = retriever.calls
         assert call["collection"] == COLLECTION
         assert call["filters"] == {
@@ -252,7 +301,7 @@ class TestRangedRead:
 
         text = await _read(document=REPORT, pages="40-42", conclusion="x")
 
-        assert "carries no passage" in text and "S. 40–42" in text
+        assert "No passage at" in text and "pp.40–42" in text
 
     @pytest.mark.asyncio
     async def test_a_reversed_range_is_refused_before_the_store_is_asked(self, harness):
@@ -393,21 +442,6 @@ class TestCursor:
         assert all(call["filters"]["$and"][0] == {"file_name": {"$eq": REPORT}} for call in retriever.calls)
 
 
-class TestRepeatGuard:
-    @staticmethod
-    def _call(**args):
-        return {"name": "read_passage", "args": {"document": REPORT, **args}, "id": "c"}
-
-    def test_two_ranges_of_one_document_are_not_repeats(self):
-        assert fetch_signature(self._call(pages="1-3")) != fetch_signature(self._call(pages="4-6"))
-
-    def test_one_range_spelled_two_ways_is_a_repeat(self):
-        assert fetch_signature(self._call(pages="4-6")) == fetch_signature(self._call(pages=" 4 – 6"))
-
-    def test_a_cursor_is_part_of_the_identity(self):
-        assert fetch_signature(self._call(pages="1-9", cursor="a")) != fetch_signature(self._call(pages="1-9"))
-
-
 class _FilteringRetriever(_Retriever):
     def __init__(self, chunks: list[Chunk], legacy: bool = False):
         super().__init__(chunks)
@@ -441,12 +475,12 @@ def _sections(text: str) -> list[str]:
 
 class TestContinuationLosesNothing:
     @pytest.mark.asyncio
-    async def test_a_table_part_filed_after_a_later_text_chunk_is_still_read(self, harness, monkeypatch):
-        table = _chunk(1, 3, "Abschnitt Tabelle. " + "t" * 3_000)
+    async def test_a_table_part_is_read_where_it_stands_between_two_texts(self, harness, monkeypatch):
+        table = _chunk(1, 5, "Abschnitt Tabelle. " + "t" * 3_000)
         table.metadata["table_part"] = 2
         chunks = [
             _chunk(1, 4, "Abschnitt vier. " + "x" * 20_000),
-            _chunk(1, 5, "Abschnitt fuenf. " + "y" * 5_000),
+            _chunk(1, 6, "Abschnitt fuenf. " + "y" * 5_000),
             table,
         ]
         harness(chunks)
@@ -455,7 +489,7 @@ class TestContinuationLosesNothing:
         rest = await _read(document=REPORT, cursor=_cursor_of(first), conclusion="x")
 
         assert _sections(first) == ["vier"]
-        assert _sections(rest) == ["fuenf", "Tabelle"]
+        assert _sections(rest) == ["Tabelle", "fuenf"]
 
     @pytest.mark.asyncio
     async def test_mixed_numbered_and_unnumbered_chunks_do_not_end_a_read_early(self, harness):
@@ -518,3 +552,15 @@ class TestNeighboursNeedOrdinals:
         second.metadata.pop("chunk_ordinal")
 
         assert _without_overlap([first, second])[1].content == second.content
+
+
+class TestAPageInsideALongPassage:
+    @pytest.mark.asyncio
+    async def test_a_chunk_spanning_49_to_61_is_found_for_page_59(self, harness):
+        retriever = harness([_chunk(49, 0, "Abschnitt lang. " + SENTENCE, end=61)])
+
+        text = await _read(document=REPORT, page=59, conclusion="x")
+
+        assert "carries no passage" not in text and _sections(text) == ["lang"]
+        asked = retriever.calls[-1]["filters"]["$and"]
+        assert "49" in asked[1]["page_label"]["$in"]

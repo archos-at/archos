@@ -1,3 +1,5 @@
+import { nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
+
 const DOC_EXTENSIONS = new Set([
   'pdf', 'doc', 'docx', 'odt', 'rtf', 'txt', 'md', 'markdown',
   'xls', 'xlsx', 'ods', 'csv', 'tsv',
@@ -113,6 +115,13 @@ export function personDocumentName(name: string | null | undefined): string | nu
   return documentDisplayName(ext ? `${stem}.${ext}` : stem)
 }
 
+const HASH_STEM_RE = /^(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{16,}$/i
+
+export function hashNamedFile(name: string | null | undefined): string | null {
+  const [stem, ext] = splitExtension(baseName(name?.trim() ?? ''))
+  return ext && HASH_STEM_RE.test(stem) ? `${stem.slice(0, 8)}….${ext}` : null
+}
+
 export function looksLikeFileName(name: string | null | undefined): boolean {
   const raw = name?.trim().replace(/…$/, '') ?? ''
   if (!raw) return false
@@ -123,22 +132,34 @@ export function looksLikeFileName(name: string | null | undefined): boolean {
 export const nameForPerson = (name: string | null | undefined): string | null =>
   looksLikeFileName(name) ? personDocumentName(name) : name?.trim() || null
 
+const HASH_TOKEN = /(?:^|[^0-9a-z])(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{10,}(?![0-9a-z])/i
+
+export const isPersonName = (text: string | undefined | null): text is string =>
+  !!text?.trim() && !looksLikeFileName(text) && !HASH_TOKEN.test(text)
+
 export function documentDisplayName(name: string, title?: string | null): string {
   const wire = title?.trim()
-  if (wire) return wire
+  if (wire) return nameWithoutMarkdownEnding(wire)
   const raw = name?.trim()
   if (!raw) return ''
   return oibDisplayTitle(raw) ?? humanizeFileName(raw)
 }
 
 export const placeDocumentLabel = (document: { name: string; title?: string }): string =>
-  document.title?.trim() || nameForPerson(document.name) || documentDisplayName(document.name)
+  nameWithoutMarkdownEnding(document.title?.trim() ?? '') || nameForPerson(document.name) || documentDisplayName(document.name)
 
 export function documentShortName(name: string, title?: string | null): string {
   const full = documentDisplayName(name, title)
   const trimmed = full.replace(/,\s*(Ausgabe\s+[^,]+|Rev\.\s*[\d.]+)(?=,|$)/g, '')
   const cleaned = trimmed.replace(/,\s*$/, '').trim()
   return bindAbbreviations(cleaned || full)
+}
+
+export function personShortName(name: string | null | undefined, title?: string | null): string | null {
+  const label = [nameForPerson(title), personDocumentName(name)].find(
+    (text): text is string => !!text && !HASH_TOKEN.test(text)
+  )
+  return label ? documentShortName(name ?? '', label) : null
 }
 
 export const bindAbbreviations = (text: string): string => text.replace(/\bOIB-RL\b/g, 'OIB\u2011RL')

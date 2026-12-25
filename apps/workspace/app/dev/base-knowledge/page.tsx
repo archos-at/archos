@@ -13,11 +13,12 @@ import {
   countByFolder,
   countEntries,
   matchesQuery,
-  subtreeOf,
 } from '@/lib/base-knowledge/office/listing'
 import type { BaseKnowledgeEntry, BaseKnowledgeList, ListEntriesQuery } from '@/lib/base-knowledge/wire'
+import { subtreeOf } from '@/lib/projects/folders'
 import { BASE_KNOWLEDGE_ENTRIES, BASE_KNOWLEDGE_FOLDERS, BASE_KNOWLEDGE_TERRITORIES, NORM_RECOGNITION } from '../_fixtures/base-knowledge'
 import { buildPdf, type PdfLine } from '../_fixtures/sample-pdf'
+import { FilePreviewBridge } from '@/features/documents/components/file-preview-host'
 
 function list(url: URL, variant: string | null): BaseKnowledgeList {
   const entries = variant === 'empty' ? [] : BASE_KNOWLEDGE_ENTRIES
@@ -137,22 +138,24 @@ function Preview(): JSX.Element {
   const variant = useSearchParams().get('variant')
   return (
     <DevRailShell projectId="dev" projectName="Stadthaus Wien" pathname={OFFICE_SHELF_NORMS_HREF}>
-      <div className="@container/section h-full min-h-0" data-testid="base-knowledge-preview">
-        <BaseKnowledgeWorkspace
-          key={variant ?? 'default'}
-          uploadCollection="archiv_preview"
-          organizationName="Atelier Nord"
-          places={<OfficeShelfPlaces pathname={OFFICE_SHELF_NORMS_HREF} />}
-        />
-        {variant === 'plain-upload' && <PlainUploadToast />}
-      </div>
+      <FilePreviewBridge side={undefined}>
+        <div className="@container/section h-full min-h-0" data-testid="base-knowledge-preview">
+          <BaseKnowledgeWorkspace
+            key={variant ?? 'default'}
+            uploadCollection="archiv_preview"
+            organizationName="Atelier Nord"
+            places={<OfficeShelfPlaces pathname={OFFICE_SHELF_NORMS_HREF} />}
+          />
+          {variant === 'plain-upload' && <PlainUploadToast />}
+        </div>
+      </FilePreviewBridge>
     </DevRailShell>
   )
 }
 
 export default function BaseKnowledgeDevPage(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <TooltipProvider>
         <Suspense>
           <Preview />

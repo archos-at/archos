@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/floating-toolbar'
 import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 import { cn } from '@/lib/utils'
@@ -48,7 +49,6 @@ export interface PdfControlsProps {
   hasRail?: boolean
   onToggleRail: () => void
   lead?: ReactNode
-  leadFirst?: boolean
   note?: ReactNode
   mode?: 'full' | 'compact' | 'plan'
   zoomLead?: ReactNode
@@ -72,24 +72,35 @@ export const PdfControls: FC<PdfControlsProps> = ({
   onToggleRail,
   hasRail = true,
   lead,
-  leadFirst = false,
   note = null,
   mode = 'full',
   zoomLead,
   trail,
 }) => {
   const t = useTranslations(knowledgeCopy)
+  const coarse = useMediaQuery('(pointer: coarse)')
   const compact = mode === 'compact'
   const ready = pageCount !== null
+  const zoomStep = (direction: 1 | -1, className?: string) => (
+    <ToolbarIconButton
+      className={className}
+      aria-label={t(direction > 0 ? 'viewer.zoomIn' : 'viewer.zoomOut')}
+      title={t(direction > 0 ? 'viewer.zoomIn' : 'viewer.zoomOut')}
+      aria-keyshortcuts={direction > 0 ? '+' : '-'}
+      disabled={!ready || (direction > 0 ? zoom >= maxZoom - 1e-6 : zoom <= MIN_ZOOM + 1e-6)}
+      onClick={() => onZoomStep(direction)}
+    >
+      {direction > 0 ? <Plus aria-hidden /> : <Minus aria-hidden />}
+    </ToolbarIconButton>
+  )
   const percent = useNumberFormats(useLocale().locale).percent(Math.round(zoom * 100) / 100)
-  const zoomRow = leadFirst ? 'phone:hidden' : undefined
   const resetZoom = (
     <ToolbarTextButton
       onClick={onResetZoom}
       disabled={!ready}
       aria-label={isFitted(zoom) ? t('viewer.zoomFitted', { percent }) : t('viewer.zoomReset', { percent })}
       aria-keyshortcuts="Control+0 Meta+0"
-      className={compact ? 'text-muted-foreground px-1.5' : cn('w-11', zoomRow)}
+      className={compact ? 'text-muted-foreground px-1.5' : 'w-11'}
     >
       {percent}
     </ToolbarTextButton>
@@ -118,7 +129,8 @@ export const PdfControls: FC<PdfControlsProps> = ({
   if (mode === 'plan') {
     const turning = (pageCount ?? 1) > 1
     const zoomed = ready && !isFitted(zoom)
-    const placed = turning || zoomed || Boolean(onRevealPassage)
+    const steps = ready && !coarse
+    const placed = turning || zoomed || steps || Boolean(onRevealPassage)
     if (!lead && !placed && !note) return null
     return (
       <div
@@ -162,6 +174,8 @@ export const PdfControls: FC<PdfControlsProps> = ({
                 {t('viewer.toPassage')}
               </ToolbarTextButton>
             )}
+            {(turning || onRevealPassage) && (steps || zoomed) && <ToolbarDivider />}
+            {steps && zoomStep(-1)}
             {zoomed && (
               <ToolbarTextButton
                 onClick={onResetZoom}
@@ -178,6 +192,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
                 </span>
               </ToolbarTextButton>
             )}
+            {steps && zoomStep(1)}
           </FloatingToolbar>
         )}
       </div>
@@ -244,31 +259,13 @@ export const PdfControls: FC<PdfControlsProps> = ({
         </>
       )}
 
-      <ToolbarDivider className={zoomRow} />
-      <ToolbarIconButton
-        className={cn('pointer-coarse:@max-md:hidden', zoomRow)}
-        aria-label={t('viewer.zoomOut')}
-        title={t('viewer.zoomOut')}
-        aria-keyshortcuts="-"
-        disabled={!ready || zoom <= MIN_ZOOM + 1e-6}
-        onClick={() => onZoomStep(-1)}
-      >
-        <Minus aria-hidden />
-      </ToolbarIconButton>
+      <ToolbarDivider />
+      {zoomStep(-1, 'pointer-coarse:@max-md:hidden')}
       {/* The level, and the way back to the fit: pressing it fits again. */}
       {resetZoom}
+      {zoomStep(1, 'pointer-coarse:@max-md:hidden')}
       <ToolbarIconButton
-        className={cn('pointer-coarse:@max-md:hidden', zoomRow)}
-        aria-label={t('viewer.zoomIn')}
-        title={t('viewer.zoomIn')}
-        aria-keyshortcuts="+"
-        disabled={!ready || zoom >= maxZoom - 1e-6}
-        onClick={() => onZoomStep(1)}
-      >
-        <Plus aria-hidden />
-      </ToolbarIconButton>
-      <ToolbarIconButton
-        className={cn('@max-xs:hidden', zoomRow)}
+        className="@max-xs:hidden"
         aria-pressed={fit === 'page'}
         aria-label={t('viewer.fitPage')}
         title={t('viewer.fitPage')}
@@ -278,9 +275,8 @@ export const PdfControls: FC<PdfControlsProps> = ({
         <RectangleVertical aria-hidden />
       </ToolbarIconButton>
 
-      <ToolbarDivider className={zoomRow} />
+      <ToolbarDivider />
       <ToolbarIconButton
-        className={zoomRow}
         aria-pressed={searchOpen}
         aria-label={t('viewer.search')}
         title={t('viewer.search')}
@@ -308,8 +304,8 @@ const PageField: FC<{ current: number; count: number; onPage: (page: number) => 
   }
   const commit = (): void => {
     const next = Number.parseInt(draft, 10)
+    setDraft(String(current))
     if (Number.isFinite(next) && next !== current) onPage(next)
-    else setDraft(String(current))
   }
   return (
     <label className="flex items-center gap-1 pl-1">
@@ -377,7 +373,7 @@ export const PdfSearchBar: FC<PdfSearchBarProps> = ({
       role="search"
       aria-label={t('viewer.search')}
       data-testid="pdf-search-bar"
-      className="pointer-events-auto max-w-full"
+      className="arrives pointer-events-auto max-w-full"
     >
       <Search aria-hidden className="text-muted-foreground mx-1.5 size-3.5 shrink-0" />
       <ToolbarField

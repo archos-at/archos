@@ -6,6 +6,7 @@ import { readNameConflictResolution } from '@/lib/documents/name-conflict'
 import { readOlderRevisionChoice } from '@/lib/documents/older-revision'
 import { uploadDocument, type UploadConflictPolicy } from '@/lib/documents/shelf-upload'
 import { SHELF_SCOPES, shelfOf } from '@/lib/documents/shelf-scope'
+import { uploadKeyIn } from '@/lib/documents/upload-key'
 import { uploadToOfficeShelf } from '@/lib/base-knowledge/office/norm-intake'
 import { uploadToPersonalShelf } from '@/lib/personal-shelf/service'
 import { announceNormReadingAtUpload } from '@/lib/base-knowledge/office/upload-reading-event'
@@ -15,16 +16,32 @@ import { getLocale } from '@/i18n/server'
 import { requireMayFileFrom } from '@/lib/conversations/restricted-egress'
 import { shelfCollectionName } from '@/lib/documents/shelf-collection'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
+import { joinOfficePages } from '@/lib/office-shelf/office-pages'
 import { requireResourceAccess } from '@/lib/sharing/access'
+import { forgetLinkedUpload, linkedUploadFile, releaseLinkedUpload } from '@/lib/documents/upload-links'
 
 const text = (value: FormDataEntryValue | null): string | undefined =>
   typeof value === 'string' && value ? value : undefined
 
+type FileSource = File | { stagedFileId: string; name: string }
+
+function fileSource(formData: FormData): FileSource {
+  const file = formData.get('file')
+  const stagedFileId = text(formData.get('stagedFileId'))
+  if (stagedFileId === undefined) {
+    if (!(file instanceof File)) throw new BadRequestError('file is required')
+    return file
+  }
+  if (file !== null) throw new BadRequestError('send either file or stagedFileId, not both')
+  const name = text(formData.get('name'))
+  if (!name) throw new BadRequestError('name is required with stagedFileId')
+  return { stagedFileId, name }
+}
+
 export const POST = apiRoute(
   async ({ session, request }) => {
     const formData = await parseFormData(request)
-    const file = formData.get('file')
-    if (!(file instanceof File)) throw new BadRequestError('file is required')
+    const source = fileSource(formData)
     const scope = text(formData.get('scope'))
     if (scope !== undefined && !(SHELF_SCOPES as readonly string[]).includes(scope)) {
       throw new BadRequestError(`scope must be one of ${SHELF_SCOPES.join(', ')}`)
@@ -40,10 +57,12 @@ export const POST = apiRoute(
       originConversationId: text(formData.get('originConversationId')) ?? null,
       onConflict,
       olderRevision: readOlderRevisionChoice(formData.get('olderRevision')),
+      uploadKey: uploadKeyIn(request),
     }
     const { originConversationId } = input
     if (originConversationId) {
-      await requireShelfWrite(session, shelf)
+      const arriving = source instanceof File ? source : { name: source.name, type: '' }
+      await requireShelfWrite(session, shelf, () => joinOfficePages(session.organizationId, [arriving], input.folderId))
       await requireResourceAccess(session, 'conversation', originConversationId, 'viewer')
       await requireMayFileFrom(
         { conversationId: originConversationId, locale: await getLocale() },
@@ -55,11 +74,22 @@ export const POST = apiRoute(
         },
       )
     }
-    if (shelf.kind === 'personal') return uploadToPersonalShelf(session, file, request, input)
+    const file = source instanceof File ? source : await linkedUploadFile(session, source.stagedFileId, source.name)
+    const upload = () =>
+      shelf.kind === 'personal'
+        ? uploadToPersonalShelf(session, file, request, input)
+        : shelf.kind === 'project'
+          ? uploadDocument(session, { projectId: shelf.projectId, file, ...input }, request)
+          : uploadToOfficeShelf(session, file, request, { ...input, asNorm: text(formData.get('asNorm')) === 'true' })
     const uploaded =
-      shelf.kind === 'project'
-        ? await uploadDocument(session, { projectId: shelf.projectId, file, ...input }, request)
-        : await uploadToOfficeShelf(session, file, request, { ...input, asNorm: text(formData.get('asNorm')) === 'true' })
+      source instanceof File
+        ? await upload()
+        : await upload().catch(async (error: unknown) => {
+            await releaseLinkedUpload(session, source.stagedFileId)
+            throw error
+          })
+    if (!(source instanceof File)) await forgetLinkedUpload(session, source.stagedFileId)
+    if (shelf.kind === 'personal') return uploaded
     announceNormReadingAtUpload(session, {
       shelf: shelf.kind === 'project' ? 'project' : 'office_shelf',
       fileName: file.name,
@@ -71,7 +101,7 @@ export const POST = apiRoute(
   {
     authz: {
       enforcedBy:
-        'uploadDocument (requireProjectAccess project:documents:write) | uploadToOfficeShelf → uploadOfficeShelfDocument (canManageOfficeShelf) | uploadToPersonalShelf (the caller’s own shelf only: shelfOf names session.userId)',
+        'uploadDocument (requireProjectAccess project:documents:write) | uploadToOfficeShelf → uploadOfficeShelfDocument (canManageOfficeShelf, or any member for a new page or a picture for one) | uploadToPersonalShelf (the caller’s own shelf only: shelfOf names session.userId)',
     },
     limits: { rule: DOCUMENT_UPLOAD_LIMIT },
   }

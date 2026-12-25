@@ -6,8 +6,14 @@ from .legacy_brand_names import LEGACY_METADATA_KEYS
 from .legacy_brand_names import LEGACY_PLATFORM_SKILL_NAMES
 
 LEGACY_SKILL_NAMES: dict[str, str] = {
-    "office-pdf-charts": "office-pdf",
-    "office-html-pdf": "office-pdf",
+    "office-pdf-charts": "pdf",
+    "office-html-pdf": "pdf",
+    "office-pdf": "pdf",  # drop after release 2027-W06
+    "office-word": "docx",  # drop after release 2027-W06
+    "office-excel": "xlsx",  # drop after release 2027-W06
+    "office-powerpoint": "pptx",  # drop after release 2027-W06
+    "office-design": "document-design",  # drop after release 2027-W06
+    "execute": "making-files",  # drop after release 2027-W12
 }
 
 _CURRENT_SKILL_NAME: dict[str, str] = {**LEGACY_SKILL_NAMES, **LEGACY_PLATFORM_SKILL_NAMES}

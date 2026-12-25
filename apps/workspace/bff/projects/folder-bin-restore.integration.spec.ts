@@ -116,14 +116,20 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       expect(vi.mocked(declaration.declareDocuments).mock.calls).toEqual([[ORG, expect.arrayContaining([doc.plan, doc.officeShelf]), {}]])
     })
 
-    it('places a document whose folder came back outside the restriction it lay under', async () => {
+    it('does not restore a folder outside the restriction it lay under: the folder that went with it comes first', async () => {
       await bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: folder.old })
       await bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: folder.admin })
+      const restoreOld = () => bin.restoreFolderFromBin(gf, { shelf: projectShelf(projectId), folderId: folder.old })
 
-      const restored = await bin.restoreFolderFromBin(gf, { shelf: projectShelf(projectId), folderId: folder.old })
+      await expect(restoreOld()).rejects.toMatchObject({
+        status: 409,
+        details: { reason: 'restore-folder-first', folderId: folder.admin, folderName: 'Verwaltung' },
+      })
+      expect((await queueRow(folder.old))[0]?.status).toBe('pending')
 
-      expect(restored.restoredTo).toBe('root')
-      expect((await documentRow(doc.old)).collection_name).toBe(COLLECTION)
+      await bin.restoreFolderFromBin(gf, { shelf: projectShelf(projectId), folderId: folder.admin })
+      expect((await restoreOld()).restoredTo).toBe('original')
+      expect((await documentRow(doc.old)).collection_name).toBe(restrictedCollectionName(COLLECTION, folder.contracts))
     })
 
     it('restores even when the file service was not told: the rows are the durable ones', async () => {
@@ -197,6 +203,20 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       expect(restored.restoredTo).toBe('root')
       expect(await folderState(folder.officeShelf)).toMatchObject({ deleted_at: null, parent_id: null, path: 'Archiv' })
       expect(await visibleDocumentNames(pl)).toContain('Archiv.pdf')
+    })
+
+    it('takes the subfolders along when the folder comes back in another place', async () => {
+      const pathBefore = String((await folderState(folder.old))?.path)
+      const parentPath = String((await folderState(folder.contracts))?.path)
+      await bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: folder.contracts })
+      await bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: folder.admin })
+
+      const restored = await bin.restoreFolderFromBin(gf, { shelf: projectShelf(projectId), folderId: folder.contracts })
+
+      expect(restored.restoredTo).toBe('root')
+      const root = String((await folderState(folder.contracts))?.path)
+      expect(root).not.toBe(parentPath)
+      expect(await folderState(folder.old)).toMatchObject({ deleted_at: null, path: `${root}${pathBefore.slice(parentPath.length)}` })
     })
 
     it('refuses while a living sibling holds the name, and changes nothing', async () => {

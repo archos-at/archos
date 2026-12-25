@@ -2,45 +2,25 @@ import type { Exposure } from '../exposure.config'
 import type { platformOperations } from '../catalog/platform'
 
 export const PLATFORM_PUBLIC = {
-  external: false,
-  agent: false,
   platform: true,
   reason: 'the operator console is the platform operator’s, not an office’s: every write there reaches every tenant',
 } as const satisfies Exposure
 
 export const RATED_TURN = {
-  external: false,
-  agent: false,
   platform: true,
   reason:
     'a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content',
 } as const satisfies Exposure
 
 export interface TenantContentExposure extends Exposure {
-  readonly external: false
-  readonly agent: false
   readonly withheld: { readonly category: 'tenant-content'; readonly reason: string }
 }
 
 export const tenantContent = (reason: string): TenantContentExposure => ({
-  external: false,
-  agent: false,
   withheld: { category: 'tenant-content', reason },
 })
 
-export interface RetiredExposure extends Exposure {
-  readonly external: false
-  readonly agent: false
-  readonly withheld: { readonly category: 'product-config'; readonly reason: string }
-}
-
-export const retired = (reason: string): RetiredExposure => ({
-  external: false,
-  agent: false,
-  withheld: { category: 'product-config', reason },
-})
-
-export type PlatformExposure = typeof PLATFORM_PUBLIC | typeof RATED_TURN | TenantContentExposure | RetiredExposure
+export type PlatformExposure = typeof PLATFORM_PUBLIC | typeof RATED_TURN | TenantContentExposure
 
 type PlatformOperationName = (typeof platformOperations)[number]['name']
 
@@ -76,9 +56,6 @@ export const PLATFORM_EXPOSURE = {
   'platform-model-defaults-update': PLATFORM_PUBLIC,
   'platform-model-search': PLATFORM_PUBLIC,
   'platform-norm-registry-get': PLATFORM_PUBLIC,
-  'platform-norm-registry-update': retired(
-    'the norm registry takes no edits since ADR-0175 and answers 409: norms change through a change request (platform-knowledge-change-request-create)',
-  ),
   'platform-norm-verify': PLATFORM_PUBLIC,
   'platform-org-budget-get': PLATFORM_PUBLIC,
   'platform-org-budget-update': PLATFORM_PUBLIC,

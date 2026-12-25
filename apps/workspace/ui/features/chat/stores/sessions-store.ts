@@ -1,3 +1,4 @@
+import type { NewChat } from '../lib/unsaved-chats'
 import type { StateCreator } from 'zustand'
 import type { LinkAsk, ServerSideListing } from './server-sides'
 import type {
@@ -23,7 +24,6 @@ import { turnStateFor, withoutUnseenAnswer } from '../lib/turn-selectors'
 import { createConversationMetadataSlice } from './conversation-metadata'
 
 
-export { patchConversationMessageById } from '../lib/conversation-updates'
 
 export type SessionsSlice = {
   currentUserId: string | null
@@ -37,6 +37,7 @@ export type SessionsSlice = {
   linkAsks: Record<string, LinkAsk>
 
   pendingMessagesFor: string | null
+  draftsStarted: number
 
   setPendingMessagesFor: (conversationId: string | null) => void
 
@@ -45,16 +46,14 @@ export type SessionsSlice = {
   _lockConversation: (conversationId: string) => void
   setCurrentUser: (userId: string | null) => void
   getUserConversations: () => Conversation[]
-  createConversation: () => Conversation
   startNewSessionDraft: () => void
   ensureSession: () => string | undefined
   selectConversation: (conversationId: string) => void
-  deleteConversation: (conversationId: string) => Promise<void>
+  deleteConversation: (conversationId: string, options?: { onlyIfEmpty?: boolean }) => Promise<void>
   deleteAllConversations: (side: { projectId: string | null }) => Promise<OwnConversationsDeleted>
   updateConversationTitle: (conversationId: string, title: string) => void
   markConversationShared: (conversationId: string, shared: boolean) => void
   maybeGenerateConversationName: (conversationId: string) => void
-  saveDataSourcesToConversation: (ids: string[]) => void
   restoreSessionState: (conversation: Conversation) => void
   _recoverInterruptedAssistantMessage: (
     conversationId: string,
@@ -64,6 +63,8 @@ export type SessionsSlice = {
   _awaitServerAnswer: (conversationId: string, afterUserMessageId: string) => Promise<RecoveryOutcome>
   hasAnyBusySession: () => boolean
   _ensureConversationExists: () => Promise<void>
+  _createUnsavedChat: (conversationId: string, chat: NewChat) => Promise<void>
+  _forgetGoneConversation: (conversationId: string, unsavedQuestion: string | null) => boolean
   _appendMessage: (message: ChatMessage, conversationId?: string) => Promise<void>
   _persistCardInteractions: (
     conversationId: string,
@@ -109,7 +110,7 @@ const forgetErasedConversations = (
     forgetServerConversation(id)
     forgetThreadPosition(id)
   }
-  const { conversations, currentConversation, composerDrafts, turns, unseenAnswers } = get()
+  const { conversations, currentConversation, composerDrafts, composerMentions, turns, unseenAnswers } = get()
   const remaining = currentConversation && erased.has(currentConversation.id) ? null : currentConversation
   const keptTurns = Object.fromEntries(Object.entries(turns).filter(([, view]) => !erased.has(view.conversationId)))
   let keptUnseen = unseenAnswers
@@ -118,6 +119,7 @@ const forgetErasedConversations = (
     {
       conversations: conversations.filter((c) => !erased.has(c.id)),
       composerDrafts: Object.fromEntries(Object.entries(composerDrafts).filter(([id]) => !erased.has(id))),
+      composerMentions: Object.fromEntries(Object.entries(composerMentions).filter(([id]) => !erased.has(id))),
       currentConversation: remaining,
       unseenAnswers: keptUnseen,
       turns: keptTurns,
@@ -139,6 +141,7 @@ export const initialSessionsState = {
   serverSides: {} as Record<string, ServerSideListing>,
   linkAsks: {} as Record<string, LinkAsk>,
   pendingMessagesFor: null as string | null,
+  draftsStarted: 0,
 }
 
 export const createSessionsSlice: StateCreator<
@@ -154,9 +157,18 @@ export const createSessionsSlice: StateCreator<
   ...createAnswerRecoverySlice(set, get, store),
   ...createConversationMetadataSlice(set, get, store),
 
-  deleteConversation: async (conversationId: string) => {
+  _forgetGoneConversation: (conversationId: string, unsavedQuestion: string | null) => {
+    const wasOpen = get().currentConversation?.id === conversationId
+    const typedSince = get().getComposerDraft(conversationId).trim()
+    forgetErasedConversations(set, get, [conversationId], 'forgetGoneConversation')
+    const unsent = [unsavedQuestion, typedSince].filter(Boolean).join('\n\n')
+    if (wasOpen && unsent) get().replaceComposerText(unsent)
+    return wasOpen
+  },
+
+  deleteConversation: async (conversationId: string, options?: { onlyIfEmpty?: boolean }) => {
     const conversationsClient = await getConversationsClient()
-    await conversationsClient.delete(conversationId)
+    await conversationsClient.delete(conversationId, options)
     const deleted = get().conversations.find((c) => c.id === conversationId)
     if (deleted) cancelLiveRuns([deleted], get().projectId)
     forgetErasedConversations(set, get, [conversationId], 'deleteConversation')

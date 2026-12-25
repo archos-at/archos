@@ -1,0 +1,8 @@
+---
+# area: building-law
+# date: 2026-12-17
+fixes:
+  - >
+    Reading a page range of a guideline prints the document's source, path and
+    the Länder it binds in once instead of before every passage, so more pages
+    fit into one answer.

@@ -4,17 +4,19 @@ import type { JSX } from 'react'
 import * as React from 'react'
 import { usePathname } from 'next/navigation'
 
+import { OfflineNotice } from './offline-notice'
 import { ProductTour } from '@/features/onboarding/components/product-tour'
 import { FeedbackProvider } from '@/features/product-feedback/components'
 import { useVisualViewport } from '@/hooks/use-visual-viewport'
 import { cn } from '@/lib/utils'
 import { AppSidebar } from './app-sidebar'
-import { PhonePlaceProvider } from './phone-floating-bar'
+import { PhonePlaceProvider, PhoneProjectProvider } from './phone-floating-bar'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { useRecordLastPlace } from './last-place'
 import { useRailSide, type RailSide } from './rail-side'
 import { onSideChat, sideOffRoute, sideOfPath } from './shell-side'
+import { OpenSetupsProvider, type OpenSetups } from './setup-progress'
 import { useKeyboardUp } from './use-keyboard-up'
 import { ProjectOverviewWindow } from './project-overview-window'
 import { shellAccount } from './shell-account'
@@ -24,24 +26,26 @@ import type { TourEligibility } from '@/lib/onboarding/product-tour'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 
 const EMPTY_ACTIVITY: Record<string, string> = {}
+const NO_SETUPS: OpenSetups = {}
 
 export interface AppShellChromeProps {
   projects: OverviewProject[]
+  projectsFailed?: boolean
   projectActivity?: Record<string, string>
+  openSetups?: OpenSetups
   /** What the project overview shows under its projects („Kürzlich gelöscht“). */
   projectOverviewAfter?: React.ReactNode
   user?: SidebarUser
   organizationName?: string | null
+  officeCountry?: string | null
   authRequired: boolean
   organizations?: SwitchableOrganization[]
   canManageOrganization: boolean
-  canViewOrganization: boolean
   canManagePlatform: boolean
   canAccessOfficeShelf: boolean
   canAccessOfficeStandards?: boolean
   canAccessInbox: boolean
   showAutomation: boolean
-  showModels: boolean
   inboundMail?: boolean
   tours: TourEligibility
   lastSide?: RailSide
@@ -79,10 +83,8 @@ export function AppShellChrome({
   const keyboardUp = useKeyboardUp()
   const phonePage = onSideChat(pathname, projectId, onSide) ? 'chat' : 'page'
   const t = useTranslations(navCopy)
-  const placeName =
-    side.mode === 'project'
-      ? (chrome.projects.find((project) => project.id === projectId)?.name ?? t('railModeProject'))
-      : t('railModePersonal')
+  const projectName = side.mode === 'project' ? (chrome.projects.find((project) => project.id === projectId)?.name ?? t('railModeProject')) : null
+  const placeName = projectName ?? t('railModePersonal')
 
   return (
     <ProductTour
@@ -92,6 +94,7 @@ export function AppShellChrome({
       eligible={chrome.tours}
     >
     <FeedbackProvider userEmail={chrome.user?.email ?? null}>
+    <OpenSetupsProvider value={chrome.openSetups ?? NO_SETUPS}>
     <div
       data-phone-page={phonePage}
       data-keyboard={keyboardUp ? 'up' : undefined}
@@ -103,6 +106,7 @@ export function AppShellChrome({
       )}
     >
       <PhonePlaceProvider value={placeName}>
+      <PhoneProjectProvider value={onSide ? projectName : null}>
       <AppSidebar
         projectId={projectId}
         onSide={onSide}
@@ -112,21 +116,25 @@ export function AppShellChrome({
         canAccessOfficeStandards={chrome.canAccessOfficeStandards}
         canAccessInbox={chrome.canAccessInbox}
         showAutomation={chrome.showAutomation}
-        showModels={chrome.showModels}
         inboundMailEnabled={chrome.inboundMail}
         phoneMenuMark={chrome.phoneMenuMark}
       />
       {children}
+      </PhoneProjectProvider>
       </PhonePlaceProvider>
       <React.Suspense fallback={null}>
         <ProjectOverviewWindow
           projects={chrome.projects}
+          failed={chrome.projectsFailed}
           viewerActivity={chrome.projectActivity ?? EMPTY_ACTIVITY}
+          officeCountry={chrome.officeCountry}
           after={chrome.projectOverviewAfter}
         />
       </React.Suspense>
       {overlay}
+      <OfflineNotice />
     </div>
+    </OpenSetupsProvider>
     </FeedbackProvider>
     </ProductTour>
   )

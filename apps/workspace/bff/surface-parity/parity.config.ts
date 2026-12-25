@@ -45,53 +45,49 @@ export const SURFACE_CAPABILITIES = {
   },
   point: {
     summary: 'Move ' + PRODUCT_NAME + '’s pointer to a place on a page for everyone in the document',
-    tool: 'canvas__point',
+    tool: 'presence',
     annotationOp: 'point',
     canvas: { component: `${REVIEW}/review-page-layer.tsx` },
     chat: { card: 'look' },
   },
   highlight: {
     summary: 'Show everyone a labelled box on a page for what the answer refers to',
-    tool: 'canvas__highlight',
+    tool: 'presence',
     annotationOp: 'highlight',
     canvas: { component: `${REVIEW}/review-page-layer.tsx` },
     chat: { card: 'look' },
   },
   propose: {
     summary: 'Propose marks a person takes over or dismisses',
-    tool: 'canvas__mark',
-    annotationOp: 'propose',
+    tool: 'call_operation',
+    operations: ['annotation-create'],
     canvas: { component: `${REVIEW}/mark-row.tsx` },
     chat: { card: 'canvas_activity', component: ACTIVITY_CARD },
   },
   createMark: {
     summary: 'Set a mark open, in the person’s name, when they asked for exactly that mark',
-    tool: 'canvas__mark',
-    annotationOp: 'create',
+    tool: 'call_operation',
     operations: ['annotation-create'],
     canvas: { component: `${REVIEW}/composer.tsx` },
     chat: { card: 'canvas_activity', component: ACTIVITY_CARD },
   },
   updateMark: {
     summary: 'Change a mark: status, assignee, due date, kind, text',
-    tool: 'canvas__update',
-    annotationOp: 'update',
+    tool: 'call_operation',
     operations: ['annotation-update'],
     canvas: { component: `${REVIEW}/mark-row.tsx` },
     chat: { card: 'canvas_activity', component: ACTIVITY_CARD },
   },
   deleteMark: {
     summary: 'Delete a mark a person set',
-    tool: 'canvas__delete',
-    annotationOp: 'delete',
+    tool: 'call_operation',
     operations: ['annotation-delete'],
     canvas: { component: `${REVIEW}/mark-row.tsx` },
     chat: { card: 'canvas_activity', component: ACTIVITY_CARD },
   },
   replyToMark: {
     summary: 'Reply in a mark’s thread',
-    tool: 'canvas__reply',
-    annotationOp: 'reply',
+    tool: 'call_operation',
     operations: ['annotation-reply-create'],
     canvas: { component: `${REVIEW}/thread-card.tsx` },
     chat: { card: 'canvas_activity', component: ACTIVITY_CARD },
@@ -116,8 +112,7 @@ export const SURFACE_CAPABILITIES = {
   },
   readMarks: {
     summary: 'Read the marks of a document or a project',
-    tool: 'canvas__marks',
-    annotationOp: 'list',
+    tool: 'annotation_list',
     operations: ['annotation-list', 'annotation-get', 'project-annotation-list'],
     canvas: { component: `${REVIEW}/review-panel.tsx` },
     chat: { exempt: 'A read whose result is the answer; the marks it quotes are cited as text' },
@@ -136,7 +131,7 @@ export const SURFACE_CAPABILITIES = {
   },
   room: {
     summary: 'See who has the document open, on which page, and what they select',
-    tool: 'canvas__room',
+    tool: 'presence',
     annotationOp: 'room',
     canvas: { component: `${REVIEW}/cursor-chat.tsx` },
     chat: { exempt: 'Who is in a document has no meaning in a conversation; a read whose result is the answer' },
@@ -193,7 +188,7 @@ export const SURFACE_CAPABILITIES = {
   },
   readSelectedRegion: {
     summary: PRODUCT_NAME + ' reads what the person selected or points at when the question says "here"',
-    tool: 'canvas__room',
+    tool: 'presence',
     canvas: { component: `${REVIEW}/document-review.tsx` },
     chat: { component: 'features/documents/lib/review-focus.ts' },
   },
@@ -235,8 +230,6 @@ export const SURFACE_CAPABILITIES = {
     chat: { card: 'operation_proposal', component: 'features/cards/components/CalibrationProposalPreview.tsx' },
   },
 } as const satisfies Readonly<Record<string, SurfaceCapability>>
-
-export type SurfaceCapabilityName = keyof typeof SURFACE_CAPABILITIES
 
 export const CANVAS_RELATED_OPERATIONS = [
   'document-look',

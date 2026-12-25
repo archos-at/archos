@@ -4,6 +4,7 @@ import type {
   InboundMailPartDecision,
   InboundMailPartView,
   InboundMailThreadCandidateView,
+  InboundMailThreadTarget,
   InboundMailView,
 } from '@/lib/inbound-mail/inbound-mail-wire'
 import { CORRESPONDENCE_FOLDER, defaultThread, messageSelectable as partMessageSelectable } from '@/lib/inbound-mail/review-defaults'
@@ -11,7 +12,6 @@ import { MAX_DOCUMENT_NAME_LENGTH } from '@/lib/documents/display-name'
 import { displaySubject } from '@/lib/inbound-mail/subject'
 import { attachmentCase, type AttachmentCase } from './attachment-case'
 import { followOffered, senderDisplayName } from './sender'
-import { readSuggestion, type PartSuggestion } from './suggestion'
 
 export interface FolderOption {
   id: string
@@ -34,7 +34,7 @@ export interface AttachmentDraft {
   revisionOf: string | null
   releaseName: boolean
   acknowledgeRisk: boolean
-  suggested: { folder: boolean; name: boolean; documentType: boolean }
+  suggested: { folder: boolean; documentType: boolean }
 }
 
 export type MessageTarget =
@@ -77,22 +77,33 @@ export function targetForPath(path: string, folders: readonly FolderOption[], fo
   return existing ? { kind: 'existing', folderId: existing.id, path: existing.path } : { kind: 'new', path: normalized }
 }
 
+export function targetForFolderId(folderId: string | null, folders: readonly FolderOption[]): FolderTarget {
+  const folder = folders.find((option) => option.id === folderId)
+  return folder ? { kind: 'existing', folderId: folder.id, path: folder.path } : ROOT_TARGET
+}
+
+export function folderDestinations(folders: readonly FolderOption[]) {
+  return folders
+    .filter((folder) => folder.writable)
+    .map((folder) => ({ folder: { id: folder.id, name: folder.name, parentId: folder.parentId }, label: folder.path.split('/').join(' / ') }))
+}
+
 function attachmentDraft(entry: AttachmentCase, folders: readonly FolderOption[], copy: DraftCopy): AttachmentDraft {
   const { part } = entry
-  const suggestion: PartSuggestion | null = readSuggestion(part.suggestion)
+  const suggestion = part.suggestion
   const revision = part.revisionCandidate
   const revisionChosen = revision !== null && (!entry.unsureRevision || entry.revisionDefault) && entry.defaultChecked
   const ownRisk = part.riskFlags.includes('macro') || part.riskFlags.includes('type_mismatch')
   const folder =
     revision !== null && (revisionChosen || entry.unsureRevision)
       ? targetForPath(revision.folderPath ?? '', folders)
-      : suggestion?.folder !== undefined && suggestion?.folder !== null
-        ? targetForPath(suggestion.folder, folders, suggestion.folderId)
+      : suggestion
+        ? targetForPath(suggestion.folderPath, folders, suggestion.folderId)
         : null
   return {
     partId: part.id,
     checked: entry.defaultChecked,
-    name: suggestion?.name ?? part.filename ?? copy.unnamedAttachment(part),
+    name: part.filename ?? copy.unnamedAttachment(part),
     folder,
     documentType: suggestion?.documentType ?? null,
     revisionOf: revisionChosen ? revision.documentId : null,
@@ -100,7 +111,6 @@ function attachmentDraft(entry: AttachmentCase, folders: readonly FolderOption[]
     acknowledgeRisk: revisionChosen && entry.unsureRevision && !ownRisk,
     suggested: {
       folder: folder !== null && revision === null,
-      name: suggestion?.name != null,
       documentType: suggestion?.documentType != null,
     },
   }
@@ -122,10 +132,9 @@ export function threadNameOfSubject(subject: string | null | undefined): string 
 }
 
 export function newThreadTarget(view: Pick<InboundMailView, 'subject' | 'parts'>, folders: readonly FolderOption[], copy: DraftCopy): MessageTarget {
-  const suggested = readSuggestion(view.parts.find((part) => part.kind === 'message')?.suggestion)
-  const fromAgent = suggested?.folder != null
-  const folder = fromAgent ? targetForPath(suggested.folder ?? '', folders, suggested.folderId) : defaultThreadFolder(folders)
-  return { kind: 'create', name: threadNameOfSubject(view.subject) ?? copy.untitledThread, folder, folderSuggested: fromAgent, releaseName: false }
+  const suggested = view.parts.find((part) => part.kind === 'message')?.suggestion
+  const folder = suggested ? targetForPath(suggested.folderPath, folders, suggested.folderId) : defaultThreadFolder(folders)
+  return { kind: 'create', name: threadNameOfSubject(view.subject) ?? copy.untitledThread, folder, folderSuggested: !!suggested, releaseName: false }
 }
 
 export function messageSelectable(view: InboundMailView): boolean {
@@ -143,7 +152,7 @@ export function sameSubjectThread(
 
 /** Two pictures of the mail's text are both „Bild aus dem E-Mail-Text“; filed under one name, the second is refused (`name_taken`). */
 function numberUnnamed(drafts: AttachmentDraft[], parts: readonly InboundMailPartView[]): AttachmentDraft[] {
-  const unnamed = (draft: AttachmentDraft) => !draft.suggested.name && parts.find((part) => part.id === draft.partId)?.filename === null
+  const unnamed = (draft: AttachmentDraft) => parts.find((part) => part.id === draft.partId)?.filename === null
   const count = (name: string) => drafts.filter((draft) => unnamed(draft) && draft.name === name).length
   const seen = new Map<string, number>()
   return drafts.map((draft) => {
@@ -191,7 +200,6 @@ export function updateAttachment(draft: MailDraft, partId: string, change: Parti
             ...change,
             suggested: {
               folder: attachment.suggested.folder && (change.folder === undefined || sameTarget(change.folder, attachment.folder)),
-              name: attachment.suggested.name && (change.name === undefined || change.name === attachment.name),
               documentType:
                 attachment.suggested.documentType && (change.documentType === undefined || change.documentType === attachment.documentType),
             },
@@ -304,6 +312,21 @@ export function rebaseDraft(edited: MailDraft, base: MailDraft, fresh: MailDraft
 
 export function updateMessage(draft: MailDraft, change: Partial<Omit<MessageDraft, 'partId'>>): MailDraft {
   return draft.message ? { ...draft, message: { ...draft.message, ...change } } : draft
+}
+
+export interface ThreadNameStop {
+  thread: Extract<InboundMailThreadTarget, { action: 'create' }>
+  terms: string[]
+}
+
+export function withStoppedThread(draft: MailDraft, { thread }: ThreadNameStop, folders: readonly FolderOption[]): MailDraft {
+  const folder = thread.newFolderPath === null ? targetForFolderId(thread.folderId, folders) : targetForPath(thread.newFolderPath, folders)
+  return updateMessage(draft, { checked: true, target: { kind: 'create', name: thread.name, folder, folderSuggested: false, releaseName: false } })
+}
+
+export function nameStillStopped(draft: MailDraft, { thread }: ThreadNameStop): boolean {
+  const target = draft.message?.checked ? draft.message.target : null
+  return target?.kind === 'create' && target.name.trim() === thread.name && !target.releaseName
 }
 
 export function appendCandidate(view: Pick<InboundMailView, 'threadCandidates'>, draft: MailDraft): InboundMailThreadCandidateView | null {

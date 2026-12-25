@@ -2,6 +2,7 @@ import type { DocumentReadFamily } from '@/lib/documents/document-status'
 import type { DocumentVersionView } from '@/lib/documents/lifecycle-types'
 import {
   availableLifecycleGestures,
+  isSaidOfAPage,
   lifecycleProgress,
   type DocumentBadgeState,
   type DocumentLifecycleViewer,
@@ -9,7 +10,7 @@ import {
 } from './document-lifecycle'
 import { bornPublished, ownNewestRow, type TimelineRow } from '@/lib/documents/revision-timeline'
 
-export type NextStepKind = 'submit' | 'approve' | 'revise' | 'publish'
+export type NextStepKind = 'submit' | 'approve' | 'revise'
 
 export interface NextStep {
   kind: NextStepKind
@@ -22,7 +23,6 @@ export type AnswerBasis =
   | { kind: 'older'; number: number }
   | { kind: 'newer'; number: number }
   | { kind: 'notYet' }
-  | { kind: 'notYetPublished' }
   | { kind: 'notYetRead' }
   | { kind: 'never' }
   | { kind: 'retired' }
@@ -45,15 +45,6 @@ export interface StandingInput {
   newestRead?: DocumentReadFamily
 }
 
-const WALKED_STATES: ReadonlySet<DocumentVersionView['state']> = new Set([
-  'draft',
-  'in_review',
-  'changes_requested',
-  'approved',
-  'published',
-  'rejected',
-])
-
 export function revisionStanding({
   rows,
   newest,
@@ -65,7 +56,7 @@ export function revisionStanding({
   const own = ownNewestRow(rows)
   const newer = rows.find((row) => row.kind === 'newer') ?? null
   const state = headerState(newest, lifecycle, newer !== null)
-  const tracked = newest !== null && state !== null && state !== 'archived' && state !== 'superseded' && WALKED_STATES.has(newest.state)
+  const tracked = newest !== null && state !== null && state !== 'archived' && state !== 'superseded'
   const progress = tracked ? lifecycleProgress(newest, lifecycle) : null
   return {
     number: own?.number ?? null,
@@ -75,6 +66,12 @@ export function revisionStanding({
     nextStep: state === 'archived' || newer !== null ? null : nextStepOf(newest, lifecycle, reviewerUserIds, viewer),
     answer: answerBasis(rows, newest, lifecycle, newer?.number ?? null, newestRead),
   }
+}
+
+export function standingOfPage(standing: RevisionStanding): RevisionStanding {
+  if (standing.state === null || isSaidOfAPage(standing.state)) return standing
+  const answer: AnswerBasis = standing.answer.kind === 'notYet' ? { kind: 'notYetRead' } : standing.answer
+  return { ...standing, state: null, progress: null, stage: null, nextStep: null, answer }
 }
 
 function headerState(
@@ -104,8 +101,8 @@ function answerBasis(
     return read === 'reading' ? { kind: 'notYetRead' } : { kind: 'never' }
   }
   if (live) return { kind: 'older', number: live.number }
-  if (newest.state === 'rejected') return { kind: 'never' }
-  return newest.state === 'approved' ? { kind: 'notYetPublished' } : { kind: 'notYet' }
+  if (newest.state === 'rejected' || newest.state === 'discarded') return { kind: 'never' }
+  return { kind: 'notYet' }
 }
 
 function nextStepOf(
@@ -116,7 +113,7 @@ function nextStepOf(
 ): NextStep | null {
   if (newest === null) return null
   const me = viewer?.userId ?? null
-  const may = (gesture: 'approve' | 'publish') =>
+  const may = (gesture: 'approve') =>
     viewer !== undefined && availableLifecycleGestures(newest, lifecycle, viewer).includes(gesture)
   switch (newest.state) {
     case 'in_review': {
@@ -130,8 +127,6 @@ function nextStepOf(
     }
     case 'draft':
       return { kind: 'submit', people: [newest.createdBy], you: newest.createdBy === me }
-    case 'approved':
-      return { kind: 'publish', people: [], you: may('publish') }
     default:
       return null
   }

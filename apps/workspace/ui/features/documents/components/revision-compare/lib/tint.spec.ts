@@ -2,17 +2,14 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { MARK_INK, NEWER_INK, OLDER_INK, PAPER, PAPER_INK, contrastRatio } from './tint'
+import { contrastRatio } from '@/lib/html-views/theme'
+import { MARK_INK, PAPER, PAPER_INK, type Rgb } from './tint'
+
+const hex = (rgb: Rgb): string => `#${rgb.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
 
 describe('the paper palette', () => {
   it('draws the boxes and the divider at 3:1 or more against the paper', () => {
-    expect(contrastRatio(MARK_INK, PAPER)).toBeGreaterThanOrEqual(3)
-    expect(contrastRatio(PAPER_INK, PAPER)).toBeGreaterThanOrEqual(3)
-  })
-
-  it('keeps the box colour apart from both overlay inks', () => {
-    expect(MARK_INK).not.toEqual(NEWER_INK)
-    expect(MARK_INK).not.toEqual(OLDER_INK)
-    expect(contrastRatio(MARK_INK, OLDER_INK)).toBeGreaterThan(1.3)
+    expect(contrastRatio(hex(MARK_INK), hex(PAPER))).toBeGreaterThanOrEqual(3)
+    expect(contrastRatio(hex(PAPER_INK), hex(PAPER))).toBeGreaterThanOrEqual(3)
   })
 })

@@ -3,6 +3,7 @@
 import type { JSX, ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 import { ArrowRight, PanelRightClose, PanelRightOpen, RotateCw } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -106,7 +107,7 @@ export function ChangeList({
     if (pinned === null || !list) return
     const row = list.querySelector<HTMLElement>(`[data-change="${pinned}"]`)
     if (!row) return
-    const top = row.offsetTop - list.offsetTop
+    const top = row.offsetTop
     if (top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight) {
       list.scrollTop = top - list.clientHeight / 2 + row.offsetHeight / 2
     }
@@ -146,19 +147,21 @@ export function ChangeList({
         </div>
       )}
       {action}
-      {error && (
-        <Alert variant="destructive" data-testid="compare-mark-error">
-          <AlertDescription className="text-error">
-            <p>{error.message}</p>
-            {error.retryable && (
-              <Button variant="secondary" size="sm" className="mt-1" onClick={onRetry} data-testid="compare-mark-retry">
-                <RotateCw aria-hidden />
-                {t('compare.retry')}
-              </Button>
-            )}
-          </AlertDescription>
-        </Alert>
-      )}
+      <Arrival>
+        {error && (
+          <Alert variant="destructive" data-testid="compare-mark-error">
+            <AlertDescription className="text-error">
+              <p>{error.message}</p>
+              {error.retryable && (
+                <Button variant="secondary" size="sm" className="mt-1" onClick={onRetry} data-testid="compare-mark-retry">
+                  <RotateCw aria-hidden />
+                  {t('compare.retry')}
+                </Button>
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
 
       {openings}
 

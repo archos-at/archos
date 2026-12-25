@@ -17,10 +17,11 @@ vi.mock('@/lib/personal-shelf/service', () => ({
   uploadToPersonalShelf: vi.fn(),
 }))
 vi.mock('@/lib/personal-shelf/repository', () => ({ findPersonalShelfDocument: vi.fn() }))
-vi.mock('@/lib/documents/version-repository', () => ({ findOpenVersion: vi.fn(), findPublishedVersion: vi.fn() }))
+vi.mock('@/lib/documents/version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), findOpenVersion: vi.fn(), findPublishedVersion: vi.fn() }))
 vi.mock('@/lib/documents/shelf-folders', () => ({ findShelfFolder: vi.fn() }))
 vi.mock('@/lib/organizations/service', () => ({ getOrganizationDisplayName: vi.fn().mockResolvedValue('Büro') }))
-vi.mock('@/lib/documents/branding', () => ({
+vi.mock('@/lib/documents/branding', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/documents/branding')>()),
   resolveDocumentBranding: vi.fn().mockResolvedValue({
     productName: 'Product',
     tagline: 't',
@@ -153,6 +154,26 @@ describe('fileDraftToPersonalShelf', () => {
     expect(uploadToPersonalShelf).not.toHaveBeenCalled()
     expect(recordFiling).not.toHaveBeenCalled()
     expect(filed.outcome).toBe('unchanged')
+  })
+
+  it('records the newer draft version when its bytes are the ones already saved', async () => {
+    vi.mocked(findPersonalShelfDocument).mockResolvedValue({ id: 'doc-1', filename: 'A.md', folderId: null } as never)
+    vi.mocked(uploadToPersonalShelf).mockResolvedValue({
+      documentId: 'doc-1',
+      status: 'uploaded',
+      filename: 'A.md',
+      unchanged: true,
+    })
+    const filing = { documentId: 'doc-1', versionId: 'v0', contentHash: 'h', state: 'draft', filedAtVersion: 1, kind: '' as const }
+
+    const filed = await fileDraftToPersonalShelf(context({ filing }), { path: PATH, title: 'A' }, 'ref-1', filingName)
+
+    expect(filed.outcome).toBe('unchanged')
+    expect(recordFiling).toHaveBeenCalledWith(
+      expect.objectContaining({ facts: expect.objectContaining({ version: 2 }) }),
+      'doc-1',
+      expect.objectContaining({ id: 'ver-1' }),
+    )
   })
 
   it('writes nothing when the chat may not file into the asker’s shelf', async () => {

@@ -2,31 +2,35 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { cn } from '@/lib/utils'
-import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { pagesCopy } from '@/i18n/namespaces/pages'
 import type { FileItem, FolderItem } from '../file-types'
 import type { DocumentWireRow } from '../lib/file-item'
-import type { FileShelf } from '../lib/file-shelf'
+import { mayChangeFile, mayWritePages, type FileShelf } from '../lib/file-shelf'
 import { SearchWorkspace, ShelfSearchBack, useShelfSearchMode, type SearchSurface } from '@/features/search'
 import { activeFilterCount } from '../lib/file-filters'
 import { usePhoneLayout } from '../hooks/use-phone-layout'
 import { useFileWorkspaceListing } from '../hooks/use-file-workspace-listing'
 import { useFileWorkspaceChanges } from '../hooks/use-file-workspace-changes'
 import { useFileWorkspacePreview } from '../hooks/use-file-workspace-preview'
+import { useFileWorkspaceNewPage } from '../hooks/use-file-workspace-new-page'
 import { useFileWorkspaceUploads } from '../hooks/use-file-workspace-uploads'
 import { useFileWorkspaceDrop } from '../hooks/use-file-workspace-drop'
 import { useFileWorkspaceView } from '../hooks/use-file-workspace-view'
 import { useCompletionToast } from '../hooks/use-completion-toast'
 import { useErrorToast } from '../hooks/use-error-toast'
+import { useDocumentsStore } from '../store'
 import { useDocumentSelection } from '../hooks/use-document-selection'
 import { useRootSortEntry } from '../hooks/use-root-sort-entry'
 import { useLevelScroll } from '../hooks/use-level-scroll'
 import { useUndoShortcut } from '../hooks/use-undo-shortcut'
 import { usePasteShortcut } from '../hooks/use-paste-shortcut'
 import { useZipDownload, ZipDownloadContext } from '../hooks/use-zip-download'
+import { NewPageContext } from '../hooks/use-new-page'
 import { UploadIntoContext } from '../hooks/use-upload-into'
 import { useShowInFolder } from '../hooks/use-show-in-folder'
 import { useSearchWithin } from '../hooks/use-search-within'
@@ -35,21 +39,22 @@ import { SearchWithinSwitch } from './search-within-switch'
 import {
   DocumentActionsTrigger,
   DocumentObjectMenu,
+  type PageMenuHost,
 } from './document-actions'
+import { copyTargetOfShelf } from '../lib/copy-shelf'
 import { SelectionGroupProvider, useSelectionGroup } from './selection-group'
 import { FolderCreateContext, type FolderCreate } from './folder-picker-create'
 import { CopyHereProvider } from './copy-here'
 import { FolderDeleteConfirmDialog } from './folder-delete-confirm'
-import { PreviewStepsProvider, usePreviewSteps } from './preview-steps'
+import { usePreviewWalk } from './preview-steps'
+import { sortFiles } from '../lib/file-sort'
 import { FileBrowserPane } from './file-browser-pane'
-import { InboundMailWaitingLine } from './inbound-mail-waiting-line'
 import { FileDropOverlay } from './file-drop-overlay'
 import { FileFilterMenu } from './file-filter-menu'
-import { FilePreviewDialog } from './file-preview-dialog'
 import { RootSortDialog } from './root-sort/root-sort-dialog'
 import { SelectionBar } from './selection-bar'
 import { sortedFolderDestinations } from '../lib/folder-path-label'
-import { documentKey, folderKey } from '../lib/selection-key'
+import { documentKey } from '../lib/selection-key'
 import { FilesHeaderControls } from './files-header-controls'
 import { usePhoneRootTools } from './phone-root-tools'
 import { FolderAccessDialog } from './folder-access-dialog'
@@ -59,24 +64,29 @@ import { FolderUploadDialog } from './folder-upload-dialog'
 import { NameConflictDialog } from './name-conflict/name-conflict-dialog'
 import { NameConflictAskContext } from '../hooks/use-name-conflict-prompt'
 import { ProjectUppyUpload } from './project-uppy-upload'
+import { PageImportDialog } from '../page-import/components/page-import-dialog'
+import { RevisionSeriesNotice } from './revision-series-notice'
 import { UploadTray } from './upload-tray'
 import { UPLOAD_TRAY_SHEET } from './upload-tray-sheet'
 import { UploadProblemAlert } from './upload-anyway'
+import { NewFolderDialog } from './new-folder-dialog'
 import { UploadFab } from './upload-fab'
 import { PaneLoadError } from './pane-load-error'
 import { FolderTreeColumn } from './folder-tree-column'
+import { useOfferNewPageInFiles } from '@/hooks/use-new-page-offer'
+import { useStableCallback } from '@/hooks/use-stable-callback'
+import { useFolderNavigation } from '../hooks/use-folder-navigation'
 import { useFolderTreeShown } from '../hooks/use-folder-tree-state'
-import type { FolderNavigation } from '../lib/file-browser-contract'
 
 
 export interface FileWorkspaceProps {
   shelf: FileShelf
   renderHeader: (controls: ReactNode, state: { count: number | null }) => ReactNode
-  moreEntries?: readonly ActionMenuEntry[]
   initialFolders?: readonly FolderItem[]
   initialFiles?: readonly DocumentWireRow[]
   initialNextCursor?: string | null
   initialFolderId?: string | null
+  initialPhone?: boolean
   renderLevelNotice?: (level: { folderId: string | null; revision: string; reload: () => void }) => ReactNode
 }
 
@@ -118,14 +128,17 @@ export function FileWorkspace(props: FileWorkspaceProps) {
 function ShelfListing({
   shelf,
   renderHeader,
-  moreEntries,
   initialFolders,
   initialFiles,
   initialNextCursor = null,
   initialFolderId = null,
+  initialPhone = false,
   renderLevelNotice,
 }: FileWorkspaceProps) {
   const t = useTranslations(filesCopy)
+  const tPages = useTranslations(pagesCopy)
+  const { locale } = useLocale()
+  const phone = usePhoneLayout(initialPhone)
   const { canManage, canCollaborate } = shelf
   const state = useFileWorkspaceListing({ shelf, initialFolders, initialFiles, initialNextCursor, initialFolderId })
   const {
@@ -135,6 +148,8 @@ function ShelfListing({
     filters,
     setFilters,
     sort,
+    rowSort,
+    isSorting,
     setSort,
     search,
     pagedView,
@@ -154,6 +169,7 @@ function ShelfListing({
     copyItems,
     moved,
     shelfUpload,
+    pageImport,
     handleUpload,
     access,
     writableHere,
@@ -163,9 +179,14 @@ function ShelfListing({
     channel,
     compareElement,
     selectFile,
-  } = useFileWorkspacePreview({ shelf, state })
+  } = useFileWorkspacePreview({ shelf, state, copyItems })
+  const { newPage: newPageInFolders, openPage } = useFileWorkspaceNewPage({ shelf, state, open: channel.open })
+  const addsPages = mayWritePages(shelf)
+  const newPage = addsPages && writableHere ? newPageInFolders : undefined
+  useOfferNewPageInFiles(newPage ?? null)
   useCompletionToast(paneFiles, shelf)
-  useErrorToast(error)
+  const errorToasts = useDocumentsStore((s) => s.errorToasts)
+  useErrorToast(errorToasts ? error : null)
   const {
     activeUploads,
     filing,
@@ -189,14 +210,14 @@ function ShelfListing({
     filteredFiles,
     levelFiles,
     summaryTallies,
+    topLevelOccupied,
     folderStats,
     briefSurface,
     filterEmptyNotice,
     shelfCount,
     listingError,
     retryListing,
-  } = useFileWorkspaceView({ shelf, state, writableHere, handlers })
-  const phone = usePhoneLayout()
+  } = useFileWorkspaceView({ shelf, state, writableHere, handlers, phone })
   const [treeShown, setTreeShown] = useFolderTreeShown()
   useUndoShortcut()
   const levelScrollRef = useLevelScroll<HTMLDivElement>({ folderId: selectedFolderId, folders, loading: (pagedView ? level.isLoading : listing.isLoading) || tree.isFirstLoad, waitForLoad: pagedView })
@@ -209,35 +230,47 @@ function ShelfListing({
   useEffect(() => {
     exitSelection()
   }, [selectedFolderId, searchingNow, sliceOpen, exitSelection])
-  const picking = useSearchPicking({ state, changes, searchFiles: filteredFiles, levelFiles, selection, canManage })
+  const picking = useSearchPicking({ state, changes, searchFiles: filteredFiles, levelFiles, selection, shelf })
   const { pickable, mayChange } = picking
   const levelRevision = useMemo(() => levelFiles.map((file) => `${file.id}:${file.status ?? ''}`).join('|'), [levelFiles])
-  const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, revision: levelRevision, reload: () => void reloadAll() })
+  const reloadLevel = useCallback(() => void reloadAll(), [reloadAll])
+  const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, revision: levelRevision, reload: reloadLevel })
 
   const pickFilesRef = useRef<((folderId?: string | null) => void) | null>(null)
   const uploadInto = useCallback((folderId: string) => pickFilesRef.current?.(folderId), [])
   const pickFolderRef = useRef<(() => void) | null>(null)
-  const uploader = (props: Partial<Parameters<typeof ProjectUppyUpload>[0]>) =>
-    canManage && writableHere ? (
-      <ProjectUppyUpload
-        folderId={selectedFolderId}
-        onUpload={handleUpload}
-        isUploading={isUploading}
-        onSendByMail={shelf.inboundMail?.openAddress}
-        onImportMailArchive={shelf.openMailImport}
-        acceptsMailArchives={Boolean(shelf.takeMailArchives)}
-        {...props}
-      />
-    ) : undefined
+  const [namingFolder, setNamingFolder] = useState(false)
+  const takesFiles = canManage && writableHere
+  const uploader = (props: Partial<Parameters<typeof ProjectUppyUpload>[0]>) => (
+    <ProjectUppyUpload
+      onUpload={handleUpload}
+      isUploading={isUploading}
+      onSendByMail={shelf.inboundMail?.openAddress}
+      onImportMailArchive={shelf.openMailImport}
+      onImportPages={() => pageImport.choose(selectedFolderId)}
+      acceptsMailArchives={Boolean(shelf.takeMailArchives)}
+      {...props}
+    />
+  )
+  const add = (props: Partial<Parameters<typeof ProjectUppyUpload>[0]> = {}) =>
+    takesFiles || newPage
+      ? uploader({ allowFolders: true, takesFiles, newPage, onNewFolder: takesFiles && !tree.error ? () => setNamingFolder(true) : undefined, pickFilesRef, pickFolderRef, ...props })
+      : undefined
 
-  const { mayRootSort, rootSortShelf, rootSortOpen, setRootSortOpen, advancedEntries } = useRootSortEntry(shelf, canManage && access.mayWriteAt(null))
+  const { mayRootSort, rootSortShelf, rootSortOpen, setRootSortOpen, advancedEntries } = useRootSortEntry(shelf, canManage && access.mayWriteAt(null), topLevelOccupied)
 
   const rootToolsInMenu = phone && !tree.error
-  const rootTools = usePhoneRootTools({
+  const mayStartSelection = !sliceOpen && !search.semantic.active && pickable.length > 0
+  const levelEntries = usePhoneRootTools({
     active: rootToolsInMenu,
-    onStartSelection: !selection.active && !sliceOpen && !search.semantic.active && pickable.length > 0 ? () => startSelection() : undefined,
-    onCreateFolder: canManage && writableHere ? (name) => tree.create(name, selectedFolderId ?? undefined) : undefined,
+    selecting: selection.active,
+    onToggleSelection: selection.active ? exitSelection : mayStartSelection ? () => startSelection() : undefined,
   })
+  const selectionToggleRef = useRef<HTMLButtonElement>(null)
+  const closeSelectionBar = (): void => {
+    exitSelection()
+    selectionToggleRef.current?.focus()
+  }
 
   const controls = (
     <FilesHeaderControls
@@ -245,10 +278,8 @@ function ShelfListing({
       view={view}
       onViewChange={selectView}
       binHref={shelf.bin?.href}
-      openPointsHref={shelf.source === 'project' ? undefined : shelf.openPoints?.href}
-      inboundMail={shelf.source !== 'project' && shelf.inboundMail ? { href: shelf.inboundMail.href, waiting: shelf.inboundMail.waiting } : undefined}
       filterCount={activeFilterCount(filters, canCollaborate)}
-      renderFilter={(compact, anchored) => (
+      renderFilter={(anchored) => (
         <FileFilterMenu
           anchored={anchored}
           canCollaborate={canCollaborate}
@@ -258,7 +289,6 @@ function ShelfListing({
           onSortChange={setSort}
           sortDisabled={search.semantic.active}
           tagOptions={tagOptions}
-          compact={compact}
         />
       )}
       search={{
@@ -269,37 +299,46 @@ function ShelfListing({
         placeholder: t(SEARCH_PLACEHOLDER[shelf.source]),
         within: within.offered && !tree.error && (search.query.trim() !== '' || within.within === 'folder') ? <SearchWithinSwitch value={within.within} onChange={within.choose} /> : undefined,
       }}
-      upload={phone ? undefined : uploader({ allowFolders: true, pickFilesRef, pickFolderRef })}
+      add={phone ? undefined : add()}
       tree={tree.error || folders.length === 0 ? undefined : { shown: treeShown, onShownChange: setTreeShown }}
-      moreEntries={moreEntries}
-      levelEntries={rootTools.entries}
+      levelEntries={levelEntries}
+      moreRef={rootToolsInMenu ? selectionToggleRef : undefined}
       advancedEntries={advancedEntries}
     />
   )
 
   const inSheet = shelf.source === 'office'
-  const uploadFab =
-    phone && !selection.active ? uploader({ allowFolders: true, pickFilesRef, pickFolderRef, glyphOnly: true }) : undefined
+  const uploadFab = phone && !selection.active ? add({ glyphOnly: true }) : undefined
 
   const folderDestinations = useMemo(() => sortedFolderDestinations(folders), [folders])
   const { documentActionsAt } = access
-  const { askAbout, documentScope, fileActions } = shelf
+  const { documentScope, fileActions } = shelf
+  const askable = shelf.askAbout !== undefined
+  const askAbout = useStableCallback((file: FileItem) => shelf.askAbout?.(file))
+  const { source, projectId: shelfProjectId } = shelf
+  const openMade = useStableCallback(openPage)
+  const pages = useMemo((): PageMenuHost | undefined => {
+    const target = copyTargetOfShelf({ source, projectId: shelfProjectId })
+    return target ? { shelf: target, openMade, onArranged: handlers.onArranged } : undefined
+  }, [source, shelfProjectId, openMade, handlers])
+  const mayChangeThis = useCallback((file: FileItem) => mayChangeFile({ source, canManage }, file), [source, canManage])
   const objectMenu = useCallback(
     (file: FileItem, node: ReactNode, asChild: boolean) => (
       <DocumentObjectMenu
         asChild={asChild}
         document={file}
         scope={documentScope}
-        canManage={canManage}
+        canManage={mayChangeThis(file)}
         actions={documentActionsAt(file.folderId)}
         destinations={folderDestinations}
         onOpen={() => selectFile(file.id)}
-        onAsk={askAbout ? () => askAbout(file) : undefined}
+        onAsk={askable ? () => askAbout(file) : undefined}
         extraEntries={fileActions?.(file)}
         onRenamed={handlers.onRenamed}
         onDeleted={handlers.onDeleted}
         onMoved={moved}
         onCopy={copyItems}
+        pages={pages}
         onReingested={handlers.onReingested}
         onSelectMode={search.semantic.active ? undefined : () => startSelection(documentKey(file.id))}
         onShowInFolder={showInFolder.offeredFor(file) ? () => showInFolder.open(file) : undefined}
@@ -311,23 +350,33 @@ function ShelfListing({
     ),
     [
       documentScope,
-      canManage,
+      mayChangeThis,
       documentActionsAt,
       folderDestinations,
       selectFile,
+      askable,
       askAbout,
       fileActions,
       handlers,
       moved,
       copyItems,
+      pages,
       search.semantic.active,
       startSelection,
       showInFolder,
     ]
   )
-  const steps = usePreviewSteps(levelFiles, sort, channel.openId, selectFile)
+  const { slice } = briefSurface
+  const { hits: contentHits, active: searchingContent } = search.semantic
+  const { searching: searchingNames, hitFiles } = picking
+  const filesOnScreen = useMemo(() => {
+    if (searchingContent) return contentHits
+    if (searchingNames) return hitFiles
+    return slice ? sortFiles(slice.files, sort, locale) : sortFiles(levelFiles, rowSort, locale)
+  }, [searchingContent, contentHits, searchingNames, hitFiles, slice, levelFiles, sort, rowSort, locale])
+  usePreviewWalk(filesOnScreen, channel.openId, selectFile, pagedView && !searchingContent && !slice ? level : undefined)
   const zip = useZipDownload(shelf)
-  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder: picking.dropInFolder, moveItems: picking.moveItems, copyItems, reloadSummary, downloadZip: zip.downloadDocuments, binMany: picking.binMany, mayWriteFolder: picking.mayWriteFolder, mayChange, mayCopy: true })
+  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder: picking.dropInFolder, moveItems: picking.moveItems, copyItems, reloadSummary, downloadZip: zip.downloadDocuments, binMany: picking.binMany, mayWriteFolder: picking.mayWriteFolder, mayChange, mayCopy: true, pagesOnly: picking.pagesOnly })
   usePasteShortcut(group.hasClipboard && mayChange && !searchingNow ? () => group.paste(selectedFolderId) : undefined)
   const { createFolder } = tree
   const folderCreate = useMemo<FolderCreate | null>(
@@ -337,32 +386,25 @@ function ShelfListing({
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
-  const folderNav: FolderNavigation | undefined = tree.error
-    ? undefined
-    : {
-        folders,
-        currentFolderId: selectedFolderId,
-        onNavigate: selectFolder,
-        onCreateFolder: tree.create,
-        onRenameFolder: tree.rename,
-        onDeleteFolder: tree.remove,
-        readOnly: !canManage,
-        onDescribeFolder: canManage ? setDescribingFolderId : undefined,
-        onCopyFolder: (id, parentId, parentName, place) => void copyItems([folderKey(id)], parentId, parentName, place),
-        ...access.folderNav,
-      }
-  const drops = {
-    onDropDocument: canManage ? group.dropDocumentsInFolder : undefined,
-    onDropFolder: canManage ? (draggedFolderId: string, parentId: string | null) => void tree.move(draggedFolderId, parentId) : undefined,
-    onDropFiles: canManage ? dropFilesInFolder : undefined,
-    onFileAim: setFileAim,
-  }
+  const { folderNav, drops: folderDrops } = useFolderNavigation({
+    tree,
+    accessNav: access.folderNav,
+    currentFolderId: selectedFolderId,
+    canManage,
+    movesPages: addsPages,
+    selectFolder,
+    describeFolder: setDescribingFolderId,
+    copyItems,
+    dropDocuments: group.dropDocumentsInFolder,
+    dropFiles: dropFilesInFolder,
+  })
+  const drops = { ...folderDrops, onFileAim: setFileAim }
 
   return (
-    <PreviewStepsProvider steps={steps}>
     <SelectionGroupProvider group={group}>
     <ZipDownloadContext.Provider value={zip}>
     <UploadIntoContext.Provider value={canManage ? uploadInto : null}>
+    <NewPageContext.Provider value={addsPages ? newPageInFolders : null}>
     <FilingSuggestionsProvider
       byDocument={filing.byDocument}
       byFolder={filing.byFolder}
@@ -422,30 +464,19 @@ function ShelfListing({
           </div>
         )}
 
-        {/* Mail waiting in the E-Mail-Eingang, said once above the root of a shelf without Dateien's tabs: in a
-            project the E-Mail-Eingang tab carries the count, and a line here said it twice. */}
-        {shelf.source !== 'project' && shelf.inboundMail && selectedFolderId === null && (shelf.inboundMail.waiting ?? 0) > 0 && (
-          <div className={NOTICE_STRIP}>
-            <InboundMailWaitingLine href={shelf.inboundMail.href} count={shelf.inboundMail.waiting ?? 0} more={shelf.inboundMail.more} />
-          </div>
-        )}
-
-        {/* On a phone the Hochladen button floats over the foot of the list, so
-            the list ends the button's height plus its 1rem offset and a 1rem gap (6rem) above the screen's edge: the last
-            card is never under it. */}
-        <div ref={levelScrollRef}
-          className={cn(
-            'scroll-fade-bottom min-h-0 min-w-0 flex-1 overflow-y-auto',
-            inSheet && !uploadFab && 'pb-[env(safe-area-inset-bottom)]',
-            uploadFab && (inSheet ? 'pb-[calc(6rem+env(safe-area-inset-bottom))]' : 'pb-24')
-          )}
-        >
+        <div ref={levelScrollRef} className={cn('scroll-fade-bottom min-h-0 min-w-0 flex-1 overflow-y-auto', inSheet && 'pb-[env(safe-area-inset-bottom)]')}>
           {levelNotice && <div className={cn(NOTICE_STRIP, 'pb-1')}>{levelNotice}</div>}
+          {canManage && !searchingNow && !sliceOpen && (
+            <div className={cn(NOTICE_STRIP, 'pb-1 empty:hidden')}>
+              <RevisionSeriesNotice files={levelFiles} onChanged={reloadLevel} />
+            </div>
+          )}
           {listingError ? (
             <PaneLoadError message={t('workspace.documentsLoadError')} onRetry={retryListing} />
           ) : (
             <FileBrowserPane
               files={levelFiles}
+              shelfSource={shelf.source}
               searchFiles={filteredFiles}
               showOlderRevisions={filters.showOlderRevisions}
               selectedFileId={channel.openId}
@@ -455,7 +486,7 @@ function ShelfListing({
                 ? {
                     paging: {
                       hasMore: level.hasMore,
-                      loading: level.isLoadingMore,
+                      loading: level.isLoadingMore || isSorting,
                       failed: level.moreError,
                       onLoadMore: level.loadMore,
                     },
@@ -468,10 +499,13 @@ function ShelfListing({
               view={view}
               onViewChange={selectView}
               sort={sort}
+              rowSort={rowSort}
+              isSorting={isSorting}
               onSortChange={setSort}
               showAssignment={canCollaborate}
               filterEmptyNotice={filterEmptyNotice}
               onDropDocumentInFolder={drops.onDropDocument}
+              mayMoveFile={mayChangeThis}
               onDropFolderInFolder={drops.onDropFolder}
               onDropFilesInFolder={drops.onDropFiles}
               onFileAim={setFileAim}
@@ -481,11 +515,8 @@ function ShelfListing({
               wrapFileRow={wrapFileRow}
               renderActions={renderDocumentActions}
               folderNav={folderNav}
-              uploadControl={uploader({
-                variant: 'default',
-                size: 'default',
-                label: t('workspace.uploadDocuments'),
-              })}
+              newPage={newPage}
+              uploadControl={takesFiles ? uploader({ variant: phone ? 'secondary' : 'default', size: 'default', label: t('workspace.uploadDocuments') }) : undefined}
               brief={briefSurface.brief}
               unreadHint={briefSurface.unreadHint}
               slice={briefSurface.slice}
@@ -497,6 +528,7 @@ function ShelfListing({
                 selectedKeys: selection.selectedKeys,
                 onToggle: selection.toggle,
                 onStart: sliceOpen ? undefined : () => startSelection(),
+                toggleRef: selectionToggleRef,
                 onReplace: sliceOpen ? undefined : replaceSelection,
                 onClear: exitSelection,
                 onSelectAll: group.selectAll,
@@ -511,22 +543,27 @@ function ShelfListing({
       </div>
       </div>
 
-      {selection.active && (
-        <SelectionBar
-          count={selection.selectedKeys.size}
-          total={pickable.length}
-          more={group.selectingAll || (pagedView && level.hasMore)}
-          canMove={mayChange && folderDestinations.length > 0}
-          onSelectAll={group.selectAll}
-          onMove={group.openMoveSheet}
-          onCopy={group.openCopySheet}
-          onDownloadZip={group.downloadSelection}
-          onDelete={mayChange ? group.openDeleteDialog : undefined}
-          onDone={exitSelection}
-        />
-      )}
+      <Arrival>
+        {selection.active && (
+          <SelectionBar
+            count={selection.selectedKeys.size}
+            total={pickable.length}
+            more={group.selectingAll || (pagedView && level.hasMore)}
+            canMove={mayChange && folderDestinations.length > 0}
+            onSelectAll={group.selectAll}
+            onMove={group.openMoveSheet}
+            onCopy={group.openCopySheet}
+            onDownloadZip={group.downloadSelection}
+            onDelete={mayChange ? group.openDeleteDialog : undefined}
+            onDone={closeSelectionBar}
+          />
+        )}
+      </Arrival>
       {uploadFab && <UploadFab inSheet={inSheet}>{uploadFab}</UploadFab>}
-      {rootTools.dialog}
+      <NewFolderDialog open={namingFolder} onOpenChange={setNamingFolder} onCreate={(name) => tree.create(name, selectedFolderId ?? undefined)} />
+      <p role="status" className="sr-only">
+        {newPageInFolders.creating ? tPages('creating') : null}
+      </p>
       {group.moveSheet}
       {group.deleteDialog}
       <FolderDeleteConfirmDialog ask={tree.deleteConfirm} />
@@ -538,9 +575,7 @@ function ShelfListing({
         open={shelfUpload.decision.open}
         onOpenChange={shelfUpload.decision.setOpen}
         plan={shelfUpload.decision.plan}
-        currentFolderName={
-          selectedFolderId ? (folders.find((folder) => folder.id === selectedFolderId)?.name ?? null) : null
-        }
+        currentFolderName={shelfUpload.plannedFolderName}
         onConfirm={shelfUpload.applyFolderPlan}
         pending={shelfUpload.decision.pending}
         kind={shelfUpload.decision.kind}
@@ -552,6 +587,12 @@ function ShelfListing({
       {/* A name another document already holds in the target folder, met at the
           server after the plan was shown (a race, a loose file, a move). */}
       <NameConflictDialog prompt={shelfUpload.conflictPrompt} />
+
+      <PageImportDialog
+        pageImport={pageImport}
+        onUploadAsFiles={(files, folderId) => handleUpload(files, { folderId, asFiles: true })}
+        onOpenPage={openPage}
+      />
 
       {/* What belongs in a folder (migration 0145), on both shelves. */}
       <FolderDescriptionDialog
@@ -585,34 +626,16 @@ function ShelfListing({
         />
       )}
 
-      {shelf.preview.kind === 'dialog' && (
-        <FilePreviewDialog
-          file={channel.dialogFile}
-          canManage={canManage}
-          scope={shelf.documentScope}
-          onClose={channel.close}
-          showModels={shelf.showModels}
-          onReingested={handlers.onReingested}
-          onTagsUpdated={handlers.onTagsUpdated}
-          onOpenDocument={handlers.onOpenDocument}
-          onRevisionChanged={handlers.onRevisionChanged}
-          onMarksChanged={handlers.onMarksChanged}
-          onRenamed={handlers.onRenamed}
-          onDeleted={handlers.onDeleted}
-        />
-      )}
-
-
       {compareElement}
     </div>
     </CopyHereProvider>
     </FolderCreateContext.Provider>
     </NameConflictAskContext.Provider>
     </FilingSuggestionsProvider>
+    </NewPageContext.Provider>
     </UploadIntoContext.Provider>
     </ZipDownloadContext.Provider>
     </SelectionGroupProvider>
-    </PreviewStepsProvider>
   )
 }
 

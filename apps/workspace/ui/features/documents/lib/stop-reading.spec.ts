@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDocumentsStore } from '../store'
 import type { TrackedFile } from '../types'

@@ -95,7 +95,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # has none), so that suffix breaks the build on an ordinary version bump.
 # The version is the one `.github/actions/setup-bun` pins;
 # `tests/test_bun_version_pin.py` fails when they differ.
-COPY --from=oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=oven/bun:1.5.0-slim /usr/local/bin/bun /usr/local/bin/bun
+
+# =============================================================================
+# package.json without its scripts, for the two installs below. BuildKit keys a
+# COPY by content, so editing a script leaves both node_modules layers cached.
+# =============================================================================
+FROM base AS manifest
+
+WORKDIR /manifest
+
+COPY package.json /tmp/package.json
+RUN node -e "const { scripts, ...rest } = require('/tmp/package.json'); require('fs').writeFileSync('package.json', JSON.stringify(rest, null, 2))"
 
 # =============================================================================
 # Stage 2: Dependencies
@@ -104,7 +115,8 @@ FROM base AS deps
 
 WORKDIR /app
 
-COPY package.json bun.lock ./
+COPY --from=manifest /manifest/package.json ./
+COPY bun.lock ./
 # `patchedDependencies` in package.json: bun applies these while installing.
 COPY patches ./patches
 
@@ -125,7 +137,8 @@ FROM base AS prod-deps
 
 WORKDIR /app
 
-COPY package.json bun.lock ./
+COPY --from=manifest /manifest/package.json ./
+COPY bun.lock ./
 COPY patches ./patches
 
 RUN bun install --frozen-lockfile --production --ignore-scripts \
@@ -162,8 +175,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # injects a chunk id into each shipped chunk and its map. On 0.18.11, without a
 # release name the injection contacted nobody and logged "injecting chunk ids
 # only", so placeholders stood in. Measured on 0.20.0, inject calls the releases
-# API even without `--release-*` and exits 1 on the placeholder key
-# (docs/contributing/ci.md). The ids are UUIDv5 of the chunk's content, so an
+# API even without `--release-*` and exits 1 on the placeholder key.
+# The ids are UUIDv5 of the chunk's content, so an
 # unchanged chunk keeps its id.
 #
 # Maps and their chunks are copied to /sourcemaps (by one `cp --parents` per batch:
@@ -283,6 +296,9 @@ COPY --link --from=prod-deps --chown=1001:1001 /app/node_modules ./node_modules
 COPY --link --from=builder --chown=1001:1001 /app/public ./public
 # The MCP Apps views the agent door serves as ui:// resources (ADR-0142), built by `bun run build`.
 COPY --link --from=builder --chown=1001:1001 /app/mcp-app-views ./mcp-app-views
+# The brand default design system GET /api/internal/design-system serves to every run (file-design-system.md).
+COPY --link --from=builder --chown=1001:1001 /app/shared/document-design/default ./shared/document-design/default
+COPY --link --from=builder --chown=1001:1001 /app/shared/typefaces ./shared/typefaces
 COPY --link --from=builder --chown=1001:1001 /app/.next ./.next
 COPY --link --from=builder --chown=1001:1001 /app/package.json ./package.json
 COPY --link --from=builder --chown=1001:1001 /app/next.config.ts ./next.config.ts
@@ -328,6 +344,7 @@ COPY --link --from=builder --chown=1001:1001 /app/shared/config/request-body-lim
 COPY --link --from=builder --chown=1001:1001 /app/bff/limits/rules.js ./bff/limits/rules.js
 COPY --link --from=builder --chown=1001:1001 /app/bff/limits/factory.js ./bff/limits/factory.js
 COPY --link --from=builder --chown=1001:1001 /app/bff/limits/ws-frames.js ./bff/limits/ws-frames.js
+COPY --link --from=builder --chown=1001:1001 /app/bff/limits/client-address.js ./bff/limits/client-address.js
 # Same reason: `server.js` requires it to strip client-sent x-grid-* headers from
 # the WebSocket upgrade. `server-js-runtime-copies.spec.ts` fails when a
 # `server.js` require has no COPY line here.

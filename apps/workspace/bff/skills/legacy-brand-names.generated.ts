@@ -1,6 +1,6 @@
-// drop after release 2026-W50
+// drop after release 2027-W02
 
-// AUTO-GENERATED from the Python sources named below — do not edit; run `uv run python scripts/generate_vocabularies.py`
+// AUTO-GENERATED from the Python sources named below — do not edit; run `uv run python scripts/generate/vocabularies.py`
 
 /** Each house skill's stored name, with its current name: `LEGACY_PLATFORM_SKILL_NAMES` in `packages/agent/src/agent/skills/legacy_brand_names.py`. */
 export const LEGACY_PLATFORM_SKILL_NAMES = {"piloti-voice": "tone-of-voice", "piloti-cards": "answer-cards"} as const

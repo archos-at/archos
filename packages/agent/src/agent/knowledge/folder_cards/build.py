@@ -10,6 +10,7 @@ from typing import Any
 from openai import LengthFinishReasonError
 from pydantic import BaseModel
 from pydantic import ConfigDict
+from pydantic import ValidationError
 
 from agent.knowledge.folder_cards.inputs import MAX_LISTED_DOCUMENTS
 from agent.knowledge.folder_cards.inputs import PROMPT_VERSION
@@ -94,7 +95,6 @@ class FolderCardDraft:
     abstract: str
     key_facts: tuple[KeyFact, ...]
     abstract_hash: str
-    dropped_facts: int = 0
 
 
 class GenerationRejected(ValueError):
@@ -261,6 +261,19 @@ async def _ask(call: _Call, cap: int, spent: int) -> Any:
         raise GenerationRejected(f"{type(exc).__name__} after a cut-off reply", tokens=spent) from exc
 
 
+def _readable_key_facts(raw: Any) -> Any:
+    if not isinstance(raw, list):
+        return raw
+    kept: list[_KeyFactReply] = []
+    for item in raw:
+        try:
+            is_text = isinstance(item, str)
+            kept.append(_KeyFactReply.model_validate_json(item) if is_text else _KeyFactReply.model_validate(item))
+        except ValidationError as exc:
+            logger.warning("folder card: left out a key fact in another shape (%d errors)", exc.error_count())
+    return kept
+
+
 def _reply_of(text: str, tokens: int) -> CardReply:
     from agent.common.json_utils import extract_json
 
@@ -268,7 +281,7 @@ def _reply_of(text: str, tokens: int) -> CardReply:
         parsed = extract_json(text)
         if not isinstance(parsed, dict):
             raise ValueError("the folder card reply is not a JSON object")
-        return CardReply.model_validate(parsed)
+        return CardReply.model_validate({**parsed, "key_facts": _readable_key_facts(parsed.get("key_facts"))})
     except Exception as exc:  # noqa: BLE001 — the call was made and billed; the worker books it
         raise GenerationRejected(str(exc), tokens=tokens) from exc
 
@@ -326,15 +339,19 @@ async def generate(
 
 
 _ABBREVIATIONS = re.compile(
-    r"\b(z\. ?B|u\. ?a|d\. ?h|bzw|ca|inkl|vgl|gem|lt|Nr|Abs|Art|Pkt|Hr|Fr|Dipl|Ing|Mag|Dr|bspw|ggf|evtl)\.",
+    r"\b(z\. ?B|u\. ?a|d\. ?h|bzw|ca|inkl|vgl|gem|lt|Nr|Abs|Art|Pkt|Hr|Fr|Fa|St|Str|Dipl|Ing|Mag|Dr|"
+    r"bspw|insb|sog|max|min|ggf|evtl)\.",
     re.IGNORECASE,
 )
+_ORDINAL = re.compile(r"\b\d{1,2}\.(?=\s)")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 _PLACEHOLDER = "\u0000"
 
 
 def _sentences(text: str) -> list[str]:
-    protected = _ABBREVIATIONS.sub(lambda match: match.group(0).replace(".", _PLACEHOLDER), text)
+    protected = text
+    for inner_stop in (_ABBREVIATIONS, _ORDINAL):
+        protected = inner_stop.sub(lambda match: match.group(0).replace(".", _PLACEHOLDER), protected)
     return [part.replace(_PLACEHOLDER, ".") for part in _SENTENCE_END.split(protected) if part.strip()]
 
 
@@ -384,4 +401,4 @@ def validate(reply: CardReply, inputs: FolderInputs) -> FolderCardDraft:
             facts.append(fact)
     if dropped:
         logger.info("folder card %s: dropped %d key fact(s) citing no child", inputs.folder_path, dropped)
-    return FolderCardDraft(abstract, tuple(facts), abstract_hash(abstract), dropped)
+    return FolderCardDraft(abstract, tuple(facts), abstract_hash(abstract))

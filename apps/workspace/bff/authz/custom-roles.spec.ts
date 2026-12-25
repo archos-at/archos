@@ -233,6 +233,13 @@ describe('updateCustomRole', () => {
     expect(workos.setOrganizationRolePermissions).toHaveBeenCalled()
   })
 
+  it('renames nothing when the permissions sent along are refused', async () => {
+    await expect(
+      updateCustomRole(userAdmin(), 'org-geschaeftsfuehrung', { name: 'Neu', permissions: ['org:budgets:manage'] }, request())
+    ).rejects.toMatchObject({ status: 403 })
+    expect(workos.updateOrganizationRole).not.toHaveBeenCalled()
+  })
+
   it('refuses to add a permission the editor does not hold', async () => {
     await expect(
       updateCustomRole(

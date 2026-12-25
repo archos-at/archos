@@ -8,7 +8,7 @@ import { CountPill } from '@/components/ui/count-pill'
 import { MobileLayoutOnly } from '@/components/ui/layout-only'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useIsMobile } from '@/hooks/use-is-mobile'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations, type Locale } from '@/i18n'
 import { intakeQuestionsStepCopy } from '@/i18n/namespaces/intake-questions-step'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { cn } from '@/lib/utils'
@@ -24,16 +24,17 @@ import type { SetupStepProps } from './types'
 
 export { questionRound, type QuestionRound } from '../../lib/question-round'
 
-function placeOf(view: IntakeView): string | null {
+function placeOf(view: IntakeView, locale: Locale): string | null {
   const register = view.locationRegister
   if (!register?.federalState) return null
-  const federalState = displayValue('federal_state', register.federalState)
+  const federalState = displayValue('federal_state', register.federalState, locale)
   const municipality = register.municipality
   return municipality && municipality.localeCompare(federalState, 'de', { sensitivity: 'base' }) !== 0 ? `${municipality}, ${federalState}` : federalState
 }
 
 export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFiles, onNext }: SetupStepProps): JSX.Element {
   const t = useTranslations(intakeQuestionsStepCopy)
+  const { locale } = useLocale()
   const isMobile = useIsMobile()
   const round = questionRound(view)
   const contradictionTitle = useContradictionTitle()
@@ -45,7 +46,7 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
   const [moreOpen, setMoreOpen] = useState(false)
   const current = currentRow(rows, chosenId, putOff)
   const reading = view.status === 'reading' || (view.status === 'waiting' && view.counts.unreadDocuments > 0)
-  const place = placeOf(view)
+  const place = placeOf(view, locale)
 
   const done = rows.filter((row) => row.done).length
   const total = rows.length
@@ -175,7 +176,7 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
             <SheetTitle>{t('more')}</SheetTitle>
             <SheetDescription>{t('moreHint')}</SheetDescription>
           </SheetHeader>
-          <InterviewSection needs={round.more} canDecide={canDecide} busy={busy} onDecide={onDecide} bare />
+          <InterviewSection needs={round.more} canDecide={canDecide} busy={busy} onDecide={onDecide} />
         </SheetContent>
       </Sheet>
     </div>

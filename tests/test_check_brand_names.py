@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="module")
 def checker():
-    spec = importlib.util.spec_from_file_location("check_brand_names", ROOT / "scripts" / "check_brand_names.py")
+    spec = importlib.util.spec_from_file_location("check_brand_names", ROOT / "ci" / "checks" / "check_brand_names.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     sys.modules[spec.name] = module
@@ -56,8 +56,8 @@ def test_a_brand_word_in_a_name_is_a_hit(checker, token, hits):
 
 @pytest.mark.parametrize(
     "token",
-    ["Piloti", "Grid", "ARCHOS", "Archos", "grid", "grid-cols-2", "inline-grid", "gridTemplateColumns", "FileGrid",
-     "document_grid", "subgrid", "app.piloti.at", "inbox.archos.tech"],
+    ["Piloti", "Grid", "ARCHOS", "Archos", "grid", "grid-cols-2", "inline-grid", "gridTemplateColumns", "gridColor",
+     "FileGrid", "document_grid", "subgrid", "app.piloti.at", "inbox.archos.tech"],
 )  # fmt: skip
 def test_prose_css_the_layout_noun_and_host_names_are_not(checker, token):
     assert checker.brand_words(token) == []
@@ -101,7 +101,7 @@ def test_a_new_directory_is_a_hit_and_a_new_file_in_an_old_one_is_not(checker, r
 
 
 def test_history_and_copy_are_not_checked(checker, repo):
-    _add(repo, "docs/adr/0001-piloti.md", "piloti_wakes\n")
+    _add(repo, "docs/decisions.md", "piloti_wakes\n")
     _add(repo, "releasenotes/notes/piloti-x.yaml", "piloti_wakes\n")
     _add(repo, "apps/workspace/i18n/dictionaries/en/chat.ts", "pilotiWakes: 'Piloti'\n")
     _add(repo, "apps/workspace/migrations/0001_piloti.sql", "CREATE TABLE piloti_wakes ();\n")
@@ -121,6 +121,13 @@ def test_the_external_names_the_owner_kept_are_not_counted(checker):
     assert checker.count_text("image grid-oib-backend, grid_document_id, piloti_corpus_v2") == 3
 
 
+def test_the_geometry_library_grid_readers_are_not_counted(checker):
+    assert checker.count_text("geometry.parseGridAxes(buffer) ?? geometry.parseGridLines(buffer)") == 0
+    assert checker.count_text("const parseGridTags = 1") == 1
+    assert checker.count_text('<w:gridCol w:w="1200"/>') == 0
+    assert checker.count_text("const gridCol = 1") == 1
+
+
 def test_a_legacy_module_that_says_when_it_goes_is_not_counted(checker, repo):
     _add(repo, "apps/x/legacy-flags.ts", "// drop after release 2026-W48\nexport const OLD = 'piloti-wakes'\n")
     _add(repo, "apps/x/flags.ts", "export const OLD = 'piloti-wakes'\n")
@@ -132,3 +139,14 @@ def test_a_file_split_inside_a_package_directory_is_not_a_new_hit(checker, repo)
     assert checker.main(["--rebaseline"]) == 0
     _add(repo, "packages/agent/src/agent/split/part.py", "from agent.common import x\n")
     assert checker.main([]) == 0
+
+
+def test_a_named_file_is_judged_alone_with_the_directories_it_sits_in(checker, repo):
+    _add(repo, "src/jobs.py", "LIMIT = os.environ['GRID_MAX_JOBS']\n")
+    _add(repo, "piloti_tools/notes.txt", "plain\n")
+    _add(repo, "src/clean.py", "x = 1\n")
+
+    assert checker.main(["src/clean.py"]) == 0
+    assert checker.main(["src/jobs.py"]) == 1
+    assert checker.main(["piloti_tools/notes.txt"]) == 1
+    assert checker.main(["src/clean.py", "ci/brand_names_baseline.json"]) == 1

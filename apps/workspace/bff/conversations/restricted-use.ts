@@ -13,12 +13,13 @@ import {
   type AccessFolder,
   type FolderClearance,
   type FolderTree,
+  type RightsLookup,
 } from '@/lib/authz/folder-access'
 import { listProjectFolderTree } from '@/lib/authz/folder-access-repository'
-import { userHoldsProjectPermission } from '@/lib/authz/project-membership'
+import { userHoldsProjectPermission, userHoldsProjectPermissionStrict } from '@/lib/authz/project-membership'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { getDb } from '@/lib/db'
-import { personalShelfUsed } from './personal-shelf-use'
+import { personalUse } from './personal-use'
 import { findProjectCollectionName } from '@/lib/projects/repository'
 import { readConversationRow } from '@/lib/conversation-context/audience'
 import { recordAnswerReads } from '@/lib/conversation-context/record'
@@ -131,12 +132,14 @@ const PROJECT_CHECK_CONCURRENCY = 20
 async function peopleWhoMayOpen(
   organizationId: string,
   people: readonly string[],
-  projectIds: readonly string[]
+  projectIds: readonly string[],
+  lookup: RightsLookup
 ): Promise<Set<string>> {
   if (projectIds.length === 0) return new Set(people)
+  const holds = lookup.strict ? userHoldsProjectPermissionStrict : userHoldsProjectPermission
   const opensAll = async (person: string): Promise<boolean> => {
     for (const projectId of projectIds) {
-      if (!(await userHoldsProjectPermission({ organizationId }, projectId, person, 'project:view'))) return false
+      if (!(await holds({ organizationId }, projectId, person, 'project:view'))) return false
     }
     return true
   }
@@ -176,13 +179,14 @@ async function clearancesOf(
   organizationId: string,
   projectId: string | null,
   people: readonly string[],
-  known: ReadonlyMap<string, FolderClearance> = new Map()
+  known: ReadonlyMap<string, FolderClearance> = new Map(),
+  lookup: RightsLookup = {}
 ): Promise<Map<string, FolderClearance>> {
   const clearances = new Map<string, FolderClearance>()
   for (let start = 0; start < people.length; start += CLEARANCE_CONCURRENCY) {
     const chunk = people.slice(start, start + CLEARANCE_CONCURRENCY)
     const found = await Promise.all(
-      chunk.map((person) => Promise.resolve(known.get(person) ?? (projectId ? clearanceOfMember(organizationId, person, projectId) : ANY_MEMBER)))
+      chunk.map((person) => Promise.resolve(known.get(person) ?? (projectId ? clearanceOfMember(organizationId, person, projectId, lookup) : ANY_MEMBER)))
     )
     chunk.forEach((person, index) => clearances.set(person, found[index]))
   }
@@ -197,6 +201,7 @@ export interface ConversationRecord {
   folders: string[]
   otherProjects: string[]
   personalShelf: boolean
+  connectors: boolean
 }
 
 export async function conversationRecord(
@@ -204,25 +209,22 @@ export async function conversationRecord(
   conversationId: string,
   projectId: string | null
 ): Promise<ConversationRecord> {
-  const [recorded, projects, personalShelf] = await Promise.all([
+  const [recorded, projects, { shelf: personalShelf, connectors }] = await Promise.all([
     listRecordedSourceFolders(getDb(), organizationId, conversationId),
     listRestrictingSourceProjects(getDb(), organizationId, conversationId),
-    personalShelfUsed(organizationId, conversationId),
+    personalUse(organizationId, conversationId),
   ])
-  if (recorded.length === 0) return { folders: [], otherProjects: projects, personalShelf }
+  if (recorded.length === 0) return { folders: [], otherProjects: projects, personalShelf, connectors }
   const view = await recordView(organizationId, projectId, recorded)
   const folders = stillRestricting(view.tree, recorded)
   const foreign = folders
     .filter((folderId) => view.ownerOf.get(folderId) !== projectId)
     .map((folderId) => view.ownerOf.get(folderId) ?? folderId)
-  return { folders, otherProjects: [...new Set([...projects, ...foreign])], personalShelf }
+  return { folders, otherProjects: [...new Set([...projects, ...foreign])], personalShelf, connectors }
 }
 
 export async function recordedRestrictedFolders(conversationId: string, organizationId: string): Promise<string[]> {
-  const recorded = await listRecordedSourceFolders(getDb(), organizationId, conversationId)
-  if (recorded.length === 0) return []
-  const audience = await readConversationRow(organizationId, conversationId)
-  return stillRestricting((await recordView(organizationId, audience.projectId, recorded)).tree, recorded)
+  return (await restrictingRecordOf(organizationId, conversationId)).folders
 }
 
 export interface RestrictingRecord {
@@ -262,7 +264,8 @@ export async function peopleWhoMayRead(
   conversationId: string,
   userIds: readonly string[],
   known: ReadonlyMap<string, FolderClearance> = new Map(),
-  asker?: AuthorizedSession
+  asker?: AuthorizedSession,
+  lookup: RightsLookup = {}
 ): Promise<Set<string>> {
   const [recorded, projects] = await Promise.all([
     listRecordedSourceFolders(getDb(), organizationId, conversationId),
@@ -274,13 +277,13 @@ export async function peopleWhoMayRead(
   const restricting = stillRestricting(view.tree, recorded)
   if (restricting.length === 0 && projects.length === 0) return new Set(userIds)
   const asked = [...new Set(userIds)].slice(0, READERS_MAX_PEOPLE)
-  const opening = await peopleWhoMayOpen(organizationId, asked, projects)
+  const opening = await peopleWhoMayOpen(organizationId, asked, projects, lookup)
   if (restricting.length === 0) return opening
   const clearancesByProject = new Map<string, Map<string, FolderClearance>>()
   for (const owner of ownersOf(view, restricting)) {
     const knownHere = new Map(owner === audience.projectId ? known : [])
-    if (asker) knownHere.set(asker.userId, await clearanceOf(asker, owner))
-    clearancesByProject.set(owner, await clearancesOf(organizationId, owner, asked, knownHere))
+    if (asker) knownHere.set(asker.userId, await clearanceOf(asker, owner, lookup))
+    clearancesByProject.set(owner, await clearancesOf(organizationId, owner, asked, knownHere, lookup))
   }
   return new Set(
     asked.filter(
@@ -407,15 +410,6 @@ export async function readableRestrictedCollections(
   return candidates.filter((collection) => readable.has(folders.get(collection) ?? ''))
 }
 
-export async function sourceFoldersOf(
-  organizationId: string,
-  project: ProjectRef,
-  collections: readonly string[]
-): Promise<string[]> {
-  if (collections.length === 0) return []
-  return [...new Set(sourceFolders(await treeOf(organizationId, project), project, collections).values())]
-}
-
 export async function drawableRestrictedCollections(
   request: RestrictedUseRequest,
   candidates: readonly string[]
@@ -463,16 +457,10 @@ export async function admitSourceFolders(request: RestrictedUseRequest, folderId
   })
 }
 
-export interface AdmissionResult {
-  admitted: string[]
-  refused: string[]
-  recorded: string[]
-}
-
 export async function admitRestrictedUse(
   request: RestrictedUseRequest,
   collections: readonly string[]
-): Promise<AdmissionResult> {
+): Promise<FolderAdmission> {
   const asked = [...new Set(collections)].slice(0, ADMISSION_MAX_COLLECTIONS)
   const audience = await readConversationRow(request.organizationId, request.conversationId)
   const project = await projectOf(request.organizationId, audience, request.projectId)

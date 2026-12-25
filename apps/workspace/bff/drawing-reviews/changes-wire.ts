@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-/** Why a page of a new revision could not be laid on the one it replaces (ADR-0215). */
+/** Why a page of a new revision could not be laid on the one it replaces (ADR-0218). */
 export const COMPARISON_REASONS = [
   'not_a_drawing',
   'page_missing',
@@ -14,12 +14,14 @@ export const COMPARISON_REASONS = [
   'older_missing',
   'unreadable',
   'too_heavy',
+  'interrupted',
 ] as const
 export type ComparisonReasonCode = (typeof COMPARISON_REASONS)[number]
 
+export const WORTH_ANOTHER_RUN: ReadonlySet<ComparisonReasonCode> = new Set(['unreadable', 'too_heavy', 'interrupted'])
+
 /** What a new revision did at an annotation that asked for a change. */
 export const ANSWER_STATES = ['changed_here', 'no_change_here', 'drawn_elsewhere', 'not_found'] as const
-export type AnswerState = (typeof ANSWER_STATES)[number]
 
 const share = z.number().min(0).max(1)
 const point = z.tuple([share, share])
@@ -113,7 +115,14 @@ export const revisionFactsSchema = z.object({
 })
 export type RevisionFactsView = z.infer<typeof revisionFactsSchema>
 
+export const COMPARISON_STATUSES = ['compared', 'comparing', 'reading', 'none'] as const
+export type ComparisonStatus = (typeof COMPARISON_STATUSES)[number]
+
 export const revisionChangesResponseSchema = z.object({
+  status: z.enum(COMPARISON_STATUSES),
+  askAgainInSeconds: z.number().int().nullable(),
+  unlisted: z.number().int(),
+  pagesCut: z.boolean(),
   comparisons: z.array(comparisonViewSchema),
   changes: z.array(changeViewSchema),
   answers: z.array(answerViewSchema),
@@ -133,6 +142,9 @@ export type AlignByPointsRequest = z.input<typeof alignByPointsRequestSchema>
 
 export const alignByPointsResponseSchema = z.object({ queued: z.boolean() })
 export type AlignByPointsResponse = z.infer<typeof alignByPointsResponseSchema>
+
+export const compareAgainResponseSchema = z.object({ queued: z.boolean() })
+export type CompareAgainResponse = z.infer<typeof compareAgainResponseSchema>
 
 export const BULK_BY = ['area', 'kind'] as const
 export type BulkBy = (typeof BULK_BY)[number]

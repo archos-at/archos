@@ -221,7 +221,7 @@ async function settle(operator: AuthorizedSession, state: GoldenRunState, entry:
     await settleCase(state.run.id, entry.recordId, { failure: `${label}the ask could not be read: ${error instanceof Error ? error.message : String(error)}` })
     return
   }
-  if (!isTerminalAskState(view.state)) return
+  if (!isTerminalAskState(view.state) || view.answer?.confidencePending) return
   if (view.state !== 'completed' || !view.answer) {
     await settleCase(state.run.id, entry.recordId, { failure: `${label}${view.state}: ${view.reason ?? 'no answer'}` })
     return

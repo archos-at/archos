@@ -7,6 +7,9 @@ import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   findDocumentVersion: vi.fn(),
   findOpenVersion: vi.fn(),
   findPreviousVersion: vi.fn().mockResolvedValue(null),
@@ -14,7 +17,6 @@ vi.mock('./version-repository', () => ({
   insertDocumentVersion: vi.fn(),
   insertPublishedVersion: vi.fn(),
   listDocumentVersions: vi.fn(),
-  nextVersionNumber: vi.fn().mockResolvedValue(2),
   compareAndSwapVersionState: vi.fn(),
   promoteVersionToPublished: vi.fn(),
   setDocumentLifecycle: vi.fn(),

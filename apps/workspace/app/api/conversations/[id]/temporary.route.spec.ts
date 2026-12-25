@@ -20,7 +20,7 @@ vi.mock('@/lib/conversations/service', () => ({
 vi.mock('@/lib/conversations/temporary', () => ({ setConversationTemporary: vi.fn() }))
 
 import { ForbiddenError } from '@/lib/api/errors'
-import { updateConversationTitle } from '@/lib/conversations/service'
+import { updateConversationEngagement, updateConversationTitle } from '@/lib/conversations/service'
 import { setConversationTemporary } from '@/lib/conversations/temporary'
 import { PATCH } from './route'
 
@@ -42,7 +42,18 @@ beforeEach(() => {
   vi.mocked(setConversationTemporary).mockImplementation(async (_session, id, temporary) => ({ id, temporary }) as never)
 })
 
-describe('PATCH /api/conversations/[id] — temporary', () => {
+describe('PATCH /api/conversations/[id]', () => {
+  it('writes the title and the engagement of one body, answering the row after both', async () => {
+    vi.mocked(updateConversationEngagement).mockResolvedValue({ id: 's_1', title: 'Fire safety', engagementStored: 'mention' } as never)
+
+    const response = await patch({ title: 'Fire safety', engagement: 'mention' })
+
+    expect(await response.json()).toMatchObject({ title: 'Fire safety', engagementStored: 'mention' })
+    expect(updateConversationTitle).toHaveBeenCalledWith(SESSION, 's_1', 'Fire safety')
+    expect(updateConversationEngagement).toHaveBeenCalledWith(SESSION, 's_1', 'mention')
+  })
+
+
   it('applies the flag and then the rename when a body carries both, answering the renamed row', async () => {
     vi.mocked(updateConversationTitle).mockResolvedValue({ id: 's_1', title: 'Fire safety', temporary: true } as never)
 

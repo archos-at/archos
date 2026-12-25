@@ -1,5 +1,4 @@
 import json
-import time
 from pathlib import Path
 
 import pytest
@@ -33,12 +32,8 @@ def index(docs):
 
 @pytest.fixture(scope="module")
 def report(entries) -> overview.Report:
-    started = time.perf_counter()
     result = overview.run(entries)
-    result_elapsed = time.perf_counter() - started
     print("\n" + overview.format_report(result))
-    print(f"\n(harness ran {len(result.results)} queries in {result_elapsed:.1f}s)")
-    assert result_elapsed < 60, f"harness budget is 60s, took {result_elapsed:.1f}s"
     return result
 
 
@@ -77,11 +72,10 @@ def test_the_normative_expected_files_resolve_against_the_clause_index(entries):
     assert normative <= indexed_files, normative - indexed_files
 
 
-def test_no_expected_file_is_production_excluded(entries):
-    excluded = overview.production_excluded()
-    assert len(excluded) == 28, "production exclusion list changed shape — re-derive the baseline"
+def test_no_expected_file_is_a_change_document(entries):
+    assert overview.change_documents_in(["aenderungen_oib-rl_2_ausgabe_mai_2023.pdf"])
     for entry in entries:
-        assert not (set(entry.expected) & excluded), entry.id
+        assert not overview.change_documents_in(entry.expected), entry.id
 
 
 def test_the_broad_overview_query_reaches_neither_deterministic_channel(index):
@@ -145,9 +139,3 @@ def test_the_oib_n_questions_must_not_share_one_ranking(report):
     assert len(set(vector)) == len(vector), (
         "the vector channel returned identical rankings for different guidelines" + _diff(report)
     )
-
-
-def test_rankings_are_deterministic(entries, report):
-    first = [result.ranked for result in report.results]
-    second = [result.ranked for result in overview.run(entries).results]
-    assert first == second

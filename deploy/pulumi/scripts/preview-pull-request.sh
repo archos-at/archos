@@ -36,12 +36,13 @@ set_if cmsImage "$(ref cms)"
 set_if grid-oib:codeRunnerImage "$(ref code-runner)"
 set_if grid-oib:browserRendererImage "$(ref browser-renderer)"
 set_if grid-oib:filesImage "$(ref files)"
+set_if grid-oib:gotenbergImage "$(ref gotenberg)"
 release="$(pulumi stack export | jq -r '[.deployment.resources[]?.outputs.spec.template.spec.containers[]?.env[]? | select(.name == "POSTHOG_RELEASE_ID") | .value] | first // empty')"
 set_if grid-oib:posthogReleaseId "$release"
 
 if ! pulumi preview --policy-pack ./policy --json > .plan.json; then
   echo "::error::pulumi preview failed; the text run below names the reason"
-  pulumi preview --policy-pack ./policy || true
+  ./scripts/run-explained.sh pulumi preview --policy-pack ./policy || true
   exit 1
 fi
 node scripts/validate-crs.mjs .plan.json

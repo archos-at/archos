@@ -44,6 +44,7 @@ export const PROJECT_BASIS_STAGE: ProjectIntakeStage = {
       core: true,
       label: 'Adresse / Gemeinde',
       type: 'text',
+      format: 'address',
       required: true,
       placeholder: 'Straße, PLZ Ort',
       why: 'Aus der Gemeinde folgen örtliche Vorschriften wie Fernwärme-Anschlussgebiete oder Schutzzonen.',

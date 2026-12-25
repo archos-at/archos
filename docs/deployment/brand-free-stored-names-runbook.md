@@ -1,4 +1,4 @@
-<!-- drop after release 2026-W50: the contract step of ADR-0182 phase 4 deletes this runbook with the legacy modules -->
+<!-- drop after release 2027-W02: the contract step of ADR-0182 phase 4 deletes this runbook with the legacy modules -->
 
 # Stored names without the brand: deploy 2 and the contract
 
@@ -24,12 +24,13 @@ while old pods still write the old spelling. Deploy 1 is registered as the expan
 `deploy/rollout/switches/`, so CI and the promotion enforce the order
 ([`expand-and-switch.md`](expand-and-switch.md)).
 
-The deploy runs the backfills ([`backfills.md`](backfills.md)): the step-1
-scripts are registered in `apps/workspace/backfills/` (`actor-kind`,
+The deploy ran the backfills: the step-1
+scripts were registered in `apps/workspace/backfills/` (`actor-kind`,
 `inbox-types`, `mention-ids`, `lanes`, phase `after-switch`), and the Qdrant
-copy as `qdrant-document-id` (phase `before-readers`). Each runs dry run →
-backfill → dry run again on every deploy and fails the deploy while a count
-stays above 0. The 2026-11-18 runs below were by hand, before the registry; on
+copy as `qdrant-document-id` (phase `before-readers`). Each ran dry run →
+backfill → dry run again on every deploy and failed the deploy while a count
+stayed above 0. All five were deleted in 2026-W51, after every deploy since
+had found 0. The 2026-11-18 runs below were by hand, before the registry; on
 dev and prod every count was already 0, so the first deploy Job finds nothing.
 
 | Step | Environment | Dry run before | Backfill run | Dry run after |
@@ -50,7 +51,7 @@ payloads / messages, and lane is messages / citation events.
   defaults. The BFF set both names.
 - **Switch (step 1):** migration 0245 reads `app.*` only, and its down file
   restores 0241. `contextStatement` (`bff/db/index.ts`) and the drizzle defaults
-  set and read `app.*` only, and `bff/db/legacy-tenant-settings.ts` is gone.
+  set and read `app.*` only, and the legacy tenant settings are gone.
 - **Backfill:** none. No row stores the setting.
 - **Contract:** done with the switch.
 
@@ -133,8 +134,7 @@ the producer, so the prefix means nothing, and then renames it.
 - **Qdrant:** run the read-only step-3 Qdrant check. A point still under a
   `piloti/` name belongs to a published document that was indexed before the
   rename: re-index that document, which writes its passages under the new name
-  and deletes the old ones by `document_id`. Do this before the weekly vector
-  reconcile sweep, which deletes passages whose name no row carries.
+  and deletes the old ones by `document_id`.
 - **Verify:** the Job logs `backfill.done` with `after` 0 for both, and the
   Qdrant check shows no `piloti/` point.
 - **Rollback:** reverting the release leaves the renamed rows readable, because
@@ -155,7 +155,7 @@ the producer, so the prefix means nothing, and then renames it.
   `lanes` rewrites `office_piloti` as a value in `messages.metadata`, and as
   a key of `citation_events.detail.lanes`, where its count adds to an existing
   `office_agent` count.
-- **Backfill (step 2a):** `scripts/qdrant_backfill_document_id.py`, registered
+- **Backfill (step 2a, done and deleted in 2026-W51):** qdrant_backfill_document_id, registered
   as `qdrant-document-id` and run by the deploy's `before-readers` Job in the
   backend image, after deploy 1 is live everywhere. The dry run (`all`) counts, per collection, the
   points with only the old key, and the points whose two keys disagree, which
@@ -167,18 +167,9 @@ the producer, so the prefix means nothing, and then renames it.
   (`vector_store/similar.py`, `search/document_groups.py`, the agent host's
   `document_search` and `similar_passages`), and a hit's metadata carries
   `document_id` instead of the old key. The search response sends the id under
-  both names; the BFF reads `document_id` first
-  (`bff/documents/legacy-search-hit.ts`). Writers keep both keys until the
+  both names; the BFF reads only `document_id`. Writers keep both keys until the
   contract. Merge 2b only after 2a has run on that environment: until then, a
   reader that filters on `document_id` misses the points that lack it.
-- **Purge (step 2b):** the BFF sends `documents: [{id, file_name}]` beside
-  `file_ids` (`chunkPurgeBody`). A backend that reads `documents` deletes the
-  points whose `document_id` is the id, and the points stored under the name
-  that carry no `document_id` (an import, a point from before the field), never
-  another document's. The job records and summaries are forgotten for every name
-  a deleted point was stored under. A backend one release old reads `file_ids`.
-  The base corpus, law lookups and the vector reconcile sweep still delete by
-  name: their points have no document row.
 - **Follow-up, not in this phase (owner decision):** `document_metadata` and
   `document_revision_retained` were keyed by `(collection, filename)`, so step 3
   rewrote the namespace in Postgres, `document_metadata`,

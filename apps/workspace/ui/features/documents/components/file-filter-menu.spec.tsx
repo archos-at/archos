@@ -51,11 +51,6 @@ describe('the older revisions filter', () => {
 })
 
 describe('FileFilterMenu', () => {
-  test('shows no count while nothing is filtered', () => {
-    renderMenu()
-    expect(screen.queryByTestId('file-filter-count')).not.toBeInTheDocument()
-  })
-
   test('puts the count in the accessible name, not only in the pill', async () => {
     renderMenu({ filters: { ...NO_FILE_FILTERS, assignment: 'mine', kinds: ['photo'] } })
     expect(screen.getByTestId('file-filter-count')).toHaveTextContent('2')
@@ -84,7 +79,8 @@ describe('FileFilterMenu', () => {
   test('a new sort column takes its own default direction', async () => {
     const { onSortChange } = renderMenu({ sort: { key: 'added', direction: 'desc' } })
     await open()
-    await userEvent.click(await screen.findByRole('radio', { name: 'Name' }))
+    await userEvent.click(await screen.findByTestId('file-filter-sort'))
+    await userEvent.click(await screen.findByRole('option', { name: 'Name' }))
     expect(onSortChange).toHaveBeenCalledWith({ key: 'name', direction: 'asc' })
   })
 

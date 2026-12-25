@@ -79,21 +79,15 @@ export function sideArrangement(
 /** Side by side opens while its sheets stand at this share of one sheet's scale or more: both drawings unblended, nearly as large. */
 export const SIDE_BY_SIDE_SHARE = 0.9
 
-export interface ViewChoice {
-  mode: CompareMode
-  side: { direction: PaneDirection; scale: number }
-  single: number
-}
-
 export function largestView(
   area: { width: number; height: number },
   stage: PageSize | null,
   chrome: { gap: number; label: number; padding: number },
   single: Exclude<CompareMode, 'side'>,
-): ViewChoice | null {
+): CompareMode | null {
   if (!stage || area.width <= 0 || area.height <= 0) return null
   const side = sideArrangement(area, stage, chrome)
   const one = fitScale({ width: area.width - chrome.padding * 2, height: area.height - chrome.padding * 2 }, stage, FIT_ZOOM)
   if (side.scale <= 0 || one <= 0) return null
-  return { mode: side.scale >= one * SIDE_BY_SIDE_SHARE ? 'side' : single, side, single: one }
+  return side.scale >= one * SIDE_BY_SIDE_SHARE ? 'side' : single
 }

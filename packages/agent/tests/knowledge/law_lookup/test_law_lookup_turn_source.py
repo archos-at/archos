@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 
 import pytest
-from agent_testing.law_lookup_parity import CASES
+from agent_testing.law_lookup_parity import Case
 from agent_testing.law_lookup_parity import Upstream
 from agent_testing.law_lookup_parity import released_record
 from agent_testing.law_lookup_parity import run_law_lookup
@@ -14,7 +14,7 @@ from agent.common.knowledge_context import set_turn_knowledge_context
 from agent.knowledge.law_lookup import turn_source as turn_source_module
 from agent.knowledge.law_lookup.turn_source import turn_source
 
-_MISS = next(case for case in CASES if case.id == "live-unplanned")
+_MISS = Case("live-unplanned", {"instrument": "Hundehaltegesetz", "provisions": ["§ 5"], "jurisdiction": "Wien"})
 
 
 def _renamed(name: str) -> dict:

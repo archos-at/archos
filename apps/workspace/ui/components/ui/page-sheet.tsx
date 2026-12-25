@@ -20,7 +20,7 @@ import { pullDismisses } from '@/components/ui/sheet-pull'
 
 export const PAGE_SHEET_OVERLAY_CLASS = 'bg-overlay fixed inset-0 z-50 backdrop-blur-sm'
 export const PAGE_SHEET_PANEL_CLASS =
-  'bg-background fixed inset-x-0 bottom-0 top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex flex-col overflow-hidden rounded-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] shadow-xl outline-none md:inset-x-5 md:top-5 md:mx-auto [--shell-inset-bottom:env(safe-area-inset-bottom)]'
+  'bg-background fixed inset-x-0 bottom-0 top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex flex-col overflow-hidden rounded-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] shadow-xl md:inset-x-5 md:top-5 md:mx-auto [--shell-inset-bottom:env(safe-area-inset-bottom)]'
 
 const PANEL_WIDTH = 'md:max-w-[1400px]'
 
@@ -36,10 +36,8 @@ interface PageSheetProps {
   title: string
   subtitle?: string
   closeLabel: string
-  headerActions?: React.ReactNode
   headerless?: boolean
   initialFocusRef?: React.RefObject<HTMLElement | null>
-  onExitComplete?: () => void
   bodyClassName?: string
   children: React.ReactNode
 }
@@ -50,10 +48,8 @@ export function PageSheet({
   title,
   subtitle,
   closeLabel,
-  headerActions,
   headerless = false,
   initialFocusRef,
-  onExitComplete,
   bodyClassName,
   children,
 }: PageSheetProps): JSX.Element {
@@ -80,7 +76,7 @@ export function PageSheet({
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <AnimatePresence onExitComplete={onExitComplete}>
+      <AnimatePresence>
         {open && (
           <DialogPrimitive.Portal forceMount>
             <DialogPrimitive.Overlay asChild forceMount>
@@ -153,10 +149,7 @@ export function PageSheet({
                         </DialogPrimitive.Description>
                       )}
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {headerActions}
-                      <PageSheetClose label={closeLabel} />
-                    </div>
+                    <PageSheetClose label={closeLabel} />
                   </header>
                 )}
                 <div className={cn('min-h-0 flex-1', bodyClassName)}>{children}</div>
@@ -173,20 +166,15 @@ function PageSheetGrabber({
   label,
   onPointerDown,
   pulledRef,
-  className,
 }: {
   label: string
   onPointerDown: (event: React.PointerEvent) => void
   pulledRef: React.RefObject<boolean>
-  className?: string
 }): JSX.Element {
   return (
     <div
       data-slot="page-sheet-grabber"
-      className={cn(
-        'flex shrink-0 cursor-grab touch-none justify-center py-2 select-none active:cursor-grabbing pointer-coarse:py-0',
-        className
-      )}
+      className="flex shrink-0 cursor-grab touch-none justify-center py-2 select-none active:cursor-grabbing pointer-coarse:py-0"
       onPointerDown={onPointerDown}
     >
       <DialogPrimitive.Close
@@ -195,7 +183,7 @@ function PageSheetGrabber({
           if (pulledRef.current) event.preventDefault()
         }}
         className={cn(
-          'flex h-4 w-14 cursor-grab items-center justify-center rounded-control outline-none active:cursor-grabbing pointer-coarse:h-11 pointer-coarse:w-24',
+          'flex h-4 w-14 cursor-grab items-center justify-center rounded-control active:cursor-grabbing pointer-coarse:h-11 pointer-coarse:w-24',
           FOCUS_RING
         )}
       >
@@ -211,7 +199,7 @@ export function PageSheetClose({ label }: { label: string }): JSX.Element {
     <DialogPrimitive.Close
       data-slot="page-sheet-close"
       className={cn(
-        'text-muted-foreground hover:bg-hover hover:text-foreground flex size-9 shrink-0 items-center justify-center rounded-control outline-none transition-colors duration-quick ease-out motion-reduce:transition-none pointer-coarse:size-11',
+        'text-muted-foreground hover:bg-hover hover:text-foreground flex size-9 shrink-0 items-center justify-center rounded-control transition-colors duration-quick ease-out motion-reduce:transition-none pointer-coarse:size-11',
         FOCUS_RING,
       )}
     >

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const renderer = vi.fn()
 vi.mock('../render-diagram', () => ({
-  diagramRendererFor: () => renderer,
+  renderMermaid: (request: unknown) => renderer(request),
 }))
 
 const openFiledDocument = vi.fn()
@@ -106,14 +106,6 @@ describe('when the model writes broken mermaid', () => {
       expect(frame.querySelector('[data-state="drawing"]')).not.toBeInTheDocument()
     )
   })
-
-  it('does not throw out of the component', async () => {
-    renderer.mockRejectedValue(new Error('boom'))
-    expect(() => render(<MermaidDiagram source={SOURCE} />)).not.toThrow()
-    await waitFor(() =>
-      expect(screen.getByTestId('mermaid-diagram')).toHaveAttribute('data-state', 'failed')
-    )
-  })
 })
 
 describe('when it draws', () => {
@@ -172,6 +164,7 @@ describe('when it draws', () => {
         .fn()
         .mockResolvedValue({
           ok: false,
+          status: 400,
           json: async () => ({ error: 'The diagram contains a script.' }),
         })
     )
@@ -182,6 +175,32 @@ describe('when it draws', () => {
     )
     await userEvent.click(await screen.findByRole('button', { name: /file in project/i }))
     expect(await screen.findByText('The diagram contains a script.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /file in project/i })).toBeNull()
+  })
+
+  it.each([
+    ['a dropped connection', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['too many requests', () => Promise.resolve({ ok: false, status: 429, json: async () => ({}) })],
+    ['a broken server', () => Promise.resolve({ ok: false, status: 500, json: async () => ({}) })],
+  ])('can be filed again after %s', async (_name, failure) => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(failure)
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({ svg: { documentId: 'doc-1' }, pdf: { documentId: 'doc-2' } }),
+      })
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <DiagramFilingProvider target={{ projectId: 'proj-1', answerId: 'msg_42' }}>
+        <MermaidDiagram source={SOURCE} />
+      </DiagramFilingProvider>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /file in project/i }))
+    expect(await screen.findByText(/could not be filed/i)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /file in project/i }))
+    expect(await screen.findByRole('link', { name: /open in project/i })).toBeInTheDocument()
   })
 })
 

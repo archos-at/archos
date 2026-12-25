@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import difflib
 from collections.abc import Sequence
+from dataclasses import replace
 
 from agent.common.estate_paths import ESTATE_MOUNTS
 from agent.common.estate_paths import MOUNT_ROOTS
@@ -9,6 +10,8 @@ from agent.common.estate_paths import EstatePath
 from agent.common.estate_paths import PathRefused
 from agent.common.estate_paths import file_name_candidates
 from agent.common.estate_paths import parse_estate_path
+from agent.common.version_ref import VersionSelector
+from agent.common.version_ref import split_version
 from knowledge_layer.browse import fold
 
 from .constants import MAX_SUGGESTIONS
@@ -42,6 +45,30 @@ def resolve_in(files: Sequence[EstateFile], parsed: EstatePath) -> Resolution:
     if parsed.mount != "law" and fold(chosen.row.folder) != folder and folder:
         note = f"Moved: {parsed.path} is now {chosen.path}."
     return Resolution(file=chosen, note=note)
+
+
+def resolve_versioned(files: Sequence[EstateFile], parsed: EstatePath) -> tuple[Resolution, VersionSelector | None]:
+    """`Plan.pdf@v3` names version 3 of Plan.pdf, unless a file is literally called `Plan.pdf@v3`."""
+    resolution = resolve_in(files, parsed)
+    if resolution.file is not None or resolution.question or parsed.leaf is None:
+        return resolution, None
+    leaf, version = split_version(parsed.leaf)
+    if version is None:
+        return resolution, None
+    bare = replace(parsed, leaf=leaf, path=parsed.path[: len(parsed.path) - len(parsed.leaf)] + leaf)
+    return resolve_in(files, bare), version
+
+
+def limited_to(files: Sequence[EstateFile], path: str) -> EstatePath:
+    folder = parse_estate_path(path, directory=True)
+    if folder.mount is None or not folder.folders or path.strip().endswith("/"):
+        return folder
+    wanted = fold(folder.folder)
+    if any(file.mount == folder.mount and f"{fold(file.row.folder)}/".startswith(f"{wanted}/") for file in files):
+        return folder
+    document = parse_estate_path(path)
+    resolution, _version = resolve_versioned([file for file in files if not file.restricted], document)
+    return document if resolution.file is not None or resolution.question else folder
 
 
 def _which_of(parsed: EstatePath, candidates: Sequence[EstateFile]) -> str:
@@ -90,23 +117,32 @@ def _glob_flags() -> int:
     return wcglob.GLOBSTAR | wcglob.BRACE | wcglob.DOTGLOB
 
 
+def files_below(files: Sequence[EstateFile], path: str | None) -> tuple[list[EstateFile], str]:
+    if not path:
+        return list(files), ""
+    try:
+        root = limited_to(files, path)
+    except PathRefused:
+        return [], ""
+    if root.leaf is not None:
+        named = resolve_versioned(files, root)[0].file
+        files = [named] if named is not None else []
+        root = parse_estate_path(root.path.rsplit("/", 1)[0], directory=True)
+    prefix = "" if root.path == "/" else fold(root.path)
+    return [file for file in files if fold(file.path).startswith(prefix)], prefix
+
+
 def glob_files(files: Sequence[EstateFile], pattern: str, path: str | None = None) -> list[EstateFile]:
     from wcmatch import glob as wcglob
 
     wanted = fold((pattern or "").strip())
     if not wanted:
         return []
-    try:
-        root = parse_estate_path(path, directory=True) if path else None
-    except PathRefused:
-        return []
-    prefix = fold(root.path) if root is not None and root.mount is not None else ""
+    searched, prefix = files_below(files, path)
     flags = _glob_flags()
     out: list[EstateFile] = []
-    for file in files:
+    for file in searched:
         full = fold(file.path)
-        if prefix and not full.startswith(prefix):
-            continue
         names = {fold(file.leaf), fold(file.row.file_name.rsplit("/", 1)[-1])}
         stem = full[: -len(fold(file.leaf))]
         if "/" not in wanted:

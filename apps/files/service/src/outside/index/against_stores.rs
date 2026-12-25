@@ -11,9 +11,13 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use passages::{Label, Passage, Source, cut_named};
 use qdrant_client::Qdrant;
+use qdrant_client::qdrant::r#match::MatchValue;
 use qdrant_client::qdrant::point_id::PointIdOptions;
 use qdrant_client::qdrant::vector_output::Vector as Stored;
-use qdrant_client::qdrant::{Condition, Filter, RetrievedPoint, ScrollPointsBuilder, SetPayloadPointsBuilder};
+use qdrant_client::qdrant::{
+    Condition, CountPointsBuilder, DeleteFieldIndexCollectionBuilder, DeletePayloadPointsBuilder, Filter, RetrievedPoint, ScrollPointsBuilder,
+    SetPayloadPointsBuilder,
+};
 use reader::Pdf;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
@@ -319,6 +323,7 @@ async fn index_replace_writes_what_the_readers_expect() -> Fallible<()> {
             "scope": file.scope.as_str(), "chunk_id": id, "text": passage.text, "text_stem": passage.text, "file_name": "Brandschutzkonzept.pdf",
             "file_size": 4711, "document_id": file.id.0.to_string(), "office_id": ORG, "reading_order": passage.page, "chunk_ordinal": ordinal,
             "folder_ancestors": ["brandschutz", "brandschutz/fluchtwege"], "chunk_doc_class": "", "paragraph_refs": [],
+            "content_hash": format!("sha256:{version}"),
         });
         for (field, value) in expected.as_object().into_iter().flatten() {
             assert_eq!(read(&point.payload, field), value, "{field}");
@@ -369,6 +374,40 @@ async fn index_replace_keeps_unchanged_passages_and_removes_older_ones() -> Fall
     assert_eq!(world.write(&file, &Facts::default(), &[]).await?, 0);
     assert_eq!(world.written(&file).await?.len(), 0);
     assert_eq!(world.written(&untouched).await?.len(), first.len());
+    Ok(())
+}
+
+#[tokio::test]
+async fn index_replace_in_the_corpus_removes_the_older_points_the_python_ingest_wrote_without_a_document_id() -> Fallible<()> {
+    let world = World::open().await?;
+    let passages = passages_of(&THREE_PAGES)?;
+    let office = scope("proj_");
+    for (corpus, unstamped_go) in [("base_corpus", true), (office.as_str(), false)] {
+        let (file, other) = (a_file(corpus, "OIB-Richtlinie 2 Erlaeuterungen.pdf", "")?, a_file(corpus, "Anderes.pdf", "")?);
+        world.write(&file, &Facts::default(), &passages).await?;
+        world.write(&other, &Facts::default(), &passages).await?;
+        let alias = Collection::of(corpus).alias();
+        let unstamped = |name: &str| Filter::must([Condition::matches("file_name", MatchValue::Keyword(name.to_owned())), Condition::is_empty("document_id")]);
+        for id in [&file, &other] {
+            let of_id = Filter::must([Condition::matches("document_id", id.id.0.to_string())]);
+            world.qdrant.delete_payload(DeletePayloadPointsBuilder::new(alias, vec!["document_id".to_owned()]).points_selector(of_id).wait(true)).await?;
+        }
+        let count = |name: String| {
+            let counted = world.qdrant.count(CountPointsBuilder::new(alias).filter(unstamped(&name)).exact(true));
+            async move { Fallible::Ok(counted.await?.result.map_or(0, |counted| counted.count)) }
+        };
+        let (old, kept) = (count(file.name.clone()).await?, count(other.name.clone()).await?);
+        assert!(old >= passages.len() as u64 && kept >= passages.len() as u64);
+
+        let mut second = passages.clone();
+        second.truncate(2);
+        assert_eq!(world.write(&file, &Facts::default(), &second).await?, 2);
+
+        let remaining = count(file.name.clone()).await?;
+        assert_eq!(remaining == 0, unstamped_go, "{corpus}: {remaining} unstamped points of the file are left");
+        assert_eq!(world.written(&file).await?.len(), 2);
+        assert_eq!(count(other.name.clone()).await?, kept, "{corpus}: another file is untouched");
+    }
     Ok(())
 }
 
@@ -460,13 +499,37 @@ async fn index_a_declaration_alone_rewrites_what_a_person_decided() -> Fallible<
         assert_eq!(read(&payload, field), value, "{field}");
     }
 
-    world.index.place(file.entry(&Facts::default())).await?;
+    let newer = Digest(Sha256::digest(b"the next version").to_vec());
+    world.index.place(Entry { sha256: &newer, ..file.entry(&Facts::default()) }).await?;
     let placed = at(&world.written(&file).await?, 0)?.payload.clone();
+    assert_eq!(read(&placed, "content_hash"), read(&payload, "content_hash"), "a passage names the version it was read from, not the one filed since");
     assert_eq!(read(&placed, "superseded"), &json!(false));
     for cleared in ["tags", "topics", "licence_class"] {
         assert_eq!(placed.get(cleared), None, "a declaration that no longer says {cleared} clears it");
     }
     assert_eq!(read(&placed, "references"), read(&expected, "references"), "a declaration leaves what was read");
+    Ok(())
+}
+
+#[tokio::test]
+async fn index_a_declaration_names_the_version_of_passages_indexed_before_they_carried_it() -> Fallible<()> {
+    let world = World::open().await?;
+    let file = a_file(&scope("proj_"), "Protokoll-Statik.md", "")?;
+    let model = a_file(file.scope.as_str(), "Bestand.ifc", "")?;
+    let passages = passages_of(&THREE_PAGES)?;
+    for filed in [&file, &model] {
+        world.write(filed, &Facts::default(), &passages).await?;
+        let of_filed = Filter::must([Condition::matches("scope", filed.scope.as_str().to_owned()), Condition::matches("document_id", filed.id.0.to_string())]);
+        let unnamed = DeletePayloadPointsBuilder::new(Collection::Office.alias(), vec!["content_hash".to_owned()]).points_selector(of_filed).wait(true);
+        world.qdrant.delete_payload(unnamed).await?;
+        assert!(world.written(filed).await?.iter().all(|point| point.payload.get("content_hash").is_none()));
+        world.index.place(filed.entry(&Facts::default())).await?;
+    }
+    let version = json!(format!("sha256:{}", hex::encode(&file.entry(&Facts::default()).sha256.0)));
+    let placed = world.written(&file).await?;
+    assert_eq!(placed.len(), passages.len());
+    assert!(placed.iter().all(|point| read(&point.payload, "content_hash") == &version), "every passage names the version it was read from");
+    assert!(world.written(&model).await?.iter().all(|point| point.payload.get("content_hash").is_none()), "a model is indexed from its digest");
     Ok(())
 }
 
@@ -489,6 +552,17 @@ async fn index_refuses_a_collection_written_with_another_embedding() -> Fallible
     let file = a_file(&scope("proj_"), "Plan.pdf", "")?;
     let uneven = world.index.replace(file.entry(&Facts::default()), &passages_of(&THREE_PAGES)?, vec![vec![0.5; DENSE_SIZE]]).await;
     assert!(matches!(uneven, Err(IndexError::Uneven { passages: 3, vectors: 1 })));
+    Ok(())
+}
+
+#[tokio::test]
+async fn index_adds_a_field_a_collection_made_before_it_lacks() -> Fallible<()> {
+    let world = World::open().await?;
+    world.index.open(Collection::Office, DENSE_SIZE as u64).await?;
+    world.qdrant.delete_field_index(DeleteFieldIndexCollectionBuilder::new(Collection::Office.alias(), "file_name").wait(true)).await?;
+    world.index.open(Collection::Office, DENSE_SIZE as u64).await?;
+    let described = world.qdrant.collection_info(Collection::Office.alias()).await?.result.ok_or("not described")?;
+    assert!(described.payload_schema.contains_key("file_name"), "the missing field is added, not refused");
     Ok(())
 }
 

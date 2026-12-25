@@ -1,0 +1,21 @@
+---
+# area: building-law
+# date: 2026-12-19
+features:
+  - >
+    When the edition before an OIB guideline is in the library, a changed
+    point now also says how its wording differs from that edition: a limit
+    that changed (garages 50 → 250 m² in 3.9.12), a condition that moved
+    under another item, or a dropped sentence. It is marked as
+    our own comparison, because the publisher's colours mark some of these
+    changes as editorial or cannot show them at all.
+fixes:
+  - >
+    Lists of what changed keep the line that introduces a changed item, such
+    as "b) Versammlungsstätten", and show whole sentences. Change notes no
+    longer cut words in half or show marker brackets, and a point that is
+    entirely new says so.
+  - >
+    A point with no change marks no longer reads as unchanged: it says that
+    nothing is marked, because a missing mark does not prove that nothing
+    changed.

@@ -7,7 +7,7 @@ import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import type { SearchHit } from '@/lib/search/search-wire'
 import type { PaletteSearch } from '../hooks/use-palette-search'
-import { PaletteSearchResults, paletteHits, paletteHitValue } from './palette-search'
+import { PaletteSearchResults, PaletteSearchStatus, paletteHits, paletteHitValue } from './palette-search'
 import { PaletteStatusLine } from './palette-atoms'
 import { COMPOSER_COMMAND_CLASS, ComposerPickerFrame } from './search-atoms'
 
@@ -91,10 +91,21 @@ export const ComposerSearchPicker = forwardRef<ComposerSearchPickerHandle, Compo
           }}
           className={COMPOSER_COMMAND_CLASS}
         >
+          {words === '' ? (
+            <PaletteStatusLine testId="composer-search-hint">{t('hint')}</PaletteStatusLine>
+          ) : (
+            <PaletteSearchStatus
+              inline
+              text={query}
+              answered={search.answered}
+              response={search.response}
+              loading={search.loading}
+              failed={search.failed}
+              perKind={COMPOSER_PICKER_HITS}
+            />
+          )}
           <CommandList label={t('label')} className="max-h-none p-1.5">
-            {words === '' ? (
-              <PaletteStatusLine testId="composer-search-hint">{t('hint')}</PaletteStatusLine>
-            ) : (
+            {words === '' ? null : (
               <PaletteSearchResults
                 text={query}
                 answered={search.answered}

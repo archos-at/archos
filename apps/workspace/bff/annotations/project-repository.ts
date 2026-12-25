@@ -1,12 +1,14 @@
 import 'server-only'
-import { and, asc, eq, gte, inArray, lt, lte, not, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, lt, lte, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { anmerkungRows, documentAnnotations } from '@/lib/db/schema/document-annotations'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { documents, type Document } from '@/lib/db/schema/documents'
+import type { DayInZone } from '@/lib/day-bound'
+import { fromDayOn, isNotTrue } from '@/lib/db/predicates'
 import { withTenant } from '@/lib/db/tenant-context'
 import { outsideHiddenFolders } from '@/lib/documents/repository'
-import { projectShelf, shelfDocumentWhere } from '@/lib/documents/shelf'
+import { documentsOnShelves, type DocumentShelf } from '@/lib/documents/shelf'
 import { documentVisibleTo, SCREENED_ONLY, type DocumentReader } from '@/lib/documents/visibility'
 import { MAX_PROJECT_MARKS_PAGE, type ProjectMarkOrder } from './project-types'
 import {
@@ -36,6 +38,7 @@ export interface ProjectAnnotationPageQuery {
   statuses: readonly AnnotationStatus[]
   assigneeUserId?: string | null
   due?: DueRange | null
+  since?: DayInZone | null
   order: ProjectMarkOrder
   cursor: ProjectMarkCursor | null
   limit: number
@@ -76,10 +79,10 @@ const clampLimit = (limit: number) => Math.min(Math.max(1, Math.trunc(limit)), M
 
 type SelectionQuery = Omit<ProjectAnnotationPageQuery, 'order' | 'cursor' | 'limit'>
 
-function selectionWhere(organizationId: string, projectId: string, query: SelectionQuery): (SQL | undefined)[] {
+function selectionWhere(organizationId: string, shelves: readonly DocumentShelf[], query: SelectionQuery): (SQL | undefined)[] {
   return [
     eq(documentAnnotations.organizationId, organizationId),
-    shelfDocumentWhere(projectShelf(projectId), organizationId),
+    documentsOnShelves(shelves, organizationId),
     eq(documents.lifecycle, 'active'),
     ...outsideHiddenFolders(query.hiddenFolderIds),
     documentVisibleTo(query.reader),
@@ -87,33 +90,50 @@ function selectionWhere(organizationId: string, projectId: string, query: Select
     anmerkungRows(),
     ...(query.assigneeUserId ? [eq(documentAnnotations.assigneeUserId, query.assigneeUserId)] : []),
     ...dueWhere(query.due),
+    ...(query.since ? [fromDayOn(documentAnnotations.updatedAt, query.since)] : []),
   ]
 }
 
 export async function selectionReachesRestrictedDocuments(
   organizationId: string,
-  projectId: string,
+  shelves: readonly DocumentShelf[],
   query: SelectionQuery & { restrictedFolderIds: readonly string[] }
 ): Promise<boolean> {
   const db = getDb()
   const restricted = or(
     ...(query.restrictedFolderIds.length > 0 ? [inArray(documents.folderId, [...query.restrictedFolderIds])] : []),
-    not(documentVisibleTo(SCREENED_ONLY) ?? sql`true`)
+    isNotTrue(documentVisibleTo(SCREENED_ONLY) ?? sql`true`)
   )
   const rows = await withTenant({ organizationId }, () =>
     db
       .select({ id: documentAnnotations.id })
       .from(documentAnnotations)
       .innerJoin(documents, eq(documents.id, documentAnnotations.documentId))
-      .where(and(...selectionWhere(organizationId, projectId, query), restricted))
+      .where(and(...selectionWhere(organizationId, shelves, query), restricted))
       .limit(1)
   )
   return rows.length > 0
 }
 
+export async function countProjectAnnotations(
+  organizationId: string,
+  shelves: readonly DocumentShelf[],
+  query: SelectionQuery
+): Promise<number> {
+  const db = getDb()
+  const [row] = await withTenant({ organizationId }, () =>
+    db
+      .select({ count: sql<number | string>`count(*)` })
+      .from(documentAnnotations)
+      .innerJoin(documents, eq(documents.id, documentAnnotations.documentId))
+      .where(and(...selectionWhere(organizationId, shelves, query)))
+  )
+  return Number(row?.count ?? 0)
+}
+
 export async function listProjectAnnotationPage(
   organizationId: string,
-  projectId: string,
+  shelves: readonly DocumentShelf[],
   query: ProjectAnnotationPageQuery
 ): Promise<ProjectAnnotationPage> {
   const limit = clampLimit(query.limit)
@@ -129,7 +149,7 @@ export async function listProjectAnnotationPage(
       .leftJoin(carriedCopy, joins.copy)
       .where(
         and(
-          ...selectionWhere(organizationId, projectId, query),
+          ...selectionWhere(organizationId, shelves, query),
           ...(query.cursor ? [after(query.order, query.cursor)] : [])
         )
       )

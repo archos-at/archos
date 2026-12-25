@@ -4,6 +4,7 @@ import asyncio
 import difflib
 import logging
 import re
+import time
 from collections.abc import Awaitable
 from collections.abc import Callable
 from collections.abc import Iterable
@@ -18,10 +19,12 @@ from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
 from pydantic import Field
 
-from agent.common.grounding_block import strip_trace_lanes
-from agent.common.message_utils import content_to_text
+from agent.common.document_names import name_key
+from agent.common.grounding_block import GroundingHit
 from agent.common.source_kinds import SHELF_QUALIFIERS
 from agent.common.source_kinds import Shelf
+from agent.common.tool_errors import render_error_detail
+from agent.common.tool_facts import collecting_facts
 from agent.knowledge.restricted_collections import is_restricted_collection
 
 from .read_log import IntakeReadLog
@@ -124,11 +127,11 @@ def fetch_document_pages(
 
 def _names_of(document: ProjectDocument) -> list[str]:
     names = [document.file_name, str(getattr(document.document, "display_title", "") or "")]
-    return [name.strip().casefold() for name in names if name.strip()]
+    return [name_key(name) for name in names if name.strip()]
 
 
 def resolve_document(name: str, documents: list[ProjectDocument]) -> ProjectDocument | None:
-    wanted = (name or "").strip().casefold()
+    wanted = name_key(name)
     return next((document for document in documents if wanted in _names_of(document)), None) if wanted else None
 
 
@@ -188,10 +191,13 @@ def render_pages(
         if len(text) < len(page.text):
             cut_page = page
             break
-    rest = [page for page in selected[shown:] if page is not cut_page]
-    if cut_page is not None:
+    rest = selected[shown:]
+    if cut_page is not None and shown > 1 and cut_page.number is not None:
+        rest = [cut_page, *rest]
+        lines.append(f"\n[Cut: page {cut_page.label} was cut for room; read it again to see all of it.]")
+    elif cut_page is not None:
         lines.append(
-            f"\n[Cut: page {cut_page.label or '?'} was cut after {MAX_READ_CHARS} characters. The rest of it cannot be "
+            f"\n[Cut: page {cut_page.label or '?'} was cut after {len(text)} characters. The rest of it cannot be "
             'shown by read_document; find a phrase from it with knowledge_search(match="exact").]'
         )
     if rest:
@@ -272,39 +278,15 @@ def citation_parts(citation: str) -> tuple[str, int | None]:
     return _strip_qualifier(match.group("name").strip()), int(match.group("page"))
 
 
-def passages_in(tool_name: str, text: str) -> list[tuple[str, int | None, str, str | None]]:
-    from agent.citations.extraction import extract_sources_from_tool_result
-    from agent.common.grounding_block import get_grounding_block
-
-    block = get_grounding_block(text)
-    if block is not None:
-        return [
-            (hit.file_name, hit.page, hit.body, str(hit.shelf) if hit.shelf is not None else None) for hit in block.hits
-        ]
-    passages = []
-    for entry in extract_sources_from_tool_result(tool_name, text):
-        if not entry.citation_key or not entry.chunk_text:
-            continue
-        file_name, page = citation_parts(entry.citation_key)
-        passages.append((file_name, page, entry.chunk_text, entry.shelf))
-    return passages
-
-
-def log_tool_result(tool_name: str, content: Any) -> int:
+def log_passages(tool_name: str, hits: Iterable[GroundingHit]) -> None:
     log = current_read_log()
     if log is None:
-        return 0
-    try:
-        passages = passages_in(tool_name, content_to_text(content))
-    except Exception:  # noqa: BLE001 — an unlogged result costs a quote check, never the run
-        logger.debug("Intake: could not log the result of %s", tool_name, exc_info=True)
-        return 0
+        return
     opened = PASSAGE_TOOL in tool_name
-    for file_name, page, body, shelf in passages:
-        log.log(file_name, page, body)
-        if opened and shelf != Shelf.BASE.value:
-            log.mark_opened(file_name)
-    return len(passages)
+    for hit in hits:
+        log.log(hit.file_name, hit.page, hit.body)
+        if opened and hit.shelf != Shelf.BASE:
+            log.mark_opened(hit.file_name)
 
 
 def _budget_text(max_steps: int) -> str:
@@ -322,13 +304,16 @@ class IntakeToolMiddleware(AgentMiddleware):
         finish_tool: str,
         finished: Callable[[], bool] = lambda: False,
         after_call: Callable[[], Awaitable[None]] | None = None,
+        max_seconds: float | None = None,
     ) -> None:
         super().__init__()
         self.max_steps = max_steps
         self.finish_tool = finish_tool
         self.finished = finished
         self.after_call = after_call
+        self.max_seconds = max_seconds
         self.steps = 0
+        self.started = time.monotonic()
 
     @property
     def budget_spent(self) -> bool:
@@ -348,23 +333,32 @@ class IntakeToolMiddleware(AgentMiddleware):
                 return ToolMessage(content=_budget_text(self.max_steps), tool_call_id=call["id"], name=name)
             self.steps += 1
         try:
-            result = await handler(request)
+            with collecting_facts() as facts:
+                result = await handler(request)
         except Exception as exc:  # noqa: BLE001 — a failed tool is a message, not the end of the run
             logger.warning("Intake tool %s failed", name, exc_info=True)
             return ToolMessage(
-                content=f"{name} failed ({type(exc).__name__}). Try another way, or finish.",
+                content=f"{name} failed: {render_error_detail(exc)}. Fix the call, try another way, or finish."
+                + self._clock_text(),
                 tool_call_id=call["id"],
                 name=name,
                 status="error",
             )
         if (SEARCH_TOOL in name or PASSAGE_TOOL in name) and isinstance(result, ToolMessage):
-            log_tool_result(name, result.content)
-            if isinstance(result.content, str):
-                stripped = strip_trace_lanes(result.content)
-                if stripped != result.content:
-                    result = result.model_copy(update={"content": stripped})
+            log_passages(name, facts.hits)
+        if isinstance(result, ToolMessage) and isinstance(result.content, str) and name != self.finish_tool:
+            result = result.model_copy(update={"content": result.content + self._clock_text()})
         await self._after_call()
         return result
+
+    def _clock_text(self) -> str:
+        if self.max_seconds is None:
+            return ""
+        elapsed = round(time.monotonic() - self.started)
+        return (
+            f"\n\n[intake clock: {elapsed} s of {round(self.max_seconds)} s elapsed, "
+            f"{self.steps} of {self.max_steps} tool calls used]"
+        )
 
     async def _after_call(self) -> None:
         if self.after_call is None:

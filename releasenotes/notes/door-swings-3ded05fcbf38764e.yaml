@@ -1,0 +1,7 @@
+---
+# date: 2026-12-16
+# area: bim
+fixes:
+  - |
+    A floor plan saved as PDF or DXF now draws each door open with its swing, as the model states it on the door or its type.
+    Before, doors stood closed in the wall and an entrance door looked like solid wall.

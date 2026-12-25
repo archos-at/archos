@@ -21,6 +21,7 @@ export function installGotenberg(
   provider: k8s.Provider,
   namespace: pulumi.Input<string>,
   dependsOn: pulumi.Resource[],
+  imagePullSecrets: { name: string }[],
 ): Gotenberg {
   const labels = commonLabels(GOTENBERG.name);
   const shutdown = gracefulShutdown(ROLLOUT.converter, "coreutils");
@@ -36,8 +37,9 @@ export function installGotenberg(
         template: {
           metadata: { labels, annotations: scrapeAnnotations(PORT.gotenberg, "/prometheus/metrics") },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             automountServiceAccountToken: false,
+            imagePullSecrets,
             terminationGracePeriodSeconds: shutdown.terminationGracePeriodSeconds,
             securityContext: {
               runAsNonRoot: true,

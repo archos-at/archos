@@ -59,6 +59,20 @@
           "description": "Passages or matches returned.",
           "title": "Hits"
         },
+        "items": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Entries a workspace read answered, all of them.",
+          "title": "Items"
+        },
         "searched": {
           "anyOf": [
             {
@@ -87,6 +101,34 @@
           "minLength": 1,
           "title": "Call Id",
           "type": "string"
+        },
+        "connector_id": {
+          "anyOf": [
+            {
+              "maxLength": 36,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The connector a workspace call used or searched, for its icon; absent where it was several.",
+          "title": "Connector Id"
+        },
+        "connector_tool": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The connector's tool a workspace call ran, in the service's own words.",
+          "title": "Connector Tool"
         },
         "counts": {
           "anyOf": [
@@ -124,6 +166,27 @@
           ],
           "default": null,
           "title": "Elapsed Ms"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "enum": [
+                "unavailable",
+                "unreachable",
+                "busy",
+                "unclear",
+                "misfit"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why a call failed, never its text: `unavailable` is a thing that is not there or that the person may not see (one word for both, ADR-0088), `unclear` a change that may have been made, `misfit` a call refused before it ran because its input did not fit.",
+          "title": "Failure",
+          "x-unknown-as-null": true
         },
         "id": {
           "maxLength": 200,
@@ -199,6 +262,7 @@
               "enum": [
                 "project",
                 "office",
+                "personal",
                 "chat",
                 "law",
                 "estate"
@@ -213,6 +277,20 @@
           "description": "The place a path-based call reached (ADR-0133), `estate` for every place the person may see. With it, `target` is the folder inside that place, absent at its root.",
           "title": "Mount"
         },
+        "operation": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The workspace operation the call named, one name for all its variants; absent on other tools.",
+          "title": "Operation"
+        },
         "pages": {
           "anyOf": [
             {
@@ -226,6 +304,19 @@
           "default": null,
           "description": "Pages or Punkt served: '2-3', 'Pkt. 3.5'.",
           "title": "Pages"
+        },
+        "proposed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The call changed nothing yet: it left a proposal the person decides on.",
+          "title": "Proposed"
         },
         "query": {
           "anyOf": [
@@ -846,13 +937,15 @@
         "problem": {
           "enum": [
             "unbacked",
-            "contradicted"
+            "contradicted",
+            "omitted",
+            "uncovered"
           ],
           "title": "Problem",
           "type": "string"
         },
         "reason": {
-          "maxLength": 300,
+          "maxLength": 1000,
           "title": "Reason",
           "type": "string"
         },
@@ -972,6 +1065,82 @@
       "properties": {},
       "required": [],
       "title": "EmptyValue",
+      "type": "object"
+    },
+    "FocusElement": {
+      "additionalProperties": false,
+      "properties": {
+        "global_id": {
+          "description": "The element's IFC GlobalId.",
+          "pattern": "^[0-9A-Za-z_$]{22}$",
+          "title": "Global Id",
+          "type": "string"
+        },
+        "ifc_class": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^Ifc[A-Za-z]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Its IFC class, as IfcWall.",
+          "title": "Ifc Class"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Its Name, as the model has it.",
+          "title": "Name"
+        },
+        "storey": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The storey it stands on, by name.",
+          "title": "Storey"
+        }
+      },
+      "required": [
+        "global_id"
+      ],
+      "title": "FocusElement",
+      "type": "object"
+    },
+    "FocusPassage": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "description": "The passage as the person selected it on screen.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "FocusPassage",
       "type": "object"
     },
     "FocusRegion": {
@@ -1279,6 +1448,27 @@
           ],
           "default": null,
           "title": "Placeholder"
+        },
+        "proposal_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The run waits for the person's decision on this proposal; the reply only says that they decided.",
+          "title": "Proposal Id"
+        },
+        "questions": {
+          "description": "Answered together, in one text reply.",
+          "items": {
+            "$ref": "#/$defs/Question"
+          },
+          "title": "Questions",
+          "type": "array"
         },
         "text": {
           "title": "Text",
@@ -1787,6 +1977,110 @@
       "title": "OptionAnswer",
       "type": "object"
     },
+    "Question": {
+      "additionalProperties": false,
+      "properties": {
+        "header": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Header"
+        },
+        "multi_select": {
+          "default": false,
+          "title": "Multi Select",
+          "type": "boolean"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/QuestionOption"
+          },
+          "maxItems": 6,
+          "title": "Options",
+          "type": "array"
+        },
+        "question": {
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "takes_file": {
+          "default": false,
+          "title": "Takes File",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "title": "Question",
+      "type": "object"
+    },
+    "QuestionOption": {
+      "additionalProperties": false,
+      "properties": {
+        "colors": {
+          "items": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Colors",
+          "type": "array"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "face": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The typeface family a look is set in.",
+          "title": "Face"
+        },
+        "label": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "recommended": {
+          "default": false,
+          "description": "The one the agent would choose.",
+          "title": "Recommended",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "title": "QuestionOption",
+      "type": "object"
+    },
     "QuoteStamp": {
       "additionalProperties": false,
       "properties": {
@@ -2078,6 +2372,7 @@
           "enum": [
             "workflow_error",
             "auth_error",
+            "access_lost",
             "interaction_expired"
           ],
           "title": "Code",
@@ -2157,7 +2452,6 @@
           "enum": [
             "answered",
             "refused",
-            "handed_off",
             "cancelled",
             "awaiting_input"
           ],
@@ -2206,27 +2500,6 @@
         "v"
       ],
       "title": "RunFinished",
-      "type": "object"
-    },
-    "RunHandoff": {
-      "additionalProperties": false,
-      "properties": {
-        "run_id": {
-          "minLength": 1,
-          "title": "Run Id",
-          "type": "string"
-        },
-        "run_message_id": {
-          "minLength": 1,
-          "title": "Run Message Id",
-          "type": "string"
-        }
-      },
-      "required": [
-        "run_id",
-        "run_message_id"
-      ],
-      "title": "RunHandoff",
       "type": "object"
     },
     "RunStarted": {
@@ -2968,6 +3241,7 @@
               "skill": "#/$defs/SkillStep",
               "sources": "#/$defs/SourcesStep",
               "status": "#/$defs/StatusStep",
+              "todos": "#/$defs/TodosStep",
               "tool": "#/$defs/ToolStep"
             },
             "propertyName": "kind"
@@ -2996,24 +3270,12 @@
             },
             {
               "$ref": "#/$defs/ActionStep"
+            },
+            {
+              "$ref": "#/$defs/TodosStep"
             }
           ],
           "title": "Step"
-        },
-        "subagent_run_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "The subagent invocation that took the step (AG-UI `subagentRunId`). Absent: the turn's own agent.",
-          "title": "Subagent Run Id"
         },
         "ts": {
           "minimum": 0,
@@ -3073,6 +3335,7 @@
               "skill": "#/$defs/SkillStep",
               "sources": "#/$defs/SourcesStep",
               "status": "#/$defs/StatusStep",
+              "todos": "#/$defs/TodosStep",
               "tool": "#/$defs/ToolStep"
             },
             "propertyName": "kind"
@@ -3101,24 +3364,12 @@
             },
             {
               "$ref": "#/$defs/ActionStep"
+            },
+            {
+              "$ref": "#/$defs/TodosStep"
             }
           ],
           "title": "Step"
-        },
-        "subagent_run_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "The subagent invocation that took the step (AG-UI `subagentRunId`). Absent: the turn's own agent.",
-          "title": "Subagent Run Id"
         },
         "ts": {
           "minimum": 0,
@@ -3153,241 +3404,6 @@
         "v"
       ],
       "title": "StepStarted",
-      "type": "object"
-    },
-    "SubagentError": {
-      "additionalProperties": false,
-      "properties": {
-        "code": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Machine-readable, e.g. the exception class.",
-          "title": "Code"
-        },
-        "conversation_id": {
-          "minLength": 1,
-          "title": "Conversation Id",
-          "type": "string"
-        },
-        "message": {
-          "description": "For a person to read; never the raw exception.",
-          "maxLength": 300,
-          "minLength": 1,
-          "title": "Message",
-          "type": "string"
-        },
-        "seq": {
-          "minimum": 0,
-          "title": "Seq",
-          "type": "integer"
-        },
-        "subagent_run_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Subagent Run Id",
-          "type": "string"
-        },
-        "ts": {
-          "minimum": 0,
-          "title": "Ts",
-          "type": "integer"
-        },
-        "turn_id": {
-          "minLength": 1,
-          "title": "Turn Id",
-          "type": "string"
-        },
-        "type": {
-          "const": "SUBAGENT_ERROR",
-          "default": "SUBAGENT_ERROR",
-          "title": "Type",
-          "type": "string"
-        },
-        "v": {
-          "const": 2,
-          "default": 2,
-          "title": "V",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "subagent_run_id",
-        "message",
-        "conversation_id",
-        "turn_id",
-        "seq",
-        "ts",
-        "type",
-        "v"
-      ],
-      "title": "SubagentError",
-      "type": "object"
-    },
-    "SubagentFinished": {
-      "additionalProperties": false,
-      "properties": {
-        "conversation_id": {
-          "minLength": 1,
-          "title": "Conversation Id",
-          "type": "string"
-        },
-        "seq": {
-          "minimum": 0,
-          "title": "Seq",
-          "type": "integer"
-        },
-        "subagent_run_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Subagent Run Id",
-          "type": "string"
-        },
-        "ts": {
-          "minimum": 0,
-          "title": "Ts",
-          "type": "integer"
-        },
-        "turn_id": {
-          "minLength": 1,
-          "title": "Turn Id",
-          "type": "string"
-        },
-        "type": {
-          "const": "SUBAGENT_FINISHED",
-          "default": "SUBAGENT_FINISHED",
-          "title": "Type",
-          "type": "string"
-        },
-        "v": {
-          "const": 2,
-          "default": 2,
-          "title": "V",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "subagent_run_id",
-        "conversation_id",
-        "turn_id",
-        "seq",
-        "ts",
-        "type",
-        "v"
-      ],
-      "title": "SubagentFinished",
-      "type": "object"
-    },
-    "SubagentStarted": {
-      "additionalProperties": false,
-      "properties": {
-        "conversation_id": {
-          "minLength": 1,
-          "title": "Conversation Id",
-          "type": "string"
-        },
-        "description": {
-          "anyOf": [
-            {
-              "maxLength": 160,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "What this invocation is for, in the model's words, clipped.",
-          "title": "Description"
-        },
-        "name": {
-          "description": "Which subagent, e.g. 'planner-agent'; reusable.",
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Name",
-          "type": "string"
-        },
-        "parent_subagent_run_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "The subagent invocation that spawned this one; absent: the turn's own agent did.",
-          "title": "Parent Subagent Run Id"
-        },
-        "parent_tool_call_id": {
-          "anyOf": [
-            {
-              "maxLength": 128,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "The tool call that spawned it, when a subagent is a tool.",
-          "title": "Parent Tool Call Id"
-        },
-        "seq": {
-          "minimum": 0,
-          "title": "Seq",
-          "type": "integer"
-        },
-        "subagent_run_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Subagent Run Id",
-          "type": "string"
-        },
-        "ts": {
-          "minimum": 0,
-          "title": "Ts",
-          "type": "integer"
-        },
-        "turn_id": {
-          "minLength": 1,
-          "title": "Turn Id",
-          "type": "string"
-        },
-        "type": {
-          "const": "SUBAGENT_STARTED",
-          "default": "SUBAGENT_STARTED",
-          "title": "Type",
-          "type": "string"
-        },
-        "v": {
-          "const": 2,
-          "default": 2,
-          "title": "V",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "subagent_run_id",
-        "name",
-        "conversation_id",
-        "turn_id",
-        "seq",
-        "ts",
-        "type",
-        "v"
-      ],
-      "title": "SubagentStarted",
       "type": "object"
     },
     "TextAnswer": {
@@ -3570,6 +3586,74 @@
       "title": "TextMessageStart",
       "type": "object"
     },
+    "TodoItem": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "pending",
+            "in_progress",
+            "completed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "status"
+      ],
+      "title": "TodoItem",
+      "type": "object"
+    },
+    "TodosStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "todos",
+          "default": "todos",
+          "title": "Kind",
+          "type": "string"
+        },
+        "scope": {
+          "default": "chat",
+          "enum": [
+            "chat",
+            "deep"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "todos": {
+          "description": "The agent's whole list; each step replaces the last.",
+          "items": {
+            "$ref": "#/$defs/TodoItem"
+          },
+          "maxItems": 30,
+          "title": "Todos",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "todos",
+        "kind"
+      ],
+      "title": "TodosStep",
+      "type": "object"
+    },
     "ToolStep": {
       "additionalProperties": false,
       "properties": {
@@ -3593,6 +3677,7 @@
                 "skills",
                 "project",
                 "office",
+                "personal",
                 "chat",
                 "law",
                 "estate",
@@ -3887,21 +3972,10 @@
           "title": "Confidence Pending",
           "type": "boolean"
         },
-        "escalation_reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Escalation Reason"
-        },
-        "job_admission_rejected": {
+        "interrupted": {
           "default": false,
-          "title": "Job Admission Rejected",
+          "description": "On cancelled: the platform ended the turn, nobody stopped it.",
+          "title": "Interrupted",
           "type": "boolean"
         },
         "lookup_found_nothing": {
@@ -4005,17 +4079,6 @@
           ],
           "default": null,
           "title": "Routing Decision"
-        },
-        "run": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/RunHandoff"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
         },
         "skills_activated": {
           "items": {
@@ -4197,7 +4260,7 @@
             }
           ],
           "default": null,
-          "description": "The composer's source selection. Absent means not stated, so every source the organization allows; an empty list selects none. Headless senders (the MCP ask, annotation wakes, the document check) leave it out.",
+          "description": "The composer's source selection. Absent means not stated, so every source the organization allows; an empty list selects no optional source. Project knowledge is always on, whatever the list says. Headless senders (the MCP ask, annotation wakes, the document check) leave it out.",
           "title": "Data Sources"
         },
         "focus_document_id": {
@@ -4212,6 +4275,18 @@
           "default": null,
           "title": "Focus Document Id"
         },
+        "focus_element": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FocusElement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An element of the conversation's model that the person selected: the turn answers about it. A question with a focus_region is about that region, and its focus_element is ignored. Sent only to a server whose hello accepts 'user_message.focus_element'."
+        },
         "focus_file_name": {
           "anyOf": [
             {
@@ -4223,6 +4298,18 @@
           ],
           "default": null,
           "title": "Focus File Name"
+        },
+        "focus_passage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FocusPassage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A passage of the conversation's text document that the person selected: the turn answers about it. A question with a focus_region or a focus_element is about that, and its focus_passage is ignored. Sent only to a server whose hello accepts 'user_message.focus_passage'."
         },
         "focus_region": {
           "anyOf": [
@@ -4346,7 +4433,7 @@
             }
           ],
           "default": null,
-          "description": "Post the answer as the agent's reply in the thread of focus_region.annotation_id, readable by everyone who can read the document. Ignored without an annotation_id. Sent only to a server whose hello accepts 'user_message.reply_in_thread'.",
+          "description": "Post the answer as the agent's reply in the thread of focus_region.annotation_id, else of trigger.annotation_id, readable by everyone who can read the document. Ignored without either. Sent only to a server whose hello accepts 'user_message.reply_in_thread', and without a focus_region.annotation_id only to one that accepts 'user_message.reply_in_thread.trigger'.",
           "title": "Reply In Thread"
         },
         "source_preset": {
@@ -4672,9 +4759,6 @@
           "STATE_SNAPSHOT": "#/$defs/StateSnapshot",
           "STEP_FINISHED": "#/$defs/StepFinished",
           "STEP_STARTED": "#/$defs/StepStarted",
-          "SUBAGENT_ERROR": "#/$defs/SubagentError",
-          "SUBAGENT_FINISHED": "#/$defs/SubagentFinished",
-          "SUBAGENT_STARTED": "#/$defs/SubagentStarted",
           "TEXT_MESSAGE_CONTENT": "#/$defs/TextMessageContent",
           "TEXT_MESSAGE_END": "#/$defs/TextMessageEnd",
           "TEXT_MESSAGE_START": "#/$defs/TextMessageStart"
@@ -4702,15 +4786,6 @@
         },
         {
           "$ref": "#/$defs/StepFinished"
-        },
-        {
-          "$ref": "#/$defs/SubagentStarted"
-        },
-        {
-          "$ref": "#/$defs/SubagentFinished"
-        },
-        {
-          "$ref": "#/$defs/SubagentError"
         },
         {
           "$ref": "#/$defs/RunFinished"
@@ -4830,6 +4905,6 @@
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Generated from packages/agent/src/agent/common/wire_v2.py by scripts/generate_wire_schema.py. Do not edit by hand; packages/agent/tests/common/test_wire_v2.py fails when it is stale.",
+  "description": "Generated from packages/agent/src/agent/common/wire_v2.py by scripts/generate/wire_schema.py. Do not edit by hand; packages/agent/tests/common/test_wire_v2.py fails when it is stale.",
   "title": "Chat wire v2"
 }

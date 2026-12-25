@@ -81,7 +81,7 @@ async def run_fixture(source: Source, fixture: Fixture) -> FixtureResult:
     expect = fixture.expect
     try:
         if expect.get("kind") == "search":
-            _check_search(engine.search(json.loads(fetched.body)), expect, result)  # type: ignore[attr-defined]
+            _check_search(access_for(source).hits(json.loads(fetched.body), engine), expect, result)
         else:
             document = await _document(engine, fixture, fetched)
             _check_document(document, fetched.version, expect, result)

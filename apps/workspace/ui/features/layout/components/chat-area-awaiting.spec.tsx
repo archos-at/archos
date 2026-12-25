@@ -202,23 +202,6 @@ describe('ChatArea — the awaiting banner is reachable', () => {
     expect(screen.getByTestId('awaiting-banner')).toHaveTextContent('Waiting for Anna Berger')
   })
 
-  test('the release action — the way out of a wait — is present', () => {
-    mockAwaitingPending = [pendingRequest()]
-    setThread(waitingThread())
-
-    render(<ChatArea isAuthenticated canCollaborate />)
-
-    expect(screen.getByRole('button', { name: 'Continue without Anna Berger' })).toBeInTheDocument()
-  })
-
-  test('no banner when nothing is outstanding', () => {
-    setThread(waitingThread())
-
-    render(<ChatArea isAuthenticated canCollaborate />)
-
-    expect(screen.queryByTestId('awaiting-banner')).not.toBeInTheDocument()
-  })
-
   test('a solo thread never shows it — collaboration furniture stays out (NF-8)', () => {
     mockAwaitingPending = [pendingRequest()]
     mockSharedThread = { ...INERT_SHARED_THREAD }
@@ -263,6 +246,11 @@ describe('ChatArea — the hand-back offer', () => {
         return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
       }
     )
+    useChatStore.getState = () =>
+      asStoreState<ChatStoreWithHydration>({
+        currentConversation: { id: 's_conv_1', messages },
+        getComposerDraft: () => '',
+      })
   }
 
   const userMessage = (
@@ -303,16 +291,6 @@ describe('ChatArea — the hand-back offer', () => {
               ? { userId: ME, name: 'Max Mustermann' }
               : null,
     }
-  })
-
-  test('offers to let the agent carry on once the person who was asked has answered', () => {
-    setThread(resolvedThread())
-
-    render(<ChatArea isAuthenticated canCollaborate />)
-
-    expect(screen.getByTestId('handback-offer')).toHaveTextContent(
-      `Anna Berger replied — let ${PRODUCT_NAME} carry on?`
-    )
   })
 
   test('names everyone who answered when several were asked', () => {

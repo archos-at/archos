@@ -2,28 +2,30 @@ import 'server-only'
 import { isApiError } from '@/lib/api/api-error'
 import { FileMissingError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { canManageOfficeShelf } from '@/lib/authz/organizations'
+import { bestEffort } from '@/lib/best-effort'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import type { DocumentCopyRun } from '@/lib/db/schema/document-copy-runs'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
-import { fileOf } from '@/lib/documents/file-of'
+import { storedUnder } from '@/lib/documents/display-name'
+import { renameDocument } from '@/lib/documents/document-edits'
 import { verdictPasses } from '@/lib/documents/document-reader'
 import { NameConflictError } from '@/lib/documents/name-conflict'
 import { NAME_CONFLICT_REASON, WITHOUT_REPLACE } from '@/lib/documents/name-conflict-wire'
 import { uploadToShelf, type StoredSource, type UploadConflictPolicy, type UploadDocumentResult } from '@/lib/documents/shelf-upload'
+import { withNewestBytes } from '@/lib/pages/working-copy'
 import { UNKNOWN_CONTENT_TYPE } from '@/lib/storage/admission'
 import type { DocumentCopyRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
 import { folderMatchKey } from '@/lib/projects/folders'
+import { sliceOf } from '@/lib/projects/run-slice'
 import { createCopiedFolder, readableFolders, removeCopiedFolder, type ReadableFolders } from './folders'
 import { nextFreeFolderName } from './naming'
 import { findDocumentCopyRun, listChildFolders, updateDocumentCopyRun } from './repository'
 import { copiesAcross, sourceShelfOf, targetShelfOf } from './shelves'
 import type { CopiedItem, CopyConflict, CopyItem, CopyRefusal, CopyRefusalReason } from './types'
-
-export const COPY_SLICE_ITEMS = 10
-export const COPY_SLICE_BUDGET_MS = 120_000
 
 type CopyOutcome =
   | { copied: CopiedItem }
@@ -103,15 +105,14 @@ async function copyDocument(
       const { assertMoveKeepsOutOfStandards } = await import('@/lib/office-shelf/service')
       await assertMoveKeepsOutOfStandards(session, item.id, folderId)
     }
-    const file = {
-      name: item.name,
-      type: source.contentType ?? UNKNOWN_CONTENT_TYPE,
-      size: source.fileSize ?? 0,
-      fileId: fileOf(source),
-    }
-    const result = await storeCopy(session, run, folderId, file, item.choice ?? 'refuse')
+    const { filename, displayName } = storedUnder(item.name)
+    const file = { name: filename, type: source.contentType ?? UNKNOWN_CONTENT_TYPE }
+    const result = await withNewestBytes(source, (bytes) => storeCopy(session, run, folderId, { ...file, ...bytes }, item.choice ?? 'refuse'))
     if (result.skipped || result.unchanged) return { skipped: true }
     const replaced = item.replaces !== undefined && result.documentId === item.replaces
+    if (displayName && !replaced) {
+      await bestEffort(`giving the copy of ${item.id} its title`, () => renameDocument(session, result.documentId, displayName, undefined, 'keep_both'))
+    }
     return { copied: { id: item.id, copyId: result.documentId, filename: result.filename, ...(replaced ? { replaced: true as const } : {}) } }
   } catch (error) {
     if (error instanceof NameConflictError) return { conflict: error.conflict }
@@ -190,6 +191,11 @@ async function removeCopy(session: AuthorizedSession, run: DocumentCopyRun, copy
       if (await removeCopiedFolder(session, shelf, copyId)) return null
       return (await findShelfFolder(shelf, session.organizationId, copyId)) ? 'not_empty' : null
     }
+    if (run.targetScope === 'office_shelf' && !canManageOfficeShelf(session)) {
+      const { moveDocumentToBin } = await import('@/lib/projects/document-bin')
+      await moveDocumentToBin(session, copyId)
+      return null
+    }
     const { deleteDocument } = await import('@/lib/documents/document-edits')
     await deleteDocument(session, copyId)
     return null
@@ -208,19 +214,6 @@ async function ownWorkingRun(
 ): Promise<DocumentCopyRun | null> {
   const run = await findDocumentCopyRun(session.organizationId, runId)
   return run && run.status === status && run.requestedBy === session.userId ? run : null
-}
-
-function sliceOf<T>(items: readonly T[], from: number): { take: () => T | undefined; next: () => number } {
-  const started = Date.now()
-  let at = from
-  return {
-    take: () => {
-      if (at >= items.length || at - from >= COPY_SLICE_ITEMS || Date.now() - started > COPY_SLICE_BUDGET_MS) return undefined
-      at += 1
-      return items[at - 1]
-    },
-    next: () => at,
-  }
 }
 
 export async function runCopyItemsSlice(

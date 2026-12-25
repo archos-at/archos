@@ -3,9 +3,9 @@ import type { ConversationScope } from '@/lib/conversation-context/resolve'
 import type { ScopedCollection } from '@/lib/retrieval-scope/collection-scope'
 import {
   buildRequestContextWireHeaders,
-  requesterOf,
   type RequestContextInput,
 } from '@/lib/request-context'
+import { requesterOf } from '@/lib/turns/turn-headers.js'
 
 export interface AuthorizedJobScope {
   projectId: string | undefined
@@ -23,15 +23,9 @@ export function jobScopeOf(scope: ConversationScope): AuthorizedJobScope {
   }
 }
 
-export type JobSubmitContext = Pick<
-  RequestContextInput,
-  'modelOverrides' | 'orgInstructions' | 'federalState'
->
-
 export function signJobRequestContext(
   session: UserSession | null,
   scope: AuthorizedJobScope,
-  submit: JobSubmitContext = {},
   now: number = Date.now()
 ): Record<string, string> {
   const signsProject = !scope.projectReadOnly
@@ -46,7 +40,6 @@ export function signJobRequestContext(
     issuedAt: now,
     requester: requesterOf(session),
     contextKind: 'run',
-    ...submit,
   }
   return buildRequestContextWireHeaders(input, process.env.INTERNAL_API_TOKEN)
 }

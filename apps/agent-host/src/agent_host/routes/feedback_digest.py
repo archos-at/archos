@@ -1,21 +1,17 @@
 import asyncio
 import logging
 
-import httpx
 from fastapi import APIRouter
 from fastapi import Header
 
 from agent.common import provider_limiter
 from agent.common.openrouter import ZERO_DATA_RETENTION
-from agent.common.openrouter import limited_async_http_client
-from agent.observability.direct_trace import observed_generation
 
 from ..models.review_requests import MAX_DIGEST_SAMPLES
 from ..models.review_requests import FeedbackDigestRequest
 from ..models.review_requests import FeedbackDigestResponse
-from ._llm_json import extract_json_object
-from ._llm_json import message_content
-from .generate_summary import _llm_settings
+from ._llm_call import complete_json
+from ._llm_call import llm_settings
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +65,13 @@ def _rate(up: int, down: int) -> str:
     return f"{round(up / total * 100)}% helpful of {total} votes"
 
 
+def _change(delta_points: float) -> str:
+    size = f"{abs(delta_points):.1f}"
+    if size == "0.0":
+        return "stayed the same"
+    return f"{'improved' if delta_points > 0 else 'worsened'} by {size} percentage points"
+
+
 def _build_brief(request: FeedbackDigestRequest, causes: dict[str, int] | None = None) -> str:
     total = request.up + request.down
     lines = [
@@ -83,11 +86,9 @@ def _build_brief(request: FeedbackDigestRequest, causes: dict[str, int] | None =
             f"({share}% of answers were rated; the rest were not rated at all)."
         )
     if request.trend_delta_points is not None:
-        direction = "improved" if request.trend_delta_points > 0 else "worsened"
         lines.append(
-            f"Direction: WITHIN this window, the helpful rate {direction} by "
-            f"{abs(request.trend_delta_points):.1f} percentage points from its first third "
-            "to its last third. There is no earlier window to compare against."
+            f"Direction: WITHIN this window, the helpful rate {_change(request.trend_delta_points)} from its first "
+            "third to its last third. There is no earlier window to compare against."
         )
     else:
         lines.append("Direction: too few days with enough votes to read a trend.")
@@ -161,9 +162,7 @@ def _clean_item(value: object) -> str | None:
     return text[: _MAX_ITEM_CHARS - 1] + "…" if len(text) > _MAX_ITEM_CHARS else text
 
 
-def _parse_digest(raw: str | None) -> tuple[str, list[str], list[str], str | None]:
-    data = extract_json_object(raw)
-
+def _parse_digest(data: dict) -> tuple[str, list[str], list[str], str | None]:
     headline = data.get("headline", "")
     if not isinstance(headline, str):
         raise ValueError("headline is not a string")
@@ -213,74 +212,40 @@ def add_feedback_digest_routes(router: APIRouter) -> None:
     )
     async def feedback_digest(
         request: FeedbackDigestRequest,
-        x_grid_organization_id: str | None = Header(default=None),
+        x_organization_id: str | None = Header(default=None),
     ) -> FeedbackDigestResponse:
         if request.up + request.down == 0:
             return FeedbackDigestResponse(headline="", error="no_feedback")
 
         language = "German" if request.locale.lower().startswith("de") else "English"
-        causes = await _label_causes(request, x_grid_organization_id)
+        causes = await _label_causes(request, x_organization_id)
         brief = _build_brief(request, causes)
 
-        cred = await asyncio.to_thread(_llm_settings, x_grid_organization_id, data_policy=ZERO_DATA_RETENTION)
+        cred = await asyncio.to_thread(llm_settings, x_organization_id, data_policy=ZERO_DATA_RETENTION)
         if not cred.api_key:
             return FeedbackDigestResponse(headline="", error="llm_not_configured")
 
-        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {cred.api_key}"}
         user_content = f"Write the digest in {language}.\n\n{brief}"
 
-        payload = cred.request_body(
-            {
-                "model": cred.model,
-                "temperature": 0.2,
-                "max_tokens": 700,
-                "response_format": {"type": "json_object"},
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": user_content},
-                ],
-            }
-        )
+        payload = {
+            "model": cred.model,
+            "temperature": 0.2,
+            "max_tokens": 700,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": user_content},
+            ],
+        }
+
+        answer = await complete_json(cred, payload, trace="feedback-digest", cls=provider_limiter.BULK, timeout=45.0)
+        if answer.data is None:
+            return FeedbackDigestResponse(headline="", error=answer.error)
 
         try:
-            async with (
-                observed_generation(
-                    "feedback-digest", model=cred.model, messages=payload.get("messages")
-                ) as generation,
-                limited_async_http_client(cls=provider_limiter.BULK, timeout=45.0) as client,
-            ):
-                response = await client.post(f"{cred.base_url}/chat/completions", json=payload, headers=headers)
-                response.raise_for_status()
-                data = response.json()
-                generation.finish(data)
-        except httpx.HTTPStatusError as exc:
-            logger.warning(
-                "Feedback-digest LLM returned an error status: %s (%s)",
-                exc.response.status_code if exc.response is not None else "unknown",
-                type(exc).__name__,
-            )
-            return FeedbackDigestResponse(headline="", error="llm_request_failed")
-        except httpx.RequestError as exc:
-            logger.warning("Feedback-digest LLM request failed: %s", type(exc).__name__)
-            return FeedbackDigestResponse(headline="", error="llm_request_failed")
-        except Exception:
-            logger.exception("Unexpected error calling feedback-digest LLM")
-            return FeedbackDigestResponse(headline="", error="llm_request_failed")
-
-        try:
-            raw, finish_reason = message_content(data)
+            headline, strengths, concerns, recommendation = _parse_digest(answer.data)
         except ValueError:
-            logger.warning("Feedback-digest LLM response had an unexpected shape")
-            return FeedbackDigestResponse(headline="", error="llm_response_malformed")
-
-        try:
-            headline, strengths, concerns, recommendation = _parse_digest(raw)
-        except ValueError:
-            logger.warning(
-                "Feedback-digest LLM did not return usable JSON (finish_reason=%s, %d chars)",
-                finish_reason,
-                len(raw or ""),
-            )
+            logger.warning("Feedback-digest LLM returned a headline that is no text")
             return FeedbackDigestResponse(headline="", error="llm_response_malformed")
 
         if not headline and not strengths and not concerns:

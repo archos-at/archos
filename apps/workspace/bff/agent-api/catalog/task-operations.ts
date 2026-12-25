@@ -1,0 +1,86 @@
+import { mergeOperations } from '../variants'
+import { MERGED_ROUTES } from './merged-routes'
+import { routesNamed } from './route-named'
+import { skillsOperations } from './skills'
+import { tasksOperations } from './tasks'
+
+const ROUTES = [...tasksOperations, ...skillsOperations] as const
+
+export const taskGet = mergeOperations({
+  name: 'task-get',
+  domain: 'tasks',
+  summary: 'Read a project’s tasks and task runs: the list, one task, its runs, one run with its report',
+  description:
+    'Tasks are standing, one-off or manual prompts the agent runs in a project (`projectId`); ' +
+    'a run is one attempt, with a report a person accepts or rejects. `view`: `list` the tasks, newest first, ' +
+    'with schedule and next run; `one` (the default) one task (`taskId` from the list): prompt, skill, data ' +
+    'sources, schedule or due time, enabled; `runs` the project’s runs, newest first, filtered by task, kind, status, ' +
+    'the day they started (`since`) or review (`review: none` waits for one); `run` one run (`runId` from `runs`) with its ledger and ' +
+    'report text and the document it filed; `templates` the task templates a new task can start from. Lists page by `nextCursor`, passed as `cursor`. Act with task-change.',
+  discriminator: 'view',
+  defaultValue: 'one',
+  variants: routesNamed(ROUTES, MERGED_ROUTES['task-get']),
+})
+
+export const taskChange = mergeOperations({
+  name: 'task-change',
+  domain: 'tasks',
+  summary: 'Hand work to a task, create, change, pause, delete or run a task; stop or review a task run',
+  description:
+    'Tasks of one project (`projectId`; `taskId` and `runId` from task-get), by `act`. ' +
+    'Any other work is `create`: a task with its own prompt and, if one fits, a skill from skill-get. Only `delete`, ' +
+    '`template-delete` and `run-cancel` destroy anything: ask the person before those, not the others. Follow a run with task-get ' +
+    '`view: runs`.',
+  valueText: {
+    delegate:
+      '`delegate` hands work over as a task that runs on its own with the asker’s rights (a check against building ' +
+      'law, a completeness check of a permit submission, a document to draft or a returned draft to revise), once by ' +
+      '`due` or on a `cadence`; the work is created, not done.',
+    update: '`update` renames, reschedules or re-words a task (`enabled: false` pauses it, `pinned: true` pins it to the top of the list).',
+    delete: '`delete` deletes a task for good, its runs stay.',
+    run: '`run` runs a task now.',
+    'run-cancel': '`run-cancel` stops a running run.',
+    'run-review': '`run-review` accepts or rejects a finished run, a rejection’s reason going to the next run.',
+    'template-save': '`template-save` saves a task as an office template: its prompt, skill, how many files it needs and cadence, none of its files.',
+    'template-update': '`template-update` changes an office template’s name, description, category or prompt (`templateId` from `view: templates`).',
+    'template-delete': '`template-delete` deletes an office template; the tasks made from it keep their prompt.',
+  },
+  discriminator: 'act',
+  variants: routesNamed(ROUTES, MERGED_ROUTES['task-change']),
+})
+
+export const skillGet = mergeOperations({
+  name: 'skill-get',
+  domain: 'skills',
+  summary: 'Find and read skills, the office’s written procedures and the platform’s ways of making PowerPoint, Word, Excel and PDF files: by task, one by name with its files, those you manage, the categories',
+  description:
+    'Skills are the office’s ways of working (steps, checks, deliverables) and the platform’s ways of making files: ' +
+    'find the procedure before office work and follow it. A client that loads MCP skills has every one of them ' +
+    'as a skill (`skill://<name>/SKILL.md`). `view`: `list` the skills you manage (platform offers, office, yours ' +
+    'and, with `projectId`, the project’s) with scope, enabled, whether you may edit it and which narrower skill ' +
+    'shadows it; the always-on platform skills are not switched, so not listed; `invocable` the skills a ' +
+    'conversation turn may invoke, the composer’s "/" menu; `categories` the skill categories, the platform’s first. ' +
+    'Ranking skills for a task and reading one skill’s full body or one of its files are values of their own. ' +
+    'Write skills with skill-change.',
+  discriminator: 'view',
+  defaultValue: 'one',
+  variants: routesNamed(ROUTES, MERGED_ROUTES['skill-get']),
+})
+
+export const skillChange = mergeOperations({
+  name: 'skill-change',
+  domain: 'skills',
+  summary: 'Write, change or delete a skill for yourself, the office or a project, or a skill category',
+  description:
+    'Skills are ways of working, never a country’s rules. `act`: `create` writes one with a lowercase hyphenated ' +
+    '`name` unique in its `scope` (`user`, `organization` by default, or `project` with `projectId`), `description` ' +
+    'and Markdown `body`; `update` changes its fields (`skillId` from skill-get `view: list`), ' +
+    '`enabled: false` switches it off, `categoryId: null` drops its category; `delete` deletes it, tasks keep their ' +
+    'copy. Categories of the office (`categoryId` from `view: categories`; a platform one is 404): ' +
+    '`category-create`, `category-update`, `category-delete`. The office’s skills need org:skills:manage, a ' +
+    'project’s project:skills:manage.',
+  discriminator: 'act',
+  variants: routesNamed(ROUTES, MERGED_ROUTES['skill-change']),
+})
+
+export const taskMergedOperations = [taskGet, taskChange, skillGet, skillChange] as const

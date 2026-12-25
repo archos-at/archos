@@ -4,18 +4,20 @@
  * Project intakes (migration 0144) against a REAL Postgres through the
  * restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/project-intake/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/project-intake/repository.integration.spec.ts
  *
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  *   - an intake is born `waiting` with empty lists, in its creator's transaction;
  *   - a reading is single-flight: a second claim while one runs finds nothing,
- *     a rerun is recorded instead, and a finished review cannot be claimed;
+ *     a rerun is recorded instead;
+ *   - a finished setup of a working project reads later files and stays
+ *     finished, and a past project's is never read again;
  *   - ending a reading is compare-and-swap on its job: a stale job finds
  *     nothing, the current one ends it with what it read;
  *   - dismissed values append, from two writers alike;
+ *   - the proposed buildings are replaced only over the list stored, read raw;
  *   - the outcome lookup finds the intake by its job, in its organization only;
- *   - the open-intake lookup leaves out a finished review;
+ *   - the open-setup lookup leaves out a finished one, whatever it reads;
  *   - the database refuses a reading without a job and a completion without
  *     who finished it, and another organization neither reads an intake nor
  *     plants one on this organization's project.
@@ -163,16 +165,89 @@ describe.skipIf(!url)('project intakes against live Postgres', () => {
     )
   })
 
-  it('finishes the review once, and a finished one is neither open nor claimable', async () => {
-    expect(await repo.listOpenIntakeProjectIds(ORG, [ids.project, ids.second, ids.otherProject])).toEqual(
-      expect.arrayContaining([ids.project, ids.second])
+  it('replaces the proposed buildings only over the list it read, dismissing a name with it', async () => {
+    const proposal = {
+      id: 'proposal-0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c',
+      name: 'Haus B – Hofhaus',
+      evidence: { kind: 'document' as const, fileName: 'Baubeschreibung.pdf', page: 1, quote: 'Haus B – Hofhaus' },
+      readingId: `job-p-${STAMP}`,
+      values: [],
+    }
+    const proposed = await repo.replaceIntakeProposals(ORG, ids.project, { expected: [], next: [proposal] })
+    expect(proposed?.proposedBuildings).toEqual([proposal])
+    expect(await repo.replaceIntakeProposals(ORG, ids.project, { expected: [], next: [] })).toBeNull()
+
+    const dismissed = await repo.replaceIntakeProposals(ORG, ids.project, {
+      expected: [proposal],
+      next: [],
+      dismissed: [{ key: 'building_proposal', value: 'Haus B – Hofhaus' }],
+    })
+    expect(dismissed?.proposedBuildings).toEqual([])
+    expect(dismissed?.dismissed).toEqual(expect.arrayContaining([{ key: 'building_proposal', value: 'Haus B – Hofhaus' }]))
+  })
+
+  it('replaces the proposed buildings over what is stored, even an entry this build cannot read', async () => {
+    const unreadable = [{ id: 'proposal-written-by-a-newer-build', name: '' }]
+    await inOrg(ORG, () =>
+      db.execute(
+        sql`update project_intakes set proposed_buildings = ${JSON.stringify(unreadable)}::jsonb where project_id = ${ids.project}::uuid`
+      )
     )
+    const found = await repo.findIntakeProposals(ORG, ids.project)
+    expect(found?.row.proposedBuildings).toEqual([])
+    expect(found?.stored).toEqual(unreadable)
+
+    const replaced = await repo.replaceIntakeProposals(ORG, ids.project, { expected: found?.stored, next: [] })
+    expect(replaced?.proposedBuildings).toEqual([])
+  })
+
+  const openIds = async (organizationId: string, projectIds: string[]) =>
+    (await repo.listOpenIntakes(organizationId, projectIds)).map((intake) => intake.projectId)
+
+  it('finishes the setup once, and reads later files into a finished one without opening it again', async () => {
+    expect(await openIds(ORG, [ids.project, ids.second, ids.otherProject])).toEqual(expect.arrayContaining([ids.project, ids.second]))
     const done = await repo.completeProjectIntake(ORG, ids.second, USER, new Date())
     expect(done).toMatchObject({ status: 'completed', completedBy: USER })
     expect(done?.completedAt).toBeInstanceOf(Date)
     expect(await repo.completeProjectIntake(ORG, ids.second, USER, new Date())).toBeNull()
-    expect(await claim(`job-d-${STAMP}`, ids.second)).toBeNull()
-    expect(await repo.listOpenIntakeProjectIds(ORG, [ids.project, ids.second])).toEqual([ids.project])
+
+    expect(await repo.listProjectIdsTakingFiles(ORG, [ids.second, ids.otherProject])).toEqual([ids.second])
+    const reading = await claim(`job-d-${STAMP}`, ids.second)
+    expect(reading).toMatchObject({ status: 'completed', jobId: `job-d-${STAMP}`, finishedAt: null, completedBy: USER })
+    expect(await claim(`job-e-${STAMP}`, ids.second)).toBeNull()
+    expect((await repo.requestIntakeRerun(ORG, ids.second))?.rerunRequested).toBe(true)
+    expect(await openIds(ORG, [ids.project, ids.second])).toEqual([ids.project])
+
+    const documentsRead = [{ documentId: DOC, contentHash: 'sha256:later' }]
+    const ended = await repo.endIntakeReading(ORG, ids.second, `job-d-${STAMP}`, { status: 'ready', now: new Date(), documentsRead })
+    expect(ended).toMatchObject({ status: 'completed', documentsRead, completedBy: USER })
+    expect(ended?.finishedAt).toBeInstanceOf(Date)
+
+    expect(await claim(`job-f-${STAMP}`, ids.second)).toMatchObject({ status: 'completed', rerunRequested: false })
+    expect(await repo.endIntakeReading(ORG, ids.second, `job-f-${STAMP}`, { status: 'failed', now: new Date() })).toMatchObject({
+      status: 'completed',
+      documentsRead,
+    })
+    expect(await openIds(ORG, [ids.second])).toEqual([])
+  })
+
+  it('reads nothing more into a past project once it is finished', async () => {
+    const past = await project(ORG, 'Altbau')
+    await inOrg(ORG, () =>
+      db.transaction((tx) =>
+        repo.insertProjectIntake(tx, {
+          organizationId: ORG,
+          projectId: past,
+          createdBy: USER,
+          mode: 'closing',
+          closing: { outcome: 'completed', endedOn: '2024-06' },
+          status: 'waiting',
+        })
+      )
+    )
+    await repo.completeProjectIntake(ORG, past, USER, new Date())
+    expect(await repo.listProjectIdsTakingFiles(ORG, [past])).toEqual([])
+    expect(await claim(`job-g-${STAMP}`, past)).toBeNull()
   })
 
   async function refusal(run: () => Promise<unknown>): Promise<string> {
@@ -204,7 +279,8 @@ describe.skipIf(!url)('project intakes against live Postgres', () => {
 
   it('shows another organization nothing, and lets it plant nothing on this organization’s project', async () => {
     expect(await repo.findProjectIntake(OTHER_ORG, ids.project)).toBeNull()
-    expect(await repo.listOpenIntakeProjectIds(OTHER_ORG, [ids.project])).toEqual([])
+    expect(await openIds(OTHER_ORG, [ids.project])).toEqual([])
+    expect(await repo.listProjectIdsTakingFiles(OTHER_ORG, [ids.project])).toEqual([])
     await expect(insert(OTHER_ORG, ids.project)).rejects.toThrow()
   })
 })

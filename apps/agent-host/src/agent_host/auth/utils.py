@@ -7,8 +7,6 @@ from typing import Any
 
 from starlette.types import Scope
 
-from agent_host.legacy_headers import legacy_header
-
 logger = logging.getLogger(__name__)
 
 TRACE_USER_IDENTITY_MODES = frozenset({"none", "id", "full"})
@@ -86,8 +84,8 @@ def _load_trace_client_ip_headers() -> list[str]:
 
 
 HEADERS = {
-    "mode": ("x-chat-mode", legacy_header("x-chat-mode")),
-    "access-channel": ("x-access-channel", "x-aiq-access-channel"),
+    "mode": "x-chat-mode",
+    "access-channel": "x-access-channel",
 }
 
 TRACE_TAG_KEYS = frozenset(
@@ -108,8 +106,7 @@ LEGACY_TRACE_TAG_PREFIX = "aiq."
 
 
 def _header(headers: dict[bytes, bytes], meaning: str) -> str | None:
-    name, legacy = HEADERS[meaning]
-    return _extract_header_text(headers, name) or _extract_header_text(headers, legacy)
+    return _extract_header_text(headers, HEADERS[meaning])
 
 
 def is_headless_request(headers: dict[bytes, bytes]) -> bool:
@@ -168,10 +165,7 @@ def _extract_client_ip(headers: dict[bytes, bytes], scope: Scope, header_names: 
     return None
 
 
-def _extract_explicit_access_channel(headers: dict[bytes, bytes], *, allow_override: bool) -> str | None:
-    if not allow_override:
-        return None
-
+def _extract_explicit_access_channel(headers: dict[bytes, bytes]) -> str | None:
     value = _header(headers, "access-channel")
     if not value:
         return None
@@ -182,14 +176,8 @@ def _extract_explicit_access_channel(headers: dict[bytes, bytes], *, allow_overr
     return None
 
 
-def _infer_access_channel(
-    headers: dict[bytes, bytes],
-    user: dict[str, Any],
-    auth_transport: str,
-    *,
-    allow_explicit_override: bool,
-) -> str:
-    if explicit := _extract_explicit_access_channel(headers, allow_override=allow_explicit_override):
+def _infer_access_channel(headers: dict[bytes, bytes], user: dict[str, Any], auth_transport: str) -> str:
+    if explicit := _extract_explicit_access_channel(headers):
         return explicit
 
     caller_type = str(user.get("type") or "")
@@ -198,8 +186,6 @@ def _infer_access_channel(
         return "ui"
     if headless and auth_transport == "bearer":
         return "headless"
-    if caller_type == "anonymous":
-        return "anonymous"
     if caller_type == "internal":
         return "internal"
     if auth_transport == "bearer":
@@ -210,7 +196,7 @@ def _infer_access_channel(
 def _is_verified_trace_user(user: dict[str, Any]) -> bool:
     principal_sub = user.get("sub")
     principal_type = str(user.get("type") or "")
-    return bool(principal_sub and principal_type not in {"anonymous", "internal", "unverified_jwt"})
+    return bool(principal_sub and principal_type not in {"internal", "unverified_jwt"})
 
 
 def _build_trace_user_tags(user: dict[str, Any], mode: str, secret: str | None) -> dict[str, str]:
@@ -249,7 +235,6 @@ def _build_common_trace_tags(
     scope: Scope,
     user: dict[str, Any],
     *,
-    trust_access_channel_override: bool,
     client_id_mode: str,
     client_id_secret: str | None,
     client_ip_headers: list[str],
@@ -259,12 +244,7 @@ def _build_common_trace_tags(
         "caller.type": str(user.get("type") or "unknown"),
         "auth.transport": auth_transport,
         "auth.verified": "true" if _is_verified_trace_user(user) else "false",
-        "access.channel": _infer_access_channel(
-            headers,
-            user,
-            auth_transport,
-            allow_explicit_override=trust_access_channel_override,
-        ),
+        "access.channel": _infer_access_channel(headers, user, auth_transport),
     }
 
     if client_id_mode == "ip":
@@ -274,26 +254,6 @@ def _build_common_trace_tags(
             tags["client.id"] = client_id
 
     return tags
-
-
-def _tag_current_ddtrace_span(tags: dict[str, str]) -> None:
-    if not tags:
-        return
-
-    try:
-        tracer = import_module("ddtrace").tracer
-        span = tracer.current_span()
-    except Exception:
-        return
-
-    if span is None:
-        return
-
-    for key, value in tags.items():
-        try:
-            span.set_tag(key, value)
-        except Exception:
-            logger.debug("Failed to set Datadog span tag %s", key, exc_info=True)
 
 
 def _tag_current_otel_span(tags: dict[str, str]) -> None:
@@ -317,7 +277,6 @@ def build_request_trace_tags(
     scope: Scope,
     user: dict[str, Any],
     *,
-    trust_access_channel_override: bool,
     user_identity_mode: str,
     user_identity_secret: str | None,
     client_id_mode: str,
@@ -328,7 +287,6 @@ def build_request_trace_tags(
         headers,
         scope,
         user,
-        trust_access_channel_override=trust_access_channel_override,
         client_id_mode=client_id_mode,
         client_id_secret=client_id_secret,
         client_ip_headers=client_ip_headers,
@@ -346,7 +304,6 @@ def attach_request_to_active_trace(
     scope: Scope,
     user: dict[str, Any],
     *,
-    trust_access_channel_override: bool,
     user_identity_mode: str,
     user_identity_secret: str | None,
     client_id_mode: str,
@@ -357,7 +314,6 @@ def attach_request_to_active_trace(
         headers,
         scope,
         user,
-        trust_access_channel_override=trust_access_channel_override,
         user_identity_mode=user_identity_mode,
         user_identity_secret=user_identity_secret,
         client_id_mode=client_id_mode,
@@ -365,6 +321,5 @@ def attach_request_to_active_trace(
         client_ip_headers=client_ip_headers,
     )
 
-    _tag_current_ddtrace_span(tags)
     _tag_current_otel_span(tags)
     return tags

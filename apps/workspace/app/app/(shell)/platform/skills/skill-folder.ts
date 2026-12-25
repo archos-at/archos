@@ -1,9 +1,9 @@
-import { unzipSync } from 'fflate'
 import type {
   PlatformSkillFile,
   PlatformSkillFileInput,
   PlatformSkillFolderProblem,
 } from '@/adapters/api/skills-client'
+import { unzipNamed } from '@/shared/utils/unzip-named'
 
 export const SKILL_MD = 'SKILL.md'
 export const SKILL_FOLDERS = ['scripts', 'references', 'assets'] as const
@@ -118,13 +118,6 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary)
 }
 
-export function base64ToBytes(base64: string): Uint8Array {
-  const binary = atob(base64)
-  const bytes = new Uint8Array(binary.length)
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
-  return bytes
-}
-
 function decodeText(bytes: Uint8Array): string | null {
   try {
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
@@ -142,21 +135,13 @@ export function draftFileFromBytes(path: string, bytes: Uint8Array): DraftFile {
 }
 
 export function draftFromZip(zip: Uint8Array): DraftFile[] {
-  const entries = Object.entries(
-    unzipSync(zip, { filter: (file) => !file.name.endsWith('/') && !ZIP_JUNK.test(file.name) }),
-  )
-  const tops = new Set(entries.map(([path]) => path.split('/')[0]))
-  const nested = entries.length > 0 && entries.every(([path]) => path.includes('/'))
+  const entries = unzipNamed(zip, ({ name }) => !name.endsWith('/') && !ZIP_JUNK.test(name))
+  const tops = new Set(entries.map(({ name }) => name.split('/')[0]))
+  const nested = entries.length > 0 && entries.every(({ name }) => name.includes('/'))
   const strip = nested && tops.size === 1 ? `${[...tops][0]}/` : ''
-  return sortFiles(entries.map(([path, bytes]) => draftFileFromBytes(path.slice(strip.length), bytes)))
+  return sortFiles(entries.map(({ name, bytes }) => draftFileFromBytes(name.slice(strip.length), bytes)))
 }
 
 export async function readFileBytes(file: Blob): Promise<Uint8Array> {
   return new Uint8Array(await file.arrayBuffer())
-}
-
-export function formatBytes(size: number): string {
-  if (size < 1024) return `${size} B`
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KiB`
-  return `${(size / 1024 / 1024).toFixed(1)} MiB`
 }

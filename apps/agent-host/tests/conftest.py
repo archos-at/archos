@@ -5,6 +5,7 @@ import types
 from pathlib import Path
 
 import pytest
+from agent_testing.background_posts import background_posts_inline  # noqa: F401 - autouse
 from knowledge_layer_testing.vector_store_fixtures import fresh_qdrant_store  # noqa: F401 - a store of its own
 from knowledge_layer_testing.vector_store_fixtures import qdrant_store  # noqa: F401 - the shared store fixture
 

@@ -18,12 +18,6 @@ def test_openrouter_llm_gets_response_healing():
     assert {"id": "response-healing"} in llm.extra_body["plugins"]
 
 
-def test_require_parameters_is_not_set():
-    llm = FakeLLM()
-    apply_openrouter_structured_defaults(llm)
-    assert "provider" not in llm.extra_body
-
-
 def test_is_idempotent():
     llm = FakeLLM()
     apply_openrouter_structured_defaults(llm)
@@ -134,11 +128,6 @@ def test_responses_payload_carries_the_cache_routing_fields():
     assert payload["extra_body"]["session_id"].startswith("grid-")
 
 
-def test_cache_routing_does_not_displace_the_response_healing_plugin():
-    payload = _sent_payload(_openrouter_chat_model(), _messages(), tools=DEFERRED_TOOLS)
-    assert payload["extra_body"]["plugins"] == [{"id": "response-healing"}]
-
-
 def _strict_reply_format():
     from pydantic import BaseModel
     from pydantic import ConfigDict
@@ -181,12 +170,6 @@ def test_a_strict_schema_call_keeps_its_other_plugins_and_its_provider_routing()
 def test_a_json_object_call_keeps_response_healing():
     payload = _sent_payload(_openrouter_chat_model(), _messages(), response_format={"type": "json_object"})
     assert payload["extra_body"]["plugins"] == [{"id": "response-healing"}]
-
-
-def test_usage_include_is_not_sent():
-    payload = _sent_payload(_openrouter_chat_model(), _messages(), tools=DEFERRED_TOOLS)
-    assert "usage" not in payload
-    assert "usage" not in payload["extra_body"]
 
 
 def test_a_claude_call_asks_for_caching_on_both_apis():

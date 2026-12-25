@@ -101,13 +101,16 @@ class TestTwoDocumentsThatShareAName:
         assert listed["doc-eg"].file_id != listed["doc-og"].file_id
         assert {info.file_name for info in listed.values()} == {PLAN}
 
-    def test_deleting_by_a_listed_id_deletes_that_document_only(self, two_plans):
-        (listed,) = [info for info in two_plans.list_files(SCOPE) if info.document_id == "doc-og"]
+    def test_a_listing_the_store_could_not_read_is_no_empty_collection(self, two_plans, monkeypatch):
+        from knowledge_layer.vector_store import store as store_module
 
-        assert two_plans.delete_file(listed.file_id, SCOPE) is True
+        def down(*_args, **_kwargs):
+            raise ConnectionError("vector store down")
 
-        assert _points("doc-og") == {}
-        assert _points("doc-eg")
+        monkeypatch.setattr(store_module.QdrantStore, "scroll", down)
+
+        with pytest.raises(ConnectionError):
+            two_plans.list_files(SCOPE)
 
 
 class TestADocumentHalfGivenItsId:
@@ -138,17 +141,6 @@ class TestTheNamesOfADocument:
         write(SCOPE, [record("OG", PLAN, chunk_id="og-1")], {"document_id": "doc-og"})
         write(SCOPE, [record("vor den Ids", PLAN, chunk_id="legacy-1")])
         return ingestor
-
-    def test_while_names_still_reach_identified_points_a_job_without_an_id_finds_every_point_of_its_name(
-        self, seeded, monkeypatch
-    ):
-        from knowledge_layer.vector_store import name_scope
-
-        monkeypatch.setattr(name_scope, "NAMES_SKIP_IDENTIFIED_POINTS", False)
-
-        found = seeded._chunk_ids_of(SCOPE, [PLAN])
-
-        assert sorted(chunk_id for chunk_id, _stored in found) == ["eg-1", "eg-2", "legacy-1", "og-1"]
 
     def test_a_delete_by_id_reads_only_the_names_of_points_without_an_id(self, seeded, monkeypatch):
         write(SCOPE, [record("hochgeladen", "tmpab12cd34_Plan.txt", chunk_id="tmp-1")])
@@ -356,19 +348,6 @@ class TestHitFactsOfNamesakes:
         assert [hit_metadata.hit_folder_path(hit, resolved) for hit in hits] == ["Einreichung", "Ausführung/OG"]
         assert [ids for _names, ids in asked] == [["doc-eg", "doc-og"]]
 
-    def test_while_names_still_reach_identified_points_a_hit_takes_its_unkeyed_rows_facts(self, monkeypatch):
-        from knowledge_layer.vector_store import name_scope
-
-        from agent.knowledge import factory
-
-        monkeypatch.setattr(name_scope, "NAMES_SKIP_IDENTIFIED_POINTS", False)
-        monkeypatch.setattr(
-            factory, "get_document_folder_paths", lambda collection, filenames, *, document_ids=None: {PLAN: "Archiv"}
-        )
-        hits = [_chunk("doc-eg", "Erdgeschoss")]
-
-        assert hit_metadata.hit_folder_path(hits[0], hit_metadata.resolve_folder_paths(hits)) == "Archiv"
-
     def test_a_folder_filter_keeps_only_the_namesake_in_that_folder(self, monkeypatch):
         from agent.knowledge import factory
 
@@ -403,7 +382,7 @@ class TestAReplacedNamesake:
         kept = superseded.without_replaced([_chunk("doc-eg", "alt"), _chunk("doc-og", "aktuell")], replaced)
 
         assert [chunk.content for chunk in kept] == ["aktuell"]
-        assert superseded.hidden_revisions_notice({SCOPE: replaced}).startswith(f"Older Fassungen left out: {PLAN};")
+        assert superseded.hidden_revisions_notice({SCOPE: replaced}).startswith(f'Older versions left out: "{PLAN}";')
 
     async def test_the_names_of_many_replaced_documents_are_read_in_bounded_batches(self, monkeypatch):
         from agent import knowledge
@@ -423,11 +402,3 @@ class TestAReplacedNamesake:
 
         assert max(asked) <= 500 and sum(asked) == 1200
         assert len(replaced.older_names()) == 600
-
-    def test_while_names_still_reach_identified_points_a_replaced_name_still_hides(self, monkeypatch):
-        from knowledge_layer.vector_store import name_scope
-
-        monkeypatch.setattr(name_scope, "NAMES_SKIP_IDENTIFIED_POINTS", False)
-        replaced = superseded.Replaced(by_name={PLAN: "Plan Index B.txt"})
-
-        assert superseded.without_replaced([_chunk("doc-eg", "alt")], replaced) == []

@@ -15,6 +15,10 @@ const CONFIGMAP = "kubernetes:core/v1:ConfigMap";
 const BEFORE = "app-backfill-before";
 const AFTER = "app-backfill-after";
 const MIGRATE = `app-migrate-${migrationsDigest()}`;
+const PHASE_JOBS = ([[BEFORE, "before-readers"], [AFTER, "after-switch"]] as const).filter(([, phase]) =>
+  loadBackfills().some((b) => b.phase === phase),
+);
+const BEFORE_REGISTERED = PHASE_JOBS.some(([name]) => name === BEFORE);
 
 type Env = { name: string; value?: string; valueFrom?: unknown };
 type Container = { name: string; image: string; command: string[]; env?: Env[] };
@@ -66,7 +70,12 @@ describe("the backfill Jobs around the rollout", () => {
     await vi.waitFor(() => job(AFTER), { timeout: 30_000 });
   }, 120_000);
 
-  it("runs the before-readers backfills after the migrations and before every workload that reads stored data", () => {
+  it.skipIf(BEFORE_REGISTERED)("creates no before-readers Job while no backfill of that phase is registered", () => {
+    expect(RESOURCES.find((r) => r.type === JOB && r.name === BEFORE)).toBeUndefined();
+    expect(RESOURCES.find((r) => r.name.startsWith(`${BEFORE}-scripts`))).toBeUndefined();
+  });
+
+  it.runIf(BEFORE_REGISTERED)("runs the before-readers backfills after the migrations and before every workload that reads stored data", () => {
     expect(graph.waitsOn(JOB, BEFORE, JOB, MIGRATE)).toBe(true);
     expect(graph.waitsOn(JOB, BEFORE, SERVICE, "qdrant")).toBe(true);
     const readers = workloads().filter(readsStoredData);
@@ -87,7 +96,8 @@ describe("the backfill Jobs around the rollout", () => {
   });
 
   it("gives each registered backfill one container in its phase's Job, in name order", () => {
-    for (const [name, phase] of [[BEFORE, "before-readers"], [AFTER, "after-switch"]] as const) {
+    expect(PHASE_JOBS.map(([name]) => name)).toContain(AFTER);
+    for (const [name, phase] of PHASE_JOBS) {
       const registered = loadBackfills().filter((b) => b.phase === phase).map((b) => b.name);
       expect(podOf(job(name)).initContainers?.map((c) => c.name)).toEqual(registered);
     }
@@ -153,7 +163,7 @@ describe("the backfill Jobs around the rollout", () => {
   });
 
   it("fails the deploy on a failed backfill and runs again whenever the backend or frontend image moves", () => {
-    for (const name of [BEFORE, AFTER]) {
+    for (const [name] of PHASE_JOBS) {
       const inputs = job(name).inputs as {
         metadata: { annotations?: Record<string, string> };
         spec: { backoffLimit: number; template: { metadata: { annotations: Record<string, string> } } };

@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-17
+fixes:
+  - >
+    A cited OIB guideline or another document of the shared building-law
+    corpus opens in the viewer at the cited page again, instead of only
+    offering the publisher's website.

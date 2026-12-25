@@ -9,21 +9,24 @@ from dataclasses import field
 from typing import Any
 
 from agent.common.bff_http import SignedEnvelope
+from agent.common.merged_routes import as_merged_call
 from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import UserMessage
 from agent.observability.langfuse_scores import emit_scores
 from agent.observability.langfuse_scores import thread_reply_scores
 from agent.observability.langfuse_trace_attributes import record_trace_metadata
-from agent.tools.canvas.client import CanvasRequestError
-from agent.tools.canvas.client import post_canvas
 from agent.tools.canvas.marks import MAX_BODY
 from agent.tools.canvas.policy import shared_write_refusal
 from agent.tools.canvas.target import is_uuid
-from agent.turn.payload import thread_reply_requested
+from agent.tools.workspace.client import WorkspaceError
+from agent.tools.workspace.client import ask_as_program
+from agent.turn.payload import reply_thread_of
 
 logger = logging.getLogger(__name__)
 
 THREAD_REPLY_METADATA_KEY = "thread_reply"
+
+REPLY_OPERATION = "annotation-reply-create"
 
 MAX_REPLY_CHARS = MAX_BODY
 
@@ -38,11 +41,10 @@ class ThreadReply:
 
     @classmethod
     def requested_by(cls, message: UserMessage) -> ThreadReply | None:
-        if not thread_reply_requested(message):
+        annotation_id = reply_thread_of(message)
+        if annotation_id is None:
             return None
-        region = message.focus_region
-        assert region is not None and region.annotation_id  # thread_reply_requested says so
-        return cls(annotation_id=region.annotation_id, document_id=message.focus_document_id or None)
+        return cls(annotation_id=annotation_id, document_id=message.focus_document_id or None)
 
     @property
     def answered(self) -> bool:
@@ -58,10 +60,6 @@ def bind_thread_reply(record: ThreadReply | None) -> contextvars.Token:
 
 def reset_thread_reply(token: contextvars.Token) -> None:
     _thread_reply.reset(token)
-
-
-def current_thread_reply() -> ThreadReply | None:
-    return _thread_reply.get()
 
 
 def note_thread_post(annotation_id: str | None) -> None:
@@ -108,20 +106,22 @@ def fallback_reply_request(
         return None
     if not record.settled or record.refusal is not None:
         return None
-    if not is_uuid(record.annotation_id):
+    if not is_uuid(record.annotation_id) or not record.document_id or not is_uuid(record.document_id):
         return None
     body = thread_text(finished.result.text)
     if not body:
         return None
-    request: dict[str, Any] = {
-        "op": "reply",
-        "annotationId": record.annotation_id.strip(),
-        "body": body,
-        "answerMessageId": answer_message_id,
-    }
-    if record.document_id and is_uuid(record.document_id):
-        request["documentId"] = record.document_id.strip()
-    return request
+    return as_merged_call(
+        {
+            "name": REPLY_OPERATION,
+            "input": {
+                "id": record.document_id.strip(),
+                "annotationId": record.annotation_id.strip(),
+                "body": body,
+                "idempotencyKey": f"{answer_message_id}:thread-reply",
+            },
+        }
+    )
 
 
 async def post_fallback_reply(
@@ -141,16 +141,22 @@ async def post_fallback_reply(
                 record.refusal is not None,
             )
         return False
+    annotation_id = request["input"]["annotationId"]
     if envelope is None:
-        logger.warning("Cannot answer the thread of %s: the turn has no signed envelope", request["annotationId"])
+        logger.warning("Cannot answer the thread of %s: the turn has no signed envelope", annotation_id)
         return False
     try:
-        await asyncio.to_thread(post_canvas, request, envelope)
-    except CanvasRequestError as exc:
-        logger.warning("Answering the thread of %s failed (%s): %s", request["annotationId"], exc.status, exc)
+        result = await asyncio.to_thread(
+            ask_as_program, request["name"], request["input"], envelope, answer_message_id=answer_message_id
+        )
+    except WorkspaceError as exc:
+        logger.warning("Answering the thread of %s failed (%s): %s", annotation_id, exc.status, exc)
         return False
     except Exception:  # noqa: BLE001 - the answer is out and persisted; the thread is best effort
-        logger.warning("Answering the thread of %s failed", request["annotationId"], exc_info=True)
+        logger.warning("Answering the thread of %s failed", annotation_id, exc_info=True)
         return False
-    logger.info("Posted the turn's answer into the thread of %s: the model had not", request["annotationId"])
+    if result.is_error:
+        logger.warning("Answering the thread of %s was refused: %s", annotation_id, result.text)
+        return False
+    logger.info("Posted the turn's answer into the thread of %s: the model had not", annotation_id)
     return True

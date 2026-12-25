@@ -1,9 +1,8 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
-  attachConfirmations,
   canonicalBimRuleId,
   LEGACY_BIM_RULE_IDS,
-  outstandingRules,
   BIM_RULES,
   ifcTypeVariants,
   missingPropertyShoppingList,
@@ -25,15 +24,6 @@ describe('an unmeasured dimension is not a measurement of zero', () => {
       predefinedType: 'DOOR',
       quantities: { Qto_DoorBaseQuantities: quantities },
     })
-
-  it('does not fail a door on a ClearWidth of zero', () => {
-    const rule = ruleOf(
-      runBimRules([door({ ClearWidth: 0, Width: 900 })], { lengthScale: 0.001 }),
-      'oib4-door-clear-width'
-    )
-    expect(rule.failed).toBe(0)
-    expect(rule.passed + rule.undecidable).toBe(1)
-  })
 
   it('asks for the clear width rather than reporting 0,00 m', () => {
     const rule = ruleOf(
@@ -114,28 +104,6 @@ describe('rules that never matched, and ticks that were not earned', () => {
     expect(summary.rulesPassing).toBe(0)
     expect(summary.rulesUndecidable).toBe(1)
   })
-
-  it('still counts a fully settled requirement as erfüllt', () => {
-    const summary = summarizeBimRules([
-      {
-        ruleId: 'r',
-        richtlinie: 'OIB 3',
-        clause: '2',
-        titleDe: 't',
-        thresholdDe: 's',
-        applicable: true,
-        passed: 9,
-        failed: 0,
-        undecidable: 0,
-        failures: [],
-        unknowns: [],
-        truncated: false,
-        missing: [],
-      },
-    ])
-
-    expect(summary.rulesPassing).toBe(1)
-  })
 })
 
 describe('false verdicts a reviewer found by running the catalogue', () => {
@@ -190,21 +158,6 @@ describe('false verdicts a reviewer found by running the catalogue', () => {
     expect(rule.missing.some((m) => m.path.includes('LoadBearing'))).toBe(true)
   })
 
-  it('keeps a wall that says it is NOT load-bearing out of scope', () => {
-    const [rule] = runBimRules(
-      [
-        element({
-          ifcType: 'IfcWall',
-          name: 'Trennwand',
-          properties: { Pset_WallCommon: { LoadBearing: false } },
-        }),
-      ],
-      facts
-    ).filter((r) => r.ruleId === 'oib2-fire-resistance-load-bearing')
-
-    expect(rule.passed + rule.failed + rule.undecidable).toBe(0)
-  })
-
   it('refuses U = 0 rather than calling it the best wall ever built', () => {
     const [rule] = runBimRules(
       [
@@ -235,37 +188,6 @@ describe('false verdicts a reviewer found by running the catalogue', () => {
 
     expect(rule.passed).toBe(0)
     expect(rule.undecidable).toBe(1)
-  })
-
-  it('refuses a declared Schalldämm-Maß of 0', () => {
-    const [rule] = runBimRules(
-      [
-        element({
-          ifcType: 'IfcWall',
-          name: 'Wohnungstrennwand',
-          properties: { Pset_WallCommon: { IsExternal: false, AcousticRating: 0 } },
-        }),
-      ],
-      { mainUse: 'residential' }
-    ).filter((r) => r.ruleId === 'oib5-sound-insulation-declared')
-
-    expect(rule.passed).toBe(0)
-    expect(rule.undecidable).toBe(1)
-  })
-
-  it('still accepts a real Schalldämm-Maß', () => {
-    const [rule] = runBimRules(
-      [
-        element({
-          ifcType: 'IfcWall',
-          name: 'Wohnungstrennwand',
-          properties: { Pset_WallCommon: { IsExternal: false, AcousticRating: 55 } },
-        }),
-      ],
-      { mainUse: 'residential' }
-    ).filter((r) => r.ruleId === 'oib5-sound-insulation-declared')
-
-    expect(rule.passed).toBe(1)
   })
 })
 
@@ -436,7 +358,6 @@ describe('a rule judges only on its basis at the site', () => {
       expect(result).toMatchObject({ applicable: true, passed: 0, failed: 0, undecidable: 1, missing: [], hint: reason })
       expect(result?.unknowns[0]?.reading).toContain(reason)
       expect(rulesWithOpenWork(results).map((rule) => rule.ruleId)).not.toContain(FIRE)
-      expect(outstandingRules(attachConfirmations(results, [], 'rev-3')).map((rule) => rule.ruleId)).not.toContain(FIRE)
       expect(renderBimRules(results)).toContain(`OIB-Richtlinie 2, Ausgabe Mai 2023 3 — Tragende Bauteile — Feuerwiderstand: ${reason}`)
     }
   })

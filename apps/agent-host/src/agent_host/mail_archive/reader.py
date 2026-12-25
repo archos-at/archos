@@ -129,10 +129,10 @@ class Archive:
         return MessagePage(messages=tuple(messages), next_position=end if end < self.total else None, total=self.total)
 
     def attachment(self, position: int, index: int, max_bytes: int) -> tuple[AttachmentInfo, bytes]:
-        message = self._message_at(position)
-        if index < 0 or index >= message.number_of_attachments:
-            raise ArchiveError(f"message {position} has no attachment {index}")
         try:
+            message = self._message_at(position)
+            if index < 0 or index >= message.number_of_attachments:
+                raise ArchiveError(f"message {position} has no attachment {index}")
             attachment = message.get_attachment(index)
             info = _attachment_info(attachment, index, html="")
         except OSError as error:
@@ -151,17 +151,17 @@ class Archive:
 
     def _read_or_skip(self, entry: _Folder, local: int, position: int) -> ArchiveMessage:
         try:
-            return _read_message(entry.folder.get_sub_message(local), position, entry.path)
+            message = _read_message(entry.folder.get_sub_message(local), position, entry.path)
         except OSError as error:
             damage = self._damaged(error, f"message {position}")
             return ArchiveMessage(
                 position=position, kind="unreadable", message_class=str(damage), folder_path=entry.path
             )
+        _raise_storage_failure(self._source)
+        return message
 
     def _damaged(self, error: OSError, what: str) -> UnreadableItemError:
-        remote = getattr(self._source, "last_error", None)
-        if remote is not None:
-            raise remote from error
+        _raise_storage_failure(self._source, error)
         return UnreadableItemError(f"{what} is damaged: {error}")
 
     def _message_at(self, position: int) -> pypff.message:
@@ -186,12 +186,18 @@ def open_archive(file_object) -> Archive:  # noqa: ANN001 - any seekable binary 
     handle = pypff.file()
     try:
         handle.open_file_object(file_object)
+        archive = Archive(handle, source=file_object)
     except OSError as error:
-        remote = getattr(file_object, "last_error", None)
-        if remote is not None:
-            raise remote from error
+        _raise_storage_failure(file_object, error)
         raise ArchiveError(f"not a readable Outlook archive: {error}") from error
-    return Archive(handle, source=file_object)
+    _raise_storage_failure(file_object)
+    return archive
+
+
+def _raise_storage_failure(source: object | None, cause: OSError | None = None) -> None:
+    failure = getattr(source, "last_error", None)
+    if failure is not None:
+        raise failure from cause
 
 
 def _mail_folders(handle: pypff.file) -> Iterator[_Folder]:

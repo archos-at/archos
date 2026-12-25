@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { requireSkillsEnabled } from '@/lib/authz/feature-flags'
 import { ForbiddenError } from '@/lib/api/errors'
@@ -65,7 +66,7 @@ export async function reviewSkill(
   }
 
   try {
-    const response = await fetch(`${getBackendUrl()}/v1/skills/review`, {
+    const response = await agentHostFetch(`${getBackendUrl()}/v1/skills/review`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

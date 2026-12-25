@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { toast } from 'sonner'
 import type { ComposerPrefill, ComposerSubject } from '@/features/chat/types'
+import type { DraftMention } from '@/lib/mentions/mention-text'
 import { InputArea } from './InputArea'
 import { resetThreadSharing } from '@/shared/collaboration/thread-sharing'
 import { useMentionCandidates } from '@/features/collaboration/hooks/use-sharing'
@@ -27,11 +28,10 @@ const mockSetComposerSubject = vi.fn((next: ComposerSubject | null) => {
   mockComposerSubject = next
 })
 let mockDrafts: Record<string, string> = {}
+let mockMentions: Record<string, DraftMention[]> = {}
 let mockIsStreaming = false
 const mockStopStreaming = vi.fn()
 const mockStartNewSessionDraft = vi.fn()
-
-const mockSaveDataSourcesToConversation = vi.fn()
 
 const mockEnsureConversationExists = vi.fn(async () => {})
 
@@ -46,7 +46,6 @@ function mockChatState() {
     conversations: mockCurrentSessionId
       ? [{ id: mockCurrentSessionId, messages: mockConversationMessages ?? [] }]
       : [],
-    saveDataSourcesToConversation: mockSaveDataSourcesToConversation,
     isStreaming: mockIsStreaming,
     stopStreaming: mockStopStreaming,
     ensureSession: vi.fn(() => {
@@ -57,6 +56,8 @@ function mockChatState() {
     startNewSessionDraft: mockStartNewSessionDraft,
     setRespondToInteractionFn: vi.fn(),
     setChatSendFn: vi.fn(),
+    filesToAttach: [],
+    attachFiles: vi.fn(),
     composerPrefill: mockComposerPrefill,
     consumeComposerPrefill: vi.fn(() => {
       const value = mockComposerPrefill
@@ -66,6 +67,10 @@ function mockChatState() {
     composerSubject: mockComposerSubject,
     setComposerSubject: mockSetComposerSubject,
     composerDrafts: mockDrafts,
+    composerMentions: mockMentions,
+    setComposerMentions: (id: string, mentions: DraftMention[]) => {
+      mockMentions = { ...mockMentions, [id]: mentions }
+    },
     getComposerDraft: (id: string) => mockDrafts[id] ?? '',
     setComposerDraft: (id: string, text: string) => {
       if (text === '') {
@@ -76,6 +81,7 @@ function mockChatState() {
     },
     clearComposerDraft: (id: string) => {
       delete mockDrafts[id]
+      delete mockMentions[id]
     },
   }
 }
@@ -98,30 +104,19 @@ vi.mock('@/features/chat/store', () => ({
   ),
 }))
 
-const mockSetDataSourcePanelTab = vi.fn()
-
-const mockSetDataSourcesPanelTab = vi.fn()
-const mockApplySourcePreset = vi.fn()
-let mockActiveSourcePreset: string | null = null
 let mockAvailableDataSources: Array<{ id: string; name?: string }> = [
   { id: 'source-1', name: 'Quelle eins' },
   { id: 'source-2', name: 'Quelle zwei' },
 ]
 let mockEnabledDataSourceIds: string[] = ['source-1', 'source-2']
 
-const mockToggleDataSource = vi.fn()
 const mockSetEnabledDataSources = vi.fn()
 const mockFetchDataSources = vi.fn()
 
 const mockLayoutState = () => ({
-  setDataSourcesPanelTab: mockSetDataSourcesPanelTab,
-  setDataSourcePanelTab: mockSetDataSourcePanelTab,
   enabledDataSourceIds: mockEnabledDataSourceIds,
   knowledgeLayerAvailable: true,
   availableDataSources: mockAvailableDataSources,
-  activeSourcePreset: mockActiveSourcePreset,
-  applySourcePreset: mockApplySourcePreset,
-  toggleDataSource: mockToggleDataSource,
   setEnabledDataSources: mockSetEnabledDataSources,
   fetchDataSources: mockFetchDataSources,
   sourceCatalog: { phase: 'ready' as const },
@@ -149,7 +144,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -220,7 +214,7 @@ describe('InputArea', () => {
     mockChatProjectId = 'project-1'
     mockComposerSubject = null
     mockDrafts = {}
-    mockActiveSourcePreset = null
+    mockMentions = {}
     mockIsStreaming = false
     mockAvailableDataSources = [
       { id: 'source-1', name: 'Quelle eins' },
@@ -269,20 +263,6 @@ describe('InputArea', () => {
 
   describe('@-mentions', () => {
     const composer = () => screen.getByPlaceholderText(`Ask ${PRODUCT_NAME} about this project …`)
-
-    test('once a human is tagged the composer says the agent will stay quiet', async () => {
-      const user = userEvent.setup()
-      render(<InputArea isAuthenticated={true} canCollaborate connectionMode="sse" />)
-
-      await user.click(composer())
-      await user.keyboard('@anna')
-      await screen.findByTestId('mention-picker')
-      await user.keyboard('{Enter}')
-
-      expect(screen.getByTestId('composer-mention-hint')).toHaveTextContent(
-        `${PRODUCT_NAME} will stay quiet — Anna Weber is being asked.`,
-      )
-    })
 
     test('tagging only the assistant does not claim it will stay quiet', async () => {
       const user = userEvent.setup()

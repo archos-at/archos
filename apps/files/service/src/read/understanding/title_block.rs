@@ -264,7 +264,13 @@ mod understand_title_block {
     use reader::{Ink, Line, Table, TextBlock};
 
     fn line(text: &str, x0: f32, y0: f32) -> Line {
-        Line { text: text.to_owned(), bounds: Rect { x0, y0, x1: x0 + 6.0 * text.chars().count() as f32, y1: y0 + 10.0 }, size: 10.0, bold: false }
+        Line {
+            text: text.to_owned(),
+            bounds: Rect { x0, y0, x1: x0 + 6.0 * text.chars().count() as f32, y1: y0 + 10.0 },
+            size: 10.0,
+            bold: false,
+            tints: Vec::new(),
+        }
     }
 
     fn sheet(blocks: Vec<Block>) -> Page {
@@ -302,7 +308,7 @@ mod understand_title_block {
     fn a_table_cell_is_read_like_a_line() {
         let rows =
             vec![vec![Some("Zeichnungsnummer".to_owned()), Some("2024-17/03".to_owned())], vec![Some("Planinhalt".to_owned()), Some("Schnitt A-A".to_owned())]];
-        let page = sheet(vec![Block::Table(Table { bounds: Rect { x0: 700.0, y0: 600.0, x1: 1000.0, y1: 640.0 }, rows })]);
+        let page = sheet(vec![Block::Table(Table { bounds: Rect { x0: 700.0, y0: 600.0, x1: 1000.0, y1: 640.0 }, rows, tints: Vec::new() })]);
         let read = printed(&page).title_block;
         assert_eq!(read.document_number.as_deref(), Some("2024-17/03"));
         assert_eq!(read.title.as_deref(), Some("Schnitt A-A"));

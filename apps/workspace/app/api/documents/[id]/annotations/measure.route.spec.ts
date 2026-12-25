@@ -55,7 +55,7 @@ import {
   updateDocumentAnnotation,
   type AnnotationRecord,
 } from '@/lib/annotations/repository'
-import { proposeAnnotations } from '@/lib/annotations/service'
+import { createAgentAnnotation } from '@/lib/annotations/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
@@ -264,27 +264,30 @@ describe('a measurement is true of one Fassung', () => {
 })
 
 describe('whether the review view offers the tape', () => {
-  it('offers it on a PDF where the organization holds drawing measurement', async () => {
-    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: true, measureNeedsPdf: false })
-  })
+  it('offers it on a PDF where the organization holds drawing measurement, and not without', async () => {
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: true })
 
-  it('does not without the entitlement, nor on a DXF, and says only of the DXF that it needs a PDF', async () => {
     flags.measuring = false
-    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: false, measureNeedsPdf: false })
-
-    flags.measuring = true
-    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename: 'site.dxf' })
-    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: false, measureNeedsPdf: true })
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: false })
   })
 
-  it('offers neither Messen nor its reason on a photo or an office file, which carry Anmerkung only', async () => {
-    for (const [filename, contentType] of [
-      ['baustelle.jpg', 'image/jpeg'],
-      ['vertrag.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-    ]) {
-      vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename, contentType })
-      expect(await listAnnotations('doc_1', run), filename).toMatchObject({ canMeasure: false, measureNeedsPdf: false })
-    }
+  it.each([
+    ['a picture', 'baustelle.jpg', 'image/jpeg'],
+    ['a DXF', 'Lageplan.dxf', 'application/dxf'],
+    ['an office file', 'vertrag.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  ])('offers it on %s as on a PDF, measured on the pages it is shown as', async (_kind, filename, contentType) => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename, contentType })
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canAnnotate: true, canMeasure: true })
+  })
+
+  it('does not on a file without pages, which keeps its Anmerkungen', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename: 'Notizen.txt', contentType: 'text/plain' })
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canAnnotate: true, canMeasure: false })
+  })
+
+  it('offers it on Meine Ablage as on a project, with Anmerkungen beside it', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, scope: 'personal', projectId: null })
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canAnnotate: true, canMeasure: true })
   })
 })
 
@@ -293,30 +296,24 @@ describe('a measurement the agent sets', () => {
     vi.mocked(measureOnReadDocument).mockResolvedValue({ measurement: ENGINE })
     vi.mocked(insertDocumentAnnotations).mockResolvedValue([{ ...KEPT_LINE, authorKind: AGENT_KIND, status: 'proposed' }])
 
-    await proposeAnnotations(SESSION, 'doc_1', [LINE, { page: 3, shape: 'point', x: 0.2, y: 0.5, kind: 'hint', body: 'Tür' }])
+    await createAgentAnnotation(SESSION, 'doc_1', LINE, null)
 
     expect(measureOnReadDocument).toHaveBeenCalledTimes(1)
     expect(measureOnReadDocument).toHaveBeenCalledWith(SESSION, DOC, { page: 3, operation: 'distance', points: LINE.points })
     expect(insertDocumentAnnotations).toHaveBeenCalledWith(
-      expect.objectContaining({
-        marks: [
-          expect.objectContaining({ shape: 'line', reading: KEPT }),
-          expect.objectContaining({ shape: 'point', reading: null, points: null }),
-        ],
-      }),
-      expect.any(Function)
+      expect.objectContaining({ authorKind: AGENT_KIND, acceptedBy: null, marks: [expect.objectContaining({ shape: 'line', reading: KEPT })] })
     )
   })
 
   it('cannot carry a reading of its own', async () => {
-    await expect(proposeAnnotations(SESSION, 'doc_1', [{ ...LINE, reading: KEPT } as typeof LINE])).rejects.toThrow()
+    await expect(createAgentAnnotation(SESSION, 'doc_1', { ...LINE, reading: KEPT } as typeof LINE, null)).rejects.toThrow()
     expect(insertDocumentAnnotations).not.toHaveBeenCalled()
   })
 
   it('is refused where the organization does not hold drawing measurement', async () => {
     vi.mocked(measureOnReadDocument).mockRejectedValue(new FeatureDisabledError('drawing-measure'))
 
-    await expect(proposeAnnotations(SESSION, 'doc_1', [LINE])).rejects.toMatchObject({ status: 403 })
+    await expect(createAgentAnnotation(SESSION, 'doc_1', LINE, null)).rejects.toMatchObject({ status: 403 })
     expect(insertDocumentAnnotations).not.toHaveBeenCalled()
   })
 })

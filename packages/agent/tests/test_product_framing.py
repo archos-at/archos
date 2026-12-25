@@ -25,7 +25,7 @@ def test_no_surface_frames_the_chat_agent_as_a_compliance_question_answerer(rela
 @pytest.mark.parametrize("relative", PROMPTS)
 def test_no_prompt_calls_a_file_a_plan(relative: str) -> None:
     hits = [f"{relative}:{number}: {line.strip()}" for number, line in _lines(relative) if FILE_AS_PLAN.search(line)]
-    assert hits == [], "Never call a file a plan (CONTEXT.md, „Fassung“):\n" + "\n".join(hits)
+    assert hits == [], "Never call a file a plan (it is a document or a revision):\n" + "\n".join(hits)
 
 
 def test_the_agent_role_is_the_office_colleague_who_works_in_the_workspace_before_it_knows_the_law() -> None:
@@ -73,8 +73,8 @@ def test_no_tool_description_calls_a_file_a_plan() -> None:
         for relative, line, text in _tool_descriptions()
         if FILE_AS_PLAN.search(text) or FILE_AS_PLAN_EN.search(text)
     ]
-    assert hits == [], "Never call a file a plan (CONTEXT.md, „Fassung“), in a tool description either:\n" + "\n".join(
-        hits
+    assert hits == [], (
+        "Never call a file a plan (it is a document or a revision), in a tool description either:\n" + "\n".join(hits)
     )
 
 

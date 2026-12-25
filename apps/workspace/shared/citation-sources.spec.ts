@@ -7,7 +7,6 @@ vi.mock('@/lib/projects/repository', () => ({ findProjectProfile: vi.fn(async ()
 import { translatorFor } from '@/i18n/namespace'
 import { answerExportCopy } from '@/i18n/namespaces/answer-export'
 import { buildAnswerDocument } from '@/lib/answer-export/answer-document'
-import { documentSections } from '@/lib/pdf/report-document'
 import { answerTextForAgent } from '@/lib/agent-asks/answer-text'
 import { answerEvidence } from '@/lib/agent-asks/answer-evidence'
 import { messagesForAgent } from '@/lib/conversations/messages-for-agent'
@@ -119,10 +118,6 @@ describe('every surface names a source from its verified metadata, never from it
           buildAnswerDocument({ answer: ANSWER, citations: CITATIONS, createdAt: ANSWERED_AT }, german, 'de')
         ),
     ],
-    [
-      'PDF export',
-      () => JSON.stringify(documentSections({ markdown: ANSWER, citations: CITATIONS, title: 'Antwort' }).sections),
-    ],
     ['plain copy', () => answerMarkdown(ANSWER, undefined, undefined, { documents: documents(), labels })],
     ['copy with sources', () => answerMarkdownWithSources(splitAnswerBody(ANSWER).body, documents(), labels)],
     ['answer text for agents', () => answerTextForAgent(ANSWER, { citations: CITATIONS, answeredAt: ANSWERED_AT })],
@@ -204,13 +199,6 @@ describe('an unnumbered sources section the model wrote, over metadata without [
           buildAnswerDocument({ answer: UNNUMBERED_ANSWER, citations: UNNUMBERED_CITATIONS, createdAt: ANSWERED_AT }, german, 'de')
         ),
     ],
-    [
-      'PDF export',
-      () =>
-        JSON.stringify(
-          documentSections({ markdown: UNNUMBERED_ANSWER, citations: UNNUMBERED_CITATIONS, title: 'Antwort' }).sections
-        ),
-    ],
     ['plain copy', () => answerMarkdown(UNNUMBERED_ANSWER, undefined, undefined, { documents: unnumberedDocuments(), labels })],
     [
       'answer text for agents',
@@ -223,6 +211,56 @@ describe('an unnumbered sources section the model wrote, over metadata without [
     expectNoStoredName(surface, output)
     expect(output).toContain('Burgenländische Bauverordnung 2008')
     expect(output).toContain('S. 2, 5')
+  })
+})
+
+const OIB_3 = 'oib-rl-3-2023-text-192f7d863f80.pdf'
+
+const ONE_PAGE_ANSWER =
+  'Regelfall ≥ 2,50 m [1]. Höchstens drei Wohnungen ≥ 2,40 m [2]. Dachschrägen über die Hälfte [3].\n\n' +
+  '## Quellen\n' +
+  `- [1] [KB] ${OIB_3}, p.11\n` +
+  `- [2] [KB] ${OIB_3}, p.11\n` +
+  `- [3] [KB] ${OIB_3}, p.11`
+
+const ONE_PAGE_CITATIONS = {
+  v: 1,
+  sources: (['11.2.2', '11.2.3', '11.2.4'] as const).map((clause, index) => ({
+    number: index + 1,
+    kind: 'building_law',
+    lane: 'building_law_oib',
+    origin: 'kb',
+    title: 'OIB-Richtlinie 3, Ausgabe Mai 2023',
+    clause,
+    page: 11,
+    file_name: OIB_3,
+    citation_key: `${OIB_3}, p.11`,
+    content: `[KB] ${OIB_3}, p.11`,
+    document_id: `doc:base_corpus:${OIB_3}`,
+    collection: 'base_corpus',
+  })),
+}
+
+describe('three clauses cited from one page', () => {
+  it('lists each number at the clause its passage quotes, not the first clause of the page', () => {
+    const text = answerTextForAgent(ONE_PAGE_ANSWER, { citations: ONE_PAGE_CITATIONS, answeredAt: ANSWERED_AT })
+
+    expect(text).toMatch(/^\[1\] OIB-Richtlinie 3, Ausgabe Mai 2023, Pkt\. 11\.2\.2, S\. 11/m)
+    expect(text).toMatch(/^\[2\] OIB-Richtlinie 3, Ausgabe Mai 2023, Pkt\. 11\.2\.3, S\. 11/m)
+    expect(text).toMatch(/^\[3\] OIB-Richtlinie 3, Ausgabe Mai 2023, Pkt\. 11\.2\.4, S\. 11/m)
+  })
+
+  it('gives an agent asking over MCP one source per clause', () => {
+    const evidence = answerEvidence(
+      { metadata: { citations: ONE_PAGE_CITATIONS }, createdAt: ANSWERED_AT },
+      { conversationId: 'c1', projectId: null }
+    )
+
+    expect(evidence.sources?.map(({ page, clause }) => [page, clause])).toEqual([
+      [11, '11.2.2'],
+      [11, '11.2.3'],
+      [11, '11.2.4'],
+    ])
   })
 })
 
@@ -239,6 +277,13 @@ describe('sourceListEntries', () => {
     const entries = sourceListEntries(documents(), { ...labels, now: ANSWERED_AT })
     expect(entries.map((entry) => entry.number)).toEqual([1, 2, 3])
     expect(entries[2]?.label).toMatch(/^Quelle ohne Titel, S\. 2/)
+  })
+
+  it('shows the start of a file name that is only a hash, so the person finds the file', () => {
+    const cited = { v: 1, sources: [{ number: 1, file_name: '1f62109e63909745b0d5364047f9cbb1.jpg', content: '1f62109e63909745b0d5364047f9cbb1.jpg' }] }
+    const docs = buildCitationModel({ citations: decodeCitations(cited, ANSWERED_AT) })
+
+    expect(sourceListEntries(docs, { ...labels, now: ANSWERED_AT })[0]?.label).toMatch(/^Quelle ohne Titel \(1f62109e….jpg\)/)
   })
 
   it('lists every number of a passage the answer cited twice', () => {

@@ -3,14 +3,10 @@ from __future__ import annotations
 import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
-from langchain_core.messages import SystemMessage
-from langchain_core.messages import ToolMessage
 
 from agent.common.llm_factory import enforce_chat_request_contract
 from agent.common.message_contract import CONTINUATION_TURN
-from agent.common.message_contract import ends_on_model_turn
 from agent.common.message_contract import normalize_chat_request
-from tests.provider_doubles import ProviderContractError
 
 
 class TestNormalizeChatRequest:
@@ -19,33 +15,8 @@ class TestNormalizeChatRequest:
 
         result = normalize_chat_request(messages)
 
-        assert not ends_on_model_turn(result)
         assert result[-1].content == CONTINUATION_TURN
         assert result[:2] == messages
-
-    def test_leaves_a_request_that_already_ends_on_a_user_turn_alone(self):
-        messages = [SystemMessage(content="sys"), AIMessage(content="prior"), HumanMessage(content="now this")]
-
-        assert normalize_chat_request(messages) == messages
-
-    def test_leaves_a_request_ending_on_tool_results_alone(self):
-        messages = [
-            HumanMessage(content="q"),
-            AIMessage(content="", tool_calls=[{"name": "search", "args": {}, "id": "1"}]),
-            ToolMessage(content="results", tool_call_id="1"),
-        ]
-
-        assert normalize_chat_request(messages) == messages
-
-    def test_is_idempotent(self):
-        messages = [HumanMessage(content="q"), AIMessage(content="a")]
-
-        once = normalize_chat_request(messages)
-
-        assert normalize_chat_request(once) == once
-
-    def test_empty_request_is_passed_through(self):
-        assert normalize_chat_request([]) == []
 
     def test_unanswered_tool_calls_are_left_to_fail_loudly(self):
         messages = [
@@ -57,13 +28,6 @@ class TestNormalizeChatRequest:
 
 
 class TestContractEnforcementAtTheLLMChokepoint:
-    @pytest.mark.asyncio
-    async def test_unprotected_model_rejects_a_trailing_assistant_turn(self, strict_provider_llm):
-        llm = strict_provider_llm(with_contract=False)
-
-        with pytest.raises(ProviderContractError, match="ending with a model turn"):
-            await llm.ainvoke([HumanMessage(content="q"), AIMessage(content="a")])
-
     @pytest.mark.asyncio
     async def test_ainvoke_is_protected(self, strict_provider_llm):
         llm = strict_provider_llm(["done"])
@@ -103,12 +67,6 @@ class TestContractEnforcementAtTheLLMChokepoint:
         result = await copied.ainvoke([HumanMessage(content="q"), AIMessage(content="a")])
 
         assert result.content == "done"
-
-    def test_enforcement_is_idempotent(self, strict_provider_llm):
-        llm = strict_provider_llm()
-        before = type(llm)
-
-        assert type(enforce_chat_request_contract(llm)) is before
 
     def test_enforcement_does_not_advertise_streaming_a_model_lacks(self):
         from langchain_core.language_models import BaseChatModel

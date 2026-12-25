@@ -14,7 +14,7 @@ def _skill(name: str):
 
 
 def _config(**fields) -> ResearchAgentConfig:
-    return ResearchAgentConfig(llm="research_llm", tools=["web_search_tool"], **fields)
+    return ResearchAgentConfig(llm="research_llm", tools=["web_search"], **fields)
 
 
 async def test_skills_disabled_skips_resolution():
@@ -23,7 +23,7 @@ async def test_skills_disabled_skips_resolution():
     resolver.assert_not_called()
 
 
-async def test_the_allowlist_narrows_the_resolved_set_and_a_dropped_name_is_not_offered():
+async def test_every_skill_resolved_for_the_office_the_project_and_the_person_is_offered():
     resolved = (_skill("forecast-analysis"), _skill("data-table-analysis"))
     with (
         patch.object(
@@ -35,10 +35,10 @@ async def test_the_allowlist_narrows_the_resolved_set_and_a_dropped_name_is_not_
         patch.object(register_module, "SkillRuntime") as runtime,
     ):
         resolver.return_value.resolve.return_value = resolved
-        await _resolve_skill_runtime(_config(skill_allowlist=["forecast-analysis"]))
+        await _resolve_skill_runtime(_config())
 
     resolver.return_value.resolve.assert_called_once_with("org-1", project_id="p-1", user_id="u-1")
-    runtime.assert_called_once_with((resolved[0],))
+    runtime.assert_called_once_with(resolved, project_id="p-1")
 
 
 async def test_a_turn_without_skills_has_no_runtime():

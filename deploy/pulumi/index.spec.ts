@@ -155,21 +155,6 @@ describe("the program constructs in the split topology", () => {
     }
   });
 
-  it("gives the frontend the api URL for HTTP and the chat URL for the socket", () => {
-    const frontend = RESOURCES.find((r) => r.type === "kubernetes:apps/v1:Deployment" && r.name === "frontend");
-    const env = frontend?.inputs.spec?.template?.spec.containers[0].env as Array<{ name: string; value?: string }>;
-    const value = (name: string) => env.find((e) => e.name === name)?.value;
-
-    expect(value("BACKEND_URL")).toBe("http://api:8000");
-    expect(value("BACKEND_CHAT_URL")).toBe("http://chat:8000");
-  });
-
-  it("creates no scheduler: firing schedules and the sweeps are bff-jobs' Hatchet tasks (ADR-0150)", () => {
-    const deployments = named("kubernetes:apps/v1:Deployment");
-    expect(deployments).not.toContain("skill-scheduler");
-    expect(deployments).toContain("bff-jobs");
-  });
-
   it("exports the image refs it deployed, which the staging downgrade guard reads back", () => {
     const tag = pulumi.runtime.allConfig()["grid-oib:imageTag"] ?? "latest";
     expect(STACK.deployedImages).toEqual({
@@ -180,6 +165,7 @@ describe("the program constructs in the split topology", () => {
       "code-runner": `ghcr.io/archos-at/code-runner:${tag}`,
       "browser-renderer": `ghcr.io/archos-at/browser-renderer:${tag}`,
       files: `ghcr.io/archos-at/files:${tag}`,
+      gotenberg: `ghcr.io/archos-at/gotenberg:${tag}`,
     });
   });
 

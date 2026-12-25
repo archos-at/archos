@@ -1,15 +1,8 @@
 import type { CSSProperties } from 'react'
-import { knownInk } from '@/lib/person-inks/known'
 import { inkVariable, paperInkVariable, tintVariable } from '@/lib/person-inks/variables'
-import { PERSON_INK_HUES } from '@/lib/person-inks/wire'
 
 const TINT_STRENGTH = 16
 const INK_STRENGTH = 55
-
-export function avatarHue(personId: string): number | null {
-  const ink = knownInk(personId)
-  return ink === null ? null : PERSON_INK_HUES[ink]
-}
 
 export function avatarColorStyle(personId: string): CSSProperties {
   const tint = `var(${tintVariable(personId)}, var(--person-tint-none))`

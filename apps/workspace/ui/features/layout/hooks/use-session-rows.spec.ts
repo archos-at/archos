@@ -29,11 +29,6 @@ describe('useSessionRows', () => {
     })
   })
 
-  test('lists the user’s sessions newest first', () => {
-    const { result } = renderHook(() => useSessionRows())
-    expect(result.current.map((row) => row.id)).toEqual(['open', 'older'])
-  })
-
   test('a job’s per-fire conversation is not listed; a standing task’s one thread is', () => {
     const { conversations } = useChatStore.getState()
     const perFire = { ...conversation('fire-1', new Date(2026, 8, 26)), jobId: 'job-1' }
@@ -41,6 +36,22 @@ describe('useSessionRows', () => {
     useChatStore.setState({ conversations: [...conversations, perFire, standing] })
     const { result } = renderHook(() => useSessionRows())
     expect(result.current.map((row) => row.id)).toEqual([standing.id, 'open', 'older'])
+  })
+
+  test('a chat that waits for this person’s yes says so, until they decided', () => {
+    const waiting = (patch: Partial<Conversation['messages'][number]> = {}): Conversation => ({
+      ...conversation('waiting', new Date(2026, 8, 26)),
+      messages: [
+        { id: 'w-1', role: 'assistant', content: 'Files: Share file', timestamp: new Date(2026, 8, 26), messageType: 'prompt', promptId: 'p1', promptProposalId: 'prop-1', ...patch },
+      ],
+    })
+    const activityWith = (chat: Conversation) => {
+      useChatStore.setState({ conversations: [chat], unseenAnswers: { waiting: 'answered' } })
+      return renderHook(() => useSessionRows()).result.current[0]?.activity
+    }
+    expect(activityWith(waiting())).toBe('waiting')
+    expect(activityWith(waiting({ promptFor: 'u2' }))).toBe('answered')
+    expect(activityWith(waiting({ isPromptResponded: true }))).toBe('answered')
   })
 
   test('the caller may name the project, over the store’s', () => {

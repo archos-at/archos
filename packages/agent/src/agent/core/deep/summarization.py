@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import asyncio
+import copy
 import time
 from collections.abc import Awaitable
 from collections.abc import Callable
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from deepagents.backends.protocol import BackendProtocol
@@ -16,8 +19,12 @@ from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableLambda
 
 from agent.citations.session import get_session_registry
+from agent.common import LLMProvider
 from agent.common import content_to_text
 from agent.common.licensed_text import licensed_expansion_off
+from agent.common.model_retry import with_model_retry
+from agent.common.model_vision import model_context_window
+from agent.common.model_vision import model_name_of
 
 from .context import current_turn_context
 from .head import consolidated_head
@@ -25,12 +32,38 @@ from .head import summary_with_head
 from .head import without_head
 from .middleware.turn import turn_model
 
-TRIGGER_PROMPT_TOKENS = 70_000
-KEEP_TOKENS = 30_000
+COMPACT_AT_SHARE_OF_WINDOW = 0.5
+KEEP_SHARE_OF_COMPACT_AT = 0.3
+UNKNOWN_WINDOW_COMPACT_AT_TOKENS = 200_000
+TURN_CONTEXT_WINDOW = "context_window"
 CACHE_TTL_SECONDS = 300
 CALLED_AT_KEY = "called_at_unix"
 LEDGER_HEADING = "Sources cited before this point (from the source registry, not from the summary):"
 MAX_LEDGER_LINES = 60
+
+
+@dataclass(frozen=True)
+class CompactionLimits:
+    compact_at: int
+    keep: int
+
+
+def compaction_limits(context_window: int | None) -> CompactionLimits:
+    compact_at = (
+        int(context_window * COMPACT_AT_SHARE_OF_WINDOW) if context_window else UNKNOWN_WINDOW_COMPACT_AT_TOKENS
+    )
+    return CompactionLimits(compact_at=compact_at, keep=int(compact_at * KEEP_SHARE_OF_COMPACT_AT))
+
+
+async def turn_context_window(provider: LLMProvider) -> int | None:
+    model = model_name_of(provider.get())
+    return await asyncio.to_thread(model_context_window, model)
+
+
+def turn_compaction_limits() -> CompactionLimits:
+    context = current_turn_context()
+    window = context.extras.get(TURN_CONTEXT_WINDOW) if context is not None else None
+    return compaction_limits(window if isinstance(window, int) else None)
 
 
 def _last_answer(messages: Sequence[AnyMessage]) -> AIMessage | None:
@@ -47,12 +80,12 @@ def at_turn_start(messages: Sequence[AnyMessage]) -> bool:
     return bool(messages) and isinstance(messages[-1], HumanMessage)
 
 
-def cache_cold(messages: Sequence[AnyMessage], now: float | None = None) -> bool:
+def cache_cold(messages: Sequence[AnyMessage]) -> bool:
     last = _last_answer(messages)
     called_at = (getattr(last, "response_metadata", None) or {}).get(CALLED_AT_KEY)
     if not isinstance(called_at, int | float):
         return False
-    return (now if now is not None else time.time()) - called_at > CACHE_TTL_SECONDS
+    return time.time() - called_at > CACHE_TTL_SECONDS
 
 
 def turn_boundaries(messages: Sequence[AnyMessage]) -> list[int]:
@@ -102,8 +135,8 @@ class ChatSummarization(SummarizationMiddleware):
         super().__init__(
             model=boot,
             backend=backend,
-            trigger=("tokens", TRIGGER_PROMPT_TOKENS),
-            keep=("tokens", KEEP_TOKENS),
+            trigger=("tokens", compaction_limits(None).compact_at),
+            keep=("tokens", compaction_limits(None).keep),
             trim_tokens_to_summarize=None,
             summarizer=RunnableLambda(self._summarize, afunc=self._asummarize),
         )
@@ -114,8 +147,9 @@ class ChatSummarization(SummarizationMiddleware):
 
     async def _asummarize(self, messages: list[AnyMessage]) -> str:
         model = turn_model(current_turn_context()) or self._boot
+        prompt = self._lc_helper._format_summary_prompt(messages)
         with licensed_expansion_off():
-            reply = await model.ainvoke(self._lc_helper._format_summary_prompt(messages))
+            reply = await with_model_retry(lambda: model.ainvoke(prompt))
         return content_to_text(reply.content)
 
     @property
@@ -123,13 +157,16 @@ class ChatSummarization(SummarizationMiddleware):
         return "SummarizationMiddleware"
 
     def _should_summarize(self, messages: list[AnyMessage], total_tokens: int) -> bool:
+        limits = turn_compaction_limits()
         reported = reported_prompt_tokens(messages)
-        if reported >= TRIGGER_PROMPT_TOKENS:
+        if reported >= limits.compact_at:
             return True
-        return reported >= KEEP_TOKENS and at_turn_start(messages) and cache_cold(messages)
+        return reported >= limits.keep and at_turn_start(messages) and cache_cold(messages)
 
     def _determine_cutoff_index(self, messages: list[AnyMessage]) -> int:
-        return snapped_to_turn(messages, super()._determine_cutoff_index(messages))
+        helper = copy.copy(self._lc_helper)
+        helper.keep = ("tokens", turn_compaction_limits().keep)
+        return snapped_to_turn(messages, helper._determine_cutoff_index(messages))
 
     async def _acreate_summary(self, messages_to_summarize: list[AnyMessage]) -> str:
         read = without_head(messages_to_summarize)

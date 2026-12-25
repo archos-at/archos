@@ -74,7 +74,7 @@ def _thermal_caveat(
     if unknown:
         caveat += (
             f" Bei {len(unknown)} Bauteil(en) ließ sich außen/innen nicht bestimmen — sie sind WEDER "
-            "eingerechnet noch verworfen und stehen unter „unbestimmt“."
+            "eingerechnet noch verworfen und stehen unter „undetermined“."
         )
     members = len(model.file.by_type("IfcMember"))
     if members:
@@ -105,10 +105,10 @@ def _no_measured_area(method: str, outside: list[dict[str, Any]]) -> Answer[Any]
 
 def _orientation_caveat(model: SpatialModel, horizontal: list[dict[str, Any]]) -> str:
     caveat = (
-        "Transparent sind IfcWindow und IfcPlate, opak alles Übrige. Ein Paneel einer Vorhangfassade IST in "
-        "diesem Modell verglast (System Panel:Glazed), aber der IFC-Typ sagt das nicht: ein Brüstungspaneel ist "
-        "ebenfalls ein IfcPlate und wäre hier fälschlich als Glas gezählt. Eine verglaste Tür zählt umgekehrt "
-        "als opak. Kein Grenzwert und keine Bewertung — der Fensterflächenanteil ist eine Messung."
+        "Transparent sind IfcWindow und IfcPlate, opak alles Übrige. Ein Paneel einer Vorhangfassade ist meist "
+        "verglast, aber der IFC-Typ sagt das nicht: ein Brüstungspaneel ist ebenfalls ein IfcPlate und wird hier "
+        "fälschlich als Glas gezählt. Eine verglaste Tür zählt umgekehrt als opak. "
+        "Kein Grenzwert und keine Bewertung — der Fensterflächenanteil ist eine Messung."
     )
     if horizontal:
         caveat += (
@@ -210,9 +210,8 @@ def _compactness_caveat(
         f"A ist die Summe der außenliegenden Bauteilflächen ({len(measured)} Bauteile), gemessen an den "
         "AUSSENFLÄCHEN der Bauteile. V ist die Summe der Raumkörper, also ein NETTOVOLUMEN: Raumluft bis zu den "
         f"inneren Oberflächen, gebildet aus {len(volumes)} IfcSpace. Ein Bruttovolumen (bis zur Bauteilaußenkante) "
-        "ist größer — bei 290 mm Außenwand und 470 mm Bodenaufbau bei einem Haus dieser Größe um einige "
-        "Kubikmeter je Geschoss — und ist "
-        "hier NICHT gebildet, weil dafür je Bauteil eine Dicke nötig wäre, die nur die Schichtaufbauten kennen. "
+        "ist um die Dicke der Außenwände, Decken und Bodenaufbauten größer und ist hier NICHT gebildet, weil "
+        "dafür je Bauteil eine Dicke nötig wäre, die nur die Schichtaufbauten kennen. "
         "Das Verhältnis mischt damit eine Außenfläche mit einem Innenvolumen und liegt geringfügig über einem "
         "durchgehend brutto gebildeten A/V. Welches der beiden Volumina eine Berechnung meint, entscheidet die "
         "Berechnung; kein Grenzwert angewandt."

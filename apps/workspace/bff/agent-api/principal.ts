@@ -10,7 +10,7 @@ import {
   verifyBearerToken,
 } from '@modelcontextprotocol/server'
 import { type JWTVerifyGetKey, createRemoteJWKSet, errors as joseErrors, jwtVerify } from 'jose'
-import { ApiError } from '@/lib/api/errors'
+import { ApiError, ServiceUnavailableError } from '@/lib/api/errors'
 import { requireVerifiedContext, requirePinnedSession } from '@/lib/api/internal-envelope'
 import { resolveMemberSession } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -21,6 +21,7 @@ import { INTERNAL_TOKEN_HEADER, requireInternalToken } from '@/lib/internal-auth
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import {
   type DoorResource,
+  MCP_SCOPES_SUPPORTED,
   acceptedAudiences,
   authkitDomain,
   authkitIssuer,
@@ -29,17 +30,36 @@ import {
   requestHost,
 } from './mcp-config'
 import { SENSITIVITIES, type Sensitivity } from './operation'
+import { earnedGrant } from './sensitive-grant'
 import type { AgentDoor } from './exposure'
-import { hasHeader, readHeader } from '@/lib/http/legacy-header-names'
+import { type ProposalBudget, runIdOf, runProposalsLeftOf } from './proposal-budget'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { AGENT_KIND, type AgentKind } from '@/lib/agent-kind'
 import { decisionFromRequest } from '@/lib/conversation-context'
-import type { ConversationDecision } from '@/lib/conversation-context/wire'
+import {
+  type ConversationDecision,
+  TURN_DECISION_HEADER,
+  TURN_DECISION_SIGNATURE_HEADER,
+} from '@/lib/conversation-context/wire'
+import { REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 
 export type AgentActor = 'external_agent' | AgentKind
 
+export type AgentCredential = 'person' | 'turn' | 'job'
+
+export interface SignedHeader {
+  header: string
+  signature: string
+}
+
+export interface SignedTurn {
+  envelope: SignedHeader
+  decision: SignedHeader | null
+}
+
 export interface AgentPrincipal {
   actor: AgentActor
+  credential: AgentCredential
   session: AuthorizedSession
   clientId: string | null
   scopes: string[]
@@ -47,8 +67,12 @@ export interface AgentPrincipal {
   projectId?: string | null
   answerMessageId?: string | null
   decision?: ConversationDecision | null
-  sensitiveOptIns?: readonly Sensitivity[]
+  signedTurn?: SignedTurn | null
+  /** The shelves a call was signed for that the person’s own client made from outside, in no conversation. */
+  shelvesFromOutside?: readonly string[]
+  sensitiveGrant?: readonly Sensitivity[]
   door?: AgentDoor
+  runProposals?: ProposalBudget
 }
 
 export const SENSITIVE_OPT_IN_FLAGS: Readonly<Record<Sensitivity, KnownFeatureFlag>> = {
@@ -66,6 +90,13 @@ async function sensitiveOptInsOf(organizationId: string): Promise<Sensitivity[]>
 
 export const ANSWER_MESSAGE_HEADER = 'x-answer-message-id'
 
+function runProposalsOf(request: Request, session: AuthorizedSession): { runProposals?: ProposalBudget } {
+  const left = runProposalsLeftOf(request)
+  if (left === undefined) return {}
+  const runId = runIdOf(request)
+  return { runProposals: { left, ...(runId ? { run: `${session.organizationId}:${session.userId}:${runId}` } : {}) } }
+}
+
 export interface AuthChallenge {
   kind: 'challenge'
   response: Response
@@ -77,6 +108,7 @@ export function isChallenge(value: AgentPrincipal | AuthChallenge): value is Aut
 
 export interface PrincipalDeps {
   jwks?: JWTVerifyGetKey
+  sensitiveScopeEnforced?: boolean
 }
 
 const challenge = (response: Response): AuthChallenge => ({ kind: 'challenge', response })
@@ -106,6 +138,12 @@ function acceptedAudienceOf(aud: unknown, accepted: readonly string[]): URL | nu
   return match ? new URL(match) : null
 }
 
+export function keysUnavailable(error: unknown): boolean {
+  if (error instanceof OAuthError) return false
+  if (!(error instanceof joseErrors.JOSEError)) return true
+  return error instanceof joseErrors.JWKSTimeout || error instanceof joseErrors.JWKSInvalid || error.code === joseErrors.JOSEError.code
+}
+
 export function tokenVerifier(
   domain: string,
   issuer: string,
@@ -133,6 +171,7 @@ export function tokenVerifier(
           extra: { sub: payload.sub ?? null, orgId: stringClaim(payload.org_id) },
         }
       } catch (error) {
+        if (keysUnavailable(error)) throw new ServiceUnavailableError('The sign-in keys could not be fetched, so the token was not checked. Try again shortly.')
         const reason = error instanceof joseErrors.JOSEError ? error.message : 'token could not be verified'
         throw new OAuthError(OAuthErrorCode.InvalidToken, reason)
       }
@@ -160,7 +199,8 @@ async function externalPrincipal(request: Request, deps: PrincipalDeps): Promise
       resourceMetadataUrl,
     })
   } catch (error) {
-    return challenge(bearerAuthChallengeResponse(error, { resourceMetadataUrl }))
+    if (error instanceof ServiceUnavailableError) throw error
+    return challenge(bearerAuthChallengeResponse(error, { requiredScopes: [...MCP_SCOPES_SUPPORTED], resourceMetadataUrl }))
   }
 
   const userId = stringClaim(auth.extra?.sub)
@@ -173,7 +213,7 @@ async function externalPrincipal(request: Request, deps: PrincipalDeps): Promise
     )
   }
 
-  if (door === 'platform') return platformPrincipal(auth, userId)
+  if (door === 'platform') return platformPrincipal(auth, userId, deps)
 
   if (!(await isOrgFeatureEnabled(FEATURE_FLAGS.agentMcp, organizationId))) {
     return refuse(403, 'Agent access (MCP) is not enabled for this organization.')
@@ -184,10 +224,11 @@ async function externalPrincipal(request: Request, deps: PrincipalDeps): Promise
 
   return {
     actor: 'external_agent',
+    credential: 'person',
     session,
     clientId: auth.clientId || null,
     scopes: auth.scopes,
-    sensitiveOptIns: await sensitiveOptInsOf(organizationId),
+    sensitiveGrant: earnedGrant(await sensitiveOptInsOf(organizationId), auth.scopes, deps.sensitiveScopeEnforced),
   }
 }
 
@@ -195,7 +236,7 @@ function freshSession(userId: string, organizationId: string): Promise<Authorize
   return resolveMemberSession({ userId, email: null, organizationId })
 }
 
-async function platformPrincipal(auth: AuthInfo, userId: string): Promise<AgentPrincipal | AuthChallenge> {
+async function platformPrincipal(auth: AuthInfo, userId: string, deps: PrincipalDeps): Promise<AgentPrincipal | AuthChallenge> {
   const platformOrganizationId = await getPlatformOrganizationId()
   if (!platformOrganizationId) return refuse(503, 'The platform organization could not be resolved. Try again shortly.')
   if (!(await isOrgFeatureEnabled(FEATURE_FLAGS.platformAgentMcp, platformOrganizationId))) {
@@ -207,17 +248,30 @@ async function platformPrincipal(auth: AuthInfo, userId: string): Promise<AgentP
 
   return {
     actor: 'external_agent',
+    credential: 'person',
     session,
     clientId: auth.clientId || null,
     scopes: auth.scopes,
-    sensitiveOptIns: await sensitiveOptInsOf(platformOrganizationId),
+    sensitiveGrant: earnedGrant(await sensitiveOptInsOf(platformOrganizationId), auth.scopes, deps.sensitiveScopeEnforced),
     door: 'platform',
   }
 }
 
 function answerMessageIdOf(request: Request): string | null {
-  const value = readHeader(request.headers, ANSWER_MESSAGE_HEADER)?.trim()
+  const value = request.headers.get(ANSWER_MESSAGE_HEADER)?.trim()
   return value && isUuid(value) ? value : null
+}
+
+function signedPair(request: Request, header: string, signature: string): SignedHeader | null {
+  const value = request.headers.get(header)
+  const signed = request.headers.get(signature)
+  return value && signed ? { header: value, signature: signed } : null
+}
+
+function signedTurnOf(request: Request, decision: ConversationDecision | null): SignedTurn | null {
+  const envelope = signedPair(request, REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT, REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG)
+  if (!envelope) return null
+  return { envelope, decision: decision ? signedPair(request, TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER) : null }
 }
 
 async function agentPrincipal(request: Request): Promise<AgentPrincipal | AuthChallenge> {
@@ -229,13 +283,17 @@ async function agentPrincipal(request: Request): Promise<AgentPrincipal | AuthCh
     const session = await requirePinnedSession(context)
     return {
       actor: AGENT_KIND,
+      credential: 'turn',
       session,
       clientId: null,
       scopes: [],
       conversationId: context.conversationId,
       projectId: context.projectId,
       answerMessageId: answerMessageIdOf(request),
+      ...runProposalsOf(request, session),
       decision,
+      signedTurn: signedTurnOf(request, decision),
+      ...(context.contextKind === 'external' && !context.conversationId ? { shelvesFromOutside: context.collectionScope } : {}),
     }
   } catch (error) {
     if (error instanceof ApiError) {
@@ -249,7 +307,7 @@ export async function resolvePrincipal(
   request: Request,
   deps: PrincipalDeps = {},
 ): Promise<AgentPrincipal | AuthChallenge> {
-  if (hasHeader(request.headers, INTERNAL_TOKEN_HEADER)) {
+  if (request.headers.has(INTERNAL_TOKEN_HEADER)) {
     if (doorOf(request) === 'platform') return refuse(403, PRODUCT_NAME + ' does not use the platform door.')
     return agentPrincipal(request)
   }

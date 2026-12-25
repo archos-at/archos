@@ -6,6 +6,8 @@ from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel
 
+from agent.common.wire_v2 import FocusElement
+from agent.common.wire_v2 import FocusPassage
 from agent.common.wire_v2 import FocusRegion
 from agent.common.wire_v2 import TurnTrigger
 from agent.knowledge import AvailableDocument
@@ -22,19 +24,16 @@ class ResearchAgentState(BaseModel):
     user_info: dict[str, Any] | None = None
     available_documents: list[AvailableDocument] | None = None
     in_flight_documents: list[str] | None = None
-    tasks_allowed: bool = True
     licensed_text_allowed: bool = False
-    confined: bool = False
-    retrieval_round: int = 0
-    retrieval_rounds: list[dict[str, Any]] = []
     project_context: str | None = None
     platform_lessons: str | None = None
     org_instructions: str | None = None
-    reference_projects: str | None = None
     workspace_block: str | None = None
     focus_file_name: str | None = None
     focus_shelf: str | None = None
     focus_region: FocusRegion | None = None
+    focus_element: FocusElement | None = None
+    focus_passage: FocusPassage | None = None
     reply_in_thread: bool = False
     trigger: TurnTrigger | None = None
     answer_excerpt: str | None = None
@@ -51,7 +50,6 @@ class ResearchAgentState(BaseModel):
     retrieval_ledger: list[dict[str, Any]] | None = None
     quote_stamps: list[dict[str, Any]] | None = None
     skills_activated: list[str] | None = None
-    skills_applied: list[str] | None = None
     skills_hidden: list[str] | None = None
     reasoning_effort: str | None = None
     research_truncated: bool | None = None

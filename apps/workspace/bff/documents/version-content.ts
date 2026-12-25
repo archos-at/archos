@@ -16,16 +16,19 @@ import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
 import { getOrganizationDisplayName } from '@/lib/organizations/service'
 import { files } from '@/lib/files/client'
-import { declareDocuments } from '@/lib/files/declaration'
 import { forgetFile, storeFile } from '@/lib/storage/admission'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { getAccessibleDocument } from './access'
+import { deliveredFilename } from './agent-namespace'
 import { contentDisposition } from './content-disposition'
+import { servesVersionInline } from './inline-version-types'
 import { answered } from './file-answers'
 import { fileOf } from './file-of'
+import { readNewestFile } from './read-newest-file'
 import { AGENT_DOCUMENT_MEDIA_TYPE, renderAgentDocumentMarkdown } from './agent-document-markdown'
 import { resolveDocumentBranding, type DocumentBranding } from './branding'
 import { contentDigest } from './content-digest'
+import { declareOrLeaveToReconcile } from './declare-changed'
 import { documentDisplayName } from './display-name'
 import {
   generatedDocumentMarking,
@@ -35,7 +38,13 @@ import {
 } from './generated'
 import type { DocumentVersionState } from './lifecycle-types'
 import { findDocumentInOrg, markDocumentNotIndexed } from './repository'
-import { hasPassedScreening, SCREENED_ONLY, versionBytesPassedScreening } from '@/lib/documents/document-reader'
+import {
+  hasPassedScreening,
+  SCREENED_ONLY,
+  screenedHashAtWrite,
+  versionBytesPassedScreening,
+  type BytesSupplier,
+} from '@/lib/documents/document-reader'
 import { maySeeHeld } from '@/lib/upload-screening/quarantine-reviewers'
 import {
   findDocumentVersion,
@@ -121,6 +130,8 @@ export interface WriteVersionContentInput {
   document: Document
   version: DocumentVersion
   rendered: RenderedVersionBytes
+  supplier: BytesSupplier
+  writer: string
   stamp: Record<string, unknown>
 }
 
@@ -146,8 +157,10 @@ export async function writeVersionContent(input: WriteVersionContentInput): Prom
         contentType: rendered.contentType,
         fileSize: stored.fileSize,
         contentHash: stored.contentHash,
+        screenedHash: screenedHashAtWrite(document, input.supplier, stored.contentHash),
       },
       mirrorsItem: versionMirrorsItem(document, version),
+      itemUploadedBy: input.supplier === 'person' ? input.writer : null,
     })
   } catch (error) {
     await forgetFile(organizationId, stored.fileId)
@@ -199,13 +212,17 @@ async function fetchVersionText(
 ): Promise<{ document: Document; text: string }> {
   const document = await getAccessibleDocument(session, documentId, 'read')
   if (forModel && !hasPassedScreening(document)) throw new NotFoundError('Version not found')
-  const version = await findDocumentVersion(versionId, documentId, session.organizationId)
-  if (!version) throw new NotFoundError('Version not found')
-  const passed = forModel
-    ? versionBytesPassedScreening(document, version)
-    : await mayReceiveVersionBytes(session, document, version)
-  if (!passed) throw new NotFoundError('Version not found')
-  return { document, text: await (await storedBytes(session.organizationId, version)).text() }
+  const readableVersion = async (): Promise<DocumentVersion> => {
+    const version = await findDocumentVersion(versionId, documentId, session.organizationId)
+    if (!version) throw new NotFoundError('Version not found')
+    const passed = forModel
+      ? versionBytesPassedScreening(document, version)
+      : await mayReceiveVersionBytes(session, document, version)
+    if (!passed) throw new NotFoundError('Version not found')
+    return version
+  }
+  const text = await readNewestFile(readableVersion, async (version) => (await storedBytes(session.organizationId, version)).text())
+  return { document, text }
 }
 
 export async function readVersionContent(
@@ -219,14 +236,6 @@ export async function readVersionContent(
 }
 
 const TIMELINE_BYTES_STATES: ReadonlySet<DocumentVersionState> = new Set(['published', 'superseded'])
-
-const INLINE_VERSION_CONTENT_TYPES: ReadonlySet<string> = new Set([
-  'application/pdf',
-  'image/png',
-  'image/jpeg',
-  'image/gif',
-  'image/webp',
-])
 
 export async function streamVersionFile(
   session: AuthorizedSession,
@@ -243,12 +252,13 @@ export async function streamVersionFile(
   await recordDocumentAccess(session, document, 'version', { versionId })
 
   const contentType = version.contentType ?? document.contentType ?? ''
-  const inline = !download && INLINE_VERSION_CONTENT_TYPES.has(contentType)
+  const servedInline = servesVersionInline(contentType)
+  const inline = !download && servedInline
   return new Response(stored.body, {
     status: 200,
     headers: {
-      'Content-Type': INLINE_VERSION_CONTENT_TYPES.has(contentType) ? contentType : 'application/octet-stream',
-      'Content-Disposition': contentDisposition(inline ? 'inline' : 'attachment', document.filename),
+      'Content-Type': servedInline ? contentType : 'application/octet-stream',
+      'Content-Disposition': contentDisposition(inline ? 'inline' : 'attachment', deliveredFilename(document.filename)),
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, max-age=300',
       ...(inline ? { 'X-Frame-Options': 'SAMEORIGIN', 'Content-Security-Policy': "frame-ancestors 'self'" } : {}),
@@ -351,7 +361,7 @@ export async function archiveDocument(
   }
   await setDocumentLifecycle(documentId, session.organizationId, 'archived')
   publishShelfChanged(session.organizationId, documentShelf(document))
-  await declareDocuments(session.organizationId, [documentId])
+  await declareOrLeaveToReconcile(session.organizationId, [documentId], 'archive')
   await markDocumentNotIndexed(documentId, session.organizationId)
   await recordAuditEvent({
     organizationId: session.organizationId,

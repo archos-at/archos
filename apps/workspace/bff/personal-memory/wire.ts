@@ -34,6 +34,9 @@ export const createPersonalMemorySchema = z.object({
   content,
   pinned: z.boolean().optional().describe('A pinned note reaches every turn first.'),
   topic: memoryTopicField.optional(),
+  supersedesContent: content
+    .optional()
+    .describe('The note this one corrects, quoted verbatim without its [kind] tag and quotes; the correction takes its place.'),
 })
 
 export const patchPersonalMemorySchema = z
@@ -58,17 +61,14 @@ export const renamePersonalMemoryTopicSchema = memoryTopicRenameSchema
 export type CreatePersonalMemoryInput = z.infer<typeof createPersonalMemorySchema>
 export type PatchPersonalMemoryInput = z.infer<typeof patchPersonalMemorySchema>
 
-export const internalPersonalMemorySchema = z
-  .object({
-    kind,
-    content,
-    provenanceType: z.enum(['agent', 'distillation']).default('agent'),
-    sourceConversationId: z.string().max(255).optional(),
-    sourceMessageId: z.guid().optional(),
-    topic: memoryTopicField.optional(),
-  })
+export const agentPersonalMemoryBodySchema = createPersonalMemorySchema.omit({ pinned: true })
+
+export const agentPersonalMemorySchema = agentPersonalMemoryBodySchema
+  .extend({ provenanceType: z.enum(['agent', 'distillation']).default('agent') })
   .strict()
 
-export type InternalPersonalMemoryInput = z.infer<typeof internalPersonalMemorySchema>
-
-export const internalForgetPersonalMemorySchema = z.object({ content }).strict()
+export const forgetPersonalMemorySchema = z.object({
+  content: content.describe(
+    'The note to remove, quoted as memory-get `scope: personal` or the memory shown to you gives it, without its [kind] tag and quotes; case and spacing do not matter.'
+  ),
+})

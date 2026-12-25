@@ -4,8 +4,7 @@
  * The in-product agent's workspace reads in a conversation, against a REAL Postgres through
  * the restricted runtime role (ADR-0093, ADR-0094, ADR-0122):
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/agent-api/read-gate.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/agent-api/read-gate.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  *
@@ -23,7 +22,7 @@
  *     that answers with the requester's own view;
  *   - a share racing a read: the record under the audience lock refuses the
  *     read and records nothing of it;
- *   - `project_lookup` and the workspace door record the same for one document;
+ *   - cross-project-search and a workspace read record the same for one document;
  *   - unchanged: a read spanning the office's projects is refused in a
  *     project's conversation, one naming what the lookup cannot place
  *     everywhere, and a read of the turn's own project runs on the record of its
@@ -125,6 +124,7 @@ describe.skipIf(!url)('the in-product agent’s workspace reads against Postgres
     )
   const principal = (conversationId: string, projectId: string | null, answerMessageId: string | null = null) => ({
     actor: 'piloti' as const,
+    credential: 'turn' as const,
     session,
     clientId: null,
     scopes: [],
@@ -341,7 +341,7 @@ describe.skipIf(!url)('the in-product agent’s workspace reads against Postgres
     expect(await recordedFolders(chat)).toEqual([ids.folder])
   })
 
-  it('records the same for one document whether project_lookup or the workspace door hands it out', async () => {
+  it('records the same for one document whether cross-project-search or another workspace read hands it out', async () => {
     const { searchAcrossProjects } = await import('@/lib/cross-project/service')
     const { crossProjectSearchRequestSchema } = await import('@/lib/cross-project/types')
     searchHit.collection = restrictedCollectionName(`proj_readgate_other_${STAMP}`, ids.otherFolder)

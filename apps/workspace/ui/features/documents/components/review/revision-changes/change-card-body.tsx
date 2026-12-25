@@ -2,6 +2,7 @@
 
 import { Check, TriangleAlert } from 'lucide-react'
 import { useState, type JSX } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -40,7 +41,7 @@ export function ChangeCardBody({
   const change = annotation.change
   const noted = (annotation.notedBy ?? []).some((note) => note.personId === personId)
   const number = change?.revision ?? revision?.number ?? null
-  const day = revision?.uploadedAt ? formatShortDay(revision.uploadedAt.slice(0, 10), locale, localCalendarDay()) : null
+  const day = revision?.uploadedAt ? formatShortDay(localCalendarDay(new Date(revision.uploadedAt)), locale, localCalendarDay()) : null
   const provenance =
     number && day
       ? revision?.uploadedByName
@@ -77,11 +78,13 @@ export function ChangeCardBody({
           </span>
         )}
       </div>
-      {state === 'failed' && (
-        <p role="alert" className="text-destructive text-xs">
-          {t('review.revisionChanges.card.noteFailed')}
-        </p>
-      )}
+      <Arrival>
+        {state === 'failed' && (
+          <p role="alert" className="text-destructive text-xs">
+            {t('review.revisionChanges.card.noteFailed')}
+          </p>
+        )}
+      </Arrival>
       <div className="flex gap-2">
         <Button
           type="button"

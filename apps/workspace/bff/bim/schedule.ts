@@ -38,8 +38,9 @@ const GROSS_AREA_KEYS = ['GrossFloorArea', 'GrossArea']
 const VOLUME_KEYS = ['NetVolume']
 const HEIGHT_KEYS = ['FinishCeilingHeight', 'ClearHeight', 'Height']
 
-function quantity(element: BimElement, keys: readonly string[]): number | null {
-  for (const set of Object.values(element.quantities)) {
+/** The first finite number under one of the keys. */
+export function firstQuantity(quantities: BimElement['quantities'], keys: readonly string[]): number | null {
+  for (const set of Object.values(quantities)) {
     for (const key of keys) {
       const value = set[key]
       if (typeof value === 'number' && Number.isFinite(value)) return value
@@ -67,9 +68,9 @@ export function buildRoomSchedule(
   for (const space of spaces) {
     const storeyName = space.storeyName ?? '(ohne Geschoß)'
     const raw = {
-      netFloorArea: quantity(space, NET_AREA_KEYS),
-      grossFloorArea: quantity(space, GROSS_AREA_KEYS),
-      netVolume: quantity(space, VOLUME_KEYS),
+      netFloorArea: firstQuantity(space.quantities, NET_AREA_KEYS),
+      grossFloorArea: firstQuantity(space.quantities, GROSS_AREA_KEYS),
+      netVolume: firstQuantity(space.quantities, VOLUME_KEYS),
     }
     const row: BimRoomRow = {
       globalId: space.globalId,
@@ -79,7 +80,7 @@ export function buildRoomSchedule(
       netFloorArea: round(raw.netFloorArea),
       grossFloorArea: round(raw.grossFloorArea),
       netVolume: round(raw.netVolume),
-      height: round(quantity(space, HEIGHT_KEYS)),
+      height: round(firstQuantity(space.quantities, HEIGHT_KEYS)),
     }
     exact.set(space.globalId, raw)
     const bucket = byStorey.get(storeyName)
@@ -211,7 +212,7 @@ export function buildQuantityTakeoff(
     const key = material ? `${element.ifcType} · ${material}` : element.ifcType
     const entry = groups.get(key) ?? { elements: 0, value: null, missing: 0 }
     entry.elements += 1
-    const value = quantity(element, [options.quantity])
+    const value = firstQuantity(element.quantities, [options.quantity])
     if (value === null) entry.missing += 1
     else entry.value = (entry.value ?? 0) + value
     groups.set(key, entry)
@@ -220,6 +221,25 @@ export function buildQuantityTakeoff(
   return [...groups.entries()]
     .map(([group, entry]) => ({ group, ...entry, value: round(entry.value) }))
     .sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || a.group.localeCompare(b.group))
+}
+
+/** One cell of a semicolon CSV as Excel in a German locale reads it, with formula injection defused. */
+export function csvCell(value: string | number | null): string {
+  if (value === null) return ''
+  const raw = typeof value === 'number' ? String(value).replace('.', ',') : String(value)
+  const text = typeof value === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw
+  return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+
+export function quantityTakeoffToCsv(
+  rows: readonly BimQuantityRow[],
+  columns: { group: string; elements: string; quantity: string; missing: string },
+  notes: readonly string[] = []
+): string {
+  const lines = [[columns.group, columns.elements, columns.quantity, columns.missing].map(csvCell).join(';')]
+  for (const row of rows) lines.push([row.group, row.elements, round(row.value), row.missing].map(csvCell).join(';'))
+  for (const note of notes) lines.push(`${csvCell(note)};;;`)
+  return lines.join('\n')
 }
 
 function withUnit(label: string, unit: string): string {
@@ -243,12 +263,6 @@ export function roomScheduleToCsv(
     withUnit('Höhe', schedule.units.length),
     'GlobalId',
   ]
-  const escape = (value: string | number | null): string => {
-    if (value === null) return ''
-    const raw = typeof value === 'number' ? String(value).replace('.', ',') : String(value)
-    const text = typeof value === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw
-    return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-  }
   const lines = [header.join(';')]
   for (const storey of schedule.storeys) {
     for (const room of storey.rooms) {
@@ -263,7 +277,7 @@ export function roomScheduleToCsv(
           room.height,
           room.globalId,
         ]
-          .map(escape)
+          .map(csvCell)
           .join(';')
       )
     }
@@ -278,7 +292,7 @@ export function roomScheduleToCsv(
         '',
         '',
       ]
-        .map(escape)
+        .map(csvCell)
         .join(';')
     )
   }
@@ -307,20 +321,20 @@ export function roomScheduleToCsv(
       '',
       '',
     ]
-      .map(escape)
+      .map(csvCell)
       .join(';')
   )
 
   if (options.truncated) {
     lines.push(
-      escape(
+      csvCell(
         'Dieses Modell wurde nur teilweise eingelesen — die Summen oben sind keine Gebäudewerte.'
       ) + ';'.repeat(header.length - 1)
     )
   }
   if (written.roomsWithoutArea > 0) {
     lines.push(
-      escape(
+      csvCell(
         `Räume ohne Flächenangabe: ${written.roomsWithoutArea} — in diesen Summen nicht enthalten.`
       ) + ';'.repeat(header.length - 1)
     )

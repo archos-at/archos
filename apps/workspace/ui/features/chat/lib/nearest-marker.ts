@@ -14,17 +14,12 @@ export const distanceToBox = (x: number, y: number, box: MarkerBox): number => {
   return Math.hypot(dx, dy)
 }
 
-export const nearestMarkerIndex = (
-  x: number,
-  y: number,
-  boxes: readonly MarkerBox[],
-  reach: number = NEAREST_MARKER_REACH_PX
-): number => {
+export const nearestMarkerIndex = (x: number, y: number, boxes: readonly MarkerBox[]): number => {
   let best = -1
   let bestDistance = Number.POSITIVE_INFINITY
   boxes.forEach((box, index) => {
     const distance = distanceToBox(x, y, box)
-    if (distance <= reach && distance < bestDistance) {
+    if (distance <= NEAREST_MARKER_REACH_PX && distance < bestDistance) {
       best = index
       bestDistance = distance
     }

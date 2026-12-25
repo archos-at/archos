@@ -4,7 +4,6 @@ import ast
 import base64
 import hashlib
 import hmac
-import inspect
 import json
 import math
 import os
@@ -26,11 +25,12 @@ from agent.common import orchestrator_client
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_SIG_HEADER
 from agent.project_context import RequestContext
+from agent.turn.context import user_info_for
 from agent_host.jobs import access as job_access
 from agent_host.jobs import research_workflow
 from agent_host.jobs import run_envelope
 from agent_host.jobs import worker as worker_mod
-from agent_host.jobs.agent_job import run_agent_job
+from agent_host.jobs.agent_job import JobRequest
 from agent_host.jobs.event_store import EventStore
 from agent_host.jobs.run_envelope import RUN_ENVELOPE_RENEW_AFTER_MS
 from agent_host.jobs.run_envelope import capture_request_envelope
@@ -39,9 +39,7 @@ from agent_host.jobs.run_envelope import parse_renewal
 from agent_host.jobs.run_envelope import refusal_reason
 from agent_host.jobs.runner import WORKER_ENVELOPE_HEADERS
 from agent_host.jobs.runner import _inject_worker_headers
-from agent_host.jobs.runner import _run_user_info
-
-from .test_job_submit_data_sources import submit_app  # noqa: F401 - the public submit route, built once
+from agent_host.jobs.runner import _signed_request
 
 SECRET = "internal-test-token"  # noqa: S105  # pragma: allowlist secret
 REPO = Path(__file__).resolve().parents[3]
@@ -134,7 +132,7 @@ class _BFF:
     async def __aexit__(self, *exc) -> None:
         return None
 
-    async def post(self, url, *, json, headers):
+    async def request(self, _method, url, *, json, headers):
         type(self).calls.append({"url": url, "json": json, "headers": headers})
         status, body = type(self).answers.pop(0) if len(type(self).answers) > 1 else type(self).answers[0]
         return _Response(status, body)
@@ -144,7 +142,7 @@ class _BFF:
 def bff():
     _BFF.calls = []
     _BFF.answers = [(500, None)]
-    with mock.patch("agent_host.jobs.run_envelope.httpx.AsyncClient", _BFF):
+    with mock.patch("agent_host.internal_api.httpx.AsyncClient", _BFF):
         yield _BFF
 
 
@@ -228,13 +226,12 @@ def skills_client():
 @pytest.fixture
 def replayed(monkeypatch) -> list[dict[str, Any]]:
     calls: list[dict[str, Any]] = []
-    signature = inspect.signature(run_agent_job)
 
-    async def _bind_like_the_real_one(**kwargs):
-        signature.bind(**kwargs)
-        calls.append(kwargs)
+    async def _read_like_the_real_one(configure_logging, log_level, **payload):
+        JobRequest(**payload)
+        calls.append(payload)
 
-    monkeypatch.setattr(worker_mod, "run_agent_job", _bind_like_the_real_one)
+    monkeypatch.setattr(worker_mod, "run_agent_job", _read_like_the_real_one)
     monkeypatch.setattr(worker_mod.run_ownership, "take_ownership", _owns)  # ownership: test_run_ownership.py
     return calls
 
@@ -318,21 +315,6 @@ class TestCarriedThroughHatchet:
 
         assert replayed[0]["request_envelope"] is None
         assert REQUEST_CONTEXT_ENVELOPE_HEADER not in await _inject(replayed[0])
-
-
-class TestThePublicSubmitRoute:
-    @pytest.mark.parametrize("signed_for, kept", [("user-1", True), ("someone-else", False)])
-    async def test_it_carries_what_was_signed_for_the_caller(self, submit_app, signed_for, kept):  # noqa: F811
-        app, submitted_job, _builder = submit_app
-        sent = _sign(user_id=signed_for)
-        with TestClient(app) as client:
-            response = client.post(
-                "/v1/jobs/async/submit", json={"agent_type": "researcher", "input": "q"}, headers=sent
-            )
-
-        assert response.status_code == 200
-        carried = submitted_job.await_args.kwargs["request_envelope"]
-        assert carried == (_carried(sent) if kept else None)
 
 
 class TestRenewal:
@@ -533,19 +515,15 @@ class TestTheRunKnowsWhoItIsFor:
     ANNA = {"name": "Anna Weber", "email": "anna@example.at", "organizationName": "Atelier Nord"}
 
     def test_a_run_without_user_info_is_named_from_its_envelope(self):
-        assert _run_user_info(None, _sign(requester=self.ANNA)) == {
+        assert user_info_for(_signed_request(_sign(requester=self.ANNA))) == {
             "name": "Anna Weber",
             "email": "anna@example.at",
             "office": "Atelier Nord",
         }
 
-    def test_the_user_info_a_chat_submitted_stands(self):
-        submitted = {"name": "Ben Huber", "email": "ben@example.at"}
-        assert _run_user_info(submitted, _sign(requester=self.ANNA)) is submitted
-
     def test_an_envelope_that_does_not_verify_names_nobody(self):
-        assert _run_user_info(None, _sign(requester=self.ANNA, secret="another-secret")) is None
-        assert _run_user_info(None, None) is None
+        assert user_info_for(_signed_request(_sign(requester=self.ANNA, secret="another-secret"))) is None
+        assert user_info_for(_signed_request({})) is None
 
 
 async def _owns(*_args) -> bool:

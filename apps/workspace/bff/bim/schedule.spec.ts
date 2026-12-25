@@ -1,5 +1,6 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { buildQuantityTakeoff, buildRoomSchedule, roomScheduleToCsv } from './schedule'
+import { buildQuantityTakeoff, buildRoomSchedule, quantityTakeoffToCsv, roomScheduleToCsv } from './schedule'
 import type { BimElement, BimModelSummary } from './types'
 
 function space(name: string, storeyName: string, quantities: Record<string, number> = {}): BimElement {
@@ -226,16 +227,23 @@ describe('buildQuantityTakeoff', () => {
       { group: 'IfcWall · (ohne Material)', elements: 1, value: null, missing: 1 },
     ])
   })
+})
 
-  it('reports how many elements publish nothing, beside the sum', () => {
-    const [row] = buildQuantityTakeoff(WALLS, { quantity: 'NetSideArea' })
-    expect(row.missing).toBe(1)
-    expect(row.elements).toBe(4)
-  })
-
-  it('yields a null sum rather than zero when nothing publishes the quantity', () => {
-    const [row] = buildQuantityTakeoff(WALLS, { quantity: 'GrossVolume' })
-    expect(row.value).toBeNull()
-    expect(row.missing).toBe(4)
+describe('quantityTakeoffToCsv', () => {
+  it('writes one line per group with a decimal comma, then the notes', () => {
+    const csv = quantityTakeoffToCsv(
+      [
+        { group: 'AW 38', elements: 12, value: 84.256, missing: 0 },
+        { group: '=Formel', elements: 1, value: null, missing: 1 },
+      ],
+      { group: 'Typ', elements: 'Bauteile', quantity: 'Nettofläche (m²)', missing: 'Ohne Wert' },
+      ['Bauteile ohne Wert für diese Menge: 1.']
+    )
+    expect(csv.split('\n')).toEqual([
+      'Typ;Bauteile;Nettofläche (m²);Ohne Wert',
+      'AW 38;12;84,26;0',
+      "'=Formel;1;;1",
+      'Bauteile ohne Wert für diese Menge: 1.;;;',
+    ])
   })
 })

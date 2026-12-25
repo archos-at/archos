@@ -1,4 +1,4 @@
-// @disk-inputs: config/knowledge-releases/**
+// @disk-inputs: config/knowledge-releases/**, config/knowledge-releases/at-746.json.gz, config/knowledge-releases/eu-756.json.gz, config/knowledge-releases/manifest.json
 /**
  * @vitest-environment node
  *

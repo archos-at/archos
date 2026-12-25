@@ -37,40 +37,25 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 
-/** The CNPG operator the pinned chart installs (`CNPG_OPERATOR_VERSION`, `src/data/postgres.ts`). */
-function cnpgOperatorVersion() {
-  const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/data/postgres.ts"), "utf8");
-  const version = /CNPG_OPERATOR_VERSION = "(\d+\.\d+\.\d+)"/.exec(source)?.[1];
-  if (!version) throw new Error("CNPG_OPERATOR_VERSION not found in src/data/postgres.ts");
+/**
+ * The release a plan's CRDs are validated against is the one the program installs:
+ * one constant per operator, read from the source so the two cannot be moved apart.
+ * Fails closed when the constant cannot be found.
+ */
+function pinnedVersion(file, constant) {
+  const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", file), "utf8");
+  const version = source.split(`${constant} = "`)[1]?.split('"')[0] ?? "";
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`${constant} not found in ${file}`);
   return version;
 }
-const CNPG_OPERATOR_VERSION = cnpgOperatorVersion();
+const CNPG_OPERATOR_VERSION = pinnedVersion("src/data/postgres.ts", "CNPG_OPERATOR_VERSION");
 const CNPG_RELEASE_URL =
   `https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/v${CNPG_OPERATOR_VERSION}/releases/cnpg-${CNPG_OPERATOR_VERSION}.yaml`;
 const CNPG_GROUP = "postgresql.cnpg.io/v1";
 const CNPG_KINDS = new Set(["Cluster", "ScheduledBackup", "Backup", "Pooler", "Database"]);
-/**
- * The KEDA release whose CRDs the plan is validated against IS the chart the
- * program installs: one constant, `KEDA_CHART_VERSION` in `src/platform/keda.ts`,
- * read from there so the two cannot be moved apart. (The chart's version is
- * KEDA's own.) Fails closed when the constant cannot be found.
- */
-function kedaVersion() {
-  const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/platform/keda.ts"), "utf8");
-  const version = /KEDA_CHART_VERSION = "(\d+\.\d+\.\d+)"/.exec(source)?.[1];
-  if (!version) throw new Error("KEDA_CHART_VERSION not found in src/platform/keda.ts");
-  return version;
-}
-const KEDA_VERSION = kedaVersion();
-
-/** The RabbitMQ Cluster Operator release the program applies (`RABBITMQ_OPERATOR_VERSION`, `src/platform/rabbitmq.ts`). */
-function rabbitmqOperatorVersion() {
-  const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/platform/rabbitmq.ts"), "utf8");
-  const version = /RABBITMQ_OPERATOR_VERSION = "(\d+\.\d+\.\d+)"/.exec(source)?.[1];
-  if (!version) throw new Error("RABBITMQ_OPERATOR_VERSION not found in src/platform/rabbitmq.ts");
-  return version;
-}
-const RABBITMQ_OPERATOR_VERSION = rabbitmqOperatorVersion();
+// KEDA's chart version is KEDA's own.
+const KEDA_VERSION = pinnedVersion("src/platform/keda.ts", "KEDA_CHART_VERSION");
+const RABBITMQ_OPERATOR_VERSION = pinnedVersion("src/platform/rabbitmq.ts", "RABBITMQ_OPERATOR_VERSION");
 
 const RELEASE_SCHEMAS = {
   [CNPG_GROUP]: {

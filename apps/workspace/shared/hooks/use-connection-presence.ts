@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useOffline } from 'next/offline'
 
 export type ConnectionPresence = 'connected' | 'reconnecting' | 'offline'
 
@@ -9,7 +10,6 @@ export interface UseConnectionPresenceOptions {
   pingIntervalMs?: number
   pingTimeoutMs?: number
   debounceMs?: number
-  enablePing?: boolean
 }
 
 const DEFAULT_PING_URL = '/api/health'
@@ -25,7 +25,6 @@ export function useConnectionPresence(
     pingIntervalMs = DEFAULT_PING_INTERVAL_MS,
     pingTimeoutMs = DEFAULT_PING_TIMEOUT_MS,
     debounceMs = DEFAULT_DEBOUNCE_MS,
-    enablePing = true,
   } = options
 
   const [presence, setPresence] = useState<ConnectionPresence>('connected')
@@ -64,7 +63,6 @@ export function useConnectionPresence(
   }, [clearDebounce, debounceMs, deriveTarget])
 
   const runPing = useCallback(async (): Promise<void> => {
-    if (!enablePing) return
     if (typeof navigator !== 'undefined' && !navigator.onLine) return
     if (typeof fetch === 'undefined') return
 
@@ -85,7 +83,7 @@ export function useConnectionPresence(
       clearTimeout(timeout)
       scheduleCommit()
     }
-  }, [enablePing, pingTimeoutMs, pingUrl, scheduleCommit])
+  }, [pingTimeoutMs, pingUrl, scheduleCommit])
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof navigator === 'undefined') return
@@ -113,7 +111,6 @@ export function useConnectionPresence(
   }, [runPing, scheduleCommit])
 
   useEffect(() => {
-    if (!enablePing) return
     if (typeof window === 'undefined' || typeof document === 'undefined') return
 
     let intervalId: ReturnType<typeof setInterval> | null = null
@@ -142,16 +139,24 @@ export function useConnectionPresence(
       document.removeEventListener('visibilitychange', handleVisibility)
       stop()
     }
-  }, [enablePing, pingIntervalMs, runPing])
+  }, [pingIntervalMs, runPing])
 
   useEffect(() => {
-    if (!enablePing || typeof window === 'undefined') return
+    if (typeof window === 'undefined') return
     const check = (): void => {
       void runPing()
     }
     window.addEventListener(CHECK_EVENT, check)
     return () => window.removeEventListener(CHECK_EVENT, check)
-  }, [enablePing, runPing])
+  }, [runPing])
+
+  const jumpIsHeld = useOffline()
+  const seenHeldRef = useRef(jumpIsHeld)
+  useEffect(() => {
+    if (seenHeldRef.current === jumpIsHeld) return
+    seenHeldRef.current = jumpIsHeld
+    void runPing()
+  }, [jumpIsHeld, runPing])
 
   useEffect(() => clearDebounce, [clearDebounce])
 

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from langchain_core.messages import AIMessage
+from langchain_core.messages import ToolMessage
+
 from agent.citations.registry import SourceRegistry
 from agent.common.answer_envelope import AnswerMeta
 from agent.common.answer_envelope import AnswerMetaVerdict
@@ -7,11 +10,13 @@ from agent.common.answer_markdown import answer_meta_from_fields
 from agent.common.answer_markdown import derive_answer_kind
 from agent.common.answer_markdown import header_text
 from agent.common.answer_markdown import proposed_work
-from agent.common.answer_markdown import skills_read
 from agent.common.answer_markdown import unread_parts
 from agent.common.answer_markdown import with_card_fences
 from agent.common.answer_markdown_stream import MarkdownAnswerStream
 from agent.common.answer_markdown_stream import read_answer
+from agent.common.tool_facts import Proposed
+from agent.common.tool_facts import ToolFacts
+from agent.common.tool_facts import with_facts
 from agent.core.live_answer import LiveAnswer
 
 
@@ -58,39 +63,29 @@ def test_the_header_and_the_cards_are_written_back_in_the_models_form():
     assert rebuilt.rstrip() == text.rstrip()
 
 
+def _ran(facts: ToolFacts, status: str = "success") -> ToolMessage:
+    return ToolMessage("x", tool_call_id="c1", name="call_operation", status=status, artifact=with_facts(None, facts))
+
+
 def test_work_is_what_the_turn_proposed():
-    proposal = "Proposed: Proposal 0e9c4f5a-1b2c-4d3e-8f9a-0b1c2d3e4f5a renames the folder. The person decides."
+    proposed = ToolFacts(
+        proposed=Proposed("Renames the folder. Two files move.", "0e9c4f5a-1b2c-4d3e-8f9a-0b1c2d3e4f5a")
+    )
 
-    assert proposed_work(["{}", proposal, "Gelesen."]) == {
-        "proposed": [
-            {
-                "text": "Proposed: Proposal 0e9c4f5a-1b2c-4d3e-8f9a-0b1c2d3e4f5a renames the folder.",
-                "ref": "0e9c4f5a-1b2c-4d3e-8f9a-0b1c2d3e4f5a",
-            }
-        ]
+    assert proposed_work([AIMessage("Gelesen."), _ran(ToolFacts(evidence="{}")), _ran(proposed)]) == {
+        "proposed": [{"text": "Renames the folder.", "ref": "0e9c4f5a-1b2c-4d3e-8f9a-0b1c2d3e4f5a"}]
     }
-    assert proposed_work(["{}"]) is None
+    assert proposed_work([_ran(ToolFacts()), _ran(proposed, status="error")]) is None
 
 
-def test_the_skills_applied_are_the_skills_whose_method_was_read():
-    calls = [
-        {"name": "read_file", "args": {"file_path": "/skills/brandschutz/SKILL.md", "limit": 1000}},
-        {"name": "read_file", "args": {"file_path": "/skills/brandschutz/SKILL.md"}},
-        {"name": "read_file", "args": {"file_path": "/drafts/brief.md"}},
-        {"name": "knowledge_search", "args": {"query": "SKILL.md"}},
-    ]
-    assert skills_read(calls) == ("brandschutz",)
-
-
-def test_the_kind_is_derived_in_order_handoff_work_ruling_direct_walkthrough():
+def test_the_kind_is_derived_in_order_work_ruling_direct_walkthrough():
     ruling = AnswerMeta(verdict=AnswerMetaVerdict(value="1,00 m", subject="Höhe"))
 
-    assert derive_answer_kind(ruling, handed_off=True, proposed=True, retrieved=True) == "handoff"
-    assert derive_answer_kind(ruling, handed_off=False, proposed=True, retrieved=True) == "work"
-    assert derive_answer_kind(ruling, handed_off=False, proposed=False, retrieved=False) == "ruling"
-    assert derive_answer_kind(None, handed_off=False, proposed=False, retrieved=False) == "direct"
-    assert derive_answer_kind(AnswerMeta(topic="T"), handed_off=False, proposed=False, retrieved=False) == "walkthrough"
-    assert derive_answer_kind(None, handed_off=False, proposed=False, retrieved=True) == "walkthrough"
+    assert derive_answer_kind(ruling, proposed=True, retrieved=True) == "work"
+    assert derive_answer_kind(ruling, proposed=False, retrieved=False) == "ruling"
+    assert derive_answer_kind(None, proposed=False, retrieved=False) == "direct"
+    assert derive_answer_kind(AnswerMeta(topic="T"), proposed=False, retrieved=False) == "walkthrough"
+    assert derive_answer_kind(None, proposed=False, retrieved=True) == "walkthrough"
 
 
 def test_the_header_between_its_delimiters_is_read_as_the_prompt_teaches_it():

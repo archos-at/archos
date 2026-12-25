@@ -2,18 +2,19 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { metrics } from '@opentelemetry/api'
 import { sql } from 'drizzle-orm'
+import { z } from 'zod'
 import { getCached } from '@/lib/cache'
 import { getDb } from '@/lib/db'
 import { sqlTextArray } from '@/lib/db/sql-list'
 import { withPlatformAccess } from '@/lib/db/tenant-context'
-import { calendarDayIn } from '@/lib/format'
+import { calendarDayIn, officeDay } from '@/lib/format'
 import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { findProjectProfileInOrg } from '@/lib/projects/repository'
 import { readSetupRecords } from '@/lib/project-intake/setup-records'
 import { assumedSubdivisionOf, subdivisionTerritories } from '@/lib/project-intake/setup-scope'
 import { projectBuildings } from '../chain/building'
 import type { BuildingScope } from '../rulesets/applicability'
-import { loadGraph } from '../chain/load'
+import { loadEditionBindings, loadGraph } from '../chain/load'
 import { readOrganizationCountries } from '../platform/entitlements'
 import { PROFILE_PROCEDURE_IDS, procedureFromProfile, profileHasProcedure } from '../time/profile-procedure'
 import { countryOf, resolveKnowledgeContext, type SiteLeaf } from './resolve'
@@ -21,11 +22,17 @@ import { lastAnswerPackSeqs, packsUpdatedSince } from './last-answer'
 import { rememberTurnContext } from './turn-snapshot'
 import { siteLeaves } from './site'
 import { lookupSourcesFor } from './sources'
-import type { KnowledgeContext, ProcedureContext } from './wire'
+import { knowledgeContextSchema, type KnowledgeContext, type ProcedureContext } from './wire'
 
 type ReferenceDate = ProcedureContext['referenceDates'][string]
 
 export const CONTEXT_TTL_MS = 10 * 60 * 1000
+
+export function shapeOf(schema: z.ZodType): string {
+  return createHash('sha256').update(JSON.stringify(z.toJSONSchema(schema, { unrepresentable: 'any' }))).digest('hex').slice(0, 12)
+}
+
+const CONTEXT_SHAPE = shapeOf(knowledgeContextSchema)
 
 const PROCEDURE_IDS = PROFILE_PROCEDURE_IDS
 
@@ -42,6 +49,7 @@ export interface ContextDigestInputs {
   entitled: readonly string[]
   sites: readonly SiteLeaf[]
   date: string
+  timeZone?: string
   packSeqs: Readonly<Record<string, number>>
   procedures: readonly ProcedureContext[]
   recordsStamp?: string
@@ -55,6 +63,7 @@ export function contextDigest(inputs: ContextDigestInputs): string {
     entitled: [...inputs.entitled].sort(),
     sites: inputs.sites,
     date: inputs.date,
+    timeZone: inputs.timeZone ?? null,
     packSeqs: Object.fromEntries(Object.entries(inputs.packSeqs).sort(([a], [b]) => a.localeCompare(b))),
     procedures: inputs.procedures,
     recordsStamp: inputs.recordsStamp ?? null,
@@ -65,7 +74,7 @@ export function contextDigest(inputs: ContextDigestInputs): string {
 }
 
 export function contextCacheKey(organizationId: string, projectId: string | null, digest: string): string {
-  return `knowledge-context-v6:${organizationId}:${projectId ?? '-'}:${digest}`
+  return `knowledge-context-${CONTEXT_SHAPE}:${organizationId}:${projectId ?? '-'}:${digest}`
 }
 
 export async function packSequences(countries: readonly string[]): Promise<Record<string, number>> {
@@ -114,6 +123,9 @@ async function resolveFor(organizationId: string, inputs: ContextDigestInputs, t
   const loaded = readsGraph && first ? await time('knowledge-graph', () => loadGraph(organizationId, first.territoryId)) : null
   const graph = loaded?.graph ?? (readsGraph ? null : { territories: new Map(), works: new Map(), editions: new Map(), relations: [] })
   const reference = first ? inputs.procedures[0]?.referenceDates[first.territoryId] : undefined
+  const bindingCountries = !inputs.homeCountry ? [] : !country ? inputs.entitled : readsGraph ? [country] : []
+  const editionBindings =
+    bindingCountries.length > 0 ? await time('knowledge-edition-bindings', () => loadEditionBindings(organizationId, bindingCountries)) : null
   const context = resolveKnowledgeContext({
     homeCountry: inputs.homeCountry,
     entitled: new Set(inputs.entitled),
@@ -126,10 +138,12 @@ async function resolveFor(organizationId: string, inputs: ContextDigestInputs, t
     procedures: inputs.procedures,
     packSeqs: inputs.packSeqs,
     building: inputs.buildings ?? null,
+    editionBindings,
   })
   const { sources, dropped } = await time('knowledge-sources', () => lookupSourcesFor(context.retrieval.countries))
   return {
     ...context,
+    ...(inputs.timeZone ? { timeZone: inputs.timeZone } : {}),
     ...(sources.length > 0 ? { sources } : {}),
     ...(dropped.length > 0 ? { sourcesDropped: dropped } : {}),
   }
@@ -153,7 +167,7 @@ export async function contextForPage(organizationId: string, projectId: string, 
     return await resolution(organizationId, projectId, untimed, asOf)
   } catch (error) {
     console.error('[knowledge_context_page_read=false] the knowledge context could not be read for a page', { organizationId, projectId, error })
-    return unavailableContext(calendarDayIn('UTC'))
+    return unavailableContext(officeDay())
   }
 }
 
@@ -177,15 +191,16 @@ export async function readContextInputs(
   const officeAssumed = assumedSubdivisionOf(setupRecords, countries.homeCountry)?.territoryId ?? null
   const sites = siteLeaves(profile?.profile, subdivisionTerritories(setupRecords), officeAssumed)
   const facts = profile?.profile?.facts ?? {}
-  const officeDay = calendarDayIn(zone)
-  const date = today ?? officeDay
+  const dayInOffice = calendarDayIn(zone)
+  const date = today ?? dayInOffice
   return {
     homeCountry: countries.homeCountry,
     entitled,
     sites,
     date,
+    timeZone: zone,
     packSeqs: await packSequences([...entitled, 'EU']),
-    procedures: proceduresOf(facts, sites, officeDay),
+    procedures: proceduresOf(facts, sites, dayInOffice),
     recordsStamp: stamp,
     buildings: projectBuildings(profile?.profile, date, setupRecords),
   }
@@ -199,7 +214,7 @@ export interface StatedSite {
 export async function knowledgeContextForStatedSite(organizationId: string, stated: StatedSite): Promise<KnowledgeContext> {
   try {
     const inputs = await readContextInputs(organizationId, null)
-    const sites: SiteLeaf[] = stated.territoryId ? [{ territoryId: stated.territoryId, certainty: 'verified' }] : []
+    const sites: SiteLeaf[] = stated.territoryId ? [{ territoryId: stated.territoryId, certainty: 'verified', basis: 'stated' }] : []
     const procedures: ProcedureContext[] = stated.filedOn
       ? [
           {
@@ -214,7 +229,7 @@ export async function knowledgeContextForStatedSite(organizationId: string, stat
     return await resolveFor(organizationId, { ...inputs, sites, procedures }, untimed)
   } catch (error) {
     console.error('[knowledge_context_page_read=false] the knowledge context could not be read for a stated site', { organizationId, error })
-    return unavailableContext(calendarDayIn('UTC'))
+    return unavailableContext(officeDay())
   }
 }
 
@@ -242,7 +257,17 @@ export async function knowledgeContextForTurn(
       } else {
         console.error(`[knowledge_context_page_read=false] the knowledge context could not be read for ${reader === 'run' ? 'a background run' : 'an operation'}`, { organizationId, error })
       }
-      return unavailableContext(calendarDayIn('UTC'))
+      return unavailableContext(officeDay())
     }
   })
+}
+
+export async function knowledgeContextForJurisdiction(
+  organizationId: string,
+  projectId: string | null,
+  territoryId: string,
+): Promise<KnowledgeContext> {
+  const read = await readContextInputs(organizationId, projectId)
+  const inputs = { ...read, sites: [{ territoryId, certainty: 'verified' as const, basis: 'jurisdiction' as const }], procedures: [] }
+  return getCached(contextCacheKey(organizationId, projectId, contextDigest(inputs)), CONTEXT_TTL_MS, () => resolveFor(organizationId, inputs, untimed))
 }

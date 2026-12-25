@@ -11,6 +11,8 @@ const pruneExpiredInboxItems = vi.fn<() => Promise<{ deleted: number; cutoff: st
 const sweepOrphanedCollaborationRows = vi.fn<() => Promise<{ grants: number; requests: number; inboxItems: number }>>()
 vi.mock('@/lib/collaboration/retention', () => ({ pruneExpiredInboxItems: () => pruneExpiredInboxItems() }))
 vi.mock('@/lib/collaboration/cleanup', () => ({ sweepOrphanedCollaborationRows: () => sweepOrphanedCollaborationRows() }))
+const endInboxItemsOfProjectsAwaitingPurge = vi.fn(async () => 0)
+vi.mock('@/lib/projects/deletion-repository', () => ({ endInboxItemsOfProjectsAwaitingPurge: () => endInboxItemsOfProjectsAwaitingPurge() }))
 const runScheduledLessonSweep = vi.fn()
 vi.mock('@/lib/platform-lessons/service', () => ({ runScheduledLessonSweep: () => runScheduledLessonSweep() }))
 const enqueueDueReminders = vi.fn(async (_now: Date) => ({ day: '2026-07-15', organizations: 2, queued: 2, already: 0 }))
@@ -35,6 +37,7 @@ describe('sweepCollaborationRetention', () => {
       .mockResolvedValueOnce({ deleted: 40, cutoff: CUTOFF })
       .mockResolvedValue({ deleted: 0, cutoff: CUTOFF })
     sweepOrphanedCollaborationRows.mockResolvedValueOnce({ grants: 2, requests: 1, inboxItems: 500 }).mockResolvedValue(NOTHING)
+    endInboxItemsOfProjectsAwaitingPurge.mockResolvedValueOnce(2)
     const { sweepCollaborationRetention } = await import('./sweeps')
 
     await sweepCollaborationRetention()
@@ -42,7 +45,7 @@ describe('sweepCollaborationRetention', () => {
     expect(pruneExpiredInboxItems).toHaveBeenCalledTimes(3)
     expect(sweepOrphanedCollaborationRows).toHaveBeenCalledTimes(3)
     expect(log.mock.calls.map(String)).toEqual([
-      expect.stringContaining('collaboration retention: {"expired":1040,"grants":2,"requests":1,"inboxItems":500}'),
+      expect.stringContaining('collaboration retention: {"expired":1040,"grants":2,"requests":1,"inboxItems":500,"endedWithTheirProject":2}'),
     ])
   })
 

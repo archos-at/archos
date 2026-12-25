@@ -1,19 +1,23 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
-import { EXPOSURE } from './exposure.config'
 
 // Nothing for the agent alone (headless-first.md): every bound tool names its operation, or why no person needs it.
 type Category = 'agent-mechanics' | 'external-service' | 'owed'
 
 const AGENT_ONLY: Readonly<Record<string, { category: Category; reason: string }>> = {
-  call: {
+  call_operation: {
     category: 'agent-mechanics',
-    reason: 'the door itself: workspace__call runs an operation a person reaches',
+    reason: 'the door itself: call_operation runs an operation a person reaches',
   },
-  ls: { category: 'agent-mechanics', reason: "the agent's own working directory of drafts" },
+  ls: { category: 'agent-mechanics', reason: "the agent's own working directory of drafts; files-browse lists the office's documents" },
   read_file: {
     category: 'agent-mechanics',
-    reason: "the agent's working directory; passage-read is its operation",
+    reason: "the agent's own working directory; files-browse reads the office's documents",
+  },
+  list_files: {
+    category: 'agent-mechanics',
+    reason: "the project intake's listing of a project's files; files-browse is its operation",
   },
   write_file: {
     category: 'agent-mechanics',
@@ -22,18 +26,12 @@ const AGENT_ONLY: Readonly<Record<string, { category: Category; reason: string }
   edit_file: { category: 'agent-mechanics', reason: "the agent's own working directory of drafts" },
   present_draft: { category: 'agent-mechanics', reason: 'shows a draft as a card in the answer' },
   show_view: { category: 'agent-mechanics', reason: 'shows an HTML view in the answer' },
-  view_guide: {
-    category: 'agent-mechanics',
-    reason: 'the agent reads how to draw a view; a person sees the view itself',
-  },
   surface_documents: { category: 'agent-mechanics', reason: 'shows files as cards in the answer' },
-  point: { category: 'agent-mechanics', reason: "points at a place on the person's open page" },
-  highlight: {
+  presence: {
     category: 'agent-mechanics',
-    reason: "highlights a place on the person's open page",
+    reason: "reads who is on the review canvas with the agent, and points or frames a place on the others' open page",
   },
-  room: { category: 'agent-mechanics', reason: 'reads who is on the review canvas with the agent' },
-  marks: {
+  annotation_list: {
     category: 'agent-mechanics',
     reason: 'reads the marks of the open document; annotation-list is its operation',
   },
@@ -41,54 +39,24 @@ const AGENT_ONLY: Readonly<Record<string, { category: Category; reason: string }
     category: 'agent-mechanics',
     reason: 'reads a cited passage; passage-read is its operation',
   },
-  web_search_tool: {
+  web_search: {
     category: 'external-service',
     reason: 'a proxied search; the person has a browser',
   },
-  file_draft: {
-    category: 'owed',
-    reason: 'filing a draft into the project: bind it to document-version creation',
-  },
   propose_file_change: {
-    category: 'owed',
-    reason: 'move, rename, folder: bind it to the document and folder operations',
-  },
-  project_lookup: {
-    category: 'owed',
-    reason: 'reading another project: bind it to the cross-project search operation',
+    category: 'agent-mechanics',
+    reason:
+      'drafts a change card the agent may not make itself; proposal-create stores it on the door and the person ' +
+      'applies it with proposal-apply, or moves, renames and files with the document and folder operations',
   },
 }
 
-const OWED_AT_MOST = 3
-
-function nativeTools(): Set<string> {
-  const tools = new Set<string>()
-  for (const exposure of Object.values(EXPOSURE)) {
-    const agent = (exposure as { agent?: unknown }).agent
-    if (typeof agent === 'string' && agent.startsWith('native:')) {
-      tools.add(agent.slice('native:'.length).replace(/^canvas__/, ''))
-    }
-  }
-  return tools
-}
+const OWED_AT_MOST = 0
 
 describe('nothing for the agent alone', () => {
   it('every tool the agent binds is an operation a person reaches, or says why no person needs it', () => {
-    const native = nativeTools()
-    const unexplained = Object.keys(TOOL_STEP_KINDS).filter(
-      (tool) => !native.has(tool) && !(tool in AGENT_ONLY)
-    )
-    expect(
-      unexplained,
-      'bind each to its operation (agent: native:<tool>) or list it in AGENT_ONLY'
-    ).toEqual([])
-  })
-
-  it('a tool bound to an operation is not also excused', () => {
-    const native = nativeTools()
-    expect(
-      Object.keys(AGENT_ONLY).filter((tool) => native.has(tool) && tool !== 'read_file')
-    ).toEqual([])
+    const unexplained = Object.keys(TOOL_STEP_KINDS).filter((tool) => !(tool in AGENT_ONLY))
+    expect(unexplained, 'read its operation through call_operation, or list it in AGENT_ONLY').toEqual([])
   })
 
   it('what is owed to the person only shrinks', () => {

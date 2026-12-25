@@ -38,6 +38,9 @@ vi.mock('@/lib/documents/repository', async (importOriginal) => ({
 }))
 
 vi.mock('@/lib/documents/version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   findOpenVersion: vi.fn(),
   findPublishedVersion: vi.fn(),
   listDocumentVersions: vi.fn(),
@@ -55,12 +58,24 @@ vi.mock('@/lib/conversations/personal-draft-filing', () => ({
   fileDraftToPersonalShelf: vi.fn(),
 }))
 
+const acting = vi.hoisted(() => ({ agent: false, turn: undefined as { conversationId: string } | undefined }))
+vi.mock('@/lib/agent-api/acting-session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/agent-api/acting-session')>()),
+  actingReaderIsAgent: () => acting.agent,
+  actingTurn: () => acting.turn,
+}))
+
+vi.mock('@/lib/documents/agent-folder', () => ({
+  agentDestination: vi.fn(async () => undefined),
+}))
+
 vi.mock('@/lib/projects/folder-service', () => ({
   findProjectFolder: vi.fn(),
   findRootProjectFolderByName: vi.fn(async () => ({ id: 'folder-berichte', name: 'Berichte' })),
 }))
 
 import { findConversationInOrg } from '@/lib/conversations/repository'
+import { agentDestination } from '@/lib/documents/agent-folder'
 import { filingReference } from '@/lib/conversations/draft-filing'
 import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
 import { findDocumentAuthoredByRef, listProjectDocuments } from '@/lib/documents/repository'
@@ -100,6 +115,8 @@ const conversation = (overrides: Partial<Conversation> = {}): Conversation =>
 describe('POST /api/conversations/[id]/draft/file', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    acting.agent = false
+    acting.turn = undefined
     vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
     vi.stubGlobal('fetch', fetchMock)
     requireResourceAccessMock.mockResolvedValue({ role: 'viewer' })
@@ -145,7 +162,7 @@ describe('POST /api/conversations/[id]/draft/file', () => {
     expect(init.headers['x-internal-token']).toBe('test-token')
     expect(vi.mocked(fileAgentDocumentDraft).mock.calls[0][0]).toMatchObject({
       projectId: PROJECT,
-      ref: 'conv-1-aktenvermerk',
+      ref: filingReference('conv-1', PATH),
       title: TITLE,
       content: '# Aktenvermerk\n',
       originConversationId: 'conv-1',
@@ -276,6 +293,76 @@ describe('POST /api/conversations/[id]/draft/file', () => {
     expect(fileAgentDocumentDraft).not.toHaveBeenCalled()
   })
 
+  describe('when the agent files for the person', () => {
+    beforeEach(() => {
+      acting.agent = true
+      acting.turn = { conversationId: 'conv-1' }
+    })
+
+    it('files as the agent, marked as its own work', async () => {
+      const res = await post({ path: PATH, title: TITLE })
+
+      expect(res.status).toBe(201)
+      expect(vi.mocked(fileAgentDocumentDraft).mock.calls[0][0]).toMatchObject({
+        projectId: PROJECT,
+        originConversationId: 'conv-1',
+        actingHuman: false,
+      })
+    })
+
+    it('refiles with the same provenance', async () => {
+      vi.mocked(findDocumentAuthoredByRef).mockResolvedValue({ id: DOC, filename: 'x.md', folderId: 'folder-1' })
+      vi.mocked(listDocumentVersions).mockResolvedValue([
+        { id: VERSION, state: 'draft', contentHash: 'sha256:a', originConversationId: 'conv-1' },
+      ] as DocumentVersion[])
+      vi.mocked(reviseWithAgentWork).mockResolvedValue({
+        document: { id: DOC, folderId: 'folder-1' } as never,
+        version: { id: VERSION, state: 'draft', contentHash: 'sha256:b', versionNumber: 1 } as DocumentVersion,
+        forked: false,
+        unchanged: false,
+      })
+
+      await post({ path: PATH, title: TITLE })
+
+      expect(vi.mocked(reviseWithAgentWork).mock.calls[0][1].options).toMatchObject({ actingHuman: false })
+    })
+
+    it('refuses a draft of another conversation than the one it is answering in', async () => {
+      acting.turn = { conversationId: 'conv-2' }
+
+      const res = await post({ path: PATH, title: TITLE })
+
+      expect(res.status).toBe(403)
+      expect(fileAgentDocumentDraft).not.toHaveBeenCalled()
+    })
+
+    it('refuses to file a chat without a project into a person’s shelf', async () => {
+      vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: null }))
+
+      const res = await post({ path: PATH, title: TITLE })
+
+      expect(res.status).toBe(422)
+      expect(await res.json()).toMatchObject({ details: { reason: 'no-project' } })
+      expect(fileDraftToPersonalShelf).not.toHaveBeenCalled()
+    })
+
+    it('files into the folder it names, which the project resolves', async () => {
+      vi.mocked(agentDestination).mockResolvedValue('folder-einreichung')
+
+      await post({ path: PATH, title: TITLE, folder: 'Einreichung' })
+
+      expect(agentDestination).toHaveBeenCalledWith(expect.anything(), PROJECT, expect.objectContaining({ folder: 'Einreichung' }))
+      expect(vi.mocked(fileAgentDocumentDraft).mock.calls[0][0]).toMatchObject({ folderId: 'folder-einreichung' })
+    })
+
+    it('refuses a folder given twice', async () => {
+      const res = await post({ path: PATH, title: TITLE, folder: 'Einreichung', folderId: null })
+
+      expect(res.status).toBe(400)
+      expect(fileAgentDocumentDraft).not.toHaveBeenCalled()
+    })
+  })
+
   describe('a folder and a name the person chose', () => {
     const FOLDER = '44444444-4444-4444-8444-444444444444'
 
@@ -343,13 +430,9 @@ describe('POST /api/conversations/[id]/draft/file', () => {
   })
 })
 
-describe('filingReference — parity with the agent tier', () => {
-  it('spells the reference the way file_draft does', () => {
-    expect(filingReference('conv-1', '/entwuerfe/Aktenvermerk Fluchtweg.md')).toBe(
-      'conv-1-aktenvermerk-fluchtweg',
-    )
-    expect(filingReference('conv-1', '/entwuerfe/Fluchtweglänge.md')).toBe('conv-1-fluchtwegl-nge')
-    expect(filingReference('conv-1', 'notiz')).toBe('conv-1-notiz')
-    expect(filingReference('conv-1', '/entwuerfe/---.md')).toBe('conv-1-draft')
+describe('filingReference', () => {
+  it('names the chat, the file and the whole path', () => {
+    expect(filingReference('conv-1', '/entwuerfe/Aktenvermerk Fluchtweg.md')).toMatch(/^conv-1-aktenvermerk-fluchtweg-[0-9a-f]{8}$/)
+    expect(filingReference('conv-1', '/entwuerfe/---.md')).toMatch(/^conv-1-draft-[0-9a-f]{8}$/)
   })
 })

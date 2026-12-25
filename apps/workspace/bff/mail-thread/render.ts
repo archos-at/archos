@@ -55,7 +55,6 @@ export interface MailThreadRenderEntry extends MailThreadHeadingFields {
 export interface MailThreadRenderInput {
   title: string
   locale: Locale
-  continues: string | null
   entries: readonly MailThreadRenderEntry[]
 }
 
@@ -174,7 +173,6 @@ function preamble(
     const last = clampSentAt(ordered.at(-1)!.sentAt, ordered.at(-1)!.receivedAt).sentAt
     lines.push('', `*${escapeInline(copy.summary(ordered.length, first, last))}*`)
   }
-  if (input.continues) lines.push('', `*${escapeInline(copy.continues(oneLine(input.continues)))}*`)
   return lines.join('\n')
 }
 

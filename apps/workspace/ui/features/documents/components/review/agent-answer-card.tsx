@@ -3,6 +3,7 @@
 import { useId, useState, type JSX } from 'react'
 import Link from 'next/link'
 import { MessageSquareShare, RotateCcw, Square, StickyNote, X } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { FieldError } from '@/components/ui/field'
@@ -48,7 +49,7 @@ export function AgentAnswerCard({
   const t = useTranslations(filesCopy)
   const headerId = useId()
   const tChat = useTranslations(chatCopy)
-  const { piloti } = review
+  const { agent } = review
   const [adopting, setAdopting] = useState(false)
   const [adoptFailed, setAdoptFailed] = useState(false)
   const view = ask.view
@@ -56,11 +57,11 @@ export function AgentAnswerCard({
   const working = ask.status === 'thinking'
   const answered = ask.status === 'answered'
   const line =
-    liveLine(stepsOf(view), tChat) ?? (ask.region ? t('review.piloti.thinking') : t('review.piloti.thinkingDocument'))
+    liveLine(stepsOf(view), tChat, ask.question) ?? (ask.region ? t('review.piloti.thinking') : t('review.piloti.thinkingDocument'))
   const notes = Object.entries(view?.steers ?? {})
 
   const send = (question: string, intent: CanvasAskIntent | null = null) =>
-    piloti.ask({ id: ask.id, text: question, region: ask.region, annotationId: ask.annotationId, intent })
+    agent.ask({ id: ask.id, text: question, region: ask.region, annotationId: ask.annotationId, intent })
 
   const adopt = async () => {
     if (!ask.region || !view) return
@@ -70,11 +71,11 @@ export function AgentAnswerCard({
       const body = answerAsBody(view.text)
       if (ask.annotationId) {
         await review.reply(ask.annotationId, body)
-        piloti.dismiss(ask.id)
+        agent.dismiss(ask.id)
         review.select(ask.annotationId)
       } else {
         await review.create({ kind: kindFor(ask.intent), body }, { ...ask.region, shape: 'region' })
-        piloti.dismiss(ask.id)
+        agent.dismiss(ask.id)
       }
     } catch {
       setAdoptFailed(true)
@@ -103,7 +104,7 @@ export function AgentAnswerCard({
               aria-label={t('review.piloti.stop')}
               title={t('review.piloti.stop')}
               data-testid="agent-card-stop"
-              onClick={() => piloti.dismiss(ask.id)}
+              onClick={() => agent.dismiss(ask.id)}
             >
               <Square aria-hidden className="fill-current" />
             </Button>
@@ -115,7 +116,7 @@ export function AgentAnswerCard({
             className="size-7 [&_svg]:size-3.5"
             aria-label={t('review.piloti.close')}
             data-testid="agent-answer-card-close"
-            onClick={() => (working ? piloti.open(null) : piloti.dismiss(ask.id))}
+            onClick={() => (working ? agent.open(null) : agent.dismiss(ask.id))}
           >
             <X aria-hidden />
           </Button>
@@ -129,7 +130,7 @@ export function AgentAnswerCard({
             testId="agent-question"
             placeholder={t('review.piloti.placeholder')}
             submitLabel={t('review.piloti.send')}
-            onEscape={() => piloti.dismiss(ask.id)}
+            onEscape={() => agent.dismiss(ask.id)}
             onSubmit={async (question) => void send(question.trim())}
           />
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('review.piloti.quickLabel')}>
@@ -138,7 +139,7 @@ export function AgentAnswerCard({
                 <button data-attr="files-send"
                   type="button"
                   data-testid={`agent-quick-${intent}`}
-                  disabled={piloti.busy}
+                  disabled={agent.busy}
                   onClick={() => void send(t(`review.piloti.quickPrompts.${intent}`), intent)}
                 >
                   {t(`review.piloti.quick.${intent}`)}
@@ -146,7 +147,7 @@ export function AgentAnswerCard({
               </Chip>
             ))}
           </div>
-          {piloti.busy && <p className="text-muted-foreground text-[11px] leading-4">{t('review.piloti.busySteer')}</p>}
+          {agent.busy && <p className="text-muted-foreground text-[11px] leading-4">{t('review.piloti.busySteer')}</p>}
         </div>
       ) : (
         <>
@@ -192,7 +193,7 @@ export function AgentAnswerCard({
                 {t('review.piloti.empty')}
               </p>
             )}
-            {(ask.status === 'declined' || ask.status === 'handedOff' || ask.status === 'stopped') && (
+            {(ask.status === 'declined' || ask.status === 'stopped') && (
               <p className="text-muted-foreground text-xs leading-5" role="status" data-testid="agent-answer-card-ended">
                 {t(`review.piloti.${ask.status}`)}
               </p>
@@ -203,14 +204,16 @@ export function AgentAnswerCard({
                 placeholder={t('review.piloti.steerPlaceholder')}
                 submitLabel={t('review.piloti.steerSend')}
                 onSubmit={async (note) => {
-                  if (!piloti.steer(note, ask.region)) throw new Error(`${PRODUCT_NAME} takes no note right now`)
+                  if (!agent.steer(note, ask.region)) throw new Error(`${PRODUCT_NAME} takes no note right now`)
                 }}
               />
             )}
             {view?.interaction && (
               <p className="text-muted-foreground text-xs leading-5">{t('review.piloti.needsInput')}</p>
             )}
-            {ask.status === 'failed' && <FieldError>{t(`review.piloti.${failureKey(ask)}`)}</FieldError>}
+            <Arrival>
+              {ask.status === 'failed' && <FieldError>{t(`review.piloti.${failureKey(ask)}`)}</FieldError>}
+            </Arrival>
             {view && view.sources.length > 0 && !working && (
               <ol className="text-muted-foreground space-y-0.5 text-[11px] leading-4" aria-label={t('review.piloti.sources')}>
                 {view.sources.slice(0, 4).map((source, index) => (
@@ -226,7 +229,7 @@ export function AgentAnswerCard({
             <div className="border-t px-3 py-2.5">
               <div className="flex items-center gap-1.5 whitespace-nowrap">
               {RETRYABLE.has(ask.status) ? (
-                <Button type="button" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => piloti.retry(ask.id)}>
+                <Button type="button" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => agent.retry(ask.id)}>
                   <RotateCcw className="size-3" aria-hidden />
                   {t('review.piloti.retry')}
                 </Button>
@@ -247,16 +250,18 @@ export function AgentAnswerCard({
                   </Button>
                 )
               )}
-              {piloti.conversationHref && (
+              {agent.conversationHref && (
                 <Button asChild type="button" variant="ghost" size="sm" className="h-7 gap-1.5 text-xs">
-                  <Link href={piloti.conversationHref} data-testid="agent-card-chat">
+                  <Link href={agent.conversationHref} data-testid="agent-card-chat">
                     <MessageSquareShare className="size-3" aria-hidden />
                     {t('review.piloti.continueInChat')}
                   </Link>
                 </Button>
               )}
               </div>
-              {adoptFailed && <FieldError className="mt-1.5">{t('review.actionFailed')}</FieldError>}
+              <Arrival>
+                {adoptFailed && <FieldError className="mt-1.5">{t('review.actionFailed')}</FieldError>}
+              </Arrival>
             </div>
           )}
         </>

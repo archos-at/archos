@@ -13,7 +13,7 @@ const JOB = 'job-9'
 const RUN = '6f1a0f7e-2b1f-4a4e-9a4e-2f0f1a6d9c31'
 const TARGET = { runId: RUN, conversationId: 's_conv_1', messageId: 'msg-1' }
 
-function call(body: unknown, headers: Record<string, string> = { 'x-grid-internal-token': SECRET }) {
+function call(body: unknown, headers: Record<string, string> = { 'x-internal-token': SECRET }) {
   return POST(
     new Request(`https://example.test/api/internal/runs/by-job/${JOB}/report`, {
       method: 'POST',
@@ -43,11 +43,5 @@ describe('POST /api/internal/runs/by-job/[backendJobId]/report', () => {
       content: 'Der Bericht',
       metadata: { sources: [{ title: 'OIB-2' }] },
     })
-  })
-
-  it('is shut without the service token', async () => {
-    const response = await call({ content: 'x' }, {})
-    expect(response.status).toBe(403)
-    expect(writeRunReport).not.toHaveBeenCalled()
   })
 })

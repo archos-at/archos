@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-15
+fixes:
+  - >
+    When ARCHOS revises a text draft, the note at the top and the closing block
+    that say who wrote it now appear once. Before, a revision could repeat both
+    in the same document.

@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useId, useMemo, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   AlertTriangle,
@@ -32,14 +32,13 @@ import { documentFilesHref } from '@/features/documents'
 import { fileExtensionLabel } from '@/features/documents/document-kind'
 import { useLocale, useTranslations } from '@/i18n'
 import { tagLabel } from '@/lib/documents/tag-vocabulary'
-import { CLAUSE_JOIN, formatBytes, formatCalendarDate } from '@/lib/format'
+import { CLAUSE_JOIN, formatBytes, formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import type { AttachmentCase, AttachmentNote } from '../lib/attachment-case'
 import { indexChange } from '../lib/plan-index'
 import { revisionChoiceOf, type AttachmentDraft, type FolderOption, type RevisionChoice } from '../lib/draft'
 import type { QuickPick } from '../lib/filing-plan'
-import { readSuggestion } from '../lib/suggestion'
 import { AttachmentTargetDialog } from './attachment-target-dialog'
 import { AttachmentThumbnail } from './attachment-thumbnail'
 import { FiledTo } from './filed-to'
@@ -55,14 +54,13 @@ export interface AttachmentRowProps {
   folders: readonly FolderOption[]
   contentUrl: string | null
   missingSuggestion: 'pending' | 'skipped' | 'none'
-  focused?: boolean
   /** The step asks the folder below the rows: for this file alone ('only'), or for it and others ('shared', each row still offering its own). */
   folderBelow?: false | 'only' | 'shared'
   folderPicks?: readonly QuickPick[]
   /** Says where a pre-filled folder came from when it is not the agent's suggestion. */
   suggestionLabel?: string
   onChange: (change: Partial<Omit<AttachmentDraft, 'partId' | 'suggested'>>) => void
-  onRevisionChoice?: (choice: RevisionChoice) => void
+  onRevisionChoice: (choice: RevisionChoice) => void
   /** Opens the larger viewer; the press that opened it takes the focus back when it closes. */
   onPreview?: (trigger: HTMLElement) => void
 }
@@ -77,7 +75,6 @@ export function AttachmentRow({
   folders,
   contentUrl,
   missingSuggestion,
-  focused = false,
   folderBelow = false,
   folderPicks = [],
   suggestionLabel,
@@ -93,10 +90,10 @@ export function AttachmentRow({
   const changeRef = useRef<HTMLButtonElement>(null)
   const { part, status, selectable } = entry
   const name = part.filedAs?.name ?? part.filename ?? draft.name
-  const suggestion = useMemo(() => readSuggestion(part.suggestion), [part.suggestion])
-  const anySuggested = draft.suggested.folder || draft.suggested.documentType || draft.suggested.name
+  const suggestion = part.suggestion
+  const anySuggested = draft.suggested.folder || draft.suggested.documentType
   const revision = part.revisionCandidate
-  const threeWay = entry.unsureRevision && revision !== null && !!onRevisionChoice
+  const threeWay = entry.unsureRevision && revision !== null
   const index = revision ? indexChange(part.filename, revision.name) : null
 
   const folderTarget = draft.folder
@@ -113,7 +110,6 @@ export function AttachmentRow({
     <Item
       as="li"
       className={cn('items-start px-4 [--row-end:16px] [--row-text:96px]', ROW_HAIRLINE)}
-      data-cursor={focused || undefined}
       data-testid={`attachment-${part.id}`}
       data-status={status}
       data-checked={draft.checked || undefined}
@@ -140,10 +136,10 @@ export function AttachmentRow({
         <AttachmentStatusLine projectId={projectId} entry={entry} />
         {status === 'waiting' && entry.notes.map((note) => <AttachmentNoteLine key={note.kind} projectId={projectId} note={note} />)}
 
-        {threeWay && revision && (
+        {threeWay && (
           <fieldset className="mt-1 flex min-w-0 flex-col gap-2">
             <legend className="sr-only">{t('attachments.revisionChoice.label', { name })}</legend>
-            <RadioGroup value={revisionChoiceOf(draft)} onValueChange={(value) => onRevisionChoice?.(value as RevisionChoice)} className="gap-2" data-testid="revision-choice">
+            <RadioGroup value={revisionChoiceOf(draft)} onValueChange={(value) => onRevisionChoice(value as RevisionChoice)} className="gap-2" data-testid="revision-choice">
               {REVISION_CHOICES.map((choice) => (
                 <div key={choice} className="flex items-start gap-2 pointer-coarse:min-h-11">
                   <RadioGroupItem
@@ -164,6 +160,11 @@ export function AttachmentRow({
                         ? t('attachments.revisionChoice.whyRevisionIndex', { ...index })
                         : t(`attachments.revisionChoice.${REVISION_WHY[choice]}`, { name: revision.name, file: name, current: revision.nextVersion - 1 })}
                     </span>
+                    {choice === 'revision' && revision.openDraftVersion ? (
+                      <span className="text-muted-foreground text-xs leading-snug" data-testid="revision-choice-draft-goes-stale">
+                        {t('attachments.revisionChoice.draftGoesStale', { draft: revision.openDraftVersion })}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               ))}
@@ -227,11 +228,6 @@ export function AttachmentRow({
                 {t('attachments.notes.acknowledgeRisk')}
               </CheckLine>
             )}
-            {!entry.risk && !threeWay && draft.revisionOf !== null && entry.unsureRevision && (
-              <CheckLine checked={draft.acknowledgeRisk} onCheckedChange={(acknowledgeRisk) => onChange({ acknowledgeRisk })} testId="attachment-ack-revision">
-                {t('attachments.notes.acknowledgeRevision')}
-              </CheckLine>
-            )}
           </div>
         )}
       </div>
@@ -277,7 +273,7 @@ export function AttachmentPicture({
       disabled={!contentUrl || !onPreview}
       aria-label={t('attachments.preview', { name })}
       tabIndex={-1}
-      className="shrink-0 rounded-control outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-default"
+      className="shrink-0 rounded-control focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-default"
     >
       <AttachmentThumbnail filename={name} contentType={contentType} url={contentUrl} />
     </button>
@@ -434,7 +430,7 @@ export function AttachmentStatusLine({ projectId, entry }: { projectId: string; 
       return (
         <FactLine icon={Undo2} testId={`status-${status}`}>
           {t(`attachments.status.${status}`)}
-          {part.restorableUntil && `${CLAUSE_JOIN}${t('row.restorableUntil', { date: formatCalendarDate(part.restorableUntil, locale) })}`}
+          {part.restorableUntil && `${CLAUSE_JOIN}${t('row.restorableUntil', { date: formatDate(part.restorableUntil, locale) })}`}
         </FactLine>
       )
     case 'waiting':

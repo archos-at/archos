@@ -1,5 +1,5 @@
 import { mergePageRegions, type PageRegion } from '@/shared/page-region'
-import type { CitationProject, CitationSource } from '../../types'
+import type { CitationProject } from '../../types'
 import type { CitationLineWire } from '@/shared/citation-line'
 import { recordedName } from '@/shared/citation-style'
 import { hostnameOf, isHttpUrl, normalizeUrl } from './text'
@@ -15,6 +15,7 @@ import {
   type SourceTint,
 } from '@/lib/source-kinds'
 import { documentDisplayName } from '../document-names'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 
 export type CitationOrigin = 'kb' | 'ris' | 'web'
 
@@ -31,27 +32,13 @@ export interface CitationLocus {
   reading?: boolean
   citationKey?: string
   regions?: PageRegion[]
+  /** The stored-file version this passage was read from; each citation carries its own. */
+  version?: LocusVersion
 }
+
+export type LocusVersion = { id: string; number: number } | { contentHash: string }
 
 export type LocusObservation = Omit<CitationLocus, 'key' | 'isCited'> & { isCited?: boolean }
-
-export interface MeasuredElement {
-  globalId: string
-  name?: string
-  ifcType?: string
-}
-
-export interface MeasurementFacts {
-  provenance: string
-  provenanceLabel: string
-  valueText: string
-  toleranceText?: string
-  method: string
-  statement: string
-  elements: MeasuredElement[]
-  model?: string
-  caveat?: string
-}
 
 export interface CitedDocument {
   id: string
@@ -166,33 +153,57 @@ export const documentIdentity = (input: DocumentIdentityInput): string => {
 
 export const identityMatches = (a: string, b: string): boolean => {
   if (a === b) return true
-  const fileKeyOf = (key: string): string => {
-    if (!key.startsWith('doc:')) return ''
-    const rest = key.slice('doc:'.length)
-    const sep = rest.indexOf(':')
-    return sep === -1 ? rest : rest.slice(sep + 1)
-  }
-  const fileOf = (key: string): { collection: string | null; file: string } | null => {
+  const fileOf = (key: string): { collection: string | null; raw: string; file: string } | null => {
     if (!key.startsWith('doc:')) return null
     const rest = key.slice('doc:'.length)
     const sep = rest.indexOf(':')
-    if (sep === -1) return { collection: null, file: normalizeFileName(rest) }
-    return { collection: rest.slice(0, sep), file: normalizeFileName(rest.slice(sep + 1)) }
+    const raw = sep === -1 ? rest : rest.slice(sep + 1)
+    return { collection: sep === -1 ? null : rest.slice(0, sep), raw, file: normalizeFileName(raw) }
   }
   const fa = fileOf(a)
   const fb = fileOf(b)
   if (!fa || !fb || fa.file !== fb.file || !fa.file) return false
-  const extA = documentExtensionOf(fileKeyOf(a))
-  const extB = documentExtensionOf(fileKeyOf(b))
+  const extA = documentExtensionOf(fa.raw)
+  const extB = documentExtensionOf(fb.raw)
   if (extA && extB && extA !== extB) return false
   return fa.collection === null || fb.collection === null
 }
 
-export const locusKey = (page: number | undefined, citationKey?: string): string => {
+const placeKey = (page: number | undefined, citationKey?: string): string => {
   if (typeof page === 'number' && Number.isFinite(page)) return `p:${page}`
   const key = citationKey?.trim().toLowerCase()
   return key ? `k:${key}` : 'whole'
 }
+
+const clauseKey = (clause: string | undefined): string =>
+  clause?.trim().replace(/\s+/g, ' ').toLowerCase() ?? ''
+
+export const locusKey = (
+  page: number | undefined,
+  citationKey?: string,
+  versionId?: string,
+  clause?: string
+): string => {
+  const place = versionId ? `${placeKey(page, citationKey)}@${versionId}` : placeKey(page, citationKey)
+  const clauseText = clauseKey(clause)
+  return clauseText ? `${place}~${clauseText}` : place
+}
+
+const lineWithoutVersion = (line: CitationLineWire | undefined): CitationLineWire | undefined => {
+  if (!line?.version) return line
+  const rest: CitationLineWire = { ...line }
+  delete rest.version
+  return Object.keys(rest).length ? rest : undefined
+}
+
+export const locusVersionOf = (line: CitationLineWire | undefined): LocusVersion | undefined => {
+  const version = line?.version
+  if (version?.id !== undefined && version.number !== undefined) return { id: version.id, number: version.number }
+  return version?.content_hash !== undefined ? { contentHash: version.content_hash } : undefined
+}
+
+export const locusVersionKey = (version: LocusVersion | undefined): string | undefined =>
+  version === undefined ? undefined : 'id' in version ? version.id : `hash:${version.contentHash}`
 
 export const stripOriginToken = (text: string): string =>
   text.replace(/^\s*\[(KB|Web|RIS)\]\s*/i, '').trim()
@@ -274,7 +285,10 @@ export const readPages = (doc: CitedDocument): number[] => pagesOf(doc.loci)
 export const documentPages = (doc: CitedDocument): number[] =>
   isCited(doc) ? citedPages(doc) : readPages(doc)
 
-export const hitCount = (doc: CitedDocument): number => Math.max(doc.loci.length, 1)
+export const documentClauses = (doc: CitedDocument): string[] => {
+  const loci = isCited(doc) ? citedLoci(doc) : doc.loci
+  return [...new Set(loci.flatMap((locus) => locus.clause?.trim() || []))]
+}
 
 export const refNumber = (ref: CitationRef): number | undefined =>
   ref.locus?.number ?? citationNumbers(ref.document)[0]
@@ -292,9 +306,6 @@ export const refHost = (ref: CitationRef): string | undefined =>
   ref.document.url && isHttpUrl(ref.document.url)
     ? (hostnameOf(ref.document.url) ?? undefined)
     : undefined
-
-export const refKey = (ref: CitationRef): string =>
-  ref.locus ? `${ref.document.id}#${ref.locus.key}` : ref.document.id
 
 const KIND_ORDER: Record<SourceKind, number> = {
   building_law: 0,
@@ -383,7 +394,7 @@ export class CitationAccumulator {
     doc.tool = doc.tool ?? (observation.tool?.trim() || undefined)
     doc.bindingNote = doc.bindingNote ?? (observation.bindingNote?.trim() || undefined)
     doc.bindingStatus = doc.bindingStatus ?? (observation.bindingStatus?.trim() || undefined)
-    doc.line = doc.line ?? observation.line
+    doc.line = doc.line ?? lineWithoutVersion(observation.line)
     doc.project = doc.project ?? observation.project
     doc.snippet = doc.snippet ?? (observation.snippet?.trim() || undefined)
     doc.laneLabel = doc.laneLabel ?? (observation.laneLabel?.trim() || undefined)
@@ -414,7 +425,7 @@ export class CitationAccumulator {
     return doc
   }
 
-  private mergeLocus(
+  mergeLocus(
     doc: CitedDocument,
     locus: LocusObservation
   ): void {
@@ -422,8 +433,13 @@ export class CitationAccumulator {
       typeof locus.page === 'number' && Number.isFinite(locus.page) ? locus.page : undefined
     const score =
       typeof locus.score === 'number' && Number.isFinite(locus.score) ? locus.score : undefined
-    const key = locusKey(page, locus.citationKey)
-    const existing = doc.loci.find((candidate) => candidate.key === key)
+    const clause = locus.clause?.trim() || undefined
+    const at = (wanted: string | undefined): string =>
+      locusKey(page, locus.citationKey, locusVersionKey(locus.version), wanted)
+    const key = at(clause)
+    const existing =
+      doc.loci.find((candidate) => candidate.key === key) ??
+      (clause ? undefined : doc.loci.find((candidate) => candidate.key === at(candidate.clause)))
     if (existing) {
       existing.isCited = existing.isCited || !!locus.isCited
       existing.numbers = withNumber(existing, locus.number)
@@ -452,6 +468,7 @@ export class CitationAccumulator {
       ...(locus.snippet?.trim() && locus.reading ? { reading: true } : {}),
       citationKey: locus.citationKey?.trim() || undefined,
       regions: locus.regions?.length ? locus.regions : undefined,
+      ...(locus.version ? { version: locus.version } : {}),
     })
   }
 
@@ -520,17 +537,11 @@ export class CitationAccumulator {
     this.mergeLocus(doc, { page: locus.page, number: locus.number, isCited: true })
   }
 
-  attachLocus(
-    doc: CitedDocument,
-    locus: LocusObservation
-  ): void {
-    this.mergeLocus(doc, locus)
-  }
-
   build(): CitedDocument[] {
     const docs = Array.from(this.docs.values())
     for (const doc of docs) {
       doc.loci.sort(locusOrder)
+      if (isTextFileName(doc.fileName)) doc.loci = doc.loci.map((locus) => ({ ...locus, page: undefined }))
       if (!doc.title) doc.title = doc.fileName ?? doc.url ?? doc.id
     }
     return docs.sort(compareDocuments)
@@ -548,14 +559,3 @@ const labelOf = (id: string): string | null =>
 
 const FILENAME_LIKE_RE = /^\S*\.\w{2,5}$/
 const looksLikeFilename = (value: string): boolean => FILENAME_LIKE_RE.test(value.trim())
-
-export const locusOf = (citation: CitationSource): CitationLocus => ({
-  key: locusKey(citation.page, citation.citationKey),
-  page: typeof citation.page === 'number' ? citation.page : undefined,
-  clause: citation.clause?.trim() || undefined,
-  score: typeof citation.score === 'number' ? citation.score : undefined,
-  number: citation.number,
-  isCited: !!citation.isCited,
-  citationKey: citation.citationKey?.trim() || undefined,
-  regions: citation.regions,
-})

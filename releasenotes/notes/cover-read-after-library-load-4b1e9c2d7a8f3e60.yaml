@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-16
+fixes:
+  - >
+    The first PDF uploaded after a restart now has its cover page and title
+    block read like every later one. Loading the PDF reader no longer counts
+    against the time allowed to read the page.

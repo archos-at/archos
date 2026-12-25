@@ -1,23 +1,16 @@
 'use client'
 
-import { useEffect, useState, type JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { Eye, ShieldCheck, ShieldOff } from 'lucide-react'
-import { toast } from 'sonner'
 
-import { ApiRequestError } from '@/adapters/api/api-error'
-import {
-  getQuarantineReviewAccess,
-  releaseQuarantinedDocument,
-  type QuarantineReviewAccess,
-} from '@/adapters/api/upload-screening-client'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { uploadBatchesCopy } from '@/i18n/namespaces/upload-batches'
-import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { cn } from '@/lib/utils'
+import { useHeldDecision } from '../hooks/use-held-decision'
 import { RequestReviewButton } from './request-review-button'
 
 export interface HeldUploadDecisionProps {
@@ -42,39 +35,13 @@ export function HeldUploadDecision({
   const t = useTranslations(uploadBatchesCopy)
   const tOrg = useTranslations(organizationCopy)
   const tc = useTranslations(commonCopy)
-  const [access, setAccess] = useState<QuarantineReviewAccess | 'failed' | null>(null)
-  const [attempt, setAttempt] = useState(0)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [released, setReleased] = useState(false)
-  const [decidedElsewhere, setDecidedElsewhere] = useState(false)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getQuarantineReviewAccess(documentId, controller.signal)
-      .then(setAccess)
-      .catch(() => {
-        if (!controller.signal.aborted) setAccess('failed')
-      })
-    return () => controller.abort()
-  }, [documentId, attempt])
-
-  const release = async (): Promise<void> => {
-    try {
-      const { status } = await releaseQuarantinedDocument(documentId)
-      setReleased(true)
-      notifyDocumentsChanged()
-      toast.success(tOrg('quarantine.released', { name }))
-      onReleased?.(status)
-    } catch (error) {
-      const decided =
-        error instanceof ApiRequestError && (error.status === 409 || error.status === 404)
-      if (decided) {
-        notifyDocumentsChanged()
-        setDecidedElsewhere(true)
-      }
-      toast.error(decided ? tOrg('quarantine.changed') : tOrg('quarantine.releaseError'))
-    }
-  }
+  const { access, retry, release, released, decidedElsewhere } = useHeldDecision({
+    documentId,
+    name,
+    decidedText: tOrg('quarantine.changed'),
+    onReleased,
+  })
 
   if (released) {
     return (
@@ -94,10 +61,7 @@ export function HeldUploadDecision({
         variant="secondary"
         size="sm"
         className={className}
-        onClick={() => {
-          setAccess(null)
-          setAttempt((count) => count + 1)
-        }}
+        onClick={retry}
         data-testid={`${allowTestId}-retry`}
       >
         {tc('actions.retry')}

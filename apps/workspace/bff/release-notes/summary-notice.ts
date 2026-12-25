@@ -13,7 +13,7 @@ import {
 
 export function latestReleaseSummary(source: ReleaseNoteArtifact = releaseNoteArtifact()): ReleaseSummary | null {
   const week = source.releases.find(
-    (release) => release.kind === 'week' && release.summary && release.date && release.dateEnd,
+    (release) => release.summary,
   )
   if (!week?.summary || !week.date || !week.dateEnd) return null
   return { id: week.id, date: week.date, dateEnd: week.dateEnd, summary: week.summary }
@@ -36,7 +36,7 @@ export async function markReleaseSummarySeen(
   options: { stop?: boolean } = {},
   source: ReleaseNoteArtifact = releaseNoteArtifact(),
 ): Promise<ReleaseNoticeRecord> {
-  const known = source.releases.some((release) => release.kind === 'week' && release.id === week && release.summary)
+  const known = source.releases.some((release) => release.id === week && release.summary)
   if (!known) throw new BadRequestError(`No weekly summary is published for ${week}.`)
   return recordReleaseWeekSeen(session.userId, session.organizationId, week, options.stop ? false : undefined)
 }

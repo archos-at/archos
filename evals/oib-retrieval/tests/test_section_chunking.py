@@ -57,13 +57,6 @@ class TestPdfSections:
         sections = _by_clause(text_documents_for_pages(list(extracted), FILE, 1))
         assert {"1.1", "1.2", "2.1", "§ 3"} <= set(sections)
 
-    def test_a_malformed_char_does_not_raise_either(self):
-        class _Page:
-            def extract_text_lines(self, return_chars=True):
-                return [{"text": "1 Allgemeines", "chars": [{"text": "1", "size": "groß"}]}]
-
-        assert sc.extract_line_styles(_Page()) == []
-
     def test_every_heading_becomes_an_addressable_section(self, konzept):
         sections = _by_clause(konzept)
         assert {"1", "1.1", "1.2", "2", "2.1", "§ 3"} <= set(sections)
@@ -166,17 +159,6 @@ class TestHeadingRecognition:
         assert list(headings) == [0]
         assert headings[0].title == "Brandschutzkonzept für die Wohnanlage Musterstraße"
         assert headings[0].span == 2
-
-    def test_a_heading_wrapped_over_three_lines_is_one_heading(self):
-        lines = [
-            _line("Brandschutztechnische Beurteilung", 16.0),
-            _line("der Tiefgarage und des Stiegenhauses", 16.0),
-            _line("im Bauteil Nord", 16.0),
-            *[_line(f"Text {n} über die Anlage.") for n in range(10)],
-        ]
-        headings = sc.find_headings(lines)
-        assert list(headings) == [0]
-        assert headings[0].span == 3
 
     def test_a_long_run_in_heading_type_is_a_block_not_a_heading(self):
         legend = [

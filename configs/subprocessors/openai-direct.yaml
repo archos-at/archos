@@ -1,5 +1,4 @@
 id: openai-direct
-kind: processor
 status: conditional
 order: 100
 name: OpenAI, L.L.C. (direct)

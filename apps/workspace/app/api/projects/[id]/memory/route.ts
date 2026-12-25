@@ -1,4 +1,6 @@
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { apiRoute, parseJsonBody, parseQuery } from '@/lib/api/handler'
+import { addAgentProjectMemoryItem, agentProjectMemorySchema } from '@/lib/projects/agent-memory'
 import { offsetPageOf } from '@/lib/api/offset-page'
 import { addProjectMemoryItem, getProjectMemoryShelf } from '@/lib/projects/service'
 import { canWriteProjectMemory } from '@/lib/projects/settings-access'
@@ -23,11 +25,16 @@ export const GET = apiRoute<Params>(
 
 export const POST = apiRoute<Params>(
   async ({ session, params, request }) => {
+    if (actingReaderIsAgent()) {
+      const input = await parseJsonBody(request, agentProjectMemorySchema)
+      const { item, supersededId, created } = await addAgentProjectMemoryItem(session, params.id, input)
+      return { item: toMemoryWireItem(item), supersededId, created }
+    }
     const input = await parseJsonBody(request, createMemorySchema)
     return { item: toMemoryWireItem(await addProjectMemoryItem(session, params.id, input)) }
   },
   {
     status: 201,
-    authz: { enforcedBy: 'addProjectMemoryItem (requireProjectAccess project:memory:write)' },
+    authz: { enforcedBy: 'addProjectMemoryItem and addAgentProjectMemoryItem (requireProjectAccess project:memory:write)' },
   }
 )

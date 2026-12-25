@@ -7,6 +7,7 @@ import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { forgetBlobs, readBlob, storeBlob } from '@/lib/files/blobs'
 import { homeOf, type Housed } from '@/lib/files/home'
+import { jpegSize, pngSize } from '@/lib/files/picture-size'
 import { requireWritableDocument } from './annotation-access'
 import { findDocumentAnnotation } from './repository'
 import { findViewpoint, setSnapshotOnce, viewpointsOf } from './viewpoint-repository'
@@ -52,25 +53,6 @@ export interface AdmittedSnapshot {
 }
 
 const isSnapshotType = (value: string | undefined): value is SnapshotType => (SNAPSHOT_TYPES as readonly string[]).includes(value ?? '')
-
-function pngSize(bytes: Uint8Array): { width: number; height: number } | null {
-  if (bytes.byteLength < 24) return null
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  return { width: view.getUint32(16), height: view.getUint32(20) }
-}
-
-function jpegSize(bytes: Uint8Array): { width: number; height: number } | null {
-  let at = 2
-  while (at + 9 < bytes.byteLength) {
-    if (bytes[at] !== 0xff) return null
-    const marker = bytes[at + 1]
-    const length = (bytes[at + 2] << 8) | bytes[at + 3]
-    const isFrame = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc
-    if (isFrame) return { height: (bytes[at + 5] << 8) | bytes[at + 6], width: (bytes[at + 7] << 8) | bytes[at + 8] }
-    at += 2 + length
-  }
-  return null
-}
 
 export type SnapshotRefusal = 'empty' | 'too-large' | 'not-an-image' | 'too-wide'
 

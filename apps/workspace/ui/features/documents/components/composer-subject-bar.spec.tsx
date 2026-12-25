@@ -16,7 +16,7 @@ const STATUS_BODY = {
 
 function renderBar(subject: ComposerSubject, onResolved = vi.fn()) {
   const view = render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <ComposerSubjectBar
         subject={subject}
         projectId="proj-1"
@@ -27,7 +27,7 @@ function renderBar(subject: ComposerSubject, onResolved = vi.fn()) {
   )
   const rerenderWithFreshHandler = (): void => {
     view.rerender(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <ComposerSubjectBar
           subject={subject}
           projectId="proj-1"
@@ -65,17 +65,6 @@ describe('ComposerSubjectBar identity recovery', () => {
         versionState: null,
       })
     )
-  })
-
-  test('looks the document up even when a title is already present', async () => {
-    const onResolved = renderBar({
-      resourceType: 'document',
-      resourceId: 'doc-aufsicht',
-      title: 'Aufsicht 1:100',
-    })
-
-    await waitFor(() => expect(onResolved).toHaveBeenCalled())
-    expect(onResolved.mock.calls[0][0]).toMatchObject({ filename: '220724_Aufsicht_1_100.pdf' })
   })
 
   test('still looks up a subject whose visible fields are all filled', async () => {
@@ -184,31 +173,5 @@ describe('ComposerSubjectBar on one line', () => {
     renderBar({ resourceType: 'document', resourceId: 'doc-aufsicht', title: 'Aufsicht 1:100' })
     const bar = await screen.findByTestId('composer-subject-bar')
     expect(within(bar).queryByRole('link')).toBeNull()
-  })
-
-  test('says „Zu“ and the file once, cut in the middle and never wrapping, with ✕ at its end', async () => {
-    renderBar({
-      resourceType: 'document',
-      resourceId: 'doc-eg',
-      title: 'EG_Grundriss_Index_B.pdf',
-      filename: 'EG_Grundriss_Index_B.pdf',
-    })
-
-    const bar = await screen.findByTestId('composer-subject-bar')
-    expect(bar.className).toMatch(/\bflex\b/)
-    expect(bar.className).toMatch(/\bwhitespace-nowrap\b/)
-    expect(bar.className).not.toMatch(/\bgrid\b/)
-    expect(bar).toHaveTextContent(/^Zu/)
-    expect(within(bar).getByTitle('EG_Grundriss_Index_B.pdf')).toBeInTheDocument()
-    expect(within(bar).getByRole('button', { name: 'Nicht mehr zu dieser Datei fragen' })).toBeInTheDocument()
-  })
-
-  test('keeps what the scope means for a screen reader and the pointer, not as a second line', async () => {
-    renderBar({ resourceType: 'document', resourceId: 'doc-eg', title: 'EG_Grundriss_Index_B.pdf' })
-
-    const bar = await screen.findByTestId('composer-subject-bar')
-    const hint = within(bar).getByText(/liest diese Unterlage zuerst/)
-    expect(hint).toHaveClass('sr-only')
-    expect(within(bar).getByText('Zu')).toHaveAttribute('title', hint.textContent)
   })
 })

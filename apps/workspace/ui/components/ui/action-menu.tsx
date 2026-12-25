@@ -170,6 +170,13 @@ function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts, on
   })
 }
 
+/** These entries inside a dropdown another component opens, such as a menu at the point of a right-click. */
+export function DropdownMenuEntries({ entries }: { entries: readonly ActionMenuEntry[] }): ReactNode {
+  return renderEntries(entries, DROPDOWN_PARTS)
+}
+
+const SUBJECT = 'hidden truncate pb-2 text-section font-medium phone:block'
+
 export interface ActionMenuProps {
   entries: readonly ActionMenuEntry[]
   mode: 'dropdown' | 'context'
@@ -182,6 +189,8 @@ export interface ActionMenuProps {
   open?: boolean
   asChild?: boolean
   keepHost?: boolean
+  /** What the actions are for: a phone's sheet covers the row that was pressed, so it says so itself. */
+  subject?: string
 }
 
 export function ActionMenu({
@@ -196,8 +205,16 @@ export function ActionMenu({
   open,
   asChild = false,
   keepHost = false,
+  subject,
 }: ActionMenuProps): ReactNode {
   const handedOff = useRef(false)
+  const handOff = (): void => {
+    handedOff.current = true
+  }
+  const keepHandedOffFocus = (event: Event): void => {
+    if (handedOff.current) event.preventDefault()
+    handedOff.current = false
+  }
   if (entries.length === 0 && !(mode === 'context' && keepHost)) {
     return mode === 'context' ? (children ?? null) : null
   }
@@ -211,14 +228,10 @@ export function ActionMenu({
           align={align}
           side={side}
           className={contentClassName}
-          onCloseAutoFocus={(event) => {
-            if (handedOff.current) event.preventDefault()
-            handedOff.current = false
-          }}
+          onCloseAutoFocus={keepHandedOffFocus}
         >
-          {renderEntries(entries, DROPDOWN_PARTS, () => {
-            handedOff.current = true
-          })}
+          {subject && <DropdownMenuLabel className={SUBJECT}>{subject}</DropdownMenuLabel>}
+          {renderEntries(entries, DROPDOWN_PARTS, handOff)}
         </DropdownMenuContent>
       </DropdownMenu>
     )
@@ -229,8 +242,9 @@ export function ActionMenu({
       <ContextMenuTrigger asChild>
         {asChild ? children : <div className="h-full min-w-0">{children}</div>}
       </ContextMenuTrigger>
-      <ContextMenuContent className={contentClassName}>
-        {renderEntries(entries, CONTEXT_PARTS)}
+      <ContextMenuContent className={contentClassName} onCloseAutoFocus={keepHandedOffFocus}>
+        {subject && <ContextMenuLabel className={SUBJECT}>{subject}</ContextMenuLabel>}
+        {renderEntries(entries, CONTEXT_PARTS, handOff)}
       </ContextMenuContent>
     </ContextMenu>
   )

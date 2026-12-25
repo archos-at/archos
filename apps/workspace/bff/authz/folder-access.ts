@@ -6,7 +6,7 @@ import { rolesHoldPermission } from './org-role-permissions'
 import { resolveMembershipRoles } from '@/lib/auth/membership-roles'
 import { requireProjectAccess } from './projects'
 import { effectiveResourcePermissions } from './resource-check'
-import { resolveSubjectMembership } from './project-membership'
+import { lookupSubjectMembership, resolveSubjectMembership } from './project-membership'
 import { findProjectTenancy } from '@/lib/projects/repository'
 import { isProjectClosed, isProjectClosedError } from '@/lib/projects/project-status'
 import {
@@ -34,11 +34,19 @@ import {
 
 export * from './folder-access-rule'
 
-function anyRoleAdministers(organizationId: string, roles: readonly string[]): Promise<boolean> {
-  return rolesHoldPermission(organizationId, roles, ORG_PERMISSIONS.projectsAdminister)
+export interface RightsLookup {
+  strict?: boolean
 }
 
-export async function seesEveryFolder(session: AuthorizedSession): Promise<boolean> {
+function anyRoleAdministers(organizationId: string, roles: readonly string[], lookup: RightsLookup = {}): Promise<boolean> {
+  return rolesHoldPermission(organizationId, roles, ORG_PERMISSIONS.projectsAdminister, lookup)
+}
+
+export async function seesEveryFolder(session: AuthorizedSession, lookup: RightsLookup = {}): Promise<boolean> {
+  if (lookup.strict) {
+    const membership = await lookupSubjectMembership(session.organizationId, session.userId)
+    return anyRoleAdministers(session.organizationId, membership?.roles ?? [], lookup)
+  }
   const current = await resolveMembershipRoles(session.organizationId, session.userId)
   return current === null
     ? hasPermission(session, ORG_PERMISSIONS.projectsAdminister)
@@ -48,19 +56,24 @@ export async function seesEveryFolder(session: AuthorizedSession): Promise<boole
 async function folderLevelsIn(
   organizationId: string,
   organizationMembershipId: string | null,
-  projectId: string
+  projectId: string,
+  lookup: RightsLookup
 ): Promise<FolderClearance['levels']> {
   if (!organizationMembershipId) return {}
   if (!(await projectHasCustomFolders(organizationId, projectId))) return {}
-  return heldFolderLevels(organizationId, organizationMembershipId, projectId)
+  return heldFolderLevels(organizationId, organizationMembershipId, projectId, lookup)
 }
 
-export async function clearanceOf(session: AuthorizedSession, projectId: string): Promise<FolderClearance> {
-  if (await seesEveryFolder(session)) return EVERY_FOLDER
-  const outsider = await readsOnlyBecauseClosed(session.organizationId, projectId, session.organizationMembershipId)
+export async function clearanceOf(
+  session: AuthorizedSession,
+  projectId: string,
+  lookup: RightsLookup = {}
+): Promise<FolderClearance> {
+  if (await seesEveryFolder(session, lookup)) return EVERY_FOLDER
+  const outsider = await readsOnlyBecauseClosed(session.organizationId, projectId, session.organizationMembershipId, lookup)
   if (outsider) return ANY_MEMBER
   return {
-    levels: await folderLevelsIn(session.organizationId, session.organizationMembershipId, projectId),
+    levels: await folderLevelsIn(session.organizationId, session.organizationMembershipId, projectId, lookup),
     seesEverything: false,
   }
 }
@@ -68,17 +81,16 @@ export async function clearanceOf(session: AuthorizedSession, projectId: string)
 async function readsOnlyBecauseClosed(
   organizationId: string,
   projectId: string,
-  organizationMembershipId: string | null
+  organizationMembershipId: string | null,
+  lookup: RightsLookup
 ): Promise<boolean> {
   const project = await findProjectTenancy(projectId)
   if (!isProjectClosed(project)) return false
   if (!organizationMembershipId) return true
-  const held = await effectiveResourcePermissions({
-    organizationMembershipId,
-    organizationId,
-    resourceExternalId: projectId,
-    resourceTypeSlug: 'project',
-  })
+  const held = await effectiveResourcePermissions(
+    { organizationMembershipId, organizationId, resourceExternalId: projectId, resourceTypeSlug: 'project' },
+    lookup
+  )
   return !held.has('project:view')
 }
 
@@ -112,10 +124,12 @@ export async function getRestrictedFolderIds(organizationId: string, projectId: 
 export async function isFolderVisibleTo(
   session: AuthorizedSession,
   projectId: string,
-  folderId: string | null
+  folderId: string | null,
+  lookup: RightsLookup = {}
 ): Promise<boolean> {
   if (folderId === null) return true
-  return isFolderVisibleToClearance(session.organizationId, projectId, folderId, await clearanceOf(session, projectId))
+  const clearance = await clearanceOf(session, projectId, lookup)
+  return isFolderVisibleToClearance(session.organizationId, projectId, folderId, clearance)
 }
 
 export async function isFolderVisibleToClearance(
@@ -219,18 +233,6 @@ export async function placementCollectionFor(
   return computeFolderAccess(folders, EVERY_FOLDER, projectCollection).collectionFor(folderId)
 }
 
-export async function currentRestrictedCollections(
-  organizationId: string,
-  projectId: string,
-  projectCollection: string
-): Promise<string[]> {
-  const folders = await loadCustomFolderTree(organizationId, projectId)
-  if (!folders) return []
-  return [
-    ...computeFolderAccess(folders, EVERY_FOLDER, projectCollection).clearedRestrictedCollections,
-  ]
-}
-
 export async function customFolderNames(organizationId: string, projectId: string): Promise<Map<string, string>> {
   const folders = await listCustomFolderNames(organizationId, projectId)
   return new Map(folders.map((folder) => [folder.id, folder.name]))
@@ -239,19 +241,23 @@ export async function customFolderNames(organizationId: string, projectId: strin
 export async function clearanceOfMember(
   organizationId: string,
   userId: string,
-  projectId: string
+  projectId: string,
+  lookup: RightsLookup = {}
 ): Promise<FolderClearance> {
-  const roles = await resolveMembershipRoles(organizationId, userId)
+  const membershipOf = lookup.strict ? lookupSubjectMembership : resolveSubjectMembership
+  const roles = lookup.strict
+    ? (await membershipOf(organizationId, userId))?.roles
+    : await resolveMembershipRoles(organizationId, userId)
   if (!roles || roles.length === 0) return ANY_MEMBER
-  if (await anyRoleAdministers(organizationId, roles)) return EVERY_FOLDER
-  const membership = await resolveSubjectMembership(organizationId, userId)
+  if (await anyRoleAdministers(organizationId, roles, lookup)) return EVERY_FOLDER
+  const membership = await membershipOf(organizationId, userId)
   const membershipId = membership?.organizationMembershipId ?? null
   if (!membershipId) return ANY_MEMBER
   const project = await findProjectTenancy(projectId)
-  if (isProjectClosed(project) && (await readsOnlyBecauseClosed(organizationId, projectId, membershipId))) {
+  if (isProjectClosed(project) && (await readsOnlyBecauseClosed(organizationId, projectId, membershipId, lookup))) {
     return ANY_MEMBER
   }
-  return { levels: await folderLevelsIn(organizationId, membershipId, projectId), seesEverything: false }
+  return { levels: await folderLevelsIn(organizationId, membershipId, projectId, lookup), seesEverything: false }
 }
 
 export async function isFolderVisibleToMember(

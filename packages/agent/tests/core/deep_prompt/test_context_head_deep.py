@@ -6,13 +6,17 @@ from agent_testing.deep_prompt import wire_text
 from deepagents.middleware.summarization import SummarizationMiddleware
 from langchain_core.messages import AIMessage
 from langchain_core.messages import BaseMessage
+from langchain_core.messages import HumanMessage
 
 from agent.common.message_utils import content_to_text
 from agent.common.prompt_caching import CACHE_CONTROL_FIELD
 from agent.core.deep.head import BLOCKS_TAG
 from agent.core.deep.head import HEAD_TAG
 from agent.core.deep.head import PERSONAL_MEMORY_KEY
+from agent.core.deep.head import head_messages
 from agent.core.deep.head import is_head
+from agent.core.deep.head import withdraw_personal
+from agent.core.deep.head import without_head
 
 STANDING = 'PROJECT_MEMORY v1\n- ["Brandschutz" | derived_fact | medium | unverified] "Fluchtweg 38 m"'
 WRITTEN = '- ["Dach" | decision | high | unverified] "Absturzsicherung 1,0 m"'
@@ -68,8 +72,8 @@ async def test_personal_notes_leave_the_stored_head_when_the_conversation_stops_
 
 def _compacting_round(turn: int) -> list[AIMessage]:
     long = AIMessage(
-        content=f"Antwort {turn} " + ("mit sehr viel Begründung " * 9000),
-        usage_metadata={"input_tokens": 80_000, "output_tokens": 10, "total_tokens": 80_010},
+        content=f"Antwort {turn} " + ("mit sehr viel Begründung " * 18000),
+        usage_metadata={"input_tokens": 210_000, "output_tokens": 10, "total_tokens": 210_010},
     )
     return [answer_round(turn)[0], long]
 
@@ -124,3 +128,14 @@ async def test_personal_notes_also_leave_a_head_folded_into_a_summary(stack):
     assert "mag Tabellen" not in content_to_text(summary.content)
     assert "Bisher: Frage 1." in content_to_text(summary.content)
     assert "mag Tabellen" not in _seen(await stack.stored("conv-1:deep"))
+
+
+async def test_a_stored_head_without_block_ids_is_an_ordinary_message_and_a_new_head_is_sent(stack):
+    context = _context(personal=None)
+    old = HumanMessage(content="Projekt: Wohnbau", additional_kwargs={HEAD_TAG: {"project.facts": "0123456789abcdef"}})
+
+    sent = head_messages(context, [old])
+
+    assert not is_head(old) and without_head([old]) == [old]
+    assert [is_head(message) for message in sent] == [True]
+    assert withdraw_personal(context, [old], None) is None

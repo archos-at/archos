@@ -1,7 +1,9 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { ruleBasis } from './rule-basis'
 import { MAX_CONTEXT_USES } from '@/lib/base-knowledge/context/wire'
-import { contextAt, contextUse } from './rule-basis.fixtures'
+import { contextUse } from '@/lib/base-knowledge/context/wire.fixtures'
+import { contextAt } from './rule-basis.fixtures'
 
 const DOOR = { designation: 'OIB-Richtlinie 4', edition: 'Ausgabe Mai 2023' }
 const route = (designation: string) => ({ workId: `work:${designation}`, designation, editionLabel: null, provision: null })

@@ -7,6 +7,7 @@ import { markSitePhotos } from '@/lib/db/schema/mark-site-photos'
 import { withTenant } from '@/lib/db/tenant-context'
 import { outsideHiddenFolders } from '@/lib/documents/repository'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
+import { READING_KEY } from '@/lib/files/state-mapping'
 import type { AnnotationKind, AnnotationStatus } from './types'
 import type { SitePhotoCheckerKind, SitePhotoVerdict } from './site-photo-verdicts'
 
@@ -154,7 +155,7 @@ export interface MarkSitePhotoRecord {
   dismissed: boolean
 }
 
-const capturedAt = sql<string | null>`${documents.metadata} -> 'capture' ->> 'capturedAt'`
+const capturedAt = sql<string | null>`${documents.metadata} #>> ${'{' + READING_KEY + ',capture,capturedAt}'}::text[]`
 
 export function photoTakenAt(captured: string | null, uploadedAt: Date): Date {
   const taken = captured ? new Date(captured) : null
@@ -214,21 +215,6 @@ const keyOf = ({ organizationId, annotationId, photoDocumentId }: MarkSitePhotoK
     eq(markSitePhotos.annotationId, annotationId),
     eq(markSitePhotos.photoDocumentId, photoDocumentId)
   )
-
-export async function findMarkSitePhoto(
-  key: MarkSitePhotoKey
-): Promise<{ verdict: SitePhotoVerdict; dismissed: boolean } | null> {
-  const db = getDb()
-  const rows = await withTenant({ organizationId: key.organizationId }, () =>
-    db
-      .select({ verdict: markSitePhotos.verdict, dismissedAt: markSitePhotos.dismissedAt })
-      .from(markSitePhotos)
-      .where(keyOf(key))
-      .limit(1)
-  )
-  const row = rows[0]
-  return row ? { verdict: row.verdict, dismissed: row.dismissedAt !== null } : null
-}
 
 export async function dismissMarkSitePhoto(key: MarkSitePhotoKey, dismissedBy: string): Promise<void> {
   const db = getDb()

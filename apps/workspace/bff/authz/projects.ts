@@ -1,5 +1,5 @@
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { NotFoundError } from '@/lib/api/errors'
+import { NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import { findProjectTenancy } from '@/lib/projects/repository'
 import {
   isProjectClosed,
@@ -7,19 +7,10 @@ import {
   openToOrganizationWhenClosed,
   projectClosedError,
 } from '@/lib/projects/project-status'
-import { hasPermission, ORG_PERMISSIONS } from './permissions'
+import { hasPermission, ORG_PERMISSIONS, type ProjectPermission } from './permissions'
 import { effectiveResourcePermissions } from './resource-check'
 
-export type ProjectPermission =
-  | 'project:view'
-  | 'project:edit'
-  | 'project:manage'
-  | 'project:chat'
-  | 'project:documents:write'
-  | 'project:documents:generate'
-  | 'project:memory:write'
-  | 'project:members:manage'
-  | 'project:skills:manage'
+export type { ProjectPermission }
 
 export type ProjectRole = 'project-viewer' | 'project-editor' | 'project-admin'
 
@@ -32,6 +23,21 @@ export interface ProjectAccess {
   readsBecauseClosed: boolean
 }
 
+async function projectPermissions(session: AuthorizedSession, projectId: string, strict: boolean): Promise<ReadonlySet<string>> {
+  const resource = {
+    organizationMembershipId: session.organizationMembershipId,
+    organizationId: session.organizationId,
+    resourceExternalId: projectId,
+    resourceTypeSlug: 'project',
+  } as const
+  try {
+    return await effectiveResourcePermissions(resource, { strict })
+  } catch (error) {
+    console.error(`[authz] the permissions on project ${projectId} could not be read:`, error)
+    throw new ServiceUnavailableError('Your access to this project could not be checked just now. Try again shortly.')
+  }
+}
+
 export async function requireProjectAccess(
   session: AuthorizedSession,
   projectId: string,
@@ -39,6 +45,7 @@ export async function requireProjectAccess(
   options: {
     includeDeleted?: boolean
     evenWhenClosed?: boolean
+    unavailableWhenUnread?: boolean
   } = {}
 ): Promise<ProjectAccess> {
   const requested: readonly ProjectPermission[] = Array.isArray(permission)
@@ -63,12 +70,7 @@ export async function requireProjectAccess(
     return { role: 'project-admin', closed, readsBecauseClosed: false }
   }
 
-  const effective = await effectiveResourcePermissions({
-    organizationMembershipId: session.organizationMembershipId,
-    organizationId: session.organizationId,
-    resourceExternalId: projectId,
-    resourceTypeSlug: 'project',
-  })
+  const effective = await projectPermissions(session, projectId, options.unavailableWhenUnread ?? false)
 
   if (!accepted.some((permission) => effective.has(permission))) {
     if (readOnly && openToOrganizationWhenClosed(accepted)) {

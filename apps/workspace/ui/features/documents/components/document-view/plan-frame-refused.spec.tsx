@@ -34,7 +34,7 @@ function Plan({ askRefusal, onAsk, review = REVIEW }: { askRefusal: string | nul
   return (
     <div>
       <div>
-        <PlanFrameLayer page={1} frame={frame} drawing />
+        <PlanFrameLayer page={1} frame={frame} />
       </div>
     </div>
   )
@@ -82,27 +82,12 @@ describe('a frame drawn on an older Fassung', () => {
     expect(onAsk).not.toHaveBeenCalled()
     expect(asked()).toEqual([])
   })
-
-  it('on the current Fassung offers „Ask", and Enter asks about the frame', () => {
-    const onAsk = vi.fn()
-    render(<Plan askRefusal={null} onAsk={onAsk} />)
-    drawFrame([100, 200], [400, 300])
-
-    expect(within(screen.getByTestId('plan-frame-offer')).getByRole('button', { name: 'Ask' })).toBeInTheDocument()
-    expect(screen.queryByTestId('plan-frame-ask-refused')).toBeNull()
-    let consumed = false
-    act(() => {
-      consumed = drawn.frame!.frameKey('Enter')
-    })
-    expect(consumed).toBe(true)
-    expect(onAsk).toHaveBeenCalledExactlyOnceWith({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
-  })
 })
 
 describe('„Ask" in the bar on an older Fassung', () => {
   it('stays in the bar, takes no press, and says why', async () => {
     const onArm = vi.fn()
-    render(<PlanTools offered={new Set(['ask'])} inHand={null} onArm={onArm} refused={{ ask: OLDER }} />)
+    render(<PlanTools offered={new Set(['ask'])} view={{ tool: null, wait: null, layers: [] }} onArm={onArm} refused={{ ask: OLDER }} />)
     const word = screen.getByTestId('plan-tool-ask')
     expect(word).toHaveAttribute('aria-disabled', 'true')
 

@@ -1,10 +1,5 @@
 import type { UserSession } from '@/lib/auth/types'
-import {
-  ORG_PERMISSION_SPECS,
-  PLATFORM_PERMISSION_SPECS,
-  PROJECT_PERMISSION_SPECS,
-  FOLDER_PERMISSION_SPECS,
-} from './catalog'
+import { PLATFORM_PERMISSION_SPECS } from './catalog'
 
 export const ORG_PERMISSIONS = {
   settingsManage: 'org:settings:manage',
@@ -15,6 +10,7 @@ export const ORG_PERMISSIONS = {
   downloadLogView: 'org:downloads:view',
   officeShelfManage: 'org:office_shelf:manage',
   skillsManage: 'org:skills:manage',
+  designSystemsManage: 'org:design-systems:manage',
   projectsCreate: 'org:projects:create',
   membersManage: 'org:members:manage',
   projectsAdminister: 'org:projects:administer',
@@ -56,7 +52,6 @@ export const FOLDER_PERMISSIONS = {
 export type OrgPermission = (typeof ORG_PERMISSIONS)[keyof typeof ORG_PERMISSIONS]
 export type PlatformPermission = (typeof PLATFORM_PERMISSIONS)[keyof typeof PLATFORM_PERMISSIONS]
 export type ProjectPermission = (typeof PROJECT_PERMISSIONS)[keyof typeof PROJECT_PERMISSIONS]
-export type FolderPermission = (typeof FOLDER_PERMISSIONS)[keyof typeof FOLDER_PERMISSIONS]
 
 export type KnownPermission = OrgPermission | PlatformPermission
 
@@ -66,15 +61,6 @@ export function hasPermission(session: Pick<UserSession, 'permissions'>, permiss
   return session.permissions.includes(permission)
 }
 
-export const ALL_ORG_PERMISSION_SLUGS: readonly string[] = ORG_PERMISSION_SPECS.map(
-  (permission) => permission.slug
-)
 export const ALL_PLATFORM_PERMISSION_SLUGS: readonly string[] = PLATFORM_PERMISSION_SPECS.map(
-  (permission) => permission.slug
-)
-export const ALL_PROJECT_PERMISSION_SLUGS: readonly string[] = PROJECT_PERMISSION_SPECS.map(
-  (permission) => permission.slug
-)
-export const ALL_FOLDER_PERMISSION_SLUGS: readonly string[] = FOLDER_PERMISSION_SPECS.map(
   (permission) => permission.slug
 )

@@ -1,23 +1,20 @@
 /**
  * @vitest-environment node
- *
- * `platform-knowledge-schema-get` with no type answers every record type in one
- * tool result. Past the door's cap (`MAX_RESULT_CHARS`) the result is cut and
- * its structured content dropped, so an onboarding agent reads no
- * `recordTypes` at all: an edition's scope (ADR-0178) copied a second decision
- * table into the set and did exactly that. The table is written once.
  */
 
 import { describe, expect, it } from 'vitest'
-import { MAX_RESULT_CHARS } from '@/lib/agent-api/discovery'
 import { recordSchemas } from './record-schemas'
 import { PROPOSED_RECORD_TYPES } from './wire'
 
 describe('recordSchemas', () => {
   const all = recordSchemas([...PROPOSED_RECORD_TYPES])
 
-  it('fits every record type in one tool result on the door', () => {
-    expect(JSON.stringify(all).length).toBeLessThanOrEqual(MAX_RESULT_CHARS)
+  it('writes what the record types share once, so all of them stay a read of two or three pages', () => {
+    expect(
+      JSON.stringify(all).length,
+      'The knowledge schemas outgrew what a model reads at once. Write a part the types repeat once and reference it ' +
+        '(`referenceTables`, record-schemas.ts), or shorten descriptions; do not raise the limit.',
+    ).toBeLessThanOrEqual(40_500)
   })
 
   it('leaves out a default of null or none, which says only what leaving the field out says', () => {

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import io
 import re
 from typing import Any
+from typing import get_args
 
 import pytest
 from agent_testing.file_service import FILE_ID
@@ -9,6 +11,7 @@ from agent_testing.file_service import stand_in_file_service
 from knowledge_layer_testing.drawing_sheets import FloorSheet
 from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 
+from agent.common import bff_http
 from agent.common import turn_file_kinds
 from agent.tools.drawings import measure_register
 from agent.tools.drawings import sheet_source
@@ -37,7 +40,7 @@ def looked_up(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
     monkeypatch.setattr(sheet_source, "licence_of", no_licence)
     monkeypatch.setattr(sheet_source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
-    monkeypatch.setattr(sheet_source.bff_http, "get_json", get_json)
+    monkeypatch.setattr(bff_http, "get_json", get_json)
     stand_in_file_service(monkeypatch).hold(data=PDF)
     yield calls
     sheet_source.clear_cache()
@@ -64,7 +67,7 @@ async def test_the_data_and_the_text_of_one_call_carry_the_same_value_and_proven
     request = _request(operation, points)
 
     data = tape.measured(loaded, request)["measurement"]
-    text, answered, _, _ = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, *_ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert answered
     value, low, high = re.search(rf"{operation}: {_NUMBER}²? \(interval {_NUMBER}²? to {_NUMBER}²?\)", text).groups()
@@ -92,7 +95,7 @@ async def test_points_placed_off_any_linework_are_measured_as_placed_while_the_a
     request = _request("distance", [FLOOR.share(1.3, 1.1), FLOOR.share(2.7, 1.1)])
 
     data = tape.measured(loaded, request)["measurement"]
-    text, answered, _, _ = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, *_ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert data["value"] > 0 and data["low"] <= data["value"] <= data["high"]
     assert not answered and "none_in_reach" not in text
@@ -141,7 +144,7 @@ def test_the_code_is_the_engines_cause_and_a_page_without_linework_reads_as_a_sc
 def test_every_refusal_of_the_engine_states_a_known_cause() -> None:
     from agent.drawings import sheet_answers
 
-    assert set(sheet_answers.CAUSE_OF_UNSNAPPED.values()) <= set(sheet_answers.CAUSES)
+    assert set(sheet_answers.CAUSE_OF_UNSNAPPED.values()) <= set(get_args(sheet_answers.Cause))
     assert sheet_answers.NoNumber("r", "m", 1).cause == "other"
 
 
@@ -171,12 +174,132 @@ async def test_a_stated_pdf_is_measured_through_the_scoped_lookup_and_the_statem
     assert not turn_file_kinds.turn_states("pdf")
 
 
-async def test_a_file_that_cannot_be_read_is_a_refusal_with_its_sentence(looked_up) -> None:
-    request = TapeRequest(file_name="site.dxf", collection=COLLECTION, operation="snap", points=[[0.5, 0.5]])
+@pytest.mark.parametrize(
+    ("name", "media"), [("Lageplan.dxf", "application/dxf"), ("Baubeschreibung.docx", "application/msword")]
+)
+async def test_an_office_file_or_a_dxf_is_measured_on_the_pages_it_is_shown_as(looked_up, monkeypatch, name, media):
+    held = stand_in_file_service(monkeypatch)
+    held.hold(data=b"not a page itself", media=media, pdf=PDF)
+    request = TapeRequest(file_name=name, collection=COLLECTION, page=1, operation="distance", points=CORNERS[:2])
+
     with turn_file_kinds.stating(frozenset({"pdf"})):
         answer = await tape.run_tape(request)
 
-    assert "is no PDF" in answer["noNumber"]["reason"]
+    assert answer["measurement"]["value"] == pytest.approx(4.0, abs=0.05)
+    assert [asked.query for asked in held.asked_of("GET /v1/files/{id}/bytes")] == [{"form": "pdf"}]
+
+
+async def test_a_picture_is_read_as_it_was_stored(looked_up, monkeypatch) -> None:
+    held = stand_in_file_service(monkeypatch)
+    held.hold(data=_photo(400, 300, format="PNG"), media="image/png")
+
+    loaded = await sheet_source.load_resolved_sheet(Resolved("Skizze.png", COLLECTION), 1)
+
+    assert not isinstance(loaded, str), loaded
+    assert [asked.query for asked in held.asked_of("GET /v1/files/{id}/bytes")] == [{}]
+
+
+async def test_a_picture_is_known_by_its_stored_type_before_its_name(looked_up, monkeypatch) -> None:
+    def picture_named_as_a_pdf(path: str, **kwargs: Any) -> dict[str, Any]:
+        return {"fileId": FILE_ID, "documentId": "doc-1", "versionId": "ver-1", "contentType": "image/png"}
+
+    monkeypatch.setattr(bff_http, "get_json", picture_named_as_a_pdf)
+    held = stand_in_file_service(monkeypatch)
+    held.hold(data=_photo(400, 300, format="PNG"), media="image/png")
+
+    loaded = await sheet_source.load_resolved_sheet(Resolved("Plan.pdf", COLLECTION), 1)
+
+    assert not isinstance(loaded, str), loaded
+    assert [asked.query for asked in held.asked_of("GET /v1/files/{id}/bytes")] == [{}]
+
+
+async def test_a_file_without_pages_is_a_refusal_with_its_sentence(looked_up, monkeypatch) -> None:
+    stand_in_file_service(monkeypatch).hold(data=b"ISO-10303-21;", media="application/x-step")
+    request = TapeRequest(file_name="Haus.ifc", collection=COLLECTION, operation="snap", points=[[0.5, 0.5]])
+
+    with turn_file_kinds.stating(frozenset({"pdf"})):
+        answer = await tape.run_tape(request)
+
+    assert answer["noNumber"]["reason"].startswith("'Haus.ifc' has no pages to read")
+    assert "ifc_measure" in answer["noNumber"]["reason"]
+
+
+def _photo(width: int, height: int, *, format: str, turned: bool = False) -> bytes:
+    from PIL import Image
+
+    image = Image.new("RGB", (width, height), "white")
+    exif = Image.Exif()
+    if turned:
+        exif[0x0112] = 6
+    buffer = io.BytesIO()
+    image.save(buffer, format=format, exif=exif.tobytes())
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("name", "format"), [("Ansicht Süd.webp", "WEBP"), ("Baustelle.JPG", "JPEG"), ("Skizze.png", "PNG")]
+)
+async def test_a_picture_is_one_page_of_a_scan_standing_as_it_is_shown(looked_up, monkeypatch, name, format) -> None:
+    stand_in_file_service(monkeypatch).hold(data=_photo(400, 300, format=format, turned=format == "JPEG"))
+
+    loaded = await sheet_source.load_resolved_sheet(Resolved(name, COLLECTION), 1)
+
+    assert not isinstance(loaded, str), loaded
+    assert loaded.sheet.scan
+    upright = (300, 400) if format == "JPEG" else (400, 300)
+    assert (round(loaded.sheet.width_pt), round(loaded.sheet.height_pt)) == upright
+
+
+async def test_a_picture_without_a_calibration_says_it_is_a_scan_rather_than_a_length(looked_up, monkeypatch) -> None:
+    stand_in_file_service(monkeypatch).hold(data=_photo(400, 300, format="PNG"))
+    request = TapeRequest(
+        file_name="Skizze.png", collection=COLLECTION, operation="distance", points=[[0.1, 0.1], [0.9, 0.1]]
+    )
+
+    with turn_file_kinds.stating(frozenset({"pdf"})):
+        answer = await tape.run_tape(request)
+
+    assert answer["noNumber"]["code"] == "scan"
+
+
+async def test_a_calibrated_picture_measures_a_length_on_the_persons_scale(monkeypatch) -> None:
+    sheet_source.clear_cache()
+
+    async def no_licence(_resolved: Any) -> None:
+        return None
+
+    calibration = {
+        "region": {"x": 0, "y": 0, "w": 1, "h": 1},
+        "from": {"x": 0.1, "y": 0.5},
+        "to": {"x": 0.6, "y": 0.5},
+        "lengthM": 5.0,
+    }
+    monkeypatch.setattr(sheet_source, "licence_of", no_licence)
+    monkeypatch.setattr(sheet_source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
+    monkeypatch.setattr(
+        bff_http,
+        "get_json",
+        lambda _path, **_kwargs: {"fileId": FILE_ID, "documentId": "doc-1", "calibrations": [calibration]},
+    )
+    stand_in_file_service(monkeypatch).hold(data=_photo(400, 300, format="WEBP"))
+    request = TapeRequest(
+        file_name="Ansicht Süd.webp", collection=COLLECTION, operation="distance", points=[[0.1, 0.2], [0.9, 0.2]]
+    )
+
+    with turn_file_kinds.stating(frozenset({"pdf"})):
+        answer = await tape.run_tape(request)
+
+    assert answer["measurement"]["value"] == pytest.approx(8.0, rel=0.01)
+    assert answer["measurement"]["scaleState"] == "verified"
+    sheet_source.clear_cache()
+
+
+async def test_bytes_that_are_neither_a_pdf_nor_a_picture_are_refused_with_a_sentence(looked_up, monkeypatch) -> None:
+    stand_in_file_service(monkeypatch).hold(data=b"not a page")
+
+    loaded = await sheet_source.load_resolved_sheet(Resolved("Skizze.png", COLLECTION), 1)
+
+    assert loaded == "The stored file is neither a PDF nor a picture."
 
 
 @pytest.mark.parametrize("points", [[], [[1.2, 0.5]], [[0.5]], [[0.1, 0.1]] * 61])
@@ -202,7 +325,7 @@ async def test_a_room_is_one_point_and_answers_its_outline_as_the_points_a_kept_
     request = _request("room", [FLOOR.share(2.0, 1.0)])
 
     data = tape.measured(loaded, request)["measurement"]
-    text, answered, measured, _ = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, measured, *_ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert answered and f"area: {data['value']:.3f} m²" in text
     assert data["value"] == pytest.approx(12.0, abs=1e-3) and data["unit"] == "m2"
@@ -264,7 +387,7 @@ async def test_rooms_detected_takes_no_point_and_answers_every_room_as_the_text_
     request = _request("rooms_detected", [])
 
     data = tape.measured(loaded, request)["rooms"]
-    text, answered, measured, _ = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, measured, *_ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert answered and measured is None
     assert len(data["rooms"]) == 4 and f"rooms_detected: {len(data['rooms'])} room(s) on page 1" in text

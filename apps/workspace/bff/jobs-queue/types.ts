@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { BFF_JOB_PRIORITY, type BffJobPriority } from '@/lib/db/schema/bff-job-queue'
+import { MAIL_IMPORT_SKIP_REASONS } from '@/lib/db/schema/mail-imports'
 import { UPLOAD_BATCH_REVISION_NOTICES } from '@/lib/db/schema/upload-batches'
 import { filesPrioritySchema } from '@/lib/files-contract/zod.generated'
 import { requesterSchema } from './requester'
@@ -17,12 +18,14 @@ export const BFF_JOB_KINDS = [
   'copy_items',
   'remove_copied_items',
   'bim_extract',
+  'model_picture',
   'mail_import',
   'piloti_wake',
   'piloti_wake_stop',
   'project_intake_read',
   'filing_review',
   'inbox_push',
+  'inbox_return',
   'annotation_due_reminders',
   'revision_changes',
   'revision_told',
@@ -48,7 +51,7 @@ export function isBffJobKind(value: string): value is BffJobKind {
 export { BFF_JOB_PRIORITY }
 export type { BffJobPriority }
 
-export { requesterOf, requesterSchema, sessionOf, type JobRequester } from './requester'
+export { requesterOf, requesterSchema, type JobRequester } from './requester'
 
 const cursorSchema = z.object({ createdAt: z.string(), id: z.string() })
 
@@ -99,6 +102,7 @@ export type BinEntryRunPayload = z.infer<typeof binEntryRunPayloadSchema>
 export const documentMoveRunPayloadSchema = z.object({
   runId: z.guid(),
   requester: requesterSchema,
+  byAgent: z.literal(true).optional(),
 })
 export type DocumentMoveRunPayload = z.infer<typeof documentMoveRunPayloadSchema>
 
@@ -131,10 +135,42 @@ export const bimExtractPayloadSchema = z.object({
 })
 export type BimExtractPayload = z.infer<typeof bimExtractPayloadSchema>
 
+export const modelPicturePayloadSchema = z.object({
+  modelId: z.guid(),
+  documentId: z.string().min(1),
+  runId: z.guid().nullable(),
+})
+export type ModelPicturePayload = z.infer<typeof modelPicturePayloadSchema>
+
+const settledAttachmentSchema = z.discriminatedUnion('filed', [
+  z.object({
+    index: z.number().int().nonnegative(),
+    filed: z.literal(true),
+    filename: z.string(),
+    documentId: z.string(),
+    folderId: z.string(),
+  }),
+  z.object({
+    index: z.number().int().nonnegative(),
+    filed: z.literal(false),
+    reason: z.enum(MAIL_IMPORT_SKIP_REASONS),
+    nameStop: z.array(z.object({ term: z.string(), segment: z.string(), kind: z.enum(['file', 'folder']) })).optional(),
+  }),
+])
+export type SettledAttachment = z.infer<typeof settledAttachmentSchema>
+
+const mailInFlightSchema = z.object({
+  position: z.number().int().nonnegative(),
+  folderId: z.string(),
+  attachments: z.array(settledAttachmentSchema),
+})
+export type MailInFlight = z.infer<typeof mailInFlightSchema>
+
 export const mailImportPayloadSchema = z.object({
   importId: z.guid(),
   projectId: z.guid(),
   requester: requesterSchema,
+  inFlight: mailInFlightSchema.optional(),
 })
 export type MailImportPayload = z.infer<typeof mailImportPayloadSchema>
 
@@ -174,7 +210,16 @@ export const inboxPushPayloadSchema = z.object({
   itemId: z.guid(),
   recipientUserId: z.string().min(1),
   stamp: z.string().min(1),
+  pending: z.array(z.string()).optional(),
+  tries: z.number().int().nonnegative().optional(),
 })
+export const inboxReturnPayloadSchema = z.object({
+  itemId: z.guid(),
+  recipientUserId: z.string().min(1),
+  until: z.iso.datetime(),
+})
+export type InboxReturnPayload = z.infer<typeof inboxReturnPayloadSchema>
+
 export type InboxPushJobPayload = z.infer<typeof inboxPushPayloadSchema>
 
 const dueReminderCountsSchema = z.object({

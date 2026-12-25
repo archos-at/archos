@@ -7,7 +7,7 @@
  * module is what a one-line change to it costs CI, and a new edge from a hub
  * into a subtree raises it for every module in that subtree at once. Measured
  * in October 2026: half of all modules reached 64 specs or more, and a
- * dictionary string reached 720 of 1,610 (docs/audit/blast-radius-2026-10.md).
+ * dictionary string reached 720 of 1,610.
  *
  * The graph is esbuild's: it resolves the tsconfig paths and drops type-only
  * imports the way vitest's transform does, and builds all ~4,000 modules in a
@@ -21,10 +21,10 @@
  * every count grow by a tenth, so specs other pull requests add do not fail
  * this one. A count that drops is tightened on `--update`, and only there.
  *
- * A leaf, a module that imports nothing of ours, is held by neither rule. It
- * is as wide as whatever imports it, and an edge that widens it shows up on
- * that importer, which is not a leaf; there is nothing to cut in the leaf
- * itself (`lib/api/zod-union.ts`, `lib/diagrams/sketch-fence.ts`).
+ * A leaf, a module that imports nothing of ours, is recorded and held by
+ * neither rule: it is as wide as whatever imports it, and an edge that widens
+ * it shows up on that importer. Its record is what a leaf that gains its first
+ * import is held to, so an old reach never reads as a new hub.
  *
  *   node scripts/blast-radius.mjs            check against the baseline
  *   node scripts/blast-radius.mjs --update   rewrite the baseline
@@ -45,30 +45,32 @@ export const RECORD_FLOOR = 240
 export const SLACK = { ratio: 1.1, specs: 10 }
 
 const SPEC = /\.(spec|test)\.tsx?$/
+const ENTRY = 'every-entry-point.js'
+const NOT_SPEC_DIRS = new Set(['node_modules', '.next', 'e2e', 'eslint-rules', 'mocks'])
 
-/** Every spec file vitest collects from TypeScript, relative to the UI root. */
-function specFiles() {
-  return globSync(['{app,bff,ui,i18n,shared,types,utils}/**/*.{spec,test}.{ts,tsx}', '*.{spec,test}.{ts,tsx}', 'tests/**/*.{spec,test}.{ts,tsx}'], { cwd: UI }).sort()
+/** Every spec `bun test` runs, relative to `root`: a new folder needs no entry anywhere. */
+export function specFiles(root = UI) {
+  return globSync('**/*.{spec,test}.{ts,tsx,mjs}', { cwd: root, exclude: (name) => NOT_SPEC_DIRS.has(path.basename(name)) }).sort()
 }
 
 /** esbuild's view of the import graph: each input with the inputs it imports. */
 export async function importGraph(entryPoints) {
   const result = await build({
     absWorkingDir: UI,
-    entryPoints,
+    stdin: { contents: entryPoints.map((entry) => `import ${JSON.stringify(`./${entry}`)}`).join('\n'), resolveDir: UI, sourcefile: ENTRY },
     bundle: true,
     write: false,
     metafile: true,
     outdir: 'out',
     platform: 'node',
     format: 'esm',
-    splitting: true,
     packages: 'external',
     logLevel: 'error',
     tsconfig: 'tsconfig.json',
     loader: { '.css': 'empty', '.svg': 'empty', '.png': 'empty', '.woff2': 'empty', '.md': 'text' },
   })
-  return result.metafile.inputs
+  const { [ENTRY]: _entry, ...modules } = result.metafile.inputs
+  return modules
 }
 
 /** The modules that import nothing of ours: neither specs nor anything with an in-tree import. */
@@ -80,8 +82,7 @@ export function leavesOf(inputs) {
   )
 }
 
-/** For each module that is not a spec, how many specs reach it. */
-export function specReach(inputs) {
+export function importersOf(inputs) {
   const importers = new Map()
   for (const [file, { imports }] of Object.entries(inputs)) {
     for (const edge of imports) {
@@ -90,6 +91,12 @@ export function specReach(inputs) {
       importers.get(edge.path).push(file)
     }
   }
+  return importers
+}
+
+/** For each module that is not a spec, how many specs reach it. */
+export function specReach(inputs) {
+  const importers = importersOf(inputs)
   const reach = {}
   for (const file of Object.keys(inputs)) {
     if (SPEC.test(file)) continue
@@ -134,6 +141,14 @@ export function violations(reach, baseline, scale = 1) {
   return found
 }
 
+export function widestImporters(file, inputs, reach, most = 3) {
+  return (importersOf(inputs).get(file) ?? [])
+    .filter((importer) => !SPEC.test(importer))
+    .sort((a, b) => reach[b] - reach[a])
+    .slice(0, most)
+    .map((importer) => `${importer} (${reach[importer]})`)
+}
+
 /** The baseline to record: every module from RECORD_FLOOR up, at its current count. */
 export function baselineOf(reach) {
   return Object.fromEntries(
@@ -144,7 +159,7 @@ export function baselineOf(reach) {
 }
 
 async function main(argv) {
-  const specs = specFiles()
+  const specs = specFiles().filter((file) => SPEC.test(file))
   const inputs = await importGraph(specs)
   const everyReach = specReach(inputs)
   const topIndex = argv.indexOf('--top')
@@ -157,9 +172,9 @@ async function main(argv) {
   const leaves = leavesOf(inputs)
   const reach = Object.fromEntries(Object.entries(everyReach).filter(([file]) => !leaves.has(file)))
   if (argv.includes('--update')) {
-    const modules = baselineOf(reach)
+    const modules = baselineOf(everyReach)
     const description =
-      'Specs that reach each module reached by at least `recordFloor` specs, out of `specs`, read by apps/workspace/scripts/blast-radius.mjs. A module outside it fails at `threshold`. Rewrite with `task workspace:blast-radius -- --update` and say in the pull request why a hub grew. docs/audit/blast-radius-2026-10.md'
+      'Specs that reach each module reached by at least `recordFloor` specs, out of `specs`, read by apps/workspace/scripts/blast-radius.mjs. A module outside it fails at `threshold`. Rewrite with `task workspace:blast-radius -- --update` and say in the pull request why a hub grew.'
     writeFileSync(
       BASELINE,
       `${JSON.stringify({ description, threshold: THRESHOLD, recordFloor: RECORD_FLOOR, specs: specs.length, modules }, null, 1)}\n`
@@ -175,10 +190,18 @@ async function main(argv) {
     )
     return 0
   }
-  console.error(`blast radius grew (${found.length}):\n  ${found.join('\n  ')}`)
+  const lines = found.map((line) => {
+    const through = widestImporters(line.slice(0, line.indexOf(': ')), inputs, everyReach)
+    return through.length ? `${line}\n    through ${through.join(', ')}` : line
+  })
+  console.error(`blast radius grew (${found.length}):\n  ${lines.join('\n  ')}`)
   console.error(
-    '\nA change made a module invalidate more specs. Cut the edge that did it (a hub importing a subtree, a barrel),' +
-      '\nor, when the growth is the point, run `task workspace:blast-radius -- --update` and say why in the pull request.'
+    '\nA module now invalidates more specs. Follow its `through` line up to the import that is new, here or on develop:' +
+      '\ntwo pull requests can each pass and widen a module together. Then, in this order:' +
+      '\n  - the importer needs a sliver: import that sliver from a module of its own, not through a barrel or a feature index' +
+      '\n  - a leaf gained its first import: move the new import to where it is used' +
+      '\n  - the growth is the point: `task workspace:blast-radius -- --update`, and say why in the pull request.' +
+      '\nNever raise THRESHOLD or SLACK.'
   )
   return 1
 }

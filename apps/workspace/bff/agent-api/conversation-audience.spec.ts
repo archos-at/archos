@@ -7,7 +7,7 @@ vi.mock('@/lib/db', () => ({ getDb: vi.fn(() => ({})) }))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: vi.fn((_tenant: unknown, run: () => unknown) => run()) }))
 vi.mock('@/lib/conversations/restricted-use-repository', () => ({ readConversationAudience: vi.fn() }))
 vi.mock('@/lib/conversations/cross-project-use', () => ({}))
-vi.mock('@/lib/cross-project/audience-reach', () => ({ audienceReachAmong: vi.fn(async () => ({ projects: [], restrictedFolders: false, version: 4, ownProjectId: 'proj_1' })) }))
+vi.mock('@/lib/cross-project/audience-reach', () => ({ audienceReachAmong: vi.fn(async () => ({ projects: [], restrictedFolders: false, version: 4 })) }))
 vi.mock('@/lib/authz/folder-access-repository', () => ({ listProjectFolderTree: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', () => ({}))
 vi.mock('./operation-targets', () => ({ placesOf: vi.fn(async () => [{ projectId: 'proj_other', conversationId: null }]) }))
@@ -31,6 +31,7 @@ const session = {
 }
 const inProduct = (extra: Partial<AgentPrincipal> = {}): AgentPrincipal => ({
   actor: 'piloti',
+  credential: 'turn',
   session,
   clientId: null,
   scopes: [],
@@ -57,7 +58,7 @@ const base = decisionOf(closed, { organizationId: 'org_1', userId: 'user_1' }, n
 
 describe('conversationAudienceOf', () => {
   it('is null for an external agent and for a call in no conversation', async () => {
-    expect(await conversationAudienceOf({ actor: 'external_agent', session, clientId: 'c', scopes: [] })).toBeNull()
+    expect(await conversationAudienceOf({ actor: 'external_agent', credential: 'person', session, clientId: 'c', scopes: [] })).toBeNull()
     expect(await conversationAudienceOf(inProduct({ conversationId: null }))).toBeNull()
     expect(readConversationAudience).not.toHaveBeenCalled()
   })

@@ -38,11 +38,11 @@ class Image:
 
 
 RELEASE_NOTES_CODE = (
-    "scripts/release_notes.py",
-    "scripts/release_notes_areas.py",
-    "scripts/release_notes_build.py",
-    "scripts/release_notes_rules.py",
-    "scripts/release_notes_translate.py",
+    "scripts/release_notes/cli.py",
+    "scripts/release_notes/areas.py",
+    "scripts/release_notes/build.py",
+    "scripts/release_notes/rules.py",
+    "scripts/release_notes/translate.py",
     "releasenotes/config.yaml",
 )
 RELEASE_NOTES_DATA = ("releasenotes/notes", "releasenotes/summaries.yaml", "releasenotes/translations")
@@ -72,6 +72,12 @@ IMAGES = (
         repo="browser-renderer",
     ),
     Image("files", context="apps/files", dockerfile="apps/files/Dockerfile", repo="files"),
+    Image(
+        "gotenberg",
+        context="packages/document-design/default/fonts",
+        dockerfile="deploy/gotenberg/Dockerfile",
+        repo="gotenberg",
+    ),
 )
 
 _INSTRUCTION = re.compile(r"^\s*(COPY|ADD)\s+(.*)$", re.IGNORECASE)
@@ -238,9 +244,8 @@ def main(argv: list[str]) -> int:
         description="Name each image by what goes into it, and decide which images a CI run must build."
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("hashes").add_argument("rev", nargs="?", default="HEAD")
-    sub.add_parser("inputs").add_argument("image", choices=[image.name for image in IMAGES])
     sub.add_parser("build-args").add_argument("image", choices=[image.name for image in IMAGES])
+    sub.add_parser("repository").add_argument("image", choices=[image.name for image in IMAGES])
     plan = sub.add_parser("plan")
     side = plan.add_mutually_exclusive_group(required=True)
     side.add_argument("--base")
@@ -248,11 +253,8 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
 
     week = iso_week(datetime.datetime.now(datetime.UTC).date())
-    if args.command == "hashes":
-        print(json.dumps(hashes(args.rev, week=week), indent=2))
-        return 0
-    if args.command == "inputs":
-        print("\n".join(inputs(next(image for image in IMAGES if image.name == args.image))))
+    if args.command == "repository":
+        print(next(image for image in IMAGES if image.name == args.image).repository)
         return 0
     if args.command == "build-args":
         for key, value in build_args(next(image for image in IMAGES if image.name == args.image)).items():

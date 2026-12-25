@@ -10,7 +10,7 @@ import { FOCUS_RING } from '@/components/ui/focus-ring'
 
 const chipVariants = cva(
   'inline-flex items-center gap-1 rounded-full border font-medium w-fit max-w-full whitespace-nowrap shrink-0 ' +
-    'align-middle outline-none transition-[scale,opacity,background-color,border-color] duration-quick ease-out ' +
+    'align-middle transition-[scale,opacity,background-color,border-color] duration-quick ease-out ' +
     'motion-reduce:transition-none [&>svg]:pointer-events-none [&>svg]:shrink-0 ' +
     FOCUS_RING,
   {
@@ -38,6 +38,7 @@ const chipVariants = cva(
       },
     },
     compoundVariants: [
+      { interactive: true, size: 'md', className: 'pointer-coarse:h-8 pointer-coarse:px-3' },
       { interactive: true, variant: 'default', className: 'hover:bg-primary/15' },
       { interactive: true, variant: 'secondary', className: 'hover:bg-selected' },
       { interactive: true, variant: 'outline', className: 'hover:bg-hover' },

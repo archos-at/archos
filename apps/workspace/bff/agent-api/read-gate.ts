@@ -5,6 +5,7 @@ import {
   type ReadCarries,
   READ_REFUSALS,
   conversationAudienceOf,
+  judgeTurnWithoutConversation,
   judgeWorkspaceRead,
   ownRestrictingFolders,
   recordWorkspaceHandOut,
@@ -13,24 +14,23 @@ import {
 import type { AgentOperation } from './operation'
 import type { TargetInput } from './operation-targets'
 import type { AgentPrincipal } from './principal'
+import { admitPersonalShelfForTurn } from '@/lib/documents/personal-shelf-door'
 import { admitPersonalShelfRead } from './personal-shelf-read'
 
 export const AUDIENCE_READS: Readonly<Record<string, { carries: ReadCarries; reason: string }>> = {
   'document-get': { carries: 'document', reason: 'the document as its listing row, which every reader of it sees' },
   'document-text-get': { carries: 'document', reason: 'the document’s own text, which every reader of it reads' },
+  'annotation-list': { carries: 'document', reason: 'the document’s annotations and their threads, which every reader of it sees' },
   'project-get': { carries: 'projectFacts', reason: 'the project row, gated by project:view alone' },
   'project-profile-get': { carries: 'projectFacts', reason: 'the project’s profile, gated by project:view alone' },
 }
 
-export const LINK_BEARING_OPERATIONS: ReadonlySet<string> = new Set([
-  'document-download',
-  'document-preview-get',
-  'document-thumbnail-get',
-  'bim-model-source-get',
-])
-
 export function sharedConversationReadRefusal(): string {
   return READ_REFUSALS.shared
+}
+
+export function backendReadShape(op: { readonly name: string; readonly domain: AgentOperation['domain'] }) {
+  return { name: op.name, domain: op.domain, path: '/api/mcp' as const }
 }
 
 export interface ReadGate {
@@ -40,10 +40,18 @@ export interface ReadGate {
       readonly domain: AgentOperation['domain']
       readonly path?: AgentOperation['path']
       readonly spansProjects?: AgentOperation['spansProjects']
+      readonly selfJudged?: AgentOperation['selfJudged']
     },
     input?: TargetInput,
   ): Promise<string | null>
-  afterRead(op: { readonly path?: AgentOperation['path']; readonly spansProjects?: AgentOperation['spansProjects'] }, input?: TargetInput): Promise<string | null>
+  afterRead(
+    op: {
+      readonly path?: AgentOperation['path']
+      readonly spansProjects?: AgentOperation['spansProjects']
+      readonly selfJudged?: AgentOperation['selfJudged']
+    },
+    input?: TargetInput,
+  ): Promise<string | null>
   mayHandOnLink(): Promise<boolean>
 }
 
@@ -55,6 +63,14 @@ function buildGate(principal: AgentPrincipal): ReadGate {
   const audienceOnce = () => (audience ??= conversationAudienceOf(principal))
   return {
     async beforeRead(op, input = {}) {
+      if (op.selfJudged) return null
+      if (principal.credential === 'turn' && !principal.conversationId) {
+        if (!op.path) return null
+        const judged = await judgeTurnWithoutConversation(principal, { path: op.path, spansProjects: op.spansProjects }, input)
+        if ('refusal' in judged) return judged.refusal
+        if (judged.ownShelf) admitPersonalShelfForTurn(principal.session)
+        return null
+      }
       const now = await audienceOnce()
       if (!now) return null
       const shape = op.path ? { path: op.path, spansProjects: op.spansProjects } : null
@@ -66,7 +82,7 @@ function buildGate(principal: AgentPrincipal): ReadGate {
       return (await recordWorkspaceHandOut(principal, now, judged.handOut)) ? null : READ_REFUSALS.audienceChanged
     },
     async afterRead(op, input = {}) {
-      if (!op.path || !(await audienceOnce())) return null
+      if (op.selfJudged || !op.path || !(await audienceOnce())) return null
       const since = await shelfUseSinceJudged(principal, { path: op.path, spansProjects: op.spansProjects }, input)
       if (!since) return null
       if ('refusal' in since) return since.refusal

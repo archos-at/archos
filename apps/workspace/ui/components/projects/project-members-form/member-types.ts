@@ -1,4 +1,6 @@
-export type ProjectRole = 'project-viewer' | 'project-contributor' | 'project-editor' | 'project-admin'
+import type { ProjectMemberRoleSlug } from '@/lib/projects/participants-client'
+
+export type ProjectRole = ProjectMemberRoleSlug
 
 export interface Member {
   organizationMembershipId: string
@@ -7,4 +9,5 @@ export interface Member {
   name: string
   profilePictureUrl: string | null
   role: ProjectRole | null
+  officeAccess?: boolean
 }

@@ -1,12 +1,6 @@
 import type { Translator } from '@/i18n'
 import { type LinkSelection } from '../../../lib/work-list'
 
-export const SPINE_FOLD_THRESHOLD = 3
-
-export function defaultFoldedRounds(_count: number): Set<number> {
-  return new Set()
-}
-
 const OPEN_TOOLS: ReadonlySet<string> = new Set(['read_file', 'read_passage'])
 
 const toolBase = (tool: string): string =>
@@ -25,8 +19,11 @@ const SEARCH_TOOLS: ReadonlySet<string> = new Set([
   'grep',
   'read_file',
   'project_lookup',
+  'cross_project_search',
+  'cross_project_brief',
   'read_passage',
   'surface_documents',
+  'web_search',
   'web_search_tool',
   'advanced_web_search_tool',
   'ris_search_tool',
@@ -72,6 +69,9 @@ export interface GraphInteraction {
   onSelect: (selection: LinkSelection | null) => void
   openFolds: ReadonlySet<string>
   onToggleFold: (key: string) => void
+  everyStep: boolean
+  openSteps: ReadonlySet<number>
+  onStepOpenChange: (step: number, open: boolean) => void
 }
 
 export const NO_INTERACTION: GraphInteraction = {
@@ -79,4 +79,7 @@ export const NO_INTERACTION: GraphInteraction = {
   onSelect: () => {},
   openFolds: new Set<string>(),
   onToggleFold: () => {},
+  everyStep: false,
+  openSteps: new Set<number>(),
+  onStepOpenChange: () => {},
 }

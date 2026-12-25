@@ -1,17 +1,17 @@
 from __future__ import annotations
 
-import atexit
 import logging
 import os
 import tempfile
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from agent.common import bff_http
 from agent.common import file_service
+from agent.common.bff_http import SignedEnvelope
 from agent.common.files_contract import File
-from agent.knowledge.bim_query import BimQueryRejectedError
-from agent.knowledge.bim_query import BimQueryUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -68,10 +68,47 @@ def _derive_max_model_bytes() -> int:
 MAX_MODEL_BYTES = _derive_max_model_bytes()
 
 
+class ModelSourceUnavailableError(bff_http.BffError): ...
+
+
+class ModelSourceRejectedError(bff_http.BffError, ValueError): ...
+
+
+def _issue_summary(details: Any) -> str:
+    if not isinstance(details, list):
+        return ""
+    parts: list[str] = []
+    for issue in details[:3]:
+        if not isinstance(issue, dict):
+            continue
+        message = issue.get("message")
+        if not isinstance(message, str) or not message:
+            continue
+        path = issue.get("path")
+        where = ".".join(str(step) for step in path) if isinstance(path, list) else ""
+        parts.append(f"{where}: {message}" if where else message)
+    return "; ".join(parts)[:300]
+
+
+def rejection_message(exc: bff_http.BffRefusedError) -> str:
+    body = exc.body
+    headline = body.get("error") or body.get("message")
+    headline = headline if isinstance(headline, str) and 0 < len(headline) <= 300 else ""
+    issues = _issue_summary(body.get("details"))
+
+    if headline and issues:
+        return f"{headline} — {issues}"
+    return headline or issues or f"the query was refused ({exc.status})"
+
+
+def is_correctable(exc: bff_http.BffRefusedError) -> bool:
+    return 400 <= exc.status < 500 and exc.status not in (401, 403, 429)
+
+
 class SpatialEngineUnavailableError(RuntimeError): ...
 
 
-class ModelTooLargeError(BimQueryUnavailableError):
+class ModelTooLargeError(ModelSourceUnavailableError):
     def __init__(self, model_bytes: int | None, limit_bytes: int) -> None:
         self.model_bytes = model_bytes
         self.limit_bytes = limit_bytes
@@ -79,7 +116,7 @@ class ModelTooLargeError(BimQueryUnavailableError):
         super().__init__(f"{size} exceeds the {limit_bytes // (1024 * 1024)} MB this worker can hold")
 
 
-class ModelUnreadableError(BimQueryUnavailableError): ...
+class ModelUnreadableError(ModelSourceUnavailableError): ...
 
 
 class SpatialToolError(ValueError): ...
@@ -89,11 +126,9 @@ def resolve_model_source(
     *,
     organization_id: str,
     project_id: str | None,
+    envelope: SignedEnvelope,
     model_name: str | None = None,
 ) -> dict[str, Any]:
-    from agent.knowledge.bim_query import _rejection_message
-    from agent.knowledge.bim_query import is_correctable
-
     payload: dict[str, Any] = {"organizationId": organization_id}
     if project_id:
         payload["projectId"] = project_id
@@ -101,33 +136,35 @@ def resolve_model_source(
         payload["modelName"] = model_name
 
     try:
-        parsed = bff_http.post_json("/api/internal/bim/source", payload, timeout=_RESOLVE_TIMEOUT_SECONDS)
+        parsed = bff_http.post_json(
+            "/api/internal/bim/source", payload, timeout=_RESOLVE_TIMEOUT_SECONDS, headers=envelope.headers()
+        )
     except bff_http.BffNotConfiguredError as exc:
-        raise BimQueryUnavailableError(str(exc)) from exc
+        raise ModelSourceUnavailableError(str(exc)) from exc
     except bff_http.BffRefusedError as exc:
         logger.warning("BIM source lookup refused by the frontend (status=%s)", exc.status)
         if is_correctable(exc):
-            raise BimQueryRejectedError(_rejection_message(exc)) from exc
-        raise BimQueryUnavailableError(f"internal BIM source endpoint returned {exc.status}") from exc
+            raise ModelSourceRejectedError(rejection_message(exc)) from exc
+        raise ModelSourceUnavailableError(f"internal BIM source endpoint returned {exc.status}") from exc
     except bff_http.BffMalformedResponseError as exc:
-        raise BimQueryUnavailableError("internal BIM source endpoint returned a non-JSON body") from exc
+        raise ModelSourceUnavailableError("internal BIM source endpoint returned a non-JSON body") from exc
     except bff_http.BffError as exc:
         logger.warning("BIM source lookup could not reach the frontend: %s", type(exc.__cause__).__name__)
-        raise BimQueryUnavailableError("internal BIM source endpoint unreachable") from exc
+        raise ModelSourceUnavailableError("internal BIM source endpoint unreachable") from exc
     if not isinstance(parsed, dict):
-        raise BimQueryUnavailableError("internal BIM source endpoint returned an unexpected body")
+        raise ModelSourceUnavailableError("internal BIM source endpoint returned an unexpected body")
     return parsed
 
 
 def model_file(organization_id: str, result: dict[str, Any]) -> File:
     file_id = (result.get("source") or {}).get("fileId")
     if not isinstance(file_id, str) or not file_id:
-        raise BimQueryUnavailableError("the model source named no file")
+        raise ModelSourceUnavailableError("the model source named no file")
     try:
         return file_service.stored_file(organization_id, file_id, timeout=_RESOLVE_TIMEOUT_SECONDS)
     except file_service.FileServiceError as exc:
         logger.warning("the model file could not be found in the file service: %s", type(exc).__name__)
-        raise BimQueryUnavailableError("the model file could not be found") from exc
+        raise ModelSourceUnavailableError("the model file could not be found") from exc
 
 
 def source_identity(stored: File) -> str:
@@ -145,7 +182,7 @@ def _download(organization_id: str, stored: File) -> bytes:
         raise ModelTooLargeError(exc.size, MAX_MODEL_BYTES) from exc
     except file_service.FileServiceError as exc:
         logger.warning("the model file could not be downloaded: %s", type(exc).__name__)
-        raise BimQueryUnavailableError("the model file could not be downloaded") from exc
+        raise ModelSourceUnavailableError("the model file could not be downloaded") from exc
 
 
 MAX_RESIDENT_MODELS = 2
@@ -154,21 +191,10 @@ _LOCK = threading.Lock()
 
 _OPEN_LOCK = threading.Lock()
 
-_PATH_BY_SOURCE: dict[str, str] = {}
 _HANDLE_BY_SOURCE: dict[str, str] = {}
 _OPEN_HANDLES: list[str] = []
-_SPILLED: list[str] = []
 _CACHE: Any = None
 _TOOLS: Any = None
-
-
-@atexit.register
-def _remove_spilled_files() -> None:
-    for path in _SPILLED:
-        try:
-            os.unlink(path)
-        except OSError:
-            pass
 
 
 def _engine() -> tuple[Any, Any]:
@@ -185,22 +211,15 @@ def _engine() -> tuple[Any, Any]:
         return _CACHE, _TOOLS
 
 
-def _spill(identity: str, data: bytes) -> str:
-    with _LOCK:
-        existing = _PATH_BY_SOURCE.get(identity)
-    if existing and os.path.isfile(existing):
-        return existing
-
-    handle, path = tempfile.mkstemp(prefix="ifc-", suffix=".ifc")
-    with os.fdopen(handle, "wb") as file:
-        file.write(data)
-    with _LOCK:
-        _PATH_BY_SOURCE[identity] = path
-        _SPILLED.append(path)
-    return path
+@contextmanager
+def _on_disk(organization_id: str, stored: File) -> Iterator[str]:
+    with tempfile.NamedTemporaryFile(prefix="ifc-", suffix=".ifc") as file:
+        file.write(_download(organization_id, stored))
+        file.flush()
+        yield file.name
 
 
-def _open_failure(refusal: Exception) -> BimQueryUnavailableError:
+def _open_failure(refusal: Exception) -> ModelSourceUnavailableError:
     from ifc_spatial.model import ModelTooLargeError as EngineTooLargeError
     from ifc_spatial.model import ModelUnreadableError as EngineUnreadableError
 
@@ -209,7 +228,7 @@ def _open_failure(refusal: Exception) -> BimQueryUnavailableError:
         return ModelTooLargeError(cause.size, cause.limit)
     if isinstance(cause, EngineUnreadableError):
         return ModelUnreadableError(cause.reason)
-    return BimQueryUnavailableError(str(refusal))
+    return ModelSourceUnavailableError(str(refusal))
 
 
 def open_model(organization_id: str, result: dict[str, Any]) -> str:
@@ -223,16 +242,12 @@ def open_model(organization_id: str, result: dict[str, Any]) -> str:
         known = _HANDLE_BY_SOURCE.get(identity)
         if known and known in _OPEN_HANDLES:
             return known
-        path = _PATH_BY_SOURCE.get(identity)
-
-    if not path or not os.path.isfile(path):
-        path = _spill(identity, _download(organization_id, stored))
 
     from ifc_spatial.tools import ToolError
     from ifc_spatial.tools import call
     from ifc_spatial.tools import create_tools
 
-    with _OPEN_LOCK:
+    with _on_disk(organization_id, stored) as path, _OPEN_LOCK:
         with _LOCK:
             known = _HANDLE_BY_SOURCE.get(identity)
             if known and known in _OPEN_HANDLES:
@@ -272,9 +287,6 @@ def call_spatial_tool(handle: str, name: str, args: dict[str, Any]) -> Any:
 def reset_cache_for_tests() -> None:
     global _CACHE, _TOOLS
     with _LOCK:
-        if _CACHE is not None:
-            _CACHE.clear()
-        _PATH_BY_SOURCE.clear()
         _HANDLE_BY_SOURCE.clear()
         _OPEN_HANDLES.clear()
         _CACHE = None

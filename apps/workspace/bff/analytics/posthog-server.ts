@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { PostHog } from 'posthog-node'
+import { type EventOptions, PostHog } from 'posthog-node'
 
 import { configuredAppHost } from '@/lib/app-origin'
 import { deployedSha, deploymentName } from '@/lib/boot'
@@ -19,6 +19,12 @@ export type ServerEvent =
   | 'mention_released'
   | 'job_run_started'
   | 'job_run_finished'
+  | 'task_pinned'
+  | 'task_template_saved'
+  | 'task_template_edited'
+  | 'task_template_deleted'
+  | 'task_template_customized'
+  | 'task_template_followed'
   | 'document_ingest_started'
   | 'document_ingest_finished'
   | 'document_uploaded'
@@ -32,6 +38,9 @@ export type ServerEvent =
   | 'push_notification_sent'
   | 'annotation_due_reminders_sent'
   | 'annotation_created'
+  | 'project_issue_created'
+  | 'project_issue_closed'
+  | 'project_issue_replied'
   | 'annotation_closed'
   | 'annotation_reopened'
   | 'annotation_carried'
@@ -113,7 +122,7 @@ export const getPosthogServer = (): PostHog | null => {
     client = new PostHog(config.projectToken, {
       host: config.host,
       disableGeoip: true,
-      before_send: scrubServerEvent,
+      beforeSend: scrubServerEvent,
       flushAt: 20,
       flushInterval: 5_000,
     })
@@ -131,14 +140,23 @@ export const organizationProperties = (organizationId: string): ServerProperties
   $groups: { [ORGANIZATION_GROUP]: organizationId },
 })
 
+export interface ServerEventIdentity {
+  distinctId: string
+  properties: ServerProperties
+  options: EventOptions
+}
+
 export const serverEventIdentity = (
   distinctId: string | null | undefined,
   organizationId: string | null | undefined,
-): { distinctId: string; properties: ServerProperties } => {
+): ServerEventIdentity => {
   const properties: ServerProperties = organizationId ? organizationProperties(organizationId) : {}
-  if (distinctId) return { distinctId, properties }
-  properties.$process_person_profile = false
-  return { distinctId: organizationId ? `${ORGANIZATION_GROUP}:${organizationId}` : SYSTEM_DISTINCT_ID, properties }
+  if (distinctId) return { distinctId, properties, options: {} }
+  return {
+    distinctId: organizationId ? `${ORGANIZATION_GROUP}:${organizationId}` : SYSTEM_DISTINCT_ID,
+    properties,
+    options: { process_person_profile: false },
+  }
 }
 
 export interface ServerCapture {
@@ -154,7 +172,7 @@ export const captureServer = ({ event, distinctId, organizationId, properties }:
   const identity = serverEventIdentity(distinctId, organizationId)
   const props: ServerProperties = { ...properties, ...identity.properties }
   try {
-    posthog.capture({ event, distinctId: identity.distinctId, properties: props })
+    posthog.capture({ event, distinctId: identity.distinctId, properties: props, options: identity.options })
     return true
   } catch (error) {
     console.debug('[posthog] could not queue event', event, error)
@@ -163,7 +181,7 @@ export const captureServer = ({ event, distinctId, organizationId, properties }:
 }
 
 export interface PosthogBatch {
-  capture(event: ServerCapture & { timestamp: Date }): void
+  capture(event: ServerCapture & { timestamp: Date; uuid: string }): void
   flush(): Promise<void>
   close(): Promise<void>
 }
@@ -176,20 +194,22 @@ export const createPosthogBatch = (): PosthogBatch | null => {
   const posthog = new PostHog(config.projectToken, {
     host: config.host,
     disableGeoip: true,
-    before_send: scrubServerEvent,
+    beforeSend: scrubServerEvent,
     flushAt: BATCH_QUEUE_LIMIT,
     flushInterval: 0,
     maxQueueSize: BATCH_QUEUE_LIMIT,
   })
   void posthog.register(serverSuperProperties())
   return {
-    capture: ({ event, distinctId, organizationId, properties, timestamp }) => {
+    capture: ({ event, distinctId, organizationId, properties, timestamp, uuid }) => {
       const identity = serverEventIdentity(distinctId, organizationId)
       posthog.capture({
         event,
         distinctId: identity.distinctId,
         properties: { ...properties, ...identity.properties },
+        options: identity.options,
         timestamp,
+        uuid,
       })
     },
     flush: () => posthog.flush(),

@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { isNobodysDoing } from '@/lib/annotations/nobodys-doing'
 import type { AnnotationChange } from '@/lib/annotations/room-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isAgentKind, type AgentKind } from '@/lib/agent-kind'
+import { markRef } from '../../lib/mark-ref'
 
 export const ANNOUNCE_AFTER_MS = 3_000
 
@@ -18,7 +20,7 @@ type Translate = ReturnType<typeof useTranslations>
 
 export function announcementOf(
   heard: readonly Heard[],
-  numberOf: (annotationId: string) => number | null,
+  numberOf: (annotationId: string) => number | string | null,
   t: Translate
 ): string {
   const groups = new Map<string, { actor: Extract<Heard, { kind: 'change' }>['actor']; change: AnnotationChange; ids: Set<string> }>()
@@ -38,8 +40,8 @@ export function announcementOf(
     if (change === 'created' && isAgentKind(actor.kind)) return t('review.announce.agentProposed', { count })
     const numbers = [...ids]
       .map(numberOf)
-      .filter((number): number is number => number !== null)
-      .sort((a, b) => a - b)
+      .filter((number): number is number | string => number !== null)
+      .sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }))
       .join(', ')
     const name = isAgentKind(actor.kind) ? PRODUCT_NAME : actor.name
     return t(`review.announce.${change}`, { name, count, numbers }).replace(/\s+$/, '').replace(/\s{2,}/g, ' ')
@@ -48,14 +50,14 @@ export function announcementOf(
   return lines.join('. ')
 }
 
-export function ReviewAnnouncer({ review }: { review: Pick<DocumentReview, 'room' | 'annotations' | 'piloti'> }): JSX.Element {
+export function ReviewAnnouncer({ review }: { review: Pick<DocumentReview, 'room' | 'annotations' | 'agent'> }): JSX.Element {
   const t = useTranslations(filesCopy)
   const [said, setSaid] = useState('')
   const { onAnnotationsChanged, peerId, self } = review.room
   const selfUserId = self?.userId ?? null
-  const numbers = useRef(new Map<string, number>())
+  const numbers = useRef(new Map<string, number | string>())
   useEffect(() => {
-    for (const annotation of review.annotations) numbers.current.set(annotation.id, annotation.number)
+    for (const annotation of review.annotations) numbers.current.set(annotation.id, markRef(annotation))
   }, [review.annotations])
 
   const queue = useRef<Heard[]>([])
@@ -86,7 +88,7 @@ export function ReviewAnnouncer({ review }: { review: Pick<DocumentReview, 'room
       onAnnotationsChanged((event) => {
         if (event.actor.peerId && event.actor.peerId === peerId) return
         if (event.actor.kind === 'person' && event.actor.userId === selfUserId) return
-        if (event.annotationIds.length === 0) return
+        if (event.annotationIds.length === 0 || isNobodysDoing(event.actor)) return
         hear({
           kind: 'change',
           actor: { name: event.actor.name, kind: event.actor.kind, userId: event.actor.userId },
@@ -99,11 +101,11 @@ export function ReviewAnnouncer({ review }: { review: Pick<DocumentReview, 'room
 
   const statuses = useRef(new Map<string, string>())
   useEffect(() => {
-    for (const ask of review.piloti.asks) {
+    for (const ask of review.agent.asks) {
       if (statuses.current.get(ask.id) === 'thinking' && ask.status === 'answered') hear({ kind: 'answered' })
       statuses.current.set(ask.id, ask.status)
     }
-  }, [review.piloti.asks, hear])
+  }, [review.agent.asks, hear])
 
   return (
     <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="review-announcer">

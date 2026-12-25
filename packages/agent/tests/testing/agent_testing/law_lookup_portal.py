@@ -17,6 +17,7 @@ from agent_testing.law_lookup_parity import _capturing_hits
 from agent_testing.law_lookup_parity import _probe_config
 from agent_testing.law_lookup_parity import _reset_shared_cache
 from agent_testing.law_lookup_parity import _turn_carrying
+from agent_testing.passages import passages
 
 API = "api.statutes.xa.example"
 DOCS = "law.statutes.xa.example"
@@ -88,7 +89,6 @@ XA_STATUTES: dict[str, Any] = {
             "names": {"XA-N": "Northmark", "XA-S": "Southmark"},
             "choices": ["Northmark", "Southmark"],
         },
-        "case_law_signals": ["judgment", "ruling"],
         "unplaced_collection": "cons",
         "wording": {
             "source": "Statutes",
@@ -244,19 +244,6 @@ def xa_law():
     return law_source_from_record(parse_released_source(dict(XA_STATUTES)))
 
 
-def planner(*, collection: str = "National", terms: str = "building", title: str = "", territory: str = ""):
-    from agent.knowledge.law_lookup.planner import plan_model
-
-    return Recorder(plan_model(xa_law())(collection=collection, terms=terms, title=title, territory=territory))
-
-
-def picker(*sections: str) -> Recorder:
-    from agent.knowledge.law_lookup.picker import PassagePick
-    from agent.knowledge.law_lookup.picker import PassagePlan
-
-    return Recorder(PassagePlan(picks=[PassagePick(section=section) for section in sections]))
-
-
 def catalog_entry(**overrides):
     from agent.common.norm_registry import NormEntry
 
@@ -293,17 +280,18 @@ class Session:
 async def session(
     portal: Portal,
     *,
-    planner_call: Any = None,
-    picker_call: Any = None,
     catalog: list | None = None,
     record: dict[str, Any] | None = None,
+    planner_call: Any = None,
+    picker_call: Any = None,
 ) -> AsyncIterator[Session]:
+    del planner_call, picker_call
+    from public_sources.client import SourceClient
     from public_sources.source import parse_released_source
 
     from agent.common.norm_registry import NormRegistry
     from agent.knowledge.law_lookup import LawLookupToolConfig
     from agent.knowledge.law_lookup import law_lookup
-    from agent.knowledge.law_lookup.client import SourceClient
     from agent.knowledge.law_lookup.source import law_source_from_record
     from nat.builder.function import LambdaFunction  # noqa: TID251
 
@@ -311,17 +299,13 @@ async def session(
     registry = NormRegistry(entries=list(catalog)) if catalog is not None else None
     transport = portal.transport()
 
-    async def _resolve(*_args):
-        return lambda _law: (planner_call, picker_call)
-
-    def _client(law, **kwargs):
-        return SourceClient(law, **kwargs, transport=transport, max_retries=1)
+    def _client(source, **kwargs):
+        return SourceClient(source, **kwargs, transport=transport, max_retries=1)
 
     config = LawLookupToolConfig(source=FALLBACK_SOURCE, tool_name="law_lookup", ingest_into_knowledge=False)
     _reset_shared_cache()
     with contextlib.ExitStack() as stack:
         stack.enter_context(patch("agent.knowledge.law_lookup.tool.SourceClient", _client))
-        stack.enter_context(patch("agent.knowledge.law_lookup.tool._resolve_llms", _resolve))
         stack.enter_context(patch("agent.common.norm_registry.load_registry", lambda path=None: registry))
         stack.enter_context(_turn_carrying(record))
         records = stack.enter_context(_capturing_hits("agent.knowledge.law_lookup.render"))
@@ -334,6 +318,4 @@ async def session(
 
 
 def body_of(output: str, index: int = 1) -> str:
-    from agent.citations.grounding_text import _extract_kl_chunk_bodies
-
-    return _extract_kl_chunk_bodies(output)[index - 1]
+    return passages(output)[index - 1].body or ""

@@ -2,11 +2,16 @@ import io
 import math
 from typing import Any
 
+from agent.common.pdfium import drawn
+from agent.common.pdfium import open_pdf
+
 from .view_regions import _MIN_REGION_PX
 from .view_regions import Region
 from .view_regions import _grown
 
 _JPEG_QUALITY = 90
+
+_MOST_PDF_SCALE = 1200 / 72
 
 
 def _upright(image_bytes: bytes) -> Any:
@@ -17,8 +22,7 @@ def _upright(image_bytes: bytes) -> Any:
         return ImageOps.exif_transpose(opened).convert("RGB")
 
 
-def _normalize_image_to_jpeg(image_bytes: bytes, max_dim: int) -> tuple[bytes, int, int]:
-    pil_image = _upright(image_bytes)
+def _jpeg(pil_image: Any, max_dim: int) -> tuple[bytes, int, int]:
     longest = max(pil_image.width, pil_image.height) or 1
     if longest > max_dim:
         scale = max_dim / longest
@@ -26,6 +30,27 @@ def _normalize_image_to_jpeg(image_bytes: bytes, max_dim: int) -> tuple[bytes, i
     buf = io.BytesIO()
     pil_image.save(buf, format="JPEG", quality=_JPEG_QUALITY)
     return buf.getvalue(), pil_image.width, pil_image.height
+
+
+def _normalize_image_to_jpeg(image_bytes: bytes, max_dim: int) -> tuple[bytes, int, int]:
+    return _jpeg(_upright(image_bytes), max_dim)
+
+
+def render_pdf_page(
+    pdf: bytes, page_number: int, region: Region | None, max_dim: int
+) -> tuple[bytes, int, int, int] | int:
+    with open_pdf(pdf) as document:
+        pages = len(document)
+        image = _page_image(document[page_number - 1], region, max_dim) if 1 <= page_number <= pages else None
+    return pages if image is None else (*_jpeg(image.convert("RGB"), max_dim), pages)
+
+
+def _page_image(page: Any, region: Region | None, max_dim: int) -> Any:
+    width, height = page.get_size()
+    x, y, w, h = region or (0.0, 0.0, 1.0, 1.0)
+    cuts = (x * width, (1 - y - h) * height, (1 - x - w) * width, y * height)
+    scale = min(max_dim / (max(w * width, h * height) or 1.0), _MOST_PDF_SCALE)
+    return drawn(page, scale=scale, crop=tuple(max(0.0, cut) for cut in cuts))
 
 
 def _crop_image_region(image_bytes: bytes, region: Region, max_dim: int) -> tuple[bytes, int, int, bool]:

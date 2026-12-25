@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib
 import random
 import re
 import uuid
@@ -9,23 +8,25 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import passages
+from knowledge_layer.read_passage import ReadPassageConfig
+from knowledge_layer.read_passage import read_passage
+from knowledge_layer.read_passage.ranges import _MAX_PASSAGE_CHUNKS
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.search import LlamaIndexRetriever
-from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import Hit
-from knowledge_layer.vector_store import build_payload
 from knowledge_layer.vector_store import chunk_metadata
 from knowledge_layer.vector_store import reads
 from knowledge_layer.vector_store import schema
 from knowledge_layer.vector_store import store as store_module
-from knowledge_layer.vector_store import writes
+from knowledge_layer_testing.chunk_writer import ChunkRecord
+from knowledge_layer_testing.chunk_writer import build_payload
+from knowledge_layer_testing.chunk_writer import upsert
 
 from agent.common.source_kinds import Shelf
 from agent.knowledge.base import READING_ORDER
 from agent.knowledge.base import reading_order
 from agent.knowledge.scoping import ScopedCollection
-
-rp = importlib.import_module("knowledge_layer.read_passage.tool")
 
 DIM = 8
 SCOPE = "base_corpus"
@@ -127,8 +128,7 @@ def _markdown() -> list[dict[str, Any]]:
 
 
 @pytest.fixture
-def qdrant_env(qdrant_store, monkeypatch):
-    monkeypatch.setattr(writes, "facts_by_file", lambda scope, names=None, *, document_ids=None: {})
+def qdrant_env(qdrant_store):
     return qdrant_store
 
 
@@ -157,14 +157,8 @@ def retriever(qdrant_env, monkeypatch, embed_spy) -> LlamaIndexRetriever:
 
 
 def _seed(retriever: LlamaIndexRetriever, rows: list[dict[str, Any]], scope: str = SCOPE) -> None:
-    for file_name in sorted({row["metadata"]["file_name"] for row in rows}):
-        records = [
-            ChunkRecord(row["id"], row["text"], row["embedding"], row["metadata"])
-            for row in rows
-            if row["metadata"]["file_name"] == file_name
-        ]
-        written = writes.write_chunks(scope, file_name, records, identity=retriever._identity())
-        assert written == len(records)
+    records = [ChunkRecord(row["id"], row["text"], row["embedding"], row["metadata"]) for row in rows]
+    upsert(store_module.get_store(retriever._identity()), scope, records)
 
 
 @pytest.fixture
@@ -199,7 +193,7 @@ def _builder() -> MagicMock:
 
 
 async def _read(**kwargs) -> str:
-    async with rp.read_passage(rp.ReadPassageConfig(), _builder()) as info:
+    async with read_passage(ReadPassageConfig(), _builder()) as info:
         return await info.single_fn(info.input_schema(**kwargs))
 
 
@@ -209,13 +203,6 @@ def _old_path(monkeypatch, retriever: LlamaIndexRetriever) -> None:
         return None
 
     monkeypatch.setattr(retriever, "fetch", _declines)
-
-
-_SCORE_LINE = re.compile(r"^Relevance Score: .*$", re.MULTILINE)
-
-
-def _without_scores(text: str) -> str:
-    return _SCORE_LINE.sub("Relevance Score: <score>", text)
 
 
 READS = [
@@ -243,31 +230,14 @@ async def test_read_passage_answers_exactly_as_the_old_path_for_the_same_chunks(
     assert embed_spy.queries
 
     for kwargs, before, after in zip(READS, old, new, strict=True):
-        assert _without_scores(after) == _without_scores(before), kwargs
-    assert "Relevance Score: 1.00" in new[1]
+        assert after == before, kwargs
     assert "Teil 1 von 3" in new[2] and new[2].index("Teil 1 von 3") < new[2].index("Teil 3 von 3")
-
-
-async def test_the_family_overview_reads_every_member_without_embedding(corpus, embed_spy, monkeypatch):
-    entries = [ScopedCollection(SCOPE, Shelf.BASE)]
-    new = await rp.family_overview(entries, "2")
-    assert embed_spy.queries == []
-    assert new is not None and new.structural
-    assert [member.number for member in new.members] == ["2", "2.1"]
-
-    _old_path(monkeypatch, corpus)
-    old = await rp.family_overview(entries, "2")
-    assert old is not None and not old.structural
-    assert new.trailer == old.trailer and new.preamble == old.preamble
-    assert [(chunk.chunk_id, chunk.content, chunk.metadata) for chunk in new.chunks] == [
-        (chunk.chunk_id, chunk.content, chunk.metadata) for chunk in old.chunks
-    ]
 
 
 async def test_the_whole_document_fallback_opens_a_long_document_at_its_first_pages(corpus):
     out = await _read(document=LONG)
-    pages = [int(number) for number in re.findall(r"^Page: (\d+)$", out, re.MULTILINE)]
-    assert pages == list(range(1, rp._MAX_PASSAGE_CHUNKS + 1))
+    pages = [int(passage.place.removeprefix("p.")) for passage in passages(out)]
+    assert pages == list(range(1, _MAX_PASSAGE_CHUNKS + 1))
 
 
 def _seed_pages(retriever: LlamaIndexRetriever, pages: list[int]) -> None:
@@ -342,12 +312,12 @@ async def test_a_cursor_continues_on_the_key_the_read_sorts_by(corpus, monkeypat
     file_name = "Statik.pdf"
     rows = [
         (_row("Abschnitt vier. " + "x" * 22_000, file_name, page_label="1"), 4),
-        (_row("Abschnitt fuenf. " + "y" * 3_000, file_name, page_label="1"), 5),
-        (_row("Abschnitt Tabelle. " + "t" * 500, file_name, page_label="1", table_part=2), 3),
+        (_row("Abschnitt fuenf. " + "y" * 3_000, file_name, page_label="1"), 6),
+        (_row("Abschnitt Tabelle. " + "t" * 500, file_name, page_label="1", table_part=2), 5),
         (_row("Abschnitt Anhang. " + "a" * 500, file_name, page_label="1", section_order=9), None),
     ]
     records = [ChunkRecord(row["id"], row["text"], row["embedding"], row["metadata"], ordinal) for row, ordinal in rows]
-    writes.write_chunks(SCOPE, file_name, records, identity=corpus._identity())
+    upsert(store_module.get_store(corpus._identity()), SCOPE, records)
     statik = SimpleNamespace(file_name=file_name, display_title=None, summary=None, tags=None, superseded_by=None)
 
     async def _documents(collection: str):
@@ -356,8 +326,8 @@ async def test_a_cursor_continues_on_the_key_the_read_sorts_by(corpus, monkeypat
     monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", _documents)
 
     first = await _read(document=file_name, pages="1", conclusion="x")
-    cursor = re.search(r'cursor="([^"]+)"', first).group(1)
+    cursor = re.search(r'"cursor":"([^"]+)"', first).group(1)
     rest = await _read(document=file_name, cursor=cursor, conclusion="x")
 
-    assert _sections_read(first) == ["vier"]
-    assert _sections_read(rest) == ["fuenf", "Tabelle", "Anhang"]
+    assert _sections_read(first) == ["vier", "Tabelle"]
+    assert _sections_read(rest) == ["fuenf", "Anhang"]

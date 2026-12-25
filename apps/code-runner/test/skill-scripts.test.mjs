@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
+import { join, relative } from "node:path";
 import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import JSZip from "jszip";
 import { startBrowserRenderer } from "./browser-harness.mjs";
+import { compile } from "../../workspace/shared/document-design/compiler/index.mjs";
 import { startRunner } from "./harness.mjs";
 
-const SKILLS = process.env.SKILLS_DIR;
 const MOUNT = "/workspace/skills/";
+const DESIGN = fileURLToPath(new URL("../../workspace/shared/document-design/default/", import.meta.url));
 const BROWSER = /from\s+["']@cloudflare\/puppeteer["']/;
 const MAGIC = { ".docx": "PK", ".xlsx": "PK", ".pptx": "PK", ".pdf": "%PDF-", ".svg": "<svg", ".png": "\x89PNG" };
+const THEME_PART = { ".docx": "word/theme/theme1.xml", ".xlsx": "xl/theme/theme1.xml", ".pptx": "ppt/theme/theme1.xml" };
 
 async function walk(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
@@ -18,80 +22,403 @@ async function walk(dir) {
   return nested.flat().sort();
 }
 
-if (!SKILLS) {
-  test("every script of every skill runs in the isolate", { skip: "SKILLS_DIR is unset: export the skills from dev and point SKILLS_DIR at the unpacked folders" }, () => {});
-} else {
-  let renderer;
-  let runner;
-  let noBrowser = null;
-  before(async () => {
-    renderer = await startBrowserRenderer({ sessions: 2 }).catch((error) => {
-      noBrowser = error.message.split("\n")[0];
-      return null;
-    });
-    runner = await startRunner({ slots: 2, ...(renderer ? { browserAddr: renderer.addr } : {}) });
-  });
-  after(async () => {
-    await runner?.stop();
-    await renderer?.stop();
-  });
-
-  async function run(name, source, files) {
-    const { http, body } = await runner.run({ source, language: "ts", files, timeoutMs: 60000 });
-    assert.equal(http, 200, name);
-    return body;
-  }
-
-  const folders = (await readdir(SKILLS, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-  for (const skill of folders) {
-    const root = join(SKILLS, skill);
-    const paths = await walk(root);
-    const scripts = paths.filter((path) => dirname(relative(root, path)) === "scripts");
-    if (scripts.length === 0) continue;
-
-    test(`every script of ${skill} runs in the isolate, its folder at ${MOUNT}${skill}/, like one conversation`, async (t) => {
-      const mounted = await Promise.all(
-        paths.map(async (path) => ({ path: `${MOUNT}${skill}/${relative(root, path)}`, base64: (await readFile(path)).toString("base64") })),
-      );
-      const sources = new Map(await Promise.all(scripts.map(async (path) => [relative(root, path), await readFile(path, "utf8")])));
-      const inputs = [];
-      const kept = new Map();
-      const failed = new Map();
-      let pending = [...sources.keys()].filter((name) => {
-        if (renderer || !BROWSER.test(sources.get(name))) return true;
-        t.diagnostic(`${name} skipped: it needs the browser renderer (${noBrowser})`);
-        return false;
-      });
-      const samples = pending.filter((name) => name.startsWith("scripts/sample-"));
-      for (const name of samples) {
-        const body = await run(name, sources.get(name), mounted);
-        assert.equal(body.status, "ok", `${name}: ${body.stderr}`);
-        inputs.push(...body.files.filter((file) => !file.path.startsWith(MOUNT)).map((file) => ({ ...file, path: file.path.replace("/workspace/", "/workspace/in/") })));
-      }
-      pending = pending.filter((name) => !samples.includes(name));
-
-      while (pending.length > 0) {
-        const before = pending.length;
-        for (const name of [...pending]) {
-          const files = [...mounted, ...inputs, ...[...kept].map(([path, base64]) => ({ path, base64 }))];
-          const body = await run(name, sources.get(name), files);
-          if (body.status !== "ok") {
-            failed.set(name, body.stderr || body.error || body.status);
-            continue;
-          }
-          failed.delete(name);
-          pending = pending.filter((other) => other !== name);
-          for (const file of body.files) {
-            if (file.path.startsWith(MOUNT) || file.path.startsWith("/workspace/in/")) continue;
-            const magic = MAGIC[file.path.slice(file.path.lastIndexOf("."))];
-            if (magic) assert.ok(Buffer.from(file.base64, "base64").toString("latin1").startsWith(magic), `${name}: ${file.path}`);
-            kept.set(file.path, file.base64);
-          }
-          t.diagnostic(`${name}: ok`);
-        }
-        if (pending.length === before) break;
-      }
-      assert.deepEqual(Object.fromEntries(failed), {}, "scripts that failed even after every other script of the skill had run");
-    });
-  }
+async function folderAt(root) {
+  return new Map(await Promise.all((await walk(root)).map(async (path) => [relative(root, path), await readFile(path)])));
 }
+
+async function skillFolders(dir) {
+  if (!dir) return new Map();
+  const names = (await readdir(dir, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  return new Map(await Promise.all(names.map(async (name) => [name, await folderAt(join(dir, name))])));
+}
+
+const design = await folderAt(DESIGN);
+design.set("manifest.json", Buffer.from(JSON.stringify({ ...JSON.parse(design.get("manifest.json")), locale: "de" })));
+const officeTheme = design.get("build/office-theme.xml").toString("utf8");
+const designFaces = JSON.parse(design.get("manifest.json")).fonts.map((font) => font.file.replace(/^fonts\/|\.ttf$/g, ""));
+const palette = Object.values(JSON.parse(design.get("design.json")).color).flat().map((slot) => slot.value.slice(1).toUpperCase());
+const designMount = [...design].map(([path, bytes]) => ({ path: `/workspace/design/${path}`, base64: bytes.toString("base64") }));
+const folders = await skillFolders(process.env.SKILLS_DIR);
+
+const IMPORTED = /\/workspace\/skills\/([A-Za-z0-9][A-Za-z0-9_-]*)\//g;
+function skillsOf(name, seen = new Set()) {
+  if (seen.has(name) || !folders.has(name)) return seen;
+  seen.add(name);
+  for (const [path, bytes] of folders.get(name)) {
+    if (/\.(m?js|ts|py)$/.test(path)) for (const [, other] of bytes.toString("utf8").matchAll(IMPORTED)) skillsOf(other, seen);
+  }
+  return seen;
+}
+const mountOf = (name) => [...skillsOf(name)].flatMap((skill) => [...folders.get(skill)].map(([path, bytes]) => ({ path: `${MOUNT}${skill}/${path}`, base64: bytes.toString("base64") })));
+
+async function looksOf(path, bytes) {
+  const extension = path.slice(path.lastIndexOf("."));
+  if (extension === ".pdf") {
+    const faces = [...bytes.toString("latin1").matchAll(/\/FontName\s*\/[A-Z]{6}\+(\S+)/g)].map((match) => match[1]);
+    return { designFace: faces.some((face) => designFaces.includes(face)) };
+  }
+  if (!THEME_PART[extension]) return {};
+  const zip = await JSZip.loadAsync(bytes);
+  const theme = await zip.file(THEME_PART[extension])?.async("string");
+  const fonts = Object.keys(zip.files).filter((name) => /^(word|ppt)\/fonts\//.test(name));
+  const slides = await Promise.all(Object.keys(zip.files).filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name)).map((name) => zip.file(name).async("string")));
+  const offPalette = [...new Set(slides.flatMap((xml) => [...xml.matchAll(/srgbClr val="([0-9A-Fa-f]{6})"/g)].map((match) => match[1].toUpperCase())))].filter((hex) => !palette.includes(hex));
+  return {
+    designTheme: theme === officeTheme,
+    ...(extension === ".docx" || extension === ".pptx" ? { embedsFace: fonts.length > 0 } : {}),
+    ...(extension === ".pptx" ? { offPalette } : {}),
+  };
+}
+
+if (folders.size === 0) {
+  test("every script of every skill runs in the isolate", { skip: "SKILLS_DIR is unset: task runner:test writes the seeded folders (build/seeded-skills.mjs), or export the skills from dev" }, () => {});
+}
+
+let renderer;
+let runner;
+let noBrowser = null;
+before(async () => {
+  if (folders.size === 0) return;
+  renderer = await startBrowserRenderer({ sessions: 2 }).catch((error) => {
+    noBrowser = error.message.split("\n")[0];
+    return null;
+  });
+  runner = await startRunner({ slots: 2, ...(renderer ? { browserAddr: renderer.addr } : {}) });
+});
+after(async () => {
+  await runner?.stop();
+  await renderer?.stop();
+});
+
+async function run(name, source, files) {
+  const { http, body } = await runner.runWhenFree({ source, language: "ts", files, timeoutMs: 60000 });
+  assert.equal(http, 200, name);
+  return body;
+}
+
+const made = new Map();
+const values = new Map();
+
+for (const [skill, files] of folders) {
+  const scripts = [...files.keys()].filter((path) => /^scripts\/[^/]+$/.test(path));
+  if (scripts.length === 0) continue;
+
+  test(`every script of ${skill} runs in the isolate, its folder at ${MOUNT}${skill}/ beside the design system and the skills it imports, like one conversation`, async (t) => {
+    const mounted = [...designMount, ...mountOf(skill)];
+    const sources = new Map(scripts.map((path) => [path, files.get(path).toString("utf8")]));
+    const inputs = [];
+    const kept = new Map();
+    const failed = new Map();
+    let pending = [...sources.keys()].filter((name) => {
+      if (renderer || !BROWSER.test(sources.get(name))) return true;
+      t.diagnostic(`${name} skipped: it needs the browser renderer (${noBrowser})`);
+      return false;
+    });
+    const samples = pending.filter((name) => name.startsWith("scripts/sample-"));
+    for (const name of samples) {
+      const body = await run(name, sources.get(name), mounted);
+      assert.equal(body.status, "ok", `${name}: ${body.stderr}`);
+      inputs.push(...body.files.filter((file) => file.path.startsWith("/workspace/") && !file.path.startsWith(MOUNT) && !file.path.startsWith("/workspace/design/")).map((file) => ({ ...file, path: file.path.replace("/workspace/", "/workspace/in/") })));
+    }
+    pending = pending.filter((name) => !samples.includes(name));
+
+    while (pending.length > 0) {
+      const before = pending.length;
+      for (const name of [...pending]) {
+        const body = await run(name, sources.get(name), [...mounted, ...inputs, ...[...kept].map(([path, base64]) => ({ path, base64 }))]);
+        if (body.status !== "ok") {
+          failed.set(name, body.stderr || body.error || body.status);
+          continue;
+        }
+        failed.delete(name);
+        pending = pending.filter((other) => other !== name);
+        if (body.value?.path) values.set(`${skill}:${body.value.path}`, body.value);
+        for (const file of body.files) {
+          if (file.path.startsWith(MOUNT) || file.path.startsWith("/workspace/in/") || file.path.startsWith("/workspace/design/")) continue;
+          const bytes = Buffer.from(file.base64, "base64");
+          const magic = MAGIC[file.path.slice(file.path.lastIndexOf("."))];
+          if (magic) assert.ok(bytes.toString("latin1").startsWith(magic), `${name}: ${file.path}`);
+          if (!kept.has(file.path)) made.set(`${skill}:${file.path}`, await looksOf(file.path, bytes));
+          kept.set(file.path, file.base64);
+        }
+        t.diagnostic(`${name}: ok`);
+      }
+      if (pending.length === before) break;
+    }
+    assert.deepEqual(Object.fromEntries(failed), {}, "scripts that failed even after every other script of the skill had run");
+  });
+}
+
+test("each format skill's own file carries the design system (a file made from a person's template keeps that template's look)", { skip: ["pdf", "docx", "xlsx", "pptx"].every((name) => folders.has(name)) ? false : "SKILLS_DIR holds no format skills" }, () => {
+  const looks = Object.fromEntries([...made].filter(([key]) => /^(pdf|docx|xlsx|pptx):/.test(key)));
+  for (const key of ["docx:/workspace/Building-description.docx", "xlsx:/workspace/Room-schedule.xlsx", "pptx:/workspace/Client-meeting.pptx"]) {
+    assert.equal(looks[key]?.designTheme, true, `${key} carries build/office-theme.xml (${JSON.stringify(looks)})`);
+  }
+  assert.equal(looks["docx:/workspace/Building-description.docx"].embedsFace, true, "Word embeds the design system's face");
+  assert.equal(looks["pptx:/workspace/Client-meeting.pptx"].embedsFace, true, "PowerPoint embeds the design system's faces the deck uses");
+  assert.deepEqual(looks["pptx:/workspace/Client-meeting.pptx"].offPalette, [], "every colour on a slide is the design system's: a slot name like \"muted\" reaches pptxgenjs as its colour, not as black");
+  assert.deepEqual(values.get("pptx:/workspace/Client-meeting.pptx"), { path: "/workspace/Client-meeting.pptx", theme: true, overlaps: [], leftovers: [], orphans: [] }, "the example deck's save() measures it and finds nothing to fix");
+  assert.equal(looks["pdf:/workspace/File-note.pdf"]?.designFace, true, `the Typst memo is set in the design system's face (${JSON.stringify(looks)})`);
+  assert.equal(looks["docx:/workspace/Letter.docx"]?.designTheme, false, "a letter written into the person's letterhead keeps its theme");
+});
+
+const FORMATS = {
+  docx: { script: "report", file: "Building-description.docx" },
+  xlsx: { script: "room-schedule", file: "Room-schedule.xlsx" },
+  pptx: { script: "example-deck", file: "Client-meeting.pptx" },
+  pdf: { script: "memo", file: "File-note.pdf" },
+};
+const noFormats = Object.keys(FORMATS).every((name) => folders.has(name)) ? false : "SKILLS_DIR holds no format skills";
+const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><path fill="#1f3f6b" d="M0 0h160v40H0z"/></svg>';
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+/** The example file of each format in a look: its parts as one text by path, the PDF as its bytes. */
+async function madeIn(language, { formats = Object.keys(FORMATS), accent = "#1f3f6b", change = () => {}, logoPng } = {}) {
+  const own = { ...structuredClone(JSON.parse(design.get("design.json"))), ...(language ? { language } : {}) };
+  own.color.accent.value = accent;
+  const source = new Map([...design].filter(([path]) => /^(fonts|assets|templates)\//.test(path)));
+  change(own, source);
+  const { files } = compile({ design: own, readme: language ? "" : "The office's rules.", files: source, scope: "organization", logoPng });
+  const kept = [...design].filter(([path]) => !path.startsWith("fonts/"));
+  const look = new Map([...kept, ...source, ["design.json", JSON.stringify(own)], ...files]);
+  look.set("manifest.json", JSON.stringify({ ...JSON.parse(files.get("manifest.json")), locale: "de" }));
+  const mount = [...look].map(([path, content]) => ({ path: `/workspace/design/${path}`, base64: Buffer.from(content).toString("base64") }));
+  const answers = await Promise.all(
+    formats.map(async (format) => {
+      const { script, file } = FORMATS[format];
+      const body = await run(file, `export { default } from "${MOUNT}${format}/scripts/${script}.js";`, [...mount, ...mountOf(format)]);
+      assert.equal(body.status, "ok", `${file} in ${JSON.stringify(language)}: ${body.stderr}`);
+      if (format === "pptx") assert.deepEqual(body.value.overlaps, [], `slides in ${JSON.stringify(language)}`);
+      const bytes = Buffer.from(body.files.find((made) => made.path === `/workspace/${file}`).base64, "base64");
+      if (format === "pdf") return [format, bytes];
+      const zip = await JSZip.loadAsync(bytes);
+      const parts = await Promise.all(Object.keys(zip.files).filter((name) => /\.(xml|rels)$/.test(name)).map(async (name) => [name, await zip.file(name).async("string")]));
+      return [format, new Map([...parts, ["names", Object.keys(zip.files).join("\n")]])];
+    }),
+  );
+  return Object.fromEntries(answers);
+}
+
+const PART = { docx: "word/document.xml", xlsx: "xl/styles.xml" };
+const slidesOf = (parts) => [...parts].filter(([name]) => /^ppt\/slides\/slide\d+\.xml$/.test(name)).map(([, xml]) => xml).join("\n");
+const shown = (made, format) => (format === "pdf" ? made.pdf.toString("latin1").replace(/\/(ID|CreationDate|ModDate)[^\n]*/g, "") : format === "pptx" ? slidesOf(made.pptx) : `${made[format].get(PART[format])}${made[format].get("xl/worksheets/sheet1.xml") ?? ""}${made[format].get("word/styles.xml") ?? ""}`);
+
+test("every choice of an office's design language shows in the formats it speaks about", { skip: noFormats }, async () => {
+  const house = await madeIn({});
+  const CARRIED = {
+    titles: ["strong", ["docx", "xlsx", "pptx", "pdf"]],
+    align: ["center", ["docx", "xlsx", "pptx", "pdf"]],
+    accent: ["titles", ["docx", "xlsx", "pptx", "pdf"]],
+    tables: ["grid", ["docx", "xlsx", "pptx", "pdf"]],
+    figures: ["plain", ["docx", "xlsx", "pptx", "pdf"]],
+    corners: ["round", ["pptx", "pdf"]],
+  };
+  for (const [axis, [choice, formats]] of Object.entries(CARRIED)) {
+    const own = await madeIn({ [axis]: choice }, { formats });
+    for (const format of formats) assert.notEqual(shown(own, format), shown(house, format), `${axis}: ${choice} changes nothing in ${format}`);
+  }
+  assert.ok(!house.docx.get(PART.docx).includes('<w:left w:val="single" w:color="1F3F6B"'), "a finding stands on the band, without a coloured bar beside it");
+});
+
+/** The same face, marked as its family's bold: OS/2 fsSelection, bit 5. */
+function asBold(font) {
+  const bytes = Buffer.from(font);
+  const table = Array.from({ length: bytes.readUInt16BE(4) }, (_, index) => 12 + index * 16).find((at) => bytes.toString("latin1", at, at + 4) === "OS/2");
+  const at = bytes.readUInt32BE(table + 8) + 62;
+  bytes.writeUInt16BE((bytes.readUInt16BE(at) & ~0x40) | 0x20, at);
+  return bytes;
+}
+
+test("a light accent fills the head of a table as given, writes in a darker tone, and a family of a regular and a bold turns bold where weight is meant", { skip: noFormats }, async () => {
+  const language = { titles: "strong", align: "center", accent: "figures", tables: "head", figures: "plain" };
+  const change = (own, source) => {
+    const regular = own.type.body.files[own.type.body.weight];
+    const [weight, heavier] = Object.entries(own.type.heading.files).filter(([key]) => /^\d+$/.test(key)).at(-1);
+    source.set(heavier, asBold(source.get(heavier)));
+    const face = { ...own.type.body, files: { [own.type.body.weight]: regular, [weight]: heavier } };
+    own.type.heading = structuredClone(face);
+    own.type.body = structuredClone(face);
+    const named = [...Object.values(face.files), ...Object.values(own.type.mono.files)];
+    for (const path of [...source.keys()]) if (/\.(ttf|otf)$/.test(path) && !named.includes(path)) source.delete(path);
+  };
+  const { docx, xlsx, pptx } = await madeIn(language, { accent: "#ffd400", formats: ["docx", "xlsx", "pptx"], change });
+  assert.match(docx.get(PART.docx), /<w:shd [^>]*w:fill="FFD400"/i);
+  assert.doesNotMatch(docx.get(PART.docx), /<w:color w:val="FFD400"/i, "text never takes the accent as it is");
+  assert.match(xlsx.get(PART.xlsx), /<fgColor rgb="FFFFD400"\/>/i);
+  const slides = slidesOf(pptx);
+  assert.match(slides, /<a:tcPr[^>]*>(?:(?!<\/a:tcPr>).)*srgbClr val="FFD400"/i);
+  assert.doesNotMatch(slides, /<a:rPr[^>]*>(?:<a:ln>.*?<\/a:ln>)?<a:solidFill><a:srgbClr val="FFD400"/i);
+  assert.match(slides, /<a:rPr[^>]* b="1"/, "the slide's strong title is the family's bold");
+  assert.match(xlsx.get(PART.xlsx), /<b\/>/);
+});
+
+test("an accent that hardly shows on paper leaves the head of a table a rule of its own", { skip: noFormats }, async () => {
+  const rule = JSON.parse(design.get("design.json")).color.lineStrong.value.slice(1).toUpperCase();
+  const { docx, xlsx, pptx } = await madeIn({ tables: "head" }, { accent: "#fafafa", formats: ["docx", "xlsx", "pptx", "pdf"] });
+  assert.match(docx.get(PART.docx), new RegExp(`<w:bottom w:val="single" w:color="${rule}"`));
+  assert.match(xlsx.get(PART.xlsx), new RegExp(`<bottom style="thin"><color rgb="FF${rule}"/>`));
+  assert.match(slidesOf(pptx), new RegExp(`<a:lnB[^>]*><a:solidFill><a:srgbClr val="${rule}"/>`));
+});
+
+test("the key figure that is the finding stands in ink where the accent colours the figures, in every format", { skip: noFormats }, async () => {
+  const [accent, ink] = ["1F3F6B", JSON.parse(design.get("design.json")).color.ink.value.slice(1).toUpperCase()];
+  const change = (own, source) => {
+    own.assets.logo = "assets/7f3a-mark.svg";
+    source.set("assets/7f3a-mark.svg", Buffer.from(LOGO));
+  };
+  const { docx, pptx } = await madeIn({ accent: "figures" }, { change, formats: ["docx", "pptx"] });
+  const toneOf = (xml, tag, text, color) => xml.split(`<${tag}:r>`).slice(1).map((rest) => rest.split(`</${tag}:r>`)[0]).filter((run) => run.includes(`>${text}</${tag}:t>`)).map((run) => color.exec(run)[1]);
+  assert.deepEqual(toneOf(docx.get(PART.docx), "w", "05.12.2026", /<w:color w:val="(\w+)"/), [ink]);
+  assert.ok(toneOf(docx.get(PART.docx), "w", "6", /<w:color w:val="(\w+)"/).includes(accent));
+  assert.ok(toneOf(slidesOf(pptx), "a", "+39.000", /<a:srgbClr val="(\w+)"/).every((tone) => tone === ink));
+  const own = { ...JSON.parse(design.get("design.json")), language: { accent: "figures" } };
+  own.color.accent.value = `#${accent.toLowerCase()}`;
+  const { files } = compile({ design: own, readme: "", files: new Map([...design].filter(([path]) => /^(fonts|assets|templates)\//.test(path))), scope: "organization" });
+  const mount = [...new Map([...design, ["design.json", JSON.stringify(own)], ...files])].map(([path, content]) => ({ path: `/workspace/design/${path}`, base64: Buffer.from(content).toString("base64") }));
+  const source = `import { excelDesign, figures } from "${MOUNT}xlsx/scripts/room-schedule.js";
+import { typstDesign } from "${MOUNT}pdf/scripts/memo.js";
+import { compile } from "typst";
+import { htmlDesign } from "${MOUNT}pdf/scripts/html-report.js";
+export default async function () {
+  const { styles, workbook, argb } = await excelDesign();
+  const sheet = workbook.addWorksheet("x");
+  figures(sheet, styles, argb, 1, [[1, "a", "0"], [2, "b", "0", { finding: true }]]);
+  const { preamble } = await typstDesign();
+  const drawn = async (mark) => Buffer.from(await compile(preamble + "#figures(([1], [a]), ([2], [b]" + mark + "))")).length;
+  const { page } = await htmlDesign();
+  return { excel: ["A1", "B1"].map((at) => sheet.getCell(at).font.color.argb), typst: [await drawn(""), await drawn(', "finding"')], preamble, html: page({ title: "", lang: "en", body: "" }) };
+}`;
+  const body = await run("figures", source, [...mount, ...mountOf("xlsx"), ...mountOf("pdf")]);
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value.excel, [`FF${accent}`, `FF${ink}`]);
+  assert.notEqual(body.value.typst[0], body.value.typst[1], "the mark changes the Typst page");
+  assert.match(body.value.preamble, new RegExp(`finding-tone = rgb\\("#${ink}"\\)`, "i"));
+  assert.match(body.value.html, /\.figures \.found b \{ color: var\(--finding\)/);
+  assert.match(body.value.html, new RegExp(`--finding: #${ink}`, "i"));
+});
+
+test("the office's logo stands on every page and slide, the page number on the other side", { skip: noFormats }, async () => {
+  const change = (own, source) => {
+    own.assets.logo = "assets/9c1e-logo.svg";
+    source.set("assets/9c1e-logo.svg", Buffer.from(LOGO));
+  };
+  for (const [logo, furniture] of [["top-right", "header"], ["bottom-left", "footer"]]) {
+    const { docx, xlsx, pptx, pdf } = await madeIn({ logo }, { change, logoPng: PNG });
+    const holders = [...docx].filter(([name, xml]) => /^word\/(header|footer)\d+\.xml$/.test(name) && xml.includes("<w:drawing>")).map(([name]) => name.replace(/^word\/|\d+\.xml$/g, ""));
+    assert.deepEqual(holders, [furniture], `Word, ${logo}`);
+    assert.match(xlsx.get("names"), /xl\/media\/image\d+\.(png|svg)/, `Excel, ${logo}`);
+    const layouts = [...pptx].filter(([name]) => /^ppt\/slideLayouts\/slideLayout\d+\.xml$/.test(name) && pptx.get("ppt/presentation.xml"));
+    const used = [...pptx].filter(([name]) => /^ppt\/slides\/_rels\//.test(name)).map(([, xml]) => /slideLayout\d+\.xml/.exec(xml)[0]);
+    for (const name of new Set(used)) assert.match(layouts.find(([path]) => path.endsWith(`/${name}`))[1], /<p:pic>/, `PowerPoint, ${logo}, ${name}`);
+    assert.ok(pdf.length > 0);
+  }
+});
+
+test("an office's own Word template keeps its page, header, footer and styles, whatever language Word named them in", { skip: noFormats }, async () => {
+  const main = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const kinds = "application/vnd.openxmlformats-officedocument.wordprocessingml";
+  const zip = new JSZip();
+  zip.file("[Content_Types].xml", `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="${kinds}.template.main+xml"/><Override PartName="/word/styles.xml" ContentType="${kinds}.styles+xml"/><Override PartName="/word/header1.xml" ContentType="${kinds}.header+xml"/></Types>`);
+  zip.file("_rels/.rels", `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="word/document.xml"/></Relationships>`);
+  zip.file("word/document.xml", `<w:document xmlns:w="${main}" xmlns:r="${rel}"><w:body><w:p/><w:sectPr><w:headerReference w:type="default" r:id="rId7"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="2268" w:right="1134" w:bottom="1700" w:left="1985" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+  zip.file("word/_rels/document.xml.rels", `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/styles" Target="styles.xml"/><Relationship Id="rId7" Type="${rel}/header" Target="header1.xml"/></Relationships>`);
+  zip.file("word/styles.xml", `<w:styles xmlns:w="${main}"><w:style w:type="paragraph" w:default="1" w:styleId="Standard"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="berschrift1"><w:name w:val="heading 1"/><w:basedOn w:val="Standard"/><w:rPr><w:caps/><w:color w:val="7A1F1F"/></w:rPr></w:style></w:styles>`);
+  zip.file("word/header1.xml", `<w:hdr xmlns:w="${main}" xmlns:r="${rel}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><w:p><w:r><w:t>Atelier Vorlage</w:t></w:r><a:blip r:embed="rId1"/></w:p></w:hdr>`);
+  zip.file("word/_rels/header1.xml.rels", `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/image" Target="media/image1.png"/></Relationships>`);
+  zip.file("word/media/image1.png", PNG);
+  const template = await zip.generateAsync({ type: "nodebuffer" });
+  const { docx } = await madeIn({ tables: "grid" }, { formats: ["docx"], change: (own, source) => {
+    own.templates.docx = "templates/report.dotx";
+    source.set("templates/report.dotx", template);
+  } });
+  const body = docx.get(PART.docx);
+  assert.match(body, /<w:pStyle w:val="berschrift1"\/>/);
+  assert.match(body, /<w:pgMar [^>]*w:left="1985"/);
+  const headers = [...docx].filter(([name]) => /^word\/header\d+\.xml$/.test(name)).map(([, xml]) => xml).join("");
+  assert.match(headers, /Atelier Vorlage/);
+  assert.match(docx.get("names"), /word\/media\/.+\.png/);
+  assert.match(/<w:style [^>]*w:styleId="berschrift1".*?<\/w:style>/s.exec(docx.get("word/styles.xml"))[0], /<w:caps\/><w:color w:val="7A1F1F"\/>/, "the template's own heading is left as it is");
+  assert.match(docx.get("[Content_Types].xml"), /document\.main\+xml/, "a document, no longer a template");
+});
+
+test("a deck's slip stops the run and names the fix, where pptxgenjs would write a wrong or broken file", { skip: folders.has("pptx") ? false : "SKILLS_DIR holds no pptx skill" }, async () => {
+  const mounted = [...designMount, ...mountOf("pptx")];
+  const source = `import { newDeck } from "${MOUNT}pptx/scripts/deck.js";
+export default async function () {
+  const { pptx } = await newDeck();
+  const slips = {
+    colour: () => pptx.addSlide({ masterName: "Page" }).addText("x", { x: 1, y: 1, w: 2, h: 1, color: "mutted" }),
+    alpha: () => pptx.addSlide({ masterName: "Page" }).addShape(pptx.ShapeType.rect, { x: 1, y: 1, w: 1, h: 1, fill: { color: "C42B1C80" } }),
+    layout: () => pptx.addSlide({ masterName: "Pgae" }),
+    placeholder: () => pptx.addSlide({ masterName: "Page" }).addText("x", { placeholder: "title" }),
+  };
+  return Object.fromEntries(Object.entries(slips).map(([name, slip]) => { try { slip(); return [name, null]; } catch (error) { return [name, error.message]; } }));
+}`;
+  const body = await run("slips", source, mounted);
+  assert.equal(body.status, "ok", body.stderr);
+  assert.match(body.value.colour ?? "", /"mutted" is neither a slot \(paper, ink, .*\) nor six hex digits/);
+  assert.match(body.value.alpha ?? "", /alpha.*transparency/);
+  assert.match(body.value.layout ?? "", /no layout "Pgae": the layouts are "Page"/);
+  assert.match(body.value.placeholder ?? "", /no placeholders, not "title"/);
+});
+
+test("a deck's slip that has one meaning is made right: no layout named, a column chart, a shadow cast up, a stray control character, an option left undefined, a picture by path", { skip: folders.has("pptx") ? false : "SKILLS_DIR holds no pptx skill" }, async () => {
+  const pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const mounted = [...designMount, { path: "/workspace/plan.png", base64: pixel }, ...mountOf("pptx")];
+  const source = `import { newDeck } from "${MOUNT}pptx/scripts/deck.js";
+export default async function () {
+  const deck = await newDeck({ title: "t", footer: "Haus Linde" });
+  const slide = deck.pptx.addSlide();
+  slide.addText("Kosten\\vund Termine", { x: 0.6, y: 0.5, w: 8, h: 0.6, color: undefined, shadow: { type: "outer", offset: -2, angle: 45, blur: 3, opacity: 0.3, color: "ink" } });
+  slide.addChart("column", [{ name: "Kosten", labels: ["A", "B"], values: [1, 2] }], { x: 0.6, y: 1.3, w: 4, h: 3 });
+  slide.addImage({ path: "/workspace/plan.png", x: 5, y: 1.3, w: 2, h: 2 });
+  return deck.save("Slip.pptx");
+}`;
+  const body = await run("slips made right", source, mounted);
+  assert.equal(body.status, "ok", body.stderr);
+  const zip = await JSZip.loadAsync(Buffer.from(body.files.find((file) => file.path === "/workspace/Slip.pptx").base64, "base64"));
+  const read = (name) => zip.file(name).async("string");
+  const layout = (await read("ppt/slides/_rels/slide1.xml.rels")).match(/slideLayouts\/(slideLayout\d+\.xml)/)[1];
+  assert.match(await read(`ppt/slideLayouts/${layout}`), /<p:cSld name="Page"/, "a slide without masterName takes the Page layout, footer and number");
+  assert.match(await read("ppt/charts/chart1.xml"), /<c:barDir val="col"\/>/, "\"column\" is a bar chart with barDir col");
+  const xml = await read("ppt/slides/slide1.xml");
+  assert.match(xml, /<a:outerShdw [^>]*dist="\d+" dir="13500000"/, "a negative offset casts the shadow the other way, 45° + 180°");
+  assert.doesNotMatch(xml, /\v/, "a vertical tab is a line break, not a character that breaks the XML");
+  assert.ok(Object.keys(zip.files).some((name) => /^ppt\/media\/.+\.png$/.test(name)), "a picture given by path is read from the run's files");
+});
+
+test("save() measures a table by its rows and reads a chart's text for leftovers", { skip: folders.has("pptx") ? false : "SKILLS_DIR holds no pptx skill" }, async () => {
+  const mounted = [...designMount, ...mountOf("pptx")];
+  const source = `import { newDeck } from "${MOUNT}pptx/scripts/deck.js";
+export default async function () {
+  const deck = await newDeck({ title: "t", footer: "Haus Linde" });
+  const rows = Array.from({ length: 10 }, (_, i) => [String(i + 1), "Die Anschlussdetails der Fenster an die Außendämmung sind mit dem Fensterbauer abzustimmen und freizugeben."]);
+  deck.pptx.addSlide().addTable(rows, { x: 0.6, y: 1.2, w: 8.8, colW: [1, 7.8], fontSize: 14 });
+  deck.pptx.addSlide().addChart("bar", [{ name: "Kosten", labels: ["A", "B"], values: [1, 2] }], { x: 0.6, y: 1.2, w: 6, h: 3, showTitle: true, title: "TODO" });
+  return deck.save("Measured.pptx");
+}`;
+  const body = await run("measured", source, mounted);
+  assert.equal(body.status, "ok", body.stderr);
+  assert.ok(body.value.overlaps.some((finding) => /^slide 1: the table .* past the slide's bottom edge/.test(finding)), JSON.stringify(body.value.overlaps));
+  assert.deepEqual(body.value.leftovers, ["TODO"]);
+});
+
+test("a design system that names its own slide frame places the deck in it, millimetres to inches", { skip: folders.has("pptx") ? false : "SKILLS_DIR holds no pptx skill" }, async () => {
+  const own = { ...JSON.parse(design.get("design.json")), slide: { margin: { top: 25.4, side: 50.8, bottom: 12.7 }, gap: 12.7 } };
+  const mounted = [
+    ...designMount.filter((file) => file.path !== "/workspace/design/design.json"),
+    { path: "/workspace/design/design.json", base64: Buffer.from(JSON.stringify(own)).toString("base64") },
+    ...mountOf("pptx"),
+  ];
+  const source = `import { newDeck } from "${MOUNT}pptx/scripts/deck.js";
+export default async function () {
+  const { frame, area, columns } = await newDeck();
+  return { frame, area, columns: columns(area, 2) };
+}`;
+  const body = await run("frame", source, mounted);
+  assert.equal(body.status, "ok", body.stderr);
+  const { frame, area, columns } = body.value;
+  assert.deepEqual([area.x, area.y, area.w, frame.gap, frame.footer], [2, 1, 6, 0.5, 5.125], "1 in top, 2 in sides, 0.5 in bottom and gap");
+  assert.equal(columns[1].x - (columns[0].x + columns[0].w), 0.5, "columns() keeps the design system's gap");
+});

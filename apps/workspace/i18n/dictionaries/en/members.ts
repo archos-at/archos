@@ -16,11 +16,11 @@ export const members = {
   },
   roleDescriptions: {
     'project-viewer':
-      'Can read project content, files, and conversations. Cannot change anything or ask {productName}.',
+      'Cannot ask {productName} or change anything. Can read project content, files, and conversations.',
     'project-contributor':
-      'Can also ask {productName} in this project, but not change its documents or memory.',
-    'project-editor': 'Can also edit documents and update the project profile and memory.',
-    'project-admin': 'Can also manage project settings, members, and roles.',
+      'Can read and ask {productName} in this project, but not change its documents or memory.',
+    'project-editor': 'Can read, ask {productName}, edit documents, and update the project profile and memory. Cannot manage members.',
+    'project-admin': 'Can do everything in the project, including managing its settings, members, and roles.',
   },
   validation: {
     emailRequired: 'Email is required',
@@ -41,6 +41,14 @@ export const members = {
     searchPlaceholder: 'Search by name or email',
     suggestionsAria: 'Matching organization members',
     noSuggestions: 'No organization members match. New teammates must join the organization first.',
+    noSuggestionsInvite: 'Not in the office yet? Type the full email address and you can invite them.',
+    office: {
+      offer: '{email} is not in your office yet.',
+      send: 'Invite to the office',
+      sending: 'Sending',
+      sent: 'Invitation sent to {email}. Once they have joined, give them a role in this project here.',
+      alreadyInvited: '{email} is already invited but has not joined yet.',
+    },
     roleLabel: 'Role',
     submit: 'Add member',
     notFound:
@@ -55,13 +63,15 @@ export const members = {
   },
   roster: {
     title: 'Members',
-    counts: '{active} with access · {total} in organization',
+    counts: '{active} with access to this project · {total} in the organization.',
     searchPlaceholder: 'Search by name or email',
     searchAria: 'Search project members',
     saving: 'saving',
     roleForMember: 'Project role for {name}',
     noAccessOption: 'No project access',
     noAccess: 'No access',
+    officeAccess: 'Always has access',
+    officeAccessNote: 'Manages the office, so every project is open to them.',
     youBadge: 'You',
     emptyTitle: 'No members yet',
     emptyDescription: 'Organization members you add will appear here with their project role.',

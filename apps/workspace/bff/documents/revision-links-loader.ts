@@ -13,13 +13,15 @@ import {
   type RevisionLinkNames,
   type RevisionRef,
 } from './revision-links'
+import type { RevisionFacts } from './revision-facts'
 import { isUuid } from '@/lib/ids'
-import { documentNameKey, revisionCounterpartOf } from './name-match'
-import { readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
+import { documentNameKey, revisionCounterpartOf, revisionReferenceKey } from './name-match'
+import { catchUpWithReading, readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
 import { findRevisionCounterparts, type RevisionCounterpartRow } from './repository'
 
 export interface RevisionLinksSubject extends AuthoredDocumentRow {
   id: string
+  revisionFacts?: RevisionFacts | null
 }
 
 interface VisibleRef extends RevisionRef {
@@ -28,7 +30,7 @@ interface VisibleRef extends RevisionRef {
 
 type RefLookup = (reference: string) => VisibleRef | null
 
-async function visibleRefs(
+export async function visibleRefs(
   session: AuthorizedSession,
   collectionName: string,
   references: readonly string[],
@@ -55,8 +57,6 @@ const namesOf = (collectionName: string, reference: string): Promise<RevisionLin
   })
   return ref ? readRevisionLinkNames(ref) : Promise.resolve(null)
 }
-
-const revisionReferenceKey = (reference: string): string => (isUuid(reference) ? reference : documentNameKey(reference))
 
 async function walkHistory(
   collectionName: string,
@@ -113,6 +113,12 @@ export async function loadRevisionLinks(
     const collections = new Set<string>()
     for (const subject of subjects) if (collectionFileRef(subject)) collections.add(subject.collectionName)
     await Promise.all([...collections].map((collection) => refreshRevisionLinkNames(collection)))
+  } else {
+    const read = Map.groupBy(
+      subjects.filter((subject) => subject.revisionFacts && collectionFileRef(subject)),
+      (subject) => subject.collectionName,
+    )
+    await Promise.all([...read].map(([collection, sheets]) => catchUpWithReading(collection, sheets.map(({ id }) => id))))
   }
 
   const named: Array<{ subject: RevisionLinksSubject; names: RevisionLinkNames }> = []

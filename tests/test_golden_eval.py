@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import golden_eval  # noqa: E402
 
@@ -88,14 +88,14 @@ def test_a_follow_up_is_held_to_its_own_expectations_and_the_cases_must_nots() -
 
 def test_the_suite_leaves_conversations_to_the_golden_run() -> None:
     asked, left = golden_eval.split(golden_eval.load_questions(PACK))
-    assert len(asked) == 28
+    assert len(asked) == 29
     assert len(left) == 6
     assert any(line.startswith("at-m4-eight-turns-keeps-the-building (a conversation of 8 turns") for line in left)
 
 
 def test_every_case_is_a_suite_question_with_its_site() -> None:
     questions = golden_eval.load_questions(PACK)
-    assert len(questions) == 34
+    assert len(questions) == 35
     assert {question["set"] for question in questions} == {"golden"}
     first = next(question for question in questions if question["id"] == "at-b01-escape-route-vienna")
     assert first["territory"] == "AT-9"

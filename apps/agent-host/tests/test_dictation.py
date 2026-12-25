@@ -135,7 +135,7 @@ def provider(monkeypatch):
     monkeypatch.setattr(route, "limited_async_http_client", client)
     monkeypatch.setattr(polish, "limited_async_http_client", client)
     monkeypatch.setattr(route, "_credential", lambda _org: Provider.credential)
-    monkeypatch.setattr(polish, "_llm_settings", lambda _org: Provider.polish_credential)
+    monkeypatch.setattr(polish, "llm_settings", lambda _org: Provider.polish_credential)
     monkeypatch.setattr(polish, "_small_model_override", lambda _org: None)
     monkeypatch.delenv(polish.POLISH_MODEL_ENV, raising=False)
     booked: list[dict] = []
@@ -151,16 +151,10 @@ def _ok(text: str, **usage) -> httpx.Response:
 async def _post(app, body: dict | None = None, headers: dict | None = None) -> httpx.Response:
     payload = {"audio_base64": base64.b64encode(AUDIO).decode(), "format": "webm", "duration_ms": 4200, "locale": "de"}
     payload.update(body or {})
-    sent_headers = {"x-grid-internal-token": TOKEN, "x-grid-organization-id": "org_1", "x-grid-user-id": "user_1"}
+    sent_headers = {"x-internal-token": TOKEN, "x-organization-id": "org_1", "x-user-id": "user_1"}
     sent_headers.update(headers or {})
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         return await client.post("/v1/dictation", json=payload, headers=sent_headers)
-
-
-async def _drain_ledger():
-    from agent.common import cost_tracking
-
-    cost_tracking._flush_executor.submit(lambda: None).result(timeout=5)
 
 
 @pytest.mark.asyncio
@@ -184,7 +178,6 @@ async def test_a_transcript_comes_back_clean_and_its_cost_is_booked_as_dictation
     assert "language" not in sent, "a fixed language would translate the other half of a mixed sentence"
     assert sent["provider"]["options"]["openai"]["prompt"] == route.wording_hint("de")
 
-    await _drain_ledger()
     [batch] = provider.booked
     assert batch["activity"] == "dictation"
     assert batch["organizationId"] == "org_1"
@@ -237,7 +230,6 @@ async def test_both_models_failing_is_an_error_code_not_a_crash(app, provider):
     assert response.status_code == 200
     assert response.json()["error"] == "transcription_failed"
     assert response.json()["text"] == ""
-    await _drain_ledger()
     assert provider.booked == []
 
 
@@ -263,7 +255,6 @@ async def test_an_own_openai_key_gets_the_multipart_contract(app, provider):
     assert f'name="model"\r\n\r\n{route.OWN_KEY_MODELS[0]}' in body
     assert "audio/mp4" in body
     assert 'name="language"' not in body
-    await _drain_ledger()
     [event] = provider.booked[0]["events"]
     assert event["isByok"] is True
     assert event["costSource"] == "missing"
@@ -289,7 +280,7 @@ async def test_audio_that_is_not_base64_is_refused_before_any_provider_call(app,
 
 @pytest.mark.asyncio
 async def test_the_internal_token_is_required(app, provider):
-    response = await _post(app, headers={"x-grid-internal-token": "wrong"})
+    response = await _post(app, headers={"x-internal-token": "wrong"})
     assert response.status_code == 403
     assert provider.requests == []
 
@@ -333,7 +324,6 @@ async def test_a_fast_model_writes_the_transcript_up_and_its_cost_is_booked_as_d
     assert chat["reasoning"] == {"effort": "low", "exclude": True}
     assert chat["messages"][0]["content"] == polish.SYSTEM_PROMPT
     assert "<transcript>\nAlso wir müssen das Stiegenhaus" in chat["messages"][1]["content"]
-    await _drain_ledger()
     [batch] = provider.booked
     assert batch["activity"] == "dictation"
     assert [event["role"] for event in batch["events"]] == ["dictation", "dictation"]
@@ -451,7 +441,7 @@ def _settings(model: str = "yaml/model", source: str = "env", base_url: str = "h
 
 def test_the_write_up_runs_on_the_fast_model_then_the_organizations_small_model(monkeypatch):
     monkeypatch.delenv(polish.POLISH_MODEL_ENV, raising=False)
-    monkeypatch.setattr(polish, "_llm_settings", _settings())
+    monkeypatch.setattr(polish, "llm_settings", _settings())
     monkeypatch.setattr(polish, "_small_model_override", lambda org: "vendor/small" if org else None)
 
     assert [r.cred.model for r in polish.polish_routes("org_1")] == [polish.DEFAULT_POLISH_MODEL, "vendor/small"]
@@ -462,9 +452,9 @@ def test_the_write_up_runs_on_the_fast_model_then_the_organizations_small_model(
 
 def test_an_own_key_writes_up_on_its_own_model_only(monkeypatch):
     monkeypatch.setattr(polish, "_small_model_override", lambda _org: None)
-    monkeypatch.setattr(polish, "_llm_settings", _settings("own/model", source="byok"))
+    monkeypatch.setattr(polish, "llm_settings", _settings("own/model", source="byok"))
     assert [(r.cred.model, r.provider) for r in polish.polish_routes("org_1")] == [("own/model", {})]
-    monkeypatch.setattr(polish, "_llm_settings", _settings("gpt-4o-mini", base_url="https://api.openai.com/v1"))
+    monkeypatch.setattr(polish, "llm_settings", _settings("gpt-4o-mini", base_url="https://api.openai.com/v1"))
     assert [r.cred.model for r in polish.polish_routes("org_1")] == ["gpt-4o-mini"]
 
 

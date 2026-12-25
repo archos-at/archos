@@ -8,6 +8,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import StatusCode
 
 from agent.observability import direct_trace
+from agent.observability import step_trace
 
 _MESSAGES = [
     {"role": "system", "content": "Name the chat."},
@@ -185,6 +186,94 @@ class TestObservedSpan:
         assert child["langfuse.observation.metadata.feature"] == "ingest-vision"
         assert child["langfuse.observation.metadata.finish_reason"] == "stop"
         assert parent["langfuse.trace.name"] == "ingest-file"
+
+    def test_a_body_that_raises_is_an_error_span(self, exporter):
+        with pytest.raises(RuntimeError), direct_trace.observed_span("folder-cards-trigger"):
+            raise RuntimeError("unreachable")
+
+        (span,) = _spans(exporter)
+        assert span.attributes["langfuse.observation.level"] == "ERROR"
+        assert span.attributes["langfuse.observation.status_message"] == "RuntimeError"
+        assert span.status.status_code is StatusCode.ERROR
+
+
+TRACE = "daf12afab6900789c3ab89274a2a360f"
+PARENT = "f1ac1027947a45e6"
+
+
+async def test_a_generation_under_a_forwarded_traceparent_joins_the_trace_of_its_trigger(exporter):
+    with direct_trace.continued_from(f"00-{TRACE}-{PARENT}-01"):
+        async with direct_trace.observed_generation("folder-card", model="m", messages=_MESSAGES) as generation:
+            generation.finish(_RESPONSE)
+
+    (span,) = _spans(exporter)
+    assert format(span.context.trace_id, "032x") == TRACE
+    assert format(span.parent.span_id, "016x") == PARENT
+    assert "langfuse.trace.name" not in span.attributes, "the trace keeps the name its trigger gave it"
+    assert span.attributes["langfuse.observation.metadata.feature"] == "folder-card"
+
+
+class TestObservedStep:
+    def test_a_step_under_a_forwarded_traceparent_is_a_child_of_the_door_call_and_holds_its_decisions(self, exporter):
+        with (
+            direct_trace.continued_from(f"00-{TRACE}-{PARENT}-01"),
+            step_trace.observed_step(
+                "tool.law_lookup",
+                trace_name="backend-tool-call",
+                metadata={"tool": "law_lookup", "operation": "law-lookup"},
+            ) as step,
+        ):
+            direct_trace.record_generation("decide.passages", {"asked": 1}, {"decided": 1}, feature="decision")
+            step.outcome("answered")
+
+        spans = {span.name: span for span in _spans(exporter)}
+        tool, decision = spans["tool.law_lookup"], spans["decide.passages"]
+        assert format(tool.context.trace_id, "032x") == TRACE
+        assert format(tool.parent.span_id, "016x") == PARENT
+        assert decision.parent.span_id == tool.context.span_id
+        attributes = dict(tool.attributes)
+        assert "langfuse.trace.name" not in attributes
+        assert attributes["langfuse.observation.type"] == "span"
+        assert attributes["langfuse.observation.metadata.tool"] == "law_lookup"
+        assert attributes["langfuse.observation.metadata.operation"] == "law-lookup"
+        assert attributes["langfuse.observation.metadata.outcome"] == "answered"
+        assert isinstance(attributes["langfuse.observation.metadata.duration_ms"], int)
+        assert tool.status.status_code != StatusCode.ERROR
+
+    def test_without_a_traceparent_the_step_is_its_own_named_trace(self, exporter):
+        with (
+            direct_trace.continued_from(None),
+            step_trace.observed_step(
+                "tool.law_lookup", trace_name="backend-tool-call", metadata={"tool": "law_lookup"}
+            ) as step,
+        ):
+            step.outcome("answered")
+
+        (span,) = _spans(exporter)
+        assert span.parent is None
+        assert span.attributes["langfuse.trace.name"] == "backend-tool-call"
+        assert span.attributes["langfuse.trace.metadata.outcome"] == "answered"
+
+    def test_a_refusal_is_a_warning_with_its_code_and_still_reaches_the_route(self, exporter):
+        with (
+            pytest.raises(LookupError),
+            step_trace.observed_step("tool.law_lookup", trace_name="backend-tool-call") as step,
+        ):
+            step.outcome("refused", level="WARNING", message="HTTP 403 context_envelope_required")
+            raise LookupError
+
+        (span,) = _spans(exporter)
+        assert span.attributes["langfuse.observation.level"] == "WARNING"
+        assert span.attributes["langfuse.observation.status_message"] == "HTTP 403 context_envelope_required"
+        assert span.status.status_code != StatusCode.ERROR
+
+    def test_a_failure_no_one_named_is_an_error(self, exporter):
+        with pytest.raises(RuntimeError), step_trace.observed_step("tool.law_lookup", trace_name="backend-tool-call"):
+            raise RuntimeError("boom")
+
+        (span,) = _spans(exporter)
+        assert span.attributes["langfuse.observation.level"] == "ERROR"
+        assert span.status.status_code == StatusCode.ERROR
 
 
 def test_a_reply_with_an_id_but_no_usage_still_names_its_generation() -> None:

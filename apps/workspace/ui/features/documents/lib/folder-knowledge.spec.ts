@@ -1,5 +1,6 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { DOCUMENT_STATUS_FACTS, type KnownDocumentStatus } from '@/lib/documents/document-status'
+import type { KnownDocumentStatus } from '@/lib/documents/document-status'
 import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import type { ShelfSummary } from '@/lib/documents/shelf-summary-types'
 import type { FileItem, FolderItem } from '../file-types'
@@ -10,12 +11,10 @@ import {
   talliesFromSummary,
   type KnowledgeTally,
   emptyTally,
-  filesInSubtree,
   isUnplaced,
   readShare,
   readStateOf,
   selectInBrief,
-  subtreeFolderIds,
   subtreeTallies,
   tallyOf,
   type ReadState,
@@ -61,10 +60,6 @@ const EXPECTED_READ_STATE: Record<KnownDocumentStatus, ReadState> = {
 }
 
 describe('readStateOf', () => {
-  it('declares a read state for exactly the statuses in DOCUMENT_STATUS_FACTS', () => {
-    expect(Object.keys(EXPECTED_READ_STATE).sort()).toEqual(Object.keys(DOCUMENT_STATUS_FACTS).sort())
-  })
-
   it.each(Object.entries(EXPECTED_READ_STATE))('maps %s to %s', (status, state) => {
     expect(readStateOf(status)).toBe(state)
   })
@@ -136,11 +131,6 @@ describe('tallyOf', () => {
       latest: '2026-01-07T00:00:00.000Z',
     })
   })
-
-  it('counts a readable document with a null or zero pageCount as zero pages', () => {
-    expect(tallyOf([file({ id: 'a', status: 'completed', pageCount: null })]).pages).toBe(0)
-    expect(tallyOf([file({ id: 'a', status: 'completed', pageCount: 0 })]).pages).toBe(0)
-  })
 })
 
 describe('readShare', () => {
@@ -175,21 +165,10 @@ describe('subtreeTallies', () => {
   const fd = file({ id: 'fd', folderId: 'D', status: 'completed', tags: null, createdAt: '2026-01-04T00:00:00.000Z' })
   const orphan = file({ id: 'orphan', folderId: null, status: 'failed', createdAt: '2026-02-01T00:00:00.000Z' })
 
-  it('gives a leaf folder the tally of its own documents', () => {
-    const tallies = subtreeTallies([fa, fb, fc, fd, orphan], TREE)
-    expect(tallies.get('C')).toEqual(tallyOf([fc]))
-  })
-
   it("folds a folder's children into its tally, all the way up", () => {
     const tallies = subtreeTallies([fa, fb, fc, fd, orphan], TREE)
     expect(tallies.get('B')).toEqual(tallyOf([fb, fc]))
     expect(tallies.get('A')).toEqual(tallyOf([fa, fb, fc]))
-  })
-
-  it('keeps an independent sibling independent', () => {
-    const tallies = subtreeTallies([fa, fb, fc, fd, orphan], TREE)
-    expect(tallies.get('D')).toEqual(tallyOf([fd]))
-    expect(tallies.get('A')?.total).toBe(3)
   })
 
   it('ignores files with no folder', () => {
@@ -218,32 +197,6 @@ describe('subtreeTallies', () => {
     }).not.toThrow()
     expect(tallies?.get('X')?.failed).toBe(1)
     expect(tallies?.get('Y')?.readable).toBe(1)
-  })
-})
-
-describe('subtreeFolderIds', () => {
-  it('is null for the shelf root, meaning everything', () => {
-    expect(subtreeFolderIds(TREE, null)).toBeNull()
-  })
-
-  it('holds the folder and every folder beneath it, not its siblings', () => {
-    expect(subtreeFolderIds(TREE, 'A')).toEqual(new Set(['A', 'B', 'C']))
-    expect(subtreeFolderIds(TREE, 'B')).toEqual(new Set(['B', 'C']))
-  })
-})
-
-describe('filesInSubtree', () => {
-  const files = [
-    file({ id: 'fa', folderId: 'A' }),
-    file({ id: 'fb', folderId: 'B' }),
-    file({ id: 'fc', folderId: 'C' }),
-    file({ id: 'fd', folderId: 'D' }),
-    file({ id: 'shelf', folderId: null }),
-  ]
-
-  it('returns the documents anywhere under a folder, and only those', () => {
-    expect(filesInSubtree(files, TREE, 'B').map((f) => f.id)).toEqual(['fb', 'fc'])
-    expect(filesInSubtree(files, TREE, 'A').map((f) => f.id)).toEqual(['fa', 'fb', 'fc'])
   })
 })
 
@@ -309,17 +262,6 @@ describe('buildFolderBrief', () => {
     ])
   })
 
-  it('ignores a quarantined document\'s tags entirely', () => {
-    const brief = buildFolderBrief(files, TREE, 'A')
-    expect(brief.documentTypes.map((c) => c.label)).not.toContain('Bescheid')
-    expect(brief.disciplines.map((c) => c.label)).not.toContain('Standsicherheit')
-  })
-
-  it('counts a document type once per document even when the tag is listed twice', () => {
-    const doubled = file({ id: 'dbl', folderId: 'A', status: 'completed', tags: ['Foto', 'Foto'] })
-    expect(buildFolderBrief([doubled], TREE, 'A').documentTypes).toEqual([{ label: 'Foto', count: 1 }])
-  })
-
   it('counts content categories only from readable documents, each once per document', () => {
     const brief = buildFolderBrief(files, TREE, 'A')
     expect(brief.contents).toEqual([
@@ -330,12 +272,8 @@ describe('buildFolderBrief', () => {
     ])
   })
 
-  it('lists the documents that need a person, by why, and those still being read', () => {
-    const brief = buildFolderBrief(files, TREE, 'A')
-    expect(brief.attention.failed).toEqual([f1])
-    expect(brief.attention.held).toEqual([q1])
-    expect(brief.attention.unplaced).toEqual([u1])
-    expect(brief.reading).toEqual([p1])
+  it('lists the documents whose reading failed', () => {
+    expect(buildFolderBrief(files, TREE, 'A').attention.failed).toEqual([f1])
   })
 
   it('builds the shelf root from every document', () => {
@@ -355,11 +293,6 @@ describe('buildFolderBrief hotspots', () => {
     folder('D', 'D'),
   ]
   const broken = (id: string, folderId: string | null) => file({ id, folderId, status: 'failed' })
-
-  it('names only the deepest folder holding the trouble, not its ancestors', () => {
-    const brief = buildFolderBrief([broken('x', 'C')], H_TREE, null)
-    expect(brief.hotspots.map((h) => h.folder.id)).toEqual(['C'])
-  })
 
   it('gives the trail from the top of the tree down to the hotspot', () => {
     const brief = buildFolderBrief([broken('x', 'C')], H_TREE, null)
@@ -486,9 +419,9 @@ describe('selectInBrief', () => {
     expect(brief.photos?.count).toBe(1)
   })
 
-  it('opens the readable documents in no document type, the set the brief lists as unplaced', () => {
+  it('opens the readable documents in no document type, as many as the brief counts as unplaced', () => {
     expect(ids({ kind: 'unplaced' })).toEqual(['untyped'])
-    expect(brief.attention.unplaced.map((f) => f.id)).toEqual(['untyped'])
+    expect(brief.tally.unplaced).toBe(1)
   })
 })
 

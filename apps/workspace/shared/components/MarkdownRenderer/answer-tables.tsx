@@ -8,8 +8,10 @@ export const tableVariant = (value: unknown): TableVariant =>
 export const tableFrameClass = (variant: TableVariant): string =>
   cn(
     'my-4 flex flex-col gap-2 [container:answer-table/inline-size] break-inside-avoid',
-    variant === 'compare' && '@max-[30rem]/compare:hidden'
+    variant === 'compare' && '[--scroll-fade-start:0px]'
   )
+
+export const TABLE_SCROLLER = 'border-base rounded-control overscroll-x-contain border'
 
 export const tableClass = (variant: TableVariant): string =>
   cn(

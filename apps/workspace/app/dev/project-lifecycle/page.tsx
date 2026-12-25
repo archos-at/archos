@@ -60,7 +60,7 @@ function State({ id, lifecycle }: { id: string; lifecycle: ProjectLifecycleView 
 
 export default function ProjectLifecycleDevPage(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="bg-background mx-auto max-w-3xl space-y-10 p-4 sm:p-8" data-testid="project-lifecycle-preview">
         <State id="dev-lifecycle-active" lifecycle={ACTIVE} />
         <State id="dev-lifecycle-paused" lifecycle={PAUSED} />

@@ -3,8 +3,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
+from typing import Protocol
 
 from . import client
 from .read_log import NOT_FOUND
@@ -44,7 +46,7 @@ _CLASS_REFUSAL = (
 )
 
 
-_GROUPED_THOUSANDS = re.compile(r"^-?\d{1,3}(\.\d{3})+$")
+_GROUPED_THOUSANDS = re.compile(r"^-?[1-9]\d{0,2}(\.\d{3})+$")
 
 
 def _number(text: str) -> int | float | None:
@@ -83,7 +85,7 @@ def _outside_options(value: Any, need: dict[str, Any] | None) -> list[str]:
 
 
 @dataclass
-class _Candidate:
+class Candidate:
     index: int
     key: str
     value: Any
@@ -101,47 +103,67 @@ class _Candidate:
 
 
 @dataclass(frozen=True)
-class _NotSent:
+class NotSent:
     code: str
     text: str
 
 
-def _checked(index: int, item: RecordedValue, session: IntakeSession) -> _Candidate | _NotSent:
+@dataclass(frozen=True)
+class QuotedPlace:
+    file_name: str
+    page: int | None
+    quote: str
+
+
+def checked_quote(item: Quoted) -> QuotedPlace | NotSent:
     log = current_read_log()
     quote = " ".join((item.quote or "").split())[:MAX_QUOTE_CHARS].strip()
     if log is None:
-        return _NotSent("no-read-log", "not sent: nothing was read in this run, so no quote can be checked")
-    if item.value is None or item.value in ("", []):
-        return _NotSent("empty", "not sent: an empty value records nothing; leave the need open instead")
+        return NotSent("no-read-log", "not sent: nothing was read in this run, so no quote can be checked")
     if not quote:
-        return _NotSent("no-quote", "not sent: a value needs the quote that states it")
+        return NotSent("no-quote", "not sent: a value needs the quote that states it")
     named, cited_page = _where(item)
     if not named:
-        return _NotSent("no-file", "not sent: say where the quote stands, as citation or file_name")
+        return NotSent("no-file", "not sent: say where the quote stands, as citation or file_name")
     asked_page = item.page if item.page is not None else cited_page
     file_name = log.canonical_name(named)
     if file_name is None or not log.has_text(file_name):
-        return _NotSent(
+        return NotSent(
             "not-read",
             f"not sent: you have not read „{named}“ in this run; read the page with read_document first",
         )
     found = log.contains(file_name, quote, asked_page)
     if found is NOT_FOUND:
-        return _NotSent("quote-not-read", _not_read_text(log, file_name, quote, asked_page))
-    need = session.needs.get(item.key)
+        return NotSent("quote-not-read", _not_read_text(log, file_name, quote, asked_page))
+    page = found if isinstance(found, int) else (asked_page if asked_page and asked_page >= 1 else None)
+    return QuotedPlace(file_name, page, quote)
+
+
+def checked_value(index: int, item: RecordedValue, need: dict[str, Any] | None) -> Candidate | NotSent:
+    if item.value is None or item.value in ("", []):
+        return NotSent("empty", "not sent: an empty value records nothing; leave the need open instead")
+    place = checked_quote(item)
+    if isinstance(place, NotSent):
+        return place
     value = _coerce(item.value, need)
     outside = _outside_options(value, need)
     if outside:
         tokens = ", ".join(str(option.get("token")) for option in (need or {}).get("options") or [])
         listed = ", ".join(outside)
-        return _NotSent(
+        return NotSent(
             "not-an-option", f"not sent: {listed} is not an option of this question; the tokens are: {tokens}"
         )
-    page = found if isinstance(found, int) else (asked_page if asked_page and asked_page >= 1 else None)
-    return _Candidate(index, item.key, value, file_name, page, quote, need)
+    return Candidate(index, item.key, value, place.file_name, place.page, place.quote, need)
 
 
-def _where(item: RecordedValue) -> tuple[str, int | None]:
+class Quoted(Protocol):
+    citation: str | None
+    file_name: str | None
+    page: int | None
+    quote: str
+
+
+def _where(item: Quoted) -> tuple[str, int | None]:
     if item.file_name and item.file_name.strip():
         name = item.file_name.strip()
         parsed, page = citation_parts(name)
@@ -163,8 +185,8 @@ def _not_read_text(log: Any, file_name: str, quote: str, page: int | None) -> st
     )
 
 
-def _verify_selects(candidates: list[_Candidate], session: IntakeSession) -> dict[int, str]:
-    from agent.knowledge.fingerprint_verify import verify_fingerprint
+def verify_selects(candidates: list[Candidate], session: IntakeSession) -> dict[int, str]:
+    from agent.knowledge.fingerprint_verify import verify_each
     from agent.knowledge.project_experience import Evidence
     from agent.knowledge.project_experience import FingerprintValue
     from agent.knowledge.project_experience import VocabularyEntry
@@ -188,27 +210,17 @@ def _verify_selects(candidates: list[_Candidate], session: IntakeSession) -> dic
         page = str(candidate.page) if candidate.page else None
         evidence = Evidence(fileName=candidate.file_name, page=page, quote=candidate.quote)
         values.append(FingerprintValue(key=base, value=candidate.value, evidence=[evidence]))
-    kept = verify_fingerprint(values, vocabulary, organization_id=session.organization_id, fact_labels=labels)
+    verified = verify_each(values, vocabulary, organization_id=session.organization_id, fact_labels=labels)
     refused: dict[int, str] = {}
-    position = 0
-    for candidate, value in zip(selects, values, strict=True):
-        match = kept[position] if position < len(kept) else None
-        if _kept_as(candidate, value, match):
-            position += 1
+    for candidate, kept in zip(selects, verified, strict=True):
+        if kept is not None:
+            candidate.value = kept.value
             continue
         refused[candidate.index] = (
             "not sent: read as not stating this value (the quote does not say it for this project); "
             "find a passage that states it, or leave the need open"
         )
     return refused
-
-
-def _kept_as(candidate: _Candidate, value: Any, match: Any) -> bool:
-    if not (match is not None and match.key == value.key and match.evidence == value.evidence):
-        return False
-    if match.value != value.value:
-        candidate.value = match.value
-    return True
 
 
 def _outcome_line(key: str, result: dict[str, Any], session: IntakeSession) -> tuple[str, str]:
@@ -236,6 +248,31 @@ def render_opened(opened: Any) -> str:
     return f"opened: {shown}{more} (now needs; intake_needs lists them with their options)"
 
 
+async def screened_values(
+    session: IntakeSession,
+    batch: list[RecordedValue],
+    need_of: Callable[[str], dict[str, Any] | None],
+    lines: dict[int, str],
+) -> list[Candidate]:
+    candidates: list[Candidate] = []
+    for index, item in enumerate(batch):
+        checked = checked_value(index, item, need_of(item.key))
+        if isinstance(checked, NotSent):
+            session.refusals[f"local:{checked.code}"] += 1
+            lines[index] = f"- {item.key}: {checked.text}"
+        else:
+            candidates.append(checked)
+    try:
+        refused = await asyncio.to_thread(verify_selects, candidates, session)
+    except Exception:  # noqa: BLE001 — verification is a filter; when it fails, the values go as they are
+        logger.warning("Intake: select verification failed; sending unverified", exc_info=True)
+        refused = {}
+    for index, reason in refused.items():
+        session.refusals["local:not-stated"] += 1
+        lines[index] = f"- {batch[index].key}: {reason}"
+    return [candidate for candidate in candidates if candidate.index not in refused]
+
+
 async def record_values(session: IntakeSession, values: list[RecordedValue]) -> str:
     if session.stale:
         return "Not sent: this reading is no longer the project's current one. Call finish_intake and stop."
@@ -244,26 +281,10 @@ async def record_values(session: IntakeSession, values: list[RecordedValue]) -> 
     batch = list(values or [])[: client.MAX_RECORD_VALUES]
     overflow = len(values or []) - len(batch)
     lines: dict[int, str] = {}
-    candidates: list[_Candidate] = []
-    for index, item in enumerate(batch):
-        checked = _checked(index, item, session)
-        if isinstance(checked, _NotSent):
-            session.refusals[f"local:{checked.code}"] += 1
-            lines[index] = f"- {item.key}: {checked.text}"
-        else:
-            candidates.append(checked)
-    try:
-        refused = await asyncio.to_thread(_verify_selects, candidates, session)
-    except Exception:  # noqa: BLE001 — verification is a filter; when it fails, the values go as they are
-        logger.warning("Intake: select verification failed; sending unverified", exc_info=True)
-        refused = {}
-    for index, reason in refused.items():
-        session.refusals["local:not-stated"] += 1
-        lines[index] = f"- {batch[index].key}: {reason}"
-    to_send = [candidate for candidate in candidates if candidate.index not in refused]
+    to_send = await screened_values(session, batch, lambda key: session.needs.get(key), lines)
     opened = ""
     if to_send:
-        reply = await client.call_intake("record", client.record_request(session.job_id, [c.wire() for c in to_send]))
+        reply = await client.call_record(session.job_id, [c.wire() for c in to_send])
         session.stale = session.stale or reply.stale
         _record_results(session, to_send, reply, lines)
         opened = render_opened(reply.body.get("opened")) if reply.ok else ""
@@ -276,7 +297,7 @@ async def record_values(session: IntakeSession, values: list[RecordedValue]) -> 
 
 
 def _record_results(
-    session: IntakeSession, sent: list[_Candidate], reply: client.IntakeReply, lines: dict[int, str]
+    session: IntakeSession, sent: list[Candidate], reply: client.IntakeReply, lines: dict[int, str]
 ) -> None:
     results = reply.body.get("results") if reply.ok else None
     for position, candidate in enumerate(sent):

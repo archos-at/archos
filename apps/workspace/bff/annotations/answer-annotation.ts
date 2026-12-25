@@ -3,6 +3,7 @@ import { ApiError, ConflictError, NotFoundError, UnprocessableError } from '@/li
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { citationStylesFor } from '@/lib/citations/style'
 import { findMessageInConversation } from '@/lib/conversations/repository'
+import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import { findDocumentVersion } from '@/lib/documents/version-repository'
@@ -10,15 +11,19 @@ import { firstAnswerPlace as firstSharedPlace, type AnswerPlace as SharedPlace, 
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { isUuid } from '@/lib/ids'
 import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
-import { stripDirectives } from '@/lib/text/answer-directives'
-import { stripCardMarkers, viewCardLabels } from '@/lib/text/card-markers'
 import { storedSourcesKept, type CitedSourceFacts, type KeptSource } from '@/shared/citation-sources'
-import { annotatable, type AnnotationActor } from './annotation-access'
+import type { AnnotationActor } from './annotation-access'
 import { AnswerAlreadySetError, findAnswerAnnotation } from './answer-annotation-repository'
 import { MAX_ANNOTATION_BODY, type AnnotationView } from './types'
+import { answerPoint, withNamedMarkers } from './answer-point'
 import { createAnnotation } from './service'
+import { goesWithThePage } from './passage-place'
+import { placeOnPassage } from './passage-wire'
 import { VersionMovedError } from './version-guard'
 import { ANSWER_REFUSAL, type AnswerAnnotationRequest, type AnswerPlace } from './answer-annotation-wire'
+import { isRecord } from '@/lib/agent-api/json-record'
+
+export { answerPoint }
 
 export interface AnswerAnnotationSet {
   id: string
@@ -36,40 +41,8 @@ export interface AnswerAnnotationDraft {
 
 const ANSWER_KIND = 'defect'
 
-const POINT_CHARS = 600
 const UNTITLED = 'Untitled source'
 const PUBLIC_KINDS: ReadonlySet<string> = new Set(['building_law', 'web'])
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const plain = (paragraph: string): string =>
-  paragraph
-    .replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, '')
-    .replace(/[*_`]+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-
-function clipAtSentence(text: string, max: number): string {
-  if (text.length <= max) return text
-  const cut = text.slice(0, max)
-  const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '))
-  return end > max / 2 ? cut.slice(0, end + 1) : `${cut.slice(0, max - 1).trimEnd()}…`
-}
-
-const CITATION_MARKER = /(?<![ \t])[ \t]*\[(\d+)\]/g
-
-const withNamedMarkers = (text: string, named: ReadonlySet<number>): string =>
-  text.replace(CITATION_MARKER, (marker, number: string) => (named.has(Number(number)) ? marker : ''))
-
-export function answerPoint(content: string, cards: unknown, named: ReadonlySet<number>): string {
-  const prose = stripDirectives(stripCardMarkers(content, viewCardLabels(cards)))
-  const lead = prose
-    .split(/\n\s*\n/)
-    .map((block) => block.trim())
-    .find((block) => block && !block.startsWith('#') && !block.startsWith('|') && !block.startsWith('```'))
-  return lead ? clipAtSentence(plain(withNamedMarkers(lead, named)), POINT_CHARS) : ''
-}
 
 const sharedWithReaders =
   (documentId: string) =>
@@ -139,6 +112,7 @@ async function readableDocument(session: AuthorizedSession, documentId: string) 
 }
 
 interface AnswerAnnotationFacts {
+  document: Document
   draft: AnswerAnnotationDraft
   readElsewhere: boolean
 }
@@ -159,13 +133,13 @@ async function readAnswerAnnotation(
   const [styles, revision, canSet, set] = await Promise.all([
     citationStylesFor(session.organizationId),
     currentRevision(session.organizationId, doc.id, versionId),
-    annotatable(doc) ? canWriteDocument(session, doc.id) : Promise.resolve(false),
+    canWriteDocument(session, doc.id),
     findAnswerAnnotation(session.organizationId, doc.id, message.id),
   ])
   const body = answerBody(message.content, metadata, answeredAt, doc.id, styles ?? undefined)
   const place = firstAnswerPlace(metadata.cards, { documentId: doc.id, answeredAt, revision })
   const readElsewhere = !place && firstAnswerPlace(metadata.cards, { documentId: doc.id, answeredAt, revision: null }) !== null
-  return { draft: { documentId: doc.id, versionId, body, place, canSet, alreadySet: set }, readElsewhere }
+  return { document: doc, draft: { documentId: doc.id, versionId, body, place, canSet, alreadySet: set }, readElsewhere }
 }
 
 export async function answerAnnotationDraft(
@@ -197,10 +171,12 @@ export async function setAnswerAsAnnotation(
   input: AnswerAnnotationRequest,
   actor: AnnotationActor
 ): Promise<{ annotation: AnnotationView }> {
-  const { draft, readElsewhere } = await readAnswerAnnotation(session, conversationId, messageId, input.documentId)
+  const { document, draft, readElsewhere } = await readAnswerAnnotation(session, conversationId, messageId, input.documentId)
   if (draft.alreadySet) throw alreadySet(draft.alreadySet)
-  if (input.versionId && input.versionId !== draft.versionId) throw versionChanged(draft.versionId)
-  const place = input.place ?? draft.place
+  const onWords = input.passage && placeOnPassage(input.passage)
+  const isOfAnotherVersion = input.versionId !== undefined && input.versionId !== draft.versionId
+  if (isOfAnotherVersion && !goesWithThePage(document, onWords && { anchor: 'passage' })) throw versionChanged(draft.versionId)
+  const place = onWords ?? input.place ?? draft.place
   if (!place) {
     throw readElsewhere
       ? new ConflictError(
@@ -208,7 +184,7 @@ export async function setAnswerAsAnnotation(
           { reason: ANSWER_REFUSAL.versionChanged, versionId: draft.versionId }
         )
       : new UnprocessableError(
-          'The answer names no place on this document and its question framed none: send place, the spot on the page to set it at.',
+          'The answer names no place on this document and its question framed none: send place, the spot on the page to set it at, or passage, the words of a text file it is about.',
           { reason: ANSWER_REFUSAL.noPlace }
         )
   }

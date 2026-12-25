@@ -1,3 +1,4 @@
+import { isUuid } from '@/lib/ids'
 import type { Shelf, SourceKind, SourceSignal } from '@/lib/source-kinds'
 import { modernizeLane } from '@/lib/source-kinds'
 import { modernizeTurnEventKey, modernizeTurnEventValueName } from './legacy-turn-event'
@@ -7,6 +8,8 @@ import { sanitizeQuoteStamps, type QuoteStamp } from './message-quote-stamps'
 import { sanitizeMeasure, type StoredMeasure } from './message-measure'
 import { sanitizeConfidenceCheck, type ConfidenceCheck } from './confidence-check'
 import { isChatEffort, type ChatEffort } from '@/lib/reasoning-settings/catalog'
+import { isRecord } from '@/lib/agent-api/json-record'
+import { cappedText, oneOf } from './metadata-values'
 
 export const STEP_KINDS = [
   'status',
@@ -17,6 +20,7 @@ export const STEP_KINDS = [
   'clarification',
   'look',
   'action',
+  'todos',
 ] as const
 export type StepKind = (typeof STEP_KINDS)[number]
 
@@ -34,13 +38,24 @@ export const ACTION_VERBS = [
 ] as const
 export type ActionVerb = (typeof ACTION_VERBS)[number]
 
+export const TODO_STATUSES = ['pending', 'in_progress', 'completed'] as const
+export type TodoStatus = (typeof TODO_STATUSES)[number]
+
+export interface StoredTodo {
+  text: string
+  status: TodoStatus
+}
+
 export const ACTION_STATUSES = ['running', 'ok', 'empty', 'error'] as const
 export type ActionStatus = (typeof ACTION_STATUSES)[number]
+
+export const ACTION_FAILURES = ['unavailable', 'unreachable', 'busy', 'unclear', 'misfit'] as const
+export type ActionFailure = (typeof ACTION_FAILURES)[number]
 
 export const ACTION_MODES = ['meaning', 'exact', 'regex'] as const
 export type ActionMode = (typeof ACTION_MODES)[number]
 
-export const ACTION_MOUNTS = ['project', 'office', 'chat', 'law', 'estate'] as const
+export const ACTION_MOUNTS = ['project', 'office', 'personal', 'chat', 'law', 'estate'] as const
 export type ActionMount = (typeof ACTION_MOUNTS)[number]
 
 export interface StoredActionCounts {
@@ -49,6 +64,7 @@ export interface StoredActionCounts {
   searched?: number
   files?: number
   folders?: number
+  items?: number
 }
 
 export interface StoredAction {
@@ -57,13 +73,18 @@ export interface StoredAction {
   query?: string
   mode?: ActionMode
   target?: string
+  operation?: string
   title?: string
   documentId?: string
+  connectorId?: string
+  connectorTool?: string
   pages?: string
   shelf?: string
   mount?: ActionMount
   incomplete?: boolean
   missing?: boolean
+  proposed?: boolean
+  failure?: ActionFailure
   counts?: StoredActionCounts
   measure?: StoredMeasure
   elapsedMs?: number
@@ -108,6 +129,7 @@ export interface StoredThinkingStep {
   slot?: string
   detail?: Record<string, StepDetailValue>
   action?: StoredAction
+  todos?: StoredTodo[]
   callId?: string
   subagentRunId?: string
 }
@@ -134,6 +156,7 @@ export interface MessageProvenance {
   citationsRemoved?: { count: number; reasons: string[] }
   researchTruncated?: true
   stopped?: true
+  interrupted?: true
   truncationReason?: TruncationReason
   degradedReasons?: AnswerDegradedReason[]
   deepResearchJobId?: string
@@ -144,6 +167,38 @@ export interface MessageProvenance {
   confidencePending?: true
   lookupFoundNothing?: true
 }
+
+/** What the browser alone knows of a turn; the rest arrives on the wire under these keys. */
+type BrowserProvenance = 'thinkingSteps' | 'answerDurationMs'
+
+export const PROVENANCE_WIRE_KEYS = {
+  answerConfidence: 'answer_confidence',
+  answerConfidenceCappedReason: 'answer_confidence_capped_reason',
+  answerConfidenceReason: 'answer_confidence_reason',
+  routingDecision: 'routing_decision',
+  escalationReason: 'escalation_reason',
+  reasoningEffort: 'reasoning_effort',
+  skillsActivated: 'skills_activated',
+  skillsHidden: 'skills_hidden',
+  citationsRemoved: 'citations_removed',
+  researchTruncated: 'research_truncated',
+  stopped: 'stopped',
+  interrupted: 'interrupted',
+  truncationReason: 'truncation_reason',
+  degradedReasons: 'degraded_reasons',
+  deepResearchJobId: 'deep_research_job_id',
+  retrievalLedger: 'retrieval_ledger',
+  quoteStamps: 'quote_stamps',
+  confidenceCheck: 'confidence_check',
+  answerConfidenceVersion: 'answer_confidence_version',
+  confidencePending: 'confidence_pending',
+  lookupFoundNothing: 'lookup_found_nothing',
+} as const satisfies Record<Exclude<keyof MessageProvenance, BrowserProvenance>, string>
+
+export const ANSWER_PROVENANCE_FIELDS = [
+  ...(Object.keys(PROVENANCE_WIRE_KEYS) as Array<keyof typeof PROVENANCE_WIRE_KEYS>),
+  'answerDurationMs',
+] as const satisfies readonly (keyof MessageProvenance)[]
 
 export const MAX_THINKING_STEPS = 600
 export const MAX_THINKING_STEPS_READ = 4 * MAX_THINKING_STEPS
@@ -156,6 +211,7 @@ const DROP_ORDER: Readonly<Record<StepKind, number>> = {
   look: 1,
   action: 2,
   sources: 2,
+  todos: 2,
 }
 const dropTier = (step: StoredThinkingStep): number =>
   step.kind === 'status' && step.id.startsWith('subagent:') ? DROP_ORDER.action : DROP_ORDER[step.kind]
@@ -171,13 +227,14 @@ const MAX_TURN_EVENT_VALUES = 8
 const MAX_TURN_EVENT_VALUE_KEY_CHARS = 32
 const MAX_TURN_EVENT_VALUE_CHARS = 64
 const MAX_NAME_CHARS = 200
-const MAX_ACTION_QUERY_CHARS = 160
-const MAX_ACTION_TARGET_CHARS = 300
-const MAX_ACTION_PAGES_CHARS = 40
+const ACTION_TEXTS = [['query', 160], ['target', 300], ['operation', 100], ['title', 300], ['documentId', 128], ['connectorTool', 200], ['pages', 40], ['shelf', 40]] as const
 const MAX_CALL_ID_CHARS = 64
 const MAX_SUBAGENT_RUN_ID_CHARS = 64
+const MAX_TODOS = 30
+const MAX_TODO_CHARS = 200
 const MAX_DETAIL_ENTRIES = 16
 const MAX_DETAIL_VALUE_CHARS = 200
+const MAX_DETAIL_LIST_ITEMS = 8
 
 const CONFIDENCES = ['low', 'medium', 'high'] as const
 export const CAPPED_REASONS = [
@@ -207,25 +264,20 @@ export const LEGACY_DEGRADED_REASON: Readonly<Record<string, AnswerDegradedReaso
   grundlage_unread: 'basis_unread',
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const cap = (value: unknown, max: number): string | undefined =>
-  typeof value === 'string' && value.length > 0 ? value.slice(0, max) : undefined
-
 const stringList = (value: unknown, maxItems: number, maxChars: number): string[] | undefined => {
   if (!Array.isArray(value)) return undefined
   const items = value
     .slice(0, maxItems)
-    .map((item) => cap(item, maxChars))
+    .map((item) => cappedText(item, maxChars))
     .filter((item): item is string => item !== undefined)
   return items.length > 0 ? items : undefined
 }
 
-const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | undefined =>
-  typeof value === 'string' && (allowed as readonly string[]).includes(value)
-    ? (value as T)
-    : undefined
+const alignedDetailList = (value: unknown): string[] | undefined => {
+  if (!Array.isArray(value)) return undefined
+  const items = value.slice(0, MAX_DETAIL_LIST_ITEMS).map((item) => cappedText(item, MAX_DETAIL_VALUE_CHARS) ?? '')
+  return items.some(Boolean) ? items : undefined
+}
 
 const isStepKind = (value: unknown): value is StepKind =>
   typeof value === 'string' && (STEP_KINDS as readonly string[]).includes(value)
@@ -237,20 +289,20 @@ function sanitizeDetail(input: unknown): Record<string, StepDetailValue> | undef
   if (!isRecord(input)) return undefined
   const detail: Record<string, StepDetailValue> = {}
   for (const [name, value] of Object.entries(input).slice(0, MAX_DETAIL_ENTRIES)) {
-    const safeName = cap(name, MAX_TURN_EVENT_VALUE_KEY_CHARS)
+    const safeName = cappedText(name, MAX_TURN_EVENT_VALUE_KEY_CHARS)
     if (!safeName) continue
     if (typeof value === 'boolean') detail[safeName] = value
     else if (typeof value === 'number' && Number.isFinite(value)) detail[safeName] = value
     else if (typeof value === 'string') detail[safeName] = value.slice(0, MAX_DETAIL_VALUE_CHARS)
     else {
-      const list = stringList(value, MAX_TURN_EVENT_VALUES, MAX_TURN_EVENT_VALUE_CHARS)
+      const list = alignedDetailList(value)
       if (list) detail[safeName] = list
     }
   }
   return Object.keys(detail).length > 0 ? detail : undefined
 }
 
-const ACTION_COUNT_KEYS = ['hits', 'documents', 'searched', 'files', 'folders'] as const
+const ACTION_COUNT_KEYS = ['hits', 'documents', 'searched', 'files', 'folders', 'items'] as const
 
 function sanitizeActionCounts(input: unknown): StoredActionCounts | undefined {
   if (!isRecord(input)) return undefined
@@ -265,6 +317,7 @@ function sanitizeActionCounts(input: unknown): StoredActionCounts | undefined {
 const LEGACY_PLACE_ROOTS: ReadonlyArray<readonly [string, ActionMount]> = [
   ['/project/', 'project'],
   ['/office/', 'office'],
+  ['/personal/', 'personal'],
   ['/chat/', 'chat'],
   ['/law/oib/', 'law'],
   ['/law/', 'law'],
@@ -306,24 +359,21 @@ function sanitizeAction(input: unknown): StoredAction | null {
   const verb = oneOf(input.verb, ACTION_VERBS)
   if (!verb) return null
   const action: StoredAction = { verb, status: oneOf(input.status, ACTION_STATUSES) ?? 'ok' }
-  const query = cap(input.query, MAX_ACTION_QUERY_CHARS)
-  if (query) action.query = query
+  for (const [key, limit] of ACTION_TEXTS) {
+    const text = cappedText(input[key], limit)
+    if (text) action[key] = text
+  }
+  const connectorId = cappedText(input.connectorId, 128)
+  if (connectorId && isUuid(connectorId)) action.connectorId = connectorId
   const mode = oneOf(input.mode, ACTION_MODES)
   if (mode) action.mode = mode
-  const target = cap(input.target, MAX_ACTION_TARGET_CHARS)
-  if (target) action.target = target
-  const title = cap(input.title, MAX_ACTION_TARGET_CHARS)
-  if (title) action.title = title
-  const documentId = cap(input.documentId, 128)
-  if (documentId) action.documentId = documentId
-  const pages = cap(input.pages, MAX_ACTION_PAGES_CHARS)
-  if (pages) action.pages = pages
-  const shelf = cap(input.shelf, MAX_ACTION_PAGES_CHARS)
-  if (shelf) action.shelf = shelf
   const mount = oneOf(input.mount, ACTION_MOUNTS)
   if (mount) action.mount = mount
   if (input.incomplete === true) action.incomplete = true
   if (input.missing === true && action.status === 'empty') action.missing = true
+  if (input.proposed === true && action.status === 'ok') action.proposed = true
+  const failure = action.status === 'error' ? oneOf(input.failure, ACTION_FAILURES) : undefined
+  if (failure) action.failure = failure
   const counts = sanitizeActionCounts(input.counts)
   if (counts) action.counts = counts
   const measure = verb === 'measure' ? sanitizeMeasure(input.measure) : undefined
@@ -337,6 +387,13 @@ function sanitizeAction(input: unknown): StoredAction | null {
   return placed
 }
 
+const sanitizeTodo = (input: unknown): StoredTodo[] => {
+  if (!isRecord(input)) return []
+  const text = cappedText(input.text, MAX_TODO_CHARS)
+  const status = oneOf(input.status, TODO_STATUSES)
+  return text && status ? [{ text, status }] : []
+}
+
 const isTraceLane = (value: unknown): value is TraceLaneCard =>
   isRecord(value) &&
   typeof value.key === 'string' &&
@@ -347,15 +404,15 @@ const isTraceLane = (value: unknown): value is TraceLaneCard =>
 
 function sanitizeStep(input: unknown): StoredThinkingStep | null {
   if (!isRecord(input) || !isStepKind(input.kind)) return null
-  const id = cap(input.id, 128)
-  const userMessageId = cap(input.userMessageId, 128)
+  const id = cappedText(input.id, 128)
+  const userMessageId = cappedText(input.userMessageId, 128)
   if (!id || !userMessageId) return null
 
   const step: StoredThinkingStep = {
     id,
     userMessageId,
     timestamp:
-      cap(input.timestamp, 40) ??
+      cappedText(input.timestamp, 40) ??
       (input.timestamp instanceof Date ? input.timestamp.toISOString() : ''),
     isComplete: input.isComplete === true,
     kind: input.kind,
@@ -376,20 +433,23 @@ function sanitizeStep(input: unknown): StoredThinkingStep | null {
   if (traceLanes.length > 0) step.traceLanes = traceLanes
   const round = nonNegativeInt(input.round)
   if (round !== undefined) step.round = round
-  const tool = cap(input.tool, MAX_NAME_CHARS)
+  const tool = cappedText(input.tool, MAX_NAME_CHARS)
   if (tool) step.tool = tool
-  const skill = cap(input.skill, MAX_SKILL_CHARS)
+  const skill = cappedText(input.skill, MAX_SKILL_CHARS)
   if (skill) step.skill = skill
-  const slot = cap(input.slot, MAX_TURN_EVENT_KEY_CHARS)
+  const slot = cappedText(input.slot, MAX_TURN_EVENT_KEY_CHARS)
   if (slot) step.slot = slot
   const detail = sanitizeDetail(input.detail)
   if (detail) step.detail = detail
   const action = input.kind === 'action' ? sanitizeAction(input.action) : null
   if (action) step.action = action
+  if (input.kind === 'todos' && Array.isArray(input.todos)) {
+    step.todos = input.todos.slice(0, MAX_TODOS).flatMap(sanitizeTodo)
+  }
   const callId =
-    input.kind === 'action' || input.kind === 'sources' ? cap(input.callId, MAX_CALL_ID_CHARS) : undefined
+    input.kind === 'action' || input.kind === 'sources' ? cappedText(input.callId, MAX_CALL_ID_CHARS) : undefined
   if (callId) step.callId = callId
-  const subagentRunId = cap(input.subagentRunId, MAX_SUBAGENT_RUN_ID_CHARS)
+  const subagentRunId = cappedText(input.subagentRunId, MAX_SUBAGENT_RUN_ID_CHARS)
   if (subagentRunId) step.subagentRunId = subagentRunId
   return step
 }
@@ -422,25 +482,25 @@ export function boundSteps(steps: readonly StoredThinkingStep[]): StoredThinking
 
 function sanitizeTurnEvent(input: unknown): { turnEvent?: StoredThinkingStep['turnEvent'] } {
   if (!isRecord(input)) return {}
-  const stored = cap(input.key, MAX_TURN_EVENT_KEY_CHARS)
+  const stored = cappedText(input.key, MAX_TURN_EVENT_KEY_CHARS)
   if (!stored) return {}
   const key = modernizeTurnEventKey(stored)
   const values: Record<string, string> = {}
   if (isRecord(input.values)) {
     for (const [name, value] of Object.entries(input.values).slice(0, MAX_TURN_EVENT_VALUES)) {
-      const safeName = cap(modernizeTurnEventValueName(key, name), MAX_TURN_EVENT_VALUE_KEY_CHARS)
-      const safeValue = cap(value, MAX_TURN_EVENT_VALUE_CHARS)
+      const safeName = cappedText(modernizeTurnEventValueName(key, name), MAX_TURN_EVENT_VALUE_KEY_CHARS)
+      const safeValue = cappedText(value, MAX_TURN_EVENT_VALUE_CHARS)
       if (safeName && safeValue !== undefined) values[safeName] = safeValue
     }
   }
-  const reason = cap(input.reason, MAX_REASON_CHARS)
+  const reason = cappedText(input.reason, MAX_REASON_CHARS)
   const event: NonNullable<StoredThinkingStep['turnEvent']> = { key }
   if (Object.keys(values).length > 0) event.values = values
   if (reason) event.reason = reason
   if (Array.isArray(input.tools)) {
     const tools = input.tools
       .slice(0, MAX_TURN_EVENT_VALUES)
-      .map((name) => cap(name, MAX_TURN_EVENT_VALUE_CHARS))
+      .map((name) => cappedText(name, MAX_TURN_EVENT_VALUE_CHARS))
       .filter((name): name is string => Boolean(name))
     if (tools.length > 0) event.tools = tools
   }
@@ -460,13 +520,13 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
   const cappedReason = oneOf(input.answerConfidenceCappedReason, CAPPED_REASONS)
   if (cappedReason) out.answerConfidenceCappedReason = cappedReason
 
-  const confidenceReason = cap(input.answerConfidenceReason, MAX_REASON_CHARS)
+  const confidenceReason = cappedText(input.answerConfidenceReason, MAX_REASON_CHARS)
   if (confidenceReason) out.answerConfidenceReason = confidenceReason
 
   const routing = oneOf(input.routingDecision, ROUTING_DECISIONS)
   if (routing) out.routingDecision = routing
 
-  const escalationReason = cap(input.escalationReason, MAX_REASON_CHARS)
+  const escalationReason = cappedText(input.escalationReason, MAX_REASON_CHARS)
   if (escalationReason) out.escalationReason = escalationReason
 
   if (
@@ -489,7 +549,7 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
     const reasons = Array.isArray(input.citationsRemoved.reasons)
       ? input.citationsRemoved.reasons
           .slice(0, MAX_REMOVED_REASONS)
-          .map((reason) => cap(reason, MAX_REMOVED_REASON_CHARS))
+          .map((reason) => cappedText(reason, MAX_REMOVED_REASON_CHARS))
           .filter((reason): reason is string => reason !== undefined)
       : []
     out.citationsRemoved = {
@@ -500,6 +560,7 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
 
   if (input.researchTruncated === true) out.researchTruncated = true
   if (input.stopped === true) out.stopped = true
+  if (input.interrupted === true) out.interrupted = true
 
   const truncationReason = oneOf(input.truncationReason, TRUNCATION_REASONS)
   if (truncationReason) out.truncationReason = truncationReason
@@ -520,7 +581,7 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
     if (reasons.length > 0) out.degradedReasons = reasons
   }
 
-  const jobId = cap(input.deepResearchJobId, 128)
+  const jobId = cappedText(input.deepResearchJobId, 128)
   if (jobId) out.deepResearchJobId = jobId
 
   const ledger = sanitizeRetrievalLedger(input.retrievalLedger)

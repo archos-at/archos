@@ -1,4 +1,4 @@
-// @disk-inputs: ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json, ../../configs/knowledge-packs/at-scopes.json
+// @disk-inputs: ../../configs/knowledge-packs/at-scopes.json, ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json
 /**
  * @vitest-environment node
  *
@@ -12,28 +12,20 @@
  * it is written for.
  */
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { BuildingInputs } from '../rulesets/applicability'
+import { normalizeForQuote } from '../platform/quote'
 import { recordIdOf } from '../platform/records'
-import { validateProposal, type KnownRecord } from '../platform/validate'
-import { proposeRecordsBodySchema, proposedRecordSchema, type ProposedRecord } from '../platform/wire'
+import { packRecords, readPack } from '../platform/testing/packs'
+import { claimedLabel, validateProposal, type KnownRecord } from '../platform/validate'
+import { proposeRecordsBodySchema, proposedRecordSchema } from '../platform/wire'
 import { graphFromProposals } from './from-proposals'
 import { resolveChain } from './resolve'
 
-interface PackFile {
-  countryId: string
-  records: unknown[]
-}
-
-const read = (name: string): PackFile => JSON.parse(readFileSync(join(process.cwd(), '..', '..', 'configs', 'knowledge-packs', name), 'utf8'))
-const recordsOf = (pack: PackFile): ProposedRecord[] => proposedRecordSchema.array().parse(pack.records)
-
-const scopes = read('at-scopes.json')
-const scopeRecords = recordsOf(scopes)
-const atRecords = recordsOf(read('at.json'))
-const euRecords = recordsOf(read('eu.json'))
+const scopes = readPack('at-scopes.json')
+const scopeRecords = packRecords('at-scopes.json')
+const atRecords = packRecords('at.json')
+const euRecords = packRecords('eu.json')
 const byId = new Map(scopeRecords.map((record) => [recordIdOf(record), record]))
 const graph = graphFromProposals([...euRecords, ...atRecords.map((record) => byId.get(recordIdOf(record)) ?? record)])
 
@@ -59,18 +51,35 @@ describe('Austria’s scopes for OIB-RL 2.1, 2.2 and 2.3', () => {
     expect(validateProposal(scopeRecords, 'AT', published, new Map()).filter((problem) => problem.code !== 'KC-6')).toEqual([])
   })
 
-  it('give each 2019 and 2023 edition of the three a scope, and change nothing else of it but add its citations', () => {
+  it('give each 2019 and 2023 edition of the three a scope, 2.3 its scope word, and change nothing else of it but add its citations', () => {
     expect(scopeRecords.map(recordIdOf).sort()).toEqual(SCOPED.map((key) => `edition:${key}`))
     for (const record of scopeRecords) {
       const inPack = atRecords.find((candidate) => recordIdOf(candidate) === recordIdOf(record))
       if (record.type !== 'edition' || inPack?.type !== 'edition') throw new Error(`${recordIdOf(record)} is no edition of the pack`)
-      const { appliesWhen, citations, ...rest } = record
-      const { appliesWhen: before, citations: cited, ...packRest } = inPack
+      const { appliesWhen, citations, scopeTerms, ...rest } = record
+      const { appliesWhen: before, citations: cited, scopeTerms: noTerms, ...packRest } = inPack
       expect(before).toBeNull()
+      expect(noTerms).toEqual([])
+      expect(scopeTerms).toEqual(record.workKey === 'oib-rl-2-3' ? ['Hochhaus'] : [])
       expect(rest).toEqual(packRest)
-      expect(citations.slice(0, cited.length)).toEqual(cited)
+      expect(citations.slice(0, cited.length).map(({ quote: _quote, ...cites }) => cites)).toEqual(cited)
       expect(appliesWhen?.rows.every((row) => row.provision?.citation.includes('Begriffsbestimmungen'))).toBe(true)
     }
+  })
+
+  it('quote something in every citation, and the edition’s own name in one, as KC-6 asks of a capture', () => {
+    for (const record of scopeRecords) {
+      const label = normalizeForQuote(claimedLabel(record) ?? '')
+      const quotes = record.citations.map((citation) => normalizeForQuote(citation.quote ?? ''))
+      expect(quotes, recordIdOf(record)).not.toContain('')
+      expect(quotes.some((quote) => quote.includes(label)), recordIdOf(record)).toBe(true)
+    }
+  })
+
+  it('refuse a scope word no citation of the record quotes', () => {
+    const high = scopeRecords.find((record) => recordIdOf(record) === 'edition:oib-rl-2-3-2023')
+    const refused = proposedRecordSchema.safeParse({ ...high, scopeTerms: ['Hochhaus', 'Wolkenkratzer'] })
+    expect(refused.error?.issues.map((issue) => issue.path.join('/'))).toEqual(['scopeTerms/1'])
   })
 
   it('in Vienna, names 2.2 for a block of flats over a garage and neither 2.1 nor 2.3', () => {
@@ -79,6 +88,11 @@ describe('Austria’s scopes for OIB-RL 2.1, 2.2 and 2.3', () => {
       '2-2': { verdict: 'applies', open: [] },
       '2-3': 'not named',
     })
+  })
+
+  it('leaves 2.2 open for a project that lists no garage: one below the building may only be missing from the list', () => {
+    expect(inVienna({ uses: ['education'], escape_level_m: 9 })).toMatchObject({ '2-2': { verdict: 'check', open: [] } })
+    expect(inVienna({ escape_level_m: 9 })).toMatchObject({ '2-2': { verdict: 'check', open: ['uses'] } })
   })
 
   it('names 2.1 for a production hall, and 2.3 once the escape level passes 22 m', () => {

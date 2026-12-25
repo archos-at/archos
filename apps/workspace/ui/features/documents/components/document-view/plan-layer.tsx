@@ -16,6 +16,7 @@ import { CalibrationPageLayer } from '../review/calibration-page-layer'
 import { useCopyLink } from '../review/document-review/copy-link'
 import { revealAbove, SHOWN_MEASURE_SELECTOR } from '../review/document-review/reveal-above'
 import { ScaleControl } from '../review/measure/scale-control'
+import type { SheetMenuHost } from '../review/review-page-layer/sheet-menu'
 import { ReviewPageLayer } from '../review/review-page-layer'
 import { CARD_CLOSE, DraftCard, ThreadCard, type CardPlacement } from '../review/thread-card'
 import type { AnswerOnPlan } from '@/shared/cards/answer-places'
@@ -33,9 +34,9 @@ export interface PlanLayerProps {
   meetingBlock?: (annotation: AnnotationView) => ReactNode
   frame: PlanFrame
   answer: AnswerOnPlan | null
-  drawing: boolean
   /** An answer's places show or a change is open: every pin but the open one steps back. */
   quiet?: boolean
+  menu?: SheetMenuHost | null
 }
 
 export function usePlanCalibration(review: DocumentReview): ReviewCalibration {
@@ -81,7 +82,7 @@ export function PlanPageLayer({
     <>
       <span ref={anchor} aria-hidden className="pointer-events-none absolute inset-0" />
       <CalibrationPageLayer page={page} calibration={calibration} />
-      <PlanFrameLayer page={page} frame={frame} drawing={props.drawing} />
+      <PlanFrameLayer page={page} frame={frame} />
       <ReviewPageLayer
         page={page}
         review={review}
@@ -92,6 +93,7 @@ export function PlanPageLayer({
         tags={tags}
         quiet={props.quiet}
         lens={false}
+        menu={props.menu}
         onPinCovered={covered ? uncover : undefined}
         renderThread={
           cardsBeside ? ({ placement }) => (review.draft && review.draft.page !== page ? null : card(placement)) : undefined

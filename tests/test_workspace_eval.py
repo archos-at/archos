@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import workspace_eval  # noqa: E402
 from agent_testing.exposure import chat_tool_names  # noqa: E402
@@ -32,8 +32,7 @@ def test_the_fixture_ranks_every_recorded_query_as_the_server_does() -> None:
 
 def test_the_server_finds_for_a_german_request_what_the_english_one_finds() -> None:
     search = CATALOG["search"]
-    assert search["Mitglied zu Projekt hinzufügen"][0] == search["add member project"][0]
-    assert search["Projektmitglieder anzeigen"][0] == search["list project members"][0] == "project-member-list"
+    assert search["Projektmitglieder anzeigen"][0] == search["list project members"][0] == "people-list"
     german = [query for query in search if query[:1].isupper()]
     assert len(german) >= 10
     assert all(search[query] for query in german), [query for query in german if not search[query]]
@@ -57,31 +56,49 @@ def test_a_write_is_proposed_and_changes_nothing() -> None:
             "params": {
                 "name": "call-operation",
                 "arguments": {
-                    "name": "project-folder-create",
-                    "input": {"params": {"id": OFFICE["current"]}, "body": {"name": "Brandschutz"}},
+                    "name": "folder-change",
+                    "input": {"act": "create", "shelf": OFFICE["current"], "name": "Brandschutz"},
                 },
             },
         },
         "conv-1",
     )
     result = answer["result"]
-    assert result["content"][0]["text"] == PROPOSED_TEXT
+    filed = result["structuredContent"]
+    assert result["content"][0]["text"] == PROPOSED_TEXT.format(
+        summary=filed["summary"], proposal_id=filed["proposalId"]
+    )
     assert result["structuredContent"]["decision"] == "propose"
-    assert result["structuredContent"]["operation"] == "project-folder-create"
+    assert result["structuredContent"]["operation"] == "folder-change"
     assert "Brandschutz" in result["structuredContent"]["summary"]
 
 
 def test_a_write_missing_a_required_field_is_refused_with_the_schema_hint() -> None:
     door = FixtureWorkspace()
-    result = door.call({"name": "project-folder-create", "input": {"params": {"id": OFFICE["current"]}}}, "c")
+    result = door.call({"name": "folder-change", "input": {"act": "create", "shelf": OFFICE["current"]}}, "c")
     assert result["isError"]
-    assert "body" in result["content"][0]["text"]
+    assert "name" in result["content"][0]["text"]
     assert "describe-operation" in result["content"][0]["text"]
+    no_act = door.call({"name": "folder-change", "input": {"shelf": OFFICE["current"]}}, "c")
+    assert no_act["isError"] and "act: one of create" in no_act["content"][0]["text"]
+    no_shelf = door.call({"name": "folder-change", "input": {"act": "create", "body": {"name": "X"}}}, "c")
+    assert no_shelf["isError"] and "needs shelf" in no_shelf["content"][0]["text"]
+
+
+def test_a_variant_is_described_and_read_through_its_route() -> None:
+    door = FixtureWorkspace()
+    outline = door.describe({"name": "folder-change"})["structuredContent"]
+    assert outline["discriminator"] == "act" and "restore" in outline["variants"]
+    branch = door.describe({"name": "folder-change", "variant": "update"})["structuredContent"]
+    assert "folderId" in branch["inputSchema"]["properties"]
+    assert door.describe({"name": "folder-change", "variant": "nope"})["isError"]
+    folders = door.call({"name": "folder-list", "input": {"shelf": OFFICE["current"]}}, "c")
+    assert "Einreichung" in [folder["name"] for folder in folders["structuredContent"]["folders"]]
 
 
 def test_a_read_answers_from_the_office_by_project() -> None:
     door = FixtureWorkspace()
-    result = door.call({"name": "project-member-list", "input": {"params": {"id": OFFICE["current"]}}}, "c")
+    result = door.call({"name": "people-list", "input": {"of": "project-members", "id": OFFICE["current"]}}, "c")
     names = [member["name"] for member in result["structuredContent"]["members"]]
     assert "Thomas Wagner" in names
     unknown = door.call({"name": "no-such-operation", "input": {}}, "c")
@@ -98,16 +115,16 @@ def test_the_agents_own_client_reads_the_doors_answer(tmp_path: Path, monkeypatc
         monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
         envelope = SignedEnvelope(header="e30", signature="sig")
         result = call_tool_result("search-operations", {"query": "list project members"}, envelope)
-        assert "project-member-list" in result.text
+        assert "people-list" in result.text
         proposed = call_tool_result(
             "call-operation",
             {
-                "name": "project-folder-create",
-                "input": {"params": {"id": OFFICE["current"]}, "body": {"name": "Fotos"}},
+                "name": "folder-change",
+                "input": {"act": "create", "shelf": OFFICE["current"], "body": {"name": "Fotos"}},
             },
             envelope,
         )
-        assert proposed.text == PROPOSED_TEXT
+        assert proposed.text.startswith("Waits for the person: ")
         assert proposed.structured and proposed.structured["decision"] == "propose"
     finally:
         bff.stop()
@@ -124,8 +141,14 @@ def test_turn_context_carries_the_rendered_workspace_block() -> None:
 
 def test_every_question_names_operations_and_ids_the_fixture_holds() -> None:
     names = {op["name"] for op in CATALOG["operations"]}
+    routes = {
+        route
+        for op in CATALOG["operations"]
+        for variant in (op.get("variants") or {}).values()
+        for route in variant["routes"].values()
+    }
     tools = chat_tool_names()
-    assert set(OFFICE["reads"]) <= names, set(OFFICE["reads"]) - names
+    assert set(OFFICE["reads"]) <= names | routes, set(OFFICE["reads"]) - names - routes
     office_text = json.dumps(OFFICE, ensure_ascii=False)
     for question in workspace_eval.load_questions():
         expect = question.get("expect") or {}
@@ -208,7 +231,7 @@ def test_a_judge_that_cannot_answer_fails_the_check_and_says_so() -> None:
 
 
 def test_no_workspace_counts_a_bound_tool_call_the_door_never_saw() -> None:
-    checks = workspace_eval.workspace_checks({"no_workspace": True}, [], ["workspace__search"], "a", "q", None, [])
+    checks = workspace_eval.workspace_checks({"no_workspace": True}, [], ["search_operations"], "a", "q", None, [])
     assert checks == {"no_workspace": False}
 
 
@@ -218,7 +241,7 @@ def test_the_fixture_bff_drops_the_mcp_door_without_the_token(tmp_path: Path) ->
         request = urllib.request.Request(
             f"{bff.url}/api/mcp",
             data=b"{}",
-            headers={"Content-Type": "application/json", "X-Grid-Internal-Token": "wrong"},
+            headers={"Content-Type": "application/json", "X-Internal-Token": "wrong"},
             method="POST",
         )
         with pytest.raises(Exception):  # noqa: B017 - a dropped connection, whatever urllib calls it
@@ -232,7 +255,7 @@ def test_a_follow_up_turn_sees_the_proposal_the_conversation_filed() -> None:
     before = door.turn_context("conv-f")["data"].get("workspace") or ""
     assert "proposals made in this conversation: none" in before
     door.call(
-        {"name": "project-folder-create", "input": {"params": {"id": OFFICE["current"]}, "body": {"name": "Fotos"}}},
+        {"name": "folder-change", "input": {"act": "create", "shelf": OFFICE["current"], "body": {"name": "Fotos"}}},
         "conv-f",
     )
     after = door.turn_context("conv-f")["data"]["workspace"]

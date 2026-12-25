@@ -238,7 +238,7 @@ function Preview(): JSX.Element {
   const stranger = params.get('stranger') === '1'
   const client = React.useMemo(() => memoryClient(empty, source, stranger), [empty, source, stranger])
   return (
-    <I18nProvider initialLocale={params.get('lang') === 'en' ? 'en' : 'de'} fixedLocale>
+    <I18nProvider initialLocale={params.get('lang') === 'en' ? 'en' : 'de'}>
       <div className="bg-background min-h-dvh px-4 py-8 md:px-8">
         <div className="mx-auto flex max-w-4xl flex-col gap-6">
           <PreviewHeader />

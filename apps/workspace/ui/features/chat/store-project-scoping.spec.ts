@@ -29,7 +29,6 @@ const mockConversationsClient = vi.hoisted(() => ({
   deleteOwn: vi.fn().mockResolvedValue({ deleted: [], held: [] }),
   listMessages: vi.fn().mockResolvedValue([]),
   createMessage: vi.fn().mockResolvedValue(undefined),
-  createMessages: vi.fn().mockResolvedValue(undefined),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({
@@ -115,15 +114,7 @@ describe('useChatStore', () => {
       })
     })
 
-    describe('createConversation / ensureSession', () => {
-      test('createConversation stamps the active projectId', () => {
-        useChatStore.setState({ currentUserId: 'user-1', projectId: 'proj-a' })
-
-        const conv = useChatStore.getState().createConversation()
-
-        expect(conv.projectId).toBe('proj-a')
-      })
-
+    describe('ensureSession', () => {
       test('ensureSession stamps the active projectId on the new session', () => {
         useChatStore.setState({
           currentUserId: 'user-1',

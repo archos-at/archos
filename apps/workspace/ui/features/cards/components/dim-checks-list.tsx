@@ -8,6 +8,7 @@ import type { DimensionCheckData } from '@/shared/cards/schemas'
 import { AskAboutChip } from './AskAboutChip'
 import { STATUS_ICON } from './status-badge'
 import {
+  fmtCheckValue,
   fmtComparator,
   fmtDim,
   fmtTolerance,
@@ -57,7 +58,7 @@ export const DimChecksList: FC<DimChecksListProps> = ({ checks, className }) => 
                     <span className="italic text-muted-foreground">{missingLabel(t)}</span>
                   ) : (
                     <span className="font-mono text-foreground">
-                      {fmtDim(check.value, unit, t)}
+                      {fmtCheckValue(check, t)}
                       {band && <span className="card-meta ml-1 text-muted-foreground">{band}</span>}
                     </span>
                   )}

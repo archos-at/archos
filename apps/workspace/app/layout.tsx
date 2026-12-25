@@ -4,6 +4,7 @@ import localFont from 'next/font/local'
 import { connection } from 'next/server'
 import { ChunkReloadGuard } from './chunk-reload-guard'
 import { THEME_BOOT_SCRIPT, THEME_COLOR } from './theme-boot'
+import { PageBehind } from '@/components/ui/page-behind'
 import { Providers } from './providers'
 import { NavigationTrail } from '@/components/shell/navigation-trail'
 import type { AppConfig } from '@/shared/context'
@@ -116,11 +117,12 @@ const getPosthogIdentity = async (
 }
 
 const getAppConfig = async (locale: string): Promise<AppConfig> => {
-  const [imageUploadEnabled, vlmAvailable, ifcUploadEnabled, maxFileSizeBytes] = await Promise.all([
+  const [imageUploadEnabled, vlmAvailable, ifcUploadEnabled, maxFileSizeBytes, connectorsEnabled] = await Promise.all([
     isImageUploadEnabled(),
     isVlmConfigured(),
     isIfcUploadEnabled(),
     getSessionMaxUploadBytes(),
+    isSessionFlagEnabled(FEATURE_FLAGS.connectors),
   ])
   const posthog = postHogConfigFromEnv(process.env)
   return {
@@ -134,6 +136,7 @@ const getAppConfig = async (locale: string): Promise<AppConfig> => {
     posthog,
     posthogIdentity: await getPosthogIdentity(posthog, locale),
     publicSiteUrl: configuredPublicSiteOrigin(),
+    connectorsEnabled,
   }
 }
 
@@ -179,7 +182,7 @@ const RootLayout = async ({ children }: RootLayoutProps): Promise<ReactNode> => 
           {/* Records where the reader has been, so the pages outside the project
               shell can offer a back control that actually goes back. */}
           <NavigationTrail />
-          {children}
+          <PageBehind>{children}</PageBehind>
         </Providers>
       </body>
     </html>

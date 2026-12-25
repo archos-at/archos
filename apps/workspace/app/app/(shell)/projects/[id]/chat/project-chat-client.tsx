@@ -1,10 +1,12 @@
 'use client'
 
 import { type ReactNode, Suspense, useCallback, useEffect, useEffectEvent, useRef } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/adapters/auth'
 import { MainLayout } from '@/features/layout'
 import { useChatStore } from '@/features/chat/store'
+import { composerSubjectFor } from '@/features/chat/lib/composer-subject-side'
+import { useCarriedToChat } from '@/features/chat/hooks/use-carried-to-chat'
 import { useNewChatParam } from '@/features/chat/hooks/use-new-chat-param'
 import { ChatArrivalProvider, type ChatArrival } from '@/features/layout/hooks/use-thread-phase'
 import { conversationMatchesProject } from '@/features/chat/lib/project-scope'
@@ -12,6 +14,7 @@ import { linkedSession } from '@/features/chat/stores/server-sides'
 import { newChatDropsFilePreview } from '@/features/documents/lib/ask-arrival'
 import { fileItemFromStatus } from '@/features/documents/lib/document-question'
 import { isUuid } from '@/lib/ids'
+import { dropUrlParams } from '@/shared/utils/drop-url-params'
 import { useCitationPeek } from '@/features/documents/hooks/use-citation-peek'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { REVIEW_PARAM, showDocumentBeside } from '@/features/documents/lib/open-review'
@@ -43,8 +46,6 @@ const ProjectChatContent = ({
 
   const searchParams = useSearchParams()
   const router = useRouter()
-  const pathname = usePathname()
-
 
   const askPrefill = searchParams?.get('ask') ?? null
   const docPrefill = searchParams?.get('doc') ?? null
@@ -57,15 +58,10 @@ const ProjectChatContent = ({
     if (newChatDropsFilePreview(searchParams?.get('doc'))) {
       useFilePreviewStore.getState().close()
     }
-
-    if (pathname) {
-      const params = new URLSearchParams(searchParams?.toString() ?? '')
-      params.delete('new')
-      const query = params.toString()
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
-    }
-  }, [searchParams, pathname, router, startNewSessionDraft])
+    dropUrlParams('new', 'session')
+  }, [searchParams, startNewSessionDraft])
   useNewChatParam(newParam, isAuthenticated && Boolean(sessionUserId), startNewChat)
+  useCarriedToChat(Boolean(newParam))
 
   const sessionParam = searchParams?.get('session') ?? null
   const enterThisSide = useEffectEvent(() => enterSide(projectId, sessionParam))
@@ -128,30 +124,6 @@ const ProjectChatContent = ({
     [sessionParam]
   )
 
-  const runParam = searchParams?.get('run') ?? null
-  const resolvedRunRef = useRef<string | null>(null)
-
-  useEffect(() => {
-    if (!isAuthenticated || !runParam || sessionParam || !pathname) return
-    if (resolvedRunRef.current === runParam) return
-    resolvedRunRef.current = runParam
-
-    let cancelled = false
-    void fetch(`/api/projects/${encodeURIComponent(projectId)}/runs/${encodeURIComponent(runParam)}`)
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body: { conversationId?: string | null } | null) => {
-        if (cancelled || !body?.conversationId) return
-        const params = new URLSearchParams(searchParams?.toString() ?? '')
-        params.delete('run')
-        params.set('session', body.conversationId)
-        router.replace(`${pathname}?${params.toString()}${window.location.hash}`, { scroll: false })
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [isAuthenticated, runParam, sessionParam, projectId, pathname, router, searchParams])
-
   const reviewDoc =
     searchParams?.get(REVIEW_PARAM) && docPrefill && isUuid(docPrefill) ? docPrefill : null
   const reviewDocRef = useRef<string | null>(null)
@@ -164,15 +136,12 @@ const ProjectChatContent = ({
     }
     const held = reviewDocRef.current
     if (!held) return
-    if (docPrefill !== held || !pathname) {
+    if (docPrefill !== held) {
       reviewDocRef.current = null
       return
     }
-    const params = new URLSearchParams(searchParams?.toString() ?? '')
-    params.delete('doc')
-    const query = params.toString()
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
-  }, [reviewDoc, docPrefill, projectId, projectName, canCollaborate, pathname, router, searchParams])
+    dropUrlParams('doc')
+  }, [reviewDoc, docPrefill, projectId, projectName, canCollaborate])
 
   useEffect(() => {
     if (reviewDoc || (docPrefill !== null && docPrefill === reviewDocRef.current)) return
@@ -192,18 +161,10 @@ const ProjectChatContent = ({
           }
         : undefined
     )
+    dropUrlParams('ask', 'doc', 'file')
+  }, [askPrefill, docPrefill, filePrefill, reviewDoc, setComposerPrefill])
 
-    if (pathname) {
-      const params = new URLSearchParams(searchParams?.toString() ?? '')
-      params.delete('ask')
-      params.delete('doc')
-      params.delete('file')
-      const query = params.toString()
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
-    }
-  }, [askPrefill, docPrefill, filePrefill, reviewDoc, searchParams, pathname, router, setComposerPrefill])
-
-  const composerSubject = useChatStore((s) => s.composerSubject)
+  const composerSubject = useChatStore((s) => composerSubjectFor(s, projectId))
   const subjectId = composerSubject?.resourceId ?? docPrefill
 
   useCitationPeek({ projectId, projectName, canCollaborate })
@@ -243,6 +204,15 @@ const ProjectChatContent = ({
     }
   }, [subjectId, projectId, projectName, canCollaborate])
 
+  const startsEmptyWithoutStanding =
+    useChatStore((s) => !s.currentConversation) &&
+    arrival !== undefined &&
+    arrival.standing === undefined &&
+    !searchParams?.has('session')
+  useEffect(() => {
+    if (startsEmptyWithoutStanding) router.refresh()
+  }, [startsEmptyWithoutStanding, router])
+
   return (
     <ChatArrivalProvider value={arrival ?? NO_ARRIVAL}>
       <MainLayout
@@ -264,5 +234,3 @@ export const ProjectChatClient = (props: ProjectChatClientProps): ReactNode => {
     </Suspense>
   )
 }
-
-export default ProjectChatClient

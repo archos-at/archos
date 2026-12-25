@@ -8,10 +8,8 @@ import { NormDialogProvider } from '@/components/norms/norm-dialog-slot'
 import { NormDialog } from '@/features/base-knowledge/components/norm-dialog'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ProjectNormNotices } from '@/features/documents/components/project-norm-notices'
-import { InboxItemRow } from '@/features/collaboration/components/InboxItemRow'
-import type { InboxNormDecisionClient } from '@/features/collaboration/components/InboxNormSuggestionDecision'
-import type { InboxItemView } from '@/lib/inbox/types'
-import type { NormsFetch } from '@/lib/office-shelf/project-norms/client'
+import { InboxNormSuggestionDecision, type InboxNormDecisionClient } from '@/features/collaboration/components/InboxNormSuggestionDecision'
+import type { JsonFetch } from '@/lib/api/json-client'
 import type { PlaceProjectNormsBody, ProjectNormsResponse } from '@/lib/office-shelf/project-norms/wire'
 import type { ProposalResponse } from '@/lib/proposals/types'
 
@@ -43,7 +41,7 @@ function norms(canManageOfficeShelf: boolean): ProjectNormsResponse {
 
 const NOBODY_DECIDES = { managers: ['Bernd Huber', 'Clara Novak'] }
 
-function fakeNorms(canManageOfficeShelf: boolean, deciders = true): NormsFetch {
+function fakeNorms(canManageOfficeShelf: boolean, deciders = true): JsonFetch {
   let listed = norms(canManageOfficeShelf)
   return async (_path, init) => {
     if (init?.method === 'POST') {
@@ -65,7 +63,7 @@ function fakeNorms(canManageOfficeShelf: boolean, deciders = true): NormsFetch {
 const UPLOADED: ReadonlySet<string> = new Set(['n1', 'n2'])
 
 function AfterUpload({ canManageOfficeShelf, deciders = true }: { canManageOfficeShelf: boolean; deciders?: boolean }): JSX.Element {
-  const [run, setRun] = useState<NormsFetch | null>(null)
+  const [run, setRun] = useState<JsonFetch | null>(null)
   return (
     <div className="grid gap-2">
       <Button type="button" variant="secondary" className="justify-self-start" onClick={() => setRun(() => fakeNorms(canManageOfficeShelf, deciders))}>
@@ -74,30 +72,6 @@ function AfterUpload({ canManageOfficeShelf, deciders = true }: { canManageOffic
       {run && <ProjectNormNotices projectId={PROJECT} folderId={null} run={run} awaiting={UPLOADED} />}
     </div>
   )
-}
-
-const suggestion: InboxItemView = {
-  id: 'i-norm',
-  type: 'office_shelf.norm_suggested',
-  state: 'unread',
-  archived: false,
-  read: false,
-  actionable: true,
-  resourceType: 'project',
-  resourceId: PROJECT,
-  anchorId: '0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c',
-  actorName: 'Anna Berger',
-  actorUserId: 'user_anna',
-  count: 1,
-  href: `/app/projects/${PROJECT}/files`,
-  subject: 'Wohnhaus Floridsdorf',
-  related: null,
-  excerpt: 'ÖNORM B 3691',
-  mentions: [],
-  variant: null,
-  answerIn: null,
-  createdAt: '2026-11-19T09:00:00Z',
-  updatedAt: '2026-11-19T09:00:00Z',
 }
 
 const decided = (status: 'applied' | 'dismissed') => ({ proposal: { status, results: [] } }) as unknown as ProposalResponse
@@ -121,7 +95,7 @@ const decisions: InboxNormDecisionClient = {
 
 export default function ProjectNormsPreview(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <TooltipProvider>
         <NormDialogProvider dialog={NormDialog}>
           <main className="mx-auto grid max-w-3xl gap-8 p-4 md:p-8">
@@ -147,9 +121,7 @@ export default function ProjectNormsPreview(): JSX.Element {
             </section>
             <section className="grid gap-2">
               <SectionLabel>Postfach</SectionLabel>
-              <ul className="grid gap-1">
-                <InboxItemRow item={suggestion} normDecisionClient={decisions} />
-              </ul>
+              <InboxNormSuggestionDecision proposalId="0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c" client={decisions} />
             </section>
           </main>
         </NormDialogProvider>

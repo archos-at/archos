@@ -27,6 +27,16 @@ describe('the focus of an ask', () => {
     expect(parse({ documentId, region: { page: 2, points: box } }).data?.focus?.region?.points).toEqual(box)
   })
 
+  it('takes an element of a model by its GlobalId', () => {
+    expect(parse({ documentId, element: { globalId: '2O2Fr$t4X7Zf8NOew3FLOH' } }).data?.focus?.element).toEqual({
+      globalId: '2O2Fr$t4X7Zf8NOew3FLOH',
+    })
+  })
+
+  it('takes a passage of a text file', () => {
+    expect(parse({ documentId, passage: { text: ' § 3 Abs. 2 ' } }).data?.focus?.passage).toEqual({ text: '§ 3 Abs. 2' })
+  })
+
   it.each([
     ['an outline on one line', { documentId, region: { page: 1, points: [[0.1, 0.1], [0.2, 0.2], [0.3, 0.3]] } }],
     ['two points', { documentId, region: { page: 1, points: [[0.1, 0.1], [0.3, 0.3]] } }],
@@ -35,6 +45,10 @@ describe('the focus of an ask', () => {
     ['an outline without its page', { documentId, region: { points: box } }],
     ['no document', { region: { page: 1, points: box } }],
     ['a field it does not know', { documentId, x: 0.1 }],
+    ['an element that is no GlobalId', { documentId, element: { globalId: 'wall-1' } }],
+    ['a place and an element at once', { documentId, region: { page: 1, points: box }, element: { globalId: '2O2Fr$t4X7Zf8NOew3FLOH' } }],
+    ['an element and a passage at once', { documentId, element: { globalId: '2O2Fr$t4X7Zf8NOew3FLOH' }, passage: { text: 'x' } }],
+    ['an empty passage', { documentId, passage: { text: '  ' } }],
   ])('refuses %s', (_why, focus) => {
     expect(parse(focus).success).toBe(false)
   })

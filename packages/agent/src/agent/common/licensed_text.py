@@ -17,7 +17,8 @@ from typing import Any
 from pydantic import BaseModel
 from pydantic import ConfigDict
 
-from agent.common.passage_fence import neutralise_tags
+from agent.common.quoted_lines import QUOTE_MARK
+from agent.common.quoted_lines import quote
 
 logger = logging.getLogger(__name__)
 
@@ -95,10 +96,6 @@ class LicenceTerms(BaseModel):
     @property
     def licensed(self) -> bool:
         return self.licence_class == LICENSED
-
-    @property
-    def model_readable(self) -> bool:
-        return not self.licensed or self.ai_processing
 
 
 def licence_from_metadata(metadata: Mapping[str, Any] | None) -> LicenceTerms | None:
@@ -221,7 +218,7 @@ def _expand_text(
         if not send:
             return NOT_ZERO_RETENTION_NOTE
         used[match.group(1)] = found
-        return neutralise_tags(found[0])
+        return quote(found[0]).removeprefix(f"{QUOTE_MARK} ")
 
     return REFERENCE_RE.sub(replace, text)
 
@@ -298,7 +295,6 @@ class QuoteCap:
                 self._grams[gram] = cap if held is None else min(held, cap)
         self.budget = ANSWER_QUOTE_FACTOR * min(caps) if caps else 0
         self.quoted = 0
-        self.capped_runs = 0
         self.chunk_capper: Any = None
 
     def stream(self, *, json_raw: bool = False) -> _Run:
@@ -363,7 +359,6 @@ class _Run:
         if self._marked:
             return ""
         self._marked = True
-        self._owner.capped_runs += 1
         if self._owner._capture is not None:
             self._owner._capture.capped_quotes += 1
         return CAP_MARKER
@@ -407,9 +402,6 @@ def licensed_document_scope(terms: LicenceTerms | None) -> Iterator[None]:
     finally:
         _reads_refused.reset(refused)
         _metadata_only.reset(traced)
-
-
-licensed_ingest = licensed_document_scope
 
 
 def licensed_scope_active() -> bool:

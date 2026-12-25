@@ -1,0 +1,24 @@
+/*
+ * What every MCP App view shares (ADR-0142): the app's design system
+ * (`globals.css`: tokens, utilities, the dark variant) and a frame that is the
+ * view's own. The build sets Tailwind's scan base to the view's folder
+ * (`scripts/build-mcp-app-views.ts`); each view names the other folders it
+ * draws from.
+ */
+@import '../../../../app/globals.css';
+
+@source '../host';
+@source '../../../components/ui';
+
+/* No page background, no page margin: the host draws (or omits) the border
+   (`prefersBorder` on the resource). The frame is as tall as its content, not
+   the app's full-height shell (`globals.css` sets `height: 100%`): the SDK
+   measures the document for `ui/notifications/size-changed`, and a full-height
+   body never let the frame shrink. */
+html,
+body {
+  background: transparent;
+  margin: 0;
+  height: auto;
+  min-height: 0;
+}

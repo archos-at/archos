@@ -4,6 +4,8 @@ import json
 import logging
 import os
 import re
+from collections.abc import Awaitable
+from collections.abc import Callable
 from pathlib import Path
 
 import openai
@@ -15,18 +17,21 @@ from langchain_core.tools import StructuredTool
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
-from agent.common.data_source_registry import get_source_id_for_tool
 from agent.common.data_source_registry import populate_from_config
 from agent.common.data_source_registry import reset_registry
 from agent.common.data_source_registry import with_declared_tools
+from agent.common.data_sources import source_id_for_call
+from agent.common.door_operations import as_handled
 from agent.common.llm_factory import apply_openrouter_structured_defaults
 from agent.common.llm_factory import enforce_chat_request_contract
+from agent.common.merged_routes import as_route_call
 from agent.core.answer_pipeline import this_turn
 from agent.core.deep.build import DeepChat
 from agent.core.deep.build import chat_provider
 from agent.core.deep.build import compose_deep_chat
 from agent.core.deep.harness import DeepChatHarness
 from agent.core.models import ConversationState
+from agent.tools.documents.filing_door import DRAFT_FILE_OPERATION
 from tests.fixtures.drafting_turns import DRAFTING_CASES
 from tests.fixtures.drafting_turns import FILE
 from tests.fixtures.drafting_turns import assert_turn_shape
@@ -39,7 +44,7 @@ _OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 _NEEDS_THE_KEY = pytest.mark.skipif(
     not os.environ.get("OPENROUTER_API_KEY"),
-    reason="live model eval: needs OPENROUTER_API_KEY (see docs/contributing/testing-and-verification.md)",
+    reason="live model eval: needs OPENROUTER_API_KEY",
 )
 
 
@@ -96,20 +101,27 @@ Snippet: Die OIB-Richtlinie 4 regelt Nutzungssicherheit und Barrierefreiheit, da
 """
 
 
-async def _knowledge(**_args) -> str:
-    return _KNOWLEDGE_HIT
+_DOOR_HITS = {"knowledge-search": _KNOWLEDGE_HIT, "law-lookup": _LAW_HIT}
+
+Filing = Callable[[dict], Awaitable[str]]
 
 
-async def _law(**_args) -> str:
-    return _LAW_HIT
+def door(filing: Filing | None = None) -> StructuredTool:
+    async def call_operation(name: str, input: dict | None = None) -> str:  # noqa: A002 - the door's own word
+        routed = as_route_call({"name": name, "input": input or {}})
+        if routed["name"] == DRAFT_FILE_OPERATION and filing is not None:
+            return await filing(dict(routed["input"].get("body") or {}))
+        return _DOOR_HITS.get(name, f"Error: {name} is not offered in this eval.")
+
+    return stand_in("call_operation", call_operation)
 
 
 async def _web(**_args) -> str:
     return _WEB_HIT
 
 
-_TOOLS = [stand_in("knowledge_search", _knowledge), stand_in("law_lookup", _law), stand_in("web_search_tool", _web)]
-_DATA_SOURCE_TOOL_NAMES = frozenset(tool.name for tool in _TOOLS)
+_TOOLS = [door(), stand_in("web_search", _web)]
+_DATA_SOURCE_TOOL_NAMES = frozenset({"knowledge_search", "law_lookup", "web_search"})
 
 _TRANSPORT_ERRORS = (openai.APIConnectionError, openai.RateLimitError, openai.InternalServerError)
 
@@ -138,17 +150,15 @@ def _live_model():
     return enforce_chat_request_contract(apply_openrouter_structured_defaults(llm))
 
 
-def _build_agent(extra_tools: list = [], llm=None) -> DeepChatHarness:  # noqa: B006 - read-only default
+def _build_agent(extra_tools: list = [], llm=None, filing: Filing | None = None) -> DeepChatHarness:  # noqa: B006
     llm = llm if llm is not None else _live_model()
     from langgraph.checkpoint.memory import InMemorySaver
     from langgraph.store.memory import InMemoryStore
 
-    graph, tools, backend = compose_deep_chat(
-        model=llm, tools=[*_TOOLS, *extra_tools], store=InMemoryStore(), checkpointer=InMemorySaver()
+    graph, tools = compose_deep_chat(
+        model=llm, tools=[door(filing), *_TOOLS[1:], *extra_tools], store=InMemoryStore(), checkpointer=InMemorySaver()
     )
-    return DeepChatHarness(
-        DeepChat(graph=graph, provider=chat_provider(llm), tools=tools, backend=backend, research_config=None)
-    )
+    return DeepChatHarness(DeepChat(graph=graph, provider=chat_provider(llm), tools=tools, research_config=None))
 
 
 async def _run_turn(agent: DeepChatHarness, question: str, cards: CardRegistry | None = None) -> ConversationState:
@@ -172,7 +182,9 @@ async def _run_turn(agent: DeepChatHarness, question: str, cards: CardRegistry |
 
 def _trace(result: ConversationState) -> list[str]:
     return [
-        call["name"] for message in this_turn(result.messages) for call in getattr(message, "tool_calls", None) or []
+        as_handled(call)["name"]
+        for message in this_turn(result.messages)
+        for call in getattr(message, "tool_calls", None) or []
     ]
 
 
@@ -200,23 +212,31 @@ def test_the_eval_builds_its_agent_from_the_parts_production_uses():
     from agent.tools.documents.draft_store import DraftBackend
 
     backend = DraftBackend(store=InMemoryStore(), conversation_id="turn-shapes-build")
-    agent = _build_agent(_filing_stubs(backend), llm=GenericFakeChatModel(messages=iter([])))
+    agent = _build_agent([_present(backend)], llm=GenericFakeChatModel(messages=iter([])), filing=_filing(backend))
 
     assert agent is not None
 
 
 def test_every_evidence_stand_in_counts_as_a_source_lookup_as_in_production():
-    assert {name: get_source_id_for_tool(name) for name in _DATA_SOURCE_TOOL_NAMES} == {
+    calls = {
+        "knowledge_search": ("call_operation", {"name": "knowledge-search", "input": {}}),
+        "law_lookup": ("call_operation", {"name": "law-lookup", "input": {}}),
+        "web_search": ("web_search", {}),
+    }
+
+    assert set(calls) == _DATA_SOURCE_TOOL_NAMES
+    assert {handle: source_id_for_call(*call) for handle, call in calls.items()} == {
         "knowledge_search": "knowledge_layer",
         "law_lookup": "ris",
-        "web_search_tool": "web_search",
+        "web_search": "web_search",
     }
 
 
 async def test_a_stand_in_takes_the_arguments_the_production_tool_takes():
-    law_lookup = next(tool for tool in _TOOLS if tool.name == "law_lookup")
+    door = next(tool for tool in _TOOLS if tool.name == "call_operation")
+    asked = {"name": "law-lookup", "input": {"question": "Welche Fassung gilt?", "jurisdiction": "Wien"}}
 
-    assert await law_lookup.ainvoke({"question": "Welche Fassung gilt?", "jurisdiction": "Wien"}) == _LAW_HIT
+    assert await door.ainvoke(asked) == _LAW_HIT
 
 
 @pytest.fixture(scope="module")
@@ -241,14 +261,15 @@ async def test_a_plain_domain_question_still_searches(agent):
     assert result.routing_decision == "shallow"
 
 
-def _filing_stubs(backend):
+def _filing(backend) -> Filing:
     from agent.tools.documents.cards import emit_draft_card
     from agent.tools.documents.draft_store import FILED_DOCUMENT_KEY
     from agent.tools.documents.draft_store import FILED_STATE_KEY
     from agent.tools.documents.draft_store import FILED_VERSION_KEY
-    from agent.tools.documents.register import _SIGNED_OFF
+    from agent.tools.documents.filing_door import _SIGNED_OFF
 
-    async def file_draft(path: str, title: str | None = None, **_choice) -> str:
+    async def conversation_draft_file(body: dict) -> str:
+        path, title = str(body.get("path") or ""), body.get("title")
         usage = await backend.ausage(path)
         emit_draft_card(
             path=path,
@@ -259,11 +280,15 @@ def _filing_stubs(backend):
         )
         return f"Filed in the project: „{title or path}“. {_SIGNED_OFF}"
 
+    return conversation_draft_file
+
+
+def _present(backend) -> StructuredTool:
     async def present_draft(path: str, title: str | None = None) -> str:
         shown = await backend.apresent(path, title or "")
         return f"Shown to the person: `{path}`." if shown is not None else f"Error: There is no file at `{path}`."
 
-    return [stand_in("file_draft", file_draft), stand_in("present_draft", present_draft)]
+    return stand_in("present_draft", present_draft)
 
 
 @pytest.fixture
@@ -271,14 +296,15 @@ def drafting_turn():
     from langgraph.store.memory import InMemoryStore
 
     from agent.tools.documents.draft_store import DraftBackend
-    from agent.tools.documents.tools import draft_tools
+    from agent.tools.documents.tools import chat_filesystem
 
     async def _build(case):
         backend = DraftBackend(store=InMemoryStore(), conversation_id="turn-shapes-live")
         for path, content in case.seed.items():
             await backend.awrite(path, content)
             await backend.apresent(path)
-        agent = _build_agent([*draft_tools(backend), *_filing_stubs(backend)])
+        files = chat_filesystem(backend, evict_tokens=20_000).tools
+        agent = _build_agent([*files, _present(backend)], filing=_filing(backend))
         return agent, CardRegistry()
 
     return _build

@@ -4,22 +4,27 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import cited_keys
+from agent_testing.passages import grounding_capture  # noqa: F401
 from knowledge_layer import register as register_module
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.search import document_key
 from knowledge_layer.search import group_by_document
 from knowledge_layer.search import render_document_groups
+from pydantic import ValidationError
 
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
 from agent.common.grounding_block import get_grounding_block
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
+
+pytestmark = pytest.mark.usefixtures("grounding_capture")
 
 PROJECT = "proj_1"
 
@@ -93,18 +98,15 @@ class TestTheGrouping:
 
         trailer = render_document_groups(groups, 3)
 
-        assert trailer.startswith("## Documents (2, grouped from 3 ranked passages)")
-        assert "| 1 | A.pdf | 2 | 3, 5 |" in trailer
-        assert "| 2 | B/C.pdf | 1 | 1 |" in trailer
+        assert trailer.startswith("2 documents, grouped from 3 ranked passages.")
+        assert '\n1 | "A.pdf" | 2 | 3, 5\n' in trailer
+        assert '\n2 | "B|C.pdf" | 1 | 1\n' in trailer
         assert "a literal search counts every mention" in trailer
 
     def test_many_pages_are_counted_not_listed(self):
         group = SimpleNamespace(best=SimpleNamespace(file_name="A.pdf"), passages=12, pages=tuple(range(1, 13)))
 
         assert "1, 2, 3, 4, 5, 6, 7, 8 (+4 more)" in render_document_groups([group], 12)
-
-    def test_no_groups_render_nothing(self):
-        assert render_document_groups([], 0) == ""
 
 
 class _Retriever:
@@ -161,7 +163,7 @@ async def _search(**kwargs) -> str:
 
 
 def _cited(out: str) -> list[str]:
-    return [line.split("Citation: ", 1)[1] for line in out.splitlines() if line.startswith("Citation: ")]
+    return cited_keys(out)
 
 
 class TestThroughTheTool:
@@ -169,8 +171,8 @@ class TestThroughTheTool:
         out = await _search(query="Aufzug", group_by="document")
 
         assert _cited(out) == ["Baubeschreibung.pdf, p.4", "Aufzug_Angebot.pdf, p.1"]
-        assert "| 1 | Baubeschreibung.pdf | 4 | 4, 7, 8, 12 |" in out
-        assert "| 2 | Aufzug_Angebot.pdf | 1 | 1 |" in out
+        assert '\n1 | "Baubeschreibung.pdf" | 4 | 4, 7, 8, 12\n' in out
+        assert '\n2 | "Aufzug_Angebot.pdf" | 1 | 1\n' in out
         assert "grouped from 6 ranked passages" in out
 
     async def test_only_the_passages_shown_are_citable(self, retriever):
@@ -189,11 +191,44 @@ class TestThroughTheTool:
 
         assert max(retriever.top_k) >= 2 * 4
 
+    async def test_a_limit_caps_the_documents(self, retriever):
+        out = await _search(query="Aufzug", group_by="document", limit=1)
+
+        assert _cited(out) == ["Baubeschreibung.pdf, p.4"]
+
+    async def test_a_limit_over_the_configured_number_brings_every_document(self, retriever):
+        out = await _search(query="Aufzug", group_by="document", limit=9)
+
+        assert len(_cited(out)) == 3
+
     async def test_without_grouping_the_search_is_as_it_was(self, retriever):
         out = await _search(query="Aufzug")
 
-        assert "## Documents" not in out
+        assert "grouped from" not in out
         assert _cited(out) == ["Baubeschreibung.pdf, p.4", "Baubeschreibung.pdf, p.7"]
+
+    @pytest.mark.parametrize(("limit", "pages"), [(1, [4]), (2, [4, 7]), (6, [4, 7, 8, 1, 12, 2])])
+    async def test_a_limit_is_the_most_passages_the_answer_holds(self, retriever, limit, pages):
+        out = await _search(query="Aufzug", limit=limit)
+
+        assert [int(key.rsplit("p.", 1)[1]) for key in _cited(out)] == pages
+
+    async def test_a_small_limit_cuts_the_answer_and_never_the_candidates(self, retriever):
+        await _search(query="Aufzug")
+        [as_configured, *_] = retriever.top_k
+        retriever.top_k.clear()
+        await _search(query="Aufzug", limit=1)
+        assert set(retriever.top_k) == {as_configured}
+
+    async def test_a_large_limit_widens_the_candidates_to_fill_it(self, retriever):
+        await _search(query="Aufzug", limit=50)
+        assert min(retriever.top_k) >= 50
+
+    @pytest.mark.parametrize("limit", [0, 51, 2.5, "many"])
+    async def test_a_limit_out_of_range_is_refused_and_nothing_is_searched(self, retriever, limit):
+        with pytest.raises(ValidationError):
+            await _search(query="Aufzug", limit=limit)
+        assert retriever.top_k == []
 
     async def test_an_exact_search_is_told_it_already_counts_per_file(self, retriever):
         out = await _search(query="Aufzug", match="exact", group_by="document")

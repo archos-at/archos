@@ -8,20 +8,17 @@ import {
   jumpTargets,
   modifierLabel,
   resolveJump,
-  shortcutSections,
-  LEADER_KEY,
   type ShortcutFlags,
 } from './shortcuts'
 
 const ALL: ShortcutFlags = {
-  canViewOrganization: true,
   showKnowledge: true,
   canAccessOfficeShelf: true,
   canCollaborate: true,
   canAccessInbox: true,
 }
 
-const MINIMAL: ShortcutFlags = { canViewOrganization: false }
+const MINIMAL: ShortcutFlags = {}
 
 describe('jumpTargets', () => {
   test('every leader key is unique under every flag combination', () => {
@@ -36,17 +33,10 @@ describe('jumpTargets', () => {
     }
   })
 
-  test('leader keys are single lowercase letters, and never the leader itself', () => {
-    for (const target of jumpTargets(ALL)) {
-      expect(target.key).toMatch(/^[a-z]$/)
-      expect(target.key).not.toBe(LEADER_KEY)
-    }
-  })
-
   test('flag-gated destinations appear only with their flag', () => {
     const minimal = jumpTargets(MINIMAL).map((target) => target.key)
     expect(minimal).toContain('p') // the projects list is always reachable
-    expect(minimal).not.toContain('o') // organization
+    expect(minimal).toContain('o') // organization, everybody's
     expect(minimal).not.toContain('a') // archiv
     expect(minimal).not.toContain('i') // inbox
     expect(minimal).not.toContain('k') // knowledge
@@ -86,20 +76,6 @@ describe('resolveJump', () => {
 
   test('the second key is matched case-insensitively', () => {
     expect(resolveJump('F', ALL, 'p1')).toBe('/app/projects/p1/files')
-  })
-})
-
-describe('shortcutSections', () => {
-  test('the navigation group mirrors the jump targets exactly', () => {
-    const navigation = shortcutSections(ALL).find((section) => section.id === 'navigation')
-    expect(navigation?.rows.map((row) => row.id)).toEqual(
-      jumpTargets(ALL).map((target) => `jump-${target.key}`),
-    )
-  })
-
-  test('row ids are unique across the whole sheet', () => {
-    const ids = shortcutSections(ALL).flatMap((section) => section.rows.map((row) => row.id))
-    expect(new Set(ids).size).toBe(ids.length)
   })
 })
 

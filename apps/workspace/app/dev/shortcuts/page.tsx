@@ -23,18 +23,17 @@ export default function ShortcutsPreviewPage() {
   const everything = variant === 'default'
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="min-h-dvh bg-background px-4 py-10" data-testid="shortcuts-preview">
         <h1 className="mx-auto mb-6 max-w-2xl font-mono text-xs text-muted-foreground">
           /dev/shortcuts — Tastaturkürzel ({variant})
         </h1>
         {variant === 'palette' ? (
-          <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization />
+          <CommandPalette open onOpenChange={() => {}} authRequired />
         ) : (
         <ShortcutsCheatsheet
           open
           onOpenChange={() => {}}
-          canViewOrganization={everything}
           showKnowledge={everything}
           showAutomation={everything}
           canAccessOfficeShelf={everything}

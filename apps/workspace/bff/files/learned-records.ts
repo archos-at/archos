@@ -80,7 +80,6 @@ export async function storePermitRecordOf(organizationId: string, document: Sear
     organizationId,
     documentId: document.id,
     collection: document.scope,
-    fileName: document.name,
     model: READ_BY,
     record: permit
       ? {

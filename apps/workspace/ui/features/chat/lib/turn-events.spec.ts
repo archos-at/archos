@@ -30,32 +30,53 @@ const technical = (slot: string, detail: Record<string, unknown>) =>
 describe('liveLine', () => {
   test('a read names the document by its title, never by its stored file, and no page it only asked for', () => {
     const titled = [retrieval(1, 'status.retrieval.page', { document: 'OIB-Richtlinie 2, Ausgabe Mai 2023' })]
-    expect(liveLine(titled, tDe)).toBe('Liest OIB-Richtlinie 2, Ausgabe Mai 2023 …')
+    expect(liveLine(titled, tDe, '')).toBe('Liest OIB-Richtlinie 2, Ausgabe Mai 2023 …')
     const stored = [
       retrieval(1, 'status.retrieval.page', { page: '2-3', document: 'oib-rl-2-2023-text-80c174ce27a0…' }),
     ]
-    expect(liveLine(stored, tDe)).toBe('Liest ein Dokument …')
-    expect(liveLine(stored, tEn)).toBe('Reading a document …')
+    expect(liveLine(stored, tDe, '')).toBe('Liest ein Dokument …')
+    expect(liveLine(stored, tEn, '')).toBe('Reading a document …')
     const uploaded = [retrieval(1, 'status.retrieval.clause', { document: 'Brandschutzkonzept.pdf', clause: '3' })]
-    expect(liveLine(uploaded, tDe)).toBe('Liest Brandschutzkonzept, Pkt.\u00A03 …')
+    expect(liveLine(uploaded, tDe, '')).toBe('Liest Brandschutzkonzept, Pkt.\u00A03 …')
   })
 
   test('once its call is under way, the line says what the call does, with the title it carries', () => {
     const steps = [
       retrieval(1, 'status.retrieval.read', {}),
-      storedStep({
-        id: 'action:1',
-        kind: 'action',
-        call_id: '1',
-        round: 1,
-        verb: 'read',
-        status: 'ok',
-        target: 'oib-rl-2-2023-text-80c174ce27a0.pdf',
-        title: 'OIB-Richtlinie 2, Ausgabe Mai 2023',
-        pages: '2',
-      }),
+      {
+        ...storedStep({
+          id: 'action:1',
+          kind: 'action',
+          call_id: '1',
+          round: 1,
+          verb: 'read',
+          status: 'running',
+          target: 'oib-rl-2-2023-text-80c174ce27a0.pdf',
+          title: 'OIB-Richtlinie 2, Ausgabe Mai 2023',
+          pages: '2',
+        }),
+        isComplete: false,
+      },
     ]
-    expect(liveLine(steps, tDe)).toBe('Liest OIB-Richtlinie 2, Ausgabe Mai 2023, S.\u00A02 …')
+    expect(liveLine(steps, tDe, '')).toBe('Liest OIB-Richtlinie 2, Ausgabe Mai 2023, S.\u00A02 …')
+  })
+
+  const call = (id: string, state: string, title: string) => ({
+    ...storedStep({ id: `action:${id}`, kind: 'action', call_id: id, round: 1, verb: 'read', status: state, target: `${title}.pdf`, title }),
+    isComplete: state !== 'running',
+  })
+
+  test('of parallel calls it names one that still runs, not the one that ended last', () => {
+    const steps = [call('1', 'running', 'OIB-Richtlinie 2'), call('2', 'ok', 'OIB-Richtlinie 4')]
+    expect(liveLine(steps, tDe, '')).toBe('Liest OIB-Richtlinie 2 …')
+  })
+
+  test('once every call ended it says the results are being weighed, until the next step says more', () => {
+    const steps = [retrieval(1, 'status.retrieval.read', {}), call('1', 'ok', 'OIB-Richtlinie 2')]
+    expect(liveLine(steps, tDe, '')).toBe('Wertet die Ergebnisse aus …')
+    expect(liveLine(steps, tEn, '')).toBe('Going through the results …')
+    const next = retrieval(2, 'status.retrieval.page', { document: 'OIB-Richtlinie 4' })
+    expect(liveLine([...steps, next], tDe, '')).toBe('Liest OIB-Richtlinie 4 …')
   })
 
   test('the newest phraseable step wins; a technical record says nothing', () => {
@@ -64,16 +85,25 @@ describe('liveLine', () => {
       technical('budget', { truncated: true }),
       tool(),
     ]
-    expect(liveLine(steps, tDe)).toBe('Antwort wird formuliert …')
+    expect(liveLine(steps, tDe, '')).toBe('Formuliert die Antwort …')
+  })
+
+  test('a search names what it looks for, unless the query was clipped or is the question itself', () => {
+    const searching = (query: string) => [retrieval(0, 'status.retrieval.withQuery', { corpus: 'knowledge', query })]
+    expect(liveLine(searching('Brandschutz Fluchtwege'), tDe, '')).toBe('Sucht nach „Brandschutz Fluchtwege“ …')
+    expect(liveLine(searching('Brandschutz Fluchtwege'), tEn, '')).toBe('Searching for “Brandschutz Fluchtwege” …')
+    expect(liveLine(searching('OIB-Richtlinie 2 Brandschutz Au…'), tDe, '')).toBe('Sucht in den Dokumenten …')
+    expect(liveLine(searching('Fluchtwege im Büro'), tDe, 'Fluchtwege im Büro?')).toBe('Sucht in den Dokumenten …')
+    expect(liveLine(searching('Brandschutz Fluchtwege'), tDe, null)).toBe('Sucht in den Dokumenten …')
   })
 
   test('an unknown key renders NOTHING — never the key', () => {
-    expect(liveLine([status('x', { key: 'status.nope' })], tDe)).toBeNull()
+    expect(liveLine([status('x', { key: 'status.nope' })], tDe, '')).toBeNull()
   })
 
   test('a corpus id we cannot name drops the whole line', () => {
     expect(
-      liveLine([retrieval(0, 'status.retrieval.plain', { corpus: 'intranet' })], tDe)
+      liveLine([retrieval(0, 'status.retrieval.plain', { corpus: 'intranet' })], tDe, '')
     ).toBeNull()
   })
 })
@@ -90,7 +120,7 @@ describe('every declared key has words in every locale', () => {
   test.each(['de', 'en'])('%s names every corpus the backend can send', (locale) => {
     const t = locale === 'de' ? tDe : tEn
     for (const corpus of ['knowledge', 'ris', 'web', 'documents', 'ifc', 'otherProjects']) {
-      expect(liveLine([retrieval(0, 'status.retrieval.plain', { corpus })], t), corpus).toBeTruthy()
+      expect(liveLine([retrieval(0, 'status.retrieval.plain', { corpus })], t, ''), corpus).toBeTruthy()
     }
   })
 })
@@ -153,7 +183,7 @@ describe('a steering note on the live line', () => {
   test('says it was added, then which round read it, in the reader’s language', () => {
     const steer = (key: string, values: Record<string, string>) =>
       ({ id: 'steer:s1', userMessageId: 't', timestamp: '', isComplete: false, kind: 'status', slot: 'steer', turnEvent: { key, values } }) as StoredThinkingStep
-    expect(liveLine([steer('status.steer.received', { text: 'die Treppe' })], tDe)).toContain('die Treppe')
-    expect(liveLine([steer('status.steer.applied', { text: 'die Treppe', round: '2' })], tEn)).toContain('round 2')
+    expect(liveLine([steer('status.steer.received', { text: 'die Treppe' })], tDe, '')).toContain('die Treppe')
+    expect(liveLine([steer('status.steer.applied', { text: 'die Treppe', round: '2' })], tEn, '')).toContain('round 2')
   })
 })

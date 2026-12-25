@@ -55,7 +55,7 @@ export const platformKnowledgeOperations = [
     summary: 'Read the platform’s base knowledge by country, and the review queue',
     description:
       'Per country: released records by type (territory, authority, work, edition, manifestation), open change requests, ' +
-      'entitled offices and editions past their check target; and the queue: the submitted change requests awaiting review, ' +
+      'entitled offices, editions past their check target and how its last golden run went; and the queue: the submitted change requests awaiting review, ' +
       'and every request approved alone (`approval: single`) whose second review is still due.',
     method: 'GET',
     path: '/api/platform/knowledge',
@@ -90,7 +90,7 @@ export const platformKnowledgeOperations = [
     summary: 'Read a change request with its claims, verdicts, approvals and releases',
     description:
       'Each record’s newest revision in the request, every claim (a body field) with the newest verdict on it, the ' +
-      'approvals (with the reason of one given alone), and the release moves. `approval` is four_eyes, or single when its ' +
+      'approvals (with the reason of one given alone; `awaiting` names the roles a submitted one still needs), and the release moves. `approval` is four_eyes, or single when its ' +
       'author approved it alone; then `secondReview` says whether another person’s review is due, confirmed or disputed. ' +
       '`warnings` names what the request would release that nothing refuses: read each to the person before they approve or publish.',
     method: 'GET',
@@ -353,6 +353,7 @@ export const platformKnowledgeOperations = [
     method: 'GET',
     path: '/api/platform/knowledge/releases/[countryId]',
     params: releaseExportParamsSchema,
+    binaryResponse: ['application/gzip'],
     load: () => import('@/app/api/platform/knowledge/releases/[countryId]/route'),
   },
   {
@@ -505,7 +506,7 @@ export const platformKnowledgeOperations = [
     description:
       'Starts a run of the country’s golden cases (golden_case records): the released ones, or with `changeRequestId` ' +
       'those of a change request published to preview. Each case is asked as you, in the platform organization, as ' +
-      'agent-ask-create asks, at the site and with the facts the case states, on the law released for that country; ' +
+      'an outside agent asks, at the site and with the facts the case states, on the law released for that country; ' +
       'the platform organization must be entitled to it. Each answer is scored against its case: expected values ' +
       'present, the edition named, each citation resolving to a cited source and its locus, no must-not violated, ' +
       'with its seconds and its cost from the usage ledger. An expectation with grounding `unconfirmed` is scored and ' +

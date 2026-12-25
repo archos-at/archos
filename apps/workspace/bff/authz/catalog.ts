@@ -94,7 +94,7 @@ export const ORG_PERMISSION_SPECS: readonly PermissionSpec[] = [
     slug: 'org:office_shelf:manage',
     name: 'Manage the office shelf',
     description:
-      'Upload, delete, re-ingest and retag documents in the org-wide office shelf (ADR-0024). Reads stay open to every member.',
+      'Upload, delete, re-ingest and retag files and folders in the org-wide office shelf (ADR-0024). Every member reads it and writes its pages.',
     tier: 'org',
   },
   {
@@ -102,6 +102,13 @@ export const ORG_PERMISSION_SPECS: readonly PermissionSpec[] = [
     name: 'Manage organization skills',
     description:
       'Author, edit and delete the office’s skills, and switch platform skills on or off (ADR-0203). Every member reads them; personal skills need none.',
+    tier: 'org',
+  },
+  {
+    slug: 'org:design-systems:manage',
+    name: 'Manage design systems',
+    description:
+      'Create, change and delete the design systems that give the office’s files their look. Every member reads them; a project’s own needs project:manage.',
     tier: 'org',
   },
   {

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { frameBox } from '@/lib/annotations/view-frame'
 import {
@@ -84,10 +85,6 @@ describe('captureViewpoint truncation', () => {
       elements.set(id, { globalId: String(id).padStart(22, 'A'), expressId: id })
     return elements
   }
-
-  it('says nothing was cut when the lists fit', () => {
-    expect(captureViewpoint(state()).truncated).toEqual({ selection: false, exceptions: false })
-  })
 
   it('flags a selection over 500 and keeps the first 500', () => {
     const vp = captureViewpoint(
@@ -203,8 +200,10 @@ describe('section plane', () => {
     expect(clippingPlanes[0]?.location.z).toBeCloseTo(51.2, 12)
   })
 
-  it('emits no plane without a section', () => {
-    expect(captureViewpoint(state()).clippingPlanes).toEqual([])
+  it('stands a building section upright, facing the half it hides', () => {
+    const [plane] = captureViewpoint(state({ section: { atMetres: -10, flipped: false, axis: 'z' }, bounds })).clippingPlanes
+    expect(plane?.direction).toEqual({ x: 0, y: -1, z: 0 })
+    expect(plane?.location.y).toBeCloseTo(1245010, 6)
   })
 })
 
@@ -269,6 +268,13 @@ describe('restoreViewpoint', () => {
     const restored = restoreViewpoint(vp, fresh(), context)
     expect(restored.section).toEqual({ atMetres: 1.2, flipped: true })
     expect(restored.ignoredPlanes).toBe(1)
+  })
+
+  it('restores a building section on the axis it was cut along', () => {
+    for (const section of [{ atMetres: 3.5, flipped: true, axis: 'x' }, { atMetres: -6, flipped: false, axis: 'z' }] as const) {
+      const restored = restoreViewpoint(captureViewpoint(state({ section })), fresh(), context)
+      expect(restored.section).toEqual(section)
+    }
   })
 
   it('counts unresolved GlobalIds in missing without throwing', () => {

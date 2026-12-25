@@ -50,6 +50,10 @@ export const changesResponse = (
   changes: ChangeView[],
   fields: Partial<RevisionChangesResponse> = {}
 ): RevisionChangesResponse => ({
+  status: 'compared',
+  askAgainInSeconds: null,
+  unlisted: 0,
+  pagesCut: false,
   comparisons,
   changes,
   answers: [],

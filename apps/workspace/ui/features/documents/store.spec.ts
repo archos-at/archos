@@ -2,12 +2,8 @@
  * @vitest-environment node
  */
 import { describe, test, expect, beforeEach } from 'vitest'
-import {
-  useDocumentsStore,
-  selectFilesInProgress,
-} from './store'
-import { asStoreState, type DeepPartial } from '@/test-utils/store-fixtures'
-import type { DocumentsState, TrackedFile, FileInfo } from './types'
+import { useDocumentsStore } from './store'
+import type { TrackedFile, FileInfo } from './types'
 
 describe('useDocumentsStore', () => {
   beforeEach(() => {
@@ -258,6 +254,25 @@ describe('useDocumentsStore', () => {
       expect(files[0].serverFileId).toBe('server-xyz')
     })
 
+    test('a cancelled upload leaves the stored file of the same name in the list', () => {
+      const row = { fileName: 'a.pdf', fileSize: 100, progress: 0, collectionName: 'session-1' }
+      useDocumentsStore.setState({
+        trackedFiles: [
+          { ...row, id: 'server-a', serverFileId: 'server-a', status: 'success', progress: 100 },
+          { ...row, id: 'cancelled-a', status: 'canceled' },
+        ],
+      })
+
+      useDocumentsStore.getState().setFilesFromServer('session-1', [
+        { file_id: 'server-a', file_name: 'a.pdf', file_size: 100, collection_name: 'session-1', status: 'success', chunk_count: 3 },
+      ])
+
+      expect(useDocumentsStore.getState().trackedFiles.map((file) => [file.id, file.status])).toEqual([
+        ['server-a', 'success'],
+        ['cancelled-a', 'canceled'],
+      ])
+    })
+
     test('re-upload with same file name is visible when tombstone holds old ids (not fileName)', () => {
       useDocumentsStore.setState({
         trackedFiles: [],
@@ -303,24 +318,6 @@ describe('useDocumentsStore', () => {
       useDocumentsStore.getState().setFilesFromServer('session-1', serverFiles)
 
       expect(useDocumentsStore.getState().trackedFiles).toHaveLength(0)
-    })
-  })
-
-  describe('selectors', () => {
-    test('selectFilesInProgress returns uploading and ingesting files', () => {
-      const state: DeepPartial<DocumentsState> = {
-        trackedFiles: [
-          { id: '1', fileName: 'a.pdf', fileSize: 100, status: 'uploading' as const, progress: 50 },
-          { id: '2', fileName: 'b.pdf', fileSize: 100, status: 'ingesting' as const, progress: 75 },
-          { id: '3', fileName: 'c.pdf', fileSize: 100, status: 'success' as const, progress: 100 },
-          { id: '4', fileName: 'd.pdf', fileSize: 100, status: 'failed' as const, progress: 0 },
-        ],
-      }
-
-      const inProgress = selectFilesInProgress(asStoreState<DocumentsState>(state))
-
-      expect(inProgress).toHaveLength(2)
-      expect(inProgress.map((f) => f.id)).toEqual(['1', '2'])
     })
   })
 })

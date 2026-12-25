@@ -112,6 +112,3 @@ export const drawingSymbolGroupKinds = pgTable(
     index('idx_drawing_symbol_group_kinds_kind').on(table.kindId),
   ]
 )
-
-export type DrawingSymbolKindRow = typeof drawingSymbolKinds.$inferSelect
-export type DrawingSymbolGroupRow = typeof drawingSymbolGroups.$inferSelect

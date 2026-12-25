@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, test, expect } from 'vitest'
-import { sortFiles, sortFolders } from './file-sort'
+import { DEFAULT_FILE_SORT, sortFiles, sortFolders } from './file-sort'
 import type { FileItem } from '../components/project-file-workspace'
 
 const doc = (overrides: Partial<FileItem> = {}): FileItem => ({
@@ -36,6 +36,16 @@ describe('sortFiles', () => {
       'Plan_2.pdf',
       'Plan_10.pdf',
     ])
+  })
+
+  test('puts what was worked on last on top, and takes the day it was added where nobody has worked on it since', () => {
+    const files = [
+      doc({ filename: 'Protokoll.pdf', createdAt: '2026-06-02T09:00:00Z' }),
+      doc({ filename: 'Bemusterung.md', createdAt: '2026-01-01T09:00:00Z', editedAt: '2026-06-03T09:00:00Z' }),
+      doc({ filename: 'Grundriss.pdf', createdAt: '2026-02-01T09:00:00Z', editedAt: '2026-06-01T09:00:00Z' }),
+    ]
+
+    expect(names(sortFiles(files, DEFAULT_FILE_SORT, 'de'))).toEqual(['Bemusterung.md', 'Protokoll.pdf', 'Grundriss.pdf'])
   })
 
   test('puts what needs acting on first when sorting by status', () => {
@@ -95,5 +105,12 @@ describe('sortFolders', () => {
   test('orders names naturally, so „Plan 2“ comes before „Plan 10“, and follows the name direction', () => {
     expect(order(sortFolders(folders, { key: 'name', direction: 'asc' }, 'de'))).toEqual(['Abgabe', 'Plan 2', 'Plan 10'])
     expect(order(sortFolders(folders, { key: 'name', direction: 'desc' }, 'de'))).toEqual(['Plan 10', 'Plan 2', 'Abgabe'])
+  })
+
+  test('keeps folders in name order while the files are sorted by anything else', () => {
+    const dated = folders.map((item, index) => ({ ...item, createdAt: `2026-0${index + 1}-01T00:00:00Z` }))
+    for (const key of ['added', 'size', 'status', 'type'] as const) {
+      expect(order(sortFolders(dated, { key, direction: 'desc' }, 'de'))).toEqual(['Abgabe', 'Plan 2', 'Plan 10'])
+    }
   })
 })

@@ -5,7 +5,6 @@ import type { DrawingReviewPersonRow } from '@/lib/db/schema/drawing-reviews'
 import { SCREENED_ONLY } from '@/lib/documents/document-reader'
 import { findDocumentInOrg, folderIsInBin } from '@/lib/documents/repository'
 import { withTenant } from '@/lib/db/tenant-context'
-import { annotatable } from '@/lib/annotations/annotation-access'
 import { findReview, type ReviewRecord } from '@/lib/drawing-reviews/repository'
 import { usableInternalSecret } from '@/lib/internal-auth'
 import { findLink, findLinkBySelector, organizationOfSelector, type GuestLinkRecord } from './repository'
@@ -41,7 +40,7 @@ export const linkUsable = (link: Pick<GuestLinkRecord, 'revokedAt' | 'expiresAt'
 async function contextOf(organizationId: string, link: GuestLinkRecord, now: Date): Promise<GuestContext | null> {
   if (!linkUsable(link, now)) return null
   const document = await findDocumentInOrg(link.documentId, organizationId, SCREENED_ONLY)
-  if (!document || !annotatable(document) || document.scope === 'personal') return null
+  if (!document || document.scope === 'personal') return null
   if (await withTenant({ organizationId }, () => folderIsInBin(organizationId, document.folderId))) return null
   const review = await findReview(organizationId, document.id)
   const person = review?.people.find((row) => row.personId === link.guestId && row.external) ?? null
@@ -58,7 +57,7 @@ async function contextOf(organizationId: string, link: GuestLinkRecord, now: Dat
   }
 }
 
-/** The hash is compared even when no link has the selector, so neither the answer nor its timing says which check failed. */
+/** The hash is always compared, also when no link has the selector, and the answer is the same whichever check failed. */
 export async function openLink(token: string, now: Date = new Date()): Promise<GuestContext | null> {
   const selector = selectorOf(token)
   const organizationId = selector ? await organizationOfSelector(selector) : null

@@ -19,17 +19,9 @@ TOKEN_HEADER_TREES = ("packages/agent/src/agent",)
 
 ALLOWED: dict[str, dict[str, int]] = {
     "base_url": {
-        "packages/agent/src/agent/common/llm_credentials.py": 1,
-        "packages/agent/src/agent/common/reasoning_settings.py": 1,
-        "packages/agent/src/agent/knowledge/permit_records_client.py": 3,
-        "apps/agent-host/src/agent_host/internal_api.py": 2,
+        "apps/agent-host/src/agent_host/internal_api.py": 1,
     },
-    "token_header": {
-        "packages/agent/src/agent/common/file_service.py": 1,
-        "packages/agent/src/agent/common/llm_credentials.py": 1,
-        "packages/agent/src/agent/common/reasoning_settings.py": 1,
-        "packages/agent/src/agent/knowledge/permit_records_client.py": 1,
-    },
+    "token_header": {},
     "redirect_guard": {},
 }
 

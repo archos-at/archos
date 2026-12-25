@@ -4,7 +4,6 @@
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-
 const url = process.env.TEST_DATABASE_URL
 
 describe.skipIf(!url)('platform retrieval settings against live Postgres', () => {
@@ -24,13 +23,15 @@ describe.skipIf(!url)('platform retrieval settings against live Postgres', () =>
       savePlatformRetrievalSettings,
     } = await import('./service')
 
+    const { RETRIEVAL_SETTING_KEYS, RETRIEVAL_SETTINGS } = await import('./catalog')
+    const defaults = Object.fromEntries(RETRIEVAL_SETTINGS.map((setting) => [setting.key, setting.defaultValue]))
     const actor = { actorUserId: 'user_test', actorEmail: 'owner@example.test' }
 
     await savePlatformRetrievalSettings({ settings: {}, note: null, ...actor })
     expect(await getPlatformRetrievalSettings()).toEqual({})
 
     let view = await listPlatformRetrievalSettings()
-    expect(view).toHaveLength(10)
+    expect(view.map((row) => row.key)).toEqual([...RETRIEVAL_SETTING_KEYS])
     expect(view.every((row) => !row.overridden && row.value === row.defaultValue)).toBe(true)
 
     await savePlatformRetrievalSettings({
@@ -45,8 +46,16 @@ describe.skipIf(!url)('platform retrieval settings against live Postgres', () =>
 
     view = await listPlatformRetrievalSettings()
     const topK = view.find((row) => row.key === 'knowledge.top_k')
-    expect(topK).toMatchObject({ value: 10, defaultValue: 8, overridden: true, note: 'bump' })
-    expect(view.find((row) => row.key === 'web.max_results')).toMatchObject({ value: 5, overridden: false })
+    expect(topK).toMatchObject({
+      value: 10,
+      defaultValue: defaults['knowledge.top_k'],
+      overridden: true,
+      note: 'bump',
+    })
+    expect(view.find((row) => row.key === 'web.max_results')).toMatchObject({
+      value: defaults['web.max_results'],
+      overridden: false,
+    })
 
     await savePlatformRetrievalSettings({ settings: {}, note: null, ...actor })
     expect(await getPlatformRetrievalSettings()).toEqual({})
@@ -97,7 +106,7 @@ describe.skipIf(!url)('platform retrieval settings against live Postgres', () =>
       savePlatformRetrievalSettings({ settings: { 'knowledge.top_k': 0 }, note: null, ...actor })
     ).rejects.toMatchObject({ status: 422 })
     await expect(
-      savePlatformRetrievalSettings({ settings: { 'ris.page_size': 30 }, note: null, ...actor })
+      savePlatformRetrievalSettings({ settings: { 'chat.answer_streaming': 2 }, note: null, ...actor })
     ).rejects.toMatchObject({ status: 422 })
     await expect(
       savePlatformRetrievalSettings({ settings: { 'not.a.key': 1 }, note: null, ...actor })

@@ -46,10 +46,6 @@ export const skills = {
       platform: 'From {productName}',
       shadowedBy: 'Not in use: the {holder} skill of this name wins',
     },
-    scope: {
-      chatOnly: 'Chat agent only',
-      deepOnly: 'Deep research only',
-    },
     actions: {
       edit: 'Edit',
       delete: 'Delete',
@@ -57,20 +53,11 @@ export const skills = {
       enabledAria: 'Use the skill “{name}” in this organization',
       openAria: 'Open the skill “{name}”',
     },
-    search: {
-      label: 'Search skills',
-      placeholder: 'Search skills…',
-      noMatches: 'No skills match “{query}”.',
-      showAll: 'Show everything',
-    },
-    category: {
-      unsortedHeading: 'Unsorted',
-    },
     categories: {
       button: 'Categories',
       title: 'Arrange categories',
       description:
-        'Categories group the Skills tab. Removing one never removes the skills on it — they fall back to unsorted.',
+        'A skill’s category is shown in its details. Removing one never removes the skills on it — they fall back to unsorted.',
       newPlaceholder: 'New category name…',
       create: 'Add category',
       nameLabel: 'Name',
@@ -108,7 +95,6 @@ export const skills = {
     originClone: 'Cloned from “{name}”',
     goneTitle: 'Not found',
     gone: 'This skill is not on this page. The link may be stale, or the skill was deleted.',
-    loadingTitle: 'Loading',
   },
 
   curated: {
@@ -190,6 +176,7 @@ export const skills = {
     nameHint: 'Lowercase and hyphens. It is exactly what people type after “/” in chat.',
     nameRequired: 'A name is required.',
     nameTooLong: 'Skill names are at most 64 characters.',
+    nameTaken: 'This name is already taken. Choose another one.',
     nameInvalid:
       'Skill names must be lowercase a-z/0-9 separated by single hyphens (no leading, trailing or consecutive hyphens).',
     descriptionLabel: 'Description',
@@ -198,6 +185,7 @@ export const skills = {
       'One sentence. What the skill does, in the words your colleagues type. The agent reads only this line before deciding whether to load the rest.',
     descriptionRequired: 'A description is required.',
     descriptionTooLong: 'Descriptions are at most 1024 characters.',
+    descriptionTag: 'Descriptions must not contain text in angle brackets, such as “<title block>”.',
     bodyLabel: 'Instruction',
     bodyPlaceholder: 'The full instruction the agent follows when this skill runs.',
     bodyHint:
@@ -222,18 +210,6 @@ export const skills = {
       split: 'Text and preview',
       preview: 'Preview only',
       fullscreen: 'Fullscreen',
-    },
-    agents: {
-      heading: 'Availability',
-      hint: 'Which agents may use this skill. Both, by default.',
-      chat: {
-        label: 'Chat agent',
-        hint: 'Answers questions in chat. This is where you invoke the skill with “/”.',
-      },
-      deep: {
-        label: 'Deep research agent',
-        hint: 'Runs the long-form research in the background and writes the report.',
-      },
     },
     raw: {
       heading: 'Advanced: edit the SKILL.md directly',

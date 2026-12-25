@@ -20,13 +20,15 @@ from agent.drawings.sheet_diff import TOLERANCE_CELLS
 from agent.drawings.sheet_diff import Change
 from agent.drawings.sheet_diff import Diffed
 from agent.drawings.sheet_diff import FigureChange
-from agent.drawings.sheet_diff import box_before
 from agent.drawings.sheet_diff import moved_ends
 from agent.drawings.sheet_diff import union
 from agent.drawings.sheet_moves import Move
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import centre_of
+from agent.drawings.sheet_types import contains
+from agent.drawings.sheet_types import mapped
 
 PartKind = Literal["moved", "figure", "lines"]
 Alone = Literal["removed", "added"]
@@ -231,7 +233,7 @@ def parts(cells: Cells, change: Change, held: Sequence[Move], claimed: Sequence[
     lines = None
     if removed_mm + added_mm >= MIN_CHANGE_MM or not (held or stacks or claimed):
         box = window.ink_box(left.removed | left.added) or change.box
-        before = box_before(box, found.alignment)
+        before = mapped(box, found.alignment.inverse)
         lines = Part("lines", box, before, round(removed_mm, 1), round(added_mm, 1), (), None, cells.ink_before(box))
     labels = [stack for stack in stacks if _label_of(lines, stack)]
     out = [_moved(cells, move) for move in held]
@@ -243,14 +245,14 @@ def parts(cells: Cells, change: Change, held: Sequence[Move], claimed: Sequence[
 
 def _moved(cells: Cells, move: Move) -> Part:
     box = union(move.box_before, move.box_after)
-    before = box_before(box, cells.found.alignment)
+    before = mapped(box, cells.found.alignment.inverse)
     return Part("moved", box, before, move.moved_mm, move.moved_mm, (), move, cells.ink_before(box))
 
 
 def _figure(cells: Cells, stack: tuple[FigureChange, ...]) -> Part:
     box = functools.reduce(union, (changed_span(figure) for figure in stack))
     was = functools.reduce(union, (figure.box_before or changed_span(figure) for figure in stack))
-    return Part("figure", box, box_before(was, cells.found.alignment), 0.0, 0.0, stack, None, cells.ink_before(box))
+    return Part("figure", box, mapped(was, cells.found.alignment.inverse), 0.0, 0.0, stack, None, cells.ink_before(box))
 
 
 def _reads_across(figure: FigureChange) -> bool:
@@ -304,7 +306,7 @@ def _same_thing(gone: Part, new: Part) -> bool:
 
 
 def _carried(cells: Cells, gone: Part, new: Part) -> Part:
-    was, now = _centre(gone.box), _centre(new.box)
+    was, now = centre_of(gone.box), centre_of(new.box)
     return _moved(cells, Move(gone.box, new.box, (now[0] - was[0], now[1] - was[1]), gone.removed_mm))
 
 
@@ -313,7 +315,7 @@ def _paired(cells: Cells, found: list[Part]) -> list[Part]:
     new = [part for part in found if _alone(part) == "added"]
     candidates = sorted(
         ((one, other) for one in gone for other in new if _same_thing(one, other)),
-        key=lambda pair: math.dist(_centre(pair[0].box), _centre(pair[1].box)),
+        key=lambda pair: math.dist(centre_of(pair[0].box), centre_of(pair[1].box)),
     )
     carried: dict[int, Part] = {}
     used: set[int] = set()
@@ -325,28 +327,20 @@ def _paired(cells: Cells, found: list[Part]) -> list[Part]:
     return [carried.get(id(part), part) for part in found if id(part) not in used or id(part) in carried]
 
 
-def _inside(point: Point, box: Box) -> bool:
-    return box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]
-
-
 def _home(point: Point, changes: Sequence[Change]) -> int | None:
-    return next((index for index, change in enumerate(changes) if _inside(point, change.box)), None)
+    return next((index for index, change in enumerate(changes) if contains(change.box, point)), None)
 
 
 def split(cells: Cells, changes: Sequence[Change], moves: Sequence[Move]) -> list[Part]:
     held: dict[int, list[Move]] = defaultdict(list)
     claimed: dict[int, list[Move]] = defaultdict(list)
     for move in moves:
-        home = _home(_centre(move.box_after), changes)
+        home = _home(centre_of(move.box_after), changes)
         if home is None:
             continue
         held[home].append(move)
-        left = [index for index, change in enumerate(changes) if _inside(_centre(move.box_before), change.box)]
+        left = [index for index, change in enumerate(changes) if contains(change.box, centre_of(move.box_before))]
         for index in (index for index in left if index != home):
             claimed[index].append(move)
     found = [part for index, change in enumerate(changes) for part in parts(cells, change, held[index], claimed[index])]
     return _paired(cells, found)
-
-
-def _centre(box: Box) -> Point:
-    return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2

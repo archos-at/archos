@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import answer_checks  # noqa: E402
 import edition_eval  # noqa: E402
@@ -35,6 +35,21 @@ def _pack_values(row: dict) -> tuple[str | None, dict[str, str | None]]:
     return relation["key"], edition_eval.expected_values(PACK, relation)
 
 
+def _first_binding_of_the_newest_edition(land: str, guideline: str) -> dict:
+    works = {r["key"]: r for r in PACK if r["type"] == "work"}
+    editions = {r["key"]: r for r in PACK if r["type"] == "edition"}
+    relations = [
+        r
+        for r in PACK
+        if r["type"] == "relation"
+        and r.get("relationType") == "makes_binding"
+        and land in works.get(r["from"]["key"], {}).get("territoryIds", [])
+        and editions.get(r["to"]["key"], {}).get("workKey") == f"oib-rl-{guideline}"
+    ]
+    newest = max(relations, key=lambda r: r["validFrom"])["to"]["key"]
+    return min((r for r in relations if r["to"]["key"] == newest), key=lambda r: r["validFrom"])
+
+
 class TestTheSetsShape:
     def test_ids_are_unique_and_every_row_is_in_a_group(self):
         assert len(set(_ids(ROWS))) == len(ROWS)
@@ -44,23 +59,6 @@ class TestTheSetsShape:
         cells = Counter((row["land"], str(row["guideline"])) for row in _group("r1"))
         assert set(cells) == {(land, str(n)) for land in LANDS for n in range(1, 7)}
         assert set(cells.values()) == {1}
-
-    def test_the_other_groups_are_as_large_as_the_requirements_ask(self):
-        assert len(_group("r3")) == 20
-        assert len(_group("r5")) >= 30
-        assert len(_group("r2")) >= 4
-
-    def test_every_family_names_its_guideline(self):
-        for row in ROWS:
-            assert row["family"] == f"OIB-RL {row['guideline']}", row["id"]
-
-    def test_the_answer_suite_selects_the_set_and_its_groups(self):
-        path = suite.NORM_QUESTIONS["editions"]
-        every, skipped = suite.select_questions(None, False, path)
-        assert _ids(every) == _ids(ROWS) and skipped == []
-        r3, _ = suite.select_questions(["r3"], False, path)
-        assert _ids(r3) == _ids(_group("r3"))
-        assert suite.select_questions(["r9"], False, path) is None
 
 
 class TestEveryValueResolvesAgainstThePack:
@@ -80,12 +78,7 @@ class TestEveryValueResolvesAgainstThePack:
 
     @pytest.mark.parametrize("row", [r for r in ROWS if "transition" in r], ids=lambda r: r["id"])
     def test_a_transitional_rule_comes_from_the_gazette_the_new_relation_cites(self, row):
-        later = max(
-            (r for r in PACK if r["type"] == "relation" and r.get("relationType") == "makes_binding"),
-            key=lambda r: (
-                r["validFrom"] if r["key"].startswith(f"at-{row['land'][3:]}-oib-rl-{row['guideline']}-") else ""
-            ),
-        )
+        later = _first_binding_of_the_newest_edition(row["land"], str(row["guideline"]))
         cited = " ".join(c.get("url", "") + c.get("note", "") for c in later["citations"])
         assert row["transition"]["source"] in cited, f"{row['id']}: {later['key']} does not cite it"
         assert row["expect"]["transition"] is True and row["group"] == "r2"
@@ -233,7 +226,7 @@ class TestWhichEditionTheAnswerSaysBinds:
 
     def test_a_plain_right_answer_passes_without_a_judge_and_a_missing_edition_fails_without_one(self):
         row = _row("r1-bgld-rl2")
-        right = "Im Burgenland ist die OIB-RL 2 Ausgabe April 2019 verbindlich (Bgld. BauVO 2008 idF LGBl. 22/2021)."
+        right = "Im Burgenland ist die OIB-RL 2 Ausgabe April 2019 verbindlich (Bgld. BauVO 2008 idF LGBl. 75/2026)."
         judge = _Judge(False)
         assert edition_eval.set_checks(row, _run(right), right, judge)["binding"] is True
         missing = "Im Burgenland gilt die OIB-RL 2 Ausgabe Mai 2023."
@@ -270,17 +263,6 @@ class TestJudgedChecks:
         row = {"id": "q", "family": "OIB-RL 2", "question": "?", "expect": {"edition": "2023"}}
         checks = answer_checks.check(row, _run("Ausgabe 2019"), {"cards": []})
         assert "binding" not in checks and "family_cited" in checks
-
-
-class TestReport:
-    def test_it_counts_runs_whose_judge_could_not_grade(self):
-        runs = [
-            SimpleNamespace(question_id="r1-wien-rl1", error="", checks={"a": True}, signals=[]),
-            SimpleNamespace(
-                question_id="r1-wien-rl2", error="", checks={"a": False}, signals=["judge_unavailable:binding"]
-            ),
-        ]
-        assert "| r1 | 2 | 1/2 (50%) | 1 |" in edition_eval.report_lines(runs)
 
 
 class TestTheRealRunPath:

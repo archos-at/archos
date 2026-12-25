@@ -228,13 +228,9 @@ describe('today in the node’s zone', () => {
     ]).toEqual(['Europe/Vienna', 'Europe/Berlin', 'Europe/Lisbon', null])
   })
 
-  it('is a synthetic country’s zone from its record alone, and the build’s zone where no record states one', () => {
+  it('is a country’s zone from its record alone, and the build’s zone only for the release that states none yet', () => {
     expect(zoneOf(['XA-N', 'XA'], { XA: 'Asia/Tokyo' })).toBe('Asia/Tokyo')
-    expect([zoneOf(['AT:gkz:90001', 'AT-9', 'AT'], {}), zoneOf(['DE-BE', 'DE'], {}), zoneOf(['XA-N', 'XA'], {})]).toEqual([
-      'Europe/Vienna',
-      'Europe/Berlin',
-      null,
-    ])
+    expect([zoneOf(['AT:gkz:90001', 'AT-9', 'AT'], {}), zoneOf(['DE-BE', 'DE'], {}), zoneOf(['XA-N', 'XA'], {})]).toEqual(['Europe/Vienna', null, null])
   })
 
   it('is the zone’s calendar day, not UTC’s', () => {

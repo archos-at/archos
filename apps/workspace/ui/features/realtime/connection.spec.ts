@@ -140,6 +140,24 @@ describe('the realtime connection', () => {
     connection.dispose()
   })
 
+  it('asks again for a revoked channel when one more part of the page joins it', () => {
+    const connection = make()
+    const first = recorder()
+    connection.join('doc:a', first.handlers)
+    vi.advanceTimersByTime(250)
+    open()[0].open()
+    open()[0].frame({ kind: 'revoked', ch: 'doc:a' })
+    vi.advanceTimersByTime(250)
+    expect(connection.status('doc:a')).toBe('offline')
+
+    connection.join('doc:a', recorder().handlers)
+    vi.advanceTimersByTime(250)
+    open()[0].open()
+    expect(open()[0].channels).toEqual(['doc:a'])
+    expect(first.statuses.at(-1)).toBe('live')
+    connection.dispose()
+  })
+
   it('posts what a channel says to the send path', () => {
     const post = vi.fn()
     const connection = createRealtimeConnection({ createSource: (url) => new FakeSource(url), post })

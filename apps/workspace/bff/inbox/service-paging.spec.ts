@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/sharing/access', () => ({ resolveResourceAccess: vi.fn() }))
@@ -20,11 +21,11 @@ vi.mock('@/lib/db/tenant-context', () => ({
 vi.mock('./repository', () => ({
   INBOX_LIST_LIMIT: 50,
   listInboxItems: vi.fn(),
-  countInboxFilters: vi.fn(async () => ({ requests: 0, unread: 0 })),
+  countInboxFilters: vi.fn(async () => ({ requests: 0, news: 0, unread: 0, later: 0 })),
   markAnchorItemsRead: vi.fn(),
   markInboxItemsUnread: vi.fn(),
   unarchiveInboxItem: vi.fn(),
-  countPendingInboxItems: vi.fn(),
+  countInboxBadge: vi.fn(),
   markInboxItemsRead: vi.fn(),
   markAllInboxItemsRead: vi.fn(),
   archiveInboxItem: vi.fn(),
@@ -56,7 +57,7 @@ beforeEach(() => {
   vi.mocked(hasPlatformPermission).mockResolvedValue(false)
   vi.mocked(getPlatformOrganizationId).mockResolvedValue('org_platform')
   vi.mocked(repository.listInboxItems).mockResolvedValue([])
-  vi.mocked(repository.countPendingInboxItems).mockResolvedValue(3)
+  vi.mocked(repository.countInboxBadge).mockResolvedValue({ pending: 3, unread: 0 })
   vi.mocked(resolveResourceAccess).mockResolvedValue(reachable)
   vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-viewer' } as never)
   vi.mocked(unreadableRunIds).mockResolvedValue(new Set())
@@ -132,10 +133,10 @@ describe('listInbox — one page at a time', () => {
   })
 
   it('carries the numbers beside the filters, and whether each row is archived', async () => {
-    vi.mocked(repository.countInboxFilters).mockResolvedValue({ requests: 2, unread: 5 })
+    vi.mocked(repository.countInboxFilters).mockResolvedValue({ requests: 2, news: 0, unread: 5, later: 0 })
     vi.mocked(repository.listInboxItems).mockResolvedValue([row({ id: 'a', archivedAt: at, inertAt: at })])
     const page = await listInbox(session, { filter: 'archived' })
-    expect(page.counts).toEqual({ requests: 2, unread: 5 })
+    expect(page.counts).toEqual({ requests: 2, news: 0, unread: 5, later: 0 })
     expect(page.items[0]).toMatchObject({ state: 'inert', archived: true })
   })
 })

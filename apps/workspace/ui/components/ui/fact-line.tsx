@@ -27,7 +27,7 @@ export function FactLine({
   return (
     <p
       className={cn(
-        'flex min-w-0 items-start gap-1.5 text-xs leading-snug',
+        'arrives flex min-w-0 items-start gap-1.5 text-xs leading-snug',
         FACT_TONE[tone],
         className
       )}

@@ -1,7 +1,7 @@
+// @disk-inputs: ../../contracts/cards/schemas.json, ../contracts/cards/schemas.json, contracts/cards/schemas.json
 import { discriminatedOptions } from '@/lib/api/zod-union'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { answerCardSchema } from '@/shared/cards/schemas'
-import { rendererSettled } from '@/features/a2ui/A2uiCard'
 import { loadCardJsonSchema } from '@/test-utils/card-json-schema'
 
 const cardJsonSchema = loadCardJsonSchema()
@@ -17,7 +17,7 @@ const READY_MODEL = {
   elementCount: 120,
   errorMessage: null,
   summary: null,
-  updatedAt: '2026-02-11T09:00:00.000Z',
+  arrivedAt: '2026-02-11T09:00:00.000Z',
 }
 
 vi.mock('@/features/bim/hooks/use-bim-model', async (importOriginal) => {
@@ -101,7 +101,6 @@ beforeEach(() => {
   )
 })
 
-beforeAll(rendererSettled)
 afterEach(() => vi.unstubAllGlobals())
 
 describe('every card type renders', () => {

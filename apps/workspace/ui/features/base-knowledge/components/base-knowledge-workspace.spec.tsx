@@ -8,6 +8,7 @@ import type { BaseKnowledgeList, NormRecognition } from '@/lib/base-knowledge/wi
 import { BASE_KNOWLEDGE_ENTRIES, BASE_KNOWLEDGE_FOLDERS, BASE_KNOWLEDGE_TERRITORIES } from '@/app/dev/_fixtures/base-knowledge'
 import { countByFolder, countEntries } from '@/lib/base-knowledge/office/listing'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import { useFilePreviewStore } from '@/features/documents/file-preview'
 import { BaseKnowledgeWorkspace } from './base-knowledge-workspace'
 
 const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), search: '' }))
@@ -25,12 +26,15 @@ vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({ fileUpload: { acceptedTypes: '.pdf,.docx', acceptedMimeTypes: ['application/pdf'], maxFileSize: 100 * 1024 * 1024 } }),
 }))
 
-const shelfUpload = vi.hoisted(() => ({ stored: [] as { documentId: string; fileName: string }[], collections: [] as (string | undefined)[], asNorm: [] as (boolean | undefined)[] }))
+const shelfUpload = vi.hoisted(() => ({ stored: [] as { documentId: string; fileName: string }[], collections: [] as (string | undefined)[], asNorm: [] as (boolean | undefined)[], officeShelf: [] as (boolean | undefined)[] }))
+const layout = vi.hoisted(() => ({ phone: false }))
 vi.mock('@/features/documents', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/documents')>()),
-  useOfficeShelfDocuments: (options: { collectionName?: string; asNorm?: boolean; onStored?: (uploads: { documentId: string; fileName: string }[]) => void }) => {
+  usePhoneLayout: () => layout.phone,
+  useDocumentUpload: (options: { collectionName?: string; asNorm?: boolean; officeShelf?: boolean; onStored?: (uploads: { documentId: string; fileName: string }[]) => void }) => {
     shelfUpload.collections.push(options.collectionName)
     shelfUpload.asNorm.push(options.asNorm)
+    shelfUpload.officeShelf.push(options.officeShelf)
     return {
       uploadFiles: async (files: File[]) => {
         options.onStored?.(shelfUpload.stored)
@@ -43,16 +47,22 @@ vi.mock('@/features/documents', async (importOriginal) => ({
   },
 }))
 
-vi.mock('@/features/documents/file-preview', () => ({
+vi.mock('@/features/documents/file-preview', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/documents/file-preview')>()),
   fileItemFromStatus: (body: { id: string; filename: string }) => ({ ...body }),
-  FilePreviewDialog: ({ file, detailsLead, onClose }: { file: { filename: string } | null; detailsLead?: ReactNode; onClose: () => void }) =>
-    file ? (
-      <div role="dialog" aria-label={file.filename}>
-        <button type="button" onClick={onClose}>close</button>
-        {detailsLead}
-      </div>
-    ) : null,
 }))
+
+function StoreHost(): ReactNode {
+  const file = useFilePreviewStore((state) => state.file)
+  const detailsLead = useFilePreviewStore((state) => state.context.detailsLead)
+  const close = useFilePreviewStore((state) => state.close)
+  return file ? (
+    <div role="dialog" aria-label={file.filename}>
+      <button type="button" onClick={close}>close</button>
+      {detailsLead}
+    </div>
+  ) : null
+}
 
 const RECOGNITION: NormRecognition = {
   proposals: [
@@ -116,9 +126,10 @@ function stubFetch(list: BaseKnowledgeList, folders = BASE_KNOWLEDGE_FOLDERS) {
 
 const renderWorkspace = () =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <TooltipProvider>
         <BaseKnowledgeWorkspace uploadCollection="archiv_org-1" />
+        <StoreHost />
       </TooltipProvider>
     </I18nProvider>,
   )
@@ -137,17 +148,11 @@ afterEach(() => {
   navigation.replace.mockReset()
   navigation.back.mockReset()
   navigation.search = ''
+  layout.phone = false
+  useFilePreviewStore.setState({ file: null, mode: 'modal', hidden: false, handoff: false, keepsSubject: false, viewerTarget: null, context: {} })
 })
 
 describe('BaseKnowledgeWorkspace', () => {
-  it('opens on an explanation of what belongs here when the office has none', async () => {
-    stubFetch(listOf([]), { rootId: null, folders: [], nextCursor: null })
-    renderWorkspace()
-    expect(await screen.findByText('Noch keine Normen hinterlegt')).toBeTruthy()
-    expect(screen.getByText(/gehören hierher, nicht Projektunterlagen oder Vorlagen/)).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: /^Hochladen$/ }).length).toBeGreaterThan(0)
-  })
-
   it('lists entries with what needs a person counted, and asks the server for a filter', async () => {
     const calls = stubFetch(listOf())
     renderWorkspace()
@@ -201,6 +206,7 @@ describe('BaseKnowledgeWorkspace', () => {
     await screen.findAllByTestId('base-knowledge-row')
     expect(shelfUpload.collections.at(-1)).toBe('archiv_org-1')
     expect(shelfUpload.asNorm.at(-1)).toBe(true)
+    expect(shelfUpload.officeShelf.at(-1)).toBe(true)
     await userEvent.upload(screen.getByTestId('project-upload-input'), [new File(['a'], 'a.pdf', { type: 'application/pdf' })])
 
     const dialog = await screen.findByTestId('norm-dialog')
@@ -302,17 +308,38 @@ describe('BaseKnowledgeWorkspace', () => {
     expect(fetchMock.mock.calls.some(([url, init]) => url === '/api/base-knowledge' && init?.method === 'POST')).toBe(false)
   })
 
-  it('keeps So funktioniert es in the ⋯, not in a row of its own above the list', async () => {
-    stubFetch(listOf())
+  it('loads the list of the filter chosen meanwhile when an upload ends', async () => {
+    shelfUpload.stored = [{ documentId: 'doc-plan', fileName: 'Plankopf_Vorlage_A0.pdf' }]
+    const calls = stubFetch(listOf())
+    const fetchMock = vi.mocked(fetch)
+    const answer = fetchMock.getMockImplementation()!
+    const recognition = Promise.withResolvers<Response>()
+    fetchMock.mockImplementation(async (input, init) => (String(input) === '/api/base-knowledge/recognize' ? recognition.promise : answer(input, init)))
+    renderWorkspace()
+    const filters = await screen.findByTestId('base-knowledge-attention')
+    await userEvent.upload(screen.getByTestId('project-upload-input'), [new File(['a'], 'a.pdf', { type: 'application/pdf' })])
+    await userEvent.click(within(filters).getByRole('button', { name: /Prüfung fällig/ }))
+    const lists = () => calls.map((call) => call.url).filter((url) => url.startsWith('/api/base-knowledge?'))
+    await waitFor(() => expect(lists().at(-1)).toContain('attention=check_due'))
+    const before = lists().length
+
+    recognition.resolve(Response.json({ ...RECOGNITION, proposals: [] }))
+
+    await waitFor(() => expect(lists().length).toBeGreaterThan(before))
+    expect(lists().at(-1)).toContain('attention=check_due')
+  })
+
+  it('creates a topic beside the open one on a phone, as on a desk', async () => {
+    layout.phone = true
+    navigation.search = 'folder=00000000-0000-4000-8000-000000000002'
+    const calls = stubFetch(listOf())
     renderWorkspace()
     await screen.findAllByTestId('base-knowledge-row')
-    expect(screen.queryByTestId('base-knowledge-guide')).toBeNull()
     await userEvent.click(screen.getByTestId('base-knowledge-more'))
-    await userEvent.click(await screen.findByTestId('base-knowledge-guide-toggle'))
-    const guide = screen.getByTestId('base-knowledge-guide')
-    expect(within(guide).getByText('1 · Hinzufügen')).toBeTruthy()
-    await userEvent.click(within(guide).getByTestId('base-knowledge-guide-close'))
-    expect(screen.queryByTestId('base-knowledge-guide')).toBeNull()
+    await userEvent.click(await screen.findByTestId('base-knowledge-new-topic'))
+    await userEvent.type(within(await screen.findByRole('dialog', { name: 'Thema anlegen' })).getByRole('textbox'), 'Brandschutz{Enter}')
+    await waitFor(() => expect(calls.some((call) => call.init?.method === 'POST')).toBe(true))
+    expect(JSON.parse(String(calls.find((call) => call.init?.method === 'POST')?.init?.body))).toEqual({ name: 'Brandschutz' })
   })
 
   it('renames and deletes the chosen topic behind ⋯, as its tile’s menu did', async () => {
@@ -380,9 +407,10 @@ describe('BaseKnowledgeWorkspace', () => {
     expect(navigation.push).toHaveBeenCalledWith('/app/base-knowledge?entry=oenorm-b-1600&file=oenorm-b-1600', { scroll: false })
     navigation.search = 'entry=oenorm-b-1600&file=oenorm-b-1600'
     rerender(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <TooltipProvider>
           <BaseKnowledgeWorkspace />
+          <StoreHost />
         </TooltipProvider>
       </I18nProvider>,
     )

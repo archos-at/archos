@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { UploadTray } from '@/features/documents/components/upload-tray'
 import type { TrackedFile } from '@/features/documents/types'
+import type { QuarantineVerdict } from '@/lib/upload-screening/quarantine'
 
 const MB = 1_000_000
 const TICK_MS = 100
@@ -17,8 +18,10 @@ interface Plan {
   ends: 'success' | 'held' | 'failed' | 'stored'
 }
 
-const HELD_REASON =
-  'quarantined:{"reasons":[{"kind":"term","term":"Honorarvereinbarung","pages":[1,3]}],"checked":"full"}'
+const HELD_VERDICT: QuarantineVerdict = {
+  reasons: [{ kind: 'term', term: 'Honorarvereinbarung', pages: [1, 3] }],
+  checked: 'full',
+}
 
 function plans(clean: boolean): Plan[] {
   return [
@@ -70,7 +73,7 @@ function step(files: Running[], clean: boolean): Running[] {
     if (file.status === 'ingesting') {
       if (file.readLeft > 1) return { ...file, readLeft: file.readLeft - 1 }
       const end = ends.get(file.id) ?? 'success'
-      if (end === 'held') return { ...file, readLeft: 0, status: 'held', errorMessage: HELD_REASON }
+      if (end === 'held') return { ...file, readLeft: 0, status: 'held', quarantine: HELD_VERDICT }
       if (end === 'failed') {
         return { ...file, readLeft: 0, status: 'failed', errorMessage: 'Die Datei konnte nicht gelesen werden.' }
       }

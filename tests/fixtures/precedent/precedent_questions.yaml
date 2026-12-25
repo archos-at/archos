@@ -1,14 +1,14 @@
-# The precedent eval's questions (docs/roadmap/office-experience.md, step A).
+# The precedent eval's questions.
 #
 # Asked in the CURRENT project of the fixture office
 # (apps/workspace/tests/fixtures/precedent/office.json): a four-storey timber
 # residential building, GK 4, in Perchtoldsdorf, Niederösterreich. Every
 # expectation is a fact read off that fixture office, never a value from memory.
 #
-# Run:  python scripts/turn_census/suite.py --set precedent --runs 2
+# Run:  python evals/turn_census/suite.py --set precedent --runs 2
 #
 # `expect` keys, each one check:
-#   lookup:      required | forbidden | optional — did the turn call project_lookup
+#   lookup:      required | forbidden | optional — did the turn call a cross-project lookup (cross_project_search or cross_project_brief)
 #   cites:       list of groups; each group is a list of alternatives, one of which
 #                must appear in the answer (a project's name, as the reader sees it).
 #                An alternative the QUESTION already contains does not count (an

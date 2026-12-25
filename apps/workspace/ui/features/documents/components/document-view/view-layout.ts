@@ -10,10 +10,6 @@ export interface ViewLayout {
   device: ViewDevice
 }
 
-export const WIDE_VIEW_MIN_PX = 720
-
-export const viewWidthOf = (px: number): ViewWidth => (px >= WIDE_VIEW_MIN_PX ? 'wide' : 'narrow')
-
 export const viewDeviceOf = ({ phone, coarse }: { phone: boolean; coarse: boolean }): ViewDevice =>
   phone ? 'phone' : coarse ? 'touch' : 'pointer'
 

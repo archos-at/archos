@@ -5,6 +5,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooManyRequestsError } from '@/lib/api/errors'
 import { consumeLimit, enforceLimit, rateLimitHeaders } from './enforce'
+import { consumeLimiter, createLimiter } from './factory.js'
+import rules from './rules.js'
 import { createInProcessStore, setLimitStore, type LimitStore } from './store'
 import type { LimitRule } from './types'
 
@@ -97,6 +99,32 @@ describe('consumeLimit', () => {
   })
 })
 
+describe('a store that does not answer', () => {
+  const refusal = (msBeforeNext: number) => ({ msBeforeNext, remainingPoints: 0 })
+  const storeError = new Error('Command timed out')
+  const silentStore = { defineCommand: () => {}, rlflxIncr: () => Promise.reject(storeError) }
+
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+
+  it.each(Object.values(rules).map((rule) => [rule.name, rule] as const))(
+    'lets %s through and says it was not counted',
+    async (_name, rule) => {
+      const outcome = await consumeLimiter(createLimiter(rule, silentStore), nextSubject())
+
+      expect(outcome).toMatchObject({ allowed: true, degraded: true })
+      expect(console.warn).toHaveBeenCalledWith(expect.any(String), 'Command timed out')
+    },
+  )
+
+  it('still refuses when one clause is spent and only the other got no answer', async () => {
+    const limiter = { consume: () => Promise.reject({ 'rl:chat-turn': refusal(4200), 'rl:chat-turn:burst': storeError }) }
+
+    expect(await consumeLimiter(limiter, nextSubject())).toMatchObject({ allowed: false, retryAfterMs: 4200, degraded: false })
+  })
+})
+
 describe('enforceLimit', () => {
   it('throws a 429 carrying the policy and the retry time', async () => {
     const subject = nextSubject()
@@ -168,10 +196,19 @@ describe('reading a model must not spend the budget uploading one needs', () => 
     expect(walkRequests + 12).toBeLessThanOrEqual(BIM_QUERY_LIMIT.limit)
   })
 
-  it('keeps every rule in the catalog on its own key', async () => {
-    const { LIMIT_CATALOG } = await import('./catalog')
-    const names = Object.values(LIMIT_CATALOG).map((rule) => rule.name)
+  it('gives the agent’s calls to the door their own bucket, so an outside client cannot spend a turn’s budget', async () => {
+    const { AGENT_MCP_REQUEST_LIMIT, MCP_REQUEST_LIMIT } = await import('./catalog')
+    const subject = nextSubject()
+    for (let i = 0; i < (MCP_REQUEST_LIMIT.burst?.limit ?? MCP_REQUEST_LIMIT.limit); i++) await consumeLimit(MCP_REQUEST_LIMIT, subject)
 
+    expect((await consumeLimit(MCP_REQUEST_LIMIT, subject)).allowed).toBe(false)
+    expect((await consumeLimit(AGENT_MCP_REQUEST_LIMIT, subject)).allowed).toBe(true)
+  })
+
+  it('keeps every rule on its own key', () => {
+    const names = Object.values(rules).map((rule) => rule.name)
+
+    expect(names).toContain('api-mutation')
     expect(new Set(names).size).toBe(names.length)
   })
 })

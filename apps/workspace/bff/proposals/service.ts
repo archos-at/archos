@@ -7,14 +7,21 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { findConversationInOrg } from '@/lib/conversations/repository'
+import { personalUseChatsHiddenFromAgent } from '@/lib/conversations/shelf-titles'
+import { actingDecision, actingTurn } from '@/lib/agent-api/acting-session'
 import { findOperation } from '@/lib/agent-api/catalog'
+import { requirePersonDecision } from '@/lib/agent-api/person-decision'
 import { describeTargets, requireTargetsReadable, TooManyTargetsError, targetsOf } from '@/lib/agent-api/operation-targets'
+import { reachFor } from '@/lib/search/reach'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { recordDecisionScore, type Decision } from '@/lib/langfuse/decision-score'
+import { stripJsonNullBytes } from '@/lib/text/jsonb'
 import { onProposalCreated, onProposalDecided } from './attention'
 import { auditProposalCreated, auditProposalDecided } from './audit'
-import { resolveItemDocuments } from './executors'
+import { resolveItemDocuments, type ItemDocument } from './executors'
+import { filingSuggestionTarget, shelfFolderPaths, stillToFile } from './still-to-file'
 import {
   applyKind,
   DECIDE_PERMISSIONS,
@@ -40,6 +47,9 @@ import {
   type ProposedChangeRow,
 } from './repository'
 import {
+  operationPayloadSchema,
+  PROPOSAL_LIST_SHELVES,
+  proposalCursorOf,
   type ApplyProposalBody,
   type ListedProposal,
   type ParsedProposalListQuery,
@@ -72,6 +82,7 @@ export interface CreateProposalInput {
   answerMessageId: string | null
   originCardIndex?: number | null
   originTraceId?: string | null
+  ownShelfOf?: string | null
 }
 
 export async function createProposal(session: AuthorizedSession, input: CreateProposalInput): Promise<ProposedChangeRow> {
@@ -99,6 +110,7 @@ export async function createProposal(session: AuthorizedSession, input: CreatePr
     originMessageId: input.answerMessageId,
     originCardIndex: input.answerMessageId ? (input.originCardIndex ?? null) : null,
     originTraceId: input.originTraceId ?? null,
+    ...(input.ownShelfOf ? { ownShelfOf: input.ownShelfOf } : {}),
   })
   if (!created) {
     if (
@@ -160,7 +172,7 @@ async function documentsFor(
   session: AuthorizedSession,
   row: ProposedChangeRow,
   typed: KindPayload = parseKindPayload(row.kind, row.payload)
-): Promise<ListedProposal['documents'] | null> {
+): Promise<ItemDocument[] | null> {
   if (typed.kind !== 'file_operation') return []
   return resolveItemDocuments(session, row.projectId, typed.payload.operations)
 }
@@ -253,6 +265,8 @@ async function readsEveryTarget(session: AuthorizedSession, row: ProposedChangeR
   }
 }
 
+const askedFor = (session: AuthorizedSession, row: ProposedChangeRow) => row.onBehalfOf === session.userId
+
 const alreadyDecided = (row: ProposedChangeRow) =>
   new ConflictError('This proposal has already been decided', { reason: 'proposal-decided', status: row.status })
 
@@ -271,6 +285,8 @@ async function toView(
   const directory = await loadOrganizationDirectory(session.organizationId)
   const nameOf = (userId: string | null) => (userId ? (directory.get(userId)?.name ?? null) : null)
   const undecided = row.status === 'proposed' && !claimIsLive(row)
+  const decider = undecided && (await decides(row))
+  const canDecide = decider && (await readsEveryTarget(session, row))
   const base = {
     id: row.id,
     status: row.status,
@@ -284,7 +300,8 @@ async function toView(
     decidedByName: nameOf(row.decidedBy),
     decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
     results: row.results ?? null,
-    canDecide: undecided && (await decides(row)) && (await readsEveryTarget(session, row)),
+    canDecide,
+    ...(decider && !canDecide && askedFor(session, row) ? { canOnlyDismiss: true as const } : {}),
   }
   const projectId = row.scope === 'project' ? projectOf(row) : row.projectId
   const typed = parseKindPayload(row.kind, row.payload)
@@ -309,14 +326,27 @@ export interface ApplyProposalOptions extends ApplyProposalBody {
   locale?: Locale
 }
 
+/** A program the person connected shows neither what is sent nor may it read what a service answers. */
+const sendsOutside = (row: ProposedChangeRow): boolean => {
+  const payload = operationPayloadSchema.safeParse(row.payload)
+  return row.kind === 'operation' && payload.success && findOperation(payload.data.operation)?.outsideAnswer !== undefined
+}
+
+const decidedOnItsCard = () =>
+  new ForbiddenError(`The person allows this only on its card in ${PRODUCT_NAME}, where they see everything that is sent.`, {
+    reason: 'proposal-decided-in-app',
+  })
+
 export async function applyProposal(
   session: AuthorizedSession,
   id: string,
   request: Request,
   options: ApplyProposalOptions = {}
 ): Promise<ProposedChangeView> {
+  requirePersonDecision('Applying a proposal')
   const row = await requireReadableProposal(session, id)
   if (row.status !== 'proposed') throw alreadyDecided(row)
+  if (actingDecision() && sendsOutside(row)) throw decidedOnItsCard()
   await requireDecider(session, row)
   await requireTargetsOfOperationReadable(session, row)
   const claim = await claimProposedChange(session.organizationId, id, session.userId, staleBefore())
@@ -335,22 +365,25 @@ export async function applyProposal(
       memoryScope: options.memoryScope,
       norms: options.norms,
       proposalId: claim.id,
+      onBehalfOf: claim.onBehalfOf,
+      ownShelfOf: claim.ownShelfOf,
     })
   } catch (error) {
     await releaseProposedChange(session.organizationId, claim)
     throw error
   }
-  const settled = await settleProposedChange(session.organizationId, claim, { status: outcomeOf(results), results })
+  const settled = await settleProposedChange(session.organizationId, claim, { status: outcomeOf(results), results: stripJsonNullBytes(results) })
   if (!settled) throw new ConflictError('This proposal was decided while it was being applied', { reason: 'proposal-decided' })
   afterDecision(session, settled)
   return toView(session, settled)
 }
 
 export async function dismissProposal(session: AuthorizedSession, id: string): Promise<ProposedChangeView> {
+  requirePersonDecision('Dismissing a proposal')
   const row = await requireReadableProposal(session, id)
   if (row.status !== 'proposed') throw alreadyDecided(row)
   await requireDecider(session, row)
-  await requireTargetsOfOperationReadable(session, row)
+  if (!askedFor(session, row)) await requireTargetsOfOperationReadable(session, row)
   const dismissed = await dismissProposedChange(session.organizationId, id, session.userId, staleBefore())
   if (!dismissed) {
     const now = await findProposedChange(session.organizationId, id)
@@ -360,12 +393,39 @@ export async function dismissProposal(session: AuthorizedSession, id: string): P
   return toView(session, dismissed)
 }
 
+async function shelvesAskedFor(
+  session: AuthorizedSession,
+  { projectId, shelf }: ParsedProposalListQuery
+): Promise<{ shelves: ProposalShelf[]; projectNames: ReadonlyMap<string, string> }> {
+  if (projectId) {
+    await requireProjectAccess(session, projectId, 'project:view')
+    return { shelves: [{ scope: 'project', projectId }], projectNames: new Map() }
+  }
+  if (shelf) return { shelves: [{ scope: shelf }], projectNames: new Map() }
+  const { projects } = await reachFor(session, { kind: 'office' })
+  return {
+    shelves: [
+      ...projects.map(({ project }) => ({ scope: 'project' as const, projectId: project.id })),
+      ...PROPOSAL_LIST_SHELVES.map((scope) => ({ scope })),
+    ],
+    projectNames: new Map(projects.map(({ project }) => [project.id, project.name])),
+  }
+}
+
+function oncePer<Asked, Answer>(key: (asked: Asked) => string | null, ask: (asked: Asked) => Promise<Answer>): (asked: Asked) => Promise<Answer> {
+  const answers = new Map<string | null, Promise<Answer>>()
+  return (asked) => {
+    const known = answers.get(key(asked))
+    if (known) return known
+    const answer = ask(asked)
+    answers.set(key(asked), answer)
+    return answer
+  }
+}
+
 export async function listOpenProposals(session: AuthorizedSession, query: ParsedProposalListQuery): Promise<ProposalListResponse> {
-  const shelf: ProposalShelf = query.projectId
-    ? { scope: 'project', projectId: query.projectId }
-    : { scope: query.shelf === 'organization' ? 'organization' : 'office_shelf' }
-  if (shelf.scope === 'project') await requireProjectAccess(session, shelf.projectId, 'project:view')
-  const rows = await listShelfProposals(session.organizationId, shelf, {
+  const { shelves, projectNames } = await shelvesAskedFor(session, query)
+  const rows = await listShelfProposals(session.organizationId, shelves, {
     statuses: ['proposed'],
     kind: query.kind,
     after: query.cursor,
@@ -373,27 +433,37 @@ export async function listOpenProposals(session: AuthorizedSession, query: Parse
   })
   const hasMore = rows.length > query.limit
   const page = hasMore ? rows.slice(0, query.limit) : rows
-  const decidesByKind = new Map<ProposedChangeKind, Promise<boolean>>()
-  const decides = (row: ProposedChangeRow): Promise<boolean> => {
-    let pending = decidesByKind.get(row.kind)
-    if (!pending) {
-      pending = mayDecide(session, row)
-      decidesByKind.set(row.kind, pending)
-    }
-    return pending
-  }
+  const otherChats = page.flatMap(({ originConversationId: from }) => (from && from !== actingTurn()?.conversationId ? [from] : []))
+  const hiddenChats = await personalUseChatsHiddenFromAgent(session.organizationId, session.userId, otherChats)
+  const decides = oncePer(
+    (row: ProposedChangeRow) => `${row.scope} ${row.projectId} ${row.kind}`,
+    (row) => mayDecide(session, row)
+  )
+  const folderPaths = oncePer(
+    (projectId: string | null) => projectId,
+    (projectId) => shelfFolderPaths(session, projectId)
+  )
   const listed = await Promise.all(
     page.map(async (row): Promise<ListedProposal | null> => {
-      if (row.originConversationId && !(await readableBy(session, row))) return null
+      if (row.originConversationId && (hiddenChats.has(row.originConversationId) || !(await readableBy(session, row)))) return null
       if (hiddenFromOthers(session, row)) return null
-      const documents = await documentsFor(session, row)
-      if (documents === null) return null
-      return { proposal: await toView(session, row, decides), documents }
+      const typed = parseKindPayload(row.kind, row.payload)
+      const named = await documentsFor(session, row, typed)
+      if (named === null) return null
+      const target = filingSuggestionTarget(typed, row.originConversationId)
+      const open = target ? stillToFile(named, target, await folderPaths(row.projectId)) : named
+      if (target && named.length > 0 && open.length === 0) return null
+      return {
+        proposal: await toView(session, row, decides),
+        documents: open.map(({ id, name }) => ({ id, name })),
+        summary: summaryOf(typed),
+        ...(row.projectId && projectNames.has(row.projectId) ? { projectName: projectNames.get(row.projectId) } : {}),
+      }
     })
   )
   return {
     proposals: listed.filter((entry): entry is ListedProposal => entry !== null),
-    nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null,
+    nextCursor: hasMore ? proposalCursorOf(page[page.length - 1]!) : null,
   }
 }
 
@@ -409,7 +479,7 @@ export async function listShelfFileProposals(
   organizationId: string,
   shelf: ProposalShelf
 ): Promise<ShelfProposalRecord[]> {
-  const rows = await listShelfProposals(organizationId, shelf, {
+  const rows = await listShelfProposals(organizationId, [shelf], {
     statuses: ['proposed', 'dismissed'],
     kind: 'file_operation',
     limit: 500,

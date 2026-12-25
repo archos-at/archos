@@ -40,3 +40,11 @@ def test_the_agent_parses_every_use_and_keeps_the_gate(land: str) -> None:
     ]
     assert [len(use.source_refs) for use in parsed.uses] == [len(use["sourceRefs"]) for use in raw["uses"]]
     assert parsed.text == raw["text"]
+
+
+def test_an_edition_beside_the_binding_one_names_it() -> None:
+    context = parse_knowledge_context(TURN_LAW["AT-6"]["knowledgeContext"])
+    binding = {use.edition_id for use in context.uses if use.role == "binding"}
+    beside = {use.edition_id: use.related_edition_id for use in context.uses if use.role == "guidance"}
+    assert beside["edition:oib-rl-2-2023"] == "edition:oib-rl-2-2019"
+    assert set(beside.values()) <= binding

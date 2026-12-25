@@ -7,7 +7,7 @@ import pytest
 from agent_testing.deep_chat import ScriptedChatModel
 from agent_testing.deep_chat import deep_chat
 from agent_testing.deep_chat import deep_harness
-from agent_testing.deep_chat import web_search_tool
+from agent_testing.deep_chat import web_search
 from deepagents.profiles.harness.harness_profiles import _HARNESS_PROFILES
 from deepagents.profiles.harness.harness_profiles import HarnessProfile
 from deepagents.profiles.harness.harness_profiles import register_harness_profile
@@ -50,7 +50,7 @@ async def test_the_graph_is_compiled_once_for_every_turn(monkeypatch):
 
 async def test_tools_are_sorted_and_the_payload_is_byte_identical_across_turns():
     model = ScriptedChatModel(script=_two_turn_script())
-    chat = deep_harness(model, [web_search_tool, project_lookup, norm_lookup])
+    chat = deep_harness(model, [web_search, project_lookup, norm_lookup])
 
     await chat.turn("Erste Frage?")
     await chat.turn("Zweite Frage?")
@@ -58,7 +58,7 @@ async def test_tools_are_sorted_and_the_payload_is_byte_identical_across_turns()
     first, second = model.tool_payloads
     assert first == second
     names = [entry["function"]["name"] for entry in first]
-    ours = [name for name in names if name in {"web_search_tool", "project_lookup", "norm_lookup"}]
+    ours = [name for name in names if name in {"web_search", "project_lookup", "norm_lookup"}]
     assert ours == sorted(ours)
     assert {"ls", "read_file", "glob", "grep", "write_file", "edit_file"} <= set(names)
     assert "task" not in names and "execute" not in names

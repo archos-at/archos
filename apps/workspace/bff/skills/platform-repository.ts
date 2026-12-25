@@ -1,5 +1,5 @@
 import 'server-only'
-import { asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import { getDb } from '@/lib/db'
 import { curatedSkillActivations } from '@/lib/db/schema/curated-skill-activations'
@@ -65,6 +65,22 @@ export async function listPlatformSkillFiles(skillId: string): Promise<PlatformS
     .from(platformSkillFiles)
     .where(eq(platformSkillFiles.skillId, skillId))
     .orderBy(asc(platformSkillFiles.path))
+}
+
+export async function findPlatformSkillFile(skillId: string, path: string): Promise<PlatformSkillFileContent | null> {
+  const db = getDb()
+  const [row] = await db
+    .select({
+      path: platformSkillFiles.path,
+      content: platformSkillFiles.content,
+      size: platformSkillFiles.size,
+      sha256: platformSkillFiles.sha256,
+      isText: platformSkillFiles.isText,
+    })
+    .from(platformSkillFiles)
+    .where(and(eq(platformSkillFiles.skillId, skillId), eq(platformSkillFiles.path, path)))
+    .limit(1)
+  return row ?? null
 }
 
 export async function listPlatformSkillManifests(

@@ -77,11 +77,6 @@ describe('the count card', () => {
     expect(props.onFocusHit).toHaveBeenLastCalledWith(null)
   })
 
-  it('says every place is checked once none is left open', () => {
-    countCard({ hits: HITS.slice(0, 2), places: 1 })
-    expect(screen.getByTestId('sheet-count-checked')).toHaveTextContent('All places checked.')
-  })
-
   it('says when there is only this one', () => {
     countCard({ hits: HITS.slice(0, 1), places: 0 })
     expect(screen.getByTestId('sheet-count-line')).toHaveTextContent('Only this one on the sheet.')
@@ -109,13 +104,20 @@ describe('the count card', () => {
   })
 
   it('names what was not looked at, the symbols left out and a legend’s sample, each with what to do', async () => {
-    const props = countCard({ notes: { exampleInLegend: true, notLookedAt: 2, leftOut: 7 } })
+    const props = countCard({ notes: { exampleInLegend: true, notLookedAt: 2, leftOut: 7, unread: 0 } })
     expect(screen.getByTestId('sheet-count-legend')).toHaveTextContent('The one you picked is the legend’s sample, so it is not counted.')
     expect(screen.getByTestId('sheet-count-not-looked-at')).toHaveTextContent('2 places could not be looked at.')
     expect(screen.getByTestId('sheet-count-left-out')).toHaveTextContent('7 more were not looked at. Frame a smaller area to count the rest.')
     await userEvent.click(screen.getByTestId('sheet-count-retry'))
     expect(props.onRetry).toHaveBeenCalled()
     await userEvent.click(screen.getByTestId('sheet-count-left-out-area'))
+    expect(props.onScope).toHaveBeenCalledWith('picking')
+  })
+
+  it('says a part of the sheet left unread is not a count of zero there, with a way to frame it', async () => {
+    const props = countCard({ notes: { exampleInLegend: false, notLookedAt: 0, leftOut: 0, unread: 2 } })
+    expect(screen.getByTestId('sheet-count-unread-areas')).toHaveTextContent('2 parts of the sheet were not looked at in time, so nothing there is counted. That is not a count of zero there.')
+    await userEvent.click(screen.getByTestId('sheet-count-unread-area'))
     expect(props.onScope).toHaveBeenCalledWith('picking')
   })
 
@@ -150,8 +152,9 @@ describe('the count card', () => {
 
   it.each([
     ['partly looked at', { partial: true }],
-    ['places not looked at', { notes: { exampleInLegend: false, notLookedAt: 2, leftOut: 0 } }],
-    ['symbols left out', { notes: { exampleInLegend: false, notLookedAt: 0, leftOut: 5 } }],
+    ['places not looked at', { notes: { exampleInLegend: false, notLookedAt: 2, leftOut: 0, unread: 0 } }],
+    ['symbols left out', { notes: { exampleInLegend: false, notLookedAt: 0, leftOut: 5, unread: 0 } }],
+    ['parts of the sheet left unread', { notes: { exampleInLegend: false, notLookedAt: 0, leftOut: 0, unread: 1 } }],
   ])('says in the bar that some may be missing when %s', (_, overrides) => {
     countCard({ compact: true, ...overrides })
     expect(screen.getByTestId('sheet-count-missing')).toHaveTextContent('some may be missing')
@@ -202,11 +205,5 @@ describe('the room card', () => {
       'Leaves out 2 piers · 24.10 m² with them',
       'Ends at an opening of 1.45 m',
     ])
-  })
-
-  it('says nothing more when the reading had nothing to assume', () => {
-    const measurement = { quantity: 'area', value: 12, unit: 'm2', low: 11.95, high: 12.05, provenance: 'vector_verified', scaleState: 'verified', scaleRatio: 100, printed: null, verdict: null, reasons: [], points: [] } as TapeMeasurement
-    render(<RoomCard room={{ ...room, measurement }} kept={false} keeping={false} onKeep={null} onAsk={null} onClose={vi.fn()} />)
-    expect(screen.queryByTestId('sheet-room-judgements')).not.toBeInTheDocument()
   })
 })

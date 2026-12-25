@@ -104,7 +104,6 @@ export function thread(overrides: Partial<MailThreadView> = {}): MailThreadView 
     topics: [{ id: fixtureId('topic:stellplaetze'), name: 'Stellplätze Tiefgarage' }],
     canEditTopics: true,
     participantDomains: ['ma37.wien.gv.at', 'statik-weber.at', 'huber-architektur.at'],
-    continuesThreadId: null,
     follows: [],
     managesFollows: false,
     waitingCount: 0,

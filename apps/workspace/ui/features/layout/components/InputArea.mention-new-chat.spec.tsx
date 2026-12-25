@@ -6,10 +6,11 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import type { MentionCandidatesResponse } from '@/lib/mentions/types'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), message: vi.fn() } }))
+const sendMessage = vi.hoisted(() => vi.fn(() => true))
 vi.mock('@/features/chat', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/chat')>()),
   useWebSocketChat: vi.fn(() => ({
-    sendMessage: vi.fn(),
+    sendMessage,
     isStreaming: false,
     isLoading: false,
     respondToInteraction: vi.fn(),
@@ -25,7 +26,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -102,13 +102,72 @@ async function typeAtAndWaitForAnna(): Promise<void> {
   })
 }
 
+beforeEach(() => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('InputArea — a draft that names a colleague', () => {
+  const chat = (id: string) =>
+    ({ id, userId: 'u1', title: id, messages: [], createdAt: new Date(), updatedAt: new Date(), projectId: 'p1' }) as unknown as Conversation
+  const [first, second] = [chat('s_first'), chat('s_second')]
+  const composer = () => render(<InputArea isAuthenticated canCollaborate connectionMode="sse" />)
+  const open = (conversation: Conversation) => {
+    act(() => {
+      useChatStore.setState({ currentConversation: conversation })
+    })
+  }
+  const send = async () => userEvent.setup().click(screen.getByRole('button', { name: /send message/i }))
+  const namesAnna = expect.objectContaining({ mentions: [{ targetId: 'u-anna', display: 'Anna Weber' }] })
+
+  beforeEach(async () => {
+    sendMessage.mockClear()
+    vi.stubGlobal('fetch', fakeServer(['s_first', 's_second']))
+    useChatStore.setState({ currentUserId: 'u1', projectId: 'p1', currentConversation: first, conversations: [first, second], composerDrafts: {}, composerMentions: {} })
+  })
+
+  async function draftForAnna(): Promise<void> {
+    await typeAtAndWaitForAnna()
+    await userEvent.setup().click(screen.getByText('Anna Weber'))
+    await userEvent.setup().type(screen.getByRole('textbox'), 'passt das Geländer?')
+  }
+
+  test('still goes to them after the composer was away', async () => {
+    const { unmount } = composer()
+    await draftForAnna()
+    unmount()
+
+    composer()
+    expect(screen.getByRole('textbox')).toHaveValue('@Anna Weber passt das Geländer?')
+    await send()
+    expect(sendMessage).toHaveBeenCalledWith('@Anna Weber passt das Geländer?', namesAnna)
+  })
+
+  test('still goes to them after a message was sent in another chat', async () => {
+    composer()
+    await draftForAnna()
+    open(second)
+    await userEvent.setup().type(screen.getByRole('textbox'), 'Und hier?')
+    await send()
+    open(first)
+
+    await send()
+    expect(sendMessage).toHaveBeenLastCalledWith('@Anna Weber passt das Geländer?', namesAnna)
+  })
+
+  test('is forgotten once it is sent', async () => {
+    composer()
+    await draftForAnna()
+    await send()
+    await userEvent.setup().type(screen.getByRole('textbox'), '@Anna Weber weiß es')
+    await send()
+    expect(sendMessage).toHaveBeenLastCalledWith('@Anna Weber weiß es')
+  })
+})
+
 describe('InputArea — the first @ of a new chat', () => {
-  beforeEach(() => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-  })
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
 
   test('creates the conversation and lists the colleagues', async () => {
     vi.stubGlobal('fetch', fakeServer())

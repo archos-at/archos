@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
+import { ActionMenu } from '@/components/ui/action-menu'
 import { useTranslations } from '@/i18n'
 import { DOCUMENT_SCOPE_COPY } from './document-scope'
 import {
@@ -10,31 +10,22 @@ import {
 } from './action-entries'
 import {
   useDocumentActionMenu,
-  type DocumentActionsMenuProps,
+  type DocumentActionMenuProps,
 } from './document-actions-menu'
 import { MoreHorizontal } from 'lucide-react'
 import { Slot } from '@radix-ui/react-slot'
 import { Button } from '@/components/ui/button'
-import { isRovingItem } from '../../hooks/use-roving-focus'
-import { documentKey, type SelectionKey } from '../../lib/selection-key'
+import { isRovingItem, rovingKey, useRovingStop } from '../../hooks/use-roving-focus'
+import { documentKey } from '../../lib/selection-key'
+import { useSelectionMenuOf } from './selection-menu'
 
 const TriggerContext = createContext<ReactNode>(null)
-
-export interface DocumentSelectionMenu {
-  ids: ReadonlySet<SelectionKey>
-  entries: readonly ActionMenuEntry[]
-}
-
-export const DocumentSelectionMenuContext = createContext<DocumentSelectionMenu | null>(null)
 
 export function DocumentActionsTrigger(): ReactNode {
   return useContext(TriggerContext)
 }
 
-export interface DocumentObjectMenuProps extends Omit<
-  DocumentActionsMenuProps,
-  'trigger' | 'align' | 'side' | 'actions'
-> {
+export interface DocumentObjectMenuProps extends Omit<DocumentActionMenuProps, 'actions' | 'live' | 'returnsFocusToObject' | 'downloads'> {
   actions?: readonly DocumentActionKind[]
   children: ReactNode
   asChild?: boolean
@@ -53,18 +44,17 @@ export function DocumentObjectMenu({
   const [live, setLive] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const { entries, dialogs, name, openByKey } = useDocumentActionMenu({ ...props, actions, live, returnsFocusToObject: true })
-  const selectionMenu = useContext(DocumentSelectionMenuContext)
-  const manySelected = (selectionMenu?.ids.size ?? 0) > 1
+  const rovingStop = useRovingStop(rovingKey('file', props.document.id))
+  const selectionMenu = useSelectionMenuOf(documentKey(props.document.id))
   const onObjectKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const kind = DIALOG_KEYS[event.key]
     if (!kind || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-    if (!isRovingItem(event.target) || manySelected) return
+    if (!isRovingItem(event.target) || selectionMenu.isManySelected()) return
     if (!openByKey(kind)) return
     event.preventDefault()
     setLive(true)
   }
-  const contextEntries =
-    selectionMenu && selectionMenu.ids.size > 1 && selectionMenu.ids.has(documentKey(props.document.id)) ? selectionMenu.entries : entries
+  const contextEntries = selectionMenu.entries ?? entries
 
   const openDropdown = useCallback(() => {
     setLive(true)
@@ -82,12 +72,14 @@ export function DocumentObjectMenu({
     'aria-label': t('actions.label', { name }),
     'aria-haspopup': 'menu' as const,
     title: t('actions.menuLabel'),
+    ...rovingStop,
   }
   const icon = <MoreHorizontal className="size-4" aria-hidden />
 
   const trigger = live ? (
     <ActionMenu
       mode="dropdown"
+      subject={name}
       entries={entries}
       open={dropdownOpen}
       onOpenChange={setDropdownOpen}
@@ -119,7 +111,7 @@ export function DocumentObjectMenu({
 
   return (
     <TriggerContext.Provider value={trigger}>
-      <ActionMenu mode="context" entries={contextEntries} asChild={asChild} keepHost onOpenChange={onContextOpenChange}>
+      <ActionMenu mode="context" subject={selectionMenu.entries ? undefined : name} entries={contextEntries} asChild={asChild} keepHost onOpenChange={onContextOpenChange}>
         {asChild ? <Slot onKeyDown={onObjectKeyDown}>{children}</Slot> : <div className="contents" onKeyDown={onObjectKeyDown}>{children}</div>}
       </ActionMenu>
       {dialogs}

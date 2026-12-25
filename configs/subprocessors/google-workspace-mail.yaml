@@ -1,5 +1,4 @@
 id: google-workspace-mail
-kind: processor
 status: conditional
 order: 185
 name: Google Cloud EMEA Limited

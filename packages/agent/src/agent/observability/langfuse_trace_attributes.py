@@ -10,6 +10,10 @@ from agent.common.provider_usage import PROVIDER_USAGE_KEY
 from agent.observability.responses_cost import with_cost
 from agent.observability.usage_details import normalize_langchain_usage as _normalize_langchain_usage
 from agent.observability.usage_details import usage_observation_attributes
+from nat.data_models.span import Span
+from nat.data_models.span import SpanStatus
+from nat.data_models.span import SpanStatusCode
+from nat.observability.processor.processor import Processor
 
 logger = logging.getLogger(__name__)
 
@@ -399,134 +403,125 @@ def context_attributes_for(
     return additions
 
 
-try:
-    from nat.data_models.span import Span
-    from nat.data_models.span import SpanStatus
-    from nat.data_models.span import SpanStatusCode
-    from nat.observability.processor.processor import Processor
+class LangfuseTraceAttributeProcessor(Processor[Span, Span]):
+    def __init__(self, *, identity: bool = True) -> None:
+        super().__init__()
+        self._identity = identity
 
-    class LangfuseTraceAttributeProcessor(Processor[Span, Span]):
-        def __init__(self, *, identity: bool = True) -> None:
-            super().__init__()
-            self._identity = identity
+    async def process(self, item: Span) -> Span:
+        additions = current_langfuse_attributes() if self._identity else current_contribution_attributes()
+        try:
+            merge_span_attributes(item.attributes, additions)
+        except Exception:
+            logger.debug("Failed to stamp Langfuse trace attributes onto a span", exc_info=True)
+        return item
 
-        async def process(self, item: Span) -> Span:
-            additions = current_langfuse_attributes() if self._identity else current_contribution_attributes()
-            try:
-                merge_span_attributes(item.attributes, additions)
-            except Exception:
-                logger.debug("Failed to stamp Langfuse trace attributes onto a span", exc_info=True)
-            return item
 
-    class TraceContextProcessor(Processor[Span, Span]):
-        async def process(self, item: Span) -> Span:
-            try:
-                from agent.observability.trace_context import OBSERVATION_LEVEL_ATTRIBUTE
-                from agent.observability.turn_outcome import current_turn_outcome
+class TraceContextProcessor(Processor[Span, Span]):
+    async def process(self, item: Span) -> Span:
+        try:
+            from agent.observability.trace_context import OBSERVATION_LEVEL_ATTRIBUTE
+            from agent.observability.turn_outcome import current_turn_outcome
 
-                is_root = item.parent is None
-                additions = context_attributes_for(
-                    name=item.name,
-                    attributes=item.attributes or {},
-                    is_root=is_root,
-                    outcome=current_turn_outcome() if is_root else None,
-                )
-                merge_span_attributes(item.attributes, additions)
-                if additions.get(OBSERVATION_LEVEL_ATTRIBUTE) == "ERROR":
-                    message = additions.get("langfuse.observation.status_message")
-                    item.status = SpanStatus(code=SpanStatusCode.ERROR, message=message)
-            except Exception:
-                logger.debug("Failed to stamp the trace context onto a span", exc_info=True)
-            return item
+            is_root = item.parent is None
+            additions = context_attributes_for(
+                name=item.name,
+                attributes=item.attributes or {},
+                is_root=is_root,
+                outcome=current_turn_outcome() if is_root else None,
+            )
+            merge_span_attributes(item.attributes, additions)
+            if additions.get(OBSERVATION_LEVEL_ATTRIBUTE) == "ERROR":
+                message = additions.get("langfuse.observation.status_message")
+                item.status = SpanStatus(code=SpanStatusCode.ERROR, message=message)
+        except Exception:
+            logger.debug("Failed to stamp the trace context onto a span", exc_info=True)
+        return item
 
-    class UserIdentityStripProcessor(Processor[Span, Span]):
-        async def process(self, item: Span) -> Span:
-            for key in [key for key in item.attributes if key == "user.id" or key.endswith(".user.id")]:
-                del item.attributes[key]
-            return item
 
-    class UsageAttributeProcessor(Processor[Span, Span]):
-        async def process(self, item: Span) -> Span:
-            try:
-                attributes = item.attributes or {}
-                from agent.observability.decision_trace import decision_usage
-                from agent.observability.decision_trace import is_decision_span
+class UserIdentityStripProcessor(Processor[Span, Span]):
+    async def process(self, item: Span) -> Span:
+        for key in [key for key in item.attributes if key == "user.id" or key.endswith(".user.id")]:
+            del item.attributes[key]
+        return item
 
-                if is_decision_span(item.name):
-                    decided = decision_usage(attributes)
-                    if decided is not None:
-                        for key, value in usage_observation_attributes(
-                            prompt_tokens=decided["prompt_tokens"],
-                            completion_tokens=decided["completion_tokens"],
-                            total_tokens=decided["total_tokens"],
-                            cost_usd=decided["cost_usd"],
-                            model=decided["model"],
-                        ).items():
-                            item.set_attribute(key, value)
-                    return item
-                if not is_generation_span(attributes):
-                    return item
-                counts: dict[str, Any] | None = None
-                generation_id: str | None = None
-                for key, value in attributes.items():
-                    if not key.endswith(".metadata") or not isinstance(value, str):
-                        continue
-                    counts = extract_provider_usage(value)
-                    if counts is not None:
-                        generation_id = extract_provider_generation_id(value)
-                        break
-                if counts is None:
-                    counts = extract_span_token_counts(attributes)
-                if counts is None:
-                    return item
-                model = item.name or None
-                for key, value in usage_observation_attributes(
-                    prompt_tokens=int(counts.get("prompt_tokens") or 0),
-                    completion_tokens=int(counts.get("completion_tokens") or 0),
-                    total_tokens=int(counts.get("total_tokens") or 0),
-                    cached_tokens=int(counts.get("cached_tokens") or 0),
-                    cache_write_tokens=int(counts.get("cache_write_tokens") or 0),
-                    reasoning_tokens=int(counts.get("reasoning_tokens") or 0),
-                    cost_usd=counts.get("cost_usd"),
-                    model=model,
-                    generation_id=generation_id,
-                ).items():
-                    item.set_attribute(key, value)
-            except Exception:
-                logger.debug("Failed to stamp usage attributes onto a span", exc_info=True)
-            return item
 
-    class PromptLinkProcessor(Processor[Span, Span]):
-        async def process(self, item: Span) -> Span:
-            try:
-                if not is_generation_span(item.attributes or {}):
-                    return item
-                for key, value in current_prompt_attributes().items():
-                    item.set_attribute(key, value)
-            except Exception:
-                logger.debug("Failed to stamp the prompt link onto a span", exc_info=True)
-            return item
+class UsageAttributeProcessor(Processor[Span, Span]):
+    async def process(self, item: Span) -> Span:
+        try:
+            attributes = item.attributes or {}
+            from agent.observability.decision_trace import decision_usage
+            from agent.observability.decision_trace import is_decision_span
 
-    class InlineImageRedactionProcessor(Processor[Span, Span]):
-        async def process(self, item: Span) -> Span:
-            try:
-                from agent.common.image_redaction import redact_inline_images
+            if is_decision_span(item.name):
+                decided = decision_usage(attributes)
+                if decided is not None:
+                    for key, value in usage_observation_attributes(
+                        prompt_tokens=decided["prompt_tokens"],
+                        completion_tokens=decided["completion_tokens"],
+                        total_tokens=decided["total_tokens"],
+                        cost_usd=decided["cost_usd"],
+                        model=decided["model"],
+                    ).items():
+                        item.set_attribute(key, value)
+                return item
+            if not is_generation_span(attributes):
+                return item
+            counts: dict[str, Any] | None = None
+            generation_id: str | None = None
+            for key, value in attributes.items():
+                if not key.endswith(".metadata") or not isinstance(value, str):
+                    continue
+                counts = extract_provider_usage(value)
+                if counts is not None:
+                    generation_id = extract_provider_generation_id(value)
+                    break
+            if counts is None:
+                counts = extract_span_token_counts(attributes)
+            if counts is None:
+                return item
+            model = item.name or None
+            for key, value in usage_observation_attributes(
+                prompt_tokens=int(counts.get("prompt_tokens") or 0),
+                completion_tokens=int(counts.get("completion_tokens") or 0),
+                total_tokens=int(counts.get("total_tokens") or 0),
+                cached_tokens=int(counts.get("cached_tokens") or 0),
+                cache_write_tokens=int(counts.get("cache_write_tokens") or 0),
+                reasoning_tokens=int(counts.get("reasoning_tokens") or 0),
+                cost_usd=counts.get("cost_usd"),
+                model=model,
+                generation_id=generation_id,
+            ).items():
+                item.set_attribute(key, value)
+        except Exception:
+            logger.debug("Failed to stamp usage attributes onto a span", exc_info=True)
+        return item
 
-                for key, value in list((item.attributes or {}).items()):
-                    if isinstance(value, str) and "data:image" in value:
-                        item.attributes[key] = redact_inline_images(value)
-                    elif isinstance(value, list | tuple) and any(
-                        isinstance(entry, str) and "data:image" in entry for entry in value
-                    ):
-                        item.attributes[key] = type(value)(redact_inline_images(list(value)))
-            except Exception:
-                logger.debug("Failed to redact inline images from a span", exc_info=True)
-            return item
 
-except Exception:  # pragma: no cover - exercised only without the agent-runtime extras
-    LangfuseTraceAttributeProcessor = None  # type: ignore[assignment,misc]
-    TraceContextProcessor = None  # type: ignore[assignment,misc]
-    UsageAttributeProcessor = None  # type: ignore[assignment,misc]
-    PromptLinkProcessor = None  # type: ignore[assignment,misc]
-    UserIdentityStripProcessor = None  # type: ignore[assignment,misc]
-    InlineImageRedactionProcessor = None  # type: ignore[assignment,misc]
+class PromptLinkProcessor(Processor[Span, Span]):
+    async def process(self, item: Span) -> Span:
+        try:
+            if not is_generation_span(item.attributes or {}):
+                return item
+            for key, value in current_prompt_attributes().items():
+                item.set_attribute(key, value)
+        except Exception:
+            logger.debug("Failed to stamp the prompt link onto a span", exc_info=True)
+        return item
+
+
+class InlineImageRedactionProcessor(Processor[Span, Span]):
+    async def process(self, item: Span) -> Span:
+        try:
+            from agent.common.image_redaction import redact_inline_images
+
+            for key, value in list((item.attributes or {}).items()):
+                if isinstance(value, str) and "data:image" in value:
+                    item.attributes[key] = redact_inline_images(value)
+                elif isinstance(value, list | tuple) and any(
+                    isinstance(entry, str) and "data:image" in entry for entry in value
+                ):
+                    item.attributes[key] = type(value)(redact_inline_images(list(value)))
+        except Exception:
+            logger.debug("Failed to redact inline images from a span", exc_info=True)
+        return item

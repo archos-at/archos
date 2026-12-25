@@ -46,6 +46,7 @@ export const PHOTO_QUALITY = 85;
 export const SIZES = {
   hero: '(max-width: 767px) calc(100vw - 32px), calc(100vw - 128px)',
   container: '(max-width: 767px) calc(100vw - 32px), (max-width: 1280px) calc(100vw - 64px), 1216px',
+  wide: '(max-width: 767px) calc(100vw - 32px), (max-width: 1103px) calc(100vw - 64px), 1040px',
   gallery: '(max-width: 1023px) 1250px, min(1216px, calc(100vw - 96px))',
   duo: '(max-width: 767px) 600px, (max-width: 1023px) calc(100vw - 64px), 750px',
   portrait: '(max-width: 767px) calc(100vw - 32px), 440px',

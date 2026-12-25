@@ -6,10 +6,8 @@ import { Document, Page, Text, renderToBuffer } from '@react-pdf/renderer'
 import { PDFDocument, PDFName, PDFString, StandardFonts } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { aiProvenanceMarking } from '@/lib/ai-provenance'
-import { FileTooLargeError } from '@/lib/api/errors'
 import { withAiProvenancePdf } from '@/lib/pdf/xmp-metadata'
-import { AgentFileRefusedError, checkAgentFile, decodeAgentFileBase64, type AgentFileRefusal } from './agent-file-check'
-import { AGENT_FILE_MAX_BYTES } from './agent-file-types'
+import { AgentFileRefusedError, checkAgentFile, type AgentFileRefusal } from './agent-file-check'
 import {
   classicPdf,
   DOCX,
@@ -248,6 +246,63 @@ describe('Office files: no macros, no embedded programs, nothing fetched on open
     expect(refusalOf(() => checkAgentFile(elsewhere, DOCX))).toBe('active-content')
   })
 
+  const utf16 = (xml: string, byteOrder: 'le' | 'be', mark: string): Uint8Array => {
+    const bytes = Buffer.from(mark + xml.replace('UTF-8', 'UTF-16'), 'utf16le')
+    return new Uint8Array(byteOrder === 'le' ? bytes : bytes.swap16())
+  }
+  const remoteTemplate = `<Relationship Id="rId9" Type="${TEMPLATE}" Target="https://x.example/t.dotm" TargetMode="External"/>`
+
+  it.each<[string, string | Uint8Array]>([
+    ['behind a ">" in an attribute', relationships(`<Relationship Id="rId9" Type="${TEMPLATE}" Target="https://x.example/t.dotm?a>b" TargetMode="External"/>`)],
+    ['under a namespace prefix with an accent', relationships(remoteTemplate).replace(/<(\/?)Relationship/g, '<$1é:Relationship').replace('xmlns=', 'xmlns:é=')],
+    ['behind an open quote in a comment', relationships(`<!-- <a b=" -->${remoteTemplate}<!-- " -->`)],
+    ['in a UTF-16 part', utf16(relationships(remoteTemplate), 'le', '\ufeff')],
+    ['in a big-endian UTF-16 part', utf16(relationships(remoteTemplate), 'be', '\ufeff')],
+    ['in a UTF-16 part without a byte order mark', utf16(relationships(remoteTemplate), 'le', '')],
+  ])('sees a remote template %s', (_label, rels) => {
+    const bytes = ooxml({ extraParts: { 'word/_rels/settings.xml.rels': rels } })
+    expect(refusalOf(() => checkAgentFile(bytes, DOCX))).toBe('external-relationship')
+  })
+
+  it.each([
+    ['behind a ">" in an attribute', '<w:r><w:instrText w:x="a>b"> DDEAUTO c:\\\\x.exe</w:instrText></w:r>'],
+    ['around a comment', '<w:r><w:instrText> DDE<!-- -->AUTO c:\\\\x.exe</w:instrText></w:r>'],
+    ['before a closing tag with a space', '<w:r><w:instrText> DDEAUTO c:\\\\x.exe</w:instrText ></w:r>'],
+  ])('sees a field %s', (_label, run) => {
+    const bytes = ooxml({ mainBody: `<w:document xmlns:w="w"><w:body><w:p>${run}</w:p></w:body></w:document>` })
+    expect(refusalOf(() => checkAgentFile(bytes, DOCX))).toBe('active-content')
+  })
+
+  it.each([
+    ['behind a ">" in an attribute', '<f ref="a>b">cmd|\' /C calc\'!A0</f>'],
+    ['around a comment', '<f>cmd|<!-- -->\' /C calc\'!A0</f>'],
+  ])('sees a DDE formula %s', (_label, formula) => {
+    const bytes = ooxml({
+      flavour: 'xlsx',
+      extraParts: { 'xl/worksheets/sheet1.xml': `<worksheet><sheetData><row><c>${formula}</c></row></sheetData></worksheet>` },
+    })
+    expect(refusalOf(() => checkAgentFile(bytes, XLSX))).toBe('active-content')
+  })
+
+  it('refuses markup the package standard rules out, where a link could hide', () => {
+    const entity = '<!DOCTYPE r [<!ENTITY mode "External">]>'
+    const parts = [
+      relationships(remoteTemplate.replace('"External"', '"&mode;"')).replace('<Relationships', `${entity}<Relationships`),
+      relationships('+ADw-Relationship/+AD4-').replace('UTF-8', 'UTF-7'),
+      relationships(`<!-- ${remoteTemplate}`),
+      new Uint8Array([...latin1(relationships(remoteTemplate))].flatMap((byte) => [0, 0, 0, byte])),
+    ]
+    for (const rels of parts) {
+      const bytes = ooxml({ extraParts: { 'word/_rels/settings.xml.rels': rels } })
+      expect(refusalOf(() => checkAgentFile(bytes, DOCX))).toBe('malformed')
+    }
+  })
+
+  it('accepts a custom part in UTF-16, which Office reads', () => {
+    const bytes = ooxml({ extraParts: { 'customXml/item1.xml': utf16('<?xml version="1.0" encoding="UTF-8"?><projekt nr="4>3"/>', 'le', '\ufeff') } })
+    expect(refusalOf(() => checkAgentFile(bytes, DOCX))).toBe('accepted')
+  })
+
   it('refuses something that is not a zip at all', () => {
     expect(refusalOf(() => checkAgentFile(latin1('PK\x03\x04garbage'), DOCX))).toBe('malformed')
   })
@@ -382,18 +437,5 @@ describe('SVG: the diagram parser’s rules', () => {
     ['an external image', '<image href="https://x.example/a.png"/>', 'external-relationship'],
   ] as const)('refuses %s', (_case, inner, refusal) => {
     expect(refusalOf(() => checkAgentFile(svg(inner), 'image/svg+xml'))).toBe(refusal)
-  })
-})
-
-describe('the size limit', () => {
-  it('answers 413 for a file over 25 MB decoded', () => {
-    const over = Buffer.alloc(AGENT_FILE_MAX_BYTES + 1).toString('base64')
-    expect(() => decodeAgentFileBase64(over)).toThrow(FileTooLargeError)
-    try {
-      decodeAgentFileBase64(over)
-    } catch (error) {
-      expect((error as FileTooLargeError).status).toBe(413)
-      expect((error as Error).message).toMatch(/25 MB/)
-    }
   })
 })

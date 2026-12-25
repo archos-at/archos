@@ -41,15 +41,14 @@ const STATUS_ICON: Record<ProjectStatus, typeof Activity> = {
 interface ProjectStatusChipProps {
   status: ProjectStatus
   outcome?: ProjectOutcome | null
-  size?: 'sm' | 'md'
 }
 
-export function ProjectStatusChip({ status, outcome = null, size = 'md' }: ProjectStatusChipProps): JSX.Element {
+export function ProjectStatusChip({ status, outcome = null }: ProjectStatusChipProps): JSX.Element {
   const t = useTranslations(projectsCopy)
   const Icon = STATUS_ICON[status]
   const label = status === 'closed' && outcome === 'cancelled' ? t('card.status.cancelled') : t(`card.status.${status}`)
   return (
-    <Chip variant={STATUS_VARIANT[status]} size={size} style={STATUS_STYLE[status]}>
+    <Chip variant={STATUS_VARIANT[status]} size="sm" style={STATUS_STYLE[status]}>
       <Icon aria-hidden />
       {label}
     </Chip>
@@ -58,14 +57,12 @@ export function ProjectStatusChip({ status, outcome = null, size = 'md' }: Proje
 
 export function ProjectStatusMark({
   project,
-  size = 'sm',
 }: {
   project: Pick<Project, 'status' | 'closedOutcome'>
-  size?: 'sm' | 'md'
 }): JSX.Element | null {
   const status = getProjectStatus(project)
   if (status === 'active') return null
-  return <ProjectStatusChip status={status} outcome={project.closedOutcome} size={size} />
+  return <ProjectStatusChip status={status} outcome={project.closedOutcome} />
 }
 
 export function ProjectClosedChip({

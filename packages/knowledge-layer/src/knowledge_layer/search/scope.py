@@ -42,15 +42,11 @@ def resolve_scoped_collections(
 ):
     from agent.common.source_kinds import Shelf
     from agent.knowledge.scoping import ScopedCollection
+    from agent.knowledge.scoping import get_scoped_collections_from_context
 
-    try:
-        from agent.knowledge.scoping import get_scoped_collections_from_context
-
-        signed_scope = get_scoped_collections_from_context()
-        if signed_scope is not None:
-            return signed_scope
-    except ImportError:
-        pass
+    signed_scope = get_scoped_collections_from_context()
+    if signed_scope is not None:
+        return signed_scope
 
     global _warned_legacy_fallback
     if not _warned_legacy_fallback:
@@ -60,9 +56,6 @@ def resolve_scoped_collections(
         )
 
     base = base_collection if base_collection is not None else config.collection_name
-
-    if config.use_fixed_collection:
-        return [ScopedCollection(base, Shelf.BASE)]
 
     session_collection = _normalize_session_collection_name(session_id)
 
@@ -92,33 +85,35 @@ def _shelf_name(entry) -> str | None:
     return getattr(shelf, "value", None) or str(shelf)
 
 
-def restrict_scope_to_turn(entries):
-    try:
-        from agent.common.focus_file import get_turn_shelves
+SHELF_WORDS = {"office": "office_shelf"}
 
-        allowed = get_turn_shelves()
-    except Exception:
-        allowed = None
+
+def restrict_scope_to_shelf(entries, shelf: str | None):
+    named = SHELF_WORDS.get((shelf or "").strip(), (shelf or "").strip())
+    if not named:
+        return entries
+    return [entry for entry in entries if _shelf_name(entry) == named]
+
+
+def restrict_scope_to_turn(entries):
+    from agent.common.focus_file import get_turn_shelves
+
+    allowed = get_turn_shelves()
     if not allowed:
         return entries
     filtered = [entry for entry in entries if _shelf_name(entry) in allowed or _shelf_name(entry) is None]
     return filtered if filtered else entries
 
 
-def _resolve_target_collections(
-    config: KnowledgeRetrievalConfig, session_id: str | None, base_collection: str | None = None
-) -> list[str]:
-    return [entry.collection for entry in scoped_collections_for_site(config, session_id, base_collection)]
-
-
 _NON_EVIDENCE_CHUNKING = "page"
 
 
-def base_collection_filters(config: KnowledgeRetrievalConfig, caller_filters: dict | None) -> dict:
+def base_collection_filters(caller_filters: dict | None, *, changes: bool = False) -> dict:
+    from .edition_changes import stored_change_classes
+
     clauses: list[dict] = [{"chunking": {"$ne": _NON_EVIDENCE_CHUNKING}}]
-    excluded = sorted(set(config.exclude_file_names))
-    if excluded:
-        clauses.append({"file_name": {"$nin": excluded}})
+    if not changes:
+        clauses.append({"doc_class": {"$nin": stored_change_classes()}})
     if caller_filters:
         clauses.append(caller_filters)
 

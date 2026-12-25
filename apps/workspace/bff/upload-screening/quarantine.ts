@@ -1,8 +1,7 @@
 import { z } from 'zod'
 import type { Translator } from '@/i18n/translate'
+import { nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import type { NameMatch } from './name-screen'
-
-const QUARANTINED_PREFIX = 'quarantined:'
 
 export const QUARANTINED_REPLACE_REASON = 'quarantined'
 
@@ -38,27 +37,6 @@ export type StoredQuarantineVerdict = z.infer<typeof storedVerdictSchema>
 
 export interface QuarantineSource {
   quarantine?: unknown
-  errorMessage?: string | null
-  error_message?: string | null
-}
-
-function legacyVerdictJson(errorMessage: string | null | undefined): unknown {
-  if (!errorMessage?.startsWith(QUARANTINED_PREFIX)) return undefined
-  try {
-    return JSON.parse(errorMessage.slice(QUARANTINED_PREFIX.length))
-  } catch {
-    return undefined
-  }
-}
-
-function rawVerdictOf(source: QuarantineSource): unknown {
-  if (source.quarantine !== undefined && source.quarantine !== null) return source.quarantine
-  return legacyVerdictJson(source.errorMessage ?? source.error_message)
-}
-
-export function reportsQuarantine(source: QuarantineSource): boolean {
-  if (source.quarantine !== undefined && source.quarantine !== null) return true
-  return (source.errorMessage ?? source.error_message)?.startsWith(QUARANTINED_PREFIX) ?? false
 }
 
 export function readQuarantineVerdict(value: unknown): QuarantineVerdict | null {
@@ -68,7 +46,7 @@ export function readQuarantineVerdict(value: unknown): QuarantineVerdict | null 
 }
 
 export function quarantineVerdictOf(source: QuarantineSource): QuarantineVerdict | null {
-  return readQuarantineVerdict(rawVerdictOf(source))
+  return readQuarantineVerdict(source.quarantine)
 }
 
 export function heldSentenceKey(
@@ -90,14 +68,7 @@ export function quarantineNoticeVariant(verdict: QuarantineVerdict | null): Quar
 export function quarantineNoticePayload(
   doc: QuarantineSource & { filename: string }
 ): { subject: string; variant: QuarantineNoticeVariant | null } {
-  return { subject: doc.filename, variant: quarantineNoticeVariant(quarantineVerdictOf(doc)) }
-}
-
-export function storedQuarantineVerdictOf(source: QuarantineSource): StoredQuarantineVerdict | null {
-  const raw = rawVerdictOf(source)
-  if (raw === undefined || raw === null) return null
-  const parsed = storedVerdictSchema.safeParse(raw)
-  return parsed.success ? parsed.data : null
+  return { subject: nameWithoutMarkdownEnding(doc.filename), variant: quarantineNoticeVariant(quarantineVerdictOf(doc)) }
 }
 
 export const AUDITED_REASONS_MAX_CHARS = 200

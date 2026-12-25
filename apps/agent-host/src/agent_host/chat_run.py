@@ -43,14 +43,13 @@ from agent.observability.turn_trace import pinned_trace
 from agent.observability.turn_trace import trace_id_for_message
 from agent.turn.annotation_reply import bind_thread_reply
 from agent.turn.annotation_reply import reset_thread_reply
+from agent.turn.context_client import TurnContextError
 from agent.turn.payload import thread_reply_requested
 from agent.turn.payload import turn_surface
 from agent_host.auth.middleware import build_request_trace_tags
 from agent_host.auth.middleware import user_context
 from agent_host.auth.request_trace import request_trace_tag_context
-from agent_host.chat_auth import external_hostnames
 from agent_host.chat_registry import ChatRegistry
-from agent_host.chat_turn import InteractionExpired
 from agent_host.chat_turn import RunningTurn
 from agent_host.chat_turn import TurnDeadlineExceeded
 from agent_host.chat_wire import TurnWire
@@ -120,17 +119,24 @@ async def _drive(
     caller: dict[str, Any],
 ) -> None:
     headers = dict(socket.scope.get("headers", []))
-    tags = build_request_trace_tags(headers, socket.scope, caller, external_hostnames=external_hostnames())
+    tags = build_request_trace_tags(headers, socket.scope, caller)
     outcome = begin_turn_outcome()
     contributions = begin_trace_contributions()
     record_posthog_session(request.posthog_session_id)
-    record_turn_surface(turn_surface(request.focus_region, reply_in_thread=thread_reply_requested(request)))
+    record_turn_surface(
+        turn_surface(
+            request.focus_region or request.focus_element or request.focus_passage,
+            reply_in_thread=thread_reply_requested(request),
+        )
+    )
     record_turn_trigger(request.trigger)
     steering = bind_steer_inbox(turn.inbox)
     thread = bind_thread_reply(turn.thread_reply)
     answering = bind_reply(turn.reply)
     try:
         await _run_in_session(turn, request, session_manager=session_manager, socket=socket, caller=caller, tags=tags)
+    except TurnFenced:
+        raise
     except Exception as exc:
         record_turn_error(_error_for(exc).code, str(exc))
         raise
@@ -157,7 +163,6 @@ async def _run_in_session(
             user_message_id=request.message_id,
             conversation_id=request.conversation_id,
             http_connection=socket,
-            user_input_callback=turn.ask,
         ) as session:
             await _relay_workflow(turn, request, session)
 
@@ -165,11 +170,16 @@ async def _run_in_session(
 DEADLINE_DETAILS = "turn_deadline_exceeded"
 
 
+_ACCESS_REFUSED = frozenset({403, 404})
+
+
 def _error_for(exc: Exception) -> RunErrorBody:
-    if isinstance(exc, InteractionExpired):
-        return RunErrorBody(code="interaction_expired", message="The question was not answered in time.")
     if isinstance(exc, AuthError):
         return RunErrorBody(code="auth_error", message=exc.error_code, details=str(exc))
+    if isinstance(exc, TurnContextError) and exc.status in _ACCESS_REFUSED:
+        return RunErrorBody(
+            code="access_lost", message="You no longer have access to this conversation.", details=str(exc)
+        )
     if isinstance(exc, TurnDeadlineExceeded):
         return RunErrorBody(
             code="workflow_error",
@@ -217,8 +227,10 @@ async def _end_turn(turn: RunningTurn, request: UserMessage, **drive: Any) -> No
         async with turn.deadline.running():
             await _drive(turn, request, **drive)
     except asyncio.CancelledError:
-        asyncio.current_task().uncancel()
-        await turn.finish_cancelled()
+        try:
+            await turn.finish_cancelled()
+        finally:
+            asyncio.current_task().uncancel()
     except TurnFenced:
         await turn.finish_cancelled()
     except Exception as exc:  # noqa: BLE001 — every failure ends the turn with a RUN_ERROR the client can act on

@@ -3,6 +3,7 @@ import type { CitationSource } from '../../types'
 import type { TraceLaneCard } from '@/lib/conversations/message-provenance'
 import {
   CitationAccumulator,
+  locusVersionOf,
   isHttpUrl,
   normalizeFileName,
   stripOriginToken,
@@ -85,6 +86,7 @@ const addWireCitations = (
         ...(reading !== undefined ? { reading: true } : {}),
         citationKey: citation.citationKey,
         regions: citation.regions,
+        version: locusVersionOf(citation.line),
       },
     })
   }
@@ -149,7 +151,7 @@ const addWrittenEntries = (
       .map((name) => accumulator.findByFile(normalizeFileName(name)))
       .find((doc) => doc !== undefined)
     if (byFile) {
-      accumulator.attachLocus(byFile, { page: ref.page, number: entry.number, isCited: true })
+      accumulator.mergeLocus(byFile, { page: ref.page, number: entry.number, isCited: true })
       continue
     }
     const origin = entry.sourceKind ? ENTRY_KIND_TO_ORIGIN[entry.sourceKind] : undefined

@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label'
 import { Quote } from '@/components/ui/quote'
 import { Textarea } from '@/components/ui/textarea'
+import { WhileOpen } from '@/components/ui/while-open'
 import {
   confirmTopicAgreement,
   getTopicMailText,
@@ -159,39 +160,41 @@ export function TopicAgreements({ projectId, topicId, agreements, canEdit, clien
           </div>
         </details>
       )}
-      {revoking && (
-        <ConfirmDialog
-          open
-          onOpenChange={(open) => {
-            if (open) return
-            setRevoking(null)
-            setReason('')
-          }}
-          title={t('agreements.revokeTitle')}
-          description={t('agreements.revokeBody')}
-          confirmLabel={t('agreements.revoke')}
-          cancelLabel={t('cancel')}
-          tone="destructive"
-          pending={busy}
-          confirmTestId="topic-agreement-revoke-confirm"
-          onConfirm={async () => {
-            const done = await act(() => client.revoke(projectId, topicId, revoking.id, { reason }), t('agreements.revokedDone'))
-            if (done) {
+      <WhileOpen value={revoking}>
+        {(revoking, open) => (
+          <ConfirmDialog
+            open={open}
+            onOpenChange={(next) => {
+              if (next) return
               setRevoking(null)
               setReason('')
-            }
-          }}
-        >
-          <Textarea
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            maxLength={AGREEMENT_REASON_MAX}
-            placeholder={t('agreements.revokeReason')}
-            aria-label={t('agreements.revokeReason')}
-            data-testid="topic-agreement-revoke-reason"
-          />
-        </ConfirmDialog>
-      )}
+            }}
+            title={t('agreements.revokeTitle')}
+            description={t('agreements.revokeBody')}
+            confirmLabel={t('agreements.revoke')}
+            cancelLabel={t('cancel')}
+            tone="destructive"
+            pending={busy}
+            confirmTestId="topic-agreement-revoke-confirm"
+            onConfirm={async () => {
+              const done = await act(() => client.revoke(projectId, topicId, revoking.id, { reason }), t('agreements.revokedDone'))
+              if (done) {
+                setRevoking(null)
+                setReason('')
+              }
+            }}
+          >
+            <Textarea
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              maxLength={AGREEMENT_REASON_MAX}
+              placeholder={t('agreements.revokeReason')}
+              aria-label={t('agreements.revokeReason')}
+              data-testid="topic-agreement-revoke-reason"
+            />
+          </ConfirmDialog>
+        )}
+      </WhileOpen>
     </section>
   )
 }

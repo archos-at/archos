@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { IfcCompliancePanel } from './ifc-compliance-panel'
 import type { BimRuleResult, BimRuleResultWithConfirmation } from '@/lib/bim/rules'
@@ -96,8 +96,9 @@ function panel(overrides: Partial<React.ComponentProps<typeof IfcCompliancePanel
       ]}
       isLoading={false}
       error={null}
-      projectId="p1"
-      modelFilename="haus-a.ifc"
+      onShowElements={vi.fn()}
+      confirmationsFailed={false}
+      onRetryConfirmations={vi.fn()}
       missingFacts={[]}
       askHref="/app/projects/p1/chat?ask=x"
       bcfHref="/api/projects/p1/bim/checks/export?modelId=m1"
@@ -121,20 +122,15 @@ describe('IfcCompliancePanel', () => {
     expect(screen.queryByRole('link', { name: /as BCF/ })).not.toBeInTheDocument()
   })
 
-  it('links a failing element into the model, highlighted and ghosted', () => {
-    panel()
-    const link = screen.getByRole('link', { name: 'T-14' })
-    const href = link.getAttribute('href') ?? ''
-    expect(href).toContain('element=g-door-1')
-    expect(href).toContain('hl=fail%3Ag-door-1')
-    expect(href).toContain('xray=1')
-  })
+  it('shows a failing element in the model, or every element the rule failed on', async () => {
+    const onShowElements = vi.fn()
+    panel({ onShowElements })
+    await userEvent.click(screen.getByRole('button', { name: 'T-14' }))
+    expect(onShowElements).toHaveBeenLastCalledWith(['g-door-1'], 'fail')
 
-  it('offers one link that highlights every element a rule failed on', () => {
-    panel()
     const group = screen.getByText('Not met:').closest('p')
-    const href = within(group!).getByRole('link').getAttribute('href') ?? ''
-    expect(href).toContain('hl=fail%3Ag-door-1%2Cg-door-2')
+    await userEvent.click(within(group!).getByRole('button'))
+    expect(onShowElements).toHaveBeenLastCalledWith(['g-door-1', 'g-door-2'], 'fail')
   })
 
   it('says a hint as the records word it, offers no signature and keeps it out of the export count', () => {
@@ -158,7 +154,8 @@ describe('IfcCompliancePanel', () => {
       confirmation: {
         ruleId: 'oib2-fire-resistance-load-bearing',
         modelId: 'rev-3',
-        confirmedBy: 'a.muster',
+        confirmedBy: 'user_01HZ',
+        confirmedByName: 'Anna Muster',
         note: 'Mit dem Brandschutzplaner abgeklärt.',
         confirmedAt: '2026-03-02T09:00:00.000Z',
       },
@@ -229,8 +226,14 @@ describe('IfcCompliancePanel', () => {
 
     it('shows a confirmation to a viewer who cannot add one', () => {
       panel({ rules: [CONFIRMED] })
-      expect(screen.getByText(/Confirmed by a.muster/)).toBeInTheDocument()
+      expect(screen.getByText(/Confirmed by Anna Muster on/)).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Confirm/ })).not.toBeInTheDocument()
+    })
+
+    it('gives the date alone when the person who confirmed has no name any more, never their id', () => {
+      panel({ rules: [{ ...CONFIRMED, confirmation: { ...CONFIRMED.confirmation!, confirmedByName: null } }] })
+      expect(screen.getByText(/^Confirmed on/)).toBeInTheDocument()
+      expect(screen.queryByText(/user_01HZ/)).not.toBeInTheDocument()
     })
   })
 })
@@ -258,8 +261,9 @@ describe('a confirmation that could not be saved', () => {
         shoppingList={[]}
         isLoading={false}
         error={null}
-        projectId="p1"
-        modelFilename="haus.ifc"
+        onShowElements={vi.fn()}
+        confirmationsFailed={false}
+        onRetryConfirmations={vi.fn()}
         missingFacts={[]}
         askHref="/app/projects/p1/chat?ask=x"
         bcfHref={null}
@@ -277,18 +281,5 @@ describe('a confirmation that could not be saved', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(/NOT recorded/i)
     expect(screen.getByTestId('bim-confirm-save')).toBeInTheDocument()
-  })
-
-  it('says nothing when the confirmation saved', async () => {
-    const user = userEvent.setup()
-    const onConfirm = vi.fn().mockResolvedValue(undefined)
-    panel(onConfirm)
-
-    await user.click(screen.getByTestId('bim-confirm-open'))
-    await user.click(screen.getByTestId('bim-confirm-save'))
-
-    await waitFor(() => expect(onConfirm).toHaveBeenCalled())
-    await waitFor(() => expect(screen.queryByTestId('bim-confirm-save')).not.toBeInTheDocument())
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

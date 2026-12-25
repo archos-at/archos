@@ -6,8 +6,10 @@ import { useState } from 'react'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import type { NormRecognition, SettleProposalsBody } from '@/lib/base-knowledge/wire'
-import { applyProposal, dismissProposal, getProposal, ProposalRequestError } from '@/lib/proposals/client'
+import { RequestError } from '@/lib/api/json-client'
+import { applyProposal, dismissProposal, getProposal } from '@/lib/proposals/client'
 import type { ApplyProposalBody, OfficeShelfNormPayload, ProposalResponse } from '@/lib/proposals/types'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { useNormDialog } from '@/components/norms/norm-dialog-slot'
 import { countsOfRows, normDialogSettled, normDialogShown } from '@/components/norms/norm-dialog-telemetry'
@@ -66,7 +68,7 @@ function outcomeOf(response: ProposalResponse): Outcome {
 }
 
 function outcomeOfError(error: unknown): Outcome {
-  if (error instanceof ProposalRequestError && error.status === 409) return { kind: 'stale' }
+  if (error instanceof RequestError && error.status === 409) return { kind: 'stale' }
   return { kind: 'failed', reason: error instanceof Error ? error.message : '' }
 }
 
@@ -181,11 +183,13 @@ export function InboxNormSuggestionDecision({
           {t('inbox.normSuggestion.decline')}
         </Button>
       </div>
-      {outcome?.kind === 'failed' && (
-        <p role="alert" className="text-xs text-error" data-testid="inbox-norm-failed">
-          {t('inbox.normSuggestion.failed', { reason: outcome.reason })}
-        </p>
-      )}
+      <Arrival>
+        {outcome?.kind === 'failed' && (
+          <p role="alert" className="text-xs text-error" data-testid="inbox-norm-failed">
+            {t('inbox.normSuggestion.failed', { reason: outcome.reason })}
+          </p>
+        )}
+      </Arrival>
       {dialog}
     </div>
   )

@@ -36,7 +36,6 @@ class ContextBlocks:
     office_folder_descriptions: str | None = None
     unavailable: frozenset[str] = frozenset()
     drew_on_other_projects: bool = False
-    reference_projects: str | None = None
     workspace: str | None = None
     base_knowledge: str | None = None
     base_knowledge_labels: tuple[dict[str, object], ...] = ()
@@ -46,8 +45,6 @@ class ContextBlocks:
     personal_memory: str | None = None
     temporary: bool = False
 
-
-REFERENCE_PROJECTS_MAX_CHARS = 4000
 
 WORKSPACE_MAX_CHARS = 6500
 
@@ -184,10 +181,6 @@ def _parse_blocks(body: object) -> ContextBlocks:
         unavailable=_unavailable(data),
         org_instructions=normalize_org_instructions(_nullable_text(data, "orgInstructions")),
         drew_on_other_projects=data.get("drewOnOtherProjects") is True,
-        reference_projects=_bounded_lines(
-            data.get("referenceProjects") if isinstance(data.get("referenceProjects"), str) else None,
-            REFERENCE_PROJECTS_MAX_CHARS,
-        ),
         workspace=_bounded_lines(
             data.get("workspace") if isinstance(data.get("workspace"), str) else None,
             WORKSPACE_MAX_CHARS,
@@ -213,12 +206,12 @@ def _model_kinds(value: object) -> frozenset[str] | None:
 def fetch_turn_context(request: RequestContext, *, query: str | None = None) -> ContextBlocks:
     if not bff_http.internal_token():
         raise TurnContextError("INTERNAL_API_TOKEN is not configured for turn context")
-    if not request.envelope_header or not request.envelope_signature:
+    envelope = request.signed_envelope
+    if envelope is None:
         raise TurnContextError("signed requester credentials are required for turn context")
     payload: dict[str, str] = {}
     if query and query.strip():
         payload["query"] = query.strip()[:2000]
-    envelope = bff_http.SignedEnvelope(header=request.envelope_header, signature=request.envelope_signature)
     try:
         response = bff_http.send(
             "POST",

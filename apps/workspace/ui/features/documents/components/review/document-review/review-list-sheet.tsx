@@ -6,6 +6,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { DocumentReview as ReviewState } from '../../../hooks/use-document-review'
 import type { CheckFixed } from '../review-carry-groups'
+import type { ReviewMeetingActions } from '../review-panel-foot'
 import { ReviewPanel, type OpenMark } from '../review-panel'
 
 export function ReviewListSheet({
@@ -17,6 +18,7 @@ export function ReviewListSheet({
   openFromList,
   walkProposals,
   checkFixed,
+  meeting,
   older,
 }: {
   review: ReviewState
@@ -27,6 +29,7 @@ export function ReviewListSheet({
   openFromList: OpenMark
   walkProposals: () => void
   checkFixed: CheckFixed | undefined
+  meeting: ReviewMeetingActions
   older: ((presentation: 'sheet', onOpened: () => void) => ReactNode) | null
 }): JSX.Element {
   const t = useTranslations(filesCopy)
@@ -55,6 +58,14 @@ export function ReviewListSheet({
               walkProposals()
             }}
             onCheckFixed={checkFixed}
+            meeting={{
+              ...meeting,
+              // The meeting's dialog opens over the review, not over this list.
+              onStartMeeting: meeting.onStartMeeting && (() => {
+                setListOpen(false)
+                meeting.onStartMeeting?.()
+              }),
+            }}
           />
         )}
       </SheetContent>

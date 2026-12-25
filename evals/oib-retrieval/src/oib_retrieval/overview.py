@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import json
 import time
-from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import field
 from pathlib import Path
@@ -194,7 +193,6 @@ class QueryResult:
     recall: float
     mrr: float
     missing: tuple[str, ...]
-    hyde_fired: bool = False
     vector_ranked: tuple[str, ...] = ()
     vector_recall: float = 0.0
 
@@ -237,13 +235,10 @@ def fixture_docs() -> list[FixtureDoc]:
     return [FixtureDoc(file_name=name, text=FIXTURE_TEXTS[name]) for name in sorted(FIXTURE_TEXTS)]
 
 
-def production_excluded() -> frozenset[str]:
-    try:
-        from oib_retrieval.corpus import production_excluded_file_names
+def change_documents_in(file_names) -> frozenset[str]:
+    from oib_retrieval.corpus import change_documents
 
-        return production_excluded_file_names()
-    except Exception:  # pragma: no cover - config absence must not break the harness
-        return frozenset()
+    return change_documents(file_names)
 
 
 def load_golden(path: str | Path, *, known_files: frozenset[str] | None = None) -> list[GoldenEntry]:
@@ -289,13 +284,13 @@ def load_golden(path: str | Path, *, known_files: frozenset[str] | None = None) 
                 if name not in known_files:
                     raise ValueError(f"{entry.id!r}: expected file {name!r} is not in the fixture corpus")
 
-    excluded = production_excluded()
+    excluded = change_documents_in(name for entry in entries for name in entry.expected)
     for entry in entries:
         for name in entry.expected:
             if name in excluded:
                 raise ValueError(
-                    f"{entry.id!r}: expected file {name!r} is on production's exclude_file_names "
-                    "list and can never be retrieved — the label is unanswerable by design"
+                    f"{entry.id!r}: expected file {name!r} is a change document, which production leaves "
+                    "out of these questions — the label is unanswerable by design"
                 )
 
     by_cohort: dict[str, int] = {cohort: 0 for cohort in COHORTS}
@@ -378,36 +373,8 @@ def rank_files(query: str, docs: list[FixtureDoc], index, *, depth: int = RETRIE
     return exact + [name for name in sparse_files_for(index, query, depth=depth) if name not in exclude]
 
 
-def fuse_file_channels(channels: list[list[str]]) -> list[str]:
-    from types import SimpleNamespace
-
-    from knowledge_layer.search import fuse_with_ranks
-
-    doubles = [[SimpleNamespace(chunk_id=name) for name in channel] for channel in channels]
-    return [chunk.chunk_id for chunk, _, _ in fuse_with_ranks(doubles)]
-
-
-def rank_files_with_hyde(
-    query: str, draft: str, docs: list[FixtureDoc], index, *, depth: int = RETRIEVE_DEPTH
-) -> list[str]:
-    return fuse_file_channels(
-        [
-            exact_files_for(exact_terms_for(query), docs),
-            sparse_files_for(index, query, depth=depth),
-            exact_files_for(exact_terms_for(draft), docs),
-            sparse_files_for(index, draft, depth=depth),
-        ]
-    )
-
-
-def hyde_fires(query: str) -> bool:
-    from agent.common.hyde import should_draft
-
-    return should_draft(query, enabled=True)
-
-
 def apply_production_filter(ranked: list[str]) -> list[str]:
-    excluded = production_excluded()
+    excluded = change_documents_in(ranked)
     return [name for name in ranked if name not in excluded]
 
 
@@ -416,7 +383,6 @@ def run(
     docs: list[FixtureDoc] | None = None,
     *,
     k: int | None = None,
-    hyde_drafter: Callable[[GoldenEntry], str | None] | None = None,
 ) -> Report:
     from oib_retrieval.metrics import mean
     from oib_retrieval.metrics import mrr
@@ -433,19 +399,7 @@ def run(
     for entry in entries:
         exact = tuple(exact_terms_for(entry.question))
         sparse = tuple(sparse_terms_for(index, entry.question))
-        hyde_fired = False
-        if hyde_drafter is not None and hyde_fires(entry.question):
-            try:
-                draft = hyde_drafter(entry)
-            except Exception:
-                draft = None
-            if draft and draft.strip():
-                ranked = tuple(apply_production_filter(rank_files_with_hyde(entry.question, draft, docs, index)))
-                hyde_fired = True
-            else:
-                ranked = tuple(apply_production_filter(rank_files(entry.question, docs, index)))
-        else:
-            ranked = tuple(apply_production_filter(rank_files(entry.question, docs, index)))
+        ranked = tuple(apply_production_filter(rank_files(entry.question, docs, index)))
         expected = set(entry.expected)
         vector_ranked = tuple(apply_production_filter(vector_files_for(recorded_vector, entry.id)))
         results.append(
@@ -457,7 +411,6 @@ def run(
                 recall=recall_at_k(list(ranked), expected, cutoff),
                 mrr=mrr(list(ranked), expected),
                 missing=tuple(f for f in entry.expected if f not in list(ranked)[:cutoff]),
-                hyde_fired=hyde_fired,
                 vector_ranked=vector_ranked,
                 vector_recall=recall_at_k(list(vector_ranked), expected, cutoff),
             )
@@ -499,7 +452,7 @@ def format_report(report: Report) -> str:
     lines = [
         "OIB OVERVIEW GOLDEN RECALL",
         f"cutoff k={report.k} (production top_k); fixture: {len(FIXTURE_TEXTS)} files; "
-        f"excluded per query: {len(production_excluded())}",
+        f"change documents left out per query: {len(change_documents_in(FIXTURE_TEXTS))}",
         "",
         f"{'cohort':<12}{'n':>4}{'recall@k':>10}{'mrr':>8}{'empty':>8}{'vector@k':>10}",
     ]
@@ -520,7 +473,6 @@ def format_report(report: Report) -> str:
         _distinguishability_line(report),
         "",
         "empty = share of queries with no firing deterministic channel (ranked nothing).",
-        f"hyde drafts fused: {sum(1 for result in report.results if result.hyde_fired)}/{len(report.results)}.",
         "",
         "per-query (expected vs got; missing = expected files outside the ranking):",
     ]
@@ -533,8 +485,7 @@ def format_report(report: Report) -> str:
             f"[{result.entry.cohort:<10}] {result.entry.id}: "
             f"recall@{report.k}={result.recall:.2f} mrr={result.mrr:.3f} "
             f"first_hit={first_hit if first_hit is not None else '-'} "
-            f"exact={list(result.exact_terms)!r} sparse={list(result.sparse_terms)!r} "
-            f"hyde={1 if result.hyde_fired else 0}"
+            f"exact={list(result.exact_terms)!r} sparse={list(result.sparse_terms)!r}"
         )
         lines.append(f"  expected: {list(result.entry.expected)}")
         lines.append(f"  got     : {list(result.ranked[:8])}{' …' if len(result.ranked) > 8 else ''}")

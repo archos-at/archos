@@ -33,6 +33,8 @@ export const intakeProjectStep: typeof en.intakeProjectStep = {
     cancel: 'Abbrechen',
     saved: 'Gespeichert.',
     saveFailed: 'Das hat nicht geklappt. Bitte versuchen Sie es erneut.',
+    addressOnlySaved: 'Die Adresse ist gespeichert, der Rest nicht. Bitte versuchen Sie es erneut.',
+    emptiedKept: 'Ein leeres Feld löscht nichts Gespeichertes. Der bisherige Eintrag bleibt.',
   },
   stage: {
     label: 'Stand',
@@ -111,6 +113,7 @@ export const intakeProjectStep: typeof en.intakeProjectStep = {
     saving: 'Wird gespeichert …',
     cancel: 'Abbrechen',
     addedColleague: '{name} ist jetzt im Projekt.',
+    functionNotSaved: '{name} ist dem Projekt hinzugefügt, die Funktion wurde aber nicht gespeichert.',
     addedExternal: '{name} steht jetzt bei den Beteiligten.',
     saved: 'Gespeichert.',
     roleChanged: '{name} ist jetzt {role}.',

@@ -6,18 +6,15 @@ import { webcrypto } from 'node:crypto'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/agent-api/catalog', async () => {
-  const { FAKE_OPERATIONS } = await import('@/lib/agent-api/test-operations')
-  return {
-    AGENT_OPERATIONS: FAKE_OPERATIONS,
-    findOperation: (name: string) => FAKE_OPERATIONS.find((op) => op.name === name),
-  }
+  const { FAKE_OPERATIONS, fakeCatalog } = await import('@/lib/agent-api/test-operations')
+  return fakeCatalog(FAKE_OPERATIONS)
 })
 vi.mock('@/lib/agent-api/exposure.config', async (importOriginal) =>
   (await import('@/lib/agent-api/test-operations')).withFakeExposure(
     await importOriginal<typeof import('@/lib/agent-api/exposure.config')>(),
   ),
 )
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn() }))
 vi.mock('@/lib/agent-api/telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 vi.mock('@/lib/limits', async (importOriginal) => ({
@@ -26,9 +23,8 @@ vi.mock('@/lib/limits', async (importOriginal) => ({
 }))
 
 import { TooManyRequestsError } from '@/lib/api/errors'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
-import { LEGACY_MODE_HEADER } from '@/lib/agent-api/legacy-names'
-import { MCP_REQUEST_LIMIT, enforceLimit, memberSubject } from '@/lib/limits'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
+import { AGENT_MCP_REQUEST_LIMIT, MCP_REQUEST_LIMIT, enforceLimit, memberSubject } from '@/lib/limits'
 import { buildRequestContextEnvelope, REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 import { DELETE, GET, POST } from './route'
 
@@ -53,7 +49,7 @@ function signedMcpHeaders(): Record<string, string> {
     SECRET,
   )
   return {
-    'x-grid-internal-token': SECRET,
+    'x-internal-token': SECRET,
     [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT]: header,
     [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG]: signature ?? '',
   }
@@ -77,7 +73,7 @@ beforeEach(() => {
   vi.stubEnv('MCP_RESOURCE_URL', URL_)
   vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
   vi.stubEnv('WORKOS_REDIRECT_URI', 'https://app.example.test/api/auth/callback')
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(session)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(session)
   vi.mocked(enforceLimit).mockResolvedValue({
     allowed: true,
     rule: MCP_REQUEST_LIMIT.name,
@@ -94,6 +90,7 @@ describe('authentication', () => {
     expect(response.status).toBe(401)
     expect(response.headers.get('www-authenticate')).toBe(
       'Bearer error="invalid_token", error_description="Missing Authorization header", ' +
+      'scope="openid profile email offline_access", ' +
         'resource_metadata="https://app.example.test/.well-known/oauth-protected-resource/api/mcp"',
     )
   })
@@ -132,13 +129,23 @@ describe('origin', () => {
 })
 
 describe('rate limit (M6)', () => {
-  it('charges the mcp-request rule once per HTTP request, to the member, after the caller is known', async () => {
+  it('charges the agent’s own rule once per HTTP request, to the member, after the caller is known', async () => {
     const response = await POST(
       rpc('tools/call', { name: 'search-operations', arguments: { query: 'project' } }, signedMcpHeaders()),
     )
     expect(response.status).toBe(200)
     expect(enforceLimit).toHaveBeenCalledTimes(1)
-    expect(enforceLimit).toHaveBeenCalledWith(MCP_REQUEST_LIMIT, memberSubject(session))
+    expect(enforceLimit).toHaveBeenCalledWith(AGENT_MCP_REQUEST_LIMIT, memberSubject(session))
+  })
+
+  it('keeps the agent’s turn running when the member’s outside clients spent theirs (ADR-0221)', async () => {
+    vi.mocked(enforceLimit).mockImplementation(async (rule) => {
+      const decision = { allowed: rule.name !== MCP_REQUEST_LIMIT.name, rule: rule.name, remaining: 0, limit: rule.limit, retryAfterSeconds: 60, degraded: false }
+      if (!decision.allowed) throw new TooManyRequestsError(decision)
+      return decision
+    })
+    const response = await POST(rpc('tools/list', {}, signedMcpHeaders()))
+    expect(response.status).toBe(200)
   })
 
   it('charges nothing for a caller it turned away', async () => {
@@ -149,9 +156,9 @@ describe('rate limit (M6)', () => {
   it('answers 429 with Retry-After once the budget is spent, and runs nothing', async () => {
     const decision = {
       allowed: false,
-      rule: MCP_REQUEST_LIMIT.name,
+      rule: AGENT_MCP_REQUEST_LIMIT.name,
       remaining: 0,
-      limit: MCP_REQUEST_LIMIT.limit,
+      limit: AGENT_MCP_REQUEST_LIMIT.limit,
       retryAfterSeconds: 7,
       degraded: false,
     }
@@ -159,13 +166,7 @@ describe('rate limit (M6)', () => {
     const response = await POST(rpc('tools/list', {}, signedMcpHeaders()))
     expect(response.status).toBe(429)
     expect(response.headers.get('retry-after')).toBe('7')
-    expect(response.headers.get('x-ratelimit-policy')).toBe('mcp-request')
-  })
-
-  it('names a budget and documents it', () => {
-    expect(MCP_REQUEST_LIMIT).toMatchObject({ name: 'mcp-request' })
-    expect(MCP_REQUEST_LIMIT.limit).toBeGreaterThan(0)
-    expect(MCP_REQUEST_LIMIT.burst?.limit).toBeLessThan(MCP_REQUEST_LIMIT.limit)
+    expect(response.headers.get('x-ratelimit-policy')).toBe('agent-mcp-request')
   })
 })
 
@@ -186,20 +187,13 @@ describe('one JSON-RPC message per POST', () => {
     expect(response.status).toBe(400)
     expect(await response.json()).toMatchObject({ jsonrpc: '2.0', id: null, error: { code: -32600 } })
     expect(enforceLimit).not.toHaveBeenCalled()
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
-  })
-
-  it('still answers a single message after looking at the body', async () => {
-    const response = await POST(
-      rpc('tools/call', { name: 'search-operations', arguments: { query: 'project' } }, signedMcpHeaders()),
-    )
-    expect(response.status).toBe(200)
+    expect(resolvePinnedRequesterSessionStrict).not.toHaveBeenCalled()
   })
 })
 
 describe('when WorkOS does not answer', () => {
   it('answers a JSON 503 the agent can retry, not a bare 500', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockRejectedValueOnce(new Error('fetch failed: api.workos.com'))
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockRejectedValueOnce(new Error('fetch failed: api.workos.com'))
     const response = await POST(rpc('tools/list', {}, signedMcpHeaders()))
     expect(response.status).toBe(503)
     expect(await response.json()).toMatchObject({ code: 'SERVICE_UNAVAILABLE', error: expect.stringMatching(/Try again/) })
@@ -240,17 +234,11 @@ describe('MCP round trip as the agent', () => {
     ])
   })
 
-  it('lists one tool per operation in tools mode, chosen by the query or the legacy header', async () => {
-    const expected = ['project-list', 'project-member-add', 'project-delete', 'workspace-search', 'report-missing-operation']
-    expect(await toolNames(`${URL_}?mode=tools`)).toEqual(expected)
-    expect(await toolNames(URL_, { [LEGACY_MODE_HEADER]: 'tools' })).toEqual(expected)
-  })
-
   it('searches the catalog through tools/call', async () => {
     const response = await POST(
       rpc('tools/call', { name: 'search-operations', arguments: { query: 'project' } }, signedMcpHeaders()),
     )
-    const body = await messageOf<{ result: { structuredContent: { operations: { name: string }[] } } }>(response)
-    expect(body.result.structuredContent.operations.map((op) => op.name)).toContain('project-list')
+    const body = await messageOf<{ result: { content: { text: string }[]; structuredContent?: unknown } }>(response)
+    expect(body.result.content[0]?.text).toMatch(/^project-list \| reads \|/m)
   })
 })

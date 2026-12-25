@@ -10,11 +10,12 @@ import { commonLabels } from "../platform/namespaces";
 import { hardenedJobSecurityContext } from "../platform/security";
 import { onNodeGroup } from "../platform/scheduling";
 import { BOOTSTRAP_JOB_RESOURCES, JOB_DEFAULTS, KEDA_SCALER_CONNECTION_LIMIT, KEDA_SCALER_ROLE, PORT } from "../constants";
-import { cnpgClusterSpec, installBackupSecret, installCnpgScheduledBackup } from "./cnpg";
+import { installBasicAuthSecret, installCnpgCluster } from "./cnpg";
 import { scaledCpuRequest } from "../config/cpu-requests";
 
 export interface BackgroundWorkPostgres {
   cluster: k8s.apiextensions.CustomResource;
+  ready: pulumi.Resource[];
   ownerDsn: pulumi.Output<string>;
   scalerDsn: pulumi.Output<string>;
   grants: (dependsOn: pulumi.Resource[]) => k8s.batch.v1.Job;
@@ -48,18 +49,6 @@ function dsn(user: string, password: pulumi.Output<string>): pulumi.Output<strin
   );
 }
 
-function basicAuth(logical: string, user: string, password: pulumi.Output<string>, provider: k8s.Provider) {
-  return new k8s.core.v1.Secret(
-    logical,
-    {
-      metadata: { name: logical, namespace: BACKGROUND_WORK.namespace },
-      type: "kubernetes.io/basic-auth",
-      stringData: { username: user, password },
-    },
-    { provider },
-  );
-}
-
 export function installBackgroundWorkPostgres(
   cfg: DeployConfig,
   provider: k8s.Provider,
@@ -67,74 +56,39 @@ export function installBackgroundWorkPostgres(
 ): BackgroundWorkPostgres {
   assertBackgroundWorkPgConnectionBudget();
   const pg = cfg.backgroundWork.postgres;
-  const owner = basicAuth("background-work-pg-owner", BACKGROUND_WORK.owner, pg.password, provider);
-  const scaler = basicAuth("background-work-pg-scaler", KEDA_SCALER_ROLE, pg.scalerPassword, provider);
-  const backupSecretName = `${BACKGROUND_WORK.cluster}-backup-s3`; // pragma: allowlist secret
-  const backupSecret =
-    pg.backups.enabled && pg.backups.accessKey && pg.backups.secretKey
-      ? installBackupSecret("background-work-pg-backup-s3", backupSecretName, BACKGROUND_WORK.namespace, provider, {
-          accessKey: pg.backups.accessKey,
-          secretKey: pg.backups.secretKey,
-        })
-      : undefined;
-  if (pg.backups.enabled && !backupSecret) {
-    throw new Error(
-      "backgroundWorkPgBackupsEnabled needs backgroundWorkPgBackupAccessKey and " +
-        "backgroundWorkPgBackupSecretKey: the archive goes to object storage outside the cluster.",
-    );
-  }
+  const basicAuth = (logical: string, user: string, password: pulumi.Output<string>) =>
+    installBasicAuthSecret(logical, { name: logical, namespace: BACKGROUND_WORK.namespace }, user, password, { provider });
+  const owner = basicAuth("background-work-pg-owner", BACKGROUND_WORK.owner, pg.password);
+  const scaler = basicAuth("background-work-pg-scaler", KEDA_SCALER_ROLE, pg.scalerPassword);
 
-  const cluster = new k8s.apiextensions.CustomResource(
-    BACKGROUND_WORK.cluster,
-    {
-      apiVersion: "postgresql.cnpg.io/v1",
-      kind: "Cluster",
-      metadata: { name: BACKGROUND_WORK.cluster, namespace: BACKGROUND_WORK.namespace, labels: commonLabels("postgres") },
-      spec: cnpgClusterSpec({
-        instances: pg.instances,
-        storageSize: pg.storageSize,
-        storageClass: cfg.storage.className,
-        primaryUpdateStrategy: cfg.postgres.primaryUpdateStrategy,
-        dataNodeGroup: cfg.nodeGroups.data,
-        resources: pg.resources,
-        parameters: {
-          max_connections: String(BACKGROUND_WORK.maxConnections),
-          shared_buffers: BACKGROUND_WORK.sharedBuffers,
-        },
-        bootstrap: { database: BACKGROUND_WORK.database, owner: BACKGROUND_WORK.owner, secret: owner.metadata.name },
-        roles: [
-          {
-            name: BACKGROUND_WORK.owner,
-            passwordSecret: owner.metadata.name,
-            connectionLimit: backgroundWorkPgConnectionBudget().hatchetRole,
-          },
-          { name: KEDA_SCALER_ROLE, passwordSecret: scaler.metadata.name, connectionLimit: KEDA_SCALER_CONNECTION_LIMIT },
-        ],
-        enableSuperuserAccess: false,
-        backups: pg.backups,
-        backupSecretName,
-      }),
+  const { cluster, ready } = installCnpgCluster(cfg, provider, {
+    name: BACKGROUND_WORK.cluster,
+    namespace: BACKGROUND_WORK.namespace,
+    configPrefix: "backgroundWorkPg",
+    instances: pg.instances,
+    storageSize: pg.storageSize,
+    resources: pg.resources,
+    parameters: {
+      max_connections: String(BACKGROUND_WORK.maxConnections),
+      shared_buffers: BACKGROUND_WORK.sharedBuffers,
     },
-    {
-      provider,
-      dependsOn: [owner, scaler, ...(backupSecret ? [backupSecret] : []), ...dependsOn],
-      protect: cfg.protectDataResources,
-    },
-  );
-
-  if (pg.backups.enabled) {
-    installCnpgScheduledBackup(
-      "background-work-pg-scheduled-backup",
-      { name: `${BACKGROUND_WORK.cluster}-nightly`, cluster: BACKGROUND_WORK.cluster, schedule: pg.backups.schedule },
-      provider,
-      BACKGROUND_WORK.namespace,
-      [cluster],
-    );
-  }
+    bootstrap: { database: BACKGROUND_WORK.database, owner: BACKGROUND_WORK.owner, secret: owner.metadata.name },
+    roles: [
+      {
+        name: BACKGROUND_WORK.owner,
+        passwordSecret: owner.metadata.name,
+        connectionLimit: backgroundWorkPgConnectionBudget().hatchetRole,
+      },
+      { name: KEDA_SCALER_ROLE, passwordSecret: scaler.metadata.name, connectionLimit: KEDA_SCALER_CONNECTION_LIMIT },
+    ],
+    backups: pg.backups,
+    secrets: [owner, scaler],
+    dependsOn,
+  });
 
   const ownerDsn = dsn(BACKGROUND_WORK.owner, pg.password);
-  const grants = (deps: pulumi.Resource[]) => installGrantsJob(cfg, provider, ownerDsn, [cluster, ...deps]);
-  return { cluster, ownerDsn, scalerDsn: dsn(KEDA_SCALER_ROLE, pg.scalerPassword), grants };
+  const grants = (deps: pulumi.Resource[]) => installGrantsJob(cfg, provider, ownerDsn, [...ready, ...deps]);
+  return { cluster, ready, ownerDsn, scalerDsn: dsn(KEDA_SCALER_ROLE, pg.scalerPassword), grants };
 }
 
 function installGrantsJob(

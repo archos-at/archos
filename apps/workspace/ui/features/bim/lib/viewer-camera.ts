@@ -1,4 +1,6 @@
 import type { SectionPlane } from '@ifc-lite/renderer'
+import { unionBox, type WorldBox } from '@/lib/annotations/view-frame'
+import { axisOf, normalOf, rendererAxis } from './section-axis'
 
 export const BIM_CAMERA_VIEWS = ['iso', 'top', 'north', 'south', 'east', 'west'] as const
 export type BimCameraView = (typeof BIM_CAMERA_VIEWS)[number]
@@ -25,22 +27,31 @@ export function impliesOrthographic(view: BimCameraView): boolean {
 export interface BimSection {
   atMetres: number
   flipped: boolean
+  axis?: 'x' | 'z'
 }
 
-export const FLOOR_PLAN_CUT_ABOVE_FLOOR_M = 1
+const FLOOR_PLAN_CUT_ABOVE_FLOOR_M = 1
 
-export function defaultCutForStorey(elevationMetres: number | null | undefined): number | null {
-  if (typeof elevationMetres !== 'number' || !Number.isFinite(elevationMetres)) return null
-  return round(elevationMetres + FLOOR_PLAN_CUT_ABOVE_FLOOR_M)
-}
-
-function round(metres: number): number {
+export function round2(metres: number): number {
   return Math.round(metres * 100) / 100
 }
 
+export function cutOverFloor(floorMetres: number, aboveFloor: number = FLOOR_PLAN_CUT_ABOVE_FLOOR_M): number {
+  return round2(floorMetres + aboveFloor)
+}
+
+export function defaultCut(
+  storeyElevation: number | null,
+  bounds: { minMetres: number; maxMetres: number; storeyBaseMetres?: number } | null
+): number {
+  if (storeyElevation !== null) return cutOverFloor(storeyElevation + (bounds?.storeyBaseMetres ?? 0))
+  if (!bounds) return 0
+  return round2(bounds.minMetres + (bounds.maxMetres - bounds.minMetres) / 3)
+}
+
 export function clampCut(atMetres: number, bounds: { minY: number; maxY: number }): number {
-  if (!Number.isFinite(atMetres)) return round(bounds.minY)
-  return round(Math.min(Math.max(atMetres, bounds.minY), bounds.maxY))
+  if (!Number.isFinite(atMetres)) return round2(bounds.minY)
+  return round2(Math.min(Math.max(atMetres, bounds.minY), bounds.maxY))
 }
 
 export type RendererSectionPlane = SectionPlane
@@ -63,11 +74,11 @@ export function rendererSectionPlane(
 ): RendererSectionPlane {
   const atMetres = Number.isFinite(section.atMetres) ? section.atMetres : (bounds?.minMetres ?? 0)
   return {
-    axis: 'down',
+    axis: rendererAxis(axisOf(section)),
     position: cutPercent(atMetres, bounds),
     enabled: true,
     flipped: section.flipped,
-    normal: [0, 1, 0],
+    normal: normalOf(axisOf(section)),
     distance: atMetres,
     ...(bounds ? { min: bounds.minMetres, max: bounds.maxMetres } : {}),
     showCap: true,
@@ -88,8 +99,9 @@ export function defaultCameraState(): BimViewerCameraState {
 export function encodeCameraState(state: BimViewerCameraState, params: URLSearchParams): void {
   if (state.view !== 'iso') params.set('view', state.view)
   if (state.section) {
-    params.set('cut', String(round(state.section.atMetres) || 0))
+    params.set('cut', String(round2(state.section.atMetres) || 0))
     params.set('cutup', state.section.flipped ? '1' : '0')
+    if (state.section.axis) params.set('cutaxis', state.section.axis)
   }
   if (state.orthographic !== impliesOrthographic(state.view)) {
     params.set('proj', state.orthographic ? 'ortho' : 'persp')
@@ -108,9 +120,11 @@ export function parseCameraState(params: URLSearchParams): BimViewerCameraState 
       const direction = params.get('cutup')
       section =
         direction === null
-          ? // No direction parameter: a link from the encoding that put the
-            { atMetres: round(Math.abs(cut)), flipped: cut < 0 }
-          : { atMetres: round(cut), flipped: direction === '1' }
+          ? // An older link carries the direction in the sign of the cut.
+            { atMetres: round2(Math.abs(cut)), flipped: cut < 0 }
+          : { atMetres: round2(cut), flipped: direction === '1' }
+      const axis = params.get('cutaxis')
+      if (axis === 'x' || axis === 'z') section = { ...section, axis }
     }
   }
 
@@ -121,14 +135,32 @@ export function parseCameraState(params: URLSearchParams): BimViewerCameraState 
   return { view, section, orthographic }
 }
 
+export const WHEEL_ZOOM_SCALE = 0.8
+export const PINCH_ZOOM_SCALE = 10
+
 export function wheelZoomDelta(
   deltaY: number,
   deltaMode: number,
   canvasHeight: number,
-  scale = 0.5
+  pinch = false
 ): number {
   const unit = deltaMode === 1 ? 16 : deltaMode === 2 ? Math.max(canvasHeight, 1) : 1
-  return deltaY * unit * scale
+  return deltaY * unit * (pinch ? PINCH_ZOOM_SCALE : WHEEL_ZOOM_SCALE)
+}
+
+export const WHEEL_GESTURE_GAP_MS = 200
+export const WHEEL_GESTURE_DRIFT_PX = 4
+
+export function continuesWheelGesture(
+  previous: { at: number; x: number; y: number } | null,
+  next: { at: number; x: number; y: number }
+): boolean {
+  return (
+    previous !== null &&
+    next.at - previous.at < WHEEL_GESTURE_GAP_MS &&
+    Math.abs(next.x - previous.x) <= WHEEL_GESTURE_DRIFT_PX &&
+    Math.abs(next.y - previous.y) <= WHEEL_GESTURE_DRIFT_PX
+  )
 }
 
 export function pointerDragged(
@@ -262,4 +294,23 @@ export function wheelZooms(
   focused: boolean
 ): boolean {
   return !compact || focused || event.ctrlKey || event.metaKey
+}
+
+/** What a horizontal cut leaves of the box: below it, or above it when flipped; a vertical cut keeps the box whole. */
+export function keptBySection(box: WorldBox | null, section: BimSection | null | undefined): WorldBox | null {
+  if (!box || !section || section.axis || !Number.isFinite(section.atMetres)) return box
+  const kept = section.flipped
+    ? { min: { ...box.min, y: Math.max(box.min.y, section.atMetres) }, max: box.max }
+    : { min: box.min, max: { ...box.max, y: Math.min(box.max.y, section.atMetres) } }
+  return kept.max.y > kept.min.y ? kept : box
+}
+
+/** What Home frames: the isolated components when some are, else the whole model. */
+export function framedBounds(
+  model: WorldBox | null,
+  isolated: ReadonlySet<number> | null | undefined,
+  boxOf: (expressId: number) => WorldBox | null
+): WorldBox | null {
+  if (!isolated || isolated.size === 0) return model
+  return unionBox(Array.from(isolated, boxOf)) ?? model
 }

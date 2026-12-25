@@ -8,20 +8,25 @@ from typing import Literal
 
 from agent.common.legacy_document_namespace import LEGACY_AGENT_FILED_PREFIX
 
-Mount = Literal["drafts", "skills", "project", "office", "chat", "law"]
+Mount = Literal["drafts", "skills", "project", "office", "personal", "chat", "law"]
 
-ESTATE_MOUNTS: tuple[Mount, ...] = ("project", "office", "chat", "law")
+ESTATE_MOUNTS: tuple[Mount, ...] = ("project", "office", "personal", "chat", "law")
 
 MOUNT_ROOTS: dict[Mount, str] = {
     "project": "/project/",
     "office": "/office/",
+    "personal": "/personal/",
     "chat": "/chat/",
     "law": "/law/oib/",
     "drafts": "/drafts/",
     "skills": "/skills/",
 }
 
+OFFICE_ROOTS: tuple[str, ...] = tuple(MOUNT_ROOTS[mount] for mount in ESTATE_MOUNTS)
+
 LEGACY_DRAFT_ROOT = "/entwuerfe/"
+
+CONTEXT_ROOT = "/context/"
 
 AgentFileMount = Literal["results", "history"]
 
@@ -35,6 +40,7 @@ AGENT_FILE_MOUNTS = frozenset({"drafts", "skills", *AGENT_FILE_ROOTS})
 SHELF_MOUNTS: dict[str, Mount] = {
     "project": "project",
     "office_shelf": "office",
+    "personal": "personal",
     "session": "chat",
     "base": "law",
 }
@@ -150,15 +156,12 @@ def call_mount(tool: str, args: Any) -> Mount | AgentFileMount | Literal["estate
     return mount if mount is not None else "estate"
 
 
-ESTATE_VERBS = frozenset({"ls", "glob", "grep", "read_file"})
-
-
-def reads_the_estate(tool_names: Any) -> bool:
-    return ESTATE_VERBS <= frozenset(tool_names)
-
-
 def reaches_agent_files_only(tool: str, args: Any) -> bool:
     return call_mount(tool, args) in AGENT_FILE_MOUNTS
+
+
+def reaches_scratch(tool: str, args: Any) -> bool:
+    return call_mount(tool, args) in AGENT_FILE_ROOTS
 
 
 @dataclass(frozen=True)

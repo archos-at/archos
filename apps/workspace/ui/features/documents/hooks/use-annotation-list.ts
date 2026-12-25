@@ -7,7 +7,7 @@ import type { ReviewDraft } from '../lib/review-types'
 import type { DocumentRoom } from './use-document-room'
 import { useReadOnReturn } from './use-read-on-return'
 
-export const HINT_READ_ONE_BY_ONE = 8
+const HINT_READ_ONE_BY_ONE = 8
 const NOTHING_LISTED: readonly AnnotationView[] = []
 
 export function useAnnotationList({
@@ -20,7 +20,7 @@ export function useAnnotationList({
   enabled: boolean
   documentId: string
   room: DocumentRoom
-  setDraft: Dispatch<SetStateAction<ReviewDraft | null>>
+  setDraft: (draft: ReviewDraft | null) => void
   setSelectedId: Dispatch<SetStateAction<string | null>>
 }) {
   const [readLoad, setLoad] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -29,7 +29,6 @@ export function useAnnotationList({
   const [stored, setAnnotations] = useState<AnnotationView[]>([])
   const [canAnnotate, setCanAnnotate] = useState(false)
   const [canMeasure, setCanMeasure] = useState(false)
-  const [measureNeedsPdf, setMeasureNeedsPdf] = useState(false)
   const [agentWakes, setAgentWakes] = useState(false)
   const [canInvite, setCanInvite] = useState(false)
   const [canMeet, setCanMeet] = useState(false)
@@ -52,7 +51,6 @@ export function useAnnotationList({
     setCanAnnotate(result.canAnnotate)
     setCanMeasure(result.canMeasure ?? false)
     reads.current.listedFor = documentId
-    setMeasureNeedsPdf(result.measureNeedsPdf ?? false)
     setAgentWakes(result.pilotiWakes)
     setCanInvite(result.canInvite ?? false)
     setCanMeet(result.canMeet ?? false)
@@ -67,8 +65,14 @@ export function useAnnotationList({
     setLoad('loading')
     setDraft(null)
     setSelectedId(null)
-    fetchList().catch(() => setLoad('error'))
-  }, [enabled, fetchList, attempt])
+    let current = true
+    fetchList().catch(() => {
+      if (current) setLoad('error')
+    })
+    return () => {
+      current = false
+    }
+  }, [enabled, fetchList, attempt, setDraft, setSelectedId])
 
   const replace = useCallback((next: AnnotationView | readonly AnnotationView[], on: string): boolean => {
     if (reads.current.documentId !== on || reads.current.listedFor !== on) return false
@@ -135,7 +139,6 @@ export function useAnnotationList({
     setAnnotations,
     canAnnotate: listed && canAnnotate,
     canMeasure: listed && canMeasure,
-    measureNeedsPdf: listed && measureNeedsPdf,
     pilotiWakes: listed && agentWakes,
     canInvite: listed && canInvite,
     canMeet: listed && canMeet,

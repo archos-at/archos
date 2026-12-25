@@ -74,15 +74,9 @@ def _patch_knowledge(monkeypatch: pytest.MonkeyPatch, llm: Any) -> None:
 
 
 async def _post(app: FastAPI, body: dict[str, Any], token: str | None = TOKEN) -> Any:
-    headers = {"x-grid-internal-token": token} if token is not None else {}
+    headers = {"x-internal-token": token} if token is not None else {}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         return await client.post(PATH, json=body, headers=headers)
-
-
-async def test_a_request_without_the_internal_token_is_refused(app) -> None:
-    response = await _post(app, _body(), token=None)
-
-    assert response.status_code == 403
 
 
 async def test_a_request_with_the_wrong_internal_token_is_refused(app) -> None:

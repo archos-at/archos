@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * Project topics (migration 0325) against a REAL Postgres, through the
+ * Project topics (migration 0370) against a REAL Postgres, through the
  * restricted runtime role: tenancy, a thread's later mails counting for its
  * topic, merging and splitting in one transaction, and the links going with
  * their thread.

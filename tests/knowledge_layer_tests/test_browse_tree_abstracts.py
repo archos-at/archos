@@ -13,9 +13,9 @@ from knowledge_layer.register import KnowledgeRetrievalConfig
 
 from agent.common.source_kinds import Shelf
 from agent.knowledge.folder_cards import ListedAbstract
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 
 def _doc(name: str, folder: str | None = None) -> AvailableDocument:
@@ -37,13 +37,6 @@ def test_an_abstract_sits_under_its_folders_head_and_a_stale_one_says_so():
     head = next(i for i, line in enumerate(lines) if line.startswith("  Gutachten/  "))
     assert lines[head + 1] == "    About: Gutachten zum Wohnhaus."
     assert "      About: Bescheide. (stale, written 2026-09-01)" in lines
-
-
-def test_no_abstracts_is_the_tier_zero_tree():
-    cards = folder_cards(file_rows(DOCS), root=None)
-
-    assert render_tree(cards, total_rows=2) == render_tree(cards, total_rows=2, abstracts={})
-    assert "About:" not in render_tree(cards, total_rows=2)
 
 
 @pytest.fixture

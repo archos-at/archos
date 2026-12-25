@@ -37,6 +37,7 @@ export interface DraftDestination {
   as?: 'own' | 'revision'
   changeNote?: string
   overChanges?: boolean
+  overNewer?: 'accept'
   release?: boolean
 }
 
@@ -49,13 +50,14 @@ export interface FileDraftInput {
 
 function destinationBody(destination: DraftDestination | undefined): Record<string, unknown> {
   if (!destination) return {}
-  const { folderId, name, as, changeNote, overChanges, release } = destination
+  const { folderId, name, as, changeNote, overChanges, overNewer, release } = destination
   return {
     ...(folderId !== undefined ? { folderId } : {}),
     ...(name !== undefined ? { name } : {}),
     ...(as ? { as } : {}),
     ...(changeNote ? { changeNote } : {}),
     ...(overChanges ? { overChanges } : {}),
+    ...(overNewer ? { overNewer } : {}),
     ...(release ? { release } : {}),
   }
 }

@@ -27,6 +27,8 @@ vi.mock('@/lib/annotations/attention', async (original) => ({
   ...(await original<typeof import('@/lib/annotations/attention')>()),
   onMarksSet: vi.fn(async () => undefined),
 }))
+vi.mock('@/lib/drawing-reviews/repository', () => ({ findReview: vi.fn(async () => null) }))
+vi.mock('@/lib/person-inks/repository', () => ({ assignInks: vi.fn(async (_org: string, ids: string[]) => new Map(ids.map((id, at) => [id, at + 3]))) }))
 vi.mock('@/lib/annotations/repository', () => ({
   AnnotationLimitReachedError: class AnnotationLimitReachedError extends Error {},
   ReplyLimitReachedError: class ReplyLimitReachedError extends Error {},
@@ -67,6 +69,7 @@ import { publishToDocumentRoom } from '@/lib/realtime/document-channel'
 import { userHoldsProjectPermission } from '@/lib/authz/project-membership'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
+import { findReview, type ReviewRecord } from '@/lib/drawing-reviews/repository'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { captureServer } from '@/lib/analytics/posthog-server'
@@ -283,6 +286,21 @@ describe('GET /api/documents/[id]/annotations/[annotationId]', () => {
     expect(mark).toMatchObject({ id: 'ann_1', number: 1, canEdit: false, createdByName: 'Anna Berger' })
   })
 
+  it('names a guest of the review and keeps their colour, as the list does', async () => {
+    const people = [{ personId: 'guest_max', name: 'Max Ortner', external: true }]
+    vi.mocked(findReview).mockResolvedValue({ people } as unknown as ReviewRecord)
+    const byGuest = { ...RECORD, createdBy: 'guest_max' }
+    vi.mocked(findDocumentAnnotation).mockResolvedValue(byGuest)
+    vi.mocked(listDocumentAnnotations).mockResolvedValue([byGuest])
+
+    const one = await getAnnotation('doc_1', 'ann_1', run)
+    const listed = await listAnnotations('doc_1', run)
+    vi.mocked(findReview).mockResolvedValue(null)
+
+    expect(one).toMatchObject({ createdByName: 'Max Ortner', inks: { guest_max: 3 } })
+    expect(listed.annotations).toEqual([one])
+  })
+
   it('is not found for a mark that is gone, so a hint about it takes it off the list', async () => {
     vi.mocked(findDocumentAnnotation).mockResolvedValueOnce(null)
 
@@ -424,6 +442,22 @@ describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
       status: 409,
     })
     expect(updateDocumentAnnotation).not.toHaveBeenCalled()
+  })
+
+  it('dismisses an open one only when a BCF file rejected it, and never a finding that way', async () => {
+    const session = { userId: 'user_1', organizationId: 'org_1', featureFlags: null } as unknown as Parameters<typeof service.updateAnnotation>[0]
+    const rejected = { status: 'dismissed', expectedStatus: 'open' } as const
+    const fromFile = { kind: 'person', fromBcfFile: true } as const
+    await expect(updateAnnotation('doc_1', 'ann_1', rejected, { run })).rejects.toMatchObject({ status: 409 })
+    expect(updateDocumentAnnotation).not.toHaveBeenCalled()
+
+    await service.updateAnnotation(session, 'doc_1', 'ann_1', rejected, fromFile)
+    expect(vi.mocked(updateDocumentAnnotation).mock.calls[0][4]).toEqual({
+      transition: { status: 'dismissed', closedBy: 'user_1', closedAt: expect.any(Date), ...NOT_DONE },
+    })
+
+    vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...RECORD, finding: 'deviation' })
+    await expect(service.updateAnnotation(session, 'doc_1', 'ann_1', rejected, fromFile)).rejects.toMatchObject({ status: 409 })
   })
 
   it('loses to a colleague who moved it first, rather than overwriting them', async () => {
@@ -758,7 +792,7 @@ describe('whom the agent’s proposals tell', () => {
     vi.mocked(insertDocumentAnnotations).mockResolvedValue([PROPOSAL])
     vi.mocked(listDocumentAnnotations).mockResolvedValue([PROPOSAL])
 
-    await service.proposeAnnotations(session, 'doc_1', [PROPOSED])
+    await service.createAgentAnnotation(session, 'doc_1', PROPOSED, null)
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(onMarksSet).not.toHaveBeenCalled()

@@ -1,6 +1,6 @@
 # Specs (and their helper) that read source files, each a structural guard over the tree that parses
-# the code with a real parser. scripts/check_spec_source_reads.py fails any other spec that reads source
-# text, and any line here whose spec imports no parser. docs/contributing/code-conventions.md#specs-test-behaviour
+# the code with a real parser. ci/checks/check_spec_source_reads.py fails any other spec that reads source
+# text, and any line here whose spec imports no parser.
 apps/workspace/bff/agent-api/agent-reachability.spec.ts
 apps/workspace/bff/agent-api/english-only.spec.ts
 apps/workspace/bff/backend-url.spec.ts
@@ -23,6 +23,7 @@ deploy/pulumi/index-helm-pins.spec.ts
 deploy/pulumi/src/app/bff-jobs.spec.ts
 deploy/pulumi/stack-files.spec.ts
 apps/workspace/app/api/authz-coverage.spec.ts
+apps/workspace/app/api/internal/internal-routes.spec.ts
 apps/workspace/app/manifest.spec.ts
 apps/workspace/bff/base-knowledge/wire/vocab.spec.ts
 apps/workspace/bff/db/schema/document-annotations.spec.ts
@@ -43,7 +44,7 @@ apps/workspace/scripts/sourcemaps-wiring.spec.mjs
 apps/workspace/tests/brand-literals.spec.ts
 apps/workspace/tests/hover-fill.spec.ts
 apps/workspace/tests/mono-plain-zero.spec.ts
+apps/workspace/tests/motion-clock.spec.ts
 apps/workspace/ui/features/skills/components/markdown-editor.spec.ts
-deploy/pulumi/index-online-index-adoption.spec.ts
 deploy/pulumi/index-workos-authz.spec.ts
 deploy/pulumi/src/app/image-dockerfiles.spec.ts

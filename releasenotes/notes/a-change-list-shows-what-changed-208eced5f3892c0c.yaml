@@ -1,0 +1,12 @@
+---
+# area: building-law
+# date: 2026-12-18
+features:
+  - >
+    A quote from an OIB change list now shows what changed against the earlier
+    edition: content changes and editorial ones are marked in the text, and the
+    agent can list only the changes of a whole guideline or of one Punkt.
+operators:
+  - >
+    Change lists read before this release carry no marks until each is read
+    again, with the operator re-read or "Read again" on the document.

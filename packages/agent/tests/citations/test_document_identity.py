@@ -50,15 +50,14 @@ def _search_text(*chunks) -> str:
     return format_results(SimpleNamespace(success=True, error_message=None, chunks=list(chunks)), "Fluchtweg")
 
 
-def _registered(*chunks, records: bool = True) -> SourceRegistry:
+def _registered(*chunks) -> SourceRegistry:
     registry = SourceRegistry()
-    token = begin_grounding_capture() if records else None
+    token = begin_grounding_capture()
     try:
         for entry in extract_sources_from_tool_result("knowledge_search", _search_text(*chunks)):
             registry.add(entry)
     finally:
-        if token is not None:
-            end_grounding_capture(token)
+        end_grounding_capture(token)
     return registry
 
 
@@ -102,14 +101,6 @@ class TestTwoDocumentsOfOneNameInOneCollection:
         cited = [registry.entry_for_citation_key(c["citation_key"]) for c in verification.valid_citations]
         assert [entry.document_id for entry in cited] == [BESTAND, DRAFT]
         assert verification.removed_citations == []
-
-    def test_a_replayed_turn_read_from_the_text_still_holds_two_sources(self):
-        registry = _registered(*TWO_PLANS, records=False)
-
-        assert [entry.citation_key for entry in registry.all_sources()] == [
-            "Bestand/Plan.pdf, p.3",
-            "Entwurf/Plan.pdf, p.3",
-        ]
 
 
 class TestOneDocumentFoundTwice:
@@ -174,12 +165,27 @@ def test_the_base_corpus_keeps_its_name_identity_and_names_no_stored_document():
         score=0.9,
         metadata={"collection": "base_corpus", "shelf": "base", "doc_class": "oib_guideline"},
     )
-    registry = SourceRegistry()
-    for entry in extract_sources_from_tool_result("knowledge_search", _search_text(base)):
-        registry.add(entry)
-
-    (chip,) = [source_entry_to_wire(entry) for entry in registry.all_sources()]
+    (chip,) = [source_entry_to_wire(entry) for entry in _registered(base).all_sources()]
     assert chip["document_id"] == "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf"
+    assert "stored_document_id" not in chip
+
+
+def test_a_corpus_hit_with_its_corpus_id_still_names_no_stored_document():
+    base = SimpleNamespace(
+        file_name="oib-rl-2-2023-text-80c174ce27a0.pdf",
+        page_number=4,
+        content="Brandabschnitte.",
+        content_type=SimpleNamespace(value="text"),
+        score=0.9,
+        metadata={
+            "collection": "base_corpus",
+            "shelf": "base",
+            "doc_class": "oib_guideline",
+            "document_id": "4fa70c30-4935-5918-a250-cc9005c212cc",
+        },
+    )
+    (chip,) = [source_entry_to_wire(entry) for entry in _registered(base).all_sources()]
+    assert chip["file_name"] == "oib-rl-2-2023-text-80c174ce27a0.pdf"
     assert "stored_document_id" not in chip
 
 
@@ -197,7 +203,7 @@ class TestTwoCallsEachFindingOneOfTwoDocumentsOfOneName:
 
     def test_the_turn_inventory_keys_each_by_its_folder_though_no_block_held_both(self):
         from agent.knowledge import AvailableDocument
-        from agent.knowledge.inventory import set_turn_documents
+        from agent.knowledge.turn_inventory import set_turn_documents
 
         set_turn_documents(
             [
@@ -226,7 +232,13 @@ class TestTwoCallsEachFindingOneOfTwoDocumentsOfOneName:
         assert not registry.has_citation_key("Plan.pdf, p.2")
 
 
-def test_a_replayed_turn_keeps_each_documents_id_read_from_the_text():
-    registry = _registered(*TWO_PLANS, records=False)
+class TestACitedPageTheTurnNeverRead:
+    def test_resolves_to_the_read_page_nearest_it_not_the_first_read(self):
+        registry = _registered(_chunk(DRAFT, page=2), _chunk(DRAFT, page=40), _chunk(DRAFT, page=43))
 
-    assert [entry.document_id for entry in registry.all_sources()] == [BESTAND, DRAFT]
+        assert registry.entry_for_citation_key("Plan.pdf, p.42").citation_key == "Plan.pdf, p.43"
+
+    def test_a_read_page_it_names_still_wins(self):
+        registry = _registered(_chunk(DRAFT, page=2), _chunk(DRAFT, page=42))
+
+        assert registry.entry_for_citation_key("Plan.pdf, p.42").citation_key == "Plan.pdf, p.42"

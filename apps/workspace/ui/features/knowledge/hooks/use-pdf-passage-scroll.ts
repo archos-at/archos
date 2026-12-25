@@ -2,17 +2,18 @@ import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { useCallback, useEffect } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 
+import { scrollTravel } from '@/components/motion'
 import { passageBounds, type HighlightRect } from '../lib/passage-highlight'
 import type { PdfDocumentViewProps } from '../components/pdf-document-view-props'
 import {
   PASSAGE_SCROLL_OFFSET,
-  scrollBehavior,
   searchRadius,
   type PassageHit,
 } from '../components/pdf-document-view-helpers'
 
 export interface PdfPassageScrollArgs {
   page: PdfDocumentViewProps['page']
+  passagePage: PdfDocumentViewProps['page']
   regions: PdfDocumentViewProps['regions']
   doc: PDFDocumentProxy | null
   missed: number[]
@@ -29,6 +30,7 @@ export interface PdfPassageScrollArgs {
 
 export function usePdfPassageScroll({
   page,
+  passagePage,
   regions,
   doc,
   missed,
@@ -62,7 +64,7 @@ export function usePdfPassageScroll({
       const pageTop =
         pageNode.getBoundingClientRect().top - frameNode.getBoundingClientRect().top + frameNode.scrollTop
       const offset = pageTop + top * pageNode.clientHeight - frameNode.clientHeight * PASSAGE_SCROLL_OFFSET
-      frameNode.scrollTo({ top: Math.max(0, offset), behavior: scrollBehavior(smooth) })
+      frameNode.scrollTo({ top: Math.max(0, offset), behavior: smooth ? scrollTravel() : 'auto' })
     },
     [page, regionsOnPage],
   )
@@ -83,7 +85,7 @@ export function usePdfPassageScroll({
     frameNode.scrollTo({
       top: Math.max(0, top),
       left: Math.max(0, left),
-      behavior: scrollBehavior(smooth),
+      behavior: smooth ? scrollTravel() : 'auto',
     })
   }, [])
 
@@ -111,7 +113,7 @@ export function usePdfPassageScroll({
     )
   }, [])
 
-  const radius = searchRadius(page, missed, doc?.numPages ?? 0)
+  const radius = searchRadius(passagePage, missed, doc?.numPages ?? 0)
 
   useEffect(() => {
     if (!hit || !defaultAspect) return
@@ -120,10 +122,10 @@ export function usePdfPassageScroll({
   }, [hit, defaultAspect, scrollToRects])
 
   useEffect(() => {
-    if (!doc || !page || hit) return
-    if (regionsOnPage) scrollToRegion(false)
-    else pageRefs.current.get(page)?.scrollIntoView({ block: 'start' })
-  }, [doc, page, hit, defaultAspect, regionsOnPage, scrollToRegion])
+    if (!doc || !passagePage || hit) return
+    if (regionsOnPage && passagePage === page) scrollToRegion(false)
+    else pageRefs.current.get(passagePage)?.scrollIntoView({ block: 'start' })
+  }, [doc, page, passagePage, hit, defaultAspect, regionsOnPage, scrollToRegion])
 
   return { registerPage, registerWidth, regionsOnPage, scrollToRegion, scrollToRects, revealPassage, handlePassage, handleMiss, radius }
 }

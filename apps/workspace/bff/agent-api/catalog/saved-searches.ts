@@ -22,10 +22,10 @@ export const savedSearchOperations = [
     summary: 'List saved searches',
     description:
       'The caller’s saved searches and those shared with the office, newest first: `{ savedSearches: [{ id, name, ' +
-      'scope, query, shared, ownedByMe, ownerName, createdAt }], nextCursor }`, `limit` default 50, max 200. To run' +
+      'scope, query, display, shared, ownedByMe, ownerName, createdAt }], nextCursor }`, `limit` default 50, max 200. To run' +
       ' one, pass its `scope` as the query and its `query` as the body of the search operation; it runs with the ' +
       'caller’s rights. `ownerName` is null on the caller’s own. Only `ownedByMe` rows can be changed ' +
-      '(saved-search-update, saved-search-delete).',
+      '(preference-change `act: saved-search-update` or `saved-search-delete`).',
     method: 'GET',
     path: '/api/search/saved',
     query: listSavedSearchesQuerySchema,
@@ -37,8 +37,9 @@ export const savedSearchOperations = [
     summary: 'Save a search question',
     description:
       'Saves a search question under a `name` unique among the caller’s own: `scope` and `query` as the search ' +
-      'operation takes them (query without `cursor`). `shared: true` shows it to every member of the office; each runs ' +
-      'it with their own rights. Stores the question only, never results. Any member may save one, up to 200. ' +
+      'operation takes them (query without `cursor`), `display` how the search page shows it. `shared: true` shows it to ' +
+      'every member of the office; each runs it with their own rights. Stores the question only, never results. Any ' +
+      'member may save one, up to 200. ' +
       'Returns `{ savedSearch }`; a name already used answers 409.',
     method: 'POST',
     path: '/api/search/saved',
@@ -52,7 +53,7 @@ export const savedSearchOperations = [
     summary: 'Rename or share a saved search',
     description:
       'Renames (`name`) or shares and unshares (`shared`) one of the caller’s own saved searches, by its id from ' +
-      'saved-search-list. A colleague’s answers 404. Returns `{ savedSearch }`; a name already used answers 409.',
+      'preference-get `view: saved-searches`. A colleague’s answers 404. Returns `{ savedSearch }`; a name already used answers 409.',
     method: 'PATCH',
     path: '/api/search/saved/[id]',
     params: savedSearchParamsSchema,
@@ -65,12 +66,11 @@ export const savedSearchOperations = [
     domain: 'documents',
     summary: 'Delete a saved search',
     description:
-      'Permanently deletes one of the caller’s own saved searches, by its id from saved-search-list; colleagues it was ' +
+      'Permanently deletes one of the caller’s own saved searches, by its id from preference-get `view: saved-searches`; colleagues it was ' +
       'shared with lose it too. Documents are untouched. A colleague’s answers 404.',
     method: 'DELETE',
     path: '/api/search/saved/[id]',
     params: savedSearchParamsSchema,
-    destructive: true,
     load: () => import('@/app/api/search/saved/[id]/route'),
   },
 ] as const satisfies readonly AgentOperation[]

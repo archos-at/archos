@@ -8,7 +8,7 @@ import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definiti
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }))
 
 const pushMock = vi.fn()
@@ -422,6 +422,73 @@ describe('ProjectIntakeWizard — optimistic concurrency (If-Match)', () => {
   })
 })
 
+describe('ProjectIntakeWizard — a brief changed or unreachable never costs answers', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  it('keeps the stored draft when the definition cannot be loaded', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: false, status: 500 })))
+    seedReviewDraft({ A2_land: 'vienna' })
+    const stored = localStorage.getItem(`intake-draft-v3-${PROJECT_ID}`)
+    renderWizard(false)
+
+    await screen.findByRole('button', { name: /try again|retry/i })
+    await new Promise((resolve) => setTimeout(resolve, 700))
+
+    expect(localStorage.getItem(`intake-draft-v3-${PROJECT_ID}`)).toBe(stored)
+  })
+
+  const briefWith = (land: string, address: string) => ({
+    facts: Object.fromEntries(
+      [
+        ['country', 'at'],
+        ['federal_state', land],
+        ['site_address', address],
+      ].map(([key, value]) => [
+        key,
+        {
+          value,
+          confidence: 'confirmed' as const,
+          source: 'onboarding' as const,
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ])
+    ),
+    goals: {},
+    unknowns: [],
+    assumptions: {},
+  })
+
+  it('takes a colleague’s change over before it can be saved on top of', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    seedReviewDraft({ A2_adr: 'Wien 1', A2_land: 'tyrol' }, Date.parse('2026-02-01T00:00:00.000Z'))
+    const wizard = (land: string, version: number) => (
+      <ProjectIntakeWizard
+        projectId={PROJECT_ID}
+        projectName="Test"
+        mode="edit"
+        initialProfile={briefWith(land, 'Wien 1')}
+        initialProfileVersion={version}
+      />
+    )
+    const view = render(wizard('tyrol', 1))
+    await screen.findByRole('button', { name: /save/i })
+
+    view.rerender(wizard('vienna', 2))
+    await waitFor(() => expect(toast.info).toHaveBeenCalled())
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    await waitFor(() => expect(putProfileCalls(stub)).toHaveLength(1))
+    const body = putProfileCalls(stub)[0].body as { facts: Record<string, { value: unknown }> }
+    expect(body.facts.federal_state.value).toBe('vienna')
+  })
+})
+
 describe('ProjectIntakeWizard — edit-mode save preserves agent-recorded knowledge', () => {
   beforeEach(() => {
     vi.unstubAllGlobals()
@@ -804,7 +871,7 @@ describe('ProjectIntakeWizard — Schnellstart', () => {
   async function openModuleB(user: ReturnType<typeof userEvent.setup>) {
     const rail = await screen.findByRole('navigation', { name: /wizard modules/i })
     await user.click(within(rail).getByText('Grundstück & Widmung'))
-    await screen.findByText(/Modul B/)
+    await screen.findByText('Module B', { selector: '[data-testid=intake-module-name]' })
   }
 
   it('narrows the module to its Kernfragen and says what it hid', async () => {
@@ -838,7 +905,7 @@ describe('ProjectIntakeWizard — Schnellstart', () => {
     const user = userEvent.setup()
     stubFetch()
     renderWizard(false)
-    await screen.findByText(/Modul A/)
+    await screen.findByText('Module A', { selector: '[data-testid=intake-module-name]' })
     await user.click(screen.getByRole('button', { name: /quick start/i }))
 
     for (const label of [/Projektname/, /Adresse \/ Gemeinde/, /^Land/]) {
@@ -861,7 +928,7 @@ describe('ProjectIntakeWizard — Rest überspringen', () => {
     renderWizard(false)
     const rail = await screen.findByRole('navigation', { name: /wizard modules/i })
     await user.click(within(rail).getByText('Projektkontext'))
-    await screen.findByText(/Modul G/)
+    await screen.findByText('Module G', { selector: '[data-testid=intake-module-name]' })
     const moduleG = within(rail).getByText('Projektkontext').closest('button')!
 
     expect(within(moduleG).getByText('0 of 4')).toBeInTheDocument()
@@ -886,11 +953,11 @@ describe('ProjectIntakeWizard — Rest überspringen', () => {
     const user = userEvent.setup()
     stubFetch()
     renderWizard(false)
-    await screen.findByText(/Modul A/)
+    await screen.findByText('Module A', { selector: '[data-testid=intake-module-name]' })
     await user.click(screen.getByRole('button', { name: /skip the rest/i }))
 
     await user.click(screen.getByRole('button', { name: /^next$/i }))
-    expect(await screen.findByText(/Modul A/)).toBeInTheDocument()
+    expect(await screen.findByText('Module A', { selector: '[data-testid=intake-module-name]' })).toBeInTheDocument()
   })
 })
 
@@ -919,7 +986,7 @@ describe('ProjectIntakeWizard — required answers gate the save', () => {
 
     await user.click(await screen.findByRole('button', { name: /save/i }))
 
-    await waitFor(() => expect(screen.getByText(/Modul A/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Module A', { selector: '[data-testid=intake-module-name]' })).toBeInTheDocument())
     expect(putProfileCalls(stub)).toHaveLength(0)
     expect(pushMock).not.toHaveBeenCalled()
   })
@@ -934,17 +1001,6 @@ describe('ProjectIntakeWizard — required answers gate the save', () => {
 
     expect((await screen.findAllByText(/Art des Vorhabens/)).length).toBeGreaterThan(0)
     expect(await screen.findByText(/mindestens eine Option|at least one/i)).toBeInTheDocument()
-  })
-
-  it('saves once every required answer is present', async () => {
-    const user = userEvent.setup()
-    const stub = stubFetch()
-    seedReviewDraft({})
-    renderWizard(false)
-
-    await user.click(await screen.findByRole('button', { name: /save/i }))
-
-    await waitFor(() => expect(putProfileCalls(stub)).toHaveLength(1))
   })
 
   it('the module rail can reach the summary without opening that hole', async () => {

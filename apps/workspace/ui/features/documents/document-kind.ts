@@ -2,8 +2,10 @@ import type {
   OFFICE_RENDITION_CONTENT_TYPES,
   OFFICE_RENDITION_EXTENSIONS,
 } from '@/lib/documents/preview-types'
+import { isPage } from '@/lib/pages/page-document'
 
 export type DocumentKind =
+  | 'page'
   | 'floorplan'
   | 'section'
   | 'siteplan'
@@ -39,17 +41,32 @@ const SHEET_TYPES = [
 ]
 const TEXT_TYPES = ['text/markdown', 'text/x-markdown', 'text/plain']
 
+const SECTION_NAME = /(?<!ab|durch)schnitt|ansicht/
+
 const DRAWING_KINDS: ReadonlySet<DocumentKind> = new Set(['floorplan', 'section', 'siteplan'])
 
 export const isDrawingKind = (kind: DocumentKind): boolean => DRAWING_KINDS.has(kind)
 
-export interface DocumentKindInput {
-  filename: string
+export interface ListedDocument {
+  filename?: string | null
   contentType?: string | null
+  authoredBy?: string | null
+  mailThread?: unknown
+}
+
+/** Whether a listed file is a page the office writes in, which takes a row that names its author: one that does not is a file. */
+export function isPageFile({ filename, contentType, authoredBy, mailThread }: ListedDocument): boolean {
+  return authoredBy === 'user' && !mailThread && isPage({ filename: filename ?? '', contentType, authoredBy })
+}
+
+export interface DocumentKindInput extends ListedDocument {
+  filename: string
   tags?: string[] | null
 }
 
-export function inferDocumentKind({ filename, contentType, tags }: DocumentKindInput): DocumentKind {
+export function inferDocumentKind(file: DocumentKindInput): DocumentKind {
+  if (isPageFile(file)) return 'page'
+  const { filename, contentType, tags } = file
   const lowerName = filename.toLowerCase()
   const lowerType = (contentType ?? '').toLowerCase()
 
@@ -66,7 +83,7 @@ export function inferDocumentKind({ filename, contentType, tags }: DocumentKindI
 
   const name = lowerName
   if (/lageplan|bebauungsplan|fl(ä|ae)chenwidmung|site.?plan/.test(name)) return 'siteplan'
-  if (/schnitt|ansicht/.test(name)) return 'section'
+  if (SECTION_NAME.test(name)) return 'section'
   if (/grundriss|grundriß|floor.?plan|plan/.test(name)) return 'floorplan'
   if (/bescheid|genehmigung|permit/.test(name)) return 'notice'
   if (IMAGE_EXT.test(name) || /foto|photo/.test(name)) return 'photo'
@@ -76,7 +93,7 @@ export function inferDocumentKind({ filename, contentType, tags }: DocumentKindI
 
 function scannedKindFromName(name: string): DocumentKind | null {
   if (/lageplan|bebauungsplan|fl(ä|ae)chenwidmung|site.?plan/.test(name)) return 'siteplan'
-  if (/(?<!ab|durch)schnitt|ansicht/.test(name)) return 'section'
+  if (SECTION_NAME.test(name)) return 'section'
   if (/grundriss|grundriß|floor.?plan/.test(name)) return 'floorplan'
   if (/bescheid/.test(name)) return 'notice'
   return null
@@ -108,6 +125,7 @@ export function extChipTint(_extLabel: string): ExtChipTint {
 }
 
 export type FileFormatKey =
+  | 'page'
   | 'pdf'
   | 'word'
   | 'excel'
@@ -135,7 +153,7 @@ export interface FileFormatMessage {
 
 type OfficeContentType = (typeof OFFICE_RENDITION_CONTENT_TYPES)[number]
 type OfficeExtension = (typeof OFFICE_RENDITION_EXTENSIONS)[number]
-type NamedFormat = Exclude<FileFormatKey, 'image' | 'extension' | 'raw'>
+type NamedFormat = Exclude<FileFormatKey, 'page' | 'image' | 'extension' | 'raw'>
 
 const OFFICE_TYPE_FORMAT: Record<OfficeContentType, NamedFormat> = {
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'word',
@@ -209,10 +227,8 @@ const IMAGE_SUBTYPE_LABEL: Record<string, string> = { jpg: 'JPEG', 'svg+xml': 'S
 const imageSubtypeLabel = (subtype: string): string =>
   IMAGE_SUBTYPE_LABEL[subtype] ?? subtype.split('+', 1)[0].toUpperCase()
 
-export function fileFormatMessage(file: {
-  filename?: string | null
-  contentType?: string | null
-}): FileFormatMessage | null {
+export function fileFormatMessage(file: ListedDocument): FileFormatMessage | null {
+  if (isPageFile(file)) return { key: 'page' }
   const rawType = file.contentType?.trim() ?? ''
   const type = rawType.split(';', 1)[0].trim().toLowerCase()
   const name = file.filename?.trim().toLowerCase() ?? ''

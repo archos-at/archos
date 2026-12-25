@@ -11,6 +11,7 @@ import type {
 } from '@/lib/document-rooms/wire'
 import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import { useReviewCalibration } from '../../hooks/use-review-calibration'
+import { IDLE_TAPE } from '../../hooks/use-sheet-tape'
 import type { ReviewTool } from '../../lib/review-types'
 import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
 import { RoomsScaleLine, scaleCheck } from './rooms-scale'
@@ -230,7 +231,7 @@ function RoomsOnPlan({
   const [tool, setTool] = useState<ReviewTool>('select')
   const [client] = useState(() => recordingClient().client)
   const calibration = useReviewCalibration(
-    { documentId: 'doc-1', load: 'ready', tool, me: 'user_me', annotations: NO_MARKS },
+    { documentId: 'doc-1', load: 'ready', tool, me: 'user_me', annotations: NO_MARKS, tape: IDLE_TAPE },
     { client, eager: true }
   )
   const review = useMemo(
@@ -249,12 +250,7 @@ function RoomsOnPlan({
   })
   const { see } = rooms
   useEffect(() => see(1), [see])
-  const scaleTool = measureOffered
-    ? {
-        inHand: tool === 'measure' ? 'measure' : null,
-        arm: () => setTool((held) => (held === 'measure' ? 'select' : 'measure')),
-      }
-    : null
+  const scaleTool = measureOffered ? { hold: () => setTool('measure') } : null
   const checkScale = scaleCheck(calibration, scaleTool)
   return (
     <div data-testid="document-view" className="relative">

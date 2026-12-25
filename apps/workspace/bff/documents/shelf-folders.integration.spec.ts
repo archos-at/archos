@@ -10,8 +10,7 @@
  * project and the Archiv the same row. It runs under `task db:test:rls`, through
  * the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/documents/shelf-folders.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/documents/shelf-folders.integration.spec.ts
  */
 
 import { sql } from 'drizzle-orm'
@@ -253,6 +252,62 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
     expect(Array.from(survivors)).toHaveLength(1)
   })
 
+  describe('deleting a folder whose contents repeat a name one level up', () => {
+    const create = async (name: string, parentId: string | null = null): Promise<string> => {
+      const created = await inTenant(() => folders.createShelfFolder(session(), shelf.OFFICE_SHELF, { name, parentId }))
+      if (!created.ok) throw new Error(created.error)
+      return created.folder.id
+    }
+    const pathsOf = async (ids: readonly string[]): Promise<string[]> => {
+      const rows = await inTenant(() => folders.listShelfFolders(session(), shelf.OFFICE_SHELF))
+      return rows.filter((row) => ids.includes(row.id)).map((row) => row.path).sort()
+    }
+    const remove = (id: string) => inTenant(() => folders.deleteShelfFolder(session(), shelf.OFFICE_SHELF, id))
+
+    it('moves a subfolder of its own name up, and keeps every subfolder below its own parent', async () => {
+      const timber = await create('Holzbau')
+      const sameName = await create('Holzbau', timber)
+      const joints = await create('Anschlüsse', timber)
+      const below = [await create('Anschlüsse', sameName), await create('Detail', joints)]
+      below.push(await create('Fenster', below[0]))
+
+      const deleted = await remove(timber)
+
+      expect(deleted).toMatchObject({ ok: true, result: { foldersMoved: 2 } })
+      expect(await pathsOf([sameName, joints, ...below])).toEqual([
+        'Anschlüsse',
+        'Anschlüsse/Detail',
+        'Holzbau',
+        'Holzbau/Anschlüsse',
+        'Holzbau/Anschlüsse/Fenster',
+      ])
+    })
+
+    it('says a folder of the same name is in the way, and changes nothing', async () => {
+      const topic = await create('Brandschutz')
+      const inside = await create('Türen', topic)
+      const beside = await create('Türen')
+
+      await expect(remove(topic)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('subfolders') })
+
+      expect(await pathsOf([topic, inside, beside])).toEqual(['Brandschutz', 'Brandschutz/Türen', 'Türen'])
+    })
+
+    it('says a file of the same name is in the way, and changes nothing', async () => {
+      const topic = await create('Schallschutz')
+      const [inside, beside] = ['00000000-0000-4000-8000-0000000f0041', '00000000-0000-4000-8000-0000000f0042']
+      await insertDocument(inside, 'office_shelf')
+      await insertDocument(beside, 'office_shelf')
+      await inTenant(() => db.execute(sql`UPDATE documents SET filename = 'Richtlinie.pdf', folder_id = ${topic}::uuid WHERE id = ${inside}`))
+      await inTenant(() => db.execute(sql`UPDATE documents SET filename = 'Richtlinie.pdf' WHERE id = ${beside}`))
+
+      await expect(remove(topic)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('files') })
+
+      expect(await folderOf(inside)).toBe(topic)
+      await inTenant(() => db.execute(sql`DELETE FROM documents WHERE id IN (${inside}, ${beside})`))
+    })
+  })
+
   it('serves a project and the Archiv one listing: same columns, same filters', async () => {
     await insertDocument('00000000-0000-4000-8000-0000000f0011', 'office_shelf')
     await insertDocument('00000000-0000-4000-8000-0000000f0012', 'office_shelf', { lifecycle: 'archived' })
@@ -261,8 +316,9 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
     await insertDocument('00000000-0000-4000-8000-0000000f0022', 'project', { lifecycle: 'archived' })
     await insertDocument('00000000-0000-4000-8000-0000000f0023', 'project', { agent: true })
 
-    const officeShelf = (options = {}) => repo.listDocumentPage(shelf.OFFICE_SHELF, ORG, { reader: REVIEWER_READER, ...options })
-    const project = (options = {}) => repo.listDocumentPage(shelf.projectShelf(projectId), ORG, { reader: REVIEWER_READER, ...options })
+    const level = { sort: 'added', dir: 'desc', limit: 500 } as const
+    const officeShelf = (options = {}) => repo.listDocumentLevelPage(shelf.OFFICE_SHELF, ORG, { reader: REVIEWER_READER, level, ...options })
+    const project = (options = {}) => repo.listDocumentLevelPage(shelf.projectShelf(projectId), ORG, { reader: REVIEWER_READER, level, ...options })
     const ids = async (page: ReturnType<typeof officeShelf>) => (await page).rows.map((row) => row.id.slice(-2)).sort()
 
     expect(await ids(officeShelf())).toEqual(['01', '11', '13'])

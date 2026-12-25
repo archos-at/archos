@@ -1,5 +1,4 @@
 import { render, screen } from '@/test-utils'
-import { elapsedMs, growthRatio, LINEAR_BOUND } from '@/test-utils/growth'
 import { describe, expect, it } from 'vitest'
 
 import type { Element, Root } from 'hast'
@@ -47,6 +46,58 @@ describe('an answer table', () => {
       ['nicht erfüllt', 1],
     ])
     expect(parseTally(undefined)).toEqual([])
+  })
+})
+
+describe('how a table stands on a phone', () => {
+  const SENTENCE = 'Die Fläche eines Brandabschnitts darf in oberirdischen Geschoßen 1.200 m² nicht überschreiten.'
+  const PROSE = `${SENTENCE} ${SENTENCE}`
+  const tableOf = (content: string) => render(<MarkdownRenderer content={content} />).container.querySelector('table')!
+  const widthsOf = (table: HTMLElement) =>
+    [...table.querySelectorAll('tbody tr:first-child td')].map((cell) => cell.getAttribute('data-width'))
+
+  it('stays a table however many columns of values it has', () => {
+    const table = tableOf(
+      [
+        '| Tür | Geschoß | Breite | Höhe | Schallschutz | Anschlag |',
+        '|---|---|---|---|---|---|',
+        '| T 0.01 | EG | 1,00 m | 2,10 m | 42 dB | links |',
+      ].join('\n')
+    )
+    expect(table).not.toHaveAttribute('data-stack')
+    expect(widthsOf(table)).toEqual(Array(6).fill('value'))
+  })
+
+  it('stays a table with sentences in one column, which gets the room to read them', () => {
+    const table = tableOf(`| Thema | Klasse | Anmerkung |\n|---|---|---|\n| Brandabschnitte | GK 5 | ${SENTENCE} |`)
+    expect(table).not.toHaveAttribute('data-stack')
+    expect(widthsOf(table)).toEqual(['text', 'value', 'sentence'])
+  })
+
+  it('becomes a list on a phone when several columns hold sentences', () => {
+    expect(tableOf(`| Thema | Regel | Folge |\n|---|---|---|\n| Abschnitt | ${SENTENCE} | ${SENTENCE} |`)).toHaveAttribute(
+      'data-stack',
+      'phone'
+    )
+  })
+
+  it('is a list at every width when a cell holds a paragraph', () => {
+    expect(tableOf(`| Thema | Regel |\n|---|---|\n| Abschnitt | ${PROSE} |`)).toHaveAttribute('data-stack', 'always')
+  })
+
+  it('counts what a cell says, not the citations behind it', () => {
+    const table = tableOf('| Bauteil | Klasse |\n|---|---|\n| Wand | REI 90 [1] [2] [3] |')
+    expect(widthsOf(table)).toEqual(['value', 'value'])
+  })
+
+  it('leaves a status the room for its chip', () => {
+    expect(widthsOf(tableOf(CHECK))).toEqual(['text', 'value', 'status'])
+  })
+
+  it('makes a list of what is still to do', () => {
+    expect(
+      tableOf(':::actions\n| Wer | Was | bis |\n|---|---|---|\n| Planer | Konzept nachreichen | Einreichung |\n:::')
+    ).toHaveAttribute('data-stack', 'phone')
   })
 })
 
@@ -117,7 +168,7 @@ describe('a repeated citation', () => {
 })
 
 describe('shaping a long table', () => {
-  it('is linear in its rows: every token of a streamed answer shapes it again', () => {
+  it('finishes 200,000 rows, which only a linear pass does: every token of a streamed answer shapes it again', () => {
     const row = (i: number) =>
       ({
         type: 'element',
@@ -156,13 +207,15 @@ describe('shaping a long table', () => {
         },
       ],
     })
-    expect(growthRatio((rows) => shapingTime(table(rows)), { size: 200 })).toBeLessThan(LINEAR_BOUND)
+    const tree = table(200_000)
+    rehypeTableShape()(tree)
+    expect(tree.children).toHaveLength(1)
   })
 
   it.each([
     ['a long run of spaces', (n: number) => `${' '.repeat(n)}x`],
     ['a long run of citations', (n: number) => `${'[1] '.repeat(n / 4)}x`],
-  ])('is linear in a cell’s text: %s before the last word', (_, text) => {
+  ])('finishes half a million characters in a cell, which only a linear pass does: %s before the last word', (_, text) => {
     const table = (chars: number): Root => ({
       type: 'root',
       children: [
@@ -189,14 +242,11 @@ describe('shaping a long table', () => {
         },
       ],
     })
-    expect(growthRatio((chars) => shapingTime(table(chars)), { size: 4000 })).toBeLessThan(LINEAR_BOUND)
+    const tree = table(500_000)
+    rehypeTableShape()(tree)
+    expect(tree.children).toHaveLength(1)
   })
 })
-
-function shapingTime(tree: Root): number {
-  const shape = rehypeTableShape()
-  return elapsedMs(() => shape(tree))
-}
 
 function cell(text: string): Element {
   return {

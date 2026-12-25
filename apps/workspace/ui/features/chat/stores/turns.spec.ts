@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { WireEvent } from '@/adapters/api/wire-v2'
 import { wireEvents } from '@/test-utils/wire-v2-fixtures'
@@ -27,6 +28,8 @@ vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { useChatStore } from '../store'
+import { startSavingChats } from '../save-chats'
+import { resetUnsaved } from '../lib/unsaved-chats'
 import { conversationActivity, registerStopStreamingHandler } from './messages-store'
 import { endFailedTurn } from '../lib/turn-endings'
 import { registerShownText } from './answer-reveal-store'
@@ -66,6 +69,15 @@ const ask = (events: WireEvent[]): { turnId: string; conversationId: string } =>
 const messages = () => useChatStore.getState().currentConversation!.messages
 const answerOf = (id: string) => messages().find((message) => message.id === id)
 const questionOf = (id: string) => messages().find((message) => message.id === id)!
+
+let stopSaving: () => void
+beforeEach(() => {
+  stopSaving = startSavingChats()
+})
+afterEach(() => {
+  stopSaving()
+  resetUnsaved()
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -392,11 +404,12 @@ describe('a turn that fails mid-answer', () => {
     useChatStore.getState().failTurn(TURN)
     const send = vi.fn()
     useChatStore.setState({ chatSendFn: send })
+    const asked = messages().findLast((message) => message.messageType === 'user')!.id
 
     useChatStore.getState().retryLastUserMessage()
 
     expect(answerOf(RESULT.message_id)).toBeUndefined()
-    expect(send).toHaveBeenCalledWith('Wie lang darf der Fluchtweg sein?')
+    expect(send).toHaveBeenCalledWith('Wie lang darf der Fluchtweg sein?', { replacesMessageId: asked })
   })
 
   it('sends the retried question with the part of the answer it was asked about', () => {
@@ -416,12 +429,15 @@ describe('a turn that fails mid-answer', () => {
 
     useChatStore.getState().retryLastUserMessage()
 
-    expect(send).toHaveBeenCalledWith('Wie lang darf der Fluchtweg sein?', { answerExcerpt })
+    expect(send).toHaveBeenCalledWith('Wie lang darf der Fluchtweg sein?', {
+      answerExcerpt,
+      replacesMessageId: conversation.messages.findLast((message) => message.role === 'user')!.id,
+    })
   })
 })
 
-describe('a question for the asker, then a run', () => {
-  const hitl = wireEvents('turn-hitl-handoff.jsonl')
+describe('a question for the asker, then the answer', () => {
+  const hitl = wireEvents('turn-hitl.jsonl')
 
   it('opens a prompt card and the pending question, and closes the question when it is resolved', async () => {
     const { turnId } = ask(hitl)
@@ -445,19 +461,18 @@ describe('a question for the asker, then a run', () => {
     expect(useChatStore.getState().isStreaming).toBe(true)
   })
 
-  it('draws the run’s block, not an answer, for a turn that handed off to a run', () => {
+  it('draws the answer once the turn ends', () => {
     ask(hitl)
     useChatStore.getState().applyTurnEvents(hitl)
     const responses = messages().filter((message) => message.messageType === 'agent_response')
     expect(responses).toHaveLength(1)
-    expect(responses[0]!.runLedger).toBeDefined()
-    expect(responses[0]!.content).toBe('')
+    expect(responses[0]!.content).toBeTruthy()
     expect(useChatStore.getState().isStreaming).toBe(false)
   })
 })
 
 describe('a turn in a chat the reader left', () => {
-  const hitl = wireEvents('turn-hitl-handoff.jsonl')
+  const hitl = wireEvents('turn-hitl.jsonl')
   const OTHER = 'conv-other'
 
   const leave = () => {

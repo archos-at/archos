@@ -7,6 +7,7 @@ import {
   canViewDownloadLog,
   isOrgAdmin,
 } from '@/lib/authz/organizations'
+import { isConnectorsEnabled, isModelSettingsEnabled } from '@/lib/authz/feature-flags'
 import { BackLink, ShellContent } from '@/components/shell'
 import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
@@ -23,26 +24,26 @@ export default async function OrganizationLayout({
   return withPageSession(async (session) => {
     const t = await getTranslations(organizationCopy)
 
-    const sections: OrganizationSectionKey[] = ['overview', 'budgets', 'storage', 'screening', 'quarantine']
+    const sections: OrganizationSectionKey[] = ['overview', 'budgets', 'storage', 'screening', 'design', 'quarantine']
+    if (isConnectorsEnabled(session)) sections.push('connectors')
     if (canManageMembers(session)) sections.push('access')
-    if (canManageModels(session)) sections.push('models')
+    if (canManageModels(session) && isModelSettingsEnabled(session)) sections.push('models')
     if (canViewAuditLogs(session)) sections.push('compliance')
     if (canViewDownloadLog(session)) sections.push('downloads')
     if (isOrgAdmin(session)) sections.push('enterprise')
 
     return (
-      <ShellContent>
+      <ShellContent data-titled-above="" width="page">
         <BackLink
-          className="touch-target mb-6"
           fallbackHref="/app"
           fallbackLabel={t('backToApp')}
         />
         {/* Rail beside the content from `lg`; stacked strip below that. */}
-        <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
+        <div className="flex flex-col gap-6 max-md:gap-3 lg:flex-row lg:gap-8">
           <div className="lg:w-52 lg:shrink-0">
             <OrganizationNav sections={sections} />
           </div>
-          <div className="animate-in fade-in-0 slide-in-from-bottom-1 min-w-0 flex-1 duration-base ease-entrance motion-reduce:animate-none">
+          <div className="page-slot min-w-0 flex-1">
             {children}
           </div>
         </div>

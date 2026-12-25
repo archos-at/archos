@@ -1,6 +1,6 @@
 import type { RevisionHistoryEntry, RevisionRef } from '@/lib/documents/revision-links'
 import type { RevisionFacts } from '@/lib/documents/revision-facts'
-import type { DocumentVersionState, DocumentVersionView } from '@/lib/documents/lifecycle-types'
+import type { DocumentVersionStanding, DocumentVersionView } from '@/lib/documents/lifecycle-types'
 import type { DocumentReadFamily } from '@/lib/documents/document-status'
 import { parseRevisionName } from '@/lib/documents/revision-series'
 
@@ -28,12 +28,7 @@ export function changeLines(text: string): string[] {
     .filter(Boolean)
 }
 
-const PENDING_STATES: ReadonlySet<DocumentVersionState> = new Set([
-  'draft',
-  'in_review',
-  'changes_requested',
-  'approved',
-])
+const PENDING_STATES: ReadonlySet<DocumentVersionStanding> = new Set(['draft', 'in_review', 'changes_requested'])
 
 export function isPendingVersion(version: Pick<DocumentVersionView, 'state'>): boolean {
   return PENDING_STATES.has(version.state)
@@ -58,7 +53,7 @@ const MILESTONES = [
 const REFUSAL_MILESTONES = [
   { state: 'changes_requested', key: 'changesRequested' },
   { state: 'rejected', key: 'rejected' },
-] as const satisfies readonly { state: DocumentVersionState; key: VersionAct['key'] }[]
+] as const satisfies readonly { state: DocumentVersionStanding; key: VersionAct['key'] }[]
 
 export function bornPublished(version: Pick<DocumentVersionView, 'state' | 'submittedBy'>): boolean {
   return (version.state === 'published' || version.state === 'superseded') && version.submittedBy === null

@@ -1,11 +1,11 @@
-from __future__ import annotations
-
 import json
 import logging
 from typing import Any
 
 from agent.observability.langfuse_trace_attributes import RESPONSE_METADATA_KEY
 from agent.observability.langfuse_trace_attributes import is_generation_span
+from nat.data_models.span import Span
+from nat.observability.processor.processor import Processor
 
 logger = logging.getLogger(__name__)
 
@@ -58,17 +58,10 @@ def _stamp(span: Any) -> None:
         span.set_attribute(key, value)
 
 
-try:
-    from nat.data_models.span import Span
-    from nat.observability.processor.processor import Processor
-
-    class ProcessingLocationProcessor(Processor[Span, Span]):
-        async def process(self, item: Span) -> Span:
-            try:
-                _stamp(item)
-            except Exception:
-                logger.debug("Failed to stamp a generation's processing location", exc_info=True)
-            return item
-
-except Exception:  # pragma: no cover - exercised only without the agent-runtime extras
-    ProcessingLocationProcessor = None  # type: ignore[assignment,misc]
+class ProcessingLocationProcessor(Processor[Span, Span]):
+    async def process(self, item: Span) -> Span:
+        try:
+            _stamp(item)
+        except Exception:
+            logger.debug("Failed to stamp a generation's processing location", exc_info=True)
+        return item

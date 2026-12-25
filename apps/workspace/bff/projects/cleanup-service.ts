@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { ApiError, BadRequestError, ConflictError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { recordAuditEvent } from '@/lib/audit/service'
@@ -94,7 +95,7 @@ async function modelCandidates(
 ): Promise<{ candidates: ModelCandidate[]; error: string | null }> {
   if (facts.length === 0) return { candidates: [], error: null }
   try {
-    const res = await fetch(`${getBackendUrl()}/v1/cleanup-proposal`, {
+    const res = await agentHostFetch(`${getBackendUrl()}/v1/cleanup-proposal`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-organization-id': session.organizationId },
       body: JSON.stringify({

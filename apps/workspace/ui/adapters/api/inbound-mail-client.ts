@@ -10,30 +10,18 @@ import type {
   InboundMailView,
 } from '@/lib/inbound-mail/inbound-mail-wire'
 import type { MailThreadListQuery, MailThreadListView, MailThreadView } from '@/lib/mail-thread/mail-thread-wire'
-import { ApiRequestError } from './api-error'
+import { refusalOf } from './api-error'
 
-const enc = encodeURIComponent
+export const enc = encodeURIComponent
 const projectBase = (projectId: string) => `/api/projects/${enc(projectId)}`
 
-async function requestError(response: Response, fallback: string): Promise<ApiRequestError> {
-  const body: unknown = await response.json().catch(() => null)
-  const envelope = (body ?? {}) as { error?: unknown; details?: unknown }
-  const message = typeof envelope.error === 'string' && envelope.error ? envelope.error : `${fallback}: ${response.status}`
-  const details =
-    envelope.details && typeof envelope.details === 'object' && !Array.isArray(envelope.details)
-      ? (envelope.details as Record<string, unknown>)
-      : null
-  const reason = typeof details?.reason === 'string' ? details.reason : null
-  return new ApiRequestError(message, response.status, reason, details)
-}
-
-async function request<T>(url: string, fallback: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(url: string, fallback: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(url, init)
-  if (!response.ok) throw await requestError(response, fallback)
+  if (!response.ok) throw await refusalOf(response, fallback)
   return (await response.json()) as T
 }
 
-const postJson = (body: unknown, signal?: AbortSignal): RequestInit => ({
+export const postJson = (body: unknown, signal?: AbortSignal): RequestInit => ({
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(body),

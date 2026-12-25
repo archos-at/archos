@@ -18,10 +18,10 @@ export interface DocumentHitActionHandlers {
 
 const GROUPS: readonly (readonly DocumentHitAction[])[] = [['open', 'ask'], ['openCurrent', 'openPoints', 'showInFolder'], ['copyLink']]
 
-export function documentHitActions(hit: Pick<DocumentHit, 'shelf' | 'projectId' | 'superseded'>): DocumentHitAction[] {
+export function documentHitActions(hit: Pick<DocumentHit, 'shelf' | 'projectId' | 'superseded' | 'newest'>): DocumentHitAction[] {
   const offers = (action: DocumentHitAction): boolean => {
-    if (action === 'ask') return hit.shelf === 'project' && Boolean(hit.projectId)
-    if (action === 'openCurrent') return hit.superseded
+    if (action === 'ask') return hit.shelf !== 'project' || Boolean(hit.projectId)
+    if (action === 'openCurrent') return hit.superseded || (hit.newest != null && hit.newest.standing !== 'unclear')
     return true
   }
   return GROUPS.flat().filter(offers)
@@ -37,7 +37,7 @@ const ICONS = {
 } as const
 
 export function documentHitActionEntries(
-  hit: Pick<DocumentHit, 'id' | 'shelf' | 'projectId' | 'superseded'>,
+  hit: Pick<DocumentHit, 'id' | 'shelf' | 'projectId' | 'superseded' | 'newest'>,
   labels: DocumentHitActionLabels,
   handlers: DocumentHitActionHandlers
 ): ActionMenuEntry[] {

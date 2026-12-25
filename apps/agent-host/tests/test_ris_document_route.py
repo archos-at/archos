@@ -8,7 +8,10 @@ from fastapi import APIRouter
 from fastapi import FastAPI
 from httpx import ASGITransport
 from httpx import AsyncClient
+from public_sources.client import SourceClient
 
+from agent.knowledge.law_lookup import cache
+from agent.knowledge.law_lookup.as_of import today
 from agent_host.routes import ris as ris_module
 from agent_host.routes.ris import MAX_DOCUMENT_TEXT_CHARS
 from agent_host.routes.ris import add_ris_routes
@@ -20,8 +23,8 @@ URL = "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrW&Gesetzesnummer=
 @pytest.fixture(autouse=True)
 def _no_cached_documents(monkeypatch):
     ris_module._RIS_CLIENT = None
-    monkeypatch.setattr("ris_adapter.cache.cache_get_json", AsyncMock(return_value=None))
-    monkeypatch.setattr("ris_adapter.cache.cache_set_json", AsyncMock(return_value=None))
+    monkeypatch.setattr("agent.knowledge.law_lookup.cache.cache_get_json", AsyncMock(return_value=None))
+    monkeypatch.setattr("agent.knowledge.law_lookup.cache.cache_set_json", AsyncMock(return_value=None))
     yield
     ris_module._RIS_CLIENT = None
 
@@ -37,9 +40,9 @@ def client(monkeypatch):
 
 
 def _document(text: str = "§ 108. Schutz vor Brandgefahr", title: str = "Bauordnung für Wien"):
-    from ris_adapter.client import RisDocument
+    from public_sources.client import Document
 
-    return RisDocument(url=URL, title=title, text=text)
+    return Document(url=URL, title=title, text=text)
 
 
 @pytest.mark.asyncio
@@ -52,14 +55,14 @@ async def test_requires_the_internal_token(client):
 @pytest.mark.asyncio
 async def test_returns_the_document_text(client):
     with patch(
-        "ris_adapter.client.RisClient.fetch_document_text",
+        "public_sources.client.SourceClient.fetch_document",
         new=AsyncMock(return_value=_document()),
     ):
         async with client as http:
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     assert response.status_code == 200
@@ -73,12 +76,12 @@ async def test_returns_the_document_text(client):
 @pytest.mark.asyncio
 async def test_accepts_a_bare_document_number(client):
     fetch = AsyncMock(return_value=_document())
-    with patch("ris_adapter.client.RisClient.fetch_document_text", new=fetch):
+    with patch("public_sources.client.SourceClient.fetch_document", new=fetch):
         async with client as http:
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": "NOR40217157"},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     assert response.status_code == 200
@@ -89,14 +92,14 @@ async def test_accepts_a_bare_document_number(client):
 async def test_says_truncated_rather_than_ending_mid_sentence(client):
     long_text = "a " * MAX_DOCUMENT_TEXT_CHARS
     with patch(
-        "ris_adapter.client.RisClient.fetch_document_text",
+        "public_sources.client.SourceClient.fetch_document",
         new=AsyncMock(return_value=_document(text=long_text)),
     ):
         async with client as http:
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     body = response.json()
@@ -110,14 +113,14 @@ async def test_an_over_long_document_is_windowed_around_the_cited_passage(client
     text = ("x " * 1_500_000) + passage + (" y" * 1_000_000)
 
     with patch(
-        "ris_adapter.client.RisClient.fetch_document_text",
+        "public_sources.client.SourceClient.fetch_document",
         new=AsyncMock(return_value=_document(text=text)),
     ):
         async with client as http:
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL, "passage": passage},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     body = response.json()
@@ -131,14 +134,14 @@ async def test_a_passage_that_cannot_be_located_falls_back_to_the_head(client):
     text = ("x " * 1_500_000) + "eine ganz andere Stelle" + (" y" * 1_000_000)
 
     with patch(
-        "ris_adapter.client.RisClient.fetch_document_text",
+        "public_sources.client.SourceClient.fetch_document",
         new=AsyncMock(return_value=_document(text=text)),
     ):
         async with client as http:
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL, "passage": "worte die nirgendwo im dokument stehen"},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     body = response.json()
@@ -149,14 +152,14 @@ async def test_a_passage_that_cannot_be_located_falls_back_to_the_head(client):
 @pytest.mark.asyncio
 async def test_a_document_that_fits_is_never_clipped_or_moved(client):
     with patch(
-        "ris_adapter.client.RisClient.fetch_document_text",
+        "public_sources.client.SourceClient.fetch_document",
         new=AsyncMock(return_value=_document(text="§ 108. Lagerung gefaehrlicher Stoffe")),
     ):
         async with client as http:
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL, "passage": "Lagerung gefaehrlicher Stoffe"},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     body = response.json()
@@ -170,7 +173,7 @@ async def test_a_non_ris_url_is_the_callers_error_not_an_outage(client):
         response = await http.get(
             "/v1/ris/document",
             params={"reference": "https://example.org/gesetz"},
-            headers={"x-grid-internal-token": TOKEN},
+            headers={"x-internal-token": TOKEN},
         )
 
     assert response.status_code == 400
@@ -179,35 +182,42 @@ async def test_a_non_ris_url_is_the_callers_error_not_an_outage(client):
 @pytest.mark.asyncio
 async def test_an_unreachable_ris_is_a_bad_gateway(client):
     with patch(
-        "ris_adapter.client.RisClient.fetch_document_text",
+        "public_sources.client.SourceClient.fetch_document",
         new=AsyncMock(side_effect=RuntimeError("connection reset")),
     ):
         async with client as http:
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     assert response.status_code == 502
 
 
 @pytest.mark.asyncio
-async def test_reads_through_the_shared_cache_rather_than_refetching(client, monkeypatch):
-    monkeypatch.setattr(
-        "ris_adapter.cache.cache_get_json",
-        AsyncMock(return_value={"url": URL, "title": "Aus dem Cache", "text": "§ 108. Gecacht"}),
-    )
+async def test_reads_the_text_the_agent_quoted_today_rather_than_fetching_it_again(client, monkeypatch):
+    kept: dict[str, dict] = {}
+
+    async def keep(key, value, _ttl):
+        kept[key] = value
+
+    monkeypatch.setattr(cache, "cache_get_json", AsyncMock(side_effect=lambda key: kept.get(key)))
+    monkeypatch.setattr(cache, "cache_set_json", keep)
+    quoted = SourceClient("at-ris")
+    with patch.object(quoted, "fetch_document", new=AsyncMock(return_value=_document(text="§ 108. Zitiert"))):
+        await cache.fetch_document_cached(quoted, URL, cache.ttl_seconds(7), today().isoformat())
+
     fetch = AsyncMock(return_value=_document())
-    with patch("ris_adapter.client.RisClient.fetch_document_text", new=fetch):
+    with patch("public_sources.client.SourceClient.fetch_document", new=fetch):
         async with client as http:
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
-    assert response.json()["text"] == "§ 108. Gecacht"
+    assert response.json()["text"] == "§ 108. Zitiert"
     fetch.assert_not_awaited()
 
 
@@ -217,14 +227,14 @@ async def test_an_ambiguous_passage_gets_the_head_rather_than_a_guess(client):
     text = f"{clause} Neubauten. " + ("x " * 1_500_000) + f"{clause} Zubauten. " + ("y " * 1_000_000)
 
     with patch(
-        "ris_adapter.client.RisClient.fetch_document_text",
+        "public_sources.client.SourceClient.fetch_document",
         new=AsyncMock(return_value=_document(text=text)),
     ):
         async with client as http:
             response = await http.get(
                 "/v1/ris/document",
                 params={"reference": URL, "passage": clause},
-                headers={"x-grid-internal-token": TOKEN},
+                headers={"x-internal-token": TOKEN},
             )
 
     body = response.json()

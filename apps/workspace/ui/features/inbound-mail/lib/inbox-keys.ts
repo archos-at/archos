@@ -1,5 +1,6 @@
 'use client'
 
+import { typing } from '@/components/ui/typing-target'
 import { useEffect, type RefObject } from 'react'
 import type { InboundMailSummaryView } from '@/lib/inbound-mail/inbound-mail-wire'
 import { bulkSelectable } from './impersonation'
@@ -24,18 +25,13 @@ export interface InboxKeyTarget {
 
 const PRESSABLE = 'button, a, [role="radio"], [role="checkbox"]'
 
-function isTyping(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
-}
-
 const onPressable = (event: KeyboardEvent): boolean => event.target instanceof HTMLElement && event.target.closest(PRESSABLE) !== null
 
 export function useInboxKeys(enabled: boolean, root: RefObject<HTMLElement | null>, target: RefObject<InboxKeyTarget | null>): void {
   useEffect(() => {
     if (!enabled) return
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || typing(event.target)) return
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
       const inbox = target.current
       if (!inbox) return

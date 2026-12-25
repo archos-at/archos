@@ -96,6 +96,17 @@ export interface AddDocumentResult {
   sha256: string
 }
 
+export function fingerprint(text: string): string {
+  let hash = 5381
+  for (const char of text) hash = ((hash * 33) ^ char.charCodeAt(0)) >>> 0
+  return hash.toString(16).padStart(8, '0')
+}
+
+export function nameKey(name: string, max = 60): string {
+  const whole = keyPart(name, Infinity)
+  return whole.length <= max ? whole : `${keyPart(name, max - 9)}-${fingerprint(whole)}`
+}
+
 export function keyPart(text: string, max = 60): string {
   return text
     .normalize('NFKD')

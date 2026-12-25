@@ -1,12 +1,5 @@
 // Source of record: OIB-Richtlinien, Begriffsbestimmungen, Ausgabe Mai 2023.
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
-import type { DerivationRule } from './types'
-
-export interface DerivationDefinition {
-  rule: DerivationRule
-  citation: string
-  inputs: readonly string[]
-}
 
 export const BUILDING_CLASS_INPUTS = [
   'building_type',
@@ -20,12 +13,6 @@ export const BUILDING_CLASS_INPUTS = [
   'uses',
 ] as const
 export type BuildingClassInput = (typeof BUILDING_CLASS_INPUTS)[number]
-
-export const BUILDING_CLASS_DERIVATION: DerivationDefinition = {
-  rule: 'building_class',
-  citation: 'OIB-Richtlinien, Begriffsbestimmungen (Ausgabe Mai 2023), Gebäudeklassen',
-  inputs: BUILDING_CLASS_INPUTS,
-}
 
 export type BuildingClass = 1 | 2 | 3 | 4 | 5
 
@@ -49,7 +36,7 @@ interface InputDomain {
   bands: readonly Band[]
 }
 
-const RESIDENTIAL_USES: readonly string[] = ['residential']
+type UseMix = 'purely_residential' | 'dwellings_and_parking' | 'commercial'
 
 const BUILDING_POSITIONS: readonly string[] = ['freestanding', 'attached', 'terraced']
 
@@ -71,10 +58,11 @@ function readToken(raw: ProjectPrimitiveValue | undefined): string | undefined {
   return typeof raw === 'string' && raw !== '' ? raw : undefined
 }
 
-function readPurelyResidential(raw: ProjectPrimitiveValue | undefined): boolean | undefined {
+function readUseMix(raw: ProjectPrimitiveValue | undefined): UseMix | undefined {
   const uses = Array.isArray(raw) ? raw : typeof raw === 'string' && raw !== '' ? [raw] : []
   if (uses.length === 0) return undefined
-  return uses.every((use) => RESIDENTIAL_USES.includes(use))
+  if (uses.every((use) => use === 'residential')) return 'purely_residential'
+  return uses.every((use) => use === 'residential' || use === 'garage') ? 'dwellings_and_parking' : 'commercial'
 }
 
 const INPUT_DOMAINS: Record<BuildingClassInput, InputDomain> = {
@@ -92,11 +80,7 @@ const INPUT_DOMAINS: Record<BuildingClassInput, InputDomain> = {
   gfa_above_ground: { read: readNumber, bands: [400, 800, 801] },
   use_units: { read: readNumber, bands: [1, 2, 3] },
   units_over_400: { read: readBoolean, bands: [false, true] },
-  uses: { read: readPurelyResidential, bands: [true, false] },
-}
-
-export function readBuildingClassInput(input: BuildingClassInput, raw: ProjectPrimitiveValue | undefined): Band | undefined {
-  return INPUT_DOMAINS[input].read(raw)
+  uses: { read: readUseMix, bands: ['purely_residential', 'dwellings_and_parking', 'commercial'] },
 }
 
 interface Building {
@@ -108,7 +92,7 @@ interface Building {
   grossFloorArea: number
   units: number
   unitOver400: boolean
-  purelyResidential: boolean
+  useMix: UseMix
 }
 
 function valueOf(values: readonly Band[], input: BuildingClassInput): Band {
@@ -125,7 +109,7 @@ function buildingFrom(values: readonly Band[]): Building {
     grossFloorArea: Number(valueOf(values, 'gfa_above_ground')),
     units: Number(valueOf(values, 'use_units')),
     unitOver400: valueOf(values, 'units_over_400') === true,
-    purelyResidential: valueOf(values, 'uses') === true,
+    useMix: valueOf(values, 'uses') as UseMix,
   }
 }
 
@@ -138,13 +122,14 @@ function isDetachedAccessible(b: Building): boolean {
 }
 
 function isBuildingClass1(b: Building): boolean {
-  return isLow(b) && isDetachedAccessible(b) && b.grossFloorArea <= 400 && b.units <= 2
+  const twoDwellingsOrOneBusiness = b.units <= 1 || (b.units <= 2 && b.useMix !== 'commercial')
+  return isLow(b) && isDetachedAccessible(b) && b.grossFloorArea <= 400 && twoDwellingsOrOneBusiness
 }
 
 function isBuildingClass2(b: Building): boolean {
   if (!isLow(b)) return false
   const terracedHouse = b.position === 'terraced' && !b.unitOver400
-  const detachedHouse = isDetachedAccessible(b) && b.purelyResidential && b.grossFloorArea <= 800
+  const detachedHouse = isDetachedAccessible(b) && b.useMix === 'purely_residential' && b.grossFloorArea <= 800
   return b.grossFloorArea <= 400 || terracedHouse || detachedHouse
 }
 

@@ -3,6 +3,7 @@ import { and, desc, eq, gte, inArray, isNull, lt, or, type SQL } from 'drizzle-o
 import { BadRequestError } from '@/lib/api/errors'
 import { getDb } from '@/lib/db'
 import { organizations } from '@/lib/db/schema/organizations'
+import { atInstant } from '@/lib/db/predicates'
 import {
   productFeedback,
   productFeedbackImages,
@@ -57,50 +58,45 @@ export async function setProductFeedbackTicket(
 
 export const OWN_PRODUCT_FEEDBACK_LIMIT = 20
 
-export async function listOwnProductFeedback(
+interface ProductFeedbackCursor {
+  createdAt: Date
+  id: string
+}
+
+interface ProductFeedbackPage {
+  limit: number
+  before?: ProductFeedbackCursor
+}
+
+const olderThan = ({ createdAt, id }: ProductFeedbackCursor): SQL | undefined =>
+  or(
+    lt(productFeedback.createdAt, createdAt),
+    and(atInstant(productFeedback.createdAt, createdAt), lt(productFeedback.id, id))
+  )
+
+async function listOfOrganization(
   organizationId: string,
-  userId: string,
-  page: { limit: number; before?: { createdAt: Date; id: string } }
+  page: ProductFeedbackPage,
+  narrowed?: SQL
 ): Promise<ProductFeedback[]> {
-  const db = getDb()
-  const clauses: SQL[] = [eq(productFeedback.organizationId, organizationId), eq(productFeedback.userId, userId)]
-  if (page.before) {
-    const { createdAt, id } = page.before
-    const older = or(
-      lt(productFeedback.createdAt, createdAt),
-      and(eq(productFeedback.createdAt, createdAt), lt(productFeedback.id, id))
-    )
-    if (older) clauses.push(older)
-  }
-  return db
+  return getDb()
     .select()
     .from(productFeedback)
-    .where(and(...clauses))
+    .where(and(eq(productFeedback.organizationId, organizationId), narrowed, page.before && olderThan(page.before)))
     .orderBy(desc(productFeedback.createdAt), desc(productFeedback.id))
     .limit(Math.min(page.limit, OWN_PRODUCT_FEEDBACK_LIMIT))
 }
 
-export async function listOrganizationProductFeedback(
+export const listOwnProductFeedback = (
   organizationId: string,
-  page: { limit: number; before?: { createdAt: Date; id: string } }
-): Promise<ProductFeedback[]> {
-  const db = getDb()
-  const clauses: SQL[] = [eq(productFeedback.organizationId, organizationId)]
-  if (page.before) {
-    const { createdAt, id } = page.before
-    const older = or(
-      lt(productFeedback.createdAt, createdAt),
-      and(eq(productFeedback.createdAt, createdAt), lt(productFeedback.id, id))
-    )
-    if (older) clauses.push(older)
-  }
-  return db
-    .select()
-    .from(productFeedback)
-    .where(and(...clauses))
-    .orderBy(desc(productFeedback.createdAt), desc(productFeedback.id))
-    .limit(Math.min(page.limit, OWN_PRODUCT_FEEDBACK_LIMIT))
-}
+  userId: string,
+  page: ProductFeedbackPage
+): Promise<ProductFeedback[]> => listOfOrganization(organizationId, page, eq(productFeedback.userId, userId))
+
+export const listOrganizationProductFeedback = (
+  organizationId: string,
+  page: ProductFeedbackPage
+): Promise<ProductFeedback[]> => listOfOrganization(organizationId, page)
 
 export async function getOrganizationProductFeedback(
   organizationId: string,
@@ -188,7 +184,7 @@ export async function rewindReporterNotifiedAt(
       and(
         eq(productFeedback.id, id),
         eq(productFeedback.organizationId, organizationId),
-        eq(productFeedback.reporterNotifiedAt, from)
+        atInstant(productFeedback.reporterNotifiedAt, from)
       )
     )
 }
@@ -201,23 +197,16 @@ export interface ListProductFeedbackOptions {
   kind?: ProductFeedbackKind
   unticketed?: boolean
   since?: Date
-  before?: { createdAt: Date; id: string }
+  before?: ProductFeedbackCursor
   limit?: number
 }
 
 function listFilters(options: ListProductFeedbackOptions): SQL | undefined {
-  const clauses: SQL[] = []
+  const clauses: (SQL | undefined)[] = []
   if (options.kind) clauses.push(eq(productFeedback.kind, options.kind))
   if (options.unticketed) clauses.push(isNull(productFeedback.posthogTicketId))
   if (options.since) clauses.push(gte(productFeedback.createdAt, options.since))
-  if (options.before) {
-    const { createdAt, id } = options.before
-    const older = or(
-      lt(productFeedback.createdAt, createdAt),
-      and(eq(productFeedback.createdAt, createdAt), lt(productFeedback.id, id))
-    )
-    if (older) clauses.push(older)
-  }
+  if (options.before) clauses.push(olderThan(options.before))
   return clauses.length > 0 ? and(...clauses) : undefined
 }
 

@@ -1,3 +1,4 @@
+import { factValues, type ProfileFacts } from '@/lib/project-profile/fact-values'
 import { flattenIntakeQuestions } from '@/lib/project-profile/intake-conditions'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import type { ProjectIntakeQuestion } from '@/lib/project-profile/intake-types'
@@ -11,26 +12,24 @@ export const PROFILE_COMPARED_KEYS = [
   'storeys_above_ground',
   'storeys_below_ground',
   'plot_area',
+  'escape_level',
   'construction_method',
   'use',
   'federal_state',
 ] as const
 export type ProfileComparedKey = (typeof PROFILE_COMPARED_KEYS)[number]
 
-type Reading = 'class' | 'count' | 'area' | 'construction' | 'use' | 'state'
+type Reading = 'class' | 'count' | 'area' | 'length' | 'construction' | 'use' | 'state'
 
 const COMPARISONS: Readonly<Record<ProfileComparedKey, { profileKey: string; reading: Reading }>> = {
   building_class: { profileKey: 'building_class', reading: 'class' },
   storeys_above_ground: { profileKey: 'storeys_above_ground', reading: 'count' },
   storeys_below_ground: { profileKey: 'storeys_below_ground', reading: 'count' },
   plot_area: { profileKey: 'plot_area', reading: 'area' },
+  escape_level: { profileKey: 'escape_level_m', reading: 'length' },
   construction_method: { profileKey: 'construction_method', reading: 'construction' },
   use: { profileKey: 'uses', reading: 'use' },
   federal_state: { profileKey: 'federal_state', reading: 'state' },
-}
-
-export interface ProfileFacts {
-  facts?: Readonly<Record<string, { value?: unknown } | undefined>> | null
 }
 
 export interface ProfileDisagreement {
@@ -43,20 +42,6 @@ export interface ProfileSide {
   key: ProfileComparedKey
   profileKey: string
   display: string
-}
-
-const valuesOf = (value: unknown): unknown[] =>
-  value === null || value === undefined ? [] : Array.isArray(value) ? (value as unknown[]) : [value]
-
-function confirmedValues(profile: ProfileFacts | null, key: string): unknown[] {
-  const facts = profile?.facts ?? {}
-  return Object.keys(facts)
-    .filter((name) => {
-      const [base, , zone] = name.split('@')
-      return base === key && zone === undefined
-    })
-    .sort()
-    .flatMap((name) => valuesOf(facts[name]?.value))
 }
 
 function fold(value: string): string {
@@ -96,10 +81,17 @@ export function germanNumber(value: unknown): number | null {
   if (!/^\d[\d.,]*$/.test(text)) return null
   let normalized: string
   if (text.includes(',')) normalized = text.replace(/\./g, '').replace(',', '.')
-  else if (/^\d{1,3}(\.\d{3})+$/.test(text)) normalized = text.replace(/\./g, '')
+  else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(text)) normalized = text.replace(/\./g, '')
   else normalized = text
   if (!/^\d+(\.\d+)?$/.test(normalized)) return null
   return Number(normalized)
+}
+
+const GROUPED_THOUSANDS = /^-?[1-9]\d{0,2}(?:(?:\.\d{3})+(?!\d|\.\d)|(?: \d{3})+(?!\d))/
+
+/** A figure at the start of the text without the dots or spaces that group its thousands: 1.250,50 and 1 250,50 are 1250,50. */
+export function withoutThousandsSeparators(text: string): string {
+  return text.replace(GROUPED_THOUSANDS, (figure) => figure.replace(/[. ]/g, ''))
 }
 
 const SQUARE_METRES = new Set(['m²', 'm2', 'qm', 'm^2'])
@@ -193,6 +185,15 @@ const READERS: Readonly<Record<Reading, Reader>> = {
     disagrees: (document, profile) =>
       !document.some((a) => profile.some((b) => Math.abs(Number(a) - Number(b)) <= 0.01 * Math.max(Number(a), Number(b)))),
   },
+  length: {
+    document: (value, unit) => {
+      if (unit !== null && unit.trim().toLowerCase() !== 'm') return null
+      const number = germanNumber(value)
+      return number === null || number <= 0 ? null : [String(number)]
+    },
+    profile: (values) => numbers(values, germanNumber),
+    disagrees: (document, profile) => !document.some((a) => profile.some((b) => Math.abs(Number(a) - Number(b)) <= 0.05)),
+  },
   construction: {
     document: (value) => {
       const tokens = tokensOf(value, CONSTRUCTION_WORDS)
@@ -234,7 +235,7 @@ function questionFor(profileKey: string): ProjectIntakeQuestion | null {
 
 function profileSide(profile: ProfileFacts | null, key: ProfileComparedKey): { side: ProfileSide; tokens: string[] } | null {
   const { profileKey, reading } = COMPARISONS[key]
-  const raw = confirmedValues(profile, profileKey)
+  const raw = factValues(profile, profileKey)
   const tokens = READERS[reading].profile(raw, profileKey)
   if (tokens.length === 0) return null
   const question = questionFor(profileKey)

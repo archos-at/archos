@@ -1,11 +1,15 @@
 import { act, render, screen } from '@/test-utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/store'
-import { markConversationMinted, resetConversationsOnServer } from '@/features/chat/lib/conversation-on-server'
+import { markConversationMinted, resetConversationsOnServer } from '@/features/chat/conversation-on-server'
 import { resetTemporarySettling, setConversationTemporary } from '@/features/chat/lib/temporary-conversation'
 import { WelcomeState } from './chat-area-states'
 
-const auth = { user: { name: 'Anna Berger' } as { name: string } | null, isLoading: false }
+const auth = {
+  user: { name: 'Anna Berger' } as { name: string } | null,
+  isLoading: false,
+  absence: null as null | 'signed-out' | 'without-organization',
+}
 vi.mock('@/adapters/auth', () => ({ useAuth: () => auth }))
 
 describe('WelcomeState', () => {
@@ -26,23 +30,18 @@ describe('WelcomeState', () => {
     expect(screen.queryByRole('button', { name: /sign in/i })).not.toBeInTheDocument()
   })
 
-  test('holds the heading’s place unseen until the name is known, so a name arriving does not widen a heading already shown', () => {
-    auth.user = null
-    auth.isLoading = true
-    const { rerender } = render(<WelcomeState isAuthenticated={false} />)
-    expect(screen.getByTestId('new-chat-greeting').querySelector('h1')).toHaveClass('invisible')
-    auth.user = { name: 'Anna Berger' }
-    auth.isLoading = false
-    rerender(<WelcomeState isAuthenticated />)
-    expect(screen.getByTestId('new-chat-greeting').querySelector('h1')).not.toHaveClass('invisible')
-    expect(screen.getByTestId('new-chat-greeting')).toHaveTextContent(/Anna/)
+  test('somebody signed out reads that, with the way back in, and nothing about their organization', () => {
+    Object.assign(auth, { user: null, absence: 'signed-out' })
+    render(<WelcomeState isAuthenticated={false} />)
+    expect(screen.getByRole('heading')).toHaveTextContent('You are signed out')
+    expect(screen.getByRole('link', { name: /sign in/i })).toHaveAttribute('target', '_blank')
+    expect(screen.queryByText(/organization/i)).not.toBeInTheDocument()
   })
 
-  test('once the sign-in has settled without a person, it asks to sign in', () => {
-    auth.user = null
-    auth.isLoading = false
+  test('only somebody without a verified organization reads about it', () => {
+    Object.assign(auth, { user: null, absence: 'without-organization' })
     render(<WelcomeState isAuthenticated={false} />)
-    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading')).toHaveTextContent(/organization/i)
   })
 
   test('a temporary chat swaps the greeting for its title and what it means, in the same place', () => {
@@ -68,6 +67,7 @@ describe('WelcomeState', () => {
 afterEach(() => {
   auth.user = { name: 'Anna Berger' }
   auth.isLoading = false
+  auth.absence = null
   act(() => {
     resetConversationsOnServer()
     resetTemporarySettling()

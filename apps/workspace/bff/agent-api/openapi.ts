@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 import { type JsonSchemaNode, toJsonSchema } from '@/lib/api/zod-json-schema'
-import { isExposedTo } from './exposure'
+import { isRouteOfferedTo, isRouteOnPlatform } from './exposure'
 import { MCP_PATH } from './mcp-config'
 import { type AgentOperation, annotationsOf, pathParams } from './operation'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -202,7 +202,7 @@ export function documentedOperations(
   operations: readonly AgentOperation[],
   { platformStaff }: { platformStaff: boolean },
 ): readonly AgentOperation[] {
-  return operations.filter((op) => isExposedTo('external', op.name) || (platformStaff && isExposedTo('platform', op.name)))
+  return operations.filter((op) => isRouteOfferedTo('person', op.name) || (platformStaff && isRouteOnPlatform(op.name)))
 }
 
 const SESSION_COOKIE = 'wos-session'
@@ -223,8 +223,8 @@ export function buildOpenApiDocument(
         'processes in it, and ' + PRODUCT_NAME + ', the agent, works in that office as a colleague. This document ' +
         'describes what an agent or a script can do there, acting as a signed-in person: every ' +
         'operation is a route the ' + PRODUCT_NAME + ' app itself calls, under the same permissions. These paths ' +
-        'accept the app\u2019s signed-in session; an agent calls every operation as an MCP tool at ' +
-        `${MCP_PATH}, by the same name as its operationId, with an OAuth token.`,
+        'accept the app\u2019s signed-in session; an agent reaches them over MCP at ' +
+        `${MCP_PATH} with an OAuth token, finds them with search-operations and runs them with call-operation.`,
     },
     servers: [{ url: serverUrl }],
     security: [{ sessionCookie: [] }],

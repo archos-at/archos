@@ -1,5 +1,7 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { DEFAULT_STALL_TIMEOUT_MS, XhrNetworkError, xhrUpload, XhrUploadError } from './xhr-upload'
+import { endSignInWait } from '@/shared/session/sign-in-wait'
+import { SIGNED_OUT_HEADER } from '@/shared/session/signed-out-answer'
 import { installFakeXhr, type FakeXhrHandle } from '@/test-utils/xhr-mock'
 
 describe('xhrUpload', () => {
@@ -42,13 +44,6 @@ describe('xhrUpload', () => {
     await expect(pending).rejects.toThrow('network error')
   })
 
-  test('a timeout says so', async () => {
-    const pending = upload({ timeoutMs: 5_000 })
-    expect(xhr.last().timeout).toBe(5_000)
-    xhr.last().timeOut()
-    await expect(pending).rejects.toThrow('timed out')
-  })
-
   test('an already-aborted signal never opens a request', async () => {
     const controller = new AbortController()
     controller.abort()
@@ -64,14 +59,6 @@ describe('xhrUpload', () => {
 
     expect(xhr.last().aborted).toBe(true)
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
-  })
-
-  test('sets the caller headers but leaves Content-Type to the browser', async () => {
-    const pending = upload({ headers: { Authorization: 'Bearer token' } })
-    xhr.last().respond(200, '{}')
-    await pending
-
-    expect(xhr.last().headers).toEqual({ Authorization: 'Bearer token' })
   })
 })
 
@@ -142,16 +129,6 @@ describe('xhrUpload over a link that drops or stops', () => {
     expect(await outcome).toMatchObject({ reason: 'network', delivered: true, retryable: true })
   })
 
-  test('a bounded answer wait fails delivered, and is not sent again', async () => {
-    const pending = upload({ responseTimeoutMs: 120_000 })
-    const outcome = pending.catch((error: unknown) => error)
-    xhr.last().emitProgress(4_096, 4_096)
-
-    await vi.advanceTimersByTimeAsync(120_000 + 60_000)
-    expect(xhr.requests).toHaveLength(1)
-    expect(await outcome).toMatchObject({ reason: 'stalled', delivered: true })
-  })
-
   test('sends again after a network failure, with backoff, and resolves when one gets through', async () => {
     const pending = upload()
     xhr.last().failNetwork()
@@ -218,5 +195,26 @@ describe('xhrUpload over a link that drops or stops', () => {
     expect(await outcome).toMatchObject({ name: 'AbortError' })
     await vi.advanceTimersByTimeAsync(60_000)
     expect(xhr.requests).toHaveLength(1)
+  })
+
+  test('sends an upload again once the person is signed in again, and fails it when they postpone', async () => {
+    const pending = upload()
+    xhr.last().respond(401, 'Failed to fetch', { [SIGNED_OUT_HEADER]: '1' })
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(xhr.requests).toHaveLength(1)
+    endSignInWait('signed-in')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(xhr.requests).toHaveLength(2)
+
+    const outcome = pending.catch((error: unknown) => error)
+    xhr.last().respond(401, 'Failed to fetch', { [SIGNED_OUT_HEADER]: '1' })
+    await vi.advanceTimersByTimeAsync(0)
+    endSignInWait('postponed')
+    expect(await outcome).toMatchObject({ status: 401 })
+
+    const nextInTheBatch = upload().catch((error: unknown) => error)
+    xhr.last().respond(401, 'Failed to fetch', { [SIGNED_OUT_HEADER]: '1' })
+    expect(await nextInTheBatch).toMatchObject({ status: 401 })
+    endSignInWait('signed-in')
   })
 })

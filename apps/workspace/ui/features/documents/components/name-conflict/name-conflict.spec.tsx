@@ -78,15 +78,6 @@ describe('NameConflictList', () => {
     expect(checked('name-conflict-replace')).toEqual(['true'])
     expect(checked('name-conflict-skip')).toEqual(['false', 'true'])
   })
-
-  it('shows every row whole, with no count of the rest', () => {
-    const many = Array.from({ length: 80 }, (_, i) => row(`Ein/sehr/langer/Pfad/Plan_${i}.pdf`))
-    render(<NameConflictList rows={many} operation="move" />)
-
-    expect(screen.getAllByTestId('name-conflict-row')).toHaveLength(80)
-    expect(screen.getByTestId('name-conflict-list').querySelector('.truncate, [class*="line-clamp"]')).toBeNull()
-    expect(screen.getAllByTestId('name-conflict-replace')[0]).toBeDisabled()
-  })
 })
 
 describe('CopyPathsButton', () => {

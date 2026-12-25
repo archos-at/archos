@@ -1,7 +1,6 @@
 import { type FC, useLayoutEffect, useRef } from 'react'
-import type { Transition } from 'motion/react'
 import { AnimatePresence, motion } from '@/components/motion'
-import type { RollMotion } from './roll-motion'
+import { cssEasing, type RollMotion } from './roll-motion'
 
 export const RollingCount: FC<{ value: string; after: string; roll: RollMotion }> = ({ value, after, roll }) => {
   const sizer = useRef<HTMLSpanElement>(null)
@@ -13,10 +12,21 @@ export const RollingCount: FC<{ value: string; after: string; roll: RollMotion }
     lastWidth.current = next
     const duration = (roll.animate.transition.duration ?? 0) * 1000
     if (previous === null || Math.abs(previous - next) < 0.5 || duration === 0) return
-    tail.current?.animate?.(
+    const after = tail.current
+    if (!after?.animate) return
+    after.style.display = 'inline-block'
+    const slide = after.animate(
       [{ transform: `translateX(${previous - next}px)` }, { transform: 'translateX(0)' }],
       { duration, easing: cssEasing(roll.animate.transition.ease) }
     )
+    const settle = () => {
+      after.style.display = ''
+    }
+    slide.onfinish = settle
+    return () => {
+      slide.cancel()
+      settle()
+    }
   }, [value, roll.animate.transition])
   return (
     <>
@@ -34,14 +44,9 @@ export const RollingCount: FC<{ value: string; after: string; roll: RollMotion }
           </motion.span>
         </AnimatePresence>
       </span>
-      <span ref={tail} className="inline-block whitespace-pre">
+      <span ref={tail} className="whitespace-pre">
         {after}
       </span>
     </>
   )
 }
-
-const cssEasing = (ease: Transition['ease']): string =>
-  Array.isArray(ease) && ease.length === 4 && ease.every((n) => typeof n === 'number')
-    ? `cubic-bezier(${ease.join(', ')})`
-    : 'ease-out'

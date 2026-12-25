@@ -15,14 +15,15 @@ from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 
 from agent.common import decisions
 from agent.common.decisions import Decision
+from agent.drawings import page_rooms
 from agent.drawings import sheet_count
 from agent.drawings import sheet_reading
 from agent.drawings import sheet_rooms
 from agent.drawings import symbol_candidates
 from agent.drawings import symbol_groups
+from agent.drawings.rooms_found import RoomsFound
 from agent.drawings.sheet_count import Count
 from agent.drawings.sheet_measure import Request
-from agent.drawings.sheet_rooms import RoomsFound
 from agent.drawings.sheet_scale import Calibration
 from agent.drawings.sheet_types import Sheet
 
@@ -83,7 +84,7 @@ def _request(sheet: Sheet, page: int = 1) -> Request:
 
 def _rooms(plan: NumberedPlan = PLAN) -> RoomsFound:
     sheet = plan_sheet(build_sheet_pdf([plan.page]))
-    found = sheet_rooms.detect_rooms(sheet, _request(sheet))
+    found = page_rooms.read_rooms(sheet, _request(sheet))
     assert isinstance(found, RoomsFound)
     return found
 
@@ -110,8 +111,8 @@ class TestRoomsOfTheNumberedPlan:
     def test_the_whole_page_is_read_once_and_kept_for_the_version(self, reader):
         sheet = plan_sheet(PLAN_PDF)
 
-        sheet_rooms.detect_rooms(sheet, _request(sheet))
-        sheet_rooms.detect_rooms(sheet, _request(sheet))
+        page_rooms.read_rooms(sheet, _request(sheet))
+        page_rooms.read_rooms(sheet, _request(sheet))
 
         assert reader.calls == 1
 

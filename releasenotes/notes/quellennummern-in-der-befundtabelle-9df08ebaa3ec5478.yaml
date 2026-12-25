@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-25
+fixes:
+  - >
+    A source number in an answer's table of findings now opens its source,
+    also on a phone, where tapping it did nothing. The record of an earlier
+    research plan no longer lists the sources you have selected today as its own.

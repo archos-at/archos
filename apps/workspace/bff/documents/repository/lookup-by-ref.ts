@@ -7,7 +7,7 @@ import { documentNameFamily, nextFreeDocumentName } from '../next-free-name'
 import { documentNameKey, documentNameMatchKey, holdsDocumentName } from '../name-match'
 import { documents, type Document, type DocumentAuthor } from '@/lib/db/schema/documents'
 import type { DocumentScreeningOutcome } from '@/lib/db/schema/documents'
-import { documentVisibleTo, internalRead } from '../visibility'
+import { documentVisibleTo, internalRead, underLiveNameIndex } from '../visibility'
 import { DOCUMENT_LIST_LIMIT } from './list'
 
 export async function findDocumentAuthoredByRef(
@@ -122,7 +122,7 @@ export async function findLiveDocumentByFilename(
           eq(documents.organizationId, organizationId),
           ...inPlace(place),
           mayHoldName(nameLikePattern(documentNameKey(name))),
-          eq(documents.authoredBy, 'user'),
+          underLiveNameIndex(),
           ...(excluding ? [ne(documents.id, excluding)] : []),
           documentVisibleTo(internalRead('identity')),
         ),
@@ -130,19 +130,20 @@ export async function findLiveDocumentByFilename(
       .orderBy(desc(documents.createdAt))
       .limit(DOCUMENT_LIST_LIMIT),
   )
-  return rows.find((row) => holdsDocumentName(row, name)) ?? null
+  const key = documentNameMatchKey(name)
+  return rows.find((row) => documentNameMatchKey(row.filename) === key) ?? rows.find((row) => holdsDocumentName(row, name)) ?? null
 }
 
 export async function findTakenDocumentNameKeys(
   organizationId: string,
   place: DocumentNamePlace,
   name: string,
+  { excluding, executor = getDb() }: { excluding?: string; executor?: DbExecutor } = {},
 ): Promise<Set<string>> {
   const { stem, extension } = documentNameFamily(name)
   const family = `${nameLikePattern(stem)} %${nameLikePattern(extension)}`
-  const db = getDb()
   const rows = await withTenant({ organizationId }, () =>
-    db
+    executor
       .select({ filename: documents.filename, displayName: documents.displayName })
       .from(documents)
       .where(
@@ -150,6 +151,7 @@ export async function findTakenDocumentNameKeys(
           eq(documents.organizationId, organizationId),
           ...inPlace(place),
           mayHoldName(family),
+          ...(excluding ? [ne(documents.id, excluding)] : []),
           documentVisibleTo(internalRead('identity')),
         ),
       ),
@@ -162,6 +164,6 @@ export async function findTakenDocumentNameKeys(
   return keys
 }
 
-export async function findFreeDocumentName(organizationId: string, place: DocumentNamePlace, name: string): Promise<string> {
-  return nextFreeDocumentName(name, await findTakenDocumentNameKeys(organizationId, place, name))
+export async function findFreeDocumentName(organizationId: string, place: DocumentNamePlace, name: string, options: { excluding?: string; executor?: DbExecutor } = {}): Promise<string> {
+  return nextFreeDocumentName(name, await findTakenDocumentNameKeys(organizationId, place, name, options))
 }

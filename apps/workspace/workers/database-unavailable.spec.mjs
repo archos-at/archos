@@ -2,7 +2,7 @@
 /**
  * @vitest-environment node
  */
-import { readdirSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -10,12 +10,11 @@ import {
   UNAVAILABLE_DRIVER_CODES,
   UNAVAILABLE_ERRNOS,
   databaseUnavailableCode,
-  isDatabaseUnavailableCode,
   namingTransactionFailures,
 } from './database-unavailable.js'
 import { databaseUnavailableCode as appDatabaseUnavailableCode } from '../bff/db/errors'
 import { classifyConsoleRecord } from '../observability/otel-logs.js'
-import { calleeName, callsTo, parseSource, productionSources, ts, walk } from '../tests/test-utils/source-ast'
+import { calleeName, callsTo, parseSource, ts, walk, sourcesNaming } from '../tests/test-utils/source-ast'
 import { srcEntries, srcPath } from '../tests/test-utils/source-tree'
 
 const UI_ROOT = path.resolve(__dirname, '..')
@@ -28,8 +27,9 @@ const NOT_AN_OUTAGE = ['23505', '23503', '22P02', '42P01', '40001', '57014', 'P0
 
 describe('databaseUnavailableCode', () => {
   it('knows every code family', () => {
-    for (const code of EVERY_CODE) expect(isDatabaseUnavailableCode(code), code).toBe(true)
-    for (const code of NOT_AN_OUTAGE) expect(isDatabaseUnavailableCode(code), code).toBe(false)
+    const failedWith = (code) => new TransactionFailed(false, Object.assign(new Error(code), { code }))
+    for (const code of EVERY_CODE) expect(databaseUnavailableCode(failedWith(code)), code).toBe(code)
+    for (const code of NOT_AN_OUTAGE) expect(databaseUnavailableCode(failedWith(code)), code).toBeUndefined()
   })
 
   it('finds the code where Drizzle hangs it, on the cause', () => {
@@ -170,7 +170,7 @@ function filesUnder(entry) {
 
 describe('every postgres client we run', () => {
   it('is wrapped in namingTransactionFailures, so a transaction the driver failed outside its body reads as the database', () => {
-    const served = [...productionSources(UI_ROOT), ...['purger', 'workers'].flatMap(filesUnder).filter(isScript)]
+    const served = [...sourcesNaming(['postgres'], UI_ROOT), ...['purger', 'workers'].flatMap(filesUnder).filter(isScript)]
     const bare = served.filter((file) =>
       callsTo(parseSource(file, UI_ROOT), 'postgres').some((call) => !(ts.isCallExpression(call.parent) && calleeName(call.parent) === 'namingTransactionFailures')),
     )
@@ -198,6 +198,7 @@ describe('the code set is spelled once', () => {
     const copies = [...srcEntries(UI_ROOT), ...extra]
       .filter(isScript)
       .filter((file) => file.slice(0, -path.extname(file).length) !== HOME)
+      .filter((file) => ['CONNECTION_DESTROYED', '57P0', '08['].some((code) => readFileSync(srcPath(file, UI_ROOT), 'utf8').includes(code)))
       .filter((file) => spellings(parseSource(srcPath(file, UI_ROOT), UI_ROOT)).some((text) => SPELLED.test(text)))
     expect(copies).toEqual([])
   })

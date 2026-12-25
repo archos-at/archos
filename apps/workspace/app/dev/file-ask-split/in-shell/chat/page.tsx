@@ -41,7 +41,7 @@ export default function FileAskSplitInShellPreview(): JSX.Element {
   }, [])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
         <AppShellChrome
           projects={[]}
@@ -49,12 +49,10 @@ export default function FileAskSplitInShellPreview(): JSX.Element {
           organizationName="Architekturbüro Nord"
           authRequired={false}
           canManageOrganization={false}
-          canViewOrganization={false}
           canManagePlatform={false}
           canAccessOfficeShelf
           canAccessInbox
           showAutomation={false}
-          showModels={false}
           tours={NO_TOURS}
           overlay={null}
         >
@@ -62,7 +60,7 @@ export default function FileAskSplitInShellPreview(): JSX.Element {
             id="main-content"
             className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
           >
-            <FilePreviewBridge>
+            <FilePreviewBridge side={null}>
               <div className="m-auto max-w-md space-y-2 p-8 text-center" data-testid="file-ask-in-shell-page">
                 <p className="text-sm font-semibold">Hier steht die Seite des Projekts</p>
                 <p className="text-muted-foreground text-sm">

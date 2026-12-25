@@ -6,63 +6,40 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { cn } from '@/lib/utils'
 
 export interface DocumentArchiveActionProps {
   filename?: string | null
+  isPage?: boolean
   pending?: boolean
   onArchive: () => void
-  compact?: boolean
-  className?: string
 }
 
 const CONSEQUENCES = ['listing', 'knowledge', 'kept', 'permanent'] as const
 
 export function DocumentArchiveAction({
   filename,
+  isPage = false,
   pending = false,
   onArchive,
-  compact = false,
-  className,
 }: DocumentArchiveActionProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const [asking, setAsking] = useState(false)
+  const words = isPage ? 'lifecycle.archivePage' : 'lifecycle.archiveSection'
 
   return (
-    <div className={cn(compact ? 'border-t pt-2' : 'space-y-1.5 border-t pt-3', className)} data-testid="document-archive-action">
-      {compact ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="link"
-          className="text-muted-foreground hover:text-foreground touch-target -ml-1 h-auto px-1 py-0.5 text-xs pointer-coarse:min-h-11"
-          disabled={pending}
-          aria-busy={pending}
-          data-testid="document-lifecycle-archive"
-          onClick={() => setAsking(true)}
-        >
-          {t('preview.revision.rail.archive')}
-        </Button>
-      ) : (
-        <>
-          <p className="text-xs font-medium">{t('lifecycle.archiveSection.heading')}</p>
-          <p className="text-muted-foreground text-xs">{t('lifecycle.archiveSection.blurb')}</p>
-          <div>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              className="h-8"
-              disabled={pending}
-              aria-busy={pending}
-              data-testid="document-lifecycle-archive"
-              onClick={() => setAsking(true)}
-            >
-              {t('lifecycle.actions.archive')}
-            </Button>
-          </div>
-        </>
-      )}
+    <div data-testid="document-archive-action">
+      <Button
+        type="button"
+        size="sm"
+        variant="link"
+        className="text-muted-foreground hover:text-foreground touch-target -ml-1 h-auto px-1 py-0.5 text-xs pointer-coarse:min-h-11"
+        disabled={pending}
+        aria-busy={pending}
+        data-testid="document-lifecycle-archive"
+        onClick={() => setAsking(true)}
+      >
+        {t(isPage ? 'preview.revision.rail.archivePage' : 'preview.revision.rail.archive')}
+      </Button>
 
       <ConfirmDialog
         open={asking}
@@ -70,8 +47,8 @@ export function DocumentArchiveAction({
         tone="warning"
         title={
           filename
-            ? t('lifecycle.archiveSection.confirmTitleNamed', { filename })
-            : t('lifecycle.archiveSection.confirmTitle')
+            ? t(`${words}.confirmTitleNamed`, { filename })
+            : t(`${words}.confirmTitle`)
         }
         description={
           <ul className="mt-1 space-y-1.5" data-testid="document-archive-consequences">
@@ -80,7 +57,7 @@ export function DocumentArchiveAction({
                 <span aria-hidden className="text-muted-foreground select-none">
                   ·
                 </span>
-                <span>{t(`lifecycle.archiveSection.consequences.${key}`)}</span>
+                <span>{t(`${words}.consequences.${key}`)}</span>
               </li>
             ))}
           </ul>

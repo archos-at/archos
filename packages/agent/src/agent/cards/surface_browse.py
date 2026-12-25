@@ -71,10 +71,8 @@ async def _browse_workspace_search(query: str, shelves: set[str], max_files: int
     scopes = _search_scopes(shelves, get_project_id_from_context())
     if not text or not scopes:
         return None
-    body = {"text": text, "kinds": ["document"], "limit": _WORKSPACE_SEARCH_LIMIT, "facets": False}
-    answers = await asyncio.gather(
-        *(read_operation(WORKSPACE_SEARCH_OPERATION, {"query": scope, "body": body}) for scope in scopes)
-    )
+    body = {"query": text, "kinds": ["document"], "limit": _WORKSPACE_SEARCH_LIMIT, "facets": False}
+    answers = await asyncio.gather(*(read_operation(WORKSPACE_SEARCH_OPERATION, {**scope, **body}) for scope in scopes))
     if any(answer is None for answer in answers):
         logger.info("surface_documents: workspace-search did not answer; browsing the corpora")
         return None

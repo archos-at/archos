@@ -1,0 +1,5 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    The Grundriss saves as a PDF to scale, 1:100 on the smallest sheet from A4 to A0 that holds it, with a scale bar and the storey in the corner. Both the PDF and the DXF now draw windows, doors and stair arrows as plan symbols.

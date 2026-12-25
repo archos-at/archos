@@ -1,19 +1,27 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { useState } from 'react'
-import { Check } from 'lucide-react'
+import { Fragment, useState } from 'react'
+import { ArrowRight, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations, type Locale, type Translator } from '@/i18n'
 import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
-import type { DerivationReview, IntakeBuilding } from '@/lib/project-intake/types'
+import type { CrossedLimit as CrossedLimitView, DerivationReview, IntakeBuilding } from '@/lib/project-intake/types'
 import { cn } from '@/lib/utils'
-import { buildingNumber, displayValue, keyLabel } from '../../lib/display'
-import { leadDerivation, REASON_INPUT_IDS, reasonInputs, shortLabel } from './profile-review'
+import { baseKeyOf, buildingNumber, keyLabel } from '../../lib/display'
+import {
+  CLASS_INPUT_IDS,
+  classInputValue,
+  leadDerivation,
+  REASON_INPUT_IDS,
+  reasonInputs,
+  shortLabel,
+  yesNo,
+} from './profile-review'
 
 interface ClassCardProps {
   derivations: readonly DerivationReview[]
@@ -75,15 +83,28 @@ export function ClassCard({ derivations, buildings, onAnswer }: ClassCardProps):
   )
 }
 
-function ClassTile({ value, highRise = false }: { value: number | null; highRise?: boolean }): JSX.Element {
+function ClassTile({
+  value,
+  highRise = false,
+  existing = false,
+}: {
+  value: number | null
+  highRise?: boolean
+  existing?: boolean
+}): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
   const known = value !== null || highRise
   return (
     <div
       aria-hidden
+      data-testid={existing ? 'profile-class-existing-tile' : undefined}
       className={cn(
         'flex size-[72px] shrink-0 flex-col items-center justify-center rounded-2xl md:size-[84px]',
-        known ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground border-border border border-dashed',
+        existing
+          ? 'bg-muted text-muted-foreground border-border border'
+          : known
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-muted text-muted-foreground border-border border border-dashed',
       )}
     >
       {!highRise && <span className="text-[11px] tracking-[0.06em] opacity-70">{t('class.eyebrow')}</span>}
@@ -94,19 +115,72 @@ function ClassTile({ value, highRise = false }: { value: number | null; highRise
   )
 }
 
-function useReason(derivation: DerivationReview): string {
+function raisedFrom(derivation: DerivationReview): number | null {
+  return derivation.shift?.existing.value ?? null
+}
+
+function inputLabel(t: Translator, locale: Locale, key: string): string {
+  const id = CLASS_INPUT_IDS[baseKeyOf(key)]
+  return id ? t(`class.input.${id}`) : shortLabel(keyLabel(key, locale))
+}
+
+const CHANGE_SLOT = '\u0000'
+
+function CrossedLimit({ limit: { key, existing, planned, limit } }: { limit: CrossedLimitView }): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
-  if (derivation.highRise) return t('class.highRiseReason')
+  const { locale } = useLocale()
+  const shown = (value: CrossedLimitView['limit']): string => classInputValue(t, locale, key, value)
+  const [before, after = ''] = t('class.shift.crossed', {
+    input: inputLabel(t, locale, key),
+    change: CHANGE_SLOT,
+    limit: shown(limit),
+  }).split(CHANGE_SLOT)
+  return (
+    <>
+      {before}
+      <span className="whitespace-nowrap" data-testid="profile-class-change">
+        {t('class.shift.change', { existing: shown(existing), planned: shown(planned) })}
+      </span>
+      {after}
+    </>
+  )
+}
+
+function joined(parts: readonly ReactNode[]): ReactNode {
+  return parts.map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 && ' · '}
+      {part}
+    </Fragment>
+  ))
+}
+
+function useReason(derivation: DerivationReview): ReactNode {
+  const t = useTranslations(intakeProfileStepCopy)
+  const { locale } = useLocale()
+  const crossed = (raisedFrom(derivation) === null ? [] : (derivation.shift?.crossed ?? [])).map((limit) => (
+    <CrossedLimit key={limit.key} limit={limit} />
+  ))
+  if (derivation.highRise) {
+    return crossed.length > 0 ? (
+      <>
+        {t('class.highRiseReason')} {joined(crossed)}
+      </>
+    ) : (
+      t('class.highRiseReason')
+    )
+  }
+  if (crossed.length > 0) return joined(crossed)
   if (derivation.value === null) {
     if (derivation.missing.length === 0) return t('class.none')
-    return t('class.missing', { inputs: derivation.missing.map((key) => shortLabel(keyLabel(key))).join(', ') })
+    return t('class.missing', { inputs: derivation.missing.map((key) => inputLabel(t, locale, key)).join(', ') })
   }
   return reasonInputs(derivation)
     .map(({ base, key, value }) => {
       if (base === 'units_over_400') {
-        return value === true ? t('class.reason.unitOver400') : t('class.reason.unitOver400None')
+        return yesNo(value) === true ? t('class.reason.unitOver400') : t('class.reason.unitOver400None')
       }
-      return t(`class.reason.${REASON_INPUT_IDS[base]}`, { value: displayValue(key, value) })
+      return t(`class.reason.${REASON_INPUT_IDS[base]}`, { value: classInputValue(t, locale, key, value) })
     })
     .join(' · ')
 }
@@ -117,6 +191,7 @@ function ClassResult({
   switcher,
 }: Pick<ClassCardProps, 'onAnswer'> & { derivation: DerivationReview; switcher: ReactNode }): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
+  const { locale } = useLocale()
   const [open, setOpen] = useState(false)
   const reason = useReason(derivation)
   const suggestion = derivation.suggestion
@@ -127,11 +202,25 @@ function ClassResult({
       : t('class.title', { value: derivation.value })
   const unconfirmed = derivation.inputs.filter((input) => input.suggested).length
   const missingAsked = derivation.value === null && !derivation.highRise && derivation.missing.length > 0
+  const existingClass = raisedFrom(derivation)
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} data-testid={`profile-class-${derivation.buildingId}`}>
-      <div className="flex items-center gap-4 md:gap-5">
-        <ClassTile value={derivation.value} highRise={derivation.highRise} />
+      <div
+        className={cn(
+          'flex gap-4 md:gap-5',
+          existingClass === null ? 'items-center' : 'flex-col items-start sm:flex-row sm:items-center',
+        )}
+      >
+        {existingClass === null ? (
+          <ClassTile value={derivation.value} highRise={derivation.highRise} />
+        ) : (
+          <div className="flex shrink-0 items-center gap-1.5" data-testid="profile-class-shift">
+            <ClassTile value={existingClass} existing />
+            <ArrowRight className="text-muted-foreground size-4" aria-hidden />
+            <ClassTile value={derivation.value} highRise={derivation.highRise} />
+          </div>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
             <p className="text-base font-medium" data-testid="profile-class-title">
@@ -139,6 +228,11 @@ function ClassResult({
             </p>
             {switcher}
           </div>
+          {existingClass !== null && (
+            <p className="text-muted-foreground mt-1 text-[13px] leading-snug" data-testid="profile-class-from">
+              {t('class.shift.from', { value: existingClass })}
+            </p>
+          )}
           <p className="text-muted-foreground mt-1 text-[13px] leading-snug" data-testid="profile-class-reason">
             {reason}
           </p>
@@ -175,9 +269,9 @@ function ClassResult({
           <ul className="space-y-1">
             {derivation.inputs.map((input) => (
               <li key={input.key} className="flex items-baseline justify-between gap-3">
-                <span className="text-muted-foreground min-w-0 truncate">{shortLabel(keyLabel(input.key))}</span>
+                <span className="text-muted-foreground min-w-0 truncate">{inputLabel(t, locale, input.key)}</span>
                 <span className="shrink-0 font-medium">
-                  {displayValue(input.key, input.value)}
+                  {classInputValue(t, locale, input.key, input.value)}
                   {input.suggested && (
                     <span className="text-muted-foreground font-normal"> · {t('class.suggestedMark')}</span>
                   )}

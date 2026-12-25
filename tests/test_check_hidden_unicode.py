@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_hidden_unicode.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "ci" / "checks" / "check_hidden_unicode.py"
 
 
 @pytest.fixture(scope="module")
@@ -28,6 +28,10 @@ def test_a_byte_order_mark_is_allowed_only_at_the_start_of_a_file(checker):
 
 def test_bidi_overrides_are_reported(checker):
     assert checker.find_hidden("safe\u202etxt.exe") == [(1, 5, 0x202E)]
+
+
+def test_a_raw_line_separator_is_reported_since_it_ends_a_regex_literal(checker):
+    assert checker.find_hidden("/[\\n\u2028\u2029\x85]/") == [(1, 5, 0x2028), (1, 6, 0x2029), (1, 7, 0x85)]
 
 
 def test_zero_width_joiner_is_left_alone_for_emoji_and_indic_text(checker):

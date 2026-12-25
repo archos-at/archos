@@ -9,6 +9,7 @@ import { Chip } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { PageHeader } from '@/components/ui/page-header'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { WhileOpen } from '@/components/ui/while-open'
 import {
   createProjectTopic,
   deleteProjectTopic,
@@ -87,7 +88,7 @@ export function TopicsOverview({ projectId, initial, client = topicsOverviewClie
     }
   }
 
-  const others = merging ? view.topics.filter((topic) => topic.id !== merging.id) : []
+  const othersThan = (topicId: string): ProjectTopicView[] => view.topics.filter((topic) => topic.id !== topicId)
 
   return (
     <div className="h-full overflow-y-auto">
@@ -168,63 +169,67 @@ export function TopicsOverview({ projectId, initial, client = topicsOverviewClie
           </ul>
         )}
       </div>
-      {merging && (
-        <ConfirmDialog
-          open
-          onOpenChange={(open) => !open && setMerging(null)}
-          title={t('mergeInto', { name: merging.name })}
-          confirmLabel={t('merge')}
-          cancelLabel={t('cancel')}
-          confirmDisabled={mergeInto === ''}
-          pending={busy}
-          confirmTestId="topics-merge-confirm"
-          onConfirm={async () => {
-            const target = others.find((topic) => topic.id === mergeInto)
-            if (!target) return
-            const done = await run(async () => {
-              await client.merge(projectId, merging.id, target.id)
-            })
-            if (done) {
-              toast.success(t('merged', { name: target.name }))
-              setMerging(null)
-            }
-          }}
-        >
-          <Select value={mergeInto} onValueChange={setMergeInto}>
-            <SelectTrigger aria-label={t('mergeInto', { name: merging.name })} data-testid="topics-merge-into">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {others.map((topic) => (
-                <SelectItem key={topic.id} value={topic.id}>
-                  {topic.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </ConfirmDialog>
-      )}
-      {deleting && (
-        <ConfirmDialog
-          open
-          onOpenChange={(open) => !open && setDeleting(null)}
-          title={t('deleteConfirm', { name: deleting.name })}
-          confirmLabel={t('delete')}
-          cancelLabel={t('cancel')}
-          tone="destructive"
-          pending={busy}
-          confirmTestId="topics-delete-confirm"
-          onConfirm={async () => {
-            const done = await run(async () => {
-              await client.remove(projectId, deleting.id)
-            })
-            if (done) {
-              toast.success(t('deleted'))
-              setDeleting(null)
-            }
-          }}
-        />
-      )}
+      <WhileOpen value={merging}>
+        {(merging, open) => (
+          <ConfirmDialog
+            open={open}
+            onOpenChange={(next) => !next && setMerging(null)}
+            title={t('mergeInto', { name: merging.name })}
+            confirmLabel={t('merge')}
+            cancelLabel={t('cancel')}
+            confirmDisabled={mergeInto === ''}
+            pending={busy}
+            confirmTestId="topics-merge-confirm"
+            onConfirm={async () => {
+              const target = othersThan(merging.id).find((topic) => topic.id === mergeInto)
+              if (!target) return
+              const done = await run(async () => {
+                await client.merge(projectId, merging.id, target.id)
+              })
+              if (done) {
+                toast.success(t('merged', { name: target.name }))
+                setMerging(null)
+              }
+            }}
+          >
+            <Select value={mergeInto} onValueChange={setMergeInto}>
+              <SelectTrigger aria-label={t('mergeInto', { name: merging.name })} data-testid="topics-merge-into">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {othersThan(merging.id).map((topic) => (
+                  <SelectItem key={topic.id} value={topic.id}>
+                    {topic.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </ConfirmDialog>
+        )}
+      </WhileOpen>
+      <WhileOpen value={deleting}>
+        {(deleting, open) => (
+          <ConfirmDialog
+            open={open}
+            onOpenChange={(next) => !next && setDeleting(null)}
+            title={t('deleteConfirm', { name: deleting.name })}
+            confirmLabel={t('delete')}
+            cancelLabel={t('cancel')}
+            tone="destructive"
+            pending={busy}
+            confirmTestId="topics-delete-confirm"
+            onConfirm={async () => {
+              const done = await run(async () => {
+                await client.remove(projectId, deleting.id)
+              })
+              if (done) {
+                toast.success(t('deleted'))
+                setDeleting(null)
+              }
+            }}
+          />
+        )}
+      </WhileOpen>
     </div>
   )
 }

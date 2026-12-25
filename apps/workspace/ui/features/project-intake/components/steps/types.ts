@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import type { DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
 import { SETUP_STEPS, type IntakeDecision, type IntakeView, type SetupStep } from '@/lib/project-intake/types'
 
@@ -19,6 +18,7 @@ export interface SetupStepProps {
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
   onFiles: (files: File[], info?: DropInfo) => void
   onReread: () => void | Promise<void>
+  onRefresh?: () => Promise<void>
   onNext?: () => void
   onGoTo: (step: SetupStepId) => void
 }
@@ -27,8 +27,4 @@ export interface SetupStepSummary {
   id: SetupStepId
   note?: string
   open: boolean
-}
-
-export interface SetupStepSlots {
-  children?: ReactNode
 }

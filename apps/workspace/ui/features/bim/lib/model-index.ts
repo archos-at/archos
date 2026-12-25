@@ -2,13 +2,6 @@ import type { BimSpatialNode, BimStorey } from '@/lib/bim/types'
 
 export type BimHighlightStatus = 'pass' | 'fail' | 'warning' | 'info'
 
-export const BIM_HIGHLIGHT_STATUSES: readonly BimHighlightStatus[] = [
-  'pass',
-  'fail',
-  'warning',
-  'info',
-]
-
 export interface BimViewerElement {
   globalId: string
   expressId: number
@@ -58,14 +51,6 @@ export function buildExpressIdIndex(
   return index
 }
 
-export function buildElementIndex(
-  elements: readonly BimViewerElement[]
-): Map<number, BimViewerElement> {
-  const index = new Map<number, BimViewerElement>()
-  for (const element of elements) index.set(element.expressId, element)
-  return index
-}
-
 export function resolveHighlights(
   groups: readonly BimHighlightGroup[],
   elements: readonly BimViewerElement[]
@@ -94,12 +79,6 @@ export function buildColorOverrides(
   return overrides
 }
 
-export function highlightedExpressIds(highlights: readonly ResolvedHighlight[]): Set<number> {
-  const ids = new Set<number>()
-  for (const highlight of highlights) for (const id of highlight.expressIds) ids.add(id)
-  return ids
-}
-
 export function storeyKey(name: string | null | undefined): string {
   return (name ?? '').trim().toLowerCase()
 }
@@ -123,16 +102,17 @@ export function expressIdsForStorey(
 export interface ViewerVisibility {
   hidden: ReadonlySet<number>
   isolated: ReadonlySet<number> | null
+  boxed?: number | null
 }
 
-export const NOTHING_HIDDEN: ViewerVisibility = { hidden: new Set(), isolated: null }
+export const NOTHING_HIDDEN: ViewerVisibility = { hidden: new Set(), isolated: null, boxed: null }
 
 export function hasVisibilityEdits(visibility: ViewerVisibility): boolean {
-  return visibility.hidden.size > 0 || visibility.isolated !== null
+  return visibility.hidden.size > 0 || visibility.isolated !== null || (visibility.boxed ?? null) !== null
 }
 
 export function sameVisibility(a: ViewerVisibility, b: ViewerVisibility): boolean {
-  return sameIdSet(a.hidden, b.hidden) && sameIdSet(a.isolated, b.isolated)
+  return sameIdSet(a.hidden, b.hidden) && sameIdSet(a.isolated, b.isolated) && (a.boxed ?? null) === (b.boxed ?? null)
 }
 
 export function sameIdSet(a: ReadonlySet<number> | null, b: ReadonlySet<number> | null): boolean {
@@ -198,7 +178,7 @@ export function flattenSpatialTree(node: BimSpatialNode | null): SpatialTreeRow[
 export function formatElevation(storey: Pick<BimStorey, 'elevation'>, locale: string): string {
   if (storey.elevation === null) return '—'
   const rounded = Math.round(storey.elevation * 100) / 100
-  return `${rounded > 0 ? '+' : ''}${rounded.toLocaleString(locale)} m`
+  return `${rounded > 0 ? '+' : ''}${rounded.toLocaleString(locale, { signDisplay: 'negative' })} m`
 }
 
 export function shortIfcType(ifcType: string): string {

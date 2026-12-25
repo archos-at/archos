@@ -18,12 +18,10 @@ from pydantic import Field
 from pydantic import ValidationError
 from pydantic import field_validator
 
-from agent.common.family_query import family_query_number  # noqa: F401  (re-exported)
 from agent.common.legacy_lane_names import LEGACY_AGENT_AUTHORED_LANE
 from agent.common.oib_file_names import canonical_oib_file_name
 from agent.common.source_kinds import AGENT_AUTHORED_LANE
 from agent.common.source_kinds import AGENT_AUTHORED_LANE_LABEL
-from agent.common.source_kinds import BASE_CORPUS_COLLECTION
 from agent.common.source_kinds import MAIL_LANE
 from agent.common.source_kinds import MAIL_LANE_LABEL
 from agent.common.source_kinds import MAIL_SOURCE_FORMAT
@@ -90,10 +88,6 @@ FEDERAL_STATE_TOKENS: dict[str, str | None] = {
     "outside_austria": None,
 }
 
-_STRUCTURED_FEDERAL_STATE_RE = re.compile(r"\b(?:federal_state|bundesland)=([a-z_]+)")
-
-_MIN_TOPIC_LENGTH = 4
-
 
 class VerifySeed(BaseModel):
     title_query: str
@@ -134,8 +128,6 @@ class NormEntry(BaseModel):
 
 class NormsFile(BaseModel):
     version: int = 1
-    corpus_collection: str = BASE_CORPUS_COLLECTION
-    language: str = ""
     states: dict[str, str | None] = Field(default_factory=dict)
 
     @field_validator("states", mode="before")
@@ -145,24 +137,11 @@ class NormsFile(BaseModel):
             return value
         return {normalize_profile_token("federal_state", str(token)): name for token, name in value.items()}
 
-    corpus_note: str = ""
-    doctrine: str = ""
-    parcel_tags: list[str] = Field(default_factory=list)
     entries: list[NormEntry] = Field(default_factory=list)
 
 
 class NormRegistry(BaseModel):
     entries: list[NormEntry] = Field(default_factory=list)
-
-    def by_id(self, entry_id: str) -> NormEntry | None:
-        for entry in self.entries:
-            if entry.id == entry_id:
-                return entry
-        return None
-
-
-def _normalize(text: str) -> str:
-    return text.strip().lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
 
 
 _db_loader: Callable[[], NormsFile | None] | None = None
@@ -285,50 +264,6 @@ def reset_registry_cache() -> None:
             logger.warning("norm_registry: db loader cache reset failed", exc_info=True)
 
 
-def _entry_needles(entry: NormEntry) -> list[str]:
-    return [needle for needle in (entry.title, entry.short, *entry.aliases, *entry.topics) if needle]
-
-
-def match_entries(registry: NormRegistry, query: str) -> list[NormEntry]:
-    normalized_query = _normalize(query)
-    if not normalized_query:
-        return []
-    matches: list[NormEntry] = []
-    for entry in registry.entries:
-        for needle in _entry_needles(entry):
-            term = _normalize(needle)
-            if len(term) >= _MIN_TOPIC_LENGTH and term in normalized_query:
-                matches.append(entry)
-                break
-    return matches
-
-
-def extract_federal_state(text: str | None) -> str | None:
-    if not text:
-        return None
-    normalized = _normalize(text)
-    structured = _STRUCTURED_FEDERAL_STATE_RE.search(normalized)
-    if structured:
-        return FEDERAL_STATE_TOKENS.get(normalize_profile_token("federal_state", structured.group(1)))
-    for state in BUNDESLAENDER:
-        if _normalize(state) in normalized:
-            return state
-    return None
-
-
-_STATES_IN_CODE_ORDER = ("Burgenland", "Kärnten", "Niederösterreich", "Oberösterreich", "Salzburg", "Steiermark")
-STATE_OF_TERRITORY: dict[str, str] = {
-    f"AT-{n}": state for n, state in enumerate((*_STATES_IN_CODE_ORDER, "Tirol", "Vorarlberg", "Wien"), 1)
-}
-
-
-def resolve_federal_state() -> str | None:
-    from agent.common.knowledge_context import turn_knowledge_context
-
-    chain = next(iter(turn_knowledge_context().chains.values()), ())
-    return next((STATE_OF_TERRITORY[node] for node in chain if node in STATE_OF_TERRITORY), None)
-
-
 def focus_entries(entries: list[NormEntry], federal_state: str | None) -> list[NormEntry]:
     if not federal_state:
         return entries
@@ -420,9 +355,12 @@ _OIB_CLASS_TO_DOC_CLASS: dict[str, str] = {
 
 
 def guess_doc_class(file_name: str) -> str:
+    from agent.common.change_documents import lists_earlier_changes
     from agent.knowledge.document_classification import DEFAULT_DOC_CLASS
 
     raw = oib_doc_class(Path(file_name).name) if file_name else None
+    if lists_earlier_changes(file_name):
+        raw = "amendment"
     return _OIB_CLASS_TO_DOC_CLASS.get(raw, DEFAULT_DOC_CLASS)
 
 
@@ -506,6 +444,8 @@ class NormFamily:
     key: str
     members: tuple[str, ...]
     files: tuple[str, ...]
+    titles: tuple[str, ...] = ()
+    file_members: tuple[str, ...] = ()
 
     @property
     def label(self) -> str:
@@ -524,17 +464,22 @@ def _member_sort_key(member: str) -> tuple[int, ...]:
     return tuple(int(part) for part in member.split("."))
 
 
-def oib_families(file_names: Iterable[str]) -> list[NormFamily]:
-    by_family: dict[str, dict[str, str]] = {}
-    for file_name in file_names:
-        member = oib_family_member(file_name)
-        if member is None:
-            continue
-        by_family.setdefault(member.split(".")[0], {}).setdefault(member, Path(file_name).name)
+def oib_families(documents: Iterable[object]) -> list[NormFamily]:
+    by_family: dict[str, set[tuple[str, str, str]]] = {}
+    for document in documents:
+        file_name = document if isinstance(document, str) else str(getattr(document, "file_name", "") or "")
+        stored_title = str(getattr(document, "display_title", "") or "").strip()
+        head = stored_title.partition(",")[0].strip()
+        titled = head.rsplit(" ", 1)[-1] if head == NormFamily(head.rsplit(" ", 1)[-1], (), ()).label else None
+        member = titled if titled and titled.replace(".", "").isdigit() else oib_family_member(file_name)
+        if member is not None:
+            by_family.setdefault(member.split(".")[0], set()).add((member, Path(file_name).name, stored_title))
     families: list[NormFamily] = []
     for key in sorted(by_family, key=lambda k: int(k) if k.isdigit() else 0):
-        members = sorted(by_family[key], key=_member_sort_key)
-        families.append(NormFamily(key=key, members=tuple(members), files=tuple(by_family[key][m] for m in members)))
+        year = {e: -int((re.findall(r"(?:19|20)\d\d", f"{e[2]} {e[1]}") or ["0"])[0]) for e in by_family[key]}
+        held = sorted(by_family[key], key=lambda e: (_member_sort_key(e[0]), year[e], e[1]))
+        parts, files, titles = zip(*held, strict=True)
+        families.append(NormFamily(key, tuple(dict.fromkeys(parts)), files, titles, parts))
     return families
 
 
@@ -572,7 +517,7 @@ def lane_for_hit(
         return (AGENT_AUTHORED_LANE, AGENT_AUTHORED_LANE_LABEL)
     known_shelf = parse_shelf(shelf) or legacy_shelf_for_collection_name(collection)
     if source_format == MAIL_SOURCE_FORMAT:
-        return (OFFICE_MAIL_LANE if known_shelf is Shelf.OFFICE_SHELF else MAIL_LANE, MAIL_LANE_LABEL)
+        return (OFFICE_MAIL_LANE if known_shelf == Shelf.OFFICE_SHELF else MAIL_LANE, MAIL_LANE_LABEL)
     if doc_class and known_shelf not in USERS_SHELF_LANES:
         from agent.knowledge.document_classification import DOCUMENT_CLASS_LANES
         from agent.knowledge.document_classification import canonical_doc_class

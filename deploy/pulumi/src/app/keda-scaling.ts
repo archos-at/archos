@@ -29,7 +29,7 @@ export function hatchetBacklog(workflow: string): QueueBacklog {
   return { query: hatchetBacklogQuery(hatchetNamespace(), workflow), auth: HATCHET_QUEUE_AUTH };
 }
 
-export const QUEUE_SCALE_BEHAVIOR = {
+export const SCALE_BEHAVIOR = {
   scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: "Percent", value: 100, periodSeconds: 30 }] },
   scaleDown: { stabilizationWindowSeconds: 300, policies: [{ type: "Pods", value: 1, periodSeconds: 60 }] },
 } as const;
@@ -105,7 +105,7 @@ export function installQueueScaledObject(w: AppWiring, tier: QueueScaledTier): k
         advanced: {
           horizontalPodAutoscalerConfig: {
             ...(tier.adoptHpa ? { name: tier.adoptHpa } : {}),
-            behavior: QUEUE_SCALE_BEHAVIOR,
+            behavior: SCALE_BEHAVIOR,
           },
         },
         triggers: [
@@ -123,5 +123,36 @@ export function installQueueScaledObject(w: AppWiring, tier: QueueScaledTier): k
       },
     },
     { provider: w.provider, dependsOn: [tier.deployment, ...tier.dependsOn] },
+  );
+}
+
+export function installResourceScaledObject(tier: {
+  name: string;
+  namespace: pulumi.Input<string>;
+  provider: k8s.Provider;
+  labels: pulumi.Input<Record<string, string>>;
+  deployment: k8s.apps.v1.Deployment;
+  minReplicas: number;
+  maxReplicas: number;
+  triggers: { type: "cpu" | "memory"; metricType: "Utilization"; metadata: { value: string } }[];
+  dependsOn: pulumi.Resource[];
+}): k8s.apiextensions.CustomResource {
+  return new k8s.apiextensions.CustomResource(
+    tier.name,
+    {
+      apiVersion: "keda.sh/v1alpha1",
+      kind: "ScaledObject",
+      metadata: { name: tier.name, namespace: tier.namespace, labels: tier.labels },
+      spec: {
+        scaleTargetRef: { name: tier.deployment.metadata.name },
+        minReplicaCount: tier.minReplicas,
+        maxReplicaCount: tier.maxReplicas,
+        pollingInterval: SCALER_POLLING_SECONDS,
+        cooldownPeriod: SCALER_COOLDOWN_SECONDS,
+        advanced: { horizontalPodAutoscalerConfig: { behavior: SCALE_BEHAVIOR } },
+        triggers: tier.triggers,
+      },
+    },
+    { provider: tier.provider, dependsOn: [tier.deployment, ...tier.dependsOn] },
   );
 }

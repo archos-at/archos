@@ -48,13 +48,18 @@ let orgDefaultRequest: Promise<void> | null = null
 
 function loadOrgDefault(): Promise<void> {
   orgDefaultRequest ??= fetch('/api/organization/settings')
-    .then((response) => (response.ok ? response.json() : null))
+    .then((response) => {
+      if (!response.ok) throw new Error(`organization settings ${response.status}`)
+      return response.json()
+    })
     .then((body: { settings?: { settings?: Record<string, unknown> } } | null) => {
       if (body?.settings) {
         useEffortStore.getState().setOrgDefault(chatEffortFromSettings(body.settings.settings))
       }
     })
-    .catch(() => undefined)
+    .catch(() => {
+      orgDefaultRequest = null
+    })
   return orgDefaultRequest
 }
 
@@ -202,8 +207,8 @@ export const EffortDial: FC<EffortDialProps> = ({
           className={cn(
             'text-muted-foreground h-8 gap-1 rounded-control px-2.5 text-xs font-medium',
             isMaximum && 'text-warning hover:text-warning',
-            hidden && 'invisible',
-            className
+            className,
+            hidden && 'hidden'
           )}
           disabled={disabled}
           aria-hidden={hidden || undefined}

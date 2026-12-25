@@ -1,0 +1,13 @@
+---
+# area: collaboration
+# date: 2026-12-22
+improvements:
+  - >
+    On a phone, an inbox entry opens as a page of its own, and going back
+    returns you to the same place in the list. What is overdue is marked as it
+    is under open points and comes first, followed by the next due date.
+fixes:
+  - >
+    The bell and the numbers in the inbox now match the lists they stand for,
+    and the message about an open point you handed over says whether it was
+    resolved or dismissed.

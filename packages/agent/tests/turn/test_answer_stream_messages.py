@@ -51,7 +51,7 @@ class _Live:
         offset = len(self._tool_cards)
         return re.sub(r"\[\[card:(\d+)\]\]", lambda m: f"[[card:{int(m.group(1)) + offset}]]", text)
 
-    def masthead(self, fields, prose=""):
+    def masthead(self, fields):
         self.asked.append(("masthead", fields))
         return self._masthead
 
@@ -88,6 +88,14 @@ async def test_the_answer_streams_its_prose_between_one_start_and_one_end():
     assert _text(bodies).rstrip() == "In GK 4 gilt ein Fluchtweg von höchstens 40 m [1]."
     assert bodies[0] == TextMessageStartBody(message_id="m1")
     assert bodies[-1] == TextMessageEndBody(message_id="m1")
+
+
+async def test_the_summary_of_a_long_conversation_is_not_streamed_as_the_answer():
+    relay = MessagesAnswerRelay("m1")
+    for chunk in _chunks("## SESSION INTENT intern", "summary"):
+        assert await relay.feed(chunk, {**MODEL, "lc_source": "summarization"}) == []
+    bodies = await _relay(_chunks("Antwort.", "run-1"), relay=relay)
+    assert _of(bodies, AnswerRetractedBody) == [] and _text(bodies).rstrip() == "Antwort."
 
 
 async def test_the_closed_answer_is_settled_into_one_snapshot_off_the_event_loop():

@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-22
+fixes:
+  - >
+    When you upload a file whose name differs from an existing one only by its
+    date, such as the minutes of the next meeting, ARCHOS no longer ticks it as a
+    new revision. It still offers it, and you decide.

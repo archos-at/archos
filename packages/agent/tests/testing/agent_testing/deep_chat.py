@@ -4,7 +4,6 @@ import itertools
 from collections.abc import Awaitable
 from collections.abc import Callable
 from dataclasses import dataclass
-from dataclasses import field
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
@@ -69,17 +68,8 @@ class ScriptedChatModel(BaseChatModel):
 
 
 @tool(description="Search the web.")
-def web_search_tool(query: str) -> str:
+def web_search(query: str) -> str:
     return f"results: {query}"
-
-
-@dataclass
-class FakeDeepResearch:
-    calls: list[Any] = field(default_factory=list)
-
-    async def __call__(self, state: Any) -> Any:
-        self.calls.append(state)
-        raise AssertionError("a scripted turn that does not escalate never reaches deep research")
 
 
 @dataclass
@@ -117,14 +107,14 @@ def deep_chat(
     research_config: Any = None,
 ) -> DeepChat:
     provider = chat_provider(model)
-    graph, bound, backend = compose_deep_chat(
+    graph, bound = compose_deep_chat(
         model=model,
-        tools=tools or [web_search_tool],
+        tools=tools or [web_search],
         store=store if store is not None else InMemoryStore(),
         checkpointer=checkpointer if checkpointer is not None else InMemorySaver(),
         research_config=research_config,
     )
-    return DeepChat(graph=graph, provider=provider, tools=bound, backend=backend, research_config=None)
+    return DeepChat(graph=graph, provider=provider, tools=bound, research_config=None)
 
 
 def deep_harness(model: ScriptedChatModel, tools: list[BaseTool] | None = None, **chat: Any) -> Harness:

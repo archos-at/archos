@@ -1,3 +1,4 @@
+import { healthScore } from './health-score'
 import type { BimElement, BimModelIndex } from './types'
 
 export const BIM_ISSUE_STAGES = ['schema', 'identity', 'spatial', 'properties', 'complete'] as const
@@ -382,14 +383,6 @@ const STAGES: Array<{ stage: BimIssueStage; run: (input: RuleInput) => RuleResul
   { stage: 'complete', run: checkCompleteness },
 ]
 
-const SEVERITY_WEIGHT: Record<BimIssueSeverity, number> = { error: 12, warning: 5, info: 1 }
-
-function penalty(issue: BimIssue): number {
-  const weight = SEVERITY_WEIGHT[issue.severity]
-  if (issue.total === null || issue.total === 0) return weight
-  return weight * Math.min(1, issue.count / issue.total)
-}
-
 export function validateModel(index: BimModelIndex): BimHealth {
   const input: RuleInput = { index, elements: index.elements }
   const issues: BimIssue[] = []
@@ -402,10 +395,7 @@ export function validateModel(index: BimModelIndex): BimHealth {
   const totals = { error: 0, warning: 0, info: 0 }
   for (const issue of issues) totals[issue.severity] += 1
 
-  const deduction = issues.reduce((sum, issue) => sum + penalty(issue), 0)
-  const score = Math.max(0, Math.min(100, Math.round(100 - deduction)))
-
-  return { issues, score, totals }
+  return { issues, score: healthScore(issues), totals }
 }
 
 export function healthCaveat(health: BimHealth): string | null {

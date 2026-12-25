@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const captureException = vi.fn()
@@ -45,11 +46,11 @@ describe('captureUpstreamError', () => {
 
     captureUpstreamError(error, 'req_1')
 
-    expect(captureException).toHaveBeenCalledWith(
-      error,
-      'user_1',
-      expect.objectContaining({ organization_id: 'org_1', $groups: { organization: 'org_1' } })
-    )
+    expect(captureException).toHaveBeenCalledWith(error, {
+      distinctId: 'user_1',
+      properties: expect.objectContaining({ organization_id: 'org_1', $groups: { organization: 'org_1' } }),
+      options: {},
+    })
   })
 
   test('sends a personless exception under the system id, carrying the store operation and code', () => {
@@ -59,12 +60,15 @@ describe('captureUpstreamError', () => {
 
     expect(captureUpstreamError(error, 'req_1')).toBe(true)
 
-    expect(captureException).toHaveBeenCalledWith(error, 'system', {
-      $process_person_profile: false,
-      source: 'bff-upstream-error',
-      request_id: 'req_1',
-      operation: 'ensureTenantBucket',
-      code: 'InternalError',
+    expect(captureException).toHaveBeenCalledWith(error, {
+      distinctId: 'system',
+      properties: {
+        source: 'bff-upstream-error',
+        request_id: 'req_1',
+        operation: 'ensureTenantBucket',
+        code: 'InternalError',
+      },
+      options: { process_person_profile: false },
     })
   })
 

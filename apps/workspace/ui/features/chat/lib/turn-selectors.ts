@@ -1,6 +1,6 @@
-import { v5 as uuidv5 } from 'uuid'
-import type { ChatMessage, PendingInteraction } from '../types'
+import type { ChatMessage, Conversation, PendingInteraction } from '../types'
 import type { TurnView } from '@/lib/turns/turn-fold'
+import { endsOnApproval, turnStartedBy } from './turn-row'
 
 export const runningTurnIn = (
   turns: Record<string, TurnView>,
@@ -48,13 +48,55 @@ export const turnStateFor = (
   }
 }
 
-const SAID: ReadonlySet<string> = new Set(['user', 'assistant', 'agent_response', 'error', 'prompt'])
+export const SAID_MESSAGE_TYPES: ReadonlySet<string> = new Set(['user', 'assistant', 'agent_response', 'error', 'prompt'])
+
+const lastSaidIn = (messages: readonly ChatMessage[] | undefined): ChatMessage | undefined =>
+  messages?.findLast((message) => SAID_MESSAGE_TYPES.has(message.messageType ?? ''))
 
 export const openQuestionIn = (messages: readonly ChatMessage[] | undefined): PendingInteraction | null => {
-  const last = messages?.findLast((message) => SAID.has(message.messageType ?? ''))
+  const last = lastSaidIn(messages)
   if (last?.messageType !== 'prompt' || last.isPromptResponded || !last.promptId) return null
   return { turnId: last.promptParentId ?? last.id, interactionId: last.promptId, input: last.promptInputType ?? 'text' }
 }
 
-export const replyTurnId = (conversationId: string, question: PendingInteraction): string =>
-  uuidv5(`grid:reply:${conversationId}:${question.turnId}:${question.interactionId}`, uuidv5.URL)
+export const waitsForYesOf = (messages: readonly ChatMessage[] | undefined, viewerId: string | null): boolean => {
+  const last = lastSaidIn(messages)
+  return last !== undefined && endsOnApproval(last) && !last.isPromptResponded && (!last.promptFor || last.promptFor === viewerId)
+}
+
+export { replyTurnId } from '@/lib/turns/reply-turn'
+
+export interface OpenApproval {
+  messageId: string
+  interactionId: string
+  proposalId: string
+  summary: string
+  /** Whose yes it waits for; null where the chat does not say. */
+  askedOf: string | null
+  /** The words of a decision that no work followed. */
+  stalledOn: string | null
+}
+
+interface ChatState {
+  currentConversation: Pick<Conversation, 'id' | 'messages'> | null
+  turns: Record<string, TurnView>
+  resumableTurn: { turnId: string } | null
+  isRecoveryPending: boolean
+}
+
+/** The approval the chat ends on, until its decision has set the work going again. */
+export const openApprovalIn = ({ currentConversation, turns, resumableTurn, isRecoveryPending }: ChatState): OpenApproval | null => {
+  const last = lastSaidIn(currentConversation?.messages)
+  if (!currentConversation || !last || !endsOnApproval(last) || runningTurnIn(turns, currentConversation.id)) return null
+  const goesOnAs = turnStartedBy(currentConversation.id, last)!
+  const goesOn = isRecoveryPending || resumableTurn?.turnId === goesOnAs || turns[goesOnAs] !== undefined
+  if (last.isPromptResponded && goesOn) return null
+  return {
+    messageId: last.id,
+    interactionId: last.promptId,
+    proposalId: last.promptProposalId,
+    summary: last.content,
+    askedOf: last.promptFor ?? currentConversation.messages.findLast((message) => message.role === 'user')?.authorUserId ?? null,
+    stalledOn: last.isPromptResponded ? (last.promptResponse ?? '') : null,
+  }
+}

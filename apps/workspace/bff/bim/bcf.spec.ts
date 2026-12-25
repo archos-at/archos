@@ -77,10 +77,12 @@ describe('buildComplianceBcf', () => {
     expect(paths[0]).toBe('bcf.version')
     expect(files.get('bcf.version')).toContain('VersionId="2.1"')
     expect(paths.filter((path) => path.endsWith('/markup.bcf'))).toHaveLength(1)
-    expect(paths.filter((path) => path.endsWith('/viewpoint.bcfv'))).toHaveLength(1)
     const folder = paths[1].replace(/\/$/, '')
     expect(folder).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
-    expect(files.get(`${folder}/markup.bcf`)).toContain(`<Topic Guid="${folder}"`)
+    const markup = files.get(`${folder}/markup.bcf`)
+    expect(markup).toContain(`<Topic Guid="${folder}"`)
+    const viewpoint = /<Viewpoint>(.+)<\/Viewpoint>/.exec(markup ?? '')?.[1]
+    expect(paths.filter((path) => path.endsWith('.bcfv'))).toEqual([`${folder}/${viewpoint}`])
   })
 
   it('keeps the topic guid stable across revisions of the same project', () => {
@@ -105,6 +107,25 @@ describe('buildComplianceBcf', () => {
     const b = [...readZipEntries(build([result()], 'project-2').bytes).keys()][1]
 
     expect(a).not.toBe(b)
+  })
+
+  it('gives two models of one project different guids for the same rule', () => {
+    const guidsOf = (filename: string) => {
+      const { bytes } = buildComplianceBcf({
+        projectId: 'project-1',
+        projectName: 'Wohnhaus Grüngasse',
+        model: { ...MODEL, filename },
+        results: [result()],
+        author: 'planer@example.at',
+      })
+      const markup = [...readZipEntries(bytes).entries()].find(([path]) => path.endsWith('markup.bcf'))?.[1] ?? ''
+      return [...markup.matchAll(/Guid="([^"]+)"/g)].map((match) => match[1])
+    }
+
+    const houseA = guidsOf('Haus-A_V3.ifc')
+    expect(houseA).toHaveLength(2)
+    expect(guidsOf('Haus-B_V3.ifc').filter((guid) => houseA.includes(guid))).toEqual([])
+    expect(guidsOf('Haus-A_V4.ifc')).toEqual(houseA)
   })
 
   it('selects every flagged element, failures first, without duplicates', () => {
@@ -241,14 +262,6 @@ describe('buildComplianceBcf', () => {
     const markup = [...files.entries()].find(([path]) => path.endsWith('markup.bcf'))?.[1] ?? ''
 
     expect(markup).toContain('mindestens 39 weitere')
-  })
-
-  it('counts exactly when nothing was capped', () => {
-    const files = readZipEntries(build([result({ failed: 5, truncated: false })]).bytes)
-    const markup = [...files.entries()].find(([path]) => path.endsWith('markup.bcf'))?.[1] ?? ''
-
-    expect(markup).toContain('… 4 weitere')
-    expect(markup).not.toContain('mindestens')
   })
 
   it('lists at most twelve verdicts in a topic, and counts the rest', () => {

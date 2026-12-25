@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { StorageValue } from 'zustand/middleware'
 import type { ChatMessage, Conversation } from '../types'
-import { chatMessagesKey, createResilientStorage, readStoredChat } from './chat-storage'
+import { PERSISTED_CHAT_FIELDS, chatMessagesKey, createResilientStorage, type PersistedChatState } from './chat-storage'
+import { readStoredChat } from '@/test-utils/stored-chat'
+import { spyableStorage } from '@/test-utils/spyable-storage'
+
+vi.stubGlobal('localStorage', spyableStorage())
 
 const KEY = 'chat-store-spec'
 
@@ -15,6 +19,7 @@ const message = (content: string, isStreaming: boolean): ChatMessage => ({
 })
 
 const NO_DRAFTS: Record<string, string> = {}
+const NO_MENTIONS: PersistedChatState['composerMentions'] = {}
 
 const OTHER: Conversation = {
   id: 'c2',
@@ -46,6 +51,8 @@ const value = (
     currentConversation: conversation,
     pendingInteraction: null,
     composerDrafts: drafts,
+    composerMentions: NO_MENTIONS,
+    lastChatBySide: {},
   }
   return { state, version: 0 } as StorageValue<typeof state>
 }
@@ -137,6 +144,31 @@ describe('createResilientStorage', () => {
     stringify.mockRestore()
   })
 
+  test('every field the store persists comes back after a reload (#1544: the chat last open on each side was dropped)', async () => {
+    const open = { ...OPEN, messages: [message('a', false)] }
+    const state: PersistedChatState = {
+      currentUserId: 'u1',
+      conversations: [open, OTHER],
+      currentConversation: open,
+      composerDrafts: { c1: 'Entwurf' },
+      composerMentions: { c1: [{ targetId: 'u-anna', display: 'Anna Weber' }] },
+      lastChatBySide: { p1: 'c2', '': 'c1' },
+    }
+    createResilientStorage()!.setItem(KEY, { state, version: 0 })
+    vi.advanceTimersByTime(1_000)
+
+    const restored = (await createResilientStorage()!.getItem(KEY))!.state
+    const shown = (from: PersistedChatState, field: keyof PersistedChatState): string =>
+      JSON.stringify(
+        field === 'conversations'
+          ? from.conversations.map((c) => c.id)
+          : field === 'currentConversation'
+            ? from.currentConversation?.id
+            : from[field]
+      )
+    for (const field of PERSISTED_CHAT_FIELDS) expect([field, shown(restored, field)]).toEqual([field, shown(state, field)])
+  })
+
   test('a conversation deleted while an answer streams leaves storage at once', () => {
     const storage = createResilientStorage()!
     storage.setItem(KEY, value('a', true, { others: [OTHER] }))
@@ -207,6 +239,8 @@ describe('createResilientStorage', () => {
         conversations: [conversation],
         currentConversation: conversation,
         composerDrafts: NO_DRAFTS,
+        composerMentions: NO_MENTIONS,
+        lastChatBySide: {},
       }
       return { state, version: 0 } as StorageValue<typeof state>
     }

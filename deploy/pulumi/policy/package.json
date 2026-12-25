@@ -8,13 +8,13 @@
     "typecheck": "tsrs --noEmit --fast"
   },
   "dependencies": {
-    "@pulumi/kubernetes": "^4.35.0",
-    "@pulumi/policy": "^1.13.0",
-    "@pulumi/pulumi": "^3.278.0"
+    "@pulumi/kubernetes": "^4.35.2",
+    "@pulumi/policy": "^1.22.0",
+    "@pulumi/pulumi": "^3.280.0"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7",
-    "tsrs": "7.1.0-beta.tsrs9",
+    "@types/node": "^22.20.8",
+    "tsrs": "7.1.0-rc.5",
     "typescript": "^6.0.3"
   }
 }

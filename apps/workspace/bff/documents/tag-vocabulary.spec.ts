@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { translatorFor } from '@/i18n/namespace'
@@ -5,7 +6,6 @@ import {
   ALLOWED_TAGS,
   DOCUMENT_TYPE_TAGS,
   LABELLED_TAGS,
-  areTagsValid,
   documentTypeOf,
   tagLabel,
 } from './tag-vocabulary'
@@ -14,7 +14,6 @@ describe('tag vocabulary', () => {
   it('lists correspondence as a document type, so it validates, filters and types a document', () => {
     expect(DOCUMENT_TYPE_TAGS).toContain('correspondence')
     expect(ALLOWED_TAGS.has('correspondence')).toBe(true)
-    expect(areTagsValid(['correspondence', 'Brandschutz'])).toBe(true)
     expect(documentTypeOf(['Brandschutz', 'correspondence'])).toBe('correspondence')
   })
 

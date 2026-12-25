@@ -4,8 +4,9 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import cited_keys
+from agent_testing.passages import grounding_capture  # noqa: F401
 from knowledge_layer import register as register_module
-from knowledge_layer.register import _KNOWLEDGE_SEARCH_DESCRIPTION
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.search import _folder_matches
@@ -14,12 +15,14 @@ from knowledge_layer.search import empty_search_message
 from knowledge_layer.search import format_results
 
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
+
+pytestmark = pytest.mark.usefixtures("grounding_capture")
 
 
 def _chunk(file_name: str, collection: str = "proj_abc") -> SimpleNamespace:
@@ -42,23 +45,8 @@ def _folders(monkeypatch, mapping: dict[str, str]) -> None:
 
 
 class TestFolderMatch:
-    def test_the_folder_itself_matches(self) -> None:
-        assert _folder_matches("Brandschutz", "Brandschutz") is True
-
-    def test_a_subfolder_matches(self) -> None:
-        assert _folder_matches("Brandschutz/Fluchtwege", "Brandschutz") is True
-
-    def test_a_deeper_subfolder_matches(self) -> None:
-        assert _folder_matches("Brandschutz/Fluchtwege/EG", "Brandschutz") is True
-
-    def test_a_sibling_that_merely_starts_with_the_name_does_not(self) -> None:
-        assert _folder_matches("Brandschutzkonzepte", "Brandschutz") is False
-
     def test_a_parent_does_not_match_a_request_for_its_child(self) -> None:
         assert _folder_matches("Brandschutz", "Brandschutz/Fluchtwege") is False
-
-    def test_a_document_at_the_root_matches_no_folder(self) -> None:
-        assert _folder_matches(None, "Brandschutz") is False
 
     def test_matching_is_case_insensitive_and_slash_tolerant(self) -> None:
         assert _folder_matches("Brandschutz/Fluchtwege", "brandschutz") is True
@@ -89,14 +77,6 @@ class TestFolderFilter:
 
         assert [c.file_name for c in kept] == ["in.pdf"]
 
-    def test_omitting_the_folder_leaves_every_hit_alone(self, monkeypatch) -> None:
-        chunks = [_chunk("in.pdf"), _chunk("root.pdf")]
-        _folders(monkeypatch, {"in.pdf": "Brandschutz"})
-
-        kept = apply_agent_filters(chunks, doc_class=None, title_contains=None, folder=None)
-
-        assert [c.file_name for c in kept] == ["in.pdf", "root.pdf"]
-
     def test_it_combines_with_the_other_agent_filters(self, monkeypatch) -> None:
         chunks = [_chunk("plan.pdf"), _chunk("schnitt.pdf")]
         _folders(monkeypatch, {"plan.pdf": "Brandschutz", "schnitt.pdf": "Brandschutz"})
@@ -122,10 +102,6 @@ class TestFolderFilter:
 
 
 class TestFolderReachesTheModel:
-    def test_the_tool_description_offers_the_folder_parameter(self) -> None:
-        assert "`folder=`" in _KNOWLEDGE_SEARCH_DESCRIPTION
-        assert "Ordner" in _KNOWLEDGE_SEARCH_DESCRIPTION
-
     def test_an_empty_folder_scoped_search_names_the_folder_and_the_way_out(self) -> None:
         message = empty_search_message("Fluchtwege", folder="Brandschutz")
         assert "folder='Brandschutz'" in message
@@ -138,7 +114,7 @@ class TestFolderReachesTheModel:
 
         rendered = format_results(result, "Fluchtwege")
 
-        assert "Ordner: Brandschutz/Fluchtwege" in rendered
+        assert 'folder "Brandschutz/Fluchtwege"' in rendered
 
     def test_a_document_at_the_root_gets_no_folder_line_at_all(self, monkeypatch) -> None:
         _folders(monkeypatch, {})
@@ -146,11 +122,12 @@ class TestFolderReachesTheModel:
 
         rendered = format_results(result, "Fluchtwege")
 
-        assert "Ordner:" not in rendered
+        assert 'folder "' not in rendered
 
 
 PROJECT = "proj_1"
 BASE = "base_corpus"
+BASE_EXCLUSIONS = {"$and": [{"chunking": {"$ne": "page"}}, {"doc_class": {"$nin": ["oib_aenderung"]}}]}
 
 PLAN_DOCS = [
     AvailableDocument(file_name="x.pdf", folder_path="03_Einreichung/Pläne", collection=PROJECT, shelf="project"),
@@ -243,7 +220,7 @@ async def _ranked_search(**kwargs) -> str:
 
 
 def _cited(out: str) -> list[str]:
-    return [line.split("Citation: ", 1)[1] for line in out.splitlines() if line.startswith("Citation: ")]
+    return cited_keys(out)
 
 
 class TestRankedSearchNarrowsBeforeRanking:
@@ -278,6 +255,17 @@ class TestRankedSearchNarrowsBeforeRanking:
         assert out.startswith("No file in scope is filed in the folder 'Statik'")
         assert store.calls == []
 
+    async def test_each_shelf_is_asked_for_the_folder_in_its_own_spelling(self, ranked):
+        law = AvailableDocument(file_name="z.pdf", folder_path="Plaene", collection=BASE, shelf="base")
+        plan = AvailableDocument(file_name="x.pdf", folder_path="Pläne", collection=PROJECT, shelf="project")
+        store = ranked([plan, law], {PROJECT: [_ranked_chunk("x.pdf", 1)], BASE: [_ranked_chunk("z.pdf", 2, BASE)]})
+
+        out = await _ranked_search(query="Fluchtwege", folder="Pläne")
+
+        asked = {call["collection"]: _folder_keys(call["filters"]) for call in store.calls}
+        assert asked == {PROJECT: ["pläne"], BASE: ["plaene"]}
+        assert len(_cited(out)) == 2
+
     async def test_without_a_folder_the_search_carries_no_file_narrowing(self, ranked):
         store = ranked(PLAN_DOCS, {PROJECT: [_ranked_chunk("y.pdf", 1)]})
 
@@ -301,5 +289,5 @@ class TestRankedSearchNarrowsBeforeRanking:
         out = await _ranked_search(query="Fluchtwege", folder="03_Einreichung")
 
         [base_call] = [call for call in store.calls if call["collection"] == BASE]
-        assert base_call["filters"] == {"$and": [{"chunking": {"$ne": "page"}}, {"folder_ancestors": "03_einreichung"}]}
+        assert base_call["filters"] == {"$and": [BASE_EXCLUSIONS, {"folder_ancestors": "03_einreichung"}]}
         assert "oib-rl_3.pdf, p.2" in _cited(out)

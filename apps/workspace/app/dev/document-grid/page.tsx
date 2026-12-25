@@ -97,7 +97,6 @@ export default function DocumentAnswerDevPage(): JSX.Element {
       {/* One file — same card, receipt + peek. */}
       <DocumentAnswerCard
         title="Brandschutzkonzept_Wohnbau-Nord.pdf"
-        query="Brandschutzkonzept"
         projectId="proj-demo"
         documents={[
           {
@@ -114,7 +113,6 @@ export default function DocumentAnswerDevPage(): JSX.Element {
       {/* Several close project + Archiv matches. */}
       <DocumentAnswerCard
         title="Relevante Dokumente – Fluchtwege &amp; Brandschutz"
-        query="Fluchtwege Brandschutz GK4"
         projectId="proj-demo"
         documents={[
           {
@@ -171,7 +169,6 @@ export default function DocumentAnswerDevPage(): JSX.Element {
       {/* Compact example: a single strong hit. */}
       <DocumentAnswerCard
         title="Relevante Dokumente – Stellplatznachweis"
-        query="Stellplätze Wohnbau"
         projectId="proj-demo"
         documents={[
           {

@@ -73,7 +73,7 @@ describe('encodeBackendSources', () => {
   it('keeps the stored document a source names, so the answer still opens and annotates its own document (QA: a look citation lost it)', () => {
     const plan = '66666666-6666-4666-8666-666666666666'
     const encoded = encodeBackendSources([
-      kbSource({ tool: 'look', document_id: `doc:id:${plan}`, stored_document_id: plan, kind: 'project', lane: 'project' }),
+      kbSource({ tool: 'look', document_id: `doc:id:${plan}`, stored_document_id: plan, shelf: 'project', kind: 'project', lane: 'project' }),
       kbSource({ stored_document_id: 'col_p:A-101.pdf' }),
     ])
 
@@ -103,11 +103,6 @@ describe('encodeBackendSources', () => {
     expect(encoded?.sources[1].regions?.[0].label).toHaveLength(500)
     const [citation] = decodeCitations(encoded, new Date('2026-12-11T09:00:00.000Z')) ?? []
     expect(citation?.regions).toEqual([door, stair])
-  })
-
-  it('stores the versioned envelope the reader decodes', () => {
-    const encoded = encodeBackendSources([kbSource()])
-    expect(encoded?.v).toBe(CITATIONS_PAYLOAD_VERSION)
   })
 
   it('round-trips through the client decoder with the locators intact', () => {
@@ -497,6 +492,13 @@ describe('normalizeAgentAnswerMetadata', () => {
       ],
     })
     expect(result).not.toHaveProperty('pending_interaction')
+  })
+
+  it('keeps which decision the turn waits for', () => {
+    const result = normalizeAgentAnswerMetadata({
+      pending_interaction: { interaction_id: 'int-1', input: 'text', text: 'Files: Share file', options: [], placeholder: null, proposal_id: 'prop-1', expires_at: 0 },
+    })
+    expect(result?.prompt).toEqual({ promptId: 'int-1', promptInputType: 'text', promptProposalId: 'prop-1' })
   })
 
   it('tolerates no metadata at all', () => {

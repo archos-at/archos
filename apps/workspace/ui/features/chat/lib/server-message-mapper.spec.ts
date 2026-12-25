@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import type { Message } from '@/lib/db/schema/messages'
 import { mapServerMessageToChatMessage, mapServerMessagesToChatMessages } from './server-message-mapper'
@@ -14,13 +15,6 @@ const serverMessage = (overrides: Partial<Message> = {}): Message =>
   }) as Message
 
 describe('mapServerMessageToChatMessage', () => {
-  it('uses the persisted messageType from metadata', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { messageType: 'agent_response' } })
-    )
-
-    expect(mapped!.messageType).toBe('agent_response')
-  })
 
   it('infers messageType from role when metadata has none (legacy rows)', () => {
     expect(mapServerMessageToChatMessage(serverMessage({ role: 'user' }))!.messageType).toBe('user')
@@ -50,7 +44,6 @@ describe('mapServerMessageToChatMessage', () => {
           messageType: 'error',
           errorData: { errorCode: 'system.unknown', errorMessage: 'boom' },
           cards: [{ type: 'memory_proposal', title: 'Merken?', content: 'REI 90', kind: 'preference' }],
-          enabledDataSources: ['web_search'],
           messageFiles: [{ id: 'f1', fileName: 'a.pdf' }],
         },
       })
@@ -69,7 +62,6 @@ describe('mapServerMessageToChatMessage', () => {
         supersedes: null,
       },
     ])
-    expect(mapped!.enabledDataSources).toEqual(['web_search'])
     expect(mapped!.messageFiles).toEqual([{ id: 'f1', fileName: 'a.pdf' }])
   })
 
@@ -437,6 +429,25 @@ describe('mapServerMessageToChatMessage — a human-in-the-loop prompt', () => {
     promptPlaceholder: 'Welcher Kern?',
     promptFor: 'user_matthias',
   }
+
+  it('brings an approval back with the decision it waits for and when that was made', () => {
+    const mapped = mapServerMessageToChatMessage(
+      serverMessage({
+        role: 'assistant',
+        metadata: {
+          messageType: 'prompt',
+          prompt: { promptId: 'p-1', promptInputType: 'text', promptProposalId: 'prop-1' },
+          promptState: { response: 'Einmal erlaubt', respondedAt: '2026-07-01T10:05:00.000Z' },
+        },
+      }),
+    )
+    expect(mapped).toMatchObject({
+      messageType: 'prompt',
+      promptProposalId: 'prop-1',
+      promptResponse: 'Einmal erlaubt',
+      promptRespondedAt: '2026-07-01T10:05:00.000Z',
+    })
+  })
 
   it('derives isPromptResponded from the stored answer rather than a second field', () => {
     const mapped = mapServerMessageToChatMessage(

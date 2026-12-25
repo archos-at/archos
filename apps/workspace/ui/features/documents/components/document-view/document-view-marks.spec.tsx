@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { PRODUCT_NAME } from '@/lib/brand'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { HOVER_QUERY } from '../inline-mark-peek'
@@ -53,16 +52,6 @@ const view = (props: Partial<ComponentProps<typeof DocumentView>> = {}) => (
 const pressed = (testId: string) => screen.getByTestId(testId).getAttribute('aria-pressed')
 
 describe('the drawing layer is the view', () => {
-  it('has no door to a second mode, and no enlarged viewer', async () => {
-    serve([])
-    render(view())
-    await screen.findByTestId('inline-annotate')
-
-    expect(screen.queryByRole('button', { name: 'Open document' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /open large preview/i })).toBeNull()
-    expect(screen.queryByTestId('review-mode')).toBeNull()
-  })
-
   it('„Annotation" takes the pin in hand on the page, and leaves the address alone', async () => {
     serve([])
     render(view())
@@ -90,7 +79,7 @@ describe('the drawing layer is the view', () => {
     serve([], { canMeasure: true })
     render(view({ file: { ...mockFile, contentTypes: ['drawing', 'text'] } }))
     const bar = await screen.findByTestId('plan-tools')
-    expect(within(bar).getAllByRole('button').map((word) => word.textContent)).toEqual(['Measure', 'Annotation'])
+    expect(within(bar).getAllByRole('button').map((tool) => tool.getAttribute('aria-label'))).toEqual(['Measure', 'Annotation'])
 
     openDetails()
     fireEvent.click(await screen.findByTestId('document-details-take-room'))
@@ -128,25 +117,28 @@ describe('the drawing layer is the view', () => {
     expect(screen.queryByTestId('document-details-take-room')).toBeNull()
   })
 
-  it('keeps Messen in the bar on a DXF, and says why it cannot measure there', async () => {
-    serve([], { measureNeedsPdf: true })
-    nav.params = new URLSearchParams('doc=dxf-3')
-    render(view({ file: { ...mockFile, id: 'dxf-3', filename: 'Grundriss.dxf', contentType: 'application/dxf' } }))
-    const word = await screen.findByTestId('plan-tool-measure')
-    expect(word).toHaveAttribute('aria-disabled', 'true')
+  it.each([
+    ['a DXF', 'Grundriss.dxf', 'application/dxf'],
+    ['an office file', 'Baubeschreibung.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  ])('carries the words of a PDF on %s, and measures on the pages it is shown as', async (_kind, filename, contentType) => {
+    serve([], { canMeasure: true })
+    nav.params = new URLSearchParams('doc=drawn-3')
+    render(view({ file: { ...mockFile, id: 'drawn-3', filename, contentType } }))
+    const bar = await screen.findByTestId('plan-tools')
+    expect(within(bar).getAllByRole('button').map((tool) => tool.getAttribute('aria-label'))).toEqual(['Measure', 'Annotation'])
 
+    const word = screen.getByTestId('plan-tool-measure')
+    expect(word).not.toHaveAttribute('aria-disabled')
     fireEvent.click(word)
-    expect(await screen.findByTestId('plan-tool-measure-refused')).toHaveTextContent('Measuring works on PDF drawings')
-    expect(word).not.toHaveAttribute('aria-pressed')
-    expect(screen.queryByTestId('document-details-take-room')).toBeNull()
+    expect(word).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('carries only Anmerkung on a photo, with no word for Messen at all', async () => {
-    serve([])
+  it('carries the words of a PDF on a photo', async () => {
+    serve([], { canMeasure: true })
     nav.params = new URLSearchParams('doc=img-2')
     render(view({ file: { ...mockFile, id: 'img-2', filename: 'Baustelle.jpg', contentType: 'image/jpeg' } }))
     const bar = await screen.findByTestId('plan-tools')
-    expect(within(bar).getAllByRole('button').map((word) => word.textContent)).toEqual(['Annotation'])
+    expect(within(bar).getAllByRole('button').map((tool) => tool.getAttribute('aria-label'))).toEqual(['Measure', 'Annotation'])
   })
 
   it('closes the Details sheet first on Escape when it covers the plan, though the plan has the focus', async () => {
@@ -250,17 +242,6 @@ describe('the drawing layer is the view', () => {
     expect(pressed('plan-tool-measure')).toBe('true')
     expect(screen.queryByTestId('inline-annotate')).toBeNull()
   })
-
-  it('beside the conversation, ⤢ still opens the document as a page', async () => {
-    serve([])
-    const onExpand = vi.fn()
-    render(view({ placement: 'beside', onExpand }))
-
-    fireEvent.click(screen.getByTestId('document-view-expand'))
-
-    expect(onExpand).toHaveBeenCalledTimes(1)
-    expect(screen.queryByTestId('document-view-ask')).toBeNull()
-  })
 })
 
 describe('a mark on the page', () => {
@@ -341,15 +322,6 @@ describe('a link to a mark opens the view at it', () => {
     await waitFor(() => expect(pressed('inline-annotate')).toBe('true'))
   })
 
-  it('opens a review link without a mark as the plain view', async () => {
-    serve([mark()])
-    nav.params = new URLSearchParams('doc=doc-1&review=1')
-    render(view())
-    await screen.findByTestId('review-pin')
-    expect(screen.queryByTestId('review-thread')).toBeNull()
-    expect(pressed('inline-annotate')).toBe('false')
-  })
-
   it('leaves a link to another document alone', async () => {
     serve([mark()])
     nav.params = new URLSearchParams('doc=doc-9&review=1&mark=ann-1')
@@ -368,15 +340,6 @@ describe('the marks in Details', () => {
     expect(rows).toHaveLength(2)
     fireEvent.click(rows[1])
     expect(await screen.findByTestId('review-thread')).toHaveTextContent('Brüstung zu niedrig')
-  })
-
-  it('says with no marks yet who they are for: colleagues and the agent, never „for yourself"', async () => {
-    serve([])
-    render(view())
-    openDetails()
-    expect(await screen.findByTestId('annotations-summary-empty')).toHaveTextContent(
-      `Put annotations right on pages and areas – with colleagues or with ${PRODUCT_NAME}.`,
-    )
   })
 
   it('says when the marks could not be read, and reads them again', async () => {
@@ -598,18 +561,5 @@ describe('the row behind the view says what the marks say', () => {
     rerender(view({ file: { ...mockFile, id: 'doc-2', marks: { open: 3, proposed: 0, forYou: 0 } }, onMarksChanged }))
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(onMarksChanged.mock.calls.filter(([id]) => id === 'doc-2')).toEqual([])
-  })
-})
-
-describe('the pins on the plan', () => {
-  it('stand off the linework, and one that would cover its neighbour’s point steps aside on a short leader', async () => {
-    serve([mark(), mark({ id: 'ann-2', number: 2, x: 0.25 + 10 / FAKE_FRAME_WIDTH })])
-    render(view())
-
-    await waitFor(() => expect(screen.getAllByTestId('plan-tag-leader')).toHaveLength(1))
-    const [first, second] = screen.getAllByTestId('review-pin')
-    expect(first).toHaveAttribute('data-led')
-    expect(second).not.toHaveAttribute('data-led')
-    for (const pin of [first, second]) expect(pin).toHaveClass('ring-1', 'shadow-sm')
   })
 })

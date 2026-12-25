@@ -1,35 +1,16 @@
 #!/bin/bash
 #
-# Everything `task setup` does, for a session that has no `task`.
-#
-# WHY THIS EXISTS. A Claude Code on the web container arrives with the repo
-# cloned and nothing installed, and go-task is not on its PATH — nothing in this
-# repo installs it. So an agent that means to follow CONTRIBUTING.md runs the
-# underlying commands by hand, gets the two toolchains it happens to need, and
-# works a whole session without the rest. The half that goes missing silently is
-# `agents:setup`: `.claude/skills/` stays empty, so the pinned skills never load
-# and the agent works without them. That is not a thing to remember. It is a
-# thing to make impossible, which is what a SessionStart hook is for.
-#
-# Mirrors `Taskfile.yml`'s `setup` target step for step, deliberately: when that
-# target changes this file has to change with it, and a reader comparing the two
-# should see the same list in the same order. One step is the hook's own: the
-# git hooks (`prek install`), which AGENTS.md leaves to a contributor.
-#
-# IDEMPOTENT and cheap on a warm container: each dependency step records a hash
-# of its lockfile and skips itself when the hash and its output are unchanged,
-# so a `resume` start costs seconds rather than minutes.
-#
-# SPLIT OF LABOUR with scripts/cloud-setup.sh. The environment's Setup script
-# installs the slow, global, lockfile-free tools once and is snapshotted. Cloud
-# snapshots do not notice lockfile changes, so everything that follows a
-# lockfile stays here, in the hook. See docs/contributing/agent-skills.md,
-# "Cloud sessions: what is installed and how".
+# Installs what `task setup` installs in a Claude Code on the web container,
+# which starts from nothing and has no `task`: without it the agent works on
+# unnoticed with an empty .claude/skills/. Each step is skipped while its
+# lockfile is unchanged; slow, lockfile-free tools are scripts/cloud-setup.sh's.
 set -euo pipefail
 
-# Local runs already have whatever the developer set up, and this would fight
-# their tooling. The web container is the one that starts from nothing.
+# Local runs keep whatever the developer set up; a fresh git worktree, which
+# starts with nothing installed, is only told so (checkout.sh first-session).
+# The web container is the one that starts from nothing.
 if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
+  bash "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/scripts/checkout.sh" first-session 2>&1 || true
   exit 0
 fi
 
@@ -121,16 +102,8 @@ if stale venv "$H" .venv/bin/python; then
   mark venv "$H"
 fi
 
-# Git hooks. AGENTS.md leaves `prek install` as a step of its own after
-# `task setup`, and nothing ran it in a cloud session, so `.git/hooks` held only
-# samples and every local hook was silently off. The one that cost a force-push:
-# `merge-release-notes` never saw a merge that edited a release note (#1574), the
-# exact failure it exists to stop. A session gets the hooks a contributor would.
 # Not fatal: CI lints the whole repo either way.
-if ! grep -q "prek" "$(git rev-parse --git-path hooks/pre-commit)" 2>/dev/null; then
-  step "git hooks (prek install)"
-  .venv/bin/prek install --force || step "prek install failed; local hooks are off, CI still lints"
-fi
+bash scripts/checkout.sh hooks || step "the git hooks were not installed; CI still lints"
 
 # Bun, pinned where CI pins it (.github/actions/setup-bun). The container's own
 # Bun is whatever its image shipped, and `bun check` (`task workspace:types`) reports
@@ -157,6 +130,7 @@ bun_install() {
 # Do not add `--bun`.
 bun_install ui apps/workspace
 bun_install website apps/website
+bun_install cms apps/cms
 
 # Two Node programs, each with its own lockfile. Installing only the policy pack
 # leaves `task verify` failing at `infra:types`.
@@ -164,6 +138,28 @@ bun_install website apps/website
 # may have failed to install above.
 bun_install pulumi deploy/pulumi
 bun_install pulumi-policy deploy/pulumi/policy
+
+H="$(hash_of packages/ifc-spatial-py/uv.lock packages/ifc-spatial-py/pyproject.toml)"
+if stale ifc-spatial-py "$H" packages/ifc-spatial-py/.venv; then
+  step "packages/ifc-spatial-py venv (uv sync)"
+  uv sync --project packages/ifc-spatial-py --all-extras
+  mark ifc-spatial-py "$H"
+fi
+
+# Gitignored, and read by the UI's types and specs: `task release:artifacts`.
+step "release-note artifacts"
+RELNOTES="$(sed -n 's/^  RELNOTES: //p' Taskfile.yml)"
+$RELNOTES publish --no-translate
+
+# `task files:install:if-rust`.
+if command -v cargo >/dev/null 2>&1; then
+  step "file service toolchain and crates"
+  (
+    cd apps/files
+    if command -v rustup >/dev/null 2>&1; then rustup toolchain install --no-self-update; fi
+    cargo fetch --locked
+  )
+fi
 
 # The step whose absence is invisible. `--frozen` refuses to install when the
 # lockfile is out of sync, which is what makes this reproducible. The stamp

@@ -6,9 +6,8 @@ import pytest
 from knowledge_layer.browse import FileRow
 from knowledge_layer.estate import EstateBackend
 
-from agent.knowledge import estate_tree_client
-from agent.knowledge.estate_tree_client import EstateFolder
-from agent.knowledge.estate_tree_client import EstateTree
+from agent.tools.workspace import register
+from agent.tools.workspace.client import ToolResult
 
 ROWS = [
     FileRow(file_name="Bescheid_2026.pdf", shelf="project", collection="proj_a", folder="04_Einreichung"),
@@ -16,8 +15,8 @@ ROWS = [
 ]
 
 
-def _folder(path: str, description: str | None) -> EstateFolder:
-    return EstateFolder(id=path, parent_id=None, name=path, path=path, description=description, card=None)
+def _folder(path: str, description: str | None) -> dict:
+    return {"id": path, "parentId": None, "name": path, "path": path, "description": description}
 
 
 def _backend() -> EstateBackend:
@@ -31,19 +30,17 @@ def _backend() -> EstateBackend:
 
 
 @pytest.fixture
-def asked(monkeypatch) -> list[str]:
-    shelves: list[str] = []
+def asked(monkeypatch) -> list[tuple[str, dict]]:
+    calls: list[tuple[str, dict]] = []
 
-    async def tree(shelf, envelope, **_):
-        shelves.append(shelf)
-        folders = (_folder("04_Einreichung", "Nur freigegebene Fassungen für die Behörde."), _folder("Fotos", None))
-        return EstateTree(
-            shelf=shelf, collection="proj_a", folders=folders, folders_truncated=False, documents=(), next_cursor=None
-        )
+    async def door(name, input):  # noqa: A002 - the server's own argument name
+        calls.append((name, input))
+        folders = [_folder("04_Einreichung", "Nur freigegebene Fassungen für die Behörde."), _folder("Fotos", None)]
+        return ToolResult(text="", structured={"folders": folders, "rootAccess": "read"})
 
-    monkeypatch.setattr(estate_tree_client, "read_estate_tree", tree)
-    monkeypatch.setattr("agent.project_context.get_request_envelope_from_context", lambda: ("header", "signature"))
-    return shelves
+    monkeypatch.setattr(register, "read_operation_result", door)
+    monkeypatch.setattr("agent.project_context.get_project_id_from_context", lambda: "project-1")
+    return calls
 
 
 async def test_ls_shows_what_the_office_wrote_each_folder_is_for(asked):
@@ -52,10 +49,21 @@ async def test_ls_shows_what_the_office_wrote_each_folder_is_for(asked):
     assert "What the office wrote it is for: „Nur freigegebene Fassungen für die Behörde.“" in line
     fotos = next(line for line in listed.splitlines() if line.startswith("Fotos/"))
     assert "office wrote" not in fotos
-    assert asked == ["project"]
+    assert asked == [("folder-list", {"view": "folders", "projectId": "project-1"})]
 
 
-async def test_a_listing_without_a_signed_requester_lists_without_descriptions(monkeypatch):
-    monkeypatch.setattr("agent.project_context.get_request_envelope_from_context", lambda: (None, None))
+async def test_a_refused_folder_list_lists_without_descriptions(monkeypatch):
+    async def refused(name, input):  # noqa: A002 - the server's own argument name
+        return ToolResult(text="refused", is_error=True, problem={"status": 403})
+
+    monkeypatch.setattr(register, "read_operation_result", refused)
+    monkeypatch.setattr("agent.project_context.get_project_id_from_context", lambda: "project-1")
     listed = (await _backend().ls("/project/")).text
     assert "04_Einreichung/" in listed and "office wrote" not in listed
+
+
+async def test_a_listing_without_a_project_asks_for_no_descriptions(monkeypatch, asked):
+    monkeypatch.setattr("agent.project_context.get_project_id_from_context", lambda: None)
+    listed = (await _backend().ls("/project/")).text
+    assert "04_Einreichung/" in listed and "office wrote" not in listed
+    assert asked == []

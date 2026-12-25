@@ -56,7 +56,7 @@ describe('downloadAsZip', () => {
 
   it('asks once what the ZIP would hold, then has the browser itself fetch and save the archive', async () => {
     const submitted = captureForms()
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({ files: 3, bytes: 30, filename: 'Pläne.zip' }))
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({ files: 3, pages: 1, bytes: 30, filename: 'Pläne.zip' }))
     const notify = toast()
 
     await downloadAsZip({ scope: 'personal', folderId: 'f1' }, notify)
@@ -71,7 +71,7 @@ describe('downloadAsZip', () => {
       },
     ])
     expect(document.querySelector('form[action="/api/documents/zip/download"]')).toBeNull()
-    expect(notify.downloading).toHaveBeenCalledWith('Pläne.zip', 3)
+    expect(notify.downloading).toHaveBeenCalledWith({ files: 3, pages: 1, bytes: 30, filename: 'Pläne.zip' })
     expect(notify.refused).not.toHaveBeenCalled()
   })
 

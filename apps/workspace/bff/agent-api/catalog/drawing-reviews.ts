@@ -9,10 +9,7 @@ import {
   updateReviewRequestSchema,
 } from '@/lib/drawing-reviews/wire'
 import type { AgentOperation } from '../operation'
-
-const documentParams = z.object({
-  id: z.string().describe('The document id, from a project document listing or workspace-search.'),
-})
+import { documentParams } from './document-params'
 
 export const drawingReviewOperations = [
   {
@@ -33,8 +30,8 @@ export const drawingReviewOperations = [
     domain: 'review',
     summary: 'Start a review round on a drawing',
     description:
-      'Opens a round on the current revision with the people taking part (ids from project-member-list, or a guest from ' +
-      'review-guest-link-list) and an optional due day. Each is told. Refused while a round is open.',
+      'Opens a round on the current revision with the people taking part (ids from people-list `of: project-members`, or a guest from ' +
+      'people-list `of: review-guests`) and an optional due day. Each is told. Refused while a round is open.',
     method: 'POST',
     path: '/api/documents/[id]/review',
     params: documentParams,
@@ -61,6 +58,7 @@ export const drawingReviewOperations = [
     description:
       'The response a party who `responds` owes the round: `no_comments`, `comments_proceed` or `comments_revise`, with a note.',
     method: 'POST',
+    personDecides: true,
     path: '/api/documents/[id]/review/response',
     params: documentParams,
     body: reviewResponseRequestSchema,
@@ -70,10 +68,10 @@ export const drawingReviewOperations = [
     name: 'annotation-remind',
     domain: 'review',
     summary: 'Remind whoever holds an item to move it',
-    description: 'Tells the person the item waits on now. Refused when it waits on nobody else.',
+    description: 'Tells the person the item waits on now. Refused when it waits on nobody else, or on a guest of the review, who has no inbox.',
     method: 'POST',
     path: '/api/documents/[id]/annotations/[annotationId]/remind',
-    params: documentParams.extend({ annotationId: z.string().describe('The annotation id, from annotation-list.') }),
+    params: documentParams.extend({ annotationId: z.string().describe('The issue (annotation) id, from issue-get.') }),
     idempotent: false,
     load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/remind/route'),
   },
@@ -96,7 +94,11 @@ export const drawingReviewOperations = [
       'How the current revision was compared with the one before, page by page: each comparison’s alignment, state, ' +
       '`olderPage` and what its title block `declared`, and the notes kept for a whole area or kind. `changes` lists each ' +
       'change once in `words`, with its `kind`, `guard`, its box on the newer and on the older page, and `inkBefore`: the ' +
-      'older strokes it replaced, in ten-thousandths of the newer page.',
+      'older strokes it replaced, in ten-thousandths of the newer page. `status`: `reading` the new revision is still ' +
+      'being read, `comparing` the comparison is queued or running (ask again after `askAgainInSeconds`), `compared`, ' +
+      'or `none` when there is nothing to compare. A comparison’s `differences` counts every change it found on the page: ' +
+      'those in `changes`, `leftOut` past the page’s limit, and `unlisted`, found by a comparison made before changes ' +
+      'were kept one by one, which lists none.',
     method: 'GET',
     path: '/api/documents/[id]/review/changes',
     params: documentParams,
@@ -128,5 +130,17 @@ export const drawingReviewOperations = [
     params: documentParams,
     body: alignByPointsRequestSchema,
     load: () => import('@/app/api/documents/[id]/review/changes/align/route'),
+  },
+  {
+    name: 'revision-compare-again',
+    domain: 'review',
+    summary: 'Compare a drawing with its earlier revision again',
+    description:
+      'When the comparison broke off, could not read a page, or never came: runs it again in the background. Refused with 409 ' +
+      'when it ended with an answer or the drawing has no earlier revision. `queued` is false when a run is waiting already.',
+    method: 'POST',
+    path: '/api/documents/[id]/review/changes/again',
+    params: documentParams,
+    load: () => import('@/app/api/documents/[id]/review/changes/again/route'),
   },
 ] as const satisfies readonly AgentOperation[]

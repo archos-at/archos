@@ -22,7 +22,6 @@ type LookItem = LookCardData['items'][number]
 interface LookCardProps {
   document: LookCardData['document']
   items: LookCardData['items']
-  eager?: boolean
 }
 
 const THUMBNAIL_MAX_HEIGHT = 180
@@ -51,7 +50,7 @@ const addressLine = (t: Translator, item: LookItem): string => {
   return place ? `${page} · ${place}` : page
 }
 
-export const LookCard: FC<LookCardProps> = ({ document, items, eager }) => {
+export const LookCard: FC<LookCardProps> = ({ document, items }) => {
   const t = useTranslations(chatCopy)
   const [open, setOpen] = useState(false)
   const explained = items.filter(hasExplanation)
@@ -75,7 +74,6 @@ export const LookCard: FC<LookCardProps> = ({ document, items, eager }) => {
                 color={EVIDENCE_INK}
                 label={t('cards.look.open', { document: document.name, page: item.page })}
                 thumbnailMaxHeight={THUMBNAIL_MAX_HEIGHT}
-                eager={eager}
                 className="w-full"
               >
                 <span className="card-caption flex flex-col gap-0.5 px-0.5">
@@ -95,7 +93,7 @@ export const LookCard: FC<LookCardProps> = ({ document, items, eager }) => {
               type="button"
               data-testid="look-explanation-trigger"
               className={cn(
-                'card-caption text-muted-foreground hover:text-foreground touch-target flex origin-left items-center gap-1 rounded-control outline-none',
+                'card-caption text-muted-foreground hover:text-foreground touch-target flex origin-left items-center gap-1 rounded-control',
                 PRESSABLE,
                 FOCUS_RING
               )}

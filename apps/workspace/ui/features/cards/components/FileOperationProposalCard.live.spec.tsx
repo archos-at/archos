@@ -127,14 +127,6 @@ describe('FileOperationProposalCard with a proposal_id — what it shows', () =>
     expect(screen.getAllByTestId('file-operation-row')).toHaveLength(2)
   })
 
-  it('leaves the new-folder line and the reason out of a move into a folder that exists', async () => {
-    serve(proposal())
-    render(card)
-    expect(await screen.findByRole('button', { name: 'Apply' })).toBeInTheDocument()
-    expect(screen.queryByTestId('file-operation-new-folder')).toBeNull()
-    expect(screen.queryByTestId('file-operation-row-reason')).toBeNull()
-  })
-
   it('still shows the new folder and the reasons once the move is decided', async () => {
     serve(
       proposal({

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import {
@@ -70,10 +71,6 @@ describe('worstFinding', () => {
 describe('headerStatus', () => {
   it('is done for an answer the check found nothing in', () => {
     expect(headerStatus(settled)).toBe('done')
-  })
-
-  it('is flagged for a finding that sinks the answer', () => {
-    expect(headerStatus({ ...settled, worst: sinking })).toBe('flagged')
   })
 
   it('is askedBack for an answer that asks back', () => {

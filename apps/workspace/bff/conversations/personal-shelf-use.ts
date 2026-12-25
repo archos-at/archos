@@ -1,19 +1,11 @@
 import 'server-only'
-import { and, eq, isNull, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import type { DbExecutor } from '@/lib/db/executor'
-import { conversations } from '@/lib/db/schema/conversations'
 import { recordAnswerReads } from '@/lib/conversation-context/record'
-import { isSoloAudience } from '@/lib/conversation-context/types'
 import type { ConversationDecision } from '@/lib/conversation-context/wire'
 import { isPersonalShelfCollectionName, personalShelfCollectionName } from '@/lib/personal-shelf/collection'
-import { personalConversationHidden } from './repository'
-import { lockConversationAudience, readConversationAudience } from './restricted-use-repository'
+import { lockOwnersChat, markPersonalUse, type PersonalUseRequest } from './personal-use'
 
-export interface PersonalShelfUseRequest {
-  organizationId: string
-  conversationId: string
-  userId: string
+export interface PersonalShelfUseRequest extends PersonalUseRequest {
   answerMessageId?: string | null
 }
 
@@ -46,50 +38,14 @@ export async function admitPersonalShelf(
   const answerMessageId = decision?.answerMessageId ?? null
   const { organizationId, conversationId } = request
   const admitted = await getDb().transaction(async (tx) => {
-    await lockConversationAudience(tx, organizationId, conversationId)
-    const audience = await readConversationAudience(tx, organizationId, conversationId)
-    if (!audience.exists || audience.subject || audience.projectId !== null || !isSoloAudience(audience, request.userId)) return false
+    const chat = await lockOwnersChat(tx, request)
+    if (!chat || chat.projectId !== null) return false
     if (answerMessageId) {
       const recorded = await recordAnswerReads(tx, organizationId, conversationId, answerMessageId, { personalShelf: true })
       if (!recorded) return false
     }
-    await markPersonalShelfUse(tx, organizationId, conversationId)
+    await markPersonalUse(tx, organizationId, conversationId, 'shelf')
     return true
   })
   return admitted ? [own] : []
-}
-
-async function markPersonalShelfUse(executor: DbExecutor, organizationId: string, conversationId: string): Promise<void> {
-  await executor
-    .update(conversations)
-    .set({ personalShelfUsedAt: sql`now()` })
-    .where(
-      and(
-        eq(conversations.organizationId, organizationId),
-        eq(conversations.id, conversationId),
-        isNull(conversations.personalShelfUsedAt),
-      ),
-    )
-}
-
-export async function personalShelfUseOf(
-  organizationId: string,
-  conversationId: string,
-): Promise<{ ownerId: string | null } | null> {
-  const [row] = await getDb()
-    .select({ usedAt: conversations.personalShelfUsedAt, createdBy: conversations.createdBy })
-    .from(conversations)
-    .where(and(eq(conversations.organizationId, organizationId), eq(conversations.id, conversationId)))
-    .limit(1)
-  if (!row) return (await personalConversationHidden(conversationId)) ? { ownerId: null } : null
-  return row.usedAt ? { ownerId: row.createdBy } : null
-}
-
-export async function personalShelfUsed(organizationId: string, conversationId: string, executor: DbExecutor = getDb()): Promise<boolean> {
-  const [row] = await executor
-    .select({ usedAt: conversations.personalShelfUsedAt })
-    .from(conversations)
-    .where(and(eq(conversations.organizationId, organizationId), eq(conversations.id, conversationId)))
-    .limit(1)
-  return Boolean(row?.usedAt)
 }

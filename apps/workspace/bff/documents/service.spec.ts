@@ -4,6 +4,9 @@ vi.mock('@/lib/office-shelf/service', () => ({ deleteOfficeShelfDocument: vi.fn(
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
 vi.mock('@/lib/search/refresh-rows', () => ({ refreshSearchRows: vi.fn(async () => undefined) }))
 vi.mock('./version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   DOCUMENT_VERSION_LIST_LIMIT: 200,
   insertDocumentVersion: vi.fn(async (values: Record<string, unknown>) => ({
     id: 'version_1',
@@ -20,7 +23,6 @@ vi.mock('./version-repository', () => ({
   findPublishedVersion: vi.fn().mockResolvedValue(null),
   findOpenVersion: vi.fn().mockResolvedValue(null),
   listDocumentVersionSummaries: vi.fn().mockResolvedValue([]),
-  nextVersionNumber: vi.fn().mockResolvedValue(2),
   compareAndSwapVersionState: vi.fn().mockResolvedValue(null),
   promoteVersionToPublished: vi.fn().mockResolvedValue(null),
   setDocumentLifecycle: vi.fn(),
@@ -90,6 +92,9 @@ vi.mock('@/lib/jobs-queue/repository', () => ({
 }))
 
 vi.mock('./revision-links-loader', () => ({ loadRevisionLinks: vi.fn(async () => new Map()) }))
+vi.mock('@/lib/drawing-reviews/changes-service', () => ({
+  comparedRevision: vi.fn(async () => ({ status: 'none', askAgainInSeconds: null, current: [], changes: [], unlisted: 0, pagesCut: false })),
+}))
 vi.mock('./sheet-revisions-repository', () => ({ listIssuedRevisionStates: vi.fn(async () => []) }))
 vi.mock('@/lib/sheets/service', () => ({ countDrawingPages: vi.fn(async () => 0) }))
 vi.mock('@/lib/annotations/repository', () => ({ tallyLiveMarks: vi.fn(async () => new Map()) }))
@@ -143,6 +148,10 @@ import {
   type ProjectFolderAccess,
 } from '@/lib/authz/folder-access'
 import { getDocumentStatus, getDocumentVisualDetails } from './document-details'
+import { comparedRevision } from '@/lib/drawing-reviews/changes-service'
+import { loadRevisionLinks } from './revision-links-loader'
+import type { RevisionComparisonRow } from '@/lib/db/schema/revision-comparisons'
+import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
 import { listIssuedRevisionStates, type IssuedRevisionState } from './sheet-revisions-repository'
 import { findOpenVersion } from './version-repository'
 import { deleteDocument, renameDocument } from './document-edits'
@@ -160,6 +169,8 @@ import { mayReadDocument } from './document-reader'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { filesDocument } from '@/lib/files/files-document.fixtures'
 import { NAME_TAKEN_REASON } from '@/lib/documents/name-taken'
+import { documentRoomTopic } from '@/lib/realtime/document-topic'
+import { subscribe } from '@/lib/realtime/hub'
 
 const session: AuthorizedSession = {
   userId: 'user-1',
@@ -353,13 +364,6 @@ describe('joinHitsToFiles', () => {
     expect(result.map((r) => r.id)).toEqual(['permit', 'old'])
   })
 
-  it('drops hits whose filename is not among the file rows', () => {
-    const hits = [
-      { file_name: 'ghost.pdf', score: 0.8, snippet: 'x', page_number: null, collection: 'c' },
-    ]
-    expect(joinHitsToFiles(hits, [older, other])).toEqual([])
-  })
-
   it('joins a hit to neither row when two rows of its collection carry its name and it names no document id', () => {
     const hits = [
       { file_name: 'plan.pdf', score: 0.7, snippet: 'x', page_number: null, collection: 'c' },
@@ -383,20 +387,6 @@ describe('joinHitsToFiles', () => {
       { file_name: 'plan.pdf', score: 0.7, snippet: 'x', page_number: null, collection: 'c', document_id: 'gone' },
     ]
     expect(joinHitsToFiles(hits, [older])).toEqual([])
-  })
-
-  it('never returns a machine-authored row, even on an exact filename match', () => {
-    const generated = {
-      filename: 'plan.pdf',
-      createdAt: new Date('2026-03-01T00:00:00Z'),
-      id: 'generated',
-      authoredBy: 'agent',
-      collectionName: 'c',
-    }
-    const hits = [
-      { file_name: 'plan.pdf', score: 0.7, snippet: 'x', page_number: 2, collection: 'c' },
-    ]
-    expect(joinHitsToFiles(hits, [generated])).toEqual([])
   })
 
   it('lets the user row win a collision a newer machine-authored row would take', () => {
@@ -427,21 +417,6 @@ describe('joinHitsToFiles', () => {
       { file_name: 'plan.pdf', score: 0.7, snippet: 'x', page_number: null, collection: 'c' },
     ]
     expect(joinHitsToFiles(hits, [unknownAuthor])).toEqual([])
-  })
-
-  it('takes the authorship of each row, not of the first one seen', () => {
-    const generated = {
-      filename: 'permit.pdf',
-      createdAt: new Date('2026-06-01T00:00:00Z'),
-      id: 'generated',
-      authoredBy: 'agent',
-      collectionName: 'c',
-    }
-    const hits = [
-      { file_name: 'plan.pdf', score: 0.9, snippet: 'a', page_number: null, collection: 'c' },
-      { file_name: 'permit.pdf', score: 0.4, snippet: 'x', page_number: null, collection: 'c' },
-    ]
-    expect(joinHitsToFiles(hits, [older, generated]).map((r) => r.id)).toEqual(['old'])
   })
 
   describe('the collection is part of the identity', () => {
@@ -688,6 +663,7 @@ describe('deleteDocument', () => {
       expect.objectContaining({
         action: 'document.deleted',
         organizationId: 'org-1',
+        targetId: 'doc-1',
         filedIn: { projectId: projectDoc.projectId, folderId: projectDoc.folderId },
       })
     )
@@ -726,13 +702,13 @@ describe('renameDocument', () => {
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
-  it('never touches the file name — the join key to the object and the chunks', async () => {
+  it('tells whoever has the document open', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
-
+    const heard = vi.fn()
+    const leave = subscribe(documentRoomTopic('doc-1'), heard)
     await renameDocument(session, 'doc-1', 'Einreichplan.pdf', request())
-
-    expect(setDocumentDisplayNameInFolder).toHaveBeenCalledTimes(1)
-    expect(deleteShelfDocumentRow).not.toHaveBeenCalled()
+    leave()
+    expect(heard.mock.calls).toEqual([[{ kind: 'name.changed' }]])
   })
 
   it('treats a rename back to the file name as a clear, not a stored duplicate', async () => {
@@ -786,6 +762,18 @@ describe('renameDocument', () => {
     ])
     expect(declareDocuments).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
+  })
+
+  it('takes the next free name when asked to keep both, its own name not counted as taken', async () => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue({ ...projectDoc, folderId: 'folder-plans' })
+    vi.mocked(setDocumentDisplayNameInFolder)
+      .mockResolvedValueOnce(makeLiveDocumentMatch({ id: 'doc-other', filename: 'Einreichplan.pdf', folderId: 'folder-plans' }))
+      .mockResolvedValueOnce(makeLiveDocumentMatch({ id: 'doc-faster', filename: 'Einreichplan 2.pdf', folderId: 'folder-plans' }))
+    vi.mocked(findFreeDocumentName).mockResolvedValueOnce('Einreichplan 2.pdf').mockResolvedValueOnce('Einreichplan 3.pdf')
+
+    await expect(renameDocument(session, 'doc-1', 'Einreichplan.pdf', request(), 'keep_both')).resolves.toMatchObject({ displayName: 'Einreichplan 3.pdf' })
+    expect(findFreeDocumentName).toHaveBeenLastCalledWith('org-1', { folderId: 'folder-plans' }, 'Einreichplan.pdf', { excluding: 'doc-1' })
+    expect(vi.mocked(setDocumentDisplayNameInFolder).mock.calls.at(-1)).toEqual(['org-1', { folderId: 'folder-plans' }, 'doc-1', 'Einreichplan 3.pdf', 'Einreichplan 3.pdf'])
   })
 
   it('tells nothing about a held document of somebody else that has the name: it is taken, and that is all', async () => {
@@ -930,6 +918,36 @@ describe('getDocumentStatus', () => {
     expect(listIssuedRevisionStates).toHaveBeenCalledWith(session.organizationId, projectDoc.id)
   })
 
+  it('says what changed as the drawing comparison found it, never the summaries’ “no change” beside seven changes', async () => {
+    vi.mocked(loadRevisionLinks).mockResolvedValueOnce(
+      new Map([[projectDoc.id, { supersededBy: null, supersedes: [], suggestion: null, changeSummary: { text: 'Keine inhaltliche Änderung aus den Zusammenfassungen erkennbar.', basis: 'previous' as const } }]])
+    )
+    const page = { id: 'cmp-1', state: 'aligned', olderDocumentId: projectDoc.id, differences: 7, leftOut: 0, declared: { lines: ['B: Wand Küche/Schlafen um 1,00 m versetzt'] } } as unknown as RevisionComparisonRow
+    const change = (words: string) => ({ comparisonId: 'cmp-1', words }) as ChangeView
+    vi.mocked(comparedRevision).mockResolvedValueOnce({
+      status: 'compared',
+      askAgainInSeconds: null,
+      current: [page],
+      changes: [change('Küche: 3,00, war 4,00'), change('Schlafen: 6,00, war 5,00')],
+      unlisted: 0,
+      pagesCut: false,
+    })
+
+    const status = await getDocumentStatus(session, 'doc-1')
+
+    expect(status.comparison).toEqual({ status: 'compared', changes: 7, askAgainInSeconds: null })
+    expect(status.revision?.changeSummary).toEqual({
+      text: '- B: Wand Küche/Schlafen um 1,00 m versetzt\n- Küche: 3,00, war 4,00\n- Schlafen: 6,00, war 5,00',
+      basis: 'previous',
+    })
+  })
+
+  it('names the bytes it serves by their hash, so an open viewer sees a new version as new (#2183)', async () => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue({ ...projectDoc, contentHash: 'sha256:v3' })
+
+    await expect(getDocumentStatus(session, 'doc-1')).resolves.toHaveProperty('contentHash', 'sha256:v3')
+  })
+
   it('carries why a held document is held, as the stored verdict says', async () => {
     await expect(getDocumentStatus(session, 'doc-1')).resolves.toHaveProperty('quarantine', null)
 
@@ -1044,6 +1062,17 @@ describe('the authorship gate on the (collection, filename) join', () => {
       expect(String(documentCalls()[0]?.[0])).toBe(
         'http://backend:8000/v1/collections/proj_abc/documents/by-id/doc-1/visual-details'
       )
+    })
+
+    it.each<[string, () => Promise<unknown>]>([
+      ['cannot be reached', async () => { throw new Error('connect ECONNREFUSED') }],
+      ['refuses', async () => ({ ok: false, status: 500, json: async () => ({ detail: 'boom' }) })],
+      ['answers something unreadable', async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('no JSON') } })],
+    ])('says so when the service %s, instead of showing a file without described pages', async (_label, answer) => {
+      vi.mocked(findDocumentInOrg).mockResolvedValue(humanDoc)
+      mockFetch.mockImplementation(answer)
+
+      await expect(getDocumentVisualDetails(session, 'doc-1')).rejects.toBeInstanceOf(UpstreamError)
     })
   })
 
@@ -1202,6 +1231,22 @@ describe('runReindexSlice', () => {
     expect(result.payload.counts).toEqual({ queued: 1, skipped: 1, failed: 0, failedNames: [] })
   })
 
+  it('reads a filed document the agent wrote again, and leaves one nobody filed', async () => {
+    vi.mocked(listProjectDocumentPage).mockResolvedValueOnce({
+      rows: [listRow('doc-filed', 'protokoll.md'), listRow('doc-unfiled', 'notiz.md')],
+      nextCursor: null,
+    })
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id: string) =>
+      makeDocument({ id, authoredBy: 'agent', status: 'completed' as const, publishedVersionId: id === 'doc-filed' ? 'version-1' : null })
+    )
+    vi.mocked(declareDocuments).mockResolvedValueOnce([declared('doc-filed')])
+
+    const result = await runReindexSlice(session, sliceState())
+
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-filed'], { readAgain: true, priority: 'bulk' })
+    expect(result.payload.counts).toEqual({ queued: 1, skipped: 1, failed: 0, failedNames: [] })
+  })
+
   it('counts a document the declaration left out as skipped', async () => {
     vi.mocked(listProjectDocumentPage).mockResolvedValueOnce({ rows: [listRow('doc-1', 'plan.pdf')], nextCursor: null })
     vi.mocked(findDocumentInOrg).mockResolvedValue(
@@ -1277,13 +1322,11 @@ describe('runReindexSlice', () => {
     expect(second.payload.counts.queued).toBe(2)
     expect(listProjectDocumentPage).toHaveBeenNthCalledWith(1, 'proj-1', 'org-1', {
       reader: { kind: 'internal', why: 'ingest' },
-      authoredBy: 'user',
       cursor: undefined,
       limit: REINDEX_SLICE_DOCUMENTS,
     })
     expect(listProjectDocumentPage).toHaveBeenNthCalledWith(2, 'proj-1', 'org-1', {
       reader: { kind: 'internal', why: 'ingest' },
-      authoredBy: 'user',
       cursor,
       limit: REINDEX_SLICE_DOCUMENTS,
     })

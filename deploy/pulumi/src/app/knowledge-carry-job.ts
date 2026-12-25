@@ -69,7 +69,7 @@ export function runKnowledgeCarry(
         template: {
           metadata: { labels: commonLabels("knowledge-carry") },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             imagePullSecrets: w.imagePullSecrets,
             restartPolicy: "Never",
             securityContext: { runAsNonRoot: true, runAsUser: UID.frontend, runAsGroup: UID.frontend },

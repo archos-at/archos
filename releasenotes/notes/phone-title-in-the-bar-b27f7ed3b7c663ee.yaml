@@ -1,0 +1,8 @@
+---
+# area: general
+# date: 2026-12-22
+improvements:
+  - >
+    On a phone, the top bar now shows the name of the page with its project
+    below it. The way back and a page's own menu stand in the same bar, so
+    your documents and settings start higher on the screen.

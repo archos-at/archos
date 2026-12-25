@@ -13,11 +13,12 @@ vars:
   RUFF: '{{.VENV_BIN}}/ruff{{.EXE}}'
   LINT_IMPORTS: '{{.VENV_BIN}}/lint-imports{{.EXE}}'
   XDIST: -n logical
-  VERIFY_SKIP: ruff-check,ruff-format,english-names
-  RELNOTES: uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes.py
+  VERIFY_SKIP: ruff-check,ruff-format,english-names,tool-declarations
+  RELNOTES: uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes/cli.py
 
 env:
   PYTHONPATH: packages/agent/src
+  UV_LINK_MODE: copy
 
 includes:
   repo:
@@ -65,26 +66,22 @@ tasks:
       - task --list
 
   verify:
-    desc: 'Full merge gate: everything CI runs. Passing here means passing in CI.'
+    desc: 'Lint, types, tests and builds of backend, workspace, website, CMS, infra, file service and tenant isolation. CI also runs browser, runner and package suites, security scans and the release-note and migration gates'
     cmds:
       - 'SKIP={{.VERIFY_SKIP}} {{.TASK_EXE}} lint:repo'
-      - '{{.TASK_EXE}} --parallel --output=group be:verify verify:workspace verify:website verify:cms infra:types infra:test files:verify:if-rust'
+      - '{{.TASK_EXE}} --parallel --output=group be:verify verify:workspace verify:website verify:cms infra:types infra:test files:verify:if-rust db:test:rls:if-postgres'
 
   verify:fast:
     desc: 'The gate for what this change can break: the tiers and UI specs the diff against origin/develop reaches (-- --all for every tier, -- --dry-run for the plan)'
     cmds:
-      - 'SKIP={{.VERIFY_SKIP}} "{{.PY}}" ci/verify_plan.py --task "{{.TASK_EXE}}" {{.CLI_ARGS}}'
+      - '"{{.PY}}" ci/verify_plan.py --task "{{.TASK_EXE}}" {{.CLI_ARGS}}'
 
   verify:workspace:
-    cmds:
-      - task: verify:workspace:fast
-      - task: workspace:build
-
-  verify:workspace:fast:
     cmds:
       - task: workspace:lint
       - task: workspace:types
       - task: workspace:test
+      - task: workspace:build
 
   verify:website:
     cmds:
@@ -105,10 +102,9 @@ tasks:
       - task: cms:test
 
   setup:
-    desc: Install every toolchain this repo needs (backend venv + UI + website + infra; the file service's crates where cargo is installed)
-    env:
-      UV_LINK_MODE: copy
+    desc: 'Make this checkout whole, a fresh clone, a git worktree or one behind its lockfiles: every toolchain, the skills and the git hooks. Run it again any time'
     cmds:
+      - bash scripts/checkout.sh own
       - uv sync --group dev
       - task: workspace:install
       - task: website:install
@@ -117,3 +113,10 @@ tasks:
       - task: pkg:install
       - task: files:install:if-rust
       - task: agents:setup
+      - task: hooks:install
+
+  setup:check:
+    desc: 'Say whether this checkout is whole, naming each part that is not; changes nothing'
+    silent: true
+    cmds:
+      - bash scripts/checkout.sh check

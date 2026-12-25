@@ -249,7 +249,7 @@ mod understand_look {
 
     fn page(text: &str, ink: Ink) -> Page {
         let bounds = Rect { x0: 0.0, y0: 0.0, x1: 500.0, y1: 12.0 };
-        let lines = text.lines().map(|line| Line { text: line.to_owned(), bounds, size: 10.0, bold: false }).collect();
+        let lines = text.lines().map(|line| Line { text: line.to_owned(), bounds, size: 10.0, bold: false, tints: Vec::new() }).collect();
         Page { number: 1, width: 595.0, height: 842.0, blocks: vec![Block::Text(TextBlock { bounds, turn: 0, lines })], ink }
     }
 
@@ -319,17 +319,57 @@ mod understand_look {
         assert_eq!((keys("kind").len(), keys("view").len(), keys("storey").len()), (5, 6, 10));
     }
 
+    fn verdicts() -> String {
+        let lettered = prose();
+        let ink = |segments: u32, pictures: u32, long_side: u32, unmapped_glyphs: u32| Ink {
+            glyphs: 400,
+            segments,
+            pictures,
+            largest_picture_long_side: long_side,
+            unmapped_glyphs,
+            ..Ink::default()
+        };
+        let inks = [ink(0, 0, 0, 0), ink(240, 0, 0, 0), ink(3128, 0, 0, 0), ink(0, 1, 400, 0), ink(0, 1, 2480, 0), ink(0, 1, 400, 200), ink(0, 0, 0, 200)];
+        let answered = |kind: &str, share: f64, view: &str, look: f64| {
+            serde_json::from_value::<Decided>(json!({
+                "kind": {"choice": kind, "probabilities": {kind: share}},
+                "view": {"choice": view, "probabilities": {view: 0.9}},
+                "storey": {"choice": "attic", "probabilities": {"attic": 0.9}},
+                "look": {"noul": look},
+            }))
+        };
+        let answers = [
+            answered("drawing", 0.9, "floor_plan", 0.1),
+            answered("drawing", 0.5, "section", 0.1),
+            answered("photo", 0.9, "none", 0.1),
+            answered("text", 0.9, "none", 0.9),
+            answered("table", 0.9, "none", 0.1),
+        ];
+        let mut verdicts = Vec::new();
+        for text in ["", "Grundriss", SPARSE_PLAN, lettered.as_str()] {
+            for ink in inks {
+                let page = page(text, ink);
+                verdicts.push(format!("{:?} {:?}", settled_by_rule(&page), routed_by_rule(&page)));
+                verdicts.extend(answers.iter().flatten().map(|decided| format!("{:?}", judged(decided, &page))));
+            }
+        }
+        assert_eq!(verdicts.len(), 4 * inks.len() * (1 + answers.len()));
+        verdicts.join("\n")
+    }
+
     #[test]
     fn the_question_and_the_rules_that_judge_its_answer_are_pinned_with_the_version_a_read_again_compares() {
         let asked = questions().to_string();
         let picture = format!("{LOOK_LONG_SIDE} {LOOK_JPEG_QUALITY}");
         let judged_by = format!(
             "{NEEDS_LOOKING_FROM} {KIND_FROM} {VIEW_FROM} {STOREY_FROM} {PICTURE_KINDS:?} {USABLE_TEXT_CHARS} {JUDGEABLE_CHARS} \
-             {FEWEST_PIXELS_TO_TRANSCRIBE} {MOST_UNMAPPED} {MOST_REPLACED} {FEWEST_VOWELS} {LETTERS_TO_JUDGE_VOWELS}"
+             {FEWEST_PIXELS_TO_TRANSCRIBE} {MOST_UNMAPPED} {MOST_REPLACED} {FEWEST_VOWELS} {LETTERS_TO_JUDGE_VOWELS} \
+             {LINEWORK_SEGMENTS}"
         );
+        let verdicts = verdicts();
         assert_eq!(
-            pinned(VERSION, &[asked.as_str(), picture.as_str(), judged_by.as_str()]),
-            (1, "2dff411e7fbdfdfd6960bf44565509298d2f6f4960780bb22049bc4f6f982bed".to_owned()),
+            pinned(VERSION, &[asked.as_str(), picture.as_str(), judged_by.as_str(), verdicts.as_str()]),
+            (1, "569109f808bfa943de9857a97c9445da2b401d8e8ce6103fb8aad4d75fb5ab07".to_owned()),
             "{RAISE_THE_VERSION}"
         );
     }

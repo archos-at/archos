@@ -1,6 +1,8 @@
 import 'server-only'
-import { createHash } from 'node:crypto'
-import { createZip, type ZipEntry } from '@/lib/bim/zip'
+import { v5 as uuidv5 } from 'uuid'
+import type { BcfExtensions, BcfTopic } from '@/lib/bcf/model'
+import { writeBcf } from '@/lib/bcf/write'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { fileSlug } from '@/lib/text/latinize'
 import type { MinutesContent, MinutesItem } from './wire'
 
@@ -20,37 +22,6 @@ const TOPIC_STATUS: Record<MinutesItem['status'], string> = {
   dismissed: 'Closed',
 }
 
-// eslint-disable-next-line no-control-regex
-const ILLEGAL_XML = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f￾￿]/g
-
-const text = (value: string): string =>
-  value
-    .replace(ILLEGAL_XML, '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;')
-
-const isoDate = (value: string): string => `${value.slice(0, 19)}Z`
-
-function uuidV5(name: string): string {
-  const hash = createHash('sha1').update(Buffer.from(NAMESPACE.replace(/-/g, ''), 'hex')).update(name, 'utf8').digest()
-  const bytes = Uint8Array.from(hash.subarray(0, 16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x50
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = Buffer.from(bytes).toString('hex')
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
-}
-
-const VERSION_XML = [
-  '<?xml version="1.0" encoding="UTF-8"?>',
-  '<Version VersionId="2.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
-  '  <DetailedVersion>2.1</DetailedVersion>',
-  '</Version>',
-  '',
-].join('\n')
-
 const DECISION_WORDS: Record<MinutesItem['decision'], string | null> = {
   recorded: null,
   closed: 'Closed in the meeting, no change.',
@@ -60,48 +31,54 @@ const DECISION_WORDS: Record<MinutesItem['decision'], string | null> = {
   none: null,
 }
 
-function markupXml(minutes: MinutesContent, item: MinutesItem, author: string): string {
-  const guid = uuidV5(`${minutes.documentId}:${item.annotationId}`)
+function topicOf(minutes: MinutesContent, item: MinutesItem, author: string): BcfTopic {
+  const asOf = new Date(minutes.asOf)
   const decision = item.decisionText ?? DECISION_WORDS[item.decision]
-  const lines = [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<Markup xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
-    '  <Header>',
-    '    <File isExternal="true">',
-    `      <Filename>${text(minutes.sheet)}</Filename>`,
-    `      <Date>${isoDate(minutes.asOf)}</Date>`,
-    '    </File>',
-    '  </Header>',
-    `  <Topic Guid="${guid}" TopicType="${TOPIC_TYPE[item.kind]}" TopicStatus="${TOPIC_STATUS[item.status]}">`,
-    `    <Title>${text(`${item.number} · ${item.title}`)}</Title>`,
-    `    <Labels>${TOPIC_TYPE[item.kind]}</Labels>`,
-    `    <CreationDate>${isoDate(minutes.asOf)}</CreationDate>`,
-    `    <CreationAuthor>${text(author)}</CreationAuthor>`,
-    ...(item.actionBy ? [`    <AssignedTo>${text(item.actionBy)}</AssignedTo>`] : []),
-    ...(item.dueOn ? [`    <DueDate>${item.dueOn}T00:00:00Z</DueDate>`] : []),
-    ...(decision ? [`    <Description>${text(decision)}</Description>`] : []),
-    '  </Topic>',
-  ]
-  if (decision && minutes.meeting) {
-    lines.push(
-      `  <Comment Guid="${uuidV5(`${minutes.documentId}:${item.annotationId}:${minutes.asOf}`)}">`,
-      `    <Date>${isoDate(minutes.asOf)}</Date>`,
-      `    <Author>${text(author)}</Author>`,
-      `    <Comment>${text(`Meeting ${minutes.meeting.day}: ${decision}`)}</Comment>`,
-      '  </Comment>'
-    )
+  return {
+    guid: uuidv5(`${minutes.documentId}:${item.annotationId}`, NAMESPACE),
+    title: `${item.number} · ${item.title}`,
+    description: decision,
+    topicType: TOPIC_TYPE[item.kind],
+    topicStatus: TOPIC_STATUS[item.status],
+    priority: null,
+    labels: [TOPIC_TYPE[item.kind]],
+    assignedTo: item.actionBy,
+    dueDate: item.dueOn,
+    stage: null,
+    serverAssignedId: null,
+    creationDate: asOf,
+    creationAuthor: author,
+    modifiedDate: null,
+    modifiedAuthor: null,
+    files: [{ ifcProject: null, filename: minutes.sheet, date: asOf }],
+    relatedTopics: [],
+    comments:
+      decision && minutes.meeting
+        ? [
+            {
+              guid: uuidv5(`${minutes.documentId}:${item.annotationId}:${minutes.asOf}`, NAMESPACE),
+              date: asOf,
+              author,
+              text: `Meeting ${minutes.meeting.day}: ${decision}`,
+              modifiedDate: null,
+              modifiedAuthor: null,
+              viewpointGuid: null,
+            },
+          ]
+        : [],
+    viewpoints: [],
   }
-  lines.push('</Markup>', '')
-  return lines.join('\n')
 }
 
+const NO_EXTENSIONS: BcfExtensions = { topicTypes: [], topicStatuses: [], priorities: [], topicLabels: [], stages: [], users: [] }
+
 export function minutesBcf(minutes: MinutesContent, author: string): { filename: string; bytes: Uint8Array; topics: number } {
-  const entries: ZipEntry[] = [{ path: 'bcf.version', content: VERSION_XML }]
-  for (const item of minutes.items) {
-    const guid = uuidV5(`${minutes.documentId}:${item.annotationId}`)
-    entries.push({ path: `${guid}/`, content: '' })
-    entries.push({ path: `${guid}/markup.bcf`, content: markupXml(minutes, item, author) })
-  }
+  const signed = author.trim() || minutes.office?.trim() || PRODUCT_NAME
+  const topics = minutes.items.map((item) => topicOf(minutes, item, signed))
   const stem = fileSlug(minutes.sheet, { lowercase: false }) || 'sheet'
-  return { filename: `minutes-${stem}-${minutes.day}.bcfzip`, bytes: createZip(entries), topics: minutes.items.length }
+  return {
+    filename: `minutes-${stem}-${minutes.day}.bcfzip`,
+    bytes: writeBcf({ projectName: null, topics, extensions: NO_EXTENSIONS }, '2.1'),
+    topics: topics.length,
+  }
 }

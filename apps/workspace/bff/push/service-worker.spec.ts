@@ -6,15 +6,16 @@
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LOCALE_COOKIE } from '@/i18n/config'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { LEGACY_WORKER_MESSAGES } from './legacy-worker-names'
+import { LAYOUT_STORE_KEY, THEME_COLOR } from '@/app/theme-boot'
 
 const SW_PATH = join(process.cwd(), 'public', 'sw.js')
 const sw = createRequire(import.meta.url)(SW_PATH) as {
   INBOX_TAG: string
-  LEGACY_NAMES: { close: string; navigate: string; tag: string }
   MESSAGE_CLOSE: string
   MESSAGE_NAVIGATE: string
+  UNREACHABLE_PAGE: string
   notificationOptions: (m: ReturnType<typeof parse>) => Record<string, unknown>
   notificationsToClose: <T extends { tag: string }>(n: T[], r: unknown) => T[]
   parseMessage: (text: string | null) => { title: string; body: string; url: string; tag: string; itemId: string }
@@ -37,13 +38,6 @@ describe('the payload the server sends', () => {
       expect(message.title).toBe(PRODUCT_NAME)
       expect(message.url).toBe('/app/inbox')
     }
-  })
-})
-
-describe('the names the worker and the page both carry', () => {
-  it('agrees with the page-side legacy module on the old message names', () => {
-    expect(sw.LEGACY_NAMES.close).toBe(LEGACY_WORKER_MESSAGES.closeNotifications)
-    expect(sw.LEGACY_NAMES.navigate).toBe(LEGACY_WORKER_MESSAGES.navigate)
   })
 })
 
@@ -85,12 +79,6 @@ describe('closing notifications the page says are no longer news', () => {
     expect(sw.notificationsToClose(shown, { all: true })).toEqual(shown)
     expect(sw.notificationsToClose(shown, {})).toEqual([])
     expect(sw.notificationsToClose(shown, null)).toEqual([])
-  })
-
-  it('closes the inbox tag under both its names, so a notification an older worker showed still closes', () => {
-    const inbox = [{ tag: 'inbox' }, { tag: sw.LEGACY_NAMES.tag }, { tag: 'other' }]
-    expect(sw.notificationsToClose(inbox, { tags: ['inbox'] })).toEqual([inbox[0], inbox[1]])
-    expect(sw.notificationsToClose(inbox, { tags: [sw.LEGACY_NAMES.tag] })).toEqual([inbox[0], inbox[1]])
   })
 })
 
@@ -141,8 +129,73 @@ function boot(options: { windows?: unknown[]; fetchImpl?: (url: string, init?: R
   return { listeners, scope, shown, opened, notifications, fetchCalls, fire }
 }
 
+type Listeners = ReturnType<typeof boot>['listeners']
+
+async function open(listeners: Listeners, url: string, request: Record<string, unknown> = {}): Promise<Response | 'the browser'> {
+  let answer: Promise<Response> | null = null
+  listeners.fetch?.({
+    request: { url, mode: 'navigate', method: 'GET', destination: 'document', ...request },
+    preloadResponse: Promise.resolve(undefined),
+    respondWith: (response: Promise<Response>) => (answer = response),
+  })
+  return answer ?? 'the browser'
+}
+
+describe('a page opened through the worker', () => {
+  const offline = () => boot({ fetchImpl: async () => Promise.reject(new TypeError('Failed to fetch')) }).listeners
+
+  it('is the server’s own answer while the server is reachable, its errors included', async () => {
+    const answer = new Response('no such page', { status: 404 })
+    const { listeners } = boot({ fetchImpl: async () => answer })
+    expect(await open(listeners, `${ORIGIN}/app/x`)).toBe(answer)
+  })
+
+  it('is a page of ours without a connection', async () => {
+    const answer = (await open(offline(), `${ORIGIN}/app`)) as Response
+    expect(answer.status).toBe(503)
+    expect(answer.headers.get('content-type')).toContain('text/html')
+    expect(await answer.text()).toBe(sw.UNREACHABLE_PAGE)
+  })
+
+  it.each([
+    ['sign-in and downloads', `${ORIGIN}/api/auth/signin`, {}],
+    ['a frame', `${ORIGIN}/app`, { destination: 'iframe' }],
+    ['a sent form', `${ORIGIN}/app`, { method: 'POST' }],
+    ['a request of the page', `${ORIGIN}/app`, { mode: 'cors', destination: '' }],
+  ])('leaves %s to the browser', async (_what, url, request) => {
+    expect(await open(offline(), url, request)).toBe('the browser')
+  })
+
+  it('reads the app’s own colours, language cookie and theme', () => {
+    for (const shared of [THEME_COLOR.light, THEME_COLOR.dark, `${LOCALE_COOKIE}=`, PRODUCT_NAME]) {
+      expect(sw.UNREACHABLE_PAGE).toContain(shared)
+    }
+    expect(sw.UNREACHABLE_PAGE).toMatch(new RegExp(`getItem\\(['"]${LAYOUT_STORE_KEY}['"]\\)`))
+  })
+})
+
+describe('a save sent while the page closes', () => {
+  it('goes past the worker, which would lose it with the page', async () => {
+    const addRoutes = vi.fn(async (_routes: { condition: { requestMethod: string }; source: string }[]) => undefined)
+    const { fire, scope } = boot()
+    await fire('install', { addRoutes })
+    const routes = addRoutes.mock.calls.flatMap(([given]) => given)
+    expect(routes.map(({ condition }) => condition.requestMethod).toSorted()).toEqual(['DELETE', 'PATCH', 'POST', 'PUT'])
+    expect(new Set(routes.map(({ source }) => source))).toEqual(new Set(['network']))
+    expect(scope.skipWaiting).toHaveBeenCalledOnce()
+  })
+
+  it('does not keep the worker from installing where the browser knows no routes or refuses them', async () => {
+    for (const event of [{}, { addRoutes: () => Promise.reject(new TypeError('unknown condition')) }]) {
+      const { fire, scope } = boot()
+      await fire('install', event)
+      expect(scope.skipWaiting).toHaveBeenCalledOnce()
+    }
+  })
+})
+
 describe('the registered worker', () => {
-  it('has no fetch handler and never touches a cache', async () => {
+  it('never touches a cache, whatever it handles', async () => {
     const touched: string[] = []
     vi.stubGlobal(
       'caches',
@@ -164,10 +217,10 @@ describe('the registered worker', () => {
     await fire('message', { data: { type: 'close-notifications', all: true } })
     await fire('notificationclick', { notification: { close: vi.fn(), data: { url: '/app/inbox', itemId: 'item-1' } } })
     await fire('pushsubscriptionchange', {})
+    await open(listeners, `${ORIGIN}/app`)
     expect(Object.keys(listeners).sort()).toEqual(
-      ['activate', 'install', 'message', 'notificationclick', 'push', 'pushsubscriptionchange'].sort()
+      ['activate', 'fetch', 'install', 'message', 'notificationclick', 'push', 'pushsubscriptionchange'].sort()
     )
-    expect(listeners.fetch).toBeUndefined()
     expect(touched).toEqual([])
   })
 
@@ -249,7 +302,6 @@ describe('the registered worker', () => {
     const { fire } = boot({ windows: [client] })
     await fire('notificationclick', { notification: { close: vi.fn(), data: { url: '/app/inbox' } } })
     expect(client.postMessage).toHaveBeenCalledWith({ type: 'navigate', url: '/app/inbox' })
-    expect(client.postMessage).toHaveBeenCalledWith({ type: LEGACY_WORKER_MESSAGES.navigate, url: '/app/inbox' })
   })
 
   it('opens a window when none is open, and never to a foreign address', async () => {
@@ -259,13 +311,10 @@ describe('the registered worker', () => {
     expect(opened).toEqual([`${ORIGIN}/app/inbox`, `${ORIGIN}/app/inbox`])
   })
 
-  it.each([
-    ['the new message', 'close-notifications'],
-    ['the old message, from a page one release old', LEGACY_WORKER_MESSAGES.closeNotifications],
-  ])('closes the notifications the page names, from %s', async (_label, type) => {
+  it('closes the notifications the page names', async () => {
     const { fire, notifications } = boot()
     notifications.push({ tag: 'a', close: vi.fn() }, { tag: 'b', close: vi.fn() })
-    await fire('message', { data: { type, tags: ['a'] } })
+    await fire('message', { data: { type: 'close-notifications', tags: ['a'] } })
     expect(notifications[0]?.close).toHaveBeenCalled()
     expect(notifications[1]?.close).not.toHaveBeenCalled()
   })

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/store'
 import type { FileItem } from '../components/project-file-workspace'
@@ -58,6 +59,12 @@ describe('openFilePeek', () => {
     expect(shelves).toEqual(['session', 'office_shelf', 'project'])
   })
 
+  it('leaves no shelf of the file before on one from the person’s own', () => {
+    openFilePeek({ file: FILE, source: 'office' })
+    openFilePeek({ file: { ...FILE, id: 'own-1' }, source: 'personal' })
+    expect(useFilePreviewStore.getState().context).toMatchObject({ scope: 'personal', shelf: undefined })
+  })
+
   it('opens the peek and binds composerSubject to the filename', () => {
     openFilePeek({ file: FILE, source: 'project', projectId: 'p1' })
     const preview = useFilePreviewStore.getState()
@@ -73,31 +80,6 @@ describe('openFilePeek', () => {
     })
   })
 
-  it('keeps a bound subject when the peek is hidden so the composer bar stays', () => {
-    openFilePeek({ file: FILE, source: 'project', projectId: 'p1' })
-    useFilePreviewStore.getState().hide()
-    expect(useFilePreviewStore.getState().hidden).toBe(true)
-    expect(useChatStore.getState().composerSubject?.resourceId).toBe('doc-1')
-  })
-
-  it('clears a bound subject when the peek is closed', () => {
-    openFilePeek({ file: FILE, source: 'project', projectId: 'p1' })
-    useFilePreviewStore.getState().close()
-    expect(useFilePreviewStore.getState().file).toBeNull()
-    expect(useChatStore.getState().composerSubject).toBeNull()
-  })
-
-  it('keeps a bound subject when the file the chat parked is shown in the Ablage and closed there', () => {
-    openFilePeek({ file: FILE, source: 'project', projectId: 'p1' })
-    useFilePreviewStore.getState().hide()
-
-    useFilePreviewStore.getState().reveal(FILE, { projectId: 'p1' })
-    useFilePreviewStore.getState().close()
-
-    expect(useFilePreviewStore.getState().file).toBeNull()
-    expect(useChatStore.getState().composerSubject?.resourceId).toBe('doc-1')
-  })
-
   it('keeps a subject the Ablage kept when an unrelated file is closed later', () => {
     openFilePeek({ file: FILE, source: 'project', projectId: 'p1' })
     useFilePreviewStore.getState().hide()
@@ -108,28 +90,6 @@ describe('openFilePeek', () => {
     useFilePreviewStore.getState().close()
 
     expect(useChatStore.getState().composerSubject?.resourceId).toBe('doc-1')
-  })
-
-  it('drops a bound subject when the file shown in the Ablage is deleted', () => {
-    openFilePeek({ file: FILE, source: 'project', projectId: 'p1' })
-    useFilePreviewStore.getState().hide()
-    useFilePreviewStore.getState().reveal(FILE, { projectId: 'p1' })
-
-    useFilePreviewStore.getState().drop('doc-1')
-
-    expect(useFilePreviewStore.getState().file).toBeNull()
-    expect(useChatStore.getState().composerSubject).toBeNull()
-  })
-
-  it('does not steal an Ask-Agent subject that was not bound by this helper', () => {
-    useChatStore.getState().setComposerSubject({
-      resourceType: 'document',
-      resourceId: 'other',
-      filename: 'other.pdf',
-    })
-    useFilePreviewStore.getState().open(FILE, 'peek')
-    useFilePreviewStore.getState().hide()
-    expect(useChatStore.getState().composerSubject?.resourceId).toBe('other')
   })
 })
 

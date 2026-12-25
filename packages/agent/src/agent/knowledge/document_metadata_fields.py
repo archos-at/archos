@@ -1,12 +1,8 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from datetime import UTC
+from datetime import datetime
 from typing import Any
-
-from agent.knowledge.title_block import normalise_revision_facts
-
-if TYPE_CHECKING:
-    pass
 
 from agent.knowledge.document_metadata_constants import TABLE_NAME
 from agent.knowledge.document_metadata_constants import logger
@@ -14,11 +10,10 @@ from agent.knowledge.document_metadata_helpers import _batch_bind
 from agent.knowledge.document_metadata_helpers import _batch_keys
 from agent.knowledge.document_metadata_helpers import _batch_match
 from agent.knowledge.document_metadata_helpers import _current_doc_class
-from agent.knowledge.document_metadata_helpers import _decode_page_count
 from agent.knowledge.document_metadata_helpers import _encode_page_count
 from agent.knowledge.document_metadata_helpers import _escape_like
 from agent.knowledge.document_metadata_helpers import _match
-from agent.knowledge.document_metadata_helpers import _stamp
+from agent.knowledge.title_block import normalise_revision_facts
 
 
 def set_doc_class(
@@ -87,6 +82,12 @@ def get_folder_paths_batch(
     return store._get_column_batch(collection, filenames, "folder_path", document_ids=document_ids)
 
 
+def set_added_at(store, collection: str, filename: str, added: datetime, *, document_id: str | None = None) -> bool:
+    return store._update_column(
+        collection, filename, "created_at", added.astimezone(UTC).isoformat(), document_id=document_id
+    )
+
+
 def set_provenance(
     store, collection: str, filename: str, provenance: dict[str, str] | None, *, document_id: str | None = None
 ) -> bool:
@@ -94,20 +95,6 @@ def set_provenance(
 
     encoded = json.dumps(provenance) if provenance else None
     return store._update_column(collection, filename, "provenance", encoded, document_id=document_id)
-
-
-def get_provenance(store, collection: str, filename: str, *, document_id: str | None = None) -> dict[str, str] | None:
-    import json
-
-    raw = store._get_column(collection, filename, "provenance", document_id=document_id)
-    if not raw:
-        return None
-    try:
-        decoded = json.loads(raw)
-    except TypeError, ValueError:
-        logger.warning("Ignoring unreadable provenance for %s in %s", filename, collection)
-        return None
-    return decoded if isinstance(decoded, dict) else None
 
 
 def set_capture(
@@ -156,10 +143,6 @@ def set_page_count(
     )
 
 
-def get_page_count(store, collection: str, filename: str, *, document_id: str | None = None) -> int | None:
-    return _decode_page_count(store._get_column(collection, filename, "page_count", document_id=document_id))
-
-
 def set_change_summary(
     store, collection: str, filename: str, summary: str | None, basis: str | None, *, document_id: str | None = None
 ) -> bool:
@@ -173,7 +156,7 @@ def set_change_summary(
             result = conn.execute(
                 # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
                 text(
-                    f"UPDATE {TABLE_NAME} SET change_summary = :summary, change_basis = :basis{_stamp(document_id)} "
+                    f"UPDATE {TABLE_NAME} SET change_summary = :summary, change_basis = :basis "
                     f"WHERE collection = :collection AND {where}"
                 ),
                 {"summary": text_value, "basis": basis_value, "collection": collection, **keyed},
@@ -195,10 +178,7 @@ def _update_column(
         with store._sync_engine.connect() as conn:
             result = conn.execute(
                 # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-                text(
-                    f"UPDATE {TABLE_NAME} SET {column} = :value{_stamp(document_id)} "
-                    f"WHERE collection = :collection AND {where}"
-                ),
+                text(f"UPDATE {TABLE_NAME} SET {column} = :value WHERE collection = :collection AND {where}"),
                 {"value": value, "collection": collection, **keyed},
             )
             conn.commit()
@@ -283,17 +263,4 @@ def find_tmp_upload_names(store, collection: str, filenames: list[str]) -> list[
             return [row[0] for row in rows]
     except Exception as e:
         logger.warning("Failed to look up tmp-prefixed names in %s: %s", collection, e)
-        return []
-
-
-def list_collections(store) -> list[str]:
-    from sqlalchemy import text
-
-    try:
-        with store._sync_engine.connect() as conn:
-            # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-            result = conn.execute(text(f"SELECT DISTINCT collection FROM {TABLE_NAME} ORDER BY collection"))
-            return [row[0] for row in result]
-    except Exception as e:
-        logger.warning("Failed to list metadata collections: %s", e)
         return []

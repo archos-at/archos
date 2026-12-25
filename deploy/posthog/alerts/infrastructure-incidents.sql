@@ -19,7 +19,7 @@ FROM (
     -- Every stack, dev included. A SeaweedFS disk past its free-space floor turns
     -- volumes read-only, and every write into such a bucket answers a bare 500:
     -- dev's 10 GiB disk filled on 2026-11-12 and project mail and uploads failed
-    -- for two days before anyone looked (docs/contributing/gotchas.md).
+    -- for two days before anyone looked.
     SELECT
         coalesce(sr.env, '?') AS env,
         maxIf(m.value, m.metric_name = 'SeaweedFS_volumeServer_resource' AND sr.kind = 'used') AS used,
@@ -40,6 +40,31 @@ FROM (
     ) AS sr ON sr.series_fingerprint = m.series_fingerprint
     WHERE m.timestamp > now() - INTERVAL 15 MINUTE
         AND m.metric_name IN ('SeaweedFS_volumeServer_resource', 'SeaweedFS_volumeServer_read_only_volumes')
+    GROUP BY env
+)
+UNION ALL
+SELECT
+    concat('[Objektspeicher] ', env, ': nur noch ', toString(slots - used), ' von ', toString(slots), ' Volumes frei, neue Büros können bald nichts hochladen') AS rule,
+    toFloat(if(slots > 0 AND slots - used < 30, 1, 0)) AS breach
+FROM (
+    SELECT
+        coalesce(sr.env, '?') AS env,
+        maxIf(last.v, last.name = 'SeaweedFS_volumeServer_max_volumes') AS slots,
+        sumIf(last.v, last.name = 'SeaweedFS_volumeServer_volumes') AS used
+    FROM (
+        SELECT m.metric_name AS name, m.series_fingerprint AS fp, argMax(m.value, m.timestamp) AS v
+        FROM posthog.metrics AS m
+        WHERE m.timestamp > now() - INTERVAL 15 MINUTE
+            AND m.metric_name IN ('SeaweedFS_volumeServer_max_volumes', 'SeaweedFS_volumeServer_volumes')
+        GROUP BY name, fp
+    ) AS last
+    INNER JOIN (
+        SELECT series_fingerprint, any(resource_attributes['deployment.environment.name']) AS env
+        FROM posthog.metric_series
+        WHERE time_bucket >= toStartOfHour(now() - INTERVAL 1 HOUR)
+            AND metric_name IN ('SeaweedFS_volumeServer_max_volumes', 'SeaweedFS_volumeServer_volumes')
+        GROUP BY series_fingerprint
+    ) AS sr ON sr.series_fingerprint = last.fp
     GROUP BY env
 )
 UNION ALL

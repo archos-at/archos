@@ -11,6 +11,7 @@ const initialState: DocumentsState = {
   loadedSessionId: null,
   recentlyDeletedIds: new Set<string>(),
   error: null,
+  errorToasts: true,
   nameStopped: null,
 }
 
@@ -120,10 +121,6 @@ export const useDocumentsStore = create<DocumentsStore>()(
         )
       },
 
-      clearTrackedFiles: () => {
-        set({ trackedFiles: [] }, false, 'clearTrackedFiles')
-      },
-
       clearFilesForCollection: (collectionName) => {
         set(
           (state) => ({
@@ -147,12 +144,12 @@ export const useDocumentsStore = create<DocumentsStore>()(
         set({ isLoadingFiles: loading }, false, 'setLoadingFiles')
       },
 
-      setError: (error) => {
-        set({ error }, false, 'setError')
+      setError: (error, options) => {
+        set({ error, errorToasts: options?.toast ?? true }, false, 'setError')
       },
 
       clearError: () => {
-        set({ error: null, nameStopped: null }, false, 'clearError')
+        set({ error: null, errorToasts: true, nameStopped: null }, false, 'clearError')
       },
 
       setNameStopped: (nameStopped) => {
@@ -171,7 +168,7 @@ export const useDocumentsStore = create<DocumentsStore>()(
             const serverFileIds = new Set(files.map((f) => f.file_id))
             const serverFileNames = new Set(files.map((f) => f.file_name))
             const tombstoneIds = state.recentlyDeletedIds
-            const transientStatuses = new Set(['uploading', 'ingesting', 'deleting', 'canceled'])
+            const transientStatuses = new Set(['uploading', 'ingesting', 'canceled'])
             const preservedTransient = state.trackedFiles.filter(
               (f) =>
                 f.collectionName === collectionName &&
@@ -194,7 +191,7 @@ export const useDocumentsStore = create<DocumentsStore>()(
             const otherFiles = state.trackedFiles.filter((f) => f.collectionName !== collectionName)
 
             const excludedIds = new Set(
-              preservedFiles.flatMap((f) => [f.serverFileId ?? '', f.id, f.fileName])
+              preservedFiles.flatMap((f) => [f.serverFileId ?? '', f.id, ...(f.status === 'canceled' ? [] : [f.fileName])])
             )
 
             const serverFiles: TrackedFile[] = files
@@ -234,12 +231,3 @@ export const useDocumentsStore = create<DocumentsStore>()(
     { name: 'DocumentsStore' }
   )
 )
-
-export const selectFilesInProgress = (state: DocumentsState): TrackedFile[] =>
-  state.trackedFiles.filter((f) => f.status === 'uploading' || f.status === 'ingesting')
-
-export const selectCompletedFiles = (state: DocumentsState): TrackedFile[] =>
-  state.trackedFiles.filter((f) => f.status === 'success')
-
-export const selectFailedFiles = (state: DocumentsState): TrackedFile[] =>
-  state.trackedFiles.filter((f) => f.status === 'failed')

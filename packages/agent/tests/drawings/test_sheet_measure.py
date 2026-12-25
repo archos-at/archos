@@ -210,6 +210,14 @@ class TestAnUncalibratedRegion:
         assert "no usable scale" in answer.reason and "confirm the scale" in answer.remedy
         assert "uncalibrated" in render(answer)
 
+    def test_a_distance_answered_from_a_printed_figure_is_still_called_a_distance(self):
+        drawn, sheet = floor(stored_factor=0.5)
+
+        answer = sheet_measure.distance(sheet, drawn.share(-0.9, 3.0), drawn.share(-0.9, 4.2), Request())
+
+        assert isinstance(answer, Measurement) and answer.provenance == "printed_figure"
+        assert answer.quantity == "distance" and "clearance" not in render(answer)
+
     def test_a_dimension_printed_on_the_span_is_passed_on_as_a_printed_figure_never_a_measurement(self):
         drawn, sheet = floor(stored_factor=0.5)
 

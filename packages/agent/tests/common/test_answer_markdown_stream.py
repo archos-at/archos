@@ -118,3 +118,33 @@ def test_a_card_fence_inside_a_code_block_is_code():
     text = '````markdown\n```card\n{"type": "x"}\n```\n````\nEnde.'
     answer = read_answer(text)
     assert answer.cards == () and answer.prose == text
+
+
+SECTION = (
+    "Der Weg misst 40 m [S1].\n\n## Referenzen\n\nDas Büro hat drei Schulen gebaut.\n\n"
+    "## Quellen\n\n- [S1] oib.pdf, p.12\n\n## Offen\n\nDie Türbreite fehlt.\n"
+)
+
+
+@pytest.mark.parametrize("size", [1, 3, 7, 16, 4096])
+def test_a_sources_heading_takes_only_its_reference_entries(size):
+    deltas, reader, _ = _chunked(SECTION, size)
+    assert "".join(deltas) == reader.answer().prose == read_answer(SECTION).prose
+    assert "## Referenzen\n\nDas Büro hat drei Schulen gebaut." in reader.emitted
+    assert reader.emitted.endswith("## Offen\n\nDie Türbreite fehlt.\n")
+    assert reader.sources_text.strip() == "## Quellen\n\n- [S1] oib.pdf, p.12"
+
+
+@pytest.mark.parametrize("size", [1, 5, 4096])
+def test_a_sources_heading_at_the_very_end_is_not_shown(size):
+    _, reader, _ = _chunked("Fertig.\n\n## Quellen\n", size)
+    assert reader.emitted == "Fertig.\n\n"
+
+
+@pytest.mark.parametrize("marker", ["[S1–S3]", "[S1, Seite 3]", "[S1 und S2]", "[^S1]"])
+def test_a_marker_still_being_written_is_held_back(marker):
+    reader = MarkdownAnswerStream()
+    long_line = "Das gilt für jeden Fluchtweg im ganzen Gebäude. " * 3
+    shown = reader.feed(long_line + marker[:-1])
+    assert "[" not in shown
+    assert reader.feed(marker[-1] + " Punkt.") == marker + " Punkt."

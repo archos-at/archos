@@ -1,3 +1,4 @@
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 /**
  * @vitest-environment node
  *
@@ -15,9 +16,13 @@ vi.mock('@/lib/project-intake/setup-records', async () => ({
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectProfileInOrg: vi.fn() }))
 vi.mock('@/lib/base-knowledge/context/service', () => ({ contextForPage: vi.fn() }))
+vi.mock('@/lib/documents/findings-service', () => ({
+  readProjectFindingsInput: vi.fn(async () => ({ documents: [], truncated: false, profile: null })),
+}))
 
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
+import type { DocumentFinding } from '@/lib/documents/findings'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { ForbiddenError } from '@/lib/api/errors'
 import { requireProjectAccess } from '@/lib/authz/projects'
@@ -30,8 +35,12 @@ import { GERMAN_RECORDS, THREE_COUNTRIES, placedProfile } from './setup-countrie
 
 const ON = '2026-11-10'
 
-const evaluate = (facts: Record<string, ProjectPrimitiveValue>, request = {}) => {
-  const result = evaluateClassification(placedProfile(facts), projectIntakeDefinitionV1, { on: ON, ...request }, THREE_COUNTRIES)
+const evaluate = (
+  facts: Record<string, ProjectPrimitiveValue>,
+  request = {},
+  findings: DocumentFinding[] = []
+) => {
+  const result = evaluateClassification(placedProfile(facts), projectIntakeDefinitionV1, { on: ON, ...request }, THREE_COUNTRIES, findings)
   expect(classificationEvaluationSchema.parse(result)).toEqual(result)
   return result
 }
@@ -118,6 +127,40 @@ describe('classification-evaluate', () => {
     expect(evaluateWith([])).toMatchObject({ status: 'not_published', classification: null, planned: null, requests: [] })
     expect(evaluateWith(GERMAN_RECORDS)).toMatchObject({ status: 'not_published', planned: null })
     expect(evaluateWith(THREE_COUNTRIES).status).toBe('evaluated')
+  })
+})
+
+describe('contested profile values and the alternatives they open', () => {
+  it('surfaces a document contradiction and evaluates both the profile and document value', () => {
+    const finding = {
+      kind: 'profile_contradiction' as const,
+      subject: 'storeys_above_ground' as const,
+      profileKey: 'storeys_above_ground',
+      profileValue: '5',
+      sources: [{ documentId: 'doc-1', name: 'Projektbeschreibung.pdf', pages: [2], value: '6', unit: null }],
+    }
+    const result = evaluate(
+      { ...VIENNA_BESTAND, 'storeys_above_ground@bldg1': 5, 'escape_level_m@bldg1': 14 },
+      {},
+      [finding]
+    )
+    expect(result.contested).toEqual([
+      {
+        subject: 'storeys_above_ground',
+        input: 'storeys_above_ground',
+        profileKey: 'storeys_above_ground',
+        profileValue: '5',
+        sources: [{ documentId: 'doc-1', name: 'Projektbeschreibung.pdf', pages: [2], value: '6', unit: null }],
+      },
+    ])
+    expect(result.variants).toHaveLength(1)
+    expect(result.variants[0]).toMatchObject({
+      input: 'storeys_above_ground',
+      value: 6,
+      documentId: 'doc-1',
+      pages: [2],
+      planned: { value: 5, missing: [] },
+    })
   })
 })
 

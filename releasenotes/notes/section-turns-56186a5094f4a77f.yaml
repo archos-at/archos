@@ -1,0 +1,5 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    Picking an elevation while a cut is on turns the cut to face it, so a Grundriss cut becomes the building section.

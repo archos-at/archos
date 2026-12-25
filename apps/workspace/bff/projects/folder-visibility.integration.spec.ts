@@ -4,8 +4,7 @@
  * The project overview and the document-role bindings against a REAL Postgres
  * (ADR-0087), through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/projects/folder-visibility.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/projects/folder-visibility.integration.spec.ts
  *
  * Each reads `documents` beside the listing repository: the overview's recent
  * list and its counts, the projects grid's number, and a binding's filename in
@@ -126,17 +125,21 @@ describe.skipIf(!url)('restricted folders in the overview and the role bindings'
     expect(everything?.totalFileSize).toBe(4300)
   })
 
-  it('leaves a hidden folder out of the number on the projects grid', async () => {
-    const hiddenFolderIds = await access.getRestrictedFolderIds(ORG, projectId)
-
-    const counted = await inTenant(() => documentsRepository.countDocumentsByProject(ORG, [projectId], hiddenFolderIds, REVIEWER_READER))
-    expect(counted).toEqual({ [projectId]: 2 })
-
-    const everything = await inTenant(() => documentsRepository.countDocumentsByProject(ORG, [projectId], [], REVIEWER_READER))
-    expect(everything).toEqual({ [projectId]: 3 })
-    expect(
-      await inTenant(() => documentsRepository.countDocumentsByProject(ORG, [projectId], undefined, REVIEWER_READER))
-    ).toEqual({ [projectId]: 3 })
+  it('counts and lists what the Ablage lists: nothing archived, nothing in a deleted folder', async () => {
+    const sees = { hiddenFolderIds: [], reader: REVIEWER_READER }
+    const read = () => inTenant(() => overview.getProjectOverviewData(projectId, ORG, sees))
+    await inTenant(() => db.execute(sql`UPDATE documents SET lifecycle = 'archived' WHERE id = ${doc['Lageplan.pdf']}::uuid`))
+    await inTenant(() => db.execute(sql`UPDATE project_folders SET deleted_at = now() WHERE id = ${folder.contracts}::uuid`))
+    try {
+      const data = await read()
+      const ablage = await inTenant(() => documentsRepository.listProjectDocuments(projectId, ORG, sees))
+      expect(ablage.map((row) => row.filename)).toEqual(['Protokoll.pdf'])
+      expect(data?.recentDocuments.map((row) => row.filename)).toEqual(['Protokoll.pdf'])
+      expect(data).toMatchObject({ documentCount: 1, totalFileSize: 200 })
+    } finally {
+      await inTenant(() => db.execute(sql`UPDATE documents SET lifecycle = 'active' WHERE organization_id = ${ORG}`))
+      await inTenant(() => db.execute(sql`UPDATE project_folders SET deleted_at = NULL WHERE organization_id = ${ORG}`))
+    }
   })
 
   it('lists no binding to a document in a hidden folder', async () => {

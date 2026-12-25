@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/base-knowledge/context/service', () => ({ knowledgeContextForTurn: vi.fn(async () => undefined) }))
-vi.mock('@/lib/conversations/personal-shelf-use', () => ({ personalShelfUseOf: vi.fn(async () => null) }))
+vi.mock('@/lib/conversations/personal-use', () => ({ personalUseOf: vi.fn(async () => null) }))
 vi.mock('./repository', () => ({
   insertDefinition: vi.fn(),
   insertDefinitionWithRun: vi.fn(),
@@ -20,6 +20,7 @@ vi.mock('@/lib/jobs/service', () => ({
   submitAgentRun: vi.fn(),
   createTaskThread: vi.fn(async () => 's_definition_thread'),
 }))
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: vi.fn(async () => 'Europe/Vienna') }))
 vi.mock('@/lib/skills/service', () => ({ resolveSkillSnapshot: vi.fn() }))
 vi.mock('@/lib/conversations/restricted-use', () => ({
   recordedRestrictedFolders: vi.fn(async () => []),
@@ -44,7 +45,6 @@ import * as repository from './repository'
 import { recordSubmission } from './run-moves'
 import {
   delegateTask,
-  TASK_GOAL_MAX_CHARS,
 } from './delegation'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -227,6 +227,18 @@ describe('delegateTask', () => {
     expect(insertedDefinition.requesterUserId).toBe('user_author')
   })
 
+  it('fences a draft that holds a code block of its own with a longer fence', async () => {
+    await delegateTask(session, {
+      projectId: PROJECT,
+      kind: 'revision',
+      goal: 'Kürzen',
+      subject: { documentId: 'doc-3', versionId: 'ver-1', comment: 'Kürzen' },
+      sourceText: '# Befund\n\n```\nA\n```',
+    })
+
+    expect(insertedDefinition.plan.prompt).toContain('````markdown\n# Befund\n\n```\nA\n```\n````')
+  })
+
   describe('a document longer than one run can carry', () => {
     const revise = (sourceText: string) =>
       delegateTask(session, {
@@ -252,7 +264,7 @@ describe('delegateTask', () => {
       expect(submitAgentRun).not.toHaveBeenCalled()
       expect(run?.status).toBe('failed')
       expect(run?.error).toContain('zu lang')
-      expect(run?.error).toContain(`Mit ${PRODUCT_NAME} besprechen`)
+      expect(run?.error).toContain(`„${PRODUCT_NAME} fragen“ am Dokument`)
       expect(insertedDefinition.plan.prompt).not.toContain('Absatz.')
     })
 
@@ -280,12 +292,38 @@ describe('delegateTask', () => {
     ).rejects.toBeInstanceOf(UnprocessableError)
   })
 
-  it('refuses an empty or over-long goal before anything is written', async () => {
+  it('takes a reviewer’s whole comment as the goal, longer than what the delegate route takes', async () => {
+    const comment = 'Die Fluchtweglänge stimmt nicht. '.repeat(120).trim()
+
+    const { run } = await delegateTask(session, {
+      projectId: PROJECT,
+      kind: 'revision',
+      goal: comment,
+      subject: { documentId: 'doc-3', versionId: 'ver-1', comment },
+      sourceText: '# Befund',
+    })
+
+    expect(run?.status).toBe('running')
+    expect(insertedDefinition.plan.prompt).toContain(comment)
+  })
+
+  it('fails a revision whose earlier text could not be read, on the run in words, and submits nothing', async () => {
+    const { run } = await delegateTask(session, {
+      projectId: PROJECT,
+      kind: 'revision',
+      goal: 'Abschnitt 3 präzisieren',
+      subject: { documentId: 'doc-3', versionId: 'ver-1', comment: 'Abschnitt 3 präzisieren' },
+      sourceText: null,
+    })
+
+    expect(submitAgentRun).not.toHaveBeenCalled()
+    expect(run?.status).toBe('failed')
+    expect(run?.error).toContain('ließ sich nicht lesen')
+  })
+
+  it('refuses an empty goal before anything is written', async () => {
     await expect(
       delegateTask(session, { projectId: PROJECT, kind: 'document', goal: '   ' }),
-    ).rejects.toBeInstanceOf(UnprocessableError)
-    await expect(
-      delegateTask(session, { projectId: PROJECT, kind: 'document', goal: 'x'.repeat(TASK_GOAL_MAX_CHARS + 1) }),
     ).rejects.toBeInstanceOf(UnprocessableError)
     expect(repository.insertDefinition).not.toHaveBeenCalled()
   })
@@ -376,6 +414,15 @@ describe('delegateTask', () => {
         metadata: expect.objectContaining({ kind: 'compliance_check', trigger: 'delegated' }),
       }),
     )
+  })
+})
+
+describe('a one-off with a deadline', () => {
+  it('keeps the office’s time zone with it, so the deadline reads as the day that was asked', async () => {
+    const dueAt = new Date('2026-09-18T21:59:59.999Z')
+    await delegateTask(session, { projectId: PROJECT, kind: 'document', goal: 'Prüf das', dueAt })
+
+    expect(insertedDefinition).toMatchObject({ trigger: 'once', dueAt, scheduleTimezone: 'Europe/Vienna', nextRunAt: null })
   })
 })
 
