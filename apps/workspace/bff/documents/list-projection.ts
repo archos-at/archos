@@ -46,7 +46,7 @@ export function toDocumentWireRow(
     tags: row.tags ?? null,
     topics: row.topics ?? null,
     capture: row.capture ?? null,
-    revisionFacts: withIndexInName(row.filename, row.revisionFacts),
+    revisionFacts: withIndexInName(row),
     dossier: row.dossier ?? null,
     docReferences: row.docReferences ?? null,
     coverage: row.coverage ?? null,

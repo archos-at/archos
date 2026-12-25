@@ -11,6 +11,7 @@ vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn() }))
 
 import { getAccessibleDocument } from './access'
+import { deliveredAs } from './index-in-name'
 import { reconcileDocumentStatuses } from './reconcile-status'
 import { compareRevisionVisually } from './revision-compare-service'
 import { NO_VISIBLE_CHANGE, parseRevisionVisualChanges } from './revision-compare-types'
@@ -71,7 +72,12 @@ describe('compareRevisionVisually', () => {
   it('says which of the two files is named with another index than its title block prints', async () => {
     documentsById(doc({ id: 'doc-b', filename: 'Plan_Index_B.pdf' }), doc({ id: 'doc-a', filename: 'Plan_Index_A.pdf' }))
     vi.mocked(reconcileDocumentStatuses).mockImplementation(
-      async (rows) => rows.map((row) => ({ ...row, revisionFacts: { revision: row.id === 'doc-b' ? 'C' : 'A' } })) as never
+      async (rows) => rows.map((row) => ({
+          ...row,
+          pageCount: 1,
+          metadata: deliveredAs(row.filename, 'h'),
+          revisionFacts: { revision: row.id === 'doc-b' ? 'C' : 'A' },
+        })) as never
     )
 
     const result = await compareRevisionVisually(session, 'doc-b', 'doc-a', 1)

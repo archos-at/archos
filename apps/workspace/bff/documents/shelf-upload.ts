@@ -9,6 +9,7 @@ import { auditScreeningOverride, type NameGateResult } from '@/lib/upload-screen
 import { assertMayReplaceHeld } from '@/lib/upload-screening/quarantine-reviewers'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { declareDocuments } from '@/lib/files/declaration'
+import { deliveredAs } from './index-in-name'
 import { leftToTheSweep } from './stale-pending'
 import { admitDocument, copyFile, forgetFile, storeFile, type StoredFile } from '@/lib/storage/admission'
 import { publishShelfChanged } from './shelf-live'
@@ -289,7 +290,10 @@ async function writeRow(
     folderId: input.folderId ?? null,
     createdBy: session.userId,
     uploadBatchId: input.uploadBatchId,
-    metadata: input.metadata === null ? null : { ...input.metadata, ingestContentHash: stored.contentHash },
+    metadata: {
+      ...(input.metadata && { ...input.metadata, ingestContentHash: stored.contentHash }),
+      ...deliveredAs(input.file.name, stored.contentHash),
+    },
   }
   if (placed.superseded) {
     await replaceDocumentFile(session.organizationId, placed.documentId, bytes)

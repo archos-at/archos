@@ -85,8 +85,8 @@ export interface NameAgainstTitleBlock {
 async function namesAgainstTitleBlocks(session: AuthorizedSession, documents: Document[]): Promise<NameAgainstTitleBlock[]> {
   const read = await reconcileDocumentStatuses(documents, session.organizationId, 'read').catch(() => [])
   return read.flatMap((document) => {
-    const found = indexDisagreement(document.filename, document.revisionFacts)
-    return found ? [{ name: document.filename, name_says_index: found.fileName, title_block_says_index: found.titleBlock }] : []
+    const found = indexDisagreement(document)
+    return found ? [{ name: found.name, name_says_index: found.inName, title_block_says_index: found.titleBlock }] : []
   })
 }
 

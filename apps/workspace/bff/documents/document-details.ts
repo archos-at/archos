@@ -120,7 +120,7 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     tags: reconciled.tags,
     topics: reconciled.topics,
     capture: reconciled.capture,
-    revisionFacts: withIndexInName(reconciled.filename, reconciled.revisionFacts),
+    revisionFacts: withIndexInName(reconciled),
     dossier: reconciled.dossier,
     docReferences: reconciled.docReferences,
     coverage: withMappedDrawings(reconciled.coverage ?? null, mappedDrawings),

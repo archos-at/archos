@@ -1,30 +1,55 @@
 import { printedRevisionCode, type RevisionFacts } from './revision-facts'
 
 const SEP = '[ _.\\-]'
-const STATED_INDEX = new RegExp(`(?<=^|${SEP})(?:index|idx|ind|rev|revision)\\.?${SEP}?([a-z]|\\d{1,3})(?=$|${SEP})`, 'gi')
+const COUNTED = `(?!${SEP}*(?:von|of)(?:$|${SEP}))`
+const STATED_INDEX = new RegExp(`(?<=^|${SEP})(?:index|idx|ind|rev|revision)\\.?${SEP}?([a-z]|\\d{1,3})(?=$|${SEP})${COUNTED}`, 'gi')
+const MORE_NUMBERS = new RegExp(`^${SEP}*\\d`)
 const COMPARABLE = /^(?:[a-z]|\d{1,3})$/i
 
 export interface IndexDisagreement {
-  fileName: string
+  name: string
+  inName: string
   titleBlock: string
+}
+
+export interface ReadDocument {
+  metadata?: unknown
+  contentHash?: string | null
+  pageCount?: number | null
+  revisionFacts?: RevisionFacts | null
+}
+
+/** A replaced document keeps its old name, so the name a content came in under is recorded with the content. */
+export const deliveredAs = (name: string, contentHash: string) => ({ delivered: { name, contentHash } })
+
+function deliveredName({ metadata, contentHash }: ReadDocument): string | null {
+  const delivered = (metadata as { delivered?: { name?: unknown; contentHash?: unknown } } | null | undefined)?.delivered
+  return typeof delivered?.name === 'string' && contentHash && delivered.contentHash === contentHash ? delivered.name : null
 }
 
 const kindOf = (code: string): 'number' | 'letter' => (/^\d/.test(code) ? 'number' : 'letter')
 const sameCode = (code: string): string => (kindOf(code) === 'number' ? String(Number(code)) : code.toUpperCase())
 
-/** Only a name that says „Index“ or „Rev“ once, against a title block that prints the same kind of index. */
-export function indexDisagreement(filename: string, facts: RevisionFacts | null | undefined): IndexDisagreement | null {
-  const printed = printedRevisionCode(facts?.revision)
-  if (!printed || !COMPARABLE.test(printed)) return null
-  const stem = filename.replace(/\.[a-z0-9]{1,5}$/i, '')
-  const stated = [...stem.matchAll(STATED_INDEX)].map((match) => match[1])
-  if (stated.length !== 1 || kindOf(stated[0]) !== kindOf(printed)) return null
-  if (sameCode(stated[0]) === sameCode(printed)) return null
-  return { fileName: sameCode(stated[0]), titleBlock: sameCode(printed) }
+function statedIndex(name: string): string | null {
+  const stem = name.replace(/\.[a-z0-9]{1,5}$/i, '')
+  const [first, second] = [...stem.matchAll(STATED_INDEX)]
+  if (!first || second) return null
+  const isDate = kindOf(first[1]) === 'number' && MORE_NUMBERS.test(stem.slice(first.index + first[0].length))
+  return isDate ? null : first[1]
 }
 
-export function withIndexInName(filename: string, facts: RevisionFacts | null | undefined): RevisionFacts | null {
-  const disagreement = indexDisagreement(filename, facts)
-  if (!facts || !disagreement) return facts ?? null
-  return { ...facts, fileNameSaysIndex: disagreement.fileName }
+/** One page, one title block, against a name that says „Index“ or „Rev“ once with the same kind of index. */
+export function indexDisagreement(document: ReadDocument): IndexDisagreement | null {
+  const name = deliveredName(document)
+  const printed = printedRevisionCode(document.revisionFacts?.revision)
+  if (!name || document.pageCount !== 1 || !printed || !COMPARABLE.test(printed)) return null
+  const stated = statedIndex(name)
+  if (!stated || kindOf(stated) !== kindOf(printed) || sameCode(stated) === sameCode(printed)) return null
+  return { name, inName: sameCode(stated), titleBlock: sameCode(printed) }
+}
+
+export function withIndexInName(document: ReadDocument): RevisionFacts | null {
+  const facts = document.revisionFacts ?? null
+  const disagreement = indexDisagreement(document)
+  return facts && disagreement ? { ...facts, fileNameSaysIndex: disagreement.inName } : facts
 }
