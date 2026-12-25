@@ -3396,6 +3396,10 @@
     "de": "Ein Assistent, der nach der Mailadresse eines Projekts fragt, bietet nicht mehr an, die bisherige Projekt-Mailadresse zu deaktivieren."
   },
   {
+    "en": "An assistant you connect gets its answer on the first try more often: a read it asks for in slightly different words now runs, and building-model and drawing answers lead with what you asked for and set the office shelf's models apart from your project's.",
+    "de": "Ein angebundener Assistent erhält häufiger schon beim ersten Versuch eine Antwort: Eine Leseanfrage wird jetzt auch ausgeführt, wenn er sie leicht anders formuliert. Antworten zu Gebäudemodellen und Zeichnungen nennen zuerst das von Ihnen Gesuchte und unterscheiden die Modelle aus der Büroablage von den Modellen Ihres Projekts."
+  },
+  {
     "en": "An assistant you connect to ARCHOS gets further when it sends a call wrongly: ARCHOS refuses it, says in one line what is wrong and shows the call that works. Until now some wrong details were ignored, and the answer looked as if they had counted.",
     "de": "Ein Assistent, den Sie mit ARCHOS verbinden, kommt weiter, wenn er einen Aufruf falsch sendet: ARCHOS weist ihn zurück, erklärt in einer Zeile, was nicht stimmt, und zeigt den funktionierenden Aufruf. Bisher wurden manche falschen Details ignoriert, sodass die Antwort den Eindruck erweckte, sie wären berücksichtigt worden."
   },
