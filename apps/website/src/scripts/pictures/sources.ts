@@ -31,16 +31,15 @@ export function directSources(player: Player, takePart: () => void): Scene {
   }
   const opensPassage = (index: number): void => {
     const [card, passage] = [cards[index], one(`[data-peek="${index}"]`)]
-    const [left, top] = over(card, frame, [0.5, 0.5])
+    const [left] = over(card, frame, [0.5, 0.5])
+    const [top, bottom] = [0, 1].map((share) => over(card, frame, [0.5, share])[1])
+    passage.style.minHeight = `${bottom - top + 2 * EDGE}px`
     const lowest = answer.offsetTop - passage.offsetHeight - EDGE
     const right = frame.offsetWidth - passage.offsetWidth - (crop === 'wide' ? 24 : EDGE)
     passage.style.setProperty('--peek-left', `${Math.max(crop === 'narrow' ? EDGE : panel.offsetLeft, Math.min(left - passage.offsetWidth / 2, right))}px`)
-    passage.style.minHeight = ''
-    const wanted = Math.min(top - passage.offsetHeight / 2, lowest)
-    const belowHeading = over(card, frame, [0, 0])[1] - EDGE
-    const raised = wanted < belowHeading
-    passage.style.setProperty('--peek-top', `${raised ? panel.offsetTop : wanted}px`)
-    if (raised) passage.style.minHeight = `${over(card, frame, [0, 1])[1] + EDGE - panel.offsetTop}px`
+    const coversHeading = Math.min(top - EDGE, lowest) < over(cards[0], frame, [0, 0])[1] - EDGE
+    if (coversHeading) passage.style.minHeight = `${bottom + EDGE - panel.offsetTop}px`
+    passage.style.setProperty('--peek-top', `${coversHeading ? panel.offsetTop : Math.min(top - EDGE, lowest)}px`)
     cites([index])
     peek(index)
   }

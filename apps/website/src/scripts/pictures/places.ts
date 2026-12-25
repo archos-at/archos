@@ -10,7 +10,6 @@ export interface Spot {
 }
 
 export interface Places {
-  /** Puts a place's dot on the drawing, or takes it off. */
   mark: (index: number, on: boolean) => void
   /** Opens one place into its words and folds the others back to their dots. */
   tell: (index: number | null, words?: string) => void

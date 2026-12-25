@@ -250,6 +250,6 @@ const en: typeof de = {
 
 /** A measure and its unit, or a revision and its letter, never part at the end of a line. */
 const keptTogether = <T>(copy: T): T =>
-  JSON.parse(JSON.stringify(copy).replace(/(\d) (m\b|cm\b)|\b(Rev\.|Nr\.|no\.|S\.|p\.|pp\.) (?=\w)/g, (_, digit, unit, short) => (short ? `${short}\u00A0` : `${digit}\u00A0${unit}`)))
+  JSON.parse(JSON.stringify(copy).replace(/(\d) (m\b|cm\b)|\b(Rev\.|Nr\.|no\.|S\.|p\.|pp\.|LPH) (?=\w)/g, (_, digit, unit, short) => (short ? `${short}\u00A0` : `${digit}\u00A0${unit}`)))
 
 export default { de: keptTogether(de), en: keptTogether(en) }

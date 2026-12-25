@@ -53,7 +53,9 @@
 [data-picture="clearance"] [data-crop="middle"] .app-peek[data-peek="1"] { left: 100px; }
 
 [data-picture="clearance"] [data-crop="narrow"] .app-window { left: 12px; right: 12px; --k: 0.232; --words: 100%; --edge: 14px; }
+[data-crop="middle"] .clearance-sheet > [data-place="3"] { --at-x: 900; }
 [data-crop="narrow"] .clearance-pane { left: 0; top: 0; bottom: auto; height: 190px; border-width: 0 0 1px; border-radius: 0; }
+[data-crop="narrow"] .clearance-sheet { left: -16px; }
 [data-crop="narrow"] .clearance-words { top: 190px; padding: 12px 14px 0; }
 [data-crop="narrow"] .clearance-words .app-sources { padding-bottom: 13px; }
 [data-crop="narrow"] .clearance-fine { padding-top: 12px; margin-top: -12px; }

@@ -6,7 +6,6 @@ export interface Pointer {
   enter: (at: Point) => void
   /** Goes to a control and rests on it, a share of its width from its left edge. */
   over: (target: HTMLElement, across?: number) => Promise<void>
-  /** Goes there and presses. */
   press: (target: HTMLElement, across?: number) => Promise<void>
   aside: (at: Point) => Promise<void>
   away: () => void

@@ -39,7 +39,7 @@
 [data-crop="narrow"] [data-card="2"] { --x: 508; --y: 40; }
 [data-crop="narrow"] .notes-area { left: calc(940 * var(--k) * 1px); }
 [data-crop="narrow"] .notes-agent { left: 10px; right: 10px; top: auto; bottom: 52px; width: auto; }
-[data-crop="narrow"] .notes-agent .app-peek { left: 0; right: 0; top: auto; bottom: calc(100% + 8px); width: auto; transform-origin: 50% 100%; }
+[data-crop="narrow"] .notes-agent .app-peek { left: 0; right: 0; top: auto; bottom: calc(100% + 92px); width: auto; transform-origin: 50% 100%; }
 [data-crop="narrow"] .notes-area > .app-mark { top: auto; bottom: -13px; }
 [data-crop="middle"] [data-card="2"] { --y: 66; }
 [data-crop="narrow"] [data-cursor="jonathan"] > span { left: auto; right: 100%; transform-origin: 100% 0; }
