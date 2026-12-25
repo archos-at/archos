@@ -13,10 +13,10 @@ import { cadUpdatesCopy } from '@/i18n/namespaces/cad-updates'
 import { CONTACT_EMAIL } from '@/lib/brand'
 import type { CadInstaller, CadSystem, OfficeFacts } from '@/lib/cad/setup-wire'
 import { OfficeCopyingChoice, OfficeCopyingSwitch, useOfficeCopying } from '../hooks/office-copying'
-import { OFFICE_UPDATES_ANCHOR, PEOPLE_PATH, ROLLOUT_ANCHOR } from '../lib/office'
+import { IT_TEXT_ANCHOR, OFFICE_UPDATES_ANCHOR, PEOPLE_PATH, ROLLOUT_ANCHOR } from '../lib/office'
 import { contractRequestHref, fileAddress, rolloutText, systemsWithoutFile, unbrokenParts } from '../lib/office-rollout'
 import { InstallerWarning } from './installer-warning'
-import { InboxSentence, LinkInSentence } from './inbox-sentence'
+import { InboxSentence, LinkInSentence } from './link-in-sentence'
 import { MoreInPlace } from './more-in-place'
 import { HowToStop, More, OfficeQuestion, WhatHappensWhere } from './office-read'
 import { PlaceLink, usePlaceName } from './place-link'
@@ -54,7 +54,7 @@ function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.El
   const t = useTranslations(cadCopy)
   const tUpdates = useTranslations(cadUpdatesCopy)
   const [copied, setCopied] = useState<'yes' | 'refused' | null>(null)
-  const [reads, setReads] = useState(false)
+  const [reads, setReads] = useOpenedByArrival(IT_TEXT_ANCHOR)
   const { on: copiesModels } = useOfficeCopying()
   const written = (): string => rolloutText(installers, window.location.origin, t, { copiesModels })
 
@@ -94,7 +94,7 @@ function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.El
         </Step>
         <Step number={4}>
           {t('install.office.mine.send')}
-          <div className="mt-1">
+          <div ref={useArrival<HTMLDivElement>(IT_TEXT_ANCHOR)} id={IT_TEXT_ANCHOR} className="mt-1 scroll-mt-6">
             <MoreInPlace label={t('install.office.read')} open={reads} onOpenChange={setReads} data-attr="cad-rollout-read">
               {reads && <ItText text={written()} unbroken={unbrokenParts(installers, window.location.origin)} mark={copied === 'refused'} />}
             </MoreInPlace>
@@ -192,7 +192,7 @@ function ItsPart({ installers }: { installers: readonly CadInstaller[] }): JSX.E
 export function OfficeRolloutCard({ installers, facts }: { installers: readonly CadInstaller[]; facts: OfficeFacts }): JSX.Element {
   const t = useTranslations(cadCopy)
   const nameOf = usePlaceName()
-  const [open, setOpen] = useOpenedByArrival(ROLLOUT_ANCHOR)
+  const [open, setOpen] = useOpenedByArrival(ROLLOUT_ANCHOR, IT_TEXT_ANCHOR)
   return (
     <Collapsible open={open} onOpenChange={setOpen} asChild>
       <Card ref={useArrival(ROLLOUT_ANCHOR)} id={ROLLOUT_ANCHOR} data-testid="cad-rollout-card" className="group/rollout scroll-mt-6 gap-0 py-0">

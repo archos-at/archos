@@ -17,6 +17,9 @@ improvements:
     it, and how your IT switches it off. When a version waits for approval, the notice links to the inbox.
   - >
     When you connect Archicad, it says plainly that nothing is copied into a project before you agree in the palette.
+    Each model has one switch, "Copy to the project", that is off until you turn it on.
+  - >
+    Wherever the office's Archicad page refers to the text for your IT, the words are a link that opens that text.
 fixes:
   - >
     A computer running a preview build is no longer called the newest version: the page says it runs ahead of the last

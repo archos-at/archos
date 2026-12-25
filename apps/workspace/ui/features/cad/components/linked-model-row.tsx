@@ -86,7 +86,7 @@ export function LinkedModelRow({
           )}
         </Arrival>
       </div>
-      {!model.shares && sharesModels && <ShareOpenModel model={model} onAnswered={onChanged} declines={false} />}
+      {!model.shares && sharesModels && <ShareOpenModel model={model} onAnswered={onChanged} asSwitch />}
       {shared && isSentHere(shared.standing.copying) && <CopySwitch model={name} on={shared.standing.copying.kind === 'on'} onChange={copy} />}
       {shared && <CopyingSentence standing={shared.standing} />}
       <ConfirmDialog

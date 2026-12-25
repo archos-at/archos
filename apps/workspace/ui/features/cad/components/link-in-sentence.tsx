@@ -3,8 +3,9 @@
 import type { JSX } from 'react'
 import Link from 'next/link'
 import { useTranslations } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
-import { INBOX_PATH } from '../lib/office'
+import { INBOX_PATH, IT_TEXT_ANCHOR } from '../lib/office'
 
 const SLOT = '\u2063link\u2063'
 
@@ -24,6 +25,11 @@ export function LinkInSentence({ say, href, label, 'data-attr': dataAttr }: { sa
 
 /** In the sidebar the inbox is a bell without a word, so a sentence naming it links there. */
 export function InboxSentence({ say }: { say: (inbox: string) => string }): JSX.Element {
-  const t = useTranslations(collaborationCopy)
-  return <LinkInSentence say={say} href={INBOX_PATH} label={t('inbox.navLabel')} data-attr="cad-inbox-link" />
+  const tCollaboration = useTranslations(collaborationCopy)
+  return <LinkInSentence say={say} href={INBOX_PATH} label={tCollaboration('inbox.navLabel')} data-attr="cad-inbox-link" />
+}
+
+export function ItTextSentence({ say, 'data-attr': dataAttr }: { say: (itText: string) => string; 'data-attr': string }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  return <LinkInSentence say={say} href={`#${IT_TEXT_ANCHOR}`} label={t('install.office.itText')} data-attr={dataAttr} />
 }

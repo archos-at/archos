@@ -21,6 +21,7 @@ import { useLiveResource } from '../hooks/use-live-resource'
 import { COMPUTERS_ANCHOR, DEVICES_PATH } from '../lib/office'
 import { ComputerUpdate } from './computer-update'
 import { EndConnectionDialog, type Leaving } from './end-connection'
+import { ItTextSentence } from './link-in-sentence'
 import { usePlaceName } from './place-link'
 import { MoreInPlace } from './more-in-place'
 
@@ -93,7 +94,7 @@ function Computers({ client }: { client: OfficeCadClient }): JSX.Element {
         <div className="pt-3">
           <MoreInPlace label={t('office.computers.othersMore')} data-attr="office-computers-others">
             <p className="text-muted-foreground text-sm text-pretty" data-testid="office-computers-others">
-              {t('office.computers.others')}
+              <ItTextSentence say={(itText) => t('office.computers.others', { itText })} data-attr="office-computers-it-text" />
             </p>
           </MoreInPlace>
         </div>

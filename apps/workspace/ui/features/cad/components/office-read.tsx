@@ -13,6 +13,7 @@ import { keepingStatus } from '@/lib/model-config/provider-keeping'
 import { usePublicSiteUrl } from '@/shared/context'
 import { publicSiteLink } from '@/shared/public-site'
 import { MODELS_PATH, OFFICE_COMPUTERS_PATH, OFFICE_COPIES_PATH, PEOPLE_PATH } from '../lib/office'
+import { ItTextSentence } from './link-in-sentence'
 import { PlaceLink } from './place-link'
 
 /** One question of the person who has to decide, with its answer below. */
@@ -43,7 +44,7 @@ export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element
     <OfficeQuestion title={t('title')}>
       <ol className="grid gap-2 @xl:grid-cols-3" data-testid="cad-rollout-where">
         <Place icon={Laptop} name={t('computer.name')} lines={[t('computer.stays'), t('computer.changes')]} />
-        <Place icon={Building2} name={t('workspace.name', { place: facts.storedIn })} lines={[t('workspace.copied'), t('workspace.reported'), t('workspace.usage'), t('workspace.without')]}>
+        <Place icon={Building2} name={t('workspace.name', { place: facts.storedIn })} lines={[t('workspace.copied'), t('workspace.reported'), { key: 'usage', node: <ItTextSentence say={(itText) => t('workspace.usage', { itText })} data-attr="cad-rollout-usage-it-text" /> }, t('workspace.without')]}>
           <PlaceLink place="officeCopies" data-attr="cad-rollout-copies" />
           {security && (
             <More href={security} data-attr="cad-rollout-security">
@@ -72,15 +73,17 @@ function madeByLines(models: OfficeModels | null, gateway: ModelMaker | null, t:
   ]
 }
 
-const Place = ({ icon: Icon, name, lines, children }: { icon: LucideIcon; name: string; lines: string[]; children?: ReactNode }): JSX.Element => (
+type Line = string | { key: string; node: ReactNode }
+
+const Place = ({ icon: Icon, name, lines, children }: { icon: LucideIcon; name: string; lines: readonly Line[]; children?: ReactNode }): JSX.Element => (
   <li className="bg-desk rounded-surface flex min-w-0 flex-col gap-2 p-4 text-sm">
     <p className="flex gap-2 font-medium text-pretty @xl:flex-col">
       <Icon className="text-muted-foreground size-5 shrink-0" aria-hidden />
       {name}
     </p>
     {lines.map((line) => (
-      <p key={line} className="text-pretty">
-        {line}
+      <p key={typeof line === 'string' ? line : line.key} className="text-pretty">
+        {typeof line === 'string' ? line : line.node}
       </p>
     ))}
     {children && <p className="mt-auto flex flex-col items-start gap-1 pt-1">{children}</p>}

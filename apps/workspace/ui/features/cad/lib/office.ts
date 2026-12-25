@@ -25,5 +25,6 @@ export const OFFICE_COPIES_PATH = CAD_PLACES.officeCopies.path
 export const PEOPLE_PATH = '/app/organization/access'
 export const INBOX_PATH = '/app/inbox'
 export const OFFICE_UPDATES_ANCHOR = 'office-updates'
+export const IT_TEXT_ANCHOR = 'office-it-text'
 /** Where a person ends their own sign-ins in browsers. */
 export const SESSIONS_PATH = '/app/profile#sessions'

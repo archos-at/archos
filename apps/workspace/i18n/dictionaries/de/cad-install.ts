@@ -44,6 +44,7 @@ export const cadInstall: typeof en = {
   send: 'Link an mich schicken',
   others: 'Für einen anderen Rechner:',
   office: {
+    itText: 'Text für die IT',
     card: 'Einmal fürs Büro: Ihre IT installiert eine Datei auf jedem Rechner mit Archicad.',
     where: {
       title: 'Was wo geschieht',
@@ -56,7 +57,7 @@ export const cadInstall: typeof en = {
         name: 'Bei {productName}, in {place}',
         copied: 'Ein Modell kommt erst als 3D-Kopie in ein Projekt, wenn die Person, die es in Archicad offen hat, einmal zustimmt.',
         reported: 'Jeder Rechner meldet hierher seinen Namen, seine Archicad-Version und die Namen der offenen Modelle, damit das Büro sieht, wer womit arbeitet.',
-        usage: 'Dazu meldet er, wie {productName} genutzt wird und was schiefging. Das werten wir mit PostHog aus, einem Unternehmen in den Vereinigten Staaten, gespeichert in Deutschland. Voreingestellt ist es an; Ihre IT schaltet es je Rechner ab, wie es im Text für die IT steht.',
+        usage: 'Dazu meldet er, wie {productName} genutzt wird und was schiefging. Das werten wir mit PostHog aus, einem Unternehmen in den Vereinigten Staaten, gespeichert in Deutschland. Voreingestellt ist es an; Ihre IT schaltet es je Rechner ab, wie es im {itText} steht.',
         without: 'Ohne Projekt wird nichts kopiert. Fragen und Antworten liegen auch hier, wie bei jedem Chat.',
         security: 'Mehr zur Datensicherheit',
       },

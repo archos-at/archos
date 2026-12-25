@@ -17,11 +17,12 @@ type SameDocumentNavigation = Pick<EventTarget, 'addEventListener' | 'removeEven
 const navigationOf = (): SameDocumentNavigation | undefined => (window as { navigation?: SameDocumentNavigation }).navigation
 
 /** Folded until opened, or until a link leads here: also a link on this page, which the router follows without a hashchange. */
-export function useOpenedByArrival(id: string): readonly [boolean, (open: boolean) => void] {
+export function useOpenedByArrival(...ids: string[]): readonly [boolean, (open: boolean) => void] {
   const [open, setOpen] = useState(false)
+  const anchors = ids.join(' ')
   useEffect(() => {
     const arrived = (): void => {
-      if (window.location.hash === `#${id}`) setOpen(true)
+      if (anchors.split(' ').some((id) => window.location.hash === `#${id}`)) setOpen(true)
     }
     arrived()
     const navigation = navigationOf()
@@ -31,6 +32,6 @@ export function useOpenedByArrival(id: string): readonly [boolean, (open: boolea
       window.removeEventListener('hashchange', arrived)
       navigation?.removeEventListener('currententrychange', arrived)
     }
-  }, [id])
+  }, [anchors])
   return [open, setOpen] as const
 }

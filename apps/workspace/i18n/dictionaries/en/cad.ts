@@ -580,7 +580,7 @@ export const cad = {
       ahead: 'a preview build, newer than the last release {version}',
       othersMore: 'Tapir or Archicad itself offers an update?',
       others:
-        'The version above is that of {productName} in Archicad only. Tapir is the free extension {productName} uses to talk to Archicad. When Tapir reports a new version, Tapir has looked on its own at GitHub, the website where Enzyme APD publishes Tapir. Leave that update out: {productName} brings the Tapir it needs, and your IT can stop the question, as the text for your IT says. When Archicad itself offers an update, it comes from Graphisoft, the maker of Archicad, and your IT decides on it as before. {productName} runs with Archicad 25 to 30.',
+        'The version above is that of {productName} in Archicad only. Tapir is the free extension {productName} uses to talk to Archicad. When Tapir reports a new version, Tapir has looked on its own at GitHub, the website where Enzyme APD publishes Tapir. Leave that update out: {productName} brings the Tapir it needs, and your IT can stop the question, as the {itText} says. When Archicad itself offers an update, it comes from Graphisoft, the maker of Archicad, and your IT decides on it as before. {productName} runs with Archicad 25 to 30.',
       hidden: '{count, plural, one {# project you may not open} other {# projects you may not open}}',
       endNamed: 'End connection: {computer}, {person}',
     },

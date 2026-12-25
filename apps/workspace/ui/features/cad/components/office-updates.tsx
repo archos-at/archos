@@ -20,7 +20,7 @@ import {
 } from '@/lib/cad/update-wire'
 import { formatMomentNamingToday } from '@/lib/format'
 import { OFFICE_UPDATES_ANCHOR } from '../lib/office'
-import { InboxSentence } from './inbox-sentence'
+import { InboxSentence, ItTextSentence } from './link-in-sentence'
 import { MoreInPlace } from './more-in-place'
 
 const FIRST_DELAY_DAYS = 7
@@ -101,8 +101,12 @@ export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates }
         {mode === 'manual' && <p className="text-muted-foreground text-sm text-pretty"><InboxSentence say={(inbox) => t('card.manualHint', { inbox })} /></p>}
         <MoreInPlace label={t('card.how')} data-attr="office-updates-how">
           <p className="text-muted-foreground text-sm text-pretty">{t('card.howText')}</p>
-          <p className="text-muted-foreground text-sm text-pretty">{t('card.off', { manual: t('card.manual') })}</p>
-          <p className="text-muted-foreground text-sm text-pretty">{t('card.tryFirst', { automatic: t('card.automatic') })}</p>
+          <p className="text-muted-foreground text-sm text-pretty">
+            <ItTextSentence say={(itText) => t('card.off', { manual: t('card.manual'), itText })} data-attr="office-updates-it-text" />
+          </p>
+          <p className="text-muted-foreground text-sm text-pretty">
+            <ItTextSentence say={(itText) => t('card.tryFirst', { automatic: t('card.automatic'), itText })} data-attr="office-updates-try-it-text" />
+          </p>
         </MoreInPlace>
         <p className="text-sm" data-testid="office-updates-newest">
           {newest === null

@@ -198,6 +198,17 @@ describe('a linked model', () => {
     await waitFor(() => expect(unlink).toHaveBeenCalledOnce())
   })
 
+  it('shows a model not copied with the same switch, off, and copies it once that is turned on', async () => {
+    const notCopied = { ...linked, shares: false }
+    const link = draw(<LinkedModelRow model={notCopied} sharesModels onChanged={() => undefined} onUnlink={unlink} />, { models: () => Promise.resolve([]) })
+    const copying = await screen.findByRole('switch', { name: '„Haus B neu.pln“ ins Projekt „Haus B“ kopieren' })
+    expect(copying).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByText('Wird nicht ins Projekt kopiert')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ins Projekt kopieren' })).toBeNull()
+    fireEvent.click(copying)
+    await waitFor(() => expect(link).toHaveBeenCalledExactlyOnceWith('p1', 'k', { shares: true }))
+  })
+
   it('offers no switch in an office that switched it off', async () => {
     draw(row, { models: () => Promise.resolve([shared({ standing: { copying: OFFICE_OFF } })]) })
     expect(await screen.findByText(/Das Büro hat das Kopieren ausgeschaltet/)).toBeInTheDocument()

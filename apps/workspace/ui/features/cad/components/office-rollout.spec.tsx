@@ -334,6 +334,20 @@ describe('new versions, later', () => {
     expect(text()).toContain('darin steht „automatic“; zum Abschalten auf „off“ oder „notify“ ändern')
   })
 
+  it('leads from every mention of the text for the IT to it, unfolded, also when the card is still closed', async () => {
+    card(WINDOWS)
+    const usage = within(screen.getByTestId('cad-rollout-where')).getByRole('link', { name: 'Text für die IT' })
+    expect(usage).toHaveAttribute('href', '#office-it-text')
+    cleanup()
+    window.location.hash = '#office-it-text'
+    try {
+      folded(WINDOWS)
+      expect((await screen.findByTestId('cad-rollout-text')).textContent).toMatch(/HKLM/)
+    } finally {
+      window.location.hash = ''
+    }
+  })
+
   it('tells the IT what a computer reports and how to keep it to failures or to nothing, in the same template', () => {
     card(WINDOWS, MACOS)
     expect(text()).toMatch(/Einstellung „Telemetry“: „on“ \(Voreinstellung: wie es genutzt wird und was schiefging\), „errors“ \(nur was schiefging\) oder „off“ \(nichts außer dem, was die Verbindung braucht\)\. Sie steht in derselben Vorlage und demselben Profil wie „Updates“\./)

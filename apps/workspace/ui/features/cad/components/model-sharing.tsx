@@ -104,12 +104,12 @@ export function ShareOpenModel({
   model,
   onAnswered,
   asks = false,
-  declines = true,
+  asSwitch = false,
 }: {
   model: CadModelView
   onAnswered: () => unknown
   asks?: boolean
-  declines?: boolean
+  asSwitch?: boolean
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
@@ -134,6 +134,18 @@ export function ShareOpenModel({
       </p>
     )
   }
+  const problemLine = link.problem && <p className="text-destructive w-full text-sm">{t(`problems.${link.problem}`)}</p>
+  if (asSwitch) {
+    const copy = async (on: boolean): Promise<void> => {
+      if (on && projectId) await link.linkTo(projectId, () => Promise.resolve(projectId))
+    }
+    return (
+      <div className="flex flex-col gap-1">
+        <CopySwitch model={name} project={model.linkedProjectName ?? undefined} on={false} onChange={copy} />
+        {problemLine}
+      </div>
+    )
+  }
   return (
     <>
     {question && <p className="min-w-40 flex-1 text-pretty [overflow-wrap:anywhere]">{question}</p>}
@@ -150,21 +162,19 @@ export function ShareOpenModel({
       >
         {t('sharing.share')}
       </BusyButton>
-      {declines && (
-        <BusyButton
-          type="button"
-          size="sm"
-          variant="secondary"
-          busy={link.busy === NOT_SHARED}
-          blocked={link.busy !== null && link.busy !== NOT_SHARED}
-          busyLabel={t('sharing.decline')}
-          onClick={() => void link.keepToMyself()}
-          data-attr="cad-model-share-decline"
-        >
-          {t('sharing.decline')}
-        </BusyButton>
-      )}
-      {link.problem && <p className="text-destructive w-full text-sm">{t(`problems.${link.problem}`)}</p>}
+      <BusyButton
+        type="button"
+        size="sm"
+        variant="secondary"
+        busy={link.busy === NOT_SHARED}
+        blocked={link.busy !== null && link.busy !== NOT_SHARED}
+        busyLabel={t('sharing.decline')}
+        onClick={() => void link.keepToMyself()}
+        data-attr="cad-model-share-decline"
+      >
+        {t('sharing.decline')}
+      </BusyButton>
+      {problemLine}
     </div>
     </>
   )

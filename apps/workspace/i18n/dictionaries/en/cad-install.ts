@@ -42,6 +42,7 @@ export const cadInstall = {
   send: 'Send me the link',
   others: 'For another computer:',
   office: {
+    itText: 'text for your IT',
     card: 'Once for the office: your IT installs one file on each computer with Archicad.',
     where: {
       title: 'What happens where',
@@ -54,7 +55,7 @@ export const cadInstall = {
         name: 'At {productName}, in {place}',
         copied: 'A model only goes into a project as a 3D copy once the person who has it open in Archicad agrees.',
         reported: 'Each computer reports its name, its Archicad version and the names of its open models here, so the office sees who works with what.',
-        usage: 'It also reports how {productName} is used and what went wrong. We look at that with PostHog, a company in the United States, stored in Germany. It is on by default; your IT switches it off per computer, as the text for the IT says.',
+        usage: 'It also reports how {productName} is used and what went wrong. We look at that with PostHog, a company in the United States, stored in Germany. It is on by default; your IT switches it off per computer, as the {itText} says.',
         without: 'Without a project nothing is copied. Questions and answers are kept here too, as in every chat.',
         security: 'More about data security',
       },
