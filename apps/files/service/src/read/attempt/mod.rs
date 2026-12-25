@@ -187,6 +187,9 @@ async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {
         Ok(outcome) => outcome.map(|outcome| watched(hands, None, outcome)),
         Err(stopped) => Some(watched(hands, None, stopped)),
     };
+    if matches!(outcome, Some(Outcome::Searchable { .. })) {
+        recovered(hands, &needed).await;
+    }
     if let (Some(trace), Some(outcome)) = (trace, outcome.as_ref()) {
         trace.close(outcome.name());
     }
