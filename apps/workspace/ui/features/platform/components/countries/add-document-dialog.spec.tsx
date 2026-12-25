@@ -58,6 +58,21 @@ describe('AddDocumentDialog', () => {
     expect(guessFromName('fire_guide.pdf', works)).toEqual({ workKey: null, label: null, title: 'fire guide' })
   })
 
+  test('a percent sign in a file name or an address is part of the name', async () => {
+    serve(undefined, { works: [] })
+    const user = userEvent.setup()
+    renderDialog()
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    await user.type(screen.getByLabelText('URL of the PDF'), 'https://publisher.example/a%b-2019.pdf')
+    await user.tab()
+    expect(screen.getByLabelText('Title of the work')).toHaveValue('a%b 2019')
+    await user.clear(screen.getByLabelText('Title of the work'))
+    await user.click(screen.getByRole('radio', { name: 'Upload a file' }))
+    await user.upload(screen.getByLabelText('PDF file'), new File(['%PDF-1.7'], 'Funding 50%.pdf', { type: 'application/pdf' }))
+    expect(screen.getByLabelText('Title of the work')).toHaveValue('Funding 50%')
+    expect(guessFromName('https://publisher.example/fire%20guide.pdf', [])).toMatchObject({ title: 'fire guide' })
+  })
+
   test('an upload of a new work (the country has none yet) sends the file, the work as JSON and the title lines', async () => {
     serve(() => Response.json({ ...ADDED, opened: false, changeRequestTitle: 'Open draft' }, { status: 201 }), { works: [] })
     const user = userEvent.setup()

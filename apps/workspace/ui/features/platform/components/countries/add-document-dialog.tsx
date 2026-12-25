@@ -33,8 +33,16 @@ const EMPTY = {
 }
 type Draft = typeof EMPTY
 
+function decoded(segment: string): string {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
+  }
+}
+
 export function guessFromName(name: string, works: readonly CountryWorkView[]): { workKey: string | null; label: string | null; title: string } {
-  const stem = decodeURIComponent(name.split(/[?#]/)[0].split('/').pop() ?? '').replace(/\.pdf$/i, '')
+  const stem = decoded(name.split(/[?#]/)[0].split('/').pop() ?? '').replace(/\.pdf$/i, '')
   const slug = keyPart(stem, 200)
   const label = /(\d{4}-\d{2}-\d{2})/.exec(stem)?.[1] ?? /(?:^|\D)((?:19|20)\d{2})(?:\D|$)/.exec(stem)?.[1] ?? null
   const named = works
