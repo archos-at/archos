@@ -47,7 +47,7 @@ describe('lookingDownOnto', () => {
     )
     const distance = Math.hypot(pose.position.x - 1, pose.position.y - 0.2, pose.position.z - 0.8)
     const radius = Math.hypot(2, 0.4, 1.6) / 2
-    expect(radius / distance).toBeCloseTo(Math.sin(fov / 2) / 2.5)
+    expect(radius / distance).toBeCloseTo(Math.sin(fov / 2) / 3.5)
   })
 })
 

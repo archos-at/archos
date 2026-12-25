@@ -1,5 +1,5 @@
 import { toMetres } from './length-units'
-import { decimal, meetsLength, measure, round } from './reading-format'
+import { decimal, meetsLength, measure, missingLength, round } from './reading-format'
 import type { BimElement } from './types'
 import { dimensionProperty, numericProperty, property, quantity } from './rule-values'
 
@@ -41,9 +41,12 @@ export function judgeDoorPassage(element: BimElement, lengthScale: number | null
   const meets = meetsLength((width) => width >= minimum)
   const published = toMetres(quantity(element, ['ClearWidth']) ?? dimensionProperty(element, ['ClearWidth']), lengthScale)
   if (published !== null) {
+    const measured = `${measure(published, meets)} m`
     return {
       status: meets(published) ? ('pass' as const) : ('fail' as const),
-      reading: `Lichte Durchgangsbreite ${measure(published, meets)} m — Schwellwert ≥ ${threshold}`,
+      measured,
+      misses: missingLength(published, minimum, 'schmal'),
+      reading: `Lichte Durchgangsbreite ${measured} — Schwellwert ≥ ${threshold}`,
     }
   }
 

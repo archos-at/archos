@@ -27,16 +27,16 @@ export type Rgba = [number, number, number, number]
 
 export const HIGHLIGHT_RGBA: Record<BimHighlightStatus, Rgba> = {
   pass: [0.13, 0.66, 0.37, 1],
-  fail: [0.86, 0.21, 0.27, 1],
+  fail: [0.757, 0.29, 0.22, 1],
   warning: [0.94, 0.66, 0.13, 1],
-  info: [0.16, 0.47, 0.93, 1],
+  info: [0.36, 0.35, 0.34, 1],
 }
 
 export const HIGHLIGHT_CSS: Record<BimHighlightStatus, string> = {
   pass: 'rgb(33 168 94)',
-  fail: 'rgb(219 54 69)',
+  fail: 'rgb(193 74 56)',
   warning: 'rgb(240 168 33)',
-  info: 'rgb(41 120 237)',
+  info: 'rgb(92 89 87)',
 }
 
 export function supportsWebGpu(): boolean {

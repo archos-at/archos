@@ -5,7 +5,7 @@ import { boundsCentre, framedBounds, keptBySection, rendererPreset } from '../li
 import { captureFrameOptions } from '../lib/viewer-performance'
 import { modelBoundsMetres, type CameraLike } from '../components/ifc-viewer-canvas-helpers'
 import { storeyBaseOf } from '../lib/render-frame'
-import { isAlignment, lookingDownOnto, overviewOnto, PICKED_ELEMENT_PADDING } from '../lib/element-framing'
+import { isAlignment, lookingDownOnto, overviewOnto, PICKED_ELEMENT_PADDING, sceneAround } from '../lib/element-framing'
 import {
   fitInFreeSpan,
   freeSpanOf,
@@ -16,13 +16,14 @@ import {
 } from '../lib/free-span'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
+import type { StageGlide } from './use-stage-glide'
 
 export function freeSpanAround(canvas: HTMLCanvasElement | null) {
   const stage = canvas?.getBoundingClientRect()
   if (!canvas || !stage) return freeSpanOf({ left: 0, width: 0 }, [])
   const root = canvas.closest('[data-testid="model-view"]') ?? canvas.parentElement
   const covers: Cover[] = Array.from(
-    root?.querySelectorAll<HTMLElement>('[data-viewer-cover]') ?? [],
+    Array.from(root?.querySelectorAll<HTMLElement>('[data-viewer-cover]') ?? []).filter((element) => element.offsetWidth > 0),
     (element) => {
       const rects = [element, ...element.querySelectorAll('[data-rail-beside]')].map((part) => part.getBoundingClientRect())
       return {
@@ -45,11 +46,14 @@ function inFreeAspect(camera: CameraLike, share: number, fit: () => void): void 
   }
 }
 
-export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
+export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcViewerFrame) {
   const {
+    afterLead,
     canvasRef,
     captureNonce,
     fitNonce,
+    flyTo,
+    glides,
     fittedOnLoadRef,
     focusNonce,
     frameOptions,
@@ -63,6 +67,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
     runCameraLoop,
     section,
     sectionRef,
+    shiftLens,
     selectedExpressId,
     view,
     viewNonce,
@@ -85,7 +90,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
         )
       : null
     const bounds = fit?.box ?? whole
-    renderer.getCamera().setLensShift(fit?.lensShiftX ?? 0, 0)
+    shiftLens(renderer, fit?.lensShiftX ?? 0)
     if (preset !== null) {
       renderer.getCamera().resetPresetTracking()
       renderer.getCamera().setPresetView(preset, bounds ?? undefined)
@@ -94,20 +99,24 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
       if (isAlignment(bounds)) inFreeAspect(camera, fit?.aspectShare ?? 1, () => camera.fitBoundsAdaptive(bounds, { animate: true }))
       else {
         const pose = overviewOnto(bounds, camera.getFOV(), camera.getAspect() * (fit?.aspectShare ?? 1))
+        if (glides) {
+          flyTo(renderer, { ...pose, up: { x: 0, y: 1, z: 0 } })
+          return
+        }
         void camera.animateToWithUp(pose.position, pose.target, { x: 0, y: 1, z: 0 }, cameraMoveDuration())
       }
     } else {
       renderer.fitToView()
     }
     runCameraLoop()
-  }, [runCameraLoop, view, canvasRef])
+  }, [runCameraLoop, view, canvasRef, glides, shiftLens, flyTo])
 
   const fittedRef = useRef(fitNonce)
   useEffect(() => {
     if (!ready || fitNonce === fittedRef.current) return
     fittedRef.current = fitNonce
-    fitModel()
-  }, [fitNonce, ready, fitModel])
+    afterLead(fitModel)
+  }, [fitNonce, ready, fitModel, afterLead])
 
   const capturedRef = useRef(captureNonce)
   useEffect(() => {
@@ -142,7 +151,6 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
       const box = renderer.getScene().getEntityBoundingBox(expressId)
       if (!box) return
       const camera = renderer.getCamera()
-      runCameraLoop()
       const span = freeSpanAround(canvasRef.current)
       const from = { position: camera.getPosition(), target: camera.getTarget() }
       let framed: Promise<void>
@@ -156,31 +164,34 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
           PICKED_ELEMENT_PADDING
         )
       } else {
-        const fit = fitInFreeSpan(box, span, null)
-        camera.setLensShift(fit.lensShiftX, 0)
-        const pose = lookingDownOnto(fit.box, from, camera.getFOV(), camera.getAspect() * fit.aspectShare)
+        const scene = sceneAround(box, keptBySection(renderer.getModelBounds(), sectionRef.current))
+        const fit = fitInFreeSpan(scene.box, span, null)
+        shiftLens(renderer, fit.lensShiftX)
+        const pose = lookingDownOnto(fit.box, from, camera.getFOV(), camera.getAspect() * fit.aspectShare, scene.padding)
+        if (glides) return flyTo(renderer, { ...pose, up: camera.getUp() })
         framed = camera.animateTo(pose.position, pose.target, cameraMoveDuration())
       }
+      runCameraLoop()
       void framed
         .then(() => requestFrame())
         .catch((error: unknown) =>
           capturePosthogException(error, { source: 'ifc-viewer-zoom-to-selection' })
         )
     },
-    [requestFrame, runCameraLoop, canvasRef]
+    [requestFrame, runCameraLoop, canvasRef, glides, shiftLens, flyTo]
   )
 
   useEffect(() => {
     if (!ready || !zoomToSelection || selectedExpressId === null) return
-    frameElement(selectedExpressId)
-  }, [selectedExpressId, zoomToSelection, ready, frameElement])
+    afterLead(() => frameElement(selectedExpressId))
+  }, [selectedExpressId, zoomToSelection, ready, frameElement, afterLead])
 
   const focusedRef = useRef(focusNonce)
   useEffect(() => {
     if (!ready || focusNonce === focusedRef.current) return
     focusedRef.current = focusNonce
-    if (selectedExpressId !== null) frameElement(selectedExpressId)
-  }, [focusNonce, selectedExpressId, ready, frameElement])
+    if (selectedExpressId !== null) afterLead(() => frameElement(selectedExpressId))
+  }, [focusNonce, selectedExpressId, ready, frameElement, afterLead])
 
   useEffect(() => {
     if (!ready) return

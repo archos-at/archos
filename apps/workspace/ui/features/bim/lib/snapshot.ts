@@ -1,4 +1,23 @@
+import type { FreeSpan } from './free-span'
 import { MAX_SNAPSHOT_BYTES, MAX_SNAPSHOT_EDGE_PX } from '@/lib/annotations/viewpoint-wire'
+
+export interface PictureFrame {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+const PICTURE_ASPECT = 4 / 3
+
+/** What the person saw of the model: the span beside the panels, cut to a picture's shape around the marked spot. */
+export function pictureFrame(stage: { width: number; height: number }, span: FreeSpan, spot: { x: number; y: number } | null): PictureFrame {
+  if (span.from <= 0 && span.to >= 1) return { x: 0, y: 0, ...stage }
+  const width = (span.to - span.from) * stage.width
+  const height = Math.min(stage.height, width / PICTURE_ASPECT)
+  const middle = spot ? spot.y : stage.height / 2
+  return { x: span.from * stage.width, y: Math.min(stage.height - height, Math.max(0, middle - height / 2)), width, height }
+}
 
 /** JPEG qualities tried in order until the picture fits the wire. */
 export const SNAPSHOT_QUALITIES = [0.85, 0.7, 0.55] as const
@@ -29,7 +48,7 @@ export type DecodeImage = (dataUrl: string) => Promise<Raster>
 /** The renderer's full-size PNG as a JPEG the wire takes, or null: the mark is then set without a picture. */
 export async function downsizeSnapshot(
   dataUrl: string,
-  decode: DecodeImage = decodeInBrowser
+  decode: DecodeImage = (url) => decodeInBrowser(url)
 ): Promise<Blob | null> {
   try {
     const raster = await decode(dataUrl)
@@ -46,14 +65,15 @@ export async function downsizeSnapshot(
   }
 }
 
-/** Drawn over white: a JPEG has no alpha. */
-export const decodeInBrowser: DecodeImage = (dataUrl) =>
+export const decodeInBrowser = (dataUrl: string, frame?: { of: { width: number; height: number }; shows: PictureFrame }): Promise<Raster> =>
   new Promise<Raster>((resolve, reject) => {
     const image = new Image()
-    image.onload = () =>
+    image.onload = () => {
+      const scale = frame && frame.of.width > 0 ? image.naturalWidth / frame.of.width : 1
+      const shows = frame ? frame.shows : { x: 0, y: 0, width: image.naturalWidth, height: image.naturalHeight }
       resolve({
-        width: image.naturalWidth,
-        height: image.naturalHeight,
+        width: shows.width * scale,
+        height: shows.height * scale,
         toJpeg: (width, height, quality) =>
           new Promise<Blob | null>((done) => {
             const canvas = document.createElement('canvas')
@@ -66,10 +86,11 @@ export const decodeInBrowser: DecodeImage = (dataUrl) =>
             }
             context.fillStyle = '#ffffff'
             context.fillRect(0, 0, width, height)
-            context.drawImage(image, 0, 0, width, height)
+            context.drawImage(image, shows.x * scale, shows.y * scale, shows.width * scale, shows.height * scale, 0, 0, width, height)
             canvas.toBlob(done, 'image/jpeg', quality)
           }),
       })
+    }
     image.onerror = () => reject(new Error('snapshot could not be decoded'))
     image.src = dataUrl
   })

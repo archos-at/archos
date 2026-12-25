@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, type RefObject } from 'react'
 import type { ViewpointPin } from '@/lib/annotations/viewpoint-wire'
-import { downsizeSnapshot } from '../lib/snapshot'
+import { freeSpanAround } from '../hooks/use-ifc-viewer-camera'
+import { decodeInBrowser, downsizeSnapshot, pictureFrame } from '../lib/snapshot'
 import { frameOf } from '../lib/render-frame'
 import { boundsCentre } from '../lib/viewer-camera'
 import { captureFrameOptions } from '../lib/viewer-performance'
@@ -130,11 +131,13 @@ export function useViewpointBridge(
               .getCamera()
               .projectToScreen(renderPoint(pin.point, frameOf(renderer)), size.width, size.height)
           : null
+        const shows = pictureFrame(size, freeSpanAround(canvas), screen)
+        const spot = screen && { x: screen.x - shows.x, y: screen.y - shows.y }
         const shown = live.frameOptions()
         renderer.render({ ...shown, ...captureFrameOptions() })
         const png = await renderer.captureScreenshot().catch(() => null)
-        const snapshot = png ? await downsizeSnapshot(png) : null
-        capture = finalizeCapture(captured, { pin, snapshot, place: snapshotPlace(screen, size), boxed: Boolean(shown.clipBox) })
+        const snapshot = png ? await downsizeSnapshot(png, (url) => decodeInBrowser(url, { of: size, shows })) : null
+        capture = finalizeCapture(captured, { pin, snapshot, place: snapshotPlace(spot, shows), boxed: Boolean(shown.clipBox) })
       } catch {
         capture = null
       }

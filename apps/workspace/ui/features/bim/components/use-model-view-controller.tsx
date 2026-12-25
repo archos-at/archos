@@ -45,6 +45,7 @@ import { useModelViewport } from '../hooks/use-model-viewport'
 import { useStageCapture } from '../hooks/use-stage-capture'
 import { useStageHistory } from '../hooks/use-stage-history'
 import { useModelMarks } from '../hooks/use-model-marks'
+import { useModelCheck } from '../hooks/use-model-check'
 
 import { NO_ELEMENTS } from './model-stage-helpers'
 
@@ -315,6 +316,7 @@ export function useModelViewController(options: ModelViewOptions) {
     },
     [levels, storeyBase]
   )
+  const check = useModelCheck({ open: toolTab === 'compliance', view, viewRef, showView, floorOf, fit: viewport.fit, marks })
   const cutAboveFloor = heightAboveFloor(section, floorOf(storey))
 
   const cutFollowing = useCallback(
@@ -465,7 +467,10 @@ export function useModelViewController(options: ModelViewOptions) {
   })
   const steps: Record<ModelLayer, () => unknown> = {
     tool: () => (measure.active ? measure.setActive(false) : viewport.walk.setActive(false)),
-    details: closeTool,
+    details: () => {
+      if (check.noting) return markDraft ? dropDraft() : closeMarks()
+      if (!check.leaveFinding()) closeTool()
+    },
     properties: closeProperties,
     draft: dropDraft,
     mark: () => openMark(null),
@@ -568,6 +573,7 @@ export function useModelViewController(options: ModelViewOptions) {
     askAboutSelected,
     asOneStep,
     captureFailed,
+    check,
     closeProperties,
     closeTool,
     copied,

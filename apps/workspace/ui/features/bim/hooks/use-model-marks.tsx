@@ -167,6 +167,15 @@ export function useModelMarks(stage: ModelMarksStage) {
     [pinned, viewpoints]
   )
 
+  const byElement = useMemo(() => {
+    const found = new Map<string, AnnotationView>()
+    for (const mark of pinned) {
+      const viewpoint = mark.viewpoint ? viewpoints.get(markViewKey({ annotationId: mark.id, viewpointId: mark.viewpoint.id })) : undefined
+      if (viewpoint?.pin?.globalId) found.set(viewpoint.pin.globalId, mark)
+    }
+    return found
+  }, [pinned, viewpoints])
+
   const jump = useCallback(
     async (annotationId: string) => {
       awaitedMark.current = annotationId
@@ -233,7 +242,9 @@ export function useModelMarks(stage: ModelMarksStage) {
     [review, dropDraft, jump]
   )
 
-  const startMark = useCallback(() => {
+  const wordsRef = useRef<string | undefined>(undefined)
+  const startMark = useCallback((words?: string) => {
+    wordsRef.current = words
     awaitedMark.current = null
     setOpen(true)
     setNotice(null)
@@ -258,6 +269,7 @@ export function useModelMarks(stage: ModelMarksStage) {
         w: null,
         h: null,
         viewpoint: capture.viewpoint,
+        ...(wordsRef.current ? { body: wordsRef.current } : {}),
       }
       setDraftState({
         place,
@@ -356,6 +368,7 @@ export function useModelMarks(stage: ModelMarksStage) {
     documentId,
     review,
     marks,
+    byElement,
     listed,
     counts,
     filter,

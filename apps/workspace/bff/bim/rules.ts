@@ -15,7 +15,7 @@ import type {
   RuleDefinition,
 } from './rule-types'
 import { toCentimetres, toMetres } from './length-units'
-import { decimal, measure, round, meetsLength } from './reading-format'
+import { decimal, excess, measure, meetsLength, missingLength, round } from './reading-format'
 import { judgeDoorPassage } from './door-passage'
 import { compareFireRating, FIRE_RESISTANCE_R_MINUTES } from './fire-resistance'
 import { classifyStorey, STOREY_LABEL } from './storey-position'
@@ -212,9 +212,12 @@ export const BIM_RULES: RuleDefinition[] = [
         facts.lengthScale
       )
       if (clear !== null) {
+        const measured = `${measure(clear, highEnough)} m`
         return {
           status: highEnough(clear) ? 'pass' : 'fail',
-          reading: `Lichte Raumhöhe ${measure(clear, highEnough)} m — Schwellwert ≥ 2,50 m`,
+          measured,
+          misses: missingLength(clear, 2.5, 'niedrig'),
+          reading: `Lichte Raumhöhe ${measured} — Schwellwert ≥ 2,50 m`,
         }
       }
 
@@ -347,9 +350,12 @@ export const BIM_RULES: RuleDefinition[] = [
           missing: 'Pset_WallCommon.ThermalTransmittance (echter Wert, nicht 0)',
         }
       }
+      const measured = `${measure(uValue, (u) => u <= 0.35)} W/m²K`
       return {
         status: uValue <= 0.35 ? 'pass' : 'fail',
-        reading: `U = ${measure(uValue, (u) => u <= 0.35)} W/m²K — Schwellwert ≤ 0,35 W/m²K`,
+        measured,
+        misses: excess(uValue, 0.35),
+        reading: `U = ${measured} — Schwellwert ≤ 0,35 W/m²K`,
       }
     },
   },
@@ -381,9 +387,12 @@ export const BIM_RULES: RuleDefinition[] = [
           missing: 'Pset_WindowCommon.ThermalTransmittance (echter Wert, nicht 0)',
         }
       }
+      const measured = `${measure(uValue, (u) => u <= 1.4)} W/m²K`
       return {
         status: uValue <= 1.4 ? 'pass' : 'fail',
-        reading: `U = ${measure(uValue, (u) => u <= 1.4)} W/m²K — Schwellwert ≤ 1,40 W/m²K`,
+        measured,
+        misses: excess(uValue, 1.4),
+        reading: `U = ${measured} — Schwellwert ≤ 1,40 W/m²K`,
       }
     },
   },
@@ -478,13 +487,15 @@ export function runBimRules(
     let truncated = false
 
     for (const element of scoped) {
-      const { status, reading, missing: missingPath } = judge(element, facts)
+      const { status, reading, measured, misses, missing: missingPath } = judge(element, facts)
       const verdict: BimElementVerdict = {
         globalId: element.globalId,
         name: element.name,
         storeyName: element.storeyName,
         status,
         reading,
+        ...(measured ? { measured } : {}),
+        ...(misses ? { misses } : {}),
       }
       if (status === 'pass') {
         passed += 1

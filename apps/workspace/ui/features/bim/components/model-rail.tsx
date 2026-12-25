@@ -83,7 +83,7 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
           disabled={!marks.canCapture}
           data-attr="model-annotate"
           data-testid="model-tool-annotate"
-          onClick={marks.startMark}
+          onClick={() => marks.startMark()}
         />
       )}
     </ToolbarRail>

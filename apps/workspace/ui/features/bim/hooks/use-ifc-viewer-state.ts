@@ -33,6 +33,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     viewNonce = 0,
     fitNonce = 0,
     zoomToSelection = false,
+    glides = false,
     focusNonce = 0,
     compact = false,
     measuring = false,
@@ -65,6 +66,8 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   boxedRef.current = boxedExpressId
   const selectedRef = useRef(selectedExpressId)
   const xrayRef = useRef(xrayKeepIds)
+  const colouredRef = useRef(colorOverrides)
+  colouredRef.current = colorOverrides
   const pickedRef = useRef(pickedExpressIds)
   pickedRef.current = pickedExpressIds
   const sectionRef = useRef(section)
@@ -133,6 +136,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     viewNonce,
     fitNonce,
     zoomToSelection,
+    glides,
     focusNonce,
     compact,
     measuring,
@@ -163,6 +167,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     selectedRef,
     xrayRef,
     pickedRef,
+    colouredRef,
     sectionRef,
     planarRef,
     compactRef,

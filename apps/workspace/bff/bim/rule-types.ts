@@ -17,6 +17,10 @@ export interface BimElementVerdict {
   storeyName: string | null
   status: BimCheckStatus
   reading: string
+  /** The value alone, where the reading says no more than it and the threshold. */
+  measured?: string
+  /** By how much the value misses the threshold. */
+  misses?: string
 }
 
 export interface BimMissingProperty {
@@ -55,5 +59,5 @@ export interface RuleDefinition {
   judge: (
     element: BimElement,
     facts: BimRuleFacts
-  ) => { status: BimCheckStatus; reading: string; missing?: string }
+  ) => { status: BimCheckStatus; reading: string; measured?: string; misses?: string; missing?: string }
 }

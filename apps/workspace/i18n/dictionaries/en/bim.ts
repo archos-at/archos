@@ -145,8 +145,10 @@ export const bim = {
   },
   compliance: {
     title: 'Requirement check',
-    description:
-      'Runs the OIB rule catalogue against the values the model publishes. Orientation, not a formal proof of compliance: nothing here reads geometry, so escape-route lengths, guardrail heights and fire-compartment sizes are not checked at all.',
+    description: 'Orientation, no legal advice and no formal proof of compliance.',
+    scopeQuestion: 'What is checked?',
+    scope:
+      'Only values the model carries, not its geometry: escape-route lengths, guardrail heights and fire-compartment sizes are not covered here. Not decidable means the value is missing or cannot be read, not that the building fails the requirement.',
     failed: 'The requirement check could not be run.',
     truncatedModel:
       'This model is too large to check in full — the catalogue saw only part of it. Every count below is a count over that part, not over the building.',
@@ -155,28 +157,49 @@ export const bim = {
     counts: '{passed} met · {failed} not met · {undecidable} not decidable',
     notApplicable: 'Not applicable',
     noElements: 'No affected elements in this model.',
-    failures: 'Not met:',
-    unknowns: 'Not decidable:',
-    showInModel: 'show in model',
+    showInModel: 'Show in model',
     more: '{count} more elements',
     moreOne: 'One more element',
-    truncated: 'Further elements are affected — see the counts above.',
-    missingFacts:
-      'Some rules depend on project data this brief does not carry: {facts}. Those rules stood down rather than guessing.',
+    missingFacts: '{facts} is missing from the project data, so some rules are not checked.',
     setFacts: 'Set it with the assistant',
+    setFactsShort: 'Set',
     factName: {
       buildingClass: 'Gebäudeklasse',
       mainUse: 'Main use',
     },
     factsFailed:
       'The project brief could not be read, so the rules that depend on it stood down. This says nothing about the brief itself.',
-    badge: {
-      passing: 'Met',
+    tally: {
+      open: '{count} open',
+      hint: '{count} as a hint',
+      confirmed: '{count} confirmed',
+      passing: '{count} met',
+      unchecked: '{count} not checked',
+    },
+    walk: {
+      previous: 'Previous place',
+      next: 'Next place',
+      position: '{number} of {count}',
+      failing: '{count} not met',
+      undecidable: '{count} not decidable',
+      missing: 'value missing',
+      noted: 'Annotation {number}',
+    },
+    standing: {
       failing: 'Not met',
       undecidable: 'Not decidable',
-      notApplicable: 'Not applicable',
-      noElements: 'No elements',
+      hint: 'As a hint only',
+      confirmed: 'Confirmed manually',
+      passing: 'Met',
+      notApplicable: 'Not applied',
+      noElements: 'No elements in the model',
     },
+    count: {
+      failed: '{count} of {total} not met',
+      undecidable: '{count} of {total} not decidable',
+      passed: 'Met on {count} elements',
+    },
+    required: 'Required: {threshold}',
     confirmed: {
       by: 'Confirmed by {who} on {when}',
       byUnknown: 'Confirmed on {when}',
@@ -194,7 +217,7 @@ export const bim = {
       withdrawConfirm: 'Delete this confirmation and its note?',
       save: 'Save confirmation',
       cancel: 'Cancel',
-      noteLabel: 'Why this is settled',
+      noteLabel: 'Why this is settled (optional)',
       notePlaceholder: 'e.g. checked against the drawing, agreed with the fire-safety consultant …',
     },
     card: {
@@ -204,15 +227,10 @@ export const bim = {
       none: 'None of the requested requirements are in the catalogue.',
     },
     shoppingList: {
-      title: 'What the model is missing',
-      description:
-        'Add these in your CAD and the requirements above become decidable. This is the list, not a score.',
-      count: 'on {count} elements',
-      countOne: 'on one element',
+      title: 'Add in your CAD',
     },
     export: {
-      action: '{count} open items as BCF',
-      actionOne: 'One open item as BCF',
+      action: 'Export as BCF',
       hint: 'BCF 2.1 — opens in ArchiCAD, Revit, Solibri or BIMcollab as a task list and selects the affected elements in the model. Requirements you have confirmed arrive marked done.',
     },
   },

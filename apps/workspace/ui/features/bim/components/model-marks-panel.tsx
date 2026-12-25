@@ -382,7 +382,7 @@ function PanelFoot({ marks, text }: { marks: ModelMarks; text: string | null }):
           className="w-full gap-1.5"
           disabled={!marks.canCapture}
           title={marks.canCapture ? undefined : t('marks.waitForModel')}
-          onClick={marks.startMark}
+          onClick={() => marks.startMark()}
           data-testid="mark-start"
           data-attr="model-mark-start"
         >
@@ -414,7 +414,7 @@ export function ModelMarksPanel({
       closeLabel={t('marks.close')}
       onClose={marks.close}
       footer={foot ? <PanelFoot marks={marks} text={text} /> : undefined}
-      className={placement === 'side' ? 'w-[min(24rem,calc(100vw-2rem))]' : undefined}
+      className={placement === 'side' ? 'w-[min(26.5rem,calc(100vw-2rem))]' : undefined}
     >
       <div data-testid="model-marks-panel">
         <PanelBody marks={marks} />

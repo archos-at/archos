@@ -19,6 +19,17 @@ export function meetsLength(satisfies: (metres: number) => boolean): (metres: nu
   return (metres) => satisfies(round(metres, 3))
 }
 
+/** By how much a length misses its minimum, in the unit it is built in; null when it does not. */
+export function missingLength(metres: number, minimum: number, word: 'schmal' | 'niedrig'): string | undefined {
+  const millimetres = Math.round((minimum - metres) * 1000)
+  return millimetres > 0 ? `${String(millimetres / 10).replace('.', ',')} cm zu ${word}` : undefined
+}
+
+export function excess(value: number, limit: number): string | undefined {
+  const over = round(value - limit)
+  return over > 0 ? `${decimal(over, 2)} zu hoch` : undefined
+}
+
 export function measure(
   value: number,
   satisfies: (candidate: number) => boolean,

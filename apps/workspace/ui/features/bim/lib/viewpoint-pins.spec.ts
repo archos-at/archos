@@ -53,6 +53,11 @@ describe('pinPoints', () => {
     expect(points.get('m2')).toEqual({ x: 2, y: 3, z: 1 })
   })
 
+  it('stands on top of the element, no higher than the cut, or at its foot', () => {
+    const at = (stands: 'foot' | { onTopBelow: number }) => pinPoints([{ id: 'p', world: null, globalIds: ['a'], stands }], null, () => box).get('p')?.y
+    expect([at({ onTopBelow: Infinity }), at({ onTopBelow: 3 }), at('foot')]).toEqual([6, 3, 0])
+  })
+
   it('leaves out a pin with neither', () => {
     expect(
       pinPoints([{ id: 'm3', world: null, globalIds: ['missing'] }], null, () => null).has('m3')
