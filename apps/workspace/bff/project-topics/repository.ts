@@ -7,7 +7,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { documents } from '@/lib/db/schema/documents'
 import { mailThreadEntries, mailThreads } from '@/lib/db/schema/mail-thread'
 import { projectFolders } from '@/lib/db/schema/project-folders'
-import { mailEntryTopics, mailThreadTopics, projectTopics, type ProjectTopicRow } from '@/lib/db/schema/project-topics'
+import { mailEntryTopics, mailThreadTopics, projectTopics, topicAgreements, type ProjectTopicRow } from '@/lib/db/schema/project-topics'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { visibleThreads } from '@/lib/mail-thread/repository'
 import { PROJECT_TOPICS_LIMIT, topicTags } from './topic-vocabulary'
@@ -75,14 +75,26 @@ export async function updateTopic(
   }
 }
 
-export async function deleteTopic(organizationId: string, projectId: string, topicId: string): Promise<boolean> {
-  const rows = await withTenant({ organizationId }, () =>
-    getDb()
-      .delete(projectTopics)
-      .where(and(ofProject(organizationId, projectId), eq(projectTopics.id, topicId)))
-      .returning({ id: projectTopics.id }),
+/** Deletes a topic unless it holds a confirmed, unrevoked agreement; its agreements are locked first, so a confirm in flight is seen. */
+export async function deleteTopic(organizationId: string, projectId: string, topicId: string): Promise<'deleted' | 'agreed' | null> {
+  return withTenant({ organizationId }, () =>
+    getDb().transaction(async (tx) => {
+      const [topic] = await tx
+        .select({ id: projectTopics.id })
+        .from(projectTopics)
+        .where(and(ofProject(organizationId, projectId), eq(projectTopics.id, topicId)))
+        .for('update')
+      if (!topic) return null
+      const agreements = await tx
+        .select({ confirmedAt: topicAgreements.confirmedAt, revokedAt: topicAgreements.revokedAt })
+        .from(topicAgreements)
+        .where(eq(topicAgreements.topicId, topicId))
+        .for('update')
+      if (agreements.some((row) => row.confirmedAt && !row.revokedAt)) return 'agreed'
+      await tx.delete(projectTopics).where(eq(projectTopics.id, topicId))
+      return 'deleted'
+    }),
   )
-  return rows.length > 0
 }
 
 export interface LinkTarget {
@@ -205,7 +217,6 @@ export interface TopicMailRow {
   viaThread: boolean
 }
 
-/** The mails of a topic the reader may see, newest first: every mail of a thread under it, and every mail under it by itself. */
 export async function findTopicMails(
   organizationId: string,
   projectId: string,
@@ -254,7 +265,7 @@ class Refused extends Error {
   }
 }
 
-/** Moves every link of `sourceId` onto `targetId`, adds its tags, and deletes it; null when either topic is gone. */
+/** Moves every link and agreement of `sourceId` onto `targetId`, adds its tags, and deletes it; null when either topic is gone. */
 export async function mergeTopics(organizationId: string, projectId: string, sourceId: string, targetId: string): Promise<ProjectTopicRow | null> {
   return withTenant({ organizationId }, () =>
     getDb().transaction(async (tx) => {
@@ -276,6 +287,7 @@ export async function mergeTopics(organizationId: string, projectId: string, sou
         SELECT organization_id, project_id, ${targetId}, entry_id, created_by, created_at
         FROM ${mailEntryTopics} WHERE topic_id = ${sourceId}
         ON CONFLICT DO NOTHING`)
+      await tx.update(topicAgreements).set({ topicId: targetId }).where(eq(topicAgreements.topicId, sourceId))
       await tx.delete(projectTopics).where(eq(projectTopics.id, sourceId))
       const [merged] = await tx
         .update(projectTopics)
@@ -289,7 +301,7 @@ export async function mergeTopics(organizationId: string, projectId: string, sou
 
 export type SplitResult = ProjectTopicRow | null | 'name-taken' | 'links-missing'
 
-/** Makes a new topic and moves the named thread and mail links of `sourceId` onto it; null when the source is gone. */
+/** Makes a new topic and moves the named thread and mail links of `sourceId` onto it, with the agreements quoting those mails; null when the source is gone. */
 export async function splitTopic(
   organizationId: string,
   projectId: string,
@@ -330,6 +342,15 @@ export async function splitTopic(
         if (threads.length !== new Set(moving.threadIds).size || entries.length !== new Set(moving.entryIds).size) {
           throw new Refused('links-missing')
         }
+        const movedThreadEntries = tx.select({ id: mailThreadEntries.id }).from(mailThreadEntries).where(inArray(mailThreadEntries.threadId, [...moving.threadIds]))
+        const quoting = [
+          ...(moving.threadIds.length ? [inArray(topicAgreements.entryId, movedThreadEntries)] : []),
+          ...(moving.entryIds.length ? [inArray(topicAgreements.entryId, [...moving.entryIds])] : []),
+        ]
+        await tx
+          .update(topicAgreements)
+          .set({ topicId: created.id })
+          .where(and(eq(topicAgreements.topicId, sourceId), or(...quoting)))
         return created
       }),
     )

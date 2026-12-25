@@ -80,7 +80,8 @@ export function TopicsOverview({ projectId, initial, client = topicsOverviewClie
       await reload()
       return true
     } catch (error) {
-      toast.error(error instanceof ApiRequestError && error.reason === 'topic-name-taken' ? t('nameTaken') : t('failed'))
+      const reason = error instanceof ApiRequestError ? error.reason : null
+      toast.error(reason === 'topic-name-taken' ? t('nameTaken') : reason === 'topic-has-agreed-state' ? t('agreements.hasAgreedState') : t('failed'))
       return false
     } finally {
       setBusy(false)

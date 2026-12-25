@@ -31,6 +31,7 @@ export const MAIL_ROUTES = {
   'mail-topic-get': {
     topics: 'project-topics-get',
     topic: 'project-topic-get',
+    'mail-text': 'project-topic-mail-text-get',
   },
   'mail-topic-change': {
     create: 'project-topic-create',
@@ -42,6 +43,9 @@ export const MAIL_ROUTES = {
     'thread-detach': 'project-topic-thread-remove',
     'mail-add': 'project-topic-mail-add',
     'mail-detach': 'project-topic-mail-remove',
+    'agreement-propose': 'project-topic-agreement-propose',
+    'agreement-confirm': 'project-topic-agreement-confirm',
+    'agreement-revoke': 'project-topic-agreement-revoke',
   },
   'mail-thread-change': {
     detach: 'mail-thread-entry-detach',

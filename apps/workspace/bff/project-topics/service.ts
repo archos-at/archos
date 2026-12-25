@@ -9,6 +9,7 @@ import { requireInboundMailEnabled } from '@/lib/inbound-mail/access'
 import { findVisibleThread } from '@/lib/mail-thread/repository'
 import { loadPartyBook, partyLabelView } from '@/lib/project-parties/party-book'
 import { filedWriterAddress, partyOfSender } from '@/lib/project-parties/resolve'
+import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import type {
   ProjectTopicCreateBody,
   ProjectTopicMergeBody,
@@ -36,7 +37,9 @@ import {
   type LinkTarget,
   type TopicMailRow,
 } from './repository'
-import { TOPIC_MAILS_LIMIT, topicTags } from './topic-vocabulary'
+import { TOPIC_AGREEMENTS_LIMIT, TOPIC_MAILS_LIMIT, topicTags } from './topic-vocabulary'
+import { agreementsView, removedMail } from './agreement-view'
+import { listAgreements } from './agreements-repository'
 
 export const TOPIC_WRITE_PERMISSIONS = DOCUMENT_WRITE_PERMISSIONS
 
@@ -47,12 +50,12 @@ export const topicView = (topic: ProjectTopicRow): ProjectTopicView => ({
   tags: topic.tags,
 })
 
-async function requireReader(session: AuthorizedSession, projectId: string): Promise<void> {
+export async function requireReader(session: AuthorizedSession, projectId: string): Promise<void> {
   requireInboundMailEnabled(session)
   await requireProjectAccess(session, projectId, 'project:view')
 }
 
-async function requireWriter(session: AuthorizedSession, projectId: string): Promise<void> {
+export async function requireWriter(session: AuthorizedSession, projectId: string): Promise<void> {
   requireInboundMailEnabled(session)
   await requireProjectAccess(session, projectId, TOPIC_WRITE_PERMISSIONS)
 }
@@ -64,7 +67,7 @@ export async function mayEditTopics(session: AuthorizedSession, projectId: strin
   )
 }
 
-type TopicAuditAction =
+export type TopicAuditAction =
   | 'project.topic.added'
   | 'project.topic.changed'
   | 'project.topic.deleted'
@@ -74,12 +77,15 @@ type TopicAuditAction =
   | 'project.topic.thread_unlinked'
   | 'project.topic.mail_linked'
   | 'project.topic.mail_unlinked'
+  | 'project.topic.agreement_marked'
+  | 'project.topic.agreement_confirmed'
+  | 'project.topic.agreement_revoked'
 
-async function audit(
+export async function audit(
   session: AuthorizedSession,
   projectId: string,
   action: TopicAuditAction,
-  metadata: Record<string, string | number>,
+  metadata: Record<string, string | number | boolean>,
   request?: Request,
 ): Promise<void> {
   await recordAuditEvent({
@@ -96,7 +102,7 @@ async function audit(
 const nameTaken = () => new ConflictError('A topic of this name exists in the project', { reason: 'topic-name-taken' })
 const topicGone = () => new NotFoundError('Topic not found')
 
-async function requireTopic(session: AuthorizedSession, projectId: string, topicId: string): Promise<ProjectTopicRow> {
+export async function requireTopic(session: AuthorizedSession, projectId: string, topicId: string): Promise<ProjectTopicRow> {
   const topic = await findTopic(session.organizationId, projectId, topicId)
   if (!topic) throw topicGone()
   return topic
@@ -141,7 +147,11 @@ export async function changeProjectTopic(
 
 export async function removeProjectTopic(session: AuthorizedSession, projectId: string, topicId: string, request?: Request): Promise<void> {
   await requireWriter(session, projectId)
-  if (!(await deleteTopic(session.organizationId, projectId, topicId))) throw topicGone()
+  const deleted = await deleteTopic(session.organizationId, projectId, topicId)
+  if (deleted === 'agreed') {
+    throw new ConflictError('The topic holds an agreed state; merge it or revoke the agreed state first', { reason: 'topic-has-agreed-state' })
+  }
+  if (!deleted) throw topicGone()
   await audit(session, projectId, 'project.topic.deleted', { topicId }, request)
 }
 
@@ -237,7 +247,10 @@ export async function unlinkTopicEntry(session: AuthorizedSession, projectId: st
   await audit(session, projectId, 'project.topic.mail_unlinked', { topicId, threadId, entryId }, request)
 }
 
-function mailView(row: TopicMailRow, book: Awaited<ReturnType<typeof loadPartyBook>>): TopicMailView {
+type PartyBook = Awaited<ReturnType<typeof loadPartyBook>>
+type MailFields = Omit<TopicMailRow, 'viaThread'>
+
+export function mailParts(row: MailFields, book: PartyBook): Omit<TopicMailView, 'via'> {
   const resolved = partyOfSender(filedWriterAddress(row), book)
   return {
     entryId: row.entryId,
@@ -248,19 +261,44 @@ function mailView(row: TopicMailRow, book: Awaited<ReturnType<typeof loadPartyBo
     sender: row.authorName ?? row.senderName ?? row.authorAddress ?? row.senderAddress,
     party: resolved.kind === 'party' ? partyLabelView(resolved.party) : null,
     sentAt: row.sentAt.toISOString(),
-    via: row.viaThread ? 'thread' : 'mail',
   }
+}
+
+const mailView = (row: TopicMailRow, book: PartyBook): TopicMailView => ({ ...mailParts(row, book), via: row.viaThread ? 'thread' : 'mail' })
+
+export async function mayRevokeAgreed(session: AuthorizedSession, projectId: string): Promise<boolean> {
+  return requireProjectAccess(session, projectId, 'project:manage').then(
+    () => true,
+    () => false,
+  )
 }
 
 export async function getProjectTopic(session: AuthorizedSession, projectId: string, topicId: string): Promise<ProjectTopicPageView> {
   await requireReader(session, projectId)
-  const [topic, hidden, canEdit, book] = await Promise.all([
+  const scope = { organizationId: session.organizationId, projectId, topicId }
+  const [topic, hidden, canEdit, canRevokeAgreed, book] = await Promise.all([
     requireTopic(session, projectId, topicId),
     getHiddenFolderIds(session, projectId),
     mayEditTopics(session, projectId),
+    mayRevokeAgreed(session, projectId),
     loadPartyBook(session.organizationId, projectId),
   ])
-  const rows = await findTopicMails(session.organizationId, projectId, hidden, topicId, TOPIC_MAILS_LIMIT + 1)
+  const [rows, agreed] = await Promise.all([
+    findTopicMails(session.organizationId, projectId, hidden, topicId, TOPIC_MAILS_LIMIT + 1),
+    listAgreements(scope, hidden, TOPIC_AGREEMENTS_LIMIT),
+  ])
+  const names = agreed.length ? await loadOrganizationDirectory(session.organizationId) : new Map<string, { name: string | null }>()
+  const agreements = agreementsView(
+    agreed.map(({ agreement, mail }) => ({ agreement, mail: mail ? { ...mailParts(mail, book), removed: false } : removedMail(agreement) })),
+    (userId) => names.get(userId)?.name ?? null,
+    canRevokeAgreed,
+  )
   const page = rows.slice(0, TOPIC_MAILS_LIMIT).reverse()
-  return { topic: topicView(topic), mails: page.map((row) => mailView(row, book)), truncated: rows.length > TOPIC_MAILS_LIMIT, canEdit }
+  return {
+    topic: topicView(topic),
+    mails: page.map((row) => mailView(row, book)),
+    truncated: rows.length > TOPIC_MAILS_LIMIT,
+    canEdit,
+    agreements,
+  }
 }
