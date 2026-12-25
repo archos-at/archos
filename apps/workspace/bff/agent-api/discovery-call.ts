@@ -19,7 +19,7 @@ import {
   isRedirectBody,
   validateOperationInput,
 } from './dispatch'
-import { FAILED_HERE, NOTHING_CHANGED, TRY_AGAIN, withFirstWords } from './first-words'
+import { NOTHING_CHANGED, TRY_AGAIN, withFirstWords } from './first-words'
 import { inputRefusal, notRun, routingRefusal } from './input-refusal'
 import { versionConflict } from './version-conflict'
 import { changedOnFailure, nextStepAfter } from './after-refusal'

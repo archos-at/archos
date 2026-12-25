@@ -391,6 +391,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:just-written'],
     why: "Reads back the task result it just filed as the agent's document.",
   },
+  'lib/tasks/service.ts#filedResultOf': {
+    makes: ['internal:just-written'],
+    why: "Names the document this run filed, when the run's outcome is reported again.",
+  },
 }
 
 const COMPOSING_HELPERS: Record<string, string> = {

@@ -9,7 +9,7 @@ import { inboxItems, type InboxItem, type InboxItemType } from '@/lib/db/schema/
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import { canonicalItem, canonicalRows } from './canonical-rows'
 import { doneAt, foldedOnItsAnchor, type InboxTypeScope, isIn, typeFilter } from './inbox-item-predicates'
-import { canonicalInboxType, INBOX_LIST_LIMIT, isDone, isListedByKey, storedInboxTypesOf, type InboxBadgeCounts, type InboxCounts, type InboxListFilter } from './types'
+import { INBOX_LIST_LIMIT, isDone, isListedByKey, storedInboxTypesOf, type InboxBadgeCounts, type InboxCounts, type InboxListFilter } from './types'
 
 export async function findInboxItemForRecipient(
   organizationId: string,

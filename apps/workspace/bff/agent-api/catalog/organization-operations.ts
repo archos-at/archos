@@ -9,7 +9,7 @@ import { MERGED_ROUTES } from './merged-routes'
 import { organizationOperations } from './organization'
 import { projectsOperations } from './projects'
 import { releaseNotesOperations } from './release-notes'
-import { routeNamed, routesNamed } from './route-named'
+import { routesNamed } from './route-named'
 import { savedSearchOperations } from './saved-searches'
 
 const ROUTES = [

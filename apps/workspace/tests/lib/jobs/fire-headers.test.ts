@@ -47,7 +47,7 @@ vi.mock('@/lib/jobs/background-run', async (importOriginal) => {
 })
 
 vi.mock('@/lib/auth/pinned-session', () => ({
-  resolvePinnedRequesterSession: vi.fn(async (who: { userId: string; organizationId: string }) => ({ ...who })),
+  resolvePinnedRequesterSessionStrict: vi.fn(async (who: { userId: string; organizationId: string }) => ({ ...who })),
 }))
 
 vi.mock('@/lib/jobs/run-context', async (importOriginal) => {

@@ -6,7 +6,7 @@ import { documents } from '@/lib/db/schema/documents'
 import { inboxItems, type InboxItem, type NewInboxItem } from '@/lib/db/schema/inbox'
 import { projects } from '@/lib/db/schema/projects'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
-import { canonicalItem, canonicalRows, storedItem } from './canonical-rows'
+import { canonicalRows, storedItem } from './canonical-rows'
 
 /** What is new wakes the row wherever it was. A muted kind arrives read and done, so it takes both from what comes in. */
 const AS_IT_ARRIVES = {

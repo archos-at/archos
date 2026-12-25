@@ -5,7 +5,6 @@ import type { InboxItemType } from '@/lib/db/schema/inbox'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import {
   markItemsInertAnchoredOn,
-  markItemsInertForResource,
   markItemsInertForSubjectRow,
   openRecipientsOfGroup,
   reopenItemsAnchoredOn,
