@@ -96,7 +96,7 @@ tasks:
       - '{{.RELNOTES}} publish {{.CLI_ARGS}}'
 
   generate:
-    desc: 'Rewrite every file generated from code (generator scripts, the fixtures specs and tests hold, apm.lock.yaml), then commit what it lists'
+    desc: 'Rewrite the generated files your change since origin/develop reaches (generator scripts, the fixtures specs and tests hold, apm.lock.yaml), then commit what it lists. Every file: -- --all; only name them: -- --list'
     cmds:
       - 'APM_VERSION={{.APM_VERSION}} {{.PY}} scripts/generate/all.py {{.CLI_ARGS}}'
 
