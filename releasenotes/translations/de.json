@@ -9596,6 +9596,10 @@
     "de": "Die Oberfläche wirkt ruhiger und reagiert schneller: Buttons geben bei jedem Klick dezent nach, beim Kopieren einer Antwort erscheint ein Häkchen, und Ladeplatzhalter schimmern, statt grau aufzublitzen."
   },
   {
+    "en": "The key value or title that ARCHOS sometimes wrote below the first sentence of an answer no longer shows there as raw text. It now appears as the header of the answer.",
+    "de": "Den entscheidenden Wert oder den Titel, den ARCHOS manchmal erst unter dem ersten Satz einer Antwort geschrieben hat, sehen Sie dort nicht mehr als Rohtext. Er steht jetzt im Kopf der Antwort."
+  },
+  {
     "en": "The keyboard shortcuts overview lists the model viewer's own gestures, among them Shift-click to select more components and Command-drag to select everything inside a box.",
     "de": "Die Übersicht der Tastenkombinationen führt auch die eigenen Gesten des Modell-Viewers auf, darunter Shift-Klick zum Auswählen weiterer Komponenten und Command-Ziehen zum Auswählen aller Komponenten innerhalb eines Auswahlrahmens."
   },
