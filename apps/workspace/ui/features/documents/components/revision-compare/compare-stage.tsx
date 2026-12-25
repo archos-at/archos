@@ -1,7 +1,7 @@
 'use client'
 
 import type { CSSProperties, JSX, ReactNode } from 'react'
-import { useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, FileX2, RotateCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -14,6 +14,7 @@ import { PageCanvas } from './page-canvas'
 import { RegionBoxes } from './region-boxes'
 import { MarkPlace, type MarkPlaces } from './mark-place'
 import { FindingPlaces, type StageFindings } from './finding-places'
+import { percentAlong } from './lib/swipe'
 import { SwipeDivider } from './swipe-divider'
 import { distinguishingTailLength } from '@/lib/text/middle-truncate'
 import { placeOnOlder } from '@/lib/documents/older-place'
@@ -59,6 +60,7 @@ export function alignedTransform(
 
 const drawnAt = (size: PageSize, scale: number): PageSize => ({ width: size.width * scale, height: size.height * scale })
 
+const DIVIDER_MARGIN = 48
 const FRAME_CLASS = 'bg-surface-sunken flex min-h-0 overflow-auto p-4 touch-pan-x touch-pan-y'
 const PAN_CLASS = 'cursor-grab data-[panning=true]:cursor-grabbing data-[panning=true]:select-none'
 
@@ -149,7 +151,7 @@ function SingleSheet({
   page,
   stage,
   scale,
-  divider,
+  divider: wanted,
   onDividerChange,
   regions,
   activeRegion,
@@ -159,13 +161,14 @@ function SingleSheet({
   findings,
 }: StageProps & { stage: PageSize }): JSX.Element {
   const t = useTranslations(filesCopy)
+  const [divider, setDivider] = useState(wanted)
   const trackRef = useRef<HTMLDivElement | null>(null)
+  const frameRef = useRef<HTMLDivElement | null>(null)
   const overlay = mode === 'overlay'
   const width = stage.width * scale
   const height = stage.height * scale
   const olderName = t('compare.paneOlder', { name: shownName(sides.older.file) })
   const newerName = t('compare.paneNewer', { name: shownName(sides.newer.file) })
-  const olderClip: CSSProperties = { clipPath: `inset(0 ${100 - divider}% 0 0)` }
   const newerClip: CSSProperties = { clipPath: `inset(0 0 0 ${divider}%)` }
 
   const { older, newer } = sides
@@ -202,8 +205,23 @@ function SingleSheet({
     )
   }
 
+  const keepDividerInView = (): void => {
+    const frame = frameRef.current?.getBoundingClientRect()
+    const paper = trackRef.current?.getBoundingClientRect()
+    if (!frame || !paper || paper.width <= frame.width) return setDivider(wanted)
+    const at = paper.left + (paper.width * wanted) / 100
+    const seen = Math.min(Math.max(at, frame.left + DIVIDER_MARGIN), frame.right - DIVIDER_MARGIN)
+    setDivider(Math.abs(seen - at) > 0.5 ? percentAlong(seen, paper) : wanted)
+  }
+  useLayoutEffect(() => {
+    if (!overlay) keepDividerInView()
+  }, [overlay, scale, wanted])
+
   return (
+    <div className="relative h-full">
     <div
+      ref={frameRef}
+      onScroll={overlay ? undefined : keepDividerInView}
       data-compare-frame=""
       className={cn(FRAME_CLASS, 'h-full', pannable && PAN_CLASS)}
       data-testid={overlay ? 'stage-overlay' : 'stage-swipe'}
@@ -219,16 +237,6 @@ function SingleSheet({
             {sheet('newer', newerName, newerClip)}
           </>
         )}
-        {!overlay && (
-          <>
-            <div className="pointer-events-none absolute inset-0" style={olderClip}>
-              <SheetTag side="left" label={t('compare.olderLabel')} name={shownName(sides.older.file)} />
-            </div>
-            <div className="pointer-events-none absolute inset-0" style={newerClip}>
-              <SheetTag side="right" label={t('compare.newerLabel')} name={shownName(sides.newer.file)} />
-            </div>
-          </>
-        )}
         {sides.newer.size && (
           <>
             <RegionBoxes regions={regions} source={overlay ? overlaid.source : (newer.source ?? overlaid.source)} page={page} scale={scale} view={mode} size={drawnAt(sides.newer.size, scale)} activeRegion={activeRegion} findings={findings} />
@@ -240,6 +248,9 @@ function SingleSheet({
         )}
         {!overlay && <SwipeDivider value={divider} onChange={onDividerChange} trackRef={trackRef} />}
       </PaperSheet>
+    </div>
+      {!overlay && divider > 2 && <SheetTag side="left" label={t('compare.olderLabel')} name={shownName(older.file)} />}
+      {!overlay && divider < 98 && <SheetTag side="right" label={t('compare.newerLabel')} name={shownName(newer.file)} />}
     </div>
   )
 }

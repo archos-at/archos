@@ -8,7 +8,7 @@ import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import type { BimRuleResultWithConfirmation } from '@/lib/bim/rules'
 import { cn } from '@/lib/utils'
-import { byReading, ruleName } from '../lib/rule-reading'
+import { byReading, ruleName, sentences } from '../lib/rule-reading'
 import { isOpenStanding, type RuleStanding } from '../lib/rule-standing'
 import { Confirmation } from './ifc-compliance-confirmation'
 
@@ -94,7 +94,7 @@ export function RuleRow({
         <CollapsibleContent>
           <div className="space-y-3 pb-4 pl-8 text-sm">
             {rule.hint && <p className="text-muted-foreground">{rule.hint}</p>}
-            {!rule.applicable && <p className="text-muted-foreground">{rule.notApplicableReason}</p>}
+            {rule.notApplicableReason && !rule.applicable && <p className="text-xs text-muted-foreground">{sentences(rule.notApplicableReason)}</p>}
             {rule.applicable && (
               <>
                 <Elements verdicts={rule.failures} total={rule.failed} status="fail" onShowElements={onShowElements} />
