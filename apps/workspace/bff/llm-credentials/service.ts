@@ -5,7 +5,7 @@ import { BadRequestError, ConflictError, NotFoundError, UnprocessableError } fro
 import { recordAuditEvent } from '@/lib/audit/service'
 import { getCached } from '@/lib/cache'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { getOrgSettings, updateOrgSettings } from '@/lib/organizations/service'
+import { getOrgSettings, writeDedicatedOrgSetting } from '@/lib/organizations/service'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import type { OrgLlmCredential } from '@/lib/db/schema/org-llm-credentials'
@@ -79,7 +79,7 @@ export async function setLlmProviderMode(
   mode: LlmProviderMode,
   request: Request,
 ): Promise<LlmProviderMode> {
-  await updateOrgSettings(session.organizationId, { settings: { [PROVIDER_MODE_SETTING]: mode } })
+  await writeDedicatedOrgSetting(session.organizationId, PROVIDER_MODE_SETTING, mode)
   await recordAuditEvent({
     organizationId: session.organizationId,
     actor: { userId: session.userId, email: session.email },
