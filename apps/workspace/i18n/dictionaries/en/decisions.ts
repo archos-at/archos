@@ -193,6 +193,7 @@ export const decisions = {
     noFolder: 'none',
     newFolder: 'New folder …',
     newFolderName: 'New folder',
+    suggestedFolder: 'Suggested: {folder}',
     changes: 'Replaces',
     changesNothing: 'nothing',
     part: 'Part',

@@ -195,6 +195,7 @@ export const decisions: typeof en = {
     noFolder: 'keiner',
     newFolder: 'Neuer Ordner …',
     newFolderName: 'Neuer Ordner',
+    suggestedFolder: 'Vorschlag: {folder}',
     changes: 'Ersetzt',
     changesNothing: 'nichts',
     part: 'Bereich',

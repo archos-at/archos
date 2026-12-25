@@ -1,5 +1,5 @@
 import type { DecisionView, LinkedDecision } from '@/lib/project-decisions/view'
-import { holdingAlongside, type Holding } from '@/lib/project-decisions/alongside'
+import { holdingAlongside, MOST_ALONGSIDE, type Holding } from '@/lib/project-decisions/alongside'
 import { matchesEveryWord } from '@/shared/utils/every-word'
 import { dayOf } from './filters'
 
@@ -43,6 +43,7 @@ export const coversAll = (newer: Reach, earlier: Reach): boolean =>
   newer.appliesTo === null || newer.appliesTo.toLocaleLowerCase('de') === earlier.appliesTo?.toLocaleLowerCase('de')
 
 export type SameMatter = Holding
+export const MOST_BESIDE = MOST_ALONGSIDE
 
 export function sameMatter(decisions: readonly DecisionView[], said: Reach & Pick<DecisionView, 'id' | 'statement' | 'folder'>): SameMatter[] {
   const holding = decisions.filter(({ standing }) => standing === 'confirmed')
