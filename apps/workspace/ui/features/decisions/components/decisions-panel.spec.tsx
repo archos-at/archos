@@ -594,9 +594,9 @@ it('looks for what already holds in the chosen folder too, and says which folder
 it('tells everybody what holds until an unconfirmed one is confirmed', async () => {
   const low = decision(1, 'Zaun 1,20 m')
   const beside = { decisionId: low.id, number: 1, statement: low.statement, folder: null, appliesTo: null }
-  log = [low, waits(2, 'Zaun 1,50 m', { waitsForMe: false, alongside: [beside] }), waits(3, 'Zaun 1,60 m', { waitsForMe: false, replaces: [linkTo(low)] })]
+  log = [low, waits(2, 'Zaun 1,50 m', { waitsForMe: false, alongside: [beside] }), waits(3, 'Zaun 1,60 m', { waitsForMe: false, replaces: [linkTo(low)] }), waits(4, 'Zaun 1,70 m', { waitsForMe: false, replaces: [linkTo(low, false)], alongside: [beside] })]
   const user = show()
-  for (const [at, told] of [[/1,50 m/, 'This holds todayZaun 1,20 m'], [/1,60 m/, 'Until thenZaun 1,20 m']] as const) {
+  for (const [at, told] of [[/1,50 m/, 'This holds todayZaun 1,20 m'], [/1,60 m/, 'Until thenZaun 1,20 m'], [/1,70 m/, 'This holds todayZaun 1,20 m']] as const) {
     await user.click(screen.getByRole('link', { name: at }))
     expect(screen.getByTestId('decision-around')).toHaveTextContent(told)
     await user.click(screen.getByRole('button', { name: 'Back to “Decisions”' }))

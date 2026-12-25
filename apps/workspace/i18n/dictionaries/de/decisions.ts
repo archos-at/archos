@@ -71,7 +71,7 @@ export const decisions: typeof en = {
       unsure: 'Weiß ich nicht',
       putRight: 'Richtigstellen',
       withdraw: 'Zurückziehen',
-      askAgain: 'Noch einmal fragen',
+      askAgain: 'Erneut fragen',
       yes: 'Stimmt',
       wrong: 'Stimmt nicht',
       decide: 'Beantworten',

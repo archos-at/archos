@@ -59,9 +59,10 @@ export function DecisionPage({
     testId: `decision-menu-${action}`,
     attr: `decision-menu-${action}`,
   }))
-  const besideRole = decision.replaces.length > 0 ? ('besides' as const) : ('alongside' as const)
+  const links = linksAround(decision)
+  const besideRole = links.length > 0 ? ('besides' as const) : ('alongside' as const)
   const beside = decision.alongside.map(({ decisionId, statement, appliesTo }) => ({ role: besideRole, link: { decisionId, statement, appliesTo } }))
-  const around = [...linksAround(decision).map(({ role, link }) => ({ role, link: { ...link, appliesTo: null } })), ...beside]
+  const around = [...links.map(({ role, link }) => ({ role, link: { ...link, appliesTo: null } })), ...beside]
   return (
     <article className="flex max-w-2xl min-w-0 flex-col" aria-labelledby="decision-heading" data-testid="decision-page" data-decision={decision.id}>
       <p className="flex items-center gap-2 text-[15px] font-medium" data-testid="decision-standing">
@@ -78,7 +79,7 @@ export function DecisionPage({
       {next.length + entries.length > 0 && (
         <div className="mt-6 flex flex-wrap items-center gap-2" data-testid="decision-actions">
           {next.map((action, at) => (
-            <BusyButton key={action} busy={sending === action} blocked={sending !== null} busyLabel={t('saving')} variant={at === 0 && !NEVER_FIRST.has(action) ? 'default' : 'secondary'} className={cn('phone:h-12 phone:flex-auto phone:px-3 phone:text-base', at === 0 && next.length > 2 && 'phone:basis-full')} onClick={() => onAction(action, decision)} data-attr={`decision-page-${action}`} data-testid={`decision-page-${action}`}>
+            <BusyButton key={action} busy={sending === action} blocked={sending !== null} busyLabel={t('saving')} variant={at === 0 && !NEVER_FIRST.has(action) ? 'default' : 'secondary'} className={cn('phone:h-12 phone:flex-1 phone:px-2 phone:text-base', at === 0 && next.length > 2 && 'phone:basis-full')} onClick={() => onAction(action, decision)} data-attr={`decision-page-${action}`} data-testid={`decision-page-${action}`}>
               {t(`page.do.${action}`, named)}
             </BusyButton>
           ))}
