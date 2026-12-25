@@ -13,6 +13,7 @@ import { FilePreviewBridge } from '@/features/documents/components/file-preview-
 import { ViewerActionHost } from '@/features/documents/components/viewer-action-host'
 import { FloatingThread } from '../../_fixtures/floating-thread'
 import { COMPARED_PLAN_CARD } from '../../_fixtures/compared-floor-plan'
+import { playSourcedTurn, sourcedTurn } from './play-turn'
 import { installSampleDocumentsFake } from '../../_fixtures/sample-documents-api'
 
 const MESSAGES: ChatMessage[] = [
@@ -62,6 +63,7 @@ const COMPARED: ChatMessage[] = [
 ]
 
 const SCENES = {
+  sources: { title: 'Termin Küchenplaner', messages: sourcedTurn() },
   compare: { title: 'Index C und D vergleichen', messages: COMPARED },
   rooms: { title: 'Raumlisten abgleichen', messages: MESSAGES },
 } as const
@@ -73,6 +75,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
   const fresh = search?.get('new') === '1'
   const named = search?.get('scene') ?? ''
   const scene = SCENES[isScene(named) ? named : 'rooms']
+  const plays = named === 'sources' && search?.get('play') === '1'
   const [ready, setReady] = useState(false)
   useEffect(() => {
     installSampleDocumentsFake(projectId)
@@ -87,7 +90,8 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
     }
     useChatStore.setState({ projectId, conversations: [conversation], currentConversation: conversation, hasHydrated: true })
     setReady(true)
-  }, [projectId, fresh, scene])
+    return plays ? playSourcedTurn() : undefined
+  }, [projectId, fresh, scene, plays])
 
   const isThreadEmpty = useChatStore((s) => selectThreadPhase(s) === 'empty')
 
