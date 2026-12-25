@@ -397,9 +397,12 @@ function PanelFoot({ marks, text }: { marks: ModelMarks; text: string | null }):
 export function ModelMarksPanel({
   marks,
   placement,
+  swapped = false,
 }: {
   marks: ModelMarks
   placement: 'side' | 'bottom'
+  /** Takes the place of another panel: the surface stays, only what it holds changes. */
+  swapped?: boolean
 }): JSX.Element | null {
   const t = useTranslations(bimCopy)
   if (!marks.available || !marks.open) return null
@@ -414,9 +417,9 @@ export function ModelMarksPanel({
       closeLabel={t('marks.close')}
       onClose={marks.close}
       footer={foot ? <PanelFoot marks={marks} text={text} /> : undefined}
-      className={placement === 'side' ? 'w-[min(26.5rem,calc(100vw-2rem))]' : undefined}
+      className={placement === 'side' ? cn('w-[min(26.5rem,calc(100vw-2rem))]', swapped && 'max-h-none animate-none self-stretch') : undefined}
     >
-      <div data-testid="model-marks-panel">
+      <div data-testid="model-marks-panel" className={cn(swapped && 'animate-in fade-in-40 duration-base ease-out motion-reduce:animate-none')}>
         <PanelBody marks={marks} />
       </div>
     </ViewerSheet>

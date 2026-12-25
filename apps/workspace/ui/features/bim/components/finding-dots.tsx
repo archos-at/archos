@@ -1,7 +1,8 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { prefersReducedMotion } from '@/components/motion'
 import { PlaceMarker } from '@/components/place-marks'
 import { cn } from '@/lib/utils'
 
@@ -16,7 +17,9 @@ export interface FindingDot {
   point: (on: boolean) => void
 }
 
-const PILL_ROOM_PX = 240
+/** A chosen dot opens its label once the flight to it has all but landed. */
+const ARRIVES_MS = 640
+const EDGE_GAP_PX = 12
 
 /** What the check points at on the model. The canvas places each dot, so it stays hidden until the first time. */
 export function FindingDots({ dots }: { dots: readonly FindingDot[] }): JSX.Element {
@@ -29,15 +32,44 @@ export function FindingDots({ dots }: { dots: readonly FindingDot[] }): JSX.Elem
   )
 }
 
+type Side = 'left' | 'right'
+
+/** The side a label opens to: the one it has as long as it fits there, else the one with more room. */
+export function sideWithRoom(room: Record<Side, number>, width: number, held: Side): Side {
+  if (room[held] >= width + EDGE_GAP_PX) return held
+  return room.right >= room.left || room.right >= width + EDGE_GAP_PX ? 'right' : 'left'
+}
+
+function roomAround(spot: HTMLElement | null): Record<Side, number> {
+  const stage = spot?.closest('[data-testid="model-view"]')
+  if (!spot || !stage) return { left: 0, right: Infinity }
+  const whole = stage.getBoundingClientRect()
+  const cover = stage.querySelector('[data-viewer-cover="right"]')?.getBoundingClientRect()
+  const at = spot.getBoundingClientRect().left
+  return { left: at - whole.left, right: (cover?.width ? cover.left : whole.right) - at }
+}
+
 function Dot({ pin, number, words, quiet, chosen, open, press, point }: FindingDot): JSX.Element {
   const spot = useRef<HTMLDivElement>(null)
-  const [opens, setOpens] = useState<'left' | 'right'>('right')
-  useLayoutEffect(() => {
-    if (!open || chosen || !spot.current) return
-    const stage = spot.current.closest('[data-testid="model-view"]')
-    const cover = stage?.querySelector('[data-viewer-cover="right"]')?.getBoundingClientRect()
-    const edge = cover?.width ? cover.left : (stage?.getBoundingClientRect().right ?? Infinity)
-    setOpens(spot.current.getBoundingClientRect().left + PILL_ROOM_PX > edge ? 'left' : 'right')
+  const [opens, setOpens] = useState<Side>('right')
+  const width = useRef(0)
+  const measure = useCallback((_: string, px: number) => {
+    width.current = px
+  }, [])
+  const [arrived, setArrived] = useState(false)
+  const shown = useRef(false)
+  shown.current = arrived
+  useEffect(() => {
+    if (!open) {
+      setArrived(false)
+      return
+    }
+    const wait = chosen && !prefersReducedMotion() ? ARRIVES_MS : 0
+    const timer = setTimeout(() => {
+      setOpens((held) => sideWithRoom(roomAround(spot.current), width.current, shown.current ? held : 'right'))
+      setArrived(true)
+    }, wait)
+    return () => clearTimeout(timer)
   }, [open, chosen])
   return (
     <div ref={spot} data-pin-id={pin} className={cn('absolute top-0 left-0 size-0', open && 'z-10')} style={{ visibility: 'hidden' }}>
@@ -54,7 +86,7 @@ function Dot({ pin, number, words, quiet, chosen, open, press, point }: FindingD
         onFocus={() => point(true)}
         onBlur={() => point(false)}
       >
-        <PlaceMarker mark={number} label={words} quiet={quiet} open={open} opens={opens} style={{ left: '50%', top: '50%' }} />
+        <PlaceMarker mark={number} label={words} quiet={quiet} open={open && arrived} opens={opens} onMeasure={measure} style={{ left: '50%', top: '50%' }} />
       </button>
     </div>
   )

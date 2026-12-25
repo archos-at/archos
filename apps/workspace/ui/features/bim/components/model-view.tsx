@@ -472,8 +472,8 @@ function ModelPanels({ model, narrow }: { model: ModelViewController; narrow: bo
       <>
       {noting && (
         <div data-viewer-cover="right" className={narrow ? bottom : side}>
-          <div className="pointer-events-auto flex max-h-full items-start">
-            <ModelMarksPanel marks={marks} placement={placement} />
+          <div className={cn('pointer-events-auto flex max-h-full items-start', !narrow && 'h-full')}>
+            <ModelMarksPanel marks={marks} placement={placement} swapped={!narrow} />
           </div>
         </div>
       )}

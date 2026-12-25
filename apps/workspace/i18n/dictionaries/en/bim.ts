@@ -170,7 +170,8 @@ export const bim = {
     factsFailed:
       'The project brief could not be read, so the rules that depend on it stood down. This says nothing about the brief itself.',
     tally: {
-      open: '{count} open',
+      open: '{count} requirements open',
+      openOne: '1 requirement open',
       hint: '{count} as a hint',
       confirmed: '{count} confirmed',
       passing: '{count} met',
@@ -180,10 +181,10 @@ export const bim = {
       previous: 'Previous place',
       next: 'Next place',
       position: '{number} of {count}',
-      failing: '{count} not met',
-      undecidable: '{count} not decidable',
+      count: '{count} open places',
+      countOne: '1 open place',
       missing: 'value missing',
-      noted: 'Annotation {number}',
+      noted: 'View annotation',
     },
     standing: {
       failing: 'Not met',

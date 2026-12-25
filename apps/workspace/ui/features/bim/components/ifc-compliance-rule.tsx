@@ -222,20 +222,17 @@ function ElementRow({
       >
         {number !== null && <PlaceDot mark={number} quiet={!failing} />}
         <span className="min-w-0 flex-1 truncate font-medium">{verdict.name ?? verdict.globalId}</span>
+        {note && (
+          <>
+            <CommentPin as="span" color={markInk(note)} className="h-5 min-w-5" />
+            <span className="sr-only">{t('marks.pin', { number: note.number })}</span>
+          </>
+        )}
         {verdict.storeyName && <span className="shrink-0 text-xs text-muted-foreground">{verdict.storeyName}</span>}
         {verdict.measured && (
           <span className={cn('min-w-12 shrink-0 text-right font-medium tabular-nums', failing && 'text-destructive')}>{verdict.measured}</span>
         )}
       </button>
-      {note && (
-        <CommentPin
-          number={note.number}
-          color={markInk(note)}
-          aria-label={t('marks.pin', { number: note.number })}
-          data-attr="model-check-note"
-          onClick={() => check.openNote(note.id)}
-        />
-      )}
     </li>
   )
 }

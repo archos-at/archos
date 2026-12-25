@@ -7,7 +7,7 @@ export interface ViewerPin {
   world: Vec3 | null
   globalIds: readonly string[]
   /** Where it stands instead of in the elements' middle: at their foot, or on their top but no higher than this. */
-  stands?: 'foot' | { onTopBelow: number }
+  stands?: 'foot' | 'top'
 }
 
 export interface SnapshotPlace {

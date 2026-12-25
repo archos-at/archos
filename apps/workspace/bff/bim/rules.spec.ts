@@ -358,7 +358,7 @@ describe('a rule judges only on its basis at the site', () => {
       expect(result).toMatchObject({ applicable: true, passed: 0, failed: 0, undecidable: 1, missing: [], hint: reason })
       expect(result?.unknowns[0]?.reading).toContain(reason)
       expect(rulesWithOpenWork(results).map((rule) => rule.ruleId)).not.toContain(FIRE)
-      expect(renderBimRules(results)).toContain(`OIB-Richtlinie 2, Ausgabe Mai 2023 3 — Tragende Bauteile — Feuerwiderstand: ${reason}`)
+      expect(renderBimRules(results)).toContain(`OIB-Richtlinie 2, Ausgabe Mai 2023 2.2.1 — Tragende Bauteile — Feuerwiderstand: ${reason}`)
     }
   })
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { AnnotationView } from '@/lib/annotations/types'
 import { FindingDots } from '../components/finding-dots'
+import { ModelPins } from '../components/model-pins'
 import { checkCamera, checkCut, findingWords, type CheckFinding } from '../lib/check-stage'
 import type { BimHighlightStatus } from '../lib/model-index'
 import { withModelView, type BimModelView } from '../lib/model-link'
@@ -128,19 +129,18 @@ export function useModelCheck({ open, view, viewRef, showView, floorOf, fit, mar
   )
 
   const seen = useMemo(() => besideChosen(findings, active, floorOf), [findings, active, floorOf])
-  const cutAt = view.camera?.section?.atMetres ?? Infinity
-  const pins = useMemo(() => seen.map(({ globalId }) => ({ id: pinId(globalId), world: null, globalIds: [globalId], stands: { onTopBelow: cutAt } })), [seen, cutAt])
+  const pins = useMemo(() => seen.map(({ globalId }) => ({ id: pinId(globalId), world: null, globalIds: [globalId], stands: 'top' as const })), [seen])
   const shared = marks.bridge
   const noted = marks.byElement
   /** A person's own mark on a finding keeps clear of the number on its top, and is left out while its storey is cut away. */
   const besidePins = useMemo(() => {
     const elementOf = new Map([...noted].map(([globalId, note]) => [note.id, globalId]))
     const inView = new Set(seen.map(({ globalId }) => globalId))
-    const elsewhere = new Set(findings.map(({ globalId }) => globalId).filter((globalId) => !inView.has(globalId)))
+    const cutAway = new Set(findings.map(({ globalId }) => globalId).filter((globalId) => !inView.has(globalId)))
     return (shared?.pins ?? []).flatMap((pin): readonly ViewerPin[] => {
       const globalId = elementOf.get(pin.id)
-      if (globalId === undefined || (!inView.has(globalId) && !elsewhere.has(globalId))) return [pin]
-      return inView.has(globalId) ? [{ id: pin.id, world: null, globalIds: [globalId], stands: 'foot' }] : []
+      if (globalId === undefined) return [pin]
+      return cutAway.has(globalId) ? [] : [{ id: pin.id, world: null, globalIds: [globalId], stands: 'foot' }]
     })
   }, [shared?.pins, noted, seen, findings])
   const bridge = useMemo<ViewerBridge | undefined>(() => {
@@ -162,11 +162,11 @@ export function useModelCheck({ open, view, viewRef, showView, floorOf, fit, mar
               point: (on) => setPointed(on ? finding.globalId : null),
             }))}
           />
-          {shared.pinNodes}
+          <ModelPins marks={marks.marks} pins={besidePins} selectedId={marks.review.selectedId} onOpen={openMark} numbered={false} />
         </>
       ),
     }
-  }, [shared, pins, besidePins, seen, findings, active, pointed, show])
+  }, [shared, pins, besidePins, seen, findings, active, pointed, show, marks.marks, marks.review.selectedId, openMark])
 
   const leaveFinding = useCallback((): boolean => {
     if (!open || active === null) return false

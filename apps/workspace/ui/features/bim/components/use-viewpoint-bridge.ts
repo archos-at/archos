@@ -16,6 +16,7 @@ import {
 } from '../lib/viewpoint'
 import { finalizeCapture, snapshotPlace, type ViewerBridge } from '../lib/viewpoint-bridge'
 import { onCameraFrameOf } from '../lib/camera-frame'
+import type { BimSection } from '../lib/viewer-camera'
 import { pinPoints, placePins } from '../lib/viewpoint-pins'
 import type { BimViewerElement } from '../lib/model-index'
 import type { IfcViewerCanvasController } from './use-ifc-viewer-canvas-controller'
@@ -88,6 +89,8 @@ function captureState(
     elementsByExpressId: byExpressId,
   }
 }
+
+const heightOf = (section: BimSection | null): number => (section && !section.axis && !section.flipped ? section.atMetres : Infinity)
 
 export function useViewpointBridge(
   controller: IfcViewerCanvasController,
@@ -170,27 +173,33 @@ export function useViewpointBridge(
   }, [restore, ready, rendererRef, elementsRef, canvasRef, requestFrame])
 
   const pins = bridge?.pins
-  const pointsRef = useRef<ReturnType<typeof pinPoints>>(new Map())
+  const pointsRef = useRef<{ at: (cutAt: number) => ReturnType<typeof pinPoints>; cutAt: number; points: ReturnType<typeof pinPoints> } | null>(null)
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     return onCameraFrameOf(canvas, ({ project }) => {
       const layer = pinLayerRef.current
-      if (layer && project) placePins(layer, pointsRef.current, project, { width: canvas.clientWidth, height: canvas.clientHeight })
+      const held = pointsRef.current
+      const cutAt = heightOf(controllerRef.current.shownSectionRef.current)
+      if (held && held.cutAt !== cutAt) Object.assign(held, { cutAt, points: held.at(cutAt) })
+      if (layer && project) placePins(layer, held?.points ?? new Map(), project, { width: canvas.clientWidth, height: canvas.clientHeight })
     })
   }, [canvasRef, pinLayerRef])
   useEffect(() => {
     const renderer = rendererRef.current
     if (!ready || !renderer || !pins) {
-      pointsRef.current = new Map()
+      pointsRef.current = null
       return
     }
     const { expressIdByGlobalId } = indexElements(elementsRef.current)
     const scene = renderer.getScene()
-    pointsRef.current = pinPoints(pins, frameOf(renderer), (globalId) => {
+    const boxOf = (globalId: string) => {
       const id = expressIdByGlobalId.get(globalId)
       return id === undefined ? null : scene.getEntityBoundingBox(id)
-    })
+    }
+    const at = (cutAt: number) => pinPoints(pins, frameOf(renderer), boxOf, cutAt)
+    const cutAt = heightOf(controllerRef.current.shownSectionRef.current)
+    pointsRef.current = { at, cutAt, points: at(cutAt) }
     requestFrame()
   }, [pins, ready, rendererRef, elementsRef, requestFrame])
 }

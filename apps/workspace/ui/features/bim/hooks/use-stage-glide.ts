@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { prefersReducedMotion } from '@/components/motion'
 import type { RendererLike } from '../components/ifc-viewer-canvas-helpers'
-import { alongFlight, settling, type FlightPose } from '../lib/camera-flight'
+import { alongFlight, heldWhileWidening, settling, type FlightPose } from '../lib/camera-flight'
 import { extentOf } from '../lib/section-axis'
 import { layStill, type StillFrame } from '../lib/still-frame'
+import type { WorldBox } from '@/lib/annotations/view-frame'
 import type { BimSection } from '../lib/viewer-camera'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 
@@ -12,6 +13,8 @@ const TO_GLASS_MS = 200
 const TO_SOLID_MS = 260
 /** How long the building turns to glass before anything moves. */
 const LEAD_MS = 140
+const RECOLOUR_MS = 180
+const FLAT_METRES = 0.6
 const GLASS_ALPHA = 0.1
 
 const between = (from: number, to: number, share: number): number => from + (to - from) * share
@@ -45,13 +48,27 @@ function useGlide(): { run: (leadMs: number, step: (settled: number) => void, do
   return useRef({ run, stop }).current
 }
 
+interface Glass {
+  keep: Set<number> | null
+  alpha: number
+  flatsTheCutPasses?: ReadonlySet<number>
+}
+
+function flatAbove(cutAt: number, elements: readonly { expressId: number }[], boxOf: (expressId: number) => WorldBox | null): Set<number> {
+  const flat = elements.filter(({ expressId }) => {
+    const box = boxOf(expressId)
+    return box !== null && box.min.y >= cutAt && box.max.y - box.min.y < FLAT_METRES
+  })
+  return new Set(flat.map(({ expressId }) => expressId))
+}
+
 /** Cut, glass and lens move into place together: the building is glass while its cut travels, and dissolves into the storey that lies open once it has arrived. */
 export function useStageGlide(viewer: IfcViewerState) {
-  const { canvasRef, colouredRef, glides, rendererRef, section, xrayKeepIds } = viewer
+  const { canvasRef, colouredRef, elementsRef, glides, rendererRef, section, xrayKeepIds } = viewer
   const drawRef = useRef<() => void>(() => {})
   const paintRef = useRef<() => void>(() => {})
   const shownSectionRef = useRef<BimSection | null>(section)
-  const glassRef = useRef<{ keep: Set<number> | null; alpha: number }>({ keep: xrayKeepIds, alpha: GLASS_ALPHA })
+  const glassRef = useRef<Glass>({ keep: xrayKeepIds, alpha: GLASS_ALPHA })
   const stillRef = useRef<StillFrame | null>(null)
   const leadUntilRef = useRef(0)
   const [travelling, setTravelling] = useState(false)
@@ -60,6 +77,19 @@ export function useStageGlide(viewer: IfcViewerState) {
   const flight = useGlide()
   const flyingRef = useRef(false)
 
+  /** The details beside the plan close as the check opens: the plan keeps its place on the wider stage. */
+  useLayoutEffect(() => {
+    if (!glides) return
+    const canvas = canvasRef.current
+    const camera = rendererRef.current?.getCamera()
+    if (!canvas?.height || !camera || camera.getProjectionMode() !== 'orthographic') return
+    const stage = { height: canvas.clientHeight, before: (canvas.width * canvas.clientHeight) / canvas.height, now: canvas.clientWidth }
+    if (Math.abs(stage.now - stage.before) < 2) return
+    const { position, target } = heldWhileWidening({ position: camera.getPosition(), target: camera.getTarget(), up: camera.getUp() }, camera.getOrthoSize(), stage)
+    camera.setTarget(target.x, target.y, target.z)
+    camera.setPosition(position.x, position.y, position.z)
+    paintRef.current()
+  }, [glides, canvasRef, rendererRef])
   const layStillOfNow = useCallback((): void => {
     stillRef.current?.dissolve(0)
     paintRef.current()
@@ -70,6 +100,16 @@ export function useStageGlide(viewer: IfcViewerState) {
     stillRef.current = null
   }, [])
   useEffect(() => () => dissolveStill(0), [dissolveStill])
+
+  const { colorOverrides } = viewer
+  useLayoutEffect(() => {
+    if (!glides || stillRef.current) return
+    layStillOfNow()
+    if (!stillRef.current) return
+    dissolveStill(RECOLOUR_MS)
+    leadUntilRef.current = performance.now() + LEAD_MS
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only new colours are dissolved into
+  }, [colorOverrides])
 
   const atMetres = section?.atMetres ?? null
   const level = section !== null && !section.axis
@@ -92,7 +132,6 @@ export function useStageGlide(viewer: IfcViewerState) {
       arrive()
       return
     }
-    leadUntilRef.current = 0
     if (solidRef.current) {
       layStillOfNow()
       dissolveStill(TO_GLASS_MS)
@@ -101,7 +140,12 @@ export function useStageGlide(viewer: IfcViewerState) {
     }
     const start = Math.max(from, to)
     shownSectionRef.current = start === top ? null : { atMetres: start, flipped: false }
-    glassRef.current = { keep: xrayKeepIds ?? new Set(colouredRef.current?.keys() ?? []), alpha: GLASS_ALPHA }
+    const scene = rendererRef.current?.getScene()
+    glassRef.current = {
+      keep: xrayKeepIds ?? new Set(colouredRef.current?.keys() ?? []),
+      alpha: GLASS_ALPHA,
+      flatsTheCutPasses: scene && to < start ? flatAbove(to, elementsRef.current ?? [], (id) => scene.getEntityBoundingBox(id)) : undefined,
+    }
     setTravelling(true)
     travel.run(
       Math.max(0, leadUntilRef.current - performance.now()),
@@ -124,9 +168,9 @@ export function useStageGlide(viewer: IfcViewerState) {
   }, [travelling, xrayKeepIds])
 
   const waiting = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const afterLead = useCallback((move: () => void) => {
+  const afterLead = useCallback((move: () => void, leastMs = 0) => {
     if (waiting.current !== null) clearTimeout(waiting.current)
-    const left = leadUntilRef.current - performance.now()
+    const left = Math.max(leastMs, leadUntilRef.current - performance.now())
     waiting.current = null
     if (left > 0) waiting.current = setTimeout(move, left)
     else move()
@@ -138,10 +182,12 @@ export function useStageGlide(viewer: IfcViewerState) {
     [],
   )
 
+  const glidesRef = useRef(glides)
+  glidesRef.current = glides
   const shiftLens = useCallback(
     (renderer: RendererLike, to: number) => {
       const camera = renderer.getCamera()
-      const from = glides ? camera.getLensShift().x : to
+      const from = glidesRef.current ? camera.getLensShift().x : to
       if (Math.abs(from - to) < 0.001) {
         lens.stop()
         camera.setLensShift(to, 0)
@@ -152,7 +198,7 @@ export function useStageGlide(viewer: IfcViewerState) {
         drawRef.current()
       })
     },
-    [glides, lens],
+    [lens],
   )
 
   const land = useCallback((): void => {
@@ -160,19 +206,18 @@ export function useStageGlide(viewer: IfcViewerState) {
     flyingRef.current = false
     drawRef.current()
   }, [flight])
-  /** A person who takes hold of the model stops the flight where it is. */
   useEffect(() => {
     const canvas = canvasRef.current
-    const take = (): void => {
+    const letThePersonTakeOver = (): void => {
       if (!flyingRef.current) return
       lens.stop()
       land()
     }
-    canvas?.addEventListener('pointerdown', take)
-    canvas?.addEventListener('wheel', take, { passive: true })
+    canvas?.addEventListener('pointerdown', letThePersonTakeOver)
+    canvas?.addEventListener('wheel', letThePersonTakeOver, { passive: true })
     return () => {
-      canvas?.removeEventListener('pointerdown', take)
-      canvas?.removeEventListener('wheel', take)
+      canvas?.removeEventListener('pointerdown', letThePersonTakeOver)
+      canvas?.removeEventListener('wheel', letThePersonTakeOver)
     }
   }, [canvasRef, land, lens])
 
@@ -181,6 +226,7 @@ export function useStageGlide(viewer: IfcViewerState) {
       const camera = renderer.getCamera()
       camera.stopInertia()
       const from = { position: camera.getPosition(), target: camera.getTarget(), up: camera.getUp() }
+      void camera.animateToWithUp(from.position, from.target, from.up, 0)
       flyingRef.current = true
       flight.run(
         0,

@@ -173,7 +173,8 @@ export const bim: typeof en.bim = {
     factsFailed:
       'Das Projekt-Briefing konnte nicht gelesen werden — die davon abhängigen Regeln wurden daher nicht angewendet. Über das Briefing selbst sagt das nichts aus.',
     tally: {
-      open: '{count} offen',
+      open: '{count} Anforderungen offen',
+      openOne: '1 Anforderung offen',
       hint: '{count} als Hinweis',
       confirmed: '{count} bestätigt',
       passing: '{count} erfüllt',
@@ -183,10 +184,10 @@ export const bim: typeof en.bim = {
       previous: 'Vorige Stelle',
       next: 'Nächste Stelle',
       position: '{number} von {count}',
-      failing: '{count} nicht erfüllt',
-      undecidable: '{count} nicht entscheidbar',
+      count: '{count} offene Stellen',
+      countOne: '1 offene Stelle',
       missing: 'Angabe fehlt',
-      noted: 'Anmerkung {number}',
+      noted: 'Anmerkung ansehen',
     },
     standing: {
       failing: 'Nicht erfüllt',

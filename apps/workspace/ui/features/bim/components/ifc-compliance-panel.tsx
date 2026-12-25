@@ -248,7 +248,7 @@ function Tally({ groups }: { groups: ReturnType<typeof groupRules> }): JSX.Eleme
     <p className="text-sm tabular-nums text-muted-foreground" data-testid="model-check-tally">
       {parts
         .filter(({ count }) => count > 0)
-        .map(({ key, count }) => t(`compliance.tally.${key}`, { count }))
+        .map(({ key, count }) => t(`compliance.tally.${key === 'open' && count === 1 ? 'openOne' : key}`, { count }))
         .join(' · ')}
     </p>
   )

@@ -16,6 +16,7 @@ import {
 } from '../lib/free-span'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
+import { standoffAsLargeAsParallel } from '../lib/camera-flight'
 import type { StageGlide } from './use-stage-glide'
 
 export function freeSpanAround(canvas: HTMLCanvasElement | null) {
@@ -35,6 +36,9 @@ export function freeSpanAround(canvas: HTMLCanvasElement | null) {
   )
   return freeSpanOf({ left: stage.left, width: stage.width }, covers)
 }
+
+/** A new view that arrives with a fit replaces it instead of cutting its flight short. */
+const VIEW_FOLLOWS_MS = 40
 
 function inFreeAspect(camera: CameraLike, share: number, fit: () => void): void {
   const aspect = camera.getAspect()
@@ -73,6 +77,8 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
     viewNonce,
     zoomToSelection,
   } = viewer
+  const glidesRef = useRef(glides)
+  glidesRef.current = glides
   const fitModel = useCallback(() => {
     const renderer = rendererRef.current
     if (!renderer) return
@@ -99,7 +105,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
       if (isAlignment(bounds)) inFreeAspect(camera, fit?.aspectShare ?? 1, () => camera.fitBoundsAdaptive(bounds, { animate: true }))
       else {
         const pose = overviewOnto(bounds, camera.getFOV(), camera.getAspect() * (fit?.aspectShare ?? 1))
-        if (glides) {
+        if (glidesRef.current) {
           flyTo(renderer, { ...pose, up: { x: 0, y: 1, z: 0 } })
           return
         }
@@ -109,13 +115,13 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
       renderer.fitToView()
     }
     runCameraLoop()
-  }, [runCameraLoop, view, canvasRef, glides, shiftLens, flyTo])
+  }, [runCameraLoop, view, canvasRef, shiftLens, flyTo])
 
   const fittedRef = useRef(fitNonce)
   useEffect(() => {
     if (!ready || fitNonce === fittedRef.current) return
     fittedRef.current = fitNonce
-    afterLead(fitModel)
+    afterLead(fitModel, glidesRef.current ? VIEW_FOLLOWS_MS : 0)
   }, [fitNonce, ready, fitModel, afterLead])
 
   const capturedRef = useRef(captureNonce)
@@ -168,7 +174,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
         const fit = fitInFreeSpan(scene.box, span, null)
         shiftLens(renderer, fit.lensShiftX)
         const pose = lookingDownOnto(fit.box, from, camera.getFOV(), camera.getAspect() * fit.aspectShare, scene.padding)
-        if (glides) return flyTo(renderer, { ...pose, up: camera.getUp() })
+        if (glidesRef.current) return flyTo(renderer, { ...pose, up: camera.getUp() })
         framed = camera.animateTo(pose.position, pose.target, cameraMoveDuration())
       }
       runCameraLoop()
@@ -178,7 +184,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
           capturePosthogException(error, { source: 'ifc-viewer-zoom-to-selection' })
         )
     },
-    [requestFrame, runCameraLoop, canvasRef, glides, shiftLens, flyTo]
+    [requestFrame, runCameraLoop, canvasRef, shiftLens, flyTo]
   )
 
   useEffect(() => {
@@ -227,9 +233,13 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
 
   useEffect(() => {
     if (!ready) return
-    rendererRef.current
-      ?.getCamera()
-      .setProjectionMode(orthographic ? 'orthographic' : 'perspective')
+    const camera = rendererRef.current?.getCamera()
+    if (camera && glidesRef.current && !orthographic && camera.getProjectionMode() === 'orthographic') {
+      const { x, y, z } = standoffAsLargeAsParallel({ position: camera.getPosition(), target: camera.getTarget() }, camera.getOrthoSize(), camera.getFOV())
+      camera.setPosition(x, y, z)
+      camera.setLensShift(0, 0)
+    }
+    camera?.setProjectionMode(orthographic ? 'orthographic' : 'perspective')
     requestFrame()
   }, [orthographic, ready, requestFrame])
 
@@ -237,8 +247,8 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
     if (!ready) return
     const keepLoadFit = rendererPreset(view) === null && fittedOnLoadRef.current
     fittedOnLoadRef.current = false
-    if (!keepLoadFit) fitModel()
-  }, [view, viewNonce, ready, fitModel])
+    if (!keepLoadFit) afterLead(fitModel)
+  }, [view, viewNonce, ready, fitModel, afterLead])
 
   useEffect(() => {
     if (ready) requestFrame()

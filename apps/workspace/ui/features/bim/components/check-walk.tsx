@@ -3,6 +3,8 @@
 import type { JSX } from 'react'
 import { ChevronLeft, ChevronRight, MessageSquarePlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { CommentPin } from '@/components/ui/comment-pin'
+import { markInk } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import type { CheckStage } from '../hooks/use-model-check'
@@ -24,13 +26,7 @@ export function CheckWalk({
   const at = findings.findIndex(({ number }) => number === check.active?.number)
   const here = at < 0 ? null : findings[at]
   const note = here && check.noted.get(here.globalId)
-  const failing = findings.filter(({ status }) => status === 'fail').length
-  const open = [
-    failing > 0 && t('compliance.walk.failing', { count: failing }),
-    failing < findings.length && t('compliance.walk.undecidable', { count: findings.length - failing }),
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const open = t(findings.length === 1 ? 'compliance.walk.countOne' : 'compliance.walk.count', { count: findings.length })
   const previous = at > 0 ? findings[at - 1] : null
   const next = findings[at + 1] ?? null
   const step = (finding: CheckFinding | null, label: string, Icon: typeof ChevronLeft, attr: string): JSX.Element => (
@@ -54,7 +50,8 @@ export function CheckWalk({
           )}
           {note && (
             <Button type="button" size="sm" variant="secondary" data-attr="model-check-note-open" onClick={() => check.openNote(note.id)}>
-              {t('compliance.walk.noted', { number: note.number })}
+              <CommentPin as="span" color={markInk(note)} className="size-4 min-w-4 shadow-none" />
+              {t('compliance.walk.noted')}
             </Button>
           )}
           {!note && check.annotate && (

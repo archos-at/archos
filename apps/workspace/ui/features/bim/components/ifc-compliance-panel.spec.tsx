@@ -105,7 +105,7 @@ describe('IfcCompliancePanel', () => {
     panel({ rules: [passing, empty, STOOD_DOWN, UNDECIDABLE, FAILING] })
     expect(listed('model-check-open')).toEqual([FAILING.ruleId, UNDECIDABLE.ruleId])
     expect(listed('model-check-settled')).toEqual([passing.ruleId, STOOD_DOWN.ruleId, empty.ruleId])
-    expect(screen.getByTestId('model-check-tally')).toHaveTextContent('2 open · 1 met · 2 not checked')
+    expect(screen.getByTestId('model-check-tally')).toHaveTextContent('2 requirements open · 1 met · 2 not checked')
     expect(screen.getByText('T-14')).toBeVisible()
     expect(screen.queryByText('AW 38')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Treppen: Steigungsverhältnis/ }))
@@ -154,7 +154,7 @@ describe('IfcCompliancePanel', () => {
     const { rerender } = panel({ check })
     const at = () => check.show.mock.lastCall?.map((told) => (Array.isArray(told) ? told.map(({ globalId }) => globalId) : told))
     expect(at()).toEqual([['g-door-1', 'g-door-2'], null])
-    expect(screen.getByTestId('model-check-walk')).toHaveTextContent('2 not met · 1 not decidable')
+    expect(screen.getByTestId('model-check-walk')).toHaveTextContent('3 open places')
 
     await userEvent.click(screen.getByRole('button', { name: /T-15/ }))
     expect(at()).toEqual([['g-door-1', 'g-door-2'], 'g-door-2'])

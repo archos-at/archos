@@ -14,11 +14,14 @@ export function ModelPins({
   pins,
   selectedId,
   onOpen,
+  numbered = true,
 }: {
   marks: readonly AnnotationView[]
   pins: readonly ViewerPin[]
   selectedId: string | null
   onOpen: (annotationId: string) => void
+  /** Off where other numbers stand beside them. */
+  numbered?: boolean
 }): JSX.Element {
   const t = useTranslations(bimCopy)
   const drawn = new Set(pins.map((pin) => pin.id))
@@ -34,7 +37,7 @@ export function ModelPins({
             style={{ visibility: 'hidden' }}
           >
             <CommentPin
-              number={mark.number}
+              number={numbered ? mark.number : undefined}
               color={markInk(mark)}
               proposed={mark.status === 'proposed'}
               done={!isLive(mark)}

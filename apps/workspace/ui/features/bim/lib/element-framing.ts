@@ -4,6 +4,8 @@ import type { Vec3 } from './viewpoint'
 
 export const PICKED_ELEMENT_PADDING = 3.5
 const WHOLE_PADDING = 1.25
+const ROOM_PADDING = 2.2
+const ROOM_SHARE = 0.68
 const LOWEST_LOOK_DOWN = (50 * Math.PI) / 180
 const STEEPEST_LOOK_DOWN = (85 * Math.PI) / 180
 const OVERVIEW_FROM = { x: 0.6, y: 0.5, z: 0.6 }
@@ -15,9 +17,11 @@ const radiusOf = (box: WorldBox): number => Math.max(0.05, Math.hypot(box.max.x 
 
 /** What to look at to see a picked element: itself with its surroundings, or the whole building once those would be as large. */
 export function sceneAround(box: WorldBox, whole: WorldBox | null): { box: WorldBox; padding: number } {
-  return whole && radiusOf(box) * PICKED_ELEMENT_PADDING > radiusOf(whole) * WHOLE_PADDING
-    ? { box: whole, padding: WHOLE_PADDING }
-    : { box, padding: PICKED_ELEMENT_PADDING }
+  if (!whole) return { box, padding: PICKED_ELEMENT_PADDING }
+  const building = radiusOf(whole) * WHOLE_PADDING
+  const size = radiusOf(box)
+  if (size * ROOM_PADDING > building) return { box: whole, padding: WHOLE_PADDING }
+  return { box, padding: Math.max(ROOM_PADDING, Math.min(PICKED_ELEMENT_PADDING, (building * ROOM_SHARE) / size)) }
 }
 
 export function lookingDownOnto(

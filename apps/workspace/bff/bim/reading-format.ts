@@ -25,9 +25,9 @@ export function missingLength(metres: number, minimum: number, word: 'schmal' | 
   return millimetres > 0 ? `${String(millimetres / 10).replace('.', ',')} cm zu ${word}` : undefined
 }
 
-export function excess(value: number, limit: number): string | undefined {
+export function excess(value: number, limit: number, unit: string): string | undefined {
   const over = round(value - limit)
-  return over > 0 ? `${decimal(over, 2)} zu hoch` : undefined
+  return over > 0 ? `${decimal(over, 2)} ${unit} zu hoch` : undefined
 }
 
 export function measure(

@@ -161,7 +161,6 @@ export function ModelAdvancedSheet({
       className={cn(
         'absolute top-3 right-3 bottom-3 z-30 flex w-[min(26.5rem,calc(100%-1.5rem))] flex-col overflow-hidden',
         'animate-in fade-in-0 slide-in-from-right-4 duration-base ease-entrance motion-reduce:animate-none',
-        'transition-[visibility] duration-base motion-reduce:transition-none',
         hidden && 'invisible z-20'
       )}
     >
@@ -172,7 +171,7 @@ export function ModelAdvancedSheet({
       <Tabs
         value={tab}
         onValueChange={(next) => onTabChange(next as BimModelTab)}
-        className={cn('duration-base flex min-h-0 flex-1 flex-col transition-opacity ease-out motion-reduce:transition-none', hidden && 'opacity-0')}
+        className={cn('duration-base flex min-h-0 flex-1 flex-col transition-opacity ease-out motion-reduce:transition-none', hidden && 'opacity-40')}
       >
         <div className="flex shrink-0 items-center gap-2 p-2">
         <TabsList className="min-w-0 flex-1 justify-between overflow-x-auto *:px-2 *:text-xs">
