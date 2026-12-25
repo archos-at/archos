@@ -17,6 +17,7 @@ import {
   type MaterialInfo,
 } from '@ifc-lite/parser'
 import type { SpatialNode } from '@ifc-lite/data'
+import { firstQuantity } from './schedule'
 import { validateModel } from './validate'
 import type {
   BimClassification,
@@ -266,10 +267,6 @@ function roundMeasure(value: number | null): number | null {
   return value === null ? null : Math.round(value * 10_000) / 10_000
 }
 
-function sumQuantity(element: BimElement, keys: readonly string[]): number | null {
-  return sumQuantitySets(element.quantities, keys)
-}
-
 function mergedQuantitySets(
   store: Parameters<typeof extractQuantitiesOnDemand>[0],
   expressId: number
@@ -281,19 +278,6 @@ function mergedQuantitySets(
     own.map((set) => ({ name: set.name, properties: set.quantities })),
     inherited.quantities.map((set) => ({ name: set.name, properties: set.quantities }))
   ).map((set) => ({ name: set.name, quantities: set.properties }))
-}
-
-function sumQuantitySets(
-  quantities: BimElement['quantities'],
-  keys: readonly string[]
-): number | null {
-  for (const set of Object.values(quantities)) {
-    for (const key of keys) {
-      const value = set[key]
-      if (typeof value === 'number' && Number.isFinite(value)) return value
-    }
-  }
-  return null
 }
 
 export async function extractIfcModel(
@@ -368,9 +352,9 @@ export async function extractIfcModel(
 
       if (capped) {
         const quantities = toQuantitySets(mergedQuantitySets(store, expressId))
-        netFloorArea = addTotal(netFloorArea, sumQuantitySets(quantities, NET_FLOOR_AREA_KEYS))
-        grossFloorArea = addTotal(grossFloorArea, sumQuantitySets(quantities, GROSS_FLOOR_AREA_KEYS))
-        netVolume = addTotal(netVolume, sumQuantitySets(quantities, NET_VOLUME_KEYS))
+        netFloorArea = addTotal(netFloorArea, firstQuantity(quantities, NET_FLOOR_AREA_KEYS))
+        grossFloorArea = addTotal(grossFloorArea, firstQuantity(quantities, GROSS_FLOOR_AREA_KEYS))
+        netVolume = addTotal(netVolume, firstQuantity(quantities, NET_VOLUME_KEYS))
         continue
       }
 
@@ -414,9 +398,9 @@ export async function extractIfcModel(
       for (const name of materials) materialNames.add(name)
 
       if (canonical === 'IfcSpace') {
-        netFloorArea = addTotal(netFloorArea, sumQuantity(element, NET_FLOOR_AREA_KEYS))
-        grossFloorArea = addTotal(grossFloorArea, sumQuantity(element, GROSS_FLOOR_AREA_KEYS))
-        netVolume = addTotal(netVolume, sumQuantity(element, NET_VOLUME_KEYS))
+        netFloorArea = addTotal(netFloorArea, firstQuantity(element.quantities, NET_FLOOR_AREA_KEYS))
+        grossFloorArea = addTotal(grossFloorArea, firstQuantity(element.quantities, GROSS_FLOOR_AREA_KEYS))
+        netVolume = addTotal(netVolume, firstQuantity(element.quantities, NET_VOLUME_KEYS))
       }
 
       elements.push(element)
