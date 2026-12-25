@@ -8,9 +8,11 @@ export function migrationEnv(): EnvVar[] {
   return [sref("APP_MIGRATION_DATABASE_URL")];
 }
 
-export function backfillDatabaseEnv(database: "app" | "jobs"): EnvVar[] {
+const DATABASE_URL_KEY = { jobs: "LISTEN_DB_URL", checkpoints: "CHECKPOINT_DB" } as const;
+
+export function backfillDatabaseEnv(database: "app" | keyof typeof DATABASE_URL_KEY): EnvVar[] {
   if (database === "app") return migrationEnv();
-  return [{ name: "APP_MIGRATION_DATABASE_URL", valueFrom: sref("LISTEN_DB_URL").valueFrom }];
+  return [{ name: "APP_MIGRATION_DATABASE_URL", valueFrom: sref(DATABASE_URL_KEY[database]).valueFrom }];
 }
 
 export function auditSchemaEnv(): EnvVar[] {

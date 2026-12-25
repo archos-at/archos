@@ -23,7 +23,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("physical", choices=["all", *(p.value for p in Physical)], help="Which physical collection.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true", help="Write. Without it nothing is changed.")
-    mode.add_argument("--verify", action="store_true", help="Count what is left; write nothing.")
+    mode.add_argument("--verify", "--check", action="store_true", help="Count what is left; write nothing.")
     parser.add_argument("--page-size", type=int, default=DEFAULT_PAGE_SIZE)
     return parser.parse_args(argv)
 
