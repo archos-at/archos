@@ -38,6 +38,7 @@ import { insertMessages } from '@/lib/conversations/repository'
 import type { AgentWakeRow } from '@/lib/db/schema/document-annotations'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
+import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import type { AgentWakePayload } from '@/lib/jobs-queue/types'
 import { verifyRequestContextEnvelope } from '@/lib/request-context'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
@@ -49,6 +50,7 @@ import { ensureDocumentThread } from './document-thread'
 import { findDocumentAnnotation, type AnnotationRecord } from './repository'
 import { cornersOfBox, spansAnArea, type PagePoint } from './measure-shapes'
 import { markRegion } from './region'
+import { AGENT_WAKE_STOP_JOB } from './take-back'
 import { MAX_WAKE_WAITS, runAgentWake, waitAfter } from './wake-job'
 import { countWakes, findWake, handBackDelegation, settleWake } from './wake-repository'
 import { delegationEventId, documentThreadConversationId, wakeTurnId } from './wake-ids'
@@ -301,6 +303,33 @@ describe('a wake that runs', () => {
       expect(runHeadlessTurn).not.toHaveBeenCalled()
       expect(settleWake).toHaveBeenLastCalledWith('org_1', WAKE_ID, { status: 'suppressed', reason: 'taken back' })
     }
+  })
+})
+
+describe('a wake taken back while its turn was starting', () => {
+  const stops = () => vi.mocked(enqueueJob).mock.calls.map(([job]) => job)
+  const settledMeanwhileAs = (now: AgentWakeRow | null) => {
+    vi.mocked(settleWake).mockResolvedValue(false)
+    vi.mocked(findWake).mockResolvedValueOnce(WAKE).mockResolvedValue(now)
+  }
+
+  it.each([
+    ['taken back', { ...WAKE, status: 'suppressed' } as AgentWakeRow],
+    ['deleted with its mark', null],
+  ])('stops the turn that runs when the wake was %s', async (_how, now) => {
+    settledMeanwhileAs(now)
+
+    await expect(runAgentWake('org_1', PAYLOAD, NOT_LAST)).resolves.toMatchObject({ done: true })
+
+    expect(stops()).toEqual([expect.objectContaining({ kind: AGENT_WAKE_STOP_JOB, organizationId: 'org_1', payload: expect.objectContaining({ wakeId: WAKE_ID }) })])
+  })
+
+  it('stops nothing when the turn itself had ended by then', async () => {
+    settledMeanwhileAs({ ...WAKE, status: 'answered' } as AgentWakeRow)
+
+    await runAgentWake('org_1', PAYLOAD, NOT_LAST)
+
+    expect(stops()).toEqual([])
   })
 })
 
