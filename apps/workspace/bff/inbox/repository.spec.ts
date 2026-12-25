@@ -37,7 +37,6 @@ import {
   resolveOpenItemsOfType,
   markItemsInertAnchoredOn,
   pruneInboxItemsOlderThan,
-  upsertInboxItem,
   upsertInboxItems,
 } from './repository'
 
@@ -128,35 +127,24 @@ describe('upsertInboxItems — the batch fold matches the single-row fold', () =
     expect(set).not.toMatch(/"payload" = excluded\.payload/)
   })
 
-  it('assigns exactly the columns the single-row upsert assigns', async () => {
+  it('assigns the columns a repeat has to move', async () => {
     await upsertInboxItems(fanOut)
     const batch = assignedColumns(onlyQuery().sql)
 
-    captured.length = 0
-    await upsertInboxItem(newItem())
-    const single = assignedColumns(onlyQuery().sql)
-
-    expect(batch).toEqual(single)
     expect(batch).toContain('actor_user_id')
     expect(batch).toContain('anchor_id')
     expect(batch).toContain('payload')
   })
 
-  it('increments the counter and revives the row, in both folds', async () => {
+  it('increments the counter and revives the row', async () => {
     await upsertInboxItems(fanOut)
-    const batchSet = conflictSet(onlyQuery().sql)
+    const set = conflictSet(onlyQuery().sql)
 
-    captured.length = 0
-    await upsertInboxItem(newItem())
-    const singleSet = conflictSet(onlyQuery().sql)
-
-    for (const set of [batchSet, singleSet]) {
-      expect(set).toContain('"count" = "inbox_items"."count" + excluded.count')
-      expect(set).toContain('"read_at" = ')
-      expect(set).toContain('"resolved_at" = ')
-      expect(set).toContain('"archived_at" = ')
-      expect(set).toContain('"inert_at" = ')
-    }
+    expect(set).toContain('"count" = "inbox_items"."count" + excluded.count')
+    expect(set).toContain('"read_at" = ')
+    expect(set).toContain('"resolved_at" = ')
+    expect(set).toContain('"archived_at" = ')
+    expect(set).toContain('"inert_at" = ')
   })
 
   it('does not touch the database for an empty fan-out', async () => {

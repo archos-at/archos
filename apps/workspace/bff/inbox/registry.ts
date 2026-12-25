@@ -1,7 +1,7 @@
 import { INBOX_ITEM_TYPES, type InboxItemType, type InboxTargetType } from '@/lib/db/schema/inbox'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import type { PushCategory, PushUrgency } from './push-categories'
-import { IN_APP_ONLY, INBOUND_MAIL_TYPE_DEFINITIONS } from './inbound-mail-types'
+import { INBOUND_MAIL_TYPE_DEFINITIONS } from './inbound-mail-types'
 import { canonicalInboxType, isMarkAnchored } from './types'
 
 export { appendedGroupAnchor } from './inbound-mail-types'
@@ -11,15 +11,9 @@ export type InboxTypeGate = 'collaboration' | 'operational' | 'platform'
 export interface InboxTypeDefinition {
   readonly actionable: boolean
   readonly grouping: 'collapse' | 'per-anchor'
-  readonly retentionDays: number
   readonly gate: InboxTypeGate
-  readonly email: InboxEmailDefault
   readonly push: InboxPushPolicy
 }
-
-export type InboxEmailDefault =
-  | { readonly send: 'never' }
-  | { readonly send: 'if-unread'; readonly afterMinutes: number }
 
 export interface InboxPushPolicy {
   readonly category: PushCategory
@@ -36,281 +30,211 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
   'mention.requested': {
     actionable: true,
     grouping: 'per-anchor',
-    retentionDays: 180,
     gate: 'collaboration',
-    email: { send: 'if-unread', afterMinutes: 60 },
     push: { category: 'requests', urgency: 'high' },
   },
   'mention.answered': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'collaboration',
-    email: IN_APP_ONLY,
     push: { category: 'results', urgency: 'normal' },
   },
   'conversation.shared_with_you': {
     actionable: false,
     grouping: 'collapse',
-    retentionDays: 60,
     gate: 'collaboration',
-    email: IN_APP_ONLY,
     push: { category: 'access', urgency: 'normal' },
   },
   'conversation.activity': {
     actionable: false,
     grouping: 'collapse',
-    retentionDays: 30,
     gate: 'collaboration',
-    email: IN_APP_ONLY,
     push: { category: 'activity', urgency: 'low' },
   },
   'storage.quota_warning': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 30,
     gate: 'operational',
-    email: { send: 'if-unread', afterMinutes: 0 },
     push: { category: 'office', urgency: 'normal' },
   },
   'document.assigned_to_you': {
     actionable: false,
     grouping: 'collapse',
-    retentionDays: 60,
     gate: 'collaboration',
-    email: IN_APP_ONLY,
     push: { category: 'access', urgency: 'normal' },
   },
   'project.member_added': {
     actionable: false,
     grouping: 'collapse',
-    retentionDays: 60,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'access', urgency: 'normal' },
   },
   'project.role_changed': {
     actionable: false,
     grouping: 'collapse',
-    retentionDays: 60,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'access', urgency: 'normal' },
   },
   'resource.ownership_taken': {
     actionable: false,
     grouping: 'collapse',
-    retentionDays: 180,
     gate: 'collaboration',
-    email: IN_APP_ONLY,
     push: { category: 'access', urgency: 'normal' },
   },
   'task_run.completed': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 30,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'results', urgency: 'low' },
   },
   'task_run.failed': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'operational',
-    email: { send: 'if-unread', afterMinutes: 30 },
     push: { category: 'results', urgency: 'normal' },
   },
   'task_run.waiting': {
     actionable: true,
     grouping: 'per-anchor',
-    retentionDays: 30,
     gate: 'operational',
-    email: { send: 'if-unread', afterMinutes: 30 },
     push: { category: 'requests', urgency: 'high' },
   },
   'document.review_requested': {
     actionable: true,
     grouping: 'per-anchor',
-    retentionDays: 180,
     gate: 'operational',
-    email: { send: 'if-unread', afterMinutes: 60 },
     push: { category: 'requests', urgency: 'normal' },
   },
   'document.review_decided': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'results', urgency: 'normal' },
   },
   'drawing_review.response_requested': {
     actionable: true,
     grouping: 'per-anchor',
-    retentionDays: 180,
     gate: 'operational',
-    email: { send: 'if-unread', afterMinutes: 60 },
     push: { category: 'requests', urgency: 'normal' },
   },
   'drawing_review.responded': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'results', urgency: 'normal' },
   },
   'drawing_review.minutes_sent': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'results', urgency: 'normal' },
   },
   'mail_import.completed': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 30,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'results', urgency: 'low' },
   },
   'mail_import.failed': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'operational',
-    email: { send: 'if-unread', afterMinutes: 30 },
     push: { category: 'results', urgency: 'normal' },
   },
   'feedback.submitted': {
     actionable: false,
     grouping: 'collapse',
-    retentionDays: 90,
     gate: 'platform',
-    email: { send: 'if-unread', afterMinutes: 0 },
     push: { category: 'office', urgency: 'low' },
   },
   'feedback.replied': {
     actionable: false,
     grouping: 'collapse',
-    retentionDays: 90,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'results', urgency: 'normal' },
   },
   'upload.completed': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 30,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'activity', urgency: 'low' },
   },
   'document.quarantined': {
     actionable: true,
     grouping: 'collapse',
-    retentionDays: 60,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'requests', urgency: 'normal' },
   },
   'document.release_requested': {
     actionable: true,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'requests', urgency: 'normal' },
   },
   'document.new_revision': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'activity', urgency: 'low' },
   },
   'agent.work_done': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 30,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'results', urgency: 'low' },
   },
   'agent.work_failed': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'operational',
-    email: { send: 'if-unread', afterMinutes: 60 },
     push: { category: 'results', urgency: 'normal' },
   },
   'agent.asks_you': {
     actionable: true,
     grouping: 'per-anchor',
-    retentionDays: 180,
     gate: 'operational',
-    email: { send: 'if-unread', afterMinutes: 60 },
     push: { category: 'requests', urgency: 'high' },
   },
   'agent.revision_checked': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'results', urgency: 'low' },
   },
   'agent.proposal_waiting': {
     actionable: true,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'requests', urgency: 'normal' },
   },
   'base_knowledge.new_edition': {
     actionable: true,
     grouping: 'per-anchor',
-    retentionDays: 365,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'office', urgency: 'low' },
   },
   'document.fire_rating_changed': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'operational',
-    email: { send: 'if-unread', afterMinutes: 60 },
     push: { category: 'office', urgency: 'normal' },
   },
   'annotation.looks_done': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'operational',
-    email: { send: 'if-unread', afterMinutes: 60 },
     push: { category: 'activity', urgency: 'low' },
   },
   'agent.intake_ready': {
     actionable: true,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'requests', urgency: 'normal' },
   },
   'annotation.assigned_to_you': {
     actionable: true,
     grouping: 'per-anchor',
-    retentionDays: 180,
     gate: 'operational',
-    email: { send: 'if-unread', afterMinutes: 120 },
     push: {
       category: 'requests',
       urgency: 'normal',
@@ -339,9 +263,7 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
   'annotation.activity': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 30,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: {
       category: 'activity',
       urgency: 'low',
@@ -366,41 +288,31 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
   'annotation.mentioned': {
     actionable: true,
     grouping: 'per-anchor',
-    retentionDays: 180,
     gate: 'operational',
-    email: { send: 'if-unread', afterMinutes: 60 },
     push: { category: 'requests', urgency: 'high' },
   },
   'document.mentioned': {
     actionable: true,
     grouping: 'per-anchor',
-    retentionDays: 180,
     gate: 'operational',
-    email: { send: 'if-unread', afterMinutes: 60 },
     push: { category: 'requests', urgency: 'high' },
   },
   'root_sort.ready': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 30,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'results', urgency: 'normal' },
   },
   'root_sort.failed': {
     actionable: false,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'operational',
-    email: { send: 'if-unread', afterMinutes: 30 },
     push: { category: 'results', urgency: 'normal' },
   },
   'office_shelf.norm_suggested': {
     actionable: true,
     grouping: 'per-anchor',
-    retentionDays: 60,
     gate: 'operational',
-    email: IN_APP_ONLY,
     push: { category: 'requests', urgency: 'normal' },
   },
   ...INBOUND_MAIL_TYPE_DEFINITIONS,
@@ -456,9 +368,4 @@ export function inboxGroupKey(
     throw new Error(`[inbox] type "${type}" groups per anchor but no anchorId was supplied`)
   }
   return `${base}:${anchorId}`
-}
-
-export function inboxRetentionCutoff(type: string, now = new Date()): Date {
-  const days = inboxTypeDefinition(type).retentionDays
-  return new Date(now.getTime() - days * 24 * 60 * 60 * 1000)
 }
