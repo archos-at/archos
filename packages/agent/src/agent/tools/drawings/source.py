@@ -101,20 +101,21 @@ def _site(
     cache_key = (stored.organization_id, stored.file_id, tuple(layer.upper() for layer in building_layers))
     with _CACHE_LOCK:
         parsing = _PARSING.setdefault(cache_key, threading.Lock())
-    with parsing:
-        cached = _cached(cache_key)
-        if cached is not None:
-            return cached
-        data = _read(stored)
-        try:
-            site = build_site(read_dxf(data), building_layers)
-        except UnreadableDrawingError as exc:
-            raise SiteUnavailableError(
-                f"'{file_name}' could not be read as DXF. Ask for it to be exported again."
-            ) from exc
-        _remember(cache_key, site, len(data))
-    with _CACHE_LOCK:
-        _PARSING.pop(cache_key, None)
+    try:
+        with parsing:
+            return _cached(cache_key) or _parse(stored, cache_key, file_name, building_layers)
+    finally:
+        with _CACHE_LOCK:
+            _PARSING.pop(cache_key, None)
+
+
+def _parse(stored: StoredFile, cache_key: _CacheKey, file_name: str, building_layers: tuple[str, ...]) -> Site:
+    data = _read(stored)
+    try:
+        site = build_site(read_dxf(data), building_layers)
+    except UnreadableDrawingError as exc:
+        raise SiteUnavailableError(f"'{file_name}' could not be read as DXF. Ask for it to be exported again.") from exc
+    _remember(cache_key, site, len(data))
     return site
 
 

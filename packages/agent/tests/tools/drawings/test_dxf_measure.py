@@ -144,6 +144,18 @@ async def test_parallel_calls_on_one_file_parse_it_once(store: StandIn, monkeypa
 DRAFT = "bbbbbbbb-0000-4000-8000-00000000000b"
 
 
+async def test_a_drawing_that_cannot_be_parsed_leaves_no_lock_behind(
+    store: StandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_args: Any) -> Any:
+        raise source.UnreadableDrawingError("not a drawing")
+
+    monkeypatch.setattr(source, "read_dxf", broken)
+
+    assert "could not be read as DXF" in await _run(operation="overview")
+    assert source._PARSING == {}
+
+
 async def test_a_resolved_document_is_located_by_its_id_beside_its_name(
     store: StandIn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
