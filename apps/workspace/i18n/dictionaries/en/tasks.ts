@@ -93,6 +93,7 @@ export const tasks = {
     pickerApply: 'Apply',
     pickerEmpty: 'No file matches.',
     pickerError: 'The files could not be loaded.',
+    guidelineSearchError: 'The guidelines could not be searched.',
     guidelinePickerTitle: 'Office guideline',
     documentCount: '{count, plural, one {# file} other {# files}}',
     guidelineCount: '{count, plural, one {# guideline} other {# guidelines}}',

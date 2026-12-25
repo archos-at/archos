@@ -130,6 +130,7 @@ export const jobs = {
     },
     dueAtLabel: 'Date and time',
     dueAtHint: 'In your local time. The task runs exactly once.',
+    dueAtRequired: 'Choose a date and time',
     presetLabel: 'How often',
     timeLabel: 'Time',
     minuteLabel: 'Minute',

@@ -131,6 +131,7 @@ export const jobs: typeof en.jobs = {
     },
     dueAtLabel: 'Datum und Uhrzeit',
     dueAtHint: 'Nach Ihrer Ortszeit. Die Aufgabe läuft genau einmal.',
+    dueAtRequired: 'Datum und Uhrzeit wählen',
     presetLabel: 'Wie oft',
     timeLabel: 'Uhrzeit',
     minuteLabel: 'Minute',

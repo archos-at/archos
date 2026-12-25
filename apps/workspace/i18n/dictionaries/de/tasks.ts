@@ -95,6 +95,7 @@ export const tasks: typeof en.tasks = {
     pickerApply: 'Übernehmen',
     pickerEmpty: 'Keine Datei passt.',
     pickerError: 'Die Dateien konnten nicht geladen werden.',
+    guidelineSearchError: 'Die Richtlinien konnten nicht durchsucht werden.',
     guidelinePickerTitle: 'Büro-Richtlinie',
     documentCount: '{count, plural, one {# Datei} other {# Dateien}}',
     guidelineCount: '{count, plural, one {# Richtlinie} other {# Richtlinien}}',

@@ -365,17 +365,19 @@ function NormPicker({ onPick }: { onPick: (guideline: GroundingGuideline) => voi
   const query = useDebounced(q, 200)
   const [rows, setRows] = useState<{ id: string; short: string; title: string }[] | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
-  const listKey = rows === null ? 'loading' : rows.length === 0 ? `empty:${query}` : rows.map((row) => row.id).join('|')
+  const [failed, setFailed] = useState(false)
+  const listKey = failed ? 'failed' : rows === null ? 'loading' : rows.length === 0 ? `empty:${query}` : rows.map((row) => row.id).join('|')
   useSwapFade(listRef, listKey)
 
   useEffect(() => {
     if (!open) return
     const controller = new AbortController()
     setRows(null)
+    setFailed(false)
     searchNorms(query, controller.signal)
       .then(setRows)
       .catch(() => {
-        if (!controller.signal.aborted) setRows([])
+        if (!controller.signal.aborted) setFailed(true)
       })
     return () => controller.abort()
   }, [open, query])
@@ -395,7 +397,9 @@ function NormPicker({ onPick }: { onPick: (guideline: GroundingGuideline) => voi
       >
         <SearchField value={q} onChange={setQ} placeholder={t('grounding.guideline')} label={t('grounding.guideline')} size="sm" />
         <ul ref={listRef} className="h-64 overflow-y-auto">
-          {rows === null ? (
+          {failed ? (
+            <li className="text-meta text-muted-foreground px-2 py-2">{t('grounding.guidelineSearchError')}</li>
+          ) : rows === null ? (
             <li className="text-muted-foreground flex items-center px-2 py-2"><Spinner size="sm" aria-hidden /></li>
           ) : rows.length === 0 ? (
             <li className="text-meta text-muted-foreground px-2 py-2">{t('grounding.pickerEmpty')}</li>
