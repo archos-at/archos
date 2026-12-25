@@ -174,12 +174,6 @@ async function readOrganizationBrandingSettings(
   }
 }
 
-export async function loadOrganizationBrandingOverride(
-  organizationId: string | null | undefined,
-): Promise<DocumentBrandingOverride | null> {
-  return (await readOrganizationBrandingSettings(organizationId)).override
-}
-
 export interface ResolveDocumentBrandingInput {
   organizationId?: string | null
   organizationName?: string | null

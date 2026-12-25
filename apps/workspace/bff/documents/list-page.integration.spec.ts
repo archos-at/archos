@@ -131,9 +131,10 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
 
   it('visits every Archiv document once, in order, three rows a page', async () => {
     const seen: string[] = []
-    let cursor: import('./list-cursor').DocumentListCursor | undefined
+    let cursor: import('./list-cursor').DocumentLevelCursor | undefined
     for (let guard = 0; guard < 10; guard++) {
-      const page = await inTenant(() => repo.listDocumentPage({ kind: 'office_shelf' }, ORG, { limit: 3, cursor, reader: REVIEWER_READER }))
+      const level = { sort: 'added', dir: 'desc', limit: 3, cursor } as const
+      const page = await inTenant(() => repo.listDocumentLevelPage({ kind: 'office_shelf' }, ORG, { level, reader: REVIEWER_READER }))
       seen.push(...page.rows.map((row) => row.id))
       if (!page.nextCursor) break
       cursor = page.nextCursor

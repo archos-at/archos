@@ -1,6 +1,5 @@
 import 'server-only'
-import { isUuid } from '@/lib/ids'
-import { documentNameKey } from './name-match'
+import { documentNameKey, revisionReferenceKey } from './name-match'
 import { listDocumentPlacements, listShelfCollections, type DocumentPlacement, type ShelfReadFilters } from './repository'
 import { readReplacements, type Replacement } from './revision-link-names'
 import type { DocumentShelf } from './shelf'
@@ -16,16 +15,14 @@ function within<T>(limitMs: number, read: Promise<T>, otherwise: T): Promise<T> 
   return Promise.race([read, late]).finally(() => clearTimeout(timer))
 }
 
-const referenceKey = (reference: string): string => (isUuid(reference) ? reference : documentNameKey(reference))
-
 export function replacedInTheirFolder(replacements: readonly Replacement[], placements: readonly DocumentPlacement[]): string[] {
   const placed = new Map(placements.flatMap((placement) => [
     [documentNameKey(placement.filename), placement],
     [placement.id, placement],
   ]))
   return replacements.flatMap(({ older, newer }) => {
-    const from = placed.get(referenceKey(older))
-    const to = placed.get(referenceKey(newer))
+    const from = placed.get(revisionReferenceKey(older))
+    const to = placed.get(revisionReferenceKey(newer))
     return from && to && from.id !== to.id && from.folderId === to.folderId ? [from.id] : []
   })
 }

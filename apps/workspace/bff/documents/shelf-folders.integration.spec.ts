@@ -316,8 +316,9 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
     await insertDocument('00000000-0000-4000-8000-0000000f0022', 'project', { lifecycle: 'archived' })
     await insertDocument('00000000-0000-4000-8000-0000000f0023', 'project', { agent: true })
 
-    const officeShelf = (options = {}) => repo.listDocumentPage(shelf.OFFICE_SHELF, ORG, { reader: REVIEWER_READER, ...options })
-    const project = (options = {}) => repo.listDocumentPage(shelf.projectShelf(projectId), ORG, { reader: REVIEWER_READER, ...options })
+    const level = { sort: 'added', dir: 'desc', limit: 500 } as const
+    const officeShelf = (options = {}) => repo.listDocumentLevelPage(shelf.OFFICE_SHELF, ORG, { reader: REVIEWER_READER, level, ...options })
+    const project = (options = {}) => repo.listDocumentLevelPage(shelf.projectShelf(projectId), ORG, { reader: REVIEWER_READER, level, ...options })
     const ids = async (page: ReturnType<typeof officeShelf>) => (await page).rows.map((row) => row.id.slice(-2)).sort()
 
     expect(await ids(officeShelf())).toEqual(['01', '11', '13'])

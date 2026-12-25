@@ -22,7 +22,6 @@ export const WORTH_ANOTHER_RUN: ReadonlySet<ComparisonReasonCode> = new Set(['un
 
 /** What a new revision did at an annotation that asked for a change. */
 export const ANSWER_STATES = ['changed_here', 'no_change_here', 'drawn_elsewhere', 'not_found'] as const
-export type AnswerState = (typeof ANSWER_STATES)[number]
 
 const share = z.number().min(0).max(1)
 const point = z.tuple([share, share])

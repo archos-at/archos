@@ -1,3 +1,4 @@
+import { json, request, RequestError, type JsonFetch } from '@/lib/api/json-client'
 import { rememberInks } from '@/lib/person-inks/known'
 import type { PersonInks } from '@/lib/person-inks/wire'
 import { ROOM_PEER_HEADER } from './peer-header'
@@ -31,56 +32,15 @@ export interface AnnotationBatchResponse {
   notRaised: NotRaisedView[]
 }
 
-export type AnnotationFetch = (path: string, init?: RequestInit) => Promise<Response>
+export { json, request, RequestError as AnnotationRequestError }
+export type AnnotationFetch = JsonFetch
 
 const defaultFetch: AnnotationFetch = (path, init) => fetch(path, init)
-
-export class AnnotationRequestError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    readonly reason: string | null = null,
-    readonly details: Readonly<Record<string, unknown>> | null = null
-  ) {
-    super(message)
-    this.name = 'AnnotationRequestError'
-  }
-}
-
-export async function request<T>(
-  run: AnnotationFetch,
-  path: string,
-  init: RequestInit,
-  parse: (value: unknown) => T
-): Promise<T> {
-  const response = await run(path, init)
-  const body: unknown = response.status === 204 ? null : await response.json().catch(() => null)
-  if (!response.ok) {
-    const error = (body ?? {}) as { error?: string; code?: string; details?: Record<string, unknown> }
-    const details = error.details && typeof error.details === 'object' ? error.details : null
-    const reason = typeof details?.reason === 'string' ? details.reason : null
-    throw new AnnotationRequestError(
-      response.status,
-      error.code ?? 'UNKNOWN',
-      error.error ?? `Request failed with ${response.status}`,
-      reason,
-      details
-    )
-  }
-  return parse(body)
-}
 
 export interface WriteOptions {
   peerId?: string | null
   run?: AnnotationFetch
 }
-
-export const json = (method: string, payload: unknown, peerId?: string | null): RequestInit => ({
-  method,
-  headers: { 'content-type': 'application/json', ...(peerId ? { [ROOM_PEER_HEADER]: peerId } : {}) },
-  body: JSON.stringify(payload),
-})
 
 const documentPath = (documentId: string) => `/api/documents/${encodeURIComponent(documentId)}`
 export const annotationsPath = (documentId: string) => `${documentPath(documentId)}/annotations`

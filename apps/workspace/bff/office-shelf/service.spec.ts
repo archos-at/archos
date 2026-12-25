@@ -31,7 +31,6 @@ vi.mock('@/lib/documents/version-repository', () => ({
   findPublishedVersion: vi.fn().mockResolvedValue(null),
   findOpenVersion: vi.fn().mockResolvedValue(null),
   listDocumentVersionSummaries: vi.fn().mockResolvedValue([]),
-  nextVersionNumber: vi.fn().mockResolvedValue(2),
   compareAndSwapVersionState: vi.fn().mockResolvedValue(null),
   promoteVersionToPublished: vi.fn().mockResolvedValue(null),
   setDocumentLifecycle: vi.fn(),
@@ -66,7 +65,7 @@ vi.mock('@/lib/annotations/repository', () => ({ tallyLiveMarks: vi.fn(async () 
 vi.mock('@/lib/documents/repository', () => ({
   folderIsInBin: vi.fn(async () => false),
   findLiveDocumentByFilename: vi.fn().mockResolvedValue(null),
-  findFolderPathInOfficeShelf: vi.fn().mockResolvedValue(null),
+  findFolderPathOnShelf: vi.fn().mockResolvedValue(null),
   findDocumentInOrg: vi.fn(async (id: string) =>
     (await import('@/test-utils/db-fixtures')).makeDocument({ id, projectId: null, scope: 'office_shelf' }),
   ),
@@ -105,7 +104,7 @@ import { eraseDocument } from '@/lib/documents/forget'
 import { declareDocuments } from '@/lib/files/declaration'
 import {
   findDocumentInOrg,
-  findFolderPathInOfficeShelf,
+  findFolderPathOnShelf,
   findLiveDocumentByFilename,
   insertDocument,
   replaceDocumentFile,
@@ -302,7 +301,7 @@ describe('uploadOfficeShelfDocument', () => {
     })
 
     it('files the document in an Archiv folder, with the path it came from', async () => {
-      vi.mocked(findFolderPathInOfficeShelf).mockResolvedValueOnce('Normen/Brandschutz')
+      vi.mocked(findFolderPathOnShelf).mockResolvedValueOnce('Normen/Brandschutz')
 
       await uploadOfficeShelfDocument(session, makeFile(), request, {
         onConflict: 'replace',
@@ -310,7 +309,7 @@ describe('uploadOfficeShelfDocument', () => {
         originPath: 'Normen/Brandschutz/plan.pdf',
       })
 
-      expect(findFolderPathInOfficeShelf).toHaveBeenCalledWith('folder-1', 'org-1')
+      expect(findFolderPathOnShelf).toHaveBeenCalledWith({ kind: 'office_shelf' }, 'folder-1', 'org-1')
       expect(insertDocument).toHaveBeenCalledWith(
         expect.objectContaining({
           scope: 'office_shelf',
@@ -330,7 +329,7 @@ describe('uploadOfficeShelfDocument', () => {
     })
 
     it('files the same name in a different folder as a document of its own, and leaves the other where it is', async () => {
-      vi.mocked(findFolderPathInOfficeShelf).mockResolvedValueOnce('Pläne')
+      vi.mocked(findFolderPathOnShelf).mockResolvedValueOnce('Pläne')
       const atRoot = makeLiveDocumentMatch({ id: 'archiv-doc-1', folderId: null, status: 'completed' })
       vi.mocked(findLiveDocumentByFilename).mockImplementation(async (_org, place) => (place.folderId === null ? atRoot : null))
 
@@ -620,7 +619,7 @@ describe('the Ordner, once the office keeps its own standards (office-standards 
     const storedName = () => vi.mocked(insertDocument).mock.calls[0]?.[0].filename
 
     it('never replaces a norm by its name, even filed into its own folder: it takes the next free numbered name', async () => {
-      vi.mocked(findFolderPathInOfficeShelf).mockResolvedValueOnce('Grundlagen des Büros/Brandschutz')
+      vi.mocked(findFolderPathOnShelf).mockResolvedValueOnce('Grundlagen des Büros/Brandschutz')
       holding('Brandschutz-Richtlinie.pdf', 'Brandschutz-Richtlinie (2).pdf')
 
       const result = await uploadOfficeShelfDocument(standardsOn, makeFile('Brandschutz-Richtlinie.pdf'), request, { onConflict: 'replace', folderId: 'folder-fire' })
@@ -631,7 +630,7 @@ describe('the Ordner, once the office keeps its own standards (office-standards 
     })
 
     it('skips, rather than numbers, a file its folder in the standards tree holds when the person said skip', async () => {
-      vi.mocked(findFolderPathInOfficeShelf).mockResolvedValueOnce('Grundlagen des Büros/Brandschutz')
+      vi.mocked(findFolderPathOnShelf).mockResolvedValueOnce('Grundlagen des Büros/Brandschutz')
       holding('Brandschutz-Richtlinie.pdf')
 
       const result = await uploadOfficeShelfDocument(standardsOn, makeFile('Brandschutz-Richtlinie.pdf'), request, { onConflict: 'skip', folderId: 'folder-fire' })
@@ -652,7 +651,7 @@ describe('the Ordner, once the office keeps its own standards (office-standards 
     })
 
     it('is refused in the Ordner when it names a norm, and nothing is stored', async () => {
-      vi.mocked(findFolderPathInOfficeShelf).mockResolvedValueOnce('Pläne')
+      vi.mocked(findFolderPathOnShelf).mockResolvedValueOnce('Pläne')
 
       const refusal = uploadOfficeShelfDocument(standardsOn, makeFile('Brandschutz-Richtlinie_v2.pdf'), request, { onConflict: 'replace', folderId: 'folder-plans', revisionOf: NORM_ID })
 
@@ -669,7 +668,7 @@ describe('the Ordner, once the office keeps its own standards (office-standards 
     })
 
     it('is left to the upload when both lie in the Ordner, or the office has no standards of its own', async () => {
-      vi.mocked(findFolderPathInOfficeShelf).mockResolvedValue('Pläne')
+      vi.mocked(findFolderPathOnShelf).mockResolvedValue('Pläne')
 
       await uploadOfficeShelfDocument(standardsOn, makeFile('Plan_v2.pdf'), request, { onConflict: 'replace', folderId: 'folder-plans', revisionOf: PLAN_ID })
       await uploadOfficeShelfDocument(session, makeFile('Plan_v3.pdf'), request, { onConflict: 'replace', folderId: 'folder-plans', revisionOf: NORM_ID })

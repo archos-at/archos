@@ -170,7 +170,6 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'Annotates rows a listing already narrowed by its reader; ids in, never a project id.',
   'lib/documents/forget-repository.ts#listFileIdsOnlyOf|documentVersions':
     'The files the versions of the document being deleted name, after its delete read it through its reader. File ids only.',
-  'lib/documents/version-repository/lookup.ts#nextVersionNumber|documentVersions': 'The key of an upload that is replacing this document. A number, no fact.',
   'lib/documents/version-repository/insert.ts#allocateVersionNumber|documentVersions': 'Inside the insert of a new version. A number, no fact.',
   'lib/projects/folder-derived-repository.ts#listReportsDerivedFrom|documentVersions':
     "The agent's own reports drawn from a purged folder (see SEES_EVERY_ROW): none of them is an upload.",
@@ -218,6 +217,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "The thread's count under the insert's lock, for an Anmerkung of a document the service read for writing.",
   'lib/drawing-reviews/comparisons-repository.ts#writtenFindings|documentAnnotations':
     'Which findings of a comparison already stand as items, keyed by the comparison of a document the revision-changes job read first. Indexes, no fact.',
+  'lib/drawing-reviews/revision-changes-repository.ts#changeItemIds|documentAnnotations':
+    'Which change item stands for each change of the comparisons `comparedRevision` found for a document read through `getAccessibleDocument` first. Ids, no fact.',
   'lib/drawing-reviews/repository.ts#findReview|documentVersions':
     "The revision number of a review's round, of a document the service read through `getAccessibleDocument` / `requireWritableDocument`, or the annotation service read first.",
   'lib/drawing-reviews/repository.ts#listReviews|documentVersions':
@@ -327,10 +328,6 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/documents/repository/lookup-by-ref.ts#findTakenDocumentNameKeys': {
     makes: ['internal:identity'],
     why: 'Which numbered names a folder already holds, so „Beide behalten“ picks a free one: the unique index answers over every row, held ones included. Names only, into a suggestion.',
-  },
-  'lib/documents/repository/storage.ts#documentExistsInCollection': {
-    makes: ['internal:ingest'],
-    why: 'The pipeline asks whether the file it just indexed still exists (service token, no person).',
   },
   'lib/documents/repository/storage.ts#listDocumentIdsInCollection': {
     makes: ['internal:identity'],

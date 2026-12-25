@@ -141,7 +141,7 @@ export async function refreshRevisionLinkNames(collectionName: string): Promise<
 export const REVISION_LINK_SOURCES = ['upload', 'plan', 'details'] as const
 export type RevisionLinkFrom = (typeof REVISION_LINK_SOURCES)[number]
 
-interface LinkActor {
+export interface LinkActor {
   organizationId: string
   userId: string
 }

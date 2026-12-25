@@ -67,8 +67,6 @@ export const documentSummaryFilterSchema = documentListFilterSchema.pick({ autho
     .describe('Also count a version whose replacement lies in the same folder; without it, as the file list, only the current one.'),
 })
 
-export type DocumentSummaryFilter = z.infer<typeof documentSummaryFilterSchema>
-
 export interface DocumentLevelQuery {
   folderId?: string | null
   subtree?: boolean

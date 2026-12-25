@@ -27,7 +27,6 @@ export const DISCIPLINE_TAGS = [
 
 export type DocumentTypeTag = (typeof DOCUMENT_TYPE_TAGS)[number]
 export type DisciplineTag = (typeof DISCIPLINE_TAGS)[number]
-export type ControlledTag = DocumentTypeTag | DisciplineTag
 
 export const ALLOWED_TAGS: ReadonlySet<string> = new Set<string>([...DOCUMENT_TYPE_TAGS, ...DISCIPLINE_TAGS])
 
@@ -35,13 +34,6 @@ export const MAX_TAGS = 5
 
 export const MAX_TOPICS = 6
 export const MAX_TOPIC_LENGTH = 40
-
-export const TAG_GROUPS = [
-  { id: 'documentType', tags: DOCUMENT_TYPE_TAGS },
-  { id: 'discipline', tags: DISCIPLINE_TAGS },
-] as const
-
-export type TagGroupId = (typeof TAG_GROUPS)[number]['id']
 
 export function documentTypeOf(tags: readonly string[] | null | undefined): DocumentTypeTag | undefined {
   return (tags ?? []).find((tag): tag is DocumentTypeTag => (DOCUMENT_TYPE_TAGS as readonly string[]).includes(tag))
@@ -83,7 +75,3 @@ const STORED_GERMAN_TAG_LABELS: ReadonlyMap<string, string> = new Map([
   ['Schallschutz', 'soundProtection'],
   ['Energieeinsparung/Wärmeschutz', 'energyEconomy'],
 ])
-
-export function areTagsValid(tags: readonly string[]): boolean {
-  return tags.every((tag) => ALLOWED_TAGS.has(tag))
-}

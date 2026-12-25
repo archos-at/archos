@@ -27,7 +27,7 @@ export interface Arrival {
   newer: Document
   older: Document
   newerVersionId: string
-  olderVersionId: string
+  olderVersionId: string | null
 }
 
 type Landing = { place: CarriedPlace; carryPlace: CarryPlace }

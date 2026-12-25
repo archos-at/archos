@@ -19,7 +19,6 @@ vi.mock('./version-repository', () => ({
   insertDocumentVersion: vi.fn(),
   insertPublishedVersion: vi.fn(),
   listDocumentVersions: vi.fn(),
-  nextVersionNumber: vi.fn().mockResolvedValue(2),
   compareAndSwapVersionState: vi.fn(),
   promoteVersionToPublished: vi.fn(),
   setDocumentLifecycle: vi.fn(),
@@ -28,7 +27,7 @@ vi.mock('./version-repository', () => ({
 }))
 vi.mock('./repository', () => ({
   findDocumentInOrg: vi.fn(),
-  findFolderPathInProject: vi.fn().mockResolvedValue('Berichte'),
+  findFolderPathOnShelf: vi.fn().mockResolvedValue('Berichte'),
 }))
 vi.mock('../files/declaration', () => ({ declareDocuments: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn() }))

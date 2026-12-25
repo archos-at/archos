@@ -32,7 +32,7 @@ import { resolveOfficeShelfDocumentsByName } from '@/lib/office-shelf/service'
 import {
   BY_NAME_PATH,
   createDocumentByNameClient,
-} from '@/lib/documents/by-name-client'
+} from '@/lib/documents/document-lookup-client'
 import { FILENAME_LOOKUP_MAX_NAMES } from '@/lib/documents/filename-lookup'
 import { POST as resolveProject } from './route'
 

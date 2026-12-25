@@ -9,7 +9,6 @@ vi.mock('@/lib/organizations/service', () => ({ getOrgSettings }))
 
 import { locales } from '@/i18n/config'
 import {
-  loadOrganizationBrandingOverride,
   mergeBrandingOverride,
   ORGANIZATION_BRANDING_SETTINGS_KEY,
   PLATFORM_DOCUMENT_BRANDING,
@@ -137,7 +136,7 @@ describe('the override seam', () => {
   })
 
   it('does not read anything for a deployment with no organization', async () => {
-    expect(await loadOrganizationBrandingOverride(null)).toBeNull()
+    await resolveDocumentBranding({ organizationId: null })
     expect(getOrgSettings).not.toHaveBeenCalled()
   })
 
