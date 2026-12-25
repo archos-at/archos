@@ -42,7 +42,7 @@ export interface BcfExportFile {
   topics: number
 }
 
-/** A view stored before the server framed views gets its camera here, the same one the backfill writes; one on a model without shapes stays out. */
+/** A view stored before the server framed views gets its camera here; one on a model without shapes stays out. */
 async function viewpointOf(row: AnnotationViewpointRow, source: ModelSourceRef): Promise<BcfViewpoint | null> {
   const stored = viewpointViewOf(row)
   const view = await framedView(source, { camera: stored.camera, clippingPlanes: stored.clippingPlanes, components: stored.components, pin: stored.pin })
