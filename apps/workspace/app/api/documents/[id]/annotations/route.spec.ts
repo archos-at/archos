@@ -27,6 +27,8 @@ vi.mock('@/lib/annotations/attention', async (original) => ({
   ...(await original<typeof import('@/lib/annotations/attention')>()),
   onMarksSet: vi.fn(async () => undefined),
 }))
+vi.mock('@/lib/drawing-reviews/repository', () => ({ findReview: vi.fn(async () => null) }))
+vi.mock('@/lib/person-inks/repository', () => ({ assignInks: vi.fn(async (_org: string, ids: string[]) => new Map(ids.map((id, at) => [id, at + 3]))) }))
 vi.mock('@/lib/annotations/repository', () => ({
   AnnotationLimitReachedError: class AnnotationLimitReachedError extends Error {},
   ReplyLimitReachedError: class ReplyLimitReachedError extends Error {},
@@ -67,6 +69,7 @@ import { publishToDocumentRoom } from '@/lib/realtime/document-channel'
 import { userHoldsProjectPermission } from '@/lib/authz/project-membership'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
+import { findReview, type ReviewRecord } from '@/lib/drawing-reviews/repository'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { captureServer } from '@/lib/analytics/posthog-server'
@@ -281,6 +284,21 @@ describe('GET /api/documents/[id]/annotations/[annotationId]', () => {
 
     expect(findDocumentAnnotation).toHaveBeenCalledWith('org_1', 'doc_1', 'ann_1')
     expect(mark).toMatchObject({ id: 'ann_1', number: 1, canEdit: false, createdByName: 'Anna Berger' })
+  })
+
+  it('names a guest of the review and keeps their colour, as the list does', async () => {
+    const people = [{ personId: 'guest_max', name: 'Max Ortner', external: true }]
+    vi.mocked(findReview).mockResolvedValue({ people } as unknown as ReviewRecord)
+    const byGuest = { ...RECORD, createdBy: 'guest_max' }
+    vi.mocked(findDocumentAnnotation).mockResolvedValue(byGuest)
+    vi.mocked(listDocumentAnnotations).mockResolvedValue([byGuest])
+
+    const one = await getAnnotation('doc_1', 'ann_1', run)
+    const listed = await listAnnotations('doc_1', run)
+    vi.mocked(findReview).mockResolvedValue(null)
+
+    expect(one).toMatchObject({ createdByName: 'Max Ortner', inks: { guest_max: 3 } })
+    expect(listed.annotations).toEqual([one])
   })
 
   it('is not found for a mark that is gone, so a hint about it takes it off the list', async () => {

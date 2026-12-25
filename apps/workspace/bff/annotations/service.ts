@@ -27,8 +27,6 @@ import { keepMentions, newlyMentioned, noLongerMentioned } from './mentions'
 import { ANNOTATION_LIFECYCLE, dismissesByUpdate } from './lifecycles'
 import { enqueueWake, wakeOutcomeOf, wakesEnabled, type EnqueuedWake } from './wake'
 import { delegationEventId } from './wake-ids'
-import { latestWakesFor } from './agent-work'
-import { wakeSpansFor } from './wake-attribution'
 import { auditDeletedWithMark, readTakeBack, settleTakenBack, type TakeBack } from './take-back'
 import {
   compareAnnotations,
@@ -54,15 +52,7 @@ import {
   resolveAssignee,
   requireWritableDocument,
 } from './annotation-access'
-import {
-  directoryNames,
-  toView,
-  linkedDocuments,
-  carryWayOf,
-  viewOf,
-  documentAnnotationViews,
-  withItsSitePhotos,
-} from './annotation-views'
+import { directoryNames, viewOf, documentAnnotationViews } from './annotation-views'
 import { announce, markEvent, traceMove } from './annotation-events'
 import { limitReached, conflict } from './annotation-errors'
 import {
@@ -488,17 +478,7 @@ export async function readAnnotation(
   annotationId: string
 ): Promise<AnnotationView> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
-  const record = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
-  if (!record) throw new NotFoundError()
-  const [writable, names, wakes, work, linked] = await Promise.all([
-    canWriteDocument(session, doc.id),
-    directoryNames(session.organizationId),
-    wakeSpansFor(session.organizationId, doc.id, [record]),
-    latestWakesFor(session.organizationId, doc.id, record.id),
-    linkedDocuments(session, [record]),
-  ])
-  const carryWay = writable ? await carryWayOf(session, doc, [record]) : null
-  return withItsSitePhotos(session, doc, toView(record, doc, session, writable, names, wakes, work, linked, carryWay))
+  return viewOf(session, doc, annotationId, await canWriteDocument(session, doc.id))
 }
 
 const CHANGEABLE = ['status', 'assigneeUserId', 'dueOn', 'kind', 'body'] as const
