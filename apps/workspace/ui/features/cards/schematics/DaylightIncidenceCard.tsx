@@ -14,7 +14,7 @@ import {
   SvgLabel,
   worstStatus,
 } from './kit'
-import { sketchLine, sketchRect } from './rough'
+import { groundHatch, sketchLine, sketchRect } from './rough'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { DimensionCheckData, DimStatus, NormReferenceData, ObstructionData } from '@/shared/cards/schemas'
@@ -115,21 +115,10 @@ export const DaylightIncidenceCard: FC<DaylightIncidenceCardProps> = ({
         {sketchLine(wallX - 22, baseY, X(extentM) + 18, baseY, 'daylight-ground', {
           strokeWidth: 1.6,
         })}
-        {Array.from({ length: 9 }, (_, i) => {
-          const gx = wallX - 16 + i * ((X(extentM) + 26 - wallX) / 9)
-          return (
-            <line
-              key={`hatch-${i}`}
-              x1={gx}
-              y1={baseY}
-              x2={gx - 5}
-              y2={baseY + 6}
-              stroke="var(--muted-foreground)"
-              strokeWidth={0.8}
-              opacity={0.55}
-            />
-          )
-        })}
+        {groundHatch(
+          Array.from({ length: 9 }, (_, i) => wallX - 16 + i * ((X(extentM) + 26 - wallX) / 9)),
+          baseY
+        )}
 
         {/* window wall in section: parapet below the sill, lintel above the head */}
         {sketchRect(wallX, Y(sill), wallW, sill * k, 'daylight-parapet', {
