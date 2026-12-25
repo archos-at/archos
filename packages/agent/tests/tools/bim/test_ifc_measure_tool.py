@@ -1977,3 +1977,32 @@ class TestTheToolBody:
         assert answer.startswith("Model: haus.ifc · handle abc\ngemessen (±0.005 m): 2.700 m")
         assert f"{MEASUREMENT_EVIDENCE_PREFIX} 1 value" in answer
         assert outcome == "resolved"
+
+
+def test_a_light_survey_reads_as_rooms_not_as_data_and_says_a_shared_window_and_a_note_once():
+    def row(name: str, floor: float, declared: float | None = None) -> dict:
+        value = {"lightEntryArea": 2.6, "floorArea": floor, "percent": 13.0, "openings": [{"name": "Fensterband"}]}
+        if declared is not None:
+            value["floorAreaDeclared"] = declared
+        return {"globalId": name, "name": name, "answer": {"decidable": True, "value": value, "unit": "m²"}}
+
+    payload = {
+        "measure": "lightEntryArea",
+        "results": [row("Kueche", 12.0), row("Wohnen", 20.0, 26.12)],
+        "summary": {
+            "measured": 2,
+            "of": 2,
+            "caveat": "Gemessen ist die Rohbaulichte.",
+            "sharedOpenings": [
+                {"globalId": "w1", "name": "Fensterband", "rooms": [{"name": "Kueche"}, {"name": "Wohnen"}]}
+            ],
+        },
+    }
+
+    text = _render("survey", payload)
+
+    assert "- Wohnen: light entry 2.60 m² on 20.00 m² floor = 13.00 %, openings „Fensterband“. " in text
+    assert "The file declares 26.12 m² floor for this room" in text
+    assert "is counted in full for each of Kueche, Wohnen" in text
+    assert text.count("Rohbaulichte") == 1
+    assert "{'" not in text

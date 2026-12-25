@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from typing import Any
 
@@ -90,6 +91,8 @@ def measure(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> Any
         "undecidable": [r["globalId"] for r in results if not (r["answer"] or {}).get("decidable")],
     }
     _survey_spread(agreement, name, numeric)
+    _survey_shared_openings(agreement, results)
+    _survey_caveat_once(agreement, results)
     return {"measure": name, "results": results, "summary": agreement}
 
 
@@ -226,6 +229,55 @@ def _mark_survey_truncated(
     )
 
 
+def _openings_of(entry: dict[str, Any]) -> list[dict[str, Any]]:
+    value = (entry.get("answer") or {}).get("value")
+    return value.get("openings", []) if isinstance(value, dict) else []
+
+
+def _survey_shared_openings(summary: dict[str, Any], results: list[dict[str, Any]]) -> None:
+    rooms: dict[str, list[dict[str, Any]]] = {}
+    names: dict[str, Any] = {}
+    for entry in results:
+        for opening in _openings_of(entry):
+            rooms.setdefault(opening["globalId"], []).append(entry)
+            names[opening["globalId"]] = opening.get("name")
+    shared = [
+        {
+            "globalId": global_id,
+            "name": names[global_id],
+            "rooms": [{"globalId": r["globalId"], "name": r["name"]} for r in found],
+        }
+        for global_id, found in rooms.items()
+        if len(found) > 1
+    ]
+    if shared:
+        summary["sharedOpenings"] = shared
+
+
+def _common_sentences(caveats: list[str]) -> str:
+    start = os.path.commonprefix(caveats)
+    if all(caveat == start for caveat in caveats):
+        return start
+    end = start.rfind(". ")
+    return start[: end + 1] if end >= 0 else ""
+
+
+def _survey_caveat_once(summary: dict[str, Any], results: list[dict[str, Any]]) -> None:
+    held = [entry["answer"] for entry in results if (entry.get("answer") or {}).get("caveat")]
+    if len(held) < 2 or len(held) != sum(1 for entry in results if (entry.get("answer") or {}).get("decidable")):
+        return
+    common = _common_sentences([answer["caveat"] for answer in held])
+    if not common:
+        return
+    summary["caveat"] = common
+    for answer in held:
+        rest = answer["caveat"][len(common) :].strip()
+        if rest:
+            answer["caveat"] = rest
+        else:
+            del answer["caveat"]
+
+
 def survey(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> Any:
     model = resolve(args.get("model"))
     name = str(args.get("measure") or "")
@@ -253,6 +305,8 @@ def survey(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> Any:
     _survey_spread(summary, name, numeric)
     _survey_not_applicable(summary, name, subjects, not_applicable)
     _survey_provenance(summary, decided)
+    _survey_shared_openings(summary, results)
+    _survey_caveat_once(summary, results)
 
     out: dict[str, Any] = {"measure": name, "results": results, "summary": summary}
     if auto_scoped:

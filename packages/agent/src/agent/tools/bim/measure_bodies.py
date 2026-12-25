@@ -144,15 +144,44 @@ def _batch_row(entry: dict[str, Any]) -> str:
     if entry.get("name") and entry.get("storey"):
         label = f"{entry['name']} ({entry['storey']})"
     if answer.get("decidable"):
-        value = _num(answer.get("value"), _decimals(answer.get("tolerance")))
-        return f"- {label}: {value} {answer.get('unit') or ''}".rstrip()
+        value = answer.get("value")
+        if isinstance(value, dict) and "lightEntryArea" in value:
+            return f"- {label}: {_light_entry_row(value)}"
+        said = _value_text if isinstance(value, dict) else _num
+        return f"- {label}: {said(value, _decimals(answer.get('tolerance')))} {answer.get('unit') or ''}".rstrip()
     return f"- {label}: UNDECIDABLE — {_missing_what(answer)}"
+
+
+def _light_entry_row(value: dict[str, Any]) -> str:
+    windows = ", ".join(f"„{opening.get('name')}“" for opening in value.get("openings") or []) or "none"
+    row = (
+        f"light entry {_num(value.get('lightEntryArea'), 2)} m² on {_num(value.get('floorArea'), 2)} m² floor = "
+        f"{_num(value.get('percent'), 2)} %, openings {windows}"
+    )
+    if value.get("undetermined"):
+        row += f", {len(value['undetermined'])} openings neither counted nor excluded"
+    declared = value.get("floorAreaDeclared")
+    return row if declared is None else f"{row}. The file declares {_num(declared, 2)} m² floor for this room"
+
+
+def _shared_lines(summary: dict[str, Any]) -> list[str]:
+    lines = []
+    for shared in summary.get("sharedOpenings") or []:
+        rooms = ", ".join(room.get("name") or room.get("globalId") for room in shared["rooms"])
+        lines.append(
+            f"Counted for more than one room: „{shared.get('name')}“ (GlobalId {shared['globalId']}) is counted in "
+            f"full for each of {rooms}. Do not add their areas together."
+        )
+    return lines
 
 
 def _batch_lines(payload: dict[str, Any]) -> list[str]:
     summary = payload.get("summary") or {}
     lines = [_batch_headline(payload)]
     lines += listed(payload.get("results") or [], 40, "elements", _batch_row)
+    lines += _shared_lines(summary)
+    if summary.get("caveat"):
+        lines.append(f"Note for every measured row: {summary['caveat']}")
     if summary.get("undecidable"):
         count = len(summary["undecidable"])
         noun = "element could" if count == 1 else "elements could"
