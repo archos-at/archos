@@ -121,6 +121,27 @@ class TestCountingInWords:
         assert found.suggestions and found.suggestions[0].kind == "door"
 
 
+class TestPointingWithoutWords:
+    def test_a_symbol_sorted_under_nothing_to_count_counts_only_what_is_drawn_like_it(self, monkeypatch):
+        sorting.install(monkeypatch, lambda n: (sheet_count.NOTHING, 0.9))
+
+        found = sheet_count.count(plan_sheet(PLAN_PDF), None, Request(page=1), at=PLAN.wc_places[0], namer=DOORS)
+
+        assert found.symbol is None and found.unsure == () and not found.read
+        assert found.with_example == len(PLAN.wc_places)
+
+    def test_a_symbol_the_model_did_not_answer_for_still_counts_its_twins(self, monkeypatch):
+        sheet = plan_sheet(PLAN_PDF)
+        groups = symbol_groups.groups(sheet, symbol_candidates.places(sheet, _whole(sheet)).boxes)
+        exemplar = symbol_candidates.exemplar_at(sheet, sheet.point(PLAN.wc_places[0]))
+        home = groups.index(symbol_groups.home_of(sheet, groups, exemplar))
+        sorting.install(monkeypatch, lambda n: None if n == home else ("door", 0.9))
+
+        found = sheet_count.count(plan_sheet(PLAN_PDF), None, Request(page=1), at=PLAN.wc_places[0], namer=DOORS)
+
+        assert found.with_example == len(PLAN.wc_places) and found.unsure == () and found.not_looked_at == 0
+
+
 class TestWhatIsAPlace:
     def test_one_symbol_drawn_as_nested_outlines_is_one_place(self):
         page = SheetPage()

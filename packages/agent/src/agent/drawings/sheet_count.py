@@ -156,14 +156,23 @@ def _counted(
     wanted = _wanted(found, picked, what, meant, home)
     verdicts = [_verdict(shares, wanted) for shares in picked or ()]
     chosen = [group for group, said in zip(found, verdicts, strict=False) if said == "sure"]
-    chosen = chosen if picked else [symbol_groups.drawn_like(sheet, home, exemplar)] if home and exemplar else []
     unseen = [group for group, said in zip(found, verdicts, strict=False) if said == "check"]
+    by_shape = not wanted and home is not None and exemplar is not None
+    if by_shape:
+        chosen = [symbol_groups.drawn_like(sheet, home, exemplar)]
+        unseen = [group for group in unseen if group != home]
     placed = _one_per_place(_inside(chosen, area, exemplar))
     samples = sheet_kinds.samples(sheet, placed, asked.deadline)
     sure = [box for box in placed if box not in samples]
     unsure = _inside(unseen, area, exemplar)
     unanswered = _inside(
-        [group for group, shares in zip(found, picked or (), strict=False) if shares is None], area, exemplar
+        [
+            group
+            for group, shares in zip(found, picked or (), strict=False)
+            if shares is None and not (by_shape and group == home)
+        ],
+        area,
+        exemplar,
     )
     share = sheet.share_box
     return Count(
@@ -176,7 +185,7 @@ def _counted(
         share(area),
         what,
         _suggestions(found, picked, kinds, area, wanted),
-        (picked is not None or not found) and not places.unread,
+        (picked is not None or not found) and not places.unread and not (by_shape and sure),
         exemplar is not None and _a_sample(sheet, exemplar, asked.deadline),
         len(unanswered),
         places.left_out,
@@ -237,7 +246,7 @@ def _wanted(
     if what is not None:
         return meant or frozenset({what})
     kind = sheet_kinds.top(dict(zip(found, picked or (), strict=False)).get(home)) if home else None
-    return frozenset({kind}) if kind else frozenset()
+    return frozenset({kind}) if kind and kind != NOTHING else frozenset()
 
 
 def _inside(groups: Sequence[Group], area: Box, exemplar: Box | None) -> list[Box]:
@@ -358,8 +367,8 @@ def _how(found: Count) -> str:
             "check are ones that may be it but were not clearly so."
         )
     return (
-        "The sheet could not be looked at just now, so only symbols drawn exactly like the one pointed at were "
-        "counted; one drawn differently is missed."
+        "What the symbol shows could not be told from the sheet just now, so only symbols drawn exactly like the one "
+        "pointed at were counted; one drawn differently is missed."
     )
 
 
