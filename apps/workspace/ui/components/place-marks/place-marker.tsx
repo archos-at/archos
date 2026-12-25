@@ -36,7 +36,7 @@ export function PlaceMarker({
         <span
           ref={words}
           className={cn(
-            'bg-paper-ink text-paper-ink-foreground absolute -top-[13px] flex h-[26px] w-max max-w-72 items-center text-xs font-medium',
+            'bg-paper-ink text-paper-ink-foreground absolute -top-[13px] flex h-[26px] w-max max-w-[min(24rem,70vw)] items-center text-xs font-medium',
             'transition-[clip-path] ease-entrance motion-reduce:transition-none',
             toRight ? '-left-[13px] pr-3 pl-[31px]' : '-right-[13px] pr-[31px] pl-3',
             open ? 'duration-base' : 'duration-snap pointer-events-none',

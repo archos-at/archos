@@ -41,8 +41,8 @@ export interface SearchedSource {
 
 export interface AnswerPlaceLinks {
   lit: { letter: string; key: number } | null
-  /** The letter whose place is pointed at from outside the text. */
-  hovered?: string | null
+  /** The letter whose place is looked at right now, in the text or on the plan. */
+  shown?: string | null
   has: (letter: string) => boolean
   hover?: (letter: string, over: boolean) => void
   open?: (letter: string, opener: HTMLElement) => void

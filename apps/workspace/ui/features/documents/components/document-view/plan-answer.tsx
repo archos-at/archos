@@ -1,9 +1,10 @@
 'use client'
 
 import { useEffect, useMemo, useRef, type JSX } from 'react'
-import { hoverAnswerPlace, leaveAnswerPlace, pointAnswerPlace, showAnswersOn, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
+import { hoverAnswerPlace, leaveAnswerPlace, letGoOfAnswerPlace, pointAnswerPlace, showAnswersOn, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { useChatStore } from '@/features/chat/store'
-import { PlaceDot } from '@/components/ui/place-dot'
+import { BARE_SHEET, PlaceMarks, type PlaceMark, type SheetInk, type SheetSize } from '@/components/place-marks'
+import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox, type PlanRevision } from '@/shared/cards/answer-places'
@@ -11,9 +12,7 @@ import { placeWords } from '@/lib/text/place-words'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import type { PageRegion } from '@/shared/page-region'
 import { useSheetRevisions } from '../../hooks/use-sheet-revisions'
-import { letterTag, type TagLayout } from '../../lib/plan-tag-layout'
-import { at, box } from '../../lib/review-overlay-geometry'
-import { ledAt, TagLeader } from '../review/review-page-layer/tag-leader'
+import { box } from '../../lib/review-overlay-geometry'
 import type { PlanFocus, PlanMarks } from './use-plan-marks'
 
 const RING_PAD = 0.35
@@ -137,23 +136,49 @@ export function useAnswerWords(answer: AnswerOnPlan | null): ReadonlyMap<string,
   return useMemo(() => (said ? placeWords(said) : NOTHING_SAID), [said])
 }
 
+const DOT_TAKES_THE_POINTER =
+  '[&>button]:pointer-events-none [&_[data-slot=place-marker]]:pointer-events-auto ' +
+  'pointer-coarse:[&_[data-slot=place-marker]]:after:absolute pointer-coarse:[&_[data-slot=place-marker]]:after:-inset-[22px]'
+
 export function AnswerPlacesLayer({
   page,
   answer,
-  tags = null,
+  size,
+  ink = BARE_SHEET,
+  ready = true,
 }: {
   page: number
   answer: AnswerOnPlan | null
-  tags?: TagLayout | null
+  size: SheetSize
+  ink?: SheetInk
+  ready?: boolean
 }): JSX.Element | null {
   const t = useTranslations(commonCopy)
   const pointed = useAnswerOnPlan((state) => state.pointed)
   const hovered = useAnswerOnPlan((state) => state.hovered)
   const words = useAnswerWords(answer)
   if (!answer) return null
+  const { messageId } = answer
   const places = answer.places.filter((place) => place.page === page)
   const rings = answer.rings.filter((ring) => ring.page === page)
   if (places.length === 0 && rings.length === 0) return null
+  const held = pointed?.messageId === messageId ? pointed.letter : null
+  const lit = hovered?.messageId === messageId ? hovered.letter : held
+  const marks = places.map(({ letter, box: [x, y, w, h] }): PlaceMark => {
+    const said = words.get(letter)
+    return {
+      key: letter,
+      sign: letter,
+      words: said,
+      name: said ? `${letter}: ${said}` : t('markdown.placeLetter', { letter }),
+      box: { x, y, w, h },
+      active: lit === letter,
+      pressed: held === letter,
+      preview: (on) => (on ? hoverAnswerPlace : leaveAnswerPlace)(messageId, letter),
+      press: () => (held === letter ? letGoOfAnswerPlace() : pointAnswerPlace(messageId, letter, 'plan')),
+      data: { 'data-testid': 'plan-answer-letter', 'data-attr': 'plan-answer-letter', 'data-letter': letter },
+    }
+  })
   return (
     <div className="pointer-events-none absolute inset-0" data-testid={`plan-answer-${page}`}>
       {rings.map((ring, index) => {
@@ -171,46 +196,14 @@ export function AnswerPlacesLayer({
           />
         )
       })}
-      {places.map((place) => {
-        const [x, y, w, h] = place.box
-        const lit = pointed?.messageId === answer.messageId && pointed.letter === place.letter
-        const hinted = hovered?.messageId === answer.messageId && hovered.letter === place.letter
-        const said = words.get(place.letter)
-        const name = t('markdown.placeLetter', { letter: place.letter })
-        const [px, py] = place.point ?? [x, y]
-        const spot = tags?.get(letterTag(place.letter))
-        const end = spot?.end ?? null
-        return (
-          <span key={place.letter} className="contents">
-            {!place.point && (
-              <span
-                aria-hidden
-                data-testid="plan-answer-region"
-                className="plan-evidence absolute z-20 rounded-[3px]"
-                style={box(x, y, w, h)}
-              />
-            )}
-            {end && <TagLeader x={px} y={py} end={end} ink="var(--evidence-ink)" className="z-30" />}
-            <button
-              type="button"
-              data-testid="plan-answer-letter"
-              data-letter={place.letter}
-              data-led={end ? true : undefined}
-              data-attr="plan-answer-letter"
-              aria-pressed={lit}
-              aria-label={said ? `${place.letter}: ${said}` : name}
-              title={said ?? name}
-              onPointerEnter={(event) => event.pointerType === 'mouse' && hoverAnswerPlace(answer.messageId, place.letter)}
-              onPointerLeave={() => leaveAnswerPlace(answer.messageId, place.letter)}
-              onClick={() => pointAnswerPlace(answer.messageId, place.letter, 'plan')}
-              className="pointer-events-auto absolute z-30 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring/60 pointer-coarse:size-11"
-              style={spot && end ? ledAt(px, py, spot) : at(px, py)}
-            >
-              <PlaceDot mark={place.letter} onPlan active={lit || hinted} className="shadow-sm" />
-            </button>
-          </span>
-        )
-      })}
+      {marks.length > 0 && size.width > 0 && (
+        <div className={cn('absolute inset-0 z-30', DOT_TAKES_THE_POINTER)}>
+          {places.map(({ letter, box: [x, y, w, h] }) => (
+            <span key={letter} aria-hidden data-testid="plan-answer-region" className="border-paper-ink rounded-control absolute border opacity-40" style={box(x, y, w, h)} />
+          ))}
+          <PlaceMarks marks={marks} size={size} ink={ink} ready={ready} />
+        </div>
+      )}
     </div>
   )
 }
