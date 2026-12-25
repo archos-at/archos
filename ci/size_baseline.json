@@ -1,7 +1,6 @@
 {
   "files": {
-    "packages/agent/src/agent/common/wire_v2.py": 762,
-    "packages/ris-adapter/src/ris_adapter/register.py": 610
+    "packages/agent/src/agent/common/wire_v2.py": 762
   },
   "functions": {
     "apps/agent-host/src/agent_host/jobs/conversation_output.py::write_job_turn": 69,
@@ -69,17 +68,13 @@
     "packages/ifc-spatial-py/src/ifc_spatial/stairs.py::steps_of": 77,
     "packages/ifc-spatial-py/src/ifc_spatial/stairs_geometry.py::stair_geometry": 268,
     "packages/ifc-spatial-py/src/ifc_spatial/stairs_headroom.py::headroom": 152,
-    "packages/ifc-spatial-py/src/ifc_spatial/stairs_ramp.py::ramp_slope": 135,
+    "packages/ifc-spatial-py/src/ifc_spatial/stairs_ramp.py::ramp_slope": 127,
     "packages/ifc-spatial-py/src/ifc_spatial/stairs_treads.py::_measure_run": 109,
     "packages/knowledge-layer/src/knowledge_layer/browse/rows.py::select_files": 66,
     "packages/knowledge-layer/src/knowledge_layer/estate/grep.py::_candidates": 72,
     "packages/knowledge-layer/src/knowledge_layer/read_passage/tool.py::read_passage": 207,
     "packages/knowledge-layer/src/knowledge_layer/search/cross_encoder.py::resolve_cross_encoder": 62,
     "packages/knowledge-layer/src/knowledge_layer/vector_store/rebuild.py::copy_collection": 66,
-    "packages/ris-adapter/src/ris_adapter/register.py::ris_fetch_document": 72,
-    "packages/ris-adapter/src/ris_adapter/register.py::ris_fetch_document._ris_fetch_document": 61,
-    "packages/ris-adapter/src/ris_adapter/register.py::ris_search": 177,
-    "packages/ris-adapter/src/ris_adapter/register.py::ris_search._ris_search": 146,
     "packages/tavily-web-search/src/tavily_web_search/register.py::tavily_web_search": 137,
     "packages/tavily-web-search/src/tavily_web_search/register.py::tavily_web_search._search": 73
   }

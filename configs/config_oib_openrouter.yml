@@ -50,18 +50,6 @@ llms:
     reasoning_effort: medium
     api_type: chat_completion
 
-  law_planner_llm:
-    _type: openai
-    model_name: ${DEFAULT_MODEL:-openai/gpt-6-luna}
-    base_url: "${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}"
-    api_key: ${OPENROUTER_API_KEY}
-    temperature: 1.0
-    top_p: 0.95
-    max_tokens: 8192
-    max_retries: 2
-    request_timeout: 60
-    reasoning_effort: none
-
   card_llm:
     _type: openai
     model_name: ${DEFAULT_MODEL:-openai/gpt-6-luna}
@@ -136,10 +124,6 @@ functions:
       - id: ris
         name: "RIS – Österreichisches Recht"
         description: "Search Austrian federal/state law and case law in the official RIS (Rechtsinformationssystem des Bundes) and fetch entire documents on demand."
-        tools:
-          - ris_search_tool
-          - ris_fetch_tool
-          - ris_catalog_lookup_tool
 
   web_search:
     _type: tavily_web_search
@@ -155,26 +139,11 @@ functions:
     exclude_domains:
       - ris.bka.gv.at
 
-  ris_search_tool:
-    _type: ris_search
-    page_size: 20
-    max_results: 20
-    planner_llm: law_planner_llm
-
-  ris_fetch_tool:
-    _type: ris_fetch_document
-    max_chars: 40000
-    ingest_into_knowledge: true
-
   law_lookup:
     _type: law_lookup
     source: at-ris
     tool_name: law_lookup
     ingest_into_knowledge: true
-
-  ris_catalog_lookup_tool:
-    _type: ris_catalog_lookup
-    max_matches: 8
 
   look:
     _type: look

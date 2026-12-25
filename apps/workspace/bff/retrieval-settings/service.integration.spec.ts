@@ -97,7 +97,7 @@ describe.skipIf(!url)('platform retrieval settings against live Postgres', () =>
       savePlatformRetrievalSettings({ settings: { 'knowledge.top_k': 0 }, note: null, ...actor })
     ).rejects.toMatchObject({ status: 422 })
     await expect(
-      savePlatformRetrievalSettings({ settings: { 'ris.page_size': 30 }, note: null, ...actor })
+      savePlatformRetrievalSettings({ settings: { 'chat.answer_streaming': 2 }, note: null, ...actor })
     ).rejects.toMatchObject({ status: 422 })
     await expect(
       savePlatformRetrievalSettings({ settings: { 'not.a.key': 1 }, note: null, ...actor })

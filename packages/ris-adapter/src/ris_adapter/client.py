@@ -12,15 +12,10 @@ from public_sources import access_for
 from public_sources import engine_for
 from public_sources import get_source
 from public_sources.egress import EgressRefused
-from public_sources.engines import ris_xml
 from public_sources.engines.ris_xml import RisDocument
 from public_sources.engines.ris_xml import RisError
 from public_sources.engines.ris_xml import RisHit
 from public_sources.engines.ris_xml import RisSearchResult
-from public_sources.engines.ris_xml import _as_list
-from public_sources.engines.ris_xml import _as_text
-from public_sources.engines.ris_xml import _find_all
-from public_sources.engines.ris_xml import _find_first
 from public_sources.routing import source_transport
 
 logger = logging.getLogger(__name__)
@@ -37,16 +32,11 @@ __all__ = [
     "RisError",
     "RisHit",
     "RisSearchResult",
-    "_as_list",
-    "_as_text",
-    "_find_all",
-    "_find_first",
     "build_document_url",
     "federal_state_param",
     "html_to_text",
     "parse_search_response",
     "public_host",
-    "search_terms",
 ]
 
 RIS_SOURCE_ID = "at-ris"
@@ -55,10 +45,6 @@ _ACCESS = access_for(_SOURCE)
 _ENGINE = engine_for(_SOURCE)
 
 DEFAULT_BASE_URL = _ACCESS.config.base_url
-
-
-def source_record():
-    return _SOURCE
 
 
 ALLOWED_DOCUMENT_HOSTS = frozenset(_SOURCE.hosts)
@@ -72,20 +58,12 @@ DOCUMENT_PATH_SEGMENTS: dict[str, str] = dict(_ACCESS.table("document_segment").
 _DOC_PREFIX_SEGMENTS: tuple[tuple[str, str], ...] = tuple(_ACCESS.table("document_prefix").values.items())
 
 
-def search_terms(args: dict[str, Any]) -> dict[str, str]:
-    return _ACCESS.params("search", args, group="terms")
-
-
 def federal_state_param(federal_state: str) -> str:
     return _ACCESS.table("federal_state").lookup(federal_state) if federal_state else ""
 
 
 def public_host(url: str) -> str:
     return _ENGINE.public_host(url)
-
-
-def _parse_hit(ref: Any) -> RisHit:
-    return ris_xml._parse_hit(ref, _ENGINE.config.host_rewrites)
 
 
 def parse_search_response(payload: dict[str, Any]) -> RisSearchResult:

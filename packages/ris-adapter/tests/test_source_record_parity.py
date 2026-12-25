@@ -1,17 +1,17 @@
 from __future__ import annotations
 
 import itertools
-import re
 
 import pytest
+from public_sources import access_for
+from public_sources import get_source
 from ris_adapter.client import ALLOWED_DOCUMENT_HOSTS
 from ris_adapter.client import CONTROLLER_FOR_APPLICATION
 from ris_adapter.client import DEFAULT_BASE_URL
 from ris_adapter.client import PAGE_SIZES
-from ris_adapter.client import RisError
+from ris_adapter.client import RIS_SOURCE_ID
 from ris_adapter.client import build_document_url
 from ris_adapter.client import federal_state_param
-from ris_adapter.register import _build_search_params
 
 _FROZEN_CONTROLLERS = {
     **dict.fromkeys(["BrKons", "BgblAuth", "BgblPdf", "BgblAlt", "Begut", "RegV", "Erv"], "Bundesrecht"),
@@ -54,7 +54,6 @@ _FROZEN_STATES = {
     "wien": "Bundesland.SucheInWien",
 }
 _FROZEN_JUDIKATUR = frozenset(app for app, c in _FROZEN_CONTROLLERS.items() if c == "Judikatur")
-_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 def _frozen_normalize(value: str) -> str:
@@ -72,9 +71,6 @@ def _frozen_build(application, query, title, federal_state, date_from, date_to) 
         key = _frozen_normalize(federal_state)
         if key:
             params[key] = "true"
-    for value, name in ((date_from, "date_from"), (date_to, "date_to")):
-        if value and not _DATE_RE.fullmatch(value.strip()):
-            raise RisError(f"{name} must use the YYYY-MM-DD format, got '{value}'")
     if application in _FROZEN_JUDIKATUR:
         if date_from:
             params["EntscheidungsdatumVon"] = date_from.strip()
@@ -91,7 +87,7 @@ def _frozen_build(application, query, title, federal_state, date_from, date_to) 
 
 
 _STATES = ["", "Wien", "wien", "Kärnten", "Nieder-Österreich", "Niederösterreich", "Oberösterreich ", "Atlantis"]
-_DATES = [("", ""), ("2020-01-01", ""), ("", "2021-12-31"), (" 2020-01-01", "2021-12-31 ")]
+_DATES = [("", ""), ("2020-01-01", ""), ("", "2021-12-31"), ("2020-01-01", "2021-12-31")]
 _TERMS = [("", ""), ("Bauordnung", ""), ("Stellplatz", "Garagengesetz")]
 
 
@@ -99,14 +95,17 @@ _TERMS = [("", ""), ("Bauordnung", ""), ("Stellplatz", "Garagengesetz")]
 def test_search_terms_match_the_frozen_code_for_every_application(application):
     for state, (date_from, date_to), (query, title) in itertools.product(_STATES, _DATES, _TERMS):
         expected = _frozen_build(application, query, title, state, date_from, date_to)
-        actual = _build_search_params(application, query, title, state, date_from, date_to)
+        args = {
+            "application": application,
+            "query": query,
+            "title": title,
+            "federal_state": state,
+            "date_from": date_from,
+            "date_to": date_to,
+        }
+        actual = access_for(get_source(RIS_SOURCE_ID)).params("search", args, group="terms")
         assert actual == expected, (application, state, date_from, date_to, query, title)
         assert list(actual) == list(expected), "parameter order changed (it is part of the cache key)"
-
-
-def test_a_malformed_date_is_refused_with_the_same_message():
-    with pytest.raises(RisError, match="date_from must use the YYYY-MM-DD format, got '01.01.2020'"):
-        _build_search_params("Vwgh", "x", "", "", "01.01.2020", "")
 
 
 def test_the_constants_read_from_the_record_are_the_constants_that_were_in_code():

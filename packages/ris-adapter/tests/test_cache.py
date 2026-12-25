@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pytest
-from ris_adapter.cache import ingested_marker_key
 from ris_adapter.cache import ris_cache_ttl_seconds
 
 _DAY = 24 * 60 * 60
@@ -25,8 +24,3 @@ class TestKeys:
             "<p>§ 63.</p><p>(1)\xa0 Text  hier</p></div></body></html>"
         )
         assert (DOC_TEXT_VERSION, html_to_text(markup)) == (2, ("T", "a)\n§ 63.\n(1) Text hier"))
-
-    def test_ingested_marker_scoped_by_collection_and_url(self):
-        assert ingested_marker_key("s_1", "https://x") != ingested_marker_key("s_2", "https://x")
-        assert ingested_marker_key("s_1", "https://x") != ingested_marker_key("s_1", "https://y")
-        assert ingested_marker_key("s_1", "https://x").startswith("ris:ingested:s_1:")

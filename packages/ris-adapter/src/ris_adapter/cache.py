@@ -51,14 +51,6 @@ def doc_cache_key(url: str) -> str:
     return f"ris:doc:v{DOC_TEXT_VERSION}:{_digest(url)}"
 
 
-def search_cache_key(payload: str) -> str:
-    return f"ris:search:{_digest(payload)}"
-
-
-def ingested_marker_key(collection: str, url: str) -> str:
-    return f"ris:ingested:{collection}:{_digest(url)}"
-
-
 async def cache_get_json(key: str) -> Any | None:
     if not _CACHE_AVAILABLE:
         return None

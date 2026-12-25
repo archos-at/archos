@@ -22,6 +22,3 @@ dependencies = [
 
 [tool.uv.sources]
 public-sources = { workspace = true }
-
-[project.entry-points."nat.plugins"]
-ris_adapter = "ris_adapter.register"

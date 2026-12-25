@@ -146,6 +146,5 @@
   "packages/knowledge-layer/src/knowledge_layer/vector_store/store.py": 3,
   "packages/public-sources/src/public_sources/engines/ris_xml.py": 4,
   "packages/ris-adapter/src/ris_adapter/client.py": 2,
-  "packages/ris-adapter/src/ris_adapter/register.py": 6,
   "packages/tavily-web-search/src/tavily_web_search/register.py": 11
 }

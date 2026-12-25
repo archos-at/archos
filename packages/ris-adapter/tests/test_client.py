@@ -411,20 +411,19 @@ class TestRisClientFetch:
 
 
 def test_a_hit_on_the_ogd_host_is_read_on_the_public_one():
-    from ris_adapter.client import _parse_hit
-
-    hit = _parse_hit(
-        {
-            "Data": {
-                "Metadaten": {
-                    "Allgemein": {"DokumentUrl": "https://ogd.ris.bka.gv.at/eli/lgbl/SA/1997/40/P0/LSB40029372"},
-                    "Landesrecht": {
-                        "GesamteRechtsvorschriftUrl": "https://ogd.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrSbg&Gesetzesnummer=10001005"
-                    },
-                }
+    reference = {
+        "Data": {
+            "Metadaten": {
+                "Allgemein": {"DokumentUrl": "https://ogd.ris.bka.gv.at/eli/lgbl/SA/1997/40/P0/LSB40029372"},
+                "Landesrecht": {
+                    "GesamteRechtsvorschriftUrl": "https://ogd.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrSbg&Gesetzesnummer=10001005"
+                },
             }
         }
-    )
+    }
+    hit = parse_search_response({"OgdSearchResult": {"OgdDocumentResults": {"OgdDocumentReference": reference}}}).hits[
+        0
+    ]
     assert hit.citation_url == "https://www.ris.bka.gv.at/eli/lgbl/SA/1997/40/P0/LSB40029372"
     assert hit.full_law_url.startswith("https://www.ris.bka.gv.at/GeltendeFassung.wxe?")
 
