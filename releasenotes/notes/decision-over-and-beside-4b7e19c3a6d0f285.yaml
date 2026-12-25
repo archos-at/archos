@@ -1,0 +1,6 @@
+---
+operators:
+  - |
+    **Migration 0379 extends the decision log.** It adds four empty columns to
+    `project_decisions`, the table `project_decision_pairs` and two wider checks
+    on the history. It rewrites no row, and its down migration keeps the history.
