@@ -298,21 +298,16 @@ async function writeValues(
   else await declareTextUse(session, stored.documentId)
 }
 
-export interface ConfirmOptions {
-  licenceStep?: boolean
-}
-
 export async function confirmBaseKnowledge(
   session: AuthorizedSession,
   entryId: string,
-  body: ConfirmEntryBody,
-  { licenceStep = true }: ConfirmOptions = {}
+  body: ConfirmEntryBody
 ): Promise<BaseKnowledgeEntry> {
   requireManage(session)
   const found = await findEntry(session, entryId)
   if (found.stored.confirmed) throw new ConflictError('This entry is already confirmed; edit it instead.')
   const values = merged(found.stored.values, valuesOf(body))
-  if (licenceStep) requireAttestation(values, body)
+  requireAttestation(values, body)
   await writeValues(session, found, values, body, true)
   return (await findEntry(session, entryId)).entry
 }
