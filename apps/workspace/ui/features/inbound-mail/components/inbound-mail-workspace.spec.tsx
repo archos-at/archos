@@ -95,9 +95,8 @@ function listWithout(variant: string, ...gone: string[]) {
   return listPage(items, null)
 }
 
-function pagedClient(variant: string) {
-  const items = LIST_VARIANTS[variant].items.filter((item) => item.status === 'waiting')
-  const client = fixtureClient({ list: LIST_VARIANTS[variant] })
+function pagedClient(items = LIST_VARIANTS.many.items.filter((item) => item.status === 'waiting')) {
+  const client = fixtureClient({ list: { items } })
   const list = vi.spyOn(client, 'list').mockImplementation(async (_projectId, query = {}) => {
     const from = Number(query.cursor ?? 0)
     const to = from + (query.limit ?? 25)
@@ -561,6 +560,61 @@ describe('InboundMailWorkspace', () => {
     clock.mockRestore()
   })
 
+  describe('more mails than the first page', () => {
+    const rows = () => screen.getAllByTestId('inbound-mail-row-link').length
+    const renderFirstPage = () => {
+      const items = [...LIST_VARIANTS['worst-case'].items, ...LIST_VARIANTS.many.items.filter((item) => item.status === 'waiting')]
+      const { client, list } = pagedClient(items)
+      renderWorkspace('worst-case', { client, initialList: listPage(items.slice(0, 25), '25'), initialChecked: [items[1].id, items.at(-1)!.id] })
+      return { client, list, items }
+    }
+
+    it('keeps them and the ticks on them when the list is read again', async () => {
+      const { client, items } = renderFirstPage()
+      expect(screen.getByTestId('inbound-mail-selection-bar')).toHaveAccessibleName('1 selected')
+      await userEvent.click(screen.getByRole('button', { name: 'Load more' }))
+      await waitFor(() => expect(screen.getByTestId('inbound-mail-selection-bar')).toHaveAccessibleName('2 selected'))
+      const loaded = rows()
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000)
+      await act(async () => {
+        await refreshInboundMailWaiting(PROJECT_ID, client)
+      })
+      vi.mocked(client.list).mockClear()
+      items[0] = { ...items[0], updatedAt: new Date(Date.now()).toISOString() }
+      await act(async () => {
+        await refreshInboundMailWaiting(PROJECT_ID, client)
+      })
+      await waitFor(() => expect(vi.mocked(client.list).mock.calls.length).toBeGreaterThan(1))
+      await act(async () => {})
+      clock.mockRestore()
+      expect(rows()).toBe(loaded)
+      expect(screen.getByTestId('inbound-mail-selection-bar')).toHaveAccessibleName('2 selected')
+    })
+
+    it('never lets an older answer bring back a mail decided meanwhile', async () => {
+      const { client, list, items } = renderFirstPage()
+      const decided = items[1].id
+      const served = list.getMockImplementation()!
+      let release = (): void => undefined
+      list.mockImplementationOnce(async (...query) => {
+        const page = await served(...query)
+        await new Promise<void>((resolve) => (release = resolve))
+        return page
+      })
+      vi.spyOn(client, 'dismiss').mockImplementation(async () => {
+        items.splice(1, 1)
+        return { mails: [] }
+      })
+      await userEvent.click(screen.getByRole('button', { name: 'Load more' }))
+      await userEvent.click(screen.getByTestId('selection-dismiss'))
+      await userEvent.click(await screen.findByTestId('bulk-dismiss-confirm'))
+      await waitFor(() => expect(screen.queryByTestId(`inbound-mail-row-${decided}`)).toBeNull())
+      await act(async () => release())
+      expect(screen.queryByTestId(`inbound-mail-row-${decided}`)).toBeNull()
+      expect(rows()).toBeGreaterThan(25)
+    })
+  })
+
   it('says after „Alle … ablegen“ how many mails went where, once they landed, with a way to look', async () => {
     renderWorkspace('many')
     await userEvent.click(screen.getByTestId('readiness-file-all'))
@@ -636,7 +690,7 @@ describe('InboundMailWorkspace', () => {
 
     it('offers the mails not loaded yet where none of the loaded ones matches, and finds the match among them', async () => {
       const user = userEvent.setup()
-      const { client, items } = pagedClient('many')
+      const { client, items } = pagedClient()
       const position = items.findIndex((item) => item.id === PHOTO)
       inRow({ client, initialList: listPage(items.slice(0, position), String(position)) })
       await user.type(field(), 'foto_baustelle')

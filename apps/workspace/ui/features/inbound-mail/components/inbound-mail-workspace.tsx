@@ -44,6 +44,7 @@ import { matchesQuery, nextOpenAfter, wasDecided } from '../lib/inbox-triage'
 import { inboundMailAddressClient, inboundMailClient, type InboundMailAddressClient, type InboundMailClient } from '../lib/client'
 import { asSuggested, fileableReason, type BulkDestination, type BulkPlan } from '../lib/completeness'
 import type { FolderOption } from '../lib/draft'
+import { readMailPages } from '../lib/mail-pages'
 import { hasLoudMail, listSections, visibleMails, waitingShownCount } from '../lib/list-sections'
 import { inboundMailPaths, type InboundMailPaths } from '@/lib/inbound-mail/paths'
 import { refusalOf } from '../lib/refusal'
@@ -175,11 +176,17 @@ export function InboundMailWorkspace({
     }
   }, [initialList, projectId, status])
 
+  const wanted = useRef(INBOUND_MAIL_LIST_LIMIT)
+  const asked = useRef(0)
+  const shown = useRef(0)
   const reload = useCallback(async (): Promise<InboundMailListView | null> => {
     lastReload.current = Date.now()
+    const turn = (asked.current += 1)
     try {
-      const page = await client.list(projectId, { status, outcome: outcome ?? undefined, limit: INBOUND_MAIL_LIST_LIMIT })
+      const page = await readMailPages(client, projectId, { status, outcome: outcome ?? undefined }, wanted.current)
       if (!mounted.current) return null
+      if (turn < shown.current) return page
+      shown.current = turn
       setList({ kind: 'ready', ...page })
       if (now === undefined) setNowMs(Date.now())
       return page
@@ -196,6 +203,8 @@ export function InboundMailWorkspace({
     const key = `${status}:${outcome ?? ''}`
     if (key === firstFilter.current && (initialList || initialListFailed)) return
     firstFilter.current = ''
+    wanted.current = INBOUND_MAIL_LIST_LIMIT
+    shown.current = asked.current + 1
     setList({ kind: 'loading' })
     void reload()
   }, [status, outcome, reload, initialList, initialListFailed, listLoading])
@@ -442,22 +451,14 @@ export function InboundMailWorkspace({
     ) : null
 
   const loadMore = async (): Promise<void> => {
-    if (list.kind !== 'ready' || !list.nextCursor) return
+    wanted.current += INBOUND_MAIL_LIST_LIMIT
     setLoadingMore(true)
-    try {
-      const page = await client.list(projectId, { status, outcome: outcome ?? undefined, cursor: list.nextCursor })
-      const known = new Set(list.threadGroups.map((group) => group.threadId))
-      setList({
-        kind: 'ready',
-        items: [...list.items, ...page.items],
-        threadGroups: [...list.threadGroups, ...page.threadGroups.filter((group) => !known.has(group.threadId))],
-        nextCursor: page.nextCursor,
-      })
-    } catch {
-      toast.error(t('loadError'))
-    } finally {
-      setLoadingMore(false)
-    }
+    const page = await reload()
+    if (!mounted.current) return
+    setLoadingMore(false)
+    if (page) return
+    wanted.current = Math.max(INBOUND_MAIL_LIST_LIMIT, wanted.current - INBOUND_MAIL_LIST_LIMIT)
+    toast.error(t('loadError'))
   }
   const back = (
     <Button asChild variant="ghost" size="sm" className={cn('-ml-3.5 w-fit @3xl:hidden', backInHeader && 'phone:hidden')} /* its 14px padding given back */>
