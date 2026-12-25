@@ -54,7 +54,7 @@ class TestTheRegistry:
 
     @pytest.mark.parametrize("shelf", list(SHELF_QUALIFIERS), ids=str)
     def test_a_file_name_two_shelves_hold_is_told_apart_by_the_shelf_s_label(self, shelf):
-        other = Shelf.PROJECT if shelf is not Shelf.PROJECT else Shelf.OFFICE_SHELF
+        other = Shelf.PROJECT if shelf != Shelf.PROJECT else Shelf.OFFICE_SHELF
         registry = SourceRegistry()
         for held in (shelf, other):
             registry.add(
