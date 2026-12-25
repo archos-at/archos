@@ -337,6 +337,7 @@ export const platform: typeof en.platform = {
       work: 'Werk',
       newWork: 'Ein neues Werk',
       pickWork: 'Werk wählen',
+      worksError: 'Die Werke dieses Landes konnten nicht geladen werden.',
       workTitle: 'Titel des Werks',
       designation: 'Kurzbezeichnung (optional)',
       kind: 'Was es ist',

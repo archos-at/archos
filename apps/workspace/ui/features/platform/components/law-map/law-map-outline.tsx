@@ -6,7 +6,7 @@ import { useTranslations } from '@/i18n'
 import type { Translator } from '@/i18n'
 import { lawMapCopy } from '@/i18n/namespaces/law-map'
 import type { ReviewUnit } from '@/lib/base-knowledge/platform/law-map-review'
-import { AddLine, Branch, Opening, OutlineRow, SourceQuote, Unfold, useDate } from './law-map-atoms'
+import { AddLine, Branch, hostOf, Opening, OutlineRow, SourceQuote, Unfold, useDate } from './law-map-atoms'
 import { ConfirmBar, type ConfirmContext } from './law-map-confirm'
 import { AddActForm, AddEditionForm } from './law-map-add-forms'
 import { namer, RecordBody } from './law-map-record'
@@ -115,14 +115,6 @@ function BatchRow({ o, unit, name }: { o: Outline; unit: ReviewUnit; name: (id: 
       </Unfold>
     </Openable>
   )
-}
-
-const hostOf = (url: string): string => {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return url
-  }
 }
 
 function Openable({ o, id, row, children }: { o: Outline; id: string; row: (open: boolean, onClick: () => void) => ReactNode; children: ReactNode }): JSX.Element {

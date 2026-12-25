@@ -333,6 +333,7 @@ export const platform = {
       work: 'Work',
       newWork: 'A new work',
       pickWork: 'Pick a work',
+      worksError: 'The works of this country could not be loaded.',
       workTitle: 'Title of the work',
       designation: 'Designation (optional)',
       kind: 'What it is',
