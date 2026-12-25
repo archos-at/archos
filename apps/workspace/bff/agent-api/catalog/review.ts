@@ -318,6 +318,7 @@ export const reviewOperations = [
   },
   {
     name: 'annotation-recheck',
+    startsModel: true,
     domain: 'review',
     summary: 'Recheck an older revision’s open marks here',
     description:
@@ -451,6 +452,7 @@ export const reviewOperations = [
 
   {
     name: 'document-revision-compare',
+    startsModel: true,
     domain: 'review',
     summary: 'Compare a document visually with the one it replaces',
     description:
