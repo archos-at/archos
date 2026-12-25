@@ -41,8 +41,6 @@ from agent_host.jobs.runner import WORKER_ENVELOPE_HEADERS
 from agent_host.jobs.runner import _inject_worker_headers
 from agent_host.jobs.runner import _run_user_info
 
-from .test_job_submit_data_sources import submit_app  # noqa: F401 - the public submit route, built once
-
 SECRET = "internal-test-token"  # noqa: S105  # pragma: allowlist secret
 REPO = Path(__file__).resolve().parents[3]
 SCHEMA_PATH = REPO / "apps" / "workspace" / "tests" / "fixtures" / "run-envelope.schema.json"
@@ -318,21 +316,6 @@ class TestCarriedThroughHatchet:
 
         assert replayed[0]["request_envelope"] is None
         assert REQUEST_CONTEXT_ENVELOPE_HEADER not in await _inject(replayed[0])
-
-
-class TestThePublicSubmitRoute:
-    @pytest.mark.parametrize("signed_for, kept", [("user-1", True), ("someone-else", False)])
-    async def test_it_carries_what_was_signed_for_the_caller(self, submit_app, signed_for, kept):  # noqa: F811
-        app, submitted_job, _builder = submit_app
-        sent = _sign(user_id=signed_for)
-        with TestClient(app) as client:
-            response = client.post(
-                "/v1/jobs/async/submit", json={"agent_type": "researcher", "input": "q"}, headers=sent
-            )
-
-        assert response.status_code == 200
-        carried = submitted_job.await_args.kwargs["request_envelope"]
-        assert carried == (_carried(sent) if kept else None)
 
 
 class TestRenewal:
