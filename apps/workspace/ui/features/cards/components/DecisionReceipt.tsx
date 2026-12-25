@@ -201,13 +201,15 @@ function Answered({ answer, stored, decider, day }: { answer: Answer; stored: Re
   const added = (answer.replaces ?? []).flatMap((id) => stored.get(id) ?? []).filter(({ id }) => !decision.replaces.some((link) => link.decisionId === id))
   const orNothing = (value: string | null | undefined) => (value === null ? t('cards.decisionProposal.nothing') : value)
   const quotes = decision.sources.flatMap(({ quote }) => (quote ? [t('cards.decisionProposal.quoted', { text: quote })] : [])).join(', ')
+  const ends = answer.answer === 'outdated' && decision.standing === 'confirmed'
+  const holdsAgain = answer.answer === 'take_back' && decision.standing === 'outdated'
   const reopened = answer.answer === 'no' && decision.standing === 'unconfirmed' && decision.question
   return (
     <>
       <p className="text-foreground text-sm font-medium">
         {another && decider
           ? t('cards.decisionProposal.answers.someone_else', { name: decider })
-          : t(`cards.decisionProposal.answers.${answer.answer === 'someone_else' ? 'no' : answer.answer}`)}
+          : t(`cards.decisionProposal.answers.${holdsAgain ? 'held_again' : answer.answer === 'someone_else' ? 'no' : answer.answer}`)}
       </p>
       <p className="text-foreground text-sm">{named(t, decision)}</p>
       <Facts
@@ -226,7 +228,8 @@ function Answered({ answer, stored, decider, day }: { answer: Answer; stored: Re
               ? inOneRow([...decision.replaces.filter(({ confirmed }) => confirmed || answer.replaces === undefined).map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link))), ...added.map((one) => named(t, one))]) || null
               : null,
           ],
-          ['stillHolds', answer.answer === 'outdated' ? inOneRow(decision.replaces.filter(({ holds }) => holds).map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link)))) || null : null],
+          ['takesItsPlace', namesOf(t, answer.replacedBy ? [answer.replacedBy] : [], stored)],
+          ['stillHolds', answer.answer === 'outdated' && !ends ? inOneRow(decision.replaces.filter(({ holds }) => holds).map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link)))) || null : null],
           ['alongside', stands ? inOneRow(decision.alongside.filter(({ decisionId }) => !added.some(({ id }) => id === decisionId)).map((one) => named(t, one))) : null],
           ['documents', stands ? documents.map((source) => lying(t, source)).join(', ') : null],
         ]}
@@ -235,9 +238,9 @@ function Answered({ answer, stored, decider, day }: { answer: Answer; stored: Re
       {another && decision.readByNames && <Note>{t('cards.decisionProposal.internalAfter', { names: readersAfter(decision, answer.decidedByUserId === 'me' ? t('cards.decisionProposal.youAsReader') : answer.decidedByUserId ? decider : t('cards.decisionProposal.projectLead')) })}</Note>}
       {yes && decision.readByNames && <Note>{t('cards.decisionProposal.internalTo', { names: decision.readByNames.join(', ') })}</Note>}
       {(yes ? decision.withoutProof : another && answer.decidedByName && documents.length === 0) && <Note>{t('cards.decisionProposal.withoutProof')}</Note>}
-      {answer.answer === 'outdated' && <Note>{t('cards.decisionProposal.outdated')}</Note>}
+      {answer.answer === 'outdated' && <Note>{t(`cards.decisionProposal.${ends ? 'ended' : 'outdated'}`)}</Note>}
       {answer.answer === 'unsure' && <Note>{decision.createdByName ? t('cards.decisionProposal.unsure', { name: decision.createdByName }) : t('cards.decisionProposal.unsureUnnamed')}</Note>}
-      {answer.answer === 'take_back' && <Note>{t('cards.decisionProposal.takenBack')}</Note>}
+      {answer.answer === 'take_back' && <Note>{t(`cards.decisionProposal.${holdsAgain ? 'heldAgain' : 'takenBack'}`)}</Note>}
       {reopened && <Note>{t('cards.decisionProposal.reopened', { question: reopened })}</Note>}
     </>
   )
@@ -266,7 +269,7 @@ function Before({ label, decision }: { label: 'question' | 'now' | 'decision'; d
   )
 }
 
-type FactKey = 'alongside' | 'appliesTo' | 'documents' | 'attached' | 'takenOff' | 'decidedBy' | 'decidedOn' | 'folder' | 'reason' | 'source' | 'quote' | 'replaces' | 'replacedUntilNow' | 'stillHolds' | 'newStatement'
+type FactKey = 'alongside' | 'appliesTo' | 'documents' | 'attached' | 'takenOff' | 'decidedBy' | 'decidedOn' | 'folder' | 'reason' | 'source' | 'quote' | 'replaces' | 'replacedUntilNow' | 'takesItsPlace' | 'stillHolds' | 'newStatement'
 
 function Facts({ rows }: { rows: readonly (readonly [key: FactKey, value: ReactNode, shown?: boolean])[] }) {
   const t = useTranslations(chatCopy)

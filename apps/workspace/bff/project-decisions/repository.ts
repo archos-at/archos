@@ -26,6 +26,7 @@ export class TooManyDecisionsError extends Error {}
 export class NothingToReplaceError extends Error {}
 export class ReplacementCircleError extends Error {}
 export class ReplacedMovedOnError extends Error {}
+export class ReplacementNotHoldingError extends Error {}
 export class CoversMoreError extends Error {}
 export class DecisionIdTakenError extends Error {}
 export class FolderTakenError extends Error {
@@ -158,6 +159,27 @@ async function setReplacedIn(
     .insert(projectDecisionReplacements)
     .values(ids.map((replacesId) => ({ ...scope, decisionId, replacesId })))
   return earlier
+}
+
+async function linkEndedIn(tx: DbTransaction, scope: DecisionScope, actor: DecisionActor, endedId: string, { newerId, reader }: EndedFor, linked: boolean): Promise<void> {
+  const [newer] = await tx.select(selected).from(projectDecisions).where(and(within(scope), eq(projectDecisions.id, newerId), linked ? readableBy(reader) : undefined))
+  if (linked && (!newer || standing(newer).standing !== 'confirmed')) throw new ReplacementNotHoldingError()
+  if (!newer) return
+  const links = await tx
+    .select({ id: projectDecisions.id })
+    .from(projectDecisionReplacements)
+    .innerJoin(projectDecisions, eq(projectDecisions.id, projectDecisionReplacements.replacesId))
+    .where(and(within(scope), eq(projectDecisionReplacements.decisionId, newerId), readableBy(reader)))
+  const [had, others] = [links.some(({ id }) => id === endedId), links.map(({ id }) => id).filter((id) => id !== endedId)]
+  if (had === linked) return
+  const [row] = await tx
+    .update(projectDecisions)
+    .set({ revision: sql`${projectDecisions.revision} + 1`, updatedAt: sql`now()` })
+    .where(and(within(scope), eq(projectDecisions.id, newerId)))
+    .returning()
+  const replaces = await setReplacedIn(tx, scope, newerId, { replaces: linked ? [...others, endedId] : others, reader })
+  await requireSameReach(tx, scope, newerId)
+  await writeEvent(tx, row, 'replaces_set', actor, { replaces })
 }
 
 async function settleReplacedIn(tx: DbTransaction, scope: DecisionScope, row: ProjectDecisionRow, { adds, reader }: ConfirmedReplacing): Promise<string[] | undefined> {
@@ -295,6 +317,11 @@ const returnedBy = (act: DecisionAct, { status, askedUserId }: DecisionChanges):
   return { ...((status !== undefined || askedUserId !== undefined) && { returnedAt: null }), ...(askedUserId !== undefined && { remindedAt: null }) }
 }
 
+export interface EndedFor {
+  readonly newerId: string
+  readonly reader: DecisionReader
+}
+
 export interface ConfirmedReplacing {
   readonly adds?: readonly string[]
   readonly reader: DecisionReader
@@ -304,6 +331,7 @@ interface Beside {
   readonly replaced?: { replaces: readonly string[]; reader: DecisionReader } | 'nothing-any-more'
   readonly confirms?: ConfirmedReplacing
   readonly attached?: AttachedChange
+  readonly endedFor?: EndedFor
   readonly reader?: DecisionReader
 }
 
@@ -315,14 +343,14 @@ export async function changeDecision(
   act: DecisionAct,
   actor: DecisionActor,
   asked: DecisionChanges,
-  { replaced, confirms, attached, reader }: Beside = {}
+  { replaced, confirms, attached, endedFor, reader }: Beside = {}
 ): Promise<boolean> {
   const { organizationId, projectId, id, revision } = existing
   const scope = { organizationId, projectId }
   return withTenant({ organizationId }, () =>
     getDb().transaction(async (tx) => {
       const reaches = replaced !== undefined || asked.appliesTo !== undefined || asked.status === 'confirmed'
-      const ends = act === 'taken_back' || act === 'outdated'
+      const ends = act === 'taken_back' || act === 'outdated' || act === 'held_again'
       if (reaches || asked.folder !== undefined || ends) await lockLog(tx, projectId)
       if (ends && (await isReplacedNow(tx, id))) return false
       const changes = reader ? await inKnownSpelling(tx, scope, reader, asked, id) : asked
@@ -340,7 +368,8 @@ export async function changeDecision(
         ? await setReplacedIn(tx, scope, id, replaced === 'nothing-any-more' ? null : replaced)
         : confirms && (await settleReplacedIn(tx, scope, row, confirms))
       if (reaches) await requireSameReach(tx, scope, id)
-      await writeEvent(tx, row, act, actor, { ...(Object.keys(fields).length > 0 && { fields }), ...(earlier && { replaces: earlier }) })
+      await writeEvent(tx, row, act, actor, { ...(Object.keys(fields).length > 0 && { fields }), ...(earlier && { replaces: earlier }), ...(endedFor && act === 'outdated' && { endedFor: endedFor.newerId }) })
+      if (endedFor) await linkEndedIn(tx, scope, actor, id, endedFor, act === 'outdated')
       if (attached) await setAttachedIn(tx, row, actor.userId, attached)
       return true
     })
@@ -525,6 +554,18 @@ export async function listHolding(scope: DecisionScope, reader: DecisionReader):
       .from(projectDecisions)
       .where(and(within(scope), readableBy(reader), ofStanding('confirmed')))
   )
+}
+
+export async function endedFor(organizationId: string, decisionId: string): Promise<string | undefined> {
+  const [last] = await withTenant({ organizationId }, () =>
+    getDb()
+      .select({ before: projectDecisionEvents.before })
+      .from(projectDecisionEvents)
+      .where(and(eq(projectDecisionEvents.organizationId, organizationId), eq(projectDecisionEvents.decisionId, decisionId), eq(projectDecisionEvents.act, 'outdated')))
+      .orderBy(desc(projectDecisionEvents.revision))
+      .limit(1)
+  )
+  return last?.before?.endedFor
 }
 
 export async function listDecisionEvents(organizationId: string, decisionId: string): Promise<ProjectDecisionEventRow[]> {

@@ -95,10 +95,10 @@ CREATE TABLE IF NOT EXISTS "project_decision_events" (
   CONSTRAINT project_decision_events_decision_fk
     FOREIGN KEY ("decision_id") REFERENCES "project_decisions"("id") ON DELETE CASCADE,
   CONSTRAINT project_decision_events_act_known
-    CHECK ("act" IN ('recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'outdated', 'returned', 'taken_back', 'replaces_set', 'attachments_set')),
+    CHECK ("act" IN ('recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'outdated', 'returned', 'taken_back', 'held_again', 'replaces_set', 'attachments_set')),
   CONSTRAINT project_decision_events_source_known CHECK ("decision_source" IN ('app', 'elicitation', 'agent')),
   CONSTRAINT project_decision_events_agent_never_answers
-    CHECK (NOT ("decision_source" = 'agent' AND "act" IN ('confirmed', 'passed_on', 'denied', 'outdated', 'returned', 'taken_back')))
+    CHECK (NOT ("decision_source" = 'agent' AND "act" IN ('confirmed', 'passed_on', 'denied', 'outdated', 'returned', 'taken_back', 'held_again')))
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "uniq_project_decision_events_revision" ON "project_decision_events" ("decision_id", "revision");

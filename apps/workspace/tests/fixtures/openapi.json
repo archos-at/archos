@@ -1395,7 +1395,7 @@
                           }
                         },
                         "replacedBy": {
-                          "description": "With `outdated` on one that holds: the decision that took its place, if it is recorded and holds. The ended one then reads as replaced by it. Only where a person said so.",
+                          "description": "With `outdated` on one that holds: the decision that took its place, if it is recorded and holds. `nowHolds` of the ended one then names it. Only where a person said so, and only for somebody who may write in the project.",
                           "type": "string",
                           "format": "uuid"
                         },

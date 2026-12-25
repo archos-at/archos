@@ -993,6 +993,8 @@ export const collaboration: typeof en.collaboration = {
           denied: { title: '{actor} sagt, das wurde nicht entschieden', titleNoActor: 'Das wurde nicht entschieden' },
           outdated: { title: '{actor} sagt, das gilt nicht mehr', titleNoActor: 'Das gilt nicht mehr' },
           taken_back: { title: '{actor} hat die Bestätigung zurückgenommen', titleNoActor: 'Die Bestätigung wurde zurückgenommen' },
+          held_again: { title: '{actor} sagt, das gilt doch noch', titleNoActor: 'Das gilt doch noch' },
+          replaces_another: { title: '{actor} sagt, Ihre Entscheidung ersetzt eine frühere', titleNoActor: 'Ihre Entscheidung ersetzt eine frühere' },
         },
       },
       rootSortReady: {

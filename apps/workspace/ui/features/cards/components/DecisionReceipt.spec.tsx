@@ -30,8 +30,8 @@ const show = (which: keyof typeof DECISION_DEMO) => {
   return render(<OperationProposalReceipt proposalId={PROPOSAL_ID} title={summary} operation={operation} input={input} />)
 }
 
-const showBody = (which: keyof typeof DECISION_DEMO, body: Record<string, unknown>) => {
-  const proposal = demo(which)
+const showBody = (which: keyof typeof DECISION_DEMO, body: Record<string, unknown>, decisions = demo(which).decisions) => {
+  const proposal = { ...demo(which), decisions }
   const input = { ...proposal.payload.input, body }
   serve({ ...proposal, payload: { ...proposal.payload, input } })
   return render(<OperationProposalReceipt proposalId={PROPOSAL_ID} title="" operation={proposal.payload.operation} input={input} />)
@@ -129,6 +129,21 @@ describe('a proposed change to the decision log, in the chat', () => {
     expect(container).toHaveTextContent('It is not confirmed and replaces nothing.')
     expect(container).toHaveTextContent('Still holdsNo. 4: Die Fassade wird mit Klinker verkleidet.')
     expect(container).not.toHaveTextContent('Replaces')
+  })
+
+  it('says that one that held no longer does, what holds instead, and how undoing that reads', async () => {
+    const [{ decisionId, revision }] = (demo('answer').payload.input as { body: { answers: { decisionId: string; revision: number }[] } }).body.answers
+    const stored = demo('answer').decisions!
+    const other = stored.find(({ number }) => number === 6)!
+    const as = (standing: 'confirmed' | 'outdated') => stored.map((one) => (one.id === decisionId ? { ...one, standing } : one))
+    const { container, unmount } = showBody('answer', { answers: [{ decisionId, revision, answer: 'outdated', replacedBy: other.id }] }, as('confirmed'))
+    expect(await screen.findByText('It was decided so, but no longer holds')).toBeInTheDocument()
+    expect(container).toHaveTextContent('Holds insteadNo. 6: Der Sockel wird in Faserzement verkleidet.')
+    expect(container).toHaveTextContent('What it replaced does not hold again.')
+    expect(container).not.toHaveTextContent('Still holds')
+    unmount()
+    showBody('answer', { answers: [{ decisionId, revision, answer: 'take_back' }] }, as('outdated'))
+    expect(await screen.findByText('It then holds again, unless another decision replaces it.')).toBeInTheDocument()
   })
 
   it('says who is asked where a decision comes from that the person knows nothing of', async () => {

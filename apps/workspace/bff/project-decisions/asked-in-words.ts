@@ -129,7 +129,7 @@ function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, { 
     return `${called(decision)}${factsOf(decision, nameOf)}: it was decided so once and no longer holds. It is not confirmed, takes the place of nothing and stays in the log as history.${still.length > 0 ? ` Still holding: ${still.map(linkedIn(earlier)).join(', ')}.` : ''}`
   }
   if (answer.answer === 'take_back' && decision.standing === 'outdated') {
-    return `${called(decision)}${factsOf(decision, nameOf)}: ending it was a mistake. It holds again.${besideIt(decision)}`
+    return `${called(decision)}${factsOf(decision, nameOf)}: ending it was a mistake. It holds again, unless another decision still takes its place.${besideIt(decision)}`
   }
   if (answer.answer === 'take_back') {
     const freed = decision.replaces.filter(({ decisionId }) => earlier.get(decisionId ?? '')?.standing !== 'outdated' && !earlier.get(decisionId ?? '')?.replacedBy.some((newer) => newer.confirmed && newer.decisionId !== decision.id))

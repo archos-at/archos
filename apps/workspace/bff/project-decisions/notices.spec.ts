@@ -105,6 +105,7 @@ describe('what the author hears', () => {
     ['confirmed', 'Nora hat bestätigt, was Sie festgehalten haben', 'Nora confirmed what you recorded'],
     ['passed_on', 'Nora sagt, jemand anderer hat das entschieden', 'Nora says somebody else decided this'],
     ['taken_back', 'Nora hat die Bestätigung zurückgenommen', 'Nora took the confirmation back'],
+    ['held_again', 'Nora sagt, das gilt doch noch', 'Nora says this holds after all'],
     ['outdated', 'Nora sagt, das gilt nicht mehr', 'Nora says this no longer holds'],
     ['denied', 'Nora sagt, das wurde nicht entschieden', 'Nora says this was not decided'],
   ] as const)('says that it was %s', async (outcome, de, en) => {
@@ -119,5 +120,8 @@ describe('what the author hears', () => {
     vi.mocked(emitInboxItems).mockClear()
     await onDecisionAnswered({ ...DECISION, confirmedBy: 'timo' }, 'outdated', 'timo')
     expect(sent()).toEqual([])
+    await onDecisionAnswered({ ...DECISION, confirmedBy: 'lena' }, 'replaces_another', 'nora')
+    expect(sent()[0]).toMatchObject({ recipientUserId: 'lena', payload: { excerpt: 'Fenster in Holz-Alu' } })
+    expect([sent().length, said('de'), said('en')]).toEqual([1, 'Nora sagt, Ihre Entscheidung ersetzt eine frühere', 'Nora says your decision replaces an earlier one'])
   })
 })
