@@ -19,6 +19,7 @@ SHAPE = "packages/agent/src/agent/common/tool_declaration.py"
 DOOR_OPERATIONS = ("packages/agent/src/agent/common/door_operations.py", "DOOR_OPERATIONS")
 SHARED = (
     "ci/checks/declaration_inputs.py",
+    "ci/loaded_agent.py",
     "ci/python_imports.py",
     "scripts/generate/tool_declarations.py",
     "packages/agent/src/agent/common/tool_declarations.json",

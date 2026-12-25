@@ -290,10 +290,9 @@ def test_all_runs_what_be_test_and_the_harness_list_cover(verify_plan) -> None:
     assert "be:test:harness" not in verify_plan.full_plan("x").tasks
 
 
-def test_python_and_ui_runners_in_parallel_share_the_cores(verify_plan) -> None:
+def test_python_and_ui_runners_in_parallel_share_the_machine(verify_plan) -> None:
     both = ("be:verify:fast", "workspace:lint", verify_plan.UI_CHANGED)
-    assert verify_plan.worker_env(both, 4, {})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "2"
-    assert verify_plan.worker_env(both, 1, {})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "1"
+    assert verify_plan.worker_env(both, 6, {})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "6"
     assert "PYTEST_XDIST_AUTO_NUM_WORKERS" not in verify_plan.worker_env(("be:verify:fast",), 4, {})
     assert (
         verify_plan.worker_env(both, 4, {"PYTEST_XDIST_AUTO_NUM_WORKERS": "3"})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "3"

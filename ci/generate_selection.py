@@ -23,6 +23,7 @@ EVERY_STEP = (
     "scripts/generate/all.py",
     "ci/generate_selection.py",
     "ci/file_recorder/**",
+    "ci/loaded_agent.py",
     "ci/pr_selection.py",
     "ci/python_imports.py",
     "ci/verify_plan.py",
