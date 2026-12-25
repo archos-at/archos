@@ -8,9 +8,21 @@
 BEGIN;
 
 -- A plan carried on while this runs would leave its two places on two issues, a reply deleted meanwhile
--- would stay on its issue. Reading goes on, writing waits. Replies first: whoever writes one goes on to its
--- annotation.
-LOCK TABLE document_annotation_replies, document_annotations IN SHARE ROW EXCLUSIVE MODE;
+-- would stay on its issue. Reading goes on, writing waits. Whoever holds one table and wants the other goes first: this
+-- lets go before Postgres looks for a deadlock (deadlock_timeout, 1 s), and tries again.
+DO $$
+BEGIN
+  LOOP
+    BEGIN
+      SET LOCAL lock_timeout = '500ms';
+      LOCK TABLE document_annotation_replies, document_annotations IN SHARE ROW EXCLUSIVE MODE;
+      SET LOCAL lock_timeout = 0;
+      EXIT;
+    EXCEPTION WHEN lock_not_available THEN
+      PERFORM pg_sleep(0.5);
+    END;
+  END LOOP;
+END $$;
 
 -- An Anmerkung that is nobody's earlier place is an issue of its own. One that was closed because its plan was carried
 -- on is an earlier place; one that was opened again since stands for itself.

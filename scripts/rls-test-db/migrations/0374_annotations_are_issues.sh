@@ -44,22 +44,35 @@ sql_in sf_0374 <<'SQL' &
 BEGIN;
 INSERT INTO document_annotation_replies (organization_id, annotation_id, author_kind, body, created_by)
   VALUES ('org', '00000000-0000-4000-8000-0000000a0010', 'person', 'written during the copy', 'ben');
-SELECT pg_sleep(2);
+SELECT pg_sleep(1);
 COMMIT;
 SQL
 sql_in sf_0374 <<'SQL' &
 BEGIN;
 DELETE FROM document_annotation_replies WHERE body = 'reply to proposed';
 DELETE FROM replies_before WHERE said ->> 'body' = 'reply to proposed';
-SELECT pg_sleep(4);
+SELECT pg_sleep(2);
 COMMIT;
 SQL
+sql_in sf_0374 <<'SQL' &
+BEGIN;
+INSERT INTO document_annotations (id, organization_id, document_id, number, page, shape, x, y, kind, body, author_kind, status, created_by)
+  VALUES ('00000000-0000-4000-8000-0000000a0099', 'org', '00000000-0000-4000-8000-0000000d0004', 99, 1, 'point', .1, .1, 'defect', 'imported meanwhile', 'person', 'open', 'anna');
+SELECT pg_sleep(3);
+INSERT INTO document_annotation_replies (organization_id, annotation_id, author_kind, body, created_by)
+  VALUES ('org', '00000000-0000-4000-8000-0000000a0099', 'person', 'imported with it', 'anna');
+COMMIT;
+SQL
+importing_0374=$!
 for _ in $(seq 50); do
-  [ "$($PGBIN/psql -h "$WORKDIR" -p "$PORT" -U "$OWNER" -d sf_0374 -tAc "SELECT count(*) FROM pg_stat_activity WHERE datname = 'sf_0374' AND query LIKE 'SELECT pg_sleep%'")" = 2 ] && break
+  [ "$($PGBIN/psql -h "$WORKDIR" -p "$PORT" -U "$OWNER" -d sf_0374 -tAc "SELECT count(*) FROM pg_stat_activity WHERE datname = 'sf_0374' AND query LIKE 'SELECT pg_sleep%'")" = 3 ] && break
   sleep 0.1
 done
 first_0374="$(copy_0374)" || { echo "$first_0374" >&2; echo "FAIL: the copy left differences on sf_0374" >&2; exit 1; }
+wait "$importing_0374" || { echo "FAIL: an import had to give way to the copy on sf_0374" >&2; exit 1; }
 wait
+check_in sf_0374 "SELECT count(*) FROM project_issue_replies r JOIN document_annotations a ON a.id = r.annotation_id AND a.issue_id = r.issue_id WHERE r.body = 'imported with it'" "1" "0374: points imported during the copy are issues with their replies"
+sql_in sf_0374 <<<"DELETE FROM document_annotations WHERE number = 99"
 check_in sf_0374 "SELECT count(*) FROM project_issue_replies r JOIN document_annotations a ON a.id = r.annotation_id AND a.issue_id = r.issue_id WHERE r.body = 'written during the copy'" "1" "0374: a reply written during the copy is on the issue"
 second_0374="$(copy_0374)" || { echo "$second_0374" >&2; echo "FAIL: the second copy left differences on sf_0374" >&2; exit 1; }
 grep '"event":"backfill.done"' <<<"$first_0374"
@@ -77,6 +90,9 @@ copy_0374 >/dev/null || { echo "FAIL: the copy does not bring a reply back to th
 check_in sf_0374 "SELECT count(*) FROM project_issue_replies WHERE issue_id IS NULL" "2" "0374: a reply where nobody settles anything has a place alone"
 refused_in sf_0374 "UPDATE document_annotations SET issue_id = (SELECT id FROM project_issues LIMIT 1) WHERE number = 18" "document_annotations_nobody_settles" "0374: a measurement has no issue"
 refused_in sf_0374 "UPDATE project_issues SET home_document_id = NULL WHERE body = 'alone'" "project_issues_one_home" "0374: an issue has a home"
+trial_0374="$(PATH="$PGBIN:$PATH" TRIAL_SOURCE_URL="postgresql://postgres@127.0.0.1:$PORT/sf_0374" TRIAL_SERVER_URL="postgresql://postgres@127.0.0.1:$PORT/postgres" \
+  TRIAL_RUNTIME_ROLE="$RUNTIME" bash backfills/annotations-into-issues/trial.sh 2>&1)" || { echo "$trial_0374" >&2; echo "FAIL: the trial found differences on sf_0374" >&2; exit 1; }
+echo "$trial_0374" | tail -2
 apply_in sf_0374 0374_annotations_are_issues.down.sql
 check_in sf_0374 "SELECT count(*) FROM annotations_before b LEFT JOIN document_annotations a ON a.id = (b.said ->> 'id')::uuid WHERE b.said IS DISTINCT FROM to_jsonb(a)" "0" "0374 down: every annotation as it was"
 check_in sf_0374 "SELECT count(*) FROM project_issues" "0" "0374 down: no issue of a document stays behind"
