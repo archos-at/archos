@@ -13,7 +13,6 @@ from knowledge_layer.browse import SEARCH_SHELVES
 from knowledge_layer.browse import unread_here
 from knowledge_layer.search import scope as search_scope
 from knowledge_layer.search.ranked_search import RankedSearch
-from nat.plugin_api import Context
 
 from .chunk_noise import noise_filter_enabled
 from .document_groups import GROUP_BY_DOCUMENT
@@ -277,13 +276,10 @@ class KnowledgeSearch:
         return await search.answer()
 
     def _collections(self, base_collection: str) -> list:
-        try:
-            ctx = Context.get()
-            session_collection = ctx.conversation_id if ctx else None
-        except Exception:
-            session_collection = None
+        from knowledge_layer.browse import _session_collection
+
         return search_scope.restrict_scope_to_turn(
-            search_scope.scoped_collections_for_site(self.config, session_collection, base_collection)
+            search_scope.scoped_collections_for_site(self.config, _session_collection(), base_collection)
         )
 
     async def _literal(self, outcome: ActionOutcome, args: SearchArgs, targets: list) -> str:

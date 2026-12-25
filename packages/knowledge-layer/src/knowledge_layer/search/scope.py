@@ -42,15 +42,11 @@ def resolve_scoped_collections(
 ):
     from agent.common.source_kinds import Shelf
     from agent.knowledge.scoping import ScopedCollection
+    from agent.knowledge.scoping import get_scoped_collections_from_context
 
-    try:
-        from agent.knowledge.scoping import get_scoped_collections_from_context
-
-        signed_scope = get_scoped_collections_from_context()
-        if signed_scope is not None:
-            return signed_scope
-    except ImportError:
-        pass
+    signed_scope = get_scoped_collections_from_context()
+    if signed_scope is not None:
+        return signed_scope
 
     global _warned_legacy_fallback
     if not _warned_legacy_fallback:
@@ -103,12 +99,9 @@ def restrict_scope_to_shelf(entries, shelf: str | None):
 
 
 def restrict_scope_to_turn(entries):
-    try:
-        from agent.common.focus_file import get_turn_shelves
+    from agent.common.focus_file import get_turn_shelves
 
-        allowed = get_turn_shelves()
-    except Exception:
-        allowed = None
+    allowed = get_turn_shelves()
     if not allowed:
         return entries
     filtered = [entry for entry in entries if _shelf_name(entry) in allowed or _shelf_name(entry) is None]

@@ -11,7 +11,6 @@ from knowledge_layer.search import _has_narrow_anchor
 from knowledge_layer.search import claim_requery_slot
 from knowledge_layer.search import is_known_entity_lookup
 from knowledge_layer.search import requery_already_fired
-from knowledge_layer.search import reset_requery_slot
 from knowledge_layer.search import reset_requery_slot_for_turn
 from knowledge_layer.search import results as results_module
 from knowledge_layer.search import scores_decisively_strong
@@ -22,10 +21,10 @@ from agent.common.retrieval_settings import reset_retrieval_settings_cache
 
 @pytest.fixture(autouse=True)
 def _reset_slot():
-    reset_requery_slot()
+    reset_requery_slot_for_turn()
     requery_mod._REQUERY_SPENT_TURNS.clear()
     yield
-    reset_requery_slot()
+    reset_requery_slot_for_turn()
     requery_mod._REQUERY_SPENT_TURNS.clear()
 
 
@@ -80,10 +79,6 @@ class TestIsKnownEntityLookup:
 
 
 class TestShouldSkipJudge:
-    def test_file_pinned_is_the_precision_lookup(self):
-        skip, reason = should_skip_judge("anything", [_scored(0.5)], file_name="oib-rl_2.pdf")
-        assert (skip, reason) == (True, "file_pinned")
-
     def test_strong_scores_skip_on_the_calibrated_embedder(self):
         chunks = [_scored(0.92), _scored(0.88), _scored(0.85)]
         assert should_skip_judge(
@@ -137,9 +132,6 @@ class TestKnownEntityAnchoring:
 
 
 class TestEmptyPoolForcing:
-    def test_empty_pool_with_file_pinned_still_judges(self):
-        assert should_skip_judge("OIB-RL 2 Pkt 5.1", [], file_name="oib-rl_2.pdf") == (False, "")
-
     def test_empty_pool_with_known_entity_still_judges(self):
         assert should_skip_judge("OIB-RL 2 Pkt 5.1", []) == (False, "")
 
@@ -147,7 +139,7 @@ class TestEmptyPoolForcing:
 class TestRequeryCap:
     def test_reset_opens_a_new_turn(self):
         claim_requery_slot()
-        reset_requery_slot()
+        reset_requery_slot_for_turn()
         assert requery_already_fired() is False
         assert claim_requery_slot() is True
 

@@ -6,6 +6,8 @@ from types import SimpleNamespace
 from typing import Any
 
 from agent.common.estate_paths import estate_path
+from agent.common.norm_registry import guess_display_title
+from agent.common.norm_registry import oib_families
 from agent.common.quoted_lines import one_line
 from knowledge_layer.revision_suggestions import NewerRead
 from knowledge_layer.revision_suggestions import newer_reads
@@ -23,11 +25,6 @@ logger = logging.getLogger("knowledge_layer.read_passage.tool")
 
 
 def _derived_names(file_name: str, stored_title: str) -> tuple[str | None, str | None]:
-    try:
-        from agent.common.norm_registry import guess_display_title
-        from agent.common.norm_registry import oib_families
-    except Exception:  # noqa: BLE001 — a missing title helper must not hide the file name
-        return None, None
     stored = SimpleNamespace(file_name=file_name, display_title=stored_title)
     families = oib_families([stored])
     member = families[0].members[0] if families else None

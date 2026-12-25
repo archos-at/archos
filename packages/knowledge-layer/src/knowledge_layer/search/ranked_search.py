@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 from typing import Any
 
+from agent.common.turn_status import current_retrieval_round
 from knowledge_layer.search import fusion
 from knowledge_layer.search import hit_metadata
 from knowledge_layer.search import results as search_results
@@ -130,6 +131,8 @@ class RankedSearch:
         )
 
     async def _prepare(self) -> None:
+        from knowledge_layer.search.requery import reset_requery_slot_for_turn
+
         self.superseded = await revisions.superseded_files(self.user_collections)
         self.hidden_revisions = {} if self.args.file_name else self.superseded
         self.retrieval_query = _cross_lingual_query(self.query)
@@ -139,13 +142,8 @@ class RankedSearch:
             [(entry.collection, entry.shelf) for entry in self.targets],
         )
         self._start_side_reads()
-        self.span_round = search_span.current_span_round()
-        try:
-            from knowledge_layer.search.requery import reset_requery_slot_for_turn
-
-            reset_requery_slot_for_turn(self.span_round)
-        except Exception:
-            logger.debug("Requery slot reset skipped", exc_info=True)
+        self.span_round = current_retrieval_round()
+        reset_requery_slot_for_turn(self.span_round)
 
     def _start_side_reads(self) -> None:
         from .folder_channel import folder_matches
@@ -310,7 +308,6 @@ class RankedSearch:
         skip, reason = should_skip_judge(
             self.query,
             chunks,
-            file_name=args.file_name,
             doc_class=args.doc_class,
             title_contains=args.title_contains,
             folder=args.folder,
