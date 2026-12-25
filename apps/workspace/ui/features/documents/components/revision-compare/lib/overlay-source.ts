@@ -1,7 +1,7 @@
 import type { CompareAlignment, PageSize, PageSource, RenderHandle } from '../types'
 import { alignmentMatrix, commonStage, IDENTITY, type Matrix } from './pages'
 import { pageRaster, regionRaster } from './page-source'
-import { overlayInks, PAPER, rgbCss, type LayInks } from './tint'
+import { overlayInks, PAPER, rgbCss, type InkRaster } from './tint'
 
 interface Sheet {
   source: PageSource
@@ -37,7 +37,7 @@ const release = (canvas: HTMLCanvasElement): void => {
 }
 
 /** Both revisions as one drawing, read pixel by pixel: blending two tinted sheets could never tell shared ink from changed ink. */
-export function overlaySource(older: Sheet | null, newer: Sheet | null, alignment: CompareAlignment | null | undefined, inks: LayInks = overlayInks): PageSource {
+export function overlaySource(older: Sheet | null, newer: Sheet | null, alignment: CompareAlignment | null | undefined, inks: (older: Uint8ClampedArray, newer: Uint8ClampedArray, raster: InkRaster) => void = overlayInks): PageSource {
   const both = commonStage([older, newer].filter((sheet): sheet is Sheet => sheet !== null).map(({ size }) => size)) ?? { width: 0, height: 0 }
   return {
     pageCount: Math.max(older?.source.pageCount ?? 0, newer?.source.pageCount ?? 0),
