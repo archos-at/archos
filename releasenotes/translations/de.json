@@ -496,6 +496,10 @@
     "de": "Ein verbundener Agent kann jetzt die Gesetze und Richtlinien auflisten, die Ihr Büro heranzieht, inklusive der jeweiligen ID. Fragt er, welche Fassung galt, und gibt die falsche ID an, nennt die Antwort die ähnlichsten IDs und den Aufruf, der sie auflistet."
   },
   {
+    "en": "A connected assistant such as Claude now has separate tools for reading, changing and deleting in ARCHOS, so you can decide for each whether it asks first; an edit made with the changing tool replaces what stood there. Set your permissions again, because what you allowed or blocked for the former single tool does not carry over: if you had blocked it, the three new tools are not blocked.",
+    "de": "Ein verbundener Assistent wie Claude verfügt in ARCHOS jetzt über separate Tools zum Lesen, Ändern und Löschen. Für jedes Tool können Sie festlegen, ob es zuerst nachfragt; eine Änderung mit dem Änderungs-Tool ersetzt den bisherigen Inhalt. Legen Sie Ihre Berechtigungen erneut fest, denn Ihre Freigaben oder Sperren für das frühere einzelne Tool werden nicht übernommen: Wenn Sie es gesperrt hatten, sind die drei neuen Tools nicht gesperrt."
+  },
+  {
     "en": "A connected assistant such as Claude or Claude Code now loads your office's skills as its own skills, including the ones {productName} follows to make PowerPoint, Word, Excel and PDF files, with their scripts. Any other assistant finds and reads the same skills by searching them.",
     "de": "Ein angebundener Assistent wie Claude oder Claude Code lädt die Skills Ihres Büros jetzt als eigene Skills, einschließlich jener, die {productName} zum Erstellen von PowerPoint-, Word-, Excel- und PDF-Dateien samt Skripten verwendet. Andere Assistenten finden und lesen dieselben Skills, indem sie danach suchen."
   },
