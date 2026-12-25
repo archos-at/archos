@@ -1,6 +1,5 @@
 use crate::config::Patience;
 use crate::observe;
-use crate::outside::guard::spend::Paid;
 use crate::outside::guard::{allowance, spend};
 use crate::outside::reach::{self, Reach};
 use backon::{ExponentialBuilder, Retryable};
@@ -535,17 +534,7 @@ impl Watch {
 fn noted(observation: &Observation) {
     let call = observation.call.as_ref();
     if let Some(call) = call {
-        spend::note(Paid {
-            role: call.step.role(),
-            requested: &call.requested_model,
-            model: &call.model,
-            generation: call.generation.as_deref(),
-            input_tokens: call.input_tokens,
-            cached_tokens: call.cached_tokens,
-            output_tokens: call.output_tokens,
-            cost_usd: call.cost_usd,
-            own_key: call.own_key,
-        });
+        spend::note(call);
     }
     observe::note(observation);
     info!(
