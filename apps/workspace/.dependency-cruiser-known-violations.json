@@ -465,23 +465,6 @@
   {
     "type": "dependency",
     "from": "ui/features/cards/components/ifc-data-cards/ifc-diff-card.tsx",
-    "to": "ui/features/bim/hooks/use-bim-model.ts",
-    "unresolvedTo": "@/features/bim/hooks/use-bim-model",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/cards/components/ifc-data-cards/ifc-diff-card.tsx",
     "to": "ui/features/bim/lib/model-index.ts",
     "unresolvedTo": "@/features/bim/lib/model-index",
     "dependencyTypes": [
@@ -489,24 +472,6 @@
       "aliased-tsconfig",
       "aliased-tsconfig-paths",
       "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/cards/components/ifc-data-cards/ifc-element-card.tsx",
-    "to": "ui/features/bim/hooks/use-bim-model.ts",
-    "unresolvedTo": "@/features/bim/hooks/use-bim-model",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
       "import"
     ],
     "rule": {
