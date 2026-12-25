@@ -145,7 +145,7 @@ async def _visual_details(collection_name: str, http_request: Request, read: Cal
         return {"details": await read_as_internal_office(http_request, read)}
     except Exception as e:
         logger.warning("Failed to fetch visual details for a document in %s: %s", collection_name, e)
-        return {"details": []}
+        raise HTTPException(status_code=503, detail="Vector store unavailable") from e
 
 
 async def get_document_visual_details_route(

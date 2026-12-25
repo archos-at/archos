@@ -240,11 +240,7 @@ class CollectionCatalog:
             **vector_store.document_chunks(file_name, document_id),
             "content_type": {"$in": ["drawing", "image", "chart"]},
         }
-        try:
-            records = list(self._store().scroll(collection_name, visual, *vector_store.office_read(collection_name)))
-        except Exception as e:
-            logger.warning("Visual details lookup failed for %s in %s: %s", file_name, collection_name, e)
-            return []
+        records = self._store().scroll(collection_name, visual, *vector_store.office_read(collection_name))
 
         items: list[dict[str, Any]] = []
         for record in records:
