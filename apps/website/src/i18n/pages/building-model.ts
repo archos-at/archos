@@ -17,6 +17,7 @@ const de = {
     title: 'Was richtig aussieht,\nist im Modell oft falsch.',
     lead: 'Und niemand sagt es der KI.',
     text: 'Wer eine KI programmieren lässt, hat Prüfungen, die sofort melden, was nicht zusammenpasst. Sie liest die Meldung und korrigiert sich. In der Architektur merken Menschen, ob ein Plan stimmt, oft erst Wochen später: die Projektleitung, die Fachplaner:innen, die Behörde.',
+    postLink: 'Im Blog: Drei KIs ändern dasselbe Haus',
     figures: [
       {
         value: '3,4 %',
@@ -150,6 +151,7 @@ const en: typeof de = {
     title: 'What looks right\nis often wrong in the model.',
     lead: 'And nobody tells the AI.',
     text: 'If you let an AI write software, there are checks that report at once what does not fit together. It reads the report and corrects itself. In architecture it is people who notice whether a drawing is right, often weeks later: the project lead, the consultants, the authority.',
+    postLink: 'On the blog: three AIs change the same house',
     figures: [
       {
         value: '3.4%',

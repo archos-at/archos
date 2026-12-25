@@ -1441,7 +1441,6 @@ async def test_a_question_is_refused_when_the_running_turn_does_not_stop_in_time
     assert _types(sock.events("t2")) == ["RUN_STARTED", "RUN_FINISHED"]
     assert finished["outcome"] == "refused"
     assert "still finishing the previous answer" in finished["result"]["text"]
-    assert finished["result"]["retry_after_seconds"] > 0
     assert h.sessions.opened == []
     assert (await _holder(relay_bus)).replica == "ghost"  # not ours to take or delete
 
@@ -1677,7 +1676,6 @@ def test_the_row_is_the_typed_result_in_wire_spelling():
             answer_meta={"verdict": "ok"},
             routing_decision="shallow",
             skills_activated=["fire-safety"],
-            retry_after_seconds=3,
         ),
     )
 

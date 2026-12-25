@@ -134,7 +134,7 @@ cmd_law() {
   local bundle="$DOOR_HOME/jobs"
   (cd "$ROOT/apps/workspace" && bun run scripts/build-jobs-bundle.ts --outdir "$bundle")
   ln -sfn "$ROOT/apps/workspace/node_modules" "$bundle/node_modules"
-  "$PYTHON" "$HERE/law.py" &
+  "$STACK" ui-env "$PYTHON" "$HERE/law.py" &
   local marks=$!
   KNOWLEDGE_CARRY_DEPLOYMENT=door-benchmark KNOWLEDGE_CARRY_PROMOTION=door-benchmark \
     "$STACK" ui-env node "$bundle/knowledge-carry.mjs"

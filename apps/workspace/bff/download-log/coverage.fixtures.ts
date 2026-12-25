@@ -15,9 +15,15 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/documents/document-delivery.ts::getDocumentDownload': { logged: ['download'] },
   'lib/documents/document-delivery.ts::getDocumentPreview': { logged: ['preview'] },
   'lib/documents/document-delivery.ts::streamDocumentFile': { logged: ['preview', 'pdf'] },
+  'lib/documents/document-delivery.ts::streamOriginalFile': { logged: ['download'] },
   'lib/documents/document-delivery.ts::getDocumentTextPreview': { logged: ['text'] },
   'lib/documents/document-html-view.ts::viewDocumentHtml': { logged: ['preview'] },
   'lib/documents/page-picture.ts::storedPagePicture': { logged: ['preview'] },
+  'lib/documents/page-picture.ts::basePagePicture': {
+    servesPerson: true,
+    exempt:
+      'a page of a base-knowledge file, released to every office of a country and no document of the office, on the terms of the base corpus file route, which records nothing.',
+  },
   'lib/documents/version-content.ts::readVersionContent': { logged: ['version'] },
   'lib/documents/version-content.ts::streamVersionFile': { logged: ['version'] },
   'lib/pages/service.ts::readWikiPage': { logged: ['version'] },

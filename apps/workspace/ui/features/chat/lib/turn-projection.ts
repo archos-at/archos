@@ -61,7 +61,6 @@ const resultFields = (view: TurnView): Partial<ChatMessage> => {
   const fields: Partial<ChatMessage> = {
     answerConfidence: result.answer_confidence ?? undefined,
     answerConfidenceCappedReason: result.answer_confidence_capped_reason ?? undefined,
-    answerConfidenceReason: result.answer_confidence_reason ?? undefined,
     routingDecision: result.routing_decision ?? undefined,
     citationsRemoved: result.citations_removed ?? undefined,
     readSources: nonEmpty(citationsFromWireList(result.read_sources)),

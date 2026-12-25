@@ -135,7 +135,6 @@ async function open(listeners: Listeners, url: string, request: Record<string, u
   let answer: Promise<Response> | null = null
   listeners.fetch?.({
     request: { url, mode: 'navigate', method: 'GET', destination: 'document', ...request },
-    preloadResponse: Promise.resolve(undefined),
     respondWith: (response: Promise<Response>) => (answer = response),
   })
   return answer ?? 'the browser'

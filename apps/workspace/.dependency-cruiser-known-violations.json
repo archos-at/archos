@@ -172,24 +172,6 @@
   {
     "type": "dependency",
     "from": "ui/components/shell/sidebar-user-menu.tsx",
-    "to": "ui/features/layout/types.ts",
-    "unresolvedTo": "@/features/layout/types",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "components-import-features"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/components/shell/sidebar-user-menu.tsx",
     "to": "ui/features/onboarding/components/product-tour.tsx",
     "unresolvedTo": "@/features/onboarding/components/product-tour",
     "dependencyTypes": [
@@ -1182,23 +1164,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/components/source-preview/info-preview-chip.tsx",
-    "to": "ui/features/layout/components/SourceSignalChip.tsx",
-    "unresolvedTo": "@/features/layout/components/SourceSignalChip",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/chat/components/source-preview/citation-law-text-dialog.tsx",
     "to": "ui/features/knowledge/components/ris-document-dialog.tsx",
     "unresolvedTo": "@/features/knowledge/components/ris-document-dialog",
@@ -1217,6 +1182,23 @@
   {
     "type": "dependency",
     "from": "ui/features/chat/components/source-preview/citation-law-text-dialog.tsx",
+    "to": "ui/features/layout/components/SourceSignalChip.tsx",
+    "unresolvedTo": "@/features/layout/components/SourceSignalChip",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/chat/components/source-preview/info-preview-chip.tsx",
     "to": "ui/features/layout/components/SourceSignalChip.tsx",
     "unresolvedTo": "@/features/layout/components/SourceSignalChip",
     "dependencyTypes": [

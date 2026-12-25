@@ -48,7 +48,7 @@ def _empty_database(backend: str, tmp_path: Path) -> str:
         return f"sqlite:///{tmp_path / 'identity.db'}"
     assert _POSTGRES
     with DocumentMetadataStore._get_or_create_sync_engine(_POSTGRES).begin() as conn:
-        for table in ("document_metadata", "document_revision_retained", "document_fassung_retained", "summaries"):
+        for table in ("document_metadata", "document_revision_retained"):
             conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
     DocumentMetadataStore._tables_initialized.discard(_POSTGRES)
     return _POSTGRES

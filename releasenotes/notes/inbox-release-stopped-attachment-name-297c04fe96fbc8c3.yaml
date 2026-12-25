@@ -1,0 +1,6 @@
+---
+# area: projects
+# date: 2026-12-25
+fixes:
+  - >
+    Inbox: when the name check stops an attachment you renamed, you can now release the name where you file it, as you already could for the name of a new thread.

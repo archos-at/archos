@@ -7,7 +7,7 @@
  * unknown facts, and the facts an unknown answer waits for are enough to decide it.
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import jsonLogic from 'json-logic-js'
 import { describe, expect, it } from 'vitest'
 import {
@@ -31,8 +31,8 @@ const run = (expression: unknown, facts: Record<string, unknown>) =>
 const RUNS = { numRuns: 2000, seed: 20261110 }
 
 describe('the generated conditions', () => {
-  it('are all in the subset (a positive control for the generators)', () => {
-    fc.assert(
+  it('are all in the subset (a positive control for the generators)', async () => {
+    await fc.assert(
       fc.property(condition, (expression) => {
         expect(checkExpression(expression, DECLARED)).toEqual([])
       }),
@@ -42,8 +42,8 @@ describe('the generated conditions', () => {
 })
 
 describe('on known facts', () => {
-  it('agrees with json-logic-js', () => {
-    fc.assert(
+  it('agrees with json-logic-js', async () => {
+    await fc.assert(
       fc.property(condition, knownFacts, (expression, facts) => {
         const result = run(expression, facts)
         expect(result).toEqual({
@@ -57,12 +57,12 @@ describe('on known facts', () => {
 })
 
 describe('on unknown facts', () => {
-  it('decides only what every completion decides the same way', () => {
-    fc.assert(
+  it('decides only what every completion decides the same way', async () => {
+    await fc.assert(
       fc.property(
         condition,
         partialFacts,
-        fc.infiniteStream(knownFacts),
+        fc.iterator(knownFacts),
         (expression, facts, completions) => {
           const result = run(expression, facts)
           if (!result.known) return
@@ -81,8 +81,8 @@ describe('on unknown facts', () => {
     )
   })
 
-  it('waits only for unknown facts, and answering exactly those decides it', () => {
-    fc.assert(
+  it('waits only for unknown facts, and answering exactly those decides it', async () => {
+    await fc.assert(
       fc.property(condition, partialFacts, fc.gen(), (expression, facts, generate) => {
         const result = run(expression, facts)
         if (result.known) return

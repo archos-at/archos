@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-25
+fixes:
+  - >
+    Signing in no longer ends on an error page in a browser that had opened
+    ARCHOS before. Signing in to a connector works again there as well.

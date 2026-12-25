@@ -585,7 +585,7 @@ describe('removing', () => {
     vi.mocked(deleteOfficeShelfDocument).mockResolvedValue({ database: 'removed', search: 'queued', objects: 'queued' })
     expect(await removeBaseKnowledge(MANAGER, 'work_1', request)).toEqual({
       removed: true,
-      stores: { database: 'removed', search: 'queued', objects: 'queued', records: 'removed', caches: 'removed' },
+      stores: { database: 'removed', search: 'queued', objects: 'queued', records: 'removed' },
     })
     expect(deleteOfficeShelfDocument).toHaveBeenCalledWith(MANAGER, 'doc-1', request)
   })

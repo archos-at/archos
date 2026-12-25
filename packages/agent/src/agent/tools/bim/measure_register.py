@@ -191,8 +191,8 @@ def _clearance_call(a: IfcMeasureInput) -> _EngineCall | str:
     if not a.other_global_id:
         return (
             "Error: clearance needs TWO elements — set 'global_id' and 'other_global_id'. For the "
-            "clear width of ONE opening use operation='measure' with measure='clearWidth': an "
-            "opening has two reveals but is only one element."
+            "clear width of ONE door use operation='measure' with measure='passageWidth', of an opening "
+            "openingWidth: an opening has two reveals but is only one element."
         )
     return "clearance", {"a": a.global_id, "b": a.other_global_id}
 

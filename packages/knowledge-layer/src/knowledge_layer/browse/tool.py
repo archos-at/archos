@@ -56,10 +56,8 @@ from .turn import PERSONAL_SHELF_CLOSED
 from .turn import TurnRows
 from .turn import _readable_rows
 from .turn import personal_shelf_rows
-from .turn import restrict_rows_to_turn
-from .turn import shelf_restricted_message
-from .turn import turn_shelves
 from .turn import unread_here
+from .turn import with_own_shelves
 from .versions import version_blocks
 
 logger = logging.getLogger(__name__)
@@ -279,18 +277,12 @@ async def _list_body(
 
 async def _shelf_rows(search_config: Any, shelf: str | None) -> TurnRows | str:
     if shelf == "personal":
-        allowed = turn_shelves()
-        if allowed is not None and "personal" not in allowed:
-            return shelf_restricted_message("personal", allowed)
         listed = await personal_shelf_rows(search_config)
         if listed is None:
             return PERSONAL_SHELF_CLOSED
     else:
         listed = await _turn_rows(search_config)
-    turn = restrict_rows_to_turn(listed)
-    if shelf and turn.allowed is not None and shelf not in turn.allowed:
-        return shelf_restricted_message(shelf, turn.allowed)
-    return turn
+    return with_own_shelves(listed)
 
 
 async def _revisions_answer(

@@ -9,21 +9,6 @@ export type FindingStatus = (typeof FINDING_STATUSES)[number]
 export const FINDING_GROUNDINGS = ['sourced', 'derived', 'open'] as const
 export type FindingGrounding = (typeof FINDING_GROUNDINGS)[number]
 
-export const LEGACY_FINDING_STATUS: Readonly<Record<string, FindingStatus>> = {
-  erfuellt: 'met',
-  nicht_erfuellt: 'not_met',
-  offen: 'open',
-  nicht_anwendbar: 'not_applicable',
-}
-export const LEGACY_FINDING_GROUNDING: Readonly<Record<string, FindingGrounding>> = {
-  belegt: 'sourced',
-  abgeleitet: 'derived',
-  offen: 'open',
-}
-
-const legacy = <T extends string>(value: unknown, table: Readonly<Record<string, T>>): unknown =>
-  typeof value === 'string' && Object.hasOwn(table, value) ? table[value] : value
-
 const MAX_FINDINGS = 40
 const MAX_LABEL_CHARS = 200
 const MAX_VALUE_CHARS = 120
@@ -67,8 +52,8 @@ const sanitizeReference = (value: unknown): FindingReference | undefined => {
 const sanitizeFinding = (value: unknown): Finding | null => {
   if (!isRecord(value)) return null
   const requirement = trimmedText(value.requirement, MAX_LABEL_CHARS)
-  const status = oneOf(legacy(value.status, LEGACY_FINDING_STATUS), FINDING_STATUSES)
-  const grounding = oneOf(legacy(value.grounding, LEGACY_FINDING_GROUNDING), FINDING_GROUNDINGS)
+  const status = oneOf(value.status, FINDING_STATUSES)
+  const grounding = oneOf(value.grounding, FINDING_GROUNDINGS)
   if (!requirement || !grounding) return null
   if (value.status !== undefined && value.status !== null && !status) return null
   const citations = Array.isArray(value.citations)

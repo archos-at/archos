@@ -175,7 +175,7 @@ backend_up() {
     REDIS_URL="$REDIS_URL_LOCAL" "${FILES_ENV[@]}" "${llm_env[@]}" \
     JOB_PAYLOAD_KEK="$LOCAL_STACK_JOB_PAYLOAD_KEK" NAT_JOB_STORE_DB_URL="postgresql+asyncpg://$db/jobs" \
     CHECKPOINT_DB="postgresql://$db/checkpoints" SUMMARY_DB="postgresql+psycopg://$db/jobs" \
-    LOCK_DB_URL="postgresql://$db/jobs" LISTEN_DB_URL="postgresql://$db/jobs" \
+    LOCK_DB_URL="postgresql://$db/jobs" \
     "$REPO_ROOT/.venv/bin/python" "$REPO_ROOT/apps/agent-host/start_web.py"
 }
 

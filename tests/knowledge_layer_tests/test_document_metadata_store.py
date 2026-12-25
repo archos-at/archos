@@ -99,7 +99,7 @@ class TestDocumentMetadataStore:
             with engine.connect() as conn:
                 conn.execute(
                     text(
-                        "CREATE TABLE summaries ("
+                        "CREATE TABLE document_metadata ("
                         "collection VARCHAR(256) NOT NULL, "
                         "filename VARCHAR(512) NOT NULL, "
                         "summary TEXT NOT NULL, "
@@ -108,16 +108,18 @@ class TestDocumentMetadataStore:
                     )
                 )
                 conn.execute(
-                    text("INSERT INTO summaries (collection, filename, summary) VALUES ('c', 'old.pdf', 'Legacy.')")
+                    text(
+                        "INSERT INTO document_metadata (collection, filename, summary) "
+                        "VALUES ('c', 'old.pdf', 'Legacy.')"
+                    )
                 )
                 conn.commit()
 
-            assert "tags" not in {c["name"] for c in inspect(engine).get_columns("summaries")}
+            assert "tags" not in {c["name"] for c in inspect(engine).get_columns("document_metadata")}
 
             DocumentMetadataStore._tables_initialized.discard(db_url)
             store = DocumentMetadataStore(db_url)
             inspector = inspect(engine)
-            assert not inspector.has_table("summaries")  # renamed away
             assert "tags" in {c["name"] for c in inspector.get_columns("document_metadata")}
 
             docs = store.get_all("c")
@@ -126,37 +128,6 @@ class TestDocumentMetadataStore:
             new = {d.file_name: d for d in store.get_all("c")}
             assert new["new.pdf"].tags == ["Grundriss"]
 
-            engine.dispose()
-            DocumentMetadataStore.dispose_engine(db_url)
-
-    def test_the_retained_table_is_renamed_in_place_and_keeps_its_rows(self):
-        from sqlalchemy import create_engine
-        from sqlalchemy import inspect
-        from sqlalchemy import text
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            db_url = f"sqlite:///{Path(tmpdir) / 'retained.db'}"
-            DocumentMetadataStore._tables_initialized.discard(db_url)
-            DocumentMetadataStore(db_url)  # a current database
-            engine = create_engine(db_url)
-            with engine.begin() as conn:
-                conn.execute(text("ALTER TABLE document_revision_retained RENAME TO document_fassung_retained"))
-                conn.execute(
-                    text(
-                        "INSERT INTO document_fassung_retained (collection, filename, superseded_by) "
-                        "VALUES ('c', 'neu.pdf', 'alt.pdf')"
-                    )
-                )
-
-            DocumentMetadataStore._tables_initialized.discard(db_url)
-            DocumentMetadataStore(db_url)
-
-            inspector = inspect(engine)
-            assert inspector.has_table("document_revision_retained")
-            assert not inspector.has_table("document_fassung_retained")
-            with engine.connect() as conn:
-                rows = conn.execute(text("SELECT filename, superseded_by FROM document_revision_retained")).all()
-            assert [tuple(row) for row in rows] == [("neu.pdf", "alt.pdf")]
             engine.dispose()
             DocumentMetadataStore.dispose_engine(db_url)
 
@@ -204,87 +175,6 @@ class TestDocumentMetadataStore:
             engine.dispose()
             DocumentMetadataStore.dispose_engine(db_url)
 
-    def test_a_german_doc_class_is_rewritten_to_its_english_key_and_others_are_left(self):
-        from sqlalchemy import create_engine
-        from sqlalchemy import text
-
-        from agent.knowledge.document_metadata_store import TABLE_NAME
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            db_url = f"sqlite:///{Path(tmpdir) / 'classes.db'}"
-            DocumentMetadataStore._tables_initialized.discard(db_url)
-            store = DocumentMetadataStore(db_url)
-            store.register("c", "rl.pdf", "OIB-RL 2")
-            store.register("c", "plan.pdf", "Grundriss")
-            store.register("c", "own.pdf", "Eigenes")
-            engine = create_engine(db_url)
-            with engine.begin() as conn:
-                conn.execute(
-                    text(
-                        f"UPDATE {TABLE_NAME} SET doc_class = 'oib_richtlinie', "
-                        "doc_class_suggestion = 'oib_leitfaden' WHERE filename = 'rl.pdf'"
-                    )
-                )
-                conn.execute(text(f"UPDATE {TABLE_NAME} SET doc_class = 'law' WHERE filename = 'own.pdf'"))
-
-            DocumentMetadataStore._tables_initialized.discard(db_url)
-            DocumentMetadataStore(db_url)
-
-            with engine.connect() as conn:
-                rows = conn.execute(
-                    text(f"SELECT filename, doc_class, doc_class_suggestion FROM {TABLE_NAME} ORDER BY filename")
-                ).all()
-            assert [tuple(row) for row in rows] == [
-                ("own.pdf", "law", None),
-                ("plan.pdf", None, None),
-                ("rl.pdf", "oib_guideline", "oib_guide"),
-            ]
-            engine.dispose()
-            DocumentMetadataStore.dispose_engine(db_url)
-
-    def test_a_pod_that_has_not_rolled_yet_recreates_the_old_table_and_its_rows_are_moved_across(self):
-        from sqlalchemy import create_engine
-        from sqlalchemy import text
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            db_url = f"sqlite:///{Path(tmpdir) / 'both.db'}"
-            DocumentMetadataStore._tables_initialized.discard(db_url)
-            DocumentMetadataStore(db_url)
-            engine = create_engine(db_url)
-            with engine.begin() as conn:
-                conn.execute(
-                    text(
-                        "CREATE TABLE document_fassung_retained (collection VARCHAR(256) NOT NULL, "
-                        "filename VARCHAR(512) NOT NULL, superseded_by TEXT, revision_suggestion TEXT, "
-                        "change_summary TEXT, change_basis TEXT, PRIMARY KEY (collection, filename))"
-                    )
-                )
-                conn.execute(
-                    text(
-                        "INSERT INTO document_revision_retained (collection, filename, superseded_by) "
-                        "VALUES ('c', 'kept.pdf', 'new-table.pdf')"
-                    )
-                )
-                conn.execute(
-                    text(
-                        "INSERT INTO document_fassung_retained (collection, filename, superseded_by) "
-                        "VALUES ('c', 'kept.pdf', 'old-table.pdf'), ('c', 'moved.pdf', 'x.pdf')"
-                    )
-                )
-
-            DocumentMetadataStore._tables_initialized.discard(db_url)
-            DocumentMetadataStore(db_url)
-
-            with engine.connect() as conn:
-                rows = conn.execute(
-                    text("SELECT filename, superseded_by FROM document_revision_retained ORDER BY filename")
-                ).all()
-                left = conn.execute(text("SELECT count(*) FROM document_fassung_retained")).scalar()
-            assert [tuple(row) for row in rows] == [("kept.pdf", "new-table.pdf"), ("moved.pdf", "x.pdf")]
-            assert left == 0
-            engine.dispose()
-            DocumentMetadataStore.dispose_engine(db_url)
-
     def test_set_and_get_doc_class_roundtrip(self, store):
         store.register("coll", "doc.pdf", "A summary.")
         assert store.get_doc_class("coll", "doc.pdf") is None  # default null
@@ -326,7 +216,7 @@ class TestDocumentMetadataStore:
             with engine.connect() as conn:
                 conn.execute(
                     text(
-                        "CREATE TABLE summaries ("
+                        "CREATE TABLE document_metadata ("
                         "collection VARCHAR(256) NOT NULL, "
                         "filename VARCHAR(512) NOT NULL, "
                         "summary TEXT NOT NULL, "
@@ -336,11 +226,14 @@ class TestDocumentMetadataStore:
                     )
                 )
                 conn.execute(
-                    text("INSERT INTO summaries (collection, filename, summary) VALUES ('c', 'old.pdf', 'Legacy.')")
+                    text(
+                        "INSERT INTO document_metadata (collection, filename, summary) "
+                        "VALUES ('c', 'old.pdf', 'Legacy.')"
+                    )
                 )
                 conn.commit()
 
-            assert "doc_class" not in {c["name"] for c in inspect(engine).get_columns("summaries")}
+            assert "doc_class" not in {c["name"] for c in inspect(engine).get_columns("document_metadata")}
 
             DocumentMetadataStore._tables_initialized.discard(db_url)
             store = DocumentMetadataStore(db_url)
@@ -366,7 +259,7 @@ class TestDocumentMetadataStore:
             with engine.connect() as conn:
                 conn.execute(
                     text(
-                        "CREATE TABLE summaries ("
+                        "CREATE TABLE document_metadata ("
                         "collection VARCHAR(256) NOT NULL, "
                         "filename VARCHAR(512) NOT NULL, "
                         "summary TEXT NOT NULL, "
@@ -378,13 +271,13 @@ class TestDocumentMetadataStore:
                 )
                 conn.execute(
                     text(
-                        "INSERT INTO summaries (collection, filename, summary, tags) "
+                        "INSERT INTO document_metadata (collection, filename, summary, tags) "
                         "VALUES ('c', 'old.pdf', 'Legacy.', '[\"Grundriss\"]')"
                     )
                 )
                 conn.commit()
 
-            assert "tags_set_by" not in {c["name"] for c in inspect(engine).get_columns("summaries")}
+            assert "tags_set_by" not in {c["name"] for c in inspect(engine).get_columns("document_metadata")}
 
             DocumentMetadataStore._tables_initialized.discard(db_url)
             store = DocumentMetadataStore(db_url)
@@ -427,58 +320,6 @@ class TestDocumentMetadataStore:
         store.set_display_title("coll", "c.pdf", "Title C")
         got = store.get_display_titles_batch("coll", ["a.pdf", "b.pdf", "c.pdf"])
         assert got == {"a.pdf": "Title A", "c.pdf": "Title C"}
-
-    def test_legacy_summaries_table_renamed_preserving_rows(self):
-        from sqlalchemy import create_engine
-        from sqlalchemy import inspect
-        from sqlalchemy import text
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            db_url = f"sqlite:///{Path(tmpdir) / 'legacy_full.db'}"
-
-            engine = create_engine(db_url)
-            with engine.connect() as conn:
-                conn.execute(
-                    text(
-                        "CREATE TABLE summaries ("
-                        "collection VARCHAR(256) NOT NULL, "
-                        "filename VARCHAR(512) NOT NULL, "
-                        "summary TEXT NOT NULL, "
-                        "tags TEXT, "
-                        "created_at DATETIME, "
-                        "PRIMARY KEY (collection, filename))"
-                    )
-                )
-                conn.execute(text("CREATE INDEX idx_summaries_collection ON summaries (collection)"))
-                conn.execute(
-                    text(
-                        "INSERT INTO summaries (collection, filename, summary) "
-                        "VALUES ('base_corpus', 'oib-rl_2_ausgabe_mai_2023.pdf', 'Brandschutz.')"
-                    )
-                )
-                conn.commit()
-
-            DocumentMetadataStore._tables_initialized.discard(db_url)
-            store = DocumentMetadataStore(db_url)
-
-            inspector = inspect(engine)
-            assert not inspector.has_table("summaries")  # legacy table renamed away
-            assert inspector.has_table("document_metadata")
-            columns = {c["name"] for c in inspector.get_columns("document_metadata")}
-            assert {"tags", "doc_class", "display_title"} <= columns
-            index_names = {ix["name"] for ix in inspector.get_indexes("document_metadata")}
-            assert "idx_document_metadata_collection" in index_names
-            assert "idx_summaries_collection" not in index_names  # legacy index dropped
-
-            docs = store.get_all("base_corpus")
-            assert len(docs) == 1
-            assert docs[0].file_name == "oib-rl_2_ausgabe_mai_2023.pdf"
-            assert docs[0].summary == "Brandschutz."
-            assert docs[0].doc_class is None
-            assert docs[0].display_title is None
-
-            engine.dispose()
-            DocumentMetadataStore.dispose_engine(db_url)
 
     def test_get_all_different_collections(self, store):
         store.register("collection_a", "doc1.pdf", "Summary A1")
@@ -667,7 +508,7 @@ class TestMigrationFailureNotCached:
         with engine.connect() as conn:
             conn.execute(
                 text(
-                    "CREATE TABLE summaries ("
+                    "CREATE TABLE document_metadata ("
                     "collection VARCHAR(256) NOT NULL, "
                     "filename VARCHAR(512) NOT NULL, "
                     "summary TEXT NOT NULL, "
@@ -683,8 +524,7 @@ class TestMigrationFailureNotCached:
         from sqlalchemy import inspect
 
         inspector = inspect(engine)
-        table = "document_metadata" if inspector.has_table("document_metadata") else "summaries"
-        return {c["name"] for c in inspector.get_columns(table)}
+        return {c["name"] for c in inspector.get_columns("document_metadata")}
 
     @staticmethod
     def _flaky_add_column(calls):
@@ -917,7 +757,7 @@ class TestTopicsAndCapture:
             with engine.connect() as conn:
                 conn.execute(
                     text(
-                        "CREATE TABLE summaries ("
+                        "CREATE TABLE document_metadata ("
                         "collection VARCHAR(256) NOT NULL, "
                         "filename VARCHAR(512) NOT NULL, "
                         "summary TEXT NOT NULL, "
@@ -929,12 +769,12 @@ class TestTopicsAndCapture:
                 )
                 conn.execute(
                     text(
-                        "INSERT INTO summaries (collection, filename, summary, tags) "
+                        "INSERT INTO document_metadata (collection, filename, summary, tags) "
                         "VALUES ('c', 'old.pdf', 'Alt.', '[\"Grundriss\"]')"
                     )
                 )
                 conn.commit()
-            assert "topics" not in {c["name"] for c in inspect(engine).get_columns("summaries")}
+            assert "topics" not in {c["name"] for c in inspect(engine).get_columns("document_metadata")}
 
             DocumentMetadataStore._tables_initialized.discard(db_url)
             store = DocumentMetadataStore(db_url)
@@ -963,7 +803,7 @@ class TestPageCount:
         with engine.connect() as conn:
             conn.execute(
                 text(
-                    "CREATE TABLE summaries ("
+                    "CREATE TABLE document_metadata ("
                     "collection VARCHAR(256) NOT NULL, "
                     "filename VARCHAR(512) NOT NULL, "
                     "summary TEXT NOT NULL, "
@@ -972,7 +812,7 @@ class TestPageCount:
                 )
             )
             conn.execute(
-                text("INSERT INTO summaries (collection, filename, summary) VALUES ('oib', 'old.pdf', 'Alt.')")
+                text("INSERT INTO document_metadata (collection, filename, summary) VALUES ('oib', 'old.pdf', 'Alt.')")
             )
             conn.commit()
         return db_url, engine

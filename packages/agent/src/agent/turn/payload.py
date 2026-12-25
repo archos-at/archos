@@ -108,7 +108,6 @@ def extract_turn_inputs(request: UserMessage | str) -> TurnInputs:
     set_turn_intent(
         file_name=request.focus_file_name,
         shelf=request.focus_shelf,
-        source_preset=request.source_preset,
         document_id=request.focus_document_id,
     )
     set_turn_reasoning_effort(request.reasoning_effort)

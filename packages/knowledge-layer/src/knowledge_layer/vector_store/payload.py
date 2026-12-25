@@ -14,8 +14,6 @@ from .schema import FACT_KEYS
 from .schema import INDEXED_AT_FIELD
 from .schema import INTEGER_FIELDS
 from .schema import KEYWORD_FIELDS
-from .schema import LEGACY_CHUNKING
-from .schema import LEGACY_FIELDS
 from .schema import PARAGRAPH_FIELD
 from .schema import PROJECT_FACTS_FIELD
 from .schema import PROJECT_STATUS_FIELD
@@ -130,15 +128,4 @@ def chunk_metadata(payload: Mapping[str, Any]) -> dict[str, Any]:
             metadata["doc_class"] = payload[CHUNK_DOC_CLASS_FIELD]
     if isinstance(metadata.get("doc_class"), str):
         metadata["doc_class"] = canonical_doc_class(metadata["doc_class"]) or metadata["doc_class"]
-    return _english_clause_keys(metadata)
-
-
-def _english_clause_keys(metadata: dict[str, Any]) -> dict[str, Any]:
-    for new, old in LEGACY_FIELDS.items():
-        if old in metadata and not old.startswith(PROJECT_FACTS_FIELD):
-            legacy = metadata.pop(old)
-            metadata.setdefault(new, legacy)
-    chunking = metadata.get("chunking")
-    if isinstance(chunking, str):
-        metadata["chunking"] = {old: new for new, old in LEGACY_CHUNKING.items()}.get(chunking, chunking)
     return metadata
