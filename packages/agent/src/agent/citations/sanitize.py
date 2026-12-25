@@ -175,7 +175,6 @@ class _VettedSources:
     shortened: list[str] = field(default_factory=list)
     truncated: list[str] = field(default_factory=list)
     unsafe: list[str] = field(default_factory=list)
-    signed_queries_stripped: int = 0
 
 
 def _url_problem(line: str, url_match: re.Match) -> tuple[str, str] | None:
@@ -195,12 +194,9 @@ def _url_problem(line: str, url_match: re.Match) -> tuple[str, str] | None:
     return None
 
 
-def _without_signed_query(line: str, url_match: re.Match, vetted: _VettedSources) -> str:
+def _without_signed_query(line: str, url_match: re.Match) -> str:
     url = url_match.group(0).rstrip(URL_TRIM_CHARS)
     stripped = strip_signed_query(url)
-    if stripped == url:
-        return line
-    vetted.signed_queries_stripped += 1
     return line[: url_match.start()] + stripped + line[url_match.start() + len(url) :]
 
 
@@ -214,7 +210,7 @@ def _vet_source_urls(ref_section: str) -> _VettedSources:
         url_match = _BARE_URL_RE.search(line)
         problem = _url_problem(line, url_match) if url_match else None
         if problem is None:
-            kept.append(_without_signed_query(line, url_match, vetted) if url_match else line)
+            kept.append(_without_signed_query(line, url_match) if url_match else line)
             continue
         kind, url = problem
         getattr(vetted, kind).append(url)

@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-import logging
 import re
 from collections.abc import Sequence
 from typing import Any
 
 from agent.citations.citation_keys import parse_citation_key
 from agent.citations.entries import SourceEntry
-
-logger = logging.getLogger(__name__)
-
 
 _VALUE_ZAHL_RE = re.compile(
     r"\b\d+(?:[.,]\d+)?\s*(?:m²|m³|cm\b|mm\b|km\b|m\b|dB\b|%|°C\b|kWh\b|Stpl\.?\b|Stück\b|kg\b|\bh\b|min\b)",

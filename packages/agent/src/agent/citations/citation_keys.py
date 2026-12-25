@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import re
 from dataclasses import dataclass
 
@@ -10,9 +9,6 @@ from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import legacy_shelf_for_collection_name
 from agent.common.source_kinds import parse_shelf
 from agent.common.source_kinds import shelf_for_qualifier
-
-logger = logging.getLogger(__name__)
-
 
 PAGE_RE = re.compile(r"[,\s]\s*(?:p\.?|page)\s*(\d+)(?=\s*(?:[,)\]]|$))", re.IGNORECASE)
 
