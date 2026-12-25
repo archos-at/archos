@@ -126,7 +126,6 @@ async def finish(scope: JobScope, request: JobRequest, outcome: JobOutcome) -> N
         usage_context=request.usage_context,
         status="success",
         report=outcome.report,
-        cards=outcome.cards,
         expect_run=request.expect_run,
     )
     logger.info(

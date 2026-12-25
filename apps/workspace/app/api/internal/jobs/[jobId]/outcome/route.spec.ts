@@ -81,7 +81,6 @@ describe('POST /api/internal/jobs/[jobId]/outcome', () => {
       status: 'failure',
       error: 'Budget exhausted',
       report: null,
-      cards: null,
     })
     expect(await response.json()).toEqual({ notified: true, filed: null, closed: true })
   })

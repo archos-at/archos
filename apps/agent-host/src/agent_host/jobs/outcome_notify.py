@@ -29,7 +29,6 @@ async def notify_job_outcome(
     status: JobOutcomeStatus,
     error: str | None = None,
     report: str | None = None,
-    cards: list[dict] | None = None,
     expect_run: bool = False,
 ) -> bool:
     base_url = internal_base_url()
@@ -46,8 +45,6 @@ async def notify_job_outcome(
     }
     if report:
         payload["report"] = report
-        if cards:
-            payload["cards"] = cards
     url = f"{base_url.rstrip('/')}/api/internal/jobs/{job_id}/outcome"
 
     async def _send() -> httpx.Response:

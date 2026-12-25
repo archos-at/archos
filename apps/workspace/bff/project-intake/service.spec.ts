@@ -1276,7 +1276,7 @@ describe('getIntakeView', () => {
     expect(fetchBackendJobOutcome).not.toHaveBeenCalled()
 
     vi.mocked(findProjectIntake).mockResolvedValue(intake({ startedAt: new Date(Date.now() - 31 * 60 * 1000) }))
-    vi.mocked(fetchBackendJobOutcome).mockResolvedValue({ status: 'running', error: null, report: null, cards: null, message: null })
+    vi.mocked(fetchBackendJobOutcome).mockResolvedValue({ status: 'running', error: null, report: null, message: null })
     expect((await getIntakeView(SESSION, PROJECT)).status).toBe('reading')
     expect(endIntakeReading).not.toHaveBeenCalled()
   })

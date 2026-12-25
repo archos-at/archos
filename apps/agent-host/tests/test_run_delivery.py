@@ -221,10 +221,10 @@ class TestTheInternalOutcomeRoute:
 
         assert answer.status == "success"
         assert answer.report == "# Bericht"
-        assert answer.cards == [{"type": "x"}]
         assert answer.error is None
         assert answer.message["content"] == "# Bericht"
         assert answer.message["metadata"]["job_id"] == "job-1"
+        assert answer.message["metadata"]["cards"] == [{"type": "x"}]
 
     @pytest.mark.asyncio
     async def test_a_failed_job_carries_its_error_and_its_notice(self, access_db_url) -> None:

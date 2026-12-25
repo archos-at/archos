@@ -80,21 +80,17 @@ async def test_a_finished_report_rides_along_for_filing_as_the_requester() -> No
             usage_context=USAGE,
             status="success",
             report="# Bericht",
-            cards=[{"type": "legal_basis", "title": "OIB-RL 2"}],
         )
 
-    call = _Client.calls[0]
-    assert call["json"]["report"] == "# Bericht"
-    assert call["json"]["cards"] == [{"type": "legal_basis", "title": "OIB-RL 2"}]
+    assert _Client.calls[0]["json"]["report"] == "# Bericht"
 
 
 @pytest.mark.asyncio
 async def test_no_report_means_no_report_key() -> None:
     with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Client):
-        await notify_job_outcome(job_id="job-1", usage_context=USAGE, status="interrupted", cards=[{"x": 1}])
+        await notify_job_outcome(job_id="job-1", usage_context=USAGE, status="interrupted")
 
     assert "report" not in _Client.calls[0]["json"]
-    assert "cards" not in _Client.calls[0]["json"]
 
 
 @pytest.fixture

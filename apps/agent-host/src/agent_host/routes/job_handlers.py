@@ -83,7 +83,6 @@ async def internal_job_outcome(
         status=status,
         error=job.error if status in ("failure", "interrupted") else None,
         report=report if isinstance(report, str) and report else None,
-        cards=report_cards(output.get("cards")) if output and report else None,
         message=run_message_for_outcome(job_id=job_id, status=status, output=output),
     )
 
