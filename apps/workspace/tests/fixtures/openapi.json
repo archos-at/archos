@@ -32455,7 +32455,7 @@
                 "type": "object",
                 "properties": {
                   "note": {
-                    "description": "A few words of the person for whoever is asked, such as why it cannot wait. Only for a decision.",
+                    "description": "A few words of the person for whoever is asked, such as why it cannot wait. Only for a decision, and required for one that was sent back (`returnedAt`): it says where the decision comes from.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200

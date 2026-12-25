@@ -27,6 +27,9 @@ export async function remindOfDecision(session: AuthorizedSession, decisionId: s
   if (!row) throw new NotFoundError()
   if (row.status !== 'unconfirmed') throw new ConflictError('Nobody has to confirm this decision any more.', { reason: DECISION_REFUSAL.notWaiting })
   if (!waitsForAnother(row, desk)) throw new ForbiddenError('Whoever recorded a decision or leads the project reminds the person it waits for.', { reason: DECISION_REFUSAL.notYoursToRemind })
+  if (row.returnedAt !== null && !note) {
+    throw new ConflictError('The person asked said that they know nothing of it. Ask them again only with a `note` that says where it comes from.', { reason: DECISION_REFUSAL.moved })
+  }
   if (row.returnedAt === null && (await promisesIn(desk.scope)).has(row.askedUserId ?? '')) {
     throw new ConflictError('The person asked already named the day they get to it.', { reason: DECISION_REFUSAL.answerPromised })
   }
