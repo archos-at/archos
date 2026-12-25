@@ -10,8 +10,10 @@ import { canWriteDocument } from '@/lib/documents/can-write'
 import { collectionFileRef, type CollectionFileRef } from '@/lib/documents/collection-file-ref'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { hasPassedScreening } from '@/lib/documents/document-reader'
+import type { DocumentMetadata } from '@/lib/documents/reconcile-status/reading-metadata'
 import { projectShelf } from '@/lib/documents/shelf'
 import { postToBackend, refusalFor } from '@/lib/documents/revision-compare-service'
+import { READING_KEY } from '@/lib/files/state-mapping'
 import { listProjectAnnotationPage, type ProjectAnnotationRecord } from './project-repository'
 import { MAX_PROJECT_MARKS_PAGE } from './project-types'
 import { calendarDayIn, formatCalendarDay, OFFICE_TIME_ZONE } from '@/lib/format'
@@ -224,8 +226,7 @@ export async function readSitePhotoCheck(session: AuthorizedSession, photoId: st
 }
 
 function capturedOf(metadata: unknown): string | null {
-  const capture = (metadata as { capture?: { capturedAt?: unknown } } | null)?.capture
-  return typeof capture?.capturedAt === 'string' ? capture.capturedAt : null
+  return (metadata as { [READING_KEY]?: DocumentMetadata } | null)?.[READING_KEY]?.capture?.capturedAt ?? null
 }
 
 async function closingNote(session: AuthorizedSession, photo: Document): Promise<string> {
