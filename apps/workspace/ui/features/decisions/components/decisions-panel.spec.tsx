@@ -278,7 +278,7 @@ describe('answering', () => {
     await user.click(screen.getByTestId('decisions-waiting'))
     await user.click(screen.getByTestId('decision-answer-wrong'))
     await user.click(screen.getByTestId('decision-answer-outdated'))
-    expect(await screen.findByTestId('decision-will-hold')).toHaveTextContent('The earlier one is confirmed along with it.')
+    expect(await screen.findByTestId('decision-will-hold')).toHaveTextContent('The earlier one is confirmed along with it and holds until then.')
     expect(sent).toEqual([])
     await user.clear(screen.getByTestId('decision-statement'))
     await user.type(screen.getByTestId('decision-statement'), 'Gipsdecke')
