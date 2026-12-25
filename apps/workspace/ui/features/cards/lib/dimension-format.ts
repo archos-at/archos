@@ -1,5 +1,6 @@
 import type { Translator } from '@/i18n'
-import type { Provenance } from '@/shared/cards/schemas'
+import type { DimensionCheckData, Provenance } from '@/shared/cards/schemas'
+import { formatResult, MAX_RESULT_DECIMALS } from './calculate'
 
 export const missingLabel = (t: Translator): string => t('cards.kit.missingValue')
 
@@ -9,6 +10,16 @@ export const fmtNum = (value: number): string => numberFormat.format(value)
 
 export const fmtDim = (value: number | null | undefined, unit: string, t: Translator): string =>
   value == null ? missingLabel(t) : `${fmtNum(value)} ${unit}`
+
+export const fmtCheckValue = ({ value, required, unit }: DimensionCheckData, t: Translator): string => {
+  if (value != null && required != null && value !== required && fmtNum(value) === fmtNum(required)) {
+    for (let decimals = 3; decimals <= MAX_RESULT_DECIMALS; decimals += 1) {
+      const text = formatResult(value, decimals)
+      if (text !== formatResult(required, decimals)) return `${text} ${unit ?? 'cm'}`
+    }
+  }
+  return fmtDim(value, unit ?? 'cm', t)
+}
 
 export const fmtComparator = (comparator: '<=' | '>=' | null | undefined): string =>
   comparator === '<=' ? '≤' : comparator === '>=' ? '≥' : ''
