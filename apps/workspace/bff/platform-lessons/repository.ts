@@ -137,14 +137,14 @@ export async function listSemanticLessonCandidates(
 }
 
 export async function setLessonEmbedding(
-  lessonId: string,
+  lesson: Pick<PlatformLesson, 'id' | 'content'>,
   vector: number[],
   fingerprint: string
 ): Promise<void> {
   await getDb()
     .update(platformLessons)
     .set({ embedding: vector, embeddingModel: fingerprint, embeddedAt: new Date() })
-    .where(eq(platformLessons.id, lessonId))
+    .where(and(eq(platformLessons.id, lesson.id), eq(platformLessons.content, lesson.content)))
 }
 
 export async function listLessonsMissingEmbedding(
@@ -366,6 +366,9 @@ export async function updateLessonWithEvent(
       | 'retiredReason'
       | 'rootCauseStatus'
       | 'rootCauseNote'
+      | 'embedding'
+      | 'embeddingModel'
+      | 'embeddedAt'
     >
   >,
   event: Omit<NewPlatformLessonEvent, 'lessonId'>

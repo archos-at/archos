@@ -107,7 +107,7 @@ async function backfillLessonEmbeddings(): Promise<void> {
   )
   if (!embedded) return
   for (let index = 0; index < missing.length; index++) {
-    await setLessonEmbedding(missing[index].id, embedded[index].vector, embedded[index].fingerprint)
+    await setLessonEmbedding(missing[index], embedded[index].vector, embedded[index].fingerprint)
   }
 }
 
@@ -411,7 +411,7 @@ export async function updateLesson(
     if (input.content !== undefined && input.content !== existing.content) {
       row = await updateLessonWithEvent(
         lessonId,
-        { content: input.content },
+        { content: input.content, embedding: null, embeddingModel: null, embeddedAt: null },
         { action: 'edited', actor, actorEmail, detail: { previousContent: existing.content } }
       )
     }
