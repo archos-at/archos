@@ -4,7 +4,6 @@ import itertools
 from collections.abc import Awaitable
 from collections.abc import Callable
 from dataclasses import dataclass
-from dataclasses import field
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
@@ -71,15 +70,6 @@ class ScriptedChatModel(BaseChatModel):
 @tool(description="Search the web.")
 def web_search(query: str) -> str:
     return f"results: {query}"
-
-
-@dataclass
-class FakeDeepResearch:
-    calls: list[Any] = field(default_factory=list)
-
-    async def __call__(self, state: Any) -> Any:
-        self.calls.append(state)
-        raise AssertionError("a scripted turn that does not escalate never reaches deep research")
 
 
 @dataclass
