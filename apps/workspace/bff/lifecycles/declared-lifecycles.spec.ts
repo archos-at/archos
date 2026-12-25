@@ -6,12 +6,13 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createMachine, transition } from 'xstate'
 import type { Lifecycle } from '@/shared/lifecycle/define-lifecycle'
-import { callsTo, parseSource, productionSources } from '@/test-utils/source-ast'
+import { callsTo, parseSource, sourcesNaming } from '@/test-utils/source-ast'
 
 const ROOT = process.cwd()
+const DECLARES = 'defineLifecycle'
 
-const declarations = productionSources(ROOT, ['bff']).flatMap((file) =>
-  callsTo(parseSource(file, ROOT), 'defineLifecycle').map(() => file),
+const declarations = sourcesNaming([DECLARES], ROOT, ['bff']).flatMap((file) =>
+  callsTo(parseSource(file, ROOT), DECLARES).map(() => file),
 )
 
 function isLifecycle(value: unknown): value is Lifecycle<string, string> {
