@@ -231,8 +231,9 @@ export const chat: typeof en.chat = {
     },
   },
   sourceTray: {
-    moreRead: '{count, plural, other {# weitere gelesen}}',
-    more: '{count, plural, one {# weitere zitierte Quelle} other {# weitere zitierte Quellen}}',
+    read: '{count, plural, other {# gelesen}}',
+    previous: 'Frühere Quellen',
+    next: 'Weitere Quellen',
     unused: '{count, plural, other {# gelesen, nicht zitiert}}',
   },
   answerSources: {

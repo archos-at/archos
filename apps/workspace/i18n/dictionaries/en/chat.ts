@@ -227,8 +227,9 @@ export const chat = {
     },
   },
   sourceTray: {
-    moreRead: '{count, plural, other {# more read}}',
-    more: '{count, plural, one {# more source cited} other {# more sources cited}}',
+    read: '{count, plural, other {# read}}',
+    previous: 'Previous sources',
+    next: 'More sources',
     unused: '{count, plural, other {# read, not cited}}',
   },
   answerSources: {

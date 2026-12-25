@@ -53,6 +53,7 @@ export {
   answerDocuments,
   answerSourceAnchorPrefix,
   documentShelfLabel,
+  documentCardLabel,
   documentTabLabel,
   referencesByNumber,
   proseLength,

@@ -183,7 +183,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   const overview = useMemo(() => derivationOverview(steps, sourceCards), [steps, sourceCards])
   const citedCount = overview.cited
   const singleLine = overview.single !== null && overview.single !== undefined
-  const hasTray = !phone && (isThinking || !singleLine) && (isThinking ? sourceCount > 0 : citedCount > 0)
+  const hasTray = (isThinking || !singleLine) && (isThinking ? sourceCount > 0 : citedCount > 0)
   useShowsSourceCards(anchorPrefix, hasTray)
 
   const liveActivity = liveLine(steps, t, userQuestion || null)
@@ -441,7 +441,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
             {/* No box: a part that comes, goes or rolls stands left of the ones that stay. */}
             <span className="contents" aria-hidden="true">
               {/* Shown by the panel's width (a container query), not the viewport's. */}
-              <WidthGlide glideKey={summaryLabel} transition={glide} className="relative hidden shrink-0 overflow-y-clip empty:hidden @md:block">
+              <WidthGlide glideKey={shimmer ? summaryLabel : ''} transition={glide} className="relative hidden shrink-0 overflow-y-clip empty:hidden @md:block">
                 <AnimatePresence mode="popLayout" initial={false}>
                   {shimmer && (
                     <motion.span

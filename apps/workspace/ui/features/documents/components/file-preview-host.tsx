@@ -39,8 +39,10 @@ import {
   FILE_PEEK_CHAT_MIN,
   FILE_PEEK_WIDTH_MAX,
   FILE_PEEK_WIDTH_MIN,
+  peekWidthFor,
   useFilePreviewStore,
 } from '../stores/file-preview-store'
+import { holdSeatNode, offerSeat, useSeatBesideChat } from '../stores/seat-beside-chat'
 import { followPages, forgetTrail } from '../stores/page-trail'
 import { followOpenChat } from '../stores/viewer-follows-chat'
 
@@ -411,13 +413,14 @@ function FilePreviewSplit({
   const restorePeekWidth = useFilePreviewStore((state) => state.restorePeekWidth)
   const hide = useFilePreviewStore((state) => state.hide)
   const peek = useFilePreviewStore((state) => state.peek)
-  const dismissed = useFilePeekPlacement() === 'dismissed'
+  const lent = useSeatBesideChat((state) => state.fileName)
+  const dismissed = useFilePeekPlacement() === 'dismissed' && lent === null
 
   return (
     <DockedSplit
       id="file-ask"
-      open={split}
-      width={peekWidth}
+      open={split || lent !== null}
+      width={lent === null ? peekWidth : peekWidthFor({ filename: lent, contentType: null, tags: null }, peekWidth)}
       minWidth={FILE_PEEK_WIDTH_MIN}
       maxWidth={FILE_PEEK_WIDTH_MAX}
       pageFloor={FILE_PEEK_CHAT_MIN}
@@ -428,7 +431,12 @@ function FilePreviewSplit({
       restoreWidth={restorePeekWidth}
       resizeLabel={t('preview.resizePeek')}
       restore={dismissed ? { label: t('assignment.showFile'), onRestore: peek, testId: 'file-peek-restore' } : null}
-      panel={<FilePreviewHost presentation={split ? 'split' : undefined} />}
+      panel={
+        <>
+          <FilePreviewHost presentation={split ? 'split' : undefined} />
+          {lent !== null && <div ref={holdSeatNode} className="bg-card relative h-full min-h-0" data-testid="seat-beside-chat" />}
+        </>
+      }
     >
       {children}
     </DockedSplit>
@@ -439,6 +447,7 @@ export function FilePreviewBridge({ side, children }: { side: string | null | un
   useLayoutEffect(() => useFilePreviewStore.getState().showOn(side), [side])
   const split = useFilePeekBesideChat()
   useEffect(() => closePageLeftBehind, [])
+  useEffect(offerSeat, [])
   useEffect(followOpenChat, [])
   useEffect(followPages, [])
   return (

@@ -133,6 +133,7 @@ export const CitationDocumentDialog: FC<{
 
   return (
     <PdfViewerDialog
+      besideChat
       open={open}
       onOpenChange={closeDialog}
       fileName={

@@ -1343,8 +1343,7 @@ body {
    when the page appears reads as part of the document, and the reader ends up
    hunting for it exactly as they did before.
 
-   So: two beats of a swell that fades to a resting tint, the same grammar as
-   the chip pulse, in the tint of the source that opened the viewer. The resting
+   So: one beat of a swell that fades to a resting tint, in the tint of the source that opened the viewer. The resting
    tint is what remains — a highlighter mark over the passage, kept through
    scrolling and zooming so it can be found again after a detour, and the whole
    affordance collapses under prefers-reduced-motion to the resting mark alone,
@@ -1415,7 +1414,7 @@ body {
 }
 
 @utility animate-passage-ping {
-  animation: passage-ping var(--motion-pointing) var(--ease-entrance) 2 both;
+  animation: passage-ping var(--motion-pointing) var(--ease-entrance) both;
 }
 
 /* A region: the box around a depiction on a plan or photo that a cited
