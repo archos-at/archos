@@ -171,15 +171,9 @@ def _chat_file_tools(out: dict[str, dict[str, Any]]) -> None:
 
 
 def _response_formats(out: dict[str, dict[str, Any]]) -> None:
-    from openai.lib._parsing._completions import type_to_response_format_param
-    from ris_adapter.lookup.picker import RisPassagePlan
-    from ris_adapter.register import RisSearchPlan
-
     from agent.common.claim_judge import CheckReply
     from agent.common.llm_factory import strict_json_response_format
-    from agent.knowledge.dossier import DossierReply
     from agent.knowledge.folder_cards.build import CardReply
-    from agent.knowledge.permit_extraction import PermitExtraction
     from agent.knowledge.project_experience import ChosenFiles
     from agent.knowledge.project_experience import DecisionReply
     from agent.knowledge.project_experience import FingerprintReply
@@ -189,9 +183,7 @@ def _response_formats(out: dict[str, dict[str, Any]]) -> None:
 
     bound = (
         CheckReply,
-        DossierReply,
         CardReply,
-        PermitExtraction,
         ChosenFiles,
         DecisionReply,
         FingerprintReply,
@@ -201,8 +193,6 @@ def _response_formats(out: dict[str, dict[str, Any]]) -> None:
     )
     for model in bound:
         out.update(_response_format(model.__qualname__, strict_json_response_format(model)))
-    for model in (RisSearchPlan, RisPassagePlan):
-        out.update(_response_format(model.__qualname__, type_to_response_format_param(model)))
 
 
 def _prompt_texts(out: dict[str, dict[str, Any]]) -> None:

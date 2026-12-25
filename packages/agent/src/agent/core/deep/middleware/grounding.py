@@ -241,11 +241,10 @@ def _capture_sources(
 ) -> Labelled:
     if bound_as not in source_tool_names:
         return []
-    source_id = source_id_for_call(tool_name)
-    if source_id is None and not is_look_tool(tool_name):
+    if source_id_for_call(tool_name) is None and not is_look_tool(tool_name):
         logger.debug("[CitationRegistry] Skipping non-data-source tool result from %s", tool_name)
         return []
-    sources = extract_sources_from_tool_result(tool_name, content, source_id=source_id, artifact=artifact)
+    sources = extract_sources_from_tool_result(tool_name, content, artifact=artifact)
     labelled = [(source, registry.add_passage(source)) for source in sources]
     record_turn_capture([source for source in sources if not is_look_place(source)])
     if sources:

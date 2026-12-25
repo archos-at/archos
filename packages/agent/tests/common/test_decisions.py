@@ -18,6 +18,9 @@ from agent.common.decisions import decide
 from agent.common.decisions import decide_many
 from agent.common.decisions import noul
 from agent.common.decisions import score
+from agent.common.licensed_text import LICENSED
+from agent.common.licensed_text import LicenceTerms
+from agent.common.licensed_text import licensed_document_scope
 from agent.common.wire_steps import StatusStep
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -268,6 +271,17 @@ class TestFailOpen:
         assert await decide("s", QUESTIONS, slot="t", transport=_transport(lambda r: called.append(r))) is None
         assert not called
         assert records.call_args.args[1] == {"skipped": "breaker"}
+
+    async def test_licensed_text_held_back_from_another_host_never_opens_the_breaker(self, records):
+        elsewhere = decisions._Endpoint(url="https://elsewhere.example/decisions", api_key="k", model="m")
+        called: list = []
+        with (
+            patch.object(decisions, "_resolve_endpoint_blocking", return_value=(elsewhere, None)),
+            licensed_document_scope(LicenceTerms(licence_class=LICENSED, ai_processing=True)),
+        ):
+            for _ in range(decisions._BREAKER_THRESHOLD):
+                await decide("s", QUESTIONS, slot="t", transport=_transport(lambda r: called.append(r)))
+        assert called == [] and not decisions._breaker_open()
 
     async def test_a_4xx_is_ours_and_never_opens_the_breaker(self):
         transport = _transport(lambda r: httpx.Response(422))

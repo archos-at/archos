@@ -104,13 +104,9 @@ class TurnRows:
 
 
 def turn_shelves() -> frozenset[str] | None:
-    try:
-        from agent.common.focus_file import get_turn_shelves
+    from agent.common.focus_file import get_turn_shelves
 
-        allowed = get_turn_shelves()
-    except Exception:  # noqa: BLE001 — no turn intent is a valid standalone run
-        return None
-    return frozenset(allowed) if allowed else None
+    return get_turn_shelves() or None
 
 
 def restrict_rows_to_turn(rows: Sequence[FileRow]) -> TurnRows:

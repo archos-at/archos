@@ -2,7 +2,6 @@ from .base import BaseIngestor
 from .base import BaseRetriever
 from .factory import clear_active_ingestor
 from .factory import clear_active_retriever
-from .factory import clear_all_summaries
 from .factory import clear_collection_summaries
 from .factory import configure_summary_db
 from .factory import dismiss_document_revision_suggestion
@@ -16,11 +15,6 @@ from .factory import get_document_display_titles
 from .factory import get_document_doc_class
 from .factory import get_document_doc_classes
 from .factory import get_document_folder_paths
-from .factory import get_document_person_tags
-from .factory import get_document_person_topics
-from .factory import get_document_provenance
-from .factory import get_document_revision_suggestions
-from .factory import get_document_superseded_by
 from .factory import get_documents
 from .factory import get_ingestor
 from .factory import get_retriever
@@ -33,7 +27,6 @@ from .factory import register_ingestor
 from .factory import register_retriever
 from .factory import register_summary
 from .factory import reopen_document_revision_suggestion
-from .factory import rewrite_document_folder_paths
 from .factory import set_active_ingestor
 from .factory import set_active_retriever
 from .factory import set_document_capture
@@ -41,7 +34,6 @@ from .factory import set_document_change_summary
 from .factory import set_document_display_title
 from .factory import set_document_doc_class
 from .factory import set_document_doc_class_suggestion
-from .factory import set_document_file_name
 from .factory import set_document_folder_path
 from .factory import set_document_page_count
 from .factory import set_document_provenance
@@ -52,7 +44,6 @@ from .factory import set_document_superseded_by
 from .factory import set_document_tags_by_person
 from .factory import set_document_topics_by_person
 from .factory import unregister_summary
-from .factory import update_document_tags
 from .factory_mail import set_document_mail_origin
 from .factory_mail import set_document_mail_thread
 from .inventory import allocate_inventory
@@ -86,23 +77,18 @@ __all__ = [
     "configure_summary_db",
     "register_summary",
     "unregister_summary",
-    "update_document_tags",
     "set_document_tags_by_person",
-    "get_document_person_tags",
     "set_document_topics_by_person",
-    "get_document_person_topics",
     "get_topic_vocabulary",
     "set_document_capture",
     "set_document_reading",
     "set_document_superseded_by",
-    "get_document_superseded_by",
     "get_superseded_files",
     "get_superseded_ids",
     "set_document_revision_facts",
     "set_document_revision_suggestion",
     "dismiss_document_revision_suggestion",
     "link_document_revision",
-    "get_document_revision_suggestions",
     "reopen_document_revision_suggestion",
     "set_document_change_summary",
     "set_document_doc_class",
@@ -110,7 +96,6 @@ __all__ = [
     "get_document_doc_class",
     "get_document_doc_classes",
     "set_document_display_title",
-    "set_document_file_name",
     "get_document_display_title",
     "get_document_display_titles",
     "set_document_folder_path",
@@ -118,9 +103,7 @@ __all__ = [
     "set_document_mail_thread",
     "set_document_mail_origin",
     "set_document_provenance",
-    "get_document_provenance",
     "get_document_folder_paths",
-    "rewrite_document_folder_paths",
     "list_summary_collections",
     "get_available_documents",
     "get_available_documents_async",
@@ -133,5 +116,4 @@ __all__ = [
     "shelf_hint_from_query",
     "clear_collection_summaries",
     "find_tmp_upload_names",
-    "clear_all_summaries",
 ]

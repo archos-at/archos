@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-import atexit
 import logging
 import os
 import tempfile
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from agent.common import bff_http
@@ -190,21 +191,10 @@ _LOCK = threading.Lock()
 
 _OPEN_LOCK = threading.Lock()
 
-_PATH_BY_SOURCE: dict[str, str] = {}
 _HANDLE_BY_SOURCE: dict[str, str] = {}
 _OPEN_HANDLES: list[str] = []
-_SPILLED: list[str] = []
 _CACHE: Any = None
 _TOOLS: Any = None
-
-
-@atexit.register
-def _remove_spilled_files() -> None:
-    for path in _SPILLED:
-        try:
-            os.unlink(path)
-        except OSError:
-            pass
 
 
 def _engine() -> tuple[Any, Any]:
@@ -221,19 +211,12 @@ def _engine() -> tuple[Any, Any]:
         return _CACHE, _TOOLS
 
 
-def _spill(identity: str, data: bytes) -> str:
-    with _LOCK:
-        existing = _PATH_BY_SOURCE.get(identity)
-    if existing and os.path.isfile(existing):
-        return existing
-
-    handle, path = tempfile.mkstemp(prefix="ifc-", suffix=".ifc")
-    with os.fdopen(handle, "wb") as file:
-        file.write(data)
-    with _LOCK:
-        _PATH_BY_SOURCE[identity] = path
-        _SPILLED.append(path)
-    return path
+@contextmanager
+def _on_disk(organization_id: str, stored: File) -> Iterator[str]:
+    with tempfile.NamedTemporaryFile(prefix="ifc-", suffix=".ifc") as file:
+        file.write(_download(organization_id, stored))
+        file.flush()
+        yield file.name
 
 
 def _open_failure(refusal: Exception) -> ModelSourceUnavailableError:
@@ -259,16 +242,12 @@ def open_model(organization_id: str, result: dict[str, Any]) -> str:
         known = _HANDLE_BY_SOURCE.get(identity)
         if known and known in _OPEN_HANDLES:
             return known
-        path = _PATH_BY_SOURCE.get(identity)
-
-    if not path or not os.path.isfile(path):
-        path = _spill(identity, _download(organization_id, stored))
 
     from ifc_spatial.tools import ToolError
     from ifc_spatial.tools import call
     from ifc_spatial.tools import create_tools
 
-    with _OPEN_LOCK:
+    with _on_disk(organization_id, stored) as path, _OPEN_LOCK:
         with _LOCK:
             known = _HANDLE_BY_SOURCE.get(identity)
             if known and known in _OPEN_HANDLES:
@@ -310,7 +289,6 @@ def reset_cache_for_tests() -> None:
     with _LOCK:
         if _CACHE is not None:
             _CACHE.clear()
-        _PATH_BY_SOURCE.clear()
         _HANDLE_BY_SOURCE.clear()
         _OPEN_HANDLES.clear()
         _CACHE = None

@@ -185,6 +185,13 @@ def _collected(entries: list[str], grammar: Grammar, law: LawSource) -> tuple[li
     return parsed, unread, trailing_law
 
 
+def _is_document_number(text: str, law: LawSource) -> bool:
+    try:
+        return bool(_DOCUMENT_NUMBER_RE.match(text) and law.document_url(text))
+    except Exception:  # noqa: BLE001 — a number the record cannot place is no address
+        return False
+
+
 def parse_address(
     instrument: str, provisions: list[str] | tuple[str, ...], jurisdiction: str, law: LawSource
 ) -> Address:
@@ -192,7 +199,7 @@ def parse_address(
     raw = (instrument or "").strip()
     public = law.public_host(raw) if raw else ""
     url = public if public and law.addressable(public) else ""
-    number = public if not url and _DOCUMENT_NUMBER_RE.match(public) else ""
+    number = public if not url and _is_document_number(public, law) else ""
     law_from_instrument = public if public and not url and not number else ""
     link = law.engine.provision_link(url) if url else None
     entries, law_from_instrument = _entries(provisions, law_from_instrument, grammar)

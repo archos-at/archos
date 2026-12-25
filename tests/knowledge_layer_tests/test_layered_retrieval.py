@@ -1,8 +1,8 @@
 import pytest
 from knowledge_layer.register import KnowledgeRetrievalConfig
-from knowledge_layer.search import _resolve_target_collections
 from knowledge_layer.search import merge_results
 from knowledge_layer.search import restrict_scope_to_turn
+from knowledge_layer.search import scoped_collections_for_site
 
 from agent.knowledge.base import TTLCleanupMixin
 from agent.knowledge.schema import Chunk
@@ -34,22 +34,18 @@ def _result(chunks, success=True, error=None, backend="llamaindex", query="q") -
     )
 
 
-class TestResolveTargetCollections:
-    def test_legacy_fixed_collection_ignores_session(self):
-        config = KnowledgeRetrievalConfig(
-            collection_name="base_corpus",
-            use_fixed_collection=True,
-            include_session_collection=True,
-        )
-        assert _resolve_target_collections(config, "s_abc") == ["base_corpus"]
+def _collections(config: KnowledgeRetrievalConfig, session_id: str | None) -> list[str]:
+    return [entry.collection for entry in scoped_collections_for_site(config, session_id)]
 
+
+class TestScopedCollections:
     def test_raw_conversation_id_is_normalized_to_session_collection(self):
         config = KnowledgeRetrievalConfig(
             collection_name="base_corpus",
             include_base_collection=True,
             include_session_collection=True,
         )
-        assert _resolve_target_collections(config, "abc") == ["base_corpus", "s_abc"]
+        assert _collections(config, "abc") == ["base_corpus", "s_abc"]
 
     def test_session_only_when_base_disabled(self):
         config = KnowledgeRetrievalConfig(
@@ -57,7 +53,7 @@ class TestResolveTargetCollections:
             include_base_collection=False,
             include_session_collection=True,
         )
-        assert _resolve_target_collections(config, "s_abc") == ["s_abc"]
+        assert _collections(config, "s_abc") == ["s_abc"]
 
     def test_project_collections_appended_in_order(self):
         config = KnowledgeRetrievalConfig(
@@ -66,7 +62,7 @@ class TestResolveTargetCollections:
             include_session_collection=True,
             project_collections=["proj_a", "proj_b"],
         )
-        assert _resolve_target_collections(config, "s_abc") == [
+        assert _collections(config, "s_abc") == [
             "base_corpus",
             "s_abc",
             "proj_a",
@@ -80,7 +76,7 @@ class TestResolveTargetCollections:
             include_session_collection=True,
             project_collections=["base_corpus", "s_abc", "proj_a", "proj_a"],
         )
-        assert _resolve_target_collections(config, "s_abc") == ["base_corpus", "s_abc", "proj_a"]
+        assert _collections(config, "s_abc") == ["base_corpus", "s_abc", "proj_a"]
 
     def test_no_session_available(self):
         config = KnowledgeRetrievalConfig(
@@ -88,7 +84,7 @@ class TestResolveTargetCollections:
             include_base_collection=True,
             include_session_collection=True,
         )
-        assert _resolve_target_collections(config, None) == ["base_corpus"]
+        assert _collections(config, None) == ["base_corpus"]
 
     def test_empty_falls_back_to_base(self):
         config = KnowledgeRetrievalConfig(
@@ -96,7 +92,7 @@ class TestResolveTargetCollections:
             include_base_collection=False,
             include_session_collection=False,
         )
-        assert _resolve_target_collections(config, None) == ["base_corpus"]
+        assert _collections(config, None) == ["base_corpus"]
 
 
 class TestRestrictScopeToTurn:
@@ -202,13 +198,6 @@ class TestMergeResults:
         r1 = _result([_chunk(0.5, "a.pdf"), _chunk(0.9, "b.pdf")])
         merged = merge_results([r1], query="q", top_k=5, backend_name="llamaindex", max_per_document=0)
         assert [(c.file_name, c.score) for c in merged.chunks] == [("a.pdf", 0.5), ("b.pdf", 0.9)]
-
-    def test_merge_records_a_fusion_score_without_touching_the_displayed_similarity(self):
-        r1 = _result([_chunk(0.5, "a.pdf", rank=0)])
-        merged = merge_results([r1], query="q", top_k=5, backend_name="llamaindex")
-        assert merged.chunks[0].score == 0.5
-        assert merged.chunks[0].fusion_score is not None
-        assert merged.chunks[0].fusion_score != merged.chunks[0].score
 
     def test_tolerates_failed_layer(self):
         ok = _result([_chunk(0.6)])

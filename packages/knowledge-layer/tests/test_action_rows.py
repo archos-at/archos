@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -8,6 +7,8 @@ import pytest
 from knowledge_layer import register as register_module
 from knowledge_layer.browse import exact as browse_exact
 from knowledge_layer.browse import tool as browse
+from knowledge_layer.read_passage import ReadPassageConfig
+from knowledge_layer.read_passage import read_passage
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.search import fusion as fusion_module
@@ -18,8 +19,6 @@ from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
-
-rp = importlib.import_module("knowledge_layer.read_passage.tool")
 
 BASE = "base_corpus"
 OIB = "oib-rl_2_ausgabe_mai_2023.pdf"
@@ -318,7 +317,7 @@ class TestReadPassageRow:
     async def _read(self, **kwargs) -> str:
         builder = MagicMock()
         builder.get_function_config = MagicMock(return_value=_config())
-        async with rp.read_passage(rp.ReadPassageConfig(), builder) as info:
+        async with read_passage(ReadPassageConfig(), builder) as info:
             return await info.single_fn(info.input_schema(**kwargs))
 
     async def test_a_clause_read_names_document_and_clause(self, corpus, rows) -> None:

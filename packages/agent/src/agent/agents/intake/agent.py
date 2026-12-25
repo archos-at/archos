@@ -53,7 +53,6 @@ def system_prompt(max_steps: int = DEFAULT_MAX_TOOL_STEPS, max_run_seconds: floa
         load_prompt(PROMPTS_DIR, "system.j2"),
         max_steps=max_steps,
         max_minutes=max(1, round(max_run_seconds / 60)),
-        document_inventory="",
     )
 
 

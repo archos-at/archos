@@ -73,9 +73,6 @@ class FileRow:
     camera: str | None = None
     superseded_by: str | None = None
     supersedes: tuple[str, ...] = ()
-    licence_class: str | None = None
-    quote_max_chars: int | None = None
-    ai_processing_attested: bool = False
     change_summary: str | None = None
     change_basis: str | None = None
     revision_facts: Mapping[str, Any] | None = field(default=None, compare=False)

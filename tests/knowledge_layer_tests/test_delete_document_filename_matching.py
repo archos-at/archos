@@ -45,7 +45,7 @@ def test_delete_matches_percent_encoded_stored_name(monkeypatch, qdrant_store):
     )
     ing = _ingestor(collection)
 
-    assert ing.delete_file("Zürich Plan.pdf", "proj_test") is True
+    assert ing.delete_document("doc-1", "Zürich Plan.pdf", "proj_test") is True
     assert set(collection._chunks) == {"other"}
 
 
@@ -54,7 +54,7 @@ def test_delete_matches_tmp_prefixed_encoded_name(monkeypatch, qdrant_store):
     collection = _Collection({"c1": {"file_name": "tmp12345678_Fire%20Safety.pdf"}})
     ing = _ingestor(collection)
 
-    assert ing.delete_file("Fire Safety.pdf", "proj_test") is True
+    assert ing.delete_document("doc-1", "Fire Safety.pdf", "proj_test") is True
     assert collection._chunks == {}
 
 
@@ -63,38 +63,46 @@ def test_delete_exact_match_still_works(monkeypatch, qdrant_store):
     collection = _Collection({"c1": {"file_name": "plan.pdf"}})
     ing = _ingestor(collection)
 
-    assert ing.delete_file("plan.pdf", "proj_test") is True
+    assert ing.delete_document("doc-1", "plan.pdf", "proj_test") is True
     assert collection._chunks == {}
 
 
 def test_delete_returns_false_when_no_chunks_match_but_still_forgets_the_file(monkeypatch, qdrant_store):
     monkeypatch.setattr(collection_catalog, "bump_collection_version", lambda *_: None)
-    forgotten: list[tuple[str, str, bool]] = []
+    forgotten: list[tuple[str, str, bool, str | None]] = []
     monkeypatch.setattr(
         knowledge_pkg,
         "unregister_summary",
-        lambda c, f, permanent=False, document_id=None: forgotten.append((c, f, permanent)),
+        lambda c, f, permanent=False, document_id=None: forgotten.append((c, f, permanent, document_id)),
         raising=False,
     )
     collection = _Collection({"c1": {"file_name": "something-else.pdf"}})
     ing = _ingestor(collection)
 
-    assert ing.delete_file("missing.pdf", "proj_test") is False
+    assert ing.delete_document("doc-1", "missing.pdf", "proj_test") is False
     assert set(collection._chunks) == {"c1"}
-    assert forgotten == [("proj_test", "missing.pdf", False)]
+    assert forgotten == [
+        ("proj_test", "missing.pdf", False, "doc-1"),
+        ("proj_test", "missing.pdf", False, None),
+    ]
 
 
 def test_a_permanent_delete_tells_the_store_so(monkeypatch, qdrant_store):
     monkeypatch.setattr(collection_catalog, "bump_collection_version", lambda *_: None)
-    forgotten: list[tuple[str, bool]] = []
+    forgotten: list[tuple[str, bool, str | None]] = []
     monkeypatch.setattr(
         knowledge_pkg,
         "unregister_summary",
-        lambda _c, f, permanent=False, document_id=None: forgotten.append((f, permanent)),
+        lambda _c, f, permanent=False, document_id=None: forgotten.append((f, permanent, document_id)),
         raising=False,
     )
     ing = _ingestor(_Collection({"c1": {"file_name": "plan.pdf"}}))
 
-    assert ing.delete_file("plan.pdf", "proj_test", permanent=True) is True
-    ing.delete_file("missing.pdf", "proj_test", permanent=True)
-    assert forgotten == [("plan.pdf", True), ("missing.pdf", True)]
+    assert ing.delete_document("doc-1", "plan.pdf", "proj_test", permanent=True) is True
+    ing.delete_document("doc-2", "missing.pdf", "proj_test", permanent=True)
+    assert forgotten == [
+        ("plan.pdf", True, "doc-1"),
+        ("plan.pdf", True, None),
+        ("missing.pdf", True, "doc-2"),
+        ("missing.pdf", True, None),
+    ]

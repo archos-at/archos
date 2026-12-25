@@ -10,6 +10,12 @@ export type FilesAgentAuthorship = {
     producer?: string | null;
 };
 
+export type FilesCapture = {
+    camera?: string | null;
+    captured_at?: string | null;
+    position?: FilesPosition | null;
+};
+
 export type FilesChanged = {
     documents: Array<FilesDocument>;
 };
@@ -136,6 +142,8 @@ export type FilesFacts = {
     edition?: string | null;
     filed_mail?: boolean;
     licence?: FilesLicence | null;
+    mail_origin?: FilesMailOrigin | null;
+    mail_thread?: FilesMailThread | null;
     project?: FilesProject | null;
     quote_limit?: number | null;
     released?: boolean | null;
@@ -187,9 +195,11 @@ export type FilesHomeUsage = {
 };
 
 export type FilesLearned = {
+    capture?: FilesCapture | null;
     coverage: FilesCoverage;
     document?: FilesUnderstood | null;
     permit?: FilesPermitRecord | null;
+    references?: Array<FilesReference>;
     sheet?: FilesSheetFacts | null;
 };
 
@@ -207,6 +217,26 @@ export type FilesLinkWanted = {
     inline?: boolean;
     name: string;
     seconds: FilesLinkSeconds;
+};
+
+export type FilesMailOrigin = {
+    forwarded_at?: string | null;
+    forwarded_by_domain?: string | null;
+    forwarded_by_name?: string | null;
+    from_domain?: string | null;
+    from_name?: string | null;
+    locale?: string | null;
+    received_at?: string | null;
+    sender_trust: string;
+    sent_at: string;
+    signer_domain?: string | null;
+    thread_document_id?: string | null;
+};
+
+export type FilesMailThread = {
+    latest_sent_at: string;
+    locale?: string | null;
+    message_count?: number | null;
 };
 
 export type FilesNotInTheFile = {
@@ -313,6 +343,11 @@ export type FilesPolicy = {
     detectors: Array<FilesDetector>;
 };
 
+export type FilesPosition = {
+    latitude: number;
+    longitude: number;
+};
+
 export type FilesPriority = 'normal' | 'bulk';
 
 export type FilesProgress = {
@@ -366,6 +401,15 @@ export type FilesReason = {
     sample?: string | null;
     term?: string | null;
 };
+
+export type FilesReference = {
+    key: string;
+    kind: FilesReferenceKind;
+    label: string;
+    pages: Array<number>;
+};
+
+export type FilesReferenceKind = 'norm' | 'law' | 'plan' | 'document';
 
 export type FilesRefusalCode = 'not_allowed' | 'bad_request' | 'no_such_file' | 'no_such_document' | 'no_such_form' | 'already_stored' | 'id_in_use' | 'over_limit' | 'too_large' | 'upload_broke_off' | 'unavailable' | 'internal';
 

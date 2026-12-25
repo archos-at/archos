@@ -4,7 +4,6 @@ import asyncio
 import base64
 import logging
 from dataclasses import dataclass
-from dataclasses import replace
 from typing import Any
 from typing import Literal
 from uuid import UUID
@@ -13,6 +12,7 @@ import httpx
 from fastapi import APIRouter
 from fastapi import Header
 from fastapi import HTTPException
+from knowledge_layer.vision_credentials import resolve_office_vlm_credential
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
@@ -201,23 +201,6 @@ class RevisionCompareResponse(BaseModel):
     )
 
 
-def _vision_settings(organization_id: str | None) -> ResolvedCredential:
-    from knowledge_layer.vision_credentials import resolve_vlm_credential
-
-    cred = resolve_vlm_credential(organization_id)
-    if not organization_id:
-        return cred
-    try:
-        from agent.common.model_overrides import AgentGroup
-        from agent.common.model_overrides import resolve_org_model_overrides
-
-        override = resolve_org_model_overrides(organization_id).get(AgentGroup.VISION.value)
-    except Exception:  # noqa: BLE001 - model selection must never take the comparison down
-        logger.warning("Vision model override could not be read for a Fassung comparison", exc_info=True)
-        override = None
-    return replace(cred, model=override) if override else cred
-
-
 async def _load_page(
     collection: str, file_name: str, page: int, organization_id: str | None, document_id: str | None = None
 ):
@@ -383,7 +366,7 @@ async def _geometric(
         return None
     if found is None:
         return None
-    regions = await _triaged(collection, pair, older_pdf, newer_pdf, page, found)
+    regions = await _triaged(collection, pair, older_pdf, newer_pdf, page, found, organization_id)
     return RevisionCompareResponse(
         regions=[CompareRegionModel(**region) for region in regions],
         summary=list(found.summary),
@@ -404,8 +387,9 @@ async def _triaged(
     newer_pdf: bytes,
     page: int,
     found: revision_geometry.GeometricChanges,
+    organization_id: str | None,
 ) -> list[dict[str, Any]]:
-    regions = list(found.regions)
+    regions = list(found.shown)
     unasked = revision_triage.ranked(regions, [revision_triage.known(region) for region in regions])
     try:
         licence = await asyncio.to_thread(_licence_of, collection, pair.older, pair.newer)
@@ -413,7 +397,9 @@ async def _triaged(
         return unasked
     try:
         with licensed_document_scope(licence):
-            verdicts = await revision_triage.triage(older_pdf, newer_pdf, page, regions, found.matrix)
+            verdicts = await revision_triage.triage(
+                older_pdf, newer_pdf, page, regions, found.matrix, organization_id=organization_id
+            )
     except Exception:  # noqa: BLE001 - a change the model did not look at is still marked
         logger.info("Revision triage did not run", exc_info=True)
         return unasked
@@ -446,7 +432,7 @@ def add_revision_compare_routes(router: APIRouter) -> None:
         if exact is not None:
             return exact
         licence = await asyncio.to_thread(_licence_of, collection_name, pair.older, pair.newer)
-        cred = await asyncio.to_thread(_vision_settings, office)
+        cred = await asyncio.to_thread(resolve_office_vlm_credential, office)
         if not cred.api_key:
             raise HTTPException(status_code=503, detail="No vision model is configured")
 

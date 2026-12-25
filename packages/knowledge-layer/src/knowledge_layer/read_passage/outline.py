@@ -14,6 +14,7 @@ from agent.common.quoted_lines import quote
 from .fetch import _fetch_all
 from .models import PassageTarget
 from .ranges import _clause_spellings
+from .ranges import _meets_range
 
 _MAX_OUTLINE_CHUNKS = 160
 
@@ -57,23 +58,13 @@ def _whole_document_filters(target: PassageTarget) -> dict[str, Any]:
     return target.selector
 
 
-def _covers_page(chunk: Any, page: int) -> bool:
-    metadata = getattr(chunk, "metadata", None) or {}
-    label = str(metadata.get("page_label") or getattr(chunk, "page_number", "") or "")
-    if not label.isdigit():
-        return False
-    end = str(metadata.get("page_end") or "")
-    last = int(end) if end.isdigit() else int(label)
-    return int(label) <= page <= max(last, int(label))
-
-
 def _addresses(chunk: Any, clause: str | None, page: int | None) -> bool:
     metadata = getattr(chunk, "metadata", None) or {}
     if clause:
         named = {str(metadata.get("clause_id") or ""), *map(str, metadata.get("clause_ids") or [])}
         if named.isdisjoint(_clause_spellings(clause)):
             return False
-    return page is None or _covers_page(chunk, page)
+    return page is None or _meets_range(chunk, page, page)
 
 
 def _clause_number(raw: str) -> tuple[int, ...]:

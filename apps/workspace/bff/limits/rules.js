@@ -218,7 +218,7 @@ const BIM_EXPORT_LIMIT = {
  * A read, and reads are not defaulted — so this one had no bound at all, which
  * was the wrong answer for the only read in this product that makes a
  * THIRD-PARTY network call per request. The cost of one unbounded request is
- * not a database row: `RisClient._get_with_retries` will spend three attempts
+ * not a database row: `SourceClient._get_with_retries` will spend three attempts
  * with a 30 s timeout each plus 1 s and 2 s of backoff before it gives up, and
  * a Gesamtfassung is megabytes — so a loop here is a self-DoS on backend
  * workers AND an amplifier pointed at a government service that has done

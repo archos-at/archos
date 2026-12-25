@@ -6,6 +6,7 @@ import { importJWK, jwtVerify } from 'jose'
 import { createForgetHome, homeNamed } from './files.js'
 import { homeOf } from '../bff/files/home'
 import { FILES_ROUTES } from '../bff/files/routes'
+import chatHomes from '../tests/fixtures/chat-homes.json'
 
 const SIGNER = 'MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr'
 const VERIFYING_KEY = { crv: 'Ed25519', x: 'IUiFeuMQrCW3VIXOnxOMoqHo6sksi-0F04kCNLhAnwE', kty: 'OKP' }
@@ -20,6 +21,12 @@ describe('homeNamed', () => {
       expect(homeNamed('chat', id)).toBe(
         homeOf({ scope: 'session', projectId: null, conversationId: id, ownerUserId: null }),
       )
+    }
+  })
+
+  it('names a chat as the agent does when it keeps a text there', () => {
+    for (const [conversationId, home] of Object.entries(chatHomes.homes)) {
+      expect(homeNamed('chat', conversationId)).toBe(home)
     }
   })
 })

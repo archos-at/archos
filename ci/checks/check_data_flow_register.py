@@ -427,6 +427,7 @@ PY_MANIFESTS = (
     "apps/agent-host/pyproject.toml",
     "packages/agent/pyproject.toml",
     "packages/knowledge-layer/pyproject.toml",
+    "packages/public-sources/pyproject.toml",
     "packages/ris-adapter/pyproject.toml",
     "packages/tavily-web-search/pyproject.toml",
     "packages/ifc-spatial-py/pyproject.toml",

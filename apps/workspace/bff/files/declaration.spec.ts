@@ -374,6 +374,18 @@ describe('declareDocuments', () => {
     expect(declared()[0].reading.facts).toEqual({ added: ADDED, filed_mail: true, superseded: false, project })
   })
 
+  it.each([
+    ['mail_origin', 'mailOrigin', { sent_at: '2026-10-19T08:12:00Z', from_name: 'Maria Huber', from_domain: 'example.com', sender_trust: 'external_unverified', locale: 'de' }],
+    ['mail_thread', 'mailThread', { latest_sent_at: '2026-10-19T08:12:00Z', message_count: 3, locale: 'de' }],
+  ] as const)('passes on the %s its filing kept', async (told, kept, facts) => {
+    const metadata = { ingestContentHash: 'sha256:aa', filingChoice: { [kept]: facts } }
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ metadata })])
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(declared()[0].reading.facts).toMatchObject({ filed_mail: true, [told]: facts })
+  })
+
   it('tells the service what a person decided: tags, topics, the chosen Dokumentart and that a newer Fassung replaced it', async () => {
     const metadata = {
       ingestContentHash: 'sha256:aa',

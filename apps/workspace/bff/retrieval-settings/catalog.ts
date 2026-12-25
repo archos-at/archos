@@ -8,7 +8,6 @@ export interface RetrievalSettingDefinition {
   description: string
 }
 
-const RIS_PAGE_SIZES = [10, 20, 50, 100] as const
 const SWITCH_VALUES = [0, 1] as const
 
 export const RETRIEVAL_SETTINGS: readonly RetrievalSettingDefinition[] = [
@@ -80,39 +79,6 @@ export const RETRIEVAL_SETTINGS: readonly RetrievalSettingDefinition[] = [
     max: 10,
     label: 'Websuche: Ergebnisse',
     description: 'Ergebnisse der Standard-Websuche (Tavily).',
-  },
-  {
-    key: 'web.advanced_max_results',
-    defaultValue: 4,
-    min: 1,
-    max: 10,
-    label: 'Websuche (erweitert): Ergebnisse',
-    description: 'Ergebnisse der erweiterten Websuche.',
-  },
-  {
-    key: 'ris.max_results',
-    defaultValue: 20,
-    min: 1,
-    max: 50,
-    label: 'RIS-Suche: Ergebnisse',
-    description: 'Gesetzestreffer, die die RIS-Suche dem Agenten zurückgibt.',
-  },
-  {
-    key: 'ris.page_size',
-    defaultValue: 20,
-    min: 10,
-    max: 100,
-    allowedValues: RIS_PAGE_SIZES,
-    label: 'RIS-Suche: Seitengröße',
-    description: 'Vom RIS abgefragte Treffer pro Seite (nur 10, 20, 50 oder 100).',
-  },
-  {
-    key: 'ris_catalog.max_matches',
-    defaultValue: 8,
-    min: 1,
-    max: 20,
-    label: 'RIS-Katalog: Treffer',
-    description: 'Treffer der Normen-Katalogsuche (ris_catalog_lookup).',
   },
 ] as const
 

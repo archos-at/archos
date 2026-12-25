@@ -4,7 +4,7 @@ mod fields;
 
 use crate::domain::{Digest, DocumentId, Org, Scope};
 use crate::outside::provider::Secret;
-use crate::read::references::references;
+use crate::read::references::{Reference, references};
 use crate::read::understanding::Learned;
 use crate::read::understanding::document::TypeTag;
 use caseless::default_case_fold_str;
@@ -76,7 +76,7 @@ const STEMMED_FIELD: &str = "text_stem";
 const CONTENT_HASH_FIELD: &str = "content_hash";
 const READ_FROM_A_DIGEST: [&str; 1] = ["ifc"];
 const STEMMER_LANGUAGE: &str = "german";
-const KEYWORD_FIELDS: [&str; 52] = [
+const KEYWORD_FIELDS: [&str; 46] = [
     "approved_by",
     "authored_by",
     "chunk_id",
@@ -91,16 +91,12 @@ const KEYWORD_FIELDS: [&str; 52] = [
     "doc_class",
     "document_id",
     "document_type",
-    "dossier_facts",
     "drawing_scale",
     "drawing_type",
     "file_name",
     "folder_ancestors",
-    "folder_path",
     "grid_document_id",
     "guideline",
-    "image_format",
-    "image_key",
     "kind",
     "knowledge_edition_id",
     "licence_class",
@@ -108,7 +104,6 @@ const KEYWORD_FIELDS: [&str; 52] = [
     "page_end",
     "page_label",
     "paragraph_refs",
-    "parties",
     "producer",
     "project_facts.bauweise",
     "project_facts.bundesland",
@@ -118,7 +113,6 @@ const KEYWORD_FIELDS: [&str; 52] = [
     "project_facts.uses",
     "project_facts.vorhabensart",
     "project_facts.work_type",
-    "project_id",
     "project_status",
     "punkt_id",
     "punkt_parent_id",
@@ -130,12 +124,10 @@ const KEYWORD_FIELDS: [&str; 52] = [
     "tags",
     "topics",
 ];
-const INTEGER_FIELDS: [&str; 15] = [
+const INTEGER_FIELDS: [&str; 12] = [
     "chunk_ordinal",
     "clause_depth",
-    "image_index",
     "indexed_at",
-    "pages_not_read",
     "project_facts.building_class",
     "project_facts.gebaeudeklasse",
     "punkt_depth",
@@ -143,11 +135,9 @@ const INTEGER_FIELDS: [&str; 15] = [
     "section_order",
     "section_part",
     "segment_index",
-    "stored_image_index",
     "table_index",
     "table_part",
 ];
-const DATETIME_FIELDS: [&str; 2] = ["added_at", "document_date"];
 const BOOL_FIELDS: [&str; 2] = ["released", "superseded"];
 const DOC_CLASSES_STORED_UNDER_OLD_NAMES: [(&str, &str); 9] = [
     ("oib_guideline", "oib_richtlinie"),
@@ -258,6 +248,28 @@ pub(crate) struct AgentAuthorship {
     pub(crate) producer: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub(crate) struct MailThread {
+    pub(crate) latest_sent_at: String,
+    pub(crate) message_count: Option<u32>,
+    pub(crate) locale: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub(crate) struct MailOrigin {
+    pub(crate) sent_at: String,
+    pub(crate) sender_trust: String,
+    pub(crate) received_at: Option<String>,
+    pub(crate) from_name: Option<String>,
+    pub(crate) from_domain: Option<String>,
+    pub(crate) signer_domain: Option<String>,
+    pub(crate) forwarded_by_name: Option<String>,
+    pub(crate) forwarded_by_domain: Option<String>,
+    pub(crate) forwarded_at: Option<String>,
+    pub(crate) thread_document_id: Option<String>,
+    pub(crate) locale: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
 pub(crate) struct Facts {
@@ -272,6 +284,8 @@ pub(crate) struct Facts {
     pub(crate) project: Option<Project>,
     pub(crate) written_by_agent: Option<AgentAuthorship>,
     pub(crate) filed_mail: bool,
+    pub(crate) mail_thread: Option<MailThread>,
+    pub(crate) mail_origin: Option<MailOrigin>,
     pub(crate) tags: Option<Vec<String>>,
     pub(crate) topics: Option<Vec<String>>,
     pub(crate) type_tag: Option<String>,
@@ -385,8 +399,9 @@ impl Index {
         let collection = Collection::of(entry.scope.as_str());
         let bm25 = self.opened(collection, dense_size as u64).await?;
         let mut shared = written(document_fields(entry, OffsetDateTime::now_utc().unix_timestamp()));
-        let own_type = entry.learned.and_then(|learned| learned.document.as_ref()).and_then(|understood| said_as(&understood.facts.document_type));
-        shared.insert("references".to_owned(), json!(references(passages.iter().map(|passage| passage.text.as_str()), own_type.as_deref())));
+        let own_type = entry.learned.and_then(|learned| learned.document.as_ref()).map(|understood| understood.facts.document_type);
+        let named: Vec<String> = references(passages, own_type).iter().map(Reference::indexed).collect();
+        shared.insert("references".to_owned(), json!(named));
         let document = entry.id.0.to_string();
         let version = hex::encode(&entry.sha256.0);
         let content_hash = content_hash_of(entry);
@@ -865,8 +880,8 @@ mod index_rules {
     #[test]
     fn every_payload_index_is_named_once() {
         let names: BTreeSet<&str> = wanted_fields().into_iter().map(|(field, _, _)| field).collect();
-        assert_eq!(names.len(), 74);
-        assert_eq!(wanted_fields().len(), 74);
+        assert_eq!(names.len(), 63);
+        assert_eq!(wanted_fields().len(), 63);
     }
 
     #[test]
@@ -955,8 +970,12 @@ mod index_rules {
             "licence": "public_restricted", "quote_limit": 300, "country": "AT", "released": true,
             "project": { "facts": { "federal_state": "wien", "building_class": [4, 2] }, "status": "active" },
             "added": "2026-10-19T10:49:00Z",
+            "filed_mail": true, "mail_thread": { "latest_sent_at": "2026-10-18T07:30:00Z", "message_count": 3, "locale": "en" },
+            "mail_origin": { "sent_at": "2026-10-18T07:30:00Z", "sender_trust": "external_unverified", "from_domain": "example.com" },
         }))?;
         assert_eq!(serde_json::from_value::<Facts>(serde_json::to_value(&facts)?)?, facts);
+        assert_eq!(facts.mail_thread.as_ref().and_then(|thread| thread.message_count), Some(3));
+        assert_eq!(facts.mail_origin.as_ref().and_then(|origin| origin.from_domain.as_deref()), Some("example.com"));
         assert!(serde_json::from_value::<Facts>(json!({ "country": "at" })).is_err());
         assert!(serde_json::from_value::<Facts>(json!({ "quote_limit": 0 })).is_err());
         Ok(())

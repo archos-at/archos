@@ -297,7 +297,7 @@ class TestGenericUrlExtractor:
         ],
     )
     def test_a_status_message_is_not_a_source(self, text):
-        assert extract_sources_from_tool_result("some_tool", text, source_id="some") == []
+        assert extract_sources_from_tool_result("some_tool", text) == []
 
     def test_multiline_content_leading_with_no_results_prefix_survives(self):
         content = (
@@ -307,55 +307,9 @@ class TestGenericUrlExtractor:
             "Title: Bauordnung für Wien\n"
             "Source: https://www.ris.bka.gv.at/eli/lgbl/wi/1930/11\n"
         )
-        entries = extract_sources_from_tool_result("ris_search_tool", content, source_id="ris_search")
+        entries = extract_sources_from_tool_result("ris_search_tool", content)
         assert len(entries) >= 1
         assert any("ris.bka.gv.at" in (e.url or "") for e in entries)
-
-    def test_all_error_batch_output_is_not_citable(self):
-        content = (
-            "## Query: oib richtlinie 2 brandschutz\n"
-            "ERROR: request timed out\n\n"
-            "---\n\n"
-            "## Query: oib richtlinie 6 energie\n"
-            "ERROR: upstream 502"
-        )
-        entries = extract_sources_from_tool_result("web_search", content)
-        assert entries == []
-
-    def test_all_no_results_batch_output_is_not_citable(self):
-        content = (
-            "## Query: first query\n"
-            "Search returned no results.\n\n"
-            "---\n\n"
-            "## Query: second query\n"
-            "Search returned no results."
-        )
-        entries = extract_sources_from_tool_result("web_search", content)
-        assert entries == []
-
-    def test_mixed_batch_output_registers_only_real_sources(self):
-        content = (
-            "## Query: failing query\n"
-            "ERROR: request timed out\n\n"
-            "---\n\n"
-            "## Query: working query\n"
-            '<Document href="https://example.com/real-source">\n<title>\nA page\n</title>\nFound.\n</Document>'
-        )
-        entries = extract_sources_from_tool_result("web_search", content)
-        assert [entry.url for entry in entries] == ["https://example.com/real-source"]
-
-    def test_mixed_batch_with_url_less_success_falls_back_to_tool_result(self):
-        content = (
-            "## Query: failing query\n"
-            "ERROR: request timed out\n\n"
-            "---\n\n"
-            "## Query: working query\n"
-            "OIB Richtlinie 2 regelt den Brandschutz in Bauwerken."
-        )
-        entries = extract_sources_from_tool_result("some_registry_tool", content)
-        assert len(entries) == 1
-        assert entries[0].citation_key == "some_registry_tool"
-        assert entries[0].source_type == "tool_result"
 
     def test_duplicate_urls_deduplicated(self):
         content = "See https://example.com/page and also https://example.com/page for reference."
@@ -404,14 +358,12 @@ class TestGenericUrlExtractor:
 
 class TestParserDispatcher:
     def test_tool_without_content_returns_empty(self):
-        entries = extract_sources_from_tool_result("weather_observation_tool", "   ", source_id="weather")
+        entries = extract_sources_from_tool_result("weather_observation_tool", "   ")
 
         assert entries == []
 
     def test_data_source_tool_without_urls_registers_tool_result_source(self):
-        entries = extract_sources_from_tool_result(
-            "weather_observation_tool", "Visibility: 10 miles", source_id="weather"
-        )
+        entries = extract_sources_from_tool_result("weather_observation_tool", "Visibility: 10 miles")
 
         assert len(entries) == 1
         assert entries[0].url is None
@@ -426,7 +378,7 @@ class TestParserDispatcher:
         )
 
         for tool_name in ("knowledge_search", "ris_lookup", "read_passage"):
-            assert extract_sources_from_tool_result(tool_name, content, source_id="knowledge_layer") == []
+            assert extract_sources_from_tool_result(tool_name, content) == []
 
     def test_a_tool_with_no_parser_still_gives_up_its_urls(self):
         entries = extract_sources_from_tool_result("scholar_search_tool", "Treffer: https://www.oib.or.at/rl2")
@@ -2230,27 +2182,25 @@ class TestAFileListingIsNeverASource:
 
     @pytest.mark.parametrize("tool_name", ["list_files", "knowledge__list_files", "LIST_FILES"])
     def test_a_listing_registers_no_source(self, tool_name):
-        assert extract_sources_from_tool_result(tool_name, self.LISTING, source_id="knowledge") == []
+        assert extract_sources_from_tool_result(tool_name, self.LISTING) == []
 
     def test_a_listing_with_a_link_in_a_summary_registers_none_either(self):
         content = self.LISTING + "\n- Link.pdf · Ordner: X — siehe https://example.org/norm"
         assert extract_sources_from_tool_result("list_files", content) == []
 
 
-class TestTheSessionCacheFromBeforeTheRename:
-    def test_a_cached_entry_with_german_names_reads_as_the_english_ones(self):
+class TestTheSessionCacheOfAnotherRelease:
+    def test_a_field_this_release_does_not_know_is_left_out(self):
         from agent.citations.session import _registry_from_cached_entries
 
         registry = _registry_from_cached_entries(
             [
                 {
                     "citation_key": "oib.pdf, p.3",
-                    "punkt": "3.5.2",
-                    "rank": "landesgesetz",
-                    "binding_status": "verbindlich_erklaert",
+                    "clause": "3.5.2",
+                    "retired_field": "x",
                 }
             ]
         )
         entry = registry._all[0]
-        assert entry.clause == "3.5.2"
-        assert not hasattr(entry, "rank") and not hasattr(entry, "binding_status")
+        assert (entry.citation_key, entry.clause) == ("oib.pdf, p.3", "3.5.2")

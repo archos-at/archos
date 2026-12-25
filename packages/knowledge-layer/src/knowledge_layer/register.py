@@ -40,13 +40,11 @@ SCOPE_PARAGRAPH = (
 
 CONCLUSION_LINE = f"\n`{CONCLUSION_ARG}=`: {CONCLUSION_DESCRIPTION}"
 
-PASSAGE_READER = "read_passage"
-
 RETURNS_PARAGRAPH = (
     "Returns: each document once, best first, with its id, its place and where its edition binds; under it the "
     "passages as `[n]` with clause and page, the text in lines that start with `> `. A query "
     "that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with what "
-    "it applies to and its contents; a clause in it opens by number with {reader} `clause`."
+    "it applies to and its contents; a clause in it opens by number with read_passage `clause`."
 )
 
 
@@ -66,7 +64,7 @@ _KNOWLEDGE_SEARCH_DESCRIPTION = (
     "It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or "
     "`doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around "
     "every hit. A search that stops at its limit says so, and its counts are then lower bounds.\n"
-    + RETURNS_PARAGRAPH.format(reader=PASSAGE_READER)
+    + RETURNS_PARAGRAPH
     + CONCLUSION_LINE
 )
 
@@ -81,13 +79,9 @@ _REGEX_PARAGRAPH = _KNOWLEDGE_SEARCH_DESCRIPTION[
 ]
 
 
-def knowledge_search_description(match_modes: Sequence[str], scope: str | None = None, reader: str = "") -> str:
+def knowledge_search_description(match_modes: Sequence[str]) -> str:
     modes = set(match_modes)
     text = _KNOWLEDGE_SEARCH_DESCRIPTION
-    if scope is not None:
-        text = text.replace(SCOPE_PARAGRAPH, scope).replace(CONCLUSION_LINE, "")
-    if reader:
-        text = text.replace(f"with {PASSAGE_READER} `clause`", f"with {reader} `clause`")
     if "exact" not in modes:
         text = text.replace(_EXACT_PARAGRAPH, "")
     if "regex" not in modes:
@@ -114,13 +108,6 @@ BACKEND = "llamaindex"
 
 class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
     collection_name: str = Field(default="default", description="Name of the collection/index to search")
-    use_fixed_collection: bool = Field(
-        default=False,
-        description=(
-            "When true, always search the configured collection_name and ignore the per-session "
-            "conversation_id collection. Use for fixed, persistent corpora."
-        ),
-    )
     include_base_collection: bool = Field(
         default=False,
         description=(
@@ -197,13 +184,6 @@ class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
             "becomes the fallback; a missing key or any provider error degrades to the judge."
         ),
     )
-    reranker_model: str | None = Field(
-        default=None,
-        description=(
-            "Cross-encoder model id (default qwen/qwen3-reranker-8b: multilingual, which a German corpus "
-            "needs, and with a zero-data-retention endpoint, which every rerank is pinned to)."
-        ),
-    )
     rerank_candidates: int = Field(
         default=15,
         ge=1,
@@ -253,20 +233,6 @@ class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
             "reaches this. Lower = fewer requeries; the decision eval sweeps it."
         ),
     )
-    hyde_enabled: bool = Field(
-        default=False,
-        description=(
-            "HyDE-as-channel experiment (backlog item 14), default OFF. When true, a "
-            "query with no exact identifier shape drafts a hypothetical norm-register "
-            "passage that is retrieved and fused as one extra RRF channel beside the "
-            "original query (which always stays in the mix and is what the reranker "
-            "judges). The draft reuses the resolved rerank_llm handle — greedy, "
-            "reasoning-free, already paid for — so enabling this adds no model "
-            "plumbing and re-points no model. Draft failure/slowness degrades to the "
-            "baseline silently. Ship as default behaviour only if the golden harness "
-            "shows an overview lift with no exact-id/paraphrase regression."
-        ),
-    )
     drop_ocr_noise: bool | None = Field(
         default=None,
         description=(
@@ -275,16 +241,6 @@ class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
             "pool, before the reranker and the per-document cap, so their slots go to real passages. "
             'Never touches `match="exact"`/`"regex"`. None = environment default DROP_OCR_NOISE '
             "(off). Switch it on only after the answer suite has measured it."
-        ),
-    )
-    hyde_timeout_seconds: float = Field(
-        default=8.0,
-        ge=1.0,
-        le=30.0,
-        description=(
-            "Upper bound on the HyDE draft call. It runs beside the first retrieval "
-            "fan-out, so a fast draft costs no latency; past this it reads as no "
-            "draft and the search is the baseline."
         ),
     )
 
@@ -404,7 +360,7 @@ def _cross_encoder(config: KnowledgeRetrievalConfig):
     try:
         from knowledge_layer.search import resolve_cross_encoder
 
-        return resolve_cross_encoder(config.reranker_provider, model=config.reranker_model)
+        return resolve_cross_encoder(config.reranker_provider)
     except Exception as e:
         logger.warning(f"Cross-encoder reranker unavailable ({type(e).__name__}: {e}); using the LLM judge")
         return None
@@ -412,13 +368,11 @@ def _cross_encoder(config: KnowledgeRetrievalConfig):
 
 async def _bound_retriever(config: KnowledgeRetrievalConfig, summary_llm_obj) -> Any:
     from agent.knowledge.factory import configure_summary_db
-    from agent.knowledge.factory import set_search_retriever
     from agent.knowledge.norm_store import configure_norm_store
 
     configure_summary_db(config.summary_db)
     configure_norm_store(config.summary_db)
     retriever = _get_retriever(config)
-    set_search_retriever(retriever)
     await _warm_search_path(retriever)
     _initialize_ingestor(config, summary_llm_obj)
     return retriever
@@ -555,8 +509,6 @@ async def knowledge_retrieval(config: KnowledgeRetrievalConfig, _builder: Builde
         summary_llm_obj = await _platform_llm(_builder, config.summary_model)
         logger.info("Resolved summary model: %s", config.summary_model)
     rerank_llm_obj, requery_llm_obj = await _judge_models(config, _builder)
-    hyde_armed = bool(config.hyde_enabled and rerank_llm_obj is not None)
-    logger.info("HyDE channel: %s", "armed (draft via rerank_llm)" if hyde_armed else "disabled")
     retriever = await _bound_retriever(config, summary_llm_obj)
     engine = KnowledgeSearch(
         config,
@@ -573,12 +525,7 @@ async def knowledge_retrieval(config: KnowledgeRetrievalConfig, _builder: Builde
 
     search = _search_fn(engine)
 
-    try:
-        yield FunctionInfo.from_fn(
-            search,
-            description=f"{knowledge_search_description(config.match_modes)} {result_budget(top_k, max_per_document)}",
-        )
-    finally:
-        from agent.knowledge.factory import clear_search_retriever
-
-        clear_search_retriever(retriever)
+    yield FunctionInfo.from_fn(
+        search,
+        description=f"{knowledge_search_description(config.match_modes)} {result_budget(top_k, max_per_document)}",
+    )

@@ -272,6 +272,32 @@ class LinkWanted(BaseModel):
     seconds: LinkSeconds
 
 
+class MailOrigin(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    forwarded_at: str | None = None
+    forwarded_by_domain: str | None = None
+    forwarded_by_name: str | None = None
+    from_domain: str | None = None
+    from_name: str | None = None
+    locale: str | None = None
+    received_at: str | None = None
+    sender_trust: str
+    sent_at: str
+    signer_domain: str | None = None
+    thread_document_id: str | None = None
+
+
+class MailThread(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    latest_sent_at: str
+    locale: str | None = None
+    message_count: Annotated[int | None, Field(ge=0)] = None
+
+
 class NotInTheFile(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -371,6 +397,14 @@ class Policy(BaseModel):
     detectors: list[Detector]
 
 
+class Position(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    latitude: float
+    longitude: float
+
+
 class Priority(StrEnum):
     normal = "normal"
     bulk = "bulk"
@@ -421,6 +455,16 @@ class Reason(BaseModel):
     pages_truncated: bool
     sample: str | None = None
     term: str | None = None
+
+
+type ReferencePage = Annotated[int, Field(ge=0)]
+
+
+class ReferenceKind(StrEnum):
+    norm = "norm"
+    law = "law"
+    plan = "plan"
+    document = "document"
 
 
 class RefusalCode(StrEnum):
@@ -662,6 +706,15 @@ class Wanted(StrEnum):
     kept = "kept"
 
 
+class Capture(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    camera: str | None = None
+    captured_at: str | None = None
+    position: Position | None = None
+
+
 class DocumentHeldBase(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -757,6 +810,16 @@ class Quantity(BaseModel):
     read_from: ReadFrom
     unit: str | None = None
     value: str
+
+
+class Reference(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    key: str
+    kind: ReferenceKind
+    label: str
+    pages: list[ReferencePage]
 
 
 class Refused(BaseModel):
@@ -862,6 +925,8 @@ class Facts(BaseModel):
     edition: str | None = None
     filed_mail: bool = False
     licence: Licence | None = None
+    mail_origin: MailOrigin | None = None
+    mail_thread: MailThread | None = None
     project: Project | None = None
     quote_limit: Annotated[int | None, Field(ge=1)] = None
     released: bool | None = None
@@ -1034,9 +1099,11 @@ class Learned(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    capture: Capture | None = None
     coverage: Coverage
     document: Understood | None = None
     permit: PermitRecord | None = None
+    references: list[Reference] | None = None
     sheet: SheetFacts | None = None
 
 

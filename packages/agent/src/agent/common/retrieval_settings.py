@@ -14,16 +14,11 @@ _BOUNDS: dict[str, tuple[int, int]] = {
     "surface.chunk_top_k": (1, 100),
     "surface.max_files": (1, 4),
     "web.max_results": (1, 10),
-    "web.advanced_max_results": (1, 10),
-    "ris.max_results": (1, 50),
-    "ris.page_size": (10, 100),
-    "ris_catalog.max_matches": (1, 20),
     "lessons.holdout_pct": (0, 50),
     "chat.answer_streaming": (0, 1),
 }
 
 _ALLOWED_VALUES: dict[str, frozenset[int]] = {
-    "ris.page_size": frozenset({10, 20, 50, 100}),
     "chat.answer_streaming": frozenset({0, 1}),
 }
 

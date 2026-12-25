@@ -156,11 +156,9 @@ def _content(body: dict[str, Any]) -> str:
     return content
 
 
-def _with(
-    arguments: dict[str, Any], name: str, body: dict[str, Any], params: dict[str, str] | None = None
-) -> dict[str, Any]:
+def _with(arguments: dict[str, Any], name: str, body: dict[str, Any]) -> dict[str, Any]:
     given = {key: value for key, value in _input(arguments).items() if key not in ("params", "body")}
-    return {**arguments, "name": name, "input": {**given, **({"params": params} if params else {}), "body": body}}
+    return {**arguments, "name": name, "input": {**given, "body": body}}
 
 
 def _note(arguments: dict[str, Any], scope: str, body: dict[str, Any], project_id: str | None = None) -> dict[str, Any]:

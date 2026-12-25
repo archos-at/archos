@@ -5,7 +5,6 @@ from typing import Any
 
 from pydantic import BaseModel
 from pydantic import Field
-from pydantic import model_validator
 
 
 class ContentType(StrEnum):
@@ -39,24 +38,6 @@ class Chunk(BaseModel):
         ...,
         description="The semantic category of this chunk.",
     )
-    content_subtype: str | None = Field(
-        None,
-        description="Granular subtype (for example, 'bar_chart', 'pie_chart').",
-    )
-
-    structured_data: str | None = Field(
-        None,
-        description="Raw code/data representation for Code Interpreter analysis.",
-    )
-
-    image_storage_uri: str | None = Field(
-        None,
-        description="Internal S3/SeaweedFS URI for system access.",
-    )
-    image_url: str | None = Field(
-        None,
-        description="Presigned HTTP URL for frontend display.",
-    )
 
     retrieval_rank: int | None = Field(
         None,
@@ -66,31 +47,15 @@ class Chunk(BaseModel):
             "intra-collection fusion. None when the producing backend did not stamp one."
         ),
     )
-    fusion_score: float | None = Field(
-        None,
-        description=(
-            "Diagnostic reciprocal-rank-fusion score from the cross-collection merge. "
-            "Never displayed to the user or the LLM; `score` remains the true similarity."
-        ),
-    )
 
     metadata: dict[str, Any] = Field(
         default_factory=dict,
         description="Passthrough for extra backend-specific metadata.",
     )
 
-    @model_validator(mode="before")
-    @classmethod
-    def ensure_content_string(cls, data: Any) -> Any:
-        if isinstance(data, dict):
-            if data.get("content") is None:
-                data["content"] = ""
-        return data
-
 
 class RetrievalResult(BaseModel):
     chunks: list[Chunk] = Field(default_factory=list)
-    total_tokens: int = Field(0, ge=0, description="Estimated token count for context management.")
     query: str = Field(..., description="The original query that produced these results.")
     backend: str = Field(..., description="The backend that produced these results.")
     success: bool = Field(default=True, description="Whether retrieval succeeded.")
@@ -143,7 +108,6 @@ class FileInfo(BaseModel):
     chunk_count: int = Field(0, ge=0, description="Number of chunks created from this file.")
     uploaded_at: datetime | None = Field(None, description="When the file was uploaded.")
     ingested_at: datetime | None = Field(None, description="When ingestion completed.")
-    expiration_date: datetime | None = Field(None, description="When the file will be auto-deleted.")
     error_message: str | None = Field(None, description="Error message if processing failed.")
     summary: str | None = Field(None, description="One-sentence summary of the document content, if generated.")
     tags: list[str] | None = Field(

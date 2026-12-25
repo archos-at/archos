@@ -6,7 +6,6 @@ import pytest
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.search import base_collection_filters
 from knowledge_layer.search import scoped_collections_for_site
-from knowledge_layer.vector_store import enrichment
 from knowledge_layer.vector_store import scope_filter
 from knowledge_layer.vector_store import translate
 from qdrant_client import models
@@ -116,18 +115,3 @@ def test_exists_translates_to_qdrant_is_empty():
     assert present == models.Filter(must_not=[empty])
     with pytest.raises(ValueError):
         translate({"country_id": {"$exists": "no"}})
-
-
-def test_an_ingest_job_stamps_its_country_and_an_unmarked_corpus_text_is_nobodys():
-    stamped = enrichment("base_corpus", {"country_id": "DE", "knowledge_edition_id": "edition:baybo-2025"})
-    assert stamped["country_id"] == "DE"
-    assert stamped["knowledge_edition_id"] == "edition:baybo-2025"
-    assert "released" not in stamped  # a job from before the flag: read by its country, as before
-    for unmarked in ({"country_id": "Germany"}, {}):
-        mark = enrichment("base_corpus", unmarked)
-        assert "country_id" not in mark and mark["released"] is False
-    assert enrichment("base_corpus", {"country_id": "DE", "released": True})["released"] is True
-    withdrawn = enrichment("base_corpus", {"country_id": "DE", "released": False})
-    assert withdrawn["country_id"] == "DE" and withdrawn["released"] is False
-    office = enrichment("proj_1", {"organization_id": "org_1"})
-    assert "country_id" not in office and "released" not in office

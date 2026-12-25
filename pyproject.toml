@@ -24,7 +24,6 @@ pythonpath = [
     "evals/oib-retrieval/src",
     "evals/revision-diff/src",
     "packages/knowledge-layer/testing",
-    "packages/ris-adapter/testing",
     "packages/public-sources/testing",
     "packages/agent/tests/testing",
 ]
@@ -102,7 +101,6 @@ extend-ignore = [
 "packages/agent/src/agent/tools/execute/trace.py" = ["A005"]
 "packages/knowledge-layer/src/knowledge_layer/estate/glob.py" = ["A005"]
 "packages/knowledge-layer/src/knowledge_layer/vector_store/selectors.py" = ["A005"]
-"packages/ris-adapter/src/ris_adapter/lookup/trace.py" = ["A005"]
 
 [tool.ruff.lint.flake8-builtins]
 strict-checking = true

@@ -226,14 +226,14 @@ async def tavily_web_search(tool_config: TavilyWebSearchToolConfig, builder: Bui
     tavily_kwargs = _client_kwargs(tool_config)
     tavily_search = TavilySearch(**tavily_kwargs)
 
-    settings_key = "web.advanced_max_results" if tool_config.advanced_search else "web.max_results"
-
     def _max_results() -> int:
+        if tool_config.advanced_search:
+            return tool_config.max_results
         try:
             from agent.common.retrieval_settings import get_retrieval_setting
         except ImportError:  # standalone dist: the configured count is the only one there is
             return tool_config.max_results
-        return get_retrieval_setting(settings_key, tool_config.max_results)
+        return get_retrieval_setting("web.max_results", tool_config.max_results)
 
     def _client_for(max_results: int):
         if max_results == tool_config.max_results:

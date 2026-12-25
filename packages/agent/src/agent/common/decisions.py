@@ -15,6 +15,7 @@ from dataclasses import field
 from typing import Any
 from urllib.parse import urlsplit
 
+from agent.common.licensed_text import UnattestedLicensedText
 from agent.common.openrouter import PLATFORM_FIXED
 from agent.common.openrouter import limited_async_http_client
 
@@ -327,6 +328,8 @@ async def _post(
     except httpx.TimeoutException:
         _record_failure()
         return _Outcome(skipped=SKIPPED_TIMEOUT)
+    except UnattestedLicensedText as exc:
+        return _Outcome(skipped=SKIPPED_ERROR, detail=type(exc).__name__)
     except Exception as exc:  # noqa: BLE001 — a decision is worth less than the turn
         _record_failure()
         return _Outcome(skipped=SKIPPED_ERROR, detail=type(exc).__name__)

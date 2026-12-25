@@ -27,7 +27,6 @@ DROPPED = {
     "reference_projects": "cross-project-search ranks the office's projects itself",
     "deep_research_enabled": "the deep-research subagent's gate answers a disallowed call",
     "available_documents": "ls and glob list the shelves; only the names attached to this chat stand in the note",
-    "document_inventory": "as available_documents",
 }
 PROFILE = "PROJECT_CONTEXT v1\n\nconfirmed:\n- name=Wohnbau"
 STANDING = 'PROJECT_MEMORY v1\n- ["Tiefgarage" | decision | high | unverified] "Tiefgarage geplant"'

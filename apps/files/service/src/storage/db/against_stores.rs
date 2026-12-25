@@ -6,6 +6,7 @@ use crate::domain::{
 use crate::outside::changes::Listener;
 use crate::outside::guard::spend::Spending;
 use crate::outside::index::Facts;
+use crate::read::references::{Reference, ReferenceKind};
 use crate::read::understanding::title_block::TitleBlock;
 use crate::read::understanding::{Coverage, Learned, PageRead, SheetFacts, Versions};
 use sqlx::types::Json;
@@ -91,8 +92,7 @@ impl World {
         let (file, id) = (self.stored("org_owner").await?, DocumentId(Uuid::new_v4()));
         self.declared("org_owner", id, file, name).await?;
         let claimed = self.claimed(id).await?;
-        let learned = Learned { coverage: Coverage::default(), sheet: None, document: None, permit: None };
-        let read = Outcome::Searchable { pages: 2, passages: 3, screened: Screened::Clean, learned: Box::new(learned) };
+        let read = Outcome::Searchable { pages: 2, passages: 3, screened: Screened::Clean, learned: learned() };
         assert!(self.db.settle(&claimed, &read).await?, "the read of {name} settles");
         Ok(id)
     }
@@ -114,6 +114,10 @@ impl World {
     async fn skipped_why(&self, id: DocumentId) -> Fallible<Option<NotRecut>> {
         Ok(sqlx::query_scalar("SELECT recut_skipped_why FROM files.document WHERE id = $1").bind(id.0).fetch_one(&self.pool).await?)
     }
+}
+
+fn learned() -> Box<Learned> {
+    Box::new(Learned { coverage: Coverage::default(), sheet: None, document: None, permit: None, references: Vec::new(), capture: None })
 }
 
 fn ids(documents: &[Document]) -> Vec<DocumentId> {
@@ -449,11 +453,14 @@ async fn flow_db_only_a_document_cut_by_an_older_version_is_leased_to_be_cut_aga
     assert_eq!(ids(&leased), vec![outdated], "the current document is not leased");
     let before = world.seen("org_owner", outdated).await?;
     let first = leased.first().ok_or("one document is leased")?;
-    assert!(world.db.recut(first, Recut::Cut { pages: 2, passages: 5 }).await?);
+    let named = Reference { kind: ReferenceKind::Norm, key: "oib-rl 2".to_owned(), label: "OIB-Richtlinie 2".to_owned(), pages: vec![1] };
+    let relearned = Learned { references: vec![named], ..*learned() };
+    assert!(world.db.recut(first, &Recut::Cut { pages: 2, passages: 5, learned: Box::new(relearned.clone()) }).await?);
 
     let after = world.seen("org_owner", outdated).await?;
     assert_eq!((after.shown_cut, after.passages, after.active), (Some(Cut::current()), Some(5), false), "{after:?}");
     assert!(after.shows_this_cut() && after.revision > before.revision, "{after:?}");
+    assert_eq!(after.learned.as_ref().map(|learned| &learned.0), Some(&relearned), "what the cut again read is kept with it");
     assert!(world.outdated(100).await?.is_empty(), "a document cut again is current");
     assert_eq!(world.seen("org_owner", current).await?.shown_cut, Some(Cut::current()));
     let counted = world.db.counted().await?;
@@ -473,7 +480,7 @@ async fn flow_db_a_document_read_before_screening_existed_is_counted_and_cut_aga
     let leased = world.outdated(100).await?;
     assert_eq!(ids(&leased), vec![unscreened], "a document never screened is cut again");
     let first = leased.first().ok_or("one document is leased")?;
-    assert!(world.db.recut(first, Recut::Cut { pages: 2, passages: 5 }).await?);
+    assert!(world.db.recut(first, &Recut::Cut { pages: 2, passages: 5, learned: learned() }).await?);
     let counted = world.db.counted().await?;
     assert_eq!((counted.outdated_cut_pending, counted.outdated_cut_skipped, counted.outdated_cut_unswept), (0, 0, 0), "{counted:?}");
     Ok(())
@@ -518,7 +525,7 @@ async fn flow_db_a_document_without_kept_page_reads_is_left_alone_and_counted() 
     let leased = world.outdated(100).await?;
     let first = leased.first().ok_or("one document is leased")?;
 
-    assert!(world.db.recut(first, Recut::Skipped(NotRecut::KeptReadsMissing)).await?);
+    assert!(world.db.recut(first, &Recut::Skipped(NotRecut::KeptReadsMissing)).await?);
 
     let after = world.seen("org_owner", outdated).await?;
     assert_eq!((after.shown_cut, after.passages, after.revision, after.active), (before.shown_cut, before.passages, before.revision, false), "{after:?}");
@@ -545,9 +552,9 @@ async fn flow_db_a_sweep_stopped_midway_resumes_with_what_it_had_leased_once_the
 
     let resumed = world.outdated(100).await?;
     assert_eq!(ids(&resumed), vec![unfinished.id], "the restarted sweep takes up what the stopped one held");
-    assert!(!world.db.recut(unfinished, Recut::Cut { pages: 2, passages: 4 }).await?, "the stopped sweep's claim settles nothing");
+    assert!(!world.db.recut(unfinished, &Recut::Cut { pages: 2, passages: 4, learned: learned() }).await?, "the stopped sweep's claim settles nothing");
     let taken_up = resumed.first().ok_or("one document is leased again")?;
-    assert!(world.db.recut(taken_up, Recut::Cut { pages: 2, passages: 4 }).await?);
+    assert!(world.db.recut(taken_up, &Recut::Cut { pages: 2, passages: 4, learned: learned() }).await?);
     assert_eq!(world.seen("org_owner", unfinished.id).await?.shown_cut, Some(Cut::current()));
     Ok(())
 }
@@ -583,7 +590,7 @@ async fn flow_db_a_sweep_that_stops_for_a_dependency_spends_no_attempt() -> Fall
     for _ in 0..=MOST_RECUT_ATTEMPTS {
         let leased = world.outdated(100).await?;
         let first = leased.first().ok_or("the document is leased again")?;
-        assert!(world.db.recut(first, Recut::Later).await?);
+        assert!(world.db.recut(first, &Recut::Later).await?);
     }
     assert!(world.db.give_up_crashed_recuts().await?.is_empty(), "waiting for a dependency is no crash");
     assert_eq!(ids(&world.outdated(100).await?), vec![outdated]);
@@ -626,9 +633,8 @@ async fn flow_db_a_nul_whatever_source_it_came_from_is_dropped_where_it_is_writt
     world.db.keep_pages(file, &[page(1, "Erd\0geschoss")]).await?;
     world.db.keep_page(file, &page(2, "Ober\0geschoss")).await?;
     let claimed = world.claimed(id).await?;
-    let learned =
-        Learned { coverage: Coverage::default(), sheet: Some(SheetFacts { page: 1, printed: titled("Grund\0riss EG") }), document: None, permit: None };
-    let read = Outcome::Searchable { pages: 2, passages: 3, screened: Screened::Clean, learned: Box::new(learned) };
+    let learned = Box::new(Learned { sheet: Some(SheetFacts { page: 1, printed: titled("Grund\0riss EG") }), ..*learned() });
+    let read = Outcome::Searchable { pages: 2, passages: 3, screened: Screened::Clean, learned };
     assert!(world.db.settle(&claimed, &read).await?, "the read settles");
 
     let texts: Vec<String> = world.db.pages(file, 1, 10).await?.into_iter().map(|page| page.text).collect();

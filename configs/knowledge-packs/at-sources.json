@@ -274,6 +274,15 @@
           "document_prefix": {
             "values": {
               "NOR": "Bundesnormen",
+              "LBG": "Landesnormen",
+              "LKT": "Landesnormen",
+              "LNO": "Landesnormen",
+              "LOO": "Landesnormen",
+              "LSB": "Landesnormen",
+              "LST": "Landesnormen",
+              "LTI": "Landesnormen",
+              "LVB": "Landesnormen",
+              "LWI": "Landesnormen",
               "JFT": "Vfgh",
               "JFR": "Vfgh",
               "JWT": "Vwgh",
