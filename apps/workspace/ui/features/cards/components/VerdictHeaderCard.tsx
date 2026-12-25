@@ -1,13 +1,11 @@
 import { type FC } from 'react'
 import { Gavel } from 'lucide-react'
-import { Card } from '@/components/ui/card'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import { NormRefFooter } from '../schematics/kit'
 import type { NormReferenceData } from '@/shared/cards/schemas'
-import { CARD_SHELL } from './card-chrome'
 
 type Confidence = 'low' | 'medium' | 'high'
 
@@ -17,7 +15,6 @@ interface VerdictHeaderCardProps {
   reference?: NormReferenceData | null
   confidence?: Confidence | null
   confidence_reason?: string | null
-  flat?: boolean
 }
 
 const CONFIDENCE: Record<Confidence, { label: (t: Translator) => string; level: 1 | 2 | 3 }> = {
@@ -36,14 +33,13 @@ export const VerdictHeaderCard: FC<VerdictHeaderCardProps> = ({
   reference,
   confidence,
   confidence_reason,
-  flat = false,
 }) => {
   const t = useTranslations(chatCopy)
   const conf = confidence ? CONFIDENCE[confidence] : null
   const text = verdict ?? ''
 
-  const body = (
-    <>
+  return (
+    <div className="flex flex-col gap-2.5">
       <SectionLabel icon={Gavel}>{subject}</SectionLabel>
 
       {/* `hyphens-auto break-words` is not belt-and-braces, it is the phone.
@@ -95,13 +91,7 @@ export const VerdictHeaderCard: FC<VerdictHeaderCardProps> = ({
         <p className="card-caption max-w-prose text-muted-foreground">{confidence_reason}</p>
       )}
 
-      <NormRefFooter reference={reference} bare={flat} />
-    </>
+      <NormRefFooter reference={reference} bare />
+    </div>
   )
-
-  if (flat) {
-    return <div className="flex flex-col gap-2.5">{body}</div>
-  }
-
-  return <Card className={cn(CARD_SHELL, 'gap-2.5 p-5')}>{body}</Card>
 }

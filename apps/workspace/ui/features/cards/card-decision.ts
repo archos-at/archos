@@ -46,11 +46,6 @@ export const INTERACTIVE_CARD_TYPES = typesClassifiedAs('interactive')
 
 export const LIVE_CARD_TYPES = typesClassifiedAs('live')
 
-export const isInteractiveCardType = (type: AnswerCard['type']): boolean =>
-  CARD_INTERACTIVITY[type] === 'interactive'
-
-export const isLiveCardType = (type: AnswerCard['type']): boolean => CARD_INTERACTIVITY[type] === 'live'
-
 export const ACTING_CARD_TYPES = [...INTERACTIVE_CARD_TYPES, ...LIVE_CARD_TYPES]
 
 export const CARD_DECISIONS = [

@@ -112,7 +112,6 @@
   "ui/features/cards/components/draft-filing-parts.tsx": 1,
   "ui/features/cards/components/FileDraftCard.tsx": 5,
   "ui/features/cards/components/FileDraftViewer.tsx": 1,
-  "ui/features/cards/components/FollowUpChips.tsx": 1,
   "ui/features/cards/components/FormulaCard.tsx": 1,
   "ui/features/cards/components/ifc-data-cards/ifc-compliance-card.tsx": 1,
   "ui/features/cards/components/ifc-data-cards/ifc-element-card.tsx": 1,
