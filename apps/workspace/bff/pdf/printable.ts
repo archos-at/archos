@@ -82,8 +82,9 @@ const decompose = (character: string): string => {
 const ALL_PRINTABLE = /^[\t\n -~\u00A0-ÿ€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]*$/
 
 export function printable(text: string): string {
-  if (ALL_PRINTABLE.test(text)) return text
-  return Array.from(text)
+  const composed = text.normalize('NFC')
+  if (ALL_PRINTABLE.test(composed)) return composed
+  return Array.from(composed)
     .map((character) =>
       isPrintable(character) ? character : (SUBSTITUTIONS[character] ?? decompose(character))
     )

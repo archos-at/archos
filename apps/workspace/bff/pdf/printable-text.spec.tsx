@@ -4,8 +4,7 @@
 
 import React from 'react'
 import { describe, expect, it } from 'vitest'
-import type { DocBlock } from '@/lib/answer-export/blocks'
-import { blockNodes } from './blocks-to-pdf'
+import { blockNodes, type PdfBlock } from './blocks-to-pdf'
 
 const strings = (node: React.ReactNode, out: string[] = []): string[] => {
   React.Children.forEach(node, (child) => {
@@ -21,7 +20,7 @@ const strings = (node: React.ReactNode, out: string[] = []): string[] => {
   return out
 }
 
-const textOf = (blocks: DocBlock[]): string => strings(blockNodes(blocks)).join(' ')
+const textOf = (blocks: PdfBlock[]): string => strings(blockNodes(blocks)).join(' ')
 
 describe('the comparator reaches the page as a comparator', () => {
   it('renders ≤ as <=, not as the letter WinAnsi would print', () => {
@@ -33,16 +32,8 @@ describe('the comparator reaches the page as a comparator', () => {
     expect(rendered).not.toContain('≤')
   })
 
-  it('transliterates inside table cells, where the checks actually live', () => {
-    const rendered = textOf([
-      {
-        kind: 'table',
-        head: ['Position', 'Soll'],
-        rows: [[[{ text: 'Fluchtweglänge' }], [{ text: '≤ 40 m' }]]],
-      },
-    ])
-    expect(rendered).toContain('<= 40 m')
-    expect(rendered).not.toContain('≤')
+  it('prints umlauts whole when a name was typed on a Mac, which stores them in two parts', () => {
+    expect(textOf([{ kind: 'heading', level: 2, text: 'Gebäudeklasse Größe'.normalize('NFD') }])).toContain('Gebäudeklasse Größe'.normalize('NFC'))
   })
 
   it('leaves ordinary German prose exactly as written', () => {
