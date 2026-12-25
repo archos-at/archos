@@ -12,7 +12,6 @@ const PAGE = ':scope > main'
 const PHONE_BAR = '[data-slot="phone-floating-bar"]'
 const LOADING = '[aria-busy="true"]'
 const TRAVEL_PX = 64
-/** For a page that comes from the left, whose own edge leads. From the right, the old page's edge uncovers it. */
 const OVER_THE_OLD_PAGE: Keyframe[] = [{ zIndex: 1 }, { zIndex: 1 }]
 const SWIPE = asWebAnimation(motionDeliberate)
 /** A page that is there by then arrives as itself, a slower one as its skeleton. */
@@ -98,10 +97,11 @@ export class PageSwipe extends Component<{ side: RailMode }> {
     ]
     const parts = this.parts()
     const page = parts[0]!
+    const newEdgeLeads = by < 0
     const moves = [
       ...stills.map(({ element }) => element.animate(leaves, { ...SWIPE, fill: 'forwards' })),
       ...parts.map((part) => part.animate(arrives, { ...SWIPE, fill: 'backwards' })),
-      ...(by < 0 ? [page.animate(OVER_THE_OLD_PAGE, { ...SWIPE, fill: 'backwards' })] : []),
+      ...(newEdgeLeads ? [page.animate(OVER_THE_OLD_PAGE, { ...SWIPE, fill: 'backwards' })] : []),
     ]
     for (const move of moves) move.pause()
     const stopWaiting = onceLoaded(page, () => {
