@@ -211,6 +211,13 @@ describe('the receipt of every write', () => {
     expect(text).toContain('Undo: the same call with the old values shown here.')
   })
 
+  it('does not call a repeated change unchanged because it reads its own result as the value before', () => {
+    const input = { params: { id: 'doc-1' }, body: { displayName: 'New.pdf' } }
+    const answer = fromOperationResult(op('document-rename'), { status: 200, ok: true, replayed: true, body: { id: 'doc-1', displayName: 'New.pdf' } }, input, null)
+    const text = answer.content[0]?.type === 'text' ? answer.content[0].text : ''
+    expect(text).toMatch(/^Done before under this key, not run again: /)
+  })
+
   it('says so when nothing changed', () => {
     expect(renamed('Same.pdf', 'Same.pdf')).toBe('Nothing changed: displayName was "Same.pdf" already.')
   })

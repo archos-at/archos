@@ -15,6 +15,7 @@ export interface Receipt {
   readonly input: OperationInput
   readonly body: unknown
   readonly before?: Row
+  readonly replayed?: true
   readonly mayCall?: (op: AgentOperation) => boolean
 }
 
@@ -159,7 +160,7 @@ export function receiptAnswer(receipt: Receipt): Answer {
   const follow = nextCall(FOLLOW, receipt)?.call
   const { sections, links } = known.length > 0 ? { sections: updateSections(changed, known.filter((change) => !changed.includes(change)), body), links: [] } : isEmpty(body) ? { sections: [], links: [] } : shapeOf(body, nounOfRoute(op.name))
   return {
-    head: [`${follow ? 'Started' : 'Done'}: ${summary}`],
+    head: [`${receipt.replayed ? 'Done before under this key, not run again' : follow ? 'Started' : 'Done'}: ${summary}`],
     sections,
     notes: [...links, ...(isRecord(body) ? [...whatStayedBehind(body), ...whenSearchUsesIt(body)] : [])],
     calls: [follow ? `Follow it: ${callText(follow)}` : '', undoLine(receipt, changed)].filter((line) => line !== ''),
