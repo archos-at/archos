@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import knowledge_layer.search.requery as requery_mod
 import pytest
+from agent_testing.turn_decision import signed_decision
 from knowledge_layer import register as register_module
 from knowledge_layer.search import _has_narrow_anchor
 from knowledge_layer.search import claim_requery_slot
@@ -17,6 +19,8 @@ from knowledge_layer.search import scores_decisively_strong
 from knowledge_layer.search import should_skip_judge
 
 from agent.common.retrieval_settings import reset_retrieval_settings_cache
+from agent.common.turn_decision import bind_turn_decision
+from agent.common.turn_decision import reset_turn_decision
 
 
 @pytest.fixture(autouse=True)
@@ -167,6 +171,19 @@ class TestSlotResetPerTurn:
         assert claim_requery_slot() is True
         reset_requery_slot_for_turn(turn_id="turn-2")
         assert claim_requery_slot() is True
+
+    def test_two_searches_of_one_signed_turn_share_the_cap(self):
+        def search(answer_message_id: str) -> bool:
+            token = bind_turn_decision(signed_decision(answerMessageId=answer_message_id))
+            try:
+                reset_requery_slot_for_turn()
+                return claim_requery_slot()
+            finally:
+                reset_turn_decision(token)
+
+        claims = [contextvars.copy_context().run(search, turn) for turn in ("answer-1", "answer-1", "answer-2")]
+
+        assert claims == [True, False, True]
 
     def test_stamp_fallback_zero_opens_nonzero_keeps(self):
         reset_requery_slot_for_turn(turn_id="turn-1")

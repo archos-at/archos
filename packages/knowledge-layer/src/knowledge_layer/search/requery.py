@@ -12,6 +12,7 @@ from threading import Lock
 from typing import Any
 
 from agent.common.message_utils import response_text
+from agent.common.turn_decision import current_turn_decision
 from knowledge_layer.search.rerank import _build_user_prompt
 
 logger = logging.getLogger(__name__)
@@ -272,6 +273,9 @@ _REQUERY_TURN_ID: ContextVar[str | None] = ContextVar("knowledge_requery_turn", 
 
 
 def _current_turn_id() -> str | None:
+    decision = current_turn_decision()
+    if decision is not None and decision.answer_message_id:
+        return decision.answer_message_id
     try:
         from nat.plugin_api import Context
 
