@@ -10,7 +10,7 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { inboxItemCopy } from '@/lib/inbox/item-copy'
 import { emitInboxItems, resolveInboxItemsFor, rewriteInboxPayloadsAnchoredOn } from '@/lib/inbox/service'
 import type { InboxItemView } from '@/lib/inbox/types'
-import { onConfirmationAsked, onDecisionAnswered, keepAskedOf } from './notices'
+import { onConfirmationAsked, onDecisionAnswered, onReminded, keepAskedOf } from './notices'
 import { waitingDecisionsOf } from './repository'
 
 const DECISION = { id: 'd1', organizationId: 'org', projectId: 'p1', statement: 'Fenster in Holz-Alu', askedUserId: 'nora', createdBy: 'timo', internal: false }
@@ -38,6 +38,19 @@ describe('being asked to confirm', () => {
     await onConfirmationAsked({ ...DECISION, id: 'd2' }, 'timo')
     expect(sent()[0]).toMatchObject({ groupKey: first!.groupKey, actorUserId: null })
     expect([copyOf('de'), copyOf('en')]).toMatchSnapshot()
+  })
+
+  it('names the sentence and who waits for it when reminded, however many others wait there', async () => {
+    waits(7)
+    await onConfirmationAsked(DECISION, 'timo')
+    const [first] = sent()
+    vi.mocked(emitInboxItems).mockClear()
+    await onReminded(DECISION, 'timo')
+    expect(sent()[0]).toMatchObject({ groupKey: first!.groupKey, recipientUserId: 'nora', actorUserId: 'timo', payload: { excerpt: 'Fenster in Holz-Alu', waiting: 7 } })
+    expect([copyOf('de'), copyOf('en')]).toMatchSnapshot()
+    vi.mocked(emitInboxItems).mockClear()
+    await onReminded({ ...DECISION, internal: true }, 'timo')
+    expect(sent()[0]!.payload).toMatchObject({ excerpt: null })
   })
 
   it('keeps the words of an internal decision out of the entry and its push', async () => {

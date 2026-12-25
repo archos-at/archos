@@ -1,6 +1,7 @@
 import 'server-only'
 import type { ProjectDecisionRow } from '@/lib/db/schema/project-decisions'
 import { bestEffortInbox } from '@/lib/inbox/best-effort'
+import { postponedRequests } from '@/lib/inbox/inbox-asked'
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import { emitInboxItems, resolveInboxItemsFor, rewriteInboxPayloadsAnchoredOn } from '@/lib/inbox/service'
 import { findProjectInOrg } from '@/lib/projects/repository'
@@ -36,8 +37,44 @@ export const onConfirmationAsked = (decision: NoticedDecision, actorUserId: stri
         resourceId: projectId,
         anchorId: projectId,
         actorUserId: facts.variant === 'one' ? actorUserId : null,
-        groupKey: inboxGroupKey('decision.confirm_requested', 'project', projectId, null),
+        groupKey: askedGroupKey(projectId),
         payload: { subject: project?.name ?? null, ...facts },
+      },
+    ])
+  })
+
+const askedGroupKey = (projectId: string) => inboxGroupKey('decision.confirm_requested', 'project', projectId, null)
+
+/** The day each person asked in this project put their entry off to: what they said about when they answer. */
+export const promisesIn = async ({ organizationId, projectId }: DecisionScope): Promise<ReadonlyMap<string, Date>> => {
+  const promises = await postponedRequests(organizationId, [askedGroupKey(projectId)])
+  return new Map(promises.map((one) => [one.recipientUserId, one.until]))
+}
+
+/** Each person's promise for each of these projects, by `project:person`. */
+export const promisesAcross = async (organizationId: string, projectIds: readonly string[]): Promise<ReadonlyMap<string, Date>> => {
+  const projectOf = new Map(projectIds.map((projectId) => [askedGroupKey(projectId), projectId]))
+  const promises = await postponedRequests(organizationId, [...projectOf.keys()])
+  return new Map(promises.map((one) => [`${projectOf.get(one.groupKey)}:${one.recipientUserId}`, one.until]))
+}
+
+/** The one entry of the project comes back, now with the sentence somebody waits for. */
+export const onReminded = (decision: NoticedDecision, actorUserId: string): Promise<void> =>
+  bestEffortInbox(`reminder of decision ${decision.id}`, decision.organizationId, async () => {
+    const { organizationId, projectId, askedUserId } = decision
+    if (!askedUserId) return
+    const [project, { waiting }] = await Promise.all([findProjectInOrg(projectId, organizationId), waitingDecisionsOf(decision, askedUserId)])
+    await emitInboxItems([
+      {
+        organizationId,
+        recipientUserId: askedUserId,
+        type: 'decision.confirm_requested',
+        resourceType: 'project',
+        resourceId: projectId,
+        anchorId: projectId,
+        actorUserId,
+        groupKey: askedGroupKey(projectId),
+        payload: { subject: project?.name ?? null, waiting, variant: 'reminder', excerpt: excerptOf(decision) },
       },
     ])
   })
@@ -68,8 +105,7 @@ export const keepAskedOf = (scope: DecisionScope, userId: string): Promise<void>
     const waits = await waitingDecisionsOf(scope, userId)
     const { organizationId, projectId } = scope
     if (waits.waiting === 0) {
-      const groupKey = inboxGroupKey('decision.confirm_requested', 'project', projectId, null)
-      await resolveInboxItemsFor([{ organizationId, recipientUserId: userId, groupKey }])
+      await resolveInboxItemsFor([{ organizationId, recipientUserId: userId, groupKey: askedGroupKey(projectId) }])
       return
     }
     await rewriteInboxPayloadsAnchoredOn({

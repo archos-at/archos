@@ -956,6 +956,11 @@ export const collaboration = {
         body: '{excerpt}',
         bodyNoExcerpt: 'Until you answer, they do not hold.',
         variants: {
+          reminder: {
+            title: '{actor} reminds you of a decision in “{subject}”',
+            titleNoActor: 'Reminder: a decision in “{subject}” is waiting for you to confirm it',
+            bodyNoExcerpt: 'Until you answer, it does not hold.',
+          },
           one: { title: 'A decision in “{subject}” is waiting for you to confirm it', bodyNoExcerpt: 'Until you answer, it does not hold.' },
           many: { title: '{waiting} decisions in “{subject}” are waiting for you to confirm them' },
         },

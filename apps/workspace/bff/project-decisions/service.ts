@@ -9,12 +9,14 @@ import { clearanceOf, readableFolderIdsFor } from '@/lib/authz/folder-access'
 import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { ProjectDecisionEventRow, ProjectDecisionRow, ProjectDecisionSourceRow } from '@/lib/db/schema/project-decisions'
+import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
 import { resolveTopic } from '@/lib/memory-topics/topic'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import type { DirectoryPerson } from '@/lib/sharing/types'
 import { inPool } from '@/lib/utils/in-pool'
+import { holdingAlongside } from './alongside'
 import { confirmingOf } from './confirming'
-import { onConfirmationAsked, onDecisionAnswered, keepAskedOf } from './notices'
+import { onConfirmationAsked, onDecisionAnswered, keepAskedOf, promisesIn } from './notices'
 import {
   changeDecision,
   countParts,
@@ -23,6 +25,7 @@ import {
   listDecisionEvents,
   listDecisionRows,
   listDecisionTopics,
+  listHolding,
   listWithheldDecisions,
   NothingToReplaceError,
   NothingToTakeOffError,
@@ -44,6 +47,7 @@ import { keepMeaningOf } from './shared-log'
 import { documentToAttach, restrictedFolder, seenSources, sourceView, type SourceReader } from './sources'
 import { listDecisionSources } from './sources-repository'
 import { DECISION_REFUSAL, MAX_DECISION_DOCUMENTS, MAX_DECISIONS_PER_PROJECT, type DecisionAct } from './vocabulary'
+import { partTaken } from './wire'
 import type {
   AnswerDecisionsRequest,
   AnsweredDecisions,
@@ -102,7 +106,12 @@ const wordedByAgent = (): boolean => byAgent() || actingProposalId() !== undefin
 
 const movedOn = () => new ConflictError('Somebody changed this decision a moment ago. Read it again.', { reason: DECISION_REFUSAL.moved })
 
-function mayOf(row: StandingDecision, { reader, closed, writes }: Desk): DecisionView['may'] {
+const onDay = (at: Date | null): string | null => (at ? calendarDayIn(OFFICE_TIME_ZONE, at) : null)
+/** Whoever wrote it down waits for the answer, and so does whoever leads the project. */
+export const waitsForAnother = (row: ProjectDecisionRow, { reader, writes }: Desk): boolean =>
+  writes && row.status === 'unconfirmed' && row.askedUserId !== reader.userId && (row.createdBy === reader.userId || reader.leads)
+
+function mayOf(row: StandingDecision, { reader, closed, writes }: Desk): Omit<DecisionView['may'], 'remind'> {
   const { userId, leads } = reader
   const waits = !closed && row.status === 'unconfirmed' && (row.askedUserId === userId || leads)
   const withdraws = writes && ((row.status === 'open' && (row.createdBy === userId || leads)) || (row.status === 'unconfirmed' && row.createdBy === userId))
@@ -136,7 +145,22 @@ const sourceReaderOf = ({ reader, writes }: Desk, directory: Directory): SourceR
 async function viewsOf(desk: Desk, rows: readonly StandingDecision[], directory: Directory): Promise<DecisionView[]> {
   const ids = rows.map((row) => row.id)
   const [{ links, linked }, sources] = await Promise.all([replacementsAround(desk.scope, ids, desk.reader), listDecisionSources(desk.scope, ids)])
-  const seen = await seenSources(desk.session, desk.scope, sources)
+  const waiting = rows.filter((row) => row.status === 'unconfirmed')
+  const [seen, promises, holding] = await Promise.all([
+    seenSources(desk.session, desk.scope, sources),
+    waiting.some((row) => waitsForAnother(row, desk)) ? promisesIn(desk.scope) : new Map<string, Date>(),
+    waiting.length > 0 ? listHolding(desk.scope, desk.reader) : [],
+  ])
+  const beside = holdingAlongside(
+    waiting.map((row) => ({ ...row, replaces: links.filter((link) => link.decisionId === row.id).map((link) => link.replacesId) })),
+    holding
+  )
+  const today = onDay(new Date())
+  const reminding = (row: StandingDecision): Pick<DecisionView, 'remindedAt' | 'promisedFor'> & { remind: boolean } => {
+    if (!waitsForAnother(row, desk)) return { remindedAt: null, promisedFor: null, remind: false }
+    const promise = promises.get(row.askedUserId ?? '')
+    return { remindedAt: row.remindedAt?.toISOString() ?? null, promisedFor: promise?.toISOString() ?? null, remind: !promise && onDay(row.remindedAt) !== today }
+  }
   const reader = sourceReaderOf(desk, directory)
   return rows.map((row) => ({
     id: row.id,
@@ -165,7 +189,10 @@ async function viewsOf(desk: Desk, rows: readonly StandingDecision[], directory:
     createdByName: nameOf(directory, row.createdBy),
     byAgent: row.byAgent,
     createdAt: row.createdAt.toISOString(),
-    may: mayOf(row, desk),
+    alongside: (beside.get(row.id) ?? []).map(({ id, ...one }) => ({ decisionId: id, ...one })),
+    remindedAt: reminding(row).remindedAt,
+    promisedFor: reminding(row).promisedFor,
+    may: { ...mayOf(row, desk), remind: reminding(row).remind },
     waitsForMe: row.status === 'unconfirmed' && row.askedUserId === desk.reader.userId,
   }))
 }
@@ -281,8 +308,7 @@ const partFor = async ({ scope, reader }: Desk, part: string | null | undefined)
 export async function partsReplaced(desk: Desk, replaces: SetReplacedRequest['replaces'], appliesTo: string | null): Promise<Replaced[]> {
   return inPool(replaces, READS_AT_ONCE, async ({ decisionId, onlyFor }) => {
     if (onlyFor !== undefined || appliesTo === null) return { decisionId, onlyFor: await partFor(desk, onlyFor) }
-    const earlier = await findDecision(desk.scope, decisionId, desk.reader)
-    return { decisionId, onlyFor: earlier?.appliesTo === appliesTo ? null : appliesTo }
+    return { decisionId, onlyFor: partTaken(onlyFor, appliesTo, await findDecision(desk.scope, decisionId, desk.reader)) }
   })
 }
 

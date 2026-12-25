@@ -291,7 +291,12 @@ export const decisionViewSchema = z.object({
   createdByName: z.string().nullable(),
   byAgent: z.boolean(),
   createdAt: z.string(),
-  may: z.object({ answer: z.boolean(), withdraw: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean(), attach: z.boolean() }),
+  /** For one that waits: what already holds for the same matter and would hold beside it, nearest first. */
+  alongside: z.array(z.object({ decisionId: z.string(), number: z.number(), statement: z.string(), topic: z.string().nullable(), appliesTo: z.string().nullable() })),
+  /** When the person asked was last reminded, and the day they said they would answer; only for whoever may remind them. */
+  remindedAt: z.string().nullable(),
+  promisedFor: z.string().nullable(),
+  may: z.object({ remind: z.boolean(), answer: z.boolean(), withdraw: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean(), attach: z.boolean() }),
   waitsForMe: z.boolean(),
 })
 export type DecisionView = z.infer<typeof decisionViewSchema>
@@ -299,7 +304,7 @@ export type DecisionView = z.infer<typeof decisionViewSchema>
 /** A decision as the card of a change to it shows it. */
 export const namedDecisionSchema = decisionViewSchema.pick({
   id: true, number: true, statement: true, question: true, standing: true, topic: true, appliesTo: true, reason: true, decidedByName: true, decidedOn: true, basis: true,
-  teamStatement: true, internal: true, replaces: true, sources: true, revision: true,
+  teamStatement: true, internal: true, replaces: true, alongside: true, sources: true, revision: true,
 })
 export type NamedDecision = z.infer<typeof namedDecisionSchema>
 
@@ -362,6 +367,12 @@ export const decisionTopicsSchema = z.object({
 export type DecisionTopics = z.infer<typeof decisionTopicsSchema>
 export const renameDecisionTopicSchema = memoryTopicRenameSchema.strict()
 export type RenameDecisionTopicRequest = z.infer<typeof renameDecisionTopicSchema>
+
+/** What an earlier decision loses to a newer one: what is said, else the newer one’s own part where the earlier one covers more. */
+export const partTaken = (onlyFor: string | null | undefined, appliesTo: string | null | undefined, earlier: { readonly appliesTo: string | null } | null | undefined): string | null => {
+  if (onlyFor !== undefined || !appliesTo) return onlyFor ?? null
+  return earlier?.appliesTo?.toLocaleLowerCase('de') === appliesTo.toLocaleLowerCase('de') ? null : appliesTo
+}
 
 export const DECISION_PARAM = 'decision'
 export const decisionsHref = (projectId: string): string => `/app/projects/${encodeURIComponent(projectId)}/files/decisions`

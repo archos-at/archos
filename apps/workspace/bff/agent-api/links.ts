@@ -2,6 +2,7 @@ import 'server-only'
 
 import { PERSONAL_SHELF_COLLECTION_PREFIX } from '@/lib/personal-shelf/collection'
 import { projectIssueHref } from '@/lib/project-issues/wire'
+import { decisionHref } from '@/lib/project-decisions/wire'
 import { SEARCH_KINDS, type SearchKind } from '@/lib/search/search-wire'
 import { describeResource } from '@/lib/sharing/registry'
 import type { OperationInput } from './dispatch'
@@ -83,6 +84,13 @@ const PAGES: Readonly<Record<PageKind, Page>> = {
         markId: id,
       }),
   },
+  decision: {
+    idOf: (row) => text(row.decisionId) ?? (typeof row.number === 'number' ? text(row.id) : null),
+    path: (id, row, callProject) => {
+      const project = projectOf(row, callProject)
+      return project && decisionHref(project, id)
+    },
+  },
   issue: {
     idOf: (row) => (text(row.projectId) ? text(row.id) : null),
     path: (id, row) => projectIssueHref(String(row.projectId), id),
@@ -118,7 +126,7 @@ const PAGES: Readonly<Record<PageKind, Page>> = {
   },
 }
 
-const PAGE_UNDER: Readonly<Record<string, PageKind>> = { issue: 'issue', issues: 'issue', marks: 'annotation', annotations: 'annotation', annotation: 'annotation' }
+const PAGE_UNDER: Readonly<Record<string, PageKind>> = { decision: 'decision', decisions: 'decision', issue: 'issue', issues: 'issue', marks: 'annotation', annotations: 'annotation', annotation: 'annotation' }
 const HITS = 'hits'
 const DEEPEST_ROW = 3
 

@@ -43,6 +43,8 @@ export const projectDecisions = pgTable(
     basis: text('basis').$type<DecisionBasis>(),
     reason: text('reason'),
     askedUserId: text('asked_user_id'),
+    /** When the person asked was last reminded; a newly asked one starts without. */
+    remindedAt: timestamp('reminded_at', { withTimezone: true }),
     confirmedBy: text('confirmed_by'),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     /** The revision the yes was given to: what came later, whoever confirmed did not see. */

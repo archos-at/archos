@@ -83,6 +83,9 @@ const changesTo = (decision: DecisionView, change: Change): string[] =>
     return [`${name} ${before ? `from ${quoted(before)} ` : ''}to ${after === null ? 'nothing' : quoted(after)}`]
   })
 
+const heldBeside = ({ alongside }: DecisionView): string =>
+  alongside.length === 0 ? '' : ` Already confirmed and still holding beside it: ${alongside.map((one) => linked({ ...one, onlyFor: one.appliesTo, confirmed: true })).join(', ')}.`
+
 function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, nameOf: NameOf): string {
   const about = `${called(decision)}${factsOf(decision, nameOf)}`
   if (answer.answer === 'no') return `${about}: no, nobody decided that. ${decision.standing === 'unconfirmed' && decision.question ? `The question ${quoted(decision.question)} is open again.` : 'It leaves the log.'}`
@@ -93,7 +96,7 @@ function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, na
     return `${about}: ${decider} decided it, not you.${with_}`
   }
   const replaces = decision.replaces.length > 0 ? ` From then on it takes the place of ${listed(decision.replaces)}.` : ''
-  return `${about}: yes, it was decided so.${besideIt(decision)}${replaces}${lyingWithStored(decision)}${decision.internal ? STAYS_INTERNAL : ''}${with_}`
+  return `${about}: yes, it was decided so.${besideIt(decision)}${replaces}${heldBeside(decision)}${lyingWithStored(decision)}${decision.internal ? STAYS_INTERNAL : ''}${with_}`
 }
 
 async function namesFor(session: AuthorizedSession): Promise<NameOf> {

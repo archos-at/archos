@@ -963,6 +963,11 @@ export const collaboration: typeof en.collaboration = {
         body: '{excerpt}',
         bodyNoExcerpt: 'Solange Sie nicht antworten, gelten sie nicht.',
         variants: {
+          reminder: {
+            title: '{actor} erinnert Sie an eine Entscheidung in „{subject}“',
+            titleNoActor: 'Erinnerung: In „{subject}“ wartet eine Entscheidung auf Ihre Bestätigung',
+            bodyNoExcerpt: 'Solange Sie nicht antworten, gilt sie nicht.',
+          },
           one: {
             title: 'In „{subject}“ wartet eine Entscheidung auf Ihre Bestätigung',
             bodyNoExcerpt: 'Solange Sie nicht antworten, gilt sie nicht.',

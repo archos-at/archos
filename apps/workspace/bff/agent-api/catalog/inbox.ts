@@ -57,10 +57,11 @@ export const inboxOperations = [
     summary: 'Remind others of what the person asked them',
     description:
       'Brings a request the person made (id from inbox-get `view: waiting-on`) back to the top for everyone who still owes the answer and named no day. ' +
+      'A decision that waits for a colleague is reminded of by its own id, by whoever recorded it or leads the project (`may.remind`). ' +
       'Once a day; a second time on the same day is refused.',
     method: 'POST',
     path: '/api/inbox/waiting/[id]/remind',
-    params: z.object({ id: z.string().describe('The id of the entry, from inbox-get `view: waiting-on`.') }),
+    params: z.object({ id: z.string().describe('The id of the entry, from inbox-get `view: waiting-on`, or of a decision that waits.') }),
     load: () => import('@/app/api/inbox/waiting/[id]/remind/route'),
   },
   {

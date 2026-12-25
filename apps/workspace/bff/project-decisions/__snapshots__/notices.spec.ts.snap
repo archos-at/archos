@@ -26,6 +26,19 @@ exports[`being asked to confirm > is one entry per project: by its sentence for 
 ]
 `;
 
+exports[`being asked to confirm > names the sentence and who waits for it when reminded, however many others wait there 1`] = `
+[
+  {
+    "body": "Fenster in Holz-Alu",
+    "title": "Nora erinnert Sie an eine Entscheidung in „Lindengasse“",
+  },
+  {
+    "body": "Fenster in Holz-Alu",
+    "title": "Nora reminds you of a decision in “Lindengasse”",
+  },
+]
+`;
+
 exports[`what the author hears > says that it was confirmed 1`] = `
 [
   "Nora hat bestätigt, was Sie festgehalten haben",

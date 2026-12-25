@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS "project_decisions" (
   "basis" text,
   "reason" text,
   "asked_user_id" text,
+  "reminded_at" timestamp with time zone,
   "confirmed_by" text,
   "confirmed_at" timestamp with time zone,
   "confirmed_revision" integer,

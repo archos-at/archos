@@ -14,9 +14,11 @@ import {
   type ProjectDecisionRow,
   type ProjectDecisionSourceRow,
 } from '@/lib/db/schema/project-decisions'
+import { projects } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
 import { lowerLikeJs } from '@/lib/text/sql-case'
 import { arrayLiteral } from '@/lib/projects/memory-scope'
+import type { Holding } from './alongside'
 import { MAX_DECISION_DOCUMENTS, MAX_DECISIONS_PER_PROJECT, type DecisionAct, type DecisionSource, type DecisionStanding, type DecisionStatus } from './vocabulary'
 
 const FIRST_REVISION = 1
@@ -45,7 +47,7 @@ export interface DecisionActor {
 }
 
 export type Replaced = { decisionId: string; onlyFor: string | null }
-export type NewDecision = Omit<ProjectDecisionRow, 'id' | 'number' | 'revision' | 'confirmedRevision' | 'createdAt' | 'updatedAt'> & { id?: string }
+export type NewDecision = Omit<ProjectDecisionRow, 'id' | 'number' | 'revision' | 'confirmedRevision' | 'remindedAt' | 'createdAt' | 'updatedAt'> & { id?: string }
 export type NewDecisionSource = Pick<ProjectDecisionSourceRow, 'label' | 'quote' | 'documentId' | 'documentName' | 'documentKind' | 'contentHash'>
 export interface AttachedChange {
   readonly add: readonly NewDecisionSource[]
@@ -229,7 +231,7 @@ export async function changeDecision(
       if (replaced) await lockLog(tx, projectId)
       const [row] = await tx
         .update(projectDecisions)
-        .set({ ...changes, ...(changes.confirmedAt && { confirmedRevision: revision + 1 }), revision: revision + 1, updatedAt: sql`now()` })
+        .set({ ...changes, ...(changes.confirmedAt && { confirmedRevision: revision + 1 }), ...(changes.askedUserId !== undefined && { remindedAt: null }), revision: revision + 1, updatedAt: sql`now()` })
         .where(and(within(scope), eq(projectDecisions.id, id), eq(projectDecisions.revision, revision)))
         .returning()
       if (!row) return false
@@ -275,6 +277,61 @@ export async function listDecisionRows(scope: DecisionScope, reader: DecisionRea
       .offset(page.offset)
   )
   return rows.map(standing)
+}
+
+export interface SoughtDecisions {
+  readonly organizationId: string
+  readonly projectIds: readonly string[]
+  readonly nearProjectId?: string
+  readonly words: string
+}
+
+/** The projects of these that hold an internal decision out of a restricted folder. */
+export async function projectsWithRestricted({ organizationId, projectIds }: Pick<SoughtDecisions, 'organizationId' | 'projectIds'>): Promise<string[]> {
+  if (projectIds.length === 0) return []
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .selectDistinct({ projectId: projectDecisions.projectId })
+      .from(projectDecisions)
+      .where(and(eq(projectDecisions.organizationId, organizationId), inArray(projectDecisions.projectId, [...projectIds]), isNotNull(projectDecisions.restrictedFolderIds)))
+  )
+  return rows.map((row) => row.projectId)
+}
+
+/** Across projects, what holds before what waits or is over. What was never decided is not sought. */
+export async function seekDecisions(
+  { organizationId, projectIds, nearProjectId, words }: SoughtDecisions,
+  reader: DecisionReader,
+  page: OffsetPage
+): Promise<{ rows: (StandingDecision & { projectName: string })[]; total: number }> {
+  const sought = holdsWords(words)
+  if (projectIds.length === 0 || !sought) return { rows: [], total: 0 }
+  const where = and(
+    eq(projectDecisions.organizationId, organizationId),
+    inArray(projectDecisions.projectId, [...projectIds]),
+    ne(projectDecisions.status, 'not_decided'),
+    readableBy(reader),
+    sought
+  )
+  const [rows, [counted]] = await withTenant({ organizationId }, () =>
+    Promise.all([
+      getDb()
+        .select({ ...selected, projectName: projects.name })
+        .from(projectDecisions)
+        .innerJoin(projects, eq(projects.id, projectDecisions.projectId))
+        .where(where)
+        .orderBy(
+          ...(nearProjectId ? [sql`${projectDecisions.projectId} <> ${nearProjectId}::uuid`] : []),
+          sql`(${projectDecisions.status} <> 'confirmed' OR ${replacedAsAWhole})`,
+          sql`coalesce(${projectDecisions.decidedOn}, ${projectDecisions.createdAt}::date) DESC`,
+          asc(projectDecisions.id)
+        )
+        .limit(page.limit)
+        .offset(page.offset),
+      getDb().select({ total: count() }).from(projectDecisions).where(where),
+    ])
+  )
+  return { rows: rows.map(({ projectName, ...row }) => ({ ...standing(row), projectName })), total: Number(counted?.total ?? 0) }
 }
 
 export async function findDecision(scope: DecisionScope, decisionId: string, reader: DecisionReader): Promise<StandingDecision | null> {
@@ -436,6 +493,77 @@ export async function listDecisionTopics(scope: DecisionScope, reader: DecisionR
       .where(and(within(scope), isNotNull(projectDecisions.topic), readableBy(reader)))
   )
   return rows.flatMap((row) => (row.topic === null ? [] : [row.topic])).sort((a, b) => a.localeCompare(b, 'de'))
+}
+
+/** What holds in the project, as far as this reader reads it, to lay beside what waits. */
+export async function listHolding(scope: DecisionScope, reader: DecisionReader): Promise<Holding[]> {
+  return withTenant({ organizationId: scope.organizationId }, () =>
+    getDb()
+      .select({ id: projectDecisions.id, number: projectDecisions.number, statement: projectDecisions.statement, topic: projectDecisions.topic, appliesTo: projectDecisions.appliesTo })
+      .from(projectDecisions)
+      .where(and(within(scope), readableBy(reader), ofStanding('confirmed')))
+  )
+}
+
+export type AwaitedDecision = Pick<ProjectDecisionRow, 'id' | 'projectId' | 'statement' | 'createdAt' | 'remindedAt'> & { askedUserId: string }
+
+const MOST_AWAITED = 200
+/** What this person wrote down and somebody else has yet to confirm, the longest wait first. */
+export async function listAwaitedOf(organizationId: string, authorId: string): Promise<AwaitedDecision[]> {
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select({
+        id: projectDecisions.id,
+        projectId: projectDecisions.projectId,
+        statement: projectDecisions.statement,
+        askedUserId: sql<string>`${projectDecisions.askedUserId}`,
+        createdAt: projectDecisions.createdAt,
+        remindedAt: projectDecisions.remindedAt,
+      })
+      .from(projectDecisions)
+      .innerJoin(projects, eq(projects.id, projectDecisions.projectId))
+      .where(
+        and(
+          eq(projectDecisions.organizationId, organizationId),
+          eq(projectDecisions.createdBy, authorId),
+          eq(projectDecisions.status, 'unconfirmed'),
+          ne(projectDecisions.askedUserId, authorId),
+          ne(projects.status, 'closed')
+        )
+      )
+      .orderBy(asc(projectDecisions.createdAt))
+      .limit(MOST_AWAITED)
+  )
+}
+
+export async function projectOfDecision(organizationId: string, decisionId: string): Promise<string | null> {
+  const [row] = await withTenant({ organizationId }, () =>
+    getDb()
+      .select({ projectId: projectDecisions.projectId })
+      .from(projectDecisions)
+      .where(and(eq(projectDecisions.organizationId, organizationId), eq(projectDecisions.id, decisionId)))
+  )
+  return row?.projectId ?? null
+}
+
+/** False when somebody already did today, or it no longer waits for that person. A reminder is no change to the decision, so its revision stays. */
+export async function markReminded({ organizationId, projectId, id, askedUserId }: ProjectDecisionRow, today: string, timeZone: string): Promise<boolean> {
+  const marked = await withTenant({ organizationId }, () =>
+    getDb()
+      .update(projectDecisions)
+      .set({ remindedAt: sql`now()` })
+      .where(
+        and(
+          within({ organizationId, projectId }),
+          eq(projectDecisions.id, id),
+          eq(projectDecisions.status, 'unconfirmed'),
+          sql`${projectDecisions.askedUserId} IS NOT DISTINCT FROM ${askedUserId}`,
+          sql`(${projectDecisions.remindedAt} AT TIME ZONE ${timeZone})::date IS DISTINCT FROM ${today}::date`
+        )
+      )
+      .returning({ id: projectDecisions.id })
+  )
+  return marked.length > 0
 }
 
 export interface WaitingDecisions {
