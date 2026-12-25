@@ -720,6 +720,16 @@
         "memory": "64Mi"
       }
     },
+    "8afe969f12bcfb89": {
+      "limits": {
+        "cpu": "250m",
+        "memory": "256Mi"
+      },
+      "requests": {
+        "cpu": "10m",
+        "memory": "64Mi"
+      }
+    },
     "448e15dfa96a87a8": {
       "limits": {
         "cpu": "500m",

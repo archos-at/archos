@@ -1,7 +1,7 @@
 import 'server-only'
 import { and, asc, eq, gte, inArray, lt, lte, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { anmerkungRows, documentAnnotations } from '@/lib/db/schema/document-annotations'
+import { anmerkungRows, annotationItems } from '@/lib/db/schema/document-annotations'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import type { DayInZone } from '@/lib/day-bound'
@@ -56,15 +56,15 @@ export interface ProjectAnnotationPage {
 }
 
 const nameKey = sql<string>`lower(coalesce(${documents.displayName}, ${documents.filename}))`
-const dueKey = sql`coalesce(${documentAnnotations.dueOn}, ${NO_DUE_DATE}::date)`
+const dueKey = sql`coalesce(${annotationItems.dueOn}, ${NO_DUE_DATE}::date)`
 
 function orderBy(order: ProjectMarkOrder): SQL[] {
-  const byDocument = [asc(nameKey), asc(documents.id), asc(documentAnnotations.number)]
+  const byDocument = [asc(nameKey), asc(documents.id), asc(annotationItems.number)]
   return order === 'due' ? [asc(dueKey), ...byDocument] : byDocument
 }
 
 function after(order: ProjectMarkOrder, cursor: ProjectMarkCursor): SQL {
-  const byDocument = sql`${nameKey}, ${documents.id}, ${documentAnnotations.number}`
+  const byDocument = sql`${nameKey}, ${documents.id}, ${annotationItems.number}`
   const bound = sql`${cursor.name}::text, ${cursor.documentId}::uuid, ${cursor.number}::integer`
   return order === 'due'
     ? sql`(${dueKey}, ${byDocument}) > (${cursor.due}::date, ${bound})`
@@ -73,8 +73,8 @@ function after(order: ProjectMarkOrder, cursor: ProjectMarkCursor): SQL {
 
 function dueWhere(due: DueRange | null | undefined): SQL[] {
   if (!due) return []
-  if ('before' in due) return [lt(documentAnnotations.dueOn, due.before)]
-  return [gte(documentAnnotations.dueOn, due.from), lte(documentAnnotations.dueOn, due.through)]
+  if ('before' in due) return [lt(annotationItems.dueOn, due.before)]
+  return [gte(annotationItems.dueOn, due.from), lte(annotationItems.dueOn, due.through)]
 }
 
 const clampLimit = (limit: number) => Math.min(Math.max(1, Math.trunc(limit)), MAX_PROJECT_MARKS_PAGE)
@@ -83,17 +83,17 @@ type SelectionQuery = Omit<ProjectAnnotationPageQuery, 'order' | 'cursor' | 'lim
 
 function selectionWhere(organizationId: string, shelves: readonly DocumentShelf[], query: SelectionQuery): (SQL | undefined)[] {
   return [
-    eq(documentAnnotations.organizationId, organizationId),
+    eq(annotationItems.organizationId, organizationId),
     documentsOnShelves(shelves, organizationId),
     eq(documents.lifecycle, 'active'),
     ...outsideHiddenFolders(query.hiddenFolderIds),
     documentVisibleTo(query.reader),
-    inArray(documentAnnotations.status, [...query.statuses]),
+    inArray(annotationItems.status, [...query.statuses]),
     anmerkungRows(),
-    ...(query.assigneeUserId ? [eq(documentAnnotations.assigneeUserId, query.assigneeUserId)] : []),
+    ...(query.assigneeUserId ? [eq(annotationItems.assigneeUserId, query.assigneeUserId)] : []),
     ...dueWhere(query.due),
-    ...(query.anchor ? [eq(documentAnnotations.anchor, query.anchor)] : []),
-    ...(query.since ? [fromDayOn(documentAnnotations.updatedAt, query.since)] : []),
+    ...(query.anchor ? [eq(annotationItems.anchor, query.anchor)] : []),
+    ...(query.since ? [fromDayOn(annotationItems.updatedAt, query.since)] : []),
   ]
 }
 
@@ -109,9 +109,9 @@ export async function selectionReachesRestrictedDocuments(
   )
   const rows = await withTenant({ organizationId }, () =>
     db
-      .select({ id: documentAnnotations.id })
-      .from(documentAnnotations)
-      .innerJoin(documents, eq(documents.id, documentAnnotations.documentId))
+      .select({ id: annotationItems.id })
+      .from(annotationItems)
+      .innerJoin(documents, eq(documents.id, annotationItems.documentId))
       .where(and(...selectionWhere(organizationId, shelves, query), restricted))
       .limit(1)
   )
@@ -127,8 +127,8 @@ export async function countProjectAnnotations(
   const [row] = await withTenant({ organizationId }, () =>
     db
       .select({ count: sql<number | string>`count(*)` })
-      .from(documentAnnotations)
-      .innerJoin(documents, eq(documents.id, documentAnnotations.documentId))
+      .from(annotationItems)
+      .innerJoin(documents, eq(documents.id, annotationItems.documentId))
       .where(and(...selectionWhere(organizationId, shelves, query)))
   )
   return Number(row?.count ?? 0)
@@ -145,9 +145,9 @@ export async function listProjectAnnotationPage(
   const rows = await withTenant({ organizationId }, () =>
     db
       .select({ ...selection, document: documents, sortName: nameKey })
-      .from(documentAnnotations)
-      .innerJoin(documents, eq(documents.id, documentAnnotations.documentId))
-      .leftJoin(documentVersions, eq(documentVersions.id, documentAnnotations.versionId))
+      .from(annotationItems)
+      .innerJoin(documents, eq(documents.id, annotationItems.documentId))
+      .leftJoin(documentVersions, eq(documentVersions.id, annotationItems.versionId))
       .leftJoin(carriedSource, joins.source)
       .leftJoin(carriedCopy, joins.copy)
       .where(

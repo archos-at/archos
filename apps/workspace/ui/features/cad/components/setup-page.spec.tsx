@@ -350,7 +350,7 @@ describe('the offer to set the program up', () => {
       </CadOfferProvider>
     )
     await screen.findByText('Jetzt verbunden')
-    expect(shown()).toHaveLength(0)
+    await waitFor(() => expect(shown()).toHaveLength(0))
   })
 
   it.each([
