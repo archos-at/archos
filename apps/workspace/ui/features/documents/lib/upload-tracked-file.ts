@@ -15,6 +15,7 @@ interface UploadDocumentResponse {
   documentId?: string
   status?: string
   unchanged?: boolean
+  replaced?: boolean
 }
 
 interface UploadEntry {
@@ -139,7 +140,8 @@ export async function uploadTrackedFile(
       bytesUploaded: file.size,
     }
     if (isUploadDiscarded(tracked.id)) {
-      if (result.documentId && !result.unchanged) await deleteStored({ ...tracked, ...stored }, result.documentId)
+      const heldBefore = result.unchanged || result.replaced
+      if (result.documentId && !heldBefore) await deleteStored({ ...tracked, ...stored }, result.documentId)
       return false
     }
     if (result.documentId) removeRecentlyDeletedIds([result.documentId])

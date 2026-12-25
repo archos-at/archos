@@ -241,7 +241,7 @@ describe('uploadSessionDocument, a file already attached under that name', () =>
   it('keeps the document id and replaces the file of the row instead of inserting a second one', async () => {
     const result = await upload()
 
-    expect(result.documentId).toBe('doc-existing')
+    expect(result).toMatchObject({ documentId: 'doc-existing', replaced: true })
     expect(insertDocument).not.toHaveBeenCalled()
     expect(replaceDocumentFile).toHaveBeenCalledWith(
       ORG_ID,

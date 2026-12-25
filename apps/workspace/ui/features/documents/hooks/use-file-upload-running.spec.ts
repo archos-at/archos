@@ -169,8 +169,11 @@ describe('useFileUpload — an attachment removed while it is on its way', () =>
     expect(useDocumentsStore.getState().error).toBeNull()
   })
 
-  it('leaves the document alone that the conversation held before', async () => {
-    await removeOnceSent({ documentId: 'doc-1', status: 'completed', unchanged: true })
+  it.each([
+    ['the same bytes', { status: 'completed', unchanged: true }],
+    ['a new version under its name', { status: 'pending', replaced: true }],
+  ])('leaves the document alone that the conversation held before: %s', async (_sent, answer) => {
+    await removeOnceSent({ documentId: 'doc-1', ...answer })
     expect(fetch).not.toHaveBeenCalledWith('/api/session/documents/doc-1', expect.anything())
     expect(rows()).toEqual([])
   })

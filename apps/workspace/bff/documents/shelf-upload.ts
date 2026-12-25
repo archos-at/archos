@@ -87,6 +87,7 @@ export interface UploadDocumentResult {
   status: DocumentStatus
   filename: string
   unchanged?: true
+  replaced?: true
   skipped?: true
   existingDocumentId?: string
   revisionOfIgnored?: RevisionOfIgnoredReason
@@ -465,7 +466,14 @@ export async function uploadToShelf(
   )
 
   const staleDraft = placed.replaced ? await openDraftLeftBehind(session, documentId) : null
-  return { documentId, status: await answeredStatusOf(session, documentId), filename, ...ignored, ...(staleDraft ? { staleDraft } : {}) }
+  return {
+    documentId,
+    status: await answeredStatusOf(session, documentId),
+    filename,
+    ...(placed.replaced ? { replaced: true as const } : {}),
+    ...ignored,
+    ...(staleDraft ? { staleDraft } : {}),
+  }
 }
 
 async function openDraftLeftBehind(

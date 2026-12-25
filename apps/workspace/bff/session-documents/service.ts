@@ -215,7 +215,13 @@ export async function uploadSessionDocument(
     request,
   )
 
-  return { documentId, status: await answeredStatusOf(session, documentId), filename, collectionName }
+  return {
+    documentId,
+    status: await answeredStatusOf(session, documentId),
+    filename,
+    collectionName,
+    ...(replaced ? { replaced: true as const } : {}),
+  }
 }
 
 export async function deleteSessionDocument(
