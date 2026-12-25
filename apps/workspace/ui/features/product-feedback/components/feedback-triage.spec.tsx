@@ -385,6 +385,18 @@ describe('FeedbackTriage → taking a ticket from the Slack alert', () => {
     expect(toast.success).toHaveBeenCalledWith('Ticket #77 is now assigned to you in PostHog.')
   })
 
+  test('takes the link out of the address, so a reload does not take the ticket again', async () => {
+    window.history.replaceState(null, '', '/app/platform/feedback?report=r9&claim=t9')
+    const claim = vi.fn<NonNullable<FeedbackTriageClient['claim']>>().mockResolvedValue(
+      report({ id: 'r9', message: 'Claimed from Slack.', ticket: ticket('open', 't9', 77) })
+    )
+    render(<FeedbackTriage canTriage claimTicketId="t9" client={{ ...client, claim }} />)
+
+    expect(await screen.findByText('Claimed from Slack.')).toBeInTheDocument()
+    await waitFor(() => expect(window.location.search).toBe('?report=r9'))
+    expect(claim).toHaveBeenCalledTimes(1)
+  })
+
   test('takes nothing for a reader who may only look', async () => {
     const claim = vi.fn<NonNullable<FeedbackTriageClient['claim']>>()
     render(<FeedbackTriage canTriage={false} claimTicketId="t9" client={{ ...client, claim }} />)
