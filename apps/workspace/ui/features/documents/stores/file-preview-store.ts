@@ -26,6 +26,7 @@ export const FILE_PEEK_WIDTH_DRAWING = 480
 export const FILE_PEEK_CHAT_MIN = 360
 
 const FILE_PEEK_LANDSCAPE_SHARE = 0.45
+const FILE_PEEK_DRAWING_SHARE = 0.42
 
 export function defaultPeekWidth(): number {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -62,7 +63,9 @@ function persistPeekWidth(width: number): void {
 
 export function peekWidthFor(file: Pick<FileItem, 'filename' | 'contentType' | 'tags'>, width: number): number {
   const drawing = isDrawingKind(inferDocumentKind({ filename: file.filename, contentType: file.contentType, tags: file.tags }))
-  return drawing ? clampPeekWidth(Math.max(width, FILE_PEEK_WIDTH_DRAWING)) : width
+  if (!drawing) return width
+  const roomy = readStoredPeekWidth() === null && typeof window !== 'undefined' ? window.innerWidth * FILE_PEEK_DRAWING_SHARE : 0
+  return clampPeekWidth(Math.max(width, FILE_PEEK_WIDTH_DRAWING, roomy))
 }
 
 export function isFilePeekVisible(state?: {

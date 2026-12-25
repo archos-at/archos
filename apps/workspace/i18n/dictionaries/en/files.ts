@@ -1463,6 +1463,8 @@ export const files = {
     pageGroup: 'Page {page}',
     pageGroupShown: 'on screen',
     changeShow: 'Change {number}: {label}. Show on the page.',
+    onPlanAgainst: 'Compared with {name}',
+    takeOffPlan: 'Take the changes off the plan',
     changeTag: 'Change {number}: {label}',
     markPage: 'Compare page {page} with {productName}',
     markingPage: '{productName} is comparing page {page}…',

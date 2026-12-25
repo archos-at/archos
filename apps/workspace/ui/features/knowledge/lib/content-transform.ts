@@ -10,6 +10,7 @@ const NEGLIGIBLE_SHIFT = 0.5
 const NEGLIGIBLE_SCALE = 1e-3
 
 const SETTLE_FALLBACK_MS = 400
+const TRAVEL_FALLBACK_MS = 900
 
 export const isNegligible = (transform: StackTransform): boolean =>
   Math.abs(transform.x) < NEGLIGIBLE_SHIFT &&
@@ -61,7 +62,7 @@ export class ContentTransform {
     node.style.willChange = ''
   }
 
-  settle(from: StackTransform, options: { animate: boolean }): void {
+  settle(from: StackTransform, options: { animate: boolean; travel?: boolean }): void {
     const node = this.node
     this.clear()
     if (!node || isNegligible(from) || !options.animate) {
@@ -73,7 +74,9 @@ export class ContentTransform {
     node.style.transition = 'none'
     node.style.transform = transformCss(from)
     void node.offsetWidth
-    node.style.transition = 'transform var(--motion-base) var(--ease-entrance)'
+    node.style.transition = options.travel
+      ? 'transform var(--motion-travel) var(--ease-move)'
+      : 'transform var(--motion-base) var(--ease-entrance)'
     node.style.transform = transformCss(IDENTITY)
     const done = (): void => {
       node.removeEventListener('transitionend', onEnd)
@@ -89,7 +92,7 @@ export class ContentTransform {
       if (event.target === node && event.propertyName === 'transform') done()
     }
     node.addEventListener('transitionend', onEnd)
-    this.settling = { timer: window.setTimeout(done, SETTLE_FALLBACK_MS), done }
+    this.settling = { timer: window.setTimeout(done, options.travel ? TRAVEL_FALLBACK_MS : SETTLE_FALLBACK_MS), done }
   }
 
   finish(): void {

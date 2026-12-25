@@ -1481,6 +1481,8 @@ export const files: typeof en.files = {
     pageGroup: 'Seite {page}',
     pageGroupShown: 'angezeigt',
     changeShow: 'Änderung {number}: {label}. Auf der Seite zeigen.',
+    onPlanAgainst: 'Verglichen mit {name}',
+    takeOffPlan: 'Änderungen vom Plan nehmen',
     changeTag: 'Änderung {number}: {label}',
     markPage: 'Seite {page} mit {productName} vergleichen',
     markingPage: '{productName} vergleicht Seite {page}…',

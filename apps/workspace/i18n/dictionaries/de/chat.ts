@@ -768,6 +768,7 @@ export const chat: typeof en.chat = {
       open: '{side}, Seite {page}: mit den Änderungen öffnen',
       minor: '{count, plural, one {und # kleinere Änderung} other {und # kleinere Änderungen}}',
       openCompare: 'Im Vergleich öffnen',
+      against: 'Verglichen mit {name}',
       openCompareLabel: '{title}: im Vergleich öffnen',
     },
     taskCreated: {

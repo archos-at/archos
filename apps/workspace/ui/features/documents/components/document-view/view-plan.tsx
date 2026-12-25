@@ -22,6 +22,7 @@ import { PlanRail } from './plan-rail'
 import { useSheetMenuHost } from './use-sheet-menu-host'
 import { DeskMenu, type DeskSpot } from './desk-menu'
 import { ChangeMarks, markPins } from './change-marks'
+import { PlanComparisonLayer, PlanComparisonLine } from './plan-comparison'
 import { IndexChip } from './index-chip'
 import { hasUnconfirmedNewer } from '../revision-badge'
 import { LinkQuestionLine } from './link-question-line'
@@ -193,9 +194,10 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
     meetingBlock: meeting.cardBlock,
     frame: state.frame,
     answer: state.answer,
-    quiet: state.answer !== null || changes.selected !== null,
+    quiet: state.answer !== null || state.comparison !== null || changes.selected !== null,
     menu: useSheetMenuHost(state, fileMenu),
   }
+  const compared = useMemo(() => ({ id: file.id, filename: file.filename }), [file.id, file.filename])
   const [desk, setDesk] = useState<DeskSpot | null>(null)
   const interactive = state.reviewEnabled && review.load === 'ready'
   const measuring = holds(fileView.state, 'measure')
@@ -264,14 +266,18 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
           interactive
             ? (page) => (
                 <>
-                  <ChangeMarks
-                    page={page}
-                    changes={changes}
-                    revision={revisionFacts}
-                    pins={pins}
-                    touch={state.layout.device !== 'pointer'}
-                    inert={!looking(fileView.state)}
-                  />
+                  {state.comparison?.page === page ? (
+                    <PlanComparisonLayer page={page} comparison={state.comparison} newer={compared} inert={!looking(fileView.state)} />
+                  ) : (
+                    <ChangeMarks
+                      page={page}
+                      changes={changes}
+                      revision={revisionFacts}
+                      pins={pins}
+                      touch={state.layout.device !== 'pointer'}
+                      inert={!looking(fileView.state)}
+                    />
+                  )}
                   <PlanPageLayer page={page} calibration={calibration} {...marks} />
                   <PlanRoomsLayer page={page} rooms={rooms} tape={review.tape} active={looking(fileView.state)} cardBeside={wide} checkScale={checkScale} />
                 </>
@@ -299,6 +305,8 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
             <PlanMeasure review={review} page={viewPage} calibration={calibration} lead={<ScaleSuggestion doubt={rooms.doubtOn(viewPage)} />} />
           ) : asking ? (
             <LinkQuestionLine state={state.linkQuestion} file={file} onOpenDocument={state.onOpenDocument} />
+          ) : state.comparison ? (
+            <PlanComparisonLine comparison={state.comparison} narrow={narrow} />
           ) : (
             <RoomsScaleLine
               rooms={rooms}

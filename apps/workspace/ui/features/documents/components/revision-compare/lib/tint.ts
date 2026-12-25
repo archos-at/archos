@@ -28,6 +28,27 @@ export function overlayInks(older: Uint8ClampedArray, newer: Uint8ClampedArray):
   }
 }
 
+/** How far a sheet steps back towards white while its changes stand in colour on it. */
+export const SHEET_VEIL = 0.5
+
+/** The newer drawing with only its changes in colour, in place on `newer`: everything else keeps its own ink behind `SHEET_VEIL`, so a cut-out lies unseen on the veiled sheet. */
+export function changedInks(older: Uint8ClampedArray, newer: Uint8ClampedArray): void {
+  for (let at = 0; at < newer.length; at += 4) {
+    const before = darkness(older, at)
+    const after = darkness(newer, at)
+    const both = Math.min(before, after)
+    const kept = after > 0 ? both / after : 0
+    for (let channel = 0; channel < 3; channel += 1) {
+      newer[at + channel] =
+        255 -
+        kept * (1 - SHEET_VEIL) * (255 - newer[at + channel]) -
+        (before - both) * (255 - OLDER_INK[channel]) -
+        (after - both) * (255 - NEWER_INK[channel])
+    }
+    newer[at + 3] = 255
+  }
+}
+
 export const PAPER: Rgb = [255, 255, 255]
 export const PAPER_INK: Rgb = [31, 32, 35]
 export const MARK_INK: Rgb = PAPER_INK

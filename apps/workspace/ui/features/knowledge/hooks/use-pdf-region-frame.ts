@@ -19,9 +19,11 @@ export function regionZoom(options: {
   fill?: boolean
 }): number {
   const { box, page, frame, zoom, maxZoom, shrinkToFit = false, fill = false } = options
+  const wholePage = box[0] <= 0 && box[1] <= 0 && box[2] >= 1 && box[3] >= 1
   const wide = Math.max((box[2] - box[0]) * page.width, 1)
   const tall = Math.max((box[3] - box[1]) * page.height, 1)
   const scaleFor = (share: number) => Math.min((share * frame.width) / wide, (share * frame.height) / tall)
+  if (fill && wholePage) return clampZoom(Math.min(1, zoom * scaleFor(1)), maxZoom)
   const grown = Math.max(zoom, Math.min(zoom * scaleFor(fill ? FIT_FILL : REGION_FILL), REGION_MAX_ZOOM))
   return clampZoom(shrinkToFit ? Math.min(grown, zoom * scaleFor(FIT_FILL)) : grown, maxZoom)
 }

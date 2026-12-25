@@ -220,6 +220,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     zoomRef,
     maxZoomRef,
     setZoom,
+    glide: { transform: stackTransform, stackRef: contentRef },
     foot: sheetIsAboutFocus ? coveredFootPx : 0,
   })
 

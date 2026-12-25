@@ -258,7 +258,6 @@ function cardContent({ card, index, projectId, messageId, decisionsMustPersist, 
         olderName={card.older_name}
         newerName={card.newer_name}
         page={card.page}
-        alignment={card.alignment}
         changes={card.changes}
         summary={card.summary}
       />
