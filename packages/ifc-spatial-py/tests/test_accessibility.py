@@ -38,9 +38,12 @@ SYNTH_WINDOW = "0aaaaaaaaaaaaaaaaFenst"
 COLUMN = "0aaaaaaaaaaaaaaaaaSt01"
 RAILING = "0aaaaaaaaaaaaaaaaaGel1"
 RAILINGS_OF_OTHER_STOREYS = ("0aaaaaaaaaaaaaaaaaGel2", "0aaaaaaaaaaaaaaaaaGel3")
+COVERINGS = {"Flur": "0aaaaaaaaaaaaaaaaaBel1", "Zimmer": "0aaaaaaaaaaaaaaaaaBel2", "Bad": "0aaaaaaaaaaaaaaaaaBel3"}
 
 
-def _write_synthetic(path: Path, *, railing: bool = False, other_storeys: bool = False) -> None:
+def _write_synthetic(
+    path: Path, *, railing: bool = False, other_storeys: bool = False, floorings: tuple[str, ...] = ()
+) -> None:
     f = ifcopenshell.file(schema="IFC4")
     org = f.create_entity("IfcOrganization", Name="Testwerk")
     person = f.create_entity("IfcPerson", FamilyName="Test")
@@ -152,7 +155,7 @@ def _write_synthetic(path: Path, *, railing: bool = False, other_storeys: bool =
             -0.2,
             1.30,
             4.2,
-            0.0,
+            0.0 - (0.02 if "Flur" in floorings else 0.0),
             PredefinedType="FLOOR",
         ),
         box(
@@ -164,7 +167,7 @@ def _write_synthetic(path: Path, *, railing: bool = False, other_storeys: bool =
             -0.2,
             5.50,
             4.2,
-            0.045,
+            0.045 - (0.02 if "Zimmer" in floorings else 0.0),
             PredefinedType="FLOOR",
         ),
         box(
@@ -213,6 +216,23 @@ def _write_synthetic(path: Path, *, railing: bool = False, other_storeys: bool =
                     "IfcRailing", gid, "Gelaender", 5.50, 1.0, foot, 5.60, 2.80, foot + 0.9, PredefinedType="BALUSTRADE"
                 )
             )
+    covered = {"Flur": (0.0, 1.10, 0.0), "Zimmer": (1.30, 5.30, 0.045), "Bad": (20.0, 22.0, 3.0)}
+    for room in floorings:
+        x0, x1, top = covered[room]
+        elements.append(
+            box(
+                "IfcCovering",
+                COVERINGS[room],
+                f"Belag {room}",
+                x0,
+                0.0,
+                top - 0.02,
+                x1,
+                4.0,
+                top,
+                PredefinedType="FLOORING",
+            )
+        )
 
     def rel(cls: str, gid: str, **kw: Any) -> Any:
         return f.create_entity(cls, GlobalId=gid, OwnerHistory=hist, **kw)
@@ -407,6 +427,26 @@ def test_a_flush_door_says_the_zero_is_about_the_rohbau(house: SpatialModel) -> 
     assert "FLOORING" in answer.caveat
     assert "Estrich" in answer.caveat
     assert "ROHBAU" in answer.caveat
+
+
+@pytest.mark.parametrize(
+    ("floorings", "basis", "listed"),
+    [
+        (("Bad",), "Rohbau", []),
+        (("Flur",), "auf einer Seite", ["Flur"]),
+        (("Flur", "Zimmer", "Bad"), "Fertigfußboden", ["Flur", "Zimmer"]),
+    ],
+)
+def test_the_basis_names_the_finished_floor_only_where_a_covering_carries_the_level(
+    tmp_path: Path, floorings: tuple[str, ...], basis: str, listed: list[str]
+) -> None:
+    path = tmp_path / "belag.ifc"
+    _write_synthetic(path, floorings=floorings)
+    answer = ac.threshold_height(SpatialModel(str(path)), SYNTH_DOOR)
+    assert answer.value["threshold"] == pytest.approx(0.045, abs=0.001)
+    assert answer.value["basis"].startswith(basis)
+    assert sorted(entry["globalId"] for entry in answer.value["floorFinishes"]) == [COVERINGS[room] for room in listed]
+    assert ("Rohbau" in answer.value["basis"]) is (len(listed) < 2)
 
 
 def test_the_tolerance_is_as_coarse_as_the_step_it_is_measuring(house: SpatialModel) -> None:
