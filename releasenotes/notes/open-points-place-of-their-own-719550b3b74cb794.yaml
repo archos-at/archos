@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-25
+improvements:
+  - >
+    Open points have a place of their own in the project's side bar, with
+    everything that still needs an answer. They are no longer a tab of the
+    Ablage, and links to them lead to the new place.

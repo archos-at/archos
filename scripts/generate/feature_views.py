@@ -117,7 +117,7 @@ def _transform(value: str, pairs: list[tuple[str, str]]) -> str:
 
 
 def _template(route: str) -> str:
-    return re.sub(r"\[[^\]]+\]", "[id]", route)
+    return re.sub(r"\[[^\]]+\]", "[id]", re.sub(r"/\[\[\.\.\.[^\]]+\]\]$", "", route))
 
 
 def render_feature_events(registry: dict) -> str:

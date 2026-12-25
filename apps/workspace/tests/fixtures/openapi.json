@@ -46292,7 +46292,7 @@
       "get": {
         "operationId": "organization-storage-get",
         "summary": "Read storage usage and quota",
-        "description": "How much storage the organization uses against its quota. Any member may read; the quota itself is set by the platform operator and cannot be changed here. Read this when an upload is refused.",
+        "description": "How much storage the organization uses against its quota. Any member may read; the quota itself is set by the provider of the office’s workspace (kontakt@archos.tech) and cannot be changed here. Read this when an upload is refused.",
         "tags": [
           "organization"
         ],
@@ -52164,10 +52164,6 @@
                                                     "label"
                                                   ],
                                                   "additionalProperties": false
-                                                },
-                                                "assumedWhenUnstated": {
-                                                  "type": "string",
-                                                  "pattern": "^[a-z][a-z0-9_]{0,63}$"
                                                 }
                                               },
                                               "required": [

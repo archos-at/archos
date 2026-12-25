@@ -198,9 +198,17 @@ features:
       - event: annotation_carry_undone
       - event: report_exported
         where: {kind: [annotations, open_points]}
-    visits: ['/app/projects/[id]/files/open-points']
+    visits: ['/app/projects/[id]/open-points']
     agent_tools: [annotation_create, annotation_list, canvas__mark, canvas__marks, ops__annotation_create]
     clicks: [project-start-points-open, inline-annotate, agent-mark-show, plan-frame-annotate, answer-as-annotation, answer-excerpt-hand-over, hand-over-submit, hand-over-cancel, hand-over-again, handed-point-open, issue-assignee, open-points-issue-open, issue-open-chat, issue-resolve, issue-dismiss, issue-reopen, review-tool-annotate, review-tool-chat, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-group, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes, document-view-invite, document-view-meeting, document-view-minutes, review-photo-add, review-photo-take, review-photo-retry, review-photo-open, review-photo-remove, review-photo-previous, review-photo-next]
+  - id: docs.decisions
+    capability: Documents and the Ablage
+    label: Entscheidungen festhalten
+    uses:
+      - event: project_decision_recorded
+      - event: project_decision_answered
+    visits: ['/app/projects/[id]/files/decisions/[[...place]]']
+    clicks: [decision-after-done, decision-after-end, decision-after-instead, decision-answer-go-on, decision-answer-later, decision-answer-no, decision-answer-outdated, decision-answer-replace, decision-answer-unsure, decision-answer-wrong, decision-answer-yes, decision-attach-document, decision-attach-upload, decision-attached-open, decision-attached-today, decision-changing-anew, decision-changing-over, decision-changing-right, decision-folder-leave, decision-folder-menu, decision-folder-open, decision-folder-rename, decision-history-retry, decision-menu, decision-menu-answer, decision-menu-answerAfterAll, decision-menu-change, decision-menu-holdsAgain, decision-menu-takeBack, decision-menu-withdraw, decision-more, decision-new, decision-otherwise-save, decision-page-askAgain, decision-page-attach, decision-page-change, decision-page-decide, decision-page-history, decision-page-instead, decision-page-link, decision-page-putRight, decision-page-remind, decision-page-take-off, decision-page-unsure, decision-page-withdraw, decision-page-wrong, decision-page-yes, decision-read, decision-record-attach, decision-record-take-off, decision-which-back, decision-which-both, decision-which-replaces, decisions-filter, decisions-filter-over, decisions-filter-remove, decisions-filter-reset, decisions-filter-show, decisions-sent-back, decisions-waiting, decisions-whole-project, open-points-undecided]
   - id: docs.review_meetings
     capability: Documents and the Ablage
     label: Review meetings and minutes

@@ -24,6 +24,7 @@ export const nextConfig: NextConfig = {
     return [
       { source: '/app/archiv', destination: '/app/office-shelf', permanent: true },
       { source: '/app/archiv/:path*', destination: '/app/office-shelf/:path*', permanent: true },
+      { source: '/app/projects/:id/files/open-points', destination: '/app/projects/:id/open-points', permanent: true },
       { source: '/app/platform/norms', destination: '/app/platform/countries', permanent: true },
       { source: '/app/platform/knowledge', destination: '/app/platform/maintenance', permanent: true },
     ]
