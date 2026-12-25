@@ -109,7 +109,6 @@ class DocumentMetadataStore:
     _get_column = fields_impl._get_column
     _get_column_batch = fields_impl._get_column_batch
     find_tmp_upload_names = fields_impl.find_tmp_upload_names
-    list_collections = fields_impl.list_collections
     _decode_tags = staticmethod(decode_impl._decode_tags)
     _decode_json = staticmethod(decode_impl._decode_json)
     _decode_object = classmethod(decode_impl._decode_object)

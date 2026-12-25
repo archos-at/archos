@@ -229,7 +229,6 @@ export interface BackendJobOutcome {
   status: BackendJobStatus
   error: string | null
   report: string | null
-  cards: unknown[] | null
   message: { content: string; metadata: Record<string, unknown> } | null
 }
 
@@ -293,7 +292,6 @@ function parseJobOutcome(body: unknown): BackendJobOutcome {
     status: raw.status as BackendJobStatus,
     error: typeof raw.error === 'string' ? raw.error : null,
     report: typeof raw.report === 'string' && raw.report ? raw.report : null,
-    cards: Array.isArray(raw.cards) ? raw.cards : null,
     message:
       message && typeof message.content === 'string'
         ? {

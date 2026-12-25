@@ -62,9 +62,7 @@ def _configured_agent(agent_cls, llm_provider, tools, fn_config, verbose, callba
         )
 
     if isinstance(fn_config, ResearchAgentConfig):
-        return agent_cls(
-            llm_provider=llm_provider, tools=tools, verbose=verbose, callbacks=callbacks, research_config=fn_config
-        )
+        return agent_cls(llm_provider=llm_provider, tools=tools, research_config=fn_config)
 
     return None
 

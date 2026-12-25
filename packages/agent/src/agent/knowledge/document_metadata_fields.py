@@ -264,16 +264,3 @@ def find_tmp_upload_names(store, collection: str, filenames: list[str]) -> list[
     except Exception as e:
         logger.warning("Failed to look up tmp-prefixed names in %s: %s", collection, e)
         return []
-
-
-def list_collections(store) -> list[str]:
-    from sqlalchemy import text
-
-    try:
-        with store._sync_engine.connect() as conn:
-            # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-            result = conn.execute(text(f"SELECT DISTINCT collection FROM {TABLE_NAME} ORDER BY collection"))
-            return [row[0] for row in result]
-    except Exception as e:
-        logger.warning("Failed to list metadata collections: %s", e)
-        return []

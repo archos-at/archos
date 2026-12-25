@@ -191,7 +191,7 @@ describe('fetchBackendJobOutcome', () => {
     expect(url).toBe('http://backend:8000/v1/internal/jobs/job%2F1/outcome?organization_id=org%201')
     expect(headersOf(init)['x-internal-token']).toBe('secret')
     expect(headersOf(init).Authorization).toBeUndefined()
-    expect(outcome).toEqual({ status: 'running', error: null, report: null, cards: null, message: null })
+    expect(outcome).toEqual({ status: 'running', error: null, report: null, message: null })
   })
 
   it('hands back the verdict and the rebuilt run message', async () => {
@@ -200,7 +200,6 @@ describe('fetchBackendJobOutcome', () => {
         status: 'success',
         error: null,
         report: '# Bericht',
-        cards: [{ type: 'x' }],
         message: { content: '# Bericht', metadata: { job_id: 'job-1' } },
       }),
     )
@@ -208,7 +207,6 @@ describe('fetchBackendJobOutcome', () => {
       status: 'success',
       error: null,
       report: '# Bericht',
-      cards: [{ type: 'x' }],
       message: { content: '# Bericht', metadata: { job_id: 'job-1' } },
     })
   })

@@ -65,10 +65,6 @@ def find_tmp_upload_names(collection: str, filenames: list[str]) -> list[str]:
     return factory._get_document_metadata_store().find_tmp_upload_names(collection, filenames)
 
 
-def list_summary_collections() -> list[str]:
-    return factory._get_document_metadata_store().list_collections()
-
-
 def get_available_documents(collection: str) -> list[AvailableDocument]:
     return factory._get_document_metadata_store().get_all(collection)
 

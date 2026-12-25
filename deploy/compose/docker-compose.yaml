@@ -101,10 +101,6 @@ services:
       # The agent's own token to it, which reaches only the routes the agent reads and writes by.
       FILES_TOKEN: ${FILES_AGENT_TOKEN:-files-agent-dev-token}  # pragma: allowlist secret (local compose default)
       FILES_GRANT_TOKEN: ${FILES_GRANT_TOKEN:-files-grant-dev-token}  # pragma: allowlist secret (local compose default)
-      # The two addresses of the object store, and no key to it: a URL this tier
-      # is handed must point at one of them (agent_host/object_store_url.py).
-      SEAWEED_ENDPOINT: ${SEAWEED_ENDPOINT:-http://seaweedfs:8333}
-      SEAWEED_PUBLIC_ENDPOINT: ${SEAWEED_PUBLIC_ENDPOINT:-http://localhost:8333}
       # Every role talks to ONE Qdrant over HTTP (the `qdrant` service below,
       # ADR-0115): the chat and api roles read and write the same collections,
       # and the file service writes what they read. The backend keeps no files:

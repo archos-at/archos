@@ -66,10 +66,6 @@ class RevisionPair(BaseModel):
 
 class RevisionCompareRequest(RevisionPair):
     page: int = Field(1, ge=1, le=MAX_PAGE, description="Page to compare, 1-based; the same page of both files.")
-    purpose: Literal["person"] = Field(
-        "person",
-        description="Who waits: a person in the compare view, the only caller since the unasked notice was deleted.",
-    )
 
 
 @dataclass(frozen=True)
@@ -408,11 +404,6 @@ async def _triaged(
 
 def add_revision_compare_routes(router: APIRouter) -> None:
 
-    @router.post(
-        "/v1/collections/{collection_name}/fassung-compare",
-        response_model=RevisionCompareResponse,
-        include_in_schema=False,
-    )
     @router.post(
         "/v1/collections/{collection_name}/revision-compare",
         response_model=RevisionCompareResponse,

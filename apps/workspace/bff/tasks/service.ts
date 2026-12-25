@@ -44,7 +44,6 @@ export interface TaskOutcome {
   status: TaskOutcomeStatus
   error?: string | null
   report?: string | null
-  cards?: unknown[] | null
 }
 
 const OUTCOME_TO_STATUS: Record<TaskOutcomeStatus, TaskRunStatus> = {

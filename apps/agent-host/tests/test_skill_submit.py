@@ -105,36 +105,15 @@ def test_missing_skills_submits_the_prompt_alone(client, prod_token, submit_mock
     assert "force_skills" not in submit_mock.await_args.kwargs
 
 
-def test_a_deep_research_output_is_retired_and_runs_nothing(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(output="deep-research", agent_type=None))
-    assert resp.status_code == 410
-    submit_mock.assert_not_awaited()
-
-
 def test_an_agent_type_that_no_longer_exists_is_refused(client, prod_token, submit_mock):
     resp = _post(client, _valid_body(output="chat", agent_type="deep_researcher"))
     assert resp.status_code == 400
     submit_mock.assert_not_awaited()
 
 
-def test_execution_only_still_works_during_the_deploy_window(client, prod_token, submit_mock):
-    body = _valid_body(execution="chat")
-    del body["output"]
-    resp = _post(client, body)
-    assert resp.status_code == 200
-    assert submit_mock.await_args.kwargs["agent_type"] == "researcher"
-
-
-def test_output_wins_when_both_are_sent(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(output="chat", execution="deep-research"))
-    assert resp.status_code == 200
-    assert submit_mock.await_args.kwargs["agent_type"] == "researcher"
-
-
-def test_neither_output_nor_execution_is_422_not_500(client, prod_token, submit_mock):
+def test_missing_output_is_422(client, prod_token, submit_mock):
     body = _valid_body()
     del body["output"]
-    assert "execution" not in body
     resp = _post(client, body)
     assert resp.status_code == 422
     submit_mock.assert_not_awaited()
@@ -259,15 +238,3 @@ def test_memory_digest_and_reflection_flag_are_forwarded(client, prod_token, sub
     kwargs = submit_mock.await_args.kwargs
     assert kwargs["project_memory"] == "PROJECT_MEMORY v1\n- Atrium ist OIB 2.3"
     assert kwargs["memory_reflection_enabled"] is True
-
-
-def test_a_body_that_names_a_scope_no_envelope_signs_is_refused(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(collection_scope=["base_corpus", "proj_other"]))
-    assert resp.status_code == 422
-    submit_mock.assert_not_awaited()
-
-
-def test_an_old_bff_sending_an_empty_scope_without_a_signed_one_is_accepted(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(collection_scope=[]))
-    assert resp.status_code == 200
-    submit_mock.assert_awaited_once()

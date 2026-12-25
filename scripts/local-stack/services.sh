@@ -60,7 +60,6 @@ files_env() {
   [ "$FILES_KIND" = elsewhere ] || FILES_ENV+=(QDRANT_URL="http://127.0.0.1:$LOCAL_STACK_QDRANT_PORT")
   if [ "$FILES_KIND" = real ]; then
     FILES_AGENT_TOKEN=local-stack-files-agent # pragma: allowlist secret
-    FILES_ENV+=(SEAWEED_ENDPOINT="http://127.0.0.1:$LOCAL_STACK_S3_PORT")
   fi
 }
 

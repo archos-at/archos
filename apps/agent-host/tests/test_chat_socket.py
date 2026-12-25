@@ -77,7 +77,6 @@ from agent_host import internal_api as chat_socket_internal
 from agent_host.auth.errors import AuthError
 from agent_host.chat_auth import authenticate_websocket_connection
 from agent_host.chat_auth import configure_websocket_auth
-from agent_host.chat_auth import handshake_conversation_binding
 from agent_host.chat_registry import ChatRegistry
 from agent_host.chat_socket import ChatSocket
 from agent_host.chat_turn import persist_turn_result
@@ -377,9 +376,11 @@ async def test_the_handshake_resolves_the_verified_user():
 
 
 def test_a_forged_envelope_binds_nothing():
-    headers = _envelope({"conversationId": "conv-b"}, secret="not-the-secret")
+    forged = FakeSocket(headers=_envelope({"conversationId": "conv-b"}, secret="not-the-secret"))
 
-    assert handshake_conversation_binding({"headers": headers}) == (False, None)
+    socket = ChatSocket(forged, session_manager=None, registry=ChatRegistry())
+
+    assert (socket.envelope_present, socket.bound) == (False, None)
 
 
 async def test_a_message_for_another_conversation_is_refused_and_runs_nothing(harness):

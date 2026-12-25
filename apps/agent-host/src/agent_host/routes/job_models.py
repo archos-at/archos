@@ -138,7 +138,6 @@ class InternalJobOutcomeResponse(BaseModel):
     status: str = Field(..., description="submitted, running, success, failure or interrupted")
     error: str | None = None
     report: str | None = None
-    cards: list[dict] | None = None
     message: dict[str, Any] | None = Field(
         None, description="What the run message should hold: {content, metadata}; null while the job runs"
     )

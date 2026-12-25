@@ -14,14 +14,13 @@ const outcomeSchema = z.object({
   status: z.enum(['success', 'failure', 'interrupted']),
   error: z.string().max(2000).nullish(),
   report: z.string().max(REPORT_MAX_CHARS).nullish(),
-  cards: z.array(z.unknown()).max(200).nullish(),
 })
 
 
 export const POST = internalApiRoute<Params>(
   'Job Outcome',
   async ({ request, params }) => {
-    const { organizationId, status, error, report, cards } = await parseJsonBody(request, outcomeSchema)
+    const { organizationId, status, error, report } = await parseJsonBody(request, outcomeSchema)
 
     const run = await withPlatformAccess(
       'job outcome: the worker identifies a run by backend job id, before any organization is known',
@@ -33,7 +32,7 @@ export const POST = internalApiRoute<Params>(
     }
     if (!run || run.organizationId !== organizationId) throw new NotFoundError('Unknown job run')
 
-    const outcome = { status, error: error ?? null, report: report ?? null, cards: cards ?? null }
+    const outcome = { status, error: error ?? null, report: report ?? null }
     return withTenant({ organizationId: run.organizationId }, () => recordRunOutcome(run, outcome))
   },
   { tenancy: { fromPayload: 'the run named by params.jobId, cross-checked against body.organizationId' } }

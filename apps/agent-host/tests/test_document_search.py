@@ -12,12 +12,9 @@ from httpx import ASGITransport
 from httpx import AsyncClient
 
 from agent.knowledge.base import FUSED_SCORE_KEY
-from agent.knowledge.factory import clear_active_ingestor
 from agent.knowledge.factory import clear_active_retriever
-from agent.knowledge.factory import set_active_ingestor
 from agent.knowledge.factory import set_active_retriever
 from agent.knowledge.schema import Chunk
-from agent.knowledge.schema import RetrievalResult
 from agent_host.routes.document_search import add_document_search_routes
 
 
@@ -40,27 +37,13 @@ def _chunk(
     )
 
 
-def _make_retriever(chunks: list[Chunk]) -> MagicMock:
-    retriever = MagicMock()
-    retriever.backend_name = "test"
-    retriever.retrieve = AsyncMock(return_value=RetrievalResult(chunks=chunks, query="q", backend="test", success=True))
-    return retriever
-
-
 @pytest.fixture
 def app():
-    ingestor = MagicMock()
-    ingestor.backend_name = "test"
-    ingestor.get_collection.return_value = MagicMock()
-    set_active_ingestor(ingestor)
-
     app = FastAPI()
     router = APIRouter()
     add_document_search_routes(router)
     app.include_router(router)
-    app.state.ingestor = ingestor
     yield app
-    clear_active_ingestor()
     clear_active_retriever()
 
 
@@ -75,173 +58,6 @@ def _scope_headers(scope: list[str], secret: str | None = None) -> dict[str, str
     if secret:
         headers["x-request-context-sig"] = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
     return headers
-
-
-@pytest.mark.asyncio
-async def test_search_unknown_collection_404(app):
-    app.state.ingestor.get_collection.return_value = None
-    set_active_retriever(_make_retriever([]))
-
-    async with _client(app) as client:
-        res = await client.post("/v1/collections/ghost/search", json={"query": "anything"})
-
-    assert res.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_search_keeps_max_score_per_file_and_sorts_desc(app):
-    set_active_retriever(
-        _make_retriever(
-            [
-                _chunk("plan.pdf", 0.4, "low-scoring chunk of plan", page=2),
-                _chunk("report.pdf", 0.6, "report chunk"),
-                _chunk("plan.pdf", 0.95, "best chunk of plan", page=5),
-            ]
-        )
-    )
-
-    async with _client(app) as client:
-        res = await client.post("/v1/collections/proj_a/search", json={"query": "q"})
-
-    assert res.status_code == 200
-    hits = res.json()["hits"]
-    assert [h["file_name"] for h in hits] == ["plan.pdf", "report.pdf"]
-    assert hits[0]["score"] == 0.95
-    assert hits[0]["page_number"] == 5
-    assert hits[0]["snippet"] == "best chunk of plan"
-
-
-@pytest.mark.asyncio
-async def test_search_snippet_length_is_the_requests_within_bounds(app):
-    set_active_retriever(_make_retriever([_chunk("big.pdf", 0.8, "B" * 2000)]))
-
-    async with _client(app) as client:
-        longer = await client.post("/v1/collections/proj_a/search", json={"query": "q", "snippet_max_chars": 900})
-        too_long = await client.post("/v1/collections/proj_a/search", json={"query": "q", "snippet_max_chars": 5000})
-
-    assert longer.status_code == 200
-    assert longer.json()["hits"][0]["snippet"] == "B" * 900 + "…"
-    assert too_long.status_code == 422
-
-
-@pytest.mark.asyncio
-async def test_search_respects_top_k_files(app):
-    set_active_retriever(_make_retriever([_chunk(f"doc{i}.pdf", 0.9 - i * 0.01) for i in range(10)]))
-
-    async with _client(app) as client:
-        res = await client.post(
-            "/v1/collections/proj_a/search",
-            json={"query": "q", "top_k_files": 3},
-        )
-
-    assert res.status_code == 200
-    hits = res.json()["hits"]
-    assert len(hits) == 3
-    assert [h["file_name"] for h in hits] == ["doc0.pdf", "doc1.pdf", "doc2.pdf"]
-
-
-@pytest.mark.asyncio
-async def test_search_503_when_no_ingestor(app):
-    clear_active_ingestor()
-    set_active_retriever(_make_retriever([]))
-
-    async with _client(app) as client:
-        res = await client.post("/v1/collections/proj_a/search", json={"query": "q"})
-
-    assert res.status_code == 503
-
-
-@pytest.mark.asyncio
-async def test_search_in_scope_collection_allowed(app, monkeypatch):
-    monkeypatch.setenv("REQUIRE_AUTH", "true")
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "s3cr3t")
-    set_active_retriever(_make_retriever([_chunk("plan.pdf", 0.9)]))
-
-    async with _client(app) as client:
-        res = await client.post(
-            "/v1/collections/proj_a/search",
-            json={"query": "q"},
-            headers=_scope_headers(["base_corpus", "proj_a"], secret="s3cr3t"),
-        )
-
-    assert res.status_code == 200
-    assert [h["file_name"] for h in res.json()["hits"]] == ["plan.pdf"]
-
-
-@pytest.mark.asyncio
-async def test_search_out_of_scope_collection_rejected_404(app, monkeypatch):
-    monkeypatch.setenv("REQUIRE_AUTH", "true")
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "s3cr3t")
-    retriever = _make_retriever([_chunk("victim.pdf", 0.9)])
-    set_active_retriever(retriever)
-
-    async with _client(app) as client:
-        res = await client.post(
-            "/v1/collections/proj_victim/search",
-            json={"query": "q"},
-            headers=_scope_headers(["proj_a"], secret="s3cr3t"),
-        )
-
-    assert res.status_code == 404
-    retriever.retrieve.assert_not_awaited()
-    app.state.ingestor.get_collection.assert_not_called()
-
-
-@pytest.mark.asyncio
-async def test_search_forged_raw_scope_header_not_honored(app, monkeypatch):
-    monkeypatch.setenv("REQUIRE_AUTH", "true")
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "s3cr3t")
-    set_active_retriever(_make_retriever([_chunk("victim.pdf", 0.9)]))
-
-    scope = base64.urlsafe_b64encode(json.dumps(["proj_victim"]).encode()).decode().rstrip("=")
-    async with _client(app) as client:
-        res = await client.post(
-            "/v1/collections/proj_victim/search",
-            json={"query": "q"},
-            headers={"x-collection-scope": scope},
-        )
-
-    assert res.status_code == 403
-
-
-@pytest.mark.asyncio
-async def test_search_wrong_signature_rejected(app, monkeypatch):
-    monkeypatch.setenv("REQUIRE_AUTH", "true")
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "s3cr3t")
-    set_active_retriever(_make_retriever([_chunk("plan.pdf", 0.9)]))
-
-    async with _client(app) as client:
-        res = await client.post(
-            "/v1/collections/proj_a/search",
-            json={"query": "q"},
-            headers=_scope_headers(["proj_a"], secret="attacker-key"),
-        )
-
-    assert res.status_code == 403
-
-
-@pytest.mark.asyncio
-async def test_search_require_auth_without_envelope_rejected_403(app, monkeypatch):
-    monkeypatch.setenv("REQUIRE_AUTH", "true")
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "s3cr3t")
-    set_active_retriever(_make_retriever([_chunk("plan.pdf", 0.9)]))
-
-    async with _client(app) as client:
-        res = await client.post("/v1/collections/proj_a/search", json={"query": "q"})
-
-    assert res.status_code == 403
-
-
-@pytest.mark.asyncio
-async def test_search_anonymous_mode_no_scope_allowed(app, monkeypatch):
-    monkeypatch.setenv("REQUIRE_AUTH", "false")
-    set_active_retriever(_make_retriever([_chunk("plan.pdf", 0.9)]))
-
-    async with _client(app) as client:
-        res = await client.post("/v1/collections/proj_a/search", json={"query": "q"})
-
-    assert res.status_code == 200
-    assert [h["file_name"] for h in res.json()["hits"]] == ["plan.pdf"]
 
 
 def _grouped_retriever(groups: list[tuple[str, list[Chunk]]]) -> MagicMock:
@@ -520,6 +336,62 @@ async def test_grouped_search_needs_a_signed_scope_under_auth(app, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_grouped_search_reads_the_collections_the_signed_scope_names(app, monkeypatch):
+    monkeypatch.setenv("REQUIRE_AUTH", "true")
+    monkeypatch.setenv("INTERNAL_API_TOKEN", "s3cr3t")
+    set_active_retriever(_grouped_retriever([("proj_a", [_ranked("plan.pdf", 0.9, 0.03)])]))
+
+    async with _client(app) as client:
+        res = await client.post(
+            "/v1/collections/search",
+            json={"query": "q", "collections": ["proj_a"]},
+            headers=_scope_headers(["base_corpus", "proj_a"], secret="s3cr3t"),
+        )
+
+    assert res.status_code == 200
+    assert [h["file_name"] for h in res.json()["hits"]] == ["plan.pdf"]
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"x-collection-scope": base64.urlsafe_b64encode(json.dumps(["proj_a"]).encode()).decode().rstrip("=")},
+        _scope_headers(["proj_a"], secret="attacker-key"),
+    ],
+    ids=["a raw scope header", "a scope signed with another key"],
+)
+@pytest.mark.asyncio
+async def test_grouped_search_believes_no_scope_the_shared_secret_did_not_sign(app, monkeypatch, headers):
+    monkeypatch.setenv("REQUIRE_AUTH", "true")
+    monkeypatch.setenv("INTERNAL_API_TOKEN", "s3cr3t")
+    retriever = _grouped_retriever([])
+    set_active_retriever(retriever)
+
+    async with _client(app) as client:
+        res = await client.post(
+            "/v1/collections/search", json={"query": "q", "collections": ["proj_a"]}, headers=headers
+        )
+
+    assert res.status_code == 403
+    retriever.search_grouped.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_grouped_search_snippet_length_is_the_requests_within_bounds(app):
+    chunk = _ranked("big.pdf", 0.8, 0.03)
+    chunk.content = "B" * 2000
+    set_active_retriever(_grouped_retriever([("proj_a", [chunk])]))
+    body = {"query": "q", "collections": ["proj_a"]}
+
+    async with _client(app) as client:
+        longer = await client.post("/v1/collections/search", json={**body, "snippet_max_chars": 900})
+        too_long = await client.post("/v1/collections/search", json={**body, "snippet_max_chars": 5000})
+
+    assert longer.json()["hits"][0]["snippet"] == "B" * 900 + "…"
+    assert too_long.status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_a_failed_grouped_search_is_a_500_not_a_fallback_signal(app):
     retriever = MagicMock()
     retriever.backend_name = "test"
@@ -532,14 +404,6 @@ async def test_a_failed_grouped_search_is_a_500_not_a_fallback_signal(app):
 
     assert res.status_code == 500
     assert capability.status_code in (404, 405)
-
-
-@pytest.mark.asyncio
-async def test_single_collection_search_is_not_shadowed_by_the_grouped_route(app):
-    set_active_retriever(_make_retriever([_chunk("plan.pdf", 0.9)]))
-    async with _client(app) as client:
-        res = await client.post("/v1/collections/search/search", json={"query": "q"})
-    assert res.status_code == 200
 
 
 async def _traced_spans(app, body: dict) -> list:
