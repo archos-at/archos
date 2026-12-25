@@ -6104,6 +6104,10 @@
     "de": "Meldungen im Postfach über Piloti sagen jetzt, was es getan hat, an welcher Anmerkung in welchem Dokument und was Sie als Nächstes tun können. Konnte Piloti eine Anmerkung nicht bearbeiten, nennt die Meldung den Grund, etwa ein aufgebrauchtes Nutzungsbudget, statt nur, dass es nicht fertig wurde."
   },
   {
+    "en": "Inbox: when the name check stops an attachment you renamed, you can now release the name where you file it, as you already could for the name of a new thread.",
+    "de": "Posteingang: Stoppt die Namensprüfung einen umbenannten Anhang, lässt sich der Name jetzt beim Einordnen freigeben, wie schon der Name eines neuen Strangs."
+  },
+  {
     "en": "Inside a conversation, the ARCHOS agent searches, reads and measures documents only in that conversation's project. When it names no project, it now reads the conversation's own instead of asking for one.",
     "de": "Innerhalb einer Unterhaltung durchsucht, liest und misst der ARCHOS-Agent Dokumente ausschließlich im Projekt dieser Unterhaltung. Wird kein Projekt genannt, liest er jetzt stattdessen im eigenen Projekt der Unterhaltung, statt danach zu fragen."
   },

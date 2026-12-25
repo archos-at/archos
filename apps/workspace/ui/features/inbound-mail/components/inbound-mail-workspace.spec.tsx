@@ -564,6 +564,35 @@ describe('InboundMailWorkspace', () => {
     })
   })
 
+  describe('an attachment renamed to a name the office’s check stops', () => {
+    const fixture = DETAIL_VARIANTS['member-verified']
+
+    it('can be released where it is filed, under the name the person gave it', async () => {
+      const { client, unmount } = renderOpen('many', fixture.view.id)
+      const file = vi.spyOn(client, 'file').mockImplementationOnce(async (_projectId, body) => {
+        const partId = body.mails[0].parts[0].partId
+        throw new ApiRequestError('stopped', 409, 'name_stop', { reason: 'name_stop', partId, terms: ['Honorar'] })
+      })
+      await userEvent.click(screen.getByTestId('decision-open'))
+      await toOverview()
+      await userEvent.click(within(screen.getByTestId('filing-dialog')).getByTestId('decision-file'))
+      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+      unmount()
+
+      renderOpen('many', fixture.view.id, { client })
+      await userEvent.click(screen.getByTestId('decision-open'))
+      const dialog = await screen.findByTestId('filing-dialog')
+      expect(within(dialog).getByTestId('note-name-stop')).toHaveTextContent('Name check: “Honorar”')
+      await userEvent.click(within(dialog).getByTestId('attachment-release-name'))
+      await toOverview()
+      await userEvent.click(within(dialog).getByTestId('decision-file'))
+
+      await waitFor(() => expect(file).toHaveBeenCalledTimes(2))
+      const [first, second] = file.mock.calls.map(([, body]) => body.mails[0].parts[0])
+      expect(second).toEqual({ ...first, screeningRelease: 'name' })
+    })
+  })
+
   it('never dismisses the hidden open mail with ⌫ while picking with nothing ticked', async () => {
     const id = DETAIL_VARIANTS['member-verified'].view.id
     const { client } = renderOpen('many', id)

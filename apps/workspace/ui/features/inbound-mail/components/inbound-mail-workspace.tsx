@@ -48,7 +48,7 @@ import { readMailPages } from '../lib/mail-pages'
 import { recallList, rememberList } from '../lib/list-memory'
 import { hasLoudMail, listSections, visibleMails, waitingShownCount } from '../lib/list-sections'
 import { inboundMailPaths, type InboundMailPaths } from '@/lib/inbound-mail/paths'
-import { refusalOf, stoppedThreadOf } from '../lib/refusal'
+import { refusalOf, stoppedNameOf } from '../lib/refusal'
 import { primeInboundMailWaiting, refreshInboundMailWaiting, useInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
 import { useInboundMailAddress } from '../hooks/use-inbound-mail-address'
 import { useOpenFirstMail } from '../hooks/use-open-first-mail'
@@ -315,7 +315,7 @@ export function InboundMailWorkspace({
   }
 
   const refused = (error: unknown, decisions: readonly InboundMailDecision[], toastId: string | number): null => {
-    const stopped = stoppedThreadOf(error, decisions)
+    const stopped = stoppedNameOf(error, decisions)
     if (stopped) rememberNameStop(stopped.mailId, stopped.stop)
     toast.error(t(`refusals.${refusalOf(error)}`), {
       id: toastId,
