@@ -9,7 +9,7 @@ import {
 } from './findings'
 import type { DocumentFindingsResponse } from './findings-wire'
 import { documentLevelQuery, DOCUMENT_LEVEL_LIMIT_MAX } from './list-query'
-import type { ProfileFacts } from './profile-contradictions'
+import type { ProfileFacts } from '@/lib/project-profile/fact-values'
 import { listDocumentsPage } from './document-listing'
 import { findProjectProfileInOrg } from '@/lib/projects/repository'
 

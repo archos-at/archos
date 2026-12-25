@@ -9,8 +9,6 @@ import { documentVisibleTo, type DocumentReader } from './visibility'
 import { outsideHiddenFolders } from './repository'
 import type { AuthoredDocumentRow } from './collection-file-ref'
 
-export const REVISION_SERIES_ROW_LIMIT = 1000
-
 export interface RevisionSeriesRow extends AuthoredDocumentRow {
   id: string
   displayName: string | null
@@ -50,8 +48,7 @@ export async function findRevisionSeriesRows(
           or(...words.map((word) => ilike(documents.filename, likeContains(word)))),
         ),
       )
-      .orderBy(desc(documents.createdAt), asc(documents.id))
-      .limit(REVISION_SERIES_ROW_LIMIT),
+      .orderBy(desc(documents.createdAt), asc(documents.id)),
   )
   return rows.map((row) => ({ ...row, createdAt: row.createdAt ? new Date(row.createdAt) : null }))
 }

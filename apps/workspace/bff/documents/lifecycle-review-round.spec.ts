@@ -36,7 +36,7 @@ vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('@/lib/events/bus', () => ({ publishToUsers: vi.fn() }))
 vi.mock('@/lib/inbox/service', () => ({
   emitInboxItems: vi.fn(),
-  resolveInboxItemsFor: vi.fn(),
+  resolveInboxItemsAnchoredOn: vi.fn(),
 }))
 vi.mock('./reviewers', () => ({
   listReviewCandidates: vi.fn(),
@@ -65,7 +65,7 @@ import { getAccessibleDocument } from './access'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { publishToUsers } from '@/lib/events/bus'
-import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
+import { emitInboxItems, resolveInboxItemsAnchoredOn } from '@/lib/inbox/service'
 import { listReviewCandidates, resolveReviewers } from './reviewers'
 import {
   compareAndSwapVersionState,
@@ -338,21 +338,18 @@ describe('transitionDocumentVersion — effects', () => {
     })
   })
 
-  it('resolves the round for every reviewer, not only the one who decided', async () => {
+  it('resolves the round for everybody it was sent to, whoever may review the document by now', async () => {
     vi.mocked(findDocumentVersion).mockResolvedValue(version())
     approvedInOneStep()
 
-    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'approve', {
-      reviewerUserIds: ['user_a', 'user_b'],
-    })
+    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'approve')
 
-    const targets = vi.mocked(resolveInboxItemsFor).mock.calls[0][0]
-    expect(targets.map((target) => target.recipientUserId).sort()).toEqual([
-      'user_a',
-      'user_b',
-      session.userId,
-    ])
-    expect(new Set(targets.map((target) => target.groupKey)).size).toBe(1)
+    expect(resolveReviewers).not.toHaveBeenCalled()
+    expect(resolveInboxItemsAnchoredOn).toHaveBeenCalledWith({
+      organizationId: 'org_1',
+      types: ['document.review_requested'],
+      anchorId: 'ver_1',
+    })
   })
 
   it('audits with the row’s own action and publishes a hint', async () => {

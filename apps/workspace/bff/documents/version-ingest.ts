@@ -5,6 +5,7 @@ import { resolvePeople } from '@/lib/sharing/directory'
 import type { FilesAgentAuthorship, FilesPriority } from '../files-contract/types.generated'
 import { declareDocuments } from '../files/declaration'
 import { isNamespacedAgentDocument } from './agent-namespace'
+import { declareOrLeaveToReconcile } from './declare-changed'
 import type { DocumentStatus } from './document-status'
 import { findPublishedVersion } from './version-repository'
 
@@ -21,7 +22,7 @@ export interface RedeclaredDocument {
 
 export async function ingestPublishedUpload(organizationId: string, document: Document, version: DocumentVersion): Promise<void> {
   if (version.contentHash !== null && version.contentHash === document.screenedHash) return
-  await declareDocuments(organizationId, [document.id])
+  await declareOrLeaveToReconcile(organizationId, [document.id], 'published version')
 }
 
 export async function agentProvenance(

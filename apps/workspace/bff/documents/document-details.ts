@@ -1,7 +1,7 @@
 import 'server-only'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { internalServiceHeaders } from '@/lib/internal-auth'
-import { NotFoundError } from '@/lib/api/errors'
+import { NotFoundError, UpstreamError } from '@/lib/api/errors'
 import { normalizeDrawingStructured, type DrawingStructured } from './drawing-structured'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { reconcileDocumentStatuses } from './reconcile-status'
@@ -51,14 +51,13 @@ export async function getDocumentVisualDetails(
       signal: AbortSignal.timeout(VISUAL_DETAILS_TIMEOUT_MS),
     })
   } catch {
-    return { id: doc.id, details: [] }
+    throw new UpstreamError('Could not reach the document service')
   }
+  if (!res.ok) throw new UpstreamError(`The document service answered ${res.status} for the described pages`)
 
-  if (!res.ok) return { id: doc.id, details: [] }
-
-  const body = await res.json().catch(() => ({}))
-  const raw = Array.isArray(body.details) ? body.details : []
-  const details: DocumentVisualDetail[] = raw.map((d: Record<string, unknown>) => ({
+  const body = await res.json().catch(() => null)
+  if (!Array.isArray(body?.details)) throw new UpstreamError('The document service answered the described pages in a form that could not be read')
+  const details: DocumentVisualDetail[] = body.details.map((d: Record<string, unknown>) => ({
     page: typeof d.page === 'number' ? d.page : 0,
     contentType: typeof d.content_type === 'string' ? d.content_type : 'drawing',
     drawingType: typeof d.drawing_type === 'string' ? d.drawing_type : '',

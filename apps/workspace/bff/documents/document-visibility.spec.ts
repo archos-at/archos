@@ -389,10 +389,6 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:ingest'],
     why: 'A reindex declares every row of the project again; it skips a quarantined row and one still in flight.',
   },
-  'lib/documents/lifecycle.ts#recordUploadedVersion': {
-    makes: ['internal:just-written'],
-    why: 'Reads back the row the upload wrote a moment ago, to record its version.',
-  },
   'lib/documents/version-creation.ts#recordUploadedVersionOrForget': {
     makes: ['internal:just-written'],
     why: 'Reads back the row the upload wrote a moment ago, to record its version.',

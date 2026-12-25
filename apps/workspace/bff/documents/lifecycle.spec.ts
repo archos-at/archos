@@ -38,7 +38,7 @@ vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 vi.mock('@/lib/events/bus', () => ({ publishToUsers: vi.fn() }))
 vi.mock('@/lib/inbox/service', () => ({
   emitInboxItems: vi.fn(),
-  resolveInboxItemsFor: vi.fn(),
+  resolveInboxItemsAnchoredOn: vi.fn(),
 }))
 vi.mock('./reviewers', () => ({
   listReviewCandidates: vi.fn(),
@@ -71,6 +71,7 @@ import { resolvePeople } from '@/lib/sharing/directory'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { captureServer } from '@/lib/analytics/posthog-server'
+import { publishToUsers } from '@/lib/events/bus'
 import { listReviewCandidates, resolveReviewers } from './reviewers'
 import {
   compareAndSwapVersionState,
@@ -354,7 +355,7 @@ describe('transitionDocumentVersion — effects', () => {
     await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'file')
 
     expect(declareDocuments).toHaveBeenCalledTimes(1)
-    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['doc_1'])
+    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['doc_1'], {})
   })
 })
 
@@ -412,15 +413,23 @@ describe('ingestPublished — what publishing an agent document does to the inde
     })
   })
 
-  it('re-raises a declaration that fails', async () => {
+  it.each([
+    ['an agent’s document', { ...agentDocument, publishedVersionId: 'ver_0' }],
+    ['a PERSON’s document', makeDocument({ id: 'doc_1', projectId: 'proj_1', contentHash: 'sha256:before', screeningOutcome: 'clean' })],
+  ])('finishes publishing %s while the file service is away: audited, hinted and announced', async (_label, published) => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue(published)
     vi.mocked(declareDocuments).mockRejectedValueOnce(new Error('file service unreachable'))
     vi.mocked(promoteVersionToPublished).mockResolvedValue({
       version: publishedVersion(),
-      superseded: [],
+      superseded: [version({ id: 'ver_0', state: 'superseded' })],
     })
 
-    await expect(transitionDocumentVersion(session, 'doc_1', 'ver_1', 'approve')).rejects.toThrow(
-      /file service unreachable/,
-    )
+    const result = await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'approve')
+
+    expect(result.state).toBe('published')
+    expect(declareDocuments).toHaveBeenCalledTimes(1)
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'document.version.approved' }))
+    expect(publishToUsers).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ kind: 'document.version.changed' }))
+    expect(announceNewRevision).toHaveBeenCalledTimes(1)
   })
 })

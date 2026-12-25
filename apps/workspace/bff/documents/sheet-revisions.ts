@@ -12,7 +12,7 @@ import { getAccessibleDocument } from './access'
 import { deliveredFilename } from './agent-namespace'
 import { uploadDocument } from './shelf-upload'
 import { currentTitleBlock, stampedReading } from './revision-title-block'
-import { asOfRevision, broughtBy, itemsOfRevision, revisionSpans, spanAt, type ChangeCount, type RevisionSpan } from './sheet-revision-facts'
+import { asOfRevision, broughtBy, issuedAt, itemsOfRevision, revisionSpans, spanAt, type ChangeCount, type RevisionSpan } from './sheet-revision-facts'
 import { listIssuedRevisions, listRevisionItems, type RevisionRow } from './sheet-revisions-repository'
 import type {
   NextRevisionUploaded,
@@ -71,7 +71,7 @@ function revisionOf(sheet: Sheet, row: RevisionRow, brought: ReadonlyMap<string,
     uploadedBy: row.createdBy,
     uploadedByName: sheet.names.get(row.createdBy)?.name ?? null,
     uploadedAt: row.createdAt.toISOString(),
-    currentFrom: (row.publishedAt ?? row.createdAt).toISOString(),
+    currentFrom: issuedAt(row).toISOString(),
     note: row.changeNote?.trim() || null,
     review: review ? { id: review.id, dueOn: review.dueOn, closedAt: review.closedAt ? review.closedAt.toISOString() : null } : null,
     brought: brought.get(row.id) ?? NOTHING_BROUGHT,

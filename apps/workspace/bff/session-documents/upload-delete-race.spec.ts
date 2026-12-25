@@ -125,7 +125,6 @@ vi.mock('@/lib/storage/admission', () => ({
 }))
 vi.mock('@/lib/documents/lifecycle', () => ({
   nextVersionNumber: vi.fn().mockResolvedValue(2),
-  recordUploadedVersionOrDiscard: vi.fn().mockResolvedValue({ id: 'version_1' }),
 }))
 vi.mock('@/lib/documents/repository', () => ({
   findDocumentInOrg: vi.fn().mockResolvedValue(null),

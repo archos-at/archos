@@ -86,6 +86,7 @@ describe('recordAuditEvent (WorkOS-native audit trail)', () => {
       actor: { userId: 'user_1' },
       action: 'org.settings.updated',
       targetType: 'organization',
+      targetId: null,
     })
     const [, event] = createEvent.mock.calls[0]
     expect(event.targets).toEqual([{ type: 'organization', id: 'org_1' }])
@@ -109,7 +110,7 @@ describe('recordAuditEvent (WorkOS-native audit trail)', () => {
     expect(event.occurredAt).toEqual(decidedAt)
     expect(options).toEqual({ idempotencyKey: 'document.quarantined:decision_1' })
 
-    await recordAuditEvent({ organizationId: 'org_1', actor: { userId: 'u' }, action: 'org.settings.updated', targetType: 'organization' })
+    await recordAuditEvent({ organizationId: 'org_1', actor: { userId: 'u' }, action: 'org.settings.updated', targetType: 'organization', targetId: null })
     expect(createEvent.mock.calls[1][2]).toBeUndefined()
   })
 
@@ -139,6 +140,7 @@ describe('recordAuditEvent (WorkOS-native audit trail)', () => {
         actor: { userId: 'user_1' },
         action: 'org.created',
         targetType: 'organization',
+        targetId: null,
       }),
     ).resolves.toBeUndefined()
     expect(consoleError).toHaveBeenCalled()
@@ -161,6 +163,7 @@ describe('recordAuditEvent (WorkOS-native audit trail)', () => {
         actor: { userId: 'user_1' },
         action: 'org.created',
         targetType: 'organization',
+        targetId: null,
       })
 
       expect(createEvent).not.toHaveBeenCalled()

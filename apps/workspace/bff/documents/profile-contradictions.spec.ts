@@ -7,8 +7,8 @@ import {
   federalStateToken,
   germanNumber,
   profileDisagreements,
-  type ProfileFacts,
 } from './profile-contradictions'
+import type { ProfileFacts } from '@/lib/project-profile/fact-values'
 
 const dossier = (facts: DossierFact[], place: Dossier['place'] = null): Dossier => ({
   documentType: null,

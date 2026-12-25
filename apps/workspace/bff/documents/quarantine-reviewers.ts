@@ -11,6 +11,7 @@ export async function isQuarantineReviewer(
   document: Pick<Document, 'scope' | 'projectId' | 'folderId'>,
   userId: string
 ): Promise<boolean> {
+  if (document.scope === 'personal') return false
   const membership = await resolveSubjectMembership(organizationId, userId)
   if (!membership) return false
   if (await rolesHoldPermission(organizationId, membership.roles, ORG_PERMISSIONS.projectsAdminister)) return true

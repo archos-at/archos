@@ -93,6 +93,13 @@ describe('squashDrawingNumber and normalizeFactValue', () => {
     expect(normalizeFactValue('4.0')).toBe('4')
     expect(normalizeFactValue('Wohnen  und Büro')).toBe('wohnen und büro')
     expect(normalizeFactValue('GK 4')).toBe('gk 4')
+    expect(normalizeFactValue('-3,50')).toBe('-3.5')
+  })
+
+  it('reads a point before three digits as the thousands separator it is in a plan', () => {
+    expect(normalizeFactValue('1.234,50')).toBe(normalizeFactValue('1234,5'))
+    expect(normalizeFactValue('1.234')).toBe(normalizeFactValue('1234'))
+    expect(normalizeFactValue('1.000')).not.toBe(normalizeFactValue('1'))
   })
 })
 
@@ -204,6 +211,12 @@ describe('deriveDocumentFindings', () => {
     const a = doc('a', { dossier: dossier({ facts: [fact('room_height', '2,60', 3, 'm')] }) })
     const b = doc('b', { dossier: dossier({ facts: [fact('room_height', ' 2.6 ', 5, 'm')] }) })
     expect(deriveDocumentFindings([a, b])).toEqual([])
+  })
+
+  it('finds no contradiction between two ways of writing one number', () => {
+    const written = doc('a', { dossier: dossier({ facts: [fact('plot_area', '1.234,50', 1, 'm²')] }) })
+    const plain = doc('b', { dossier: dossier({ facts: [fact('plot_area', '1234,5', 1, 'm²')] }) })
+    expect(deriveDocumentFindings([written, plain]).some((finding) => finding.kind === 'contradiction')).toBe(false)
   })
 
   it('ignores a superseded document when looking for contradictions', () => {

@@ -80,6 +80,7 @@ async function listCollection(collectionName: string): Promise<CollectionLinks |
 }
 
 function listFresh(collectionName: string): Promise<CollectionLinks | null> {
+  for (const [name, { expiresAt }] of listings) if (expiresAt <= Date.now()) listings.delete(name)
   const links = listCollection(collectionName)
   listings.set(collectionName, { links, readAt: Date.now(), expiresAt: Date.now() + LISTING_TTL_MS })
   void links.then((value) => {
