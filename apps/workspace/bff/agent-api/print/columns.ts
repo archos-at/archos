@@ -4,7 +4,7 @@ import { bimElement, bimModels } from './bim-layouts'
 import { callOfRoute } from './call'
 import { isEmpty, type Row } from './cell'
 import { connector, connectorDirectory, connectors, connectorsInChat, foundTools, memberConnectors } from './connector-layouts'
-import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
+import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, type Layout, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
 import { revisionCompare } from './revision-layouts'
 import { citedSources, wikiPage } from './wiki-page-layout'
 import { classification, overview, projectMembers, projectRecord, projects, recordedPeople } from './project-layouts'
@@ -163,6 +163,60 @@ const SKILL_COLUMNS = [
   column('enabled'),
   column('what for', 'description'),
 ]
+
+const roleOf = (role: unknown): unknown => at(role, 'key') ?? at(role, 'label')
+
+const PARTY_COLUMNS = [
+  column('id'),
+  column('name'),
+  column('role', 'role', (row) => roleOf(row.role)),
+  column('address rules', 'addresses', (row) => recordsIn(row.addresses).length || null),
+]
+
+const PARTY_RULE_COLUMNS = [column('ruleId', 'id'), column('address or domain', 'value'), column('kind'), column('party')]
+
+const PARTY_ROLE_COLUMNS = [column('role', ['key', 'label']), column('id')]
+
+const partyRulesAndRoles = (body: Row): Partial<Layout> => {
+  const rules = recordsIn(body.parties).flatMap((party) => recordsIn(party.addresses).map((rule) => ({ ...rule, party: party.name })))
+  const roles = recordsIn(body.roles)
+  return {
+    facts: body.canEdit === false ? ['The person may read the parties but not change them.'] : [],
+    sections: [
+      ...(rules.length > 0 ? [titled(rules, PARTY_RULE_COLUMNS, 'Address rules')] : []),
+      ...(roles.length > 0 ? [titled(roles, PARTY_ROLE_COLUMNS, 'Roles to pick')] : []),
+    ],
+  }
+}
+
+const TOPIC_COLUMNS = [
+  column('id'),
+  column('name'),
+  column('definition'),
+  column('tags', 'tags', ({ tags }) => (Array.isArray(tags) && tags.length > 0 ? tags.join(', ') : null)),
+]
+
+const TOPIC_MAIL_COLUMNS = [
+  column('entryId'),
+  column('threadId'),
+  dayColumn('sent', 'sentAt'),
+  column('from', 'sender'),
+  column('party', 'party', ({ party }) => at(party, 'name')),
+  column('thread', 'threadName'),
+  column('heading'),
+  column('there through', 'via'),
+]
+
+const topicsReadOnly = (body: Row): string[] => (body.canEdit === false ? ['The person may read the topics but not change them.'] : [])
+
+const topicPage = (body: Row): Partial<Layout> => ({
+  facts: [
+    ...(isRecord(body.topic) ? [`Topic: ${String(body.topic.name)} (id ${String(body.topic.id)}).`] : []),
+    ...(isRecord(body.topic) && body.topic.definition ? [String(body.topic.definition)] : []),
+    ...(body.truncated === true ? ['More mails than this page holds; the newest are shown.'] : []),
+    ...topicsReadOnly(body),
+  ],
+})
 
 const UPLOADED_FILE_COLUMNS = [column('id'), column('name'), column('folder'), dayColumn('added', 'uploadedAt'), column('by')]
 
@@ -341,6 +395,9 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-issue-chat-list': list('issues', 'issues', [column('messageId'), ...MARK_COLUMNS]),
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
+  'project-parties-get': list('parties', 'parties', PARTY_COLUMNS, partyRulesAndRoles),
+  'project-topics-get': list('topics', 'topics', TOPIC_COLUMNS, (body) => ({ facts: topicsReadOnly(body) })),
+  'project-topic-get': list('mails', 'e-mails', TOPIC_MAIL_COLUMNS, topicPage),
   'connector-overview-get': connectors,
   'connector-get': connector,
   'connector-chat-get': connectorsInChat,

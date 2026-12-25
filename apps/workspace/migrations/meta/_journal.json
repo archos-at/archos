@@ -2631,7 +2631,21 @@
       "idx": 375,
       "version": "7",
       "when": 1797984000000,
-      "tag": "0375_skills_say_what_the_door_does",
+      "tag": "0375_project_parties",
+      "breakpoints": true
+    },
+    {
+      "idx": 376,
+      "version": "7",
+      "when": 1797987600000,
+      "tag": "0376_project_topics",
+      "breakpoints": true
+    },
+    {
+      "idx": 377,
+      "version": "7",
+      "when": 1797991200000,
+      "tag": "0377_skills_say_what_the_door_does",
       "breakpoints": true
     }
   ]
