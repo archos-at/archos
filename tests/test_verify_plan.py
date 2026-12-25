@@ -118,6 +118,25 @@ def test_test_files_naming_a_changed_input_ride_along(verify_plan, filters) -> N
     assert "EXTRA_CORE=tests/test_config.py" in verify_plan.command("task", decided)
 
 
+def test_a_config_only_a_generator_reads_runs_what_holds_the_generator(verify_plan, filters) -> None:
+    changed = ["configs/product-features.yaml"]
+    tests = {"tests/test_feature_map.py": "REPO_ROOT / 'scripts' / 'generate' / 'feature_views.py'"}
+    code = {"scripts/generate/feature_views.py": "REGISTRY = ROOT / 'configs' / 'product-features.yaml'"}
+    decided = verify_plan.plan(changed, filters, READERS, tests, code)
+    assert "be:verify:affected" in decided.tasks
+    assert decided.py_extra == ("tests/test_feature_map.py",)
+    assert "be:verify:fast" in verify_plan.plan(changed, filters, READERS, tests).tasks
+
+
+def test_a_script_runs_the_tests_that_reach_it(verify_plan, filters) -> None:
+    changed = ["scripts/generate/feature_views.py"]
+    tests = {"tests/test_feature_map.py": "REPO_ROOT / 'scripts' / 'generate' / 'feature_views.py'"}
+    decided = verify_plan.plan(changed, filters, READERS, tests, runners={changed[0]: ""})
+    assert "be:verify:affected" in decided.tasks
+    assert decided.py_extra == ("tests/test_feature_map.py",)
+    assert "be:verify:fast" in verify_plan.plan(changed, filters, READERS, tests).tasks
+
+
 def test_each_suite_runs_the_extra_test_files_under_its_own_roots(verify_plan) -> None:
     extra = ("apps/agent-host/tests/test_a.py", "packages/ris-adapter/tests/test_b.py", "tests/test_c.py")
     assert verify_plan.by_suite(extra) == {
@@ -271,10 +290,9 @@ def test_all_runs_what_be_test_and_the_harness_list_cover(verify_plan) -> None:
     assert "be:test:harness" not in verify_plan.full_plan("x").tasks
 
 
-def test_python_and_ui_runners_in_parallel_share_the_cores(verify_plan) -> None:
+def test_python_and_ui_runners_in_parallel_share_the_machine(verify_plan) -> None:
     both = ("be:verify:fast", "workspace:lint", verify_plan.UI_CHANGED)
-    assert verify_plan.worker_env(both, 4, {})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "2"
-    assert verify_plan.worker_env(both, 1, {})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "1"
+    assert verify_plan.worker_env(both, 6, {})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "6"
     assert "PYTEST_XDIST_AUTO_NUM_WORKERS" not in verify_plan.worker_env(("be:verify:fast",), 4, {})
     assert (
         verify_plan.worker_env(both, 4, {"PYTEST_XDIST_AUTO_NUM_WORKERS": "3"})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "3"

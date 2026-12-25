@@ -37,6 +37,7 @@ TITLE_API = re.compile(r"(?:\b(?:it|test|describe|bench|suite)(?:\.\w+)*|\.each\
 SPECIFIER_BEFORE = re.compile(
     r"(?:\bfrom|\bimport|\brequire\s*\(|\bimport\s*\(|\bvi\.(?:mock|doMock|unmock|importActual|importMock)\s*\()\s*$"
 )
+NAMED_IMPORT = re.compile(r"import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['\"]([^'\"]+)['\"]")
 SOURCE_NAME = re.compile(r"\.(?:[cm]?[jt]sx?|py|css|scss|sql|sh|astro)(?![\w/-])|(?:^|[/'\"`])Dockerfile\b")
 GENERATED = re.compile(r"\.generated\.[\w]+$")
 PARSERS = (
@@ -214,14 +215,14 @@ class Finding:
     names: tuple[str, ...]
 
 
-def _module_path(importer: str, specifier: str, known: set[str]) -> str | None:
+def _module_paths(importer: str, specifier: str) -> list[str]:
     if specifier.startswith("@/"):
         app = importer.split("/")[:2]
         base = PurePosixPath(*app, specifier[2:])
     elif specifier.startswith("."):
         base = PurePosixPath(importer).parent / specifier
     else:
-        return None
+        return []
     parts: list[str] = []
     for part in base.parts:
         if part == "..":
@@ -229,16 +230,13 @@ def _module_path(importer: str, specifier: str, known: set[str]) -> str | None:
         elif part != ".":
             parts.append(part)
     stem = "/".join(parts)
-    for candidate in (stem, *(stem + ext for ext in (".ts", ".tsx", ".js", ".mjs", ".cjs")), stem + "/index.ts"):
-        if candidate in known:
-            return candidate
-    return None
+    return [stem, *(stem + ext for ext in (".ts", ".tsx", ".js", ".mjs", ".cjs")), stem + "/index.ts"]
 
 
 def imported_readers(path: str, source: str, readers_of: dict[str, set[str]], known: set[str]) -> set[str]:
     names: set[str] = set()
-    for match in re.finditer(r"import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['\"]([^'\"]+)['\"]", source):
-        module = _module_path(path, match.group(2), known)
+    for match in NAMED_IMPORT.finditer(source):
+        module = next((candidate for candidate in _module_paths(path, match.group(2)) if candidate in known), None)
         if module not in readers_of:
             continue
         for part in match.group(1).split(","):
@@ -301,17 +299,26 @@ def is_support(path: str) -> bool:
     return in_scope(path) and not TEST_FILE.search(path)
 
 
-def read_with(root: Path, named: list[str] | None, allowed: list[str]) -> list[str]:
-    everything = tracked(root)
-    if named is None or any(is_support(path) for path in named):
-        return everything
-    listed = set(everything)
-    return sorted({*filter(is_support, everything), *(p for p in allowed if p in listed), *filter(in_scope, named)})
+def support_of(root: Path, specs: set[str]) -> set[str]:
+    reached: set[str] = set()
+    pending = list(specs)
+    while pending:
+        importer = pending.pop()
+        source = (root / importer).read_text(encoding="utf-8", errors="replace")
+        for match in NAMED_IMPORT.finditer(source):
+            imported = {path for path in _module_paths(importer, match.group(2)) if is_support(path)} - reached
+            found = {path for path in imported if (root / path).is_file()}
+            reached |= found
+            pending += found
+    return reached
 
 
 def check(root: Path, named: list[str] | None = None) -> list[str]:
     allowed = load_allowlist(root / ALLOWLIST)
-    findings = {finding.path: finding for finding in find(root, read_with(root, named, allowed))}
+    whole = named is None or any(is_support(path) for path in named)
+    judged = set(tracked(root) if whole else filter(in_scope, named))
+    read = judged if whole else judged | support_of(root, judged)
+    findings = {finding.path: finding for finding in find(root, sorted(read)) if finding.path in judged}
     problems = []
     for path, finding in sorted(findings.items()):
         if path in allowed:
@@ -325,6 +332,8 @@ def check(root: Path, named: list[str] | None = None) -> list[str]:
         file = root / path
         if not file.is_file():
             problems.append(f"{ALLOWLIST}: {path} does not exist. Remove the line.")
+        elif path not in judged:
+            continue
         elif path not in findings:
             problems.append(f"{ALLOWLIST}: {path} no longer reads source files. Remove the line.")
         elif not parses(file.read_text(encoding="utf-8", errors="replace")):

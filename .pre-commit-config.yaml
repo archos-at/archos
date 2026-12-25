@@ -101,8 +101,8 @@ repos:
         name: the tool declaration index and the UI's step kinds are generated from each tool's declaration
         entry: bash scripts/checkout.sh run python scripts/generate/tool_declarations.py
         language: system
-        pass_filenames: false
-        files: ^(packages/.+\.py|scripts/generate/tool_declarations\.py|packages/agent/src/agent/common/tool_declarations\.json|apps/workspace/shared/agent-tools\.generated\.ts)$
+        require_serial: true
+        files: ^((packages/[^/]+|apps/agent-host)/(src/.+\.py|pyproject\.toml)|scripts/generate/tool_declarations\.py|ci/(loaded_agent|python_imports)\.py|ci/checks/(declaration_inputs|repo_files)\.py|packages/agent/src/agent/common/tool_declarations\.json|apps/workspace/shared/agent-tools\.generated\.ts)$
 
       - id: provider-limits
         priority: 10
@@ -146,9 +146,9 @@ repos:
       - id: english-names
         priority: 20
         name: no Python file gains a German identifier
-        entry: bash scripts/checkout.sh run python -m pytest -q -p no:cacheprovider tests/test_english_names.py
+        entry: bash scripts/checkout.sh run python ci/checks/check_english_names.py
         language: system
-        pass_filenames: false
+        require_serial: true
         files: \.py$|^ci/(german_stems|english_names_baseline_py)\.json$
 
       - id: import-contracts

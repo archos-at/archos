@@ -71,6 +71,7 @@ def test_a_bare_join_and_an_unfolded_alert_are_refused() -> None:
 
 PULUMI = Path(__file__).resolve().parent.parent / "deploy" / "pulumi"
 POSTHOG = Path(__file__).resolve().parent.parent / "deploy" / "posthog"
+DISK_INPUTS = ("deploy/posthog/**/*.sql", "deploy/pulumi/Pulumi.*.yaml")
 
 
 def _app_hosts(stack: str) -> tuple[str, str | None]:

@@ -17,12 +17,14 @@ from pathlib import Path
 import yaml
 from wcmatch import glob
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "scripts" / "checkout")]
 
 import pr_selection  # noqa: E402 - a sibling script, loaded by path like github_api
 import python_imports  # noqa: E402
 import require_release_note  # noqa: E402
+import run_time_inputs  # noqa: E402
 import shared_testmon  # noqa: E402
+import xdist_workers  # noqa: E402
 
 ROOT = pr_selection.ROOT
 FILTERS = ROOT / ".github" / "filters.yml"
@@ -79,8 +81,10 @@ def tiers_for(changed: list[str], filters: dict[str, list[str]]) -> set[str]:
     }
 
 
-def _backend_tasks(changed: list[str], test_files: dict[str, str]) -> tuple[str, list[str], str]:
-    mode, extra, reason = pr_selection.decide_python(changed, test_files, recorded=True)
+def _backend_tasks(
+    changed: list[str], test_files: dict[str, str], code: pr_selection.Code | None, runners: pr_selection.Code | None
+) -> tuple[str, list[str], str]:
+    mode, extra, reason = pr_selection.decide_python(changed, test_files, recorded=True, code=code, runners=runners)
     if mode == "full":
         return "be:verify:fast", [], f"Python suites: whole ({reason})"
     return SELECTED, extra, f"Python suites: what testmon selects ({reason})"
@@ -100,10 +104,14 @@ def harness_tests(backend: Path = ROOT / "taskfiles" / "backend.yml") -> list[st
 
 
 def _harness_tasks(
-    changed: list[str], filters: dict[str, list[str]], test_files: dict[str, str]
+    changed: list[str],
+    filters: dict[str, list[str]],
+    test_files: dict[str, str],
+    code: pr_selection.Code | None,
+    runners: pr_selection.Code | None,
 ) -> tuple[list[str], list[str], str]:
     machinery = [path for path in changed if not tiers_for([path], filters) & TIER_TASKS.keys()]
-    mode, extra, _ = pr_selection.decide_python(changed, test_files, recorded=True)
+    mode, extra, _ = pr_selection.decide_python(changed, test_files, recorded=True, code=code, runners=runners)
     if machinery or mode == "full":
         return [HARNESS], [], f"harness tests: all ({(machinery or changed)[0]} is in no product tier)"
     tests = harness_tests()
@@ -122,6 +130,8 @@ def plan(
     filters: dict[str, list[str]],
     disk_readers: pr_selection.DiskReaders,
     test_files: dict[str, str] | None = None,
+    code: pr_selection.Code | None = None,
+    runners: pr_selection.Code | None = None,
 ) -> Plan:
     if not changed:
         return Plan(tasks=(), notes=("nothing changed against the base, so there is nothing to verify",))
@@ -132,7 +142,7 @@ def plan(
     py_extra: list[str] = []
     harness: list[str] = []
     if "backend" in hit:
-        backend, py_extra, note = _backend_tasks(changed, test_files or {})
+        backend, py_extra, note = _backend_tasks(changed, test_files or {}, code, runners)
         tasks[tasks.index("be:verify:fast")] = backend
         notes.append(note)
     if "workspace" in hit:
@@ -140,7 +150,7 @@ def plan(
         tasks += ui
         notes.append(note)
     if "backend" not in hit:
-        reached, harness, note = _harness_tasks(changed, filters, test_files or {})
+        reached, harness, note = _harness_tasks(changed, filters, test_files or {}, code, runners)
         tasks += reached
         notes.append(note)
     notes += [f"not in verify, and this change touches it: {ALSO_RUN[tier]}" for tier in ALSO_RUN if tier in hit]
@@ -234,10 +244,10 @@ def lint_env(tasks: tuple[str, ...], environ: dict[str, str]) -> dict[str, str]:
     return {**environ, "SKIP": ",".join(dict.fromkeys([*skipped, *BACKEND_COVERS]))}
 
 
-def worker_env(tasks: tuple[str, ...], cpus: int, environ: dict[str, str]) -> dict[str, str]:
+def worker_env(tasks: tuple[str, ...], beside_the_ui: int, environ: dict[str, str]) -> dict[str, str]:
     if "PYTEST_XDIST_AUTO_NUM_WORKERS" in environ or not (PYTHON_RUNNERS & set(tasks) and UI_RUNNERS & set(tasks)):
         return dict(environ)
-    return {**environ, "PYTEST_XDIST_AUTO_NUM_WORKERS": str(max(1, cpus // 2))}
+    return {**environ, "PYTEST_XDIST_AUTO_NUM_WORKERS": str(beside_the_ui)}
 
 
 def decide(args: argparse.Namespace, testmon: Path) -> Plan:
@@ -247,7 +257,14 @@ def decide(args: argparse.Namespace, testmon: Path) -> Plan:
     changed = changed_paths(args.base)
     if merge_base is None or changed is None:
         return full_plan(f"no merge base with {args.base} (git fetch origin develop, or pass --base)")
-    decided = plan(changed, load_filters(), pr_selection._disk_readers(), pr_selection._python_test_files())
+    decided = plan(
+        changed,
+        load_filters(),
+        pr_selection._disk_readers(),
+        pr_selection._python_test_files(),
+        run_time_inputs.code_naming(changed),
+        pr_selection.runners_of(changed),
+    )
     return with_import_time(dataclasses.replace(decided, merge_base=merge_base), changed, merge_base, testmon)
 
 
@@ -259,7 +276,8 @@ def run(task_exe: str, decided: Plan, testmon: Path) -> int:
         shared_testmon.keep(testmon, time.time())
         if not shared_testmon.recorded(testmon):
             print(f"verify:fast: no testmon database for these packages yet: this run records one in {testmon}")
-    env = lint_env(decided.tasks, worker_env(decided.tasks, os.cpu_count() or 1, dict(os.environ)))
+    beside_the_ui = xdist_workers.workers_beside_the_ui(os.cpu_count() or 1, xdist_workers.free_memory())
+    env = lint_env(decided.tasks, worker_env(decided.tasks, beside_the_ui, dict(os.environ)))
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", prefix="verify-fast-", suffix=".files") as listing:
         listing.write("".join(f"{path}\0" for path in decided.lint_files if (ROOT / path).exists()))
         listing.flush()

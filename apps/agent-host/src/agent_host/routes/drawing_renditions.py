@@ -14,8 +14,6 @@ from fastapi import Response
 
 from agent.drawings.dxf_source import UnreadableDrawingError
 from agent.drawings.dxf_source import read_dxf
-from agent_host.drawings.dxf_pdf import EmptyDrawingError
-from agent_host.drawings.dxf_pdf import render_pdf
 
 from .internal_auth import require_files_callback_token
 
@@ -42,6 +40,8 @@ def page_title(raw_filename: str | None) -> str:
 
 
 def _convert(data: bytes, raw_filename: str | None) -> bytes:
+    from agent_host.drawings.dxf_pdf import render_pdf
+
     return render_pdf(read_dxf(data), title=page_title(raw_filename), source_name=source_name(raw_filename))
 
 
@@ -65,7 +65,7 @@ def add_drawing_rendition_routes(router: APIRouter) -> None:
         future = _RENDERS.submit(_convert, data, request.headers.get("x-filename"))
         try:
             pdf = await asyncio.wait_for(asyncio.wrap_future(future), RENDER_TIMEOUT_S)
-        except (UnreadableDrawingError, EmptyDrawingError) as error:
+        except UnreadableDrawingError as error:
             raise HTTPException(status_code=422, detail=str(error)) from None
         except TimeoutError:
             future.cancel()

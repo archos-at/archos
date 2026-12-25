@@ -20,6 +20,7 @@ from pathlib import PurePosixPath
 
 import yaml
 from repo_files import named_files
+from repo_files import removed_lines
 from repo_files import repo_files
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -157,13 +158,19 @@ class Register:
     not_flows: dict = field(default_factory=dict)
 
 
+YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def _yaml(path: Path) -> dict:
+    return yaml.load(path.read_text(encoding="utf-8"), Loader=YAML_LOADER) or {}
+
+
 def load(directory: Path = REGISTER_DIR) -> Register:
     register = Register()
     special = {"in-cluster.yaml", "public-sources.yaml", "build.yaml", "not-flows.yaml"}
     for path in sorted(directory.glob("*.yaml")):
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         if path.name not in special:
-            register.rows.append({**data, "_file": path.name})
+            register.rows.append({**_yaml(path), "_file": path.name})
     register.in_cluster = _read(directory / "in-cluster.yaml")
     register.public_sources = _read(directory / "public-sources.yaml").get("sources", [])
     register.build = _read(directory / "build.yaml").get("services", [])
@@ -173,7 +180,7 @@ def load(directory: Path = REGISTER_DIR) -> Register:
 
 
 def _read(path: Path) -> dict:
-    return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.is_file() else {}
+    return _yaml(path) if path.is_file() else {}
 
 
 def _bilingual(value: object) -> bool:
@@ -504,11 +511,24 @@ def _named_in(path: Path, relative: str, repo_root: Path) -> set[str]:
     return set(scan_hosts(repo_root, scanned)) | set(canonical_env(scan_env(repo_root, env_files)))
 
 
-def _occurring(names: set[str], repo_root: Path) -> set[str]:
+def _spellings(names: set[str]) -> dict[str, set[str]]:
     sought = {name.lower(): {name} for name in names}
     for old, new in _entrypoint().RENAMED.items():
         if new in names:
             sought.setdefault(old.lower(), set()).add(new)
+    return sought
+
+
+def _perhaps_gone(names: set[str], repo_root: Path) -> set[str]:
+    removed = removed_lines(repo_root, *RUNTIME_ROOTS, *ENV_ONLY_SOURCES) if names else ""
+    if removed is None:
+        return names
+    text = removed.lower()
+    return {name for spelling, spelled in _spellings(names).items() if spelling in text for name in spelled}
+
+
+def _occurring(names: set[str], repo_root: Path) -> set[str]:
+    sought = _spellings(names)
     found: set[str] = set()
     for path in _containing(repo_root, set(sought)) if sought else ():
         relative = path.relative_to(repo_root).as_posix()
@@ -569,9 +589,13 @@ def flow_errors(register: Register, repo_root: Path = REPO_ROOT, named: list[str
     ]
     exempt_hosts = set((register.not_flows.get("hosts") or {}).keys())
     exempt_env = set((register.not_flows.get("env") or {}).keys())
-    occurring = {*hosts, *env} if named is None else _occurring(exempt_hosts | exempt_env, repo_root)
-    stale_hosts, stale_env = exempt_hosts - occurring, exempt_env - occurring
-    errors += [f"not-flows.yaml: {name} no longer occurs; remove it" for name in sorted(stale_hosts | stale_env)]
+    exempt = exempt_hosts | exempt_env
+    if named is None:
+        stale = exempt - {*hosts, *env}
+    else:
+        in_doubt = _perhaps_gone(exempt, repo_root)
+        stale = in_doubt - _occurring(in_doubt, repo_root)
+    errors += [f"not-flows.yaml: {name} no longer occurs; remove it" for name in sorted(stale)]
     return errors
 
 
