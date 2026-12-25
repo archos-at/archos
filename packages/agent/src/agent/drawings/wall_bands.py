@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import math
 from bisect import bisect_left
+from collections.abc import Iterable
+from collections.abc import Iterator
 from dataclasses import dataclass
-from functools import cached_property
+from itertools import pairwise
 from statistics import median
 from typing import NamedTuple
 
 import numpy as np
+import shapely
 from shapely.geometry import LineString
 from shapely.geometry import Point
 from shapely.geometry import Polygon
@@ -25,7 +28,8 @@ from agent.drawings.wall_types import Wall
 from agent.drawings.wall_types import at_least
 from agent.drawings.wall_types import degrees_apart
 from agent.drawings.wall_types import footprint
-from agent.drawings.wall_types import same_pen
+from agent.drawings.wall_types import lightest_as_heavy_as
+from agent.drawings.wall_types import of_one_pen
 from agent.drawings.wall_types import union_length
 
 MIN_FACE = 0.1
@@ -35,9 +39,20 @@ LAYER_COVER = 0.7
 PATTERN_BEAT = 0.15
 HATCH_DEGREES = 10.0
 WIDE_BOUNDS = 0.3
+PAIRS_AT_ONCE = 300_000
 
 Side = tuple[int, int, tuple[float, float]]
-Beside = tuple[float, float, float, int]  # a face parallel to this one: how far off, from where to where, which
+
+
+class _ParallelFaces(NamedTuple):
+    offsets: np.ndarray
+    rounded_offsets: np.ndarray
+    starts: np.ndarray
+    ends: np.ndarray
+    faces: np.ndarray
+
+    def where(self, rows: np.ndarray | slice) -> _ParallelFaces:
+        return _ParallelFaces(*(column[rows] for column in self))
 
 
 @dataclass(frozen=True, eq=False)
@@ -67,7 +82,8 @@ def bands(work: Linework) -> list[Band]:
     if not keep.any():
         return []
     faces = _Faces(work.every[keep], work.pens[keep])
-    found = [band for index in range(len(faces.lines)) for band in _bands_of(work, faces, index)]
+    along = _parallels(faces, MAX_FILLED_T / metres)
+    found = [band for i, beside in along for band in _bands_of(work, faces, i, beside)]
     return _not_inside(_free(found, faces), metres)
 
 
@@ -79,31 +95,34 @@ class _MakesAWall(NamedTuple):
 class _Stretches:
     """One face cut where the faces beside it begin and end: along each stretch the same faces stand beside it."""
 
-    def __init__(self, beside: list[Beside], length: float, metres: float) -> None:
+    def __init__(self, beside: _ParallelFaces, length: float, metres: float) -> None:
         self.metres = metres
-        self.beside = sorted((round(offset, 6), a - 1e-6, b + 1e-6) for offset, a, b, _ in beside)
-        ends = {end for _, a, b, _ in beside for end in (a, b) if 0.0 < end < length}
-        self.breaks = sorted({0.0, length} | ends)
+        ends = np.concatenate([beside.starts, beside.ends])
+        breaks = np.unique(np.concatenate([[0.0, length], ends[(ends > 0.0) & (ends < length)]]))
+        middles = (breaks[:-1] + breaks[1:]) / 2
+        self.breaks = breaks.tolist()
+        first = np.searchsorted(middles, beside.starts - 1e-6, side="left").tolist()
+        past = np.searchsorted(middles, beside.ends + 1e-6, side="right").tolist()
+        self.rows = sorted(zip(beside.rounded_offsets.tolist(), first, past, strict=True))
+        self.below = self._nearest(row for row in self.rows if row[0] < 0.0)
+        self.above = self._nearest(row for row in reversed(self.rows) if row[0] > 0.0)
+        self.next_to = {*self.below, *self.above}
 
-    @cached_property
-    def _neighbours_along(self) -> list[dict[float, _MakesAWall]]:
-        return [self._neighbours_at((t0 + t1) / 2) for t0, t1 in zip(self.breaks, self.breaks[1:], strict=False)]
+    def _nearest(self, farthest_first: Iterable[tuple[float, int, int]]) -> list[float]:
+        nearest = np.zeros(len(self.breaks) - 1)
+        for mark, first, past in farthest_first:
+            nearest[first:past] = mark
+        return nearest.tolist()
 
-    def _neighbours_at(self, station: float) -> dict[float, _MakesAWall]:
-        cut = sorted({offset for offset, a, b in self.beside if a <= station <= b} | {0.0})
-        here = cut.index(0.0)
-        gaps = [(after - before) * self.metres for before, after in zip(cut, cut[1:], strict=False)]
-        below = {cut[here - 1]: _across(cut, gaps, here - 1, self.metres)} if here > 0 else {}
-        above = {cut[here + 1]: _across(cut, gaps, here, self.metres)} if here < len(gaps) else {}
-        return below | above
-
-    def pieces(self, offset: float, lo: float, hi: float) -> list[tuple[float, float]]:
-        thin = abs(offset) * self.metres <= MAX_T
-        beside = round(offset, 6)
+    def pieces(self, mark: float, thin: bool, lo: float, hi: float) -> list[tuple[float, float]]:
+        nearest = self.above if mark > 0 else self.below
+        beside = [at for at in range(bisect_left(self.breaks, lo), bisect_left(self.breaks, hi)) if nearest[at] == mark]
+        if not beside or (self.breaks[beside[-1] + 1] - self.breaks[beside[0]]) * self.metres < MIN_OVERLAP:
+            return []
         pieces: list[tuple[float, float]] = []
-        for at in range(bisect_left(self.breaks, lo), bisect_left(self.breaks, hi)):
-            wall = self._neighbours_along[at].get(beside)
-            if wall is None or not (wall.thin if thin else wall.wide):
+        for at in beside:
+            wall = self._wall_at(at, mark)
+            if not (wall.thin if thin else wall.wide):
                 continue
             t0, t1 = self.breaks[at], self.breaks[at + 1]
             if pieces and abs(pieces[-1][1] - t0) < 1e-6:
@@ -111,6 +130,11 @@ class _Stretches:
             else:
                 pieces.append((t0, t1))
         return [(t0, t1) for t0, t1 in pieces if (t1 - t0) * self.metres >= MIN_OVERLAP]
+
+    def _wall_at(self, at: int, mark: float) -> _MakesAWall:
+        cut = sorted({other for other, first, past in self.rows if first <= at < past} | {0.0})
+        gaps = [(after - before) * self.metres for before, after in zip(cut, cut[1:], strict=False)]
+        return _across(cut, gaps, cut.index(min(mark, 0.0)), self.metres)
 
 
 def _across(cut: list[float], gaps: list[float], gap: int, metres: float) -> _MakesAWall:
@@ -128,35 +152,45 @@ def _across(cut: list[float], gaps: list[float], gap: int, metres: float) -> _Ma
     return _MakesAWall(thin=gap in (left, right), wide=True)
 
 
-def _bands_of(work: Linework, faces: _Faces, i: int) -> list[Band]:
-    rows = _parallel(faces, i, MAX_FILLED_T / work.metres)
-    length = float(faces.length[i])
+def _bands_of(work: Linework, faces: _Faces, i: int, beside: _ParallelFaces) -> list[Band]:
+    length, pen = float(faces.length[i]), float(faces.pens[i])
+    pens = faces.pens[beside.faces]
+    los, his = np.maximum(beside.starts, 0.0), np.minimum(beside.ends, length)
+    apart = np.abs(beside.offsets) * work.metres
+    a_wall_apart = (apart >= MIN_T) & (apart <= MAX_FILLED_T) & ((his - los) * work.metres >= MIN_OVERLAP)
     stretches: dict[float, _Stretches] = {}
     found = []
-    for s_j, a_j, b_j, j in rows:
-        if j <= i or not MIN_T <= abs(s_j) * work.metres <= MAX_FILLED_T or not same_pen(faces.pens[i], faces.pens[j]):
-            continue
-        lo, hi = max(0.0, a_j), min(length, b_j)
-        if (hi - lo) * work.metres < MIN_OVERLAP:
-            continue
-        own = float(min(faces.pens[i], faces.pens[j]))
+    for row in np.flatnonzero((beside.faces > i) & a_wall_apart & of_one_pen(pens, pen)).tolist():
+        own, mark = min(pen, float(pens[row])), float(beside.rounded_offsets[row])
         if own not in stretches:
-            as_heavy_as_the_faces = [row for row in rows if at_least(faces.pens[row[3]], own)]
-            stretches[own] = _Stretches(as_heavy_as_the_faces, length, work.metres)
-        found += [_band(work, faces, (i, j, s_j), piece, own) for piece in stretches[own].pieces(s_j, lo, hi)]
+            stretches[own] = _Stretches(beside.where(pens >= lightest_as_heavy_as(own)), length, work.metres)
+        if mark not in stretches[own].next_to:
+            continue
+        pair = (i, int(beside.faces[row]), float(beside.offsets[row]))
+        pieces = stretches[own].pieces(mark, bool(apart[row] <= MAX_T), float(los[row]), float(his[row]))
+        found += [_band(work, faces, pair, piece, own) for piece in pieces]
     return [band for band in found if band is not None]
 
 
-def _parallel(faces: _Faces, i: int, reach: float) -> list[Beside]:
-    near = faces.tree.query(faces.lines[i].buffer(reach, cap_style="flat"))
-    apart = np.abs(faces.angles[i] - faces.angles[near]) % 180
-    near = near[np.minimum(apart, 180 - apart) <= PARALLEL_DEGREES]
-    from_start, to_end = faces.p0[near] - faces.p0[i], faces.p1[near] - faces.p0[i]
-    middles = (faces.p0[near] + faces.p1[near]) / 2 - faces.p0[i]
-    first, last = np.vecdot(from_start, faces.u[i]), np.vecdot(to_end, faces.u[i])
-    offsets = np.vecdot(middles, faces.normal(i))
-    lo, hi = np.minimum(first, last), np.maximum(first, last)
-    return list(zip(offsets.tolist(), lo.tolist(), hi.tolist(), near.tolist(), strict=True))
+def _parallels(faces: _Faces, reach: float) -> Iterator[tuple[int, _ParallelFaces]]:
+    lines = np.array(faces.lines)
+    faces_at_once = max(1, PAIRS_AT_ONCE // len(lines))
+    for start in range(0, len(lines), faces_at_once):
+        strips = shapely.buffer(lines[start : start + faces_at_once], reach, cap_style="flat")
+        of, near = faces.tree.query(strips)
+        of = of + start
+        apart = np.abs(faces.angles[of] - faces.angles[near]) % 180
+        parallel = np.minimum(apart, 180 - apart) <= PARALLEL_DEGREES
+        of, near = of[parallel], near[parallel]
+        along, origin = faces.u[of], faces.p0[of]
+        first, last = np.vecdot(faces.p0[near] - origin, along), np.vecdot(faces.p1[near] - origin, along)
+        middles = (faces.p0[near] + faces.p1[near]) / 2 - origin
+        offsets = np.vecdot(middles, np.stack([-along[:, 1], along[:, 0]], axis=1))
+        rounded = np.array([round(offset, 6) for offset in offsets.tolist()])
+        beside = _ParallelFaces(offsets, rounded, np.minimum(first, last), np.maximum(first, last), near)
+        bounds = np.searchsorted(of, np.arange(start, start + len(strips) + 1)).tolist()
+        for at, (begin, end) in enumerate(pairwise(bounds), start):
+            yield at, beside.where(slice(begin, end))
 
 
 def _band(

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { partUnder } from './overlay-source'
 import { IDENTITY } from './pages'
-import { NEWER_INK, OLDER_INK, overlayInks, UNCHANGED_INK } from './tint'
+import { NEWER_INK, OLDER_INK, openingInks, overlayInks, UNCHANGED_INK } from './tint'
 
 const pixels = (...greys: number[]): Uint8ClampedArray => new Uint8ClampedArray(greys.flatMap((grey) => [grey, grey, grey, 255]))
 const at = (data: Uint8ClampedArray, index: number): number[] => [...data.slice(index * 4, index * 4 + 3)]
@@ -18,6 +18,18 @@ describe('overlayInks', () => {
     overlayInks(pixels(128), newer)
     const [r, g, b] = at(newer, 0)
     expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(8)
+  })
+})
+
+describe('openingInks', () => {
+  it('shows a window set into a hatched wall in one colour, and leaves the wall beside it alone', () => {
+    const wall = pixels(0, 0, 0, 0)
+    const drawn = pixels(0, 255, 0, 255)
+    const inked = drawn.slice()
+    overlayInks(wall, inked)
+    expect(at(inked, 1)).toEqual([...OLDER_INK])
+    openingInks(wall, drawn, inked, 4, [{ left: 0, top: 0, right: 3, bottom: 1, ink: NEWER_INK }])
+    expect([0, 1, 2, 3].map((index) => at(inked, index))).toEqual([[...UNCHANGED_INK], [...NEWER_INK], [...UNCHANGED_INK], [...OLDER_INK]])
   })
 })
 

@@ -27,7 +27,9 @@
 /** Pages of this site that old addresses land on, per locale. */
 const FIRMS = { de: '/ki-fuer-architekturbueros/', en: '/en/ai-for-architecture-firms/' }
 const BUILDING_LAW = { de: '/baurecht/', en: '/en/building-law/' }
+const ARCHITECTURE_AI = { de: '/ki-in-der-architektur/', en: '/en/ai-in-architecture/' }
 const HOME = { de: '/', en: '/en/' }
+const term = (slug) => ({ de: `/glossar/${slug}/`, en: `/en/glossary/${slug}/` })
 const CHANGELOG = { de: '/changelog/', en: '/en/changelog/' }
 /** Fate: nothing relevant here any more. */
 const GONE = 'gone'
@@ -40,7 +42,6 @@ const PAGES = [
   { de: '/neu', en: '/en/whats-new', to: CHANGELOG },
   { de: '/warum-piloti', en: '/en/why-piloti', to: FIRMS },
   { de: '/rechenweg', en: '/en/calculation', to: GONE },
-  { de: '/llms-full.txt', en: null, to: { de: '/llms.txt', en: '/llms.txt' } },
 ]
 
 /**
@@ -51,18 +52,18 @@ const SECTIONS = [
   {
     de: 'vergleich',
     en: 'comparisons',
-    hub: FIRMS,
+    hub: ARCHITECTURE_AI,
     slugs: {
-      chatgpt: FIRMS,
-      'microsoft-copilot': FIRMS,
-      notebooklm: FIRMS,
-      perplexity: FIRMS,
-      'ris-und-google': BUILDING_LAW,
-      'reiner-ai': FIRMS,
-      'weka-bau-ai': FIRMS,
-      bauki: FIRMS,
-      k24ai: FIRMS,
-      baurechtgpt: FIRMS,
+      chatgpt: ARCHITECTURE_AI,
+      'microsoft-copilot': ARCHITECTURE_AI,
+      notebooklm: ARCHITECTURE_AI,
+      perplexity: ARCHITECTURE_AI,
+      'ris-und-google': term('ris'),
+      'reiner-ai': ARCHITECTURE_AI,
+      'weka-bau-ai': ARCHITECTURE_AI,
+      bauki: ARCHITECTURE_AI,
+      k24ai: ARCHITECTURE_AI,
+      baurechtgpt: ARCHITECTURE_AI,
     },
   },
   {
@@ -70,14 +71,14 @@ const SECTIONS = [
     en: 'use-cases',
     hub: HOME,
     slugs: {
-      gebaeudeklasse: BUILDING_LAW,
-      brandschutz: BUILDING_LAW,
-      einreichcheck: BUILDING_LAW,
+      gebaeudeklasse: term('gebaeudeklasse'),
+      brandschutz: term('brandabschnitt'),
+      einreichcheck: term('einreichplan'),
       bestand: BUILDING_LAW,
-      bebauung: BUILDING_LAW,
-      waermeschutz: BUILDING_LAW,
-      barrierefreiheit: BUILDING_LAW,
-      aufenthaltsraum: BUILDING_LAW,
+      bebauung: term('bebauungsplan'),
+      waermeschutz: term('waermeschutz'),
+      barrierefreiheit: term('barrierefreiheit'),
+      aufenthaltsraum: term('aufenthaltsraum'),
       'pruefbericht-aktenvermerk': HOME,
       bueroarchiv: HOME,
     },
@@ -92,35 +93,8 @@ const SECTIONS = [
       'baumeister-bautraeger': GONE,
     },
   },
-  {
-    de: 'baurecht',
-    en: 'building-law',
-    hub: null,
-    slugs: Object.fromEntries(
-      ['wien', 'niederoesterreich', 'oberoesterreich', 'steiermark', 'kaernten', 'salzburg', 'tirol', 'vorarlberg', 'burgenland'].map(
-        (slug) => [slug, BUILDING_LAW],
-      ),
-    ),
-  },
-  {
-    de: 'glossar',
-    en: 'glossary',
-    hub: BUILDING_LAW,
-    slugs: Object.fromEntries(
-      [
-        'gebaeudeklasse',
-        'fluchtniveau',
-        'oberirdisches-geschoss',
-        'oib-richtlinien',
-        'ris',
-        'bebauungsplan',
-        'einreichplan',
-        'aufenthaltsraum',
-        'brandabschnitt',
-        'reihenhaus',
-      ].map((slug) => [slug, BUILDING_LAW]),
-    ),
-  },
+  { de: 'baurecht', en: 'building-law', hub: null, slugs: {} },
+  { de: 'glossar', en: 'glossary', hub: null, slugs: {} },
 ]
 
 /** Blog posts whose slug carried the old product name (owner decision D13). */
@@ -208,6 +182,7 @@ function aliasRows() {
     ['/de/impressum', '/impressum/'],
     ['/de/datenschutz', '/datenschutz/'],
     ['/de/blog', '/blog/'],
+    ['/de/llms-full.txt', '/llms-full.txt'],
     ['/de/baurecht', '/baurecht/'],
     ['/de/changelog', CHANGELOG.de],
     ['/en/impressum', '/en/imprint/'],

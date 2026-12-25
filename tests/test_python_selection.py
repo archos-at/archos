@@ -135,6 +135,13 @@ def test_a_change_at_import_time_reaches_every_test_that_imports_the_module(proj
     assert shared.tests_tied_to_database(data, lazy) == {"test_lazy.py"}
 
 
+def test_a_test_another_checkout_recorded_is_not_asked_for_here(project: Path, shared) -> None:
+    _testmon(project, shared.database(project, "core"))
+    assert shared.tests_tied_to(project, {"halves.py", "lazy.py"}, project) == {"test_halves.py", "test_lazy.py"}
+    (project / "test_lazy.py").unlink()
+    assert shared.tests_tied_to(project, {"halves.py", "lazy.py"}, project) == {"test_halves.py"}
+
+
 def test_a_change_inside_a_function_is_not_an_import_time_change(imports) -> None:
     edited = LIMITS.replace("0 <= value <= 1", "0.0 <= value <= 1.0")
     assert imports.import_time_shape(LIMITS) == imports.import_time_shape(edited)
