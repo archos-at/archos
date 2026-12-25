@@ -191,7 +191,8 @@ def reachable_from(model: SpatialModel, space_global_id: str) -> Answer[dict[str
     if unreachable:
         caveat += (
             f" {len(unreachable)} Raum/Räume dieses Modells sind von hier aus über keine Tür erreichbar; "
-            "sie stehen unter „nichtErreichbar“. Auch das ist zuerst ein Befund über den Export."
+            "sie stehen unter „nichtErreichbar“. Ein Weg, der nur über das Freie führt, zählt dabei nicht als "
+            "Verbindung. Auch das ist zuerst ein Befund über den Export."
         )
     caveat += " " + _POLYLINE_CAVEAT
 

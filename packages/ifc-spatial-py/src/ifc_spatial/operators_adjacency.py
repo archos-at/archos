@@ -58,7 +58,7 @@ def enclosed_by(model: SpatialModel, element_global_id: str) -> Answer[list[Elem
         model.refs(spaces, via="geom.tree.select"),
         from_=[element_global_id, *[s.GlobalId for s in spaces]],
         method=method,
-        caveat=_DERIVED_BOUNDARY_CAVEAT.format(contact=CONTACT),
+        caveat=_touching_caveat(model, subject),
     )
 
 
@@ -67,9 +67,29 @@ def _declared_rooms(subject: Any) -> list[Any]:
     return list({room.GlobalId: room for room in rooms}.values())
 
 
+def rooms_without_a_place(model: SpatialModel, element: Any) -> list[Any]:
+    """The unplaced rooms that may touch the element: those of its storey, and those whose storey is not known."""
+    if not model.unplaced_rooms:
+        return []
+    own = model.storey_of(element)
+    storeys = [(room, model.storey_of(room)) for room in model.unplaced_rooms]
+    return [room for room, storey in storeys if own is None or storey is None or storey.GlobalId == own.GlobalId]
+
+
 def named(model: SpatialModel, rooms: Sequence[Any]) -> str:
     listed = ", ".join(f"„{model.label(room) or room.GlobalId}“" for room in rooms[:_MOST_NAMED])
     return listed if len(rooms) <= _MOST_NAMED else f"{listed} und {len(rooms) - _MOST_NAMED} weitere"
+
+
+def _touching_caveat(model: SpatialModel, subject: Any) -> str:
+    caveat = _DERIVED_BOUNDARY_CAVEAT.format(contact=CONTACT)
+    unplaced = rooms_without_a_place(model, subject)
+    if unplaced:
+        caveat += (
+            f" {len(unplaced)} Raum/Räume tragen keinen Körper und stehen deshalb hier nicht, auch wenn sie das "
+            f"Bauteil berühren: {named(model, unplaced)}."
+        )
+    return caveat
 
 
 def _spaces_touching(model: SpatialModel, subject: Any, method: str) -> Any:
@@ -137,7 +157,7 @@ def opens_to(model: SpatialModel, global_id: str) -> Answer[list[ElementRef]]:
         model.refs(spaces, via="geom.tree.select"),
         from_=[global_id, *[s.GlobalId for s in spaces]],
         method=method,
-        caveat=_DERIVED_BOUNDARY_CAVEAT.format(contact=CONTACT),
+        caveat=_touching_caveat(model, subject),
     )
 
 

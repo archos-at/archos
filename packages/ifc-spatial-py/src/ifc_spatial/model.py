@@ -470,6 +470,15 @@ class SpatialModel:
     def derivable_boundaries(self) -> bool:
         return self.product_count <= DERIVED_BOUNDARY_MAX_PRODUCTS
 
+    @cached_property
+    def unplaced_rooms(self) -> list[Any]:
+        """The rooms that neither carry a body nor declare what bounds them, so no measurement can find them."""
+        return [
+            space
+            for space in self.file.by_type("IfcSpace")
+            if not getattr(space, "BoundedBy", None) and self.geometry(space.GlobalId) is None
+        ]
+
     def contacts_of(self, space: Any, contact: float = 0.05) -> set[str]:
         key = round(contact, 6)
         cached = self._space_contacts.setdefault(key, {})

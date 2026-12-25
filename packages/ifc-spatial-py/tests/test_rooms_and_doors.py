@@ -99,6 +99,31 @@ def _row(
     return w.write(path / "reihe.ifc")
 
 
+def test_a_way_to_another_room_does_not_lead_over_the_outside(tmp_path: Path) -> None:
+    model = _row(tmp_path, 3, doors=[0, 1, 2, 3])
+    value = ci.reachable_from(model, _room(0)).value
+    lengths = {entry["globalId"]: entry["length"] for entry in value["reachable"]}
+    assert lengths[_room(2)] == pytest.approx(2 * PITCH, abs=0.01)
+    assert value["outside"]["length"] == pytest.approx(PITCH / 2, abs=0.01)
+
+
+def test_a_room_that_is_reached_only_over_the_street_is_not_reachable(tmp_path: Path) -> None:
+    model = _row(tmp_path, 2, doors=[0, 2])
+    answer = ci.reachable_from(model, _room(0))
+    assert answer.value["reachable"] == []
+    assert [entry["globalId"] for entry in answer.value["nichtErreichbar"]] == [_room(1)]
+    assert "über das Freie" in answer.caveat
+
+
+def test_a_room_without_a_body_does_not_make_its_doors_ways_out(tmp_path: Path) -> None:
+    model = _row(tmp_path, 3, doors=[1, 2], without_body=[1])
+    graph = ci.door_graph(model).value
+    assert graph.edges == ()
+    assert {entry["globalId"] for entry in graph.excluded} == {_door(1), _door(2)}
+    assert all("Raum 1" in entry["why"] for entry in graph.excluded)
+    assert not ci.egress_path(model, _room(0)).decidable
+
+
 def test_a_door_at_the_end_of_a_row_of_measured_rooms_still_leads_outside(tmp_path: Path) -> None:
     model = _row(tmp_path, 2, doors=[0, 1])
     assert ci.egress_path(model, _room(1)).value["doors"] == [_door(1), _door(0)]
