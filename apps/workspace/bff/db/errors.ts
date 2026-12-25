@@ -28,6 +28,11 @@ function* databaseErrorsIn(error: unknown): Generator<DatabaseError> {
   }
 }
 
+export function firstErrorCode(error: unknown): string | undefined {
+  const code = databaseErrorsIn(error).next().value?.code
+  return typeof code === 'string' ? code : undefined
+}
+
 function violates(error: unknown, sqlstate: string, constraint: string | undefined): boolean {
   const found = databaseErrorsIn(error).find(({ code }) => code === sqlstate)
   return found !== undefined && (constraint === undefined || found.constraint_name === constraint)

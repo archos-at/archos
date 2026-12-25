@@ -129,6 +129,22 @@ describe('one sweep failing', () => {
     expect(repository.findAddressCapStates).toHaveBeenCalledTimes(1)
     expect(result.keptMails).toEqual({ checked: 0, errors: 0, deleted: 0 })
   })
+
+  it('is named with its fault in the tag, the one part of the line the log collector keeps', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    repository.findKeptMails.mockRejectedValueOnce(new Error('Failed query', { cause: { code: '23514' } }))
+    repository.findExpiringFollows.mockRejectedValueOnce(new TypeError('no such thing'))
+    repository.findReceivedWithoutJob.mockRejectedValueOnce(Object.assign(new Error('gone'), { code: 'CONNECTION_DESTROYED' }))
+
+    await sweepInboundMail(new Date())
+
+    const tags = error.mock.calls.map(([line]) => /^\[[A-Za-z0-9 _.:/-]{1,48}\]/.exec(String(line))?.[0])
+    expect(tags).toEqual([
+      '[inbound-mail CONNECTION_DESTROYED: orphanedRecep]',
+      '[inbound-mail 23514: keptMails]',
+      '[inbound-mail TypeError: follows]',
+    ])
+  })
 })
 
 describe('the caps (D18)', () => {
