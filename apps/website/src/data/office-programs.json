@@ -1,12 +1,13 @@
 {
   "asOf": "2026-12-25",
-  "tasks": ["law-at", "documents", "model-check", "plan-comparison", "writing", "rendering", "dwg", "law-de", "tendering"],
+  "tasks": ["law-at", "documents", "measuring", "model-check", "plan-comparison", "writing", "rendering", "dwg", "law-de", "tendering"],
   "programs": [
     {
       "id": "own",
       "does": {
         "law-at": { "page": "buildingLaw" },
         "documents": { "page": "firms" },
+        "measuring": { "page": "firms" },
         "model-check": { "page": "home" },
         "plan-comparison": { "page": "revisions" },
         "writing": { "page": "firms" },
@@ -21,6 +22,7 @@
       "does": {
         "law-de": { "source": "https://bauki.eu/funktionen/baurecht-ki.html" },
         "documents": { "source": "https://bauki.eu/funktionen/desktop-app.html" },
+        "measuring": { "source": "https://bauki.eu/funktionen/visualisierung.html" },
         "dwg": { "source": "https://bauki.eu/funktionen/desktop-app.html" },
         "rendering": { "source": "https://bauki.eu/funktionen/visualisierung.html" },
         "tendering": { "source": "https://bauki.eu/" },
@@ -130,6 +132,7 @@
       "maker": "Solibri",
       "does": {
         "dwg": { "source": "https://help.solibri.com/hc/en-us/articles/1500003935681-Supported-File-Formats", "limited": true },
+        "measuring": { "source": "https://help.solibri.com/hc/en-us/articles/30962601006871-The-Measurement-Tool", "limited": true },
         "model-check": { "source": "https://www.solibri.com/our-offerings" },
         "rendering": { "source": "https://help.solibri.com/hc/en-us/articles/1500004219122-3D-Settings", "limited": true }
       }
