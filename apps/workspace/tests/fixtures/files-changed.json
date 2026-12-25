@@ -136,7 +136,26 @@
         },
         "sheet": null,
         "document": null,
-        "permit": null
+        "permit": null,
+        "references": [
+          {
+            "kind": "norm",
+            "key": "oib-rl 2",
+            "label": "OIB-Richtlinie 2",
+            "pages": [
+              1,
+              3
+            ]
+          }
+        ],
+        "capture": {
+          "captured_at": "2026-08-27T10:15:30+02:00",
+          "position": {
+            "latitude": 48.208367,
+            "longitude": 16.366667
+          },
+          "camera": "Apple iPhone 15"
+        }
       },
       "searchable_passages": 7,
       "progress": null,

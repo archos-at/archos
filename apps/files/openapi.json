@@ -2272,6 +2272,33 @@
           }
         }
       },
+      "Capture": {
+        "type": "object",
+        "properties": {
+          "camera": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "captured_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Position"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "Changed": {
         "type": "object",
         "required": [
@@ -3110,6 +3137,16 @@
           "coverage"
         ],
         "properties": {
+          "capture": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Capture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "coverage": {
             "$ref": "#/components/schemas/Coverage"
           },
@@ -3132,6 +3169,12 @@
                 "type": "null"
               }
             ]
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reference"
+            }
           },
           "sheet": {
             "oneOf": [
@@ -3755,6 +3798,23 @@
           }
         }
       },
+      "Position": {
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "Priority": {
         "type": "string",
         "enum": [
@@ -3963,6 +4023,43 @@
             ]
           }
         }
+      },
+      "Reference": {
+        "type": "object",
+        "required": [
+          "kind",
+          "key",
+          "label",
+          "pages"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReferenceKind"
+          },
+          "label": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "ReferenceKind": {
+        "type": "string",
+        "enum": [
+          "norm",
+          "law",
+          "plan",
+          "document"
+        ]
       },
       "RefusalCode": {
         "type": "string",

@@ -10,6 +10,12 @@ export type FilesAgentAuthorship = {
     producer?: string | null;
 };
 
+export type FilesCapture = {
+    camera?: string | null;
+    captured_at?: string | null;
+    position?: FilesPosition | null;
+};
+
 export type FilesChanged = {
     documents: Array<FilesDocument>;
 };
@@ -189,9 +195,11 @@ export type FilesHomeUsage = {
 };
 
 export type FilesLearned = {
+    capture?: FilesCapture | null;
     coverage: FilesCoverage;
     document?: FilesUnderstood | null;
     permit?: FilesPermitRecord | null;
+    references?: Array<FilesReference>;
     sheet?: FilesSheetFacts | null;
 };
 
@@ -335,6 +343,11 @@ export type FilesPolicy = {
     detectors: Array<FilesDetector>;
 };
 
+export type FilesPosition = {
+    latitude: number;
+    longitude: number;
+};
+
 export type FilesPriority = 'normal' | 'bulk';
 
 export type FilesProgress = {
@@ -388,6 +401,15 @@ export type FilesReason = {
     sample?: string | null;
     term?: string | null;
 };
+
+export type FilesReference = {
+    key: string;
+    kind: FilesReferenceKind;
+    label: string;
+    pages: Array<number>;
+};
+
+export type FilesReferenceKind = 'norm' | 'law' | 'plan' | 'document';
 
 export type FilesRefusalCode = 'not_allowed' | 'bad_request' | 'no_such_file' | 'no_such_document' | 'no_such_form' | 'already_stored' | 'id_in_use' | 'over_limit' | 'too_large' | 'upload_broke_off' | 'unavailable' | 'internal';
 

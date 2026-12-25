@@ -312,6 +312,17 @@ export const filesPolicySchema = z.object({
     detectors: z.array(filesDetectorSchema)
 });
 
+export const filesPositionSchema = z.object({
+    latitude: z.number(),
+    longitude: z.number()
+});
+
+export const filesCaptureSchema = z.object({
+    camera: z.string().nullish(),
+    captured_at: z.string().nullish(),
+    position: filesPositionSchema.nullish()
+});
+
 export const filesPrioritySchema = z.enum(['normal', 'bulk']);
 
 export const filesProgressSchema = z.object({
@@ -380,6 +391,20 @@ export const filesReasonSchema = z.object({
     pages_truncated: z.boolean(),
     sample: z.string().nullish(),
     term: z.string().nullish()
+});
+
+export const filesReferenceKindSchema = z.enum([
+    'norm',
+    'law',
+    'plan',
+    'document'
+]);
+
+export const filesReferenceSchema = z.object({
+    key: z.string(),
+    kind: filesReferenceKindSchema,
+    label: z.string(),
+    pages: z.array(z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
 });
 
 export const filesRefusalCodeSchema = z.enum([
@@ -587,9 +612,11 @@ export const filesUnderstoodSchema = z.object({
 });
 
 export const filesLearnedSchema = z.object({
+    capture: filesCaptureSchema.nullish(),
     coverage: filesCoverageSchema,
     document: filesUnderstoodSchema.nullish(),
     permit: filesPermitRecordSchema.nullish(),
+    references: z.array(filesReferenceSchema).optional(),
     sheet: filesSheetFactsSchema.nullish()
 });
 
