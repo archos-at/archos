@@ -1,18 +1,21 @@
 from __future__ import annotations
 
 import io
+import itertools
 import re
+import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from collections.abc import Iterator
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 from typing import Literal
 from typing import get_args
 
 from agent.common import decisions
 from agent.drawings import sheet_figures
 from agent.drawings import sheet_scale
-from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Figure
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
@@ -35,6 +38,10 @@ TAG_COLOUR = (220, 30, 30)
 NONE = "none"
 PAGE_RENDER = "page_render"
 FONTS = ("DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "FreeSans.ttf")
+MAX_PAGE_BYTES = 256 * 1024 * 1024
+_PAGES: OrderedDict[tuple[int, int], Any] = OrderedDict()
+_PAGES_LOCK = threading.Lock()
+_SHEET_NUMBERS = itertools.count()
 
 Use = Literal[
     "living",
@@ -149,7 +156,6 @@ class Space:
 class SheetReading:
     labels: tuple[Label, ...]
     spaces: tuple[Space, ...]
-    model: str = ""
 
 
 def _without_label(line: str, label: str) -> str:
@@ -267,17 +273,28 @@ def _drawn_page(sheet: Sheet, factor: float):
 
 
 def page_image(sheet: Sheet, long_side: int):
-    key = ("page_image", long_side)
-    if key not in sheet.memo:
-        sheet.memo[key] = _page_image(sheet, long_side)
-    return sheet.memo[key]
+    key = (sheet.memo.setdefault("page_images", next(_SHEET_NUMBERS)), long_side)
+    with _PAGES_LOCK:
+        if key in _PAGES:
+            _PAGES.move_to_end(key)
+            return _PAGES[key]
+    image = _page_image(sheet, long_side)
+    with _PAGES_LOCK:
+        _PAGES[key] = image
+        while len(_PAGES) > 1 and sum(map(_weight, _PAGES.values())) > MAX_PAGE_BYTES:
+            _PAGES.popitem(last=False)
+    return image
+
+
+def _weight(image) -> int:
+    return image.width * image.height * len(image.getbands())
 
 
 def _page_image(sheet: Sheet, long_side: int):
     render = sheet.memo.get(PAGE_RENDER)
     if render is not None:
         try:
-            return render(long_side).convert("RGB")
+            return render(long_side)
         except Exception:  # noqa: BLE001 - the page's own linework draws it instead
             pass
     return _drawn_page(sheet, long_side / max(sheet.width_pt, sheet.height_pt))
@@ -287,12 +304,10 @@ def factor_of(sheet: Sheet, image) -> float:
     return image.width / sheet.width_pt
 
 
-def page_png(
-    sheet: Sheet, tags: Sequence[SpaceCandidate] = (), frame: Box | None = None, long_side: int = IMAGE_LONG_SIDE_PX
-) -> bytes:
+def page_png(sheet: Sheet, tags: Sequence[SpaceCandidate] = ()) -> bytes:
     from PIL import ImageDraw
 
-    image = page_image(sheet, long_side).copy()
+    image = page_image(sheet, IMAGE_LONG_SIDE_PX).convert("RGB")
     factor = factor_of(sheet, image)
     draw = ImageDraw.Draw(image)
     font = _font(14)
@@ -301,13 +316,6 @@ def page_png(
         left, top, right, bottom = draw.textbbox((x, y), tag.tag, font=font, anchor="mm")
         draw.rectangle((left - 3, top - 2, right + 3, bottom + 2), fill="white", outline=TAG_COLOUR, width=2)
         draw.text((x, y), tag.tag, fill=TAG_COLOUR, font=font, anchor="mm")
-    if frame is not None:
-        pad = 4
-        draw.rectangle(
-            (frame[0] * factor - pad, frame[1] * factor - pad, frame[2] * factor + pad, frame[3] * factor + pad),
-            outline=TAG_COLOUR,
-            width=3,
-        )
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     return buffer.getvalue()
@@ -395,7 +403,7 @@ def answered(
             return None
         kind: Use = use if use in USES else "other"  # type: ignore[assignment]
         read_spaces.append(Space(space.tag, space.anchor, round(is_room, 3), kind, round(distribution.get(kind, 0), 3)))
-    return SheetReading(tuple(read_labels), tuple(read_spaces), decision.model)
+    return SheetReading(tuple(read_labels), tuple(read_spaces))
 
 
 def _memo_key(labels: Sequence[LabelCandidate], spaces: Sequence[SpaceCandidate]) -> tuple:

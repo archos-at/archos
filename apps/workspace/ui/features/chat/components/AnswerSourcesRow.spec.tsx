@@ -17,29 +17,6 @@ const oibDoc: CitedDocument = {
   loci: [{ key: 'l1', page: 12, number: 1, isCited: true }],
 }
 
-const risDoc: CitedDocument = {
-  id: 'doc-ris',
-  title: 'Wiener Bauordnung',
-  kind: 'building_law',
-  lane: 'building_law_ris',
-  tint: 'law',
-  loci: [{ key: 'l1', page: 3, number: 2, isCited: true }],
-}
-
-describe('AnswerSourcesRow lane tints', () => {
-  test('every chip says what it says beside other chromatic accents', () => {
-    const { container } = render(
-      <AnswerSourcesRow documents={[oibDoc, risDoc]} anchorPrefix="test-" />
-    )
-
-    expect(container.textContent).toContain('OIB-Richtlinie 2')
-    expect(container.textContent).toContain('Wiener Bauordnung')
-    expect(container.textContent).toContain('OIB')
-    expect(container.querySelector('#test-1')).not.toBeNull()
-    expect(container.querySelector('#test-2')).not.toBeNull()
-  })
-})
-
 describe('AnswerSourcesRow in a closed project (ADR-0090)', () => {
   const projectDoc: CitedDocument = {
     id: 'doc-plan',
@@ -53,7 +30,7 @@ describe('AnswerSourcesRow in a closed project (ADR-0090)', () => {
   test("names the project and that it is closed beside each of its files, and only its files", async () => {
     render(
       <CurrentProjectProvider
-        value={{ id: 'p1', name: 'Seestadt D12', status: 'closed', closedAt: null, readsBecauseClosed: false }}
+        value={{ id: 'p1', name: 'Seestadt D12', status: 'closed', closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'closed' as const, pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }}
       >
         <AnswerSourcesRow documents={[projectDoc, oibDoc]} anchorPrefix="test-" />
       </CurrentProjectProvider>
@@ -63,7 +40,7 @@ describe('AnswerSourcesRow in a closed project (ADR-0090)', () => {
 
   test('says nothing of the kind in an active project', async () => {
     render(
-      <CurrentProjectProvider value={{ id: 'p1', name: 'Seestadt D12', status: 'active', closedAt: null, readsBecauseClosed: false }}>
+      <CurrentProjectProvider value={{ id: 'p1', name: 'Seestadt D12', status: 'active', closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'active' as const, pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }}>
         <AnswerSourcesRow documents={[projectDoc]} anchorPrefix="test-" />
       </CurrentProjectProvider>
     )
@@ -74,7 +51,7 @@ describe('AnswerSourcesRow in a closed project (ADR-0090)', () => {
     const fromClosed: CitedDocument = { ...projectDoc, id: 'doc-ref', project: { id: 'p9', name: 'Wohnbau Graz', status: 'closed' } }
     const fromRunning: CitedDocument = { ...projectDoc, id: 'doc-run', project: { id: 'p8', name: 'Schule Linz', status: 'active' } }
     render(
-      <CurrentProjectProvider value={{ id: 'p1', name: 'Seestadt D12', status: 'closed', closedAt: null, readsBecauseClosed: false }}>
+      <CurrentProjectProvider value={{ id: 'p1', name: 'Seestadt D12', status: 'closed', closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'closed' as const, pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }}>
         <AnswerSourcesRow documents={[fromClosed, fromRunning]} anchorPrefix="test-" />
       </CurrentProjectProvider>
     )
@@ -93,7 +70,7 @@ describe('AnswerSourcesRow precedents from another project (ADR-0094)', () => {
     snippet: 'Die Traufe ist hinterlüftet ausgeführt.',
     loci: [{ key: 'l1', page: 3, number: 1, isCited: true }],
   }
-  const current = { id: 'p1', name: 'Seestadt D12', status: 'active' as const, closedAt: null, readsBecauseClosed: false }
+  const current = { id: 'p1', name: 'Seestadt D12', status: 'active' as const, closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'active' as const, pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }
 
   afterEach(() => useChatStore.setState({ projectId: null }))
 

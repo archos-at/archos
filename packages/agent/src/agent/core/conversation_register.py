@@ -14,7 +14,6 @@ from pydantic import Field
 from agent.citations.office_lines import set_turn_office_labels
 from agent.common import get_langchain_llm
 from agent.common import turn_file_kinds
-from agent.common.bff_http import SignedEnvelope
 from agent.common.knowledge_context import set_turn_knowledge_context
 from agent.common.knowledge_context import trace_metadata as knowledge_trace_metadata
 from agent.common.knowledge_context import turn_knowledge_context
@@ -373,11 +372,9 @@ async def _bind_turn_decision(
 async def _decide_turn(
     request: RequestContext | None, conversation_id: str | None, answer_id: str | None, focus: TurnFocus | None = None
 ) -> TurnDecision | None:
-    header = getattr(request, "envelope_header", None)
-    signature = getattr(request, "envelope_signature", None)
-    if not header or not signature:
+    envelope = getattr(request, "signed_envelope", None)
+    if envelope is None:
         return None
-    envelope = SignedEnvelope(header, signature)
     return await asyncio.to_thread(
         fetch_turn_decision,
         envelope,

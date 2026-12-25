@@ -481,6 +481,7 @@ export const projects: typeof en.projects = {
         'Wir konnten das Projekt-Briefing nicht speichern. Bitte versuchen Sie es erneut.',
     },
     conflictReload: 'Aktualisieren',
+    conflictMerged: 'Der Steckbrief wurde inzwischen geändert. Die neuen Angaben sind übernommen, bitte vor dem Speichern prüfen.',
     draftSaved: 'Entwurf auf diesem Gerät gespeichert',
     salvage: {
       partial:
@@ -490,7 +491,17 @@ export const projects: typeof en.projects = {
     moduleName: 'Modul {module}',
     moduleNav: 'Module',
     moduleNavAria: 'Wizard-Module',
+    basisStep: {
+      importantTitle: 'Für dieses Projekt besonders wichtig',
+      importantOne: 'Diese Unterlage ergibt sich aus Ihren Angaben.',
+      importantMany: 'Diese {count} Unterlagen ergeben sich aus Ihren Angaben.',
+      importantWithout: 'Ohne sie beantwortet {productName} Fragen dazu nur unter Vorbehalt.',
+      recommended: 'dringend empfohlen',
+      moreTitle: 'Weitere Unterlagen',
+      moreHint: 'Optional, und jederzeit später ergänzbar.',
+    },
     documentRole: {
+      loadFailed: 'Die Zuordnungen konnten nicht geladen werden.',
       takePhoto: 'Foto aufnehmen',
       loading: 'Zuordnungen werden geladen …',
       boundAria: 'Zugeordnet als {role}',
@@ -561,9 +572,6 @@ export const projects: typeof en.projects = {
       remove: 'entfernen',
       add: 'Bauwerk hinzufügen',
     },
-    upload: {
-      hint: 'Dokument im Dateien-Tab ablegen',
-    },
     derived: {
       badge: 'aus dem Profil',
     },
@@ -615,12 +623,6 @@ export const projects: typeof en.projects = {
       judged: 'Ein Sprachmodell hat mitentschieden, wer diese Notiz lesen darf.',
       judgeFailed:
         'Das Sprachmodell, das über den Leserkreis entscheidet, gab keine verwertbare Antwort. Deshalb ist die Notiz auf alle eingeschränkten Ordner des Chats beschränkt.',
-    },
-    time: {
-      justNow: 'gerade eben',
-      minutesAgo: 'vor {count} Min.',
-      hoursAgo: 'vor {count} Std.',
-      daysAgo: 'vor {count} T.',
     },
     errors: {
       requestFailed: 'Anfrage fehlgeschlagen ({status})',

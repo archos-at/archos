@@ -15,7 +15,6 @@ from pydantic import Field
 from agent import project_context
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
-from agent.common.bff_http import SignedEnvelope
 from agent.common.data_sources import refused_door_call
 from agent.common.merged_routes import as_merged_call
 from agent.common.merged_routes import as_route_call
@@ -189,13 +188,6 @@ def withheld_notice(name: str) -> str | None:
     return f"Not executed: {name.strip()} is not offered to you here. Answer with the operations you have."
 
 
-def _envelope() -> SignedEnvelope | None:
-    header, signature = project_context.get_request_envelope_from_context()
-    if not header or not signature:
-        return None
-    return SignedEnvelope(header=header, signature=signature)
-
-
 def _answer_message_id() -> str | None:
     conversation_id = project_context.get_conversation_id_from_context()
     return answer_a_tool_works_for(conversation_id) if conversation_id else None
@@ -233,7 +225,7 @@ def failure_of(error: WorkspaceError, step: str) -> ActionFailure:
 async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOutcome | None = None) -> ModelContent:
     outcome = outcome if outcome is not None else ActionOutcome()
     noted_facts().from_door = True
-    envelope = _envelope()
+    envelope = project_context.get_signed_envelope_from_context()
     if envelope is None:
         outcome.failed = True
         _observe(step, {"tool": SERVER_TOOLS[step]}, {"refused": "no_envelope"})
@@ -297,7 +289,7 @@ async def read_operation(name: str, input: dict[str, Any]) -> dict[str, Any] | N
 
 
 def read_operation_blocking(name: str, input: dict[str, Any]) -> ToolResult | None:  # noqa: A002 - the server's own argument name
-    envelope = _envelope()
+    envelope = project_context.get_signed_envelope_from_context()
     if envelope is None:
         _observe("call", {"tool": SERVER_TOOLS["call"], "operation": name}, {"refused": "no_envelope"})
         return None

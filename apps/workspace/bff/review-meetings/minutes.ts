@@ -1,6 +1,7 @@
 import { isAgentKind } from '@/lib/agent-kind'
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
 import { isMeasureShape } from '@/lib/annotations/measure-shapes'
+import { holderOf } from '@/lib/drawing-reviews/holder'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { ReviewPersonView } from '@/lib/drawing-reviews/wire'
 import { isOfficeOnly } from './walk'
@@ -40,7 +41,7 @@ export type MinutesSource = Pick<
   | 'dueOn'
   | 'revisionNumber'
 > &
-  Partial<Pick<AnnotationView, 'title' | 'sharedWith' | 'sentAt' | 'doneHow' | 'change' | 'notedBy' | 'carryPlace'>>
+  Partial<Pick<AnnotationView, 'title' | 'sharedWith' | 'sentAt' | 'doneHow' | 'change' | 'notedBy' | 'carryPlace' | 'sitePhotos'>>
 
 export interface MinutesRecord {
   annotationId: string
@@ -87,14 +88,6 @@ function statusOf(item: MinutesSource): MinutesStatus {
   if (item.status === 'resolved') return 'closed'
   if (item.status === 'dismissed') return 'dismissed'
   return 'open'
-}
-
-const raiserOf = (item: MinutesSource): string | null =>
-  isAgentKind(item.authorKind) ? (item.acceptedBy ?? null) : item.createdBy
-
-function holderOf(item: MinutesSource): string | null {
-  if (item.status !== 'open') return null
-  return item.sentAt ? raiserOf(item) : item.assigneeUserId
 }
 
 /** The revision that brought a correction: the one it was carried onto and closed on, else the one after its own. */

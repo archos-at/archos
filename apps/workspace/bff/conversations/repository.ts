@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, exists, inArray, isNotNull, isNull, max, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, exists, inArray, isNotNull, isNull, max, ne, notExists, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { stripJsonNullBytes } from '@/lib/text/jsonb'
@@ -12,6 +12,7 @@ import { conversationSourceProjects } from '@/lib/db/schema/conversation-source-
 import { conversations, type Conversation } from '@/lib/db/schema/conversations'
 import { DELETION_LIFECYCLE, deletionQueue } from '@/lib/db/schema/deletion-queue'
 import { messages, type Message, type NewMessage } from '@/lib/db/schema/messages'
+import { NOTICE_MESSAGE_TYPES } from './conversation-wire'
 import { mergeMetadataEntries } from './metadata-merge'
 import { projects } from '@/lib/db/schema/projects'
 import { resourceShares, type ShareableResourceType, type ResourceVisibility } from '@/lib/db/schema/resource-shares'
@@ -261,14 +262,31 @@ export async function markConversationDeleting(
   conversationId: string,
   organizationId: string,
   requestedBy: string,
+  { onlyIfEmpty = false }: { onlyIfEmpty?: boolean } = {},
 ): Promise<Conversation | null> {
   const db = getDb()
   return db.transaction(async (tx) => {
     const now = new Date()
+    const kind = sql<string>`${messages.metadata}->>'messageType'`
+    const said = tx
+      .select({ one: sql`1` })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, conversations.id),
+          or(isNull(kind), notInArray(kind, [...NOTICE_MESSAGE_TYPES])),
+        ),
+      )
     const [row] = await tx
       .update(conversations)
       .set({ deletedAt: now, updatedAt: now })
-      .where(and(eq(conversations.id, conversationId), eq(conversations.organizationId, organizationId)))
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          eq(conversations.organizationId, organizationId),
+          onlyIfEmpty ? notExists(said) : undefined,
+        ),
+      )
       .returning()
     if (!row) return null
     await tx

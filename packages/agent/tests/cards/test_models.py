@@ -222,3 +222,16 @@ class TestCardTextIsPlainText:
     def test_every_card_type_inherits_the_guarantee(self):
         for card_cls in AnswerCard.__args__:
             assert issubclass(card_cls, CardModel), card_cls.__name__
+
+
+def test_underscores_in_a_file_or_folder_name_are_part_of_the_name():
+    name = "2024-05-12__EG__Grundriss.pdf"
+    card = answer_card_adapter.validate_python(
+        {
+            "type": "document_grid",
+            "title": "**Plan** __alt__",
+            "documents": [{"file_name": name, "source": "project", "score": 1.0}],
+        }
+    )
+    assert card.documents[0].file_name == name
+    assert card.title == "Plan __alt__"

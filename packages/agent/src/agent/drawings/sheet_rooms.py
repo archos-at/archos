@@ -1,43 +1,21 @@
-"""Every room of a page: read once from its walls (`page_rooms`), and said as the list the agent and the person get."""
+"""The rooms of a page, said as the list the agent and the person get."""
 
 from __future__ import annotations
 
-from agent.drawings import page_rooms
 from agent.drawings import sheet_reading
 from agent.drawings import sheet_room
-from agent.drawings.rooms_found import ASSUMED
 from agent.drawings.rooms_found import MAX_ROOMS
 from agent.drawings.rooms_found import NOT_CLOSED_REMEDY
 from agent.drawings.rooms_found import FoundRoom
-from agent.drawings.rooms_found import GeometryScale
 from agent.drawings.rooms_found import RoomsFound
-from agent.drawings.rooms_found import geometry_scales
 from agent.drawings.sheet_answers import CONFIRM_THE_SCALE
 from agent.drawings.sheet_answers import Measurement
 from agent.drawings.sheet_answers import NoNumber
 from agent.drawings.sheet_answers import render
-from agent.drawings.sheet_measure import Request
 from agent.drawings.sheet_room import MAX_OPENING_M
 from agent.drawings.sheet_scale import display_ratio
-from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import inert
 from agent.drawings.wall_types import MAX_OPENING
-
-__all__ = [
-    "ASSUMED",
-    "MAX_ROOMS",
-    "FoundRoom",
-    "GeometryScale",
-    "RoomsFound",
-    "detect_rooms",
-    "geometry_line",
-    "geometry_scales",
-    "render_rooms",
-]
-
-
-def detect_rooms(sheet: Sheet, request: Request) -> RoomsFound | NoNumber:
-    return page_rooms.read_rooms(sheet, request)
 
 
 def geometry_line(found: RoomsFound) -> str:

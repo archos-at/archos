@@ -29,7 +29,7 @@ import { DraftCard, ThreadCard, toggleDelegation, type CardPlacement } from './t
 import { rememberToolsIntro, toolsIntroSeen } from '../../lib/review-tools-intro'
 import { walkPosition } from '../../lib/proposal-walk'
 import { pageOf } from '../../lib/review-peers'
-import { typing } from '../../lib/typing-target'
+import { typing } from '@/components/ui/typing-target'
 import { documentReviewOf } from '../../lib/document-review-ask'
 import { ReviewHeader } from './document-review/review-header'
 import { ReviewCardSheet } from './document-review/review-card-sheet'
@@ -43,6 +43,7 @@ import { useRevisionsInReview } from './document-review/revisions-in-review'
 import { useCopyLink } from './document-review/copy-link'
 import { reviewMenuView, type SheetMenuHost } from './review-page-layer/sheet-menu'
 import { useRoundControls } from './document-review/round-controls'
+import { useGuestAccess } from './guests/guest-access'
 import { MeasureStack } from './measure/measure-stack'
 import { ScaleControl } from './measure/scale-control'
 import { CalibrationPageLayer } from './calibration-page-layer'
@@ -53,10 +54,6 @@ import { roomCentreY } from '../../lib/detected-rooms'
 import { DetectedRoomsPanel } from './measure/detected-rooms-panel'
 import { useSheetScreen } from './sheet/use-sheet-screen'
 
-export { TOOLS_INTRO_KEY, toolsIntroSeen } from '../../lib/review-tools-intro'
-export { walkPosition } from '../../lib/proposal-walk'
-export { people, peerSide, roomCompanyOf } from '../../lib/review-peers'
-export type { PeerSide, RoomCompany } from '../../lib/review-peers'
 export { useRoomCompany } from '../../hooks/use-room-company'
 export { Presence } from './document-review/presence'
 
@@ -76,6 +73,7 @@ export function DocumentReviewMode({
   projectId = null,
 }: DocumentReviewModeProps): JSX.Element {
   const t = useTranslations(filesCopy)
+  const guest = useGuestAccess()
   const calibration = useReviewCalibration(review, { eager: review.tape.available })
   const { refresh } = review.tape
   useEffect(() => {
@@ -83,7 +81,7 @@ export function DocumentReviewMode({
   }, [calibration.calibrations, refresh])
   const [focus, setFocus] = useState<{ page: number; x?: number; y: number; key: string; instant?: boolean; anchor?: number } | null>(null)
   const [following, setFollowing] = useState<string | null>(null)
-  const { annotations, select, setTool, tool, selectedId, draft, setDraft, room, piloti: agent } = review
+  const { annotations, select, setTool, tool, selectedId, draft, setDraft, room, agent } = review
   const [viewPage, setViewPage] = useState<number | null>(null)
   const viewAt = useRef<{ page: number; y: number } | null>(null)
   const { sendViewport } = room
@@ -310,7 +308,7 @@ export function DocumentReviewMode({
     const key = event.key.toLowerCase()
     if (measureKey(key, review)) event.preventDefault()
     else if (event.key === '?') round.toggleKey()
-    else if (key === '/') openChat(true)
+    else if (key === '/' && !guest) openChat(true)
     else if (key === 'v') setTool('select')
     else if ((key === 'c' || key === 'r') && review.canAnnotate) {
       setTool(key === 'c' ? 'point' : 'region')
@@ -398,7 +396,10 @@ export function DocumentReviewMode({
       onAim={startAim}
     />
   )
-  const exportMenu = exportMenuFor(annotations, review.documentId, protocolFiling && review.canAnnotate ? { target: protocolFiling, documentName } : null)
+  // A guest has no export: the route asks for an office session.
+  const exportMenuIn = (inMenu: boolean) =>
+    guest ? null : exportMenuFor(annotations, review.documentId, protocolFiling && review.canAnnotate ? { target: protocolFiling, documentName } : null, { inMenu })
+  const exportMenu = exportMenuIn(false)
   const checkFixed = useCheckFixed(review, { documentName, revisionLabel: null })
 
   return (
@@ -425,10 +426,9 @@ export function DocumentReviewMode({
           sheetMore={
             <SheetMoreMenu
               review={review}
-              agent={agent}
               sheet={sheet}
               agentOffered={agent.available && review.canAnnotate}
-              exportMenu={exportMenuFor(annotations, review.documentId, protocolFiling && review.canAnnotate ? { target: protocolFiling, documentName } : null, { inMenu: true })}
+              exportMenu={exportMenuIn(true)}
               popoutHref={popoutHref}
               popout={popout}
               copyText={copyText}
@@ -586,6 +586,7 @@ export function DocumentReviewMode({
             openFromList={openFromList}
             walkProposals={walkProposals}
             checkFixed={checkFixed}
+            meeting={meeting.panel}
             older={revisions.panel}
           />
         )}

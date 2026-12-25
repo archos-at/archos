@@ -7,7 +7,6 @@ export {
   deleteItemsForResource,
   deleteOrphanedInboxItems,
   pruneInboxItemsOlderThan,
-  upsertInboxItem,
   upsertInboxItems,
 } from './inbox-item-writes'
 
@@ -18,7 +17,6 @@ export {
   findInboxItemForRecipient,
   findLiveInboxGroupKeys,
   listInboxItems,
-  listInboxTypesForRecipient,
   listTouchedOfType,
   listUnreadAnchors,
   openRecipientsOfGroup,

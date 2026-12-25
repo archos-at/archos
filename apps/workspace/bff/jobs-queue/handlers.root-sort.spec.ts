@@ -5,7 +5,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/pinned-session', () => ({
-  resolvePinnedRequesterSession: vi.fn(),
   resolvePinnedRequesterSessionStrict: vi.fn(),
 }))
 vi.mock('@/lib/documents/model-extraction-job', () => ({ runBimExtractJob: vi.fn() }))
@@ -25,7 +24,7 @@ vi.mock('@/lib/filing/root-sort-run', () => ({
   runRootSortSlice: vi.fn(async (_session: unknown, payload: unknown) => ({ done: false, payload })),
 }))
 
-import { resolvePinnedRequesterSession, resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { endRunOfDepartedRequester, runRootSortSlice } from '@/lib/filing/root-sort-run'
 import { JOB_HANDLERS } from './handlers'
@@ -44,7 +43,6 @@ describe('JOB_HANDLERS.root_sort', () => {
     vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(SESSION)
     expect(await JOB_HANDLERS.root_sort({ organizationId: 'org-1', payload, attempts: 1 })).toEqual({ done: false, payload })
     expect(resolvePinnedRequesterSessionStrict).toHaveBeenCalledWith({ userId: 'anna', email: 'anna@example.test', organizationId: 'org-1' })
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
     expect(runRootSortSlice).toHaveBeenCalledWith(SESSION, payload)
   })
 

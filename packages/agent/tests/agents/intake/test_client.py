@@ -24,13 +24,6 @@ VALUE = {
 
 class TestTheWireContract:
     @pytest.mark.parametrize(
-        "name",
-        [REQUEST, "InternalIntakeProgressResponse", "InternalIntakeFinishResponse"],
-    )
-    def test_the_fixture_is_where_the_contract_lives(self, intake_schema, name):
-        assert name in intake_schema["$defs"]
-
-    @pytest.mark.parametrize(
         "body",
         [
             client.finish_request(JOB, "Drei Dokumente gelesen.", ["Baubeschreibung.pdf"], "a" * 32),

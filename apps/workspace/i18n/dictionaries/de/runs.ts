@@ -49,7 +49,6 @@ export const runs: typeof en.runs = {
   },
   action: {
     openInProject: 'Im Projekt anzeigen',
-    openInThread: 'Im Verlauf öffnen',
     cancel: 'Abbrechen',
   },
   documents: {

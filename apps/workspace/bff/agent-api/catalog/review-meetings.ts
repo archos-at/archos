@@ -8,10 +8,7 @@ import {
   startMeetingRequestSchema,
 } from '@/lib/review-meetings/wire'
 import type { AgentOperation } from '../operation'
-
-const documentParams = z.object({
-  id: z.string().describe('The document id, from a project document listing or workspace-search.'),
-})
+import { documentParams } from './document-params'
 
 const minutesParams = documentParams.extend({
   minutesId: z.string().describe('The minutes id, from review-get `view: meeting` (`minutes`).'),
@@ -26,7 +23,6 @@ export const reviewMeetingOperations = [
     method: 'GET',
     path: '/api/documents/[id]/review/meeting',
     params: documentParams,
-    readOnly: true,
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/meeting/route'),
   },
@@ -38,7 +34,6 @@ export const reviewMeetingOperations = [
     method: 'GET',
     path: '/api/documents/[id]/review/meeting/proposal',
     params: documentParams,
-    readOnly: true,
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/meeting/proposal/route'),
   },
@@ -51,7 +46,6 @@ export const reviewMeetingOperations = [
     path: '/api/documents/[id]/review/meeting',
     params: documentParams,
     body: startMeetingRequestSchema,
-    idempotent: false,
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/meeting/route'),
   },
@@ -76,7 +70,6 @@ export const reviewMeetingOperations = [
     path: '/api/documents/[id]/review/meeting/records',
     params: documentParams,
     body: recordItemRequestSchema,
-    idempotent: false,
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/meeting/records/route'),
   },
@@ -89,7 +82,6 @@ export const reviewMeetingOperations = [
     path: '/api/documents/[id]/review/minutes',
     params: documentParams,
     query: minutesCopyQuerySchema,
-    readOnly: true,
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/minutes/route'),
   },
@@ -102,7 +94,6 @@ export const reviewMeetingOperations = [
     path: '/api/documents/[id]/review/minutes',
     params: documentParams,
     body: saveMinutesRequestSchema,
-    idempotent: false,
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/minutes/route'),
   },
@@ -115,7 +106,6 @@ export const reviewMeetingOperations = [
     path: '/api/documents/[id]/review/minutes/[minutesId]',
     params: minutesParams,
     query: minutesCopyQuerySchema,
-    readOnly: true,
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/minutes/[minutesId]/route'),
   },
@@ -127,7 +117,6 @@ export const reviewMeetingOperations = [
     method: 'GET',
     path: '/api/documents/[id]/review/minutes/[minutesId]/bcf',
     params: minutesParams,
-    readOnly: true,
     binaryResponse: ['application/octet-stream'],
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/minutes/[minutesId]/bcf/route'),

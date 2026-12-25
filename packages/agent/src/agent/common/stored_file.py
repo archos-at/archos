@@ -34,6 +34,7 @@ Reason = Literal[
     "no_pdf_form",
     "no_such_version",
     "version_held",
+    "licensed_copy",
 ]
 
 VERSION_REFUSALS: frozenset[str] = frozenset({"no_such_version", "version_held"})
@@ -118,7 +119,12 @@ def names_several_documents(refusal: bff_http.BffRefusedError) -> bool:
     return refusal.status == 409 and _refusal_reason(refusal) == AMBIGUOUS_NAME
 
 
+_LICENSED_COPY_CODES = frozenset({"LICENSED_COPY_NOT_SENT", "BASE_COPY_HELD"})
+
+
 def _reason_of(refusal: bff_http.BffRefusedError) -> Reason:
+    if refusal.code in _LICENSED_COPY_CODES:
+        return "licensed_copy"
     if names_several_documents(refusal):
         return "ambiguous"
     reason = _refusal_reason(refusal)
@@ -172,12 +178,15 @@ def locate_stored_file(
     calibrations_page: int | None = None,
     version: VersionSelector | None = None,
     history: bool = False,
+    for_script: bool = False,
 ) -> StoredFile:
     if kept := _kept_text(collection, file_name, document_id):
         return _locate_kept_text(_organization(organization_id), kept, version)
     query: dict[str, Any] = document_file_query(collection, file_name, document_id, version)
     if history:
         query["history"] = "1"
+    if for_script:
+        query["forScript"] = "1"
     if organization_id:
         query["organizationId"] = organization_id
     if calibrations_page is not None:

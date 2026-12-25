@@ -1,9 +1,10 @@
 import type { StateCreator } from 'zustand'
 import type { ChatMessage, ChatStore, Conversation } from '../types'
 import { useLayoutStore } from '@/features/layout/store'
+import { ApiRequestError } from '@/adapters/api/api-error'
 import { useDocumentsStore } from '@/features/documents/store'
 import { discardSessionDocumentsResources } from '@/features/documents/discard-session-resources'
-import { isAwaitingServerMessages } from './chat-storage'
+import { isAwaitingServerMessages, markAwaitingServerMessages } from './chat-storage'
 import { isEmptyChat } from '../lib/session-activity'
 import { conversationMatchesProject, conversationsOnSide, isHiddenJobConversation } from '../lib/project-scope'
 import { turnStateFor } from './messages-store'
@@ -55,8 +56,9 @@ const maybeDiscardAbandonedUploadOnlySession = (
 
   discardSessionDocumentsResources(sessionId)
   get()
-    .deleteConversation(sessionId)
+    .deleteConversation(sessionId, { onlyIfEmpty: true })
     .catch((err: unknown) => {
+      if (err instanceof ApiRequestError && err.reason === 'not_empty') return markAwaitingServerMessages(sessionId)
       console.warn('[sessions] discarding an empty chat failed; it stays listed:', sessionId, err)
     })
 }

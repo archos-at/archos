@@ -13,6 +13,7 @@ describe('parseNumber', () => {
     expect(parseNumber('1,250.5')).toBe(1250.5)
     expect(parseNumber('1 200')).toBe(1200)
     expect(parseNumber('1.25')).toBe(1.25)
+    expect(parseNumber('0.500')).toBe(0.5)
   })
 
   it('reads nothing from one comma before three digits, which German and English read differently', () => {

@@ -29,6 +29,7 @@ interface TaskHeaderProps {
   projectId: string
   task: TaskView
   lastRun: TaskRunView | null
+  exactFrom: TaskRunView | null
   newerCount: number
   running: boolean
   canManage: boolean
@@ -43,6 +44,7 @@ export function TaskHeader({
   projectId,
   task,
   lastRun,
+  exactFrom,
   newerCount,
   running,
   canManage,
@@ -66,7 +68,7 @@ export function TaskHeader({
     try {
       onChanged(await setJobPinned(projectId, task.id, !pinned))
     } catch {
-      toast.error(tj('run.error'))
+      toast.error(t('pane.pinError'))
     } finally {
       setPinning(false)
     }
@@ -170,6 +172,7 @@ export function TaskHeader({
             ran={lastRun !== null || task.lastRunAt !== null}
             newerCount={newerCount}
             lastRun={lastRun}
+            exactFrom={exactFrom}
             onLatest={onRunLatest}
             onExact={onRunExact}
             onChange={() => onEdit(task)}
@@ -197,6 +200,7 @@ function RerunButton({
   ran,
   newerCount,
   lastRun,
+  exactFrom,
   onLatest,
   onExact,
   onChange,
@@ -206,14 +210,16 @@ function RerunButton({
   ran: boolean
   newerCount: number
   lastRun: TaskRunView | null
+  exactFrom: TaskRunView | null
   onLatest: () => void
   onExact: () => void
   onChange: () => void
 }): JSX.Element {
   const t = useTranslations(tasksCopy)
   const { locale } = useLocale()
-  const exactAvailable = lastRun?.grounding != null
-  const exactDay = lastRun ? formatShortDay(localCalendarDay(new Date(versionsAsOf(lastRun))), locale) : ''
+  const exactAvailable = exactFrom !== null
+  const exactOf = exactFrom ?? lastRun
+  const exactDay = exactOf ? formatShortDay(localCalendarDay(new Date(versionsAsOf(exactOf))), locale) : ''
   if (!ran) {
     return (
       <Button

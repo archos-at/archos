@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { z } from 'zod'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { InternalServiceUnavailableError, internalServiceHeaders } from '@/lib/internal-auth'
@@ -37,7 +38,7 @@ function backendHeaders(): Record<string, string> {
 async function callBackend(url: string, init: RequestInit): Promise<Response> {
   let response: Response
   try {
-    response = await fetch(url, { ...init, signal: AbortSignal.timeout(DRAFT_READ_TIMEOUT_MS) })
+    response = await agentHostFetch(url, { ...init, signal: AbortSignal.timeout(DRAFT_READ_TIMEOUT_MS) })
   } catch {
     throw new UpstreamError('Draft preview is unavailable')
   }

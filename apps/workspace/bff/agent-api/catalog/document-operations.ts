@@ -10,7 +10,7 @@ import { organizationOperations } from './organization'
 import { pageOperations } from './pages'
 import { projectsOperations } from './projects'
 import { reviewOperations } from './review'
-import { routeNamed } from './route-named'
+import { routesNamed } from './route-named'
 import { sheetRevisionOperations } from './sheet-revisions'
 
 const ROUTES = [
@@ -26,19 +26,6 @@ const ROUTES = [
   ...projectsOperations,
   ...conversationsOperations,
 ] as const
-
-type DocumentRouteName = (typeof ROUTES)[number]['name']
-
-const route = <const N extends DocumentRouteName>(name: N) => routeNamed(ROUTES, name)
-
-const LIST_ROUTES = MERGED_ROUTES['document-list']
-const GET_ROUTES = MERGED_ROUTES['document-get']
-const READ_ROUTES = MERGED_ROUTES['document-read']
-const FIND_ROUTES = MERGED_ROUTES['document-find']
-const UPLOAD_ROUTES = MERGED_ROUTES['document-upload']
-const UPLOAD_BATCH_ROUTES = MERGED_ROUTES['document-upload-batch']
-const UPDATE_ROUTES = MERGED_ROUTES['document-update']
-const REINGEST_ROUTES = MERGED_ROUTES['document-reingest']
 
 const DOCUMENT_ID = '`id`, a document id from document-list, workspace-search or document-find'
 
@@ -59,16 +46,7 @@ export const documentList = mergeOperations({
     'use workspace-search.',
   discriminator: 'view',
   defaultValue: 'documents',
-  variants: {
-    documents: route(LIST_ROUTES.documents),
-    summary: route(LIST_ROUTES.summary),
-    sheets: route(LIST_ROUTES.sheets),
-    uploads: route(LIST_ROUTES.uploads),
-    'upload-batch': route(LIST_ROUTES['upload-batch']),
-    arriving: route(LIST_ROUTES.arriving),
-    quarantine: route(LIST_ROUTES.quarantine),
-    deletions: route(LIST_ROUTES.deletions),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['document-list']),
 })
 
 export const documentGet = mergeOperations({
@@ -90,18 +68,7 @@ export const documentGet = mergeOperations({
   },
   discriminator: 'view',
   defaultValue: 'row',
-  variants: {
-    row: route(GET_ROUTES.row),
-    status: route(GET_ROUTES.status),
-    download: route(GET_ROUTES.download),
-    preview: route(GET_ROUTES.preview),
-    file: route(GET_ROUTES.file),
-    'page-picture': route(GET_ROUTES['page-picture']),
-    'page-rendition': route(GET_ROUTES['page-rendition']),
-    thumbnail: route(GET_ROUTES.thumbnail),
-    quarantine: route(GET_ROUTES.quarantine),
-    'run-file': route(GET_ROUTES['run-file']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['document-get']),
 })
 
 export const documentRead = mergeOperations({
@@ -121,17 +88,7 @@ export const documentRead = mergeOperations({
     'rooms-export': '`rooms-export` those rooms as an Excel room list.',
   },
   discriminator: 'how',
-  variants: {
-    text: route(READ_ROUTES.text),
-    page: route(READ_ROUTES.page),
-    'page-sources': route(READ_ROUTES['page-sources']),
-    visual: route(READ_ROUTES.visual),
-    model: route(READ_ROUTES.model),
-    rooms: route(READ_ROUTES.rooms),
-    'rooms-export': route(READ_ROUTES['rooms-export']),
-    calibrations: route(READ_ROUTES.calibrations),
-    measure: route(READ_ROUTES.measure),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['document-read']),
 })
 
 export const documentFind = mergeOperations({
@@ -151,15 +108,7 @@ export const documentFind = mergeOperations({
       '`quotes` checks that `quotes` stand word for word in their documents, and on which page: do it before you answer from the person’s documents.',
   },
   discriminator: 'mode',
-  variants: {
-    name: route(FIND_ROUTES.name),
-    'name-match': route(FIND_ROUTES['name-match']),
-    'revision-candidates': route(FIND_ROUTES['revision-candidates']),
-    'similar-passage': route(FIND_ROUTES['similar-passage']),
-    quotes: route(FIND_ROUTES.quotes),
-    suggest: route(FIND_ROUTES.suggest),
-    export: route(FIND_ROUTES.export),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['document-find']),
 })
 
 export const documentUpload = mergeOperations({
@@ -181,18 +130,7 @@ export const documentUpload = mergeOperations({
     'document-get `view: status`; announce an upload of many files with document-upload-batch.',
   discriminator: 'as',
   defaultValue: 'file',
-  variants: {
-    file: route(UPLOAD_ROUTES.file),
-    page: route(UPLOAD_ROUTES.page),
-    'page-copy': route(UPLOAD_ROUTES['page-copy']),
-    conversation: route(UPLOAD_ROUTES.conversation),
-    revision: route(UPLOAD_ROUTES.revision),
-    draft: route(UPLOAD_ROUTES.draft),
-    diagram: route(UPLOAD_ROUTES.diagram),
-    'base-knowledge': route(UPLOAD_ROUTES['base-knowledge']),
-    edition: route(UPLOAD_ROUTES.edition),
-    link: route(UPLOAD_ROUTES.link),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['document-upload']),
 })
 
 export const documentUploadBatch = mergeOperations({
@@ -206,10 +144,7 @@ export const documentUploadBatch = mergeOperations({
     'document-upload; `seal` after the last file (`id`, the same UUID), counting the files that wrote no ' +
     'row. Only the uploader seals it or reads it back (document-list `view: upload-batch`).',
   discriminator: 'act',
-  variants: {
-    open: route(UPLOAD_BATCH_ROUTES.open),
-    seal: route(UPLOAD_BATCH_ROUTES.seal),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['document-upload-batch']),
 })
 
 export const documentUpdate = mergeOperations({
@@ -230,21 +165,7 @@ export const documentUpdate = mergeOperations({
     'bins the documents the person chose from project-check `check: cleanup`. Read it again with document-reingest; ' +
     'many documents at once with file-run-start.',
   discriminator: 'act',
-  variants: {
-    rename: route(UPDATE_ROUTES.rename),
-    move: route(UPDATE_ROUTES.move),
-    'arrange-page': route(UPDATE_ROUTES['arrange-page']),
-    tags: route(UPDATE_ROUTES.tags),
-    archive: route(UPDATE_ROUTES.archive),
-    unarchive: route(UPDATE_ROUTES.unarchive),
-    bin: route(UPDATE_ROUTES.bin),
-    restore: route(UPDATE_ROUTES.restore),
-    'delete-permanently': route(UPDATE_ROUTES['delete-permanently']),
-    role: route(UPDATE_ROUTES.role),
-    'role-clear': route(UPDATE_ROUTES['role-clear']),
-    'request-allow': route(UPDATE_ROUTES['request-allow']),
-    cleanup: route(UPDATE_ROUTES.cleanup),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['document-update']),
 })
 
 export const documentReingest = mergeOperations({
@@ -257,12 +178,7 @@ export const documentReingest = mergeOperations({
     'queued or being read, the file kept. Each answers at once; follow a document with document-get `view: status`.',
   discriminator: 'act',
   defaultValue: 'reingest',
-  variants: {
-    reingest: route(REINGEST_ROUTES.reingest),
-    cancel: route(REINGEST_ROUTES.cancel),
-    'reindex-project': route(REINGEST_ROUTES['reindex-project']),
-    'reingest-failed': route(REINGEST_ROUTES['reingest-failed']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['document-reingest']),
 })
 
 export const documentMergedOperations = [

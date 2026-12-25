@@ -95,9 +95,21 @@ export function NoteAll({
     (group
       ? t('review.revisionChanges.bulk.recorded', { count: notes, label: group.label, day })
       : t('review.revisionChanges.bulk.recordedAll', { count: notes, day }))
+  const failure = (
+    <Arrival>
+      {state === 'failed' && (
+        <p role="alert" className="text-destructive mt-2 text-xs">
+          {t('review.balls.noteFailed')}
+        </p>
+      )}
+    </Arrival>
+  )
   const confirm =
     guarded === null ? (
-      trigger
+      <span className="flex flex-col items-end">
+        {trigger}
+        {failure}
+      </span>
     ) : (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
@@ -110,13 +122,7 @@ export function NoteAll({
           <p className="text-muted-foreground mt-1 text-xs">
             {t('review.balls.noteAllBody', { count: notes })} <span className="text-warning font-medium">{guarded}</span> {recorded || null}
           </p>
-          <Arrival>
-            {state === 'failed' && (
-              <p role="alert" className="text-destructive mt-2 text-xs">
-                {t('review.balls.noteFailed')}
-              </p>
-            )}
-          </Arrival>
+          {failure}
           <div className="mt-3 flex gap-2">
             <Button type="button" size="sm" disabled={state === 'sending'} onClick={() => void note()} data-attr="review-note-all-confirm">
               {t('review.balls.noteSome', { count: notes })}

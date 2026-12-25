@@ -166,8 +166,9 @@ export const conversationsClient = {
     return res.json()
   },
 
-  async delete(id: string): Promise<void> {
-    const res = await fetch(`/api/conversations/${encodeURIComponent(id)}`, {
+  async delete(id: string, { onlyIfEmpty = false }: { onlyIfEmpty?: boolean } = {}): Promise<void> {
+    const query = onlyIfEmpty ? '?onlyIfEmpty=true' : ''
+    const res = await fetch(`/api/conversations/${encodeURIComponent(id)}${query}`, {
       method: 'DELETE',
     })
     if (!res.ok) throw await refusalOf(res, 'Failed to delete')

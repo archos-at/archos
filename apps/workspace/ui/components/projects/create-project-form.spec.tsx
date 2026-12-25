@@ -8,7 +8,6 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 import type { GeocodeResponse, GeocodeResult } from '@/lib/geocoding/types'
 import { forgetGeocoderAnswer } from './address-field'
 import { CreateProjectForm, folderNameOf } from './create-project-form'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 const DROP_KEY = 'new-project:00000000-0000-4000-8000-000000000000'
 vi.mock('@/features/documents/lib/dropped-file-handover', async (importOriginal) => ({
@@ -425,16 +424,6 @@ describe('CreateProjectForm', () => {
       expect(link).toHaveAttribute('href', '/app/projects/p-old')
       expect(link).toHaveAttribute('target', '_blank')
       expect(link).toHaveTextContent('(closed)')
-    })
-
-    test('a closed project the agent sets up says it closes when the review is finished', async () => {
-      const user = userEvent.setup()
-      render(<CreateProjectForm />)
-
-      await user.click(screen.getByRole('radio', { name: /Closed/ }))
-      expect(await screen.findByTestId('create-project-closed-note')).toHaveTextContent(
-        `The project stays open while ${PRODUCT_NAME} reads its documents. It closes when you finish the review.`
-      )
     })
 
     test('a dropped project folder names an empty project and waits for the setup page', async () => {

@@ -21,6 +21,7 @@ import {
   type TriggerMenuController,
 } from '@/components/ui/trigger-menu'
 import { documentHitHref } from '@/features/search'
+import { Arrival } from '@/components/motion/height-arrival'
 import { useLocale, useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { readsAsFileName } from '@/lib/documents/display-name'
@@ -139,6 +140,7 @@ function LinkChoices({
   insertAs,
   onCreate,
   onBusy,
+  onFailed,
 }: {
   editor: Editor
   page: Pick<PageView, 'id' | 'scope' | 'projectId' | 'links' | 'linkedFrom' | 'parent'>
@@ -148,18 +150,23 @@ function LinkChoices({
   insertAs: InsertAs
   onCreate: (title: string, range: Range, as: InsertAs) => void
   onBusy: (busy: boolean) => void
+  onFailed: (failed: boolean) => void
 }): JSX.Element {
   const t = useTranslations(pagesCopy)
   const { locale } = useLocale()
   const query = typed.trim()
   const asCard = insertAs === 'card'
-  const { documents, projects, isLoading } = useLinkSearch(query, page.projectId, MANY, page.scope === 'personal')
+  const { documents, projects, isLoading, failed } = useLinkSearch(query, page.projectId, MANY, page.scope === 'personal')
   const { others, self } = useNameable(people.people)
   const busy = insertAs !== 'date' && (isLoading || people.loading)
   useEffect(() => {
     onBusy(busy)
     return () => onBusy(false)
   }, [busy, onBusy])
+  useEffect(() => {
+    onFailed(failed && !isLoading)
+    return () => onFailed(false)
+  }, [failed, isLoading, onFailed])
 
   const groups = useMemo((): ChoiceGroup[] => {
     const inline = (node: JSONContent) => (range: Range) => {
@@ -290,6 +297,7 @@ export function CaretMenu({
   const t = useTranslations(pagesCopy)
   const [adapter] = useState(() => pageTextAdapter(editor))
   const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [mentions, setMentions] = useState(0)
   const people = useMentionablePeople(page.id, mentions)
   const isEditable = useEditorState({ editor, selector: ({ editor: current }) => current.isEditable })
@@ -315,11 +323,12 @@ export function CaretMenu({
                   {trigger === BLOCKS.char ? (
                     <BlockChoices editor={editor} host={host} query={query} />
                   ) : (
-                    <LinkChoices editor={editor} page={page} trigger={trigger ?? ''} query={query} people={people} insertAs={as} onCreate={onCreate} onBusy={setBusy} />
+                    <LinkChoices editor={editor} page={page} trigger={trigger ?? ''} query={query} people={people} insertAs={as} onCreate={onCreate} onBusy={setBusy} onFailed={setFailed} />
                   )}
                 </TriggerMenuList>
                 {busy && <p className="text-muted-foreground hidden px-2.5 py-2 text-sm peer-empty:block">{t('menu.searching')}</p>}
-                {trigger !== BLOCKS.char && <TriggerMenuEmpty>{t(as === 'date' ? 'menu.dateExamples' : query.trim() === '' ? 'filePicker.empty' : 'menu.empty')}</TriggerMenuEmpty>}
+                <Arrival>{failed && <p role="alert" className="text-muted-foreground px-2.5 py-2 text-sm">{t('picker.failed')}</p>}</Arrival>
+                {trigger !== BLOCKS.char && !failed && <TriggerMenuEmpty>{t(as === 'date' ? 'menu.dateExamples' : query.trim() === '' ? 'filePicker.empty' : 'menu.empty')}</TriggerMenuEmpty>}
               </>
             )}
           </LastAsked>

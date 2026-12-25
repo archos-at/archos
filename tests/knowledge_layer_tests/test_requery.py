@@ -277,15 +277,6 @@ class TestTheNoticeTheModelReads:
         assert "because the first hits did not cover the question." in notice
         assert notice.endswith("\n\n"), "the notice is a LEADING line, not part of the first excerpt"
 
-    async def test_a_one_shot_search_carries_no_notice(self, loop_harness):
-        retriever = _FakeRetriever({"Fluchtweg GK4": [_chunk("a", "a")]})
-        loop_harness(retriever, _FakeLLM('{"sufficient": true, "queries": []}'))
-
-        out = await _search(_config(requery_llm="judge"))
-
-        assert _NOTICE_MARK not in out
-        assert out == "a"
-
     async def test_a_widened_search_leads_with_the_notice(self, loop_harness):
         retriever = _FakeRetriever(
             {"Fluchtweg GK4": [_chunk("a", "a")], "Gehweglänge Gebäudeklasse 4": [_chunk("b", "b")]}

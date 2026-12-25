@@ -32,7 +32,6 @@
   "documents → projects",
   "documents → search",
   "documents → similar-passages",
-  "jobs → tasks",
   "knowledge → chat",
   "knowledge → documents",
   "layout → chat",
@@ -49,6 +48,5 @@
   "search → uploads",
   "similar-passages → knowledge",
   "similar-passages → layout",
-  "tasks → jobs",
   "uploads → documents"
 ]

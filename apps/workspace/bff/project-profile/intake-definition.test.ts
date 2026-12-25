@@ -75,3 +75,12 @@ describe('where a value is found, and what it feeds', () => {
     expect(answersFromProfile(profile, definition).answers['C9_zugang@bldg1']).toBe('yes')
   })
 })
+
+describe('document role questions', () => {
+  it('each name the role their field binds', () => {
+    const questions = definition.stages.flatMap((stage) => stage.questions)
+    const roleQuestions = questions.filter((question) => question.type === 'document_role')
+    expect(roleQuestions.length).toBeGreaterThan(0)
+    expect(roleQuestions.filter((question) => !question.role)).toEqual([])
+  })
+})

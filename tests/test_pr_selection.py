@@ -871,7 +871,7 @@ def test_the_real_tree_readers_are_found(mod):
 
 def test_without_python_only_the_suites_with_a_named_test_run(mod):
     assert mod.python_jobs(["apps/workspace/public/sw.js"], ["tests/test_names.py"]) == [{"suite": "core"}]
-    assert mod.python_jobs(["docs/x.json"], ["packages/ris-adapter/tests/test_a.py"]) == [{"suite": "sources"}]
+    assert mod.python_jobs(["docs/x.json"], ["packages/public-sources/tests/test_a.py"]) == [{"suite": "sources"}]
     assert mod.python_jobs(["apps/workspace/migrations/1.sql"], []) == [{"suite": "api"}]
 
 

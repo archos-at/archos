@@ -4,6 +4,7 @@ import { getBudgetStatus } from '@/lib/budgets/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { resolveRunConversationContext } from '@/lib/conversation-context/resolve'
 import { getEffectiveModelOverrides } from '@/lib/model-config/service'
+import { isWebSearchEnabledForOrg } from '@/lib/organizations/service'
 import { resolveOrgInstructions } from '@/lib/org-instructions/service'
 import { loadProjectFederalState } from '@/lib/project-profile/prompt-view'
 import { loadProjectPromptView } from '@/lib/project-profile/prompt-view-load'
@@ -37,6 +38,7 @@ export async function resolveRunContext(
     memoryReflectionEnabled,
     orgInstructions,
     requester,
+    webSearchEnabled,
   ] = await Promise.all([
     resolveBudgetSnapshot(organizationId, userId, projectId),
     getEffectiveModelOverrides(organizationId).catch(() => null),
@@ -49,6 +51,7 @@ export async function resolveRunContext(
     isMemoryReflectionEnabled(organizationId).catch(() => false),
     resolveOrgInstructions(organizationId),
     resolvePerson(organizationId, userId),
+    isWebSearchEnabledForOrg(organizationId).catch(() => false),
   ])
   const shelves = decided?.may.shelves ?? []
   const collectionScope: RequestContextInput['collectionScope'] = shelves.length > 0 ? shelves : null
@@ -64,6 +67,7 @@ export async function resolveRunContext(
     memoryReflectionEnabled,
     orgInstructions,
     requester: requesterOf(requester),
+    disabledSources: webSearchEnabled ? null : ['web_search'],
   }
 }
 
@@ -90,6 +94,7 @@ export function runRequestContextInput(
     issuedAt,
     requester: context.requester,
     contextKind: context.kind,
+    disabledSources: context.disabledSources,
   }
 }
 
@@ -115,12 +120,8 @@ async function resolveBudgetSnapshot(
 
 export const RUN_ENVELOPE_WARN_BYTES = 12 * 1024
 
-export function warnIfRunEnvelopeLarge(headers: Record<string, string> | string | undefined, runId: string): void {
-  if (!headers) return
-  const bytes =
-    typeof headers === 'string'
-      ? headers.length
-      : Object.entries(headers).reduce((sum, [name, value]) => sum + name.length + String(value ?? '').length, 0)
+export function warnIfRunEnvelopeLarge(headers: Record<string, string>, runId: string): void {
+  const bytes = Object.entries(headers).reduce((sum, [name, value]) => sum + name.length + String(value ?? '').length, 0)
   if (bytes > RUN_ENVELOPE_WARN_BYTES) {
     console.warn(
       `[runs] run ${runId}: its request context headers are ${bytes} bytes; ` +

@@ -79,6 +79,24 @@ function setup({
 }
 
 describe('the tape snapping points on a sheet', () => {
+  it('drops the targets of the sheet left behind when they answer after those of the one shown', async () => {
+    const first = deferred<SnapTargets>()
+    const targets = vi.fn<TapeTargets>((documentId) =>
+      documentId === 'doc_1' ? first.promise : Promise.resolve({ ...TARGETS, documentId })
+    )
+    const hook = renderHook(({ id }) => useSheetTape({ documentId: id, available: true, active: true, targets }), {
+      initialProps: { id: 'doc_1' },
+    })
+    act(() => hook.result.current.load(1))
+    hook.rerender({ id: 'doc_2' })
+    act(() => hook.result.current.load(1))
+    await waitFor(() => expect(hook.result.current.targetsOf(1)?.documentId).toBe('doc_2'))
+
+    await act(async () => first.resolve(TARGETS))
+
+    expect(hook.result.current.targetsOf(1)?.documentId).toBe('doc_2')
+  })
+
   it('asks the page for its snap targets once, and places the first point free until they are there', async () => {
     const t = setup()
     t.click([0.505, 0.505])

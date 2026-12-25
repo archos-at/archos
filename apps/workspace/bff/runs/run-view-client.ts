@@ -36,10 +36,6 @@ export function runCancelPath(projectId: string, runId: string): string {
   return `${runViewPath(projectId, runId)}/cancel`
 }
 
-export function runsPath(projectId: string): string {
-  return `/api/projects/${encodeURIComponent(projectId)}/runs`
-}
-
 export async function cancelRun(
   projectId: string,
   runId: string,

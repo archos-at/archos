@@ -14,10 +14,10 @@ async function namesOwnShelf(
   targets: readonly OperationTarget[],
 ): Promise<boolean> {
   if (namesPersonalScope(input) || servesOwnShelf(op)) return true
-  const documents = targets.filter((target) => target.type === 'document')
-  if (documents.length === 0) return false
-  const places = await placesOf(party.session.organizationId, party.session.userId, documents)
-  return places.some((place) => place?.document?.personal === true)
+  const files = targets.filter((target) => target.type === 'document' || target.type === 'folder')
+  if (files.length === 0) return false
+  const places = await placesOf(party.session.organizationId, party.session.userId, files)
+  return places.some((place) => place?.personal === true)
 }
 
 export async function admitOwnShelfWrite(

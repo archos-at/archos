@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { type CacheStore, setCacheStore } from '@/lib/cache'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { DOOR_IDEMPOTENCY_TTL_MS, oncePerKey } from './door-idempotency'
+import { DOOR_IDEMPOTENCY_TTL_MS, NOT_KEPT, oncePerKey } from './door-idempotency'
 import type { OperationResult } from './dispatch'
 import type { AgentOperation } from './operation'
 
@@ -52,6 +52,20 @@ describe('oncePerKey', () => {
     const again = await oncePerKey(op, input, session, false, run)
     expect(run).toHaveBeenCalledTimes(1)
     expect(again).toEqual({ ...first, replayed: true })
+  })
+
+  it('keeps no secret for the repeat: only the first answer has it', async () => {
+    const entries = memory()
+    setCacheStore(entries)
+    const invite = { name: 'review-guest-invite', shownOnce: ['url'] } as unknown as AgentOperation
+    const run = vi.fn(async (): Promise<OperationResult> => ({ status: 201, ok: true, body: { id: 'l_1', url: 'https://x.test/g/token-1' } }))
+    const input = { body: {}, idempotencyKey: 'k-1' }
+
+    const first = await oncePerKey(invite, input, session, false, run)
+    const again = await oncePerKey(invite, input, session, false, run)
+
+    expect(first.body).toEqual({ id: 'l_1', url: 'https://x.test/g/token-1' })
+    expect(again.body).toEqual({ id: 'l_1', url: NOT_KEPT })
   })
 
   it('refuses the same key with other input (422), and runs nothing', async () => {

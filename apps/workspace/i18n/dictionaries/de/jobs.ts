@@ -131,6 +131,7 @@ export const jobs: typeof en.jobs = {
     },
     dueAtLabel: 'Datum und Uhrzeit',
     dueAtHint: 'Nach Ihrer Ortszeit. Die Aufgabe läuft genau einmal.',
+    dueAtRequired: 'Datum und Uhrzeit wählen',
     presetLabel: 'Wie oft',
     timeLabel: 'Uhrzeit',
     minuteLabel: 'Minute',
@@ -172,21 +173,6 @@ export const jobs: typeof en.jobs = {
       title: 'Auftrag ansehen',
       subtitle:
         'Diesen Text bekommt {productName} bei jedem Lauf, dazu die Grundlage und Ihre Entscheidungen zu früheren Läufen.',
-    },
-  },
-
-  history: {
-    title: 'Verlauf',
-    loading: 'Aufgaben werden geladen…',
-    loadError: 'Der Verlauf konnte nicht geladen werden.',
-    empty: 'Diese Aufgabe ist noch nie gelaufen.',
-    openChat: 'Chat öffnen',
-    viewProgress: 'Fortschritt ansehen',
-    scheduler: 'Zeitplaner',
-    trigger: {
-      manual: 'Manuell',
-      schedule: 'Geplant',
-      delegated: 'Aus dem Chat',
     },
   },
 }

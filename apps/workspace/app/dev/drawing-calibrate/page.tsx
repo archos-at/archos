@@ -13,6 +13,7 @@ import { PageSheet } from '@/features/knowledge/components/pdf-viewer-atoms'
 import { CalibrationPageLayer } from '@/features/documents/components/review/calibration-page-layer'
 import { ScaleControl } from '@/features/documents/components/review/measure/scale-control'
 import { useReviewCalibration } from '@/features/documents/hooks/use-review-calibration'
+import { IDLE_TAPE } from '@/features/documents/hooks/use-sheet-tape'
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 import type {
   CalibrationPoint,
@@ -114,6 +115,7 @@ const Scenario: FC<{
       load: 'ready',
       tool: 'measure',
       me: 'user_me',
+      tape: IDLE_TAPE,
       annotations: [{ createdBy: 'user_anna', createdByName: 'Anna Berger' }],
     },
     { client }

@@ -25,13 +25,12 @@ import { toDocumentWireRows, toFolderWireRow } from '@/lib/documents/list-projec
 import { getTranslations } from '@/i18n/server'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { ProjectFilesClient } from './project-files-client'
+import { isUuid } from '@/lib/ids'
 
 interface FilesPageProps {
   params: Promise<{ id: string }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
-
-const FOLDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(navCopy)
@@ -43,7 +42,7 @@ export default async function FilesPage({ params, searchParams }: FilesPageProps
     const { id } = await params
     const { folder } = await searchParams
     const folderParam = typeof folder === 'string' ? folder.trim() : ''
-    const seedLevel = folderParam === '' || FOLDER_ID.test(folderParam)
+    const seedLevel = folderParam === '' || isUuid(folderParam)
     const initialFolderId = folderParam === '' || !seedLevel ? null : folderParam
     await requireProjectAccess(session, id, 'project:view')
 

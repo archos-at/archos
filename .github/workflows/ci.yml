@@ -440,7 +440,7 @@ jobs:
       - name: agent_host plugin suite
         if: matrix.suite == 'agent_host'
         run: task be:test:api
-      - name: Python package suites (packages/knowledge-layer, public-sources, ris-adapter, tavily-web-search)
+      - name: Python package suites (packages/knowledge-layer, public-sources, tavily-web-search)
         if: matrix.suite == 'sources'
         run: task be:test:sources
       - name: Claim queues on real Postgres
@@ -508,7 +508,7 @@ jobs:
           EXTRA_JSON: ${{ needs.changes.outputs.py_extra }}
         run: |
           # The named test files that belong to this suite, in its first shard.
-          case "$SUITE" in core) root='^(tests|evals|packages/agent/tests)/' ;; api) root='^apps/agent-host/tests/' ;; sources) root='^packages/(knowledge-layer|public-sources|ris-adapter|tavily-web-search)/' ;; esac
+          case "$SUITE" in core) root='^(tests|evals|packages/agent/tests)/' ;; api) root='^apps/agent-host/tests/' ;; sources) root='^packages/(knowledge-layer|public-sources|tavily-web-search)/' ;; esac
           extra=""
           if [ -z "$SHARD" ] || [ "${SHARD%%/*}" = 1 ]; then
             extra="$(jq -r --arg root "$root" '[.[] | select(test($root))] | join(" ")' <<<"$EXTRA_JSON")"
@@ -623,11 +623,22 @@ jobs:
       - run: task workspace:e2e
 
   chat-path:
-    name: Local stack (browser, files, every page, ask -> answer, stub model)
+    name: Local stack, ${{ matrix.flags }} flags (${{ matrix.checks }})
     needs: changes
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.workspace == 'true' || needs.changes.outputs.files == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: read # what Turbopack compiled for the last push
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - flags: usual
+            checks: browser, files, chat, every page
+          - flags: all
+            checks: every page, ask -> answer, stub model
     env:
       LOCAL_STACK_DIR: ${{ github.workspace }}/../local-stack
       LOCAL_STACK_LLM: fake
@@ -635,14 +646,17 @@ jobs:
       LOCAL_STACK_BACKEND_AUTH: "true"
       LOCAL_STACK_FILES_BUILD: ${{ github.workspace }}/apps/files/target
       CHROME: /usr/bin/google-chrome
+      EMIT_SOURCE_MAPS: "1" # as the image build sets it, or its cache does not fit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.14"
-      - uses: ./.github/actions/setup-workspace
+      - name: Fetch Redis and Turbopack's cache beside the next steps
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          bash ci/beside.sh start redis bash -c 'command -v redis-server || { sudo apt-get update -qq && sudo apt-get install -y -qq redis-server; }'
+          bash ci/beside.sh start turbopack-cache bash ci/pull_turbopack_cache.sh
       - name: Restore the file service built from this code
         id: file-service
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -653,22 +667,32 @@ jobs:
         if: steps.file-service.outputs.cache-hit != 'true'
         with:
           kept: tests
-      - name: Build the file service, when its code changed
+      - name: Build the file service beside the next steps, when its code changed
         if: steps.file-service.outputs.cache-hit != 'true'
-        run: task local:files
+        run: bash ci/beside.sh start file-service bash scripts/local-stack/local-stack.sh files
+      - uses: ./.github/actions/setup-python-env
+        with:
+          python-version: "3.14"
+      - uses: ./.github/actions/setup-workspace
+      - name: The file service is built
+        if: steps.file-service.outputs.cache-hit != 'true'
+        run: bash ci/beside.sh wait file-service
       - name: Keep the file service for the next run
-        if: github.event_name == 'push' && steps.file-service.outputs.cache-hit != 'true'
+        if: matrix.flags == 'usual' && github.event_name == 'push' && steps.file-service.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/local-stack-files
           key: ${{ steps.file-service.outputs.cache-primary-key }}
-      - name: Redis, which stands in for Dragonfly
-        run: command -v redis-server || { sudo apt-get update -qq && sudo apt-get install -y -qq redis-server; }
+      - name: Redis, which stands in for Dragonfly, is installed
+        run: bash ci/beside.sh wait redis
+      - name: Turbopack's cache is there; without it the build starts cold
+        continue-on-error: true
+        run: bash ci/beside.sh wait turbopack-cache
       - name: The whole stack, the backend verifying tokens and request contexts as staging does
         run: task local:up
-      - name: Sign in, read a file, open every page with flags off and on, and require an answer
-        run: task local:check
+      - name: Open every page; the usual flags also read a file and chat, all flags also ask from another agent
+        run: task local:check -- ${{ matrix.flags }}
       - name: The stack's logs
         if: failure()
         run: for log in "$LOCAL_STACK_DIR"/logs/*.log; do echo "::group::$log"; tail -n 150 "$log"; echo "::endgroup::"; done
@@ -817,11 +841,17 @@ jobs:
         run: task pkg:test:py
 
   runners:
-    name: Runner packages (browser-renderer, code-runner, document-design)
+    name: Runner packages (${{ matrix.packages }})
     needs: changes
     if: needs.changes.outputs.packages == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - packages: browser-renderer
+          - packages: code-runner, document-design
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -834,10 +864,13 @@ jobs:
       - name: Install the code runner's own toolchain
         run: task runner:install
       - name: browser-renderer (allowlist and hardened container suites)
+        if: matrix.packages == 'browser-renderer'
         run: task browser:test
       - name: code-runner (workerd isolate suite)
+        if: matrix.packages != 'browser-renderer'
         run: task runner:test
       - name: document-design (the compiler against the runner's libraries and Typst)
+        if: matrix.packages != 'browser-renderer'
         run: task pkg:test:document-design
 
   files-lint:
@@ -911,6 +944,8 @@ jobs:
         id: rust
         with:
           kept: tests
+      - name: Start the vector store and the cache beside the next step
+        run: bash ci/beside.sh start stores task files:stores:up
       - name: Tests that need no store
         run: task files:test:code
       - name: Keep the contract and fixture the service writes, when the committed ones differ
@@ -921,8 +956,8 @@ jobs:
           path: apps/files/target/contract/
           if-no-files-found: ignore
           retention-days: 7
-      - name: Start the vector store and the cache
-        run: task files:stores:up
+      - name: The vector store and the cache are up
+        run: bash ci/beside.sh wait stores
       - name: The search index against the real stores
         run: task files:test:index
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2

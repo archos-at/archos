@@ -274,7 +274,7 @@ describe('server row lifecycle sync', () => {
     mockConversationsClient.delete.mockReturnValueOnce(new Promise<void>((resolve) => (confirm = resolve)))
 
     const deleting = useChatStore.getState().deleteConversation(conv.id)
-    await vi.waitFor(() => expect(mockConversationsClient.delete).toHaveBeenCalledWith(conv.id))
+    await vi.waitFor(() => expect(mockConversationsClient.delete).toHaveBeenCalledWith(conv.id, undefined))
     expect(useChatStore.getState().conversations).toHaveLength(1)
 
     confirm()

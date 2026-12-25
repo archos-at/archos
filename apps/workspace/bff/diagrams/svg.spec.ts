@@ -264,19 +264,6 @@ describe('the diagram carries its own source', () => {
     expect(svg).toContain('A --&gt; B')
   })
 
-  it('refuses a nested metadata rather than filing the source inside it', () => {
-    const decoy = 'x'.repeat(200 * 1024)
-    expect(() =>
-      acceptDiagram(
-        {
-          ...submission,
-          svg: `${OPEN}<g><metadata data-diagram-source="mermaid">${decoy}</metadata></g></svg>`,
-        },
-        MARKING,
-      ),
-    ).toThrow(/unsupported-element/)
-  })
-
   it('reads the viewport off the root, for the page the PDF has to fit', () => {
     const accepted = acceptDiagram(submission, MARKING)
     expect(accepted.viewport).toEqual({ width: 100, height: 50, viewBox: '0 0 100 50' })

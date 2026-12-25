@@ -20,14 +20,6 @@ export const CURSOR_IDLE_MS = 8_000
 
 export const AGENT_REST_MS = 3_000
 
-export function agentResting(
-  state: Pick<RoomPeerState, 'activity' | 'movedAt'>,
-  now: number,
-  thinking: boolean
-): boolean {
-  return !thinking && !state.activity && state.movedAt !== null && now - state.movedAt > AGENT_REST_MS
-}
-
 export function peerSelections(
   peers: readonly RoomPeerState[],
   selfUserId: string | null

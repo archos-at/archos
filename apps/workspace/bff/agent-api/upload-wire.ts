@@ -28,8 +28,6 @@ export const uploadFileSchema = z.object({
 })
 export type UploadFile = z.infer<typeof uploadFileSchema>
 
-const fieldValue = z.string().max(2_000)
-
 const uploadFiles = z.array(uploadFileSchema).min(1).max(MAX_UPLOAD_FILES)
 
 export function uploadBodySchemaWith<Shape extends Record<string, z.ZodType>>(
@@ -67,11 +65,6 @@ export const documentUploadFields = {
 export const uploadConflictField = {
   onConflict: nameConflictResolutionSchema.optional(),
 } satisfies Record<string, z.ZodType>
-
-export const uploadBodySchema = z.object({
-  files: z.array(uploadFileSchema).min(1).max(MAX_UPLOAD_FILES).describe('The file to upload. Exactly one file.'),
-  fields: z.record(z.string(), fieldValue).optional().describe('Text fields sent beside the file as form parts.'),
-})
 
 export const rawBodySchema = z.object({ contentBase64 })
 

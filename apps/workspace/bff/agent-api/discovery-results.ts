@@ -117,7 +117,7 @@ export function fromOperationResult(
     const answered = said(printed, result.body)
     return outside.failed ? answered : withRecords(answered, { [EVIDENCE_KEY]: printed.slice(0, MAX_EVIDENCE_CHARS) })
   }
-  const text = annotationsOf(op).readOnlyHint ? printAnswer(op, asked, body) : printReceipt(asked, { op, input, body, ...receipt })
+  const text = annotationsOf(op).readOnlyHint ? printAnswer(op, asked, body) : printReceipt(asked, { op, input, body, replayed: result.replayed, ...receipt })
   const answer = said(text, body)
   const evidence = evidenceOf(result.body)
   return withAiGeneratedMeta(op, result.body, evidence === undefined ? answer : withRecords(answer, { [EVIDENCE_KEY]: evidence }))

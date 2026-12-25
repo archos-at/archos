@@ -15,6 +15,8 @@ from shapely.geometry import LineString
 from shapely.geometry import Polygon
 from shapely.strtree import STRtree
 
+from agent.drawings.grouping import joined
+
 MIN_T = 0.06
 MAX_T = 0.9
 MAX_FILLED_T = 2.0
@@ -87,10 +89,6 @@ def union_length(spans: Iterable[tuple[float, float]]) -> float:
     return total
 
 
-def unit(vector: np.ndarray) -> np.ndarray:
-    return vector / max(float(np.linalg.norm(vector)), 1e-12)
-
-
 def degrees_apart(first: float, second: float) -> float:
     apart = abs(first - second) % 180
     return min(apart, 180 - apart)
@@ -112,20 +110,7 @@ def on_one_line(first: Wall, second: Wall) -> bool:
 
 
 def lines_of(walls: Sequence[Wall]) -> list[list[int]]:
-    parent = list(range(len(walls)))
-    for k, m in _pairs_on_one_line(walls):
-        parent[_root(parent, m)] = _root(parent, k)
-    groups: dict[int, list[int]] = {}
-    for k in range(len(walls)):
-        groups.setdefault(_root(parent, k), []).append(k)
-    return list(groups.values())
-
-
-def _root(parent: list[int], k: int) -> int:
-    while parent[k] != k:
-        parent[k] = parent[parent[k]]
-        k = parent[k]
-    return k
+    return joined(len(walls), _pairs_on_one_line(walls))
 
 
 def _pairs_on_one_line(walls: Sequence[Wall]) -> list[tuple[int, int]]:

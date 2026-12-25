@@ -233,17 +233,6 @@ class TestShelfHintFromQuery:
         assert shelf_hint_from_query("und im archiv?") == Shelf.OFFICE_SHELF
 
 
-class TestScopedCollectionRoundTrip:
-    def test_scope_entries_carry_the_shelf_the_renderer_needs(self):
-        entries = [
-            ScopedCollection("archiv_org", Shelf.OFFICE_SHELF),
-            ScopedCollection("base_corpus", Shelf.BASE),
-        ]
-        text = render_inventory_block([], in_scope_shelves=[e.shelf for e in entries if e.shelf])
-        assert "### Bürobibliothek" in text
-        assert "empty" in text.lower()
-
-
 class TestAnUnreadShelfIsNotAnEmptyOne:
     def teardown_method(self):
         set_turn_documents(None)

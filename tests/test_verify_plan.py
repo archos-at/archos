@@ -45,7 +45,7 @@ def test_every_task_it_names_exists(verify_plan) -> None:
 def test_a_ui_change_runs_the_specs_bun_finds_from_the_merge_base_and_those_that_read_the_tree(
     verify_plan, filters
 ) -> None:
-    decided = verify_plan.plan(["apps/workspace/ui/features/jobs/components/job-run-history.tsx"], filters, READERS)
+    decided = verify_plan.plan(["apps/workspace/ui/features/tasks/components/run-ledger.tsx"], filters, READERS)
     assert decided.tasks == ("lint:changed", "workspace:lint", "workspace:types", verify_plan.UI_CHANGED)
     assert decided.ui_specs == ("tests/english-names.spec.ts",)
     run = verify_plan.command("task", verify_plan.dataclasses.replace(decided, merge_base="abc123"))
@@ -54,9 +54,7 @@ def test_a_ui_change_runs_the_specs_bun_finds_from_the_merge_base_and_those_that
 
 def test_a_product_change_runs_only_the_harness_tests_that_read_what_changed(verify_plan, filters) -> None:
     tests = {"tests/test_repo_layout.py": "files = _run('git ls-files')", "tests/test_ci_workflows.py": "ci.yml"}
-    decided = verify_plan.plan(
-        ["apps/workspace/ui/features/jobs/components/job-run-history.tsx"], filters, READERS, tests
-    )
+    decided = verify_plan.plan(["apps/workspace/ui/features/tasks/components/run-ledger.tsx"], filters, READERS, tests)
     assert decided.tasks[-1] == verify_plan.HARNESS_REACHED
     assert decided.harness_tests == ("tests/test_repo_layout.py",)
     assert verify_plan.command("task", decided)[-1] == "TESTS=tests/test_repo_layout.py"
@@ -88,7 +86,7 @@ def test_the_ui_task_reads_every_variable_the_plan_passes_it(verify_plan) -> Non
 
 
 def test_the_entrypoint_hands_the_ui_task_its_merge_base(verify_plan, monkeypatch, tmp_path) -> None:
-    _diff(verify_plan, monkeypatch, tmp_path, ["apps/workspace/ui/features/jobs/components/job-run-history.tsx"])
+    _diff(verify_plan, monkeypatch, tmp_path, ["apps/workspace/ui/features/tasks/components/run-ledger.tsx"])
     decided = verify_plan.decide(verify_plan.argparse.Namespace(all=False, base="origin/develop"), tmp_path)
     assert "BASE=base" in verify_plan.command("task", decided)
 
@@ -138,18 +136,18 @@ def test_a_script_runs_the_tests_that_reach_it(verify_plan, filters) -> None:
 
 
 def test_each_suite_runs_the_extra_test_files_under_its_own_roots(verify_plan) -> None:
-    extra = ("apps/agent-host/tests/test_a.py", "packages/ris-adapter/tests/test_b.py", "tests/test_c.py")
+    extra = ("apps/agent-host/tests/test_a.py", "packages/public-sources/tests/test_b.py", "tests/test_c.py")
     assert verify_plan.by_suite(extra) == {
         "core": ["tests/test_c.py"],
         "api": ["apps/agent-host/tests/test_a.py"],
-        "sources": ["packages/ris-adapter/tests/test_b.py"],
+        "sources": ["packages/public-sources/tests/test_b.py"],
     }
     decided = verify_plan.Plan(tasks=("be:verify:affected",), py_extra=extra)
     run = verify_plan.command("task", decided, testmon=Path("/clone/testmon/key"))
     assert run[-4:] == [
         "EXTRA_CORE=tests/test_c.py",
         "EXTRA_API=apps/agent-host/tests/test_a.py",
-        "EXTRA_SOURCES=packages/ris-adapter/tests/test_b.py",
+        "EXTRA_SOURCES=packages/public-sources/tests/test_b.py",
         "TESTMON_DIR=/clone/testmon/key",
     ]
 

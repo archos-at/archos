@@ -77,10 +77,6 @@ class CardGenerationResult:
     failed: bool = False
 
 
-async def generate_cards(llm: Any, query: str, research_context: str) -> list[dict[str, Any]] | None:
-    return (await generate_cards_result(llm, query, research_context)).cards
-
-
 async def generate_cards_result(llm: Any, query: str, research_context: str) -> CardGenerationResult:
     if llm is None or not query or not research_context:
         return CardGenerationResult(cards=None)

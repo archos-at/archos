@@ -144,7 +144,7 @@ export function StartMeetingDialog({
           </Button>
           <Button
             type="button"
-            disabled={!proposal || state === 'sending' || state === 'loading' || chosen.length === 0}
+            disabled={!proposal || state === 'sending' || state === 'loading' || state === 'load-failed' || chosen.length === 0}
             onClick={() => void submit()}
             data-attr="start-meeting-submit"
             data-testid="start-meeting-submit"

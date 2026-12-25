@@ -393,9 +393,7 @@ def decide_rls(changed: list[str], disk_readers: DiskReaders, code: Code | None 
 SUITE_ROOTS = {
     "core": ("tests/", "evals/", "packages/agent/tests/"),
     "api": ("apps/agent-host/tests/",),
-    "sources": tuple(
-        f"packages/{n}/" for n in ("knowledge-layer", "public-sources", "ris-adapter", "tavily-web-search")
-    ),
+    "sources": tuple(f"packages/{n}/" for n in ("knowledge-layer", "public-sources", "tavily-web-search")),
 }
 CLAIM_QUEUES = ("deploy/postgres/**", UI + "migrations/**")
 

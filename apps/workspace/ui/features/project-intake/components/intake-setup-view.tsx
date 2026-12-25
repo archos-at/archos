@@ -181,7 +181,7 @@ export function IntakeSetupView({
   const profileOnly = finished && view.mode !== 'closing'
   const step = profileOnly || (starting && asked === 'questions') ? 'profile' : asked
   const atStart = starting && step === 'reading'
-  const headless = profileOnly || (starting && (step === 'reading' || step === 'profile' || view.status === 'ready'))
+  const headless = profileOnly || (starting && (step === 'reading' || step === 'profile'))
   const { isDragging, isUnsupportedDrag, dragHandlers } = useFileDragDrop({
     onDrop: onFiles,
     disabled: !dropping || step === 'filing',

@@ -16,14 +16,8 @@ import {
   resolveJump,
   type ShortcutFlags,
 } from './shortcuts'
+import { typing } from '@/components/ui/typing-target'
 import { openOverviewFor } from './project-overview-entry'
-
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  if (target.isContentEditable) return true
-  const tag = target.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
-}
 
 export interface KeyboardShortcutsProps {
   authRequired: boolean
@@ -104,7 +98,7 @@ export function KeyboardShortcuts({
       }
 
       if (event.metaKey || event.ctrlKey || event.altKey) return
-      if (isEditableTarget(event.target)) return
+      if (typing(event.target)) return
 
       if (event.key === '?') {
         event.preventDefault()

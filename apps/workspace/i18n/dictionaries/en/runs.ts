@@ -47,7 +47,6 @@ export const runs = {
   },
   action: {
     openInProject: 'Show in project',
-    openInThread: 'Open in thread',
     cancel: 'Stop',
   },
   documents: {

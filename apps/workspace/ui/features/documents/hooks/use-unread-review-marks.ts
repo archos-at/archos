@@ -1,9 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { InboxClient } from '@/lib/inbox/client'
 import { useLiveEvents } from '@/features/collaboration/hooks/use-live-events'
-import { readMarkNews } from '../lib/mark-news'
+import { readMarkNews, type ReviewInbox } from '../lib/mark-news'
 
 const NO_MARKS: ReadonlySet<string> = new Set()
 
@@ -19,7 +18,7 @@ export function useUnreadReviewMarks({
 }: {
   enabled: boolean
   documentId: string
-  inbox: InboxClient
+  inbox: ReviewInbox
   selectedId: string | null
 }) {
   const [unread, setUnread] = useState<ReadonlySet<string>>(NO_MARKS)

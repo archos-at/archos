@@ -5,11 +5,12 @@ import {
   filterCounts,
   groupByRecency,
   matchesFilter,
-  taskResultTarget,
+  filedDocumentHref,
+  taskThreadHref,
   type TaskRunView,
 } from './task-view'
 
-describe('taskResultTarget', () => {
+describe('where a run leads', () => {
   const row = (overrides: Partial<TaskRunView> = {}): TaskRunView => ({
     id: 't1',
     kind: 'document',
@@ -31,56 +32,19 @@ describe('taskResultTarget', () => {
     ...overrides,
   })
 
-  test('a filed document wins over everything else it could offer', () => {
-    const target = taskResultTarget('p1', row({
-      filedDocumentId: 'doc-9',
-      conversationId: 'conv-1',
-    }))
-    expect(target).toEqual({ kind: 'document', href: '/app/projects/p1/files?doc=doc-9' })
+  test('the filed document', () => {
+    expect(filedDocumentHref('p1', row({ filedDocumentId: 'doc-9' }))).toBe('/app/projects/p1/files?doc=doc-9')
+    expect(filedDocumentHref('p1', row({}))).toBeNull()
   })
 
   test('a run with no message of its own still opens the thread it wrote into', () => {
-    const target = taskResultTarget('p1', row({ conversationId: 'conv-1' }))
-    expect(target).toEqual({ kind: 'conversation', href: '/app/projects/p1/chat?session=conv-1' })
+    expect(taskThreadHref('p1', row({ conversationId: 'conv-1' }))).toBe('/app/projects/p1/chat?session=conv-1')
   })
 
   test('a run with its own message opens the thread AT that message', () => {
-    const target = taskResultTarget(
-      'p1',
-      row({ id: 'run-7', conversationId: 'conv-1', runMessageId: 'msg-7' }),
+    expect(taskThreadHref('p1', row({ id: 'run-7', conversationId: 'conv-1', runMessageId: 'msg-7' }))).toBe(
+      '/app/projects/p1/chat?session=conv-1&run=run-7#message-msg-7',
     )
-    expect(target).toEqual({
-      kind: 'conversation',
-      href: '/app/projects/p1/chat?session=conv-1&run=run-7#message-msg-7',
-    })
-  })
-
-  test('a finished run that filed nothing and has no thread points nowhere', () => {
-    expect(taskResultTarget('p1', row({}))).toBeNull()
-  })
-
-  test('a failure points at its own message, where what it tried is written', () => {
-    expect(
-      taskResultTarget(
-        'p1',
-        row({ id: 'run-3', status: 'failed', conversationId: 'conv-1', runMessageId: 'msg-3' }),
-      ),
-    ).toEqual({
-      kind: 'conversation',
-      href: '/app/projects/p1/chat?session=conv-1&run=run-3#message-msg-3',
-    })
-  })
-
-  test('a run still going is followed in its thread, not in a panel', () => {
-    expect(
-      taskResultTarget(
-        'p1',
-        row({ id: 'run-4', status: 'running', conversationId: 'conv-1', runMessageId: 'msg-4' }),
-      ),
-    ).toEqual({
-      kind: 'conversation',
-      href: '/app/projects/p1/chat?session=conv-1&run=run-4#message-msg-4',
-    })
   })
 })
 

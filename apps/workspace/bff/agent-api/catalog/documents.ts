@@ -399,8 +399,8 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Read the building model of an IFC document',
     description:
-      'The model record behind an IFC document (processing state and summary), or null when the document is not a model ' +
-      'or the IFC feature is off. For model contents use the bim operations.',
+      'The model record behind an IFC document (processing state and summary), or null when the document is not a model. ' +
+      'Needs the ifc-models feature. For model contents use the bim operations.',
     method: 'GET',
     path: '/api/documents/[id]/model',
     params: documentParams,

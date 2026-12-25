@@ -50,7 +50,7 @@ export function announcementOf(
   return lines.join('. ')
 }
 
-export function ReviewAnnouncer({ review }: { review: Pick<DocumentReview, 'room' | 'annotations' | 'piloti'> }): JSX.Element {
+export function ReviewAnnouncer({ review }: { review: Pick<DocumentReview, 'room' | 'annotations' | 'agent'> }): JSX.Element {
   const t = useTranslations(filesCopy)
   const [said, setSaid] = useState('')
   const { onAnnotationsChanged, peerId, self } = review.room
@@ -101,11 +101,11 @@ export function ReviewAnnouncer({ review }: { review: Pick<DocumentReview, 'room
 
   const statuses = useRef(new Map<string, string>())
   useEffect(() => {
-    for (const ask of review.piloti.asks) {
+    for (const ask of review.agent.asks) {
       if (statuses.current.get(ask.id) === 'thinking' && ask.status === 'answered') hear({ kind: 'answered' })
       statuses.current.set(ask.id, ask.status)
     }
-  }, [review.piloti.asks, hear])
+  }, [review.agent.asks, hear])
 
   return (
     <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="review-announcer">

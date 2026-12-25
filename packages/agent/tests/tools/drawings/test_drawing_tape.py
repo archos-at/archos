@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import re
 from typing import Any
+from typing import get_args
 
 import pytest
 from agent_testing.file_service import FILE_ID
@@ -10,6 +11,7 @@ from agent_testing.file_service import stand_in_file_service
 from knowledge_layer_testing.drawing_sheets import FloorSheet
 from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 
+from agent.common import bff_http
 from agent.common import turn_file_kinds
 from agent.tools.drawings import measure_register
 from agent.tools.drawings import sheet_source
@@ -38,7 +40,7 @@ def looked_up(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
     monkeypatch.setattr(sheet_source, "licence_of", no_licence)
     monkeypatch.setattr(sheet_source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
-    monkeypatch.setattr(sheet_source.bff_http, "get_json", get_json)
+    monkeypatch.setattr(bff_http, "get_json", get_json)
     stand_in_file_service(monkeypatch).hold(data=PDF)
     yield calls
     sheet_source.clear_cache()
@@ -142,7 +144,7 @@ def test_the_code_is_the_engines_cause_and_a_page_without_linework_reads_as_a_sc
 def test_every_refusal_of_the_engine_states_a_known_cause() -> None:
     from agent.drawings import sheet_answers
 
-    assert set(sheet_answers.CAUSE_OF_UNSNAPPED.values()) <= set(sheet_answers.CAUSES)
+    assert set(sheet_answers.CAUSE_OF_UNSNAPPED.values()) <= set(get_args(sheet_answers.Cause))
     assert sheet_answers.NoNumber("r", "m", 1).cause == "other"
 
 
@@ -201,7 +203,7 @@ async def test_a_picture_is_known_by_its_stored_type_before_its_name(looked_up, 
     def picture_named_as_a_pdf(path: str, **kwargs: Any) -> dict[str, Any]:
         return {"fileId": FILE_ID, "documentId": "doc-1", "versionId": "ver-1", "contentType": "image/png"}
 
-    monkeypatch.setattr(sheet_source.bff_http, "get_json", picture_named_as_a_pdf)
+    monkeypatch.setattr(bff_http, "get_json", picture_named_as_a_pdf)
     held = stand_in_file_service(monkeypatch)
     held.hold(data=_photo(400, 300, format="PNG"), media="image/png")
 
@@ -275,7 +277,7 @@ async def test_a_calibrated_picture_measures_a_length_on_the_persons_scale(monke
     monkeypatch.setattr(sheet_source, "licence_of", no_licence)
     monkeypatch.setattr(sheet_source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
     monkeypatch.setattr(
-        sheet_source.bff_http,
+        bff_http,
         "get_json",
         lambda _path, **_kwargs: {"fileId": FILE_ID, "documentId": "doc-1", "calibrations": [calibration]},
     )

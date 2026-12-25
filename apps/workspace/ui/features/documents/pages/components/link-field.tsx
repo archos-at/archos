@@ -61,7 +61,7 @@ export function LinkField({
   const [typed, setTyped] = useState(() => (current && leadsOutside(current) ? current : ''))
   const query = typed.trim()
   const address = addressIn(query)
-  const { documents, isLoading } = useLinkSearch(address ? '' : query, page.projectId, MANY, withOwn)
+  const { documents, isLoading, failed } = useLinkSearch(address ? '' : query, page.projectId, MANY, withOwn)
   const nearby = query === '' ? [...page.links, ...page.linkedFrom].filter(({ id }, index, all) => all.findIndex((other) => other.id === id) === index).slice(0, MANY) : []
   const found = [
     ...nearby.map(({ id, title, href, icon }) => ({ id, title, href, icon, isPage: !readsAsFileName(title), hasSheets: readsAsFileName(title) && !isTextFileName(title), place: null })),
@@ -127,7 +127,7 @@ export function LinkField({
         )}
       </CommandList>
       <CommandStatus className="text-muted-foreground px-2.5 py-2 text-sm empty:hidden">
-        {query === '' || address || found.length + known.length > 0 ? '' : t(isLoading ? 'menu.searching' : 'menu.empty')}
+        {query === '' || address || found.length + known.length > 0 ? '' : t(isLoading ? 'menu.searching' : failed ? 'picker.failed' : 'menu.empty')}
       </CommandStatus>
     </Command>
   )

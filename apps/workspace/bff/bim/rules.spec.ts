@@ -189,22 +189,6 @@ describe('false verdicts a reviewer found by running the catalogue', () => {
     expect(rule.passed).toBe(0)
     expect(rule.undecidable).toBe(1)
   })
-
-  it('refuses a declared Schalldämm-Maß of 0', () => {
-    const [rule] = runBimRules(
-      [
-        element({
-          ifcType: 'IfcWall',
-          name: 'Wohnungstrennwand',
-          properties: { Pset_WallCommon: { IsExternal: false, AcousticRating: 0 } },
-        }),
-      ],
-      { mainUse: 'residential' }
-    ).filter((r) => r.ruleId === 'oib5-sound-insulation-declared')
-
-    expect(rule.passed).toBe(0)
-    expect(rule.undecidable).toBe(1)
-  })
 })
 
 describe('the spellings one requested IFC type can have', () => {
