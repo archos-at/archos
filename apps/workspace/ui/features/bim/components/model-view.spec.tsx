@@ -395,6 +395,10 @@ describe('ModelView — several components at once', () => {
     await user.click(within(picks).getByRole('button', { name: 'Hide' }))
     expect([...controller.viewport.visibility.hidden].sort()).toEqual([21, 22])
     expect(screen.queryByTestId('model-picks')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Undo the last change' }))
+    expect(controller.viewport.visibility.hidden.size).toBe(0)
+    expect(controller.selectedGlobalId).toBe('g-w2')
   })
 
   it('a plain click goes back to one component', async () => {
@@ -421,6 +425,10 @@ describe('ModelView — several components at once', () => {
 
     await user.click(within(picks).getByRole('button', { name: 'Isolate' }))
     expect([...(controller.viewport.visibility.isolated ?? [])].sort()).toEqual([21, 22])
+
+    await user.click(screen.getByRole('button', { name: 'Undo the last change' }))
+    expect(controller.viewport.visibility.isolated).toBeNull()
+    expect(controller.selectedGlobalId).toBe(WALL.globalId)
   })
 })
 

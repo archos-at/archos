@@ -244,18 +244,22 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
             label={t('stage.selection.isolate')}
             data-attr="model-picks-isolate"
             onClick={() => {
-              viewport.visibility.isolate([...picks])
+              model.asOneStep(() => {
+                viewport.visibility.isolate([...picks])
+                model.handleSelect(null)
+              })
               viewport.fit()
-              model.handleSelect(null)
             }}
           />
           <PillWord
             label={t('stage.selection.hide')}
             data-attr="model-picks-hide"
-            onClick={() => {
-              viewport.visibility.hideAll(picks)
-              model.handleSelect(null)
-            }}
+            onClick={() =>
+              model.asOneStep(() => {
+                viewport.visibility.hideAll(picks)
+                model.handleSelect(null)
+              })
+            }
           />
           <button
             type="button"
