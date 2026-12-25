@@ -219,14 +219,6 @@ async def turn_sees() -> bool | None:
         return None
 
 
-def _blind_sentence(tool: str) -> str:
-    return (
-        f"[{tool}] The model this office answers with takes no images, so the page cannot be shown to it. "
-        "Say plainly that you cannot see the page or the box, answer only from text you have, and do not guess "
-        "what the drawing shows."
-    )
-
-
 async def _off_loop(timeout: float, fn, *args):  # noqa: ANN001, ANN202 - a thin wait_for(to_thread(...))
     return await asyncio.wait_for(asyncio.to_thread(fn, *args), timeout=timeout)
 
@@ -566,21 +558,6 @@ def _sheet_text(sheet: ContactSheet, what: str) -> str:
         f"its number above it, on grey so every page's edge shows. Small print may not be legible at this size: "
         f"look at one page, or a `region` of it, where something seems off.{rest}"
     )
-
-
-async def view_image(
-    file_name: str,
-    page_number: int = 1,
-    collection: str = "",
-    region: object = None,
-    *,
-    limits: ViewLimits | None = None,
-    tool: str = "look",
-) -> list[dict] | str:
-    if await turn_sees() is False:
-        return _blind_sentence(tool)
-    result = await render_view(file_name, page_number, collection, region, limits=limits, tool=tool)
-    return result.blocks() if isinstance(result, View) else result
 
 
 def _with_remaining(result: View | str) -> View | str:

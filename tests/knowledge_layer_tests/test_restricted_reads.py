@@ -301,7 +301,8 @@ def image_tool(monkeypatch):
     monkeypatch.setattr(vi, "try_consume_image_view", lambda *_kind: True)
 
     async def view(*, file_name: str, collection: str):
-        return await vi.view_image(file_name, 1, collection)
+        result = await vi.render_view(file_name, 1, collection)
+        return result.blocks() if isinstance(result, vi.View) else result
 
     view.asked = asked  # type: ignore[attr-defined]
     return view
