@@ -5,7 +5,7 @@ import { FilesRefusal, FilesUnreachable } from '@/lib/files/client'
 import { filesUnreachable } from '@/lib/files/refusal'
 import { loadOrganizationDirectoryStrict } from '@/lib/sharing/directory'
 import { asciiLower } from './address'
-import { MailReadRefusedError, readMail, unreadableRead, type MailRead } from './read-client'
+import { isReaderFault, MailReadRefusedError, readMail, unreadableRead, type MailRead } from './read-client'
 import { claimsMemberName } from './sender-risk'
 
 export const RECEIVE_DEPENDENCIES = ['directory', 'write_check', 'dkim_dns', 'reader', 'file_service', 'database'] as const
@@ -128,15 +128,13 @@ export async function senderIdentityFor(
   return { memberUserId: null, claimsMemberName: claimsMemberName(fromName, names), unchecked: false }
 }
 
-const READER_FAULT_REASONS: ReadonlySet<MailRead['unreadableReasons'][number]> = new Set(['timeout', 'failed'])
-
 export async function readHeldText(
   mail: Pick<InboundMailRow, 'id' | 'organizationId' | 'rawFileId'>,
   degraded: boolean,
 ): Promise<{ read: MailRead; readerFault: boolean }> {
   try {
     const read = await readMail({ organizationId: mail.organizationId, fileId: mail.rawFileId as string })
-    return { read, readerFault: read.unreadableReasons.some((reason) => READER_FAULT_REASONS.has(reason)) }
+    return { read, readerFault: isReaderFault(read) }
   } catch (error) {
     if (error instanceof MailReadRefusedError) {
       console.error(`[inbound-mail] the reader refused mail ${mail.id}; its text is held as unreadable`)

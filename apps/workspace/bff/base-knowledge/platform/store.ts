@@ -40,7 +40,7 @@ import type { ChangeRequestSummary, ChangeRequestView, ProposedRecord, RevisionV
 
 const REASON = 'platform base knowledge: change requests'
 
-export const MAX_CHANGE_REQUESTS = 200
+const MAX_CHANGE_REQUESTS = 200
 
 export function platformTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   if (!singleOperator()) return withPlatformAccess(REASON, () => getDb().transaction(fn))
@@ -112,7 +112,7 @@ export async function listChangeRequests(
       )
       .orderBy(desc(knowledgeChangeRequests.createdAt), desc(knowledgeChangeRequests.id))
       .offset(page.offset)
-      .limit(Math.min(page.limit, MAX_CHANGE_REQUESTS)),
+      .limit(page.limit),
   )
   return rows.map(({ request, revisionCount }) => ({ ...summaryOf(request), revisionCount: Number(revisionCount) }))
 }

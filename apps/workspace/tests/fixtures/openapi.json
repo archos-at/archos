@@ -49583,7 +49583,7 @@
                                                   "decline"
                                                 ]
                                               },
-                                              "description": "Per topic, what an answer may do: assert, hedge, decline (strictest last)."
+                                              "description": "Per topic, what an answer may do: assert, hedge, decline (strictest last). A record only; no answer reads it yet."
                                             }
                                           },
                                           "required": [
@@ -49641,7 +49641,8 @@
                                                   "gloss"
                                                 ],
                                                 "additionalProperties": false
-                                              }
+                                              },
+                                              "description": "A record only; no answer reads it yet."
                                             }
                                           },
                                           "required": [

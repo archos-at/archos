@@ -4,7 +4,7 @@ import { recordAuditEvent, SYSTEM_ACTORS } from '@/lib/audit/service'
 import { getPlatformOrganizationId } from '@/lib/authz/platform'
 import type { CarriedFrom } from '@/lib/db/schema/knowledge-platform'
 import { decideInTransaction, type KnowledgeAuditAction } from './decide'
-import { enqueueIndexRuns, resumeIndexRuns } from './indexing'
+import { enqueueDeindex, enqueueIndexRuns, resumeIndexRuns } from './indexing'
 import { captureAs, requestSourceChecks, requestTextProblems, runKit, validateRequest } from './onboarding'
 import { importReleaseAs, readCountryRelease } from './release-transfer'
 import { publishChangeRequest } from './release'
@@ -80,14 +80,18 @@ export async function runCarry(manifest: CarryManifest, readFile: (file: string)
   for (const [index, entry] of manifest.bundles.entries()) {
     const outcome = await carryCountry(bundles[index]!, carriedFromOf(manifest, entry, ctx.promotion), ctx)
     if (outcome.changeRequestId) {
-      const resumed = await resumeIndexRuns(await getPlatformOrganizationId(), outcome.changeRequestId)
-      if (resumed.enqueued + resumed.failed > 0) ctx.log('index runs resumed', { changeRequestId: outcome.changeRequestId, ...resumed })
+      if (outcome.status === 'skipped') await resumeLeftBehind(outcome.changeRequestId, ctx)
       await settleTexts(entry, outcome.changeRequestId, ctx)
     }
     outcomes.push(outcome)
   }
   await retireLegacyCopies(bundles, ctx)
   return outcomes
+}
+
+async function resumeLeftBehind(changeRequestId: string, ctx: CarryContext): Promise<void> {
+  const resumed = await resumeIndexRuns(await getPlatformOrganizationId(), changeRequestId)
+  if (resumed.enqueued + resumed.failed > 0) ctx.log('index runs resumed', { changeRequestId, ...resumed })
 }
 
 async function sourceDeploymentSkips(manifest: CarryManifest, bundles: readonly ReleaseBundle[], ctx: CarryContext): Promise<CarryOutcome[]> {
@@ -236,9 +240,18 @@ async function publishCarried(id: string, ctx: CarryContext): Promise<void> {
     ctx.log('published', { changeRequestId: id, channel: 'preview', moved: preview.moved })
   }
   const stable = await publishChangeRequest(id, 'stable', CARRIED)
-  const indexing = await enqueueIndexRuns(await getPlatformOrganizationId(), stable.indexRuns)
-  await carryAudit('platform.knowledge.published', id, { channel: 'stable', moved: stable.moved, decisionSource: 'carried', indexFailed: indexing.failed })
-  ctx.log('published', { changeRequestId: id, channel: 'stable', moved: stable.moved, indexRuns: stable.indexRuns.length, enqueueFailed: indexing.failed })
+  const platformOrganizationId = await getPlatformOrganizationId()
+  const indexing = await enqueueIndexRuns(platformOrganizationId, stable.indexRuns)
+  const deindexFailed = await enqueueDeindex(platformOrganizationId, stable.unreleasedFiles)
+  await carryAudit('platform.knowledge.published', id, {
+    channel: 'stable',
+    moved: stable.moved,
+    decisionSource: 'carried',
+    indexFailed: indexing.failed,
+    deindexed: stable.unreleasedFiles.length,
+    deindexFailed,
+  })
+  ctx.log('published', { changeRequestId: id, channel: 'stable', moved: stable.moved, indexRuns: stable.indexRuns.length, enqueueFailed: indexing.failed, deindexed: stable.unreleasedFiles.length, deindexFailed })
   if (indexing.failed > 0) throw new CarryFailed(`${indexing.failed} index run(s) of ${id} were not enqueued; platform-knowledge-index-status names them`)
 }
 

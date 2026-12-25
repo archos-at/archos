@@ -34,4 +34,6 @@ export const DEDICATED_ROUTE_SETTINGS = {
     'whether the office forbids members to add their own connectors is switched through PUT /api/organization/connectors, which takes a boolean and audits it',
   deletedFolderContent:
     'what happens to content derived from deleted folders is changed through PUT /api/organization/deleted-folder-content, which validates the choice',
+  llmProviderMode:
+    'whose account the model calls run on is switched through PUT /api/organization/llm-credentials/mode, which requires org:models:manage and audits it',
 } as const

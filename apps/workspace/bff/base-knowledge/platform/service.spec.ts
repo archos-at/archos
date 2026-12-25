@@ -31,8 +31,8 @@ const writes = vi.hoisted(() => ({
   approval: vi.fn(async (..._args: unknown[]) => undefined),
   verdicts: vi.fn(async (..._args: unknown[]) => undefined),
   status: vi.fn(async (..._args: unknown[]) => undefined),
-  publish: vi.fn(async (..._args: unknown[]) => ({ moved: 1, indexRuns: [] })),
-  rollback: vi.fn(async (..._args: unknown[]) => ({ restored: 1, unreleasedFiles: [] as string[] })),
+  publish: vi.fn(async (..._args: unknown[]) => ({ moved: 1, indexRuns: [] as string[], unreleasedFiles: [] as string[] })),
+  rollback: vi.fn(async (..._args: unknown[]) => ({ restored: 1, unreleasedFiles: [] as string[], indexRuns: [] as string[] })),
   entitle: vi.fn(async (..._args: unknown[]) => true),
   home: vi.fn(async (..._args: unknown[]) => 'DE'),
   awaiting: vi.fn(async (): Promise<string[]> => []),
@@ -65,8 +65,11 @@ vi.mock('./entitlements', () => ({
   moveHomeCountry: writes.home,
   readOrganizationCountries: vi.fn(),
 }))
-const { enqueueDeindex } = vi.hoisted(() => ({ enqueueDeindex: vi.fn(async () => 0) }))
-vi.mock('./indexing', () => ({ enqueueIndexRuns: async () => ({ enqueued: 0, failed: 0 }), enqueueDeindex, readIndexStatus: vi.fn() }))
+const { enqueueDeindex, enqueueIndexRuns } = vi.hoisted(() => ({
+  enqueueDeindex: vi.fn(async () => 0),
+  enqueueIndexRuns: vi.fn(async () => ({ enqueued: 0, failed: 0 })),
+}))
+vi.mock('./indexing', () => ({ enqueueIndexRuns, enqueueDeindex, readIndexStatus: vi.fn() }))
 vi.mock('./overview', () => ({ readOverview: vi.fn() }))
 const texts = vi.hoisted(() => ({ problems: vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []) }))
 vi.mock('./onboarding', async (importOriginal) => ({ ...(await importOriginal<typeof import('./onboarding')>()), requestTextProblems: texts.problems }))
@@ -123,17 +126,19 @@ describe("the person's yes, at the service", () => {
   }
 })
 
-describe('a rollback (ADR-0173)', () => {
-  it('de-indexes every text it left unreleased, as the platform organization', async () => {
-    writes.rollback.mockResolvedValueOnce({ restored: 2, unreleasedFiles: ['OIB-RL-4-2023.pdf'] })
+describe('what the corpus keeps after a release moved', () => {
+  it('a rollback de-indexes the texts it left unreleased and indexes the ones it brought back, as the platform organization', async () => {
+    writes.rollback.mockResolvedValueOnce({ restored: 2, unreleasedFiles: ['OIB-RL-4-2023.pdf'], indexRuns: ['run-back'] })
     await service.rollbackPlatformChangeRequest(EXPERT, REQUEST, 'wrong edition')
     expect(enqueueDeindex).toHaveBeenCalledWith('org_platform', ['OIB-RL-4-2023.pdf'])
+    expect(enqueueIndexRuns).toHaveBeenCalledWith('org_platform', ['run-back'])
   })
 
-  it('enqueues nothing when every text it released is still released', async () => {
-    enqueueDeindex.mockClear()
-    await service.rollbackPlatformChangeRequest(EXPERT, REQUEST, 'wrong title')
-    expect(enqueueDeindex).not.toHaveBeenCalled()
+  it('a publish de-indexes the text it replaced', async () => {
+    writes.publish.mockResolvedValueOnce({ moved: 1, indexRuns: ['run-new'], unreleasedFiles: ['OIB-RL-4-2019.pdf'] })
+    await service.publishPlatformChangeRequest(EXPERT, REQUEST, { channel: 'stable' })
+    expect(enqueueIndexRuns).toHaveBeenCalledWith('org_platform', ['run-new'])
+    expect(enqueueDeindex).toHaveBeenCalledWith('org_platform', ['OIB-RL-4-2019.pdf'])
   })
 })
 

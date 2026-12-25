@@ -87,6 +87,13 @@ describe('platform-owned settings keys', () => {
     expect(upsertOrganization).not.toHaveBeenCalled()
   })
 
+  it('refuses the switch to another model account from the generic merge, which asks for no model permission', async () => {
+    for (const llmProviderMode of ['platform', 'byok']) {
+      await expect(updateOrgSettings('org-1', { settings: { llmProviderMode } })).rejects.toThrow(/llm-credentials\/mode/)
+    }
+    expect(upsertOrganization).not.toHaveBeenCalled()
+  })
+
   it('refuses the upload-screening policy from the generic merge', async () => {
     await expect(
       updateOrgSettings('org-1', { settings: { uploadScreening: { enabled: false } } })

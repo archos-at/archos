@@ -438,15 +438,16 @@ describe('confirming', () => {
     expect(withholdText).not.toHaveBeenCalled()
   })
 
-  it('confirms a licensed copy without the statement while the product asks for none, its text withheld', async () => {
-    await confirmBaseKnowledge(MANAGER, 'work_1', {}, { licenceStep: false })
+  it('confirms a licensed copy without the statement while the product asks for none, and uses its text', async () => {
+    licenceStep.ask = false
+    await confirmBaseKnowledge(MANAGER, 'work_1', {})
     expect(writeConfirmedValues).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ licenceClass: 'licensed' }),
       expect.objectContaining({ terms: {} }),
     )
-    expect(withholdText).toHaveBeenCalledWith(MANAGER, 'doc-1')
-    expect(declareTextUse).not.toHaveBeenCalled()
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    expect(withholdText).not.toHaveBeenCalled()
   })
 
   it('refuses to confirm twice', async () => {
