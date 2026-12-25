@@ -12,6 +12,10 @@
     "de": "„Alle Räume“ auf der Raumkarte und im einzigen Abschnitt „Räume“ unter „Details“ neben „Raum messen“ listet alle erfassten Räume, die Gesamtzahl ohne Außenflächen und die Excel-Raumliste auf. Wenn die Raumstempel zu einem anderen Maßstab als der Plankopf passen, zeigt „Maßstab prüfen“ oberhalb des Plans an, welcher Maßstab gilt. Ein Raum, der mit einem bestätigten Maßstab gemessen wurde, zeigt nie „≈“."
   },
   {
+    "en": "\"Als Stand zitieren\" beside an e-mail opens its text to select the passage that states what was agreed. Confirm it at once or leave it for a project member to confirm; earlier states stay visible as superseded.",
+    "de": "„Als Stand zitieren“ öffnet neben einer E-Mail deren Text, damit Sie die Passage auswählen können, in der die Vereinbarung festgehalten ist. Bestätigen Sie den Stand sofort oder überlassen Sie die Bestätigung einem Projektmitglied; frühere Stände bleiben weiterhin als überholt sichtbar."
+  },
+  {
     "en": "\"Check photo\" now appears only on a photo from the building site. The side panel of a report or a drawing no longer offers to compare it with the open marks.",
     "de": "„Foto prüfen“ erscheint jetzt nur noch bei einem Baustellenfoto. Die Seitenleiste eines Berichts oder einer Zeichnung bietet keinen Vergleich mit den offenen Markierungen mehr an."
   },
@@ -174,6 +178,10 @@
   {
     "en": "A Punkt that the guideline prints as a sentence and a table, such as OIB-Richtlinie 2 Punkt 3.1.1 on Brandabschnitte, is now found with both: the rule that residential use is separated from other uses above 1.200 m² or 400 m² stands beside the table instead of being left out.",
     "de": "Ein Punkt, den die Richtlinie sowohl als Satz als auch als Tabelle ausweist, etwa OIB-Richtlinie 2 Punkt 3.1.1 zu Brandabschnitten, ist jetzt in beiden Darstellungen auffindbar: Die Regel, dass Wohnnutzung bei mehr als 1.200 m² bzw. 400 m² von anderen Nutzungen getrennt wird, steht neben der Tabelle, statt zu fehlen."
+  },
+  {
+    "en": "A Thema's page now shows its Vereinbarter Stand: what was last agreed, quoted word for word from the e-mail that says so, with that e-mail's date, party and Verlauf.",
+    "de": "Auf der Seite eines Themas wird jetzt der Vereinbarte Stand angezeigt: was zuletzt vereinbart wurde, wortgetreu aus der entsprechenden E-Mail zitiert, samt Datum, Partei und Verlauf dieser E-Mail."
   },
   {
     "en": "A U-value, the Schrittmaßregel, an escape route's length or a room's glazing share now comes as a „Was wäre, wenn“ card, held to the Richtlinie's limit for your stair type, component or room. Change an input and the result and the verdict are recomputed on the spot; your value is marked „Ihre Annahme“ beside the source's figure, and nothing is saved.",
@@ -1770,6 +1778,10 @@
   {
     "en": "A place Piloti wants to show you appears under the answer as soon as the answer starts, marked as waiting, and you can open it right away.",
     "de": "Ein Ort, den Piloti Ihnen zeigen möchte, wird direkt unter der Antwort angezeigt, sobald diese beginnt, als wartend markiert und kann sofort geöffnet werden."
+  },
+  {
+    "en": "A plan comparison in the chat numbers its changes, on both sheets and in the list, with the same numbers as the full comparison.",
+    "de": "Ein Planvergleich im Chat nummeriert seine Änderungen sowohl auf den Plänen als auch in der Liste mit denselben Nummern wie der vollständige Vergleich."
   },
   {
     "en": "A plan is read once per version: the first count shows every kind on the page with how many there are, and every count after that is instant.",
@@ -4140,6 +4152,10 @@
     "de": "Von Piloti vorgeschlagene Änderungen werden in jedem Chat erneut erfasst. Eine vorgeschlagene Aktion zeigt jetzt alle Werte, die sie festlegen würde, vollständig an und nennt das Projekt oder Dokument, das sie ändert – so wenden Sie nie Text an, der Ihnen nicht angezeigt wurde."
   },
   {
+    "en": "Changes carry a numbered dot that avoids covering text and dimensions. Pointing at one opens it to a label and outlines the place.",
+    "de": "Änderungen sind mit nummerierten Punkten markiert, die Text und Maße nicht verdecken. Wenn Sie mit dem Mauszeiger auf einen Punkt zeigen, wird dieser zu einer Beschriftung erweitert und die Stelle umrandet."
+  },
+  {
     "en": "Changes found by comparing two Fassungen no longer show a seven-digit number in lists, replies and meeting minutes.",
     "de": "Beim Vergleich zweier Fassungen gefundene Änderungen zeigen in Listen, Antworten und Sitzungsprotokollen keine siebenstellige Zahl mehr an."
   },
@@ -4876,6 +4892,10 @@
     "de": "Jeder PDF- oder Bildanhang einer Mail lässt sich in der „Vorschau“ vergrößert öffnen; bei PDFs werden alle Seiten angezeigt, und Sie können zwischen den Anhängen wechseln."
   },
   {
+    "en": "Each Thema has a page listing its e-mails across all Verläufe in the order they were sent. Themen can be renamed, merged, split and deleted; the e-mails themselves stay.",
+    "de": "Jedes Thema hat eine Seite, auf der seine E-Mails aus allen Verläufen in der Reihenfolge ihres Versands aufgelistet sind. Themen können umbenannt, zusammengeführt, aufgeteilt und gelöscht werden; die E-Mails selbst bleiben erhalten."
+  },
+  {
     "en": "Each approval state now says plainly whether Piloti answers from that revision, and publishing is what makes a revision the one Piloti answers from.",
     "de": "Jeder Freigabestatus sagt jetzt klar, ob Piloti aus dieser Fassung antwortet, und erst das Veröffentlichen macht eine Fassung zu der, aus der Piloti antwortet."
   },
@@ -5126,6 +5146,10 @@
   {
     "en": "File lists and answers about recent changes now show the day a file was uploaded. Before, a file that ARCHOS had read again showed the day of that reading.",
     "de": "Dateilisten und Antworten zu den letzten Änderungen zeigen jetzt den Tag des Datei-Uploads. Bisher wurde bei erneutem Lesen durch ARCHOS der Tag dieses Lesens angezeigt."
+  },
+  {
+    "en": "File names in the list stand on one line with their type and description again, and the rows are lower, so more files fit on the screen.",
+    "de": "Dateinamen werden in der Liste wieder gemeinsam mit Typ und Beschreibung in einer Zeile angezeigt; die Zeilen sind niedriger, sodass mehr Dateien auf den Bildschirm passen."
   },
   {
     "en": "File names keep their ending on a phone, so revision letters and drawing numbers stay readable, and folders are listed as compact rows.",
@@ -5784,6 +5808,10 @@
     "de": "Im Tab „E-Mails“ eines Verlaufs wird bei jeder E-Mail die Partei des Absenders angegeben. Der Verlauf erhält ein einheitliches Namensschema: Partei auf der anderen Seite – Datum ihrer ersten E-Mail – deren Bezeichnung, zum Beispiel „Statik – 14.10.2026 – Träger DG Lastannahme“."
   },
   {
+    "en": "In a Verlauf's \"E-Mails\" tab, \"+ Thema\" puts the whole Verlauf, its later e-mails included, or a single e-mail under a Thema. Its first Thema becomes the last part of the Verlauf's uniform name.",
+    "de": "Im Tab „E-Mails“ eines Verlaufs ordnet „+ Thema“ entweder den gesamten Verlauf einschließlich späterer E-Mails oder eine einzelne E-Mail einem Thema zu. Das erste Thema wird zum letzten Bestandteil des einheitlichen Verlaufsnamens."
+  },
+  {
     "en": "In a chat of your own the agent can look at the drawings and pages in Meine Ablage. Before, it was told it may not.",
     "de": "In einem eigenen Chat kann der Agent die Pläne und Seiten in Meine Ablage ansehen. Zuvor durfte er das nicht."
   },
@@ -6388,6 +6416,10 @@
     "de": "Das Messen auf einer PDF-Zeichnung funktioniert jetzt überall auf dem Blatt, sodass Sie mehrere Bereiche hintereinander messen können. Punkte rasten weiterhin in der Nähe von Ecken und Linien ein. Wenn Sie Strg (Cmd auf einem Mac) gedrückt halten, setzen Sie einen Punkt genau an der Position des Mauszeigers."
   },
   {
+    "en": "Measuring rooms and walls on a plan with very dense hatching or thousands of dimensions is now several times faster.",
+    "de": "Das Messen von Räumen und Wänden auf Plänen mit sehr dichter Schraffur oder Tausenden von Maßangaben ist jetzt um ein Vielfaches schneller."
+  },
+  {
     "en": "Measuring snaps to the lines of a plan again when the drawing runs past the edge of its page.",
     "de": "Beim Messen rastet die Messung wieder an den Planlinien ein, wenn die Zeichnung über den Seitenrand hinausragt."
   },
@@ -6956,6 +6988,10 @@
     "de": "Auf der Startseite ist das Zitat von feld72 neu und steht neben einem Foto des gesamten feld72-Teams mit Fotograf:innen-Credit; in der Gründer:innen-Zeile steht nun, wer die drei Personen sind. Große Retina-Displays und Smartphones können nun größere Bilder erhalten, damit Screenshots und Fotos scharf bleiben, sobald die Originale in voller Größe vorliegen."
   },
   {
+    "en": "On the website's page about AI in the building model, each proposed change now moves through the checks at its own pace.",
+    "de": "Auf der Website-Seite zu KI im Gebäudemodell durchläuft jede vorgeschlagene Änderung die Prüfungen jetzt in ihrem eigenen Tempo."
+  },
+  {
     "en": "On the website, the page about comparing plan revisions no longer scrolls sideways on a phone. The round handle of the comparison stays inside the drawing.",
     "de": "Auf der Website lässt sich die Seite zum Vergleichen von Planrevisionen auf dem Smartphone nicht mehr horizontal scrollen. Der runde Schieber für den Vergleich bleibt innerhalb der Zeichnung."
   },
@@ -7010,6 +7046,10 @@
   {
     "en": "Only runs you start yourself file a report at the moment. Scheduled runs deliver their reports into their chat.",
     "de": "Vorerst legen nur Läufe, die Sie selbst starten, einen Bericht ab. Geplante Läufe liefern ihre Berichte in den jeweiligen Chat."
+  },
+  {
+    "en": "Only the project lead can take back an agreed state, with a reason. The quote, the e-mail and who confirmed and took it back stay on record.",
+    "de": "Nur die Projektleitung kann einen vereinbarten Status mit Begründung zurücknehmen. Das Angebot, die E-Mail und die Angaben dazu, wer bestätigt und zurückgenommen hat, bleiben protokolliert."
   },
   {
     "en": "Open Anmerkungen that came along with a new Fassung say so in the change list, and „Rückgängig“ takes them back to the Fassung they came from.",
@@ -7520,6 +7560,10 @@
     "de": "Pins und Antwortbuchstaben überdecken keine Raumstempel, Maße, Änderungsbeschriftungen oder einander. Wo nötig, werden sie mit einer kurzen Führungslinie verschoben; Pins erhalten einen weißen Rand, damit sie auf dichtem Linienwerk gut erkennbar sind. Während Antwortpositionen oder eine offene Änderung angezeigt werden, treten die übrigen Pins in den Hintergrund. Unerklärliche hohle Ringe gibt es nicht mehr."
   },
   {
+    "en": "Places ARCHOS points at on a plan carry one solid dark dot everywhere. An annotation always stays a drop whose tip points at its spot.",
+    "de": "Stellen, auf die ARCHOS im Plan zeigt, sind stets mit einem ausgefüllten dunklen Punkt markiert. Eine Anmerkung bleibt immer tropfenförmig, wobei ihre Spitze auf die jeweilige Stelle zeigt."
+  },
+  {
     "en": "Plans, sources and the building model are now also offered as views to assistants that do not say whether they show views. Buttons that change something stay in ARCHOS there.",
     "de": "Pläne, Quellen und das Gebäudemodell werden nun auch Assistenten als Ansichten bereitgestellt, die nicht angeben, ob sie Ansichten anzeigen. Schaltflächen, die Änderungen bewirken, bleiben dort in ARCHOS."
   },
@@ -7574,6 +7618,10 @@
   {
     "en": "Project documents you upload or read again are taken in again. Since the last update every one stopped with \"refused\", so search, facts and findings did not see it.",
     "de": "Projektunterlagen, die Sie hochladen oder erneut lesen, werden erneut eingelesen. Seit dem letzten Update blieb jede einzelne mit „abgelehnt“ stehen, sodass Suche, Fakten und Erkenntnisse sie nicht erfassen konnten."
+  },
+  {
+    "en": "Project mail can now be sorted into Themen: a Thema is a matter that can be agreed, such as \"Träger DG – Lastannahme\", with a one-sentence definition and plan numbers or building parts as tags.",
+    "de": "Projektmails können jetzt in Themen sortiert werden: Ein Thema ist ein abstimmungsfähiger Sachverhalt, etwa „Träger DG – Lastannahme“, mit einer einzeiligen Definition und Plannummern oder Bauteilen als Tags."
   },
   {
     "en": "Project mail names every document and folder in a long list, and suggests the folder that most of a sender's files went to even if it is not among the last four. The notice that a mail address is almost full now reaches every project of an office with many addresses.",
@@ -9104,6 +9152,10 @@
     "de": "Die Zoom-Steuerelemente eines zitierten PDFs lagen außerhalb des rechten Bildschirmrands eines Smartphones und waren nicht erreichbar. Bei schmalen Bildschirmen werden sie nun in eine zweite Zeile umgebrochen."
   },
   {
+    "en": "The controls under the website's image gallery no longer shrink for a moment when you move to the next picture.",
+    "de": "Die Bedienelemente unter der Bildergalerie der Website werden beim Wechsel zum nächsten Bild nicht mehr kurzzeitig verkleinert."
+  },
+  {
     "en": "The count beside Dateien and on the start page matches the rows the list shows, and ends in \"+\" when more wait than it counted.",
     "de": "Die Anzahl neben Dateien und auf der Startseite entspricht den Zeilen in der Liste. Wenn mehr Dateien warten, als gezählt werden, wird ein „+“ angefügt."
   },
@@ -9720,6 +9772,14 @@
     "de": "Das Audit-Log der Organisation zeigt jetzt, was Piloti getan hat und für wen: die Anmerkungen, die es gesetzt, geändert oder gelöscht hat, seine Vorschläge und wer darüber entschieden hat, und jedes Mal, wenn es geweckt wurde, wie das ausging und, wenn es aufgegeben hat, warum. Auch wer eine Änderung von Piloti rückgängig gemacht oder eine von Piloti vorgeschlagene Anmerkung übernommen oder verworfen hat, steht darin."
   },
   {
+    "en": "The overlay of two plan revisions shows a door or window that was added or removed in one colour, also inside a hatched wall.",
+    "de": "Die Überlagerung zweier Planrevisionen zeigt eine hinzugefügte oder entfernte Tür bzw. ein Fenster in einer Farbe, auch innerhalb einer schraffierten Wand."
+  },
+  {
+    "en": "The overlay of two plan revisions shows what is unchanged in light grey, so that only what is new or gone has a colour. The slider that faded the newer revision in is gone; swiping does the same.",
+    "de": "Die Überlagerung zweier Planrevisionen zeigt Unverändertes hellgrau, sodass nur Neues oder Weggefallenes farbig dargestellt wird. Der Schieberegler zum Einblenden der neueren Revision entfällt; Wischen übernimmt dieselbe Funktion."
+  },
+  {
     "en": "The overview of a guideline lists the new Punkte of its change list in order of their number.",
     "de": "Die Übersicht einer Richtlinie listet die neuen Punkte ihres Changelogs nach Nummer sortiert auf."
   },
@@ -9878,6 +9938,10 @@
   {
     "en": "The project selector at the top of the sidebar is one button with the project's name on a single line, and the list of projects opens right under it.",
     "de": "Die Projektauswahl oben in der Seitenleiste ist eine einzelne Schaltfläche mit dem Projektnamen in einer Zeile, und die Projektliste öffnet sich direkt darunter."
+  },
+  {
+    "en": "The project settings open on three short lists, each line with its current value and one tap from the page behind it. Members shows the people first, and similar projects list only what is known about them.",
+    "de": "Die Projekteinstellungen öffnen sich mit drei kurzen Listen: Jede Zeile zeigt den aktuellen Wert und ist mit einem Tippen erreichbar. Unter „Mitglieder“ werden zuerst die Personen angezeigt; ähnliche Projekte führen nur die dazu bekannten Informationen auf."
   },
   {
     "en": "The project setup asks for the Bundesland right away, before a country is chosen, and hides it only when the project is outside Austria.",
@@ -10284,6 +10348,10 @@
     "de": "Die Ansichten, die {productName} in Claude und ChatGPT anzeigt, weisen jetzt darauf hin, was darin fehlt: ein abgeschnittenes Gebäude, Bereiche, die ein Planvergleich nicht markiert, Blätter, die bei einer Zählung nicht geprüft wurden, und offene Punkte, die keinem Dokument zugeordnet sind."
   },
   {
+    "en": "The website explains 23 Austrian building terms, each at its place in one drawn house, and the building code of each of the nine states. Every figure names its clause and edition, in German and English.",
+    "de": "Die Website erklärt 23 österreichische Baubegriffe, jeweils an ihrer Stelle in einem gezeichneten Haus, sowie die Bauordnung jedes der neun Bundesländer. Jede Abbildung nennt den zugehörigen Paragraphen und die Ausgabe auf Deutsch und Englisch."
+  },
+  {
     "en": "The website explains how an office can trust AI in the building model. A drawing shows changes running through five stages, where the wrong ones stop and a person decides last.",
     "de": "Die Website erklärt, wie ein Büro der KI im Gebäudemodell vertrauen kann. Eine Grafik zeigt, wie Änderungen fünf Phasen durchlaufen: Fehlerhafte Änderungen werden gestoppt, und am Ende entscheidet ein Mensch."
   },
@@ -10338,6 +10406,10 @@
   {
     "en": "The weekly news and the right-click menu in the building view no longer take the cursor away from where you are working, and long file names, the pop-up on selected text and the sidebar edge behave on the first try.",
     "de": "Die wöchentlichen News und das Rechtsklick-Menü in der Gebäudeansicht lassen den Cursor dort, wo Sie arbeiten; lange Dateinamen, das Pop-up bei markiertem Text und die Kante der Seitenleiste funktionieren auf Anhieb."
+  },
+  {
+    "en": "The weekly summary of what is new no longer opens over the page and covers the send button. A small mark in your account menu shows when there is one you have not read.",
+    "de": "Die wöchentliche Zusammenfassung der Neuigkeiten öffnet sich nicht mehr als Overlay über der Seite, das den Senden-Button verdeckt. Eine kleine Markierung in Ihrem Kontomenü zeigt an, wenn Sie eine ungelesene Zusammenfassung haben."
   },
   {
     "en": "The welcome and project tours show the app as it is today: the Persönlich | Projekt switch, your projects, the Bürobibliothek, the Postfach, search and your account with the switch to another office. On a phone they point at the switch at the top of the chat, the tab bar and „Mehr“.",

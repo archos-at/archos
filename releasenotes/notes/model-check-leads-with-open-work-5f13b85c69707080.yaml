@@ -1,8 +1,0 @@
----
-# area: bim
-# date: 2026-12-25
-improvements:
-  - >
-    The requirement check of a building model lists each requirement on one
-    line, open ones first. Each opens to the elements concerned and their
-    measured values, so that you see at once what is left to do.

@@ -259,7 +259,7 @@ const share = ([x, y, w, h]: readonly [number, number, number, number]) => ({
   h: h / FIXTURE_SIZE.height,
 })
 
-const WALLED = new Set(['WD 04', 'WD 05'])
+const WALLED = new Set(['WD 04', 'WD 05', 'WD 06'])
 
 export const FIXTURE_FINDINGS = {
   openings: FIXTURE_OPENING_BOXES.map(({ tag, size, box }) => ({
@@ -267,7 +267,7 @@ export const FIXTURE_FINDINGS = {
     ...share(box),
     tag,
     size,
-    side: 'older' as const,
+    side: tag === 'WD 06' ? ('newer' as const) : ('older' as const),
     counterpart: WALLED.has(tag) ? ('wall' as const) : ('opening' as const),
   })).sort((a, b) => Number(b.counterpart === 'wall') - Number(a.counterpart === 'wall')),
   moves: [

@@ -1,7 +1,7 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
-import { useEffect, useId, useRef, useState } from 'react'
+import type { JSX } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { UserCheck } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { Badge } from '@/components/ui/badge'
@@ -17,12 +17,10 @@ export function Confirmation({
   rule,
   onConfirm,
   onWithdraw,
-  children,
 }: {
   rule: BimRuleResultWithConfirmation
   onConfirm?: (ruleId: string, note: string) => Promise<void>
   onWithdraw?: (ruleId: string) => Promise<void>
-  children?: ReactNode
 }): JSX.Element | null {
   const t = useTranslations(bimCopy)
   const { locale } = useLocale()
@@ -31,14 +29,13 @@ export function Confirmation({
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
-  const noteId = useId()
   const noteRef = useRef<HTMLTextAreaElement>(null)
   const openerRef = useRef<HTMLButtonElement>(null)
   const interacted = useRef(false)
 
   useEffect(() => {
     if (!interacted.current) return
-    if (open) noteRef.current?.focus({ preventScroll: true })
+    if (open) noteRef.current?.focus()
     else openerRef.current?.focus()
   }, [open])
 
@@ -46,12 +43,7 @@ export function Confirmation({
   const [confirmingWithdraw, setConfirmingWithdraw] = useState(false)
 
   const needsHuman = hasOpenWork(rule)
-  if (!rule.confirmation && !(needsHuman && onConfirm)) return children ? <div>{children}</div> : null
-
-  const toggle = (next: boolean): void => {
-    interacted.current = true
-    setOpen(next)
-  }
+  if (!needsHuman && !rule.confirmation) return null
 
   const submit = async (): Promise<void> => {
     if (!onConfirm) return
@@ -91,7 +83,7 @@ export function Confirmation({
     : ''
 
   return (
-    <div className="min-w-0 space-y-1">
+    <div className="mt-2 space-y-1 border-t pt-2">
       {rule.confirmation && (
         <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
           <span className="inline-flex items-center gap-1 font-medium text-success">
@@ -113,26 +105,24 @@ export function Confirmation({
         <p className="text-xs text-muted-foreground">{t('compliance.confirmed.staleHint')}</p>
       )}
 
-      {(children || onConfirm) && (
+      {onConfirm && !open && (
         <div className="flex flex-wrap gap-2">
-          {children}
-          {onConfirm && (
           <Button
             type="button"
             size="sm"
             variant="ghost"
             data-testid="bim-confirm-open"
             ref={openerRef}
-            aria-expanded={open}
-            onClick={() => toggle(!open)}
+            onClick={() => {
+              interacted.current = true
+              setOpen(true)
+            }}
           >
             {rule.confirmation
               ? t('compliance.confirmed.reconfirm')
               : t('compliance.confirmed.confirm')}
           </Button>
-          )}
-          {onConfirm &&
-            rule.confirmation &&
+          {rule.confirmation &&
             onWithdraw &&
             (confirmingWithdraw ? (
               <>
@@ -173,26 +163,15 @@ export function Confirmation({
         </div>
       )}
 
-      <Arrival>
-        {onConfirm && open && (
-        <div
-          className="space-y-2 pt-2"
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape') return
-            event.stopPropagation()
-            toggle(false)
-          }}
-        >
-          <label htmlFor={noteId} className="text-muted-foreground block text-xs">
-            {t('compliance.confirmed.noteLabel')}
-          </label>
+      {onConfirm && open && (
+        <div className="space-y-2">
           <Textarea
-            id={noteId}
             ref={noteRef}
             value={note}
             onChange={(event) => setNote(event.target.value)}
             rows={2}
             placeholder={t('compliance.confirmed.notePlaceholder')}
+            aria-label={t('compliance.confirmed.noteLabel')}
           />
           <div className="flex gap-2">
             <Button
@@ -209,14 +188,16 @@ export function Confirmation({
               type="button"
               size="sm"
               variant="ghost"
-              onClick={() => toggle(false)}
+              onClick={() => {
+                interacted.current = true
+                setOpen(false)
+              }}
             >
               {t('compliance.confirmed.cancel')}
             </Button>
           </div>
         </div>
-        )}
-      </Arrival>
+      )}
 
       <Arrival>
         {failed && (

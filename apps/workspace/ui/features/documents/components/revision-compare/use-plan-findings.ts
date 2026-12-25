@@ -30,6 +30,10 @@ export function usePlanFindings(
   const [shown, show] = useState<string | null>(null)
   const [previewed, preview] = useState<string | null>(null)
   const active = previewed ?? shown
+  const lone = useMemo(
+    () => findings.openings.apart.filter(({ opening }) => opening.page === page).map(({ opening }) => ({ side: opening.side, box: opening })),
+    [findings, page],
+  )
   const stage = useMemo<StageFindings | null>(() => {
     const moves = findings.moves
       .filter(({ move }) => move.page === page)
@@ -42,7 +46,7 @@ export function usePlanFindings(
         return { key, box: opening, words: name, name: t('compare.openings.place', { name }), apart: opening.counterpart === 'wall', active: key === active, pressed: key === shown }
       })
     const here = [...openings, ...moves].some(({ key }) => key === active)
-    return moves.length > 0 || openings.length > 0 ? { moves, openings, shown: here ? active : null, preview, choose: show } : null
-  }, [findings, page, shown, active, words, t])
+    return moves.length > 0 || openings.length > 0 ? { moves, openings, lone, shown: here ? active : null, preview, choose: show } : null
+  }, [findings, page, lone, shown, active, words, t])
   return { findings, count: findingCount(findings), words, shown, show, preview, stage }
 }

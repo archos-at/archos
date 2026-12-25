@@ -1,0 +1,92 @@
+---
+import { HEIGHT, LABEL_LINE, MONTH_TICKS, NAME_COLUMN, PHONE_LINE, PHONE_SCALE, threads, WIDTH } from '../lib/task-threads';
+
+interface Props {
+  words: { label: string; from: string; to: string; names: Record<string, string> };
+}
+
+const { words } = Astro.props;
+const drawn = threads();
+const named = drawn.filter(({ current }) => current);
+const top = (y: number) => `top:${((y / HEIGHT) * 100).toFixed(2)}%`;
+const left = (x: number) => `left:${((x / WIDTH) * 100).toFixed(2)}%`;
+const years = MONTH_TICKS.filter(({ year }) => year !== null);
+---
+
+<div class="threads" role="img" aria-label={words.label} data-reveal="draw" style={`--height:${HEIGHT}px;--names:${NAME_COLUMN}px;--label-line:${LABEL_LINE}px;--phone-scale:${PHONE_SCALE};--phone-line:${PHONE_LINE}px`}>
+  <div class="threads-sheet">
+    <svg class="threads-drawing" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none">
+      {drawn.map(({ current, fibres }, row) => (
+        <g class={current ? 'threads-live' : 'threads-still'} style={`--row:${row}`}>
+          {fibres.map((d) => <path d={d} />)}
+        </g>
+      ))}
+    </svg>
+    <ol class="threads-names small">
+      {named.map(({ id, end }, i) => (
+        <li style={`${top(end)};--row:${i}`}>
+          <span class="threads-number">{i + 1}</span>
+          <span class="threads-name">{words.names[id]}</span>
+        </li>
+      ))}
+    </ol>
+    <div class="threads-scale small">
+      <svg viewBox={`0 0 ${WIDTH} 12`} preserveAspectRatio="none">
+        <path d={`M0 0.5H${WIDTH}`} />
+        <path d={MONTH_TICKS.map(({ x, year }) => `M${x} 0.5V${year ? 12 : 5}`).join('') + `M${WIDTH} 0.5V12`} />
+      </svg>
+      {years.map(({ x, year }) => <span class="threads-year" style={left(x)}>{year}</span>)}
+      <span class="threads-from">{words.from}</span>
+      <span class="threads-to">{words.to}</span>
+    </div>
+  </div>
+  <ol class="threads-key small">
+    {named.map(({ id }) => <li>{words.names[id]}</li>)}
+  </ol>
+</div>
+
+<style>
+  .threads-sheet { display: grid; grid-template-columns: minmax(0, 1fr) var(--names); column-gap: var(--space-6); }
+  .threads-drawing { display: block; width: 100%; height: var(--height); }
+  .threads path { fill: none; vector-effect: non-scaling-stroke; }
+  .threads-live path { stroke: var(--ink); stroke-width: 0.8; }
+  .threads-still path { stroke: var(--line-strong); stroke-width: 0.8; }
+
+  .threads-names { position: relative; margin: 0; padding: 0; list-style: none; }
+  .threads-names li { position: absolute; left: 0; right: 0; transform: translateY(calc(var(--label-line) / 2 - 100%)); line-height: var(--label-line); text-wrap: balance; }
+  .threads-number { display: none; }
+
+  .threads-scale { position: relative; grid-column: 1; height: 44px; margin-top: var(--space-4); color: var(--ink-muted); }
+  .threads-scale svg { display: block; width: 100%; height: 12px; overflow: visible; }
+  .threads-scale path { stroke: var(--line-strong); stroke-width: 1; }
+  .threads-year, .threads-from, .threads-to { position: absolute; top: 16px; white-space: nowrap; }
+  .threads-year { transform: translateX(-50%); }
+  .threads-from { left: 0; }
+  .threads-to { right: 0; }
+  .threads-key { display: none; }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .threads-drawing g { animation: threads-draw 1800ms var(--ease-draft) calc(var(--row) * 18ms) backwards; }
+    .threads-names li { animation: threads-appear var(--duration-slow) var(--ease-settle) calc(1500ms + var(--row) * var(--stagger-row)) backwards; }
+    .threads.is-pending *, .threads.is-instant * { animation: none; }
+    .threads.is-pending { opacity: 0; }
+  }
+  @keyframes threads-draw { from { clip-path: inset(-20px 100% -20px -20px); } to { clip-path: inset(-20px); } }
+  @keyframes threads-appear { from { opacity: 0; } }
+
+  @media (max-width: 1199px) {
+    .threads-sheet { grid-template-columns: minmax(0, 1fr) var(--space-6); }
+    .threads-names li { transform: translateY(-50%); font: var(--text-caption); line-height: var(--phone-line); font-variant-numeric: tabular-nums; }
+    .threads-number { display: inline; }
+    .threads-name { display: none; }
+    .threads-key { display: block; columns: 2; column-gap: var(--space-8); margin: var(--space-6) 0 0; padding-left: var(--space-6); color: var(--ink); }
+    .threads-key li { break-inside: avoid; padding-left: var(--space-1); }
+  }
+
+  @media (max-width: 767px) {
+    .threads-drawing { height: calc(var(--height) * var(--phone-scale)); }
+    .threads-scale { height: 60px; }
+    .threads-from, .threads-to { top: 38px; }
+    .threads-key { columns: 1; }
+  }
+</style>

@@ -213,7 +213,7 @@ function ComparisonOnPage({ comparison, newer, inert, isNamedElsewhere, loadSour
   const inks = useMemo(
     () =>
       olderSource && newerSource && olderSize && newerSize
-        ? overlaySource({ source: olderSource, size: olderSize }, { source: newerSource, size: newerSize }, alignment, changedInks)
+        ? overlaySource({ source: olderSource, size: olderSize }, { source: newerSource, size: newerSize }, alignment, [], changedInks)
         : null,
     [olderSource, newerSource, olderSize, newerSize, alignment],
   )
