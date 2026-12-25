@@ -294,7 +294,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
           if (now.window === 'correct') return <CorrectDialog {...window} decision={asItStands(now.decision)} decisions={log.decisions} folders={names} parts={choices.part} onCorrected={written} />
           if (now.window === 'what-changed') {
             const { decision } = now
-            return <WhatChangedDialog open={open} decision={decision} onDecidedAnew={() => setShowing({ window: 'record', recording: { kind: 'change', earlier: decision } })} onPutRight={() => setShowing({ window: 'correct', decision })} onOver={() => setShowing({ window: 'end', decision })} onClose={close} />
+            return <WhatChangedDialog open={open} decision={decision} mayRecord={log.mayRecord} onDecidedAnew={() => setShowing({ window: 'record', recording: { kind: 'change', earlier: decision } })} onPutRight={() => setShowing({ window: 'correct', decision })} onOver={() => setShowing({ window: 'end', decision })} onClose={close} />
           }
           if (now.window === 'end') return <EndDialog {...window} decision={asItStands(now.decision)} decisions={log.decisions} onHoldsAgain={(ended) => void takeBack(ended)} />
           if (now.window === 'ask-again') return <AskAgainDialog {...window} decision={asItStands(now.decision)} />

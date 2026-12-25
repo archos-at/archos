@@ -66,7 +66,7 @@ export function AfterAnswers({
                   ) : (
                     one.may.outdate && (
                       <Button type="button" variant="ghost" size="sm" className="-mr-3 shrink-0" onClick={() => setEnding(one)} data-attr="decision-after-end" data-testid="decision-after-end">
-                        {t('answer.outdated')}
+                        {t('after.end')}
                       </Button>
                     )
                   )}
