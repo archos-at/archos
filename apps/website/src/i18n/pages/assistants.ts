@@ -3,8 +3,8 @@ const de = {
   description:
     'Claude und ChatGPT arbeiten mit allem, was Ihr Büro weiß: Pläne, Modelle, E-Mails und Entscheidungen an einem Ort. {name} ist der MCP-Server für Architekturbüros.',
   hero: {
-    title: 'Claude und ChatGPT\nwissen viel.\nIhr Büro weiß mehr.',
-    text: '{name} bringt alles zusammen, was Ihr Büro weiß. Verbinden Sie Ihren Assistenten, und er arbeitet damit.',
+    title: 'Claude und ChatGPT wissen viel.\nIhr Büro weiß mehr.',
+    text: '{name} bringt beides zusammen.',
   },
   fan: {
     question: 'Warum ist die Loggia so tief?',
@@ -15,7 +15,7 @@ const de = {
   },
   onePlace: {
     title: 'Ein Assistent ist so gut\nwie das, was er weiß.',
-    text: 'In {name} liegt alles an einem Ort: Pläne, Modelle, E-Mails, Protokolle und Entscheidungen. Ihr Team arbeitet hier gemeinsam, und Ihr Assistent arbeitet mit. So wird aus einer ordentlichen Antwort eine, auf die Sie bauen können.',
+    text: 'In {name} liegt alles an einem Ort. Ihr Team arbeitet hier zusammen, und Ihr Assistent arbeitet mit. So wird aus einer ordentlichen Antwort eine, auf die Sie bauen können.',
   },
   work: {
     plans: {
@@ -50,7 +50,6 @@ const de = {
       { key: 'Er nennt die Stelle', value: 'Was er in {name} findet, kommt mit der Stelle im Dokument. So lesen Sie nach, worauf eine Antwort beruht.' },
       { key: 'Er hat Ihre Rechte', value: 'Er sieht, was Sie sehen. {name} prüft das bei jedem Zugriff neu.' },
       { key: 'Er fragt zuerst', value: '{name} kennzeichnet, was etwas ändert oder löscht, damit er Sie vorher fragt.' },
-      { key: 'Ihre Projekte bleiben', value: 'Alles bleibt in {name}. Der Assistent holt für eine Frage nur, was er dafür braucht.' },
     ],
   },
   faqTitle: 'Häufige Fragen.',
@@ -92,8 +91,8 @@ const en: typeof de = {
   description:
     'Claude and ChatGPT work with everything your firm knows: plans, models, emails and decisions in one place. {name} is the MCP server for architecture firms.',
   hero: {
-    title: 'Claude and ChatGPT\nknow a lot.\nYour firm knows more.',
-    text: '{name} brings together everything your firm knows. Connect your assistant, and it works with all of it.',
+    title: 'Claude and ChatGPT know a lot.\nYour firm knows more.',
+    text: '{name} brings the two together.',
   },
   fan: {
     question: 'Why is the loggia so deep?',
@@ -104,7 +103,7 @@ const en: typeof de = {
   },
   onePlace: {
     title: 'An assistant is as good\nas what it knows.',
-    text: 'In {name} everything is in one place: plans, models, emails, minutes and decisions. Your team works here together, and your assistant works with you. That turns a decent answer into one you can build on.',
+    text: 'In {name} everything is in one place. Your team works here together, and your assistant works with you. That turns a decent answer into one you can build on.',
   },
   work: {
     plans: {
@@ -139,7 +138,6 @@ const en: typeof de = {
       { key: 'It names the source', value: 'What it finds in {name} comes with its place in the document, so you can read what an answer rests on.' },
       { key: 'It has your permissions', value: 'It sees what you see. {name} checks that again on every access.' },
       { key: 'It asks first', value: '{name} marks whatever changes or deletes something, so that it asks you first.' },
-      { key: 'Your projects stay', value: 'Everything stays in {name}. For a question, the assistant fetches only what it needs.' },
     ],
   },
   faqTitle: 'Frequently asked questions.',

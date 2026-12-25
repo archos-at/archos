@@ -30,7 +30,7 @@ const faq = c.faq.map(({ q, a }) => ({ q, a: a.replace('{address}', MCP_ADDRESS)
 ---
 
 <BaseLayout locale={locale} title={c.title} description={c.description} faq={faq} image={{ path: shareCardPath('assistants', locale), alt: c.fan.drawing }}>
-  <Hero title={c.hero.title} text={c.hero.text} />
+  <Hero class="assistants-hero" title={c.hero.title} text={c.hero.text} />
 
   <div class="ui-container">
     <Fan words={c.fan} />
@@ -38,9 +38,10 @@ const faq = c.faq.map(({ q, a }) => ({ q, a: a.replace('{address}', MCP_ADDRESS)
 
   <section class="ui-container ui-section">
     <SectionIntro layout="split" title={c.onePlace.title} lead={c.onePlace.text} />
-    <div class="page-gap">
-      <Outcomes items={outcomes} />
-    </div>
+  </section>
+
+  <section class="ui-container page-section">
+    <Outcomes items={outcomes} />
   </section>
 
   <section class="ui-band">
@@ -66,5 +67,9 @@ const faq = c.faq.map(({ q, a }) => ({ q, a: a.replace('{address}', MCP_ADDRESS)
 </BaseLayout>
 
 <style>
+  @media (min-width: 1024px) {
+    :global(.assistants-hero .ui-hero-title), :global(.assistants-hero .ui-hero-text) { grid-row: 1; }
+    :global(.assistants-hero .ui-hero-title) { grid-column: 1 / -1; }
+  }
   .assistants-trademarks { margin: var(--space-6) 0 0; color: var(--ink-muted); }
 </style>
