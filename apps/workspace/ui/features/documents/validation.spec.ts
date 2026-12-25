@@ -246,7 +246,6 @@ describe('validation', () => {
           maxIfcFileSize: 0,
           maxTotalSize: 100 * 1024 * 1024,
           maxFileCount: 10,
-          fileExpirationCheckIntervalHours: 0,
         }
 
         expect(isValidMimeType('text/csv', customConfig)).toBe(true)
@@ -263,7 +262,6 @@ describe('validation', () => {
           maxIfcFileSize: 0,
           maxTotalSize: 1 * 1024 * 1024,
           maxFileCount: 10,
-          fileExpirationCheckIntervalHours: 0,
         }
 
         const smallFile = createFile('small.pdf', 500 * 1024)
@@ -285,7 +283,6 @@ describe('validation', () => {
           maxIfcFileSize: 0,
           maxTotalSize: 100 * 1024 * 1024,
           maxFileCount: 3, // Only 3 files allowed
-          fileExpirationCheckIntervalHours: 0,
         }
 
         const threeFiles = [createFile('a.pdf'), createFile('b.pdf'), createFile('c.pdf')]
@@ -308,7 +305,6 @@ describe('validation', () => {
           maxIfcFileSize: 0,
           maxTotalSize: 1 * 1024 * 1024, // But total is limited to 1MB
           maxFileCount: 10,
-          fileExpirationCheckIntervalHours: 0,
         }
 
         const smallFiles = [createFile('a.pdf', 400 * 1024), createFile('b.pdf', 400 * 1024)]
@@ -330,7 +326,6 @@ describe('validation', () => {
           maxIfcFileSize: 0,
           maxTotalSize: 100 * 1024 * 1024,
           maxFileCount: 10,
-          fileExpirationCheckIntervalHours: 0,
         }
 
         const files = [createFile('data.pdf')]
@@ -351,7 +346,6 @@ describe('validation', () => {
         maxIfcFileSize: 0,
         maxTotalSize: 100 * 1024 * 1024,
         maxFileCount: 10,
-        fileExpirationCheckIntervalHours: 0,
       }
 
       test('tags an image rejection with reason image-vlm-unavailable when blocked by VLM', () => {
@@ -390,7 +384,6 @@ describe('a building model is not measured against the document limit', () => {
     maxIfcFileSize: 250 * 1024 * 1024,
     maxTotalSize: 250 * 1024 * 1024,
     maxFileCount: 10,
-    fileExpirationCheckIntervalHours: 0,
   }
   const file = (name: string, bytes: number): File => {
     const f = new File(['x'], name)
@@ -447,7 +440,6 @@ describe('a model already in the session keeps the IFC ceiling', () => {
     maxIfcFileSize: 250 * 1024 * 1024,
     maxTotalSize: 100 * 1024 * 1024,
     maxFileCount: 10,
-    fileExpirationCheckIntervalHours: 0,
   }
   const file = (name: string, bytes: number): File => {
     const f = new File(['x'], name)

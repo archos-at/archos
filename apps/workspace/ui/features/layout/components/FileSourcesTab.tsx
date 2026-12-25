@@ -351,7 +351,6 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
             quarantine={file.status === 'held' ? quarantineVerdictOf(file) : null}
             failedWhileReading={failedWhileReading(file)}
             replacesHeld={file.replacesHeld}
-            expirationIntervalHours={fileUploadConfig.fileExpirationCheckIntervalHours}
             onDelete={file.status === 'canceled' ? handleDismiss : isProjectTarget ? undefined : handleDeleteClick}
             onOpen={handleOpenPreview}
           />

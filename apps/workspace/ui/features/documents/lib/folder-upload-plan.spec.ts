@@ -782,7 +782,6 @@ describe('buildFolderUploadPlan — files the upload will refuse', () => {
     maxIfcFileSize: 5000,
     maxTotalSize: 100_000,
     maxFileCount: 10,
-    fileExpirationCheckIntervalHours: 0,
     imageUploadBlockedReason: 'vlm-unavailable',
   }
   const refusalOf = (file: File) => uploadRefusal(file, config)

@@ -30,7 +30,6 @@ const config: FileUploadConfig = {
   maxIfcFileSize: 0,
   maxTotalSize: 100 * 1024 * 1024,
   maxFileCount: 10,
-  fileExpirationCheckIntervalHours: 0,
 }
 
 describe('summarizeValidation', () => {

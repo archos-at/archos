@@ -150,8 +150,6 @@ export const research = {
     statusDeleting: 'Deleting...',
     statusCanceled: 'Canceled',
     dismiss: 'Dismiss {title}',
-    expiryPending: 'Deletion Pending - Reupload',
-    expiresIn: 'Expires in {minutes} min',
     deleteDisabled: 'Delete {title} (disabled)',
     delete: 'Delete {title}',
     waitUpload: 'Wait for upload to complete',

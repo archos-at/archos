@@ -58,7 +58,6 @@ const DEFAULT_CONFIG: FileUploadConfig = {
   maxIfcFileSize: 0,
   maxTotalSize: DEFAULT_MAX_TOTAL_SIZE,
   maxFileCount: DEFAULT_MAX_FILE_COUNT,
-  fileExpirationCheckIntervalHours: 0,
 }
 
 function isImageFileName(fileName: string): boolean {

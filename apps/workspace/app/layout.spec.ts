@@ -34,12 +34,6 @@ describe('File Upload Configuration', () => {
       expect(config.maxFileCount).toBe(10)
     })
 
-    test('uses default file expiration check interval (0) when env var not set', () => {
-      const config = buildFileUploadConfig()
-
-      expect(config.fileExpirationCheckIntervalHours).toBe(0)
-    })
-
     test('builds correct MIME types from default extensions', () => {
       const config = buildFileUploadConfig()
 
@@ -183,14 +177,6 @@ describe('File Upload Configuration', () => {
       const config = buildFileUploadConfig()
 
       expect(config.maxFileCount).toBe(5)
-    })
-
-    test('FILE_EXPIRATION_CHECK_INTERVAL_HOURS overrides default', () => {
-      vi.stubEnv('FILE_EXPIRATION_CHECK_INTERVAL_HOURS', '12')
-
-      const config = buildFileUploadConfig()
-
-      expect(config.fileExpirationCheckIntervalHours).toBe(12)
     })
 
     test('all env vars can be set together', () => {

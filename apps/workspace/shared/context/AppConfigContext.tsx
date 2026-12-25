@@ -11,7 +11,6 @@ export interface FileUploadConfig {
   maxIfcFileSize: number
   maxTotalSize: number
   maxFileCount: number
-  fileExpirationCheckIntervalHours: number
   imageUploadBlockedReason?: 'vlm-unavailable' | null
 }
 

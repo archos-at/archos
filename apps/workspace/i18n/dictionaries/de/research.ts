@@ -156,8 +156,6 @@ export const research: typeof en.research = {
     statusDeleting: 'Wird gelöscht...',
     statusCanceled: 'Abgebrochen',
     dismiss: '{title} ausblenden',
-    expiryPending: 'Löschung ausstehend – erneut hochladen',
-    expiresIn: 'Läuft in {minutes} Min. ab',
     deleteDisabled: '{title} löschen (deaktiviert)',
     delete: '{title} löschen',
     waitUpload: 'Warten Sie, bis der Upload abgeschlossen ist',

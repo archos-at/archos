@@ -1,6 +1,6 @@
 'use client'
 
-import { type FC, useState, useEffect } from 'react'
+import { type FC } from 'react'
 import { Ban, Check, FileText, ShieldAlert, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -38,7 +38,6 @@ export interface FileSourceCardProps {
   quarantine?: QuarantineVerdict | null
   failedWhileReading?: boolean
   replacesHeld?: TrackedFile['replacesHeld']
-  expirationIntervalHours?: number
   onDelete?: (id: string) => void
   onOpen?: (id: string) => void
 }
@@ -99,54 +98,6 @@ const formatDateTime = (date: Date | string, locale?: string): string => {
   })
 }
 
-const computeMsRemaining = (
-  uploadedAt: Date | string | null | undefined,
-  intervalHours: number
-): number | null => {
-  if (!uploadedAt || intervalHours <= 0) return null
-  const dateObj = typeof uploadedAt === 'string' ? new Date(uploadedAt) : uploadedAt
-  if (isNaN(dateObj.getTime())) return null
-  const expiresAtMs = dateObj.getTime() + intervalHours * 60 * 60 * 1000
-  return expiresAtMs - Date.now()
-}
-
-type ExpiryInfo = { expired: boolean; minutes: number }
-
-const computeExpiryInfo = (msRemaining: number | null): ExpiryInfo | null => {
-  if (msRemaining === null) return null
-  if (msRemaining <= 0) return { expired: true, minutes: 0 }
-
-  const totalMinutes = Math.max(1, Math.ceil(msRemaining / 60_000))
-  return { expired: false, minutes: totalMinutes }
-}
-
-const useExpiryInfo = (
-  uploadedAt: Date | string | null | undefined,
-  intervalHours: number,
-  active: boolean
-): ExpiryInfo | null => {
-  const [info, setInfo] = useState<ExpiryInfo | null>(() =>
-    active ? computeExpiryInfo(computeMsRemaining(uploadedAt, intervalHours)) : null
-  )
-
-  useEffect(() => {
-    if (!active) {
-      setInfo(null)
-      return
-    }
-
-    setInfo(computeExpiryInfo(computeMsRemaining(uploadedAt, intervalHours)))
-
-    const id = setInterval(() => {
-      setInfo(computeExpiryInfo(computeMsRemaining(uploadedAt, intervalHours)))
-    }, 60_000)
-
-    return () => clearInterval(id)
-  }, [uploadedAt, intervalHours, active])
-
-  return info
-}
-
 const cardTransition: Transition = { ...springDrawer, opacity: motionQuick }
 
 export const FileSourceCard: FC<FileSourceCardProps> = ({
@@ -160,7 +111,6 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
   quarantine = null,
   failedWhileReading = false,
   replacesHeld,
-  expirationIntervalHours = 0,
   onDelete,
   onOpen,
 }) => {
@@ -170,7 +120,6 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
   const config = STATUS_CONFIG[status]
   const label = t(config.labelKey)
   const isBusy = useIsCurrentSessionBusy()
-  const expiryInfo = useExpiryInfo(uploadedAt, expirationIntervalHours, status === 'available')
 
   const handleDelete = () => {
     onDelete?.(id)
@@ -222,7 +171,6 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
           <span className="line-clamp-2 text-xs text-muted-foreground">{description}</span>
         )}
 
-        {/* Status and expiration row */}
         <div className="mt-1 flex items-center gap-2">
           {/* Status indicator */}
           <span className="flex items-center gap-1">
@@ -236,18 +184,6 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
               {label}
             </span>
           </span>
-
-          {/* Expiration countdown */}
-          {expiryInfo && (
-            <>
-              <span className="text-muted-foreground">•</span>
-              <span className={cn('text-xs', expiryInfo.expired ? 'text-error' : 'text-warning')}>
-                {expiryInfo.expired
-                  ? t('fileSourceCard.expiryPending')
-                  : t('fileSourceCard.expiresIn', { minutes: expiryInfo.minutes })}
-              </span>
-            </>
-          )}
         </div>
 
         {/* Error message */}

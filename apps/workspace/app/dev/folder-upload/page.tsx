@@ -101,7 +101,6 @@ const REFUSING: FileUploadConfig = {
   maxIfcFileSize: 0,
   maxTotalSize: 100_000_000,
   maxFileCount: 100,
-  fileExpirationCheckIntervalHours: 0,
 }
 
 const DEEP_ON_WINDOWS =
