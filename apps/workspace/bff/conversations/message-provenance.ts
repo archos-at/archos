@@ -234,6 +234,7 @@ const MAX_TODOS = 30
 const MAX_TODO_CHARS = 200
 const MAX_DETAIL_ENTRIES = 16
 const MAX_DETAIL_VALUE_CHARS = 200
+const MAX_DETAIL_LIST_ITEMS = 8
 
 const CONFIDENCES = ['low', 'medium', 'high'] as const
 export const CAPPED_REASONS = [
@@ -272,6 +273,12 @@ const stringList = (value: unknown, maxItems: number, maxChars: number): string[
   return items.length > 0 ? items : undefined
 }
 
+const alignedDetailList = (value: unknown): string[] | undefined => {
+  if (!Array.isArray(value)) return undefined
+  const items = value.slice(0, MAX_DETAIL_LIST_ITEMS).map((item) => cap(item, MAX_DETAIL_VALUE_CHARS) ?? '')
+  return items.some(Boolean) ? items : undefined
+}
+
 const isStepKind = (value: unknown): value is StepKind =>
   typeof value === 'string' && (STEP_KINDS as readonly string[]).includes(value)
 
@@ -288,7 +295,7 @@ function sanitizeDetail(input: unknown): Record<string, StepDetailValue> | undef
     else if (typeof value === 'number' && Number.isFinite(value)) detail[safeName] = value
     else if (typeof value === 'string') detail[safeName] = value.slice(0, MAX_DETAIL_VALUE_CHARS)
     else {
-      const list = stringList(value, MAX_TURN_EVENT_VALUES, MAX_TURN_EVENT_VALUE_CHARS)
+      const list = alignedDetailList(value)
       if (list) detail[safeName] = list
     }
   }

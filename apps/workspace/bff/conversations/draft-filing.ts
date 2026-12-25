@@ -5,7 +5,6 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
 import { documentDisplayName, validateDocumentName } from '@/lib/documents/display-name'
-import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import { listProjectDocuments, DOCUMENT_LIST_LIMIT } from '@/lib/documents/repository'
 import { agentDestination } from '@/lib/documents/agent-folder'
 import { SCREENED_ONLY } from '@/lib/documents/document-reader'
@@ -20,7 +19,6 @@ import { findProjectFolder, findRootProjectFolderByName } from '@/lib/projects/f
 import { GENERATED_DOCUMENT_FOLDER_NAME } from '@/lib/documents/generated-folder'
 import { documentNameMatchKey } from '@/lib/documents/name-match'
 import { fileDraftToPersonalShelf } from './personal-draft-filing'
-import type { FilingRelease } from './restricted-egress'
 import { filingReleaseOf } from './confidential-release'
 import type { FiledAgentDocumentDraft } from '@/lib/documents/agent-document'
 import type { Locale } from '@/i18n/config'
@@ -30,6 +28,7 @@ import {
   readDraftWork,
   recordFiling,
   refile,
+  type RefiledDraft,
   type RefilingContext,
 } from './draft-refiling'
 
@@ -144,20 +143,9 @@ export interface FileConversationDraftInput {
   actingHuman?: false
 }
 
-export type DraftFilingOutcome = 'filed' | 'unchanged' | 'updated' | 'revised'
+export type DraftFilingOutcome = 'filed' | RefiledDraft['outcome']
 
-export interface FiledConversationDraft {
-  documentId: string
-  versionId: string
-  state: DocumentVersionState
-  alreadyFiled: boolean
-  folderId: string | null
-  folderName: string | null
-  outcome: DraftFilingOutcome
-  versionNumber: number | null
-  draftVersion: number
-  revisionOf: { documentId: string; name: string } | null
-}
+export type FiledConversationDraft = Omit<RefiledDraft, 'outcome'> & { outcome: DraftFilingOutcome }
 
 async function folderNameOf(projectId: string, organizationId: string, folderId: string | null): Promise<string | null> {
   if (folderId === null) return null
@@ -173,22 +161,14 @@ function refuseUnfileable(type: DraftFileType): void {
   )
 }
 
-interface FilingTarget {
-  session: AuthorizedSession
-  conversationId: string
-  projectId: string
-  path: string
+interface FilingTarget extends RefilingContext {
   ref: string
   title: string
   name?: string
   folderId?: string | null
-  request?: Request
-  locale?: Locale
-  release?: FilingRelease
-  actingHuman?: false
 }
 
-async function fileDraftContent(target: FilingTarget, type: DraftFileType): Promise<FiledAgentDocumentDraft> {
+async function fileDraftContent(target: FilingTarget): Promise<FiledAgentDocumentDraft> {
   const common = {
     op: 'file' as const,
     session: target.session,
@@ -202,7 +182,7 @@ async function fileDraftContent(target: FilingTarget, type: DraftFileType): Prom
     locale: target.locale,
     release: target.release,
   }
-  const work = await readDraftWork(target.session, target.conversationId, target.path, type)
+  const work = await readDraftWork(target.session, target.conversationId, target.path, target.type)
   if (work.kind === 'file') {
     return fileAgentFileDraft({
       ...common,
@@ -235,7 +215,7 @@ async function fileNew(
   input: FileConversationDraftInput,
   ref: string,
 ): Promise<FiledConversationDraft> {
-  const { session, conversationId, projectId, path, type, facts } = context
+  const { session, projectId, path, type, facts } = context
   const title =
     input.name === undefined ? (input.title ?? '').trim() || fallbackTitle(path) : filingName(input.name, filedExtension(type))
   if (title.length > MAX_FILING_TITLE_CHARS) throw new BadRequestError('Title is too long')
@@ -253,23 +233,13 @@ async function fileNew(
     }
   }
 
-  const filed = await fileDraftContent(
-    {
-      session,
-      conversationId,
-      projectId,
-      path,
-      ref,
-      title,
-      name: input.name === undefined ? undefined : title,
-      folderId,
-      request: context.request,
-      locale: context.locale,
-      release: context.release,
-      actingHuman: context.actingHuman,
-    },
-    type,
-  )
+  const filed = await fileDraftContent({
+    ...context,
+    ref,
+    title,
+    name: input.name === undefined ? undefined : title,
+    folderId,
+  })
   await recordFiling(context, filed.documentId, filed.version)
   return {
     documentId: filed.documentId,

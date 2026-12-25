@@ -21,6 +21,7 @@ import { findProjectInOrg } from '@/lib/projects/repository'
 import { isProjectClosed } from '@/lib/projects/project-status'
 import { getProjectMemory, listProjects, type ProjectMemoryListItem } from '@/lib/projects/service'
 import type { ListedPermitRecord } from '@/lib/permits/repository'
+import { inPool } from '@/lib/utils/in-pool'
 import { listPermitRecordsForPerson } from './permits'
 import {
   SIMILAR_DECISION_SOURCES_MAX,
@@ -132,14 +133,6 @@ async function referenceOf(
   }
 }
 
-async function mapBounded<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = []
-  for (let start = 0; start < items.length; start += limit) {
-    results.push(...(await Promise.all(items.slice(start, start + limit).map(work))))
-  }
-  return results
-}
-
 function basisOf(profile: Project['profile'] | null, editable: boolean): ReferenceBasis {
   const facts = fingerprintOf(profile)
   return {
@@ -161,7 +154,7 @@ export async function getSimilarProjects(session: AuthorizedSession, projectId: 
   const closed = visible.filter((project) => project.id !== current.id && isProjectClosed(project))
   const ranked = rankBySimilarity(current.profile, closed).slice(0, SIMILAR_PROJECTS_MAX)
   const facts = { facts: similarityFacts(current.profile), confirmed: confirmedSimilarityFacts(current.profile) }
-  const found = await mapBounded(ranked, READ_CONCURRENCY, (project) => referenceOf(session, project, facts))
+  const found = await inPool(ranked, READ_CONCURRENCY, (project) => referenceOf(session, project, facts))
   return {
     basis: basisOf(current.profile, editable),
     projects: found.filter((reference): reference is SimilarProject => reference !== null),

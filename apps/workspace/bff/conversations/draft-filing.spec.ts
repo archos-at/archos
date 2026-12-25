@@ -297,12 +297,20 @@ describe('fileConversationDraft — a file a script made', () => {
     expect(vi.mocked(fileAgentFileDraft).mock.calls[0][0]).toMatchObject({ contentType: 'image/svg+xml' })
   })
 
-  it('refuses a CSV before reading anything, and says why', async () => {
-    const failure = await fileConversationDraft(session, 'conv-1', { path: '/drafts/tabelle.csv' }).catch(
+  it.each([
+    ['tabelle.csv', 'csv', 'Excel workbook'],
+    ['plan.jpg', 'image', 'PNG'],
+    ['plan.jpeg', 'image', 'PNG'],
+  ])('refuses %s before reading anything, and says what to make instead', async (name, format, instead) => {
+    const failure = await fileConversationDraft(session, 'conv-1', { path: `/drafts/${name}` }).catch(
       (error: unknown) => error,
     )
 
-    expect(failure).toMatchObject({ status: 422, details: { reason: 'not-fileable', format: 'csv' } })
+    expect(failure).toMatchObject({
+      status: 422,
+      message: expect.stringContaining(instead),
+      details: { reason: 'not-fileable', format },
+    })
     expect(readConversationDraftBytes).not.toHaveBeenCalled()
     expect(fileAgentFileDraft).not.toHaveBeenCalled()
   })

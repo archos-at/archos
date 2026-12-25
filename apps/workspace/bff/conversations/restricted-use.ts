@@ -224,10 +224,7 @@ export async function conversationRecord(
 }
 
 export async function recordedRestrictedFolders(conversationId: string, organizationId: string): Promise<string[]> {
-  const recorded = await listRecordedSourceFolders(getDb(), organizationId, conversationId)
-  if (recorded.length === 0) return []
-  const audience = await readConversationRow(organizationId, conversationId)
-  return stillRestricting((await recordView(organizationId, audience.projectId, recorded)).tree, recorded)
+  return (await restrictingRecordOf(organizationId, conversationId)).folders
 }
 
 export interface RestrictingRecord {
@@ -460,16 +457,10 @@ export async function admitSourceFolders(request: RestrictedUseRequest, folderId
   })
 }
 
-export interface AdmissionResult {
-  admitted: string[]
-  refused: string[]
-  recorded: string[]
-}
-
 export async function admitRestrictedUse(
   request: RestrictedUseRequest,
   collections: readonly string[]
-): Promise<AdmissionResult> {
+): Promise<FolderAdmission> {
   const asked = [...new Set(collections)].slice(0, ADMISSION_MAX_COLLECTIONS)
   const audience = await readConversationRow(request.organizationId, request.conversationId)
   const project = await projectOf(request.organizationId, audience, request.projectId)

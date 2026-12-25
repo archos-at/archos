@@ -25,6 +25,7 @@ import type {
   SimilarPassagesResponse,
 } from './types'
 import { BASE_CORPUS_COLLECTION } from '@/lib/retrieval-scope/collection-scope'
+import { inPool } from '@/lib/utils/in-pool'
 
 export const SIMILAR_MAX_PROJECTS = CROSS_PROJECT_PAGE_PROJECTS
 export const SIMILAR_DOCUMENTS = 12
@@ -56,14 +57,6 @@ async function resolveSource(
     throw new BadRequestError('This document has not passed screening yet', { reason: 'held' })
   }
   return { collection: row.collectionName, fileName: row.filename, documentId: row.id, projectId: row.projectId, ownShelf: row.scope === 'personal' ? personalShelf(session.userId) : null }
-}
-
-async function mapBounded<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = []
-  for (let start = 0; start < items.length; start += limit) {
-    results.push(...(await Promise.all(items.slice(start, start + limit).map(work))))
-  }
-  return results
 }
 
 export function otherProjectsToSearch(reach: readonly Project[], current: Pick<Project, 'id' | 'profile'> | null): Project[] {
@@ -202,7 +195,7 @@ export async function findSimilarPassages(
     currentId ? planProjectSearch(session, currentId).catch(() => null) : Promise.resolve(null),
     listChatProjects(session),
   ])
-  const planned = await mapBounded(
+  const planned = await inPool(
     otherProjectsToSearch(reach, currentPlan?.project ?? null),
     PLAN_CONCURRENCY,
     (project) => planProjectSearch(session, project.id).catch(() => null)
@@ -225,7 +218,7 @@ export async function findSimilarPassages(
   const backend = await fetchSimilarFromBackend(session.organizationId, source, request.passage, collections)
   const hits = asSearchHits(backend.documents)
 
-  const projectGroups = await mapBounded(plans, PLAN_CONCURRENCY, async (plan) => {
+  const projectGroups = await inPool(plans, PLAN_CONCURRENCY, async (plan) => {
     const own = new Set(plan.collections)
     const projectHits = hits.filter((hit) => own.has(hit.collection))
     if (projectHits.length === 0) return null

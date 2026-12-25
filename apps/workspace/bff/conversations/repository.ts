@@ -482,57 +482,32 @@ export type MetadataPatch =
   | Record<string, unknown>
   | ((current: Record<string, unknown>) => Record<string, unknown> | null)
 
-export async function mergeMessageMetadata(
+export function mergeMessageMetadata(
   conversationId: string,
   messageId: string,
   patch: MetadataPatch,
   deepMergeKeys: readonly string[] = [],
 ): Promise<Message | null> {
-  const db = getDb()
-  const scope = and(eq(messages.id, messageId), eq(messages.conversationId, conversationId))
-
-  return db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(messages).where(scope).limit(1).for('update')
-    if (!existing) return null
-
+  return reviseMessage(conversationId, messageId, (existing) => {
     const current = (existing.metadata ?? {}) as Record<string, unknown>
     const entries = typeof patch === 'function' ? patch(current) : patch
-    if (!entries) return existing
-    const merged = mergeMetadataEntries(current, entries, deepMergeKeys)
-
-    const [row] = await tx
-      .update(messages)
-      .set({ metadata: stripJsonNullBytes(merged) })
-      .where(scope)
-      .returning()
-    return row ?? null
+    return entries && { metadata: mergeMetadataEntries(current, entries, deepMergeKeys) }
   })
 }
 
-export async function writeMessageContent(
+export function writeMessageContent(
   conversationId: string,
   messageId: string,
   content: string,
   metadataPatch: Record<string, unknown>,
 ): Promise<Message | null> {
-  const db = getDb()
-  const scope = and(eq(messages.id, messageId), eq(messages.conversationId, conversationId))
-
-  return db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(messages).where(scope).limit(1).for('update')
-    if (!existing) return null
-
-    const merged = { ...((existing.metadata ?? {}) as Record<string, unknown>), ...metadataPatch }
-    const [row] = await tx
-      .update(messages)
-      .set({ content, metadata: stripJsonNullBytes(merged) })
-      .where(scope)
-      .returning()
-    return row ?? null
-  })
+  return reviseMessage(conversationId, messageId, (existing) => ({
+    content,
+    metadata: { ...((existing.metadata ?? {}) as Record<string, unknown>), ...metadataPatch },
+  }))
 }
 
-export type MessageRevision = (existing: Message) => { content: string; metadata: Record<string, unknown> } | null
+export type MessageRevision = (existing: Message) => { content?: string; metadata: Record<string, unknown> } | null
 
 export async function reviseMessage(
   conversationId: string,
@@ -550,7 +525,7 @@ export async function reviseMessage(
     if (!revision) return existing
     const [row] = await tx
       .update(messages)
-      .set({ content: revision.content, metadata: stripJsonNullBytes(revision.metadata) })
+      .set({ ...revision, metadata: stripJsonNullBytes(revision.metadata) })
       .where(scope)
       .returning()
     return row ?? null

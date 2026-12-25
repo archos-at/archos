@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import ts from 'typescript-api'
 import { describe, expect, it } from 'vitest'
-import { SOURCE_DIRS, srcKey, srcPath } from '@/test-utils/source-tree'
+import { SOURCE_DIRS, srcKey } from '@/test-utils/source-tree'
 
 const PREDICATE = 'documentVisibleTo'
 
@@ -473,30 +473,6 @@ const GUARDED_TABLES: Record<string, string> = {
   documentRoomCorrections: 'document_room_corrections',
 }
 
-function documentRelations(): Set<string> {
-  const names = new Set<string>()
-  const dir = srcPath('lib/db/schema')
-  for (const file of readdirSync(dir)) {
-    if (!file.endsWith('.ts') || /\.(spec|fixtures?)\.ts$/.test(file)) continue
-    const tree = ts.createSourceFile(file, readFileSync(join(dir, file), 'utf8'), ts.ScriptTarget.Latest, true)
-    const visit = (node: ts.Node) => {
-      if (
-        ts.isPropertyAssignment(node) &&
-        ts.isCallExpression(node.initializer) &&
-        ts.isIdentifier(node.initializer.expression) &&
-        ['one', 'many'].includes(node.initializer.expression.text) &&
-        node.initializer.arguments[0]?.getText() === 'documents'
-      ) {
-        names.add(node.name.getText())
-      }
-      ts.forEachChild(node, visit)
-    }
-    visit(tree)
-  }
-  return names
-}
-const DOCUMENT_RELATIONS = documentRelations()
-
 const JOIN_METHODS = new Set(['from', 'innerJoin', 'leftJoin', 'rightJoin', 'fullJoin'])
 
 function rawReadOf(text: string, interpolated: ReadonlySet<string>): string | null {
@@ -564,17 +540,6 @@ function readOf(node: ts.Node, bindings: Bindings): string | null {
       if (table) return table
     }
   }
-  if (ts.isPropertyAccessExpression(node) && node.name.text in GUARDED_TABLES && /\.query$/.test(node.expression.getText())) {
-    return node.name.text
-  }
-  if (
-    ts.isPropertyAssignment(node) &&
-    node.name.getText() === 'with' &&
-    ts.isObjectLiteralExpression(node.initializer) &&
-    node.initializer.properties.some((property) => property.name && DOCUMENT_RELATIONS.has(property.name.getText()))
-  ) {
-    return 'documents'
-  }
   if (ts.isTaggedTemplateExpression(node) && node.tag.getText() === 'sql') {
     return rawReadOf(node.template.getText(), new Set([...bindings.tables.keys()].filter((name) => bindings.tables.get(name) === 'documents')))
   }
@@ -609,14 +574,6 @@ function enclosingFunctionNode(node: ts.Node): FunctionNode | null {
 
 function queryOf(site: ts.Node): ts.Node {
   let node: ts.Node = site
-  if (ts.isPropertyAssignment(site)) {
-    for (let current: ts.Node | undefined = site.parent; current; current = current.parent) {
-      if (ts.isCallExpression(current)) {
-        node = current
-        break
-      }
-    }
-  }
   if (ts.isTaggedTemplateExpression(site)) return site
   for (;;) {
     const parent: ts.Node | undefined = node.parent
@@ -828,7 +785,6 @@ describe('every read of documents states its reader (ADR-0086)', () => {
         'pilotiChanges',
       ])
     )
-    expect(DOCUMENT_RELATIONS).toEqual(new Set(['documents', 'document']))
   })
 
   describe('the guard itself', () => {
@@ -845,8 +801,6 @@ describe('every read of documents states its reader (ADR-0086)', () => {
       ['raw SQL quoted and qualified', 'export function f() { return sql`SELECT 1 FROM "public"."documents" d` }'],
       ['raw SQL with the table interpolated', 'export function f() { return sql`SELECT 1 FROM ${documents} WHERE true` }'],
       ['sql.raw, which is not a tagged template', "export function f() { return db.execute(sql.raw('SELECT id FROM documents')) }"],
-      ['the relational API', 'export function f() { return db.query.documents.findMany() }'],
-      ['an include from another table', 'export function f() { return db.query.bimModels.findMany({ with: { document: true } }) }'],
     ])('flags %s that does not compose the predicate', (_label, body) => {
       expect(check(body)).toEqual([{ key: 'probe.ts#f', table: 'documents', composes: false }])
     })

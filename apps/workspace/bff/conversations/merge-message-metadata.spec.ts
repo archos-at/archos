@@ -80,6 +80,14 @@ describe('mergeMessageMetadata', () => {
     })
   })
 
+  it('leaves the content out of the write, whose restricted-use trigger fires on any write of it', async () => {
+    selectedRow.current = { id: 'm1', content: 'Antwort', metadata: {} }
+
+    await mergeMessageMetadata('conv_1', 'm1', { cardInteractions: { a: 1 } })
+
+    expect(updateSpy.mock.calls[0][0]).not.toHaveProperty('content')
+  })
+
   it('replaces a listed key wholesale when it is NOT deep-merged', async () => {
     selectedRow.current = { id: 'm1', metadata: { cardInteractions: { a: 1 } } }
 

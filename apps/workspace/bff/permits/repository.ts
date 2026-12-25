@@ -5,7 +5,6 @@ import { getDb } from '@/lib/db'
 import { documentVisibleTo, internalRead, SCREENED_ONLY, underLiveNameIndex } from '@/lib/documents/visibility'
 import { documents } from '@/lib/db/schema/documents'
 import { permitRecords, permitRequirements, type PermitRecordKind, type PermitRequirementKind } from '@/lib/db/schema/permit-records'
-import { projects } from '@/lib/db/schema/projects'
 import { contentTokens, jaccardSimilarity, normalizeContentGerman } from '@/lib/knowledge/consolidation'
 import { cosineSimilaritySql, embedNote, type EmbeddedNote } from '@/lib/knowledge/embeddings'
 import { fuseHybridRelevance } from '@/lib/knowledge/recall-scoring'
@@ -34,7 +33,6 @@ export interface PermitRecordInput {
   documentId: string
   collectionName: string
   fileName: string
-  restrictedFolderIds: string[] | null
   model: string
   kind: PermitRecordKind
   authority: string | null
@@ -81,7 +79,6 @@ export interface FoundPermitRecord {
 export interface PermitDocument {
   documentId: string
   projectId: string
-  projectCollection: string
   fileName: string
 }
 
@@ -96,11 +93,9 @@ export async function findPermitDocument(organizationId: string, ref: PermitDocu
     .select({
       documentId: documents.id,
       projectId: documents.projectId,
-      projectCollection: projects.collectionName,
       fileName: documents.filename,
     })
     .from(documents)
-    .innerJoin(projects, and(eq(projects.id, documents.projectId), eq(projects.organizationId, documents.organizationId)))
     .where(
       and(
         eq(documents.organizationId, organizationId),
@@ -136,7 +131,6 @@ export async function replacePermitRecord(input: PermitRecordInput): Promise<voi
         documentId: input.documentId,
         collectionName: input.collectionName,
         fileName: input.fileName,
-        restrictedFolderIds: input.restrictedFolderIds,
         kind: input.kind,
         authority: input.authority,
         municipality: input.municipality,
@@ -152,7 +146,6 @@ export async function replacePermitRecord(input: PermitRecordInput): Promise<voi
         organizationId: input.organizationId,
         recordId: record.id,
         projectId: input.projectId,
-        restrictedFolderIds: input.restrictedFolderIds,
         position,
         kind: requirement.kind,
         content: requirement.content,
@@ -200,7 +193,6 @@ export async function searchPermitRequirements(
     .select({
       recordId: permitRequirements.recordId,
       projectId: permitRequirements.projectId,
-      position: permitRequirements.position,
       kind: permitRequirements.kind,
       content: permitRequirements.content,
       evidence: permitRequirements.evidence,

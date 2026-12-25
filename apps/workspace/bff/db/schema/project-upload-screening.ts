@@ -25,5 +25,3 @@ export const projectUploadScreening = pgTable(
     ),
   })
 )
-
-export type ProjectUploadScreeningRow = typeof projectUploadScreening.$inferSelect
