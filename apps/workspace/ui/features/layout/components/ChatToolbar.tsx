@@ -108,6 +108,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   const changedOn = updatedAt ? formatCalendarDate(new Date(updatedAt).toISOString(), locale) : null
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [editedTitle, setEditedTitle] = useState(sessionTitle)
+  const openedTitleRef = useRef(sessionTitle)
   const [timesEdited, setTimesEdited] = useState(0)
   const titleInputRef = useRef<HTMLInputElement>(null)
   const titleButtonRef = useRef<HTMLButtonElement>(null)
@@ -138,6 +139,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   const startEditingTitle = useCallback(() => {
     if (!canRename) return
     setEditedTitle(sessionTitle)
+    openedTitleRef.current = sessionTitle
     editResolvedRef.current = false
     setIsEditingTitle(true)
   }, [canRename, sessionTitle])
@@ -162,10 +164,10 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
     setIsEditingTitle(false)
     setTimesEdited((times) => times + 1)
     const trimmed = editedTitle.trim()
-    if (trimmed && trimmed !== sessionTitle && currentSessionId && updateConversationTitle) {
+    if (trimmed && trimmed !== openedTitleRef.current && currentSessionId && updateConversationTitle) {
       updateConversationTitle(currentSessionId, trimmed)
     }
-  }, [editedTitle, sessionTitle, currentSessionId, updateConversationTitle])
+  }, [editedTitle, currentSessionId, updateConversationTitle])
 
   const handleTitleBlur = useCallback(() => {
     if (!menuHoldsFocusRef.current) commitTitle()

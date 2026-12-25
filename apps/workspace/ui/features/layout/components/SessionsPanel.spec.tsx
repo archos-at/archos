@@ -225,6 +225,23 @@ describe('SessionsPanel', () => {
     expect(screen.getByText('Second Session')).toBeInTheDocument()
   })
 
+  test('a name that arrives while a chat’s name field stands untouched is kept', async () => {
+    const user = userEvent.setup()
+    const onRenameSession = vi.fn()
+    const named = (title: string) => (
+      <SessionsPanel sessions={[{ id: 'session-1', title, date: today }]} onRenameSession={onRenameSession} />
+    )
+    const { rerender } = render(named('Wie hoch darf'))
+    await user.click(screen.getByTestId('session-row-menu'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename chat' }))
+    const field = await screen.findByRole('textbox', { name: 'Edit chat title' })
+
+    rerender(named('Gebäudehöhe im Bauland'))
+    await user.type(field, '{Enter}')
+
+    expect(onRenameSession).not.toHaveBeenCalled()
+  })
+
   test('a chat that holds a past deep research report keeps its mark and the filter that finds it', async () => {
     render(
       <SessionsPanel
