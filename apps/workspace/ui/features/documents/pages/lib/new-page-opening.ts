@@ -34,7 +34,7 @@ export const typeAhead = (typed: string): void => useNewPageOpening.setState({ t
 
 export function linesOf(typed: string): TypedAhead {
   const [title = '', ...lines] = typed.split('\n')
-  return { title, text: lines.length > 0 ? lines.join(' ').trimStart() : null }
+  return { title, text: lines.length > 0 ? lines.join('\n').trimStart() : null }
 }
 
 export function newPageSheetLeft(): void {
