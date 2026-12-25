@@ -360,7 +360,7 @@ function FoldedMeta({ group, review }: { group: BallGroup; review: DocumentRevie
   }
   const member = current.people.find((person) => person.personId === group.person?.userId)
   if (member?.response && member.respondedAt) {
-    return t('review.response.given', { response: t(`review.response.words.${member.response}`), day: day(member.respondedAt.slice(0, 10)) })
+    return t('review.response.given', { response: t(`review.response.words.${member.response}`), day: day(localCalendarDay(new Date(member.respondedAt))) })
   }
   return null
 }
