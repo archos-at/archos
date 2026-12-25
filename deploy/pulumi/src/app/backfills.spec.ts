@@ -60,7 +60,7 @@ describe("the backfill registry", () => {
     expect(all.map((b) => (b.kind === "count" ? b.database : null))).toEqual(["app", "checkpoints", "jobs"]);
     expect(Object.keys(sqlFiles(all, dir))).toEqual(expect.arrayContaining(["a.count.sql", "c.count.sql", "j.count.sql"]));
     expect(() => loadBackfills(registry({ x: { manifest: count("app") } }))).toThrow(/count must name/);
-    expect(() => loadBackfills(registry({ x: { manifest: count("files"), files } }))).toThrow(/database must be/);
+    expect(() => loadBackfills(registry({ x: { manifest: count("langfuse"), files } }))).toThrow(/database must be/);
   });
 
   it("refuses a manifest whose first line does not carry the expiry marker", () => {

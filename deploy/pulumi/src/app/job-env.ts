@@ -8,7 +8,7 @@ export function migrationEnv(): EnvVar[] {
   return [sref("APP_MIGRATION_DATABASE_URL")];
 }
 
-const DATABASE_URL_KEY = { jobs: "LISTEN_DB_URL", checkpoints: "CHECKPOINT_DB" } as const;
+const DATABASE_URL_KEY = { jobs: "LISTEN_DB_URL", checkpoints: "CHECKPOINT_DB", files: "FILES_MIGRATION_DATABASE_URL" } as const;
 
 export function backfillDatabaseEnv(database: "app" | keyof typeof DATABASE_URL_KEY): EnvVar[] {
   if (database === "app") return migrationEnv();

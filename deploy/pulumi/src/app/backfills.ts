@@ -30,7 +30,7 @@ export const BACKFILL_SESSION = "-c statement_timeout=0 -c lock_timeout=30s";
 export const BACKFILL_DEADLINE_MINUTES = 60;
 export const BACKFILL_DATABASES = ["app", "jobs"] as const;
 export type BackfillDatabase = (typeof BACKFILL_DATABASES)[number];
-export const COUNT_DATABASES = [...BACKFILL_DATABASES, "checkpoints"] as const;
+export const COUNT_DATABASES = [...BACKFILL_DATABASES, "checkpoints", "files"] as const;
 export type CountDatabase = (typeof COUNT_DATABASES)[number];
 
 const PSQL_IMAGE = "postgres:17-alpine";

@@ -176,7 +176,7 @@ describe("the backfill Jobs around the rollout", () => {
   });
 
   it("counts through a read of its own database that cannot hold up the deploy", () => {
-    const key = { app: undefined, jobs: "LISTEN_DB_URL", checkpoints: "CHECKPOINT_DB" } as const;
+    const key = { app: undefined, jobs: "LISTEN_DB_URL", checkpoints: "CHECKPOINT_DB", files: "FILES_MIGRATION_DATABASE_URL" } as const;
     for (const b of loadBackfills()) {
       if (b.kind !== "count") continue;
       const container = podOf(job(b.phase === "after-switch" ? AFTER : BEFORE)).initContainers!.find((c) => c.name === b.name)!;
