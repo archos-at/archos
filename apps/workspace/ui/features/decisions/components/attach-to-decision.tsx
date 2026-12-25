@@ -9,6 +9,7 @@ import { AttachDialog, type Attachable } from './attach-dialog'
 export function AttachToDecision({
   open,
   projectId,
+  collectionName,
   decision,
   readAgain,
   onAttached,
@@ -16,6 +17,7 @@ export function AttachToDecision({
 }: {
   open: boolean
   projectId: string
+  collectionName: string | undefined
   decision: DecisionView
   readAgain: () => Promise<void>
   onAttached: (decision: DecisionView) => void
@@ -28,5 +30,5 @@ export function AttachToDecision({
     onAttached(saved)
     onClose()
   }
-  return <AttachDialog open={open} projectId={projectId} holding={new Set(decision.sources.flatMap(({ documentId }) => documentId ?? []))} busy={busy} refused={refused} onPick={(picked) => void attach(picked)} onClose={onClose} />
+  return <AttachDialog open={open} projectId={projectId} collectionName={collectionName} holding={new Set(decision.sources.flatMap(({ documentId }) => documentId ?? []))} busy={busy} refused={refused} onPick={(picked) => void attach(picked)} onClose={onClose} />
 }

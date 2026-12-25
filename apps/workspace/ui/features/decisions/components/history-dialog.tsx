@@ -14,7 +14,7 @@ import { useDecisionWords } from '../lib/use-decision-words'
 import { STANDS_STILL } from './decision-window'
 
 /** What a person can make sense of. The rest of a change is said by its act. */
-const TOLD = ['statement', 'topic', 'reason', 'decidedOn', 'basis', 'decidedByUserId', 'decidedByName', 'teamStatement'] as const
+const TOLD = ['statement', 'topic', 'appliesTo', 'reason', 'decidedOn', 'basis', 'decidedByUserId', 'decidedByName', 'teamStatement'] as const
 
 export function HistoryDialog({ open, projectId, decision, onClose }: { open: boolean; projectId: string; decision: DecisionView; onClose: () => void }): JSX.Element {
   const t = useTranslations(decisionsCopy)

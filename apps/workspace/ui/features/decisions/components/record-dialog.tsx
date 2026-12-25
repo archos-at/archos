@@ -15,16 +15,17 @@ import { deciderFields, deciderMissing, UNSAID, type Decider } from '../lib/deci
 import { inForce, namesOutside } from '../lib/log'
 import { AttachDialog, DocumentGlyph, type Attachable } from './attach-dialog'
 import { DecisionWindow } from './decision-window'
-import { BasisRow, ChangesRow, DecidedOnRow, DeciderRow, FormRow, SentenceField, TextRow, TopicRow, type Changed } from './form-rows'
+import { BasisRow, ChangesRow, DecidedOnRow, DeciderRow, FormRow, PartRow, SentenceField, TextRow, TopicRow } from './form-rows'
 
 /** Something new, the answer to an open question, or the sentence that takes an earlier one's place. */
-export type Recording = { kind: 'new' } | { kind: 'answer'; question: DecisionView } | { kind: 'change'; earlier: DecisionView }
+export type Recording = { kind: 'new'; topic: string | null } | { kind: 'answer'; question: DecisionView } | { kind: 'change'; earlier: DecisionView }
 
 interface Draft {
   statement: string
   decider: Decider
   topic: string | null
-  changes: Changed | null
+  appliesTo: string | null
+  changes: string | null
   basis: DecisionBasis | null
   decidedOn: string | null
   reason: string
@@ -38,8 +39,9 @@ const draftOf = (recording: Recording): Draft => {
   return {
     statement: '',
     decider: UNSAID,
-    topic: earlier?.topic ?? null,
-    changes: earlier && { decisionId: earlier.id, onlyFor: '' },
+    topic: recording.kind === 'new' ? recording.topic : (earlier?.topic ?? null),
+    appliesTo: earlier?.appliesTo ?? null,
+    changes: earlier?.id ?? null,
     basis: null,
     decidedOn: null,
     reason: '',
@@ -52,9 +54,11 @@ const draftOf = (recording: Recording): Draft => {
 export function RecordDialog({
   open,
   projectId,
+  collectionName,
   recording,
   decisions,
   topics,
+  parts,
   leads,
   readAgain,
   onRecorded,
@@ -62,9 +66,11 @@ export function RecordDialog({
 }: {
   open: boolean
   projectId: string
+  collectionName: string | undefined
   recording: Recording
   decisions: readonly DecisionView[]
   topics: readonly string[]
+  parts: readonly string[]
   leads: boolean
   readAgain: () => Promise<void>
   onRecorded: (decision: DecisionView) => void
@@ -87,7 +93,10 @@ export function RecordDialog({
   const set = (change: Partial<Draft>): void => setDraft((was) => ({ ...was, ...change }))
 
   const answers = recording.kind === 'answer'
-  const question = answers ? (decisions.find(({ id }) => id === recording.question.id) ?? recording.question) : null
+  const [read, setRead] = useState(answers ? recording.question : null)
+  const now = read && decisions.find(({ id }) => id === read.id)
+  if (read && now && refused !== null && now.revision > read.revision) setRead(now)
+  const question = read
   const isQuestion = draft.decider.kind === 'open'
   const statement = draft.statement.trim()
   const reason = draft.reason.trim() ? { reason: draft.reason.trim() } : {}
@@ -95,7 +104,7 @@ export function RecordDialog({
 
   const write = (): Promise<DecisionView> => {
     if (question) return decideQuestion(projectId, question.id, { revision: question.revision, statement, ...decided, ...reason })
-    const onlyFor = draft.changes?.onlyFor.trim()
+    const appliesTo = draft.appliesTo?.trim()
     const topic = draft.topic?.trim()
     const teamStatement = draft.teamStatement.trim()
     return recordDecision(projectId, {
@@ -103,8 +112,9 @@ export function RecordDialog({
       statement,
       ...(isQuestion ? { open: true } : decided),
       ...(topic && { topic }),
+      ...(appliesTo && { appliesTo }),
       ...reason,
-      ...(!isQuestion && draft.changes && { replaces: [{ decisionId: draft.changes.decisionId, ...(onlyFor && { onlyFor }) }] }),
+      ...(!isQuestion && draft.changes && { replaces: [{ decisionId: draft.changes }] }),
       ...((draft.internal || readersAsked) && { internal: draft.internal }),
       ...(draft.internal && teamStatement && { teamStatement }),
       ...(draft.attached.length > 0 && { documentIds: draft.attached.map(({ id }) => id) }),
@@ -150,7 +160,7 @@ export function RecordDialog({
             {decidedOnRow}
           </>
         )}
-        {!answers && <TopicRow topics={topics} value={draft.topic} onChange={(topic) => set({ topic, ...(recording.kind === 'new' && { changes: null }) })} />}
+        {!answers && <TopicRow names={topics} value={draft.topic} onChange={(topic) => set({ topic, ...(recording.kind === 'new' && { changes: null }) })} />}
         {!answers && !isQuestion && (
           <ChangesRow
             candidates={recording.kind === 'change' ? [recording.earlier] : draft.topic === null ? [] : inForce(decisions, draft.topic)}
@@ -158,6 +168,7 @@ export function RecordDialog({
             onChange={(changes) => set({ changes })}
           />
         )}
+        {!answers && (more || parts.length > 0 || draft.changes !== null) && <PartRow names={parts} value={draft.appliesTo} onChange={(appliesTo) => set({ appliesTo })} />}
         {more ? (
           <>
             {!isQuestion && draft.decider.kind !== 'outside' && decidedOnRow}
@@ -202,6 +213,7 @@ export function RecordDialog({
           <AttachDialog
             open={showing}
             projectId={projectId}
+            collectionName={collectionName}
             holding={new Set(draft.attached.map(({ id }) => id))}
             onPick={(picked) => {
               set({ attached: [...draft.attached, ...picked] })

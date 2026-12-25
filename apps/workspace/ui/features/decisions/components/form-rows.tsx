@@ -19,13 +19,13 @@ const OTHER = 'other'
 const BARE = 'border-transparent bg-transparent shadow-none hover:border-transparent focus-visible:border-transparent'
 
 /** The decision itself, written large: the one thing a person came to put down. */
-export function SentenceField({ label, value, onChange, onSubmit, testId = 'decision-statement' }: { label: string; value: string; onChange: (value: string) => void; onSubmit?: () => void; testId?: string }): JSX.Element {
+export function SentenceField({ label, value, onChange, onSubmit, maxLength = MAX_DECISION_STATEMENT, testId = 'decision-statement' }: { label: string; value: string; onChange: (value: string) => void; onSubmit?: () => void; maxLength?: number; testId?: string }): JSX.Element {
   return (
     <Textarea
       rows={1}
       autoFocus
       value={value}
-      maxLength={MAX_DECISION_STATEMENT}
+      maxLength={maxLength}
       aria-label={label}
       placeholder={label}
       onChange={(event) => onChange(event.target.value)}
@@ -142,80 +142,74 @@ export function DeciderRow({
   )
 }
 
-export function TopicRow({ topics, value, onChange }: { topics: readonly string[]; value: string | null; onChange: (topic: string | null) => void }): JSX.Element {
-  const t = useTranslations(decisionsCopy)
+interface NameRowWords {
+  label: string
+  none: string
+  another: string
+  anotherName: string
+}
+
+function NameRow({ names, value, onChange, words, maxLength, testId }: { names: readonly string[]; value: string | null; onChange: (name: string | null) => void; words: NameRowWords; maxLength: number; testId: string }): JSX.Element {
   const id = useId()
   const [typing, setTyping] = useState(false)
-  const listed = value !== null && !typing && !topics.includes(value) ? [value, ...topics] : topics
+  const listed = value !== null && !typing && !names.includes(value) ? [value, ...names] : names
   const choose = (next: string): void => {
     setTyping(next === OTHER)
-    onChange(next === NONE || next === OTHER ? null : next.slice('topic:'.length))
+    onChange(next === NONE || next === OTHER ? null : next.slice('name:'.length))
   }
   return (
     <>
-      <FormRow label={t('fields.topic')} htmlFor={id}>
-        <RowSelect id={id} value={typing ? OTHER : value === null ? NONE : `topic:${value}`} onChange={choose} testId="decision-topic">
-          <SelectItem value={NONE}>{t('fields.noTopic')}</SelectItem>
-          {listed.map((topic) => (
-            <SelectItem key={topic} value={`topic:${topic}`}>
-              {topic}
+      <FormRow label={words.label} htmlFor={id}>
+        <RowSelect id={id} value={typing ? OTHER : value === null ? NONE : outsideOption(value)} onChange={choose} testId={testId}>
+          <SelectItem value={NONE}>{words.none}</SelectItem>
+          {listed.map((name) => (
+            <SelectItem key={name} value={outsideOption(name)}>
+              {name}
             </SelectItem>
           ))}
-          <SelectItem value={OTHER}>{t('fields.newTopic')}</SelectItem>
+          <SelectItem value={OTHER}>{words.another}</SelectItem>
         </RowSelect>
       </FormRow>
       {typing && (
-        <FormRow label={t('fields.newTopicName')} htmlFor={`${id}-name`}>
-          <Input
-            id={`${id}-name`}
-            autoFocus
-            value={value ?? ''}
-            maxLength={MAX_DECISION_TOPIC}
-            onChange={(event) => onChange(event.target.value.trimStart() || null)}
-            className={ROW_INPUT}
-            data-testid="decision-topic-name"
-          />
+        <FormRow label={words.anotherName} htmlFor={`${id}-name`}>
+          <Input id={`${id}-name`} autoFocus value={value ?? ''} maxLength={maxLength} onChange={(event) => onChange(event.target.value.trimStart() || null)} className={ROW_INPUT} data-testid={`${testId}-name`} />
         </FormRow>
       )}
     </>
   )
 }
 
-export interface Changed {
-  decisionId: string
-  onlyFor: string
+interface OneNameRowProps {
+  names: readonly string[]
+  value: string | null
+  onChange: (name: string | null) => void
 }
 
-export function ChangesRow({ candidates, value, onChange }: { candidates: readonly Pick<DecisionView, 'id' | 'statement'>[]; value: Changed | null; onChange: (changed: Changed | null) => void }): JSX.Element | null {
+export function TopicRow(props: OneNameRowProps): JSX.Element {
+  const t = useTranslations(decisionsCopy)
+  return <NameRow {...props} words={{ label: t('fields.topic'), none: t('fields.noTopic'), another: t('fields.newTopic'), anotherName: t('fields.newTopicName') }} maxLength={MAX_DECISION_TOPIC} testId="decision-topic" />
+}
+
+export function PartRow(props: OneNameRowProps): JSX.Element {
+  const t = useTranslations(decisionsCopy)
+  return <NameRow {...props} words={{ label: t('fields.part'), none: t('fields.noPart'), another: t('fields.newPart'), anotherName: t('fields.newPartName') }} maxLength={MAX_DECISION_PART} testId="decision-part" />
+}
+
+export function ChangesRow({ candidates, value, onChange }: { candidates: readonly Pick<DecisionView, 'id' | 'statement'>[]; value: string | null; onChange: (decisionId: string | null) => void }): JSX.Element | null {
   const t = useTranslations(decisionsCopy)
   const id = useId()
   if (candidates.length === 0) return null
   return (
-    <>
-      <FormRow label={t('fields.changes')} htmlFor={id}>
-        <RowSelect id={id} value={value?.decisionId ?? NONE} onChange={(next) => onChange(next === NONE ? null : { decisionId: next, onlyFor: '' })} testId="decision-changes">
-          <SelectItem value={NONE}>{t('fields.changesNothing')}</SelectItem>
-          {candidates.map((one) => (
-            <SelectItem key={one.id} value={one.id}>
-              {one.statement}
-            </SelectItem>
-          ))}
-        </RowSelect>
-      </FormRow>
-      {value && (
-        <FormRow label={t('fields.onlyFor')} htmlFor={`${id}-part`}>
-          <Input
-            id={`${id}-part`}
-            value={value.onlyFor}
-            maxLength={MAX_DECISION_PART}
-            placeholder={t('fields.onlyForPlaceholder')}
-            onChange={(event) => onChange({ ...value, onlyFor: event.target.value })}
-            className={ROW_INPUT}
-            data-testid="decision-only-for"
-          />
-        </FormRow>
-      )}
-    </>
+    <FormRow label={t('fields.changes')} htmlFor={id}>
+      <RowSelect id={id} value={value ?? NONE} onChange={(next) => onChange(next === NONE ? null : next)} testId="decision-changes">
+        <SelectItem value={NONE}>{t('fields.changesNothing')}</SelectItem>
+        {candidates.map((one) => (
+          <SelectItem key={one.id} value={one.id}>
+            {one.statement}
+          </SelectItem>
+        ))}
+      </RowSelect>
+    </FormRow>
   )
 }
 

@@ -39,8 +39,8 @@ export function AttachedDocuments({ projectId, sources, elsewhere = false }: { p
                 <span className="text-muted-foreground">{name}</span>
               )}
               {words.standsNow(source).map((line) => (
-                <span key={line} className="text-muted-foreground ml-2">
-                  {line}
+                <span key={line} className="text-muted-foreground">
+                  {` · ${line}`}
                 </span>
               ))}
             </span>

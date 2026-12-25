@@ -228,6 +228,7 @@ export function ProjectSectionFrame({
   const fill = known && FILL_SECTIONS.has(segment)
   const subpage = subpageOf(pathname)
   const allFiles = files && (subpage ?? 'files/all') === 'files/all'
+  const hasFolders = allFiles || subpage === 'files/decisions'
   const opened = files && pathname.split('/').filter(Boolean).length > 5
   const projectStep = <span className="max-w-[16rem] shrink-0 truncate" title={projectName}>{projectName}</span>
   const backLink = pageBack && (
@@ -243,7 +244,7 @@ export function ProjectSectionFrame({
 
   return (
     <BackContext.Provider value={setPageBack}>
-    <PlaceContext.Provider value={allFiles ? setPlace : null}>
+    <PlaceContext.Provider value={hasFolders ? setPlace : null}>
     <ActionsContext.Provider value={setActions}>
     <TabsSlotContext.Provider value={tabsSlot}>
     <SectionToolRowScope enabled={shelf && !phone}>
@@ -253,7 +254,7 @@ export function ProjectSectionFrame({
           <ShelfHead
             crumb={[projectName, t('projectTeam')]}
             title={phone && opened && subpage ? t(`subpages.${subpage}.title`) : sectionLabel}
-            place={allFiles ? placeState : null}
+            place={hasFolders ? placeState : null}
             phone={phone}
             tools={actions}
             toolsPending={allFiles}

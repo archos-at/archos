@@ -1,6 +1,6 @@
 import { addCalendarDays, localCalendarDay, officeDay } from '@/lib/format'
-import type { DecisionStanding, DecisionView } from '@/lib/project-decisions/wire'
-import { isPast, partOf } from './log'
+import type { DecisionHint, DecisionStanding, DecisionView } from '@/lib/project-decisions/wire'
+import { isPast } from './log'
 
 export const FILTER_GROUPS = ['topic', 'standing', 'decider', 'part', 'when'] as const
 export type FilterGroup = (typeof FILTER_GROUPS)[number]
@@ -33,7 +33,7 @@ export function filterChoices(decisions: readonly DecisionView[]): DecisionFilte
     topic: alphabetical(byFrequency(decisions.map(({ topic }) => topic))),
     standing: FILTER_STANDINGS.filter((standing) => standings.has(standing)),
     decider: byFrequency(decisions.map(({ decidedByName }) => decidedByName)),
-    part: alphabetical(byFrequency(decisions.map(partOf))),
+    part: alphabetical(byFrequency(decisions.map(({ appliesTo }) => appliesTo))),
     when: [
       ...LAST_SPANS.filter((span) => days.some((day) => isWithin(day, span, today))),
       ...[...new Set(days.map((day) => day.slice(0, 4)))].sort().reverse(),
@@ -46,10 +46,8 @@ const isWithin = (day: string, span: string, today: string): boolean => {
   return back === undefined ? day.startsWith(span) : day > addCalendarDays(today, -back)
 }
 
-/** A part has what holds everywhere, and its own in place of what it changes. */
 const holdsFor = (decision: DecisionView, part: string): boolean => {
-  const own = partOf(decision)
-  if (own !== null) return own === part
+  if (decision.appliesTo !== null) return decision.appliesTo === part
   return !decision.replacedBy.some(({ confirmed, onlyFor }) => confirmed && onlyFor === part)
 }
 
@@ -64,3 +62,7 @@ export function matchesFilters(decision: DecisionView, filters: DecisionFilters,
     any('when', (span) => isWithin(dayOf(decision), span, today))
   )
 }
+
+/** An internal decision tells others only its topic, so it stays in sight wherever it could belong. */
+export const mayFitFilters = ({ topic }: DecisionHint, filters: DecisionFilters): boolean =>
+  (filters.topic.length === 0 || (topic !== null && filters.topic.includes(topic))) && (filters.standing.length === 0 || filters.standing.includes('confirmed'))

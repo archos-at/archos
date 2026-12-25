@@ -31,6 +31,7 @@ export const DocumentGlyph = ({ isPage, className }: { isPage: boolean; classNam
 export function AttachDialog({
   open,
   projectId,
+  collectionName,
   holding,
   busy = false,
   refused = null,
@@ -39,6 +40,7 @@ export function AttachDialog({
 }: {
   open: boolean
   projectId: string
+  collectionName: string | undefined
   /** What lies with the decision already. */
   holding: ReadonlySet<string>
   busy?: boolean
@@ -53,6 +55,7 @@ export function AttachDialog({
   const { found, failed } = useProjectDocuments(projectId, typed)
   const { uploadFiles, isUploading, error, clearError } = useDocumentUpload({
     projectId,
+    collectionName,
     onStored: (stored) => onPick(stored.map(({ documentId, fileName }) => ({ id: documentId, name: fileName, isPage: false }))),
   })
   const waits = busy || isUploading

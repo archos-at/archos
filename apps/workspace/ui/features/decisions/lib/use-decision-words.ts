@@ -72,11 +72,10 @@ export function useDecisionWords(): DecisionWords {
       if (teamStatement) return [t('told.teamReads', { statement: teamStatement })]
       return [t(sources.some(({ state }) => state !== null) ? 'told.internalByFolder' : 'told.internal')]
     }
-    const standsNow = ({ state, kind, changedAt, later }: DecisionSourceView): string[] => [
+    const standsNow = ({ state, kind, changedAt }: DecisionSourceView): string[] => [
       ...(state === 'changed' && changedAt ? [t(kind === 'page' ? 'attach.pageChanged' : 'attach.fileChanged', { date: day(changedAt) })] : []),
       ...(state === 'in-bin' ? [t('attach.inBin')] : []),
       ...(state === 'deleted' ? [t('attach.deleted')] : []),
-      ...(later ? [t('attach.later')] : []),
     ]
     return { day, calendarDay: (on) => formatCalendarDay(on, locale), told, asked, readBy, replaces, standsNow }
   }, [t, day, locale])

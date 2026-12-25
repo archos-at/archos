@@ -1,10 +1,12 @@
 import type { JSX } from 'react'
 import { type Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import { DecisionsPanel } from '@/features/decisions/components/decisions-panel'
 import { getTranslations } from '@/i18n/server'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { requireProjectAccess } from '@/lib/authz/projects'
+import { findProjectInOrg } from '@/lib/projects/repository'
 import { listDecisions } from '@/lib/project-decisions/service'
 
 interface DecisionsPageProps {
@@ -22,10 +24,12 @@ export default async function DecisionsPage({ params }: DecisionsPageProps): Pro
   return withPageSession(async (session) => {
     const { id } = await params
     await requireProjectAccess(session, id, 'project:view')
+    const project = await findProjectInOrg(id, session.organizationId)
+    if (!project) notFound()
     const initial = await listDecisions(session, id, { limit: FIRST_PAGE }).catch((error: unknown) => {
       console.error('[decisions] the log could not be read:', error)
       return null
     })
-    return <DecisionsPanel projectId={id} initial={initial} />
+    return <DecisionsPanel projectId={id} collectionName={project.collectionName} initial={initial} />
   })
 }

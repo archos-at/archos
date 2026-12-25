@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, type JSX } from 'react'
+import { Fragment, useCallback, useEffect, useRef, type JSX } from 'react'
 import { Ellipsis } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
@@ -29,16 +29,25 @@ function Words({ decision }: { decision: DecisionView }): JSX.Element {
   return (
     <span className={cn(SENTENCE, holds ? 'text-foreground' : 'text-muted-foreground')}>
       {marks.map((mark) => (
-        <span key={mark} className="text-muted-foreground mr-2 font-medium" data-testid="decision-mark">
-          {mark}
-        </span>
+        <Fragment key={mark}>
+          <span className="text-muted-foreground mr-1 font-medium" data-testid="decision-mark">
+            {mark}
+          </span>{' '}
+        </Fragment>
       ))}
-      {part && <span className="mr-2 font-medium">{part}</span>}
+      {part && (
+        <>
+          <span className="mr-1 font-medium">{part}</span>{' '}
+        </>
+      )}
       {decision.statement}
       {isContested(decision) && (
-        <span className="text-muted-foreground ml-2 text-sm" data-testid="decision-contested">
-          {t('mark.contested')}
-        </span>
+        <>
+          {' '}
+          <span className="text-muted-foreground ml-1 text-sm" data-testid="decision-contested">
+            {t('mark.contested')}
+          </span>
+        </>
       )}
     </span>
   )
@@ -128,7 +137,7 @@ export function HintSentence({ hint }: { hint: DecisionHint }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   return (
     <p className={cn(SENTENCE, 'py-1.5')} data-testid="decision-hint">
-      <span className="text-muted-foreground mr-2 font-medium">{t('mark.internal')}</span>
+      <span className="text-muted-foreground mr-1 font-medium">{t('mark.internal')}</span>{' '}
       {hint.teamStatement ?? t('hint.exists')} {hint.askName && <span className="text-muted-foreground">{t('hint.ask', { name: hint.askName })}</span>}
     </p>
   )

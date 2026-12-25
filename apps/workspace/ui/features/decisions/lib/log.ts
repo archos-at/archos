@@ -26,13 +26,13 @@ export const inForce = (decisions: readonly DecisionView[], topic: string | null
 
 const wordsOf = (statement: string): Set<string> => new Set(statement.toLocaleLowerCase('de').match(/[\p{L}\d]{3,}/gu) ?? [])
 
-export function holdingBeside(decisions: readonly DecisionView[], { id, topic, statement, replaces }: DecisionView): DecisionView[] {
+export function holdingBeside(decisions: readonly DecisionView[], { id, topic, statement, appliesTo, replaces }: DecisionView): DecisionView[] {
   if (topic === null) return []
   const words = wordsOf(statement)
   const shared = (other: DecisionView): number => [...wordsOf(other.statement)].filter((word) => words.has(word)).length
   const named = new Set(replaces.map(({ decisionId }) => decisionId))
   return inForce(decisions, topic)
-    .filter((other) => other.id !== id && !named.has(other.id))
+    .filter((other) => other.id !== id && !named.has(other.id) && (appliesTo === null || other.appliesTo === null || other.appliesTo === appliesTo))
     .sort((a, b) => shared(b) - shared(a))
 }
 
@@ -53,15 +53,10 @@ const byName = (a: LogTopic, b: LogTopic): number => {
 export const successors = ({ standing, replacedBy }: DecisionView): LinkedDecision[] =>
   standing === 'replaced' ? replacedBy.filter(({ confirmed, onlyFor }) => confirmed && onlyFor === null) : []
 
-/** The part of the building a sentence holds for, where it does not hold everywhere. */
-export const partOf = ({ replaces }: DecisionView): string | null => replaces.find(({ onlyFor }) => onlyFor !== null)?.onlyFor ?? null
+const spaced = (text: string): string => ` ${(text.toLocaleLowerCase('de').match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')} `
 
-const saysPart = ({ statement }: DecisionView, part: string): boolean => statement.toLocaleLowerCase('de').includes(part.toLocaleLowerCase('de'))
-
-export const unsaidPart = (decision: DecisionView): string | null => {
-  const part = partOf(decision)
-  return part && !saysPart(decision, part) ? part : null
-}
+/** The part a sentence holds for, unless its own words name it. */
+export const unsaidPart = ({ appliesTo, statement }: DecisionView): string | null => (appliesTo !== null && !spaced(statement).includes(spaced(appliesTo)) ? appliesTo : null)
 
 /** Reads the log by what holds now: a past sentence is followed to the one that took its place. */
 function whatHolds(decisions: readonly DecisionView[]): (link: LinkedDecision) => DecisionView | null {
@@ -91,10 +86,10 @@ function sentenceAbove(decision: DecisionView, holding: (link: LinkedDecision) =
 
 export function logTopics(
   { decisions, hints }: { decisions: readonly DecisionView[]; hints: readonly DecisionHint[] },
-  { query, openedId, fits = null }: { query: string; openedId: string | null; fits?: ((decision: DecisionView) => boolean) | null }
+  { query, openedId, fits = null }: { query: string; openedId: string | null; fits?: { decision: (decision: DecisionView) => boolean; hint: (hint: DecisionHint) => boolean } | null }
 ): LogTopic[] {
   const searching = query.trim() !== ''
-  const readable = decisions.filter((decision) => (fits ? fits(decision) : !isPast(decision) || searching) || decision.id === openedId)
+  const readable = decisions.filter((decision) => (fits ? fits.decision(decision) : !isPast(decision) || searching) || decision.id === openedId)
   const shown = new Set(readable.map(({ id }) => id))
   const holding = whatHolds(decisions)
   const entries = new Map<string, LogEntry>()
@@ -120,7 +115,8 @@ export function logTopics(
     entry.under.sort(inReadingOrder)
     topicOf(entry.decision.topic).entries.push(entry)
   }
-  for (const hint of fits ? [] : hints) {
+  for (const hint of hints) {
+    if (fits && !fits.hint(hint)) continue
     if (!searching || matchesEveryWord([hint.teamStatement, hint.topic, hint.askName], query)) topicOf(hint.topic).hints.push(hint)
   }
   for (const topic of topics.values()) topic.entries.sort((a, b) => inReadingOrder(a.decision, b.decision))
