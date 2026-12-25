@@ -60,11 +60,8 @@ async function assertNoHold(tx, entry) {
  * Ask the backend to erase one Chroma collection (and the summaries, job rows
  * and checkpoints that hang off it), throwing on anything short of success.
  *
- * Extracted because the project's own collection is no longer the only one a
- * project purge has to erase: every chat inside it may hold a private
- * `s_<conversationId>` collection of its own (ADR-0047 Phase 2). The endpoint
- * takes an arbitrary collection name, so nothing about it is project-specific
- * except its name.
+ * Besides the project's own collection, a chat inside the project may hold a
+ * private `s_<conversationId>` collection of its own (ADR-0047 Phase 2).
  *
  * The two failure shapes are both retryable and both must throw: a non-2xx, and
  * a 200 whose body says `status: "failed"` — the endpoint answers 200 when the
