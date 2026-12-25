@@ -434,7 +434,7 @@ class TestTheCoverageSignal:
 
     async def test_an_unanswered_pool_says_why_and_stays_whole(self, loop_harness, monkeypatch):
         decider = _Decider(0.1, 0.2)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = _body(await _search(_config(requery_llm="judge", requery_decider="jev")))
@@ -449,7 +449,7 @@ class TestTheCoverageSignal:
         self, loop_harness, monkeypatch, answered, with_text
     ):
         decider = _Decider(0.1, answered)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         real = results_module.format_results
         said = [_chunk(f"Passage {number} says one whole sentence.", f"c{number}") for number in range(8)]
         loop_harness(_FakeRetriever({"Fluchtweg GK4": said}), _FakeLLM(self.WIDEN))
@@ -463,7 +463,7 @@ class TestTheCoverageSignal:
 
     async def test_a_widened_pool_that_now_answers_is_delivered_whole(self, loop_harness, monkeypatch):
         decider = _Decider(0.1, 0.8)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = _body(await _search(_config(requery_llm="judge", requery_decider="jev")))
@@ -472,7 +472,7 @@ class TestTheCoverageSignal:
 
     async def test_a_coverage_decision_that_did_not_run_claims_nothing(self, loop_harness, monkeypatch):
         decider = _Decider(0.1, None)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = _body(await _search(_config(requery_llm="judge", requery_decider="jev")))
@@ -481,7 +481,7 @@ class TestTheCoverageSignal:
 
     async def test_a_head_the_decider_finds_answered_is_never_rechecked(self, loop_harness, monkeypatch):
         decider = _Decider(0.9)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = await _search(_config(requery_llm="judge", requery_decider="jev"))
@@ -490,7 +490,7 @@ class TestTheCoverageSignal:
 
     async def test_the_llm_decider_claims_nothing(self, loop_harness, monkeypatch):
         decider = _Decider(0.1)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = _body(await _search(_config(requery_llm="judge")))
@@ -499,7 +499,7 @@ class TestTheCoverageSignal:
 
     async def test_a_pinned_file_is_never_judged_for_coverage(self, loop_harness, monkeypatch):
         decider = _Decider(0.1)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = await _search(_config(requery_llm="judge", requery_decider="jev"), file_name="oib-rl_4.pdf")
