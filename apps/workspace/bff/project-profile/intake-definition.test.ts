@@ -78,7 +78,7 @@ describe('where a value is found, and what it feeds', () => {
 
 describe('document role questions', () => {
   it('each name the role their field binds', () => {
-    const questions = projectIntakeDefinitionV1.stages.flatMap((stage) => stage.questions)
+    const questions = definition.stages.flatMap((stage) => stage.questions)
     const roleQuestions = questions.filter((question) => question.type === 'document_role')
     expect(roleQuestions.length).toBeGreaterThan(0)
     expect(roleQuestions.filter((question) => !question.role)).toEqual([])
