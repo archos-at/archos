@@ -2,7 +2,7 @@ import { applyProjectProfilePatch, emptyProjectProfile } from './patch-engine'
 import type { ProjectAssumption, ProjectFact, ProjectPrimitiveValue, ProjectProfile, ProjectProfilePatchOperation } from './types'
 import { BUILDING_ID_IN_KEY, type BuildingInstance, answerKeyFor, buildingNumber, defaultBuildings, modeKeyFor } from './intake-building-keys'
 import { FEDERAL_STATE_TOKENS, type WriteTarget, buildingsFromAnswers, evaluateIntakeCondition, flattenIntakeQuestions, isIntakeAnswerProvided } from './intake-conditions'
-import { applyLegacyAnswerBridges } from './intake-legacy-answers'
+import { applyLegacyAnswerBridges, legacyFactsAnsweredAgain } from './intake-legacy-answers'
 import { encodePointerSegment } from './json-pointer'
 import type { IntakeAnswerMode, ProjectIntakeDefinition, ProjectIntakeQuestion, ProjectIntakeStage } from './intake-types'
 
@@ -299,25 +299,36 @@ export function mergeIntakeProfile(
   const isIntakeFact = (key: string) => intakeFactBaseKeys.has(baseKeyOf(key))
   const isIntakeGoal = (key: string) => intakeGoalBaseKeys.has(baseKeyOf(key))
 
+  const answeredAgain = legacyFactsAnsweredAgain(previous, built)
   const facts = {
-    ...Object.fromEntries(Object.entries(previous.facts).filter(([key]) => !isIntakeFact(key))),
+    ...Object.fromEntries(Object.entries(previous.facts).filter(([key]) => !isIntakeFact(key) && !answeredAgain.has(key))),
     ...carryOverProvenance(built.facts, previous, { evidence: true }),
   }
   const goals = {
     ...Object.fromEntries(Object.entries(previous.goals).filter(([key]) => !isIntakeGoal(key))),
     ...built.goals,
   }
+  const estimatedAsBefore = (key: string): boolean => {
+    const before = previous.assumptions[key]
+    const now = built.assumptions[key]
+    return before !== undefined && now !== undefined && sameProfileValue(before.value, now.value)
+  }
   const assumptions = {
     ...Object.fromEntries(
       Object.entries(previous.assumptions).filter(
         ([key, assumption]) =>
           (!isIntakeFact(key) && !isIntakeGoal(key)) ||
+          estimatedAsBefore(key) ||
           (assumption.source === 'agent_suggested' &&
             !(key in built.facts) &&
             !(key in built.assumptions))
       )
     ),
-    ...carryOverProvenance(built.assumptions, previous, { evidence: false }),
+    ...carryOverProvenance(
+      Object.fromEntries(Object.entries(built.assumptions).filter(([key]) => !estimatedAsBefore(key))),
+      previous,
+      { evidence: false }
+    ),
   }
 
   const unknowns = [...built.unknowns]
