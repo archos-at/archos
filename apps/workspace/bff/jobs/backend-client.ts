@@ -2,7 +2,7 @@ import type { KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import 'server-only'
 import { getBackendUrl } from '@/lib/backend-url'
 import { InternalServiceUnavailableError, internalServiceHeaders } from '@/lib/internal-auth'
-import type { PlanDocument, PlanDocuments } from '@/lib/runs/plan-documents'
+import type { PlanDocuments } from '@/lib/runs/plan-documents'
 
 function serviceHeaders(toError: (message: string, status: number) => Error): Record<string, string> {
   try {
@@ -21,12 +21,10 @@ export interface JobSubmitPayload {
   job_id?: string
   conversation_id?: string
   run_id?: string
-  clarifier_result?: string
   documents?: PlanDocuments
   data_sources: string[] | null
   project_context: string | null
   project_memory: string | null
-  memory_reflection_enabled: boolean
   temporary_conversation?: boolean
   organization_id: string
   user_id: string | null
@@ -140,43 +138,17 @@ export async function cancelBackendJob(
   backendJobId: string,
   caller: JobControlCaller
 ): Promise<void> {
-  return postJobControl(backendJobId, 'cancel', caller)
-}
-
-export async function writeNowBackendJob(
-  backendJobId: string,
-  caller: JobControlCaller
-): Promise<void> {
-  return postJobControl(backendJobId, 'write-now', caller)
-}
-
-export async function addDocumentToBackendJob(
-  backendJobId: string,
-  document: PlanDocument,
-  caller: JobControlCaller
-): Promise<void> {
-  return postJobControl(backendJobId, 'documents', caller, document)
-}
-
-async function postJobControl(
-  backendJobId: string,
-  action: 'cancel' | 'write-now' | 'documents',
-  caller: JobControlCaller,
-  body?: unknown
-): Promise<void> {
   let response: Response
   try {
     response = await fetch(
-      `${getBackendUrl()}/v1/jobs/async/job/${encodeURIComponent(backendJobId)}/${action}`,
+      `${getBackendUrl()}/v1/jobs/async/job/${encodeURIComponent(backendJobId)}/cancel`,
       {
         method: 'POST',
         headers: {
           ...caller.contextHeaders,
           Accept: 'application/json',
-          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
           ...(caller.accessToken ? { Authorization: `Bearer ${caller.accessToken}` } : {}),
         },
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       }
     )
   } catch (err) {

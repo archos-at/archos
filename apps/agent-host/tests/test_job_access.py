@@ -31,9 +31,9 @@ from agent_host.jobs.access import cleanup_job_access
 from agent_host.jobs.access import create_job_access
 from agent_host.jobs.access import ensure_job_access_table
 from agent_host.jobs.access import get_job_access
-from agent_host.jobs.access import get_job_project_collection
 from agent_host.jobs.access import signed_job_scope
 from agent_host.jobs.event_store import EventStore
+from agent_host.routes import job_handlers
 from agent_host.routes import jobs as jobs_routes
 
 SECRET = "internal-test-token"  # noqa: S105  # pragma: allowlist secret
@@ -150,15 +150,15 @@ def _seed(
     return SimpleNamespace(job_id=job_id, status="running", created_at=None, error=None, output=None)
 
 
-def _authorize(db_url: str, job, principal: Principal, headers: dict[str, str] | None, action: str):
+def _authorize(db_url: str, job, principal: Principal, headers: dict[str, str] | None):
     job_store = SimpleNamespace(get_job=AsyncMock(return_value=job))
     caller = JobCaller(principal=principal, scope=signed_job_scope(headers or {}, principal))
-    return asyncio.run(authorize_job_access(job_store, db_url, job.job_id, caller, action))
+    return asyncio.run(authorize_job_access(job_store, db_url, job.job_id, caller))
 
 
-def _refused(db_url: str, job, principal: Principal, headers: dict[str, str] | None, action: str) -> int:
+def _refused(db_url: str, job, principal: Principal, headers: dict[str, str] | None) -> int:
     with pytest.raises(HTTPException) as exc:
-        _authorize(db_url, job, principal, headers, action)
+        _authorize(db_url, job, principal, headers)
     return exc.value.status_code
 
 
@@ -181,142 +181,109 @@ class TestJobAccessStorage:
         assert get_job_access("orphan-job", db_url) is None
 
 
-class TestCommissioningProject:
-    def test_reports_the_project_recorded_at_submit_time(self, db_url):
-        principal = Principal(type="jwt", sub="user-1")
-        create_job_access("job-1", principal, db_url, project_collection="proj_wien")
-
-        assert asyncio.run(get_job_project_collection("job-1", db_url)) == "proj_wien"
-
-    def test_a_run_started_outside_a_project_reports_none(self, db_url):
-        principal = Principal(type="jwt", sub="user-1")
-        create_job_access("job-2", principal, db_url)
-
-        assert asyncio.run(get_job_project_collection("job-2", db_url)) is None
-
-    def test_an_unknown_job_reports_none_rather_than_raising(self, db_url):
-        assert asyncio.run(get_job_project_collection("job-does-not-exist", db_url)) is None
-
-    def test_an_empty_string_is_not_a_project(self, db_url):
-        principal = Principal(type="jwt", sub="user-1")
-        create_job_access("job-3", principal, db_url, project_collection="")
-
-        assert asyncio.run(get_job_project_collection("job-3", db_url)) is None
-
-
 class TestAuthorizeJobAccess:
-    @pytest.mark.parametrize("action", ["read", "control"])
-    def test_owner_reaches_their_job_without_any_envelope(self, db_url, auth_on, action):
+    def test_owner_reaches_their_job_without_any_envelope(self, db_url, auth_on):
         job = _seed(db_url)
 
-        assert _authorize(db_url, job, OWNER, None, action) is job
+        assert _authorize(db_url, job, OWNER, None) is job
 
-    @pytest.mark.parametrize("action", ["read", "control"])
-    def test_same_organization_and_project_reads_and_steers(self, db_url, auth_on, action):
+    def test_same_organization_and_project_steers(self, db_url, auth_on):
         job = _seed(db_url)
         headers = _envelope(project_collection="proj_alpha")
 
-        assert _authorize(db_url, job, TEAMMATE, headers, action) is job
+        assert _authorize(db_url, job, TEAMMATE, headers) is job
 
     def test_same_organization_other_project_is_refused(self, db_url, auth_on):
         job = _seed(db_url)
 
-        assert _refused(db_url, job, TEAMMATE, _envelope(project_collection="proj_beta"), "read") == 404
+        assert _refused(db_url, job, TEAMMATE, _envelope(project_collection="proj_beta")) == 404
 
     def test_other_organization_with_the_same_project_collection_is_refused(self, db_url, auth_on):
         job = _seed(db_url)
         headers = _envelope(organization_id="org-2", project_collection="proj_alpha")
 
-        assert _refused(db_url, job, TEAMMATE, headers, "read") == 404
+        assert _refused(db_url, job, TEAMMATE, headers) == 404
 
     def test_a_row_without_an_organization_is_reached_by_its_owner_only(self, db_url, auth_on):
         job = _seed(db_url, organization_id=None)
         headers = _envelope(project_collection="proj_alpha", conversation_id="conv-1")
 
-        assert _authorize(db_url, job, OWNER, None, "control") is job
-        assert _refused(db_url, job, TEAMMATE, headers, "read") == 404
+        assert _authorize(db_url, job, OWNER, None) is job
+        assert _refused(db_url, job, TEAMMATE, headers) == 404
 
-    def test_a_conversation_viewer_follows_the_run_but_cannot_steer_it(self, db_url, auth_on):
-        job = _seed(db_url)
-        headers = _envelope(conversation_id="conv-1")
-
-        assert _authorize(db_url, job, TEAMMATE, headers, "read") is job
-        assert _refused(db_url, job, TEAMMATE, headers, "control") == 404
-
-    def test_another_conversation_is_refused(self, db_url, auth_on):
+    def test_whoever_only_shares_the_conversation_cannot_steer_the_run(self, db_url, auth_on):
         job = _seed(db_url)
 
-        assert _refused(db_url, job, TEAMMATE, _envelope(conversation_id="conv-2"), "read") == 404
+        assert _refused(db_url, job, TEAMMATE, _envelope(conversation_id="conv-1")) == 404
 
     def test_a_run_without_a_project_is_not_reached_through_a_project_less_scope(self, db_url, auth_on):
         job = _seed(db_url, project_collection=None, conversation_id=None)
 
-        assert _refused(db_url, job, TEAMMATE, _envelope(), "read") == 404
+        assert _refused(db_url, job, TEAMMATE, _envelope()) == 404
 
     @pytest.mark.parametrize("offset_ms", [-(JOB_ENVELOPE_MAX_AGE_MS + 60_000), JOB_ENVELOPE_MAX_AGE_MS + 60_000])
     def test_an_envelope_outside_the_window_grants_nothing(self, db_url, auth_on, offset_ms):
         job = _seed(db_url)
         headers = _envelope(project_collection="proj_alpha", issued_at=_now_ms() + offset_ms)
 
-        assert _refused(db_url, job, TEAMMATE, headers, "read") == 404
+        assert _refused(db_url, job, TEAMMATE, headers) == 404
 
     def test_an_envelope_inside_the_window_still_grants(self, db_url, auth_on):
         job = _seed(db_url)
         headers = _envelope(project_collection="proj_alpha", issued_at=_now_ms() - JOB_ENVELOPE_MAX_AGE_MS + 60_000)
 
-        assert _authorize(db_url, job, TEAMMATE, headers, "read") is job
+        assert _authorize(db_url, job, TEAMMATE, headers) is job
 
     def test_an_envelope_without_issued_at_grants_nothing(self, db_url, auth_on):
         job = _seed(db_url)
         headers = _envelope(project_collection="proj_alpha", issued_at=None)
 
-        assert _refused(db_url, job, TEAMMATE, headers, "read") == 404
+        assert _refused(db_url, job, TEAMMATE, headers) == 404
 
     def test_a_bad_signature_is_treated_as_no_envelope(self, db_url, auth_on):
         job = _seed(db_url)
         headers = _envelope(project_collection="proj_alpha", secret="not-the-secret")  # noqa: S106
 
-        assert _refused(db_url, job, TEAMMATE, headers, "read") == 404
-        assert _authorize(db_url, job, OWNER, headers, "control") is job
+        assert _refused(db_url, job, TEAMMATE, headers) == 404
+        assert _authorize(db_url, job, OWNER, headers) is job
 
     def test_an_envelope_minted_for_another_user_grants_nothing(self, db_url, auth_on):
         job = _seed(db_url)
         headers = _envelope(user_id="user-someone-else", project_collection="proj_alpha")
 
-        assert _refused(db_url, job, TEAMMATE, headers, "read") == 404
+        assert _refused(db_url, job, TEAMMATE, headers) == 404
 
     def test_without_a_shared_secret_no_envelope_grants(self, db_url, auth_on, monkeypatch):
         monkeypatch.delenv("INTERNAL_API_TOKEN")
         job = _seed(db_url)
         headers = _envelope(project_collection="proj_alpha", secret=None)
 
-        assert _refused(db_url, job, TEAMMATE, headers, "read") == 404
+        assert _refused(db_url, job, TEAMMATE, headers) == 404
 
     def test_cross_user_without_envelope_denied_with_404(self, db_url, auth_on):
         job = _seed(db_url)
 
-        assert _refused(db_url, job, TEAMMATE, None, "read") == 404
+        assert _refused(db_url, job, TEAMMATE, None) == 404
 
     def test_missing_access_row_denied_with_404(self, db_url, auth_on):
         _insert_job_info(db_url, "job-1")
         job = SimpleNamespace(job_id="job-1", status="running", created_at=None, error=None)
 
-        assert _refused(db_url, job, OWNER, None, "read") == 404
+        assert _refused(db_url, job, OWNER, None) == 404
 
     def test_missing_job_returns_404_before_access_check(self, db_url):
         job_store = SimpleNamespace(get_job=AsyncMock(return_value=None))
 
         with pytest.raises(HTTPException) as exc:
-            asyncio.run(authorize_job_access(job_store, db_url, "job-1", JobCaller(principal=OWNER), "read"))
+            asyncio.run(authorize_job_access(job_store, db_url, "job-1", JobCaller(principal=OWNER)))
 
         assert exc.value.status_code == 404
 
-    @pytest.mark.parametrize("action", ["read", "control"])
-    def test_auth_off_is_unchanged_anyone_reaches_any_job(self, db_url, monkeypatch, action):
+    def test_auth_off_is_unchanged_anyone_reaches_any_job(self, db_url, monkeypatch):
         monkeypatch.setenv("REQUIRE_AUTH", "false")
         job = _seed(db_url, organization_id=None)
 
-        assert _authorize(db_url, job, TEAMMATE, None, action) is job
+        assert _authorize(db_url, job, TEAMMATE, None) is job
 
 
 def test_the_job_envelope_window_is_the_bff_verifiers():
@@ -341,34 +308,29 @@ def _bearer(principal: Principal) -> dict[str, str]:
 
 def test_job_routes_under_auth_through_the_middleware_chain(db_url, auth_on, monkeypatch):
     monkeypatch.setenv("APP_ENV", "production")
-    _seed(db_url)
+    monkeypatch.setattr(job_handlers, "stop_interrupted_job", AsyncMock())
     worker = SimpleNamespace(
         _db_url=db_url,
         _config_file_path="config.yml",
         _front_end_config=SimpleNamespace(expiry_seconds=86400),
     )
     app = FastAPI()
-    validators = [_TokenValidator()]
-    app.add_middleware(RequestContextEnvelopeMiddleware, require_auth=True, validators=validators)
-    app.add_middleware(AuthMiddleware, validators=validators, require_auth=True)
+    app.add_middleware(RequestContextEnvelopeMiddleware, require_auth=True)
+    app.add_middleware(AuthMiddleware, validators=[_TokenValidator()])
     asyncio.run(jobs_routes.register_job_routes(app, MagicMock(), worker))
     client = TestClient(app)
 
-    def call(method: str, path: str, principal: Principal, envelope: dict[str, str] | None) -> int:
+    def cancel(principal: Principal, envelope: dict[str, str] | None) -> int:
+        _seed(db_url)
         headers = {**_bearer(principal), **(envelope or {})}
-        return client.request(method, path, headers=headers).status_code
+        return client.post("/v1/jobs/async/job/job-1/cancel", headers=headers).status_code
 
-    owner_envelope = _envelope(user_id=OWNER.sub, project_collection="proj_alpha")
-    project_envelope = _envelope(project_collection="proj_alpha")
-    conversation_envelope = _envelope(conversation_id="conv-1")
-    other_project_envelope = _envelope(project_collection="proj_beta")
-
-    assert call("GET", "/v1/jobs/async/job/job-1", OWNER, owner_envelope) == 200
-    assert call("GET", "/v1/jobs/async/job/job-1", TEAMMATE, project_envelope) == 200
-    assert call("GET", "/v1/jobs/async/job/job-1", TEAMMATE, conversation_envelope) == 200
-    assert call("GET", "/v1/jobs/async/job/job-1", TEAMMATE, other_project_envelope) == 404
-    assert call("GET", "/v1/jobs/async/job/job-1", OWNER, None) == 200
-    assert call("GET", "/v1/jobs/async/job/job-1", TEAMMATE, None) == 404
+    assert cancel(OWNER, _envelope(user_id=OWNER.sub, project_collection="proj_alpha")) == 200
+    assert cancel(TEAMMATE, _envelope(project_collection="proj_alpha")) == 200
+    assert cancel(TEAMMATE, _envelope(conversation_id="conv-1")) == 404
+    assert cancel(TEAMMATE, _envelope(project_collection="proj_beta")) == 404
+    assert cancel(OWNER, None) == 200
+    assert cancel(TEAMMATE, None) == 404
 
     internal = client.get(
         "/v1/internal/jobs/job-missing/outcome",

@@ -26,6 +26,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from starlette.datastructures import QueryParams
 from starlette.websockets import WebSocketDisconnect
 
+from agent.auth.errors import AuthError
 from agent.auth.request_identity import get_current_user
 from agent.common.content_screen import ScreeningRules
 from agent.common.fenced_checkpointer import FencedCheckpointer
@@ -74,7 +75,6 @@ from agent_host import chat_socket
 from agent_host import chat_turn
 from agent_host import chat_wire
 from agent_host import internal_api as chat_socket_internal
-from agent_host.auth.errors import AuthError
 from agent_host.chat_auth import authenticate_websocket_connection
 from agent_host.chat_auth import configure_websocket_auth
 from agent_host.chat_registry import ChatRegistry
@@ -99,9 +99,9 @@ class _Validator:
     def can_handle(self, token: str) -> bool:
         return True
 
-    async def validate(self, token: str) -> dict | None:
+    async def validate(self, token: str) -> tuple[dict | None, str | None]:
         user = USERS.get(token)
-        return dict(user) if user else None
+        return (dict(user), None) if user else (None, "token_invalid")
 
 
 class FakeSocket:
@@ -215,7 +215,7 @@ def _envelope(payload: dict, *, secret: str = _SECRET) -> list[tuple[bytes, byte
 @pytest.fixture(autouse=True)
 def _wiring(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", _SECRET)
-    configure_websocket_auth(validators=[_Validator()], require_auth=True, external_hostnames={"public.test"})
+    configure_websocket_auth(validators=[_Validator()])
     reset_bus_for_tests()
     reset_late_answers_for_tests()
     persisted: list[dict] = []
@@ -353,26 +353,12 @@ async def test_the_first_frame_is_hello_before_any_client_message(harness, monke
     assert sock.frames[0] is hello  # and it stays the first
 
 
-async def test_an_unauthenticated_socket_gets_no_hello(harness):
-    sock = harness().connect(token="tok-forged", headers=[(b"host", b"public.test")])
-    await until(lambda: sock.closed_with is not None)
-
-    assert sock.frames == []
-
-
-async def test_an_external_caller_without_a_valid_token_is_closed_1008(harness):
-    sock = harness().connect(token="tok-forged", headers=[(b"host", b"public.test")])
-    await until(lambda: sock.closed_with is not None)
-
-    assert sock.closed_with == 1008
-
-
 async def test_the_handshake_resolves_the_verified_user():
     sock = FakeSocket(token="tok-asker")
-    assert await authenticate_websocket_connection(sock) == ({"sub": "user_asker", "name": "Anna Asker"}, None)
+    assert await authenticate_websocket_connection(sock) == {"sub": "user_asker", "name": "Anna Asker"}
 
     internal = FakeSocket(token=None)
-    assert (await authenticate_websocket_connection(internal))[0]["type"] == "internal"
+    assert (await authenticate_websocket_connection(internal))["type"] == "internal"
 
 
 def test_a_forged_envelope_binds_nothing():
@@ -2197,6 +2183,22 @@ async def test_a_starved_renewal_task_cannot_leave_a_stale_still_the_owner(harne
     assert log.count("A", "write") == 1
 
 
+async def test_a_turn_that_lost_its_conversation_is_not_traced_as_a_failure(harness, monkeypatch):
+    traced: list[str] = []
+    monkeypatch.setattr(chat_run, "record_turn_error", lambda code, message=None: traced.append(code))
+
+    async def turn(request, ask):
+        yield TextMessageStartBody(message_id="m")
+        raise TurnFenced("another replica owns the conversation")
+
+    sock = harness(turn).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    assert sock.events()[-1]["outcome"] == "cancelled"
+    assert traced == []
+
+
 async def test_a_write_in_flight_when_the_deadline_passes_lands_before_a_new_owner_can_take_the_marker(
     harness, monkeypatch
 ):
@@ -2726,10 +2728,7 @@ async def test_the_event_that_woke_a_turn_is_on_its_trace(harness):
 async def test_a_headless_socket_s_caller_skips_the_clarifier_and_says_it_is_headless():
     sock = FakeSocket(headers=[(b"x-chat-mode", b"headless")])
 
-    caller, code = await authenticate_websocket_connection(sock)
-
-    assert code is None
-    assert caller["headless"] is True
+    assert (await authenticate_websocket_connection(sock))["headless"] is True
 
 
 OUTCOME_SCHEMA = (

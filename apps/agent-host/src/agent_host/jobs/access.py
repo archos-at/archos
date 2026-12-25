@@ -6,7 +6,6 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
-from typing import Literal
 
 from fastapi import HTTPException
 from sqlalchemy import text
@@ -79,15 +78,6 @@ def get_job_access(job_id: str, db_url: str) -> dict[str, Any] | None:
         return dict(row) if row is not None else None
 
 
-async def get_job_project_collection(job_id: str, db_url: str) -> str | None:
-    loop = asyncio.get_running_loop()
-    access = await loop.run_in_executor(None, get_job_access, job_id, db_url)
-    if access is None:
-        return None
-    collection = access.get("project_collection")
-    return collection if isinstance(collection, str) and collection else None
-
-
 def job_exists(job_id: str, db_url: str) -> bool:
     from sqlalchemy import inspect
 
@@ -100,14 +90,6 @@ def job_exists(job_id: str, db_url: str) -> bool:
             row = conn.execute(text("SELECT 1 FROM job_info WHERE job_id = :job_id"), {"job_id": job_id}).first()
             return row is not None
     return False
-
-
-def delete_job_access(job_id: str, db_url: str) -> int:
-    _ensure_job_access_schema(db_url)
-    with _job_access_connection(db_url) as conn:
-        result = conn.execute(_JOB_ACCESS_DELETE_SQL, {"job_id": job_id})
-        conn.commit()
-        return result.rowcount or 0
 
 
 def cleanup_job_access(db_url: str, conn: Connection | None = None) -> int:
@@ -254,14 +236,11 @@ def derive_project_collection(collection_scope: list[str] | None) -> str | None:
 
 JOB_ENVELOPE_MAX_AGE_MS = 6 * 60 * 60 * 1000
 
-JobAction = Literal["read", "control"]
-
 
 @dataclass(frozen=True)
 class SignedJobScope:
     organization_id: str
     project_collection: str | None
-    conversation_id: str | None
 
 
 @dataclass(frozen=True)
@@ -309,11 +288,10 @@ def signed_job_scope(
     return SignedJobScope(
         organization_id=context.organization_id,
         project_collection=derive_project_collection(signed_scope_names(context)),
-        conversation_id=context.conversation_id,
     )
 
 
-def job_access_allows(access: Mapping[str, Any], caller: JobCaller, action: JobAction) -> bool:
+def job_access_allows(access: Mapping[str, Any], caller: JobCaller) -> bool:
     if _principal_matches_access(caller.principal, access):
         return True
     scope = caller.scope
@@ -323,12 +301,7 @@ def job_access_allows(access: Mapping[str, Any], caller: JobCaller, action: JobA
     if not organization_id or organization_id != scope.organization_id:
         return False
     project_collection = access.get("project_collection")
-    if project_collection and project_collection == scope.project_collection:
-        return True
-    if action != "read":
-        return False
-    conversation_id = access.get("conversation_id")
-    return bool(conversation_id) and conversation_id == scope.conversation_id
+    return bool(project_collection) and project_collection == scope.project_collection
 
 
 async def authorize_job_access(
@@ -336,7 +309,6 @@ async def authorize_job_access(
     db_url: str,
     job_id: str,
     caller: JobCaller,
-    action: JobAction,
 ) -> Any:
     job = await job_store.get_job(job_id)
     if not job:
@@ -350,7 +322,7 @@ async def authorize_job_access(
     if access is None:
         raise HTTPException(404, f"Job not found: {job_id}")
 
-    if not job_access_allows(access, caller, action):
+    if not job_access_allows(access, caller):
         raise HTTPException(404, f"Job not found: {job_id}")
 
     return job

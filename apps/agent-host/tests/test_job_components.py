@@ -19,38 +19,28 @@ async def fixture_event_store_cache_guard():
 
 class TestRunAgentStateFields:
     @pytest.mark.asyncio
-    async def test_run_agent_skips_unsupported_state_fields(self):
-        from agent.core.models import ResearchAgentState
+    @pytest.mark.parametrize("agent_type", ["researcher", "project_intake"])
+    async def test_an_agent_gets_the_fields_its_state_declares_and_no_other(self, agent_type):
         from agent_host.jobs.agent_run import _run_agent
+        from agent_host.registry import get_agent_config
 
-        captured: dict = {}
+        class FakeAgent:
+            state_model = get_agent_config(agent_type).load().state_model
 
-        class FakeChatAgent:
             async def run(self, state):
-                captured["state"] = state
                 return state
 
-        FakeChatAgent.state_model = ResearchAgentState
+        monitor = MagicMock(is_cancelled=False)
+        sent = {"user_info": {"name": "Ada"}, "project_context": "facts: {}", "organization_id": "org-1"}
 
-        monitor = MagicMock()
-        monitor.is_cancelled = False
-        monitor.start = MagicMock()
-        monitor.stop = AsyncMock()
+        state = await _run_agent(agent=FakeAgent(), input_text="quick lookup", monitor=monitor, **sent)
 
-        await _run_agent(
-            agent=FakeChatAgent(),
-            input_text="quick lookup",
-            monitor=monitor,
-            user_info={"name": "Ada"},
-            clarifier_result="not a researcher-state field",
-            project_context="facts: {}",
-        )
-
-        state = captured["state"]
-        assert isinstance(state, ResearchAgentState)
-        assert state.user_info == {"name": "Ada"}
-        assert state.project_context == "facts: {}"
-        assert not hasattr(state, "clarifier_result")
+        assert isinstance(state, FakeAgent.state_model)
+        assert [message.content for message in state.messages] == ["quick lookup"]
+        declared = {name: value for name, value in sent.items() if name in FakeAgent.state_model.model_fields}
+        assert "project_context" in declared
+        assert {name: getattr(state, name) for name in declared} == declared
+        assert not any(hasattr(state, name) for name in sent.keys() - declared.keys())
 
     def test_every_registered_agent_declares_its_state_model(self):
         from agent_host.registry import AGENT_REGISTRY
@@ -165,6 +155,14 @@ class TestAsyncJobRunnerAgentFactory:
         assert default_llm is shared_llm
         assert provider.get() is shared_llm
         builder.get_llm.assert_awaited_once()
+
+    def test_a_config_no_registered_agent_has_is_refused(self):
+        from agent_host.jobs.agent_construction import _create_agent_instance
+
+        with pytest.raises(TypeError, match="SimpleNamespace"):
+            _create_agent_instance(
+                object, llm_provider=None, tools=[], fn_config=SimpleNamespace(), verbose=False, callbacks=[]
+            )
 
 
 class TestWorkerHeaderInjection:

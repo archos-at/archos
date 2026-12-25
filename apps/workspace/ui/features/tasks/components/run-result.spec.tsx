@@ -5,10 +5,7 @@ import { RunResult } from './run-result'
 import type { TaskRunView } from '../lib/task-view'
 
 const fetchRunView = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/runs/run-view-client', () => ({
-  fetchRunView,
-  RunViewError: class RunViewError extends Error {},
-}))
+vi.mock('@/lib/runs/run-view-client', () => ({ fetchRunView }))
 
 const view = (report: { text: string | null; truncated?: boolean } | null = { text: '**3 deviations** in the room list.' }) => ({
   runId: 'run-1',

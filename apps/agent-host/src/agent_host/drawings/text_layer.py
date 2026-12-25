@@ -5,7 +5,12 @@ from collections.abc import Callable
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from ezdxf.addons.drawing import RenderContext
+from ezdxf.entities import Attrib
 from ezdxf.entities import DXFGraphic
+from ezdxf.entities import Insert
+from ezdxf.entities import MText
+from ezdxf.lldxf.validator import make_table_key
 from matplotlib.axes import Axes
 from matplotlib.font_manager import FontProperties
 
@@ -41,18 +46,21 @@ class PlacedText:
 
 
 def placed_texts(source: DxfSource) -> Iterator[PlacedText]:
-    hidden = {layer.dxf.name.upper() for layer in source.doc.layers if layer.is_off()}
-    for entity in source.doc.modelspace():
-        layer = entity.dxf.layer.upper()
-        if layer in hidden or (source.cadastre and layer == "RL"):
+    drawn = RenderContext(source.doc)
+    for entity in source.doc.modelspace().query("TEXT MTEXT INSERT"):
+        if (source.cadastre and entity.dxf.layer.upper() == "RL") or not drawn.resolve_visible(entity):
             continue
-        kind = entity.dxftype()
-        if kind == "TEXT":
-            yield _placed_text(entity)
-        elif kind == "MTEXT":
-            yield _placed_mtext(entity)
-        elif kind == "INSERT":
-            yield from (_placed_text(attrib) for attrib in entity.attribs if not attrib.is_invisible)
+        if isinstance(entity, Insert):
+            yield from (_placed_text(attrib) for attrib in _shown_attribs(entity, drawn))
+        else:
+            yield _placed_mtext(entity) if isinstance(entity, MText) else _placed_text(entity)
+
+
+def _shown_attribs(insert: Insert, drawn: RenderContext) -> Iterator[Attrib]:
+    taken_from_the_insert = {"0": make_table_key(insert.dxf.layer)}
+    for attrib in insert.attribs:
+        if drawn.resolve_visible(attrib, resolved_layer=taken_from_the_insert.get(attrib.dxf.layer)):
+            yield attrib
 
 
 def write_transparent(axes: Axes, texts: Iterator[PlacedText], units_per_mm: float) -> None:
@@ -114,7 +122,7 @@ def _placed_text(entity: DXFGraphic) -> PlacedText:
     )
 
 
-def _placed_mtext(entity: DXFGraphic) -> PlacedText:
+def _placed_mtext(entity: MText) -> PlacedText:
     ha, va = _MTEXT_ATTACHMENT.get(entity.dxf.get("attachment_point", 1), ("left", "top"))
     insert = entity.dxf.insert
     return PlacedText(
@@ -124,6 +132,6 @@ def _placed_mtext(entity: DXFGraphic) -> PlacedText:
         text=" ".join(entity.plain_text().split()),
         ha=ha,
         va=va,
-        rotation=float(entity.dxf.get("rotation", 0.0)),
+        rotation=float(entity.get_rotation()),
         layer=entity.dxf.layer.upper(),
     )

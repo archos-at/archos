@@ -31,7 +31,7 @@ class _Sequence:
     async def __aexit__(self, *exc) -> bool:
         return False
 
-    async def post(self, url, json, headers):  # noqa: A002 - httpx kw name
+    async def request(self, _method, url, *, json, headers):
         type(self).calls.append({"url": url, "json": json})
         answer = type(self).answers.pop(0)
         if isinstance(answer, BaseException):
@@ -225,6 +225,23 @@ class TestTheInternalOutcomeRoute:
         assert answer.message["content"] == "# Bericht"
         assert answer.message["metadata"]["job_id"] == "job-1"
         assert answer.message["metadata"]["cards"] == [{"type": "x"}]
+
+    @pytest.mark.parametrize(
+        ("stored", "cards"),
+        [("not-a-list", None), (5, None), ({"type": "x"}, None), ([{"type": "x"}, "junk", None], [{"type": "x"}])],
+    )
+    @pytest.mark.asyncio
+    async def test_unusable_cards_never_cost_the_report(self, access_db_url, stored, cards) -> None:
+        from agent.auth import Principal
+        from agent_host.jobs.access import create_job_access
+        from agent_host.routes.job_handlers import internal_job_outcome
+
+        create_job_access("job-1", Principal(type="jwt", sub="u1"), access_db_url, None, None, "org_1")
+        store = _Store(_job("success", output={"report": "# Bericht", "cards": stored}))
+
+        answer = await internal_job_outcome(store, access_db_url, "job-1", "org_1")
+
+        assert (answer.report, answer.cards) == ("# Bericht", cards)
 
     @pytest.mark.asyncio
     async def test_a_failed_job_carries_its_error_and_its_notice(self, access_db_url) -> None:

@@ -11,7 +11,6 @@
   "apps/agent-host/tests/test_direct_dsn_startup.py": 2,
   "apps/agent-host/tests/test_document_search.py": 1,
   "apps/agent-host/tests/test_reaper_lock.py": 2,
-  "apps/agent-host/tests/test_sse_stream.py": 2,
   "apps/workspace/.dependency-cruiser-known-violations.json": 1,
   "apps/workspace/app/api/a2a/route.spec.ts": 1,
   "apps/workspace/app/api/authz-coverage.spec.ts": 2,

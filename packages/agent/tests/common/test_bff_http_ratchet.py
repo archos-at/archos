@@ -19,7 +19,7 @@ TOKEN_HEADER_TREES = ("packages/agent/src/agent",)
 
 ALLOWED: dict[str, dict[str, int]] = {
     "base_url": {
-        "apps/agent-host/src/agent_host/internal_api.py": 2,
+        "apps/agent-host/src/agent_host/internal_api.py": 1,
     },
     "token_header": {
         "packages/agent/src/agent/common/file_service.py": 1,

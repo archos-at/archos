@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import logging
 import threading
 from collections.abc import Sequence
@@ -71,7 +70,6 @@ class EventStore:
     def __init__(self, db_url: str = "sqlite+aiosqlite:///./jobs.db", job_id: str | None = None):
         self.db_url = db_url
         self.job_id = job_id
-        self._is_postgres = db_url.startswith("postgres")
         self._sync_engine = self._get_or_create_sync_engine(db_url)
         self._ensure_table_exists(db_url)
 
@@ -96,49 +94,7 @@ class EventStore:
                 await engine.dispose()
 
     def store(self, event: dict):
-        import json
-
-        from sqlalchemy import text
-
-        event_type = event.get("type", "unknown")
-        event_json = json.dumps(event)
-
-        try:
-            with self._sync_engine.connect() as conn:
-                if self._is_postgres:
-                    result = conn.execute(
-                        text(
-                            "INSERT INTO job_events (job_id, event_type, event_data) "
-                            "VALUES (:job_id, :event_type, :event_data) RETURNING id"
-                        ),
-                        {
-                            "job_id": self.job_id,
-                            "event_type": event_type,
-                            "event_data": event_json,
-                        },
-                    )
-                    event_id = result.scalar()
-
-                    channel = f"job_events_{self.job_id.replace('-', '_')}"
-                    payload = json.dumps({"id": event_id, "type": event_type})
-                    conn.execute(text("SELECT pg_notify(:channel, :payload)"), {"channel": channel, "payload": payload})
-                else:
-                    conn.execute(
-                        text(
-                            "INSERT INTO job_events (job_id, event_type, event_data) "
-                            "VALUES (:job_id, :event_type, :event_data)"
-                        ),
-                        {
-                            "job_id": self.job_id,
-                            "event_type": event_type,
-                            "event_data": event_json,
-                        },
-                    )
-
-                conn.commit()
-                logger.debug("Stored event %s for job %s", event_type, self.job_id)
-        except Exception as e:
-            logger.warning("Failed to store event %s for job %s: %s", event_type, self.job_id, e)
+        self.store_batch([event])
 
     def store_batch(self, events: list[dict]):
         if not events:
@@ -160,31 +116,13 @@ class EventStore:
 
         try:
             with self._sync_engine.connect() as conn:
-                if self._is_postgres:
-                    channel = f"job_events_{self.job_id.replace('-', '_')}"
-                    for row in rows:
-                        result = conn.execute(
-                            text(
-                                "INSERT INTO job_events (job_id, event_type, event_data) "
-                                "VALUES (:job_id, :event_type, :event_data) RETURNING id"
-                            ),
-                            row,
-                        )
-                        event_id = result.scalar()
-                        payload = json.dumps({"id": event_id, "type": row["event_type"]})
-                        conn.execute(
-                            text("SELECT pg_notify(:channel, :payload)"),
-                            {"channel": channel, "payload": payload},
-                        )
-                else:
-                    conn.execute(
-                        text(
-                            "INSERT INTO job_events (job_id, event_type, event_data) "
-                            "VALUES (:job_id, :event_type, :event_data)"
-                        ),
-                        rows,
-                    )
-
+                conn.execute(
+                    text(
+                        "INSERT INTO job_events (job_id, event_type, event_data) "
+                        "VALUES (:job_id, :event_type, :event_data)"
+                    ),
+                    rows,
+                )
                 conn.commit()
                 logger.debug("Stored batch of %d events for job %s", len(events), self.job_id)
         except Exception as e:
@@ -229,21 +167,6 @@ class EventStore:
         except Exception as e:
             logger.warning("Failed to get events for job %s: %s", job_id, e)
             return []
-
-    @classmethod
-    async def get_events_async(
-        cls,
-        db_url: str,
-        job_id: str,
-        after_id: int = 0,
-        limit: int = 100,
-        event_types: Sequence[str] | None = None,
-    ) -> list[dict]:
-        return await asyncio.to_thread(cls.get_events, db_url, job_id, after_id, limit, event_types)
-
-    @classmethod
-    def is_postgres(cls, db_url: str) -> bool:
-        return db_url.startswith("postgres")
 
 
 class BatchingEventStore:

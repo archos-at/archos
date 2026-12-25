@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-import inspect
+from dataclasses import fields
 
 import pytest
 
 from agent_host.jobs import payload_crypto
 from agent_host.jobs import research_workflow
 from agent_host.jobs import worker as worker_mod
-from agent_host.jobs.agent_job import run_agent_job
+from agent_host.jobs.agent_job import JobRequest
 
 OLD_PAYLOAD = {
     "configure_logging": False,
@@ -21,6 +21,13 @@ OLD_PAYLOAD = {
     "agent_type": "researcher",
     "claim_owner": "host:123",
     "collection_scope": ["proj_p1"],
+    "auth_token": "bearer",
+    "available_documents": None,
+    "platform_lessons": None,
+    "user_info": None,
+    "clarifier_result": None,
+    "memory_reflection_enabled": True,
+    "memory_reflection_llm": None,
 }
 
 
@@ -35,13 +42,12 @@ def db_url(tmp_path, monkeypatch):
 @pytest.fixture
 def replayed(monkeypatch) -> list:
     calls: list = []
-    signature = inspect.signature(run_agent_job)
 
-    async def _bind_like_the_real_one(**kwargs):
-        signature.bind(**kwargs)
-        calls.append(kwargs)
+    async def _read_like_the_real_one(configure_logging, log_level, **payload):
+        JobRequest(**payload)
+        calls.append(payload)
 
-    monkeypatch.setattr(worker_mod, "run_agent_job", _bind_like_the_real_one)
+    monkeypatch.setattr(worker_mod, "run_agent_job", _read_like_the_real_one)
     monkeypatch.setattr(worker_mod.run_ownership, "take_ownership", _owns)  # ownership: test_run_ownership.py
     return calls
 
@@ -59,8 +65,7 @@ async def test_an_old_payload_replays_without_its_retired_keys(db_url, replayed)
     await research_workflow.run_task(_run(dict(OLD_PAYLOAD)))
 
     assert len(replayed) == 1
-    assert "scheduler_address" not in replayed[0]
-    assert "claim_owner" not in replayed[0]
+    assert not worker_mod.RETIRED_PAYLOAD_KEYS & replayed[0].keys()
     assert replayed[0]["input_text"] == "pre-upgrade question"
 
 
@@ -92,8 +97,8 @@ async def test_a_retired_key_does_not_hide_an_unknown_one(db_url, replayed):
     assert "scheduler_address" not in str(error)
 
 
-def test_no_retired_key_is_a_parameter_again():
-    assert not worker_mod.RETIRED_PAYLOAD_KEYS & set(inspect.signature(run_agent_job).parameters)
+def test_no_retired_key_is_a_field_again():
+    assert not worker_mod.RETIRED_PAYLOAD_KEYS & {field.name for field in fields(JobRequest)}
 
 
 async def _owns(*_args) -> bool:

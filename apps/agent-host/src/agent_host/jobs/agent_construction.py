@@ -33,20 +33,12 @@ async def _create_llm_provider(builder: Any, fn_config: Any) -> tuple[Any, Any]:
 def _create_agent_instance(
     agent_cls: type,
     llm_provider,
-    llm,
     tools: list,
     fn_config,
     verbose: bool,
     callbacks: list,
     job_id: str | None = None,
 ):
-    configured = _configured_agent(agent_cls, llm_provider, tools, fn_config, verbose, callbacks, job_id)
-    if configured is not None:
-        return configured
-    return _constructed_by_convention(agent_cls, llm_provider, llm, tools, fn_config, verbose, callbacks)
-
-
-def _configured_agent(agent_cls, llm_provider, tools, fn_config, verbose, callbacks, job_id) -> Any:
     from agent.agents.intake.register import ProjectIntakeAgentConfig
     from agent.core.register import ResearchAgentConfig
 
@@ -64,17 +56,4 @@ def _configured_agent(agent_cls, llm_provider, tools, fn_config, verbose, callba
     if isinstance(fn_config, ResearchAgentConfig):
         return agent_cls(llm_provider=llm_provider, tools=tools, research_config=fn_config)
 
-    return None
-
-
-def _constructed_by_convention(agent_cls, llm_provider, llm, tools, fn_config, verbose, callbacks) -> Any:
-    shapes = (
-        {"llm_provider": llm_provider, "tools": tools, "verbose": verbose},
-        {"llm": llm, "tools": tools},
-    )
-    for shape in shapes:
-        try:
-            return agent_cls(**shape, callbacks=callbacks)
-        except TypeError:
-            continue
-    return agent_cls(callbacks=callbacks)
+    raise TypeError(f"No agent is built from a {type(fn_config).__name__}")

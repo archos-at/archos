@@ -49,7 +49,6 @@ from agent.turn.payload import turn_surface
 from agent_host.auth.middleware import build_request_trace_tags
 from agent_host.auth.middleware import user_context
 from agent_host.auth.request_trace import request_trace_tag_context
-from agent_host.chat_auth import external_hostnames
 from agent_host.chat_registry import ChatRegistry
 from agent_host.chat_turn import RunningTurn
 from agent_host.chat_turn import TurnDeadlineExceeded
@@ -120,7 +119,7 @@ async def _drive(
     caller: dict[str, Any],
 ) -> None:
     headers = dict(socket.scope.get("headers", []))
-    tags = build_request_trace_tags(headers, socket.scope, caller, external_hostnames=external_hostnames())
+    tags = build_request_trace_tags(headers, socket.scope, caller)
     outcome = begin_turn_outcome()
     contributions = begin_trace_contributions()
     record_posthog_session(request.posthog_session_id)
@@ -136,6 +135,8 @@ async def _drive(
     answering = bind_reply(turn.reply)
     try:
         await _run_in_session(turn, request, session_manager=session_manager, socket=socket, caller=caller, tags=tags)
+    except TurnFenced:
+        raise
     except Exception as exc:
         record_turn_error(_error_for(exc).code, str(exc))
         raise
