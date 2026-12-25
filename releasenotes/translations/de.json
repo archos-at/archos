@@ -1388,6 +1388,10 @@
     "de": "Eine zurückgehaltene Mail weist nun in einem Satz darauf hin, wenn ihr Absender derzeit keine Dateien im Projekt ablegen darf, und im Papierkorb wird bei den Datumsangaben keine Ordneranzahl von null mehr angezeigt."
   },
   {
+    "en": "A mail in a project's inbox that could not be filed can now be discarded, and it leaves the inbox on its own when its time runs out. Before, it stayed there.",
+    "de": "Eine E-Mail im E-Mail-Eingang eines Projekts, die sich nicht ablegen ließ, lässt sich jetzt verwerfen und verschwindet von selbst, wenn ihre Frist abläuft. Bisher blieb sie liegen."
+  },
+  {
     "en": "A mail in the E-Mail-Eingang that poses as a member of your office now has \"Melden …\" in its red warning. One press dismisses it and warns the project's managers, your office's administrators and the member it poses as: who sent it and its subject, without any IBAN, with \"Bitte nicht zahlen und nicht antworten\" and the advice to look for the same mail in their mail program.",
     "de": "Eine E-Mail im E-Mail-Eingang, die sich als Mitglied Ihres Büros ausgibt, enthält jetzt in der roten Warnung die Option „Melden …“. Ein Klick blendet sie aus und warnt die Projektmanager, die Administratoren Ihres Büros und das Mitglied, als das sie sich ausgibt: mit Absender und Betreff, ohne IBAN, mit „Bitte nicht zahlen und nicht antworten“ und dem Hinweis, dieselbe E-Mail im eigenen Mailprogramm zu suchen."
   },
