@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -215,6 +216,20 @@ def test_the_same_file_opens_twice_to_one_handle(tools: list, house: str) -> Non
     again = call(tools, "open_model", {"path": str(SAMPLE_HOUSE)})
     assert again["model"] == house
     assert again["contentHash"].startswith(house)
+
+
+def test_an_open_model_answers_and_keeps_its_name_when_its_file_is_gone(tools: list, tmp_path: Path) -> None:
+    copy = tmp_path / "copy.ifc"
+    copy.write_bytes(NO_NORTH.read_bytes())
+    opened = call(tools, "open_model", {"path": str(copy)})
+    copy.unlink()
+
+    briefing = call(tools, "briefing", {"model": opened["model"], "format": "json"})
+    copy.write_bytes(NO_NORTH.read_bytes())
+    reopened = call(tools, "open_model", {"path": str(copy)})
+
+    assert briefing["contentHash"] == opened["contentHash"] == reopened["contentHash"]
+    assert briefing["contentHash"] == hashlib.sha256(NO_NORTH.read_bytes()).hexdigest()
 
 
 def test_a_missing_path_is_named(tools: list) -> None:
