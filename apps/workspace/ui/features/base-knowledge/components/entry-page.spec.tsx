@@ -150,8 +150,8 @@ describe('EntryPage', () => {
   })
 
   it.each([
-    ['complete', { removed: true, stores: { search: 'removed', objects: 'removed', caches: 'removed' } }, null],
-    ['partial', { removed: false, stores: { search: 'failed', objects: 'removed', caches: 'failed' } }, 'Suchindex, Zwischenspeicher'],
+    ['complete', { removed: true, stores: { search: 'queued', objects: 'queued', caches: 'removed' } }, null],
+    ['partial', { removed: false, stores: { search: 'queued', objects: 'queued', caches: 'failed' } }, 'Zwischenspeicher'],
   ])('closes after a %s removal and says only what is true of it', async (_, receipt, left) => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json(receipt)))
     const onChanged = renderSheet(CONFIRMED)

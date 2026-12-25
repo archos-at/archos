@@ -97,13 +97,6 @@ export interface DossierFact {
   quote: string | null
 }
 
-export interface DossierFactChange {
-  key: DossierFactKey
-  before: string | null
-  after: string | null
-  page: number | null
-}
-
 export interface Dossier {
   documentType: DossierDocumentType | null
   title: string | null
@@ -112,7 +105,6 @@ export interface Dossier {
   dates: DossierDate[]
   place: DossierPlace | null
   facts: DossierFact[]
-  changes?: DossierFactChange[]
 }
 
 export interface DocumentReference {
@@ -193,15 +185,6 @@ function parseFact(raw: unknown): DossierFact | null {
   }
 }
 
-function parseFactChange(raw: unknown): DossierFactChange | null {
-  if (!isRecord(raw)) return null
-  const key = oneOf(DOSSIER_FACT_KEYS, raw.key)
-  const before = boundedText(raw.before, MAX_VALUE_LENGTH + MAX_UNIT_LENGTH + 1)
-  const after = boundedText(raw.after, MAX_VALUE_LENGTH + MAX_UNIT_LENGTH + 1)
-  if (!key || (before === null && after === null)) return null
-  return { key, before, after, page: usablePage(raw.page) }
-}
-
 function boundedList<T>(raw: unknown, parse: (entry: unknown) => T | null, max: number): T[] {
   const parsed: T[] = []
   for (const entry of listOf(raw)) {
@@ -223,18 +206,6 @@ export function parseDossier(raw: unknown): Dossier | null {
     place: parsePlace(raw.place),
     facts: boundedList(raw.facts, parseFact, DOSSIER_MAX_FACTS),
   }
-  const seenChanges = new Set<string>()
-  const changes = boundedList(
-    raw.changes,
-    (entry) => {
-      const change = parseFactChange(entry)
-      if (!change || seenChanges.has(change.key)) return null
-      seenChanges.add(change.key)
-      return change
-    },
-    DOSSIER_MAX_CHANGES
-  )
-  if (changes.length > 0) dossier.changes = changes
   const empty =
     !dossier.documentType &&
     !dossier.title &&

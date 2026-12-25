@@ -16,7 +16,6 @@ const meetings = vi.hoisted(() => ({
   findLatestMeeting: vi.fn(),
   findMeeting: vi.fn(),
   findMinutes: vi.fn(),
-  findOverlappingMeeting: vi.fn(),
   findRunningMeeting: vi.fn(),
   insertMeeting: vi.fn(),
   insertMinutes: vi.fn(),

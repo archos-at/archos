@@ -21,6 +21,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
     "Sweep: the search projection's backstop walks a shelf's ids to rewrite their derived rows (ADR-0136). Ids to a job; every search joins the rows under the reader's predicate.",
   'lib/search/facets-repository.ts#listCollectionDocumentsForProjection':
     "The search projection: the ids of the documents a settled Fassung replaces, by id or file name, so their derived rows say so (ADR-0136). Ids to the projector; every search joins the rows under the reader's predicate.",
+  'lib/search/facets-repository.ts#listReplacedDocuments':
+    'The search projection: which documents of the same collection the projected ones replace. Ids and folders to `replacedFactsOf`, which leaves out what the file service holds back and what lies in a restricted folder.',
   'lib/search/document-repository.ts#nameSharedInCollection':
     "Whether another uploaded document in the collection carries a search hit's file name, so a passage the index stored without a document id is handed to neither: an existence check over every row, held ones included, that returns nothing.",
   'lib/search/facets-repository.ts#shelfSourceFingerprints':

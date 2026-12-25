@@ -87,8 +87,9 @@ const raisedAsPower = (digits: string): string =>
   ALL_PRINTABLE.test(digits) ? digits : `^${digits.normalize('NFKD')}`
 
 export function printable(text: string): string {
-  if (ALL_PRINTABLE.test(text)) return text
-  return Array.from(text.replace(RAISED_DIGITS, raisedAsPower))
+  const composed = text.normalize('NFC')
+  if (ALL_PRINTABLE.test(composed)) return composed
+  return Array.from(composed.replace(RAISED_DIGITS, raisedAsPower))
     .map((character) =>
       isPrintable(character) ? character : (SUBSTITUTIONS[character] ?? decompose(character))
     )

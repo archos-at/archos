@@ -123,7 +123,7 @@ export const recordBaseKnowledgeCheck = async (entryId: string, body: RecordChec
 
 export interface BaseKnowledgeRemovalReceipt {
   removed: boolean
-  stores: { search: 'removed' | 'failed' | 'none'; objects: 'removed' | 'partial'; caches: 'removed' | 'failed' }
+  stores: { caches: 'removed' | 'failed' }
 }
 
 export const removeBaseKnowledge = async (entryId: string): Promise<BaseKnowledgeRemovalReceipt> =>

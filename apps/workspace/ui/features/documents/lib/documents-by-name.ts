@@ -1,13 +1,12 @@
 import { createDocumentByNameClient, DocumentLookupError, type ResolvedDocumentRow } from '@/lib/documents/document-lookup-client'
 import { onDocumentsChanged } from '@/lib/documents/document-changes'
+import { documentNameMatchKey } from '@/lib/documents/name-match'
 
 export interface NamedDocuments {
   project: ResolvedDocumentRow[]
   officeShelf: ResolvedDocumentRow[]
   error: boolean
 }
-
-export const documentNameLookupKey = (name: string): string => name.normalize('NFC').trim().toLowerCase()
 
 const SOFT_OFFICE_SHELF_STATUSES = new Set([403, 404])
 
@@ -49,7 +48,7 @@ async function settled(
 function groupByKey(rows: ResolvedDocumentRow[]): Map<string, ResolvedDocumentRow[]> {
   const grouped = new Map<string, ResolvedDocumentRow[]>()
   for (const row of rows) {
-    const key = documentNameLookupKey(row.filename)
+    const key = documentNameMatchKey(row.filename)
     grouped.set(key, [...(grouped.get(key) ?? []), row])
   }
   return grouped
@@ -100,7 +99,7 @@ export async function resolveDocumentsByName(
 ): Promise<Map<string, NamedDocuments>> {
   const entries = await Promise.all(
     [...new Set(names.map((name) => name.trim()).filter(Boolean))].map(async (name) => {
-      const key = documentNameLookupKey(name)
+      const key = documentNameMatchKey(name)
       const cacheKey = `${projectScope(projectId)}|${key}`
       let promise = cache.get(cacheKey)
       if (!promise) {

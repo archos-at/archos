@@ -74,12 +74,18 @@ describe.skipIf(!url)('review meetings and minutes, against Postgres', () => {
     await withPlatformAccess('review meetings spec cleanup', () => db.execute(sql`DELETE FROM projects WHERE organization_id = ${ORG}`))
   })
 
+  it('refuses a meeting whose set leaves out the sheet it starts on', async () => {
+    await expect(
+      repo.insertMeeting({ organizationId: ORG, documentId: ids.other, documentIds: [ids.doc], startedBy: MIRIAM, people: [] })
+    ).rejects.toThrow()
+  })
+
   it('starts one meeting per sheet, with who is in the room', async () => {
     meetingId = (await repo.insertMeeting({ organizationId: ORG, documentId: ids.doc, documentIds: [ids.doc, ids.other], startedBy: MIRIAM, people })) ?? ''
     expect(meetingId).not.toBe('')
     const again = await repo.insertMeeting({ organizationId: ORG, documentId: ids.doc, documentIds: [ids.doc], startedBy: ANNA, people: [] })
     expect(again).toBeNull()
-    expect(await repo.findOverlappingMeeting(ORG, [ids.other])).toBe(meetingId)
+    expect(await repo.insertMeeting({ organizationId: ORG, documentId: ids.other, documentIds: [ids.other], startedBy: ANNA, people: [] })).toBeNull()
     const running = await repo.findRunningMeeting(ORG, ids.other)
     expect(running?.people.map((person) => [person.personId, person.present])).toEqual(
       expect.arrayContaining([
@@ -88,12 +94,6 @@ describe.skipIf(!url)('review meetings and minutes, against Postgres', () => {
         [JAKOB, false],
       ])
     )
-  })
-
-  it('refuses a meeting whose set leaves out the sheet it starts on', async () => {
-    await expect(
-      repo.insertMeeting({ organizationId: ORG, documentId: ids.other, documentIds: [ids.doc], startedBy: MIRIAM, people: [] })
-    ).rejects.toThrow()
   })
 
   it('marks who is here', async () => {
@@ -120,6 +120,29 @@ describe.skipIf(!url)('review meetings and minutes, against Postgres', () => {
     expect(await repo.updateMeeting({ organizationId: ORG, meetingId, end: { by: MIRIAM, at: new Date() } })).toBe(false)
     expect(await repo.findRunningMeeting(ORG, ids.doc)).toBeNull()
     expect((await repo.findLatestMeeting(ORG, ids.doc))?.id).toBe(meetingId)
+  })
+
+  it('starts one meeting when two people start one on the same set at once, from different sheets', async () => {
+    let commit = () => {}
+    const held = new Promise<void>((resolve) => (commit = resolve))
+    let inserted = () => {}
+    const waiting = new Promise<void>((resolve) => (inserted = resolve))
+    const first = as(ORG, () =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`review_meetings:${ORG}`}, 0))`)
+        await tx.execute(sql`INSERT INTO review_meetings (organization_id, document_id, document_ids, started_by)
+                             VALUES (${ORG}, ${ids.doc}::uuid, ARRAY[${ids.doc}, ${ids.other}]::uuid[], ${MIRIAM})`)
+        inserted()
+        await held
+      })
+    )
+    await waiting
+    const second = repo.insertMeeting({ organizationId: ORG, documentId: ids.other, documentIds: [ids.doc, ids.other], startedBy: ANNA, people: [] })
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    commit()
+    await first
+    expect(await second).toBeNull()
+    await as(ORG, () => db.execute(sql`DELETE FROM review_meetings WHERE organization_id = ${ORG} AND ended_at IS NULL`))
   })
 
   it('keeps minutes as a snapshot, newest first, sent only with who sent them', async () => {
