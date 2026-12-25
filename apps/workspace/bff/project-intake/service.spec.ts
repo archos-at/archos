@@ -504,6 +504,17 @@ describe('recordIntakeValues — what a value becomes', () => {
     expect(findProjectProfileInOrg).toHaveBeenCalledTimes(2)
   })
 
+  it('writes only against the version it planned on, so nobody’s answer in between is overwritten', async () => {
+    vi.mocked(findProjectProfileInOrg)
+      .mockResolvedValueOnce({ profile, profileVersion: 7 } as Partial<ProjectProfileState> as ProjectProfileState)
+      .mockResolvedValueOnce({ profile, profileVersion: 8 } as Partial<ProjectProfileState> as ProjectProfileState)
+    vi.mocked(patchProjectProfile).mockRejectedValueOnce(new ConflictError('Conflict'))
+
+    await recordIntakeValues(SESSION, PROJECT, JOB, [value('building_type@bldg1', 'building')])
+
+    expect(vi.mocked(patchProjectProfile).mock.calls.map((call) => call[4])).toEqual([{ expectedVersion: 7 }, { expectedVersion: 8 }])
+  })
+
   it(`gives up after ${MAX_WRITE_ATTEMPTS} lost locks and says so`, async () => {
     vi.mocked(patchProjectProfile).mockRejectedValue(new ConflictError('Conflict'))
 
@@ -1081,6 +1092,19 @@ describe('a building the reading proposes', () => {
     expect(saved().expected).toEqual([])
   })
 
+  it('is held as well when files added after the setup are read', async () => {
+    vi.mocked(findProjectIntake).mockResolvedValue(intake({ status: 'completed', mode: 'active' }))
+
+    const answer = await proposeIntakeBuilding(SESSION, PROJECT, JOB, {
+      name: 'Haus B',
+      evidence: { fileName: 'Baubeschreibung.pdf', page: 1, quote: 'Haus B' },
+      values: [],
+    })
+
+    expect(answer.outcome).toBe('proposed')
+    expect(saved().next).toMatchObject([{ name: 'Haus B' }])
+  })
+
   it('is refused as a stale reading from a run that is no longer the intake’s, before anything is stored', async () => {
     vi.mocked(findProjectIntake).mockResolvedValue(intake({ jobId: 'intake-job-0' }))
 
@@ -1258,6 +1282,17 @@ describe('getIntakeView', () => {
     expect(endIntakeReading).toHaveBeenCalledWith(ORG, PROJECT, JOB, expect.objectContaining({ status: 'failed' }))
     expect(view.status).toBe('failed')
     expect(onIntakeReady).toHaveBeenCalledWith(expect.objectContaining({ recipientUserId: 'user_2', outcome: 'failed' }))
+    expect(enqueueIntakeRead).not.toHaveBeenCalled()
+  })
+
+  it('queues the reading somebody asked for while the lost one still ran', async () => {
+    vi.mocked(findProjectIntake).mockResolvedValue(intake({ startedAt: new Date(Date.now() - 31 * 60 * 1000), rerunRequested: true }))
+    vi.mocked(fetchBackendJobOutcome).mockResolvedValue(null)
+    vi.mocked(endIntakeReading).mockResolvedValue(intake({ status: 'failed', rerunRequested: true }))
+
+    await getIntakeView(SESSION, PROJECT)
+
+    expect(enqueueIntakeRead).toHaveBeenCalledExactlyOnceWith(ORG, PROJECT, 'user_2')
   })
 
   it('counts the documents the running reading has opened, live, against what it has before it', async () => {
