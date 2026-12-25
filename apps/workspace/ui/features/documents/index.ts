@@ -43,6 +43,7 @@ export {
   type ReviewDraft,
 } from './hooks/use-document-review'
 export { DraftCard, ThreadCard } from './components/review/thread-card'
+export { useCopyText } from './components/review/document-review/copy-link'
 export { MarkRowContent, markRowClassName } from './components/review/mark-row'
 export { markInk } from './components/review/review-page-layer'
 export { back, type FileViewState } from './lib/file-view-machine'

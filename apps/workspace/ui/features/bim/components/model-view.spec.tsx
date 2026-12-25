@@ -3,6 +3,7 @@ import { useEffect, type JSX } from 'react'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { Toaster } from '@/components/ui/sonner'
 import type { AnnotationView } from '@/lib/annotations/types'
 import { EMPTY_COMPONENTS } from '@/lib/annotations/viewpoint-wire'
 import type { BimViewerElement } from '../lib/model-index'
@@ -871,6 +872,18 @@ describe('ModelView — a link to the view', () => {
     expect(link.origin).toBe(window.location.origin)
     expect(link.pathname).toBe('/app/projects/p1/files')
     expect(link.searchParams.get('model')).toBe('Haus-A.ifc')
+  })
+
+  it('says so when the link to a mark could not be copied, and when it was', async () => {
+    render(<><Harness /><Toaster /></>)
+    await screen.findByTestId('ifc-canvas')
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true, writable: true })
+    act(() => controller.marks.copyLink?.(MARK))
+    expect(await screen.findByText('The link could not be copied.')).toBeInTheDocument()
+
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} }, configurable: true, writable: true })
+    await act(async () => controller.marks.copyLink?.(MARK))
+    expect(await screen.findByText('Link copied')).toBeInTheDocument()
   })
 
   it('offers no link where no route opens the model again', async () => {

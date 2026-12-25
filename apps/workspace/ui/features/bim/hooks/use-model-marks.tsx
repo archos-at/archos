@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useDocumentReview, type DocumentReview, type ReviewDraft } from '@/features/documents'
+import { useCopyText, useDocumentReview, type DocumentReview, type ReviewDraft } from '@/features/documents'
 import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import type { ViewpointInput, ViewpointView } from '@/lib/annotations/viewpoint-wire'
 import { ModelPins } from '../components/model-pins'
@@ -335,13 +335,14 @@ export function useModelMarks(stage: ModelMarksStage) {
       : null
 
   const hrefOf = stage.hrefOf
+  const copyText = useCopyText()
   const copyMarkLink = useCallback(
     (annotation: AnnotationView) => {
       if (!hrefOf) return
       const href = hrefOf({ ...(view.model ? { model: view.model } : {}), mark: annotation.id })
-      void navigator.clipboard?.writeText(`${window.location.origin}${href}`).catch(() => undefined)
+      copyText(`${window.location.origin}${href}`)
     },
-    [view.model, hrefOf]
+    [view.model, hrefOf, copyText]
   )
   const copyLink = hrefOf ? copyMarkLink : undefined
 
