@@ -3,8 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { ChevronsLeftRight } from 'lucide-react'
 import { MARK_INK, NEWER_INK, OLDER_INK, rgbCss } from '@/features/documents/revision-inks'
-import { CommentPin } from '@/components/ui/comment-pin'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
+import { PlaceDot } from '@/components/ui/place-dot'
 import { useTranslations } from '@/i18n'
 import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
 import type { CompareRegion } from '@/lib/documents/revision-compare-types'
@@ -68,17 +68,17 @@ export function PlanStage({ sheets, compared, mode, picked, zoom, onZoom, onPick
         <>
           {compared.changes.map((change, index) => (
             <OnSheet key={index} x={change.x + change.w} y={change.y} zoom={zoom}>
-              <CommentPin
-                number={index + 1}
-                color={MARK}
-                active={picked === change}
-                onPlan
+              <button
+                type="button"
                 tabIndex={-1}
                 title={change.label}
+                aria-label={String(index + 1)}
                 data-testid="plan-stage-change"
                 onClick={() => onPick(picked === change ? null : change)}
-                className="pointer-events-auto absolute -translate-y-full"
-              />
+                className="touch-target pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full"
+              >
+                <PlaceDot mark={index + 1} onPlan active={picked === change} className="shadow-sm" />
+              </button>
             </OnSheet>
           ))}
           {!overlay && <Divider frame={frame} at={divider} held={held} onHold={setHeld} onMove={setDivider} />}

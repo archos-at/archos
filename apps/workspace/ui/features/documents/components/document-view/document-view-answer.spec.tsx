@@ -99,7 +99,7 @@ describe("the answer's places on the plan beside the chat (decision 16)", () => 
     for (const mark of [...rings, ...regions, ...within(layer).getAllByTestId('plan-answer-letter')]) {
       expect(mark.getAttribute('style') ?? '').not.toContain('--person')
     }
-    for (const letter of within(layer).getAllByTestId('plan-answer-letter')) expect(letter.className).toContain('border-paper-ink')
+    for (const letter of within(layer).getAllByTestId('plan-answer-letter')) expect(letter.firstElementChild).toHaveClass('bg-paper-ink')
   })
 
   it('points from a letter on the plan to the same letter in the answer, and lights the one the text points at', async () => {
