@@ -843,11 +843,17 @@ jobs:
         run: task pkg:test:py
 
   runners:
-    name: Runner packages (browser-renderer, code-runner, document-design)
+    name: Runner packages (${{ matrix.packages }})
     needs: changes
     if: needs.changes.outputs.packages == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - packages: browser-renderer
+          - packages: code-runner, document-design
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -860,10 +866,13 @@ jobs:
       - name: Install the code runner's own toolchain
         run: task runner:install
       - name: browser-renderer (allowlist and hardened container suites)
+        if: matrix.packages == 'browser-renderer'
         run: task browser:test
       - name: code-runner (workerd isolate suite)
+        if: matrix.packages != 'browser-renderer'
         run: task runner:test
       - name: document-design (the compiler against the runner's libraries and Typst)
+        if: matrix.packages != 'browser-renderer'
         run: task pkg:test:document-design
 
   files-lint:
@@ -937,6 +946,8 @@ jobs:
         id: rust
         with:
           kept: tests
+      - name: Start the vector store and the cache beside the next step
+        run: bash ci/beside.sh start stores task files:stores:up
       - name: Tests that need no store
         run: task files:test:code
       - name: Keep the contract and fixture the service writes, when the committed ones differ
@@ -947,8 +958,8 @@ jobs:
           path: apps/files/target/contract/
           if-no-files-found: ignore
           retention-days: 7
-      - name: Start the vector store and the cache
-        run: task files:stores:up
+      - name: The vector store and the cache are up
+        run: bash ci/beside.sh wait stores
       - name: The search index against the real stores
         run: task files:test:index
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2

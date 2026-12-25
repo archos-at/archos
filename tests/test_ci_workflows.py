@@ -594,8 +594,8 @@ def test_the_files_jobs_run_the_tasks_a_contributor_runs():
     assert _tasks_of("files-memory") == ["files:test:memory"]
     assert _tasks_of("files-lint") == ["files:deny", "files:lint", "files:clean:own"]
     assert _tasks_of("files") == [
-        "files:test:code",
         "files:stores:up",
+        "files:test:code",
         "files:test:index",
         "files:test:contract",
         "files:clean:own",
