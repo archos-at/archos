@@ -93,7 +93,6 @@ function widthOf(id: string): number {
 
 const filePeek = (open: boolean): DockedSplitProps => ({
   id: 'file-ask',
-  side: 'end',
   open,
   width: 320,
   minWidth: 280,
@@ -107,38 +106,21 @@ const filePeek = (open: boolean): DockedSplitProps => ({
 })
 
 function Shell({ peekOpen, storedPeekWidth = null }: { peekOpen: boolean; storedPeekWidth?: number | null }): JSX.Element {
-  return (
-    <DockedSplit
-      id="start-dock"
-      side="start"
-      open={false}
-      width={360}
-      minWidth={280}
-      maxWidth={520}
-      defaultWidth={() => 360}
-      onWidthChange={() => {}}
-      onDismiss={() => {}}
-      resizeLabel="Resize the Postfach"
-      panel={null}
-    >
-      <DockedSplit {...filePeek(peekOpen)} restoreWidth={() => storedPeekWidth} />
-    </DockedSplit>
-  )
+  return <DockedSplit {...filePeek(peekOpen)} restoreWidth={() => storedPeekWidth} />
 }
 
 describe('DockedSplit with the real panel library', () => {
   it('leaves a phone’s whole row to the page when nothing is docked', () => {
-    rootWidths.set('start-dock', 390)
+    rootWidths.set('file-ask', 390)
     render(<Shell peekOpen={false} />)
     deliverResizes()
 
-    expect(widthOf('start-dock-panel')).toBe(0)
     expect(widthOf('file-ask-panel')).toBe(0)
     expect(widthOf('file-ask-page')).toBe(390)
   })
 
   it('leaves a phone’s whole row to the page when the reader once dragged the file wider', () => {
-    rootWidths.set('start-dock', 390)
+    rootWidths.set('file-ask', 390)
     render(<Shell peekOpen={false} storedPeekWidth={620} />)
     deliverResizes()
 
@@ -157,7 +139,7 @@ describe('DockedSplit with the real panel library', () => {
   })
 
   it('opens at the reader’s width beside the page, and gives the row back when shut', () => {
-    rootWidths.set('start-dock', 1440)
+    rootWidths.set('file-ask', 1440)
     const { rerender } = render(<Shell peekOpen={false} />)
     deliverResizes()
 
@@ -203,7 +185,7 @@ describe('DockedSplit with the real panel library', () => {
   })
 
   it('opens at the reader’s width when it mounts open', () => {
-    rootWidths.set('start-dock', 1440)
+    rootWidths.set('file-ask', 1440)
     render(<Shell peekOpen />)
     deliverResizes()
 
@@ -278,7 +260,7 @@ describe('DockedSplit moving the row', () => {
 
   it('glides the page wider as the panel shuts, the real panel in the row until it has gone', async () => {
     const glides = recordGlides()
-    rootWidths.set('start-dock', 1440)
+    rootWidths.set('file-ask', 1440)
     const { rerender } = render(<Shell peekOpen={false} />)
     deliverResizes()
     rerender(<Shell peekOpen />)
@@ -304,7 +286,7 @@ describe('DockedSplit moving the row', () => {
 
   it('glides the page narrower as the panel opens, from the row it had, its clock started a frame after the open row is painted', () => {
     const glides = recordGlides()
-    rootWidths.set('start-dock', 1440)
+    rootWidths.set('file-ask', 1440)
     const { rerender } = render(<Shell peekOpen={false} />)
     deliverResizes()
 
@@ -330,7 +312,7 @@ describe('DockedSplit moving the row', () => {
       addEventListener: () => {},
       removeEventListener: () => {},
     }))
-    rootWidths.set('start-dock', 1440)
+    rootWidths.set('file-ask', 1440)
     const { rerender } = render(<Shell peekOpen={false} />)
     deliverResizes()
     rerender(<Shell peekOpen />)
