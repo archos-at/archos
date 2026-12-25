@@ -1,9 +1,8 @@
 'use client'
 
-import { useState, type CSSProperties, type FC } from 'react'
+import { useState, type CSSProperties, type FC, type ReactNode } from 'react'
 import { ChevronRight, Globe, Lock } from 'lucide-react'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
-import { HorizontalScroll } from '@/components/ui/horizontal-scroll'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -22,17 +21,20 @@ import { useChatStore } from '../store'
 import { isPrecedent } from '../lib/precedent'
 import { SourcePreviewChip } from './SourcePreview'
 import { useCitationScope } from './CitationScope'
+import { WholeChipsLine } from './whole-chips-line'
+import { LIT_RING, lightSources, useIsSourceLit } from '../source-light'
 import { useCurrentProject } from '@/features/projects/lib/current-project'
-import { useAnswerFooter } from './agent-response/footer-context'
+import { useAnswerFooter, type AnswerFooterControls } from './agent-response/footer-context'
 
 interface AnswerSourcesRowProps {
   documents: CitedDocument[]
   anchorPrefix?: string
   routingDecision?: 'meta' | 'shallow' | 'deep' | 'error'
   isStreaming?: boolean
-  /** `strip`: one line that scrolls sideways, for the answer footer's single row. */
-  /** `list`: every source, wrapped, with no label: the footer drawer's full list. */
+  /** `strip`: one line of whole chips and how many more there are, for the answer footer's single row. */
+  /** `list`: every source from `from` on, wrapped, with no label: the footer drawer's full list. */
   layout?: 'strip' | 'list'
+  from?: number
 }
 
 const useClosedProjectNote = (): ((doc: CitedDocument) => string | null) => {
@@ -94,21 +96,18 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
   routingDecision,
   isStreaming = false,
   layout = 'strip',
+  from = 0,
 }) => {
   const t = useTranslations(chatCopy)
-  const metaFor = useSourceMeta()
-  const closedNoteFor = useClosedProjectNote()
-  const scope = useCitationScope()
-
-  const [overflowing, setOverflowing] = useState(false)
   const footer = useAnswerFooter()
-  const listOpen = footer?.panel === 'sources'
   const [arrivesLive] = useState(isStreaming)
   const entrance = arrivesLive
     ? 'animate-in fade-in-0 duration-base ease-entrance motion-reduce:animate-none'
     : undefined
-  const documents = answerDocuments(allDocuments)
+  const evidence = answerDocuments(allDocuments)
+  const documents = evidence.filter(({ isNamedByCard }) => !isNamedByCard).slice(from)
   if (documents.length === 0) {
+    if (evidence.length > 0) return null
     const isSubstantive = routingDecision !== 'meta' && routingDecision !== 'error'
     if (!isSubstantive) return null
     if (isStreaming) {
@@ -130,60 +129,21 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
     )
   }
 
-  const chips = documents.map((doc) => {
-        const numbers = citationNumbers(doc)
-        const isFocused = scope?.focused != null && numbers.includes(scope.focused)
-        return (
-          <span
-            role="listitem"
-            key={doc.id}
-            className={cn(
-              'inline-flex max-w-full',
-              arrivesLive &&
-                'animate-in fade-in-0 slide-in-from-bottom-1 duration-base ease-entrance [animation-fill-mode:backwards] motion-reduce:animate-none'
-            )}
-          >
-            {/* The mark lives on an INNER element. On the list item it swapped
-              the entrance class for the pulse and back, and removing the pulse
-              re-added the entrance, so the chip played its entrance again
-              2.2s after a citation click. */}
-            <span
-              data-focused={isFocused || undefined}
-              className={cn(
-                'inline-flex max-w-full scroll-mt-6 rounded-control',
-                isFocused && 'animate-citation-pulse motion-reduce:animate-none'
-              )}
-              style={
-                isFocused
-                  ? ({ ['--citation-pulse' as string]: `var(--source-${doc.tint})` } as CSSProperties)
-                  : undefined
-              }
-            >
-            {/* One anchor per [N] this document carries, all resolving to this
-              chip. A document cited as [2] and [7] is one chip that both
-              markers scroll to — which is the truth, and what the 1:1 shape
-              could only fake by rendering the document twice. */}
-            {anchorPrefix &&
-              numbers.map((number) => (
-                <span key={number} id={`${anchorPrefix}${number}`} className="scroll-mt-6" />
-              ))}
-            <SourcePreviewChip citation={{ document: doc }} meta={metaFor(doc)} />
-            {/* On the face too, not only in the popover: a closed project's file. */}
-            {closedNoteFor(doc) && (
-              <span className="text-muted-foreground ml-1 inline-flex items-center align-middle" title={closedNoteFor(doc) ?? undefined}>
-                <Lock className="size-3" aria-hidden />
-                <span className="sr-only">{closedNoteFor(doc)}</span>
-              </span>
-            )}
-            </span>
-          </span>
-        )
-  })
+  const chips = (standing = documents.length): ReactNode =>
+    documents.map((doc, index) => (
+      <SourceChip
+        key={doc.id}
+        doc={doc}
+        anchorPrefix={anchorPrefix}
+        arrivesLive={arrivesLive}
+        className={index >= standing ? 'invisible absolute' : standing === 1 ? 'min-w-0' : 'shrink-0'}
+      />
+    ))
 
   if (layout === 'list') {
     return (
       <div role="list" aria-label={t('answerSources.ariaLabel')} className={cn('flex flex-wrap gap-1.5 pointer-coarse:gap-y-3', ON_PHONE_FULL_ROWS)}>
-        {chips}
+        {chips()}
       </div>
     )
   }
@@ -197,7 +157,7 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
           type="button"
           onClick={() => footer.send({ type: 'toggle', panel: 'sources' })}
           aria-haspopup="dialog"
-          aria-expanded={listOpen}
+          aria-expanded={footer.panel === 'sources'}
           data-testid="answer-sources-open"
           className={cn(
             'text-muted-foreground active:text-foreground touch-target hidden min-h-9 items-center gap-1 rounded-control text-sm font-medium tabular-nums phone:inline-flex',
@@ -208,36 +168,114 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
           <ChevronRight aria-hidden className="size-3.5" />
         </button>
       )}
-      {footer && (overflowing || listOpen) && (
-        <button
-          data-attr="answer-sources-count"
-          type="button"
-          onClick={() => footer.send({ type: 'toggle', panel: 'sources' })}
-          aria-expanded={listOpen}
-          aria-controls={listOpen ? footer.drawerId : undefined}
-          aria-label={
-            listOpen
-              ? t('answerSources.less')
-              : t('answerSources.showAll', { count: documents.length })
-          }
-          data-testid="answer-sources-count"
-          className={cn(
-            'phone:hidden rounded-control text-muted-foreground duration-quick hover:bg-hover hover:text-foreground focus-visible:ring-ring/60 inline-flex h-5 min-w-5 shrink-0 items-center justify-center px-1 text-xs font-medium tabular-nums transition-colors ease-out focus-visible:ring-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
-            listOpen && 'bg-hover text-foreground'
-          )}
-        >
-          {documents.length}
-        </button>
-      )}
-      <HorizontalScroll
-        aria-label={t('answerSources.ariaLabel')}
-        onOverflowChange={setOverflowing}
-        className={cn('scrollbar-hide min-w-0 flex-1 pointer-coarse:py-1.5', footer && 'phone:hidden')}
-      >
-        <div role="list" aria-label={t('answerSources.ariaLabel')} className="flex gap-1.5 [&>*]:shrink-0">
-          {chips}
+      {footer ? (
+        <WholeChipsLine
+          label={t('answerSources.ariaLabel')}
+          standing={footer.standingSources}
+          onStanding={footer.setStandingSources}
+          chips={chips(footer.standingSources)}
+          rest={<RemainingSources footer={footer} documents={documents} />}
+        />
+      ) : (
+        <div role="list" aria-label={t('answerSources.ariaLabel')} className="flex min-w-0 flex-wrap gap-1.5">
+          {chips()}
         </div>
-      </HorizontalScroll>
+      )}
     </div>
+  )
+}
+
+const SourceChip: FC<{ doc: CitedDocument; anchorPrefix?: string; arrivesLive: boolean; className?: string }> = ({
+  doc,
+  anchorPrefix,
+  arrivesLive,
+  className,
+}) => {
+  const metaFor = useSourceMeta()
+  const closedNote = useClosedProjectNote()(doc)
+  const scope = useCitationScope()
+  const numbers = citationNumbers(doc)
+  const isFocused = scope?.focused != null && numbers.includes(scope.focused)
+  const isLit = useIsSourceLit(scope?.anchorPrefix, numbers)
+  const light = (on: boolean) => () => scope && lightSources(scope.anchorPrefix, numbers, on)
+  return (
+    <span
+      role="listitem"
+      onPointerEnter={light(true)}
+      onPointerLeave={light(false)}
+      className={cn(
+        'inline-flex max-w-full',
+        arrivesLive &&
+          'animate-in fade-in-0 slide-in-from-bottom-1 duration-base ease-entrance [animation-fill-mode:backwards] motion-reduce:animate-none',
+        className
+      )}
+    >
+      {/* The mark lives on an INNER element. On the list item it swapped
+        the entrance class for the pulse and back, and removing the pulse
+        re-added the entrance, so the chip played its entrance again
+        2.2s after a citation click. */}
+      <span
+        data-focused={isFocused || undefined}
+        data-lit={isLit || undefined}
+        className={cn(
+          'inline-flex max-w-full scroll-mt-6 rounded-control',
+          LIT_RING,
+          isFocused && 'animate-citation-pulse motion-reduce:animate-none'
+        )}
+        style={
+          isFocused
+            ? ({ ['--citation-pulse' as string]: `var(--source-${doc.tint})` } as CSSProperties)
+            : undefined
+        }
+      >
+        {/* One anchor per [N] this document carries, all resolving to this
+          chip. A document cited as [2] and [7] is one chip that both
+          markers scroll to — which is the truth, and what the 1:1 shape
+          could only fake by rendering the document twice. */}
+        {anchorPrefix &&
+          numbers.map((number) => (
+            <span key={number} id={`${anchorPrefix}${number}`} className="scroll-mt-6" />
+          ))}
+        <SourcePreviewChip citation={{ document: doc }} meta={metaFor(doc)} />
+        {/* On the face too, not only in the popover: a closed project's file. */}
+        {closedNote && (
+          <span className="text-muted-foreground ml-1 inline-flex items-center align-middle" title={closedNote}>
+            <Lock className="size-3" aria-hidden />
+            <span className="sr-only">{closedNote}</span>
+          </span>
+        )}
+      </span>
+    </span>
+  )
+}
+
+const RemainingSources: FC<{ footer: AnswerFooterControls; documents: readonly CitedDocument[] }> = ({
+  footer,
+  documents,
+}) => {
+  const t = useTranslations(chatCopy)
+  const scope = useCitationScope()
+  const remaining = documents.slice(footer.standingSources)
+  const isLit = useIsSourceLit(scope?.anchorPrefix, remaining.flatMap(citationNumbers))
+  const listOpen = footer.panel === 'sources'
+  if (remaining.length === 0) return null
+  return (
+    <button
+      data-attr="answer-sources-count"
+      type="button"
+      onClick={() => footer.send({ type: 'toggle', panel: 'sources' })}
+      aria-expanded={listOpen}
+      aria-controls={listOpen ? footer.drawerId : undefined}
+      aria-label={listOpen ? t('answerSources.less') : t('answerSources.showAll', { count: documents.length })}
+      data-testid="answer-sources-count"
+      data-lit={isLit || undefined}
+      className={cn(
+        'rounded-control text-muted-foreground duration-quick hover:bg-hover hover:text-foreground focus-visible:ring-ring/60 inline-flex h-5 min-w-5 shrink-0 items-center justify-center px-1 text-xs font-medium tabular-nums transition-colors ease-out focus-visible:ring-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+        LIT_RING,
+        listOpen && 'bg-hover text-foreground'
+      )}
+    >
+      {`+${remaining.length}`}
+    </button>
   )
 }

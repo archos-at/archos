@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isCopyOfSite } from './indexing.mjs'
+import { isCopyOfSite, isMarkdownTwin } from './indexing.mjs'
 
 const SITE = 'https://example.org'
 
@@ -20,4 +20,10 @@ test('an address that only looks alike, an inner name or a missing setting hides
   assert.equal(isCopyOfSite(undefined, SITE), false)
   assert.equal(isCopyOfSite('dev.example.org', undefined), false)
   assert.equal(isCopyOfSite('dev.example.org', 'example'), false)
+})
+
+test('the Markdown twin of a page stays out of search, the page does not', () => {
+  assert.equal(isMarkdownTwin('/a/b.md'), true)
+  assert.equal(isMarkdownTwin('/a/b/'), false)
+  assert.equal(isMarkdownTwin('/llms.txt'), false)
 })
