@@ -34,8 +34,8 @@ export const createComposerActions = (
       )
     },
 
-    replaceComposerText: (text: string) => {
-      set({ composerPrefill: { text, replace: true } }, false, 'replaceComposerText')
+    replaceComposerText: (text: string, mentions?: DraftMention[]) => {
+      set({ composerPrefill: { text, mentions, replace: true } }, false, 'replaceComposerText')
     },
 
     askThroughComposer: (text: string, files: readonly File[] = []) => {

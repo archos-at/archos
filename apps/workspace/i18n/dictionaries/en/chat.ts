@@ -416,6 +416,10 @@ export const chat = {
     replace: 'Replace draft',
     keep: 'Keep draft',
   },
+  draftKept: {
+    title: 'Your message box still holds a draft',
+    description: 'This was not inserted: "{text}"',
+  },
   breadcrumb: {
     ariaLabel: 'Conversation breadcrumb',
     renameAria: 'Rename session — click to edit the title',

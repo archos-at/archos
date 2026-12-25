@@ -1,5 +1,8 @@
 import { useEffect, type RefObject } from 'react'
+import { toast } from 'sonner'
 import { useChatStore } from '@/features/chat/store'
+import { useTranslations } from '@/i18n'
+import { chatCopy } from '@/i18n/namespaces/chat'
 import type { useComposerMentions } from './use-composer-mentions'
 
 interface ComposerPrefillInput {
@@ -19,6 +22,7 @@ export function useComposerPrefill({
   setMessage,
   setMentions,
 }: ComposerPrefillInput): void {
+  const t = useTranslations(chatCopy)
   const composerPrefill = useChatStore((state) => state.composerPrefill)
   const consumeComposerPrefill = useChatStore((state) => state.consumeComposerPrefill)
   const getComposerDraft = useChatStore((state) => state.getComposerDraft)
@@ -29,7 +33,18 @@ export function useComposerPrefill({
     const existingDraft = currentSessionId ? getComposerDraft(currentSessionId) : ''
     const composerHasText = message.trim().length > 0 || existingDraft.trim().length > 0
     if (composerHasText && !composerPrefill.replace) {
-      consumeComposerPrefill()
+      const refused = consumeComposerPrefill()
+      if (refused === null || refused.text.trim() === (message.trim() || existingDraft.trim())) return
+      toast(t('draftKept.title'), {
+        description: t('draftKept.description', { text: refused.text }),
+        action: {
+          label: t('viewAsk.replace'),
+          onClick: () => {
+            const { currentConversation, replaceComposerText } = useChatStore.getState()
+            if (currentConversation?.id === currentSessionId) replaceComposerText(refused.text, refused.mentions)
+          },
+        },
+      })
       return
     }
     const prefill = consumeComposerPrefill()
@@ -55,6 +70,7 @@ export function useComposerPrefill({
     message,
     setMessage,
     setMentions,
+    t,
     textareaRef,
   ])
 }

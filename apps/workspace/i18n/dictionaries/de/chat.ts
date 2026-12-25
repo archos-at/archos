@@ -421,6 +421,10 @@ export const chat: typeof en.chat = {
     replace: 'Entwurf ersetzen',
     keep: 'Entwurf behalten',
   },
+  draftKept: {
+    title: 'Im Eingabefeld steht noch ein Entwurf',
+    description: 'Nicht eingefügt: „{text}“',
+  },
   breadcrumb: {
     ariaLabel: 'Navigationspfad',
     renameAria: 'Sitzung umbenennen – zum Bearbeiten klicken',
