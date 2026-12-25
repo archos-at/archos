@@ -17,7 +17,7 @@ const finding = (problem: Problem) => ({
   statement: 'Im Burgenland gilt die Ausgabe April 2019.',
   problem,
   reason: 'Keine Passage belegt das Datum.',
-  source: problem === 'contradicted' ? '[1]' : 'none',
+  source: 'none',
 })
 
 const judged = (level: 'low' | 'medium' | 'high', ...problems: Problem[]): ConfidenceCheck => ({
@@ -37,20 +37,15 @@ const settled: HeaderStatusInput = {
   worst: null,
 }
 
-const sinking: WorstFinding = { problem: 'contradicted', findings: [finding('contradicted'), finding('contradicted')], sinks: true }
+const sinking: WorstFinding = { problem: 'contradicted', count: 2, sinks: true }
 
 describe('worstFinding', () => {
-  it('names the contradictions, each with the source it was checked against', () => {
+  it('names the contradictions, with their own count', () => {
     expect(worstFinding(judged('low', 'unbacked', 'contradicted', 'unbacked'))).toEqual({
       problem: 'contradicted',
-      findings: [finding('contradicted')],
+      count: 1,
       sinks: true,
     })
-  })
-
-  it('names no contradiction held against nothing a reader could open', () => {
-    const check = judged('low', 'contradicted')
-    expect(worstFinding({ ...check, findings: check.findings.map((one) => ({ ...one, source: 'none' })) })).toBeNull()
   })
 
   it('never names an unbacked statement in the header, whatever the level', () => {

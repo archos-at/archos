@@ -64,7 +64,6 @@ import { contentVariants } from './chat-thinking/disclosure-motion'
 import { RollingCount } from './chat-thinking/rolling-count'
 import { NoResearchLine, SingleStepLine } from './chat-thinking/settled-line'
 import { StatusIcon } from './chat-thinking/status-icon'
-import { ContradictedStatements } from './contradicted-statements'
 
 export type { ThinkingEnding }
 
@@ -505,7 +504,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   {todos.length > 0 && !todosPinned && (
                     <TodoList todos={todos} live={false} className="border-base border-t px-4 pb-3 pt-3" />
                   )}
-                  {worst && <ContradictedStatements findings={worst.findings} />}
                   <div className="border-base border-t px-2 pb-3 pt-3 sm:px-4">
                     <ReasoningFlow
                       steps={steps}
