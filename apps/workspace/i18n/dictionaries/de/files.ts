@@ -1272,7 +1272,6 @@ export const files: typeof en.files = {
     uploadFailed: 'Das Hochladen ist fehlgeschlagen.',
     uploadNetwork: 'Keine Verbindung beim Hochladen. Bitte erneut versuchen.',
     uploadStalled: 'Die Verbindung hat nichts mehr übertragen, das Hochladen wurde abgebrochen.',
-    uploadTimeout: 'Das Hochladen hat zu lange gedauert.',
     uploadTooLarge: '„{name}“ ist größer, als Ihr Büro hochladen darf.',
     uploadTooLargeLimit: '„{name}“ ist größer, als Ihr Büro hochladen darf: höchstens {limit} pro Datei.',
     uploadStorageFull: 'Der Speicher Ihres Büros ist voll. Es wurde nichts hochgeladen.',

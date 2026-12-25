@@ -1257,7 +1257,6 @@ export const files = {
     uploadFailed: 'The upload failed.',
     uploadNetwork: 'No connection while uploading. Please try again.',
     uploadStalled: 'The connection stopped sending, so the upload was stopped.',
-    uploadTimeout: 'The upload took too long.',
     uploadTooLarge: '“{name}” is larger than your office may upload.',
     uploadTooLargeLimit: '“{name}” is larger than your office may upload: at most {limit} per file.',
     uploadStorageFull: "Your office's storage is full. Nothing was uploaded.",
