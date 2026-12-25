@@ -1,9 +1,10 @@
 use super::leaf::{Flow, Leaf, Line, body_style, chars, mark_broken_words, matches, wrapped_span, wrapped_title};
+use super::running::{Reach, running_lines};
 use super::split::Budget;
 use super::table::{self, Home, Stretch};
 use super::{Cut, Draft, Heading, PATH_SEPARATOR, Pages, Place};
 use lazy_regex::{Lazy, Regex, lazy_regex};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 const PART: Budget = Budget { capacity: 640, overlap: 96 };
 const MIN_HEADINGS: usize = 3;
@@ -16,8 +17,7 @@ const MAX_BOLD_HEADING_CHARS: usize = 90;
 const MAX_PLAIN_TITLE_WORDS: usize = 8;
 const LARGER: f64 = 1.15;
 const SMALLER: f64 = 0.95;
-const FURNITURE_PAGE_SHARE: f64 = 0.5;
-const FURNITURE_MIN_PAGES: usize = 3;
+const FURNITURE: Reach = Reach { edge_lines: 2, fewest_pages: 3, whole_page: true };
 const CHAPTER_WORDS: [&str; 6] = ["Kapitel", "Abschnitt", "Teil", "Anhang", "Anlage", "Beilage"];
 const FINITE_VERBS: [&str; 25] = [
     "ist", "sind", "war", "waren", "wird", "werden", "wurde", "wurden", "hat", "haben", "hatte", "muss", "müssen", "darf", "dürfen", "kann", "können", "soll",
@@ -32,7 +32,6 @@ static DOT_LEADER: Lazy<Regex> = lazy_regex!(r"\.{4,}");
 static LETTER: Lazy<Regex> = lazy_regex!(r"[A-Za-zÄÖÜäöüß]");
 static TRAILING_PAGE_NUMBER: Lazy<Regex> = lazy_regex!(r"[A-Za-zÄÖÜäöüß]\S*\s+[0-9]{1,3}$");
 static LOCATOR_GAP: Lazy<Regex> = lazy_regex!(r"^(§|Art\.)\s*([0-9])");
-static DIGITS: Lazy<Regex> = lazy_regex!(r"\d+");
 
 #[derive(Debug)]
 struct Found {
@@ -78,25 +77,12 @@ pub(super) fn cut(leaves: &[&Leaf<'_>]) -> Option<Cut> {
     Some(Cut { drafts, stretches })
 }
 
-fn furniture_key(line: &str) -> String {
-    let lowered = line.trim().to_lowercase();
-    DIGITS.replace_all(&lowered, "#").into_owned()
-}
-
 fn body_lines<'a>(leaves: &[&'a Leaf<'a>]) -> Vec<Line<'a>> {
-    let mut seen: HashMap<String, usize> = HashMap::new();
-    if leaves.len() >= FURNITURE_MIN_PAGES {
-        for leaf in leaves {
-            let edge = leaf.lines.iter().take(2).chain(leaf.lines.iter().rev().take(2));
-            for key in edge.map(|line| furniture_key(line.text)).collect::<HashSet<_>>() {
-                *seen.entry(key).or_default() += 1;
-            }
-        }
-    }
-    let threshold = (FURNITURE_PAGE_SHARE * leaves.len() as f64).max(FURNITURE_MIN_PAGES as f64);
-    let furniture: HashSet<&str> = seen.iter().filter(|(key, count)| **count as f64 >= threshold && !key.is_empty()).map(|(key, _)| key.as_str()).collect();
-    let mut lines: Vec<Line<'a>> =
-        leaves.iter().flat_map(|leaf| &leaf.lines).filter(|line| !furniture.contains(furniture_key(line.text).as_str())).copied().collect();
+    let repeated = running_lines(leaves, FURNITURE);
+    let body = |leaf: &&'a Leaf<'a>| -> Vec<Line<'a>> {
+        leaf.lines.iter().enumerate().filter(|(at, _)| !repeated.contains(&(leaf.number, *at))).map(|(_, line)| *line).collect()
+    };
+    let mut lines: Vec<Line<'a>> = leaves.iter().flat_map(body).collect();
     mark_broken_words(&mut lines);
     lines
 }
@@ -282,7 +268,7 @@ fn sections<'a>(lines: &'a [Line<'a>], headings: Vec<(usize, Head)>) -> Vec<Sect
         while stack.last().is_some_and(|(level, _, _)| *level >= head.level) {
             stack.pop();
         }
-        stack.push((head.level, head.label(), head.title.clone()));
+        stack.push((head.level, head.label(), if head.title.is_empty() { head.label() } else { head.title.clone() }));
         let nearest: Vec<&str> = stack.iter().rev().take(2).rev().map(|(_, _, title)| title.as_str()).collect();
         let base = if head.number.is_empty() { nearest.join(PATH_SEPARATOR) } else { head.number.clone() };
         let mut locator = base.clone();

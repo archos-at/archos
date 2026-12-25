@@ -5,6 +5,7 @@ import { documentAnnotations, type DocumentAnnotationRow } from '@/lib/db/schema
 import { withTenant } from '@/lib/db/tenant-context'
 import type { CarriedPlace } from './carry-place'
 import type { CarryPlace } from './carry-wire'
+import { NOT_DONE } from './not-done'
 
 type Carried = Pick<DocumentAnnotationRow, 'id' | 'organizationId' | 'documentId' | 'versionId' | 'page' | 'x' | 'y' | 'w' | 'h'>
 
@@ -81,7 +82,7 @@ export async function undoAcross(carried: Carried, sourceId: string, closedBy: s
     getDb().transaction(async (tx) => {
       const dismissed = await tx
         .update(documentAnnotations)
-        .set({ status: 'dismissed', closedBy, closedAt: now, carryPlace: null, carryUndone: true, updatedAt: now })
+        .set({ status: 'dismissed', closedBy, closedAt: now, carryPlace: null, carryUndone: true, ...NOT_DONE, delegatedBy: null, delegatedAt: null, updatedAt: now })
         .where(
           and(
             eq(documentAnnotations.organizationId, organizationId),

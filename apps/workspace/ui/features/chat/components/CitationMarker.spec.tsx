@@ -50,7 +50,7 @@ const at = new Date('2026-07-28T12:00:00Z')
 
 const jsonResponse = (data: unknown) => ({ ok: true, json: async () => data })
 
-const defaultFetch = (input: RequestInfo | URL) => {
+const defaultFetch = (input: RequestInfo | URL, _init?: RequestInit) => {
   const url = String(input)
   if (url === '/api/knowledge-base') {
     return Promise.resolve(
@@ -374,6 +374,28 @@ describe('an inline citation marker', () => {
 
       await user.click(marker)
       expect(await screen.findByTestId('source-document-dialog')).toHaveAttribute('data-page', '')
+    })
+
+    test('a file of another project is looked up in that project, opens, and links to its files', async () => {
+      chatStore.projectId = 'p-42'
+      const id = '3f2b8c1e-6f0a-4a57-9a51-0c7c5f0f7a11'
+      fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+        const asked = String(input) === '/api/documents/by-id' ? (JSON.parse(String(init?.body)) as { projectId?: string }) : null
+        return Promise.resolve(
+          jsonResponse({
+            files: [],
+            documents: asked?.projectId === 'p-7' ? [{ id, filename: projectFile, contentType: 'application/pdf', createdAt: '2026-08-01T00:00:00.000Z' }] : [],
+          })
+        )
+      })
+      const user = userEvent.setup()
+      answerWith({ ...shelved('project'), storedDocumentId: id, project: { id: 'p-7', name: 'Volksschule', status: 'active' } })
+
+      await user.hover(screen.getByRole('button', { name: /Source 1: Brandschutzkonzept/i }))
+      const peek = await screen.findByRole('dialog')
+
+      expect(await within(peek).findByText('Open at this passage', {}, { timeout: 5000 })).toBeInTheDocument()
+      expect(within(peek).getByRole('link', { name: 'Open in project files' })).toHaveAttribute('href', '/app/projects/p-7/files')
     })
 
     test('a document a person replaced says so in the peek and names the current revision', async () => {

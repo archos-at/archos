@@ -482,7 +482,8 @@ def test_no_image_job_runs_with_an_empty_build_plan():
 
 def test_the_commit_is_tagged_only_after_every_check_on_its_push_passed():
     publish = JOBS["publish"]
-    can_run_on_push = {job for job in CHECKS if runs(job, event="push", outputs=plan(event="push"))}
+    plans = [plan(event="push"), plan(event="push", proven=(), py_mode="select", ui_mode="select")]
+    can_run_on_push = {job for job in CHECKS if any(runs(job, event="push", outputs=outputs) for outputs in plans)}
 
     assert can_run_on_push <= set(publish["needs"])
     assert "image-push" in publish["needs"]

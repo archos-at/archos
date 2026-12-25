@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, ilike, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { likeContains } from '@/lib/text/like-pattern'
+import { lowerSpellings } from '@/lib/text/sql-case'
 import { bimElements } from '@/lib/db/schema/bim'
 import { ifcTypeVariants } from './rules'
 import type { BimElementQueryPlan } from './repository'
@@ -91,7 +92,7 @@ function sharedConditions(filter: BimFilter): SQL[] {
   }
   if (filter.storeys?.length) {
     const lowered = filter.storeys.map((storey) => storey.toLowerCase())
-    const byName = inArray(sql`lower(${bimElements.storeyName})`, lowered)
+    const byName = inArray(sql`lower(${bimElements.storeyName})`, [...new Set(filter.storeys.flatMap(lowerSpellings))])
     const globalIds = lowered.filter((storey) => IFC_GLOBAL_ID.test(storey))
     conditions.push(
       globalIds.length === 0

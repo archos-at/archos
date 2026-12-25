@@ -2657,6 +2657,7 @@ export const chat = {
     expectedLabel: 'What should a good answer have contained?',
     expectedPlaceholder: 'e.g. parapet height 1.00 m per OIB-RL 4',
     commentSubmit: 'Send note',
+    noteNotSaved: 'Your note could not be saved. The text is still here, please send it again.',
   },
   retryThorough: {
     action: 'Answer again, more thoroughly',

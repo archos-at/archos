@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FC, type FormEvent } from 'react'
 import { Check, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { toast } from 'sonner'
 import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
 import { PRESSABLE } from '@/components/ui/press'
@@ -34,7 +35,7 @@ const thumbBase = cn(
 
 const thumbSelected = 'bg-selected text-foreground hover:bg-selected hover:text-foreground'
 
-type SetFeedback = (next: AnswerFeedbackState | null) => void
+type SetFeedback = (next: AnswerFeedbackState | null) => Promise<boolean>
 type Verdict = AnswerFeedbackState['verdict'] | null
 
 const receiptIdFor = (messageId: string): string => `answer-feedback-receipt-${messageId}`
@@ -63,13 +64,13 @@ export const AnswerFeedbackThumbs: FC<AnswerFeedbackThumbsProps> = ({
 
   const handleUp = useCallback(() => {
     const next = verdict === 'up' ? null : 'up'
-    setFeedback(next ? { verdict: next, reason: null, comment: null, expectedAnswer: null } : null)
+    void setFeedback(next ? { verdict: next, reason: null, comment: null, expectedAnswer: null } : null)
     onVerdict?.(next)
   }, [verdict, setFeedback, onVerdict])
 
   const handleDown = useCallback(() => {
     const next = verdict === 'down' ? null : 'down'
-    setFeedback(next ? { verdict: next, reason: null, comment: null, expectedAnswer: null } : null)
+    void setFeedback(next ? { verdict: next, reason: null, comment: null, expectedAnswer: null } : null)
     onVerdict?.(next)
   }, [verdict, setFeedback, onVerdict])
 
@@ -169,15 +170,16 @@ export const AnswerFeedbackReasons: FC<AnswerFeedbackReasonsProps> = ({
   const t = useTranslations(chatCopy)
   const [comment, setComment] = useState('')
   const [expected, setExpected] = useState('')
+  const [unsaved, setUnsaved] = useState(false)
   const reason = state?.reason ?? null
-  const showNote = state?.verdict === 'down' && !state?.comment && !state?.expectedAnswer
+  const showNote = state?.verdict === 'down' && (unsaved || (!state.comment && !state.expectedAnswer))
   const promptId = `answer-feedback-reason-${messageId}`
   const commentId = `answer-feedback-comment-${messageId}`
   const expectedId = `answer-feedback-expected-${messageId}`
 
   const handleReason = useCallback(
     (next: string) => {
-      setFeedback({
+      void setFeedback({
         verdict: 'down',
         reason: next ? (next as AnswerFeedbackReason) : null,
         comment: state?.comment ?? null,
@@ -193,17 +195,24 @@ export const AnswerFeedbackReasons: FC<AnswerFeedbackReasonsProps> = ({
       const nextComment = comment.trim()
       const nextExpected = expected.trim()
       if (!nextComment && !nextExpected) return
-      setFeedback({
+      setUnsaved(false)
+      void setFeedback({
         verdict: 'down',
         reason,
         comment: nextComment || null,
         expectedAnswer: nextExpected || null,
+      }).then((saved) => {
+        setUnsaved(!saved)
+        if (!saved) {
+          toast.error(t('feedback.noteNotSaved'))
+          return
+        }
+        setComment('')
+        setExpected('')
       })
-      setComment('')
-      setExpected('')
       document.getElementById(receiptIdFor(messageId))?.focus({ preventScroll: true })
     },
-    [comment, expected, setFeedback, reason, messageId]
+    [comment, expected, setFeedback, reason, messageId, t]
   )
 
   return (
