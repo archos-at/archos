@@ -204,7 +204,8 @@ describe.skipIf(!url)('budgets service against live Postgres', () => {
   })
 
   it('books voice dictation at its real cost, bills nobody and leaves every budget alone', async () => {
-    const { getSpendSummary, getSpendTotals, recordUsageEvents } = await import('./service')
+    const { getDailySpendTrend, getSpendSummary, getSpendTotals, recordUsageEvents } = await import('./service')
+    const { consumed } = await import('./spend-windows')
     const org = `org_dictation_${Date.now()}`
     const dictation = {
       organizationId: org,
@@ -240,6 +241,11 @@ describe.skipIf(!url)('budgets service against live Postgres', () => {
       const totals = await getSpendTotals(org, { userId: 'user_1' })
       expect(totals.month.events).toBe(0)
       expect(totals.month.tokens).toBe(0)
+      for (const window of ['day', 'month'] as const) {
+        expect(consumed(summary[window], 'token')).toBe(consumed(totals[window], 'token'))
+      }
+      const trend = await getDailySpendTrend({ organizationId: org, days: 1 })
+      expect(trend.map((day) => consumed(day, 'token'))).toEqual([0])
     })
 
     const { getDb } = await import('@/lib/db')

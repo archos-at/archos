@@ -259,6 +259,7 @@ export interface SpendWindow {
   ingestEvents?: number
   ingestCostUsd?: number
   dictationCostUsd?: number
+  dictationTokens?: number
 }
 
 export const EMPTY_SPEND_WINDOW: SpendWindow = {
@@ -273,6 +274,7 @@ export const EMPTY_SPEND_WINDOW: SpendWindow = {
   ingestEvents: 0,
   ingestCostUsd: 0,
   dictationCostUsd: 0,
+  dictationTokens: 0,
 }
 const EMPTY_WINDOW = EMPTY_SPEND_WINDOW
 
@@ -327,7 +329,8 @@ function windowColumns(dayStartIso: string) {
   const ownKey = sql`${llmUsageEvents.isByok} = true`
   const ingest = sql`${llmUsageEvents.activity} = ${INGEST_USAGE_ACTIVITY}`
   const platformIngest = sql`${llmUsageEvents.activity} = 'ingest' and ${llmUsageEvents.isByok} is not true`
-  const platformDictation = sql`${llmUsageEvents.activity} = 'dictation' and ${llmUsageEvents.isByok} is not true`
+  const dictation = sql`${llmUsageEvents.activity} = 'dictation'`
+  const platformDictation = sql`${dictation} and ${llmUsageEvents.isByok} is not true`
   return {
     monthIngestCredits: sql<string>`coalesce(sum(${llmUsageEvents.credits}) filter (where ${ingest}), 0)`,
     monthIngestTokens: sql<string>`coalesce(sum(${llmUsageEvents.totalTokens}) filter (where ${ingest}), 0)`,
@@ -339,6 +342,8 @@ function windowColumns(dayStartIso: string) {
     dayIngestCostUsd: sql<string>`coalesce(sum(${llmUsageEvents.costUsd}) filter (where ${isToday} and ${platformIngest}), 0)`,
     monthDictationCostUsd: sql<string>`coalesce(sum(${llmUsageEvents.costUsd}) filter (where ${platformDictation}), 0)`,
     dayDictationCostUsd: sql<string>`coalesce(sum(${llmUsageEvents.costUsd}) filter (where ${isToday} and ${platformDictation}), 0)`,
+    monthDictationTokens: sql<string>`coalesce(sum(${llmUsageEvents.totalTokens}) filter (where ${dictation}), 0)`,
+    dayDictationTokens: sql<string>`coalesce(sum(${llmUsageEvents.totalTokens}) filter (where ${isToday} and ${dictation}), 0)`,
     monthCostUsd: sql<string>`coalesce(sum(${llmUsageEvents.costUsd}), 0)`,
     monthOwnKeyCostUsd: sql<string>`coalesce(sum(${llmUsageEvents.costUsd}) filter (where ${ownKey}), 0)`,
     monthPriceUsd: sql<string>`coalesce(sum(${llmUsageEvents.priceUsd}), 0)`,
@@ -377,6 +382,8 @@ interface WindowRow {
   dayIngestCostUsd?: string
   monthDictationCostUsd?: string
   dayDictationCostUsd?: string
+  monthDictationTokens?: string
+  dayDictationTokens?: string
 }
 
 function toWindows(row: WindowRow): { day: SpendWindow; month: SpendWindow } {
@@ -393,6 +400,7 @@ function toWindows(row: WindowRow): { day: SpendWindow; month: SpendWindow } {
       ingestEvents: num(row.dayIngestEvents),
       ...(row.dayIngestCostUsd !== undefined ? { ingestCostUsd: num(row.dayIngestCostUsd) } : {}),
       ...(row.dayDictationCostUsd !== undefined ? { dictationCostUsd: num(row.dayDictationCostUsd) } : {}),
+      ...(row.dayDictationTokens !== undefined ? { dictationTokens: num(row.dayDictationTokens) } : {}),
     },
     month: {
       costUsd: num(row.monthCostUsd),
@@ -406,6 +414,7 @@ function toWindows(row: WindowRow): { day: SpendWindow; month: SpendWindow } {
       ingestEvents: num(row.monthIngestEvents),
       ...(row.monthIngestCostUsd !== undefined ? { ingestCostUsd: num(row.monthIngestCostUsd) } : {}),
       ...(row.monthDictationCostUsd !== undefined ? { dictationCostUsd: num(row.monthDictationCostUsd) } : {}),
+      ...(row.monthDictationTokens !== undefined ? { dictationTokens: num(row.monthDictationTokens) } : {}),
     },
   }
 }
@@ -424,6 +433,7 @@ export const sumSpendWindows = (windows: SpendWindow[]): SpendWindow =>
       ingestEvents: (total.ingestEvents ?? 0) + (w.ingestEvents ?? 0),
       ingestCostUsd: (total.ingestCostUsd ?? 0) + (w.ingestCostUsd ?? 0),
       dictationCostUsd: (total.dictationCostUsd ?? 0) + (w.dictationCostUsd ?? 0),
+      dictationTokens: (total.dictationTokens ?? 0) + (w.dictationTokens ?? 0),
     }),
     EMPTY_WINDOW,
   )
@@ -548,6 +558,7 @@ export async function aggregateDailySpend(options: {
       ingestEvents: sql<string>`count(*) filter (where ${llmUsageEvents.activity} = ${INGEST_USAGE_ACTIVITY})`,
       ingestCostUsd: sql<string>`coalesce(sum(${llmUsageEvents.costUsd}) filter (where ${llmUsageEvents.activity} = 'ingest' and ${llmUsageEvents.isByok} is not true), 0)`,
       dictationCostUsd: sql<string>`coalesce(sum(${llmUsageEvents.costUsd}) filter (where ${llmUsageEvents.activity} = 'dictation' and ${llmUsageEvents.isByok} is not true), 0)`,
+      dictationTokens: sql<string>`coalesce(sum(${llmUsageEvents.totalTokens}) filter (where ${llmUsageEvents.activity} = 'dictation'), 0)`,
     })
     .from(llmUsageEvents)
     .where(and(...conditions))
@@ -566,5 +577,6 @@ export async function aggregateDailySpend(options: {
     ingestEvents: num(row.ingestEvents),
     ingestCostUsd: num(row.ingestCostUsd),
     dictationCostUsd: num(row.dictationCostUsd),
+    dictationTokens: num(row.dictationTokens),
   }))
 }
