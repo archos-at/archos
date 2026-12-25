@@ -17,6 +17,7 @@ from agent.turn.context_parts import split_composite
 from .build import DeepChat
 from .build import compose_deep_chat
 from .harness import ANSWER_LIFTS
+from .harness import STATE_KEYS
 from .harness import DeepChatHarness
 
 JOB_THREAD_PREFIX = "job"
@@ -39,7 +40,8 @@ def _conversation(state: ResearchAgentState) -> ConversationState:
 def _research(final: ConversationState) -> ResearchAgentState:
     fields = ResearchAgentState.model_fields
     lifted = {source: getattr(final, field) for source, field in ANSWER_LIFTS if source in fields}
-    return ResearchAgentState(**{**lifted, "messages": list(final.messages)})
+    kept = {name: getattr(final, name) for name in STATE_KEYS}
+    return ResearchAgentState(**{**lifted, **kept, "messages": list(final.messages)})
 
 
 class DeepChatJob:

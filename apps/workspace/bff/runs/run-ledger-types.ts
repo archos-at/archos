@@ -34,7 +34,16 @@ export const RUN_LEDGER_LIFECYCLE = defineLifecycle<
   id: 'run-ledger',
   initial: 'created',
   states: {
-    created: { on: { start: 'running', ask: 'waiting', finish: 'done', fail: 'failed', cancel: 'cancelled' } },
+    created: {
+      on: {
+        start: 'running',
+        ask: 'waiting',
+        finish: 'done',
+        fail: 'failed',
+        cancel: 'cancelled',
+        salvage: 'interrupted',
+      },
+    },
     running: {
       on: { ask: 'waiting', finish: 'done', fail: 'failed', cancel: 'cancelled', salvage: 'interrupted' },
     },

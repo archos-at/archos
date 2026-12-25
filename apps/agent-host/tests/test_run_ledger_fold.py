@@ -219,6 +219,17 @@ class TestTheMapping:
         assert "error" not in ledger
         assert client.finishes[-1].result.report_message_id == "msg-1"
 
+    async def test_a_run_cut_short_before_any_phase_is_interrupted_and_still_has_its_result(self) -> None:
+        fold, _store, client = make_fold()
+        fold.observe({"type": "job.degraded", "data": {"research_truncated": True}})
+        fold.note_result(report_message_id="msg-1")
+        await fold.close()
+
+        ledger = fold.snapshot()
+        assert ledger["status"] == "interrupted"
+        assert ledger["result"]["reportMessageId"] == "msg-1"
+        assert client.appends[-1].status == "interrupted"
+
     async def test_an_error_after_the_report_is_stored_does_not_unmake_the_run(self) -> None:
         fold, _store, client = make_fold()
         fold.observe(phase_event(PHASE_WRITING_STARTED))
