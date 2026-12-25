@@ -171,6 +171,7 @@ const claim: { value: string | null; owner: number | null; dismissed: boolean } 
   dismissed: false,
 }
 const listeners = new Set<() => void>()
+const holders = new Set<number>()
 
 let claimants = 0
 const nextClaimant = (): number => (claimants += 1)
@@ -192,6 +193,7 @@ const subscribeToClaim = (listener: () => void): (() => void) => {
 const notify = (): void => listeners.forEach((listener) => listener())
 
 const claimLink = (id: number, value: string): void => {
+  holders.add(id)
   if (claim.value !== value) {
     claim.value = value
     claim.owner = id
@@ -204,7 +206,16 @@ const claimLink = (id: number, value: string): void => {
   notify()
 }
 
+/** Once no answer holds the link any more, following it again opens its source again. */
+const forgetUnheldLink = (): void => {
+  if (holders.size > 0) return
+  claim.value = null
+  claim.dismissed = false
+}
+
 const releaseLink = (id: number, value: string): void => {
+  holders.delete(id)
+  queueMicrotask(forgetUnheldLink)
   if (claim.value !== value || claim.owner !== id) return
   claim.owner = null
   notify()
