@@ -328,13 +328,6 @@ class TestSanitizeJobError:
         assert message == "A connection error occurred while running the job."
         assert "internal-host" not in message
 
-    def test_budget_exceeded_error_message_persisted_verbatim(self):
-        from agent.common import RunBudgetExceededError
-
-        message = sanitize_job_error(RunBudgetExceededError(ceiling=50_000, used=50_123))
-
-        assert message == "run exceeded the configured completion-token budget of 50000"
-
 
 class TestBudgetMessagesSurvive:
     def test_organization_budget_exhaustion_keeps_its_actionable_message(self) -> None:

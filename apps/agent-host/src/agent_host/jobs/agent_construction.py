@@ -15,8 +15,6 @@ def _resolve_worker_tool_refs(fn_config: Any) -> list[str]:
     return list(tool_refs)
 
 
-_BUDGET_GUARDED_AGENT_TYPES = frozenset({"project_intake_agent"})
-
 _JOB_PROFILE_NAMES = {"project_intake_agent": "project_intake_job"}
 
 

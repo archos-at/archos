@@ -16,7 +16,6 @@ from agent.observability import boot_timing
 from agent.observability.boot_timing import BootClock
 
 from ..registry import get_agent_config
-from .agent_construction import _BUDGET_GUARDED_AGENT_TYPES
 from .agent_construction import _JOB_PROFILE_NAMES
 from .agent_construction import _create_agent_instance
 from .agent_job_setup import RunContext
@@ -330,13 +329,6 @@ def _callbacks(scope: JobScope, request: JobRequest, fn_config: Any) -> tuple[li
     scope.event_store = scope.ledger.observing(event_store)
     scope.agent_event_callback = AgentEventCallback(scope.event_store)
     callbacks += [scope.agent_event_callback, SpanClosingProfilerHandler()]
-    fn_type = getattr(fn_config, "type", None)
-    if fn_type in _BUDGET_GUARDED_AGENT_TYPES:
-        from agent.common import create_budget_guard_callback
-
-        budget_guard = create_budget_guard_callback()
-        if budget_guard is not None:
-            callbacks.append(budget_guard)
     return callbacks, verbose
 
 

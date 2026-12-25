@@ -9,7 +9,6 @@ from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
 
 from agent.common.brand import PRODUCT_NAME
-from agent.common.budget_guard import RunBudgetExceededError
 from agent.common.cost_tracking import BudgetExceededError
 from agent.common.message_utils import content_to_text
 from agent.common.prompt_utils import load_prompt
@@ -182,7 +181,7 @@ class ProjectIntakeAgent:
         except TimeoutError:
             logger.warning("Project intake %s hit its time budget", session.job_id)
             return "time_budget", []
-        except (BudgetExceededError, RunBudgetExceededError) as error:
+        except BudgetExceededError as error:
             logger.info("Project intake %s stopped: %s", session.job_id, error)
             return "llm_budget", []
         except Exception:  # noqa: BLE001 — the run still finishes, with what it recorded

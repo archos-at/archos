@@ -33,10 +33,9 @@ _INTERNAL_ERROR_MSG = "The job failed due to an internal error."
 
 
 def sanitize_job_error(exc: BaseException) -> str:
-    from agent.common import RunBudgetExceededError
     from agent.common.cost_tracking import BudgetExceededError
 
-    if isinstance(exc, (RunBudgetExceededError, BudgetExceededError)):
+    if isinstance(exc, BudgetExceededError):
         return str(exc)
 
     root_module = (type(exc).__module__ or "").split(".")[0]
