@@ -212,11 +212,9 @@ export const BIM_RULES: RuleDefinition[] = [
         facts.lengthScale
       )
       if (clear !== null) {
-        const measured = `${measure(clear, highEnough)} m`
         return {
           status: highEnough(clear) ? 'pass' : 'fail',
-          measured,
-          reading: `Lichte Raumhöhe ${measured} — Schwellwert ≥ 2,50 m`,
+          reading: `Lichte Raumhöhe ${measure(clear, highEnough)} m — Schwellwert ≥ 2,50 m`,
         }
       }
 
@@ -349,11 +347,9 @@ export const BIM_RULES: RuleDefinition[] = [
           missing: 'Pset_WallCommon.ThermalTransmittance (echter Wert, nicht 0)',
         }
       }
-      const measured = `${measure(uValue, (u) => u <= 0.35)} W/m²K`
       return {
         status: uValue <= 0.35 ? 'pass' : 'fail',
-        measured,
-        reading: `U = ${measured} — Schwellwert ≤ 0,35 W/m²K`,
+        reading: `U = ${measure(uValue, (u) => u <= 0.35)} W/m²K — Schwellwert ≤ 0,35 W/m²K`,
       }
     },
   },
@@ -385,11 +381,9 @@ export const BIM_RULES: RuleDefinition[] = [
           missing: 'Pset_WindowCommon.ThermalTransmittance (echter Wert, nicht 0)',
         }
       }
-      const measured = `${measure(uValue, (u) => u <= 1.4)} W/m²K`
       return {
         status: uValue <= 1.4 ? 'pass' : 'fail',
-        measured,
-        reading: `U = ${measured} — Schwellwert ≤ 1,40 W/m²K`,
+        reading: `U = ${measure(uValue, (u) => u <= 1.4)} W/m²K — Schwellwert ≤ 1,40 W/m²K`,
       }
     },
   },
@@ -484,14 +478,13 @@ export function runBimRules(
     let truncated = false
 
     for (const element of scoped) {
-      const { status, reading, measured, missing: missingPath } = judge(element, facts)
+      const { status, reading, missing: missingPath } = judge(element, facts)
       const verdict: BimElementVerdict = {
         globalId: element.globalId,
         name: element.name,
         storeyName: element.storeyName,
         status,
         reading,
-        ...(measured ? { measured } : {}),
       }
       if (status === 'pass') {
         passed += 1
