@@ -15,7 +15,6 @@ export const isDisplayableMessage = (message: ChatMessage): boolean => {
     messageType === 'user' ||
     messageType === 'prompt' ||
     messageType === 'agent_response' ||
-    messageType === 'file' ||
     messageType === 'error'
   )
 }
