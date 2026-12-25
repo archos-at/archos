@@ -1,7 +1,7 @@
 import { BACK_PARAM } from '@/features/documents/lib/open-review'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import type { DocumentFilters, DocumentHit, SearchBody, SearchHit, SearchKind, SearchResponse, SearchScopeQuery, SuggestDimension } from '@/lib/search/search-wire'
-import type { SearchSurface } from './search-surface'
+import { scopeKind, type SearchSurface } from './search-surface'
 
 export type SearchTelemetrySurface = 'palette' | 'page' | 'shelf' | 'composer'
 
@@ -170,7 +170,7 @@ export function captureRefinements(before: readonly string[], after: readonly st
 }
 
 export function savedSearchProperties(item: { shared: boolean; scope: SearchScopeQuery }): Properties {
-  return { shared: item.shared, scope: item.scope.scope ?? (item.scope.projectId ? 'project' : 'office') }
+  return { shared: item.shared, scope: scopeKind(item.scope) }
 }
 
 export function captureSavedSearchRun(item: { shared: boolean; scope: SearchScopeQuery }): void {

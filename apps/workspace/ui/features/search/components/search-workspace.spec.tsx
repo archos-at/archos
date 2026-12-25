@@ -611,6 +611,16 @@ describe('SearchWorkspace', () => {
       { scroll: false }
     )
   })
+
+  it('opens a search saved on a shelf there, not across the office', async () => {
+    currentSearch = ''
+    const onShelf = { ...SEARCH_FIXTURE_SAVED[1], scope: { scope: 'office_shelf' as const }, query: { text: 'Statik', filters: { currentOnly: true } } }
+    server.use(http.get('*/api/search/saved', () => HttpResponse.json({ savedSearches: [onShelf], nextCursor: null })))
+    german(<SearchWorkspace surface={{ kind: 'office' }} />)
+    await userEvent.click(screen.getByTestId('saved-searches'))
+    await userEvent.click(await screen.findByTestId('saved-search-apply'))
+    expect(routerPush).toHaveBeenCalledWith('/app/office-shelf?q=Statik&mode=search')
+  })
 })
 
 describe('SearchWorkspaceView on a phone', () => {

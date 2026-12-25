@@ -2,6 +2,7 @@
 
 import type { JSX, ReactNode } from 'react'
 import { useCallback, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 
 import { useTranslations } from '@/i18n'
@@ -10,15 +11,16 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 import { SEARCH_LIMIT_DEFAULT } from '@/lib/search/search-wire'
 import { SuggestSourceProvider, type SuggestSource } from '../hooks/use-filter-suggestions'
 import { useSavedSearches } from '../hooks/use-saved-searches'
-import { SearchReturnProvider } from '../hooks/use-search-return'
+import { SearchReturnProvider, useSearchPageLink } from '../hooks/use-search-return'
 import { useSearchResults, type AnsweredSearch } from '../hooks/use-search-results'
 import { useOpenedHitCapture, useSearchTracker } from '../hooks/use-search-tracker'
 import { useSearchUrlState } from '../hooks/use-search-url-state'
 import { useSuggestedSearchName } from '../hooks/use-suggested-search-name'
 import { exportSearch, postSuggest, type SearchExportFormat } from '../lib/search-client'
+import { savedSearchHref } from '../lib/search-hrefs'
 import { captureRefinements, captureSavedSearchRun, filterDimensions, parseServerTiming, telemetrySurface } from '../lib/search-telemetry'
 import { fromSearchBody, savedDisplay, toSearchBody, type SearchUrlState } from '../lib/search-url'
-import { projectFromSavedScope, surfaceScope, type SearchSurface } from '../lib/search-surface'
+import { projectFromSavedScope, savedScopeRunsOn, surfaceScope, type SearchSurface } from '../lib/search-surface'
 import { SavedSearchesMenu } from './saved-searches-menu'
 import { SearchInset } from './search-atoms'
 import { SearchWorkspaceView } from './search-workspace-view'
@@ -39,6 +41,8 @@ export interface SearchWorkspaceProps {
 
 export function SearchWorkspace({ surface, leading, currentUserId, autoFocus = false, inset = false }: SearchWorkspaceProps): JSX.Element {
   const t = useTranslations(searchCopy)
+  const router = useRouter()
+  const toSearchPage = useSearchPageLink()
   const { state, setState, fieldValue, setFieldValue } = useSearchUrlState()
   const scope = useMemo(() => surfaceScope(surface, state), [surface, state])
   const body = useMemo(
@@ -101,7 +105,8 @@ export function SearchWorkspace({ surface, leading, currentUserId, autoFocus = f
           failed={saved.failed}
           onApply={(item) => {
             captureSavedSearchRun(item)
-            setState(fromSearchBody(item.query, projectFromSavedScope(surface, item.scope), item.display))
+            if (savedScopeRunsOn(surface, item.scope)) setState(fromSearchBody(item.query, projectFromSavedScope(surface, item.scope), item.display))
+            else router.push(toSearchPage(savedSearchHref(item)))
           }}
           onToggleShare={(item) => {
             void saved.toggleShare(item).then((ok) => {
