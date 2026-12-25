@@ -65,11 +65,11 @@ namespace PanelSetup
             new Thread(() => sender.Join(Patience)) { IsBackground = false }.Start();
         }
 
+        // nosemgrep: csharp.lang.security.ssrf.web-request.ssrf
         private static void Post(string address, string body)
         {
             try
             {
-                // nosemgrep: csharp.lang.security.ssrf.web-request.ssrf
                 var request = (HttpWebRequest)WebRequest.Create(address);
                 request.Method = "POST";
                 request.ContentType = "application/json";
