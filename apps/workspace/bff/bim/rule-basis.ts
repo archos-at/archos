@@ -42,9 +42,17 @@ export function ruleBasis(rule: RuleEdition, context: KnowledgeContext | null): 
   return { kind: 'verdict' }
 }
 
-export function ruleBases(rules: readonly (RuleEdition & { id: string })[], context: KnowledgeContext | null): Record<string, RuleBasis> {
-  return Object.fromEntries(rules.map((rule) => [rule.id, ruleBasis(rule, context)]))
+export function noRequirementBasis(requirementOn: string, context: KnowledgeContext | null): RuleBasis {
+  const gate = context?.gate.state ?? 'site_unknown'
+  if (gate === 'site_unknown') return hint(`Standort des Projekts unbekannt — welche Anforderung an ${requirementOn} gilt, ist offen`)
+  if (gate !== 'core' && gate !== 'full') return hint(UNSETTLED[gate](''))
+  return hint(`für das am Standort geltende Recht ist noch keine Anforderung an ${requirementOn} freigegeben`)
 }
+
+export const severalRequirementsBasis = (requirementOn: string, sources: readonly string[]): RuleBasis =>
+  hint(`am Standort gelten mehrere Anforderungen an ${requirementOn} (${sources.join('; ')}), daher kein Urteil`)
+
+export const unreadRequirementsBasis: RuleBasis = hint('die freigegebenen Anforderungen konnten nicht vollständig gelesen werden')
 
 export const basisKey = (bases: Readonly<Record<string, RuleBasis>>): string =>
   Object.entries(bases)

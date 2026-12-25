@@ -1,6 +1,7 @@
 import 'server-only'
 import { contextForPage } from '@/lib/base-knowledge/context/service'
 import type { KnowledgeContext } from '@/lib/base-knowledge/context/wire'
+import { releasedRequirements } from '@/lib/requirements/released'
 import { readComplianceCache, writeComplianceCache, type CachedCompliance } from './compliance-cache'
 import {
   loadBimElementsForSchedule,
@@ -9,11 +10,18 @@ import {
   type BimModelHeader,
 } from './repository'
 import { buildStoredRuleInputs, readStoredRuleInputs } from './rule-inputs'
-import { basisKey, ruleBases } from './rule-basis'
-import { BIM_RULES, missingPropertyShoppingList, runBimRules, summarizeBimRules } from './rules'
+import { basisKey } from './rule-basis'
+import { rulesAtSite, type SiteRules } from './site-rules'
+import { missingPropertyShoppingList, runBimRules, summarizeBimRules } from './rules'
 
 export async function contextOfModel(header: BimModelHeader, organizationId: string): Promise<KnowledgeContext | null> {
   return header.projectId ? contextForPage(organizationId, header.projectId) : null
+}
+
+export async function siteRules(organizationId: string, context: KnowledgeContext | null): Promise<SiteRules & { key: string }> {
+  const released = await releasedRequirements(organizationId, context)
+  const site = rulesAtSite(context, released)
+  return { ...site, key: `${basisKey(site.bases)};${JSON.stringify(released.rulesets)}` }
 }
 
 export function storeyFacts(
@@ -31,9 +39,8 @@ export async function complianceRun(
   facts: { buildingClass: number | null; mainUse: string | null },
   given?: KnowledgeContext | null
 ): Promise<CachedCompliance> {
-  const bases = ruleBases(BIM_RULES, given === undefined ? await contextOfModel(header, organizationId) : given)
-  const basis = basisKey(bases)
-  const cached = readComplianceCache(header, facts.buildingClass, facts.mainUse, basis)
+  const site = await siteRules(organizationId, given === undefined ? await contextOfModel(header, organizationId) : given)
+  const cached = readComplianceCache(header, facts.buildingClass, facts.mainUse, site.key)
   if (cached) return cached
 
   const rawRuleInputs = await loadBimRuleInputs(header.id, organizationId)
@@ -53,18 +60,22 @@ export async function complianceRun(
 
   const truncated = loaded.truncated || header.summary?.truncatedAt != null
 
-  const compliance = runBimRules(loaded.elements, {
-    ...facts,
-    bases,
-    lengthScale: header.summary?.units.length?.siScale ?? null,
-    storeys: storeyFacts(header.summary),
-  })
+  const compliance = runBimRules(
+    loaded.elements,
+    {
+      ...facts,
+      bases: site.bases,
+      lengthScale: header.summary?.units.length?.siScale ?? null,
+      storeys: storeyFacts(header.summary),
+    },
+    site.rules
+  )
   const computed: CachedCompliance = {
     truncated,
     compliance,
     complianceSummary: summarizeBimRules(compliance),
     complianceShoppingList: missingPropertyShoppingList(compliance),
   }
-  writeComplianceCache(header, facts.buildingClass, facts.mainUse, basis, computed)
+  writeComplianceCache(header, facts.buildingClass, facts.mainUse, site.key, computed)
   return computed
 }

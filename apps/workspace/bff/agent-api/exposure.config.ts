@@ -69,6 +69,7 @@ export const EXPOSURE = {
   'document-update#cleanup': OFFERED,
   'project-check#cleanup': OFFERED,
   'project-check#consistency': OFFERED,
+  'project-check#measured': OFFERED,
   'project-create': OFFERED,
   'project-update#delete': OFFERED,
   'memory-change#extract-experience': OFFERED,

@@ -251,6 +251,7 @@ export const MERGED_ROUTES = {
   'project-check': {
     classification: 'classification-evaluate',
     consistency: 'project-consistency-check',
+    measured: 'project-requirement-check',
     cleanup: 'project-cleanup-propose',
   },
   'project-intake-change': {

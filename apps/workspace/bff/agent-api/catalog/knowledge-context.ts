@@ -5,6 +5,7 @@ import {
   projectBaseConfirmBodySchema,
   projectBaseQuerySchema,
 } from '@/lib/base-knowledge/context/operations-wire'
+import { requirementCheckBodySchema } from '@/lib/requirements/wire'
 import type { AgentOperation } from '../operation'
 
 const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
@@ -54,6 +55,24 @@ export const knowledgeContextOperations = [
     query: projectBaseQuerySchema,
     readOnly: true,
     load: () => import('@/app/api/projects/[id]/base/route'),
+  },
+  {
+    name: 'project-requirement-check',
+    domain: 'knowledge',
+    summary: 'Judge a stair or a room height measured on a plan or read from a document',
+    description:
+      'What the edition in force at the site says of a `subject` (stairs: riser and going; habitable rooms: clear height), with ' +
+      'the point, its words and its exceptions, and one verdict per item you measured: the same record and the same judgement as ' +
+      'the check of a building model. Read the values from the document first and say where each stands (`readFrom`). ' +
+      '`undecidable` where a value or the case is missing, or the text only calls a higher value sufficient. `noVerdict` ' +
+      'says why nothing is judged, such as no released requirement: read the text with law-lookup and passage-read then, and call ' +
+      'your own comparison a hint. For a building model use bim-model-query with op `compliance`. Changes nothing. Needs project:view.',
+    method: 'POST',
+    path: '/api/projects/[id]/requirement-check',
+    params: projectParams,
+    body: requirementCheckBodySchema,
+    readOnly: true,
+    load: () => import('@/app/api/projects/[id]/requirement-check/route'),
   },
   {
     name: 'project-base-confirm',

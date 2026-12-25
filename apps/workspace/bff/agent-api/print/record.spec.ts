@@ -268,3 +268,22 @@ describe('a record', () => {
     expect(text).not.toContain('call-operation')
   })
 })
+
+describe('values judged against a requirement', () => {
+  const items = [{ label: 'Bedroom', readFrom: 'Section A-A', status: 'undecidable', reading: 'h = 2.42 m' }]
+
+  it('come with the passage they were judged by and its exceptions', () => {
+    const requirement = {
+      source: 'Room guideline, Edition 7',
+      clause: '5.2',
+      statements: [{ case: 'Small houses', clause: '5.2.2', quote: 'Small houses comply at 2.40 m.', force: 'sufficient', limits: 'h ≥ 2.40 m' }],
+      exceptions: [{ clause: '5.2.5', quote: 'Beams may lie lower.' }],
+    }
+    const { text } = read('project-requirement-check', { requirement, noVerdict: null, items })
+    for (const said of ['Bedroom', 'Section A-A', 'Room guideline, Edition 7', 'Small houses comply at 2.40 m.', 'sufficient', 'Beams may lie lower.']) expect(text).toContain(said)
+  })
+
+  it('say why there is no verdict', () => {
+    expect(read('project-requirement-check', { requirement: null, noVerdict: 'no released requirement', items }).text).toContain('no released requirement')
+  })
+})

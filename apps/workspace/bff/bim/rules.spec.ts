@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import {
   canonicalBimRuleId,
   LEGACY_BIM_RULE_IDS,
-  BIM_RULES,
   ifcTypeVariants,
   missingPropertyShoppingList,
   renderBimRules,
@@ -13,7 +12,7 @@ import {
   type BimRuleFacts,
 } from './rules'
 import { runBimRules, element, ruleOf, STOREYS } from './rules.fixtures'
-import { SETTLED_BASES } from './rule-basis.fixtures'
+import { SETTLED_BASES, SETTLED_RULES } from './rule-basis.fixtures'
 import type { BimElement } from './types'
 
 describe('an unmeasured dimension is not a measurement of zero', () => {
@@ -207,9 +206,9 @@ describe('the spellings one requested IFC type can have', () => {
 
 describe('the catalog itself', () => {
   it('has a unique id, a Richtlinie and a visible threshold on every rule', () => {
-    const ids = BIM_RULES.map((rule) => rule.id)
+    const ids = SETTLED_RULES.map((rule) => rule.id)
     expect(new Set(ids).size).toBe(ids.length)
-    for (const rule of BIM_RULES) {
+    for (const rule of SETTLED_RULES) {
       expect(rule.thresholdDe.length).toBeGreaterThan(0)
       expect(rule.designation.length).toBeGreaterThan(0)
       expect(rule.edition.length).toBeGreaterThan(0)
@@ -220,7 +219,7 @@ describe('the catalog itself', () => {
 
 describe('rule ids written before the English names', () => {
   it('maps every legacy id to a rule the catalog has, and leaves current and unknown ids alone', () => {
-    const current = new Set(BIM_RULES.map((rule) => rule.id))
+    const current = new Set(SETTLED_RULES.map((rule) => rule.id))
     for (const [legacy, mapped] of Object.entries(LEGACY_BIM_RULE_IDS)) {
       expect(current.has(mapped), legacy).toBe(true)
       expect(canonicalBimRuleId(legacy)).toBe(mapped)
@@ -271,7 +270,7 @@ describe('applicability', () => {
 
   it('keeps a rule with no in-scope elements rather than hiding it', () => {
     const results = runBimRules([], { buildingClass: 3, mainUse: 'residential' })
-    expect(results).toHaveLength(BIM_RULES.length)
+    expect(results).toHaveLength(SETTLED_RULES.length)
     expect(summarizeBimRules(results).rulesEmpty).toBeGreaterThan(0)
   })
 })
@@ -342,7 +341,7 @@ describe('a rule judges only on its basis at the site', () => {
       properties: { Pset_WallCommon: { LoadBearing: true, FireRating: fireRating } },
     }) as unknown as BimElement
   const on = (basis: BimRuleFacts['bases'][string], fireRating = 'REI 30') =>
-    runOnSite([wall(fireRating)], { bases: { ...SETTLED_BASES, [FIRE]: basis }, buildingClass: 5, storeys: STOREYS })
+    runOnSite([wall(fireRating)], { bases: { ...SETTLED_BASES, [FIRE]: basis }, buildingClass: 5, storeys: STOREYS }, SETTLED_RULES)
   const fire = (results: ReturnType<typeof on>) => results.find((rule) => rule.ruleId === FIRE)
 
   it('gives a verdict where its edition binds, the positive control', () => {
@@ -363,6 +362,6 @@ describe('a rule judges only on its basis at the site', () => {
   })
 
   it('treats a rule with no basis as a hint, never a verdict', () => {
-    expect(fire(runOnSite([wall('REI 90')], { bases: {}, buildingClass: 4 }))).toMatchObject({ passed: 0, failed: 0, undecidable: 1 })
+    expect(fire(runOnSite([wall('REI 90')], { bases: {}, buildingClass: 4 }, SETTLED_RULES))).toMatchObject({ passed: 0, failed: 0, undecidable: 1 })
   })
 })

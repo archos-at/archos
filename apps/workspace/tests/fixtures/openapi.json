@@ -39921,6 +39921,137 @@
         }
       }
     },
+    "/api/projects/{id}/requirement-check": {
+      "post": {
+        "operationId": "project-requirement-check",
+        "summary": "Judge a stair or a room height measured on a plan or read from a document",
+        "description": "What the edition in force at the site says of a `subject` (stairs: riser and going; habitable rooms: clear height), with the point, its words and its exceptions, and one verdict per item you measured: the same record and the same judgement as the check of a building model. Read the values from the document first and say where each stands (`readFrom`). `undecidable` where a value or the case is missing, or the text only calls a higher value sufficient. `noVerdict` says why nothing is judged, such as no released requirement: read the text with law-lookup and passage-read then, and call your own comparison a hint. For a building model use bim-model-query with op `compliance`. Changes nothing. Needs project:view.",
+        "tags": [
+          "knowledge"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "stair_flight",
+                      "habitable_room"
+                    ],
+                    "description": "What is measured: a flight of stairs or a habitable room."
+                  },
+                  "items": {
+                    "default": [],
+                    "description": "Empty reads the requirement alone.",
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "What was measured, e.g. the room or the stair."
+                        },
+                        "readFrom": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500,
+                          "description": "The document and the words or the dimension the values were read from."
+                        },
+                        "values": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "stair_riser_cm",
+                              "stair_going_cm",
+                              "room_clear_height_m"
+                            ]
+                          },
+                          "additionalProperties": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 100000
+                          },
+                          "description": "The measured values. Leave one out that the document does not state: a slab level or a gross height is no clear height."
+                        },
+                        "case": {
+                          "description": "The kind it is, word for word as `requirement.statements[].case` names it; only when it is known.",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "readFrom",
+                        "values"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "subject"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Judge a stair or a room height measured on a plan or read from a document",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/sites/resolve": {
       "get": {
         "operationId": "site-resolve",
@@ -51695,7 +51826,8 @@
                                     "fact_sources",
                                     "advice_policy",
                                     "terminology",
-                                    "citation_style"
+                                    "citation_style",
+                                    "requirement"
                                   ]
                                 },
                                 "territoryIds": {
@@ -52919,6 +53051,161 @@
                                           },
                                           "required": [
                                             "styles"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "payloadSchema",
+                                        "payload"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "requirement"
+                                        },
+                                        "payloadSchema": {
+                                          "const": "requirement.v1"
+                                        },
+                                        "payload": {
+                                          "type": "object",
+                                          "properties": {
+                                            "subject": {
+                                              "type": "string",
+                                              "enum": [
+                                                "stair_flight",
+                                                "habitable_room"
+                                              ]
+                                            },
+                                            "clause": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 80
+                                            },
+                                            "statements": {
+                                              "minItems": 1,
+                                              "maxItems": 30,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "case": {
+                                                    "description": "The kind, as the text names it; omitted: all.",
+                                                    "type": "string",
+                                                    "minLength": 3,
+                                                    "maxLength": 200
+                                                  },
+                                                  "clause": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 80
+                                                  },
+                                                  "quote": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 1500,
+                                                    "description": "As a cited capture has it; of a table, one row."
+                                                  },
+                                                  "force": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "required",
+                                                      "sufficient"
+                                                    ],
+                                                    "description": "sufficient: counts as met here; a miss is no breach."
+                                                  },
+                                                  "limits": {
+                                                    "minItems": 1,
+                                                    "maxItems": 10,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "of": {
+                                                          "type": "object",
+                                                          "propertyNames": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                              "stair_riser_cm",
+                                                              "stair_going_cm",
+                                                              "room_clear_height_m"
+                                                            ]
+                                                          },
+                                                          "additionalProperties": {
+                                                            "type": "number",
+                                                            "exclusiveMinimum": 0
+                                                          },
+                                                          "description": "Factor per measure: 2 × riser + going is {stair_riser_cm: 2, stair_going_cm: 1}."
+                                                        },
+                                                        "min": {
+                                                          "type": "number",
+                                                          "exclusiveMinimum": 0
+                                                        },
+                                                        "max": {
+                                                          "type": "number",
+                                                          "exclusiveMinimum": 0
+                                                        },
+                                                        "target": {
+                                                          "type": "number",
+                                                          "exclusiveMinimum": 0
+                                                        },
+                                                        "tolerance": {
+                                                          "type": "number",
+                                                          "exclusiveMinimum": 0
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "of"
+                                                      ],
+                                                      "additionalProperties": false
+                                                    }
+                                                  }
+                                                },
+                                                "required": [
+                                                  "clause",
+                                                  "quote",
+                                                  "force",
+                                                  "limits"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            },
+                                            "exceptions": {
+                                              "default": [],
+                                              "description": "Points allowing a departure.",
+                                              "maxItems": 20,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "clause": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 80
+                                                  },
+                                                  "quote": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 1500,
+                                                    "description": "As a cited capture has it; of a table, one row."
+                                                  }
+                                                },
+                                                "required": [
+                                                  "clause",
+                                                  "quote"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "subject",
+                                            "clause",
+                                            "statements"
                                           ],
                                           "additionalProperties": false
                                         }

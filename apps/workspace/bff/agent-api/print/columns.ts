@@ -2,7 +2,7 @@ import type { OperationName } from '../catalog'
 import { isRecord } from '../json-record'
 import { bimElement, bimModels } from './bim-layouts'
 import { callOfRoute } from './call'
-import { isEmpty, type Row } from './cell'
+import { isEmpty, quotedWord, type Row } from './cell'
 import { connector, connectorDirectory, connectors, connectorsInChat, foundTools, memberConnectors } from './connector-layouts'
 import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, type Layout, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
 import { revisionCompare } from './revision-layouts'
@@ -382,6 +382,27 @@ const checkedQuotes: Chosen = (body) => {
   return rows && rows.length > 0 ? { noun: 'checked quotes', rows, columns: QUOTE_COLUMNS } : null
 }
 
+const JUDGED_COLUMNS = [column('label'), column('verdict', 'status'), column('reading'), column('read from', 'readFrom')]
+
+const PASSAGE_COLUMNS = [column('point', 'clause'), column('case'), column('force'), column('limits'), column('quote')]
+
+const judgedValues: Chosen = (body) => {
+  const rows = recordsIn(body.items)
+  if (rows.length === 0) return null
+  const passages = recordsIn(at(body.requirement, 'statements'))
+  const exceptions = recordsIn(at(body.requirement, 'exceptions'))
+  return {
+    noun: 'judged values',
+    rows,
+    columns: JUDGED_COLUMNS,
+    facts: isEmpty(body.noVerdict) ? [] : [`No verdict: ${quotedWord(String(body.noVerdict))}.`],
+    sections: [
+      ...(passages.length > 0 ? [titled(passages, PASSAGE_COLUMNS, `What ${quotedWord(String(at(body.requirement, 'source')))} says`)] : []),
+      ...(exceptions.length > 0 ? [titled(exceptions, [column('point', 'clause'), column('quote')], 'Where it allows a departure')] : []),
+    ],
+  }
+}
+
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'bim-model-list': bimModels,
   'bim-model-query': bimElement,
@@ -391,6 +412,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-member-list': projectMembers,
   'project-record-get': recordedPeople,
   'classification-evaluate': classification,
+  'project-requirement-check': judgedValues,
   'project-list': projects,
   'conversation-list': list('conversations', 'conversations', CONVERSATION_COLUMNS),
   'inbox-list': list('items', 'inbox items', INBOX_COLUMNS, (body) => ({

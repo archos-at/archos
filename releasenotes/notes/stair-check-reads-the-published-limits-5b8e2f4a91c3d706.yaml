@@ -1,0 +1,9 @@
+---
+# area: bim
+# date: 2026-12-25
+features:
+  - >
+    Checks take the limits for stairs and room heights from the edition that
+    applies at the site, with the point they stand at, once those limits are
+    released. Values read from a plan or a document are judged the same way as
+    those of a 3D model.

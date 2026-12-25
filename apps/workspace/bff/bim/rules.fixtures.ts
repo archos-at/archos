@@ -1,9 +1,9 @@
 import { runBimRules as runOnSite, type BimRuleFacts } from './rules'
-import { SETTLED_BASES } from './rule-basis.fixtures'
+import { SETTLED_BASES, SETTLED_RULES } from './rule-basis.fixtures'
 import type { BimElement } from './types'
 
 export const runBimRules = (elements: readonly BimElement[], facts: Partial<BimRuleFacts> = {}) =>
-  runOnSite(elements, { bases: SETTLED_BASES, ...facts })
+  runOnSite(elements, { bases: SETTLED_BASES, ...facts }, SETTLED_RULES)
 
 export function element(overrides: Partial<BimElement> & Pick<BimElement, 'ifcType'>): BimElement {
   return {

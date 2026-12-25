@@ -256,6 +256,33 @@ describe.skipIf(!url)('rulesets against Postgres', () => {
     expect(stored?.values).toEqual(rulesetValuesSchema.parse(sources))
   })
 
+  const editionRecord = async (): Promise<string> => {
+    const id = `edition:${randomUUID()}`
+    await as(ORG, () => db.execute(sql`INSERT INTO knowledge_records (id, organization_id, type, created_by) VALUES (${id}, ${ORG}, 'edition', 'user_rs')`))
+    return id
+  }
+
+  it('reads a requirement by the edition it names, for its own office only (migration 0379)', async () => {
+    const { requirementRuleset } = await import('@/lib/bim/rule-basis.fixtures')
+    const [edition, other] = [await editionRecord(), await editionRecord()]
+    const { values } = requirementRuleset(undefined, { editionId: edition })
+    const recordId = await insertOfficeRuleset(ORG, values, { ...CONTEXT, inForce: true })
+    const read = async (organizationId: string, editionId: string) =>
+      (await store.readRequirementsInForce(organizationId, [editionId])).rulesets
+    expect(await read(ORG, edition)).toEqual([{ id: recordId, values }])
+    expect(await read(ORG, other)).toEqual([])
+    expect(await read(OTHER_ORG, edition)).toEqual([])
+  })
+
+  it('refuses in SQL a requirement under another purpose, or one that names no edition', async () => {
+    for (const columns of [
+      `purpose, basis_edition_id, payload_schema, payload|'terminology', '${await editionRecord()}', 'requirement.v1', '{}'::jsonb`,
+      `purpose, payload_schema, payload|'requirement', 'requirement.v1', '{}'::jsonb`,
+    ]) {
+      expect(await refusedBy(rawBody(ORG, columns))).toBe('knowledge_ruleset_revisions_requirement_purpose')
+    }
+  })
+
   it('refuses in SQL a setup record under another purpose', async () => {
     expect(
       await refusedBy(rawBody(ORG, `purpose, payload_schema, payload|'classification', 'fact_sources.v1', '{}'::jsonb`))

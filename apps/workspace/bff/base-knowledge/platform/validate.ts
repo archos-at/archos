@@ -1,6 +1,7 @@
 import type { KnowledgeRecordType } from '@/lib/base-knowledge/wire/vocab'
 import { failingExamples } from '../rulesets/decision-table'
 import type { DecisionTable } from '../wire/ruleset'
+import { requirementQuotes } from '../wire/requirement'
 import { dayAfter } from '../time/editions'
 import { normalizeForQuote, quoteFound, quoteLongEnough } from './quote'
 import { proposalKey, recordIdOf, referencesOf } from './records'
@@ -143,6 +144,14 @@ function exampleProblems(record: ProposedRecord): Problem[] {
       ? []
       : [problem('KC-5', record, pointer, `examples ${failing.map((failure) => failure.index).join(', ')} do not hold on the evaluator.`)]
   })
+}
+
+function requirementProblems(record: ProposedRecord, captures: ReadonlyMap<string, KnownCapture>): Problem[] {
+  if (record.type !== 'ruleset' || record.values.body.kind !== 'requirement') return []
+  const texts = record.citations.flatMap(({ captureId }) => (captureId && captures.get(captureId)?.text) || [])
+  return requirementQuotes(record.values.body.payload)
+    .filter(({ quote }) => !texts.some((text) => quoteFound(quote, text)))
+    .map(({ path }) => problem('KC-6', record, `/values/body/payload${path}`, 'the quote is in no capture the record cites; copy it exactly as a cited page has it.'))
 }
 
 export function namedTerritories(record: ProposedRecord): string[] {
@@ -299,7 +308,7 @@ export function validateProposal(
         own.push(problem('KC-1', record, pointer, `names territory ${territoryId}, which is not imported; import it first.`))
       }
     }
-    own.push(...intervalProblems(record), ...exampleProblems(record), ...citationProblems(record, captures))
+    own.push(...intervalProblems(record), ...exampleProblems(record), ...citationProblems(record, captures), ...requirementProblems(record, captures))
     if (checkedOutsideKit(record)) own.push(...(checkedOutside.get(recordIdOf(record)) ?? [uncheckedProblem(record)]))
   })
   for (const [index, found] of overlapProblems(records, existing)) problems[index]?.push(found)

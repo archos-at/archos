@@ -3,32 +3,6 @@ import type { BimElement } from './types'
 import { describe, expect, it } from 'vitest'
 import { runBimRules, element, ruleOf } from './rules.fixtures'
 
-describe('oib4-stair-rise-run-ratio', () => {
-  const stair = (riser: number, tread: number) =>
-    element({
-      ifcType: 'IfcStairFlight',
-      name: 'T1',
-      properties: { Pset_StairFlightCommon: { RiserHeight: riser, TreadLength: tread } },
-    })
-
-  it('accepts a comfortable stair and shows the arithmetic', () => {
-    const rule = ruleOf(runBimRules([stair(0.17, 0.29)]), 'oib4-stair-rise-run-ratio')
-    expect(rule.passed).toBe(1)
-  })
-
-  it('rejects a stair outside the band and names the band', () => {
-    const rule = ruleOf(runBimRules([stair(0.2, 0.24)]), 'oib4-stair-rise-run-ratio')
-    expect(rule.failed).toBe(1)
-    expect(rule.failures[0].reading).toContain('2h + b')
-    expect(rule.failures[0].reading).toContain('59–65 cm')
-  })
-
-  it('rejects a stair whose ratio is in band but whose riser is too high', () => {
-    const rule = ruleOf(runBimRules([stair(0.19, 0.25)]), 'oib4-stair-rise-run-ratio')
-    expect(rule.failed).toBe(1)
-  })
-})
-
 describe('oib4-door-clear-width', () => {
   const door = (quantities: Record<string, number>) =>
     element({ ifcType: 'IfcDoor', name: 'T-14', quantities: { Qto_DoorBaseQuantities: quantities } })
@@ -168,7 +142,7 @@ describe('oib3-room-height', () => {
         runBimRules([{ ...space('Wohnen', 2.3), predefinedType }]),
         'oib3-room-height'
       )
-      expect(rule.failed, `predefinedType ${predefinedType}`).toBe(1)
+      expect(rule.undecidable, `predefinedType ${predefinedType}`).toBe(1)
     }
   })
 
@@ -197,16 +171,6 @@ describe('oib3-room-height', () => {
     expect(rule.missing[0].path).toContain('FinishCeilingHeight')
   })
 
-  it('still settles a FAILURE from the gross height', () => {
-    const gross = element({
-      ifcType: 'IfcSpace',
-      name: 'Wohnen',
-      predefinedType: 'INTERNAL',
-      quantities: { Qto_SpaceBaseQuantities: { Height: 2.3 } },
-    })
-    expect(ruleOf(runBimRules([gross]), 'oib3-room-height').failed).toBe(1)
-  })
-
   it('prefers the clear height when the model publishes both', () => {
     const both = element({
       ifcType: 'IfcSpace',
@@ -216,8 +180,7 @@ describe('oib3-room-height', () => {
     })
     const rule = ruleOf(runBimRules([both]), 'oib3-room-height')
 
-    expect(rule.failed).toBe(1)
-    expect(rule.failures[0].reading).toContain('Lichte Raumhöhe')
+    expect(rule.unknowns[0].reading).toContain('lichte Raumhöhe = 2,40 m')
   })
 })
 
@@ -247,7 +210,7 @@ describe('room names are matched by word, not by substring', () => {
       'Kinderzimmer Wohnung 3',
     ]
     for (const name of dropped) {
-      expect(ruleOf(runBimRules([space(name)]), 'oib3-room-height').failed, name).toBe(1)
+      expect(ruleOf(runBimRules([space(name)]), 'oib3-room-height').undecidable, name).toBe(1)
     }
   })
 

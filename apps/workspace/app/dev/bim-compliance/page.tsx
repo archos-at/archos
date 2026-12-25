@@ -55,11 +55,23 @@ const RULES: BimRuleResultWithConfirmation[] = [
   }),
   rule({
     ruleId: 'oib4-stair-rise-run-ratio',
-    richtlinie: 'OIB 4',
-    clause: '2.2',
+    richtlinie: 'OIB-Richtlinie 4, Ausgabe Mai 2023',
+    clause: '3.2.1',
     titleDe: 'Treppen — Steigungsverhältnis',
-    thresholdDe: '2 × Steigung + Auftritt = 59–65 cm, Steigung ≤ 18 cm, Auftritt ≥ 28 cm',
-    passed: 3,
+    thresholdDe:
+      '2h + b 59–65 cm; Haupttreppen, ausgenommen Wohnungstreppen: h ≤ 18 cm, b ≥ 27 cm; Wohnungstreppen: h ≤ 20 cm, b ≥ 24 cm; Nebentreppen: h ≤ 21 cm, b ≥ 21 cm',
+    passed: 2,
+    undecidable: 1,
+    unknowns: [
+      {
+        globalId: '1kTvXnbbzCWw8lcMd1dT1a',
+        name: 'Treppe Top 7',
+        storeyName: '2. Obergeschoss',
+        status: 'undecidable',
+        reading:
+          '2h + b = 63,0 cm, h = 19,0 cm, b = 25,0 cm — reicht für „Wohnungstreppen“, „Nebentreppen“, nicht für „Haupttreppen, ausgenommen Wohnungstreppen“; welcher Fall vorliegt, ist nicht angegeben',
+      },
+    ],
   }),
   rule({
     ruleId: 'oib2-fire-resistance-load-bearing',
@@ -84,13 +96,22 @@ const RULES: BimRuleResultWithConfirmation[] = [
   }),
   rule({
     ruleId: 'oib3-room-height',
-    richtlinie: 'OIB 3',
-    clause: '2',
+    richtlinie: 'OIB-Richtlinie 3, Ausgabe Mai 2023',
+    clause: '11.2',
     titleDe: 'Aufenthaltsräume — lichte Raumhöhe',
-    thresholdDe: 'lichte Raumhöhe ≥ 2,50 m',
-    passed: 9,
-    undecidable: 2,
+    thresholdDe:
+      'Aufenthaltsräume von Wohnungen: lichte Raumhöhe ≥ 2,50 m; Gebäude oder Gebäudeteile mit nicht mehr als drei Wohnungen: lichte Raumhöhe ≥ 2,40 m',
+    passed: 8,
+    undecidable: 3,
     unknowns: [
+      {
+        globalId: '4pXvXnbbzCWw8lcMd1dR4s',
+        name: 'Kind 1',
+        storeyName: 'Dachgeschoss',
+        status: 'undecidable',
+        reading:
+          'lichte Raumhöhe = 2,42 m — reicht für „Gebäude oder Gebäudeteile mit nicht mehr als drei Wohnungen“, nicht für „Aufenthaltsräume von Wohnungen“; welcher Fall vorliegt, ist nicht angegeben',
+      },
       {
         globalId: '4pXvXnbbzCWw8lcMd1dR5t',
         name: 'Kind 2',

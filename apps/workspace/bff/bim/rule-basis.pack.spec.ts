@@ -21,9 +21,7 @@ const GRAPH = graphFromProposals([...packRecords('eu.json'), ...AT])
 const LANDS = ['AT-1', 'AT-2', 'AT-3', 'AT-4', 'AT-5', 'AT-6', 'AT-7', 'AT-8', 'AT-9'] as const
 
 const EXPECTED: Record<string, string> = {
-  'oib4-stair-rise-run-ratio': 'H V V V V H V H V',
   'oib4-door-clear-width': 'H V V V V H V H V',
-  'oib3-room-height': 'H V V V V H V H V',
   'oib2-fire-resistance-load-bearing': 'H V V V V H V H V',
   'oib6-u-value-external-wall': 'H V V H H H H H H',
   'oib6-u-value-window': 'H V V H H H H H H',
@@ -63,9 +61,9 @@ describe('the rule catalogue against the Austria pack', () => {
   })
 
   it('names the edition that binds instead, where Ausgabe April 2019 does', () => {
-    const stairs = BIM_RULES.find((rule) => rule.id === 'oib4-stair-rise-run-ratio')!
+    const doors = BIM_RULES.find((rule) => rule.id === 'oib4-door-clear-width')!
     for (const land of ['AT-1', 'AT-6', 'AT-8']) {
-      expect(ruleBasis(stairs, contextIn(land)), land).toMatchObject({ kind: 'hint', reason: expect.stringContaining('am Standort gilt Ausgabe April 2019') })
+      expect(ruleBasis(doors, contextIn(land)), land).toMatchObject({ kind: 'hint', reason: expect.stringContaining('am Standort gilt Ausgabe April 2019') })
     }
   })
 })

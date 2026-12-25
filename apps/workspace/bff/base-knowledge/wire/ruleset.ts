@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { checkExpression, readFact } from '@/lib/base-knowledge/rulesets/expression'
 import { advicePolicySchema, terminologySchema } from './advice'
 import { citationStyleSchema } from './citation-style'
+import { requirementSchema } from './requirement'
 import { factDefinitionsSchema, factSourcesSchema } from './setup-facts'
 import { DECISION_TABLE_PURPOSES, FACT_TYPES, RULESET_PURPOSES } from './vocab'
 
@@ -223,6 +224,13 @@ export const rulesetValuesSchema = z
           payload: citationStyleSchema,
         })
         .strict(),
+      z
+        .object({
+          kind: z.literal('requirement'),
+          payloadSchema: z.literal('requirement.v1'),
+          payload: requirementSchema,
+        })
+        .strict(),
       z.object({ kind: z.literal('inherits'), inherits: z.literal('parent') }).strict(),
     ]),
   })
@@ -230,6 +238,9 @@ export const rulesetValuesSchema = z
   .superRefine((values, context) => {
     if (values.validTo !== null && values.validTo <= values.validFrom) {
       context.addIssue({ code: 'custom', path: ['validTo'], message: 'validTo is after validFrom' })
+    }
+    if (values.body.kind === 'requirement' && values.basisEditionId === null) {
+      context.addIssue({ code: 'custom', path: ['basisEditionId'], message: 'a requirement names the edition it is read from' })
     }
     const tablePurpose = (DECISION_TABLE_PURPOSES as readonly string[]).includes(values.purpose)
     if (values.body.kind === 'table' && !tablePurpose) {

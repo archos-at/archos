@@ -9,10 +9,10 @@ import {
   writeComplianceCache,
   type CachedCompliance,
 } from './compliance-cache'
-import { basisKey, ruleBases } from './rule-basis'
+import { basisKey } from './rule-basis'
+import { rulesAtSite } from './site-rules'
 import { contextUse } from '@/lib/base-knowledge/context/wire.fixtures'
-import { contextAt } from './rule-basis.fixtures'
-import { BIM_RULES } from './rules'
+import { contextAt, released } from './rule-basis.fixtures'
 
 const value = (label: string): CachedCompliance => ({
   compliance: [],
@@ -52,12 +52,12 @@ describe('the compliance cache', () => {
 
   it('misses on a changed basis: a verdict where one edition binds is a hint where another does', () => {
     const at = (territoryId: string, label: string) =>
-      basisKey(ruleBases(BIM_RULES, contextAt(territoryId, 'core', [contextUse('OIB-Richtlinie 2', label)])))
+      basisKey(rulesAtSite(contextAt(territoryId, 'core', [contextUse('OIB-Richtlinie 2', label)]), released()).bases)
     writeComplianceCache(model('m-1'), 4, 'residential', at('AT-9', 'Ausgabe Mai 2023'), value('a'))
 
     expect(readComplianceCache(model('m-1'), 4, 'residential', at('AT-9', 'Ausgabe Mai 2023'))).not.toBeNull()
     expect(readComplianceCache(model('m-1'), 4, 'residential', at('AT-6', 'Ausgabe April 2019'))).toBeNull()
-    expect(readComplianceCache(model('m-1'), 4, 'residential', basisKey(ruleBases(BIM_RULES, null)))).toBeNull()
+    expect(readComplianceCache(model('m-1'), 4, 'residential', basisKey(rulesAtSite(null, released()).bases))).toBeNull()
   })
 
   it('misses on a different model', () => {

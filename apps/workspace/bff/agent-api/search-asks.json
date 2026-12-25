@@ -2634,6 +2634,14 @@
         "Widersprüche prüfen"
       ]
     },
+    "project-check#measured": {
+      "en": [
+        "check room height against building law"
+      ],
+      "de": [
+        "Raumhöhe gegen die Anforderung prüfen"
+      ]
+    },
     "project-create": {
       "en": [
         "create project"

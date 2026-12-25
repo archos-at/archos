@@ -26,8 +26,8 @@ import { buildComplianceBcf, type BcfExport } from './bcf'
 import { partOf } from './model-shape'
 import { modelShape } from './model-shape-store'
 import { modelSourceFile } from './extraction-repository'
-import { attachConfirmations, BIM_RULES, canonicalBimRuleId } from './rules'
-import { ruleBasis } from './rule-basis'
+import { attachConfirmations, canonicalBimRuleId } from './rules'
+import { siteRules } from './compliance-run'
 import { revisionSeriesKey } from './revision-series'
 import {
   deleteBimCheckConfirmation,
@@ -264,8 +264,8 @@ export async function confirmAccessibleCheck(
   const model = await getAccessibleModel(session, input.modelId)
   assertModelInProject(model, projectId)
   const ruleId = canonicalBimRuleId(input.ruleId)
-  const rule = BIM_RULES.find((candidate) => candidate.id === ruleId)
-  if (rule && ruleBasis(rule, await contextForPage(session.organizationId, projectId)).kind === 'hint') {
+  const { bases } = await siteRules(session.organizationId, await contextForPage(session.organizationId, projectId))
+  if (bases[ruleId]?.kind === 'hint') {
     throw new ConflictError('The rule gives a hint at this project site, not a verdict, so there is nothing to confirm')
   }
   await upsertBimCheckConfirmation({

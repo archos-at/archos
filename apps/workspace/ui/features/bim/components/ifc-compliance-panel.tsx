@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
-import { rulesWithOpenWork } from '@/lib/bim/rules'
+import { ruleSource, rulesWithOpenWork } from '@/lib/bim/rules'
 import type { BimComplianceSummary, BimRuleResultWithConfirmation } from '@/lib/bim/rules'
 import type { BimRuleFactKey } from '../hooks/use-bim-model'
 import { Confirmation } from './ifc-compliance-confirmation'
@@ -274,7 +274,7 @@ function RuleRow({
           <p className="text-sm font-medium">
             {rule.titleDe}{' '}
             <span className="font-normal text-muted-foreground">
-              ({rule.richtlinie}, Punkt {rule.clause})
+              ({ruleSource(rule)})
             </span>
           </p>
           {/* The threshold, always — the architect checks the rule, not only

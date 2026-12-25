@@ -16,7 +16,7 @@ import { join } from 'node:path'
 import { extractIfcModel, IfcExtractionError, looksLikeStepIfc } from './extract'
 import { buildStoredRuleInputs, readStoredRuleInputs } from './rule-inputs'
 import { SETTLED_BASES } from './rule-basis.fixtures'
-import { runBimRules } from './rules'
+import { BIM_RULES, runBimRules } from './rules'
 import { createZip } from './zip'
 import type { BimModelIndex } from './types'
 
@@ -260,7 +260,7 @@ describe('IsExternal, from the file to the verdict', () => {
     const bytes = new TextEncoder().encode(step)
     const index = await extractIfcModel(bytes.buffer as ArrayBuffer, 'sample-building.ifc')
     const stored = readStoredRuleInputs(buildStoredRuleInputs(index.elements, false))
-    const results = runBimRules(stored?.elements ?? [], { bases: SETTLED_BASES, mainUse: 'residential' })
+    const results = runBimRules(stored?.elements ?? [], { bases: SETTLED_BASES, mainUse: 'residential' }, BIM_RULES)
     return results.find((result) => result.ruleId === 'oib6-u-value-external-wall')
   }
 

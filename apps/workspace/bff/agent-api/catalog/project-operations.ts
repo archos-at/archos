@@ -87,12 +87,14 @@ export const projectUpdate = mergeOperations({
 export const projectCheck = mergeOperations({
   name: 'project-check',
   domain: 'projects',
-  summary: 'Check a project without changing it: a building’s class, contradictions in the intake answers, what to clear out',
+  summary: 'Check a project without changing it: a building’s class, a room height or stair read from a plan, contradictions in the intake answers, what to clear out',
   description:
     'An evaluation of one project (`projectId` from project-list) that writes nothing; `check` picks it. `classification` ' +
     'evaluates one building’s class under its site’s rules (the class the site’s building code defines), planned and, for a Bestand, ' +
     'today, with the open inputs and the document settling each; `planned`/`existing` values try a variant, and where ' +
-    'the knowledge context withholds law it answers `undetermined` with its `gate`. `consistency` asks the model whether ' +
+    'the knowledge context withholds law it answers `undetermined` with its `gate`. `measured` judges a stair or room ' +
+    'height you read from a plan or document by the edition that binds at the site, with its words; `noVerdict` says why ' +
+    'nothing is judged. `consistency` asks the model whether ' +
     'the intake’s free-text answers contradict the structured ones passed in the body; best effort, an `error` means ' +
     'proceed. `cleanup` proposes which documents a finished project no longer needs: a paid model ' +
     'call, so call it once, show the proposal, and bin the person’s choice with document-update `act: cleanup`.',

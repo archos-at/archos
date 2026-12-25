@@ -17,6 +17,7 @@ const KIND_OF_SCHEMA = {
   'advice_policy.v1': 'advice_policy',
   'terminology.v1': 'terminology',
   'citation_style.v1': 'citation_style',
+  'requirement.v1': 'requirement',
 } as const satisfies Record<RulesetPayloadSchema, string>
 
 type RulesetRow = typeof knowledgeRulesetRevisions.$inferSelect
@@ -104,4 +105,12 @@ export async function readRulesetsInForce(
 
 export async function readSetupRulesetsInForce(organizationId: string): Promise<RulesetRead> {
   return rulesetsInForce(organizationId, inArray(knowledgeRulesetRevisions.purpose, [...SETUP_PURPOSES]))
+}
+
+export async function readRequirementsInForce(organizationId: string, editionIds: readonly string[]): Promise<RulesetRead> {
+  if (editionIds.length === 0) return { rulesets: [], unreadable: [], truncated: false }
+  return rulesetsInForce(
+    organizationId,
+    and(eq(knowledgeRulesetRevisions.purpose, 'requirement'), inArray(knowledgeRulesetRevisions.basisEditionId, [...editionIds]))
+  )
 }

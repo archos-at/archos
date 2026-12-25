@@ -41,6 +41,8 @@ vi.mock('@/lib/base-knowledge/context/service', async () => {
   return { contextForPage: vi.fn().mockResolvedValue(settledContext()) }
 })
 
+vi.mock('@/lib/base-knowledge/store/rulesets', () => ({ readRequirementsInForce: vi.fn().mockResolvedValue({ rulesets: [], unreadable: [], truncated: false }) }))
+
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn().mockResolvedValue(new Map()) }))
 
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())

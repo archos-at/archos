@@ -38,6 +38,7 @@ const TASK_ENGINES: Record<DelegatableTaskKind, TaskEngine> = {
         "Run a norm check for this project against the regulation corpus and the project's documents,",
         'and work the result into an answer that says, for each point, what is met,',
         'what is open and what it depends on. Name the source of every finding.',
+        'Judge values you read from a plan or a document with project-check `check: measured` where it takes their subject.',
         '',
         'The request, verbatim:',
         goal,

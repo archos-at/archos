@@ -5236,7 +5236,7 @@
   ],
   "platform-knowledge-schema-get": [
     "{",
-    "  $defs?: $def; checks: Check[]; citation: Record<string, unknown>; maxBatch: number;",
+    "  $defs?: $def; checks: Check[]; citation: Record<string, unknown>; closed: string; maxBatch: number;",
     "  recordTypes: Record<string, unknown>;",
     "}",
     "$def = { \"decision_table.v1\"?: Record<string, unknown> }",
@@ -7969,6 +7969,16 @@
   ],
   "project-rename#Input": [
     "Input = { key: string; suggested: boolean; value: string[] | boolean | number | string | null }"
+  ],
+  "project-requirement-check": [
+    "{ items: Item[]; noVerdict: string | null; requirement: Requirement | null }",
+    "Item = { label: string; readFrom: string; reading: string; status: \"fail\" | \"pass\" | \"undecidable\" }",
+    "Requirement = {",
+    "  clause: string; exceptions: { clause: string; quote: string }[]; source: string; statements: Statement[];",
+    "}",
+    "Statement = {",
+    "  case: string | null; clause: string; force: \"required\" | \"sufficient\"; limits: string; quote: string;",
+    "}"
   ],
   "project-restore": [
     "{ status: string }"

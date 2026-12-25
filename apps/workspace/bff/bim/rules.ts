@@ -7,6 +7,7 @@ import {
   undecidableWithoutExternalFlag,
 } from './rule-values'
 import type { BimElement } from './types'
+import type { RequirementRule } from './requirement-rules'
 import type {
   BimElementVerdict,
   BimMissingProperty,
@@ -15,7 +16,7 @@ import type {
   RuleDefinition,
 } from './rule-types'
 import { toCentimetres, toMetres } from './length-units'
-import { decimal, measure, round, meetsLength } from './reading-format'
+import { decimal, measure, round } from './reading-format'
 import { judgeDoorPassage } from './door-passage'
 import { compareFireRating, FIRE_RESISTANCE_R_MINUTES } from './fire-resistance'
 import { classifyStorey, STOREY_LABEL } from './storey-position'
@@ -33,7 +34,7 @@ export {
   type BimRuleResultWithConfirmation,
 } from './rule-confirmations'
 export { hasOpenWork, rulesWithOpenWork } from './open-work'
-export { renderBimRules } from './rule-report'
+export { renderBimRules, ruleSource } from './rule-report'
 export { diffBimCompliance, renderBimComplianceDiff, type BimComplianceChange, type BimComplianceTrend } from './compliance-diff'
 
 const VISIBLE_VERDICTS = 25
@@ -144,48 +145,62 @@ const isOccupiedSpace = (element: BimElement): boolean => {
   return uses.some((use) => use.occupied) || !uses.some((use) => use.other)
 }
 
-/** Unit conversion noise only: a riser is declared, and 18,04 cm is over 18. */
-const riserFits = (centimetres: number) => round(centimetres, 6) <= 18
-const treadFits = (centimetres: number) => round(centimetres, 6) >= 28
-const highEnough = meetsLength((metres) => metres >= 2.5)
-
-export const BIM_RULES: RuleDefinition[] = [
+export const REQUIREMENT_RULES: readonly RequirementRule[] = [
   {
     id: 'oib4-stair-rise-run-ratio',
-    designation: 'OIB-Richtlinie 4',
-    edition: 'Ausgabe Mai 2023',
-    clause: '2.2',
+    subject: 'stair_flight',
     titleDe: 'Treppen — Steigungsverhältnis',
-    thresholdDe: '2 × Steigung + Auftritt = 59–65 cm, Steigung ≤ 18 cm, Auftritt ≥ 28 cm',
     ifcTypes: ['IfcStairFlight'],
-    judge: (element, facts) => {
+    read: (element, facts) => {
       const riser = toCentimetres(
         dimensionProperty(element, ['RiserHeight']) ?? quantity(element, ['RiserHeight']),
         facts.lengthScale
       )
-      const tread = toCentimetres(
+      const going = toCentimetres(
         dimensionProperty(element, ['TreadLength']) ?? quantity(element, ['TreadLength']),
         facts.lengthScale
       )
-      if (riser === null || tread === null) {
+      if (riser === null || going === null) {
         return {
-          status: 'undecidable',
-          reading:
-            'Steigung oder Auftritt nicht im Modell veröffentlicht — Steigungsverhältnis nicht berechenbar',
+          reading: 'Steigung oder Auftritt nicht im Modell veröffentlicht — Steigungsverhältnis nicht berechenbar',
           missing: 'IfcStairFlight.RiserHeight / TreadLength',
         }
       }
-      const ratio = round(2 * riser + tread, 1)
-      const ok = ratio >= 59 && ratio <= 65 && riserFits(riser) && treadFits(tread)
+      return { measured: { stair_riser_cm: riser, stair_going_cm: going } }
+    },
+  },
+  {
+    id: 'oib3-room-height',
+    subject: 'habitable_room',
+    titleDe: 'Aufenthaltsräume — lichte Raumhöhe',
+    ifcTypes: ['IfcSpace'],
+    scope: isOccupiedSpace,
+    read: (element, facts) => {
+      const clear = toMetres(
+        quantity(element, ['FinishCeilingHeight', 'ClearHeight']) ??
+          dimensionProperty(element, ['FinishCeilingHeight', 'ClearHeight']),
+        facts.lengthScale
+      )
+      if (clear !== null) return { measured: { room_clear_height_m: round(clear, 3) } }
+
+      const missing = 'Qto_SpaceBaseQuantities.FinishCeilingHeight'
+      const gross = toMetres(
+        quantity(element, ['Height']) ?? dimensionProperty(element, ['Height']),
+        facts.lengthScale
+      )
+      if (gross === null) return { reading: 'Keine Raumhöhe im Modell veröffentlicht', missing }
       return {
-        status: ok ? 'pass' : 'fail',
+        atMost: { room_clear_height_m: round(gross, 3) },
         reading:
-          `2h + b = ${decimal(ratio, 1)} cm (h = ${measure(riser, riserFits, 1)} cm, ` +
-          `b = ${measure(tread, treadFits, 1)} cm) — ` +
-          'Schwellwert 59–65 cm, h ≤ 18 cm, b ≥ 28 cm',
+          `Nur die Brutto-Raumhöhe ${decimal(round(gross, 3), 2)} m veröffentlicht — die lichte ` +
+          'Raumhöhe ist um Fußbodenaufbau und abgehängte Decke kleiner und nicht daraus ableitbar',
+        missing,
       }
     },
   },
+]
+
+export const BIM_RULES: RuleDefinition[] = [
   {
     id: 'oib4-door-clear-width',
     designation: 'OIB-Richtlinie 4',
@@ -195,56 +210,6 @@ export const BIM_RULES: RuleDefinition[] = [
     thresholdDe: 'lichte Durchgangsbreite ≥ 0,80 m',
     ifcTypes: ['IfcDoor'],
     judge: (element, facts) => judgeDoorPassage(element, facts.lengthScale, 0.8),
-  },
-  {
-    id: 'oib3-room-height',
-    designation: 'OIB-Richtlinie 3',
-    edition: 'Ausgabe Mai 2023',
-    clause: '2',
-    titleDe: 'Aufenthaltsräume — lichte Raumhöhe',
-    thresholdDe: 'lichte Raumhöhe ≥ 2,50 m',
-    ifcTypes: ['IfcSpace'],
-    scope: isOccupiedSpace,
-    judge: (element, facts) => {
-      const clear = toMetres(
-        quantity(element, ['FinishCeilingHeight', 'ClearHeight']) ??
-          dimensionProperty(element, ['FinishCeilingHeight', 'ClearHeight']),
-        facts.lengthScale
-      )
-      if (clear !== null) {
-        return {
-          status: highEnough(clear) ? 'pass' : 'fail',
-          reading: `Lichte Raumhöhe ${measure(clear, highEnough)} m — Schwellwert ≥ 2,50 m`,
-        }
-      }
-
-      const gross = toMetres(
-        quantity(element, ['Height']) ?? dimensionProperty(element, ['Height']),
-        facts.lengthScale
-      )
-      if (gross === null) {
-        return {
-          status: 'undecidable',
-          reading: 'Keine Raumhöhe im Modell veröffentlicht',
-          missing: 'Qto_SpaceBaseQuantities.FinishCeilingHeight',
-        }
-      }
-      if (!highEnough(gross)) {
-        return {
-          status: 'fail',
-          reading:
-            `Brutto-Raumhöhe ${measure(gross, highEnough)} m — die lichte Raumhöhe ist ` +
-            'kleiner und liegt damit unter dem Schwellwert von 2,50 m',
-        }
-      }
-      return {
-        status: 'undecidable',
-        reading:
-          `Nur die Brutto-Raumhöhe ${decimal(round(gross), 2)} m veröffentlicht — die lichte ` +
-          'Raumhöhe ist um Fußbodenaufbau und abgehängte Decke kleiner und nicht daraus ableitbar',
-        missing: 'Qto_SpaceBaseQuantities.FinishCeilingHeight',
-      }
-    },
   },
   {
     id: 'oib2-fire-resistance-load-bearing',
@@ -439,16 +404,17 @@ export const BIM_RULES: RuleDefinition[] = [
 
 export function runBimRules(
   elements: readonly BimElement[],
-  facts: BimRuleFacts
+  facts: BimRuleFacts,
+  rules: readonly RuleDefinition[]
 ): BimRuleResult[] {
-  return BIM_RULES.map((rule) => {
+  return rules.map((rule) => {
     const basis = facts.bases[rule.id] ?? { kind: 'hint', reason: 'Hinweis: Grundlage am Standort nicht bestimmt' }
     const notApplicableReason = rule.notApplicable?.(facts) ?? null
     const judge: RuleDefinition['judge'] =
       basis.kind === 'hint' ? (element) => ({ status: 'undecidable', reading: `${rule.judge(element, facts).reading} — ${basis.reason}` }) : rule.judge
     const base = {
       ruleId: rule.id,
-      richtlinie: `${rule.designation}, ${rule.edition}`,
+      richtlinie: [rule.designation, rule.edition].filter(Boolean).join(', '),
       ...(basis.kind === 'hint' ? { hint: basis.reason } : {}),
       clause: rule.clause,
       titleDe: rule.titleDe,

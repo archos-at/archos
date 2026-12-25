@@ -19,6 +19,7 @@ const repository = vi.hoisted(() => ({
   saveBimRuleInputs: vi.fn(),
 }))
 vi.mock('./repository', () => repository)
+vi.mock('@/lib/base-knowledge/store/rulesets', () => ({ readRequirementsInForce: async () => ({ rulesets: [], unreadable: [], truncated: false }) }))
 
 vi.mock('@/lib/base-knowledge/context/service', async () => {
   const { contextUse } = await import('@/lib/base-knowledge/context/wire.fixtures')

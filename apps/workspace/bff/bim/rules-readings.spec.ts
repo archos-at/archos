@@ -96,8 +96,8 @@ describe('a reading never contradicts the verdict printed beside it', () => {
       'oib3-room-height'
     )
 
-    expect(rule.failed).toBe(1)
-    expect(rule.failures[0].reading).toContain('2,496')
+    expect(rule.undecidable).toBe(1)
+    expect(rule.unknowns[0].reading).toContain('2,496')
   })
 
   it('widens a U-value that rounds onto its threshold', () => {
@@ -114,22 +114,6 @@ describe('a reading never contradicts the verdict printed beside it', () => {
 
     expect(rule.failed).toBe(1)
     expect(rule.failures[0].reading).toContain('0,355')
-  })
-
-  it('widens a stair riser that rounds onto its threshold', () => {
-    const rule = ruleOf(
-      runBimRules([
-        element({
-          ifcType: 'IfcStairFlight',
-          name: 'ST-1',
-          properties: { Pset_StairFlightCommon: { RiserHeight: 0.1804, TreadLength: 0.28 } },
-        }),
-      ]),
-      'oib4-stair-rise-run-ratio'
-    )
-
-    expect(rule.failed).toBe(1)
-    expect(rule.failures[0].reading).toContain('h = 18,04')
   })
 
   it('does not widen an ordinary reading, and never mixes decimal separators', () => {

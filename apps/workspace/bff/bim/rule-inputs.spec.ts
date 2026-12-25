@@ -1,4 +1,4 @@
-// @disk-inputs: bff/bim/door-passage.ts, bff/bim/rule-values.ts, bff/bim/rules.ts
+// @disk-inputs: bff/bim/door-passage.ts, bff/bim/requirement-rules.ts, bff/bim/rule-values.ts, bff/bim/rules.ts
 /**
  * @vitest-environment node
  */
@@ -13,12 +13,12 @@ import {
   projectRuleInputs,
   readStoredRuleInputs,
 } from './rule-inputs'
-import { SETTLED_BASES } from './rule-basis.fixtures'
+import { SETTLED_BASES, SETTLED_RULES } from './rule-basis.fixtures'
 import { runBimRules as runOnSite, type BimRuleFacts } from './rules'
 import type { BimElement } from './types'
 
 const runBimRules = (elements: readonly BimElement[], facts: Omit<BimRuleFacts, 'bases'>) =>
-  runOnSite(elements, { bases: SETTLED_BASES, ...facts })
+  runOnSite(elements, { bases: SETTLED_BASES, ...facts }, SETTLED_RULES)
 
 function element(overrides: Partial<BimElement> & Pick<BimElement, 'ifcType'>): BimElement {
   return {
@@ -96,7 +96,7 @@ const FACTS = { buildingClass: 4 as const, mainUse: 'residential', storeys: STOR
 
 const KEY_READERS = ['dimensionProperty', 'numericProperty', 'property', 'quantity']
 const CATALOGUE = 'bff/bim/rules.ts'
-const JUDGES = [CATALOGUE, 'bff/bim/door-passage.ts']
+const JUDGES = [CATALOGUE, 'bff/bim/requirement-rules.ts', 'bff/bim/door-passage.ts']
 const SOURCES = [parseSource('bff/bim/rule-values.ts'), ...JUDGES.map((path) => parseSource(path))]
 
 interface KeyRead {
