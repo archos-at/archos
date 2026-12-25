@@ -231,7 +231,8 @@ class UValueFormula(CardModel):
                 "outside air: elsewhere R_se is not the standard's 0,04. Air layers, inhomogeneous layers and the\n"
                 "standard's corrections are out of scope.\n"
                 "\n"
-                "Which `limit` applies depends on the component and on whether it is a new build or a renovation;\n"
+                "Which `limit` applies depends on the component and on whether it is a new build or a renovation\n"
+                "(the project's facts construction_status@bldgN and major_renovation@bldgN, or the documents);\n"
                 "some renovations are held to energy figures and not to a component's U-value, so they have none."
             )
         }

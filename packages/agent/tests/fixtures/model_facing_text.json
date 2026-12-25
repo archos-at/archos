@@ -4765,7 +4765,7 @@
           "type": "object"
         },
         "UValueFormula": {
-          "description": "U = 1 / (R_si + Σ d/λ + R_se), for an opaque component of homogeneous layers (ÖNORM EN ISO 6946).\n\n`component` sets the heat-flow direction for the surface resistances. Only components against\noutside air: elsewhere R_se is not the standard's 0,04. Air layers, inhomogeneous layers and the\nstandard's corrections are out of scope.\n\nWhich `limit` applies depends on the component and on whether it is a new build or a renovation;\nsome renovations are held to energy figures and not to a component's U-value, so they have none.",
+          "description": "U = 1 / (R_si + Σ d/λ + R_se), for an opaque component of homogeneous layers (ÖNORM EN ISO 6946).\n\n`component` sets the heat-flow direction for the surface resistances. Only components against\noutside air: elsewhere R_se is not the standard's 0,04. Air layers, inhomogeneous layers and the\nstandard's corrections are out of scope.\n\nWhich `limit` applies depends on the component and on whether it is a new build or a renovation\n(the project's facts construction_status@bldgN and major_renovation@bldgN, or the documents);\nsome renovations are held to energy figures and not to a component's U-value, so they have none.",
           "properties": {
             "component": {
               "description": "Which component: 'external_wall', 'roof_or_ceiling_to_outside_air' (a ceiling or roof slope, slopes over 60° are walls), 'floor_over_outside_air' (a ceiling over a passage or parking deck)",
