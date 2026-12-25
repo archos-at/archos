@@ -78,10 +78,6 @@ class SkillSubmitPayload(BaseModel):
             "keeps this only when that fetch fails"
         ),
     )
-    memory_reflection_enabled: bool = Field(
-        False,
-        description="Whether the worker may run the post-run memory reflection pass (the org's flag, BFF-evaluated)",
-    )
     temporary_conversation: bool = Field(
         False,
         description="The run's conversation is temporary (ADR-0180): the worker reflects nothing from its report",
@@ -103,15 +99,6 @@ class SkillSubmitPayload(BaseModel):
             "The `task_runs` row this job IS (ADR-0062). Carried into the worker so the run "
             "flushes its ledger to its own message; a job submitted without one still narrates "
             "itself on its event stream and writes nothing."
-        ),
-    )
-    clarifier_result: str | None = Field(
-        None,
-        max_length=20_000,
-        description=(
-            "What the commissioning turn settled with the person — the clarifier's exchange and the "
-            "approved plan — set on the agent state so the planner and the writer read it as binding, "
-            "the way the synchronous chat path does. Absent for a scheduled or delegated run."
         ),
     )
     documents: dict | None = Field(
@@ -244,10 +231,8 @@ async def _submit_skill_run(
             project_memory=body.project_memory,
             model_overrides=body.model_overrides,
             usage_context=usage_context,
-            memory_reflection_enabled=body.memory_reflection_enabled,
             conversation_id=body.conversation_id,
             run_id=body.run_id,
-            clarifier_result=body.clarifier_result,
             documents=body.documents,
             knowledge_context=body.knowledge_context,
             priority=body.priority,

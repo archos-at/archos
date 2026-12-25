@@ -5,8 +5,7 @@
   },
   "functions": {
     "apps/agent-host/src/agent_host/jobs/conversation_output.py::write_job_turn": 69,
-    "apps/agent-host/src/agent_host/jobs/submit.py::_build_run_agent_payload": 69,
-    "apps/agent-host/src/agent_host/jobs/submit.py::submit_agent_job": 112,
+    "apps/agent-host/src/agent_host/jobs/submit.py::submit_agent_job": 98,
     "apps/agent-host/src/agent_host/routes/cleanup_proposal.py::add_cleanup_proposal_routes": 61,
     "apps/agent-host/src/agent_host/routes/consistency_check.py::add_consistency_check_routes": 93,
     "apps/agent-host/src/agent_host/routes/consistency_check.py::add_consistency_check_routes.consistency_check": 80,

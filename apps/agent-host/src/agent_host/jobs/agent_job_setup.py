@@ -44,8 +44,6 @@ class JobModels:
     fn_config: Any
     provider: Any
     llm: Any
-    org_credential: Any
-    zdr: bool
 
 
 @dataclass(frozen=True)
@@ -56,7 +54,6 @@ class RunContext:
     span_name: str
     event_stream: Any
     user_info: dict | None
-    memory_digest: str | None
     project_context: str | None
     org_instructions: str | None
 
@@ -130,9 +127,7 @@ async def prepare_models(builder: Any, request: JobRequest) -> JobModels:
     provider = provider.with_zdr(data_policy.zdr)
     if provider is not built and llm is not None:
         llm = provider.get(LLMRole.ORCHESTRATOR)
-    return JobModels(
-        fn_config=fn_config, provider=provider, llm=llm, org_credential=org_credential, zdr=data_policy.zdr
-    )
+    return JobModels(fn_config=fn_config, provider=provider, llm=llm)
 
 
 def _function_config(builder: Any, name: str) -> Any:
@@ -187,8 +182,7 @@ async def bind_request(request: JobRequest, fn_config: Any) -> RunContext:
         trace_id=trace_id,
         span_name=span_name,
         event_stream=event_stream,
-        user_info=request.user_info or user_info_for(signed),
-        memory_digest=memory_digest,
+        user_info=user_info_for(signed),
         project_context=compose_project_context(request.project_context, memory_digest),
         org_instructions=signed.org_instructions,
     )

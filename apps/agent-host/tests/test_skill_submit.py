@@ -148,22 +148,23 @@ def test_priority_defaults_to_interactive_and_a_scheduled_fire_can_send_bulk(cli
     assert submit_mock.await_args.kwargs["priority"] == "bulk"
 
 
-def test_the_settled_plan_and_the_documents_reach_the_worker(client, prod_token, submit_mock):
+def test_the_documents_of_the_plan_reach_the_worker(client, prod_token, submit_mock):
     documents = {"basis": [{"name": "Einreichplan.pdf", "shelf": "project"}], "excluded": []}
-    resp = _post(client, _valid_body(clarifier_result="Rechercheplan: Fluchtwege", documents=documents))
+    resp = _post(client, _valid_body(documents=documents))
     assert resp.status_code == 200
-
-    kwargs = submit_mock.await_args.kwargs
-    assert kwargs["clarifier_result"] == "Rechercheplan: Fluchtwege"
-    assert kwargs["documents"] == documents
+    assert submit_mock.await_args.kwargs["documents"] == documents
 
 
-def test_a_run_that_settled_nothing_sends_neither(client, prod_token, submit_mock):
+def test_a_run_whose_plan_names_no_documents_sends_none(client, prod_token, submit_mock):
     resp = _post(client, _valid_body())
     assert resp.status_code == 200
-    kwargs = submit_mock.await_args.kwargs
-    assert kwargs["clarifier_result"] is None
-    assert kwargs["documents"] is None
+    assert submit_mock.await_args.kwargs["documents"] is None
+
+
+def test_what_an_older_web_app_still_sends_is_ignored(client, prod_token, submit_mock):
+    resp = _post(client, _valid_body(clarifier_result="Rechercheplan: Fluchtwege", memory_reflection_enabled=True))
+    assert resp.status_code == 200
+    assert not {"clarifier_result", "memory_reflection_enabled"} & submit_mock.await_args.kwargs.keys()
 
 
 def test_successful_submit_forwards_identity_and_no_unsigned_scope(client, prod_token, submit_mock):
@@ -179,7 +180,6 @@ def test_successful_submit_forwards_identity_and_no_unsigned_scope(client, prod_
     assert kwargs["project_context"] is None
     assert kwargs["model_overrides"] == {"researcher": "openrouter/some-model"}
     assert kwargs["project_memory"] is None
-    assert kwargs["memory_reflection_enabled"] is False
 
     principal = kwargs["principal"]
     assert principal.type == "jwt"
@@ -199,13 +199,12 @@ def test_successful_submit_forwards_identity_and_no_unsigned_scope(client, prod_
 
 
 def test_a_temporary_conversation_is_said_to_the_worker_beside_the_identity(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(temporary_conversation=True, memory_reflection_enabled=True))
+    resp = _post(client, _valid_body(temporary_conversation=True))
     assert resp.status_code == 200
 
     kwargs = submit_mock.await_args.kwargs
     assert kwargs["usage_context"]["temporary_conversation"] is True
     assert "temporary_conversation" not in kwargs["usage_context"]["identity"]
-    assert kwargs["memory_reflection_enabled"] is True
 
 
 def test_owner_falls_back_to_user_id_when_no_email(client, prod_token, submit_mock):
@@ -240,15 +239,13 @@ def test_duplicate_job_id_maps_to_409(client, prod_token, submit_mock):
     assert resp.json()["detail"] == "Job ID already exists: dup-1"
 
 
-def test_memory_digest_and_reflection_flag_are_forwarded(client, prod_token, submit_mock):
+def test_the_memory_digest_is_forwarded(client, prod_token, submit_mock):
     body = _valid_body()
     body["project_memory"] = "PROJECT_MEMORY v1\n- Atrium ist OIB 2.3"
-    body["memory_reflection_enabled"] = True
     resp = _post(client, body)
     assert resp.status_code == 200
     kwargs = submit_mock.await_args.kwargs
     assert kwargs["project_memory"] == "PROJECT_MEMORY v1\n- Atrium ist OIB 2.3"
-    assert kwargs["memory_reflection_enabled"] is True
 
 
 def test_a_body_that_names_a_scope_no_envelope_signs_is_refused(client, prod_token, submit_mock):

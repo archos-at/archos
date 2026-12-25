@@ -19,7 +19,20 @@ logger = logging.getLogger(__name__)
 POISON_PAYLOAD_ERROR = "The job payload could not be decrypted or parsed and was quarantined."
 RETRIES_EXHAUSTED_ERROR = "research worker retries exhausted"
 
-RETIRED_PAYLOAD_KEYS = frozenset({"scheduler_address", "claim_owner", "collection_scope"})
+RETIRED_PAYLOAD_KEYS = frozenset(
+    {
+        "scheduler_address",
+        "claim_owner",
+        "collection_scope",
+        "auth_token",
+        "available_documents",
+        "platform_lessons",
+        "user_info",
+        "clarifier_result",
+        "memory_reflection_enabled",
+        "memory_reflection_llm",
+    }
+)
 
 
 def _replay_kwargs(payload: dict) -> dict:

@@ -43,8 +43,6 @@ from .run_ledger_fold import RunLedgerFold
 
 logger = logging.getLogger(__name__)
 
-_PROCESS_KNOBS = frozenset({"configure_logging", "log_level"})
-
 
 @dataclass(frozen=True)
 class JobRequest:
@@ -61,18 +59,11 @@ class JobRequest:
     parent_workflow_trace_id: int | str | None = None
     parent_conversation_id: str | None = None
     request_trace_tags: dict[str, str] | None = None
-    available_documents: list[dict] | None = None
     data_sources: list[str] | None = None
-    auth_token: str | None = None
     project_context: str | None = None
     project_memory: str | None = None
-    platform_lessons: str | None = None
     model_overrides: dict[str, str] | None = None
     usage_context: dict | None = None
-    user_info: dict | None = None
-    clarifier_result: str | None = None
-    memory_reflection_enabled: bool = False
-    memory_reflection_llm: str | None = None
     run_id: str | None = None
     documents: dict | None = None
     request_envelope: dict | None = None
@@ -97,49 +88,16 @@ class JobScope:
     monitor: CancellationMonitor | None = None
     event_store: Any = None
     ledger: RunLedgerFold | None = None
-    auth_token_reset: Any = None
     plan_documents: PlanDocuments | None = None
     agent_event_callback: AgentEventCallback | None = None
     card_snapshot: list[dict[str, Any]] = field(default_factory=list)
 
 
 @with_provider_class(RESEARCH)
-async def run_agent_job(
-    configure_logging: bool,
-    log_level: int,
-    db_url: str,
-    config_file_path: str,
-    job_id: str,
-    input_text: str,
-    agent_config_name: str,
-    agent_type: str,
-    parent_span_id: str | None = None,
-    parent_function_id: str | None = None,
-    parent_function_name: str | None = None,
-    parent_workflow_run_id: str | None = None,
-    parent_workflow_trace_id: int | str | None = None,
-    parent_conversation_id: str | None = None,
-    request_trace_tags: dict[str, str] | None = None,
-    available_documents: list[dict] | None = None,
-    data_sources: list[str] | None = None,
-    auth_token: str | None = None,
-    project_context: str | None = None,
-    project_memory: str | None = None,
-    platform_lessons: str | None = None,
-    model_overrides: dict[str, str] | None = None,
-    usage_context: dict | None = None,
-    user_info: dict | None = None,
-    clarifier_result: str | None = None,
-    memory_reflection_enabled: bool = False,
-    memory_reflection_llm: str | None = None,
-    run_id: str | None = None,
-    documents: dict | None = None,
-    request_envelope: dict | None = None,
-    knowledge_context: dict | None = None,
-):
-    request = JobRequest(**{name: value for name, value in locals().items() if name not in _PROCESS_KNOBS})
+async def run_agent_job(configure_logging: bool, log_level: int, **payload: Any) -> None:
+    request = JobRequest(**payload)
     scope = JobScope()
-    _prepare_process(scope, request, configure_logging, log_level)
+    _prepare_process(request, configure_logging, log_level)
     from .research_workflow import execution_timeout
 
     try:
@@ -181,12 +139,7 @@ async def _finish_cancelled(scope: JobScope, request: JobRequest) -> None:
     )
 
 
-def _prepare_process(scope: JobScope, request: JobRequest, configure_logging: bool, log_level: int) -> None:
-    if request.auth_token:
-        from ._auth_context import job_auth_token
-
-        scope.auth_token_reset = job_auth_token.set(request.auth_token)
-
+def _prepare_process(request: JobRequest, configure_logging: bool, log_level: int) -> None:
     from agent.common.logging_utils import suppress_noisy_dependency_logs
     from agent.common.nat_step_repair import install_step_stack_repair
     from agent_host.auth.request_trace import install_request_trace_span_injection
@@ -300,10 +253,8 @@ async def _run(scope: JobScope, request: JobRequest, run: RunContext, *, agent_c
             agent=agent,
             input_text=request.input_text,
             monitor=scope.monitor,
-            available_documents=request.available_documents,
             data_sources=request.data_sources,
             user_info=run.user_info,
-            clarifier_result=request.clarifier_result,
             plan_documents=scope.plan_documents,
             project_context=run.project_context,
             platform_lessons=platform_lessons,
@@ -350,8 +301,4 @@ async def _release(scope: JobScope, request: JobRequest) -> None:
         scope.event_store.flush()
     if scope.monitor:
         scope.monitor.stop()
-    if scope.auth_token_reset is not None:
-        from ._auth_context import job_auth_token
-
-        job_auth_token.reset(scope.auth_token_reset)
     AgentEventCallback.cleanup_job_urls(request.job_id)

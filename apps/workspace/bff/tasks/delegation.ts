@@ -271,7 +271,6 @@ async function submitQueuedRun(run: TaskRun, target: DispatchTarget): Promise<Ta
       dataSources: run.plan.dataSources,
       runId: run.id,
       conversationId: conversation,
-      clarifierResult: run.plan.context ?? null,
       documents: run.plan.documents ?? null,
     })
   } catch (error) {

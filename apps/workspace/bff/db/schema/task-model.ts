@@ -46,7 +46,6 @@ export interface TaskPlan {
   prompt: string
   skill: SkillSnapshot
   dataSources: string[] | null
-  context?: string | null
   documents?: PlanDocuments | null
   goal?: string | null
   grounding?: TaskGrounding | null

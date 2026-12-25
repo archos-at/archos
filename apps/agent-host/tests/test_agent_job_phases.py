@@ -2,9 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import inspect
 import json
-from dataclasses import fields
 from types import SimpleNamespace
 from typing import Any
 
@@ -40,11 +38,6 @@ def _request(**overrides: Any) -> JobRequest:
         "agent_config_name": "research_agent",
     }
     return JobRequest(**{**base, **overrides})
-
-
-def test_the_request_carries_exactly_the_payload_keys():
-    params = set(inspect.signature(run_agent_job).parameters) - agent_job._PROCESS_KNOBS
-    assert params == {f.name for f in fields(JobRequest)}
 
 
 @pytest.fixture
@@ -121,15 +114,12 @@ async def test_a_failure_in_prepare_is_recorded_and_the_job_released(monkeypatch
     monkeypatch.setattr(job_outcome, "notify_job_outcome", notify)
     monkeypatch.setattr(job_outcome, "write_job_notice", notice)
 
-    await run_agent_job(**_payload(auth_token="tok"))
-
-    from agent_host.jobs._auth_context import job_auth_token
+    await run_agent_job(**_payload())
 
     assert statuses == ["running", "failure"]
     assert notified == ["failure"]
     assert [event["type"] for event in stored] == ["job.error"]
     assert stored[0]["data"]["error_type"] == "OSError"
-    assert job_auth_token.get() is None, "the job's token outlived the job"
     assert released == ["urls:job-1"]
 
 
@@ -191,7 +181,6 @@ async def test_the_models_get_every_dial_in_order_and_the_llm_follows_the_last(m
 
     assert models.provider.applied == ("overrides:['research']", "efforts", "byok:key-org-a", "zdr:True")
     assert models.llm == ("llm", models.provider.applied)
-    assert (models.org_credential, models.zdr) == ("key-org-a", True)
 
 
 def _decoded(value: str) -> str:
@@ -280,9 +269,7 @@ def seen(monkeypatch, statuses, released) -> dict[str, Any]:
         yield builder
 
     async def models(_builder, _request):
-        return JobModels(
-            fn_config=SimpleNamespace(type="research_agent"), provider=None, llm=None, org_credential=None, zdr=True
-        )
+        return JobModels(fn_config=SimpleNamespace(type="research_agent"), provider=None, llm=None)
 
     async def tools(*_args):
         return []

@@ -17,7 +17,6 @@ export interface BackgroundRunSubmission {
   jobId?: string
   runId?: string
   conversationId: string | null
-  clarifierResult?: string | null
   documents?: PlanDocuments | null
   dataSources: string[] | null
   priority: JobPriority
@@ -38,12 +37,10 @@ export async function submitBackgroundRun(run: BackgroundRunSubmission): Promise
     ...(run.jobId ? { job_id: run.jobId } : {}),
     ...(conversationId ? { conversation_id: conversationId } : {}),
     ...(run.runId ? { run_id: run.runId } : {}),
-    ...(run.clarifierResult ? { clarifier_result: run.clarifierResult } : {}),
     ...(run.documents ? { documents: run.documents } : {}),
     data_sources: run.dataSources,
     project_context: context.projectContext,
     project_memory: context.projectMemory,
-    memory_reflection_enabled: context.memoryReflectionEnabled,
     ...(temporary ? { temporary_conversation: true } : {}),
     organization_id: subject.organizationId,
     user_id: subject.userId,

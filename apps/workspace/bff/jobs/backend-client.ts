@@ -21,12 +21,10 @@ export interface JobSubmitPayload {
   job_id?: string
   conversation_id?: string
   run_id?: string
-  clarifier_result?: string
   documents?: PlanDocuments
   data_sources: string[] | null
   project_context: string | null
   project_memory: string | null
-  memory_reflection_enabled: boolean
   temporary_conversation?: boolean
   organization_id: string
   user_id: string | null

@@ -4,7 +4,6 @@ import ast
 import base64
 import hashlib
 import hmac
-import inspect
 import json
 import math
 import os
@@ -31,7 +30,7 @@ from agent_host.jobs import access as job_access
 from agent_host.jobs import research_workflow
 from agent_host.jobs import run_envelope
 from agent_host.jobs import worker as worker_mod
-from agent_host.jobs.agent_job import run_agent_job
+from agent_host.jobs.agent_job import JobRequest
 from agent_host.jobs.event_store import EventStore
 from agent_host.jobs.run_envelope import RUN_ENVELOPE_RENEW_AFTER_MS
 from agent_host.jobs.run_envelope import capture_request_envelope
@@ -227,13 +226,12 @@ def skills_client():
 @pytest.fixture
 def replayed(monkeypatch) -> list[dict[str, Any]]:
     calls: list[dict[str, Any]] = []
-    signature = inspect.signature(run_agent_job)
 
-    async def _bind_like_the_real_one(**kwargs):
-        signature.bind(**kwargs)
-        calls.append(kwargs)
+    async def _read_like_the_real_one(configure_logging, log_level, **payload):
+        JobRequest(**payload)
+        calls.append(payload)
 
-    monkeypatch.setattr(worker_mod, "run_agent_job", _bind_like_the_real_one)
+    monkeypatch.setattr(worker_mod, "run_agent_job", _read_like_the_real_one)
     monkeypatch.setattr(worker_mod.run_ownership, "take_ownership", _owns)  # ownership: test_run_ownership.py
     return calls
 

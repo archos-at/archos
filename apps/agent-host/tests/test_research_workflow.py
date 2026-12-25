@@ -20,7 +20,7 @@ from agent_host.jobs import payload_crypto
 from agent_host.jobs import research_workflow
 from agent_host.jobs import submit
 from agent_host.jobs import worker as worker_mod
-from agent_host.jobs.agent_job import run_agent_job
+from agent_host.jobs.agent_job import JobRequest
 from agent_host.jobs.event_store import EventStore
 from agent_host.routes import job_kill
 
@@ -134,13 +134,12 @@ def _input(stored: str) -> research_workflow.ResearchRunInput:
 @pytest.fixture
 def replayed(monkeypatch) -> list:
     calls: list = []
-    signature = inspect.signature(run_agent_job)
 
-    async def _bind_like_the_real_one(**kwargs):
-        signature.bind(**kwargs)
-        calls.append(kwargs)
+    async def _read_like_the_real_one(configure_logging, log_level, **payload):
+        JobRequest(**payload)
+        calls.append(payload)
 
-    monkeypatch.setattr(worker_mod, "run_agent_job", _bind_like_the_real_one)
+    monkeypatch.setattr(worker_mod, "run_agent_job", _read_like_the_real_one)
     monkeypatch.setattr(worker_mod.run_ownership, "take_ownership", _owns)  # ownership: test_run_ownership.py
     return calls
 
