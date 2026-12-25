@@ -49,19 +49,33 @@ export type SeenSources = ReadonlyMap<string, Seen>
 
 const WORDS_ALONE: Seen = { state: null, versionId: null }
 
-export async function seenSources(session: AuthorizedSession, scope: DecisionScope, sources: readonly ProjectDecisionSourceRow[]): Promise<SeenSources> {
+interface FolderSight {
+  readonly reads: (folderId: string | null) => boolean
+  readonly sees: (folderId: string | null) => boolean
+}
+
+async function sightOf(session: AuthorizedSession, scope: DecisionScope, userId: string | null, folderIds: readonly (string | null)[]): Promise<FolderSight> {
+  if (userId !== null) {
+    const access = await getProjectFolderAccess(session, scope.projectId, '')
+    return { reads: (folderId) => atLeast(access.levelOf(folderId), 'read'), sees: access.isVisible }
+  }
+  const open = new Map(await Promise.all([...new Set(folderIds)].map(async (folderId) => [folderId, !(await liesRestricted(scope, folderId))] as const)))
+  const opens = (folderId: string | null) => open.get(folderId) === true
+  return { reads: opens, sees: opens }
+}
+
+/** `userId` null: what everybody in the project may see of them, whoever asks. */
+export async function seenSources(session: AuthorizedSession, scope: DecisionScope, sources: readonly ProjectDecisionSourceRow[], userId: string | null = session.userId): Promise<SeenSources> {
   const pointing = sources.flatMap(({ documentId, contentHash }) => (documentId ? [{ documentId, contentHash }] : []))
   if (pointing.length === 0) return new Map(sources.map((source) => [source.id, source.documentName === null ? WORDS_ALONE : { state: 'deleted', versionId: null }]))
-  const [access, documents] = await Promise.all([
-    getProjectFolderAccess(session, scope.projectId, ''),
-    documentsAttached(scope, session.userId, pointing.map((one) => one.documentId)),
-  ])
+  const documents = await documentsAttached(scope, userId ?? '', pointing.map((one) => one.documentId))
+  const sight = await sightOf(session, scope, userId, [...documents.values()].map(({ folderId }) => folderId))
   const stateOf = (source: ProjectDecisionSourceRow): DecisionDocumentState => {
     const document = source.documentId === null ? undefined : documents.get(source.documentId)
     if (source.documentId === null) return 'deleted'
-    if (!document?.screened || !atLeast(access.levelOf(document.folderId), 'read')) return 'no-access'
+    if (!document?.screened || !sight.reads(document.folderId)) return 'no-access'
     if (document.inBin) return 'in-bin'
-    if (!access.isVisible(document.folderId)) return 'no-access'
+    if (!sight.sees(document.folderId)) return 'no-access'
     return source.contentHash !== null && document.contentHash !== null && source.contentHash !== document.contentHash ? 'changed' : 'here'
   }
   const states = new Map(sources.map((source) => [source.id, source.documentName === null ? null : stateOf(source)]))
@@ -82,7 +96,7 @@ export async function seenSources(session: AuthorizedSession, scope: DecisionSco
 }
 
 export interface SourceReader {
-  readonly userId: string
+  readonly userId: string | null
   readonly nameOf: (userId: string) => string | null
   readonly writes: boolean
   readonly leads: boolean
@@ -91,10 +105,10 @@ export interface SourceReader {
 export const peopleNamed = (row: ProjectDecisionRow): (string | null)[] => [row.createdBy, row.writtenBy, row.askedUserId, row.decidedByUserId, row.confirmedBy]
 
 /** After a deletion the words stay for everybody only if everybody could open it to the end. */
-const readsWords = (source: ProjectDecisionSourceRow, { state }: Seen, row: ProjectDecisionRow, userId: string): boolean => {
+const readsWords = (source: ProjectDecisionSourceRow, { state }: Seen, row: ProjectDecisionRow, userId: string | null): boolean => {
   if (state === null) return true
   if (state === 'no-access') return false
-  return state !== 'deleted' || source.openToProject || peopleNamed(row).includes(userId)
+  return state !== 'deleted' || source.openToProject || (userId !== null && peopleNamed(row).includes(userId))
 }
 
 export function sourceView(source: ProjectDecisionSourceRow, seen: Seen, row: ProjectDecisionRow, reader: SourceReader): DecisionSourceView {
@@ -114,6 +128,6 @@ export function sourceView(source: ProjectDecisionSourceRow, seen: Seen, row: Pr
     versionId,
     addedByName: reader.nameOf(source.addedBy),
     addedAt: source.createdAt.toISOString(),
-    mayTakeOff: reader.writes && state !== null && source.quote === null && (reader.leads || answersFor.includes(reader.userId)),
+    mayTakeOff: reader.writes && state !== null && source.quote === null && (reader.leads || (reader.userId !== null && answersFor.includes(reader.userId))),
   }
 }

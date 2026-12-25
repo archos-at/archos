@@ -235,34 +235,35 @@ class EstateBackend(BackendProtocol):
         output = await self._read_pages(file, wanted, offset, limit, resolution.note, version)
         return output, facts
 
-    async def decision_files(self) -> tuple[list[decisions.DecisionFile], str]:
+    async def decision_log(self) -> decisions.DecisionLog:
         """The project's decisions, or why there are none to show."""
         try:
-            files = await self._decisions_loader()
+            return await self._decisions_loader()
         except decisions.DecisionsUnread as unread:
-            return [], str(unread)
-        return (files, "") if files is not None else ([], decisions.NO_PROJECT)
+            return decisions.DecisionLog(refusal=str(unread))
 
     async def _read_decision(self, parsed: EstatePath) -> tuple[ToolOutput, ReadRowFacts]:
-        files, refusal = await self.decision_files()
-        if refusal:
-            return ToolOutput(refusal, status="error"), ReadRowFacts()
-        output, file = decisions.read(files, parsed)
+        log = await self.decision_log()
+        if log.refusal:
+            return ToolOutput(log.refusal, status="error"), ReadRowFacts()
+        output, file = decisions.read(log.files, parsed)
         if file is None:
-            return output, ReadRowFacts(target=asked_document(parsed.path), missing=True)
+            return replace(output, text=log.noted(output.text)), ReadRowFacts(
+                target=asked_document(parsed.path), missing=True
+            )
         return output, ReadRowFacts(target=asked_document(file.path), title=one_line(file.statement))
 
     async def _list_decisions(self, row: Any, parsed: EstatePath, depth: int) -> ToolOutput:
-        files, refusal = await self.decision_files()
-        if refusal:
+        log = await self.decision_log()
+        if log.refusal:
             row.finish("error")
-            return ToolOutput(refusal, status="error")
-        listed = decisions.list_folder(files, parsed, depth=depth)
+            return ToolOutput(log.refusal, status="error")
+        listed = decisions.list_folder(log.files, parsed, depth=depth)
         if listed.output.status == "error":
             row.finish("empty", missing=True)
         else:
             row.finish("ok", counts={"files": listed.files, "folders": listed.folders})
-        return listed.output
+        return replace(listed.output, text=log.noted(listed.output.text))
 
     async def _page_text(
         self,
@@ -547,12 +548,12 @@ class EstateBackend(BackendProtocol):
         asked = mount_of_path(path) == "decisions"
         if not asked and (path or "").strip() not in ("", "/"):
             return decisions.Beside()
-        files, refusal = await self.decision_files()
-        if refusal:
-            unanswered = asked or refusal == decisions.UNREAD
-            return decisions.Beside(refusal if unanswered else "", failed=unanswered)
-        text, count = answer(files)
-        return decisions.Beside(text if count or asked else "", count)
+        log = await self.decision_log()
+        if log.refusal:
+            unanswered = asked or log.refusal == decisions.UNREAD
+            return decisions.Beside(log.refusal if unanswered else "", failed=unanswered)
+        text, count = answer(log.files)
+        return decisions.Beside(log.noted(text) if count or asked else "", count)
 
     async def grep(
         self,

@@ -3,9 +3,10 @@ import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
 import { onReminded, promisesAcross, promisesIn } from './notices'
-import { findDecision, listAwaitedOf, markReminded, projectOfDecision, type AwaitedDecision } from './repository'
+import { findDecision } from './repository'
 import { deskOf, waitsForAnother } from './service'
 import { DECISION_REFUSAL } from './vocabulary'
+import { listAwaitedOf, markReminded, projectOfDecision, type AwaitedDecision } from './waiting-repository'
 
 export type Awaited = AwaitedDecision & { promisedFor: Date | null }
 

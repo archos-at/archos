@@ -223,7 +223,7 @@ function Answered({ answer, stored, decider, day }: { answer: Answer; stored: Re
           [
             'replaces',
             stands
-              ? inOneRow([...decision.replaces.map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link))), ...added.map((one) => named(t, one))]) || null
+              ? inOneRow([...decision.replaces.filter(({ confirmed }) => confirmed || answer.replaces === undefined).map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link))), ...added.map((one) => named(t, one))]) || null
               : null,
           ],
           ['alongside', stands ? inOneRow(decision.alongside.filter(({ decisionId }) => !added.some(({ id }) => id === decisionId)).map((one) => named(t, one))) : null],
@@ -231,13 +231,17 @@ function Answered({ answer, stored, decider, day }: { answer: Answer; stored: Re
         ]}
       />
       {another && <WhenItHolds of={answer} decider={decider} />}
-      {stands && decision.readByNames && <Note>{t('cards.decisionProposal.internalTo', { names: decision.readByNames.join(', ') })}</Note>}
+      {another && decision.readByNames && <Note>{t('cards.decisionProposal.internalAfter', { names: readersAfter(decision, answer.decidedByUserId === 'me' ? t('cards.decisionProposal.youAsReader') : answer.decidedByUserId ? decider : t('cards.decisionProposal.projectLead')) })}</Note>}
+      {yes && decision.readByNames && <Note>{t('cards.decisionProposal.internalTo', { names: decision.readByNames.join(', ') })}</Note>}
       {(yes ? decision.withoutProof : another && answer.decidedByName && documents.length === 0) && <Note>{t('cards.decisionProposal.withoutProof')}</Note>}
       {answer.answer === 'take_back' && <Note>{t('cards.decisionProposal.takenBack')}</Note>}
       {reopened && <Note>{t('cards.decisionProposal.reopened', { question: reopened })}</Note>}
     </>
   )
 }
+
+const readersAfter = ({ questionByName, createdByName }: NamedDecision, asked: string | null): string =>
+  [...new Set([questionByName, createdByName, asked].filter(Boolean))].join(', ')
 
 function WhenItHolds({ of, decider }: { of: { decidedByUserId?: string | null }; decider: string | null }) {
   const t = useTranslations(chatCopy)

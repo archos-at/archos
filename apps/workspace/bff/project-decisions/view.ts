@@ -65,6 +65,6 @@ export type DecisionView = z.infer<typeof decisionViewSchema>
 
 export const namedDecisionSchema = decisionViewSchema.pick({
   id: true, number: true, statement: true, question: true, standing: true, folder: true, appliesTo: true, reason: true, decidedByName: true, decidedOn: true, withoutProof: true,
-  internal: true, readByNames: true, askedName: true, replaces: true, alongside: true, sources: true, revision: true,
+  internal: true, readByNames: true, createdByName: true, questionByName: true, askedName: true, replaces: true, alongside: true, sources: true, revision: true,
 })
 export type NamedDecision = z.infer<typeof namedDecisionSchema>

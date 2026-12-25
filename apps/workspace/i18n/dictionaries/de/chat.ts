@@ -912,8 +912,11 @@ export const chat: typeof en.chat = {
       leadFirst: 'Leiten Sie das Projekt, gilt sie sofort. Sonst gilt sie erst, wenn die Projektleitung zustimmt.',
       holdsNow: 'Mit Ihrem Ja gilt sie sofort.',
       reopened: 'Die Frage ist dann wieder offen: {question}',
-      takenBack: 'Sie gilt dann nicht mehr und wartet wieder auf eine Bestätigung. Was sie ersetzt hat, gilt wieder.',
+      takenBack: 'Sie gilt dann nicht mehr und wartet wieder auf eine Bestätigung. Was sie ersetzt hat, gilt wieder, wenn es keine andere Entscheidung ersetzt.',
       internalTo: 'Intern: Nur {names} lesen sie. Andere merken höchstens, dass es etwas Internes gibt, etwa wenn sie eine Entscheidung ersetzt.',
+      internalAfter: 'Intern: Danach lesen sie nur noch {names}. Wer hier nicht steht, liest sie dann nicht mehr, auch Sie nicht.',
+      projectLead: 'die Projektleitung',
+      youAsReader: 'Sie',
       unreadable: 'Diese Entscheidung lässt sich hier nicht anzeigen. Deshalb können Sie ihr hier auch nicht zustimmen.',
       moved: 'Die Entscheidung hat sich inzwischen geändert. Bitten Sie um einen neuen Vorschlag.',
       applied: {
@@ -1062,7 +1065,6 @@ export const chat: typeof en.chat = {
       change: {
         taken: 'übernommen',
         reopened: 'wieder geöffnet',
-      takenBack: 'Sie gilt dann nicht mehr und wartet wieder auf eine Bestätigung. Was sie ersetzt hat, gilt wieder.',
         resolved: 'erledigt',
         dismissed: 'verworfen',
         assigned: '{name} zugewiesen',

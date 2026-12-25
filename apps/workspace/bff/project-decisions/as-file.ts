@@ -64,10 +64,6 @@ export function decisionAsFile(decision: DecisionView): string {
     section('What it rests on', decision.sources.map(source)),
     section('Replaces', decision.replaces.map(linked)),
     section('Replaced by', decision.replacedBy.map(linked)),
-    section(
-      'Already holds beside it',
-      decision.alongside.map(({ number, statement, appliesTo }) => `- No. ${number} ${quoted(statement)}${appliesTo === null ? '' : `, only for ${quoted(appliesTo)}`}`)
-    ),
   ]
     .filter(Boolean)
     .join('\n\n')

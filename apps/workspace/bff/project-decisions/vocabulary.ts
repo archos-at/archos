@@ -60,6 +60,7 @@ export const DECISION_REFUSAL = {
   notWaiting: 'not-waiting-for-an-answer',
   nothingToReplace: 'nothing-to-replace',
   circle: 'replaces-each-other',
+  replacedMovedOn: 'replaced-no-longer-holds',
   deciderCannotAnswer: 'decider-cannot-answer',
   sayWhoReads: 'say-who-reads-it',
   tooMany: 'too-many-decisions',

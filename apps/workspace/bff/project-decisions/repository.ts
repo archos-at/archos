@@ -25,6 +25,7 @@ import { MAX_DECISION_DOCUMENTS, MAX_DECISIONS_PER_PROJECT, type DecisionAct, ty
 export class TooManyDecisionsError extends Error {}
 export class NothingToReplaceError extends Error {}
 export class ReplacementCircleError extends Error {}
+export class ReplacedMovedOnError extends Error {}
 export class CoversMoreError extends Error {}
 export class DecisionIdTakenError extends Error {}
 export class FolderTakenError extends Error {
@@ -64,7 +65,7 @@ export type DecisionChanges = Partial<
   >
 >
 
-const within = ({ organizationId, projectId }: DecisionScope) =>
+export const within = ({ organizationId, projectId }: DecisionScope) =>
   and(eq(projectDecisions.organizationId, organizationId), eq(projectDecisions.projectId, projectId))!
 
 const namedIn = (userId: string | null): SQL =>
@@ -154,6 +155,26 @@ async function setReplacedIn(
   return earlier
 }
 
+async function settleReplacedIn(tx: DbTransaction, scope: DecisionScope, row: ProjectDecisionRow, { adds, reader }: ConfirmedReplacing): Promise<string[] | undefined> {
+  const table = projectDecisionReplacements
+  const named = await tx
+    .select({ id: projectDecisions.id, status: projectDecisions.status, appliesTo: projectDecisions.appliesTo, readable: sql<boolean>`${readableBy(reader)}` })
+    .from(table)
+    .innerJoin(projectDecisions, eq(projectDecisions.id, table.replacesId))
+    .where(and(eq(table.organizationId, scope.organizationId), eq(table.decisionId, row.id)))
+  if (adds === undefined) {
+    if (named.some(({ status }) => status !== 'confirmed')) throw new ReplacedMovedOnError()
+    return undefined
+  }
+  const samePart = (part: string | null) => row.appliesTo === null || part?.toLowerCase() === row.appliesTo.toLowerCase()
+  const [stands, over] = [named.filter((one) => one.status === 'confirmed' && samePart(one.appliesTo)), named.filter((one) => one.status !== 'confirmed' || !samePart(one.appliesTo))]
+  if (over.length > 0) {
+    await tx.delete(table).where(and(eq(table.organizationId, scope.organizationId), eq(table.decisionId, row.id), inArray(table.replacesId, over.map(({ id }) => id))))
+  }
+  await setReplacedIn(tx, scope, row.id, { replaces: [...new Set([...stands.filter(({ readable }) => readable).map(({ id }) => id), ...adds])], reader })
+  return named.map(({ id }) => id)
+}
+
 async function requireSameReach(tx: DbTransaction, { organizationId }: DecisionScope, decisionId: string): Promise<void> {
   const [wider] = await tx.execute<{ found: boolean }>(sql`SELECT EXISTS (
     SELECT 1 FROM project_decision_replacements r
@@ -193,7 +214,12 @@ function sameRecording(earlier: ProjectDecisionRow, values: NewDecision): Projec
 const NAMES = { folder: projectDecisions.folder, appliesTo: projectDecisions.appliesTo } as const
 type Named = keyof typeof NAMES
 
-async function spelledAsKnown(tx: DbTransaction, scope: DecisionScope, reader: DecisionReader, field: Named, name: string, besides: string | null = null): Promise<string | undefined> {
+interface Besides {
+  readonly name?: string | null
+  readonly decisionId?: string
+}
+
+async function spelledAsKnown(tx: DbTransaction, scope: DecisionScope, reader: DecisionReader, field: Named, name: string, besides: Besides = {}): Promise<string | undefined> {
   const [known] = await tx
     .select({ name: NAMES[field] })
     .from(projectDecisions)
@@ -203,7 +229,8 @@ async function spelledAsKnown(tx: DbTransaction, scope: DecisionScope, reader: D
         readableBy(reader),
         eq(lowerLikeJs(sql`${NAMES[field]}`), name.toLowerCase()),
         ne(projectDecisions.status, 'not_decided'),
-        besides === null ? undefined : ne(NAMES[field], besides)
+        besides.name ? ne(NAMES[field], besides.name) : undefined,
+        besides.decisionId ? ne(projectDecisions.id, besides.decisionId) : undefined
       )
     )
     .orderBy(asc(projectDecisions.number))
@@ -211,11 +238,11 @@ async function spelledAsKnown(tx: DbTransaction, scope: DecisionScope, reader: D
   return known?.name ?? undefined
 }
 
-async function inKnownSpelling<T extends Partial<Record<Named, string | null>>>(tx: DbTransaction, scope: DecisionScope, reader: DecisionReader, values: T): Promise<T> {
+async function inKnownSpelling<T extends Partial<Record<Named, string | null>>>(tx: DbTransaction, scope: DecisionScope, reader: DecisionReader, values: T, decisionId?: string): Promise<T> {
   const spelled = { ...values }
   for (const field of Object.keys(NAMES) as Named[]) {
     const name = values[field]
-    if (name) spelled[field] = ((await spelledAsKnown(tx, scope, reader, field, name)) ?? name) as T[Named]
+    if (name) spelled[field] = ((await spelledAsKnown(tx, scope, reader, field, name, { decisionId })) ?? name) as T[Named]
   }
   return spelled
 }
@@ -258,30 +285,49 @@ const writtenBy = (existing: ProjectDecisionRow, act: DecisionAct, actor: Decisi
   return changes.status === 'open' ? { writtenBy: existing.createdBy, writtenAt: existing.createdAt } : {}
 }
 
+export interface ConfirmedReplacing {
+  readonly adds?: readonly string[]
+  readonly reader: DecisionReader
+}
+
+interface Beside {
+  readonly replaced?: { replaces: readonly string[]; reader: DecisionReader } | 'nothing-any-more'
+  readonly confirms?: ConfirmedReplacing
+  readonly attached?: AttachedChange
+  readonly reader?: DecisionReader
+}
+
+const isReplacedNow = async (tx: DbTransaction, id: string): Promise<boolean> =>
+  (await tx.select({ replaced: isReplaced }).from(projectDecisions).where(eq(projectDecisions.id, id)))[0]?.replaced ?? true
+
 export async function changeDecision(
   existing: ProjectDecisionRow,
   act: DecisionAct,
   actor: DecisionActor,
   asked: DecisionChanges,
-  { replaced, attached, reader }: { replaced?: { replaces: readonly string[]; reader: DecisionReader } | 'nothing-any-more'; attached?: AttachedChange; reader?: DecisionReader } = {}
+  { replaced, confirms, attached, reader }: Beside = {}
 ): Promise<boolean> {
   const { organizationId, projectId, id, revision } = existing
   const scope = { organizationId, projectId }
   return withTenant({ organizationId }, () =>
     getDb().transaction(async (tx) => {
       const reaches = replaced !== undefined || asked.appliesTo !== undefined || asked.status === 'confirmed'
-      if (reaches || asked.folder !== undefined) await lockLog(tx, projectId)
-      const changes = reader ? await inKnownSpelling(tx, scope, reader, asked) : asked
+      if (reaches || asked.folder !== undefined || act === 'taken_back') await lockLog(tx, projectId)
+      if (act === 'taken_back' && (await isReplacedNow(tx, id))) return false
+      const changes = reader ? await inKnownSpelling(tx, scope, reader, asked, id) : asked
       const fields = Object.fromEntries(
         (Object.keys(changes) as (keyof DecisionChanges)[]).flatMap((key) => (key === 'byAgent' || asText(existing[key]) === asText(changes[key]) ? [] : [[key, asText(existing[key])]]))
       )
+      if (act === 'corrected' && Object.keys(fields).length === 0) return true
       const [row] = await tx
         .update(projectDecisions)
         .set({ ...changes, ...writtenBy(existing, act, actor, changes), ...(changes.askedUserId !== undefined && { remindedAt: null }), revision: revision + 1, updatedAt: sql`now()` })
         .where(and(within(scope), eq(projectDecisions.id, id), eq(projectDecisions.revision, revision)))
         .returning()
       if (!row) return false
-      const earlier = replaced && (await setReplacedIn(tx, scope, id, replaced === 'nothing-any-more' ? null : replaced))
+      const earlier = replaced
+        ? await setReplacedIn(tx, scope, id, replaced === 'nothing-any-more' ? null : replaced)
+        : confirms && (await settleReplacedIn(tx, scope, row, confirms))
       if (reaches) await requireSameReach(tx, scope, id)
       await writeEvent(tx, row, act, actor, { ...(Object.keys(fields).length > 0 && { fields }), ...(earlier && { replaces: earlier }) })
       if (attached) await setAttachedIn(tx, row, actor.userId, attached)
@@ -473,7 +519,7 @@ export async function moveFolder(
   return withTenant({ organizationId: scope.organizationId }, () =>
     getDb().transaction(async (tx) => {
       await lockLog(tx, scope.projectId)
-      const taken = name === null ? undefined : await spelledAsKnown(tx, scope, reader, 'folder', name, from)
+      const taken = name === null ? undefined : await spelledAsKnown(tx, scope, reader, 'folder', name, { name: from })
       if (taken !== undefined && !join) throw new FolderTakenError(taken)
       const to = taken ?? name
       const moved = await tx
@@ -529,84 +575,6 @@ export async function listHolding(scope: DecisionScope, reader: DecisionReader):
       .from(projectDecisions)
       .where(and(within(scope), readableBy(reader), ofStanding('confirmed')))
   )
-}
-
-export type AwaitedDecision = Pick<ProjectDecisionRow, 'id' | 'projectId' | 'number' | 'folder' | 'statement' | 'createdAt' | 'remindedAt'> & { askedUserId: string }
-
-const MOST_AWAITED = 200
-export async function listAwaitedOf(organizationId: string, authorId: string): Promise<AwaitedDecision[]> {
-  return withTenant({ organizationId }, () =>
-    getDb()
-      .select({
-        id: projectDecisions.id,
-        projectId: projectDecisions.projectId,
-        number: projectDecisions.number,
-        folder: projectDecisions.folder,
-        statement: projectDecisions.statement,
-        askedUserId: sql<string>`${projectDecisions.askedUserId}`,
-        createdAt: projectDecisions.writtenAt,
-        remindedAt: projectDecisions.remindedAt,
-      })
-      .from(projectDecisions)
-      .innerJoin(projects, eq(projects.id, projectDecisions.projectId))
-      .where(
-        and(
-          eq(projectDecisions.organizationId, organizationId),
-          eq(projectDecisions.writtenBy, authorId),
-          eq(projectDecisions.status, 'unconfirmed'),
-          ne(projectDecisions.askedUserId, authorId),
-          ne(projects.status, 'closed')
-        )
-      )
-      .orderBy(asc(projectDecisions.writtenAt))
-      .limit(MOST_AWAITED)
-  )
-}
-
-export async function projectOfDecision(organizationId: string, decisionId: string): Promise<string | null> {
-  const [row] = await withTenant({ organizationId }, () =>
-    getDb()
-      .select({ projectId: projectDecisions.projectId })
-      .from(projectDecisions)
-      .where(and(eq(projectDecisions.organizationId, organizationId), eq(projectDecisions.id, decisionId)))
-  )
-  return row?.projectId ?? null
-}
-
-export async function markReminded({ organizationId, projectId, id, askedUserId }: ProjectDecisionRow, today: string, timeZone: string): Promise<boolean> {
-  const marked = await withTenant({ organizationId }, () =>
-    getDb()
-      .update(projectDecisions)
-      .set({ remindedAt: sql`now()` })
-      .where(
-        and(
-          within({ organizationId, projectId }),
-          eq(projectDecisions.id, id),
-          eq(projectDecisions.status, 'unconfirmed'),
-          sql`${projectDecisions.askedUserId} IS NOT DISTINCT FROM ${askedUserId}`,
-          sql`(${projectDecisions.remindedAt} AT TIME ZONE ${timeZone})::date IS DISTINCT FROM ${today}::date`
-        )
-      )
-      .returning({ id: projectDecisions.id })
-  )
-  return marked.length > 0
-}
-
-export interface WaitingDecisions {
-  readonly waiting: number
-  readonly newest: Pick<ProjectDecisionRow, 'statement' | 'internal'> | null
-}
-
-export async function waitingDecisionsOf(scope: DecisionScope, userId: string): Promise<WaitingDecisions> {
-  const rows = await withTenant({ organizationId: scope.organizationId }, () =>
-    getDb()
-      .select({ statement: projectDecisions.statement, internal: projectDecisions.internal, waiting: sql<number>`count(*) over ()` })
-      .from(projectDecisions)
-      .where(and(within(scope), eq(projectDecisions.askedUserId, userId), eq(projectDecisions.status, 'unconfirmed')))
-      .orderBy(desc(projectDecisions.number))
-      .limit(1)
-  )
-  return { waiting: Number(rows[0]?.waiting ?? 0), newest: rows[0] ?? null }
 }
 
 export async function listDecisionEvents(organizationId: string, decisionId: string): Promise<ProjectDecisionEventRow[]> {

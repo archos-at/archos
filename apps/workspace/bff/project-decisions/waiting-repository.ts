@@ -1,0 +1,85 @@
+import 'server-only'
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm'
+import { getDb } from '@/lib/db'
+import { projectDecisions, type ProjectDecisionRow } from '@/lib/db/schema/project-decisions'
+import { projects } from '@/lib/db/schema/projects'
+import { withTenant } from '@/lib/db/tenant-context'
+import { within, type DecisionScope } from './repository'
+
+export type AwaitedDecision = Pick<ProjectDecisionRow, 'id' | 'projectId' | 'number' | 'folder' | 'statement' | 'createdAt' | 'remindedAt'> & { askedUserId: string }
+
+const MOST_AWAITED = 200
+export async function listAwaitedOf(organizationId: string, authorId: string): Promise<AwaitedDecision[]> {
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select({
+        id: projectDecisions.id,
+        projectId: projectDecisions.projectId,
+        number: projectDecisions.number,
+        folder: projectDecisions.folder,
+        statement: projectDecisions.statement,
+        askedUserId: sql<string>`${projectDecisions.askedUserId}`,
+        createdAt: projectDecisions.writtenAt,
+        remindedAt: projectDecisions.remindedAt,
+      })
+      .from(projectDecisions)
+      .innerJoin(projects, eq(projects.id, projectDecisions.projectId))
+      .where(
+        and(
+          eq(projectDecisions.organizationId, organizationId),
+          eq(projectDecisions.writtenBy, authorId),
+          eq(projectDecisions.status, 'unconfirmed'),
+          ne(projectDecisions.askedUserId, authorId),
+          ne(projects.status, 'closed')
+        )
+      )
+      .orderBy(asc(projectDecisions.writtenAt))
+      .limit(MOST_AWAITED)
+  )
+}
+
+export async function projectOfDecision(organizationId: string, decisionId: string): Promise<string | null> {
+  const [row] = await withTenant({ organizationId }, () =>
+    getDb()
+      .select({ projectId: projectDecisions.projectId })
+      .from(projectDecisions)
+      .where(and(eq(projectDecisions.organizationId, organizationId), eq(projectDecisions.id, decisionId)))
+  )
+  return row?.projectId ?? null
+}
+
+export async function markReminded({ organizationId, projectId, id, askedUserId }: ProjectDecisionRow, today: string, timeZone: string): Promise<boolean> {
+  const marked = await withTenant({ organizationId }, () =>
+    getDb()
+      .update(projectDecisions)
+      .set({ remindedAt: sql`now()` })
+      .where(
+        and(
+          within({ organizationId, projectId }),
+          eq(projectDecisions.id, id),
+          eq(projectDecisions.status, 'unconfirmed'),
+          sql`${projectDecisions.askedUserId} IS NOT DISTINCT FROM ${askedUserId}`,
+          sql`(${projectDecisions.remindedAt} AT TIME ZONE ${timeZone})::date IS DISTINCT FROM ${today}::date`
+        )
+      )
+      .returning({ id: projectDecisions.id })
+  )
+  return marked.length > 0
+}
+
+export interface WaitingDecisions {
+  readonly waiting: number
+  readonly newest: Pick<ProjectDecisionRow, 'statement' | 'internal'> | null
+}
+
+export async function waitingDecisionsOf(scope: DecisionScope, userId: string): Promise<WaitingDecisions> {
+  const rows = await withTenant({ organizationId: scope.organizationId }, () =>
+    getDb()
+      .select({ statement: projectDecisions.statement, internal: projectDecisions.internal, waiting: sql<number>`count(*) over ()` })
+      .from(projectDecisions)
+      .where(and(within(scope), eq(projectDecisions.askedUserId, userId), eq(projectDecisions.status, 'unconfirmed')))
+      .orderBy(desc(projectDecisions.number))
+      .limit(1)
+  )
+  return { waiting: Number(rows[0]?.waiting ?? 0), newest: rows[0] ?? null }
+}

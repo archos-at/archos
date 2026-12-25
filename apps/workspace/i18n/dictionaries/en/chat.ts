@@ -904,8 +904,11 @@ export const chat = {
       leadFirst: 'If you lead the project, it holds at once. Otherwise it does not hold until the project lead agrees.',
       holdsNow: 'With your yes it holds at once.',
       reopened: 'The question is then open again: {question}',
-      takenBack: 'It then no longer holds and waits to be confirmed again. What it replaced holds again.',
+      takenBack: 'It then no longer holds and waits to be confirmed again. What it replaced holds again, unless another decision replaces it too.',
       internalTo: 'Internal: only {names} read it. Others can at most notice that something internal exists, for example when it replaces a decision.',
+      internalAfter: 'Internal: afterwards only {names} read it. Whoever is not named here no longer reads it, you included.',
+      projectLead: 'the project lead',
+      youAsReader: 'you',
       unreadable: 'This decision cannot be shown here, so you cannot agree to it here either.',
       moved: 'The decision has changed since. Ask for a new proposal.',
       applied: {
@@ -1054,7 +1057,6 @@ export const chat = {
       change: {
         taken: 'taken over',
         reopened: 'reopened',
-      takenBack: 'It then no longer holds and waits to be confirmed again. What it replaced holds again.',
         resolved: 'resolved',
         dismissed: 'discarded',
         assigned: 'assigned to {name}',

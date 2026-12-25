@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn(), resolveInboxItemsFor: vi.fn(), rewriteInboxPayloadsAnchoredOn: vi.fn() }))
 vi.mock('@/lib/inbox/best-effort', () => ({ bestEffortInbox: (_what: string, _org: string, run: () => Promise<void>) => run() }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn(async () => ({ name: 'Lindengasse' })) }))
-vi.mock('./repository', () => ({ waitingDecisionsOf: vi.fn() }))
+vi.mock('./waiting-repository', () => ({ waitingDecisionsOf: vi.fn() }))
 
 import { namespaceRoot, translatorFor } from '@/i18n/namespace'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -11,7 +11,7 @@ import { inboxItemCopy } from '@/lib/inbox/item-copy'
 import { emitInboxItems, resolveInboxItemsFor, rewriteInboxPayloadsAnchoredOn } from '@/lib/inbox/service'
 import type { InboxItemView } from '@/lib/inbox/types'
 import { onConfirmationAsked, onDecisionAnswered, onReminded, keepAskedOf } from './notices'
-import { waitingDecisionsOf } from './repository'
+import { waitingDecisionsOf } from './waiting-repository'
 
 const DECISION = { id: 'd1', organizationId: 'org', projectId: 'p1', statement: 'Fenster in Holz-Alu', askedUserId: 'nora', writtenBy: 'timo', internal: false }
 const sent = () => vi.mocked(emitInboxItems).mock.calls.flatMap(([items]) => items)

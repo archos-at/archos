@@ -5,7 +5,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { onOneLine } from './one-line'
 import { nameToAttach } from './sources'
-import { confirmingWith, decisionsAsked, decisionsNamed } from './service'
+import { confirmingWith, decisionsAsked, decisionsNamed, readersOnce, replacedMovedOn, requireMayAnswer } from './service'
 import {
   answerDecisionsSchema,
   correctDecisionSchema,
@@ -102,18 +102,27 @@ interface Around {
   readonly nameOf: NameOf
   readonly earlier: Earlier
   readonly confirming: Confirming | null
+  readonly readersAfterwards: readonly string[] | null
 }
 
-function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, { nameOf, earlier, confirming }: Around): string {
+const stillReplaced = ({ appliesTo }: DecisionView, { decisionId, confirmed }: LinkedDecision, earlier: Earlier): boolean => {
+  const older = earlier.get(decisionId ?? '')
+  return confirmed && (appliesTo === null || older === undefined || older.appliesTo?.toLowerCase() === appliesTo.toLowerCase())
+}
+const readFromThenOn = (readers: readonly string[]): string =>
+  ` It is internal: from then on only ${readers.join(', ')} ${readers.length === 1 && readers[0] !== 'you' ? 'reads' : 'read'} it.${readers.includes('you') ? '' : ' You no longer read it then.'}`
+
+function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, { nameOf, earlier, confirming, readersAfterwards: readers }: Around): string {
   if (answer.answer === 'no') {
     return `${called(decision)}${factsOf(decision, nameOf)}: no, nobody decided that. ${decision.standing === 'unconfirmed' && decision.question ? `The question ${quoted(decision.question)} is open again.` : 'It leaves the log.'}`
   }
   if (answer.answer === 'take_back') {
-    const again = decision.replaces.length > 0 ? ` In its place holds again: ${decision.replaces.map(linkedIn(earlier)).join(', ')}.` : ''
+    const freed = decision.replaces.filter(({ decisionId }) => !earlier.get(decisionId ?? '')?.replacedBy.some((newer) => newer.confirmed && newer.decisionId !== decision.id))
+    const again = freed.length > 0 ? ` In its place holds again: ${freed.map(linkedIn(earlier)).join(', ')}.` : ''
     return `${called(decision)}${factsOf(decision, nameOf)}: your yes was a mistake. It no longer holds, and waits to be confirmed.${again}`
   }
   const added = (answer.replaces ?? []).flatMap((id) => earlier.get(id) ?? []).filter(({ id }) => !decision.replaces.some((link) => link.decisionId === id))
-  const taking = [...decision.replaces.map(linkedIn(earlier)), ...added.map(calledWithPart)]
+  const taking = [...decision.replaces.filter((link) => stillReplaced(decision, link, earlier)).map(linkedIn(earlier)), ...added.map(calledWithPart)]
   const changes = changesTo(decision, answer)
   const says = [
     besideIt(decision),
@@ -131,7 +140,7 @@ function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, { 
   const before = deciderOf(decision)
   const unproven = Boolean(answer.decidedByName) && !decision.sources.some(({ state }) => state !== null)
   const decider = `${called(decision)}: ${deciderOf(answer) ?? 'somebody else'} decided it${before && before !== deciderOf(answer) ? `, not ${before}` : ''}.`
-  return [decider, holdsFrom(confirming, nameOf), ...says, unproven && WITHOUT_PROOF, internal, change].filter(Boolean).join('')
+  return [decider, holdsFrom(confirming, nameOf), ...says, unproven && WITHOUT_PROOF, readers && readFromThenOn(readers), change].filter(Boolean).join('')
 }
 
 const byId = (decisions: readonly DecisionView[]): Earlier => new Map(decisions.map((decision) => [decision.id, decision]))
@@ -147,14 +156,21 @@ async function answers(session: AuthorizedSession, projectId: string, body: unkn
   if (given.length > MAX_ANSWERS_ASKED_AT_ONCE) {
     throw new UnprocessableError(`Ask the person about at most ${MAX_ANSWERS_ASKED_AT_ONCE} decisions at once, so that they read each one.`, { field: 'answers' })
   }
-  const [decisions, added, nameOf, confirming] = await Promise.all([
-    decisionsAsked(session, projectId, given),
+  const decisions = await decisionsAsked(session, projectId, given)
+  for (const [index, answer] of given.entries()) {
+    requireMayAnswer(decisions[index], answer)
+    if (answer.answer !== 'no' && answer.answer !== 'take_back' && !answer.replaces && decisions[index].replaces.some(({ confirmed }) => !confirmed)) throw replacedMovedOn()
+  }
+  const [added, nameOf, confirming] = await Promise.all([
     decisionsAsked(session, projectId, [...new Set(given.flatMap((one) => one.replaces ?? []))].map((decisionId) => ({ decisionId }))),
     namesFor(session),
     Promise.all(given.map(async (one) => (one.answer === 'someone_else' ? await confirmingWith(session, projectId, one) : null))),
   ])
   const earlier = byId([...added, ...(await decisionsNamed(session, projectId, decisions.flatMap(replacedIds)))])
-  return decisions.map((decision, index) => `- ${answerInWords(decision, given[index], { nameOf, earlier, confirming: confirming[index] })}`).join('\n')
+  const readers = await Promise.all(confirming.map(async (one, index) => (one ? await readersOnce(session, projectId, given[index].decisionId, one) : null)))
+  return decisions
+    .map((decision, index) => `- ${answerInWords(decision, given[index], { nameOf, earlier, confirming: confirming[index], readersAfterwards: readers[index]?.map(nameOf) ?? null })}`)
+    .join('\n')
 }
 
 async function correction(session: AuthorizedSession, projectId: string, decisionId: string, body: unknown): Promise<string> {
