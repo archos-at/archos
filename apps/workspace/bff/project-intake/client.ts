@@ -1,3 +1,4 @@
+import { json, request, type JsonFetch } from '@/lib/api/json-client'
 import {
   intakeBuildingResponseSchema,
   intakeDecisionsResponseSchema,
@@ -12,21 +13,7 @@ import {
   type StartIntakeRequest,
 } from './types'
 
-export type ProjectIntakeFetch = (path: string, init?: RequestInit) => Promise<Response>
-
-const defaultFetch: ProjectIntakeFetch = (path, init) => fetch(path, init)
-
-export class ProjectIntakeRequestError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    readonly reason: string | null = null
-  ) {
-    super(message)
-    this.name = 'ProjectIntakeRequestError'
-  }
-}
+const defaultFetch: JsonFetch = (path, init) => fetch(path, init)
 
 export const projectIntakePath = (projectId: string) => `/api/projects/${encodeURIComponent(projectId)}/intake`
 
@@ -39,42 +26,22 @@ export interface ProjectIntakeClient {
   saveStep(projectId: string, step: SetupStep): Promise<SetupStep>
 }
 
-async function send(run: ProjectIntakeFetch, path: string, method: 'GET' | 'POST' | 'PUT', payload?: unknown): Promise<unknown> {
-  const init: RequestInit =
-    payload === undefined
-      ? { method }
-      : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) }
-  const response = await run(path, init)
-  const body: unknown = await response.json().catch(() => null)
-  if (!response.ok) {
-    const error = (body ?? {}) as { error?: string; code?: string; details?: { reason?: unknown } }
-    const reason = typeof error.details?.reason === 'string' ? error.details.reason : null
-    throw new ProjectIntakeRequestError(
-      response.status,
-      error.code ?? 'UNKNOWN',
-      error.error ?? `Request failed with ${response.status}`,
-      reason
-    )
-  }
-  return body
-}
-
-export function createProjectIntakeClient(fetchImpl: ProjectIntakeFetch = defaultFetch): ProjectIntakeClient {
-  const view = async (path: string, method: 'GET' | 'POST', payload?: unknown) =>
-    intakeResponseSchema.parse(await send(fetchImpl, path, method, payload)).intake
+export function createProjectIntakeClient(fetchImpl: JsonFetch = defaultFetch): ProjectIntakeClient {
+  const view = (path: string, init: RequestInit) =>
+    request(fetchImpl, path, init, (value) => intakeResponseSchema.parse(value).intake)
   return {
-    get: (projectId) => view(projectIntakePath(projectId), 'GET'),
-    start: (projectId, body) => view(projectIntakePath(projectId), 'POST', body),
-    decide: async (projectId, decisions) =>
-      intakeDecisionsResponseSchema.parse(
-        await send(fetchImpl, `${projectIntakePath(projectId)}/decisions`, 'POST', { decisions })
+    get: (projectId) => view(projectIntakePath(projectId), { method: 'GET' }),
+    start: (projectId, body) => view(projectIntakePath(projectId), json('POST', body)),
+    decide: (projectId, decisions) =>
+      request(fetchImpl, `${projectIntakePath(projectId)}/decisions`, json('POST', { decisions }), (value) =>
+        intakeDecisionsResponseSchema.parse(value)
       ),
-    changeBuilding: async (projectId, operation) =>
-      intakeBuildingResponseSchema.parse(
-        await send(fetchImpl, `${projectIntakePath(projectId)}/buildings`, 'POST', { operation })
+    changeBuilding: (projectId, operation) =>
+      request(fetchImpl, `${projectIntakePath(projectId)}/buildings`, json('POST', { operation }), (value) =>
+        intakeBuildingResponseSchema.parse(value)
       ),
-    complete: (projectId) => view(`${projectIntakePath(projectId)}/complete`, 'POST'),
-    saveStep: async (projectId, step) =>
-      setupStepResponseSchema.parse(await send(fetchImpl, `${projectIntakePath(projectId)}/step`, 'PUT', { step })).step,
+    complete: (projectId) => view(`${projectIntakePath(projectId)}/complete`, { method: 'POST' }),
+    saveStep: (projectId, step) =>
+      request(fetchImpl, `${projectIntakePath(projectId)}/step`, json('PUT', { step }), (value) => setupStepResponseSchema.parse(value).step),
   }
 }
