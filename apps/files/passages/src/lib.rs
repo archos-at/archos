@@ -2,6 +2,7 @@ mod clause;
 mod header;
 mod leaf;
 mod marks;
+mod running;
 mod section;
 mod split;
 mod table;
@@ -374,7 +375,7 @@ fn structured(leaves: &[&Leaf<'_>], source: Source, file_name: &str) -> Cut {
         Source::Office => by_section().or_else(by_clause),
     };
     found.unwrap_or_else(|| {
-        let margins = clause::repeated_margins(leaves, clause::MIN_FURNITURE_PAGES);
+        let margins = running::running_lines(leaves, clause::MARGINS);
         Cut { drafts: leaves.iter().filter_map(|leaf| whole_page(leaf, &margins)).collect(), stretches: Vec::new() }
     })
 }
