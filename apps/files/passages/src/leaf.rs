@@ -116,8 +116,7 @@ fn leaf<'a>(page: &'a Page, continued: Option<&Fragment>) -> Leaf<'a> {
     for block in &page.blocks {
         match block {
             Block::Text(text) => {
-                let kept: Vec<&reader::Line> =
-                    text.lines.iter().filter(|line| !line.text.trim().is_empty() && !WATERMARK.is_match(line.text.trim())).collect();
+                let kept: Vec<&reader::Line> = text.lines.iter().filter(|line| !line.text.trim().is_empty() && !WATERMARK.is_match(line.text.trim())).collect();
                 blocks.extend((!kept.is_empty()).then_some(kept));
             }
             Block::Table(table) => tables.push((blocks.len(), table)),

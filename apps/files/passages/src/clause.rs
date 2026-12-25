@@ -3,6 +3,7 @@ use super::table::{self, Home, Stretch};
 use super::{Cut, Draft, Heading, PATH_SEPARATOR, Pages, Place};
 use lazy_regex::{Lazy, Regex, lazy_regex};
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
 const MIN_CLAUSES: usize = 5;
 const MIN_COVERAGE: f64 = 0.60;
@@ -33,6 +34,7 @@ static SUBJECT_EDITION: Lazy<Regex> =
 static SUBJECT_STOP: Lazy<Regex> = lazy_regex!(r"^(?:-|O\s?ia\b|Erläuternde\b|Bemerkungen\b)");
 static DOT_LEADER: Lazy<Regex> = lazy_regex!(r"\.{4,}");
 static CONTENTS_ENTRY: Lazy<Regex> = lazy_regex!(r"\.{4,}\s*[0-9]+\s*$");
+static CONTENTS_TITLE: Lazy<Regex> = lazy_regex!(r"(?i)^(?:inhalt|inhaltsverzeichnis|inhaltsübersicht|contents|table of contents)\s*:?$");
 static CLAUSE: Lazy<Regex> = lazy_regex!(r"^([0-9]+(?:\.[0-9]+){0,3})\s+(\S.*)$");
 static EXPLAINED: Lazy<Regex> = lazy_regex!(
     r"^Zu\s+(?:den\s+)?Punkt(?:en)?\s+(?P<id>[0-9]+(?:\.[0-9]+){0,3})(?P<more>(?:\s*(?:,|bis|und|sowie|-|–)\s*[0-9]+(?:\.[0-9]+){0,3})*)\s*(?::\s*(?P<title>.*))?$"
@@ -77,12 +79,20 @@ pub(super) fn is_guideline(file_name: &str) -> bool {
 }
 
 pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Cut> {
-    let (contents, body): (Vec<&Leaf<'_>>, Vec<&Leaf<'_>>) = leaves.iter().partition(|leaf| is_contents(leaf));
-    let furniture = |line: &&Line<'_>| [&PUBLISHER, &FOOTER, &PAGE_OF_PAGES].into_iter().any(|pattern| pattern.is_match(line.text));
+    let lists: HashMap<u32, Range<usize>> = leaves.iter().filter_map(|leaf| Some((leaf.number, contents_list(leaf)?))).collect();
+    let contents: Vec<&Leaf<'_>> = leaves.iter().copied().filter(|leaf| lists.contains_key(&leaf.number)).collect();
+    let is_text = |leaf: &Leaf<'_>, at: usize, line: &Line<'_>| {
+        let listed = lists.get(&leaf.number).is_some_and(|list| list.contains(&at));
+        !listed && ![&PUBLISHER, &FOOTER, &PAGE_OF_PAGES].into_iter().any(|pattern| pattern.is_match(line.text))
+    };
+    let says_more = |leaf: &Leaf<'_>| leaf.lines.iter().enumerate().any(|(at, line)| is_text(leaf, at, line) && line.text.contains(char::is_alphabetic));
+    let body: Vec<&Leaf<'_>> = leaves.iter().copied().filter(|leaf| !lists.contains_key(&leaf.number) || says_more(leaf)).collect();
     let repeated = repeated_margins(&body, MIN_FURNITURE_PAGES);
     let mut lines: Vec<Line<'_>> = body
         .iter()
-        .flat_map(|leaf| leaf.lines.iter().enumerate().filter(|(at, line)| !repeated.contains(&(leaf.number, *at)) && !furniture(line)).map(|(_, line)| line))
+        .flat_map(|leaf| {
+            leaf.lines.iter().enumerate().filter(|(at, line)| !repeated.contains(&(leaf.number, *at)) && is_text(leaf, *at, line)).map(|(_, line)| line)
+        })
         .copied()
         .collect();
     mark_broken_words(&mut lines);
@@ -156,8 +166,11 @@ pub(super) fn repeated_margins(body: &[&Leaf<'_>], fewest_pages: usize) -> HashS
     body.iter().flat_map(|leaf| margins(leaf).into_iter().filter(|(_, key)| usual(key)).map(|(at, _)| (leaf.number, at))).collect()
 }
 
-fn is_contents(leaf: &Leaf<'_>) -> bool {
-    leaf.lines.iter().filter(|line| CONTENTS_ENTRY.is_match(line.text)).count() >= MIN_CONTENTS_ENTRIES
+fn contents_list(leaf: &Leaf<'_>) -> Option<Range<usize>> {
+    let entries: Vec<usize> = leaf.lines.iter().enumerate().filter(|(_, line)| CONTENTS_ENTRY.is_match(line.text)).map(|(at, _)| at).collect();
+    let (first, last) = (*entries.first()?, *entries.last()?);
+    let titled = leaf.lines.get(..first)?.iter().rposition(|line| CONTENTS_TITLE.is_match(line.text));
+    (entries.len() >= MIN_CONTENTS_ENTRIES).then(|| titled.unwrap_or(0)..last + 1)
 }
 
 fn number_of(id: &str) -> Option<Vec<u32>> {

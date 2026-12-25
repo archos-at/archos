@@ -312,11 +312,9 @@ fn section_drafts(section: &Section<'_>, order: u32) -> Vec<Draft> {
         return vec![Draft::new(lead.to_owned(), place(Pages { first: opening, last: closing }, 0))];
     }
     let mut drafts = Vec::with_capacity(spans.len());
-    let mut seen = 0;
     for (nth, span) in spans.into_iter().enumerate() {
-        let first = if nth == 0 { opening } else { body.page_from(span.start.max(seen)).unwrap_or(opening) };
+        let first = if nth == 0 { opening } else { body.page_from(span.start).unwrap_or(opening) };
         let last = body.page_from(span.end.saturating_sub(1)).unwrap_or(first);
-        seen = span.end;
         drafts.push(Draft::flowing(lead, &body, span, place(Pages { first, last }, nth)));
     }
     drafts
