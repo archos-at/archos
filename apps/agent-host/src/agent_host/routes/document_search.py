@@ -126,12 +126,13 @@ def _ranked_group_hits(
     ranked: list[tuple[float, int, int, DocumentSearchHit]] = []
     for group_index, (collection, chunks) in enumerate(grouped):
         best: dict[str, Chunk] = {}
-        by_file: dict[str, list[Chunk]] = {}
+        by_document: dict[str, list[Chunk]] = {}
         for chunk in chunks:
-            by_file.setdefault(chunk.file_name, []).append(chunk)
-            current = best.get(chunk.file_name)
+            document = _document_id(chunk) or chunk.file_name
+            by_document.setdefault(document, []).append(chunk)
+            current = best.get(document)
             if current is None or (_fused(chunk), chunk.score) > (_fused(current), current.score):
-                best[chunk.file_name] = chunk
+                best[document] = chunk
         documents = sorted(best.values(), key=lambda chunk: (_fused(chunk), chunk.score), reverse=True)
         for file_index, chunk in enumerate(documents[:files_per_group]):
             hit = DocumentSearchHit(
@@ -142,7 +143,7 @@ def _ranked_group_hits(
                 collection=collection,
                 document_id=_document_id(chunk),
                 grid_document_id=_document_id(chunk),
-                lexical=_lexical(by_file[chunk.file_name]),
+                lexical=_lexical(by_document[_document_id(chunk) or chunk.file_name]),
             )
             ranked.append((-_fused(chunk), group_index, file_index, hit))
     ranked.sort(key=lambda entry: entry[:3])

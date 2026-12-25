@@ -339,6 +339,22 @@ async def test_grouped_search_names_each_documents_id_when_its_chunks_carry_it(a
 
 
 @pytest.mark.asyncio
+async def test_grouped_search_finds_both_documents_that_share_a_name(app):
+    ground, upper = "0b0e9c1e-1111-4111-8111-111111111111", "0b0e9c1e-2222-4222-8222-222222222222"
+    chunks = []
+    for document_id, fused, lexical in ((ground, 0.03, True), (upper, 0.02, False), (ground, 0.01, False)):
+        chunk = _lexical(_ranked("Grundriss.pdf", 0.9, fused), lexical)
+        chunk.metadata["document_id"] = document_id
+        chunks.append(chunk)
+    set_active_retriever(_grouped_retriever([("proj_a", chunks)]))
+
+    async with _client(app) as client:
+        res = await client.post("/v1/collections/search", json={"query": "q", "collections": ["proj_a"]})
+
+    assert [(h["document_id"], h["lexical"]) for h in res.json()["hits"]] == [(ground, True), (upper, False)]
+
+
+@pytest.mark.asyncio
 async def test_grouped_search_hands_filters_and_boost_to_the_retriever_as_its_grammar(app):
     retriever = _grouped_retriever([])
     set_active_retriever(retriever)
