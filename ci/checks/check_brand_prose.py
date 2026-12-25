@@ -10,7 +10,6 @@ import sys
 from collections import Counter
 from datetime import date
 from pathlib import Path
-from pathlib import PurePosixPath
 
 import yaml
 from repo_files import named_files
@@ -246,17 +245,6 @@ def tightened(current: dict[str, int], baseline: dict[str, int]) -> dict[str, in
     return {key: min(allowed, current[key]) for key, allowed in baseline.items() if key in current}
 
 
-def summary(counts: dict[str, int], depth: int = 2) -> list[tuple[str, int, int]]:
-    hits: Counter[str] = Counter()
-    files: Counter[str] = Counter()
-    for path, count in counts.items():
-        parts = PurePosixPath(path).parts
-        key = "/".join(parts[:depth]) + ("/" if len(parts) > depth else "")
-        hits[key] += count
-        files[key] += 1
-    return [(key, hits[key], files[key]) for key, _ in hits.most_common()]
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Keep the retired product names out of everything people and agents read, "
@@ -268,20 +256,14 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument(
         "--rebaseline", action="store_true", help="Re-key the baseline to the tree; never raise its total."
     )
-    mode.add_argument("--summary", action="store_true", help="Print the hits by directory and exit.")
     parser.add_argument("paths", nargs="*", help="Judge only these files; the whole tree when none is named.")
     args = parser.parse_args(argv)
 
     root = Path.cwd()
-    whole = args.update or args.rebaseline or args.summary
+    whole = args.update or args.rebaseline
     named = None if whole else named_files(root, args.paths, SHARED)
     paths = tracked_files(root) if named is None else reached(root, named)
     current = measure(root, paths)
-    if args.summary:
-        for key, hits, files in summary(current):
-            print(f"{hits:6d} hits {files:5d} files  {key}")
-        print(f"{sum(current.values()):6d} hits {len(current):5d} files  (all)")
-        return 0
     baseline = load_baseline(root / BASELINE)
     if args.rebaseline:
         if baseline and sum(current.values()) > sum(baseline.values()):

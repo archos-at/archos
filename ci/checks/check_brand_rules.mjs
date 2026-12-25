@@ -41,7 +41,7 @@ export const BANNED_TERMS = [
 
 /**
  * Claims the product does not keep, each retracted once and kept out by this list (ported from the
- * retired site's lint-claims.mjs). `allowed` is removed from the text before the pattern is tried.
+ * retired site's lint-claims.mjs).
  * Not ported: the site's "EU" rule (the privacy policy names PostHog's EU servers and the EU-US
  * framework, both true) and its "plan" rule (the website's design-system copy says Pläne for
  * drawings; the file-word rule stays with review).
@@ -85,10 +85,7 @@ export function copyFindings(text, locale, { filled = false } = {}) {
   if (/™|\(TM\)/.test(text)) out.push('™ in copy: the brand name is written without it')
   if (!filled && TYPED_NAME.test(text)) out.push('brand name typed into copy: write {name} (filled from identity.json, set in capitals)')
   for (const { pattern, reason } of BANNED_TERMS) if (pattern.test(text)) out.push(`"${text.match(pattern)[0]}": ${reason}`)
-  for (const { pattern, allowed, reason } of RETRACTED_CLAIMS) {
-    const checked = allowed ? text.replace(allowed, '') : text
-    if (pattern.test(checked)) out.push(`"${checked.match(pattern)[0]}": ${reason}`)
-  }
+  for (const { pattern, reason } of RETRACTED_CLAIMS) if (pattern.test(text)) out.push(`"${text.match(pattern)[0]}": ${reason}`)
   return out
 }
 
