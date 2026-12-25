@@ -7100,6 +7100,10 @@
     "de": "Seiten weiter unten in einem PDF werden bereits gerendert, bevor Sie zu ihnen scrollen, und bleiben auch beim Zurückscrollen sichtbar, statt weiß aufzublitzen."
   },
   {
+    "en": "Pages of a PDF are drawn more faithfully, above all shadings, hatchings made of repeated patterns and thin dashed lines.",
+    "de": "PDF-Seiten werden originalgetreuer dargestellt, vor allem Verläufe, Schraffuren aus sich wiederholenden Mustern und dünne gestrichelte Linien."
+  },
+  {
     "en": "Passages of the OIB Begriffsbestimmungen and of the cited standards no longer name their place with letters a scan made of the OIB logo, such as „Oia -Richtlinien\".",
     "de": "Textstellen aus den OIB Begriffsbestimmungen und den zitierten Normen werden nicht mehr mit Buchstaben bezeichnet, die beim Scannen des OIB-Logos entstehen, wie etwa „Oia-Richtlinien“."
   },
@@ -10224,6 +10228,10 @@
     "de": "Die wichtigste Einladung auf der Website lautet jetzt, Piloti mit einer echten Planungsfrage aus einem laufenden Projekt auszuprobieren. Die vorbereitete E-Mail bittet um die Frage, den Standort und den Gebäudetyp."
   },
   {
+    "en": "The website's page on Claude and ChatGPT now shows what your assistant can do with everything your firm knows, in four examples from everyday work. Every page ends with a new drawing of a viaduct under construction.",
+    "de": "Die Seite zu Claude und ChatGPT auf der Website zeigt jetzt anhand von vier Beispielen aus dem Büroalltag, was Ihr Assistent mit dem gesamten Wissen Ihres Büros leisten kann. Jede Seite endet mit einer neuen Zeichnung eines Viadukts im Bau."
+  },
+  {
     "en": "The week timetable in Aufgaben is gone. Each task in the list shows when it runs next, \"Als Nächstes\" at the top lists the next four runs, and a scheduled task is paused or resumed from its More menu.",
     "de": "Der Wochenplan in Aufgaben entfällt. Jede Aufgabe in der Liste zeigt, wann sie als Nächstes läuft, „Als Nächstes“ oben nennt die nächsten vier Läufe, und eine geplante Aufgabe wird über ihr Menü „Mehr“ pausiert oder fortgesetzt."
   },
@@ -10530,6 +10538,10 @@
   {
     "en": "Very large folders in the Büroablage and in a project's files now open right away, and more documents load as you scroll to the end. The folder counts and the folder overview still cover every document in the folder.",
     "de": "Sehr große Ordner in der Büroablage und in den Dateien eines Projekts öffnen jetzt sofort, weitere Dokumente werden geladen, während Sie bis zum Ende scrollen. Die Dokumentanzahl und die Ordnerübersicht beziehen sich weiterhin auf alle Dokumente im Ordner."
+  },
+  {
+    "en": "Views that ARCHOS drew some time ago show their charts, icons and 3D models again. After an update of ARCHOS they could stay empty.",
+    "de": "Ansichten, die ARCHOS vor einiger Zeit gezeichnet hat, zeigen ihre Diagramme, Symbole und 3D-Modelle wieder. Nach einer Aktualisierung von ARCHOS konnten sie leer bleiben."
   },
   {
     "en": "Visiting piloti.at now opens the Piloti website, and addresses starting with www lead to the same page.",
@@ -12554,13 +12566,5 @@
   {
     "en": "⋯ offers „In neuem Tab öffnen“ beside a conversation too, and „Anmerkungen exportieren“ once the document has Anmerkungen.",
     "de": "⋯ bietet neben einer Unterhaltung ebenfalls „In neuem Tab öffnen“ und, sobald das Dokument Anmerkungen enthält, „Anmerkungen exportieren“."
-  },
-  {
-    "en": "Views that ARCHOS drew some time ago show their charts, icons and 3D models again. After an update of ARCHOS they could stay empty.",
-    "de": "Ansichten, die ARCHOS vor einiger Zeit gezeichnet hat, zeigen ihre Diagramme, Symbole und 3D-Modelle wieder. Nach einer Aktualisierung von ARCHOS konnten sie leer bleiben."
-  },
-  {
-    "en": "Pages of a PDF are drawn more faithfully, above all shadings, hatchings made of repeated patterns and thin dashed lines.",
-    "de": "PDF-Seiten werden originalgetreuer dargestellt, vor allem Verläufe, Schraffuren aus sich wiederholenden Mustern und dünne gestrichelte Linien."
   }
 ]
