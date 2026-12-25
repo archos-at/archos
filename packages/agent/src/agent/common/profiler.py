@@ -399,17 +399,9 @@ async def flush_after_answer(*ledgers: Any, timeout_seconds: float | None = None
     try:
         from agent.observability.usage_rollup import record_usage_turn
 
-        profiler_like = next((entry for entry in ledgers if hasattr(entry, "turn_id")), None)
         for ledger in ledgers:
-            if ledger is None or ledger is profiler_like:
-                continue
-            if not (hasattr(ledger, "turn_cost_usd") and hasattr(ledger, "events_recorded")):
-                continue
-            record_usage_turn(
-                tracker=ledger,
-                agent="chat",
-                turn_id=getattr(profiler_like, "turn_id", None) if profiler_like is not None else None,
-            )
+            if hasattr(ledger, "turn_cost_usd") and hasattr(ledger, "events_recorded"):
+                record_usage_turn(ledger)
     except Exception:
         logger.warning("Failed to record the turn usage rollup after the answer", exc_info=True)
     if not futures:
