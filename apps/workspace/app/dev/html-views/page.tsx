@@ -108,7 +108,6 @@ function Column({ appearance, withComposer }: { appearance: HtmlViewAppearance; 
             source={{ src: `${FRAME}?fixture=mail` }}
             trust="foreign"
             layout="fill"
-            appearance={appearance}
           />
         </div>
       </Panel>
