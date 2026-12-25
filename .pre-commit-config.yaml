@@ -165,7 +165,7 @@ repos:
         entry: bash scripts/checkout.sh run python ci/checks/check_file_size.py
         language: system
         require_serial: true
-        files: \.(py|tsx?|jsx?|mjs|cjs)$|^ci/size_baseline\.json$|^ci/checks/check_file_size\.py$|^ci/checks/repo_files\.py$
+        files: \.(py|tsx?|jsx?|mjs|cjs)$|^ci/size_baseline\.json$|^ci/checks/(check_file_size|ratchet)\.py$|^ci/checks/repo_files\.py$
 
       - id: spec-source-reads
         priority: 20
@@ -196,7 +196,7 @@ repos:
         entry: bash scripts/checkout.sh run python ci/checks/check_nesting.py
         language: system
         pass_filenames: false
-        files: ^(packages/[^/]+/src|apps/agent-host/src)/.*\.py$|^ci/nesting_baseline\.json$|^ci/checks/check_nesting\.py$
+        files: ^(packages/[^/]+/src|apps/agent-host/src)/.*\.py$|^ci/nesting_baseline\.json$|^ci/checks/(check_nesting|ratchet)\.py$
 
       - id: brand-names
         priority: 20
@@ -218,7 +218,7 @@ repos:
         entry: bash scripts/checkout.sh run python ci/checks/check_country_in_code.py
         language: system
         require_serial: true
-        files: ^(apps|packages)/.*\.(py|tsx?|jsx?|mjs|cjs|j2|md)$|^ci/country_(in_code_baseline|tokens)\.json$|^ci/checks/check_country_in_code\.py$|^ci/checks/repo_files\.py$
+        files: ^(apps|packages)/.*\.(py|tsx?|jsx?|mjs|cjs|j2|md)$|^ci/country_(in_code_baseline|tokens)\.json$|^ci/checks/(check_country_in_code|ratchet)\.py$|^ci/checks/repo_files\.py$
 
       - id: coverage-copy
         priority: 20

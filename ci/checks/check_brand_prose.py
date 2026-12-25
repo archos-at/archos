@@ -12,6 +12,7 @@ from datetime import date
 from pathlib import Path
 from pathlib import PurePosixPath
 
+import ratchet
 import yaml
 from repo_files import named_files
 from repo_files import repo_files
@@ -21,7 +22,7 @@ MANIFEST = Path("ci/brand_history_manifest.txt")
 CUTOVER_DATE = date(2026, 10, 29)
 TRANSLATIONS = "releasenotes/translations/de.json"
 SUMMARIES = "releasenotes/summaries.yaml"
-SHARED = (BASELINE.as_posix(), MANIFEST.as_posix(), "ci/checks/check_brand_prose.py")
+SHARED = (ratchet.SOURCE, BASELINE.as_posix(), MANIFEST.as_posix(), "ci/checks/check_brand_prose.py")
 
 RETIRED = re.compile(
     "|".join(
@@ -219,33 +220,6 @@ def stale_manifest(root: Path) -> list[str]:
     return sorted(path for path in load_manifest(root) if not (root / path).is_file())
 
 
-def load_baseline(path: Path) -> dict[str, int]:
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-
-
-def write_baseline(path: Path, counts: dict[str, int]) -> None:
-    path.write_text(json.dumps(dict(sorted(counts.items())), indent=2) + "\n", encoding="utf-8")
-
-
-def check(current: dict[str, int], baseline: dict[str, int]) -> list[str]:
-    findings = []
-    for key, count in sorted(current.items()):
-        allowed = baseline.get(key, 0)
-        if count > allowed:
-            findings.append(
-                f"{key}: {count} hit(s), baseline {allowed}. Write {{productName}} or the role noun, not a name."
-            )
-    for key, allowed in sorted(baseline.items()):
-        count = current.get(key, 0)
-        if count < allowed:
-            findings.append(f"{key}: down from {allowed} to {count}, so lower its baseline entry (run --update).")
-    return findings
-
-
-def tightened(current: dict[str, int], baseline: dict[str, int]) -> dict[str, int]:
-    return {key: min(allowed, current[key]) for key, allowed in baseline.items() if key in current}
-
-
 def summary(counts: dict[str, int], depth: int = 2) -> list[tuple[str, int, int]]:
     hits: Counter[str] = Counter()
     files: Counter[str] = Counter()
@@ -255,6 +229,10 @@ def summary(counts: dict[str, int], depth: int = 2) -> list[tuple[str, int, int]
         hits[key] += count
         files[key] += 1
     return [(key, hits[key], files[key]) for key, _ in hits.most_common()]
+
+
+def _too_many(key: str, count: int, allowed: int) -> str:
+    return f"{key}: {count} hit(s), baseline {allowed}. Write {{productName}} or the role noun, not a name."
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -282,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{hits:6d} hits {files:5d} files  {key}")
         print(f"{sum(current.values()):6d} hits {len(current):5d} files  (all)")
         return 0
-    baseline = load_baseline(root / BASELINE)
+    baseline = ratchet.load(root / BASELINE)
     if args.rebaseline:
         if baseline and sum(current.values()) > sum(baseline.values()):
             print(
@@ -291,18 +269,16 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 1
-        write_baseline(root / BASELINE, current)
+        ratchet.write(root / BASELINE, current)
         print(f"Brand-prose baseline rewritten: {sum(current.values())} hit(s) in {len(current)} file(s).")
         return 0
     if args.update:
-        baseline = tightened(current, baseline)
-        write_baseline(root / BASELINE, baseline)
+        baseline = ratchet.tightened(current, baseline)
+        ratchet.write(root / BASELINE, baseline)
 
     keys = set(paths)
     judged = baseline if named is None else {key: count for key, count in baseline.items() if key in keys}
-    findings = check(current, judged)
-    slack = [f for f in findings if "so lower its" in f or "remove its baseline entry" in f]
-    findings = [f for f in findings if f not in slack]
+    findings, slack = ratchet.compare(current, judged, _too_many)
     findings += [f"{MANIFEST}: {path} is listed but does not exist." for path in stale_manifest(root)]
     if findings:
         print(f"Brand-prose check FAILED ({len(findings)} finding(s)):", file=sys.stderr)
@@ -312,10 +288,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(f"Brand-prose check passed: {sum(baseline.values())} hit(s) in {len(baseline)} file(s) held at baseline.")
-    if slack:
-        print(
-            f"  {len(slack)} baseline entr{'y' if len(slack) == 1 else 'ies'} can be lowered: `task baselines:tighten`."
-        )
+    ratchet.report_slack(slack)
     return 0
 
 

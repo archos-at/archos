@@ -15,13 +15,14 @@ from dataclasses import dataclass
 from dataclasses import field
 from pathlib import Path
 
+import ratchet
 from repo_files import named_files
 from repo_files import repo_files
 
 FILE_LIMIT = 600
 FUNCTION_LIMIT = 60
 BASELINE = Path("ci/size_baseline.json")
-SHARED = (BASELINE.as_posix(), "ci/checks/check_file_size.py")
+SHARED = (ratchet.SOURCE, BASELINE.as_posix(), "ci/checks/check_file_size.py")
 SCRIPT_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
 SUFFIXES = (".py", *SCRIPT_SUFFIXES)
 
@@ -346,10 +347,7 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"Size check passed: {len(baseline.files)} file(s) and {len(baseline.functions)} function(s) held at baseline."
     )
-    if slack:
-        print(
-            f"  {len(slack)} baseline entr{'y' if len(slack) == 1 else 'ies'} can be lowered: `task baselines:tighten`."
-        )
+    ratchet.report_slack(slack)
     return 0
 
 

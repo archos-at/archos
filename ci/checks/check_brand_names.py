@@ -4,19 +4,19 @@
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 from pathlib import PurePosixPath
 
+import ratchet
 from repo_files import keys_of
 from repo_files import named_files
 from repo_files import repo_files
 
 BASELINE = Path("ci/brand_names_baseline.json")
-SHARED = (BASELINE.as_posix(), "ci/checks/check_brand_names.py")
+SHARED = (ratchet.SOURCE, BASELINE.as_posix(), "ci/checks/check_brand_names.py")
 BRANDS = ("aiq", "archos", "piloti", "grid")
 PROSE = {"Piloti", "Grid", "ARCHOS", "Archos"}
 CONTENT_SUFFIXES = (
@@ -161,29 +161,8 @@ def measure(root: Path, paths: list[str]) -> dict[str, int]:
     return {key: count for key, count in counts.items() if count}
 
 
-def load_baseline(path: Path) -> dict[str, int]:
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-
-
-def write_baseline(path: Path, counts: dict[str, int]) -> None:
-    path.write_text(json.dumps(dict(sorted(counts.items())), indent=2) + "\n", encoding="utf-8")
-
-
-def check(current: dict[str, int], baseline: dict[str, int]) -> list[str]:
-    findings = []
-    for key, count in sorted(current.items()):
-        allowed = baseline.get(key, 0)
-        if count > allowed:
-            findings.append(f"{key}: {count} brand hit(s), baseline {allowed}. Name it for what it does.")
-    for key, allowed in sorted(baseline.items()):
-        count = current.get(key, 0)
-        if count < allowed:
-            findings.append(f"{key}: down from {allowed} to {count}, so lower its baseline entry (run --update).")
-    return findings
-
-
-def tightened(current: dict[str, int], baseline: dict[str, int]) -> dict[str, int]:
-    return {key: min(allowed, current[key]) for key, allowed in baseline.items() if key in current}
+def _too_many(key: str, count: int, allowed: int) -> str:
+    return f"{key}: {count} brand hit(s), baseline {allowed}. Name it for what it does."
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -200,19 +179,19 @@ def main(argv: list[str] | None = None) -> int:
     root = Path.cwd()
     named = None if args.update or args.rebaseline else named_files(root, args.paths, SHARED)
     current = measure(root, tracked_files(root) if named is None else [p for p in named if not EXCLUDED.search(p)])
-    baseline = load_baseline(root / BASELINE)
+    baseline = ratchet.load(root / BASELINE)
     if args.rebaseline:
-        write_baseline(root / BASELINE, current)
+        ratchet.write(root / BASELINE, current)
         print(f"Brand-name baseline rewritten: {sum(current.values())} hit(s) in {len(current)} path(s).")
         return 0
     if args.update:
-        baseline = tightened(current, baseline)
-        write_baseline(root / BASELINE, baseline)
+        baseline = ratchet.tightened(current, baseline)
+        ratchet.write(root / BASELINE, baseline)
 
     keys = None if named is None else keys_of(named)
-    findings = check(current, baseline if keys is None else {k: v for k, v in baseline.items() if k in keys})
-    slack = [f for f in findings if "so lower its" in f or "remove its baseline entry" in f]
-    findings = [f for f in findings if f not in slack]
+    findings, slack = ratchet.compare(
+        current, baseline if keys is None else {k: v for k, v in baseline.items() if k in keys}, _too_many
+    )
     if findings:
         print(f"Brand-name check FAILED ({len(findings)} finding(s)):", file=sys.stderr)
         for finding in findings:
@@ -221,10 +200,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(f"Brand-name check passed: {sum(baseline.values())} hit(s) in {len(baseline)} path(s) held at baseline.")
-    if slack:
-        print(
-            f"  {len(slack)} baseline entr{'y' if len(slack) == 1 else 'ies'} can be lowered: `task baselines:tighten`."
-        )
+    ratchet.report_slack(slack)
     return 0
 
 
