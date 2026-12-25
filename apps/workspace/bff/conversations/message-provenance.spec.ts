@@ -297,6 +297,16 @@ describe('a stored step is the wire v2 shape and nothing else', () => {
     expect(Object.keys(result!.thinkingSteps![0].detail!)).toHaveLength(16)
     expect(result!.thinkingSteps![1]).not.toHaveProperty('detail')
   })
+
+  it('keeps each document of a file run whole and beside its own id', () => {
+    const name = `${'Leistungsverzeichnis Baumeisterarbeiten '.repeat(2)}Haus A.docx`
+    const other = name.replace('Haus A', 'Haus B')
+    const detail = { documents: [name, other, 'Raumliste.xlsx'], document_ids: ['doc-1', '', 'doc-3'], editing: [''] }
+
+    const result = sanitizeProvenance({ thinkingSteps: [step({ kind: 'status', slot: 'file-run:1', detail })] })
+
+    expect(result!.thinkingSteps![0].detail).toEqual({ documents: detail.documents, document_ids: detail.document_ids })
+  })
 })
 
 describe('a stopped answer says so after a reload', () => {
