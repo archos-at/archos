@@ -22,7 +22,7 @@ import { useInboxMark, type InboxMarkLoad } from '../hooks/use-inbox-mark'
 import { normNoticeOf } from '../lib/inbox-norm-notice'
 import { isOpenRequest } from '../lib/inbox-queue'
 import { leadOf } from '../lib/inbox-lead'
-import { inboxReason } from '../lib/inbox-reason'
+import { asksIfOver, inboxReason } from '../lib/inbox-reason'
 import { finishesAtSource } from '../hooks/use-inbox-moves'
 import { InboxDueBadge, type InboxEntryMoves } from './InboxEntry'
 import { InboxLaterMenu } from './InboxLaterMenu'
@@ -181,7 +181,7 @@ export function InboxOpened({
           {possible.includes('postpone') && (
             <InboxLaterMenu align="start" open={laterOpen} onOpenChange={onLaterOpenChange} toldTo={asker} onLater={(until) => moves.postpone(item, until)}>
               <Button variant="secondary" data-testid="inbox-opened-later" data-attr="inbox-opened-later">
-                {t(asker ? 'inbox.move.sayWhen' : 'inbox.move.later')}
+                {t(asker && !asksIfOver(item) ? 'inbox.move.sayWhen' : 'inbox.move.later')}
               </Button>
             </InboxLaterMenu>
           )}

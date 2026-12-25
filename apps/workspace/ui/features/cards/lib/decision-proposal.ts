@@ -23,7 +23,7 @@ interface About {
 
 export type ProposedDecisionChange = About &
   (
-    | ({ act: 'record'; replaces: SetReplacedRequest['replaces'] } & Omit<RecordDecisionRequest, 'replaces'>)
+    | ({ act: 'record' } & RecordDecisionRequest)
     | ({ act: 'decide'; decisionId: string } & DecideQuestionRequest)
     | ({ act: 'correct'; decisionId: string } & CorrectDecisionRequest)
     | ({ act: 'replaces'; decisionId: string } & SetReplacedRequest)
@@ -35,6 +35,8 @@ const parsed = <T extends z.ZodType>(schema: T, body: unknown): z.infer<T> | nul
   const result = schema.safeParse(body)
   return result.success ? result.data : null
 }
+
+const linkedIn = ({ replaces = [], beside = [] }: { replaces?: readonly string[]; beside?: readonly string[] }): string[] => [...replaces, ...beside]
 
 /** Null for an input the log would refuse: the card then offers no yes. */
 export function proposedDecisionChange(operation: string, input: Record<string, unknown>): ProposedDecisionChange | null {
@@ -48,12 +50,11 @@ export function proposedDecisionChange(operation: string, input: Record<string, 
   if (operation === DECISION_OPERATIONS.record) {
     const given = parsed(recordDecisionSchema, body)
     if (!given) return null
-    const replaces = given.replaces ?? []
-    return { ...given, act: 'record', replaces, decisionIds: replaces, read: [] }
+    return { ...given, act: 'record', decisionIds: linkedIn(given), read: [] }
   }
   if (operation === DECISION_OPERATIONS.answer) {
     const given = parsed(answerDecisionsSchema, body)
-    return given && { ...given, act: 'answer', decisionIds: given.answers.flatMap((one) => [one.decisionId, ...(one.replaces ?? []), ...(one.replacedBy ? [one.replacedBy] : [])]), read: given.answers }
+    return given && { ...given, act: 'answer', decisionIds: given.answers.flatMap((one) => [one.decisionId, ...linkedIn(one), ...(one.replacedBy ? [one.replacedBy] : [])]), read: given.answers }
   }
   if (!decisionId) return null
   if (operation === DECISION_OPERATIONS.decide) {
@@ -66,7 +67,7 @@ export function proposedDecisionChange(operation: string, input: Record<string, 
   }
   if (operation === DECISION_OPERATIONS.replaces) {
     const given = parsed(setReplacedSchema, body)
-    return given && { ...given, act: 'replaces', decisionId, ...about(given.revision, given.replaces) }
+    return given && { ...given, act: 'replaces', decisionId, ...about(given.revision, linkedIn(given)) }
   }
   if (operation === DECISION_OPERATIONS.attach) {
     const given = parsed(setAttachedSchema, body)

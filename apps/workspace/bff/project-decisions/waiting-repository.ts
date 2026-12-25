@@ -4,7 +4,7 @@ import { getDb } from '@/lib/db'
 import { projectDecisions, type ProjectDecisionRow } from '@/lib/db/schema/project-decisions'
 import { projects } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
-import { waitingFor, within, type DecisionScope } from './repository'
+import { waitingFor, within, type DecisionScope } from './reach'
 
 export type AwaitedDecision = Pick<ProjectDecisionRow, 'id' | 'projectId' | 'number' | 'folder' | 'statement' | 'createdAt' | 'remindedAt'> & { askedUserId: string }
 
@@ -70,16 +70,30 @@ export async function markReminded({ organizationId, projectId, id, askedUserId,
   return marked.length > 0
 }
 
+/** Everybody who still has to say whether one that holds is over. */
+export async function askedWhetherOver(scope: DecisionScope): Promise<string[]> {
+  const rows = await withTenant({ organizationId: scope.organizationId }, () =>
+    getDb().selectDistinct({ userId: projectDecisions.overAskedUserId }).from(projectDecisions).where(and(within(scope), isNotNull(projectDecisions.overAskedUserId)))
+  )
+  return rows.flatMap(({ userId }) => userId ?? [])
+}
+
 export interface WaitingDecisions {
   readonly waiting: number
-  readonly newest: readonly Pick<ProjectDecisionRow, 'statement' | 'internal'>[]
+  readonly newest: readonly (Pick<ProjectDecisionRow, 'statement' | 'internal' | 'overNote'> & { asksIfOver: boolean })[]
 }
 const NEWEST_SHOWN = 3
 
 export async function waitingDecisionsOf(scope: DecisionScope, userId: string): Promise<WaitingDecisions> {
   const rows = await withTenant({ organizationId: scope.organizationId }, () =>
     getDb()
-      .select({ statement: projectDecisions.statement, internal: projectDecisions.internal, waiting: sql<number>`count(*) over ()` })
+      .select({
+        statement: projectDecisions.statement,
+        internal: projectDecisions.internal,
+        overNote: projectDecisions.overNote,
+        asksIfOver: sql<boolean>`${projectDecisions.overAskedUserId} IS NOT NULL`,
+        waiting: sql<number>`count(*) over ()`,
+      })
       .from(projectDecisions)
       .where(and(within(scope), waitingFor(userId)))
       .orderBy(desc(projectDecisions.number))

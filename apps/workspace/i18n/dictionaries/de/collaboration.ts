@@ -974,6 +974,15 @@ export const collaboration: typeof en.collaboration = {
             titleNoActor: 'Erinnerung: In „{subject}“ wartet eine Entscheidung auf Ihre Antwort',
             bodyNoExcerpt: 'Solange Sie nicht antworten, gilt sie nicht.',
           },
+          said_over: {
+            title: '{actor} meint, eine Entscheidung in „{subject}“ gilt nicht mehr',
+            titleNoActor: 'Eine Entscheidung in „{subject}“ gilt vielleicht nicht mehr',
+            bodyNoExcerpt: 'Bis Sie antworten, gilt sie weiter.',
+          },
+          whether_over: {
+            title: 'Sie werden gefragt, ob eine Entscheidung in „{subject}“ noch gilt',
+            bodyNoExcerpt: 'Bis Sie antworten, gilt sie weiter.',
+          },
           returned: {
             title: '{actor} weiß nichts von einer Entscheidung, die Sie in „{subject}“ festgehalten haben',
             titleNoActor: 'Von einer Entscheidung, die Sie in „{subject}“ festgehalten haben, weiß die gefragte Person nichts',
@@ -1000,6 +1009,7 @@ export const collaboration: typeof en.collaboration = {
           outdated: { title: '{actor} sagt, das gilt nicht mehr', titleNoActor: 'Das gilt nicht mehr' },
           taken_back: { title: '{actor} hat die Bestätigung zurückgenommen', titleNoActor: 'Die Bestätigung wurde zurückgenommen' },
           held_again: { title: '{actor} sagt, das gilt doch noch', titleNoActor: 'Das gilt doch noch' },
+          still_holds: { title: '{actor} sagt, das gilt weiter', titleNoActor: 'Das gilt weiter' },
           replaces_another: { title: '{actor} sagt, Ihre Entscheidung ersetzt eine frühere', titleNoActor: 'Ihre Entscheidung ersetzt eine frühere' },
         },
       },
