@@ -187,6 +187,14 @@ describe('the receipt of a role given', () => {
     const result = fromOperationResult(op, { status: 200, ok: true, body: { grants: [] } }, { params, body: { subjectUserId: 'user_1', role: 'collaborator' } })
     expect((result.content[0] as { text: string }).text).toContain('The old value is not known here')
   })
+
+  it('does not offer to remove a member whose role the call may only have changed', () => {
+    const op = findOperation('project-member-add')!
+    const result = fromOperationResult(op, { status: 200, ok: true, body: {} }, { params: { id: overviewBody.id }, body: { userId: 'user_1', roleSlug: 'project-editor' } })
+    const said = (result.content[0] as { text: string }).text
+    expect(said).toContain('The old value is not known here')
+    expect(said).not.toContain('member-remove')
+  })
 })
 
 describe('the receipt of something that was already there', () => {
