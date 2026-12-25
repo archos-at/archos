@@ -545,7 +545,7 @@ services:
 
   # One-shot audit-schema reconciler, and the compose half of what the
   # Kubernetes Job `grid-app-audit-schemas` does (deploy/pulumi/src/app/
-  # audit-schemas-job.ts). WorkOS validates every emitted Audit Log event
+  # workos-authz-jobs.ts). WorkOS validates every emitted Audit Log event
   # against the schema registered for its action and rejects the event when
   # there is none — or when the registered one has the wrong targets or
   # metadata keys, which is the same rejection.

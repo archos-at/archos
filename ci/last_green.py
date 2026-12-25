@@ -2,22 +2,19 @@
 
 from __future__ import annotations
 
-import importlib.util
 import os
+import re
 import subprocess
 import sys
 import urllib.parse
 from collections.abc import Callable
-from pathlib import Path
-from typing import Any
 
-_spec = importlib.util.spec_from_file_location("github_api", Path(__file__).with_name("github_api.py"))
-assert _spec is not None and _spec.loader is not None
-github_api = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(github_api)
+from github_api import Get
+from github_api import github_get
+from github_api import workflow_path
 
-Get = Callable[[str], Any]
 IsAncestor = Callable[[str], bool]
+_SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
 def find(get: Get, *, repo: str, path: str, branch: str, head: str, is_ancestor: IsAncestor) -> str | None:
@@ -26,7 +23,7 @@ def find(get: Get, *, repo: str, path: str, branch: str, head: str, is_ancestor:
     runs = get(f"/repos/{repo}/actions/workflows/{workflow}/runs?{query}").get("workflow_runs", [])
     for run in runs:
         sha = run.get("head_sha", "")
-        if not github_api._SHA.match(sha) or sha == head:
+        if not _SHA.match(sha) or sha == head:
             continue
         if run.get("event") != "push" or run.get("conclusion") != "success":
             continue
@@ -55,10 +52,8 @@ def main() -> int:
     head = _git("rev-parse", "HEAD")
     root = _git("rev-list", "--max-parents=0", "HEAD").splitlines()[-1]
     try:
-        path = github_api.workflow_path(os.environ.get("GITHUB_WORKFLOW_REF", ""), repo)
-        get = github_api.github_get(
-            os.environ.get("GITHUB_API_URL", "https://api.github.com"), os.environ.get("GITHUB_TOKEN", "")
-        )
+        path = workflow_path(os.environ.get("GITHUB_WORKFLOW_REF", ""), repo)
+        get = github_get(os.environ.get("GITHUB_API_URL", "https://api.github.com"), os.environ.get("GITHUB_TOKEN", ""))
         green = find(
             get, repo=repo, path=path, branch=os.environ.get("GITHUB_REF_NAME", ""), head=head, is_ancestor=_is_ancestor
         )

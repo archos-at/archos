@@ -3,6 +3,8 @@ import type { IHTTPRouteSpec } from "@kubernetes-models/gateway-api/gateway.netw
 import { PORT } from "../constants";
 import { objectName, type NameKey } from "../names";
 
+type Listener = IGatewaySpec["listeners"][number];
+
 export interface FormerDomainRedirect {
   from: string;
   to: string;
@@ -89,15 +91,24 @@ export function formerHostnames(
   return [...formerDomainRedirects(ingress).map((r) => r.from), ...(gateway ? [gateway.from] : [])];
 }
 
-export function formerDomainListener(redirect: FormerServedHost): IGatewaySpec["listeners"][number] {
+export function httpsListener(
+  name: string,
+  hostname: string,
+  tlsSecret: string,
+  namespaces: NonNullable<Listener["allowedRoutes"]>["namespaces"] = { from: "Same" },
+): Listener {
   return {
-    name: redirect.listener,
+    name,
     port: 443,
     protocol: "HTTPS",
-    hostname: redirect.from,
-    tls: { mode: "Terminate", certificateRefs: [{ name: redirect.tlsSecret }] },
-    allowedRoutes: { namespaces: { from: "Same" } },
+    hostname,
+    tls: { mode: "Terminate", certificateRefs: [{ name: tlsSecret }] },
+    allowedRoutes: { namespaces },
   };
+}
+
+export function formerDomainListener(redirect: FormerServedHost): Listener {
+  return httpsListener(redirect.listener, redirect.from, redirect.tlsSecret);
 }
 
 export function formerDomainRouteSpec(redirect: FormerDomainRedirect, gatewayName: string): IHTTPRouteSpec {

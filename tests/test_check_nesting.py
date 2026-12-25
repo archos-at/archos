@@ -14,17 +14,6 @@ NESTED = "def f(xs):\n    for x in xs:\n        if x:\n            while x:\n   
 FLAT = "def f(xs):\n    for x in xs:\n        if x:\n            return x\n"
 
 
-def test_a_new_finding_fails_and_a_baselined_one_holds():
-    assert check_nesting.compare({"a.py": 1}, {}) != []
-    assert check_nesting.compare({"a.py": 1}, {"a.py": 1}) == []
-    assert check_nesting.compare({"a.py": 2}, {"a.py": 1}) != []
-
-
-def test_the_baseline_only_moves_down():
-    assert check_nesting.compare({}, {"a.py": 1}) != []
-    assert check_nesting.tightened({"a.py": 1}, {"a.py": 3, "b.py": 2}) == {"a.py": 1}
-
-
 def test_ruff_reports_a_third_level_and_not_a_second(tmp_path):
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     (tmp_path / "nested.py").write_text(NESTED)

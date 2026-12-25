@@ -16,8 +16,6 @@ SITE_DOMAIN = _IDENTITY["domain"]
 PRODUCT_NAME = _IDENTITY["name"]
 FORMER_DOMAIN = "piloti.at"
 
-PRELUDE_SECTION = "prelude"
-
 INTERNAL_SECTIONS = frozenset({"operators", "security", "incident"})
 
 
@@ -224,10 +222,6 @@ def lint_note(filename: str, raw: str, valid_sections: set[str]) -> list[str]:
 
 
 def _section_entries(section: str, body: Any, valid_sections: set[str]) -> tuple[list[Any], str | None]:
-    if section == PRELUDE_SECTION:
-        if isinstance(body, str):
-            return [body], None
-        return [], f"`{PRELUDE_SECTION}` must be one block of text, not a list."
     if section not in valid_sections:
         allowed = ", ".join(sorted(valid_sections))
         return [], f"unknown section `{section}`. Fix: use one of {allowed}."
@@ -284,7 +278,7 @@ def lint_text(
         return ["the entry is blank. Fix: write it, or delete the entry."]
     lowered = text.lower()
     if any(marker in lowered for marker in TEMPLATE_MARKERS):
-        return ["the entry still holds the `reno new` template text. Fix: replace it with your note."]
+        return ["the entry still holds the `task release:note` template text. Fix: replace it with your note."]
 
     issues: list[str] = []
     if looks_german(text):
@@ -347,7 +341,7 @@ def sentence_count(text: str) -> int:
     return len(_SENTENCE_END.findall(_unquoted(text))) + 1
 
 
-SUMMARY_KEY = re.compile(r"^(\d{4}-W\d{2}|\d+\.\d+\.\d+)$")
+SUMMARY_KEY = re.compile(r"^\d{4}-W\d{2}$")
 
 
 def lint_summaries(raw: str, today: date | None = None) -> list[str]:
@@ -357,20 +351,20 @@ def lint_summaries(raw: str, today: date | None = None) -> list[str]:
     except yaml.YAMLError as exc:
         return [f"summaries.yaml: not valid YAML ({exc})."]
     if not isinstance(content, dict):
-        return ["summaries.yaml: must be a mapping of week (2026-W39) or version (1.2.0) -> summary."]
+        return ["summaries.yaml: must be a mapping of week (2026-W39) -> summary."]
     problems: list[str] = []
     for key, body in content.items():
         if not SUMMARY_KEY.match(str(key)):
-            problems.append(f"summaries.yaml: `{key}` is not a week like 2026-W39 or a version like 1.2.0.")
+            problems.append(f"summaries.yaml: `{key}` is not a week like 2026-W39.")
             continue
         if not isinstance(body, str):
             problems.append(f"summaries.yaml ({key}): the summary must be one block of text.")
             continue
         monday = week_monday(str(key))
-        if "-W" in str(key) and monday is None:
+        if monday is None:
             problems.append(f"summaries.yaml: `{key}` is no ISO week (weeks run from W01 to W52 or W53).")
             continue
-        if monday and monday > today:
+        if monday > today:
             problems.append(f"summaries.yaml ({key}): the week has not started. Fix: write it once the week shipped.")
         issues = lint_text(body, max_length=SUMMARY_MAX_LENGTH, max_sentences=SUMMARY_MAX_SENTENCES)
         problems.extend(f"summaries.yaml ({key}): {issue}" for issue in issues)

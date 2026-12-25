@@ -2716,6 +2716,10 @@
     "de": "ARCHOS pausiert bei der Verarbeitung von Bildern oder Zeichnungsseiten nicht mehr zwischen den einzelnen Schritten. Auch eine gleichzeitig laufende Konversation musste warten."
   },
   {
+    "en": "ARCHOS no longer says that a dismissed or expired email from outside the office cannot be brought back. Every such email can be restored for seven days.",
+    "de": "ARCHOS weist nicht mehr darauf hin, dass eine ausgeblendete oder abgelaufene E-Mail von außerhalb des Büros nicht wiederhergestellt werden kann. Sie können jede solche E-Mail innerhalb von sieben Tagen wiederherstellen."
+  },
+  {
     "en": "ARCHOS no longer shows a failed search at the start of an answer when it phrased the search like any other operation. The search now runs the first time.",
     "de": "ARCHOS zeigt am Anfang einer Antwort keine fehlgeschlagene Suche mehr an, wenn es die Suche wie jeden anderen Vorgang formuliert. Die Suche wird jetzt beim ersten Versuch ausgeführt."
   },

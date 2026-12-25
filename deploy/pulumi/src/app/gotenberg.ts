@@ -37,7 +37,7 @@ export function installGotenberg(
         template: {
           metadata: { labels, annotations: scrapeAnnotations(PORT.gotenberg, "/prometheus/metrics") },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             automountServiceAccountToken: false,
             imagePullSecrets,
             terminationGracePeriodSeconds: shutdown.terminationGracePeriodSeconds,

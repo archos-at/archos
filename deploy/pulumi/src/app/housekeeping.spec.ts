@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { cronJobSpec } from "../test-support/k8s-shapes";
@@ -31,7 +35,7 @@ function resolve<T>(value: pulumi.Input<T>): Promise<T> {
   return new Promise((done) => pulumi.output(value).apply((v) => done(v as T)));
 }
 
-type Sweep = { name: string; url: string };
+type Sweep = { name: string; url: string; command: string[] };
 let sweeps: Sweep[] = [];
 
 describe("the backend housekeeping CronJobs", () => {
@@ -60,8 +64,9 @@ describe("the backend housekeeping CronJobs", () => {
 
     for (const r of RESOURCES.filter((r) => r.type === CRONJOB && r.name.startsWith("housekeeping-"))) {
       const spec = cronJobSpec(await resolve<unknown>(r.inputs.spec));
-      const env = spec.jobTemplate.spec.template.spec.containers[0]?.env ?? [];
-      sweeps.push({ name: r.name, url: env.find((e) => e.name === "SWEEP_URL")?.value ?? "" });
+      const container = spec.jobTemplate.spec.template.spec.containers[0];
+      const url = (container?.env ?? []).find((e) => e.name === "SWEEP_URL")?.value ?? "";
+      sweeps.push({ name: r.name, url, command: (container as unknown as { command: string[] }).command });
     }
   }, 120_000);
 
@@ -72,5 +77,20 @@ describe("the backend housekeeping CronJobs", () => {
 
   it("call each route on the api role", () => {
     for (const sweep of sweeps) expect(sweep.url, sweep.name).toMatch(/^http:\/\/api:8000\/v1\/maintenance\/housekeeping\/[a-z-]+$/);
+  });
+
+  it("waits as long as its own budget says, which fetch does not: it gives up on the headers after 300 s", async () => {
+    const server = createServer((_request, response) => response.end('{"reaped":1}'));
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const [, , script] = sweeps[0].command;
+    const fetchGivesUp = "data:text/javascript,globalThis.fetch=()=>Promise.reject(new TypeError('fetch failed'))";
+    try {
+      const { stdout } = await promisify(execFile)(process.execPath, ["--import", fetchGivesUp, "-e", script], {
+        env: { SWEEP_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, INTERNAL_API_TOKEN: "t" },
+      });
+      expect(stdout).toContain('{"reaped":1}');
+    } finally {
+      server.close();
+    }
   });
 });

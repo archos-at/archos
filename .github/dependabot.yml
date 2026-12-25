@@ -26,6 +26,9 @@ updates:
       python-minor-patch:
         applies-to: version-updates
         update-types: ["minor", "patch"]
+        # Pinned exactly: a patch release can change a default or a tool's
+        # output, so it gets its own pull request (ci/dependabot_merge.py).
+        exclude-patterns: ["deepagents"]
       python-security:
         applies-to: security-updates
         patterns: ["*"]
@@ -33,14 +36,6 @@ updates:
       # Pinned exactly with the UI's @a2ui packages (ADR-0065): an A2UI upgrade
       # is its own change, both sides at once, not a line in the weekly group.
       - dependency-name: "a2ui-core"
-      # deepagents 0.7 removed backend factories and made a draft write
-      # overwrite instead of refusing (the researcher factory and the draft
-      # store's create-only contract fail), and langchain-modal 0.0.6 requires
-      # it. Moving the agent runtime to 0.7 is its own change.
-      - dependency-name: "deepagents"
-        versions: [">=0.7"]
-      - dependency-name: "langchain-modal"
-        versions: [">=0.0.6"]
       # langfuse 5 pairs with the Langfuse server at 4.59 or later and changes
       # the score API; it moves with the JS client in one migration (ADR-0044
       # follow-ups). Minor and patch bumps stay allowed.
@@ -94,13 +89,6 @@ updates:
       # catalog), so an upgrade is its own change gated by the `features/a2ui`
       # tests, not a line in the weekly group.
       - dependency-name: "@a2ui/*"
-      # zod 4 is a migration, not a bump: 214 files import it, the card schemas
-      # are generated as zod 3 code (`json-schema-to-zod`), `lib/api/zod-json-schema.ts`
-      # walks zod 3 internals (`_def.typeName`, `ZodFirstPartyTypeKind`), and
-      # A2UI 0.11 types against zod 3. Dependabot's 4.6.7 PR broke 79 types
-      # and 157 spec files. Lift this in the change that does the migration.
-      - dependency-name: "zod"
-        update-types: ["version-update:semver-major"]
       # msw 3 is a migration of the spec setup, not a bump: it intercepts none
       # of happy-dom's fetches (a mocked handler, relative or absolute, never
       # sees the request, so 360 specs fail on the network guard's 503). Lift
@@ -141,9 +129,6 @@ updates:
       - dependency-name: "@langfuse/client"
         update-types: ["version-update:semver-major"]
 
-  # The public website (Astro). bun.lock, like the UI's (ADR-0103). Its playwright is
-  # pinned twice: package.json and ci.yml's `playwright@<version> install-deps`; a bump
-  # PR must move both.
   # The website's CMS (apps/cms, Payload, ADR-0155). Payload's packages move in
   # lockstep (every @payloadcms/* pins the same `payload`), so they are one group.
   - package-ecosystem: bun
@@ -173,6 +158,9 @@ updates:
       - dependency-name: "typescript"
         versions: [">=7"]
 
+  # The public website (Astro). bun.lock, like the UI's (ADR-0103). Its playwright is
+  # pinned twice: package.json and deploy/ci-runner/Dockerfile's `PLAYWRIGHT_VERSION`; a bump
+  # PR must move both.
   - package-ecosystem: bun
     directory: "/apps/website"
     schedule:
@@ -196,8 +184,6 @@ updates:
       # `astro check` runs on TypeScript's JS API, which 7 drops; the runtime is Node 22.
       - dependency-name: "typescript"
         versions: [">=7"]
-      - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
 
   # The Pulumi program and its policy pack. Bumping @pulumi/pulumi here also
   # moves the CLI the deploy installs (deploy.yml installs the locked SDK's

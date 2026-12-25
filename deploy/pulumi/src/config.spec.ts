@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import * as pulumi from "@pulumi/pulumi";
 import { loadConfig } from './config'
-import { RETIRED_VECTOR_KEYS } from './config/qdrant'
 import { LEGACY_PROJECT } from './names'
 import { baseStackConfig } from "./test-support/stack-config";
 import {
@@ -62,28 +61,6 @@ describe("tenant bucket prefix", () => {
   it("refuses the S3-reserved xn-- prefix", () => {
     const error = loadWith({ "grid-oib:seaweedfsTenantBucketPrefix": "xn--t-" });
     expect(error?.message).toMatch(/xn--/);
-  });
-});
-
-describe("the retired Chroma tier and vector switch (ADR-0115)", () => {
-  it.each([
-    ["chromaEnabled", "true"],
-    ["chromaImage", "chromadb/chroma:1.5.9"],
-    ["chromaMigration", "true"],
-    ["chromaStorageSize", "20Gi"],
-    ["qdrantEnabled", "false"],
-    ["vectorBackend", "chroma"],
-  ])("refuses a stack that still sets %s", (key, value) => {
-    const error = loadWith({ [`grid-oib:${key}`]: value });
-    expect(error?.message).toMatch(new RegExp(`grid-oib:${key} is retired: Qdrant is the only vector store`));
-    expect(error?.message).toMatch(/pulumi config rm/);
-  });
-
-  it("names every retired key at once", () => {
-    const all = Object.fromEntries(RETIRED_VECTOR_KEYS.map((k) => [`grid-oib:${k}`, "x"]));
-    expect(loadWith(all)?.message).toMatch(
-      /grid-oib:chromaEnabled, grid-oib:chromaImage, grid-oib:chromaMigration, grid-oib:chromaMigrationScratchSize, grid-oib:chromaMigrationTimeoutMinutes, grid-oib:chromaStorageSize, grid-oib:qdrantEnabled, grid-oib:vectorBackend are retired/,
-    );
   });
 });
 

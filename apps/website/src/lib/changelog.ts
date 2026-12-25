@@ -11,10 +11,8 @@ export interface Bilingual {
 
 export interface ChangelogRelease {
   id: string;
-  kind: 'version' | 'week';
-  version: string | null;
-  date: string | null;
-  dateEnd: string | null;
+  date: string;
+  dateEnd: string;
   summary: Bilingual;
 }
 
@@ -28,18 +26,14 @@ export function getReleases(source: ChangelogData = data): ChangelogRelease[] {
   return source.releases;
 }
 
-export function releaseTitle(release: ChangelogRelease, locale: Locale, unreleasedLabel: string): string {
-  if (release.kind === 'version' && release.version) return release.version;
-  if (!release.date) return unreleasedLabel;
+export function releaseTitle(release: ChangelogRelease, locale: Locale): string {
   const format = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'de-AT', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
     timeZone: 'UTC',
   });
-  const start = new Date(`${release.date}T00:00:00Z`);
-  if (!release.dateEnd) return format.format(start);
-  return format.formatRange(start, new Date(`${release.dateEnd}T00:00:00Z`));
+  return format.formatRange(new Date(`${release.date}T00:00:00Z`), new Date(`${release.dateEnd}T00:00:00Z`));
 }
 
 export const releaseAnchor = (release: ChangelogRelease): string => `r-${release.id}`;
@@ -56,9 +50,9 @@ export function changelogFeed(locale: Locale, site: URL | undefined, source: Cha
     trailingSlash: false,
     customData: locale === 'de' ? '<language>de-at</language>' : '<language>en</language>',
     items: getReleases(source).map((release) => ({
-      title: releaseTitle(release, locale, c.unreleased),
+      title: releaseTitle(release, locale),
       description: release.summary[locale],
-      pubDate: new Date(`${release.dateEnd ?? release.date ?? '1970-01-01'}T00:00:00Z`),
+      pubDate: new Date(`${release.dateEnd}T00:00:00Z`),
       link: `${page}#${releaseAnchor(release)}`,
     })),
   });

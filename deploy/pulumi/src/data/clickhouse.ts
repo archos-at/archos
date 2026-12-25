@@ -48,11 +48,8 @@ const SYSTEM_LOG_TTL_XML = `<clickhouse>
 </clickhouse>`;
 
 export interface ClickHouse {
-  statefulSet: k8s.apps.v1.StatefulSet;
   service: k8s.core.v1.Service;
   move: k8s.batch.v1.Job;
-  secret: k8s.core.v1.Secret;
-  config: k8s.core.v1.ConfigMap;
   httpUrl: pulumi.Output<string>;
   migrationUrl: pulumi.Output<string>;
 }
@@ -237,11 +234,8 @@ export function installClickHouse(
   );
 
   return {
-    statefulSet,
     service,
     move,
-    secret,
-    config: configD,
     httpUrl: pulumi.output(`http://${name}:${PORT.clickhouseHttp}`),
     migrationUrl: pulumi.output(`clickhouse://${name}:${PORT.clickhouseNative}`),
   };

@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
 import { livePosts, mayWrite } from '../src/access/editorial';
+import { Authors } from '../src/collections/authors';
+import { Media } from '../src/collections/media';
+import { Posts } from '../src/collections/posts';
+import { SocialAccounts, SocialPosts } from '../src/collections/social';
 import { canDraft, canPublish, canUseAdminPanel, ROLES } from '../src/access/roles';
 import { SOCIAL_INITIAL, SOCIAL_MOVES, SOCIAL_STATUSES, socialStatusAllowed } from '../src/access/social';
 import { MCP_OPTIONS } from '../src/mcp';
@@ -75,4 +79,19 @@ test('the MCP server offers no delete and no users, keys or jobs', () => {
   expect(Object.keys(collections)).not.toContain('users');
   expect(Object.keys(collections)).not.toContain('payload-mcp-api-keys');
   expect(MCP_OPTIONS.experimental).toBeUndefined();
+});
+
+test('the MCP server names every collection an agent changes live, without a draft', () => {
+  const written = [Posts, Media, Authors, SocialPosts, SocialAccounts].filter((collection) => {
+    const enabled = MCP_OPTIONS.collections?.[collection.slug as keyof typeof MCP_OPTIONS.collections]?.enabled;
+    return typeof enabled === 'object' && (enabled.create || enabled.update);
+  });
+  const live = written.filter(
+    (collection) =>
+      !(typeof collection.versions === 'object' && collection.versions.drafts) &&
+      !collection.fields.some((field) => 'name' in field && field.name === 'status'),
+  );
+  expect(live.map((collection) => collection.slug).sort()).toEqual(['authors', 'media']);
+  const said = MCP_OPTIONS.mcp?.serverOptions?.instructions ?? '';
+  expect(said).toContain('authors and media change the live site at once');
 });

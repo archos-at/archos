@@ -40,8 +40,6 @@ jobs:
         if: ${{ vars.CI_RUNNER }}
         run: QDRANT_HTTP_PORT=6333 bash scripts/qdrant-test-server.sh --start
       - uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.14"
       - uses: ./.github/actions/setup-workspace
       - run: task be:test:testmon
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
