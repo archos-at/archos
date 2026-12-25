@@ -1079,7 +1079,7 @@
   "bff/langfuse/source-monitor-trace.spec.ts": 10,
   "bff/langfuse/tool-call-trace.spec.ts": 43,
   "bff/legal/content/content.spec.ts": 21,
-  "bff/lifecycles/registry.spec.ts": 1822,
+  "bff/lifecycles/declared-lifecycles.spec.ts": 1822,
   "bff/limits/enforce.spec.ts": 309,
   "bff/limits/inbound-mail.spec.ts": 30,
   "bff/limits/ws-frames.spec.ts": 16,
