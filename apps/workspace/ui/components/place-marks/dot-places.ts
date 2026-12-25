@@ -43,6 +43,8 @@ const HIDES_MARK = 1.8
 const CUT_OFF = 2
 const HIDES_OWN_PLACE = 6
 const NARROWEST = 110
+const STAYS_ON_ONE_LINE = 216
+const CUTS_ONE_LINE = 12
 const PILL_PADDING = 43
 const LINE = 17
 const FURTHER_LINE = 1
@@ -95,7 +97,7 @@ const inside = (point: Point, sheet: SheetSize): boolean => holds({ left: 0, top
 const apart = (a: Point, b: Point): boolean => Math.hypot(a.x - b.x, a.y - b.y) >= DOT_HALF * 2
 
 function pillBox({ x, y }: Point, words: number, opens: PillSide, room = Infinity, grows: PillGrowth = 'down'): PixelBox & { lines: number } {
-  const width = Math.min(words, Math.max(room, NARROWEST))
+  const width = Math.min(words, Math.max(room, words <= STAYS_ON_ONE_LINE ? words : NARROWEST))
   const lines = width >= words ? 1 : Math.max(2, Math.ceil((words - PILL_PADDING) / Math.max(1, width - PILL_PADDING - LOST_AT_A_WRAP)))
   return {
     left: opens === 'right' ? x - PILL_HALF : x + PILL_HALF - width,
@@ -109,7 +111,7 @@ function pillBox({ x, y }: Point, words: number, opens: PillSide, room = Infinit
 const meets = (a: PixelBox, b: PixelBox): boolean =>
   a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height
 
-function pillCost(pill: PixelBox, own: PixelBox, free: PixelBox, inkUnder: InkUnder): number {
+function pillCost(pill: ReturnType<typeof pillBox>, own: PixelBox, free: PixelBox, inkUnder: InkUnder): number {
   const steps = Math.max(1, Math.round(pill.width / (PILL_HALF * 2)))
   const rows = Math.max(1, Math.round(pill.height / (PILL_HALF * 2)))
   let ink = 0
@@ -126,7 +128,7 @@ function pillCost(pill: PixelBox, own: PixelBox, free: PixelBox, inkUnder: InkUn
     Math.max(0, pill.left + pill.width - free.left - free.width) +
     Math.max(0, free.top - pill.top) +
     Math.max(0, pill.top + pill.height - free.top - free.height)
-  return (ink / (steps * rows)) * HIDES_INK + darkest * HIDES_MARK + (cutOff > 0 ? CUT_OFF + cutOff / pill.width : 0) + (meets(pill, own) ? HIDES_OWN_PLACE : 0)
+  return (ink / (steps * rows)) * HIDES_INK + darkest * HIDES_MARK + (cutOff > 0 ? (pill.width <= STAYS_ON_ONE_LINE && pill.lines === 1 ? CUTS_ONE_LINE : CUT_OFF) + cutOff / pill.width : 0) + (meets(pill, own) ? HIDES_OWN_PLACE : 0)
 }
 
 const linesCost = (lines: number): number => (lines - 1) * FURTHER_LINE + (lines > MOST_LINES ? CUTS_WORDS : 0)
@@ -168,6 +170,9 @@ export function placeDots(boxes: readonly PixelBox[], sheet: SheetSize, inkUnder
   }
   return placed
 }
+
+/** How wide a pill may be: short words are never broken, their pill moves instead. */
+export const widthFor = (words: number, room: number): number => (words <= STAYS_ON_ONE_LINE ? Math.max(words, room) : room)
 
 export function roomFor({ x, y }: Point, opens: PillSide, view: SheetView): number {
   const { left, width } = clearAt(view, y)

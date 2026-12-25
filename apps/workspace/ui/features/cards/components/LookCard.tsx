@@ -6,6 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PRESSABLE } from '@/components/ui/press'
 import { SectionLabel } from '@/components/ui/section-label'
+import { LookCounts } from './look-counts'
 import { PagePlaceButton } from '@/features/knowledge/components/page-place-button'
 import type { PagePlace } from '@/features/knowledge/lib/page-place'
 import { useTranslations, type Translator } from '@/i18n'
@@ -22,6 +23,7 @@ type LookItem = LookCardData['items'][number]
 interface LookCardProps {
   document: LookCardData['document']
   items: LookCardData['items']
+  counts?: LookCardData['counts']
 }
 
 const THUMBNAIL_MAX_HEIGHT = 180
@@ -50,7 +52,7 @@ const addressLine = (t: Translator, item: LookItem): string => {
   return place ? `${page} · ${place}` : page
 }
 
-export const LookCard: FC<LookCardProps> = ({ document, items }) => {
+export const LookCard: FC<LookCardProps> = ({ document, items, counts }) => {
   const t = useTranslations(chatCopy)
   const [open, setOpen] = useState(false)
   const explained = items.filter(hasExplanation)
@@ -60,10 +62,11 @@ export const LookCard: FC<LookCardProps> = ({ document, items }) => {
   return (
     <section data-testid="look-card" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <SectionLabel>{t('cards.look.eyebrow')}</SectionLabel>
+        <SectionLabel>{t(items.length > 0 ? 'cards.look.eyebrow' : 'cards.look.counted')}</SectionLabel>
         <p className="card-title text-foreground break-all">{document.name}</p>
       </div>
-      <ul className={cn('grid grid-cols-1 gap-3', items.length > 1 && 'sm:grid-cols-2')}>
+      <LookCounts document={document} counts={counts ?? null} />
+      <ul className={cn('grid grid-cols-1 empty:hidden gap-3', items.length > 1 && 'sm:grid-cols-2')}>
         {items.map((item, index) => {
           const reference = item.origin === 'reference'
           const letter = item.letter ?? shownLetters[index]

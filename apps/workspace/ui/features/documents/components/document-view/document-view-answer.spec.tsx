@@ -101,6 +101,18 @@ describe("the answer's places on the plan beside the chat (decision 16)", () => 
     }
   })
 
+  it('opens one counted place when its ring is pressed, and goes home when that is pressed again', async () => {
+    render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" />)
+    const [ring] = await screen.findAllByTestId('plan-answer-ring')
+    fireEvent.click(ring!)
+
+    const opened = await screen.findByTestId('plan-answer-counted')
+    expect(opened).toHaveAttribute('aria-pressed', 'true')
+    expect(opened).toHaveAccessibleName('1 of 1')
+    fireEvent.click(opened)
+    expect(useAnswerOnPlan.getState().pointed).toBeNull()
+  })
+
   it('points from a letter on the plan to the same letter in the answer, and lights the one the text points at', async () => {
     render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" />)
     const [a] = await screen.findAllByTestId('plan-answer-letter')

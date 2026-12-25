@@ -112,6 +112,30 @@ describe('the plan brings a new answer into view', () => {
     expect(look.mock.calls.map(([focus]) => focus.key)).toEqual([expect.stringMatching(/^letter:/)])
   })
 
+  it('is let go by a tap on the drawing, also where the plan fills a phone as a dialog', () => {
+    const doc = freshDocument()
+    converse(named('m1', doc))
+    showOnScreen(doc)
+    mount(doc)
+    render(
+      <div role="dialog">
+        <div data-page="1">
+          <span data-testid="drawing" />
+          <button type="button" data-testid="on-the-drawing" />
+        </div>
+      </div>
+    )
+    const tap = (id: string) => {
+      fireEvent.pointerDown(screen.getByTestId(id))
+      fireEvent.click(screen.getByTestId(id))
+    }
+    act(() => pointAnswerPlace('m1', 'B', 'text', doc))
+    act(() => tap('on-the-drawing'))
+    expect(useAnswerOnPlan.getState().pointed?.letter).toBe('B')
+    act(() => tap('drawing'))
+    expect(useAnswerOnPlan.getState().pointed).toBeNull()
+  })
+
   it('still fits a document opened after a letter was pressed on another one', () => {
     const doc = freshDocument()
     converse(named('m1', doc))

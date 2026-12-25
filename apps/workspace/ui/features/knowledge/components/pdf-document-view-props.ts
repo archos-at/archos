@@ -40,7 +40,7 @@ export interface PdfDocumentViewProps {
   onStageMenu?: (at: { x: number; y: number }, fit: () => void) => void
   coveredFootPx?: number
   sheetIsAboutFocus?: boolean
-  focus?: { page: number; x?: number; y: number; key: string | number; instant?: boolean; anchor?: number; box?: PageRegion['box']; fill?: boolean; /** Frames the box the same from wherever the reader stands, also when that means stepping back. */ alone?: boolean; /** Returns to the view the last box was reached from, unless the reader has moved since. */ back?: 'home' | 'stay' } | null
+  focus?: { page: number; x?: number; y: number; key: string | number; instant?: boolean; anchor?: number; box?: PageRegion['box']; fill?: boolean; /** Frames the box the same from wherever the reader stands, also when that means stepping back. */ alone?: boolean; whole?: boolean; /** Returns to the view the last box was reached from, unless the reader has moved since. */ back?: 'home' | 'stay' } | null
   onViewport?: (viewport: { page: number; y: number }) => void
   onPainted?: (paint: PagePaint) => void
   className?: string

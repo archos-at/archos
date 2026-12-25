@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOT_HALF, edgeAt, edgeChoice, placeDots, roomFor, type InkUnder } from './dot-places'
+import { DOT_HALF, edgeAt, edgeChoice, placeDots, roomFor, widthFor, type InkUnder } from './dot-places'
 
 const SHEET = { width: 400, height: 300 }
 const BOX = { left: 150, top: 100, width: 100, height: 80 }
@@ -68,6 +68,21 @@ describe('on a narrow sheet', () => {
     const [dot] = placeDots([place], sheet, bare, [260])
     const [top, bottom] = dot.grows === 'up' ? [dot.y - 30, dot.y + 13] : [dot.y - 13, dot.y + 30]
     expect(bottom <= place.top || top >= place.top + place.height).toBe(true)
+  })
+})
+
+describe('short words', () => {
+  it('stay on one line and on screen, even where that covers the drawing', () => {
+    const crowded: InkUnder = () => 1
+    const view = { left: 0, top: 0, ...SHEET }
+    const words = 170
+    for (const left of [2, 60, 190, 320, 378]) {
+      const [dot] = placeDots([{ left, top: 100, width: 16, height: 16 }], SHEET, crowded, [words], [], view)
+      expect(widthFor(words, roomFor(dot, dot.opens, view))).toBeGreaterThanOrEqual(words)
+      const from = dot.opens === 'right' ? dot.x - 13 : dot.x + 13 - words
+      expect(from).toBeGreaterThanOrEqual(0)
+      expect(from + words).toBeLessThanOrEqual(SHEET.width)
+    }
   })
 })
 

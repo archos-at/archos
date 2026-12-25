@@ -1,10 +1,10 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, MouseEvent } from 'react'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { scrollTravel } from '@/components/motion/reduced-motion'
 import { cn } from '@/lib/utils'
-import { placeDots, roomFor, seen, spotOf, spotWithin, type MarkPlacement, type PixelBox, type SheetInk, type SheetSize, type SheetView } from './dot-places'
+import { placeDots, roomFor, seen, spotOf, spotWithin, widthFor, type MarkPlacement, type PixelBox, type SheetInk, type SheetSize, type SheetView } from './dot-places'
 import { FRAME_WIDTH, placeFrame } from './place-frame'
 import { PlaceMarker } from './place-marker'
 import { useSettled } from './use-settled'
@@ -21,8 +21,10 @@ export interface PlaceMark {
   outlined?: boolean
   pressed?: boolean
   toldElsewhere?: boolean
+  /** Drawn only once it is looked at, by something that rings the place already: it opens as it arrives and brings no frame. */
+  arrives?: 'at-once' | 'after-the-glide'
   preview?: (on: boolean) => void
-  press?: () => void
+  press?: (event: MouseEvent) => void
   data?: Record<`data-${string}`, string | number>
 }
 
@@ -89,13 +91,13 @@ export function PlaceMarks({ marks, size, ink, ready = true, view = null, repeat
         const box = boxOn(mark.box, WHOLE)
         const { spot, opens, grows } = dots[index]
         const roomIn = [settledView, view].find((part) => part && seen(part, spots[index]))
-        const room = roomIn ? roomFor(spots[index], opens, roomIn) : undefined
+        const room = roomIn ? widthFor(widths.get(mark.words ?? '') ?? Infinity, roomFor(spots[index], opens, roomIn)) : undefined
         const shown = mark.active || Boolean(mark.pressed)
         const frame = {
           ...mark.data,
           'data-active': shown || undefined,
           'aria-label': mark.name,
-          className: cn(placeFrame(shown || Boolean(mark.outlined)), !ready && 'opacity-0'),
+          className: cn(placeFrame((shown && !mark.arrives) || Boolean(mark.outlined)), !ready && 'opacity-0'),
           style: { left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height}%` },
         }
         const marker = (
@@ -108,6 +110,7 @@ export function PlaceMarks({ marks, size, ink, ready = true, view = null, repeat
             quiet={mark.quiet}
             light={held && !mark.pressed}
             room={room}
+            arrives={mark.arrives}
             glides={width === size.width}
             onMeasure={measured}
             style={{ ...spotWithin(spot, FRAME_WIDTH), opacity: mark.toldElsewhere ? 0 : undefined }}

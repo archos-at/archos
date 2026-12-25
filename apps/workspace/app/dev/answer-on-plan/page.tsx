@@ -12,7 +12,7 @@ import { useFilePreviewStore } from '@/features/documents/stores/file-preview-st
 import { I18nProvider } from '@/i18n'
 import type { SheetRevisionsResponse } from '@/lib/documents/sheet-revisions-wire'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
-import { DOORS, doorBox } from '../annotations/doors'
+import { DOORS, doorBox, UNSURE_DOOR } from '../annotations/doors'
 import { FILE, INKS, region } from '../annotations/fixtures'
 import '../annotations/install-fakes'
 
@@ -41,6 +41,20 @@ const CARDS = [
   ]),
 ]
 const MESSAGE = { ...answerMessage('dev-answer', CARDS, 'assistant', new Date()), content: ANSWER }
+
+const COUNT_ANSWER = `Auf dem Plan sind 6 Türen eingezeichnet. Eine weitere Stelle beim Abstellraum ist nicht eindeutig.`
+const COUNTED = lookCard(FILE.id, [], [
+  { page: 1, what: 'Tür', total: 6, unsure: 1, rings: DOORS.map((door, index) => ({ region: doorBox(door), unsure: index === UNSURE_DOOR })) },
+])
+const SOCKETS = Array.from({ length: 64 }, (_, index) => {
+  const [column, row] = [index % 16, Math.floor(index / 16)]
+  return { region: [0.075 + column * 0.0385, 0.24 + row * 0.155 + (column % 3) * 0.02, 0.009, 0.013], unsure: index % 13 === 7 }
+})
+const MANY_MESSAGE = {
+  ...answerMessage('dev-many', [lookCard(FILE.id, [], [{ page: 1, what: 'Steckdose', total: 59, unsure: 5, rings: SOCKETS }])], 'assistant', new Date()),
+  content: 'Auf dem Plan sind 59 Steckdosen eingezeichnet, 5 weitere sind zu prüfen.',
+}
+const COUNT_MESSAGE = { ...answerMessage('dev-count', [COUNTED], 'assistant', new Date()), content: COUNT_ANSWER }
 
 const DAY_MS = 86_400_000
 const longAgo = new Date(Date.now() - DAY_MS).toISOString()
@@ -87,9 +101,13 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
 export default function AnswerOnPlanPreview(): JSX.Element {
   const [ready, setReady] = useState(false)
   const isMobile = useIsMobileOnceKnown()
+  const [message, setMessage] = useState<typeof MESSAGE>(MESSAGE)
   useEffect(() => {
+    const count = new URLSearchParams(window.location.search).get('count')
+    const shown = count === null ? MESSAGE : count === 'many' ? MANY_MESSAGE : COUNT_MESSAGE
+    setMessage(shown)
     if (!isMobileLayoutNow()) useFilePreviewStore.setState({ file: FILE, mode: 'expanded', hidden: false })
-    useChatStore.setState({ currentConversation: { id: 'dev-conversation', messages: [MESSAGE] } as never })
+    useChatStore.setState({ currentConversation: { id: 'dev-conversation', messages: [shown] } as never })
     setReady(true)
   }, [])
   return (
@@ -97,7 +115,7 @@ export default function AnswerOnPlanPreview(): JSX.Element {
       <main className="bg-muted/40 grid h-dvh grid-rows-[minmax(0,1fr)] grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)] gap-4 p-4 phone:grid-cols-1 phone:grid-rows-[auto_minmax(0,1fr)]">
         <PersonInks inks={INKS} />
         <section className="max-h-full min-h-0 min-w-0 self-center overflow-y-auto" data-testid="answer-on-plan-chat">
-          {ready && <AgentResponse content={ANSWER} messageId={MESSAGE.id} timestamp={MESSAGE.timestamp} cards={CARDS} conversationId="dev-conversation" />}
+          {ready && <AgentResponse content={message.content} messageId={message.id} timestamp={message.timestamp} cards={message.cards} conversationId="dev-conversation" />}
         </section>
         {ready && isMobile && <FilePreviewHost />}
         <div className="bg-popover text-popover-foreground phone:hidden min-h-0 overflow-hidden rounded-2xl border shadow-lg">

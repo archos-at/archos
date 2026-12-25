@@ -6,9 +6,9 @@ import { useChatStore } from '@/features/chat/store'
 import { BARE_SHEET, PlaceMarks, type PlaceMark, type SheetInk, type SheetSize, type SheetView } from '@/components/place-marks'
 import { typing } from '@/components/ui/typing-target'
 import { cn } from '@/lib/utils'
-import { useTranslations } from '@/i18n'
+import { useTranslations, type Translator } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
-import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox, type PlanRevision } from '@/shared/cards/answer-places'
+import { firstSpot, pointedAt, shownAnswer, WHOLE_PAGE, type AnswerOnPlan, type AnswerRing, type PlanBox, type PlanRevision } from '@/shared/cards/answer-places'
 import { placeWords } from '@/lib/text/place-words'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import type { PageRegion } from '@/shared/page-region'
@@ -16,10 +16,8 @@ import { shownDocument } from '../../lib/open-subject-file'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { useSheetRevisions } from '../../hooks/use-sheet-revisions'
 import { box } from '../../lib/review-overlay-geometry'
+import { CountedPlaces } from './counted-places'
 import type { PlanFocus, PlanMarks } from './use-plan-marks'
-
-const RING_PAD = 0.35
-const RING_MIN = 0.012
 
 const PRESSES_ITSELF = 'button, a, input, textarea, [role="button"], [role="dialog"]'
 const DRAGGED_PX = 4
@@ -31,7 +29,10 @@ function onBareSheet(run: () => void): () => void {
     down = { x: event.clientX, y: event.clientY }
   }
   const click = (event: MouseEvent): void => {
-    if (!(event.target instanceof Element) || !event.target.closest('[data-page]') || event.target.closest(PRESSES_ITSELF)) return
+    if (!(event.target instanceof Element)) return
+    const sheet = event.target.closest('[data-page]')
+    const control = event.target.closest(PRESSES_ITSELF)
+    if (!sheet || (control && !control.contains(sheet))) return
     if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) <= DRAGGED_PX) run()
   }
   document.addEventListener('pointerdown', press, true)
@@ -153,17 +154,17 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
     const { answer: current } = latest.current
     if (!onScreen || !pointed || pointed.from !== 'text' || current?.messageId !== pointed.messageId) return
     if (pointed.documentId !== null && pointed.documentId !== documentId) return
-    const place = current.places.find((entry) => entry.letter === pointed.letter)
-    if (!place) return
-    const focus = { ...fitOn(place.page, [place.box], `letter:${pointed.key}`), alone: true }
+    const at = pointedAt(current, pointed.letter)
+    if (!at) return
+    const focus = { ...fitOn(at.page, [at.box], `letter:${pointed.key}`), alone: at.box !== WHOLE_PAGE, whole: at.box === WHOLE_PAGE }
     look(focus, focus.key)
   }, [onScreen, pointed, shownId, documentId, look])
   const left = useAnswerOnPlan((state) => state.left)
   useEffect(() => {
     const { answer: current } = latest.current
     if (!left || current?.messageId !== left.messageId) return
-    const place = current.places.find((entry) => entry.letter === left.letter)
-    if (place) look({ page: place.page, y: place.box[1], back: left.stays ? 'stay' : 'home' }, `back:${left.key}`)
+    const at = pointedAt(current, left.letter)
+    if (at) look({ page: at.page, y: at.box[1], back: left.stays ? 'stay' : 'home' }, `back:${left.key}`)
   }, [left, look])
   const held = pointed !== null && pointed.messageId === shownId
   useEffect(() => {
@@ -176,14 +177,26 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
 
 const NOTHING_SAID: ReadonlyMap<string, string> = new Map()
 
+const countedWords = (t: Translator, { unsure, what, position, of }: AnswerRing): string => {
+  if (unsure && of > 1) return t('markdown.uncertainPlace', { position, of })
+  if (unsure) return what ? t('markdown.uncertainOne', { what }) : t('markdown.uncertainOneUnnamed')
+  return what ? t('markdown.countedPlace', { what, position, of }) : t('markdown.countedPlaceUnnamed', { position, of })
+}
+
 export function useAnswerWords(answer: AnswerOnPlan | null): ReadonlyMap<string, string> {
   const said = useChatStore((state) =>
     answer ? state.currentConversation?.messages.find((message) => message.id === answer.messageId)?.content : undefined
   )
-  return useMemo(() => (said ? placeWords(said) : NOTHING_SAID), [said])
+  const t = useTranslations(commonCopy)
+  const rings = answer?.rings
+  return useMemo(() => {
+    const named = said ? placeWords(said) : NOTHING_SAID
+    if (!rings?.length) return named
+    return new Map([...named, ...rings.map((ring) => [ring.key, countedWords(t, ring)] as const)])
+  }, [said, rings, t])
 }
 
-const DOT_TAKES_THE_POINTER =
+export const DOT_TAKES_THE_POINTER =
   '[&>button]:pointer-events-none [&_[data-slot=place-marker]]:pointer-events-auto ' +
   'pointer-coarse:[&_[data-slot=place-marker]]:after:absolute pointer-coarse:[&_[data-slot=place-marker]]:after:-inset-[22px]'
 
@@ -232,21 +245,7 @@ export function AnswerPlacesLayer({
   })
   return (
     <div className="pointer-events-none absolute inset-0" data-testid={`plan-answer-${page}`}>
-      {rings.map((ring, index) => {
-        const [x, y, w, h] = ring.box
-        const padX = Math.max(w * RING_PAD, RING_MIN)
-        const padY = Math.max(h * RING_PAD, RING_MIN)
-        return (
-          <span
-            key={`ring-${index}`}
-            aria-hidden
-            data-testid="plan-answer-ring"
-            data-unsure={ring.unsure || undefined}
-            className="plan-evidence absolute z-20 rounded-full"
-            style={box(x - padX, y - padY, w + 2 * padX, h + 2 * padY)}
-          />
-        )
-      })}
+      <CountedPlaces answer={answer} rings={rings} words={words} size={size} ink={ink} ready={ready} view={view} held={held} lit={lit} />
       {marks.length > 0 && size.width > 0 && (
         <div className={cn('absolute inset-0 z-30', DOT_TAKES_THE_POINTER)}>
           {places.map(({ letter, box: [x, y, w, h] }) => (

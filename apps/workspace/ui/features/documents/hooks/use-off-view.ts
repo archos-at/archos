@@ -5,7 +5,7 @@ import { seen, type PixelBox, type Point, type SheetView } from '@/components/pl
 import type { AnswerOnPlan } from '@/shared/cards/answer-places'
 import { BAR, INSET, layoutOffset, sameBox, scrollerOf, TOOLS } from './use-sheet-view'
 
-export type PlaceOnPage = AnswerOnPlan['places'][number]
+export type PlaceOnPage = Pick<AnswerOnPlan['places'][number], 'letter' | 'page' | 'box'> & { sign?: string | number }
 
 export interface OffView {
   stage: HTMLElement
@@ -23,8 +23,16 @@ const gliding = (stage: HTMLElement, { page }: PlaceOnPage): boolean => {
   return running.some(({ effect }) => effect instanceof KeyframeEffect && effect.target?.contains(sheet))
 }
 
+const carriersOf = (stage: HTMLElement, page: number): HTMLElement[] => {
+  const carriers: HTMLElement[] = []
+  for (let node = pageOf(stage, page); node && node !== stage; node = node.parentElement) carriers.push(node)
+  return carriers
+}
+
+const zooming = (stage: HTMLElement, page: number): boolean => carriersOf(stage, page).some((node) => node.style.transform !== '')
+
 const dotOf = (stage: HTMLElement, { page, letter }: PlaceOnPage): HTMLElement | null =>
-  pageOf(stage, page)?.querySelector<HTMLElement>(`[data-testid="plan-answer-letter"][data-letter="${letter}"] [data-slot="place-marker"]`) ?? null
+  pageOf(stage, page)?.querySelector<HTMLElement>(`[data-letter="${letter}"] [data-slot="place-marker"]`) ?? null
 
 function offView(stage: HTMLElement, place: PlaceOnPage): OffView | null {
   const { page, box: [x, y, w, h] } = place
@@ -65,9 +73,9 @@ export function useOffView(anchor: RefObject<HTMLElement | null>, place: PlaceOn
     let frame = 0
     const read = (): void => {
       frame = 0
-      const travelling = gliding(stage, place)
-      if (travelling) soon()
-      const next = travelling ? null : offView(stage, place)
+      const glides = gliding(stage, place)
+      if (glides) soon()
+      const next = glides || zooming(stage, place.page) ? null : offView(stage, place)
       setOff((current) => (same(current, next) ? current : next))
     }
     const soon = (): void => {
@@ -79,6 +87,7 @@ export function useOffView(anchor: RefObject<HTMLElement | null>, place: PlaceOn
     const moved = new MutationObserver(soon)
     const dot = dotOf(stage, place)
     if (dot) moved.observe(dot, { attributes: true, attributeFilter: ['style'] })
+    for (const node of carriersOf(stage, place.page)) moved.observe(node, { attributes: true, attributeFilter: ['style'] })
     const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(soon)
     resize?.observe(stage)
     const sheet = pageOf(stage, place.page)
