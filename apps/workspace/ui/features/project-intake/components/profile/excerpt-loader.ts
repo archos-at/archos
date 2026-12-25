@@ -1,10 +1,9 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
-import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import { resolveDocumentsByName } from '@/features/documents/lib/documents-by-name'
 import { resolveDocumentsById } from '@/features/documents/documents-by-id'
 import { documentNameMatchKey } from '@/lib/documents/name-match'
 import { isUuidString } from '@/lib/ids'
-import { maxCanvasPixels, rasterFor } from '@/features/knowledge/lib/pdf-raster'
+import { renderCrop } from '@/features/knowledge/lib/render-crop'
 import { pageTextChunks } from '@/features/knowledge/lib/pdf-text-chunks'
 import { locatePassage, passageBounds } from '@/features/knowledge/lib/passage-highlight'
 import { documentParameters, loadPdfjs, readPageTextItems } from '@/features/knowledge/lib/pdfjs-runtime'
@@ -80,20 +79,7 @@ export async function drawExcerpt(options: {
     const { crop, mark } = excerptOf(base, match ? passageBounds(match.rects) : null)
     if (signal.aborted) return null
 
-    const scale = cssWidth / crop.width
-    const raster = rasterFor({
-      width: cssWidth,
-      height: crop.height * scale,
-      dpr: typeof window === 'undefined' ? 1 : window.devicePixelRatio,
-      maxPixels: maxCanvasPixels(isCoarsePointer()),
-    })
-    const pixels = scale * raster.ratio
-    const viewport = page.getViewport({ scale: pixels, offsetX: -crop.x * pixels, offsetY: -crop.y * pixels })
-    canvas.width = raster.width
-    canvas.height = raster.height
-    const task = page.render({ canvas, viewport })
-    signal.addEventListener('abort', () => task.cancel(), { once: true })
-    await task.promise
+    await renderCrop({ page, canvas, crop, width: cssWidth, signal })
     return signal.aborted ? null : { crop, mark }
   } catch {
     return null
