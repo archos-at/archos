@@ -113,10 +113,10 @@ export function SearchWorkspace({ surface, leading, currentUserId, autoFocus = f
           onUndoDelete={saved.undoRemove}
           suggestedName={suggestedName}
           onSave={async ({ name, shared }) => {
-            const created = await saved.save({ name, shared, scope, query: toSearchBody(state) })
-            if (created) toast.success(t('saved.savedToast'))
-            else toast.error(t('saved.saveFailed'))
-            return created !== null
+            const outcome = await saved.save({ name, shared, scope, query: toSearchBody(state) })
+            if (outcome === 'saved') toast.success(t('saved.savedToast'))
+            else if (outcome === 'failed') toast.error(t('saved.saveFailed'))
+            return outcome
           }}
         />
       }

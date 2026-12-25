@@ -22,7 +22,7 @@ import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import type { SavedSearchView } from '@/lib/search/saved-search-client'
 import { SAVED_SEARCH_NAME_MAX } from '@/lib/search/saved-search-wire'
-import type { SavedSearchRenameOutcome } from '../hooks/use-saved-searches'
+import type { SavedSearchRenameOutcome, SavedSearchSaveOutcome } from '../hooks/use-saved-searches'
 import { useSavedSearchSummary } from '../hooks/use-saved-search-summary'
 import { ColleagueMark, DialogForm, PanelBody, QuietLine, RailAction, SavedSearchList, SavedSearchRow } from './search-atoms'
 
@@ -34,7 +34,7 @@ export interface SavedSearchesMenuProps {
   onRename: (item: SavedSearchView, name: string) => Promise<SavedSearchRenameOutcome>
   onDelete: (item: SavedSearchView) => void
   onUndoDelete: (item: SavedSearchView) => void
-  onSave: (draft: { name: string; shared: boolean }) => Promise<boolean>
+  onSave: (draft: { name: string; shared: boolean }) => Promise<SavedSearchSaveOutcome>
   suggestedName?: string
 }
 
@@ -304,7 +304,7 @@ function SaveSearchDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
   suggestedName: string
-  onSave: (draft: { name: string; shared: boolean }) => Promise<boolean>
+  onSave: (draft: { name: string; shared: boolean }) => Promise<SavedSearchSaveOutcome>
 }): JSX.Element {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -322,7 +322,7 @@ function SaveSearchForm({
   onDone,
 }: {
   suggestedName: string
-  onSave: (draft: { name: string; shared: boolean }) => Promise<boolean>
+  onSave: (draft: { name: string; shared: boolean }) => Promise<SavedSearchSaveOutcome>
   onDone: () => void
 }): JSX.Element {
   const t = useTranslations(searchCopy, 'saved')
@@ -330,19 +330,20 @@ function SaveSearchForm({
   const [name, setName] = useState(suggestedName.slice(0, SAVED_SEARCH_NAME_MAX))
   const [shared, setShared] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [missing, setMissing] = useState(false)
+  const [problem, setProblem] = useState<'missing' | 'taken' | null>(null)
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
     const trimmed = name.trim()
     if (busy) return
     if (!trimmed) {
-      setMissing(true)
+      setProblem('missing')
       return
     }
     setBusy(true)
-    const saved = await onSave({ name: trimmed.slice(0, SAVED_SEARCH_NAME_MAX), shared })
+    const outcome = await onSave({ name: trimmed.slice(0, SAVED_SEARCH_NAME_MAX), shared })
     setBusy(false)
-    if (saved) onDone()
+    if (outcome === 'saved') onDone()
+    else if (outcome === 'taken') setProblem('taken')
   }
   return (
     <DialogForm onSubmit={(event) => void submit(event)}>
@@ -360,16 +361,16 @@ function SaveSearchForm({
             placeholder={t('namePlaceholder')}
             onChange={(event) => {
               setName(event.target.value)
-              if (event.target.value.trim()) setMissing(false)
+              if (problem === 'taken' || event.target.value.trim()) setProblem(null)
             }}
             onFocus={(event) => event.currentTarget.select()}
-            aria-invalid={missing || undefined}
-            aria-describedby={missing ? `${id}-name-error` : undefined}
+            aria-invalid={problem !== null || undefined}
+            aria-describedby={problem ? `${id}-name-error` : undefined}
             autoFocus
             data-testid="saved-search-name"
           />
           <Arrival>
-            {missing ? <FieldError id={`${id}-name-error`}>{t('nameRequired')}</FieldError> : null}
+            {problem ? <FieldError id={`${id}-name-error`}>{problem === 'missing' ? t('nameRequired') : t('nameTaken')}</FieldError> : null}
           </Arrival>
         </Field>
         <Field orientation="horizontal">

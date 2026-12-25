@@ -128,3 +128,41 @@ describe('useSavedSearches: rename', () => {
     expect(result.current.items?.[0]?.name).toBe(MINE.name)
   })
 })
+
+describe('useSavedSearches: save', () => {
+  const { name, scope, query, shared } = MINE
+  const DRAFT = { name, scope, query, shared }
+
+  beforeEach(() => vi.clearAllMocks())
+
+  it('loads the list again when it never came, instead of showing the new search as the only one', async () => {
+    vi.mocked(listSavedSearches).mockRejectedValueOnce(new SavedSearchError(500)).mockResolvedValue([MINE, OTHER])
+    vi.mocked(createSavedSearch).mockResolvedValue(MINE)
+    const { result } = renderHook(() => useSavedSearches({ undoMs: UNDO_MS }))
+    await waitFor(() => expect(result.current.failed).toBe(true))
+    await act(async () => void (await result.current.save(DRAFT)))
+    await waitFor(() => expect(result.current.items?.map((item) => item.id)).toEqual([MINE.id, OTHER.id]))
+    expect(result.current.failed).toBe(false)
+  })
+
+  it('goes on saying the list did not load when it fails again', async () => {
+    vi.mocked(listSavedSearches).mockRejectedValue(new SavedSearchError(500))
+    vi.mocked(createSavedSearch).mockResolvedValue(MINE)
+    const { result } = renderHook(() => useSavedSearches({ undoMs: UNDO_MS }))
+    await waitFor(() => expect(result.current.failed).toBe(true))
+    await act(async () => void (await result.current.save(DRAFT)))
+    await waitFor(() => expect(listSavedSearches).toHaveBeenCalledTimes(2))
+    expect(result.current.failed).toBe(true)
+  })
+
+  it('says a name is taken on 409; any other refusal is a failure', async () => {
+    vi.mocked(listSavedSearches).mockResolvedValue([MINE, OTHER])
+    vi.mocked(createSavedSearch).mockRejectedValueOnce(new SavedSearchError(409)).mockRejectedValueOnce(new SavedSearchError(500)).mockResolvedValueOnce(MINE)
+    const { result } = await loaded()
+    let outcomes: unknown[] = []
+    await act(async () => {
+      outcomes = [await result.current.save(DRAFT), await result.current.save(DRAFT), await result.current.save(DRAFT)]
+    })
+    expect(outcomes).toEqual(['taken', 'failed', 'saved'])
+  })
+})

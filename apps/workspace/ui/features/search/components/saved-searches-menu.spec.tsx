@@ -27,7 +27,7 @@ function menu(props: Partial<SavedSearchesMenuProps> = {}): SavedSearchesMenuPro
     onRename: vi.fn().mockResolvedValue('renamed'),
     onDelete: vi.fn(),
     onUndoDelete: vi.fn(),
-    onSave: vi.fn().mockResolvedValue(true),
+    onSave: vi.fn().mockResolvedValue('saved'),
     ...props,
   }
 }
@@ -88,6 +88,21 @@ describe('SavedSearchesMenu', () => {
     expect(confirm).toBeEnabled()
     await userEvent.click(confirm)
     expect(props.onSave).toHaveBeenCalledWith({ name: 'Fluchtweg GK 4, Einreichplan', shared: false })
+    await waitFor(() => expect(screen.queryByTestId('saved-search-name')).not.toBeInTheDocument())
+  })
+
+  it('says under the field when the name is taken, and saves under another one', async () => {
+    const props = menu({ suggestedName: 'Brandschutz', onSave: vi.fn().mockResolvedValueOnce('taken').mockResolvedValueOnce('saved') })
+    german(<SavedSearchesMenu {...props} />)
+    await userEvent.click(screen.getByTestId('saved-searches'))
+    await userEvent.click(await screen.findByTestId('saved-search-save'))
+    const name = await screen.findByTestId('saved-search-name')
+    await userEvent.click(screen.getByTestId('saved-search-confirm'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Eine Ihrer Suchen heißt schon so.')
+    await userEvent.type(name, 'Seestadt')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('saved-search-confirm'))
+    expect(props.onSave).toHaveBeenLastCalledWith({ name: 'Seestadt', shared: false })
     await waitFor(() => expect(screen.queryByTestId('saved-search-name')).not.toBeInTheDocument())
   })
 
