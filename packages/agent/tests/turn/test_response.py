@@ -4,6 +4,7 @@ import pytest
 from agent_testing.turn_decision import signed_decision
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
+from langchain_core.messages import ToolMessage
 
 from agent.common.canned_replies import NO_RESPONSE_TEXT
 from agent.common.turn_decision import bind_turn_decision
@@ -122,6 +123,33 @@ class TestPostAnswerTurnFacts:
         finally:
             reset_cross_project_turn(token)
         assert self._facts(_state()).research_truncated is False
+
+    def test_the_calls_this_turn_could_not_make_cross_and_the_ones_that_ran_do_not(self):
+        asked = AIMessage(
+            content="",
+            tool_calls=[
+                {"id": "c1", "name": "ris_lookup_tool", "args": {}},
+                {"id": "c2", "name": "web_search", "args": {}},
+                {"id": "c3", "name": "call_operation", "args": {"name": "bim-model-query", "input": {}}},
+            ],
+        )
+        messages = [
+            HumanMessage(content="Prüf die Treppe."),
+            asked,
+            ToolMessage(
+                "Not executed: RIS was not consulted because …\nmore", tool_call_id="c1", name="ris_lookup_tool"
+            ),
+            ToolMessage("results", tool_call_id="c2", name="web_search"),
+            ToolMessage(
+                "No model is open.", tool_call_id="c3", name="call_operation", artifact={"settled": {"status": "error"}}
+            ),
+            AIMessage(content="Die Treppe konnte ich nicht prüfen."),
+        ]
+        facts = self._facts(_state(messages=messages))
+        assert facts.refused_calls == (
+            "ris_lookup_tool: Not executed: RIS was not consulted because …",
+            "bim-model-query: No model is open.",
+        )
 
     def test_an_open_scope_crosses_as_no_restriction(self):
         assert self._facts(_state(collection_scope=["base_corpus", "proj_1"])).restriction.restricted is False
