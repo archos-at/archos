@@ -115,3 +115,13 @@ describe('the account menu', () => {
     expect(screen.queryByTestId('user-menu-feedback-threads')).not.toBeInTheDocument()
   })
 })
+
+describe('the news in the account menu', () => {
+  test('always has its place, and says so when a week is unread', () => {
+    const { unmount } = render(menuOf({ unseenNews: false }))
+    expect(screen.getByRole('menuitem', { name: 'Neuerungen' })).toHaveAttribute('href', '/app/whats-new')
+    unmount()
+    render(menuOf({ unseenNews: true }))
+    expect(screen.getByRole('menuitem', { name: 'Neuerungen Neu' })).toHaveAttribute('href', '/app/whats-new')
+  })
+})

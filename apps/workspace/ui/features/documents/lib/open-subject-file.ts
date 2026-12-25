@@ -2,6 +2,7 @@
 
 import type { ComposerSubject } from '@/features/chat/composer-types'
 import { useChatStore } from '@/features/chat/store'
+import { isMobileLayoutNow } from '@/hooks/use-is-mobile'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import { fileItemFromStatus } from './document-question'
 import { STATUS_FIELDS } from './document-status-reads'
@@ -15,9 +16,14 @@ const SOURCE: Record<NonNullable<ComposerSubject['shelf']>, DocumentPeekTarget['
   session: 'session',
 }
 
+export const shownDocument = ({ file, hidden, mode }: Pick<ReturnType<typeof useFilePreviewStore.getState>, 'file' | 'hidden' | 'mode'>): string | null =>
+  file && !hidden && !(mode === 'peek' && isMobileLayoutNow()) ? file.id : null
+
+/** A phone has no room beside the answer, so the plan takes the screen there. */
+export const presentationForAnswerPlace = (): DocumentPeekTarget['presentation'] => (isMobileLayoutNow() ? 'expanded' : undefined)
+
 export function isDocumentShown(documentId: string): boolean {
-  const preview = useFilePreviewStore.getState()
-  return preview.file?.id === documentId && !preview.hidden
+  return shownDocument(useFilePreviewStore.getState()) === documentId
 }
 
 export async function refreshShownDocument(documentId: string): Promise<void> {
