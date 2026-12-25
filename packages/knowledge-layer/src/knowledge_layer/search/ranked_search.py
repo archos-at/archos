@@ -6,7 +6,6 @@ from typing import Any
 
 from knowledge_layer.search import fusion
 from knowledge_layer.search import hit_metadata
-from knowledge_layer.search import hyde
 from knowledge_layer.search import results as search_results
 from knowledge_layer.search import scope as search_scope
 from knowledge_layer.search import span as search_span
@@ -158,8 +157,8 @@ class RankedSearch:
             )
 
     async def _ranked(self) -> str:
-        results, hyde_results = await self._first_retrieval()
-        merged = self._fused([*results, *hyde_results])
+        results = await self._first_retrieval()
+        merged = self._fused(results)
         merged, self.noise_left_out = fusion.pool_without_noise(merged, enabled=self.engine.drop_noise)
         reranked, verdict = await asyncio.gather(self._reranked(merged.chunks), self._judged(merged.chunks))
         if verdict is not None and verdict.wants_requery:
@@ -177,32 +176,13 @@ class RankedSearch:
         search_span.emit(self, merged, coverage)
         return await self._rendered(merged, coverage, groups_trailer)
 
-    async def _first_retrieval(self) -> tuple[list, list]:
-        config = self.engine.config
-        gathered = await asyncio.gather(
-            *(self._retrieve_collection(entry) for entry in self.targets),
-            hyde.draft_hyde_text(
-                self.engine.rerank_llm,
-                self.query,
-                enabled=config.hyde_enabled,
-                timeout_seconds=config.hyde_timeout_seconds,
-            ),
-            return_exceptions=True,
-        )
-        *per_collection, hyde_text = gathered
-        results = _channels(per_collection)
-        if isinstance(hyde_text, Exception) or not hyde_text:
-            return results, []
-        try:
-            hyde_results = await asyncio.gather(
-                *(self._retrieve_collection(entry, hyde_text) for entry in self.targets),
+    async def _first_retrieval(self) -> list:
+        return _channels(
+            await asyncio.gather(
+                *(self._retrieve_collection(entry) for entry in self.targets),
                 return_exceptions=True,
             )
-            logger.info("HyDE channel widened the pool with a %d-char draft for %r", len(hyde_text), self.query[:60])
-            return results, _channels(hyde_results)
-        except Exception:  # noqa: BLE001 - the first ranking is always a valid answer
-            logger.warning("HyDE fan-out failed; keeping the first pool", exc_info=True)
-            return results, []
+        )
 
     async def _retrieve_collection(self, entry, search_query: str | None = None):
         coll = entry.collection
