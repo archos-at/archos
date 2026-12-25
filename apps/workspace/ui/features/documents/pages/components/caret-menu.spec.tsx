@@ -148,6 +148,18 @@ describe('the menu an at sign opens', () => {
     expect(postSearch.mock.calls.map(([{ scope }]) => scope)).toEqual(['office'])
   })
 
+  it('says that the search failed, and keeps what the shelf that answered found', async () => {
+    const own = { kind: 'document', id: DOC, name: 'Bauherrengespräch', filename: 'Bauherrengespräch.md', title: null, projectName: null, shelf: 'personal' }
+    postSearch.mockImplementation(async ({ scope }: { scope: string }) => {
+      if (scope === 'office') throw new Error('429')
+      return { sections: { document: { hits: [own] } } }
+    })
+    const { write } = open('', 'link', { scope: 'personal', projectId: null })
+    await write('@Bauherren')
+    await screen.findByText('Die Suche antwortet gerade nicht. Versuchen Sie es noch einmal.')
+    expect(offered()[0]).toContain('Bauherrengespräch')
+  })
+
   it('creates the page nobody has written yet', async () => {
     const { write, onCreate } = open('')
     await write('@Brandwand')
