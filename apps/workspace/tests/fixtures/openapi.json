@@ -6740,7 +6740,7 @@
       "get": {
         "operationId": "document-file-get",
         "summary": "Read the file of a document or of one of its versions",
-        "description": "The document’s current pages (a stored PDF, the PDF rendition of an office document, or a PNG, JPEG or WebP as it is), or with `versionId` that version’s own bytes of any type, as an attached resource (base64 `blob`) up to 5 MiB. A larger file is not sent; `view: download` gives a link.",
+        "description": "The document’s current pages (a stored PDF, the PDF rendition of an office document, or a PNG, JPEG or WebP as it is), with `form: original` the stored file, or with `versionId` that version’s own bytes of any type, as an attached resource (base64 `blob`) up to 5 MiB. A larger file is not sent; `view: download` gives a link. A script-run script gets the stored file.",
         "tags": [
           "documents"
         ],
@@ -6773,6 +6773,20 @@
               "type": "string",
               "maxLength": 8
             }
+          },
+          {
+            "name": "form",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "pages: what the viewer draws, a PDF or a picture (the default of a direct call). original: the stored file itself, an .xlsx as .xlsx (the default in a script-run script). No effect with versionId.",
+              "type": "string",
+              "enum": [
+                "pages",
+                "original"
+              ]
+            },
+            "description": "pages: what the viewer draws, a PDF or a picture (the default of a direct call). original: the stored file itself, an .xlsx as .xlsx (the default in a script-run script). No effect with versionId."
           }
         ],
         "responses": {

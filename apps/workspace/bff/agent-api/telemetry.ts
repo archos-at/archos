@@ -20,6 +20,8 @@ export interface McpCallContext {
   via?: CallVia
   askPath?: AskPath
   codeRun?: true
+  /** The caller puts a file answer on disk, so it is streamed rather than sent in the result. */
+  takesFiles?: true
   answersRunsAsTasks?: boolean
   proposals?: ProposalBudget
 }

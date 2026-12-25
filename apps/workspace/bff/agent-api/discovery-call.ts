@@ -16,6 +16,7 @@ import {
   type OperationResult,
   callOperation,
   checkedInput,
+  isBinaryBody,
   isRedirectBody,
   validateOperationInput,
 } from './dispatch'
@@ -32,7 +33,7 @@ import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { fromBackendResult, fromOperationResult, said, withRecords } from './discovery-results'
 import { faultsOf } from './input-faults'
 import { isRecord } from './json-record'
-import { type AgentOperation, PERSONAL_SHELF, annotationsOf } from './operation'
+import { type AgentOperation, PERSONAL_SHELF, annotationsOf, withInputDefaults } from './operation'
 import { doorNameOf, findMergedOperation, renamedTo } from './catalog'
 import { oncePerKey } from './door-idempotency'
 import { proposeOperation } from './operation-proposals'
@@ -373,16 +374,19 @@ export async function executeOperation(
       return { refusal: problemFailure(refused, 403, 'FORBIDDEN', READ_GATE_DETAIL), status: 403, code: 'FORBIDDEN' }
     }
     const turn = turnOf(ctx.principal)
-    const result = await callOperation(op, withConversationOrigin(op, input, ctx.principal.conversationId), ctx.principal.session, 'agent', {
+    const asked = ctx.takesFiles ? withInputDefaults(input, op.scriptDefaults) : input
+    const result = await callOperation(op, withConversationOrigin(op, asked, ctx.principal.conversationId), ctx.principal.session, 'agent', {
       decisionSource: ctx.decisionSource,
       clientId: ctx.principal.clientId ?? undefined,
       ...reachOf(ctx),
       ...(turn ? { turn } : {}),
+      ...(ctx.takesFiles ? { takesFiles: ctx.takesFiles } : {}),
     })
     const late = annotationsOf(op).readOnlyHint ? await gate.afterRead(op, input) : null
     if (late) record(403, 'FORBIDDEN')
     else record(result.status, result.ok ? undefined : problemOf(result.status, result.body).code)
     if (late) {
+      discardFile(result.body)
       return { refusal: problemFailure(late, 403, 'FORBIDDEN', READ_GATE_DETAIL), status: 403, code: 'FORBIDDEN' }
     }
     if (isRedirectBody(result.body) && !(await gate.mayHandOnLink())) {
@@ -395,6 +399,10 @@ export async function executeOperation(
 }
 
 type RecordStatus = (status: number, problemCode?: string) => void
+
+function discardFile(body: unknown): void {
+  if (isBinaryBody(body)) void body.stream?.cancel().catch(() => undefined)
+}
 
 function operationFailure(op: AgentOperation, error: unknown, record: RecordStatus): CallToolResult {
   return failureOf(op, error, record).refusal

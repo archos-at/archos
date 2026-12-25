@@ -5,7 +5,6 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import WebSocket from 'ws'
 import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
-import { mimeTypeForFileName } from '@/shared/config/file-upload'
 import { needsThePerson } from './confirmation'
 import { callOperationTool, catalogCallOf } from './discovery-call'
 import { isRecord } from './json-record'
@@ -15,6 +14,7 @@ import { findCallableOperation, findVisibleBackendOperation, retiredNameRefusal 
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { RUN_PROPOSAL_CAP } from './proposal-budget'
+import { type FileAllowance, MAX_RUN_FILE_BYTES, type RunFile, mediaTypeOfRunFile, runFilesOf, sendRunFiles } from './run-files'
 import { RUN_FILE_LINK_SECONDS, linkRunFile } from './script-run-link'
 import { SCRIPT_RUN, codeRunnerUrl, offersScriptRun } from './script-run-offer'
 import { type MountedDesign, NO_DESIGN, RUN_DESIGN_ROOT, bytesOf, designForRun } from './script-run-design'
@@ -56,6 +56,8 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     'runs them side by side. A call resolves to the answer uncut: the operation’s JSON object, or `{ result }` for a list, ' +
     'a text or any other value (`(await tools.project_list({})).result`), with its records beside a text (`sources` of a ' +
     'search). The default export receives `input`; what it returns comes back as `value`. ' +
+    'A call that answers a file or a picture (a document’s file, a page picture) writes it under /workspace and resolves ' +
+    `with \`files: [{ path, name, mimeType, size }]\` (node:fs reads them as Uint8Array), at most ${MAX_RUN_FILE_BYTES / (1024 * 1024)} MiB of files per run. ` +
     'A refused call throws its reason. Destructive operations and decisions ' +
     'only the person makes are refused inside a script: call them on their own. Give each write an `idempotencyKey` in ' +
     'its input, so running the script again repeats none of them. To make a file (Word, Excel, PowerPoint, PDF), ' +
@@ -130,7 +132,7 @@ interface RunnerBody {
   durationMs: number
 }
 
-type ToolReply = { ok: true; value: unknown } | { ok: false; error: string }
+type ToolReply = { ok: true; value: unknown; files?: readonly RunFile[] } | { ok: false; error: string }
 
 type CallAnswer = (operation: string, args: unknown) => Promise<ToolReply>
 
@@ -192,9 +194,11 @@ function answerer(ctx: McpCallContext, declared: ReadonlyMap<string, string>, ca
     }
     const call: ScriptCall = { operation, ok: false, unfinished: true }
     calls.push(call)
-    const result = await callOperationTool({ ...ctx, codeRun: true }, scriptCall(operation, args)).finally(() => delete call.unfinished)
+    const result = await callOperationTool({ ...ctx, codeRun: true, takesFiles: true }, scriptCall(operation, args)).finally(() => delete call.unfinished)
     call.ok = !result.isError
-    return result.isError ? { ok: false, error: refusalText(result) } : { ok: true, value: valueOf(result) }
+    if (result.isError) return { ok: false, error: refusalText(result) }
+    const files = runFilesOf(result)
+    return files.length === 0 ? { ok: true, value: valueOf(result) } : { ok: true, value: isRecord(result.structuredContent) ? result.structuredContent : {}, files }
   }
 }
 
@@ -203,11 +207,24 @@ export function progressOf(calls: readonly ScriptCall[]): string {
   return `The script is running; ${done} of ${calls.length} call${calls.length === 1 ? '' : 's'} so far finished.`
 }
 
-function toolResultMessage(id: unknown, reply: ToolReply): string {
+function toolResultMessage(id: unknown, reply: { ok: boolean; value?: unknown; error?: string; files?: unknown }): string {
   const body = JSON.stringify({ type: 'tool_result', id, ...reply })
   if (Buffer.byteLength(body) <= SCRIPT_LIMITS.maxToolResultBytes) return body
   const error = `The answer was larger than ${SCRIPT_LIMITS.maxToolResultBytes} bytes. Ask for less per call.`
   return JSON.stringify({ type: 'tool_result', id, ok: false, error })
+}
+
+async function sendReply(ws: WebSocket, id: unknown, reply: ToolReply, allowance: FileAllowance): Promise<void> {
+  const open = () => ws.readyState === WebSocket.OPEN
+  if (!reply.ok || !reply.files) {
+    if (open()) ws.send(toolResultMessage(id, reply))
+    return
+  }
+  const frame = (bytes: Buffer) =>
+    new Promise<void>((resolve, reject) => ws.send(bytes, (error) => (error ? reject(error) : resolve())))
+  const sent = await sendRunFiles(Number(id), reply.files, allowance, frame)
+  if (!open()) return
+  ws.send(toolResultMessage(id, 'error' in sent ? { ok: false, error: sent.error } : { ok: true, value: reply.value, files: sent.files }))
 }
 
 function exchange(
@@ -218,6 +235,7 @@ function exchange(
   signal: AbortSignal | undefined,
 ): Promise<{ status: number; body: unknown }> {
   if (signal?.aborted) return Promise.reject(new RunCancelled(CANCELLED))
+  const allowance: FileAllowance = { left: MAX_RUN_FILE_BYTES }
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url, { handshakeTimeout: OPEN_TIMEOUT_MS, maxPayload: 128 * 1024 * 1024 })
     let settled = false
@@ -260,9 +278,7 @@ function exchange(
         const id = message.id
         void answer(String(message.name ?? ''), message.args)
           .catch((): ToolReply => ({ ok: false, error: `the call to ${String(message.name)} failed on the server` }))
-          .then((reply) => {
-            if (!settled && ws.readyState === WebSocket.OPEN) ws.send(toolResultMessage(id, reply))
-          })
+          .then((reply) => (settled ? undefined : sendReply(ws, id, reply, allowance)))
       }
     })
     ws.on('error', (error) => settle(() => reject(new RunnerUnavailable(error.message))))
@@ -303,19 +319,6 @@ function runnerBody(body: unknown): RunnerBody {
     files,
     durationMs: typeof record.durationMs === 'number' ? record.durationMs : 0,
   }
-}
-
-const MEDIA_TYPES_BEYOND_UPLOADS: Readonly<Record<string, string>> = {
-  '.svg': 'image/svg+xml',
-  '.gif': 'image/gif',
-  '.zip': 'application/zip',
-  '.xml': 'application/xml',
-}
-
-export function mediaTypeOfRunFile(path: string): string {
-  const dot = path.lastIndexOf('.')
-  const extension = dot < 0 ? '' : path.slice(dot).toLowerCase()
-  return mimeTypeForFileName(path) || MEDIA_TYPES_BEYOND_UPLOADS[extension] || 'application/octet-stream'
 }
 
 const WORKSPACE_PREFIX = /^\/?workspace\//
