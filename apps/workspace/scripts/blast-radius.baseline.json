@@ -175,6 +175,7 @@
   "bff/bim/reading-format.ts": 396,
   "bff/bim/revision-series.ts": 303,
   "bff/bim/rule-confirmations.ts": 396,
+  "bff/bim/rule-facts.ts": 352,
   "bff/bim/rule-report.ts": 396,
   "bff/bim/rule-summary.ts": 396,
   "bff/bim/rule-values.ts": 396,
