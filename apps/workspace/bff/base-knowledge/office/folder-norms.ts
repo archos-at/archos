@@ -16,7 +16,7 @@ import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { readOfficeEntries } from '../store/repository'
 import { requireOfficeStandardsEnabled } from './access'
 import { standardsRoot } from './folders'
-import { keepAsOrdinaryFiles, listUndecidedFolderFiles } from './folder-norms-repository'
+import { keepAsOrdinaryFiles, listUndecidedFolderFiles, type FolderFile } from './folder-norms-repository'
 import { takeAsNorm } from './norm-intake'
 import { recognizeNorm } from './reading'
 
@@ -30,11 +30,18 @@ function requireFolderNorms(session: AuthorizedSession): void {
 async function normsIn(session: AuthorizedSession, folderId: string): Promise<FolderNorm[]> {
   requireFolderNorms(session)
   const reader = await shelfReaderFor(session, { scope: 'office_shelf', projectId: null })
-  const files = await listUndecidedFolderFiles(session.organizationId, reader, { folderId, limit: FOLDER_FILES_READ })
-  return files.flatMap((file): FolderNorm[] => {
-    const recognition = recognizeNorm({ fileName: file.fileName })
-    return recognition.norm ? [{ documentId: file.id, fileName: file.fileName, designation: recognition.designation }] : []
-  })
+  const norms: FolderNorm[] = []
+  let files: FolderFile[]
+  let after: string | undefined
+  do {
+    files = await listUndecidedFolderFiles(session.organizationId, reader, { folderId, limit: FOLDER_FILES_READ, after })
+    for (const file of files) {
+      const recognition = recognizeNorm({ fileName: file.fileName })
+      if (recognition.norm) norms.push({ documentId: file.id, fileName: file.fileName, designation: recognition.designation })
+    }
+    after = files.at(-1)?.id
+  } while (files.length === FOLDER_FILES_READ)
+  return norms
 }
 
 export async function listFolderNorms(
