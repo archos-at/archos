@@ -146,11 +146,16 @@ def one_scale(sheet: Sheet, points: Sequence[Point], request: Request, closed: b
 
 
 def _printed_answer(
-    found: SpanFigure, sheet: Sheet, points: Sequence[Point], scale: ScaleReading, request: Request
+    quantity: Quantity,
+    found: SpanFigure,
+    sheet: Sheet,
+    points: Sequence[Point],
+    scale: ScaleReading,
+    request: Request,
 ) -> Measurement:
     half = found.resolution / 2
     answer = Measurement(
-        "clearance",
+        quantity,
         found.metres,
         "m",
         (found.metres - half, found.metres + half),
@@ -165,10 +170,12 @@ def _printed_answer(
     return replace(answer, outcome=outcome)
 
 
-def unscaled(sheet: Sheet, points: Sequence[Point], scale: ScaleReading, request: Request, span: bool) -> Answer:
+def unscaled(
+    sheet: Sheet, points: Sequence[Point], scale: ScaleReading, request: Request, span: Quantity | None = None
+) -> Answer:
     found = figure_on_span(sheet, points[0], points[-1], scale.box) if span else None
-    if found is not None and found.metres is not None:
-        return _printed_answer(found, sheet, points, scale, request)
+    if span and found is not None and found.metres is not None:
+        return _printed_answer(span, found, sheet, points, scale, request)
     reason = f"this region has no usable scale ({scale.reason})"
     cause: Cause = "scan" if sheet.scan else "uncalibrated"
     return NoNumber(
@@ -194,7 +201,7 @@ def _length_answer(
         return scale
     span = len(points) == 2
     if scale.metres_per_point is None:
-        return unscaled(sheet, points, scale, request, span)
+        return unscaled(sheet, points, scale, request, quantity if span else None)
     value = sheet_probe.polyline_length(points) * scale.metres_per_point
     tolerance = max(max(stroke_pt, sheet_probe.MERGE_PT) * scale.metres_per_point, value * scale.relative_error)
     answer = Measurement(
@@ -316,7 +323,7 @@ def area(sheet: Sheet, shares: Sequence[Sequence[float]], request: Request) -> A
     if isinstance(scale, NoNumber):
         return scale
     if scale.metres_per_point is None:
-        return unscaled(sheet, points, scale, request, span=False)
+        return unscaled(sheet, points, scale, request)
     metres = scale.metres_per_point
     value = sheet_probe.polygon_area(points) * metres * metres
     outline = sheet_probe.polyline_length([*points, points[0]]) * metres

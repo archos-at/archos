@@ -161,6 +161,16 @@ def test_a_number_in_two_communities_asks_for_the_kg() -> None:
     assert "Boundary with 12 (KG 16117): 20.00 m." in east
 
 
+def test_a_distance_or_setback_to_a_number_in_two_communities_asks_for_the_kg() -> None:
+    site = _two_communities()
+
+    for answer in (
+        site_ops.distance(site, "12", "12 KG 16117"),
+        site_ops.buildable(site, "12 KG 16118", setbacks_by_neighbour={"12": 3.0}),
+    ):
+        assert "'12 KG 16117'" in answer.text() and "'12 KG 16118'" in answer.text()
+
+
 def test_a_parcel_drawn_in_two_parts_is_one_parcel() -> None:
     text = site_ops.parcel(_two_communities(), "20").text()
     assert "area 200.0 m²" in text

@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Callable
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -193,12 +194,18 @@ def _mapped(box: Box, move: Callable[[Point], Point]) -> Box:
     return min(xs), min(ys), max(xs), max(ys)
 
 
+def _same_opening(opening: TaggedOpening, match: OpeningMatch) -> bool:
+    x, y = (opening.box[0] + opening.box[2]) / 2, (opening.box[1] + opening.box[3]) / 2
+    box = match.box
+    return opening.tag == match.tag and box[0] <= x <= box[2] and box[1] <= y <= box[3]
+
+
 def _matches(
-    own: Sheet, other: Sheet, side: Side, move: Callable[[Point], Point], skip: set[str]
+    own: Sheet, other: Sheet, side: Side, move: Callable[[Point], Point], listed: Sequence[OpeningMatch] = ()
 ) -> list[OpeningMatch]:
     found = []
     for opening in tagged_openings(own):
-        if opening.tag in skip or walled_through(own, opening.box):
+        if any(_same_opening(opening, match) for match in listed) or walled_through(own, opening.box):
             continue
         there = _mapped(opening.box, move)
         counterpart: Counterpart = "wall" if walled_through(other, there) else "opening"
@@ -211,6 +218,6 @@ def reconcile(older: Sheet, newer: Sheet, alignment: Alignment) -> list[OpeningM
     """Every tagged opening of either plan, and whether the other plan draws an opening at its place (box on newer)."""
     if not _square(alignment):
         return []
-    from_older = _matches(older, newer, "older", alignment.apply, set())
-    from_newer = _matches(newer, older, "newer", alignment.inverse, {match.tag for match in from_older})
+    from_older = _matches(older, newer, "older", alignment.apply)
+    from_newer = _matches(newer, older, "newer", alignment.inverse, from_older)
     return sorted(from_older + from_newer, key=lambda match: (match.counterpart != "wall", match.tag))

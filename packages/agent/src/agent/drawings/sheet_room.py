@@ -213,7 +213,7 @@ def room(sheet: Sheet, share: Sequence[float], request: Request) -> Answer:
     point = sheet.point(share)
     scale = scale_at(sheet, point, request.calibrations)
     if scale.metres_per_point is None:
-        return unscaled(sheet, [point], scale, request, span=False)
+        return unscaled(sheet, [point], scale, request)
     outline = walled_outline(sheet, point, scale.metres_per_point) or outline_at(sheet, point, scale.metres_per_point)
     if outline is None:
         return _no_room(request)
@@ -234,7 +234,7 @@ def measured_outline(
     if isinstance(scale, NoNumber):
         return scale
     if scale.metres_per_point is None:
-        return unscaled(sheet, points, scale, request, span=False)
+        return unscaled(sheet, points, scale, request)
     metres = scale.metres_per_point
     drawn = Polygon(points)
     value = (drawn.area - _piers_pt2(outline) if outline.walls is None else outline.walls.area_pt2) * metres * metres
