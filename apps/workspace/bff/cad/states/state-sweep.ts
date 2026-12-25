@@ -23,7 +23,6 @@ export const TIED_TO_A_VERSION = [
   ['annotation_viewpoints', 'version_id'],
   ['drawing_reviews', 'version_id'],
   ['drawing_calibrations', 'version_id'],
-  ['plan_check_documents', 'version_id'],
   ['document_room_corrections', 'version_id'],
   ['inbound_mail_parts', 'document_version_id'],
   ['mail_thread_entries', 'first_version_id'],

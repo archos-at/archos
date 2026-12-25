@@ -86,7 +86,6 @@ backend:
   - 'packages/document-design/**'
   # Read by packages/agent/tests/testing/agent_testing/door_catalog.py, a test helper.
   - 'apps/workspace/tests/fixtures/workspace/catalog.json'
-  # tests/test_cad_program_version.py imports the build tools of both installers.
   - 'apps/archicad-addon/tools/**'
   # Read as source by this tier's tests (ci/checks/check_ci_filter_reads.py --fix writes it):
   - '.claude/hooks/session-start.sh'
@@ -296,7 +295,6 @@ workspace:
   - 'contracts/wire/**'
   - 'contracts/cad-connector.json'
   - 'contracts/cad-install-outcome.json'
-  # The release's pinned keys and example, read by bff/cad/release.spec.ts.
   - 'contracts/cad-release.json'
   # Data the UI specs read from ci/ and .github/: the German stems
   # (english-names.spec.ts, english-only.spec.ts), the browser work loops
