@@ -144,7 +144,7 @@ export async function readableAnnotationPhoto(
     const found = await findPhotoWithItem(doc.organizationId, doc.id, photoId.toLowerCase())
     if (!found) return null
     if (reader.kind === 'guest' && !(await isRoundGuest(doc, reader.guestId, { open: false }))) return null
-    return mayReadAnnotationPhoto(reader, { addedBy: found.photo.addedBy, sharedWith: found.sharedWith }) ? found.photo : null
+    return mayReadAnnotationPhoto(reader, { addedBy: found.photo.addedBy, item: found.item }) ? found.photo : null
   })
 }
 
