@@ -765,7 +765,7 @@ export const files = {
     mailArchiveNotHere:
       '{count, plural, one {“{names}” is an Outlook archive and} other {“{names}” are Outlook archives and}} cannot be uploaded here. Save the emails that matter as PDF and upload those.',
     dropUnreadable:
-      '{count, plural, one {One dropped file} other {# dropped files}} could not be read and {count, plural, one {was} other {were}} not uploaded. Save {count, plural, one {it} other {them}} locally first (from Outlook or a cloud folder, for example).',
+      '{count, plural, one {One dropped file or folder} other {# dropped files or folders}} could not be read and {count, plural, one {was} other {were}} not uploaded. Save {count, plural, one {it} other {them}} locally first (from Outlook or a cloud folder, for example).',
     view: {
       label: 'View',
       cards: 'Cards',

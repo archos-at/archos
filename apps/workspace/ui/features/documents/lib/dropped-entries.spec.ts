@@ -83,6 +83,22 @@ const failingFileEntry = (name: string): Entry => ({
   file: (_ok, err) => err(new Error('cloud-only')),
 })
 
+const unlistableDirEntry = (name: string, listedFirst: Entry[] = []): Entry => {
+  let left = listedFirst
+  return {
+    isFile: false,
+    isDirectory: true,
+    name,
+    createReader: () => ({
+      readEntries: (ok, err) => {
+        if (left.length === 0) return err(new Error('no permission'))
+        ok(left)
+        left = []
+      },
+    }),
+  }
+}
+
 const dropOf = (items: Array<{ entry?: Entry; file?: File }>, listed: File[] = []): DataTransfer =>
   ({
     items: items.map(({ entry, file }) => ({
@@ -115,6 +131,25 @@ describe('readDrop', () => {
     const drop = await readDrop(dropOf([{ entry: dirEntry('Cloud', [fileEntry('da.pdf'), failingFileEntry('nur-online.pdf')]) }]))
 
     expect(drop.files.map((file) => file.name)).toEqual(['da.pdf'])
+    expect(drop.unreadable).toBe(1)
+  })
+
+  it('counts a folder it could not list, and keeps what it had read of it', async () => {
+    const drop = await readDrop(
+      dropOf([
+        { entry: dirEntry('Projekt', [fileEntry('Plan.pdf'), unlistableDirEntry('Gesperrt'), unlistableDirEntry('Netzlaufwerk', [fileEntry('EG.pdf')])]) },
+      ])
+    )
+
+    expect(drop.files.map((file) => file.name)).toEqual(['Plan.pdf', 'EG.pdf'])
+    expect(drop.unreadable).toBe(2)
+  })
+
+  it('counts a dropped folder it could not list, never the folder itself posing as a file', async () => {
+    const folderAsFile = { name: 'Gesperrt', size: 0, type: '' } as unknown as File
+    const drop = await readDrop(dropOf([{ entry: unlistableDirEntry('Gesperrt') }], [folderAsFile]))
+
+    expect(drop.files).toEqual([])
     expect(drop.unreadable).toBe(1)
   })
 
