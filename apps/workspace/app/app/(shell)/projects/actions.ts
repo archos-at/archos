@@ -9,7 +9,7 @@ import { BadRequestError } from '@/lib/api/errors'
 import { FEATURE_FLAGS, isFeatureEnabled } from '@/lib/authz/feature-flags'
 import { setProjectSite } from '@/lib/site-resolution/service'
 import { projectSiteSetBodySchema } from '@/lib/site-resolution/wire'
-import { createProjectFieldsSchema, isAgentSetup, type ProjectSetup } from '@/lib/projects/create-project-schema'
+import { createProjectSchema, isAgentSetup, type ProjectSetup } from '@/lib/projects/create-project-schema'
 import { isMonth } from '@/lib/projects/month'
 import { PROJECT_OUTCOMES, type ProjectOutcome } from '@/lib/projects/project-status'
 import {
@@ -112,7 +112,7 @@ function setupFromForm(
   formData: FormData
 ): (Required<Pick<CreateProjectInput, 'setup'>> & Pick<CreateProjectInput, 'description' | 'location' | 'address' | 'federalState' | 'country'>) | FormRefusal {
   const location = formData.get('location')
-  const parsed = createProjectFieldsSchema.pick({ setup: true, description: true, location: true, address: true, federalState: true, country: true }).safeParse({
+  const parsed = createProjectSchema.pick({ setup: true, description: true, location: true, address: true, federalState: true, country: true }).safeParse({
     setup: formData.get('setup') ?? 'self',
     description: formData.get('description') ?? undefined,
     location: typeof location === 'string' && location !== '' ? safeJson(location) : undefined,
