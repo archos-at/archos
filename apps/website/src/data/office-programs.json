@@ -1,6 +1,6 @@
 {
   "asOf": "2026-12-25",
-  "tasks": ["law-at", "law-de", "documents", "dwg", "model-check", "plan-comparison", "rendering", "tendering", "writing"],
+  "tasks": ["law-at", "documents", "model-check", "plan-comparison", "writing", "rendering", "dwg", "law-de", "tendering"],
   "programs": [
     {
       "id": "own",
@@ -9,8 +9,10 @@
         "documents": { "page": "firms" },
         "model-check": { "page": "home" },
         "plan-comparison": { "page": "revisions" },
-        "writing": { "page": "firms", "limited": true }
-      }
+        "writing": { "page": "firms" },
+        "rendering": { "page": "firms", "limited": true }
+      },
+      "coming": ["dwg"]
     },
     {
       "id": "bauki",
@@ -90,7 +92,8 @@
       "maker": "Anthropic",
       "does": {
         "documents": { "source": "https://support.claude.com/en/articles/8241126-upload-files-to-claude" },
-        "writing": { "source": "https://claude.com/product/overview" }
+        "writing": { "source": "https://claude.com/product/overview" },
+        "rendering": { "source": "https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them", "limited": true }
       }
     },
     {
@@ -109,7 +112,8 @@
       "maker": "Google",
       "does": {
         "documents": { "source": "https://support.google.com/gemininotebook/answer/16215270" },
-        "writing": { "source": "https://notebook.google/", "limited": true }
+        "writing": { "source": "https://notebook.google/", "limited": true },
+        "rendering": { "source": "https://support.google.com/gemininotebook/answer/16212283", "limited": true }
       }
     },
     {
@@ -126,7 +130,8 @@
       "maker": "Solibri",
       "does": {
         "dwg": { "source": "https://help.solibri.com/hc/en-us/articles/1500003935681-Supported-File-Formats", "limited": true },
-        "model-check": { "source": "https://www.solibri.com/our-offerings" }
+        "model-check": { "source": "https://www.solibri.com/our-offerings" },
+        "rendering": { "source": "https://help.solibri.com/hc/en-us/articles/1500004219122-3D-Settings", "limited": true }
       }
     }
   ]
