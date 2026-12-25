@@ -12,9 +12,8 @@ import {
   type BimModelTab,
   type BimModelView,
 } from '../lib/model-link'
-import { levelElevation, stageLevels, stageModelMatched } from '../lib/stage-model'
+import { stageLevels, stageModelMatched } from '../lib/stage-model'
 import {
-  cutOverFloor,
   groundLevel,
   heightAboveFloor,
   levelNamed,
@@ -22,7 +21,7 @@ import {
   modelCamera,
   planCamera,
 } from '../lib/plan-mode'
-import type { BimViewerCameraState } from '../lib/viewer-camera'
+import { cutOverFloor, type BimViewerCameraState } from '../lib/viewer-camera'
 import { dropModelView, onModelViewHanded, readModelView } from '../lib/model-view-handoff'
 import { createHoverStore } from '../lib/hover-store'
 import type { BimModelHeaderView } from '../lib/model-header'
@@ -300,7 +299,7 @@ export function useModelViewController(options: ModelViewOptions) {
   )
 
   const levels = useMemo(() => stageLevels(model?.summary), [model?.summary])
-  const cutDefault = viewport.defaultCut(levelElevation(model?.summary, storey))
+  const cutDefault = viewport.defaultCut(levelNamed(levels, storey)?.elevation ?? null)
   const section = viewport.section
   const mode = modeOf(viewport.camera)
   const toggleSection = useCallback(

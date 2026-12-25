@@ -2,21 +2,18 @@
 
 import { useState, type FC } from 'react'
 import { AlertTriangle, CalendarClock, ChevronDown, Info, Lightbulb, type LucideIcon } from 'lucide-react'
-import { Card } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { StatCardIcon, type StatCardIconTone } from '@/components/ui/stat-card'
 import { useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import type { AnswerCalloutKind } from '@/lib/conversations/message-answer-meta'
-import { CARD_SHELL } from './card-chrome'
 
 interface CalloutCardProps {
   kind: AnswerCalloutKind
   text: string
   title?: string | null
   detail?: string | null
-  flat?: boolean
 }
 
 interface CalloutTone {
@@ -61,26 +58,19 @@ const TONES: Record<AnswerCalloutKind, CalloutTone> = {
   },
 }
 
-export const CalloutCard: FC<CalloutCardProps> = ({ kind, text, title, detail, flat = false }) => {
+export const CalloutCard: FC<CalloutCardProps> = ({ kind, text, title, detail }) => {
   const t = useTranslations(chatCopy)
   const [open, setOpen] = useState(false)
   const tone = TONES[kind] ?? TONES.note
   const Icon = tone.icon
 
-  const body = (
-    <div className="flex items-start gap-3">
+  return (
+    <div className="max-w-[46ch] py-1 pr-1">
+      <div className="flex items-start gap-3">
         <StatCardIcon icon={Icon} tone={tone.iconTone} size="sm" className="mt-px" />
 
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            {/* Hand-rolled rather than `SectionLabel`, because this eyebrow
-                carries the kind's ink where SectionLabel hard-codes the muted
-                one — so it reaches for the ramp's Eyebrow step directly. The
-                tier's wash rides this pill alone, never the remark below: the
-                marker marks the kind word, it never fills behind running text.
-                And it shares a baseline with the title instead of sitting on a row
-                of its own: that quirk is this card's identity and stays
-                (answer-card-charter.md §B1 — do not "fix" it). */}
             <span className={cn('card-eyebrow rounded-surface px-1.5 py-0.5', tone.wash, tone.ink)}>{tone.label(t)}</span>
             {title && <p className="card-title text-foreground">{title}</p>}
           </div>
@@ -117,15 +107,6 @@ export const CalloutCard: FC<CalloutCardProps> = ({ kind, text, title, detail, f
           )}
         </div>
       </div>
-  )
-
-  if (flat) {
-    return (
-      <div className="max-w-[46ch] py-1 pr-1">{body}</div>
-    )
-  }
-
-  return (
-    <Card className={cn(CARD_SHELL, 'max-w-[46ch] gap-0 px-4 py-3.5')}>{body}</Card>
+    </div>
   )
 }

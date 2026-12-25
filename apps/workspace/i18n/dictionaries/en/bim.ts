@@ -673,6 +673,8 @@ export const bim = {
       selectionCut: 'More elements were selected than an annotation holds; the first 500 are kept.',
       visibilityDropped:
         'Too many elements were hidden or isolated to keep; the annotation shows the whole model.',
+      boxDropped:
+        'The annotation does not keep the box; opened later, it shows the model around it as well.',
       noSnapshot: 'No picture could be taken of this view; the annotation is set without one.',
       loadFailed: 'The annotations could not be loaded.',
     },

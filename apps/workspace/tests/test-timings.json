@@ -1864,7 +1864,6 @@
   "ui/features/cards/card-decision.spec.ts": 15,
   "ui/features/cards/card-interactivity.spec.tsx": 1444,
   "ui/features/cards/card-markers.spec.tsx": 328,
-  "ui/features/cards/card-owner.spec.ts": 13,
   "ui/features/cards/components/AnswerCardItem.spec.tsx": 509,
   "ui/features/cards/components/AnswerCards.render-coverage.spec.tsx": 243,
   "ui/features/cards/components/AskAboutChip.test.tsx": 184,

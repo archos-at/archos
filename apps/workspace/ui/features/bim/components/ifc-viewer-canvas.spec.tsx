@@ -3,6 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react'
 import { capturePosthogException } from '@/lib/analytics/posthog'
 import { IfcViewerCanvas } from './ifc-viewer-canvas'
 import type { BimViewerElement } from '../lib/model-index'
+import type { ViewerBridge } from '../lib/viewpoint-bridge'
 import { isArea, type AreaMeasurement, type Measured, type Measurement } from '../lib/viewer-measure'
 import { pageInk, SELECTION_INK } from '../lib/viewer-scene'
 
@@ -93,6 +94,8 @@ const camera = {
   setPosition: vi.fn(),
   setTarget: vi.fn(),
   getLensShift: vi.fn(() => ({ x: -0.2, y: 0 })),
+  getProjectionMode: vi.fn(() => 'perspective' as const),
+  getOrthoSize: vi.fn(() => 10),
   projectToScreen: vi.fn((point: { x: number; y: number }) => ({
     x: point.x * 10,
     y: point.y * 10,
@@ -776,6 +779,33 @@ describe('a box around one element', () => {
 
     rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} boxedExpressId={null} />)
     await waitFor(() => expect(lastRender().clipBox).toBeUndefined())
+  })
+})
+
+describe('a mark set on a boxed view', () => {
+  const bridge = (captureNonce: number, onViewpoint: ViewerBridge['onViewpoint']): ViewerBridge => ({
+    captureNonce,
+    onViewpoint,
+    restore: null,
+    onRestored: () => {},
+    pins: [],
+    pinNodes: null,
+  })
+
+  it.each([
+    [21, true],
+    [null, false],
+  ])('with the box around %s says that the box is not kept: %s', async (boxedExpressId, boxDropped) => {
+    entityBoxes.set(21, { min: { x: 0, y: 0, z: 0 }, max: { x: 1, y: 2, z: 0.1 } })
+    const { Renderer } = await import('@ifc-lite/renderer')
+    const screenshot = vi.spyOn(Renderer.prototype, 'captureScreenshot').mockResolvedValue(null)
+    const onViewpoint = vi.fn()
+    const { rerender } = await mountLoaded({ boxedExpressId, bridge: bridge(0, onViewpoint) })
+    rerender(
+      <IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} boxedExpressId={boxedExpressId} bridge={bridge(1, onViewpoint)} />
+    )
+    await waitFor(() => expect(onViewpoint).toHaveBeenCalledWith(expect.objectContaining({ notices: expect.objectContaining({ boxDropped }) })))
+    screenshot.mockRestore()
   })
 })
 

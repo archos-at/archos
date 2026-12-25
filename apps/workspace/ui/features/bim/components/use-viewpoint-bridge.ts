@@ -14,7 +14,8 @@ import {
   type CaptureState,
 } from '../lib/viewpoint'
 import { finalizeCapture, snapshotPlace, type ViewerBridge } from '../lib/viewpoint-bridge'
-import { onFrameOf, pinPoints, placePins } from '../lib/viewpoint-pins'
+import { onCameraFrameOf } from '../lib/camera-frame'
+import { pinPoints, placePins } from '../lib/viewpoint-pins'
 import type { BimViewerElement } from '../lib/model-index'
 import type { IfcViewerCanvasController } from './use-ifc-viewer-canvas-controller'
 import type { RendererLike } from './ifc-viewer-canvas-helpers'
@@ -129,10 +130,11 @@ export function useViewpointBridge(
               .getCamera()
               .projectToScreen(renderPoint(pin.point, frameOf(renderer)), size.width, size.height)
           : null
-        renderer.render({ ...live.frameOptions(), ...captureFrameOptions() })
+        const shown = live.frameOptions()
+        renderer.render({ ...shown, ...captureFrameOptions() })
         const png = await renderer.captureScreenshot().catch(() => null)
         const snapshot = png ? await downsizeSnapshot(png) : null
-        capture = finalizeCapture(captured, { pin, snapshot, place: snapshotPlace(screen, size) })
+        capture = finalizeCapture(captured, { pin, snapshot, place: snapshotPlace(screen, size), boxed: Boolean(shown.clipBox) })
       } catch {
         capture = null
       }
@@ -169,9 +171,9 @@ export function useViewpointBridge(
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    return onFrameOf(canvas, (project, size) => {
+    return onCameraFrameOf(canvas, ({ project }) => {
       const layer = pinLayerRef.current
-      if (layer) placePins(layer, pointsRef.current, project, size)
+      if (layer && project) placePins(layer, pointsRef.current, project, { width: canvas.clientWidth, height: canvas.clientHeight })
     })
   }, [canvasRef, pinLayerRef])
   useEffect(() => {

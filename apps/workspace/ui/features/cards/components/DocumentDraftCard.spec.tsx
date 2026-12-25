@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { DocumentDraftCard } from './DocumentDraftCard'
-import { filingBody, filingCalls, fileThroughDialog, stubFetch } from './draft-filing.fixtures'
+import { filingBody, filingCalls, fileThroughDialog, openSaveDialog, stubFetch } from './draft-filing.fixtures'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import type { FileItem } from '@/features/documents/file-types'
@@ -11,13 +11,14 @@ const setCardDecision = vi.fn()
 
 let stubbedProjectId: string | null = 'proj-1'
 let stubbedCardInteractions: Record<string, { decision: string; decidedAt: string }> | undefined
+let stubbedLaterMessages: Array<{ id: string; cards: unknown[] }> = []
 
 const storeState = () => ({
   projectId: stubbedProjectId,
   setCardDecision,
   currentConversation: {
     id: 'conv-1',
-    messages: [{ id: 'msg-1', cardInteractions: stubbedCardInteractions }],
+    messages: [{ id: 'msg-1', cardInteractions: stubbedCardInteractions }, ...stubbedLaterMessages],
   },
   conversations: [],
 })
@@ -312,6 +313,56 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
     expect(await screen.findByTestId('document-draft-preview-content')).toHaveTextContent(
       'Der Text.',
     )
+  })
+
+  it('stays closed when a press beside one of its dialogs dismisses it', async () => {
+    stubFetch(() => Promise.resolve({ ok: true, status: 200, json: async () => ({}) }))
+    const user = userEvent.setup()
+    render(<DocumentDraftCard {...DRAFT} />)
+    const pressBeside = () => user.click(document.querySelector('[data-slot="dialog-overlay"]') as Element)
+
+    await openSaveDialog(user)
+    await pressBeside()
+    await waitFor(() => expect(screen.queryByTestId('save-to-project')).not.toBeInTheDocument())
+    expect(screen.queryByTestId('document-draft-preview')).not.toBeInTheDocument()
+
+    await user.click(screen.getByTestId('draft-menu'))
+    await user.click(await screen.findByTestId('draft-delete'))
+    await pressBeside()
+    await waitFor(() => expect(screen.queryByTestId('draft-delete-confirm')).not.toBeInTheDocument())
+    expect(screen.queryByTestId('document-draft-preview')).not.toBeInTheDocument()
+  })
+})
+
+describe('DocumentDraftCard — an earlier card of a draft written again since', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubGlobal('fetch', vi.fn())
+    stubbedLaterMessages = [{ id: 'msg-2', cards: [{ type: 'document_draft', ...DRAFT, version: 4 }] }]
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    stubbedLaterMessages = []
+  })
+
+  it('says it was revised since and offers nothing that would show or file the newer text', async () => {
+    const user = userEvent.setup()
+    render(<DocumentDraftCard {...DRAFT} />)
+
+    expect(screen.getByTestId('document-draft-superseded')).toHaveTextContent(/^Revised since$/)
+    expect(screen.queryByRole('button', { name: 'View draft' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'File into the project' })).not.toBeInTheDocument()
+    await user.click(screen.getByText(DRAFT.title))
+    expect(screen.queryByTestId('document-draft-preview')).not.toBeInTheDocument()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('does not take a filed one to the project version of the newer text either', () => {
+    render(<DocumentDraftCard {...FILED} filedDraftVersion={2} />)
+
+    expect(screen.getByTestId('document-draft-superseded')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Open in the project' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Update in the project' })).not.toBeInTheDocument()
   })
 })
 

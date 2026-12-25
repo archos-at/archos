@@ -732,7 +732,7 @@ describe('ModelView — marks', () => {
         viewpoint: { camera: null, clippingPlanes: [], components: { ...EMPTY_COMPONENTS, selection: ['g-w1'] } },
         snapshot: null,
         place: { x: 0.5, y: 0.5 },
-        notices: { selectionCut: false, visibilityDropped: false, noSnapshot: false },
+        notices: { selectionCut: false, visibilityDropped: false, boxDropped: false, noSnapshot: false },
       })
     )
 
@@ -783,6 +783,22 @@ describe('ModelView — one document at a time', () => {
     expect(screen.queryByTestId('model-element-name')).not.toBeInTheDocument()
   })
 
+  it('says that a mark set on a boxed view does not keep the box', async () => {
+    serveMarks([])
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    act(() => controller.marks.startMark())
+    act(() =>
+      controller.marks.bridge?.onViewpoint({
+        viewpoint: { camera: null, clippingPlanes: [], components: { ...EMPTY_COMPONENTS, selection: ['g-w1'] } },
+        snapshot: new Blob(['x'], { type: 'image/jpeg' }),
+        place: { x: 0.5, y: 0.5 },
+        notices: { selectionCut: false, visibilityDropped: false, boxDropped: true, noSnapshot: false },
+      })
+    )
+    expect(await screen.findByTestId('marks-notice')).toHaveTextContent('The annotation does not keep the box; opened later, it shows the model around it as well.')
+  })
+
   it('starts the next document with no mark open, drafted or filtered from the last', async () => {
     serveMarks([MARK])
     state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: 'Nebengebäude.ifc' })]
@@ -796,7 +812,7 @@ describe('ModelView — one document at a time', () => {
         viewpoint: { camera: null, clippingPlanes: [], components: { ...EMPTY_COMPONENTS, selection: ['g-w1'] } },
         snapshot: null,
         place: { x: 0.5, y: 0.5 },
-        notices: { selectionCut: true, visibilityDropped: false, noSnapshot: false },
+        notices: { selectionCut: true, visibilityDropped: false, boxDropped: false, noSnapshot: false },
       })
     )
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))

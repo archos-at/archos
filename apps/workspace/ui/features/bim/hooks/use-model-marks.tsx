@@ -265,9 +265,8 @@ export function useModelMarks(stage: ModelMarksStage) {
         pictureUrl: capture.snapshot ? URL.createObjectURL(capture.snapshot) : null,
       })
       base.setDraft(place)
-      const { selectionCut, visibilityDropped, noSnapshot } = capture.notices
       setNotice(
-        selectionCut || visibilityDropped || noSnapshot
+        Object.values(capture.notices).some(Boolean)
           ? { kind: 'cut', notices: capture.notices }
           : null
       )
