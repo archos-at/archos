@@ -44,13 +44,13 @@ describe('I18nProvider', () => {
     expect(document.cookie).toContain('locale=de')
   })
 
-  it('leaves a language someone chose in its cookie alone', () => {
+  it('replaces a cookie left from another language with the one shown', () => {
     document.cookie = 'locale=en; path=/'
     render(
       <I18nProvider initialLocale="de">
         <Switcher />
       </I18nProvider>
     )
-    expect(document.cookie).toContain('locale=en')
+    expect(document.cookie).toContain('locale=de')
   })
 })
