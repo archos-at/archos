@@ -10,3 +10,7 @@ improvements:
     Pointing at such a name opens its dot on the plan with what ARCHOS says
     about it. If the place is out of view, the edge of the plan shows which
     way it lies.
+fixes:
+  - >
+    On a phone, pressing a place in an answer now opens the plan at that
+    place. Before, nothing visible happened.

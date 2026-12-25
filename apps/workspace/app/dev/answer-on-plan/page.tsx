@@ -4,6 +4,9 @@ import { useEffect, useState, type JSX } from 'react'
 import { PersonInks } from '@/components/ui/person-inks'
 import { AgentResponse } from '@/features/chat/components/AgentResponse'
 import { useChatStore } from '@/features/chat/store'
+import { FilePreviewHost } from '@/features/documents/components/file-preview-host'
+import { isMobileLayoutNow } from '@/hooks/use-is-mobile'
+import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { DocumentView } from '@/features/documents/components/document-view/document-view'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { I18nProvider } from '@/i18n'
@@ -72,17 +75,20 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
     w.__answerShim = true
     w.EventSource = SilentEventSource
     const before = window.fetch.bind(window)
-    window.fetch = (input, init) =>
-      String(input instanceof Request ? input.url : input).includes(`/api/documents/${FILE.id}/revisions`)
-        ? Promise.resolve(Response.json(ONE_REVISION))
-        : before(input, init)
+    window.fetch = (input, init) => {
+      const url = String(input instanceof Request ? input.url : input)
+      if (url.includes(`/api/documents/${FILE.id}/revisions`)) return Promise.resolve(Response.json(ONE_REVISION))
+      if (url.includes(`/api/documents/${FILE.id}/status`)) return Promise.resolve(Response.json(FILE))
+      return before(input, init)
+    }
   }
 }
 
 export default function AnswerOnPlanPreview(): JSX.Element {
   const [ready, setReady] = useState(false)
+  const isMobile = useIsMobileOnceKnown()
   useEffect(() => {
-    useFilePreviewStore.setState({ file: FILE, mode: 'expanded', hidden: false })
+    if (!isMobileLayoutNow()) useFilePreviewStore.setState({ file: FILE, mode: 'expanded', hidden: false })
     useChatStore.setState({ currentConversation: { id: 'dev-conversation', messages: [MESSAGE] } as never })
     setReady(true)
   }, [])
@@ -93,8 +99,9 @@ export default function AnswerOnPlanPreview(): JSX.Element {
         <section className="max-h-full min-h-0 min-w-0 self-center overflow-y-auto" data-testid="answer-on-plan-chat">
           {ready && <AgentResponse content={ANSWER} messageId={MESSAGE.id} timestamp={MESSAGE.timestamp} cards={CARDS} conversationId="dev-conversation" />}
         </section>
-        <div className="bg-popover text-popover-foreground min-h-0 overflow-hidden rounded-2xl border shadow-lg">
-          {ready && (
+        {ready && isMobile && <FilePreviewHost />}
+        <div className="bg-popover text-popover-foreground phone:hidden min-h-0 overflow-hidden rounded-2xl border shadow-lg">
+          {ready && isMobile === false && (
             <DocumentView
               placement="page"
               file={FILE}

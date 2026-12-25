@@ -12,6 +12,8 @@ import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox, type PlanRevis
 import { placeWords } from '@/lib/text/place-words'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import type { PageRegion } from '@/shared/page-region'
+import { shownDocument } from '../../lib/open-subject-file'
+import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { useSheetRevisions } from '../../hooks/use-sheet-revisions'
 import { box } from '../../lib/review-overlay-geometry'
 import type { PlanFocus, PlanMarks } from './use-plan-marks'
@@ -146,15 +148,16 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
     const focus = answerFocus(current, `answer:${key}`)
     if (focus) look(focus, focus.key)
   }, [shownId, documentId, look])
+  const onScreen = useFilePreviewStore((state) => shownDocument(state) === documentId)
   useEffect(() => {
     const { answer: current } = latest.current
-    if (!pointed || pointed.from !== 'text' || current?.messageId !== pointed.messageId) return
+    if (!onScreen || !pointed || pointed.from !== 'text' || current?.messageId !== pointed.messageId) return
     if (pointed.documentId !== null && pointed.documentId !== documentId) return
     const place = current.places.find((entry) => entry.letter === pointed.letter)
     if (!place) return
     const focus = { ...fitOn(place.page, [place.box], `letter:${pointed.key}`), alone: true }
     look(focus, focus.key)
-  }, [pointed, shownId, documentId, look])
+  }, [onScreen, pointed, shownId, documentId, look])
   const left = useAnswerOnPlan((state) => state.left)
   useEffect(() => {
     const { answer: current } = latest.current

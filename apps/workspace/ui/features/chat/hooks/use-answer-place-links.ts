@@ -3,6 +3,8 @@ import { toast } from 'sonner'
 import type { AnswerPlaceLinks } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import { answerLetters, type AnswerLetter } from '@/shared/cards/answer-places'
+import { shownDocument } from '@/features/documents/lib/open-subject-file'
+import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { openAnswerPlace } from '@/features/documents/open-answer-place'
 import type { PagePlace } from '@/features/knowledge/page-clip'
 import { useTranslations } from '@/i18n'
@@ -53,6 +55,7 @@ export function useAnswerPlaceLinks({
   )
   const shown = useAnswerOnPlan((state) => [state.hovered, state.pointed].find((place) => place?.messageId === messageId)?.letter ?? null)
   const held = useAnswerOnPlan(({ pointed: at }) => (at?.messageId === messageId ? (at?.letter ?? null) : null))
+  const openDocument = useFilePreviewStore(shownDocument)
   const links = useMemo(() => {
     if (!settled) return undefined
     const open = (id: string, at: Date) => (letter: string, opener: HTMLElement) => {
@@ -67,12 +70,12 @@ export function useAnswerPlaceLinks({
     return {
       lit: pointed ? { letter: pointed.letter, key: pointed.key } : null,
       shown,
-      held,
+      held: held !== null && letters.get(held)?.documentId === openDocument ? held : null,
       close: returnFromAnswerPlace,
       has: (letter: string) => letters.has(letter),
       hover: messageId ? (letter: string, over: boolean) => (over ? hoverAnswerPlace : leaveAnswerPlace)(messageId, letter) : undefined,
       open: messageId && answeredAt ? open(messageId, answeredAt) : undefined,
     }
-  }, [settled, messageId, answeredAt, letters, pointed, shown, held, projectId, t])
+  }, [settled, messageId, answeredAt, letters, pointed, shown, held, openDocument, projectId, t])
   return { links, revision, closeRevisionPlace }
 }
