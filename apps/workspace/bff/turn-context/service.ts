@@ -13,6 +13,7 @@ import { buildMemoryDigests } from '@/lib/projects/memory-service'
 import { buildPersonalMemoryDigest } from '@/lib/personal-memory/service'
 import { isTemporaryConversation } from '@/lib/conversations/temporary'
 import type { DigestTiming } from '@/lib/projects/memory-recall'
+import { buildDecisionLogBlock } from '@/lib/project-decisions/prompt-block'
 import { buildProposalDecisionsBlock } from '@/lib/projects/proposal-decisions'
 import { buildReviewDecisionsBlock } from '@/lib/documents/review-decisions'
 import { buildFolderDescriptionBlocks } from '@/lib/filing/folder-descriptions-block'
@@ -192,12 +193,15 @@ export async function loadTurnContext(
       knowledgeContextForTurn(organizationId, projectId ?? null, timed, conversationId ?? null, 'turn', today),
   )
 
-  const [projectContext, orgInstructions, memory, personalMemory, temporary, decisions, reviewDecisions, drewOnOthers, folders, workspace, baseKnowledge, knowledgeContext, projectModels] = await Promise.all([
+  const [projectContext, orgInstructions, memory, personalMemory, temporary, decisionLog, decisions, reviewDecisions, drewOnOthers, folders, workspace, baseKnowledge, knowledgeContext, projectModels] = await Promise.all([
     projectId ? timed('profile', () => loadProjectPromptView(projectId, organizationId)) : Promise.resolve(null),
     timed('instructions', () => resolveOrgInstructions(organizationId)),
     timed('memory', () => buildMemoryDigests(projectId ?? undefined, organizationId, { query, timing: digestTiming })),
     timed('personal-memory', () => loadPersonalMemory(context, decided, part)),
     timed('temporary', () => isTemporaryConversation(conversationId, organizationId)),
+    projectId
+      ? timed('decision-log', () => part('decisionLog', 'load the decision log', () => buildDecisionLogBlock(projectId, organizationId)))
+      : Promise.resolve(null),
     projectId
       ? timed('decisions', () => part('proposalDecisions', 'load proposal decisions', () => buildProposalDecisionsBlock(projectId, organizationId)))
       : Promise.resolve(null),
@@ -220,6 +224,7 @@ export async function loadTurnContext(
     standingProjectMemory: memory.standingProject,
     officeMemory: memory.standingOffice,
     recalledMemory: memory.recalled,
+    decisionLog,
     proposalDecisions: decisions,
     reviewDecisions,
     folderDescriptions: folders?.project ?? null,

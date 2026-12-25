@@ -125,7 +125,9 @@ export const crossProjectDecisionSchema = z.object({
   project: crossProjectRefSchema,
   collection: z.string(),
   kind: z.enum(['decision', 'constraint']),
+  decisionId: z.string().nullable().describe('From the project’s decision log; project-get `view: decision` reads it with its history. Null for a note of its memory.'),
   content: z.string(),
+  reason: z.string().nullable(),
   origin: z.enum(['person', 'documents', 'agent']),
   confirmed: z.boolean(),
   evidence: z.array(z.object({ fileName: z.string(), page: z.string().nullable() })),
@@ -187,7 +189,10 @@ export const crossProjectListedSchema = crossProjectRefSchema.extend({
   collection: z.string(),
   address: z.string().nullable(),
   period: z.object({ start: z.string(), end: z.string().nullable() }),
-  oibEdition: z.object({ value: z.string(), confirmed: z.boolean() }).nullable(),
+  filedOn: z
+    .object({ value: z.string(), confirmed: z.boolean() })
+    .nullable()
+    .describe('The day the project was filed: the day its base knowledge reads the editions that applied (`project-base-get` with `asOf`).'),
   current: z.boolean(),
 })
 export type CrossProjectListed = z.infer<typeof crossProjectListedSchema>

@@ -54,6 +54,26 @@ describe('scrubSensitiveQuery', () => {
 })
 
 describe('scrubDeep', () => {
+  test('leaves out the folder and the number of a decision, which an office named itself', () => {
+    expect(
+      scrubDeep({
+        $pathname: '/app/projects/p1/files/decisions/Streit%20mit%20Huber/12',
+        $current_url: 'https://app.example/app/projects/p1/files/decisions/Fenster?waiting=me',
+        $elements_chain: 'a:attr__href="/app/projects/p1/files/decisions/Fenster/3"nth-child="1"',
+        $referrer: "https://app.example/app/projects/p1/files/decisions/Umbau%20(Familie%20Huber)%20O'Brien/12#x",
+        $prev_pageview_pathname: '/app/projects/p1/files?doc=d1&back=%2Fapp%2Fprojects%2Fp1%2Ffiles%2Fdecisions%2FFamilie%2520Huber%2F12&x=1',
+        plain: '/app/projects/p1/files/decisions',
+      })
+    ).toEqual({
+      $pathname: '/app/projects/p1/files/decisions',
+      $current_url: 'https://app.example/app/projects/p1/files/decisions?waiting=me',
+      $elements_chain: 'a:attr__href="/app/projects/p1/files/decisions"nth-child="1"',
+      $referrer: 'https://app.example/app/projects/p1/files/decisions#x',
+      $prev_pageview_pathname: '/app/projects/p1/files?doc=d1&back=%2Fapp%2Fprojects%2Fp1%2Ffiles%2Fdecisions&x=1',
+      plain: '/app/projects/p1/files/decisions',
+    })
+  })
+
   test('reaches URLs nested in element chains, exception frames and person properties', () => {
     const event = {
       $current_url: 'https://app.example/cb?code=x&state=y',

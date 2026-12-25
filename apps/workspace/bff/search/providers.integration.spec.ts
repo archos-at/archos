@@ -422,6 +422,43 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
     })
   })
 
+  describe('decisions', () => {
+    const decide = (statement: string, { projectId = ids.project, status = 'confirmed', internal = false, by = OTHER, reason = null, on = '2026-10-01' }: {
+      projectId?: string; status?: string; internal?: boolean; by?: string; reason?: string | null; on?: string
+    } = {}) =>
+      inOrg(() =>
+        db.execute(sql`
+          insert into project_decisions (organization_id, project_id, number, statement, status, internal, reason, decided_on, asked_user_id, confirmed_by, confirmed_at, created_by, written_by, by_agent)
+          select ${ORG}, ${projectId}::uuid, coalesce(max(number), 0) + 1, ${statement}, ${status}, ${internal}, ${reason}, ${on}::date, ${by},
+                 ${status === 'confirmed' ? by : null}, ${status === 'confirmed' ? sql`now()` : null}, ${by}, ${by}, false
+          from project_decisions where project_id = ${projectId}::uuid`)
+      )
+    const found = async (text: string, over: Partial<SearchReach> = {}) => (await providers.searchDecisions(session, { ...reach, ...over }, text, page)).hits
+
+    it('are found by any word in them, what holds first, and never those the reader may not read', async () => {
+      await decide('Flachdach extensiv begrünt')
+      await decide('Flachdach mit Kies', { status: 'unconfirmed', on: '2026-10-09' })
+      await decide('Flachdach verworfen', { status: 'not_decided' })
+      await decide('Flachdach im Fremdprojekt', { projectId: ids.outside })
+      await decide('Flachdach: Rabatt 4 %', { internal: true })
+      await decide('Flachdach: Honorar', { internal: true })
+      await decide('Flachdach intern notiert', { internal: true, by: READER, on: '2026-09-01' })
+      const hits = await found('flachDACH')
+      expect(hits.map(({ statement, standing }) => [statement, standing])).toEqual([
+        ['Flachdach extensiv begrünt', 'confirmed'],
+        ['Flachdach intern notiert', 'confirmed'],
+        ['Flachdach mit Kies', 'unconfirmed'],
+      ])
+      expect(hits[0]).toMatchObject({ projectName: 'Wohnbau', day: '2026-10-01', excerpt: null })
+    })
+
+    it('says where the word stands when the sentence does not hold it, and lies in no folder', async () => {
+      await decide('Stiege 2 bekommt einen Ausgang', { reason: 'Die Brandschutzbehörde verlangt es.' })
+      expect((await found('Stiege Brandschutzbehörde')).map(({ excerpt }) => excerpt)).toEqual(['Die Brandschutzbehörde verlangt es.'])
+      expect(await found('Stiege', { folderIds: [ids.restricted] })).toEqual([])
+    })
+  })
+
   describe('conversations', () => {
     it('finds what the list would show the reader, by title or topic tag', async () => {
       const found = await providers.searchConversations(session, reach, 'Fluchtweg', page)

@@ -94,7 +94,7 @@ export function InboxOpened({
   const place = [item.projectName ?? t('inbox.page.personal'), item.subject !== item.projectName ? item.subject : null]
     .filter(Boolean)
     .join(', ')
-  const showBody = body !== null && !answerHere && !answerInReview && !normNotice && !canDecideReview && body !== headline && body !== said
+  const showBody = body !== null && !answerHere && !answerInReview && !normNotice && !canDecideReview && body !== headline && body !== said && body !== quoted
   const asksSomething = answerHere || answerInReview || canDecideReview || decidesProposal || normNotice !== null
 
   const send = async (text: string, how: ComposerSend) => {

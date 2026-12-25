@@ -48,6 +48,7 @@ export function inboxItemCopy(item: InboxItemView, t: Translator, dictionary: un
     revision: item.marksRevision ?? '',
     changes: item.changes ?? 0,
     guarded: item.guarded ?? 0,
+    waiting: item.waiting ?? 0,
     restoreDays: INBOUND_MAIL_RESTORE_DAYS,
     noticeDays: INBOUND_MAIL_EXPIRING_NOTICE_DAYS,
     followNoticeDays: MAIL_THREAD_FOLLOW_EXPIRING_NOTICE_DAYS,

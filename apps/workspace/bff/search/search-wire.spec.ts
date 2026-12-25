@@ -26,6 +26,7 @@ describe('narrowsAnnotations', () => {
 describe('setAsideKinds', () => {
   it('names the kinds asked for that a document filter cannot narrow; annotations narrow through their document', () => {
     expect(setAsideKinds({ text: 'Fluchtweg', filters: { documentTypes: ['submission_drawing'] } })).toEqual({
+      decision: 'document_filters',
       folder: 'document_filters',
       project: 'document_filters',
       conversation: 'document_filters',

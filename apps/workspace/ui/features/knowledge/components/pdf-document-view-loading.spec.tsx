@@ -19,6 +19,7 @@ beforeEach(() => {
   state.destroyed = 0
   state.pages = []
   state.password = undefined
+  state.missing = undefined
   state.pageGate = undefined
   restoreObservers.current = installLayoutObservers({ frameWidth: FAKE_FRAME_WIDTH })
 })
@@ -93,6 +94,14 @@ describe('PdfDocumentView', () => {
     )
     await waitFor(() => expect(onLoadError).toHaveBeenCalledTimes(1))
     expect(container.firstChild).toBeNull()
+  })
+
+  it('says a file that is not found is not there, not that it may be damaged, and offers no browser view of it', async () => {
+    state.missing = true
+    render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
+    expect(await screen.findByText(/not found at this address/)).toBeTruthy()
+    expect(screen.queryByText(/may be damaged/)).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Open in browser' })).toBeNull()
   })
 
   it('asks for the password of an encrypted document, and says when it is wrong', async () => {
