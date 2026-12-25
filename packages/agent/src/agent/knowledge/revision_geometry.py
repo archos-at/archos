@@ -51,6 +51,10 @@ class GeometricChanges:
     openings: tuple[dict[str, Any], ...] = ()
     moves: tuple[Moved, ...] = ()
 
+    @property
+    def shown(self) -> tuple[dict[str, Any], ...]:
+        return self.regions[:MAX_REGIONS]
+
 
 def read_page(pdf: bytes, page: int) -> Sheet:
     from knowledge_layer.sheet.figures import group_figures
@@ -157,12 +161,12 @@ def _shifted(alignment: sheet_diff.Alignment) -> bool:
     return alignment.source == "figures" and max(abs(alignment.shift[0]), abs(alignment.shift[1])) > SHIFT_NOTICED_PT
 
 
-def _total(places: revision_head.Places, more: int) -> int:
-    return len(places.drawing) + (places.head is not None) + more
+def _total(places: revision_head.Places) -> int:
+    return len(places.drawing) + (places.head is not None)
 
 
-def _summary(places: revision_head.Places, more: int, alignment: sheet_diff.Alignment) -> list[str]:
-    total = _total(places, more)
+def _summary(places: revision_head.Places, alignment: sheet_diff.Alignment) -> list[str]:
+    total = _total(places)
     if total == 0:
         return [UNCHANGED]
     changed = [figure for change in places.drawing for figure in change.figures if figure.kind == "changed"]
@@ -360,11 +364,11 @@ def compare_pages(older_pdf: bytes, newer_pdf: bytes, page: int) -> GeometricCha
         drawn.append({**head, "change": described(places.head, title_block=True)})
     openings = [_opening_row(newer, page, match) for match in matches]
     drawn = _named(drawn, openings)
-    total = _total(places, result.more)
-    summary = _with_marks(_summary(places, result.more, alignment), bool(drawn), len(marks))
+    total = _total(places)
+    summary = _with_marks(_summary(places, alignment), bool(drawn), len(marks))
     summary = summary[:1] + opening_summary(matches) + _left_out(ours_only) + summary[1:]
     return GeometricChanges(
-        regions=tuple((marks + drawn)[:MAX_REGIONS]),
+        regions=tuple(marks + drawn),
         summary=tuple(summary[:MAX_SUMMARY]),
         matrix=matrix,
         anchors=alignment.agreeing,

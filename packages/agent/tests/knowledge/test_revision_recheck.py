@@ -141,6 +141,23 @@ def _floor_plan(width_label: str = "3,51", wall_at: float = 4.0, door_at: float 
     return build_sheet_pdf([page])
 
 
+def _hotel(changed: int) -> tuple[bytes, list[recheck.Mark]]:
+    from knowledge_layer_testing.sheet_fixtures import SheetPage
+    from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
+
+    page, marks = SheetPage(), []
+    page.style(width=0.7)
+    for room in range(48):
+        x, y = 80.0 + room % 8 * 130, 80.0 + room // 8 * 110
+        page.rect(x, y, 120, 100)
+        page.text(x + 8, y + 80, f"Room {room + 101}", size=7)
+        page.text(x + 50, y + 40, f"{5 if room < changed else 3},{room + 10}", size=8)
+        left, top = page.shown_share(x + 48, y + 50)
+        right, bottom = page.shown_share(x + 80, y + 36)
+        marks.append(recheck.mark(f"room-{room}", 1, left, top, right - left, bottom - top, ""))
+    return build_sheet_pdf([page]), marks
+
+
 def _door_place(door_at: float) -> tuple[float, float, float, float]:
     from knowledge_layer_testing.sheet_fixtures import A3_LANDSCAPE
 
@@ -182,6 +199,14 @@ class TestTheDrawings:
             ("dim", "fixed", "decision"),
             ("far", "still", "geometry"),
         ]
+
+    async def test_a_page_with_more_changes_than_are_listed_still_finds_the_one_under_every_note(self, looked):
+        (older, marks), (newer, _) = _hotel(changed=0), _hotel(changed=44)
+
+        said = await recheck.recheck(older, newer, marks, look=False)
+
+        assert [answer["verdict"] for answer in said] == ["changed"] * 44 + ["still"] * 4
+        assert len(recheck_page(older, newer).shown) == revision_geometry.MAX_REGIONS
 
     async def test_a_door_moved_away_from_the_note_is_shown_where_it_went_with_the_measured_shift(self, looked):
         older, newer = _floor_plan(door_at=1.5), _floor_plan(door_at=2.6)

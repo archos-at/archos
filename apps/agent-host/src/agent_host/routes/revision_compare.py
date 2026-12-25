@@ -405,7 +405,7 @@ async def _triaged(
     page: int,
     found: revision_geometry.GeometricChanges,
 ) -> list[dict[str, Any]]:
-    regions = list(found.regions)
+    regions = list(found.shown)
     unasked = revision_triage.ranked(regions, [revision_triage.known(region) for region in regions])
     try:
         licence = await asyncio.to_thread(_licence_of, collection, pair.older, pair.newer)
