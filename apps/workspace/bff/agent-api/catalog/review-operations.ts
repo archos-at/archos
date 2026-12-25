@@ -12,7 +12,7 @@ import { pageOperations } from './pages'
 import { reviewOperations } from './review'
 import { reviewMeetingOperations } from './review-meetings'
 import { projectIssueOperations } from './project-issues'
-import { routeNamed } from './route-named'
+import { routesNamed } from './route-named'
 import { sheetRevisionOperations } from './sheet-revisions'
 import { sitePhotoOperations } from './site-photos'
 import { versionDraftOperations } from './version-drafts'
@@ -35,27 +35,6 @@ const ROUTES = [
   ...projectIssueOperations,
 ] as const
 
-type ReviewRouteName = (typeof ROUTES)[number]['name']
-
-const route = <const N extends ReviewRouteName>(name: N) => routeNamed(ROUTES, name)
-
-const DOCUMENT_VERSION_GET = MERGED_ROUTES['document-version-get']
-const DOCUMENT_VERSION_CHANGE = MERGED_ROUTES['document-version-change']
-const DOCUMENT_VERSION_DECIDE = MERGED_ROUTES['document-version-decide']
-const DOCUMENT_REVISION_GET = MERGED_ROUTES['document-revision-get']
-const DOCUMENT_REVISION_CHANGE = MERGED_ROUTES['document-revision-change']
-const ISSUE_GET = MERGED_ROUTES['issue-get']
-const ISSUE_FILE_GET = MERGED_ROUTES['issue-file-get']
-const ISSUE_CHANGE = MERGED_ROUTES['issue-change']
-const ISSUE_IMPORT = MERGED_ROUTES['issue-import']
-const ISSUE_COMMENT_CHANGE = MERGED_ROUTES['issue-comment-change']
-const REVIEW_GET = MERGED_ROUTES['review-get']
-const REVIEW_CHANGE = MERGED_ROUTES['review-change']
-const BIM_CHECK_GET = MERGED_ROUTES['bim-check-get']
-const BIM_CHECK_CHANGE = MERGED_ROUTES['bim-check-change']
-const DRAWING_CHANGE = MERGED_ROUTES['drawing-change']
-const DRAWING_CALIBRATION_CHANGE = MERGED_ROUTES['drawing-calibration-change']
-
 export const documentVersionGet = mergeOperations({
   name: 'document-version-get',
   domain: 'review',
@@ -70,12 +49,7 @@ export const documentVersionGet = mergeOperations({
     'document-revision-get.',
   discriminator: 'view',
   defaultValue: 'one',
-  variants: {
-    list: route(DOCUMENT_VERSION_GET.list),
-    one: route(DOCUMENT_VERSION_GET.one),
-    content: route(DOCUMENT_VERSION_GET.content),
-    diff: route(DOCUMENT_VERSION_GET.diff),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['document-version-get']),
 })
 
 export const documentVersionChange = mergeOperations({
@@ -92,16 +66,7 @@ export const documentVersionChange = mergeOperations({
     'or asks for changes with document-version-decide. Edits carry `ifMatch`, the `contentHash` last read; a mismatch ' +
     'is 409. A 409 `stale_draft` means a newer version exists: ask the person.',
   discriminator: 'act',
-  variants: {
-    fork: route(DOCUMENT_VERSION_CHANGE.fork),
-    restore: route(DOCUMENT_VERSION_CHANGE.restore),
-    edit: route(DOCUMENT_VERSION_CHANGE.edit),
-    'edit-page': route(DOCUMENT_VERSION_CHANGE['edit-page']),
-    submit: route(DOCUMENT_VERSION_CHANGE.submit),
-    withdraw: route(DOCUMENT_VERSION_CHANGE.withdraw),
-    publish: route(DOCUMENT_VERSION_CHANGE.publish),
-    discard: route(DOCUMENT_VERSION_CHANGE.discard),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['document-version-change']),
 })
 
 export const documentVersionDecide = mergeOperations({
@@ -115,11 +80,7 @@ export const documentVersionDecide = mergeOperations({
     'the `contentHash` the reviewer read; a mismatch is 409, and a 409 `stale_draft` means a newer version exists: ' +
     'ask the person. Drafts and submitting are document-version-change.',
   discriminator: 'act',
-  variants: {
-    approve: route(DOCUMENT_VERSION_DECIDE.approve),
-    reject: route(DOCUMENT_VERSION_DECIDE.reject),
-    'request-changes': route(DOCUMENT_VERSION_DECIDE['request-changes']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['document-version-decide']),
 })
 
 export const documentRevisionGet = mergeOperations({
@@ -138,13 +99,7 @@ export const documentRevisionGet = mergeOperations({
     'upload the next revision with document-upload `as: revision`.',
   discriminator: 'view',
   defaultValue: 'one',
-  variants: {
-    list: route(DOCUMENT_REVISION_GET.list),
-    one: route(DOCUMENT_REVISION_GET.one),
-    question: route(DOCUMENT_REVISION_GET.question),
-    changes: route(DOCUMENT_REVISION_GET.changes),
-    compare: route(DOCUMENT_REVISION_GET.compare),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['document-revision-get']),
 })
 
 export const documentRevisionChange = mergeOperations({
@@ -158,13 +113,7 @@ export const documentRevisionChange = mergeOperations({
     'them and carries open issues over); `align` gives two matching points on a page when two revisions could not be ' +
     'laid over each other; `compare-again` runs a comparison that broke off or never came; `seen` notes change items (from `view: changes`) as seen.',
   discriminator: 'act',
-  variants: {
-    link: route(DOCUMENT_REVISION_CHANGE.link),
-    answer: route(DOCUMENT_REVISION_CHANGE.answer),
-    align: route(DOCUMENT_REVISION_CHANGE.align),
-    'compare-again': route(DOCUMENT_REVISION_CHANGE['compare-again']),
-    seen: route(DOCUMENT_REVISION_CHANGE.seen),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['document-revision-change']),
 })
 
 export const issueGet = mergeOperations({
@@ -185,17 +134,7 @@ export const issueGet = mergeOperations({
     'annotation-create, issue-change and issue-import, their threads with issue-comment-change.',
   discriminator: 'view',
   defaultValue: 'list',
-  variants: {
-    list: route(ISSUE_GET.list),
-    'project-list': route(ISSUE_GET['project-list']),
-    one: route(ISSUE_GET.one),
-    recheck: route(ISSUE_GET.recheck),
-    'site-photo-check': route(ISSUE_GET['site-photo-check']),
-    'answer-draft': route(ISSUE_GET['answer-draft']),
-    'unread-anchors': route(ISSUE_GET['unread-anchors']),
-    'project-one': route(ISSUE_GET['project-one']),
-    'project-chat': route(ISSUE_GET['project-chat']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['issue-get']),
 })
 
 export const issueFileGet = mergeOperations({
@@ -212,14 +151,7 @@ export const issueFileGet = mergeOperations({
     bcf: '`bcf` downloads a building model’s marks as a BCF file for Revit, ArchiCAD or Solibri.',
   },
   discriminator: 'view',
-  variants: {
-    photo: route(ISSUE_FILE_GET.photo),
-    viewpoint: route(ISSUE_FILE_GET.viewpoint),
-    'viewpoint-snapshot': route(ISSUE_FILE_GET['viewpoint-snapshot']),
-    export: route(ISSUE_FILE_GET.export),
-    'project-export': route(ISSUE_FILE_GET['project-export']),
-    bcf: route(ISSUE_FILE_GET.bcf),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['issue-file-get']),
 })
 
 export const issueChange = mergeOperations({
@@ -237,17 +169,7 @@ export const issueChange = mergeOperations({
     'with annotation-create, many or from a BCF file with issue-import; replies and photos: ' +
     'issue-comment-change.',
   discriminator: 'act',
-  variants: {
-    update: route(ISSUE_CHANGE.update),
-    delete: route(ISSUE_CHANGE.delete),
-    'set-aside': route(ISSUE_CHANGE['set-aside']),
-    'set-aside-undo': route(ISSUE_CHANGE['set-aside-undo']),
-    remind: route(ISSUE_CHANGE.remind),
-    'send-done': route(ISSUE_CHANGE['send-done']),
-    'site-photo-check': route(ISSUE_CHANGE['site-photo-check']),
-    'site-photo-decide': route(ISSUE_CHANGE['site-photo-decide']),
-    'project-update': route(ISSUE_CHANGE['project-update']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['issue-change']),
 })
 
 export const issueImport = mergeOperations({
@@ -265,12 +187,7 @@ export const issueImport = mergeOperations({
       'assignee and a due date, on no document.',
   },
   discriminator: 'from',
-  variants: {
-    list: route(ISSUE_IMPORT.list),
-    bcf: route(ISSUE_IMPORT.bcf),
-    answer: route(ISSUE_IMPORT.answer),
-    'answer-to-project': route(ISSUE_IMPORT['answer-to-project']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['issue-import']),
 })
 
 export const issueCommentChange = mergeOperations({
@@ -284,14 +201,7 @@ export const issueCommentChange = mergeOperations({
     'up; `photo-remove` removes one of your own photos for good; `project-add` replies on an issue that came from an answer ' +
     '(`projectId`; `issueId`).',
   discriminator: 'act',
-  variants: {
-    add: route(ISSUE_COMMENT_CHANGE.add),
-    reword: route(ISSUE_COMMENT_CHANGE.reword),
-    'take-back': route(ISSUE_COMMENT_CHANGE['take-back']),
-    'photo-add': route(ISSUE_COMMENT_CHANGE['photo-add']),
-    'photo-remove': route(ISSUE_COMMENT_CHANGE['photo-remove']),
-    'project-add': route(ISSUE_COMMENT_CHANGE['project-add']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['issue-comment-change']),
 })
 
 export const reviewGet = mergeOperations({
@@ -313,15 +223,7 @@ export const reviewGet = mergeOperations({
     'minutes-bcf': '`minutes-bcf` kept minutes as BCF.',
   },
   discriminator: 'view',
-  variants: {
-    queue: route(REVIEW_GET.queue),
-    round: route(REVIEW_GET.round),
-    meeting: route(REVIEW_GET.meeting),
-    'meeting-proposal': route(REVIEW_GET['meeting-proposal']),
-    'minutes-draft': route(REVIEW_GET['minutes-draft']),
-    minutes: route(REVIEW_GET.minutes),
-    'minutes-bcf': route(REVIEW_GET['minutes-bcf']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['review-get']),
 })
 
 export const reviewChange = mergeOperations({
@@ -341,15 +243,7 @@ export const reviewChange = mergeOperations({
     'minutes-save': '`minutes-save` keeps the ended meeting’s minutes and can send them.',
   },
   discriminator: 'act',
-  variants: {
-    start: route(REVIEW_CHANGE.start),
-    change: route(REVIEW_CHANGE.change),
-    respond: route(REVIEW_CHANGE.respond),
-    'meeting-start': route(REVIEW_CHANGE['meeting-start']),
-    'meeting-change': route(REVIEW_CHANGE['meeting-change']),
-    'meeting-record': route(REVIEW_CHANGE['meeting-record']),
-    'minutes-save': route(REVIEW_CHANGE['minutes-save']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['review-change']),
 })
 
 export const bimCheckGet = mergeOperations({
@@ -363,10 +257,7 @@ export const bimCheckGet = mergeOperations({
     'bim-check-change.',
   discriminator: 'view',
   defaultValue: 'list',
-  variants: {
-    list: route(BIM_CHECK_GET.list),
-    export: route(BIM_CHECK_GET.export),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['bim-check-get']),
 })
 
 export const bimCheckChange = mergeOperations({
@@ -378,10 +269,7 @@ export const bimCheckChange = mergeOperations({
     'the person judged the rule satisfied for a model revision; `withdraw` takes that back. Read the register with ' +
     'bim-check-get.',
   discriminator: 'act',
-  variants: {
-    confirm: route(BIM_CHECK_CHANGE.confirm),
-    withdraw: route(BIM_CHECK_CHANGE.withdraw),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['bim-check-change']),
 })
 
 export const drawingChange = mergeOperations({
@@ -394,12 +282,7 @@ export const drawingChange = mergeOperations({
     'a polygon with its area. Read the rooms kept with document-read `how: rooms`; the scale of a drawing: ' +
     'drawing-calibration-change.',
   discriminator: 'act',
-  variants: {
-    'rooms-read': route(DRAWING_CHANGE['rooms-read']),
-    'rooms-keep': route(DRAWING_CHANGE['rooms-keep']),
-    'room-correct': route(DRAWING_CHANGE['room-correct']),
-    'room-revert': route(DRAWING_CHANGE['room-revert']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['drawing-change']),
 })
 
 export const drawingCalibrationChange = mergeOperations({
@@ -411,10 +294,7 @@ export const drawingCalibrationChange = mergeOperations({
     'two points and the true length between them in metres, or withdraws a calibration (ids from ' +
     'document-read `how: calibrations`). Rooms on the drawing: drawing-change.',
   discriminator: 'act',
-  variants: {
-    set: route(DRAWING_CALIBRATION_CHANGE.set),
-    withdraw: route(DRAWING_CALIBRATION_CHANGE.withdraw),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['drawing-calibration-change']),
 })
 
 export const reviewMergedOperations = [

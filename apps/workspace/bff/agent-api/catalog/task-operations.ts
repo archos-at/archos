@@ -1,19 +1,10 @@
 import { mergeOperations } from '../variants'
 import { MERGED_ROUTES } from './merged-routes'
-import { routeNamed } from './route-named'
+import { routesNamed } from './route-named'
 import { skillsOperations } from './skills'
 import { tasksOperations } from './tasks'
 
 const ROUTES = [...tasksOperations, ...skillsOperations] as const
-
-type TaskRouteName = (typeof ROUTES)[number]['name']
-
-const route = <const N extends TaskRouteName>(name: N) => routeNamed(ROUTES, name)
-
-const TASK_GET = MERGED_ROUTES['task-get']
-const TASK_CHANGE = MERGED_ROUTES['task-change']
-const SKILL_GET = MERGED_ROUTES['skill-get']
-const SKILL_CHANGE = MERGED_ROUTES['skill-change']
 
 export const taskGet = mergeOperations({
   name: 'task-get',
@@ -28,13 +19,7 @@ export const taskGet = mergeOperations({
     'report text and the document it filed; `templates` the task templates a new task can start from. Lists page by `nextCursor`, passed as `cursor`. Act with task-change.',
   discriminator: 'view',
   defaultValue: 'one',
-  variants: {
-    list: route(TASK_GET.list),
-    one: route(TASK_GET.one),
-    runs: route(TASK_GET.runs),
-    run: route(TASK_GET.run),
-    templates: route(TASK_GET.templates),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['task-get']),
 })
 
 export const taskChange = mergeOperations({
@@ -61,18 +46,7 @@ export const taskChange = mergeOperations({
     'template-delete': '`template-delete` deletes an office template; the tasks made from it keep their prompt.',
   },
   discriminator: 'act',
-  variants: {
-    delegate: route(TASK_CHANGE.delegate),
-    create: route(TASK_CHANGE.create),
-    update: route(TASK_CHANGE.update),
-    delete: route(TASK_CHANGE.delete),
-    run: route(TASK_CHANGE.run),
-    'run-cancel': route(TASK_CHANGE['run-cancel']),
-    'run-review': route(TASK_CHANGE['run-review']),
-    'template-save': route(TASK_CHANGE['template-save']),
-    'template-update': route(TASK_CHANGE['template-update']),
-    'template-delete': route(TASK_CHANGE['template-delete']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['task-change']),
 })
 
 export const skillGet = mergeOperations({
@@ -90,14 +64,7 @@ export const skillGet = mergeOperations({
     'Write skills with skill-change.',
   discriminator: 'view',
   defaultValue: 'one',
-  variants: {
-    list: route(SKILL_GET.list),
-    invocable: route(SKILL_GET.invocable),
-    search: route(SKILL_GET.search),
-    one: route(SKILL_GET.one),
-    categories: route(SKILL_GET.categories),
-    review: route(SKILL_GET.review),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['skill-get']),
 })
 
 export const skillChange = mergeOperations({
@@ -113,15 +80,7 @@ export const skillChange = mergeOperations({
     '`category-create`, `category-update`, `category-delete`. The office’s skills need org:skills:manage, a ' +
     'project’s project:skills:manage.',
   discriminator: 'act',
-  variants: {
-    create: route(SKILL_CHANGE.create),
-    update: route(SKILL_CHANGE.update),
-    delete: route(SKILL_CHANGE.delete),
-    'category-create': route(SKILL_CHANGE['category-create']),
-    'category-update': route(SKILL_CHANGE['category-update']),
-    'category-delete': route(SKILL_CHANGE['category-delete']),
-    'curated-enable': route(SKILL_CHANGE['curated-enable']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['skill-change']),
 })
 
 export const taskMergedOperations = [taskGet, taskChange, skillGet, skillChange] as const
