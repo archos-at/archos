@@ -292,7 +292,6 @@ export async function insertMinutes(input: {
   content: Record<string, unknown>
   distribution: readonly string[]
   createdBy: string
-  sent: boolean
 }): Promise<ReviewMinutesRow> {
   const [row] = await withTenant({ organizationId: input.organizationId }, () =>
     getDb()
@@ -306,11 +305,25 @@ export async function insertMinutes(input: {
         content: input.content,
         distribution: [...input.distribution],
         createdBy: input.createdBy,
-        ...(input.sent && { sentBy: input.createdBy, sentAt: input.asOf }),
       })
       .returning()
   )
   return row
+}
+
+export async function markMinutesSent(
+  organizationId: string,
+  minutesId: string,
+  sent: { by: string; at: Date }
+): Promise<ReviewMinutesRow | null> {
+  const [row] = await withTenant({ organizationId }, () =>
+    getDb()
+      .update(reviewMinutes)
+      .set({ sentBy: sent.by, sentAt: sent.at })
+      .where(and(eq(reviewMinutes.organizationId, organizationId), eq(reviewMinutes.id, minutesId)))
+      .returning()
+  )
+  return row ?? null
 }
 
 export async function listMinutes(organizationId: string, documentId: string): Promise<Omit<ReviewMinutesRow, 'content'>[]> {

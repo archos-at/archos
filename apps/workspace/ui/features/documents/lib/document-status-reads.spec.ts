@@ -117,8 +117,8 @@ describe('trackedPatchFromStatus', () => {
   })
 
   it('settles a quarantined document as held, with its verdict, never as citable', () => {
-    const verdict = 'quarantined:{"reasons":[{"kind":"term","term":"Lohnzettel","pages":[2]}],"checked":"full"}'
-    expect(trackedPatchFromStatus('quarantined', verdict)).toEqual({ status: 'held', errorMessage: verdict })
+    const verdict = { reasons: [{ kind: 'term' as const, term: 'Lohnzettel', pages: [2] }], checked: 'full' as const }
+    expect(trackedPatchFromStatus('quarantined', null, verdict)).toEqual({ status: 'held', quarantine: verdict })
   })
 
   it('settles a never-read stored document as stored, never as citable', () => {

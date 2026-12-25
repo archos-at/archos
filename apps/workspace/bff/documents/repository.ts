@@ -8,7 +8,7 @@ export type { ShelfReadFilters, DocumentLevelPage, DocumentListPage } from './re
 export { findShelfDocumentListRow, listDocumentPlacements, listShelfCollections, type DocumentPlacement, summarizeShelfFolders, listShelfFailedDocuments, filenameLookupWhere, findDocumentsByFilenames, findProjectDocumentsByFilenames, findDocumentsByIds, findProjectDocumentsByIds } from './repository/shelf-reads'
 export { findRevisionCounterparts, documentNameMatchColumns, probeDocumentNames, findDocumentsByNames, findProjectDocumentsByNames } from './repository/name-lookup'
 export type { RevisionCounterpartRow, DocumentNameMatchRow } from './repository/name-lookup'
-export { findDocumentTenancy, updateDocumentVisibilityInOrg, listDocumentIdsForProject, listUnreadableProjectDocuments, documentIdsExisting, findDocumentInOrg } from './repository/lookup'
+export { findDocumentTenancy, updateDocumentVisibilityInOrg, listUnreadableProjectDocuments, findDocumentInOrg } from './repository/lookup'
 export {
   findDocumentAuthoredByRef,
   findFreeDocumentName,

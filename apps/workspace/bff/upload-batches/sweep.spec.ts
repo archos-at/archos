@@ -12,7 +12,7 @@ vi.mock('./repository', () => ({
   latestBatchDocumentAt: vi.fn(),
   sealAbandonedBatch: vi.fn().mockResolvedValue(undefined),
 }))
-vi.mock('./settle', () => ({ settleUploadBatches: vi.fn() }))
+vi.mock('./settle', () => ({ sendOwedQuarantineNotices: vi.fn().mockResolvedValue(0), settleUploadBatches: vi.fn() }))
 vi.mock('@/lib/documents/reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/lib/upload-screening/quarantine-audit', () => ({
   pruneSpentQuarantines: vi.fn().mockResolvedValue(0),
@@ -25,8 +25,10 @@ import { reconcileDocumentStatuses } from '@/lib/documents/reconcile-status'
 import { pruneSpentQuarantines, sweepOwedQuarantines } from '@/lib/upload-screening/quarantine-audit'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { latestBatchDocumentAt, listInFlightBatchDocuments, listOpenBatchesBetween, sealAbandonedBatch } from './repository'
-import { settleUploadBatches } from './settle'
-import { ABANDONED_AFTER_MS, sweepUploadBatches } from './sweep'
+import { InProcessStore, setCacheStore } from '@/lib/cache'
+import { ABANDONED_AFTER_MS, recordBatchActivity } from './activity'
+import { sendOwedQuarantineNotices, settleUploadBatches } from './settle'
+import { sweepUploadBatches } from './sweep'
 
 const NOW = new Date('2026-10-01T12:00:00Z')
 
@@ -49,6 +51,7 @@ const batch = (id: string, ageMs: number, sealed: boolean): UploadBatch => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  setCacheStore(new InProcessStore())
   vi.mocked(listInFlightBatchDocuments).mockResolvedValue([])
   vi.mocked(latestBatchDocumentAt).mockResolvedValue(null)
   vi.mocked(settleUploadBatches).mockResolvedValue([])
@@ -80,6 +83,24 @@ describe('sweepUploadBatches', () => {
     expect(sealAbandonedBatch).toHaveBeenCalledTimes(1)
     expect(sealAbandonedBatch).toHaveBeenCalledWith('org-1', 'stopped', NOW)
     expect(result).toMatchObject({ sealed: 1 })
+  })
+
+  it('leaves an old batch open while only unchanged files still come into it', async () => {
+    vi.mocked(listOpenBatchesBetween).mockResolvedValue([
+      batch('sent-again', 3 * ABANDONED_AFTER_MS, false),
+      batch('stopped', 3 * ABANDONED_AFTER_MS, false),
+    ])
+    await recordBatchActivity(batch('sent-again', 0, false))
+
+    await sweepUploadBatches(NOW)
+
+    expect(vi.mocked(sealAbandonedBatch).mock.calls.map(([, id]) => id)).toEqual(['stopped'])
+  })
+
+  it('sends the notices reviewers are still owed, and counts them', async () => {
+    vi.mocked(listOpenBatchesBetween).mockResolvedValue([])
+    vi.mocked(sendOwedQuarantineNotices).mockResolvedValue(3)
+    expect(await sweepUploadBatches(NOW)).toMatchObject({ reviewersTold: 3 })
   })
 
   it('reconciles what is still in flight, then settles, and counts what completed', async () => {

@@ -170,6 +170,16 @@ describe('request_changes and the revision task', () => {
     expect(delegateTask).toHaveBeenCalledTimes(1)
   })
 
+  it('opens the task without the text when the version cannot be read, so the refusal stands on the run', async () => {
+    vi.mocked(readVersionTextForTask).mockRejectedValueOnce(new Error('the file service is down'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    await refuse(version({ originConversationId: null }))
+
+    expect(vi.mocked(delegateTask).mock.calls[0][1]).toMatchObject({ kind: 'revision', sourceText: null })
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('could not be read'), expect.any(Error))
+  })
+
   it('still records the decision when the task cannot be opened', async () => {
     vi.mocked(delegateTask).mockRejectedValue(new Error('queue is down'))
     vi.spyOn(console, 'error').mockImplementation(() => undefined)

@@ -19,8 +19,6 @@ const SEES_EVERY_ROW: Record<string, string> = {
 
   'lib/search/facets-repository.ts#listShelfDocumentsForProjection':
     "Sweep: the search projection's backstop walks a shelf's ids to rewrite their derived rows (ADR-0136). Ids to a job; every search joins the rows under the reader's predicate.",
-  'lib/search/facets-repository.ts#listCollectionDocumentsForProjection':
-    "The search projection: the ids of the documents a settled Fassung replaces, by id or file name, so their derived rows say so (ADR-0136). Ids to the projector; every search joins the rows under the reader's predicate.",
   'lib/search/facets-repository.ts#listReplacedDocuments':
     'The search projection: which documents of the same collection the projected ones replace. Ids and folders to `replacedFactsOf`, which leaves out what the file service holds back and what lies in a restricted folder.',
   'lib/search/document-repository.ts#nameSharedInCollection':
@@ -28,10 +26,6 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/search/facets-repository.ts#shelfSourceFingerprints':
     "Staleness probe: a count and newest change per shelf, compared with the projection's last sync. Numbers to a job, nothing to a person.",
 
-  'lib/documents/repository/lookup.ts#documentIdsExisting':
-    "The sharing registry's `exists`: the orphan sweep deletes grants of documents that are gone, and a held one is not.",
-  'lib/documents/repository/lookup.ts#listDocumentIdsForProject':
-    "The sharing registry's `listIdsInProject`: a leaver's grants go on every document of the project, held ones included.",
   'lib/sharing/repository.ts#deleteOrphanedGrants': 'Orphan sweep: NOT EXISTS over every row, or a held document loses its grants.',
   'lib/inbox/inbox-item-writes.ts#deleteOrphanedInboxItems': 'Orphan sweep: NOT EXISTS over every row, or a held document loses its inbox rows.',
   'lib/inbox/inbox-item-queries.ts#projectScopePredicate':
@@ -259,7 +253,7 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:reloaded'],
     why: 'The document of the version that just became current, to tell the people its text newly names; `mayOpenDocument` then keeps only those who may open it.',
   },
-  'lib/upload-batches/settle.ts#onQuarantined': {
+  'lib/upload-batches/settle.ts#quarantineEmissions': {
     makes: ['internal:audit'],
     why: "The reviewers' notification about a verdict the reconcile just wrote.",
   },

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { pageQueryShape } from '@/lib/api/offset-page'
 import { hasDaysBack } from './filter-values'
-import { searchBodySchema, searchScopeQuerySchema, type SearchBody, type SearchScopeQuery } from './search-wire'
+import { openRecordOf, searchBodySchema, searchScopeQuerySchema, type SearchBody, type SearchScopeQuery } from './search-wire'
 
 export const SAVED_SEARCH_NAME_MAX = 120
 export const SAVED_SEARCH_QUERY_MAX_BYTES = 12_000
@@ -19,17 +19,10 @@ export const savedSearchQuerySchema = searchBodySchema
     message: `The question is larger than ${SAVED_SEARCH_QUERY_MAX_BYTES} bytes`,
   })
 
-const savedSearchQueryInput = z.record(z.string(), z.unknown()).transform((value, ctx) => {
-  const parsed = savedSearchQuerySchema.safeParse(value)
-  if (parsed.success) return parsed.data
-  for (const issue of parsed.error.issues) ctx.addIssue({ ...issue })
-  return z.NEVER
-})
-
 export const createSavedSearchSchema = z.object({
   name: nameSchema,
   scope: searchScopeQuerySchema.describe('Where to look, as workspace-search takes it in its query; {} is the whole office.'),
-  query: savedSearchQueryInput.describe(
+  query: openRecordOf(savedSearchQuerySchema).describe(
     'The question: the body of workspace-search (text, kinds, filters, annotationFilters, sort, dir, limit, facets), without a cursor.'
   ),
   shared: z.boolean().default(false).describe('Every member of the office sees and runs it, each with their own rights.'),

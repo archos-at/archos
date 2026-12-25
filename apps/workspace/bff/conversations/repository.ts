@@ -164,16 +164,6 @@ export async function lastProjectActivityByUser(
   return activity
 }
 
-export async function conversationIdsExisting(ids: readonly string[]): Promise<Set<string>> {
-  if (ids.length === 0) return new Set()
-  const db = getDb()
-  const rows = await db
-    .select({ id: conversations.id })
-    .from(conversations)
-    .where(inArray(conversations.id, [...ids]))
-  return new Set(rows.map((row) => row.id))
-}
-
 export async function findConversationTenancy(
   conversationId: string,
 ): Promise<Pick<Conversation, 'organizationId' | 'projectId' | 'visibility' | 'createdBy' | 'deletedAt'> | null> {

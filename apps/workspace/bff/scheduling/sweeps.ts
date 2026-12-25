@@ -88,7 +88,7 @@ export async function reconcileRuns(): Promise<void> {
 
 export async function sweepUploads(): Promise<void> {
   const counts = await sweepUploadBatches(new Date())
-  if (counts.sealed > 0 || counts.completed > 0 || counts.failed > 0 || counts.audited > 0) {
+  if (counts.sealed > 0 || counts.completed > 0 || counts.failed > 0 || counts.audited > 0 || counts.reviewersTold > 0) {
     report(`upload sweep: ${JSON.stringify(counts)}`)
   }
 }

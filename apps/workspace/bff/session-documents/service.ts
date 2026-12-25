@@ -76,7 +76,7 @@ export async function listSessionDocuments(
         screenedHash: _screened,
         quarantine,
         ...row
-      }) => ({ ...row, uploadedAt: uploadedAtOf(metadata, row.createdAt), quarantine: quarantineVerdictOf({ quarantine, errorMessage: row.errorMessage }) })
+      }) => ({ ...row, uploadedAt: uploadedAtOf(metadata, row.createdAt), quarantine: quarantineVerdictOf({ quarantine }) })
     ),
     collectionName: sessionCollectionName(conversationId),
   }

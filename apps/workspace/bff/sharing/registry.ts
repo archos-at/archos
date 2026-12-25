@@ -4,10 +4,8 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DbExecutor } from '@/lib/db/executor'
 import { RESOURCE_ROLES, SHAREABLE_RESOURCE_TYPES, type ResourceRole, type ResourceVisibility, type ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import {
-  conversationIdsExisting,
   findConversationInOrg,
   findConversationTenancy,
-  listConversationIdsForProject,
   updateConversationVisibilityInOrg,
 } from '@/lib/conversations/repository'
 import type { RightsLookup } from '@/lib/authz/folder-access'
@@ -19,9 +17,7 @@ import {
 } from '@/lib/conversations/audience-widening'
 import { requireFolderWrite } from '@/lib/authz/folder-access'
 import {
-  documentIdsExisting,
   findDocumentTenancy,
-  listDocumentIdsForProject,
   updateDocumentVisibilityInOrg,
 } from '@/lib/documents/repository'
 import { documentTitle } from '@/lib/documents/display-name'
@@ -61,11 +57,9 @@ export interface ShareableDescriptor {
   readonly type: ShareableResourceType
   readonly probe: (resourceId: string) => Promise<ResourceProbe | null>
   readonly allowedVisibilities: readonly ResourceVisibility[]
-  readonly defaultVisibility: ResourceVisibility
   readonly roles: readonly ResourceRole[]
   readonly supportsMentions: boolean
   readonly deepLink: (resourceId: string, options?: DeepLinkOptions) => string
-  readonly labelKey: string
   readonly setVisibility: (
     resourceId: string,
     organizationId: string,
@@ -73,8 +67,6 @@ export interface ShareableDescriptor {
     executor?: DbExecutor,
   ) => Promise<boolean>
   readonly describeRef: (resourceId: string, organizationId: string) => Promise<ResourceRef | null>
-  readonly exists: (ids: readonly string[]) => Promise<Set<string>>
-  readonly listIdsInProject: (projectId: string, organizationId: string) => Promise<string[]>
   readonly assertMayWiden?: (session: AuthorizedSession, resourceId: string, widening: AudienceWidening) => Promise<void>
   readonly widenAudience?: <T>(
     session: AuthorizedSession,
@@ -111,7 +103,6 @@ const conversationDescriptor: ShareableDescriptor = {
     }
   },
   allowedVisibilities: CONVERSATION_VISIBILITIES,
-  defaultVisibility: 'private',
   roles: RESOURCE_ROLES,
   supportsMentions: true,
   setVisibility: async (resourceId, organizationId, visibility, executor) => {
@@ -123,8 +114,6 @@ const conversationDescriptor: ShareableDescriptor = {
     if (!row) return null
     return { title: row.title ?? null }
   },
-  exists: (ids) => conversationIdsExisting(ids),
-  listIdsInProject: (projectId, organizationId) => listConversationIdsForProject(projectId, organizationId),
   assertMayWiden: (session, resourceId, widening) => assertMayWidenConversation(session, resourceId, widening),
   widenAudience: (session, resourceId, widening, write) =>
     widenConversationAudience(session, resourceId, widening, write),
@@ -136,7 +125,6 @@ const conversationDescriptor: ShareableDescriptor = {
       ? `/app/projects/${encodeURIComponent(options.projectId)}/chat?session=${encodeURIComponent(resourceId)}${anchor}`
       : `/app/chat?session=${encodeURIComponent(resourceId)}${anchor}`
   },
-  labelKey: 'conversation',
 }
 
 const DOCUMENT_VISIBILITIES = ['project'] as const
@@ -159,7 +147,6 @@ const documentDescriptor: ShareableDescriptor = {
     }
   },
   allowedVisibilities: DOCUMENT_VISIBILITIES,
-  defaultVisibility: 'project',
   roles: RESOURCE_ROLES,
   supportsMentions: false,
   setVisibility: async (resourceId, organizationId, visibility, executor) => {
@@ -176,8 +163,6 @@ const documentDescriptor: ShareableDescriptor = {
     if (!row?.projectId) return
     await requireFolderWrite(session, row.projectId, [row.folderId ?? null])
   },
-  exists: (ids) => documentIdsExisting(ids),
-  listIdsInProject: (projectId, organizationId) => listDocumentIdsForProject(projectId, organizationId),
   deepLink: (resourceId, options) => {
     const doc = encodeURIComponent(resourceId)
     const review = options?.markId
@@ -190,7 +175,6 @@ const documentDescriptor: ShareableDescriptor = {
     const personal = options?.collectionName ? isPersonalShelfCollectionName(options.collectionName) : false
     return `${personal ? '/app/personal-shelf' : '/app/office-shelf'}?doc=${doc}${at}`
   },
-  labelKey: 'document',
 }
 
 export const SHAREABLE_REGISTRY: Record<ShareableResourceType, ShareableDescriptor> = {

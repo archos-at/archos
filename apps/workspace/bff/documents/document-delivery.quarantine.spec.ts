@@ -52,7 +52,7 @@ const quarantined = (overrides: Partial<Document> = {}): Document =>
     projectId: 'proj-1',
     createdBy: 'uploader-1',
     status: 'quarantined' as const,
-    errorMessage: 'quarantined:{"reasons":[{"kind":"iban"}]}',
+    quarantine: { reasons: [{ kind: 'iban' }] },
     ...overrides,
   })
 
@@ -111,7 +111,7 @@ describe.each(SURFACES)('the $name of a quarantined project document', ({ open, 
 describe('the signed image URL of a document that turns held', () => {
   const imageRow = (overrides: Partial<Document> = {}): Document =>
     quarantined({ filename: 'plan.png', contentType: 'image/png', ...overrides })
-  const before = imageRow({ status: 'completed' as const, errorMessage: null, screeningOutcome: 'clean' })
+  const before = imageRow({ status: 'completed' as const, quarantine: null, screeningOutcome: 'clean' })
 
   async function mintThenStream(session: AuthorizedSession, atMint: Document, atUse: Document): Promise<Response> {
     store(atMint)
@@ -166,12 +166,12 @@ describe('a document whose screening passed', () => {
   })
 
   it('is served to every project member as before', async () => {
-    store(quarantined({ status: 'completed' as const, errorMessage: null, screeningOutcome: 'clean' }))
+    store(quarantined({ status: 'completed' as const, quarantine: null, screeningOutcome: 'clean' }))
     await expect(getDocumentDownload(member, 'doc-q')).resolves.toMatchObject({ filename: 'plan.pdf' })
   })
 
   it('shows its thumbnail', async () => {
-    store(quarantined({ status: 'completed' as const, errorMessage: null, screeningOutcome: 'clean' }))
+    store(quarantined({ status: 'completed' as const, quarantine: null, screeningOutcome: 'clean' }))
     const { url } = await getDocumentThumbnail(member, 'doc-q')
     expect(url).toMatch(/^\/api\/documents\/doc-q\/image\?/)
   })
@@ -184,7 +184,7 @@ describe.each([
   ['failed', null],
 ] as const)('a project upload at %s with no verdict', (status, screeningOutcome) => {
   beforeEach(() => {
-    store(quarantined({ status, errorMessage: null, screeningOutcome }))
+    store(quarantined({ status, quarantine: null, screeningOutcome }))
   })
 
   it('does not exist for a project member who did not upload it', async () => {
@@ -205,7 +205,7 @@ describe.each([
 
 describe('a held document re-dispatched with an earlier pass on record', () => {
   it('stays served to members: the verdict on these bytes passed', async () => {
-    store(quarantined({ status: 'pending' as const, errorMessage: null, screeningOutcome: 'released' }))
+    store(quarantined({ status: 'pending' as const, quarantine: null, screeningOutcome: 'released' }))
     await expect(getDocumentDownload(member, 'doc-q')).resolves.toBeDefined()
   })
 })
@@ -228,7 +228,7 @@ describe('a quarantined Bürobibliothek document', () => {
 
 describe('the preview of a held image', () => {
   const heldImage = () =>
-    quarantined({ status: 'processing' as const, errorMessage: null, filename: 'scan.png', contentType: 'image/png' })
+    quarantined({ status: 'processing' as const, quarantine: null, filename: 'scan.png', contentType: 'image/png' })
 
   beforeEach(() => {
     vi.stubEnv('INTERNAL_API_TOKEN', 'test-secret')
@@ -259,7 +259,7 @@ describe('the preview of a held image', () => {
     vi.mocked(findDocumentInOrg).mockImplementation(async (_id, _org, reader) => {
       const screened = quarantined({
         status: 'completed' as const,
-        errorMessage: null,
+        quarantine: null,
         screeningOutcome: 'clean',
         filename: 'scan.png',
         contentType: 'image/png',
