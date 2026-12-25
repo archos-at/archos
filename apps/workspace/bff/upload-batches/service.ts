@@ -47,6 +47,7 @@ import {
 
 export { UPLOAD_BATCH_SCOPES } from '@/lib/db/schema/upload-batches'
 
+import { recordBatchActivity } from './activity'
 import { UPLOAD_BATCH_MAX_FILES } from './batch-wire'
 
 export { UPLOAD_BATCH_MAX_FILES }
@@ -96,6 +97,7 @@ export async function acceptedUploadBatchId(
   const batch = await findOwnUploadBatch(session, rawId).catch(() => null)
   if (!batch || batch.sealedAt || batch.scope !== shelf.scope) return null
   if (shelf.scope === 'project' && batch.projectId !== shelf.projectId) return null
+  await recordBatchActivity(batch.id)
   return batch.id
 }
 

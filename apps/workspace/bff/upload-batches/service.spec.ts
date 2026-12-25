@@ -36,6 +36,8 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { DEFAULT_UPLOAD_BATCH_EFFECTS, type UploadBatch } from '@/lib/db/schema/upload-batches'
+import { InProcessStore, setCacheStore } from '@/lib/cache'
+import { tookAFileLately } from './activity'
 import { openUploadBatchSchema } from './batch-wire'
 import { reconcileDocumentStatuses } from '@/lib/documents/reconcile-status'
 import { findFolderPathsInProject } from '@/lib/documents/repository'
@@ -202,6 +204,13 @@ describe('acceptedUploadBatchId', () => {
     expect(await acceptedUploadBatchId(session, BATCH_ID, project)).toBe(BATCH_ID)
   })
 
+  it('keeps the batch from counting as abandoned with every file sent to it, whatever becomes of the file', async () => {
+    setCacheStore(new InProcessStore())
+    expect(await tookAFileLately(BATCH_ID)).toBe(false)
+    await acceptedUploadBatchId(session, BATCH_ID, project)
+    expect(await tookAFileLately(BATCH_ID)).toBe(true)
+  })
+
   it.each([
     ['another member’s batch', batch({ createdBy: 'someone-else' })],
     ['a sealed batch', batch({ sealedAt: new Date() })],
@@ -297,7 +306,8 @@ describe('getUploadSummary', () => {
         filename: 'Lohn.pdf',
         status: 'quarantined' as const,
         screeningOutcome: 'quarantined',
-        errorMessage: 'quarantined:{"reasons":[{"kind":"term","term":"Lohnzettel","count":1}],"checked":"full"}',
+        errorMessage: 'held by the content check',
+        quarantine: { reasons: [{ kind: 'term', term: 'Lohnzettel', count: 1 }], checked: 'full' },
       }),
       makeDocument({ id: 'c', filename: 'Scan.pdf', status: 'pending' as const }),
       makeDocument({ id: 'd', filename: 'Kaputt.pdf', status: 'failed' as const, errorMessage: 'pdf_pages_unreadable: 3 of 3 pages' }),
