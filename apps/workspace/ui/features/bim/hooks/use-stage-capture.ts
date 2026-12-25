@@ -28,5 +28,5 @@ export function useStageCapture(modelFilename: string | null) {
     return () => clearTimeout(timer)
   }, [captureFailed])
 
-  return { captureFailed, setCaptureFailed, handleCapture, modelFilenameRef }
+  return { captureFailed, handleCapture }
 }

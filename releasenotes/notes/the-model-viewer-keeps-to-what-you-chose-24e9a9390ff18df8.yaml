@@ -1,0 +1,29 @@
+---
+# area: bim
+# date: 2026-12-25
+fixes:
+  - >
+    A confirmed requirement in the model check shows the name of the person who confirmed it, and an exported BCF
+    file their e-mail address. Until now both showed an internal number.
+  - >
+    If the confirmations of a model check cannot be loaded, the panel says so and lets you try again. Until now
+    confirmed requirements looked as if nobody had confirmed them.
+  - >
+    A click on a revision of a model opens and compares that revision, also when several carry the same file name. A
+    click on a room selects it even while the model is still loading.
+  - >
+    One step back undoes hiding or isolating several elements at once. Until now it took two.
+  - >
+    While a model is being read, a short network failure no longer takes it off the screen.
+  - >
+    A floor plan saved as DXF or PDF while only some elements are shown holds only those elements. Until now it held
+    the whole model.
+  - >
+    Standing in the model, two fingers on a tablet and the plus and minus keys walk along the floor. Until now they
+    carried you off the floor and through walls.
+  - >
+    When you open one annotation on a model after another, the view stays at the last one, and copying the link to an
+    annotation says whether it worked.
+  - >
+    Cut walls are filled again after a network failure without opening the model anew, and the tags of the grid axes no
+    longer fade behind elements that are not shown.

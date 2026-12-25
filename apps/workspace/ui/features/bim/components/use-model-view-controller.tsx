@@ -12,7 +12,7 @@ import {
   type BimModelTab,
   type BimModelView,
 } from '../lib/model-link'
-import { levelElevation, pickStageModel, stageLevels, stageModelMatched } from '../lib/stage-model'
+import { levelElevation, stageLevels, stageModelMatched } from '../lib/stage-model'
 import {
   cutOverFloor,
   groundLevel,
@@ -193,7 +193,7 @@ export function useModelViewController(options: ModelViewOptions) {
   const propertiesOpen = own !== null && propertiesFor === own
   const setPropertiesOpen = useCallback((open: boolean) => setPropertiesFor(open ? own : null), [own])
   const handleSelect = useCallback(
-    (element: BimViewerElement | null) => {
+    (element: Pick<BimViewerElement, 'globalId' | 'storeyName'> | null) => {
       if (!element) {
         setPropertiesOpen(false)
         setView({ element: undefined })
@@ -369,13 +369,11 @@ export function useModelViewController(options: ModelViewOptions) {
   }, [copyLink, hrefOf, view])
 
   const openOtherModel = useCallback(
-    (wanted: string) => {
-      if (!models) return
-      const header = models.find((candidate) => candidate.filename === wanted) ?? pickStageModel(models, wanted)
-      if (!header || header.documentId === documentId) return
+    (header: BimModelHeaderView) => {
+      if (header.documentId === documentId) return
       openModel(header, { ...(view.tab ? { tab: view.tab } : {}) })
     },
-    [models, documentId, openModel, view.tab]
+    [documentId, openModel, view.tab]
   )
 
   const measureLabels = useMemo(

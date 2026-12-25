@@ -124,7 +124,7 @@ export function parseCameraState(params: URLSearchParams): BimViewerCameraState 
       const direction = params.get('cutup')
       section =
         direction === null
-          ? // No direction parameter: a link from the encoding that put the
+          ? // An older link carries the direction in the sign of the cut.
             { atMetres: round(Math.abs(cut)), flipped: cut < 0 }
           : { atMetres: round(cut), flipped: direction === '1' }
       const axis = params.get('cutaxis')

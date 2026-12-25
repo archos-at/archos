@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, index, jsonb, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
-import type { SearchBody, SearchScopeQuery } from '@/lib/search/search-wire'
+import type { StoredSearchQuery } from '@/lib/search/saved-search-wire'
+import type { SearchScopeQuery } from '@/lib/search/search-wire'
 
 export const savedSearches = pgTable(
   'saved_searches',
@@ -10,7 +11,7 @@ export const savedSearches = pgTable(
     ownerUserId: text('owner_user_id').notNull(),
     name: text('name').notNull(),
     scope: jsonb('scope').$type<SearchScopeQuery>().notNull(),
-    query: jsonb('query').$type<SearchBody>().notNull(),
+    query: jsonb('query').$type<StoredSearchQuery>().notNull(),
     shared: boolean('shared').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

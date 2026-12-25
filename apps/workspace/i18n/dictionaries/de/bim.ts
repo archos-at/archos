@@ -22,7 +22,6 @@ export const bim: typeof en.bim = {
     title: 'Noch kein IFC-Modell',
     description:
       'Laden Sie in der Ablage eine .ifc-Datei hoch. {productName} liest die Struktur ein, macht das Gebäude im Chat abfragbar und zeigt es hier in 3D.',
-    action: 'Dateien öffnen',
   },
   status: {
     pending: 'In Warteschlange',
@@ -114,7 +113,6 @@ export const bim: typeof en.bim = {
     unnamed: '(ohne Namen)',
   },
   properties: {
-    none: 'Wählen Sie ein Bauteil, um seine Eigenschaften zu sehen.',
     identity: 'Identität',
     globalId: 'GlobalId',
     ifcType: 'IFC-Typ',
@@ -184,6 +182,7 @@ export const bim: typeof en.bim = {
     },
     confirmed: {
       by: 'Bestätigt von {who} am {when}',
+      byUnknown: 'Bestätigt am {when}',
       stale: 'Ältere Fassung',
       staleHint:
         'Diese Bestätigung wurde gegen eine frühere Fassung des Modells abgegeben. Sie bleibt als Eintrag erhalten, gilt aber nicht für die aktuelle Fassung.',

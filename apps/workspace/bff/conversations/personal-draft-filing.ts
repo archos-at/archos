@@ -45,7 +45,7 @@ async function renderDraft(context: PersonalFilingContext, ref: string): Promise
   return { bytes: rendered.bytes, contentType: rendered.contentType }
 }
 
-async function personalFolderName(session: AuthorizedSession, folderId: string | null): Promise<string | null> {
+export async function personalFolderName(session: AuthorizedSession, folderId: string | null): Promise<string | null> {
   if (folderId === null) return null
   return (await findShelfFolder(personalShelf(session.userId), session.organizationId, folderId))?.name ?? null
 }

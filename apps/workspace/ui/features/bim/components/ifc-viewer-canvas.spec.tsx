@@ -157,6 +157,7 @@ vi.mock('@ifc-lite/renderer', () => ({
     clearSection2DOverlay(): void {
       caps.clears += 1
     }
+    setLineOverlay(): void {}
     getScene() {
       return {
         setColorOverrides: vi.fn(),
@@ -205,6 +206,9 @@ vi.mock('@ifc-lite/geometry', () => ({
         throw kernel.failWith
       }
       yield { type: 'batch', meshes: [{}, {}] }
+    }
+    parseGridAxes() {
+      return [{ tag: 'A', start: [5, 5, 0], end: [10, 5, 0] }]
     }
     dispose(): void {
       if (kernel.wedged) {
@@ -343,6 +347,36 @@ describe('the cut face', () => {
 
     await waitFor(() => expect(caps.uploads.at(-1)?.[3]).toBeCloseTo(((5 + 3) / 12) * 100))
     expect(caps.uploads.length).toBeLessThan(4)
+  })
+
+  it('saves the plan of what the person isolated, with what lies below the storey', async () => {
+    const at = (expressId: number, x: number, y: number) => ({
+      ...wall,
+      expressId,
+      positions: wall.positions.map((value, index) => value + (index % 3 === 0 ? x : index % 3 === 1 ? y : 0)),
+    })
+    sceneMeshes.push(wall, at(22, 100, 0), at(23, 50, -5))
+    const saved = Promise.withResolvers<Blob | null>()
+    const plan = {
+      planar: true,
+      section: { atMetres: 3, flipped: false },
+      isolatedExpressIds: new Set([21]),
+      isolatedByPersonExpressIds: new Set([21, 23]),
+    }
+    const { rerender } = await mountLoaded(plan)
+    rerender(
+      <IfcViewerCanvas
+        sourceUrl="https://example.test/model.ifc"
+        elements={ELEMENTS}
+        {...plan}
+        planExport={{ nonce: 1, format: 'dxf', title: 'Haus', onPlan: saved.resolve }}
+      />
+    )
+
+    const text = await (await saved.promise)!.text()
+    expect(text).toContain('5.000000')
+    expect(text).toContain('55.000000')
+    expect(text).not.toContain('105.000000')
   })
 
   it('goes when the cut does', async () => {
@@ -1010,6 +1044,22 @@ describe('what the pointer rests on', () => {
   })
 })
 
+describe('the tags of the grid', () => {
+  it('fade only behind what is shown', async () => {
+    stubCanvasHost()
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      body: null,
+      arrayBuffer: async () => new TextEncoder().encode('IFCGRID(').buffer,
+    })))
+    await mountLoaded({ hiddenExpressIds: new Set([21]) })
+
+    await waitFor(() => expect(raycastHidden).toEqual([[21], [21]]))
+  })
+})
+
 describe('the selected element', () => {
 
   it('gets its fill and outline again in the new theme when the page switches to dark', async () => {
@@ -1177,6 +1227,31 @@ describe('walking the building', () => {
     expect(camera.setFOV).toHaveBeenLastCalledWith(Math.PI / 4)
     expect(camera.setLensShift).toHaveBeenLastCalledWith(-0.2, 0)
     expect(camera.animateTo.mock.calls.at(-1)?.slice(0, 2)).toEqual([{ x: 0, y: 20, z: 20 }, { x: 0, y: 0, z: 0 }])
+  })
+
+  it('steps along the floor for a pinch and for plus and minus, never zooming the eye off it', async () => {
+    const onWalkStand = vi.fn()
+    const { container } = await mountLoaded({ walking: true, onWalkStand })
+    const canvas = container.querySelector('canvas')!
+    raycasts.push({ point: { x: 2, y: 0, z: 4 }, normal: { x: 0, y: 1, z: 0 } })
+    clickCanvas(canvas, { clientX: 400, clientY: 300 })
+    await waitFor(() => expect(onWalkStand).toHaveBeenCalledWith(true))
+    camera.zoom.mockClear()
+    camera.pan.mockClear()
+    camera.setPosition.mockClear()
+
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 100, clientY: 100 })
+    fireEvent.pointerDown(canvas, { pointerId: 2, button: 0, clientX: 200, clientY: 100 })
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 300, clientY: 100 })
+    fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 300, clientY: 100 })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 100, clientY: 100 })
+    const steppedByPinch = camera.setPosition.mock.calls.length
+    fireEvent.keyDown(canvas, { key: '+' })
+
+    expect(steppedByPinch).toBeGreaterThan(0)
+    expect(camera.setPosition.mock.calls.length).toBeGreaterThan(steppedByPinch)
+    expect(camera.zoom).not.toHaveBeenCalled()
+    expect(camera.pan).not.toHaveBeenCalled()
   })
 
   it('does not stand on a wall', async () => {

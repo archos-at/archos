@@ -88,6 +88,17 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
     return ids && ids.size > 0 ? { hiddenIds: ids } : {}
   }, [])
 
+  const raycastAt = useCallback(
+    (clientX: number, clientY: number, options?: Parameters<RendererLike['raycastScene']>[2]) => {
+      const renderer = rendererRef.current
+      const canvas = canvasRef.current
+      if (!renderer || !canvas) return null
+      const rect = canvas.getBoundingClientRect()
+      return renderer.raycastScene(clientX - rect.left, clientY - rect.top, { isolatedIds: isolatedRef.current, ...hiddenPickOption(), ...options })
+    },
+    [hiddenPickOption]
+  )
+
   const renderFailedRef = useRef(false)
   const drawOverlay = useCallback((renderer: RendererLike) => {
     const canvas = canvasRef.current
@@ -261,13 +272,11 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
 
   return {
     hiddenPickOption,
-    drawOverlay,
+    raycastAt,
     frameOptions,
     drawFrame,
     requestFrame,
-    frameRef,
     cameraLoopRef,
-    lastFrameRef,
     runCameraLoop,
     stopFrames,
   }

@@ -12,7 +12,6 @@ import {
   linkResult,
   messageResult,
   parseFrameMessage,
-  type HtmlViewAppearance,
   type HtmlViewDisplayMode,
   type HtmlViewTrust,
 } from '@/lib/html-views/protocol'
@@ -31,7 +30,6 @@ export interface HtmlViewFrameProps {
   source: HtmlViewSource
   trust?: HtmlViewTrust
   layout?: 'inline' | 'fill'
-  appearance?: HtmlViewAppearance
   onEscape?: () => void
   onScriptError?: (message: string) => void
   onStatus?: (status: HtmlViewStatus) => void
@@ -39,7 +37,6 @@ export interface HtmlViewFrameProps {
   displayMode?: HtmlViewDisplayMode
   onAsk?: (text: string) => boolean
   onRequestDisplayMode?: (mode: HtmlViewDisplayMode) => HtmlViewDisplayMode
-  className?: string
 }
 
 const INITIAL_INLINE_HEIGHT = 160
@@ -74,7 +71,6 @@ export function HtmlViewFrame({
   source,
   trust = 'agent',
   layout = 'inline',
-  appearance,
   onEscape,
   onScriptError,
   onStatus,
@@ -82,13 +78,12 @@ export function HtmlViewFrame({
   displayMode = 'inline',
   onAsk,
   onRequestDisplayMode,
-  className,
 }: HtmlViewFrameProps) {
   const t = useTranslations(commonCopy)
   const scope = useRef<HTMLDivElement>(null)
   const [, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
-  const theme = useHtmlViewTheme(scope, appearance)
+  const theme = useHtmlViewTheme(scope)
   const frame = useRef<HTMLIFrameElement>(null)
   const heard = useRef(false)
   const silence = useRef<number | null>(null)
@@ -205,11 +200,7 @@ export function HtmlViewFrame({
           data-display-mode={displayMode}
           {...(address !== null ? { src: address } : { srcDoc: srcDoc ?? '' })}
           onLoad={loaded}
-          className={cn(
-            'block w-full border-0 bg-transparent',
-            layout === 'fill' && 'h-full',
-            className
-          )}
+          className={cn('block w-full border-0 bg-transparent', layout === 'fill' && 'h-full')}
           style={{
             colorScheme: theme?.appearance,
             ...(layout === 'inline' ? { height } : {}),

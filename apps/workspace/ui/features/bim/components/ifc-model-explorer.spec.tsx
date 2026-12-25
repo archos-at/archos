@@ -5,7 +5,6 @@ import {
   IfcElementTable,
   IfcModelHealthPanel,
   IfcModelOverview,
-  IfcPropertyPanel,
   IfcSpatialTree,
 } from './ifc-model-explorer'
 import { IfcModelCompare } from './ifc-model-compare'
@@ -197,14 +196,6 @@ describe('IfcElementTable', () => {
   })
 })
 
-describe('IfcPropertyPanel', () => {
-
-  it('reports a load failure instead of an empty panel', () => {
-    render(<IfcPropertyPanel element={null} isLoading={false} error="load-failed" />)
-    expect(screen.getByText('The element could not be loaded.')).toBeInTheDocument()
-  })
-})
-
 describe('IfcModelHealthPanel', () => {
   const ISSUES: BimIssue[] = [
     {
@@ -245,12 +236,6 @@ describe('IfcModelHealthPanel', () => {
     render(<IfcModelHealthPanel health={HEALTH} />)
     const items = screen.getAllByRole('listitem')
     expect(items[0]).toHaveTextContent('Elements in no storey')
-  })
-
-  it('hides notes in the compact variant but never the error', () => {
-    render(<IfcModelHealthPanel health={HEALTH} compact />)
-    expect(screen.getByText('Elements in no storey — missing from every per-storey figure')).toBeInTheDocument()
-    expect(screen.queryByText('No element carries a classification')).not.toBeInTheDocument()
   })
 
   it('explains beside the score what falling below the error-free minimum means', () => {

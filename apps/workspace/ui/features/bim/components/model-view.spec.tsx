@@ -3,12 +3,14 @@ import { useEffect, type JSX } from 'react'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { Toaster } from '@/components/ui/sonner'
 import type { AnnotationView } from '@/lib/annotations/types'
 import { EMPTY_COMPONENTS } from '@/lib/annotations/viewpoint-wire'
 import type { BimViewerElement } from '../lib/model-index'
 import { dropModelView, handModelView } from '../lib/model-view-handoff'
 import type { ViewerHover } from './ifc-viewer-canvas-contract'
 import { ModelDetailsRows } from './model-details-rows'
+import type { ModelAdvancedSheetProps } from './model-advanced-sheet'
 import { ModelView } from './model-view'
 import { model, modelsReload, setWebGpu, sourceReload, state } from './model-view.fixtures'
 import { useModelViewController, type ModelLinkRoute, type ModelViewController, type ModelViewOptions } from './use-model-view-controller'
@@ -75,18 +77,15 @@ vi.mock('./ifc-viewer-canvas', () => ({
 vi.mock('./model-advanced-sheet', () => ({
   ModelAdvancedSheet: ({
     tab,
+    models,
     onClose,
     onOpenModel,
-  }: {
-    tab: string
-    onClose: () => void
-    onOpenModel: (filename: string) => void
-  }) => (
+  }: Pick<ModelAdvancedSheetProps, 'tab' | 'models' | 'onClose' | 'onOpenModel'>) => (
     <div data-testid="model-tool-panel" data-tab={tab}>
       <button type="button" onClick={onClose}>
         close tool
       </button>
-      <button type="button" onClick={() => onOpenModel('Nebengebäude.ifc')}>
+      <button type="button" onClick={() => onOpenModel(models[1]!)}>
         open the other revision
       </button>
     </div>
@@ -308,7 +307,7 @@ describe('ModelView — Eigenschaften', () => {
     await user.click(await screen.findByRole('button', { name: 'Properties' }))
     expect(controller.propertiesOpen).toBe(true)
 
-    act(() => controller.handleSelect({ ...WALL, globalId: 'g-w2', expressId: 22 }))
+    act(() => controller.handleSelect({ ...WALL, globalId: 'g-w2' }))
     expect(controller.propertiesOpen).toBe(true)
     expect(controller.selectedGlobalId).toBe('g-w2')
 
@@ -397,6 +396,10 @@ describe('ModelView — several components at once', () => {
     await user.click(within(picks).getByRole('button', { name: 'Hide' }))
     expect([...controller.viewport.visibility.hidden].sort()).toEqual([21, 22])
     expect(screen.queryByTestId('model-picks')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Undo the last change' }))
+    expect(controller.viewport.visibility.hidden.size).toBe(0)
+    expect(controller.selectedGlobalId).toBe('g-w2')
   })
 
   it('a plain click goes back to one component', async () => {
@@ -423,6 +426,10 @@ describe('ModelView — several components at once', () => {
 
     await user.click(within(picks).getByRole('button', { name: 'Isolate' }))
     expect([...(controller.viewport.visibility.isolated ?? [])].sort()).toEqual([21, 22])
+
+    await user.click(screen.getByRole('button', { name: 'Undo the last change' }))
+    expect(controller.viewport.visibility.isolated).toBeNull()
+    expect(controller.selectedGlobalId).toBe(WALL.globalId)
   })
 })
 
@@ -562,6 +569,8 @@ describe('ModelView — an element', () => {
     await user.click(screen.getByRole('button', { name: /Obergeschoss/ }))
     expect(screen.getByTestId('model-isolation')).toHaveTextContent('Only walls (1)')
     expect(controller.viewport.visibility.isolated?.size).toBe(3)
+    expect(controller.viewport.canvasProps?.isolatedExpressIds?.size).toBe(1)
+    expect(controller.viewport.canvasProps?.isolatedByPersonExpressIds?.size).toBe(3)
     await user.click(within(screen.getByTestId('model-isolation')).getByRole('button', { name: 'Show the rest again' }))
     expect(screen.queryByTestId('model-isolation')).not.toBeInTheDocument()
     expect(controller.viewport.visibility.hidden.has(31)).toBe(true)
@@ -670,6 +679,47 @@ describe('ModelView — marks', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(screen.getByTestId('model-marks-panel')).toBeInTheDocument()
     expect(controller.marks.review.selectedId).toBe('ann-1')
+  })
+
+  it('shows the view of the mark opened last, whichever view arrives first', async () => {
+    const [first, second] = ['1'.repeat(22), '2'.repeat(22)]
+    const viewOf = (annotationId: string, selected: string) => ({
+      viewpoint: {
+        id: `view-${annotationId}`,
+        annotationId,
+        versionId: null,
+        origin: 'captured',
+        camera: null,
+        clippingPlanes: [],
+        components: { ...EMPTY_COMPONENTS, selection: [selected] },
+        pin: null,
+        hasSnapshot: false,
+        createdAt: MARK.createdAt,
+      },
+    })
+    const answer = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response
+    const late = Promise.withResolvers<Response>()
+    const marks = [
+      { ...MARK, status: 'resolved' },
+      { ...MARK, id: 'ann-2', number: 2, viewpoint: { ...MARK.viewpoint!, id: 'vp-2' } },
+    ]
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/annotations/ann-1/viewpoint')) return late.promise
+      if (url.includes('/annotations/ann-2/viewpoint')) return answer(viewOf('ann-2', second))
+      if (url.endsWith('/api/documents/doc-1/annotations')) return answer({ annotations: marks, canAnnotate: true })
+      return { ok: false, status: 404, json: async () => ({}) } as Response
+    })
+    const shown = () => controller.marks.bridge?.restore?.viewpoint.components?.selection
+    render(<Harness />)
+    await waitFor(() => expect(controller.marks.canJump && controller.marks.marks).toHaveLength(2))
+    act(() => controller.marks.openMark('ann-1'))
+    act(() => controller.marks.openMark('ann-2'))
+    await waitFor(() => expect(shown()).toEqual([second]))
+
+    late.resolve(answer(viewOf('ann-1', first)))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(shown()).toEqual([second])
   })
 
   it('keeps a mark being drafted while the review answers', async () => {
@@ -796,7 +846,7 @@ describe('ModelView — one document at a time', () => {
 
   it('opens another revision as its own document instead of swapping the model in this one', async () => {
     const user = userEvent.setup()
-    state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: 'Nebengebäude.ifc' })]
+    state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: model().filename })]
     render(<Harness />)
     await user.click(await screen.findByTestId('model-details-tables'))
     await user.click(screen.getByRole('button', { name: 'open the other revision' }))
@@ -824,6 +874,18 @@ describe('ModelView — a link to the view', () => {
     expect(link.origin).toBe(window.location.origin)
     expect(link.pathname).toBe('/app/projects/p1/files')
     expect(link.searchParams.get('model')).toBe('Haus-A.ifc')
+  })
+
+  it('says so when the link to a mark could not be copied, and when it was', async () => {
+    render(<><Harness /><Toaster /></>)
+    await screen.findByTestId('ifc-canvas')
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true, writable: true })
+    act(() => controller.marks.copyLink?.(MARK))
+    expect(await screen.findByText('The link could not be copied.')).toBeInTheDocument()
+
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} }, configurable: true, writable: true })
+    await act(async () => controller.marks.copyLink?.(MARK))
+    expect(await screen.findByText('Link copied')).toBeInTheDocument()
   })
 
   it('offers no link where no route opens the model again', async () => {

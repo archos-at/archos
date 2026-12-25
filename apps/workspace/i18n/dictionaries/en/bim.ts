@@ -20,7 +20,6 @@ export const bim = {
     title: 'No IFC model yet',
     description:
       'Upload an .ifc file under Documents. {productName} reads its structure, makes the building queryable in chat, and shows it here in 3D.',
-    action: 'Go to files',
   },
   status: {
     pending: 'Queued',
@@ -112,7 +111,6 @@ export const bim = {
     unnamed: '(unnamed)',
   },
   properties: {
-    none: 'Select an element to see its properties.',
     identity: 'Identity',
     globalId: 'GlobalId',
     ifcType: 'IFC type',
@@ -181,6 +179,7 @@ export const bim = {
     },
     confirmed: {
       by: 'Confirmed by {who} on {when}',
+      byUnknown: 'Confirmed on {when}',
       stale: 'Older revision',
       staleHint:
         'This confirmation was made against an earlier revision of the model. It stays on the record, but it does not apply to the current revision.',
