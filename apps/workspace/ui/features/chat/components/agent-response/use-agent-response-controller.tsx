@@ -73,7 +73,6 @@ export function useAgentResponseController({
   content,
   timestamp,
   answerDurationMs,
-  variant = 'default',
   cards,
   citations,
   conversationId,
@@ -487,7 +486,7 @@ export function useAgentResponseController({
             context={anatomy.context}
             kind={answerMeta?.kind}
             caret={
-              writingSummary && <StreamingCaret idle={paced.idle} veil={variant !== 'inline'} />
+              writingSummary && <StreamingCaret idle={paced.idle} veil />
             }
           />
         </motion.div>
@@ -650,6 +649,5 @@ export function useAgentResponseController({
     hasFeedback,
     inert,
     excerptSourceId,
-    variant,
   }
 }

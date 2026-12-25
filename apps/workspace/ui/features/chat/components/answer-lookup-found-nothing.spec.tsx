@@ -25,12 +25,11 @@ vi.mock('@/shared/components/MarkdownRenderer', () => ({
 
 const note = chatCopy.messages.en.answerSources.lookupFoundNothing
 
-describe.each(['default', 'inline'] as const)('the %s answer variant', (variant) => {
+describe('a lookup that found nothing', () => {
   test('an answer whose search found nothing says what it rests on, without opening anything', () => {
     render(
       <AgentResponse
         content="Hochhäuser regelt die OIB-RL 2.3."
-        variant={variant}
         lookupFoundNothing
       />
     )
@@ -41,7 +40,7 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
   })
 
   test('any other answer carries no such note', () => {
-    render(<AgentResponse content="Antwort." variant={variant} />)
+    render(<AgentResponse content="Antwort." />)
     expect(screen.queryByText(note)).not.toBeInTheDocument()
   })
 })

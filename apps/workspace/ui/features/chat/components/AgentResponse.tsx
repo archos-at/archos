@@ -30,109 +30,6 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
 
   if (controller.hidden) return null
 
-  if (controller.variant === 'inline') {
-    return (
-      <AgentAuthoredMarkdown>
-      <AnswerDataProvider value={controller.answerData}>
-        <DiagramFilingProvider target={controller.diagramFilingTarget}>
-          <NestedMarkdownPluginsProvider plugins={controller.nestedPlugins}>
-            <AnswerCitations
-              documents={controller.documents}
-              anchorPrefix={controller.anchorPrefix}
-              resolveFileReference={controller.fileReferences.resolve}
-            >
-              <div
-                ref={controller.frameRef}
-                {...nearestCitationTapFrame}
-                className={cn(
-                  'flex w-full flex-col gap-2 overflow-hidden break-words',
-                  controller.dimmed
-                )}
-                aria-busy={controller.live || undefined}
-                data-testid={controller.failed ? 'answer-failed' : undefined}
-                lang="de"
-              >
-                {/* The answer's masthead — verdict/topic and/or summary, flat above the prose. */}
-                {controller.masthead}
-                {controller.stripAbove && <AnswerProjectStrip keys={controller.stripKeys} />}
-                {controller.findings && (
-                  <FindingsMatrix
-                    findings={controller.findings}
-                    anchorPrefix={controller.anchorPrefix}
-                    previous={controller.previousFindings}
-                  />
-                )}
-                {/* Response Content rendered as markdown, the streaming caret after
-            its last word. Cards the answer placed with a marker are spliced
-            into this body. */}
-                {controller.retractionLine}
-                {controller.viewerActionRow}
-                {controller.placeDialog}
-                <CardSlotLiveProvider value={controller.live}>
-                  <MarkdownSlotProvider render={controller.renderCardSlot}>
-                    <div
-                      ref={controller.proseRef}
-                      className={proseClass(controller.ledeClass)}
-                      data-answer-excerpt-source={controller.excerptSourceId}
-                    >
-                      <MarkdownRenderer
-                        content={controller.body}
-                        isStreaming={controller.live}
-                        remarkPlugins={controller.markerPlugins}
-                        caret={
-                          controller.live &&
-                          !controller.retracted &&
-                          !controller.writingSummary && (
-                            <StreamingCaret
-                              fading={controller.finishing}
-                              idle={controller.paced.idle}
-                            />
-                          )
-                        }
-                      />
-                    </div>
-                  </MarkdownSlotProvider>
-                </CardSlotLiveProvider>
-
-                {controller.stoppedMarker}
-                {/* What arrives below the prose: never before it, since an answer
-            that opens with three diagrams has pushed itself below the fold. */}
-                {controller.lateBlocks}
-
-                {/* "Belegt durch": provenance chips for sources this answer carries */}
-                <LookupFoundNothingNote show={controller.lookupFoundNothing === true} />
-                <AnswerSourcesRow
-                  documents={controller.documents}
-                  anchorPrefix={controller.anchorPrefix}
-                  routingDecision={controller.routingDecision}
-                  isStreaming={controller.live || controller.cutShort}
-                />
-
-                {/* No copy actions here, deliberately. This variant is the box-less
-            rendering used INSIDE another container (the thinking process, the
-            dev turn surfaces) — it has no consolidated meta row, so the buttons
-            would land as one more loose element in a stack that already ends in
-            chips, thumbs and a timestamp. And it never renders a delivered
-            answer in the thread: ChatArea always uses the default variant, so
-            every answer a reader would paste has its buttons on its own card.
-            If that changes, <AnswerActions /> drops into the row below. */}
-                {controller.reserveMetaRow && (
-                  <div
-                    className={controller.hasMetaRow ? undefined : 'min-h-6'}
-                    aria-hidden={controller.hasMetaRow ? undefined : true}
-                  >
-                    <AnswerFooter controller={controller} sources={null} withActions={false} />
-                  </div>
-                )}
-              </div>
-            </AnswerCitations>
-          </NestedMarkdownPluginsProvider>
-        </DiagramFilingProvider>
-      </AnswerDataProvider>
-      </AgentAuthoredMarkdown>
-    )
-  }
-
   const sources = (
     <div className="phone:min-w-0 phone:flex-none flex min-w-48 flex-1 empty:hidden">
       <AnswerSourcesRow
@@ -140,7 +37,6 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
         anchorPrefix={controller.anchorPrefix}
         routingDecision={controller.routingDecision}
         isStreaming={controller.live || controller.cutShort}
-        withDivider={false}
         layout="strip"
       />
     </div>
@@ -260,9 +156,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                 {/* Provenance footer — ONE tinted zone under the body's hairline that
             holds the sources block, the copy actions, the memory chip, and a
             single disclosure for everything else (confidence, skills used,
-            verification notes, feedback, timestamp). The sources row must not
-            draw its own divider here (the body hairline already separates), so
-            it takes withDivider={false}. */}
+            verification notes, feedback, timestamp). */}
                 {/* Hidden while the answer arrives and faded in at the settle.
                 Shown, it moved down a line with every line the prose grew
                 while it was in view: most of the turn's layout shift (0.18 of

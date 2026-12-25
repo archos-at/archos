@@ -237,7 +237,6 @@ export const chat = {
     pages: 'pp. {pages}',
     precedentProject: '{name} · {status}',
     projectStatus: { active: 'active', paused: 'paused', closed: 'closed' },
-    more: '+{count} more',
     showAll: 'Show all {count} sources',
     sheetDescription: 'Every source this answer cites.',
     count: '{count, plural, one {# source} other {# sources}}',

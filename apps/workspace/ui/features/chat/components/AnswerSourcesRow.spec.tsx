@@ -44,28 +44,6 @@ const signalOf = (container: HTMLElement, title: string): string | null => {
   return match?.getAttribute('data-signal') ?? null
 }
 
-describe('AnswerSourcesRow past the cap', () => {
-  const unnumbered = (n: number): CitedDocument => ({
-    id: `doc-${n}`,
-    title: `Unterlage ${n}`,
-    fileName: `unterlage-${n}.pdf`,
-    kind: 'project',
-    tint: 'project',
-    loci: [{ key: 'l1', page: 1, isCited: true }],
-  })
-
-  test('the sources past the cap fold behind a count and unfold on demand', async () => {
-    const docs = Array.from({ length: 11 }, (_, i) => unnumbered(i + 1))
-    render(<AnswerSourcesRow documents={docs} anchorPrefix="test-" />)
-    expect(screen.queryByText('Unterlage 11')).not.toBeInTheDocument()
-    const more = screen.getByTestId('answer-sources-more')
-    expect(more.textContent).toContain('3')
-    const { default: userEvent } = await import('@testing-library/user-event')
-    await userEvent.setup().click(more)
-    expect(screen.getByText('Unterlage 11')).toBeInTheDocument()
-  })
-})
-
 describe('AnswerSourcesRow lane tints', () => {
 
   test('every chip keeps its tint and what it says beside other chromatic accents', () => {

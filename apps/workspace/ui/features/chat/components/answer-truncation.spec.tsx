@@ -37,10 +37,10 @@ const copy = {
   truncatedEmpty: chatCopy.messages.en.answerSources.researchTruncatedWithoutSources,
 }
 
-describe.each(['default', 'inline'] as const)('the %s answer variant', (variant) => {
+describe('an answer cut short', () => {
   test('a turn that found nothing gets the sentence that is true of it', async () => {
     render(
-      <AgentResponse content="Dazu habe ich nichts gefunden." variant={variant} researchTruncated />
+      <AgentResponse content="Dazu habe ich nichts gefunden." researchTruncated />
     )
     expect(screen.getByTestId('answer-details-attention')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('answer-details-trigger'))

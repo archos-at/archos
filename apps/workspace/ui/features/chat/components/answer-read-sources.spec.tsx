@@ -54,12 +54,11 @@ const readSource = (overrides: Partial<CitationSource> = {}): CitationSource => 
 
 const CITED = 'Die Antwort [1].\n\n## Quellen\n[1] OIB-Richtlinie 2 — https://example.org/oib2'
 
-describe.each(['default', 'inline'] as const)('the %s answer variant', (variant) => {
+describe('the sources that were read', () => {
   test('read-but-uncited documents render as collapsed muted chips', async () => {
     render(
       <AgentResponse
         content={CITED}
-        variant={variant}
         readSources={[readSource(), readSource({ fileName: 'plan.pdf', page: 3, id: 'read-plan' })]}
       />
     )
@@ -77,7 +76,6 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
     render(
       <AgentResponse
         content={CITED}
-        variant={variant}
         readSources={[readSource(), readSource({ fileName: 'Baubesprechung.md', page: 3, id: 'read-page' })]}
       />
     )
@@ -89,7 +87,7 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
     const many = Array.from({ length: 10 }, (_, index) =>
       readSource({ fileName: `doc-${index}.pdf`, id: `read-${index}` })
     )
-    render(<AgentResponse content={CITED} variant={variant} readSources={many} />)
+    render(<AgentResponse content={CITED} readSources={many} />)
     const user = userEvent.setup()
     await user.click(screen.getByTestId('answer-details-trigger'))
 

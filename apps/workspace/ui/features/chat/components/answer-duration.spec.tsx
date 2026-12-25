@@ -24,12 +24,11 @@ vi.mock('@/shared/components/MarkdownRenderer', () => ({
 const answeredIn = (duration: string) =>
   chatCopy.messages.en.answerDetails.duration.replace('{duration}', duration)
 
-describe.each(['default', 'inline'] as const)('the %s answer variant', (variant) => {
+describe('how long an answer took', () => {
   test('shows how long the answer took inside the details', async () => {
     render(
       <AgentResponse
         content="Zwei Fluchtwege."
-        variant={variant}
         timestamp={new Date('2026-09-26T14:30:12')}
         answerDurationMs={12_400}
       />
@@ -42,7 +41,7 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
   })
 
   test('a duration alone is enough to open the details', async () => {
-    render(<AgentResponse content="Zwei Fluchtwege." variant={variant} answerDurationMs={95_000} />)
+    render(<AgentResponse content="Zwei Fluchtwege." answerDurationMs={95_000} />)
 
     await userEvent.setup().click(screen.getByTestId('answer-details-trigger'))
 
