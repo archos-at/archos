@@ -8,4 +8,5 @@ improvements:
     the formal address when you write casually.
 fixes:
   - >
-    A heading ARCHOS writes below the first sentence of an answer now shows as a heading, not as raw text.
+    The key value or title that ARCHOS sometimes wrote below the first sentence of an answer no longer shows
+    there as raw text. It now appears as the header of the answer.

@@ -223,7 +223,6 @@ class MarkdownAnswerStream:
         return line
 
     def _late_header(self, line: str) -> str:
-        """Between its `---` lines it is the header below the first words too; one `---` alone is a rule."""
         field = header_line(line)
         if field is not None and field[0] not in self._fields:
             self._fields[field[0]] = field[1]
@@ -261,7 +260,7 @@ class MarkdownAnswerStream:
     def _partial(self) -> str:
         if self._state == "late header":
             if may_be_header_line(self._buf) or is_delimiter_prefix(self._buf):
-                return ""  # a line of the header still being written
+                return ""
             return self._no_late_header() + self._partial()
         if self._state in {"card", "heading", "sources"} or (not self._mid_line and is_short(self._buf)):
             return ""  # a closing fence, a heading or an opener may still be on its way
