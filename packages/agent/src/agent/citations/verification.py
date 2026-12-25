@@ -19,7 +19,6 @@ from agent.citations.extraction import URL_TRIM_CHARS
 from agent.citations.labelled_sources import number_labelled_sources
 from agent.citations.passage_ids import bind_passage_ids
 from agent.citations.references import CITATION_LINE_RE
-from agent.citations.references import INLINE_CITATION_RE
 from agent.citations.references import REFERENCE_SECTION_RE
 from agent.citations.references import URL_IN_LINE_RE
 from agent.citations.references import document_identity
@@ -36,6 +35,7 @@ from agent.citations.report_layout import inject_origin_token
 from agent.citations.report_layout import inline_citation_numbers
 from agent.citations.report_layout import normalize_citation_syntax
 from agent.citations.report_layout import normalize_source_section_layout
+from agent.citations.report_layout import rewrite_inline_citations
 from agent.citations.source_identity import source_origin_token
 
 logger = logging.getLogger(__name__)
@@ -90,16 +90,10 @@ def resolve_source_line(match_text: str, registry: SourceRegistry) -> _LineSourc
     return _LineSource(citation_key=citation_key)
 
 
-def _rewrite_numbers(body: str, rewrites: dict[int, int]) -> str:
-    for old_num, canonical_num in rewrites.items():
-        body = re.sub(rf"\[{old_num}\]", f"[{canonical_num}]", body)
-    return body
-
-
 def _drop_without_sources(report_text: str) -> CitationVerificationResult:
     ref_match = REFERENCE_SECTION_RE.search(report_text)
     body = report_text[: ref_match.start()].rstrip() if ref_match else report_text
-    numbers = sorted({int(number) for number in INLINE_CITATION_RE.findall(body)})
+    numbers = sorted(inline_citation_numbers(body))
     if not numbers and ref_match is None:
         return CitationVerificationResult(verified_report=report_text)
     removed = [{"number": number, "line": "", "reason": NO_SOURCE_REASON} for number in numbers]
@@ -171,7 +165,7 @@ def _verify_bound(
     lines = _parse_source_lines(ref_section, registry, bound)
     duplicate_rewrites = lines.dedupe()
 
-    body = _rewrite_numbers(body, duplicate_rewrites)
+    body = rewrite_inline_citations(body, duplicate_rewrites)
     removed_numbers_for_locus: set[int] = set()
     if check_locus:
         body, removed_numbers_for_locus = lines.check_locus(body, registry)
@@ -204,7 +198,8 @@ def _locate_source_section(
     ref_match = REFERENCE_SECTION_RE.search(report_text)
     if ref_match:
         return report_text, ref_match.start()
-    if not INLINE_CITATION_RE.search(report_text):
+    cited_numbers = sorted(inline_citation_numbers(report_text))
+    if not cited_numbers:
         logger.warning("[CitationVerify] No source section found in report; skipping")
         return CitationVerificationResult(verified_report=report_text)
 
@@ -216,7 +211,6 @@ def _locate_source_section(
         return CitationVerificationResult(verified_report=report_text)
 
     writer_sources = list(reference_sources)
-    cited_numbers = sorted(inline_citation_numbers(report_text))
     reference_lines = [
         line
         for i in cited_numbers
