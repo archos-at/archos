@@ -719,6 +719,17 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
       expect(work.map((entry) => entry.mail.id)).toEqual([older.mailId, newer.mailId])
     })
 
+    it('dismisses a mail whose filing failed', async () => {
+      const { mailId, fileId } = await heldMail()
+      await one(sql`UPDATE inbound_mail_parts SET last_failure = 'unavailable' WHERE id = ${fileId}::uuid RETURNING id`)
+
+      const dismissed = await inTenant(() => repo.dismissMails(projectId, [mailId], actor))
+
+      expect(dismissed.decisions.map((row) => row.action)).toEqual(['dismiss', 'dismiss'])
+      const parts = await inTenant(() => repo.findMailParts([mailId]))
+      expect(parts.map((part) => [part.state, part.lastFailure])).toEqual([['dismissed', null], ['dismissed', null]])
+    })
+
     it('dismisses and restores within the window, each act a decision, and a second restore finds nothing', async () => {
       const { mailId } = await heldMail()
       await one(sql`UPDATE inbound_mails SET expiring_notified_at = now() WHERE id = ${mailId}::uuid RETURNING id`)

@@ -554,6 +554,17 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       expect((await inboxRows('inbound_mail.waiting')).every((row) => row.resolved_at !== null)).toBe(true)
     })
 
+    it('ends a mail whose filing failed before its window ran out', async () => {
+      const mail = await seedMail({ receivedAgo: '31 days' })
+      const file = await seedPart(mail)
+      await rows(sql`UPDATE inbound_mail_parts SET last_failure = 'unavailable' WHERE id = ${file}::uuid`)
+
+      const result = await sweep.sweepExpiredMails(now())
+
+      expect(result.errors).toBe(0)
+      expect(await partRow(file)).toMatchObject({ state: 'expired', last_failure: null })
+    })
+
     it('leaves a mail whose window a restore moved', async () => {
       const mail = await seedMail({ receivedAgo: '31 days', expiresIn: '40 days' })
       const part = await seedPart(mail)
