@@ -9,6 +9,7 @@ import { BadRequestError, ConflictError, ForbiddenError } from '@/lib/api/errors
 import { residencyCell } from '@/lib/residency/cell'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { requirePlatformPermission } from '@/lib/authz/platform'
+import { rolesOfMembership } from '@/lib/authz/project-membership'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
@@ -86,7 +87,7 @@ export interface OrganizationMember {
 }
 
 export interface OrganizationMemberWithRole extends OrganizationMember {
-  roleSlug: string | null
+  roles: string[]
   status: string
 }
 
@@ -94,8 +95,8 @@ export async function listOrganizationMembers(
   organizationId: string
 ): Promise<OrganizationMember[]> {
   const workos = getWorkOS()
-  const users = await workos.userManagement.listUsers({ organizationId, limit: PAGE_LIMIT })
-  return users.data
+  const users = await workos.userManagement.listUsers({ organizationId }).then((page) => page.autoPagination())
+  return users
     .map((user) => ({
       id: user.id,
       email: user.email,
@@ -108,32 +109,25 @@ export async function listOrganizationMembersWithRoles(
   organizationId: string
 ): Promise<OrganizationMemberWithRole[]> {
   const workos = getWorkOS()
-  const memberships = await workos.userManagement.listOrganizationMemberships({
-    organizationId,
-    limit: PAGE_LIMIT,
-  })
+  const memberships = await workos.userManagement
+    .listOrganizationMemberships({ organizationId })
+    .then((page) => page.autoPagination())
 
   const identities = new Map<string, { email: string; name: string | null }>()
   try {
-    const users = await workos.userManagement.listUsers({ organizationId, limit: PAGE_LIMIT })
-    for (const user of users.data) {
-      identities.set(user.id, {
-        email: user.email,
-        name: [user.firstName, user.lastName].filter(Boolean).join(' ') || null,
-      })
-    }
+    for (const user of await listOrganizationMembers(organizationId)) identities.set(user.id, user)
   } catch {
     // Non-fatal: the roster is still useful without display names.
   }
 
-  return memberships.data
+  return memberships
     .map((membership) => {
       const identity = identities.get(membership.userId)
       return {
         id: membership.userId,
         email: identity?.email ?? membership.userId,
         name: identity?.name ?? null,
-        roleSlug: membership.role?.slug ?? null,
+        roles: rolesOfMembership(membership),
         status: String(membership.status),
       }
     })
