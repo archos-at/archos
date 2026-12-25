@@ -3,9 +3,11 @@ import json
 import os
 import plistlib
 import shutil
+import ssl
 import subprocess
 import sys
 import time
+import urllib.request
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -14,8 +16,6 @@ from pathlib import Path
 HELPER = Path(__file__).resolve().parent.parent / "release_for_test.py"
 KEY_ID = "ci-test-1"
 PORT = 8443
-TRUSTED = Path("/Library/Keychains/System.keychain")
-TRUST_RIGHT = "com.apple.trust-settings.admin"
 
 
 class UpdaterSteps:
@@ -56,23 +56,22 @@ class UpdaterSteps:
     def said(self) -> str:
         return subprocess.run(["sudo", "cat", self.log], capture_output=True, text=True, check=False).stdout
 
-    def trust(self, certificate: Path) -> bytes:
-        """Trusts the test server for the root daemon without the dialog a person sees; returns the right as it was."""
-        right = ["sudo", "security", "authorizationdb"]
-        kept = subprocess.run([*right, "read", TRUST_RIGHT], capture_output=True, check=True, timeout=60).stdout
-        subprocess.run([*right, "write", TRUST_RIGHT, "allow"], check=True, timeout=60)
-        added = ["sudo", "security", "add-trusted-cert", "-d", "-r", "trustRoot", "-k", TRUSTED, certificate]
-        try:
-            subprocess.run(added, check=True, timeout=120)
-        except BaseException:
-            self.distrust(certificate, kept)
-            raise
-        return kept
+    def answers(self, certificate: Path) -> bool:
+        """The test server answers a client given its certificate; nobody else trusts it without a person on macOS."""
+        context = ssl.create_default_context(cafile=certificate)
+        for _ in range(50):
+            try:
+                with urllib.request.urlopen(f"https://localhost:{PORT}/newer.pkg", context=context, timeout=5):
+                    return True
+            except OSError:
+                time.sleep(0.2)
+        return False
 
-    def distrust(self, certificate: Path, kept: bytes) -> None:
-        subprocess.run(["sudo", "security", "remove-trusted-cert", "-d", certificate], check=False, timeout=120)
-        right = ["sudo", "security", "authorizationdb", "write", TRUST_RIGHT]
-        subprocess.run(right, input=kept, check=True, timeout=60)
+    def leave_downloaded(self, package: Path) -> None:
+        """Puts the release's installer where the updater keeps a finished download, so it takes it without one."""
+        kept = self.support / "updater" / "downloads" / f"{hashlib.sha256(package.read_bytes()).hexdigest()}.pkg"
+        subprocess.run(["sudo", "mkdir", "-p", "-m", "700", kept.parent], check=True)
+        subprocess.run(["sudo", "cp", package, kept], check=True)
 
     def run_until(self, done, what: str, minutes: float = 6) -> None:
         """Starts the daemon as launchd would on an offer, and waits for what the run is to bring."""
@@ -90,12 +89,12 @@ class UpdaterSteps:
         shutil.copy(self.scenario.machine.package, self.scratch / "served" / "newer.pkg")
         self.helper("certificate", "--out", self.scratch)
         certificate = self.scratch / "localhost.pem"
-        kept = self.trust(certificate)
         server = subprocess.Popen(
             [sys.executable, HELPER, "serve", "--folder", self.scratch / "served", "--certificate", certificate]
             + ["--private-key", self.scratch / "localhost.key", "--port", str(PORT)]
         )
         try:
+            self.scenario.check(self.answers(certificate), "the test server serves the newer build")
             daemon = subprocess.run(["sudo", "launchctl", "print", self.label], capture_output=True, check=False)
             self.scenario.check(daemon.returncode == 0, "the computer's updater is loaded as a LaunchDaemon")
             self.refusals(older, newer)
@@ -103,7 +102,6 @@ class UpdaterSteps:
         finally:
             server.kill()
             self.offer_file.unlink(missing_ok=True)
-            self.distrust(certificate, kept)
 
     def refusals(self, older: str, newer: str) -> None:
         self.offer(newer)
@@ -125,19 +123,20 @@ class UpdaterSteps:
         self.run_until(
             lambda: self.said().count("no later release is offered") >= 2, "the installed version is no update"
         )
-        tampered = f"{newer}.900"
-        self.offer(tampered, ("--sha256", "0" * 64))
+        untrusted = f"{newer}.900"
+        self.offer(untrusted)
         self.run_until(
             lambda: (
-                self.outcomes_now()[-1:] == [{**self.outcomes_now()[-1], "version": tampered, "reason": "checksum"}]
+                self.outcomes_now()[-1:] == [{**self.outcomes_now()[-1], "version": untrusted, "reason": "download"}]
             ),
-            "an installer other than the release says is refused",
+            "an installer from a server this Mac does not trust is not taken",
         )
         self.scenario.check(self.scenario.receipt() == older, "none of them was installed")
 
     def update(self, older: str, newer: str) -> None:
         program = self.scenario.first.parent / "Archicad 27.app" / "Contents" / "MacOS" / "Archicad"
         self.scenario.machine.start(program)
+        self.leave_downloaded(self.scratch / "served" / "newer.pkg")
         self.offer(newer)
         last = lambda: self.outcomes_now()[-1] if self.outcomes_now() else {}  # noqa: E731
         self.run_until(
