@@ -40,7 +40,8 @@ def render(entries: dict[str, dict[str, Any]]) -> str:
 @measured_once
 def live(*, without_docstrings: bool = False) -> dict[str, dict[str, Any]]:
     paths = [ROOT / "packages" / "agent" / "src", Path(__file__).resolve().parents[1], ROOT]
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join(str(path) for path in paths)}
+    python_path = [*(str(path) for path in paths), *filter(None, [os.environ.get("PYTHONPATH")])]
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(python_path)}
     optimize = ["-OO"] if without_docstrings else []
     done = run_python(
         [*optimize, "-m", "agent_testing.model_facing_text"],

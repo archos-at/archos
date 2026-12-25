@@ -92,7 +92,7 @@ export PGOPTIONS="-c client_min_messages=warning"
 start_cluster() {
   local data="$WORKDIR/pgdata-$PORT"
   echo "==> initialising a throwaway cluster on port $PORT"
-  run_pg "'$PGBIN/initdb' -D '$data' -U postgres --auth=trust --encoding=UTF8 --locale=C" >/dev/null
+  run_pg "'$PGBIN/initdb' --no-sync -D '$data' -U postgres --auth=trust --encoding=UTF8 --locale=C" >/dev/null
   run_pg "'$PGBIN/pg_ctl' -D '$data' -o '-p $PORT -k $WORKDIR -c max_connections=400 -c fsync=off -c synchronous_commit=off -c full_page_writes=off' -l '$data/server.log' -w start" >/dev/null
   PSQL="$PGBIN/psql -h $WORKDIR -p $PORT -U postgres"
 }

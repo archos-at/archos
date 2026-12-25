@@ -96,14 +96,14 @@ tasks:
       - '{{.RELNOTES}} publish {{.CLI_ARGS}}'
 
   generate:
-    desc: 'Rewrite every file generated from code (generator scripts, the fixtures specs and tests hold, apm.lock.yaml), then commit what it lists'
+    desc: 'Rewrite the generated files your change since origin/develop reaches (generator scripts, the fixtures specs and tests hold, apm.lock.yaml), then commit what it lists. Every file: -- --all; only name them: -- --list'
     cmds:
       - 'APM_VERSION={{.APM_VERSION}} {{.PY}} scripts/generate/all.py {{.CLI_ARGS}}'
 
   baselines:tighten:
     desc: Lower every shrink-only ratchet baseline to the tree, so a gain cannot be spent again
     cmds:
-      - for: [check_file_size, check_nesting, check_comments, check_brand_names, check_brand_prose, check_country_in_code]
+      - for: [check_file_size, check_nesting, check_comments, check_brand_names, check_brand_prose, check_country_in_code, check_english_names]
         cmd: '{{.VENV_BIN}}/python{{.EXE}} ci/checks/{{.ITEM}}.py --update'
 
   lint:repo:
