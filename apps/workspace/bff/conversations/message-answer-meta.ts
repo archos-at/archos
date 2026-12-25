@@ -61,7 +61,6 @@ export interface AnswerMetaWork {
 }
 
 export const WORK_SECTIONS = ['done', 'proposed', 'blocked', 'next'] as const
-export type WorkSection = (typeof WORK_SECTIONS)[number]
 
 export interface AnswerMetaCallout {
   kind: AnswerCalloutKind

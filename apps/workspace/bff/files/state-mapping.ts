@@ -57,10 +57,6 @@ function readOf(metadata: Record<string, unknown>): { file: string; round: numbe
   return typeof file === 'string' && typeof round === 'number' ? { file, round } : null
 }
 
-export function sha256Of(hex: string): string {
-  return hex.startsWith('sha256:') ? hex : `sha256:${hex}`
-}
-
 export function storedVerdictOf(verdict: FilesVerdict): StoredQuarantineVerdict {
   return {
     reasons: verdict.reasons.map((reason) => ({
