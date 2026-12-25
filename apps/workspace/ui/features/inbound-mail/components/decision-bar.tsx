@@ -20,7 +20,6 @@ export interface DecisionBarProps {
   onOpenFiling: () => void
   onFile?: () => void
   onDismiss: () => void
-  filing: boolean
   dismissing: boolean
   yieldPrimary?: boolean
   openRef?: Ref<HTMLButtonElement>
@@ -49,7 +48,6 @@ export function DecisionBar({
   onOpenFiling,
   onFile,
   onDismiss,
-  filing,
   dismissing,
   yieldPrimary = false,
   openRef,
@@ -89,7 +87,6 @@ export function DecisionBar({
               busy={dismissing}
               busyLabel={t('bar.dismissBusy')}
               onClick={onDismiss}
-              blocked={filing}
               className={cn('min-w-0 flex-1 sm:flex-none', dismissFirst && 'order-last')}
               aria-describedby={dismissId}
               data-testid="decision-dismiss"
@@ -104,7 +101,7 @@ export function DecisionBar({
               size="sm"
               variant={direct || dismissFirst || yieldPrimary ? 'secondary' : 'default'}
               onClick={onOpenFiling}
-              disabled={filing || dismissing}
+              disabled={dismissing}
               aria-haspopup="dialog"
               aria-describedby={impersonation || direct ? undefined : hintId}
               className={cn('min-w-0 sm:flex-none', showsDismiss ? 'flex-[2]' : 'flex-1')}
@@ -114,20 +111,18 @@ export function DecisionBar({
             </Button>
           )}
           {offersFiling && direct && (
-            <BusyButton
+            <Button
               type="button"
               size="sm"
               variant={yieldPrimary ? 'secondary' : 'default'}
-              busy={filing}
-              busyLabel={t('bulk.fileSuggestedBusy')}
-              blocked={dismissing}
+              disabled={dismissing}
               onClick={onFile}
               aria-describedby={hintId}
               className="min-w-0 flex-[2] sm:flex-none"
               data-testid="decision-file"
             >
               {t('filing.fileNow')}
-            </BusyButton>
+            </Button>
           )}
         </div>
       </div>

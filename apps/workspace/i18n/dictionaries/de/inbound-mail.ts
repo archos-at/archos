@@ -434,7 +434,6 @@ export const inboundMail: typeof en.inboundMail = {
     dismiss: 'Verwerfen',
     dismissBusy: 'Wird verworfen …',
     dismissNote: 'Verwerfen wirkt nur in {productName}, nicht im Mailprogramm, und lässt sich {days} Tage lang wiederherstellen.',
-    busy: 'Wird abgelegt …',
     acknowledgeImpersonation: 'Ich habe telefonisch geprüft, dass die E-Mail echt ist',
     acknowledgeSender: 'Ich kenne den Absender und vertraue dieser E-Mail',
     fileGenuine: 'Als echt ablegen',
@@ -633,7 +632,6 @@ export const inboundMail: typeof en.inboundMail = {
     selected: '{count} ausgewählt',
     clear: 'Auswahl aufheben',
     fileSuggested: 'Wie vorgeschlagen ablegen',
-    fileSuggestedBusy: 'Wird abgelegt …',
     dismiss: 'Verwerfen',
     blocked: {
       not_waiting: 'Ein Teil der Auswahl ist schon bearbeitet.',

@@ -35,7 +35,7 @@ import { cn } from '@/lib/utils'
 import { useShortcutsPreference } from '@/hooks/use-shortcuts-preference'
 import { bulkSelectable } from '../lib/impersonation'
 import { useMailSelection } from '../lib/use-mail-selection'
-import { useHeldFilings } from '../lib/use-held-filings'
+import { isBeingFiled, noteLanded, rememberNameStop, useHeldFilings } from '../lib/use-held-filings'
 import { useInboxKeys, type InboxKeyTarget } from '../lib/inbox-keys'
 import { useBulkLandingReport, useLandingReport } from '../lib/inbox-landing-report'
 import { useStartHint } from '../lib/inbox-start'
@@ -47,7 +47,7 @@ import type { FolderOption } from '../lib/draft'
 import { readMailPages } from '../lib/mail-pages'
 import { hasLoudMail, listSections, visibleMails, waitingShownCount } from '../lib/list-sections'
 import { inboundMailPaths, type InboundMailPaths } from '@/lib/inbound-mail/paths'
-import { refusalOf } from '../lib/refusal'
+import { refusalOf, stoppedThreadOf } from '../lib/refusal'
 import { primeInboundMailWaiting, refreshInboundMailWaiting, useInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
 import { useInboundMailAddress } from '../hooks/use-inbound-mail-address'
 import { useOpenFirstMail } from '../hooks/use-open-first-mail'
@@ -209,8 +209,8 @@ export function InboundMailWorkspace({
     void reload()
   }, [status, outcome, reload, initialList, initialListFailed, listLoading])
 
-  const { hidden, settled, hold } = useHeldFilings(holdMs)
-  const items = useMemo(() => (list.kind !== 'ready' ? [] : status === 'waiting' ? list.items.filter((mail) => !hidden.has(mail.id)) : list.items), [list, hidden, status])
+  const { filings, nameStops, settled, hold } = useHeldFilings(holdMs)
+  const items = useMemo(() => (list.kind !== 'ready' ? [] : status === 'waiting' ? list.items.filter((mail) => !isBeingFiled(mail, filings)) : list.items), [list, filings, status])
   const groups = useMemo(() => (list.kind === 'ready' ? list.threadGroups : []), [list])
   const sectionsOf = useCallback(
     (mails: readonly InboundMailSummaryView[], threadGroups: InboundMailListView['threadGroups']) =>
@@ -291,17 +291,25 @@ export function InboundMailWorkspace({
         const result = await client.file(projectId, { mails: decisions }, { keepalive })
         capturePosthog('inbound_mail_filed_as_suggested', { surface, mails: decisions.length, files: plan.files, texts: plan.texts })
         const toastId = toast.loading(t('toast.filedAsSuggested', { count: decisions.length }), { id: held, description, action: undefined })
-        void changed()
         const sent = decisions.length === 1 ? result.mails.find((mail) => mail.id === decisions[0].mailId) : undefined
         if (sent) void reportLanding(sent, decisions[0], toastId)
         else void reportBulk(result.mails, decisions, toastId)
-        return true
+        return result.mails
       } catch (error) {
-        toast.error(t(`refusals.${refusalOf(error)}`), { id: held, action: undefined })
-        void changed()
-        return false
+        return refused(error, decisions, held)
       }
     } })
+  }
+
+  const refused = (error: unknown, decisions: readonly InboundMailDecision[], toastId: string | number): null => {
+    const stopped = stoppedThreadOf(error, decisions)
+    if (stopped) rememberNameStop(stopped.mailId, stopped.stop)
+    toast.error(t(`refusals.${refusalOf(error)}`), {
+      id: toastId,
+      action: stopped ? { label: t('toast.view'), onClick: () => router.push(paths.mail(stopped.mailId, filter)) } : undefined,
+    })
+    void refreshInboundMailWaiting(projectId, client)
+    return null
   }
 
   const fileConfirmed = (): void => {
@@ -351,11 +359,11 @@ export function InboundMailWorkspace({
     void refreshed
     const open = before.mailId
     if (!page || status !== 'waiting' || !open || keyState.current.mailId !== open) return
-    const nextSections = sectionsOf(page.items, page.threadGroups)
+    const nextSections = sectionsOf(page.items.filter((mail) => !isBeingFiled(mail, filings)), page.threadGroups)
     const after = visibleMails(nextSections, quietToggled ?? !hasLoudMail(nextSections))
     if (!wasDecided(open, before.rows, page.items)) return
     advance(open, before.rows, after)
-  }, [projectId, client, reload, status, sectionsOf, quietToggled, advance])
+  }, [projectId, client, reload, status, sectionsOf, filings, quietToggled, advance])
 
   const firstSettled = useRef(settled)
   useEffect(() => {
@@ -364,34 +372,29 @@ export function InboundMailWorkspace({
 
   useInboxLive({ projectId, enabled: status === 'waiting', stamp: waiting.stamp, lastRead: lastReload, reload })
 
-  const reportLanding = useLandingReport({ client, projectId, pollMs, onSettled: () => void changed() })
+  const landed = (): void => {
+    void refreshInboundMailWaiting(projectId, client)
+    noteLanded()
+  }
+  const reportLanding = useLandingReport({ client, projectId, pollMs, onSettled: landed })
 
   const holdOpen = (view: InboundMailView, decision: InboundMailDecision): void => {
     const { rows: before, mailId: open } = keyState.current
     hold({ ids: [view.id], label: t('toast.held', { count: 1 }), undoLabel: t('toast.undo'), toastOptions: mailToast(NEAR_THE_PRESS), onUndo: () => router.push(paths.mail(view.id, filter)), run: async (toastId, { keepalive }) => {
       try {
-        const sent = (await client.file(projectId, { mails: [decision] }, { keepalive })).mails.find((mail) => mail.id === view.id)
-        if (sent) filedOpen(sent, decision, toastId)
-        return true
+        const { mails } = await client.file(projectId, { mails: [decision] }, { keepalive })
+        const sent = mails.find((mail) => mail.id === view.id)
+        if (sent) void reportLanding(sent, decision, toast.loading(t('toast.filing'), mailToast({ id: toastId, action: undefined })))
+        return mails
       } catch (error) {
-        toast.error(t(`refusals.${refusalOf(error)}`), { id: toastId, action: undefined })
-        void changed()
-        return false
+        return refused(error, [decision], toastId)
       }
     } })
     if (status === 'waiting' && open === view.id) advance(open, before, before.filter((mail) => mail.id !== open))
   }
 
-  const filedOpen = (sent: InboundMailView, decision: InboundMailDecision, held?: string | number): void => {
-    const toastId = toast.loading(t('toast.filing'), mailToast({ id: held, action: undefined }))
-    const { rows: before, mailId: open } = keyState.current
-    if (status === 'waiting' && open === sent.id) advance(open, before, before.filter((mail) => mail.id !== open))
-    void reload()
-    void reportLanding(sent, decision, toastId)
-  }
   const showHandled = useCallback(() => router.replace(paths.list({ status: 'handled', outcome: null })), [router, paths])
-  const reportBulk = useBulkLandingReport({ client, projectId, pollMs, onSettled: () => void changed(), onShowHandled: showHandled })
-
+  const reportBulk = useBulkLandingReport({ client, projectId, pollMs, onSettled: landed, onShowHandled: showHandled })
 
   const keyTarget = useRef<InboxKeyTarget | null>(null)
   keyTarget.current = {
@@ -579,8 +582,9 @@ export function InboundMailWorkspace({
               folders={folders}
               client={client}
               onChanged={() => void changed()}
-              onFiled={filedOpen}
               onHold={holdOpen}
+              held={filings.get(mailId) === null}
+              nameStop={nameStops.get(mailId)}
               back={back}
               actionsRef={detailActions}
               now={now}

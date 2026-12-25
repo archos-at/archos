@@ -430,7 +430,6 @@ export const inboundMail = {
     dismiss: 'Dismiss',
     dismissBusy: 'Dismissing …',
     dismissNote: 'Dismissing acts only in {productName}, not in the mail program, and can be restored for {days} days.',
-    busy: 'Filing …',
     acknowledgeImpersonation: 'I checked by phone that the mail is genuine',
     acknowledgeSender: 'I know the sender and trust this mail',
     fileGenuine: 'File as genuine',
@@ -629,7 +628,6 @@ export const inboundMail = {
     selected: '{count} selected',
     clear: 'Clear selection',
     fileSuggested: 'File as suggested',
-    fileSuggestedBusy: 'Filing …',
     dismiss: 'Dismiss',
     blocked: {
       not_waiting: 'Some of the selected mail is already handled.',

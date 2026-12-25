@@ -14,14 +14,12 @@ export { FactLine, type FactTone } from '@/components/ui/fact-line'
 export function CheckLine({
   checked,
   onCheckedChange,
-  disabled,
   children,
   className,
   testId,
 }: {
   checked: boolean
   onCheckedChange: (checked: boolean) => void
-  disabled?: boolean
   children: ReactNode
   className?: string
   testId?: string
@@ -31,14 +29,12 @@ export function CheckLine({
       className={cn(
         'hover:bg-hover -mx-2 flex cursor-pointer items-start gap-2 rounded-control px-2 py-1 text-xs leading-snug transition-colors duration-quick ease-out motion-reduce:transition-none',
         'pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:gap-3 pointer-coarse:py-2 pointer-coarse:text-sm',
-        'has-[:disabled]:cursor-not-allowed has-[:disabled]:hover:bg-transparent',
         className
       )}
       data-testid={testId ? `${testId}-row` : undefined}
     >
       <Checkbox
         checked={checked}
-        disabled={disabled}
         onCheckedChange={(value) => onCheckedChange(value === true)}
         data-testid={testId}
         className="mt-px pointer-coarse:mt-0 pointer-coarse:size-5"

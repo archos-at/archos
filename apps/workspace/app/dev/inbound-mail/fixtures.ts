@@ -230,6 +230,7 @@ export function fixtureClient(options: { list?: ListFixture; detail?: DetailFixt
         const next = withReviewDefaults({
           ...view,
           ifMatch: `${view.ifMatch}+`,
+          updatedAt: new Date(Date.parse(view.updatedAt) + 1000).toISOString(),
           parts: view.parts.map((candidate) =>
             candidate.state !== 'waiting'
               ? candidate

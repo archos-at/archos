@@ -4,6 +4,7 @@ import type {
   InboundMailPartDecision,
   InboundMailPartView,
   InboundMailThreadCandidateView,
+  InboundMailThreadTarget,
   InboundMailView,
 } from '@/lib/inbound-mail/inbound-mail-wire'
 import { CORRESPONDENCE_FOLDER, defaultThread, messageSelectable as partMessageSelectable } from '@/lib/inbound-mail/review-defaults'
@@ -315,6 +316,21 @@ export function rebaseDraft(edited: MailDraft, base: MailDraft, fresh: MailDraft
 
 export function updateMessage(draft: MailDraft, change: Partial<Omit<MessageDraft, 'partId'>>): MailDraft {
   return draft.message ? { ...draft, message: { ...draft.message, ...change } } : draft
+}
+
+export interface ThreadNameStop {
+  thread: Extract<InboundMailThreadTarget, { action: 'create' }>
+  terms: string[]
+}
+
+export function withStoppedThread(draft: MailDraft, { thread }: ThreadNameStop, folders: readonly FolderOption[]): MailDraft {
+  const folder = thread.newFolderPath === null ? targetForFolderId(thread.folderId, folders) : targetForPath(thread.newFolderPath, folders)
+  return updateMessage(draft, { checked: true, target: { kind: 'create', name: thread.name, folder, folderSuggested: false, releaseName: false } })
+}
+
+export function nameStillStopped(draft: MailDraft, { thread }: ThreadNameStop): boolean {
+  const target = draft.message?.checked ? draft.message.target : null
+  return target?.kind === 'create' && target.name.trim() === thread.name && !target.releaseName
 }
 
 export function appendCandidate(view: Pick<InboundMailView, 'threadCandidates'>, draft: MailDraft): InboundMailThreadCandidateView | null {
