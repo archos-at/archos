@@ -225,11 +225,7 @@ class _Store:
             for c in self.points
             if c.metadata["collection"] == collection_name
         ]
-        fake = SimpleNamespace(
-            scroll=lambda scope, flt, *extra: iter(records),
-            text_index_sound=lambda scope: True,
-            has_index=lambda scope, field: True,
-        )
+        fake = SimpleNamespace(scroll=lambda scope, flt, *extra: iter(records), text_index_sound=lambda scope: True)
         original = retrieval.get_store
         retrieval.get_store = lambda *a, **k: fake
         try:

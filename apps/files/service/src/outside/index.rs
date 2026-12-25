@@ -1,7 +1,6 @@
 #[cfg(test)]
 mod against_stores;
 mod fields;
-mod searched_text;
 
 use crate::domain::{Digest, DocumentId, Org, Scope};
 use crate::outside::provider::Secret;
@@ -400,8 +399,7 @@ impl Index {
             let payload = Payload::try_from(Value::Object(passage_fields(passage, ordinal, id, content_hash.as_deref(), &shared)))?;
             let mut named = NamedVectors::default().add_vector(DENSE, vector);
             if !passage.text.trim().is_empty() {
-                let searched = searched_text::searched_text(&passage.text);
-                named = named.add_vector(LEXICAL, Vector::from(DocumentBuilder::new(searched.as_str(), BM25_MODEL).options(bm25.clone()).build()));
+                named = named.add_vector(LEXICAL, Vector::from(DocumentBuilder::new(passage.text.as_str(), BM25_MODEL).options(bm25.clone()).build()));
             }
             points.push(PointStruct::new(id.to_string(), named, payload));
             written.push(id.to_string());
@@ -762,7 +760,7 @@ fn passage_fields(passage: &Passage, ordinal: usize, id: Uuid, content_hash: Opt
     if let Some(content_hash) = content_hash {
         fields.insert(CONTENT_HASH_FIELD.to_owned(), json!(content_hash));
     }
-    fields.insert("text_stem".to_owned(), json!(searched_text::searched_text(&passage.text)));
+    fields.insert("text_stem".to_owned(), json!(passage.text));
     fields.insert("chunk_id".to_owned(), json!(id.to_string()));
     fields.insert("reading_order".to_owned(), json!(passage.page));
     fields.insert("chunk_ordinal".to_owned(), json!(ordinal));

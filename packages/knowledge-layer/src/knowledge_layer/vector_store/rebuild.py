@@ -10,8 +10,6 @@ from typing import Any
 from qdrant_client import QdrantClient
 from qdrant_client import models
 
-from knowledge_layer.searched_text import searched_text
-
 from .schema import ALIASES
 from .schema import BM25_DEFAULT_LENGTH
 from .schema import DENSE
@@ -130,25 +128,19 @@ def tuned_length(
 
 def _copied_payload(record: Any) -> dict[str, Any]:
     payload = dict(record.payload or {})
-    if TEXT_FIELD in payload:
-        payload[TEXT_STEM_FIELD] = searched_text(str(payload[TEXT_FIELD] or ""))
+    if TEXT_FIELD in payload and TEXT_STEM_FIELD not in payload:
+        payload[TEXT_STEM_FIELD] = payload[TEXT_FIELD]
     return payload
 
 
-def _copied_vector(record: Any, length: Mapping[str, float], *, relex_all: bool) -> Any:
-    text = str((record.payload or {}).get(TEXT_FIELD) or "")
-    searched = searched_text(text)
-    if not relex_all and searched == text:
+def _copied_vector(record: Any, relex: Mapping[str, float] | None) -> Any:
+    if relex is None:
         return record.vector
     vector: dict[str, Any] = {DENSE: record.vector[DENSE]}
-    if searched.strip():
-        vector[LEXICAL] = bm25(searched, length)
+    text = str((record.payload or {}).get(TEXT_FIELD) or "")
+    if text.strip():
+        vector[LEXICAL] = bm25(text, relex)
     return vector
-
-
-def _copied_point(record: Any, length: Mapping[str, float], *, relex_all: bool) -> models.PointStruct:
-    vector = _copied_vector(record, length, relex_all=relex_all)
-    return models.PointStruct(id=record.id, vector=vector, payload=_copied_payload(record))
 
 
 def copy_collection(
@@ -196,7 +188,10 @@ def copy_collection(
     while True:
         page, offset = client.scroll(source, limit=page_size, offset=offset, with_payload=True, with_vectors=True)
         if page:
-            points = [_copied_point(record, target_length, relex_all=relex is not None) for record in page]
+            points = [
+                models.PointStruct(id=record.id, vector=_copied_vector(record, relex), payload=_copied_payload(record))
+                for record in page
+            ]
             with_retry(f"copy into {target}", lambda: client.upsert(target, points, wait=True))
             copied += len(page)
         if offset is None:
