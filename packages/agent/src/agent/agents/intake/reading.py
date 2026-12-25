@@ -191,10 +191,13 @@ def render_pages(
         if len(text) < len(page.text):
             cut_page = page
             break
-    rest = [page for page in selected[shown:] if page is not cut_page]
-    if cut_page is not None:
+    rest = selected[shown:]
+    if cut_page is not None and shown > 1 and cut_page.number is not None:
+        rest = [cut_page, *rest]
+        lines.append(f"\n[Cut: page {cut_page.label} was cut for room; read it again to see all of it.]")
+    elif cut_page is not None:
         lines.append(
-            f"\n[Cut: page {cut_page.label or '?'} was cut after {MAX_READ_CHARS} characters. The rest of it cannot be "
+            f"\n[Cut: page {cut_page.label or '?'} was cut after {len(text)} characters. The rest of it cannot be "
             'shown by read_document; find a phrase from it with knowledge_search(match="exact").]'
         )
     if rest:

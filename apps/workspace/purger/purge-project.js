@@ -39,6 +39,14 @@ function isNotFound(error) {
 }
 
 /**
+ * @param {string} conversationId
+ * @returns {string}
+ */
+function sessionCollectionName(conversationId) {
+  return conversationId.startsWith('s_') ? conversationId : `s_${conversationId}`
+}
+
+/**
  * Throw LEGAL_HOLD_ACTIVE if a hold now covers this entry.
  *
  * @param {Tx} tx
@@ -117,9 +125,9 @@ async function purgeProject(tx, entry, deps) {
     await tx`SELECT id FROM conversations WHERE project_id = ${projectId}`
   )
 
-  const sessionDocuments = /** @type {{ conversation_id: string, collection_name: string | null }[]} */ (
+  const sessionDocuments = /** @type {{ collection_name: string | null }[]} */ (
     await tx`
-      SELECT DISTINCT conversation_id, collection_name
+      SELECT DISTINCT collection_name
         FROM documents
        WHERE scope = 'session'
          AND conversation_id IN (SELECT id FROM conversations WHERE project_id = ${projectId})`
@@ -131,29 +139,24 @@ async function purgeProject(tx, entry, deps) {
        WHERE project_id = ${projectId} AND collection_name IS NOT NULL`
   )
 
-  await purgeBackendCollection(
-    deps,
-    fetchImpl,
-    collectionName,
-    conversations.map((c) => c.id),
-  )
+  await purgeBackendCollection(deps, fetchImpl, collectionName, [])
 
-  const sessionCollections = new Set(
-    sessionDocuments.map((row) => row.collection_name).filter((name) => Boolean(name)),
-  )
-  for (const sessionCollection of sessionCollections) {
+  const purged = new Set([collectionName])
+  for (const conversation of conversations) {
+    const sessionCollection = sessionCollectionName(conversation.id)
     await assertNoHold(tx, entry)
-    await purgeBackendCollection(deps, fetchImpl, sessionCollection, [])
+    await purgeBackendCollection(deps, fetchImpl, sessionCollection, [conversation.id])
+    purged.add(sessionCollection)
   }
 
-  const restrictedCollections = new Set(
-    documentCollections
+  const otherCollections = new Set(
+    [...sessionDocuments, ...documentCollections]
       .map((row) => row.collection_name)
-      .filter((name) => Boolean(name) && name !== collectionName && !sessionCollections.has(name)),
+      .filter((name) => Boolean(name) && !purged.has(name)),
   )
-  for (const restrictedCollection of restrictedCollections) {
+  for (const otherCollection of otherCollections) {
     await assertNoHold(tx, entry)
-    await purgeBackendCollection(deps, fetchImpl, restrictedCollection, [])
+    await purgeBackendCollection(deps, fetchImpl, otherCollection, [])
   }
 
   for (const conversation of conversations) {
@@ -164,10 +167,9 @@ async function purgeProject(tx, entry, deps) {
   await assertNoHold(tx, entry)
   await forgetHome(orgId, homeNamed('project', projectId))
 
-  const chats = new Set(sessionDocuments.map((row) => row.conversation_id))
-  for (const conversationId of chats) {
+  for (const conversation of conversations) {
     await assertNoHold(tx, entry)
-    await forgetHome(orgId, homeNamed('chat', conversationId))
+    await forgetHome(orgId, homeNamed('chat', conversation.id))
   }
 
   await assertNoHold(tx, entry)
@@ -200,4 +202,4 @@ async function purgeProject(tx, entry, deps) {
   await tx`DELETE FROM projects WHERE id = ${projectId}`
 }
 
-module.exports = { LEGAL_HOLD_CODE, assertNoHold, purgeProject }
+module.exports = { LEGAL_HOLD_CODE, assertNoHold, purgeProject, sessionCollectionName }

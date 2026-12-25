@@ -23,7 +23,7 @@ def test_the_ris_record_carries_its_lookup():
     assert lookup.statute(subdivision=True).id == "LrKons"
     assert lookup.statute(subdivision=False).id == "BrKons"
     assert lookup.consolidated() == {"BrKons", "LrKons"}
-    assert lookup.case_law()[:3] == ("Vwgh", "Vfgh", "Justiz")
+    assert [c.id for c in lookup.collections if c.kind == "case_law"][:3] == ["Vwgh", "Vfgh", "Justiz"]
     assert lookup.territory is not None and lookup.territory.names["AT-9"] == "Wien"
 
 

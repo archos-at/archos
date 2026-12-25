@@ -13,8 +13,6 @@ export const TASK_ROUTES = {
     delete: 'task-delete',
     run: 'task-run-start',
     'run-cancel': 'task-run-cancel',
-    'run-add-document': 'task-run-document-add',
-    'run-write-now': 'task-run-write-now',
     'run-review': 'task-run-review',
     'template-save': 'task-template-save',
     'template-update': 'task-template-update',

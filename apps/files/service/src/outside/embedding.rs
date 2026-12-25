@@ -1,9 +1,10 @@
 use crate::outside::provider::{AskError, Call, DEFAULT_PREFERRED_PROVIDERS, Endpoint, Failed, Provider, Routing, Secret, Sent, Step, Watch, fingerprint};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use futures::{StreamExt, TryStreamExt, stream};
+use futures::{StreamExt, stream};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 pub(crate) const DEFAULT_MODEL: &str = "openai/text-embedding-3-large";
@@ -66,17 +67,35 @@ impl Embedder {
     }
 
     pub(crate) async fn embed(&self, texts: &[String]) -> Result<Embedded, AskError> {
-        let batches: Vec<_> = texts.chunks(self.embedding.batch.max(1)).map(|batch| self.embed_batch(batch)).collect();
-        let answered: Vec<(Vec<Vec<f32>>, Call)> = stream::iter(batches).buffered(self.embedding.at_once.max(1)).try_collect().await?;
-        let (vectors, calls): (Vec<_>, Vec<_>) = answered.into_iter().unzip();
+        let failed = AtomicBool::new(false);
+        let batches: Vec<_> = texts.chunks(self.embedding.batch.max(1)).map(|batch| self.embed_unless(&failed, batch)).collect();
+        let answered: Vec<_> = stream::iter(batches).buffered(self.embedding.at_once.max(1)).filter_map(std::future::ready).collect().await;
+        let (vectors, calls): (Vec<_>, Vec<_>) = answered.into_iter().collect::<Result<Vec<_>, _>>()?.into_iter().unzip();
         Ok(Embedded { vectors: vectors.into_iter().flatten().collect(), calls })
+    }
+
+    async fn embed_unless(&self, failed: &AtomicBool, batch: &[String]) -> Option<Result<(Vec<Vec<f32>>, Call), AskError>> {
+        if failed.load(Ordering::Relaxed) {
+            return None;
+        }
+        Some(self.embed_batch(batch).await.inspect_err(|_| failed.store(true, Ordering::Relaxed)))
     }
 
     async fn embed_batch(&self, batch: &[String]) -> Result<(Vec<Vec<f32>>, Call), AskError> {
         let endpoint = &self.embedding.endpoint;
         let body = request_body(endpoint, batch);
         let watch = Watch::start(Step::Embed, endpoint, format!("{} texts, {}", batch.len(), fingerprint(batch.concat().as_bytes(), "text")));
-        let embedded = self.provider.send(Sent { endpoint, body: &body, shows_images: false }, |reply| vectors_of(reply, endpoint, batch.len())).await;
+        let read = |reply| {
+            let (vectors, call) = answered(reply, endpoint, batch.len())?;
+            match vectors {
+                Ok(vectors) => Ok((vectors, call)),
+                Err(error) => {
+                    watch.clone().seen(String::new(), Some(call), Some(Failed::from(&error)));
+                    Err(error)
+                }
+            }
+        };
+        let embedded = self.provider.send(Sent { endpoint, body: &body, shows_images: false }, read).await;
         match embedded {
             Ok((vectors, call)) => {
                 let shown = format!("{} vectors of {}", vectors.len(), vectors.first().map_or(0, Vec::len));
@@ -91,15 +110,10 @@ impl Embedder {
     }
 }
 
-fn vectors_of(reply: Value, endpoint: &Endpoint, wanted: usize) -> Result<(Vec<Vec<f32>>, Call), AskError> {
+type Vectors = Result<Vec<Vec<f32>>, AskError>;
+
+fn answered(reply: Value, endpoint: &Endpoint, wanted: usize) -> Result<(Vectors, Call), AskError> {
     let answer: Answer = serde_json::from_value(reply).map_err(|error| AskError::Unreachable(format!("the answer is not an embedding list: {error}")))?;
-    let mut items = answer.data;
-    items.sort_by_key(|item| item.index);
-    let vectors: Vec<Vec<f32>> = items.into_iter().map(|item| item.embedding.floats()).collect::<Option<_>>().unwrap_or_default();
-    let size = vectors.first().map_or(0, Vec::len);
-    if vectors.len() != wanted || size == 0 || vectors.iter().any(|vector| vector.len() != size) {
-        return Err(AskError::Unreachable(format!("{wanted} texts were sent, {} usable vectors came back", vectors.len())));
-    }
     let usage = answer.usage.unwrap_or_default();
     let call = Call {
         step: Step::Embed,
@@ -112,7 +126,17 @@ fn vectors_of(reply: Value, endpoint: &Endpoint, wanted: usize) -> Result<(Vec<V
         cost_usd: usage.cost,
         own_key: endpoint.own_key,
     };
-    Ok((vectors, call))
+    Ok((vectors_of(answer.data, wanted), call))
+}
+
+fn vectors_of(mut items: Vec<Item>, wanted: usize) -> Vectors {
+    items.sort_by_key(|item| item.index);
+    let vectors: Vec<Vec<f32>> = items.into_iter().map(|item| item.embedding.floats()).collect::<Option<_>>().unwrap_or_default();
+    let size = vectors.first().map_or(0, Vec::len);
+    if vectors.len() != wanted || size == 0 || vectors.iter().any(|vector| vector.len() != size) {
+        return Err(AskError::Unreachable(format!("{wanted} texts were sent, {} usable vectors came back", vectors.len())));
+    }
+    Ok(vectors)
 }
 
 pub(crate) fn request_body(endpoint: &Endpoint, texts: &[String]) -> Value {
@@ -184,11 +208,12 @@ mod index_embedding {
     }
 
     #[test]
-    fn an_answer_with_too_few_vectors_is_asked_again() {
+    fn an_answer_with_too_few_vectors_is_asked_again_and_still_says_what_it_cost() {
         let endpoint = Embedding::openrouter("unused".to_owned()).endpoint;
         let one = json!({ "data": [{ "index": 0, "embedding": [0.5, 0.25] }], "usage": { "total_tokens": 7, "cost": 0.1 } });
-        let read = vectors_of(one.clone(), &endpoint, 1);
-        assert_eq!(read.map(|(vectors, call)| (vectors, call.input_tokens, call.step)), Ok((vec![vec![0.5, 0.25]], 7, Step::Embed)));
-        assert!(matches!(vectors_of(one, &endpoint, 2), Err(AskError::Unreachable(_))));
+        let read = answered(one.clone(), &endpoint, 1);
+        assert_eq!(read.map(|(vectors, call)| (vectors, call.input_tokens, call.step)), Ok((Ok(vec![vec![0.5, 0.25]]), 7, Step::Embed)));
+        let short = answered(one, &endpoint, 2);
+        assert!(matches!(short, Ok((Err(AskError::Unreachable(_)), call)) if call.input_tokens == 7 && call.cost_usd == Some(0.1)));
     }
 }

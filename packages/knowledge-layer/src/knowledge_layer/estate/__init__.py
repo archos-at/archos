@@ -4,11 +4,11 @@ from agent.lazy_exports import lazy_exports
 
 _LAZY: dict[str, str] = {
     "EstateBackend": ".backend",
-    "PagesRefused": ".backend",
-    "glob_files": ".backend",
-    "no_such_file": ".backend",
-    "pages_for_lines": ".backend",
-    "parse_pages": ".backend",
+    "PagesRefused": ".pages",
+    "glob_files": ".glob",
+    "no_such_file": ".files",
+    "pages_for_lines": ".pages",
+    "parse_pages": ".pages",
     "document_licence": ".render",
     "licensed_passage_sources": ".render",
     "GrepRefused": ".grep",

@@ -113,7 +113,6 @@ const PAYLOAD: JobSubmitPayload = {
   data_sources: ['knowledge_layer'],
   project_context: CONTEXT_INPUT.projectContext ?? null,
   project_memory: CONTEXT_INPUT.projectMemory ?? null,
-  memory_reflection_enabled: true,
   organization_id: 'org_123',
   user_id: 'user_456',
   project_id: 'proj_789',

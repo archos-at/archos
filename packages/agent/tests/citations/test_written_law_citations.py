@@ -4,7 +4,6 @@ from agent.citations.entries import SourceEntry
 from agent.citations.extraction import extract_sources_from_tool_result
 from agent.citations.registry import SourceRegistry
 from agent.citations.verification import verify_citations
-from agent.common.data_sources import source_id_for_call
 
 NBSP = " "
 WEB_URL = "https://www.wien.gv.at/wohnen/bauantraege-formulare"
@@ -30,7 +29,7 @@ def registry() -> SourceRegistry:
         _hit(3, "Wiener Bautechnikverordnung 2023", "§ 1", "§ 1. Den bautechnischen Vorschriften ..."),
         _hit(4, "Wiener Bautechnikverordnung 2023", "§ 2", "§ 2. Von den Richtlinien kann abgewichen werden."),
     )
-    for entry in extract_sources_from_tool_result("law_lookup", result, source_id=source_id_for_call("law_lookup")):
+    for entry in extract_sources_from_tool_result("law_lookup", result):
         registry.add(entry)
     registry.add(
         SourceEntry(
@@ -163,9 +162,7 @@ def _ris_hit(number: int, work: str, locus: str | None, state: str = "Wien") -> 
 
 def _registry_of(*hits: str) -> SourceRegistry:
     registry = SourceRegistry()
-    found = extract_sources_from_tool_result(
-        "law_lookup", _law_lookup(*hits), source_id=source_id_for_call("law_lookup")
-    )
+    found = extract_sources_from_tool_result("law_lookup", _law_lookup(*hits))
     for entry in found:
         registry.add(entry)
     return registry

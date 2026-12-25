@@ -34,9 +34,9 @@ def _fall_through(model: SpatialModel, opening: Any, railings: list[Any], space:
         floor = float(space_geo.box[0][2])
         reach = _plan_gap(rect, space_geo.box)
         if reach > CONTACT:
-            return _void_away_from(model, opening, space, floor, reach)
+            return _void_not_measured_here(model, opening, space, floor, _beside_this_room(reach))
         if floor < z_min - DIMENSION_TOLERANCE:
-            return _void_overhead(model, opening, space, floor, (z_min, z_max))
+            return _void_not_measured_here(model, opening, space, floor, _above_this_room(z_min, z_max, floor))
         if floor > z_max + DIMENSION_TOLERANCE:
             return None
         top, inside_space = floor, space
@@ -94,7 +94,23 @@ def _plan_gap(rect: tuple[float, float, float, float], box: Any) -> float:
     return math.hypot(gap_x, gap_y)
 
 
-def _void_away_from(model: SpatialModel, opening: Any, space: Any, floor: float, reach: float) -> dict[str, Any]:
+def _beside_this_room(reach: float) -> str:
+    return (
+        f"waagrechte Öffnung derselben Decke, aber {reach:.3f} m von diesem Raum entfernt (im Grundriss) — sie "
+        "liegt nicht an seinem Fußboden und ist hier keine Fallhöhe; sie steht in dieser Liste, weil die Decke, "
+        "in der sie sitzt, den Raum begrenzt"
+    )
+
+
+def _above_this_room(z_min: float, z_max: float, floor: float) -> str:
+    return (
+        f"waagrechte Öffnung in der DECKE dieses Raums (Öffnung von {z_min:.3f} m bis {z_max:.3f} m, Fußboden "
+        f"dieses Raums bei {floor:.3f} m) — von hier aus führt sie nicht abwärts; die Fallhöhe ist am "
+        "darüberliegenden Raum zu messen"
+    )
+
+
+def _void_not_measured_here(model: SpatialModel, opening: Any, space: Any, floor: float, via: str) -> dict[str, Any]:
     return {
         "globalId": opening.GlobalId,
         "name": model.label(opening),
@@ -115,45 +131,7 @@ def _void_away_from(model: SpatialModel, opening: Any, space: Any, floor: float,
             "space": None,
             "spaceName": None,
             "level": None,
-            "via": (
-                f"waagrechte Öffnung derselben Decke, aber {reach:.3f} m von diesem Raum entfernt (im "
-                "Grundriss) — sie liegt nicht an seinem Fußboden und ist hier keine Fallhöhe; sie steht in "
-                "dieser Liste, weil die Decke, in der sie sitzt, den Raum begrenzt"
-            ),
-            "surface": None,
-        },
-        "railings": [],
-    }
-
-
-def _void_overhead(
-    model: SpatialModel, opening: Any, space: Any, floor: float, span: tuple[float, float]
-) -> dict[str, Any]:
-    return {
-        "globalId": opening.GlobalId,
-        "name": model.label(opening),
-        "ifcType": opening.is_a(),
-        "fall": None,
-        "parapet": None,
-        "position": "horizontal",
-        "inside": {
-            "direction": [0.0, 0.0],
-            "space": space.GlobalId,
-            "spaceName": model.label(space),
-            "level": round(floor, 4),
-            "via": "Unterkante des Raumkörpers (IfcSpace)",
-            "surface": None,
-        },
-        "outside": {
-            "direction": [0.0, 0.0],
-            "space": None,
-            "spaceName": None,
-            "level": None,
-            "via": (
-                f"waagrechte Öffnung in der DECKE dieses Raums (Öffnung von {span[0]:.3f} m bis "
-                f"{span[1]:.3f} m, Fußboden dieses Raums bei {floor:.3f} m) — von hier aus führt sie nicht "
-                "abwärts; die Fallhöhe ist am darüberliegenden Raum zu messen"
-            ),
+            "via": via,
             "surface": None,
         },
         "railings": [],
@@ -190,10 +168,14 @@ def _railings_at(
     model: SpatialModel, frame: _Frame, sign: float, inside_level: float, railings: list[Any]
 ) -> list[dict[str, Any]]:
     reference = frame.outer_face(sign) * sign
+    edge = max(inside_level, frame.z_min)
     found = []
     for railing in railings:
         geo = model.geometry(railing.GlobalId)
         if geo is None:
+            continue
+        base, crest = float(geo.box[0][2]), float(geo.box[1][2])
+        if crest <= inside_level + COORDINATE_TOLERANCE or base > edge + RAILING_FOOT:
             continue
         points = geo.verts[:, :2]
         across = points @ frame.lateral
@@ -209,8 +191,8 @@ def _railings_at(
                 "globalId": railing.GlobalId,
                 "name": model.label(railing),
                 "ifcType": railing.is_a(),
-                "height": round(float(geo.box[1][2]) - inside_level, 4),
-                "top": round(float(geo.box[1][2]), 4),
+                "height": round(crest - inside_level, 4),
+                "top": round(crest, 4),
             }
         )
     found.sort(key=lambda r: (-r["height"], r["globalId"]))

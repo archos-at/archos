@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import re
+import sys
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
@@ -20,6 +21,7 @@ from oib_retrieval.qdrant_parity import stores
 from oib_retrieval.qdrant_parity.vectors import Embedder
 
 CACHE = Path(__file__).resolve().parents[3] / ".cache" / "binding_rule"
+WRITER = Path(__file__).resolve().parents[5] / "packages" / "knowledge-layer" / "testing"
 
 
 SHOWN = 6
@@ -165,6 +167,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path)
     arguments = parser.parse_args()
     logging.basicConfig(level=logging.WARNING)
+    sys.path.insert(0, str(WRITER))
     rows = run(arguments)
     if arguments.out:
         arguments.out.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")

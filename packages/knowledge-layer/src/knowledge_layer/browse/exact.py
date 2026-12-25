@@ -159,7 +159,7 @@ async def exact_search(
     from knowledge_layer.search import resolve_base_collection
 
     base = resolve_base_collection(search_config)
-    scopes = shelf_scopes(entries, await _searched_documents(search_config, entries, narrowed, folder))
+    scopes = [] if filters else await _counted_scopes(search_config, entries, narrowed, folder)
     filters_by_collection = _filters_by_collection(entries, base, filters, narrowed, folder_keys)
     return await _search(
         retriever,
@@ -249,6 +249,12 @@ async def _narrowed(
             "`title_contains`). `list_files` shows what exists."
         )
     return entries, narrowed, folder_keys
+
+
+async def _counted_scopes(
+    search_config: Any, entries: Sequence[Any], narrowed: _Narrowed | None, folder: str | None
+) -> list[ShelfScope]:
+    return shelf_scopes(entries, await _searched_documents(search_config, entries, narrowed, folder))
 
 
 async def _searched_documents(

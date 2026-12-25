@@ -5516,34 +5516,6 @@
     "task-run-cancel"
    ]
   },
-  "task-change#run-add-document": {
-   "kind": "variant",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "task-run-document-add"
-   ]
-  },
-  "task-change#run-write-now": {
-   "kind": "variant",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "task-run-write-now"
-   ]
-  },
   "task-change#run-review": {
    "kind": "variant",
    "domain": "tasks",

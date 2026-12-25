@@ -19,10 +19,8 @@ from agent.citations.extraction import URL_TRIM_CHARS
 from agent.citations.labelled_sources import number_labelled_sources
 from agent.citations.passage_ids import bind_passage_ids
 from agent.citations.references import CITATION_LINE_RE
-from agent.citations.references import INLINE_CITATION_RE
 from agent.citations.references import REFERENCE_SECTION_RE
 from agent.citations.references import URL_IN_LINE_RE
-from agent.citations.references import document_identity
 from agent.citations.references import drop_url
 from agent.citations.references import is_digest_shaped_line
 from agent.citations.references import is_knowledge_citation
@@ -36,6 +34,7 @@ from agent.citations.report_layout import inject_origin_token
 from agent.citations.report_layout import inline_citation_numbers
 from agent.citations.report_layout import normalize_citation_syntax
 from agent.citations.report_layout import normalize_source_section_layout
+from agent.citations.report_layout import rewrite_inline_citations
 from agent.citations.source_identity import source_origin_token
 
 logger = logging.getLogger(__name__)
@@ -90,16 +89,10 @@ def resolve_source_line(match_text: str, registry: SourceRegistry) -> _LineSourc
     return _LineSource(citation_key=citation_key)
 
 
-def _rewrite_numbers(body: str, rewrites: dict[int, int]) -> str:
-    for old_num, canonical_num in rewrites.items():
-        body = re.sub(rf"\[{old_num}\]", f"[{canonical_num}]", body)
-    return body
-
-
 def _drop_without_sources(report_text: str) -> CitationVerificationResult:
     ref_match = REFERENCE_SECTION_RE.search(report_text)
     body = report_text[: ref_match.start()].rstrip() if ref_match else report_text
-    numbers = sorted({int(number) for number in INLINE_CITATION_RE.findall(body)})
+    numbers = sorted(inline_citation_numbers(body))
     if not numbers and ref_match is None:
         return CitationVerificationResult(verified_report=report_text)
     removed = [{"number": number, "line": "", "reason": NO_SOURCE_REASON} for number in numbers]
@@ -171,7 +164,7 @@ def _verify_bound(
     lines = _parse_source_lines(ref_section, registry, bound)
     duplicate_rewrites = lines.dedupe()
 
-    body = _rewrite_numbers(body, duplicate_rewrites)
+    body = rewrite_inline_citations(body, duplicate_rewrites)
     removed_numbers_for_locus: set[int] = set()
     if check_locus:
         body, removed_numbers_for_locus = lines.check_locus(body, registry)
@@ -204,7 +197,8 @@ def _locate_source_section(
     ref_match = REFERENCE_SECTION_RE.search(report_text)
     if ref_match:
         return report_text, ref_match.start()
-    if not INLINE_CITATION_RE.search(report_text):
+    cited_numbers = sorted(inline_citation_numbers(report_text))
+    if not cited_numbers:
         logger.warning("[CitationVerify] No source section found in report; skipping")
         return CitationVerificationResult(verified_report=report_text)
 
@@ -216,7 +210,6 @@ def _locate_source_section(
         return CitationVerificationResult(verified_report=report_text)
 
     writer_sources = list(reference_sources)
-    cited_numbers = sorted(inline_citation_numbers(report_text))
     reference_lines = [
         line
         for i in cited_numbers
@@ -337,25 +330,3 @@ def _repair_urls(ref_section: str, url_replacements: dict[str, str]) -> str:
             ref_section,
         )
     return ref_section
-
-
-def cited_document_entries(text: str, registry: SourceRegistry) -> list[SourceEntry]:
-    if not text:
-        return []
-    normalized = normalize_citation_syntax(text)
-    section_match = REFERENCE_SECTION_RE.search(normalized)
-    if section_match is None:
-        return []
-    section = normalize_source_section_layout(normalized[section_match.start() :])
-    cited: dict[tuple[str | None, ...], SourceEntry] = {}
-    for line in CITATION_LINE_RE.finditer(section):
-        ref_text = line.group(2).strip()
-        token = ORIGIN_TOKEN_RE.match(ref_text)
-        source = resolve_source_line(ref_text[token.end() :] if token else ref_text, registry)
-        if source.url or not source.citation_key:
-            continue
-        entry = registry.entry_for_citation_key(source.citation_key)
-        if entry is not None:
-            cited.setdefault(document_identity(entry), entry)
-    order = {id(entry): index for index, entry in enumerate(registry._citation_keys)}
-    return sorted(cited.values(), key=lambda entry: order.get(id(entry), len(order)))

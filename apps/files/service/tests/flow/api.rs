@@ -69,8 +69,10 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     assert_eq!((status, text_of(&refusal, "error").as_str()), (StatusCode::FORBIDDEN, "not_allowed"), "the agent makes no browser link");
     let adopting = world.ask_as(AGENT, Method::PUT, &format!("/v1/files/{}?home=project:kinds&adopt=objects/elsewhere", Uuid::new_v4()));
     assert_eq!(world.answer(adopting).await?.0, StatusCode::FORBIDDEN, "the agent adopts no object of the store");
-    let stranger = world.ask_as(TOKEN, Method::GET, &format!("/v1/documents/{first}"));
-    assert_eq!(world.answer(stranger).await?.0, StatusCode::UNAUTHORIZED, "the token the service sends with is not one it takes");
+    let unsigned = || world.ask_unsigned(Method::GET, &format!("/v1/documents/{first}"));
+    for stranger in [unsigned(), unsigned().bearer_auth(TOKEN), unsigned().header("x-internal-token", TOKEN).header("x-organization-id", ORG)] {
+        assert_eq!(world.answer(stranger).await?.0, StatusCode::UNAUTHORIZED, "only a token the web app signed is taken");
+    }
     let unchanged = world.declare(first, declared).await?;
     assert_eq!(number_of(&unchanged, "revision"), number_of(&found, "revision"), "the same declaration changes nothing");
     assert!(number_of(&asked, "revision") < number_of(&found, "revision"));

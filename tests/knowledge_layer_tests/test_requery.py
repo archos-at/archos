@@ -156,13 +156,9 @@ class _FakeRetriever:
         return _FakeResult(list(self.answers.get(query, [])))
 
 
-def _grounding(
-    merged, query, notice="", trailer="", preamble_note="", opened_files=frozenset(), coverage_gap=None, searched=()
-):
+def _grounding(merged, query, notice="", trailer="", coverage_gap=None, searched=()):
     gap = f"GAP[{coverage_gap}]" if coverage_gap else ""
-    return (
-        notice + gap + preamble_note + ("|".join(chunk.chunk_id for chunk in merged.chunks) or "no results") + trailer
-    )
+    return notice + gap + ("|".join(chunk.chunk_id for chunk in merged.chunks) or "no results") + trailer
 
 
 _NOTICE_MARK = "Note: the search was widened by"
@@ -313,13 +309,11 @@ class TestLaneToolScope:
             query,
             notice="",
             trailer="",
-            preamble_note="",
-            opened_files=frozenset(),
             coverage_gap=None,
             searched=(),
         ):
             seen.append(current_lane_tool())
-            return _grounding(merged, query, notice, trailer, preamble_note, opened_files, coverage_gap, searched)
+            return _grounding(merged, query, notice, trailer, coverage_gap, searched)
 
         retriever = _FakeRetriever({"Fluchtweg GK4": [_chunk("a", "a")]})
         loop_harness(retriever, None)
@@ -425,7 +419,7 @@ class TestTheCoverageSignal:
 
     async def test_an_unanswered_pool_says_why_and_stays_whole(self, loop_harness, monkeypatch):
         decider = _Decider(0.1, 0.2)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = _body(await _search(_config(requery_llm="judge", requery_decider="jev")))
@@ -440,7 +434,7 @@ class TestTheCoverageSignal:
         self, loop_harness, monkeypatch, answered, with_text
     ):
         decider = _Decider(0.1, answered)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         real = results_module.format_results
         said = [_chunk(f"Passage {number} says one whole sentence.", f"c{number}") for number in range(8)]
         loop_harness(_FakeRetriever({"Fluchtweg GK4": said}), _FakeLLM(self.WIDEN))
@@ -454,7 +448,7 @@ class TestTheCoverageSignal:
 
     async def test_a_widened_pool_that_now_answers_is_delivered_whole(self, loop_harness, monkeypatch):
         decider = _Decider(0.1, 0.8)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = _body(await _search(_config(requery_llm="judge", requery_decider="jev")))
@@ -463,7 +457,7 @@ class TestTheCoverageSignal:
 
     async def test_a_coverage_decision_that_did_not_run_claims_nothing(self, loop_harness, monkeypatch):
         decider = _Decider(0.1, None)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = _body(await _search(_config(requery_llm="judge", requery_decider="jev")))
@@ -472,7 +466,7 @@ class TestTheCoverageSignal:
 
     async def test_a_head_the_decider_finds_answered_is_never_rechecked(self, loop_harness, monkeypatch):
         decider = _Decider(0.9)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = await _search(_config(requery_llm="judge", requery_decider="jev"))
@@ -481,7 +475,7 @@ class TestTheCoverageSignal:
 
     async def test_the_llm_decider_claims_nothing(self, loop_harness, monkeypatch):
         decider = _Decider(0.1)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = _body(await _search(_config(requery_llm="judge")))
@@ -490,7 +484,7 @@ class TestTheCoverageSignal:
 
     async def test_a_pinned_file_is_never_judged_for_coverage(self, loop_harness, monkeypatch):
         decider = _Decider(0.1)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = await _search(_config(requery_llm="judge", requery_decider="jev"), file_name="oib-rl_4.pdf")
@@ -533,28 +527,3 @@ class TestTheCoverageGate:
         assert format_results(result, "q").startswith(
             f"1 passage in 1 document, best first.\n{QUOTE_NOTE}\n{PDF_PAGES_NOTE}\n\ndocument "
         )
-
-
-class TestTheSearchRetrieverHandle:
-    async def test_teardown_clears_the_warm_up_handle(self, loop_harness):
-        from agent.knowledge import factory
-
-        retriever = _FakeRetriever({})
-        loop_harness(retriever, None)
-
-        async with knowledge_retrieval(_config(), MagicMock()):
-            assert factory._SEARCH_RETRIEVER is retriever
-
-        assert factory._SEARCH_RETRIEVER is None
-
-    async def test_teardown_leaves_a_later_tools_handle(self, loop_harness, monkeypatch):
-        from agent.knowledge import factory
-
-        monkeypatch.setattr(factory, "_SEARCH_RETRIEVER", None)
-        loop_harness(_FakeRetriever({}), None)
-        later = object()
-
-        async with knowledge_retrieval(_config(), MagicMock()):
-            factory.set_search_retriever(later)
-
-        assert factory._SEARCH_RETRIEVER is later

@@ -2,11 +2,10 @@ from __future__ import annotations
 
 import pytest
 from agent_testing.file_service import FILE_ID
-from agent_testing.file_service import GRANT
 from agent_testing.file_service import JPEG
 from agent_testing.file_service import ORGANISATION
-from agent_testing.file_service import TOKEN
 from agent_testing.file_service import StandIn
+from agent_testing.file_service import grant
 from agent_testing.file_service import page
 from agent_testing.file_service import stand_in_file_service
 from agent_testing.file_service import word
@@ -26,7 +25,7 @@ def service(monkeypatch: pytest.MonkeyPatch) -> StandIn:
     return stand_in_file_service(monkeypatch)
 
 
-def test_bytes_are_asked_of_the_service_as_the_office_with_the_internal_token(service: StandIn) -> None:
+def test_bytes_are_asked_of_the_service_as_the_office_by_the_token_the_bff_granted(service: StandIn) -> None:
     service.hold(data=b"%PDF-1.7 plan")
 
     assert stored_file.read_stored_file(STORED, 1024) == b"%PDF-1.7 plan"
@@ -35,41 +34,14 @@ def test_bytes_are_asked_of_the_service_as_the_office_with_the_internal_token(se
     assert asked.route == "GET /v1/files/{id}/bytes"
     assert asked.path == f"/v1/files/{FILE_ID}/bytes"
     assert asked.query == {}
-    assert asked.headers["x-internal-token"] == TOKEN
-    assert asked.headers["x-organization-id"] == ORGANISATION
+    assert asked.headers["authorization"] == f"Bearer {grant(ORGANISATION)}"
     assert service.off_contract == []
-
-
-def test_a_call_proves_its_office_by_the_token_the_bff_granted_and_the_retiring_one_while_it_lasts(
-    service: StandIn, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(files_grant, "granted", lambda organization_id: GRANT)
-    service.hold(data=b"%PDF-1.7 plan")
-
-    stored_file.read_stored_file(STORED, 1024)
-
-    (sent,) = service.asked
-    assert sent.headers["authorization"] == f"Bearer {GRANT}"
-    assert (sent.headers["x-internal-token"], sent.headers["x-organization-id"]) == (TOKEN, ORGANISATION)
-
-
-def test_a_granted_call_needs_no_retiring_token(service: StandIn, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(files_grant, "granted", lambda organization_id: GRANT)
-    monkeypatch.delenv(file_service.TOKEN_ENV)
-    service.hold(data=b"%PDF-1.7 plan")
-
-    assert stored_file.read_stored_file(STORED, 1024) == b"%PDF-1.7 plan"
-
-    (sent,) = service.asked
-    assert sent.headers["authorization"] == f"Bearer {GRANT}"
-    assert "x-internal-token" not in sent.headers
-    assert "x-organization-id" not in sent.headers
 
 
 def test_a_grant_the_service_refuses_is_dropped_and_asked_for_again_once(
     service: StandIn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    handed = iter(["ended", GRANT])
+    handed = iter(["ended", grant(ORGANISATION)])
     forgotten: list[str] = []
     monkeypatch.setattr(files_grant, "granted", lambda organization_id: next(handed))
     monkeypatch.setattr(files_grant, "forget", forgotten.append)
@@ -78,7 +50,10 @@ def test_a_grant_the_service_refuses_is_dropped_and_asked_for_again_once(
     assert stored_file.read_stored_file(STORED, 1024) == b"%PDF-1.7 plan"
 
     assert forgotten == [ORGANISATION]
-    assert [sent.headers["authorization"] for sent in service.asked] == ["Bearer ended", f"Bearer {GRANT}"]
+    assert [sent.headers["authorization"] for sent in service.asked] == [
+        "Bearer ended",
+        f"Bearer {grant(ORGANISATION)}",
+    ]
 
 
 def test_a_grant_refused_again_is_not_asked_for_a_third_time(service: StandIn, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -92,12 +67,10 @@ def test_a_grant_refused_again_is_not_asked_for_a_third_time(service: StandIn, m
     assert len(service.asked) == 2
 
 
-def test_a_call_with_neither_a_grant_nor_the_retiring_token_is_not_configured(
-    service: StandIn, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv(file_service.TOKEN_ENV)
+def test_a_call_the_bff_grants_nothing_for_is_not_sent(service: StandIn, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(files_grant, "granted", lambda organization_id: None)
 
-    with pytest.raises(file_service.FileServiceNotConfiguredError):
+    with pytest.raises(file_service.FileServiceUnreachableError):
         file_service.stored_file(ORGANISATION, FILE_ID, timeout=5)
 
     assert service.asked == []
@@ -145,7 +118,7 @@ def test_a_file_that_states_no_length_is_still_bounded(service: StandIn) -> None
         (lambda service, monkeypatch: setattr(service, "down", True), "read_failed"),
         (lambda service, monkeypatch: monkeypatch.delenv(file_service.URL_ENV), "no_store"),
         (lambda service, monkeypatch: monkeypatch.setenv(file_service.URL_ENV, "http://127.0.0.1:9"), "read_failed"),
-        (lambda service, monkeypatch: monkeypatch.setenv(file_service.TOKEN_ENV, "wrong"), "read_failed"),
+        (lambda service, monkeypatch: monkeypatch.setattr(files_grant, "granted", lambda _: "wrong"), "read_failed"),
     ],
     ids=["no such file", "service down", "no FILES_URL", "nothing listening", "wrong token"],
 )
@@ -267,8 +240,7 @@ def test_a_range_is_asked_of_the_bytes_route_with_the_range_header_as_the_office
     (asked,) = service.asked
     assert (asked.route, asked.path, asked.query) == ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes", {})
     assert asked.headers["range"] == "bytes=2-5"
-    assert asked.headers["x-internal-token"] == TOKEN
-    assert asked.headers["x-organization-id"] == ORGANISATION
+    assert asked.organization == ORGANISATION
     assert service.off_contract == []
 
 

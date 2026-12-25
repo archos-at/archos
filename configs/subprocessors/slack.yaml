@@ -1,5 +1,4 @@
 id: slack
-kind: processor
 status: active
 order: 55
 name: Slack Technologies, LLC

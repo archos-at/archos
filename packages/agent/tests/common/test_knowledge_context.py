@@ -7,7 +7,6 @@ import pytest
 
 from agent.common.knowledge_context import UNAVAILABLE
 from agent.common.knowledge_context import KnowledgeContext
-from agent.common.knowledge_context import corpus_country_allowed
 from agent.common.knowledge_context import law_tools_allowed
 from agent.common.knowledge_context import parse_knowledge_context
 from agent.common.knowledge_context import set_turn_knowledge_context
@@ -141,21 +140,20 @@ def test_trace_metadata_names_the_law_whose_edition_is_undetermined():
 def test_without_a_bound_context_nothing_is_allowed():
     assert turn_knowledge_context() == UNAVAILABLE
     assert law_tools_allowed("AT") is False
-    assert corpus_country_allowed("AT") is False
     assert law_sources_withheld() == frozenset({"ris"})
     assert "not available this turn" in (jurisdiction_note() or "")
 
 
 def test_a_gate_that_does_not_read_austria_withholds_the_corpus_and_ris():
     set_turn_knowledge_context(KnowledgeContext(gate="not_entitled", site_country="AT"))
-    assert corpus_country_allowed("AT") is False
+    assert law_tools_allowed("AT") is False
     assert law_sources_withheld() == frozenset({"ris"})
 
 
 @pytest.mark.parametrize("gate", ["site_unknown", "none", "open", "core"])
 def test_reading_the_primary_law_is_not_a_verdict(gate):
     set_turn_knowledge_context(KnowledgeContext(gate=gate, site_country="AT", retrieval_countries=frozenset({"AT"})))
-    assert corpus_country_allowed("AT") is True
+    assert law_tools_allowed("AT") is True
     assert law_sources_withheld() == frozenset()
 
 
@@ -381,14 +379,3 @@ def test_an_entitled_request_reads_only_its_countries(monkeypatch):
     entry = {"collection": "base", "shelf": "base", "countries": ["QA", "QB", 7]}
     _request(monkeypatch, organization_id="org_1", collection_scope_entries=[entry])
     assert corpus_countries() == frozenset({"QA", "QB"})
-
-
-def test_unscoped_corpus_reads_is_the_explicit_marker_inside_a_request(monkeypatch):
-    from agent.common.knowledge_context import UNSCOPED
-    from agent.common.knowledge_context import corpus_countries
-    from agent.common.knowledge_context import unscoped_corpus_reads
-
-    _request(monkeypatch, organization_id="org_1", collection_scope_entries=[])
-    with unscoped_corpus_reads():
-        assert corpus_countries() is UNSCOPED
-    assert corpus_countries() == frozenset()

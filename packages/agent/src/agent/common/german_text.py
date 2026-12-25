@@ -73,15 +73,6 @@ def analyze_query(text: str | None, *, extra_terms: Sequence[str] = ()) -> list[
     return _merge_terms(analyze, text, extra_terms)
 
 
-def index_blob(text: str | None) -> str:
-    lexemes = analyze(text)
-    return f" {' '.join(lexemes)} " if lexemes else ""
-
-
-def like_pattern(lexeme: str) -> str:
-    return f"% {lexeme} %"
-
-
 def _plain_terms(text: str | None) -> list[str]:
     terms: list[str] = []
     for token in tokenize(text):

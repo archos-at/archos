@@ -12,6 +12,7 @@ from threading import Lock
 from typing import Any
 
 from agent.common.message_utils import response_text
+from agent.common.turn_decision import current_turn_decision
 from knowledge_layer.search.rerank import _build_user_prompt
 
 logger = logging.getLogger(__name__)
@@ -272,6 +273,9 @@ _REQUERY_TURN_ID: ContextVar[str | None] = ContextVar("knowledge_requery_turn", 
 
 
 def _current_turn_id() -> str | None:
+    decision = current_turn_decision()
+    if decision is not None and decision.answer_message_id:
+        return decision.answer_message_id
     try:
         from nat.plugin_api import Context
 
@@ -294,19 +298,16 @@ def _has_narrow_anchor(query: str) -> bool:
 
 
 def _head_scores(chunks: Sequence[Any]) -> list[float]:
-    try:
-        scores: list[float] = []
-        for chunk in list(chunks or [])[:_STRONG_MIN_CHUNKS]:
-            score = getattr(chunk, "score", None)
-            if isinstance(score, bool) or not isinstance(score, (int, float)):
-                return []
-            value = float(score)
-            if not 0.0 <= value <= 1.0:
-                return []
-            scores.append(value)
-        return scores
-    except Exception:
-        return []
+    scores: list[float] = []
+    for chunk in list(chunks or [])[:_STRONG_MIN_CHUNKS]:
+        score = getattr(chunk, "score", None)
+        if isinstance(score, bool) or not isinstance(score, (int, float)):
+            return []
+        value = float(score)
+        if not 0.0 <= value <= 1.0:
+            return []
+        scores.append(value)
+    return scores
 
 
 def scores_decisively_strong(chunks: Sequence[Any]) -> bool:
@@ -326,30 +327,23 @@ def should_skip_judge(
     query: str,
     chunks: Sequence[Any],
     *,
-    file_name: str | None = None,
     doc_class: str | None = None,
     title_contains: str | None = None,
     folder: str | None = None,
     embedding_model: str | None = None,
 ) -> tuple[bool, str]:
-    try:
-        pool = list(chunks or [])
-        if not pool:
-            return False, ""
-        if file_name and str(file_name).strip():
-            return True, "file_pinned"
-        if _is_calibrated_embedding(embedding_model) and scores_decisively_strong(pool):
-            return True, "strong_scores"
-        if is_known_entity_lookup(query):
-            narrowed_by_caller = any(
-                isinstance(value, str) and bool(value.strip()) for value in (doc_class, title_contains, folder)
-            )
-            if narrowed_by_caller or _has_narrow_anchor(query):
-                return True, "known_entity"
-            return False, ""
+    pool = list(chunks or [])
+    if not pool:
         return False, ""
-    except Exception:
-        return False, ""
+    if _is_calibrated_embedding(embedding_model) and scores_decisively_strong(pool):
+        return True, "strong_scores"
+    if is_known_entity_lookup(query):
+        narrowed_by_caller = any(
+            isinstance(value, str) and bool(value.strip()) for value in (doc_class, title_contains, folder)
+        )
+        if narrowed_by_caller or _has_narrow_anchor(query):
+            return True, "known_entity"
+    return False, ""
 
 
 _REQUERY_SPENT_TURNS: dict[str, None] = {}
@@ -357,96 +351,36 @@ _REQUERY_SPENT_LIMIT = 64
 _REQUERY_SPENT_LOCK = Lock()
 
 
-def _visible_turn_id() -> str | None:
-    try:
-        turn = _REQUERY_TURN_ID.get()
-    except Exception:
-        return None
-    return turn if isinstance(turn, str) and turn else None
-
-
 def requery_already_fired() -> bool:
-    turn = _visible_turn_id()
-    if turn is not None:
+    turn = _REQUERY_TURN_ID.get()
+    if turn:
         with _REQUERY_SPENT_LOCK:
             if turn in _REQUERY_SPENT_TURNS:
                 return True
-    try:
-        return bool(_REQUERY_FIRED.get())
-    except Exception:
-        return False
+    return _REQUERY_FIRED.get()
 
 
 def claim_requery_slot() -> bool:
-    turn = _visible_turn_id()
-    if turn is not None:
+    turn = _REQUERY_TURN_ID.get()
+    if turn:
         with _REQUERY_SPENT_LOCK:
             if turn in _REQUERY_SPENT_TURNS:
                 return False
             _REQUERY_SPENT_TURNS[turn] = None
             while len(_REQUERY_SPENT_TURNS) > _REQUERY_SPENT_LIMIT:
                 _REQUERY_SPENT_TURNS.pop(next(iter(_REQUERY_SPENT_TURNS)))
-        try:
-            _REQUERY_FIRED.set(True)
-        except Exception:
-            pass
-        return True
-    try:
-        if _REQUERY_FIRED.get():
-            return False
-        _REQUERY_FIRED.set(True)
-        return True
-    except Exception:
-        return True
-
-
-def reset_requery_slot() -> None:
-    try:
-        _REQUERY_FIRED.set(False)
-    except Exception:
-        pass
-    try:
-        _REQUERY_TURN_ID.set(None)
-    except Exception:
-        pass
+    elif _REQUERY_FIRED.get():
+        return False
+    _REQUERY_FIRED.set(True)
+    return True
 
 
 def reset_requery_slot_for_turn(span_round: int | None = None, *, turn_id: str | None = None) -> None:
-    try:
-        current = turn_id if turn_id is not None else _current_turn_id()
-        if current is not None:
-            try:
-                stored = _REQUERY_TURN_ID.get()
-            except Exception:
-                stored = None
-            if stored != current:
-                try:
-                    _REQUERY_TURN_ID.set(current)
-                except Exception:
-                    pass
-                try:
-                    _REQUERY_FIRED.set(False)
-                except Exception:
-                    pass
-            return
-        if span_round is not None:
-            if span_round == 0:
-                try:
-                    _REQUERY_TURN_ID.set(None)
-                except Exception:
-                    pass
-                try:
-                    _REQUERY_FIRED.set(False)
-                except Exception:
-                    pass
-            return
-        try:
-            _REQUERY_TURN_ID.set(None)
-        except Exception:
-            pass
-        try:
+    current = turn_id if turn_id is not None else _current_turn_id()
+    if current is not None:
+        if _REQUERY_TURN_ID.get() != current:
+            _REQUERY_TURN_ID.set(current)
             _REQUERY_FIRED.set(False)
-        except Exception:
-            pass
-    except Exception:
-        pass
+    elif not span_round:
+        _REQUERY_TURN_ID.set(None)
+        _REQUERY_FIRED.set(False)

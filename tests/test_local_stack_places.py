@@ -108,7 +108,7 @@ def test_a_start_that_waited_uses_the_file_service_the_other_command_chose(tmp_p
     place.mkdir()
     (place / "files-kind").write_text("fake\n")
     stack = f'set -- status; export LOCAL_STACK_PLACES="{place}"; . "{STACK}/local-stack.sh" >/dev/null'
-    waited = _bash(f'{stack}; echo real >"{place}/files-kind"; take_place; echo "$FILES_KIND ${{UI_ENV[*]}}"', tmp_path)
+    chosen = 'echo "$FILES_KIND"'
+    waited = _bash(f'{stack}; echo real >"{place}/files-kind"; take_place; {chosen}', tmp_path)
     told, errors = waited.communicate(timeout=10)
-    assert told.startswith("real "), errors
-    assert "SEAWEED_ENDPOINT=" in told
+    assert told == "real\n", errors

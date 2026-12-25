@@ -239,7 +239,7 @@ describe('gateway compact turn-context transport', () => {
     expect(backendHeaders).toEqual({})
   })
 
-  it('does not emit the BFF transport marker for anonymous upgrades, and sends the prompt blocks only signed', async () => {
+  it('sends neither the BFF transport marker nor prompt blocks for anonymous upgrades', async () => {
     anonymousScope = true
     scopeExtra = {
       projectContext: 'legacy profile',
@@ -250,9 +250,9 @@ describe('gateway compact turn-context transport', () => {
     expect(await upgrade(port, 'session=anonymous')).toBe(101)
     const payload = JSON.parse(Buffer.from(backendHeaders['x-request-context'] as string, 'base64url').toString('utf8'))
     expect(payload).not.toHaveProperty('contextTransport')
-    expect(payload.projectContext).toBe('legacy profile')
-    expect(payload.projectMemory).toBe('legacy memory')
-    expect(payload.orgInstructions).toBe('legacy instructions')
+    for (const field of ['projectContext', 'projectMemory', 'orgInstructions']) {
+      expect(payload).not.toHaveProperty(field)
+    }
     for (const plain of ['x-project-context', 'x-project-memory', 'x-org-instructions', 'x-collection-scope']) {
       expect(backendHeaders).not.toHaveProperty(plain)
     }

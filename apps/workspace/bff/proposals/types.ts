@@ -71,7 +71,7 @@ export const memoryPayloadSchema = z
   .object({
     scope: z.enum(MEMORY_SCOPES),
     kind: z.enum(PROJECT_MEMORY_KINDS),
-    content: text(500),
+    content: text(2000),
     confidence: z.enum(PROJECT_MEMORY_CONFIDENCES),
     supersedes: z.string().trim().max(500).nullish(),
     topic: memoryTopicField.optional(),

@@ -156,24 +156,39 @@ def boxes_overlap(a: tuple[np.ndarray, np.ndarray], b: tuple[np.ndarray, np.ndar
     return bool((box_gap(a, b) < 0).all())
 
 
-def box_corners(box: tuple[np.ndarray, np.ndarray]) -> np.ndarray:
-    low, high = box
-    return np.array(
-        [
-            [low[0], low[1], low[2]],
-            [high[0], low[1], low[2]],
-            [low[0], high[1], low[2]],
-            [high[0], high[1], low[2]],
-            [low[0], low[1], high[2]],
-            [high[0], low[1], high[2]],
-            [low[0], high[1], high[2]],
-            [high[0], high[1], high[2]],
-        ]
-    )
+def plan_polygons(triangles: np.ndarray, min_area: float = 0.0) -> list[Any]:
+    import shapely
+
+    polygons = (shapely.Polygon(triangle[:, :2]) for triangle in triangles)
+    return [polygon for polygon in polygons if polygon.is_valid and polygon.area > min_area]
+
+
+def _plan_union(polygons: list[Any]) -> Any | None:
+    from shapely.ops import unary_union
+
+    if not polygons:
+        return None
+    try:
+        return unary_union(polygons)
+    except Exception:
+        return None
+
+
+def plan_silhouette(triangles: np.ndarray | None) -> Any | None:
+    if triangles is None:
+        return None
+    return _plan_union(plan_polygons(triangles, 1e-9))
+
+
+def larger_plan_face(triangles: np.ndarray | None) -> Any | None:
+    if triangles is None or len(triangles) == 0:
+        return None
+    normals, _ = triangle_normals_areas(triangles)
+    faces = [_plan_union(plan_polygons(triangles[normals[:, 2] * sign > 0.01])) for sign in (1.0, -1.0)]
+    return max((face for face in faces if face is not None), key=lambda face: face.area, default=None)
 
 
 def plan_footprint(triangles: np.ndarray) -> Any | None:
-    from shapely.geometry import Polygon
     from shapely.ops import unary_union
 
     if triangles.size == 0:
@@ -185,11 +200,7 @@ def plan_footprint(triangles: np.ndarray) -> Any | None:
         if not usable.any():
             return None
 
-    polygons = []
-    for tri in triangles[usable]:
-        polygon = Polygon(tri[:, :2])
-        if polygon.is_valid and polygon.area > 1e-9:
-            polygons.append(polygon)
+    polygons = plan_polygons(triangles[usable], 1e-9)
     if not polygons:
         return None
     merged = unary_union(polygons)
@@ -198,14 +209,16 @@ def plan_footprint(triangles: np.ndarray) -> Any | None:
 
 __all__ = [
     "Plane",
-    "box_corners",
     "box_gap",
     "boxes_overlap",
     "clip_polygon",
     "dominant_plane",
     "dominant_vertical_plane",
+    "larger_plan_face",
     "outermost_parallel_face",
     "plan_footprint",
+    "plan_polygons",
+    "plan_silhouette",
     "signed_distance",
     "triangle_normals_areas",
 ]

@@ -9,6 +9,12 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+from agent.common.openrouter import PLATFORM_FIXED
+from agent.common.openrouter import limited_async_http_client
+from agent.common.openrouter import targets_openrouter
+from agent.project_context import get_organization_id_from_context
+from knowledge_layer.env import env_float
+
 from .binding_edition import with_relevance
 from .licensed_rerank import rerank_documents
 
@@ -27,23 +33,9 @@ _BREAKER_THRESHOLD = 5
 _BREAKER_COOLDOWN_SECONDS = 300.0
 
 _breaker_lock = threading.Lock()
-_consecutive_failures = 0
-_breaker_tripped_until = 0.0  # time.monotonic() timestamp; 0.0 means closed
+_consecutive_failures: dict[str | None, int] = {}
+_tripped_until: dict[str | None, float] = {}
 _last_failure_warn_at: float | None = None
-
-
-def _env_float(name: str, fallback: float) -> float:
-    raw = os.environ.get(name, "")
-    try:
-        value = float(raw)
-    except TypeError, ValueError:
-        if raw:
-            logger.warning("%s=%r is not a number; using %s", name, raw, fallback)
-        return fallback
-    if value <= 0 or not math.isfinite(value):
-        logger.warning("%s=%r must be positive and finite; using %s", name, raw, fallback)
-        return fallback
-    return value
 
 
 DEFAULT_PROVIDER = os.environ.get("RERANKER_PROVIDER", "none").strip().lower()
@@ -52,39 +44,38 @@ DEFAULT_MODEL = os.environ.get("RERANKER_MODEL", "").strip()
 
 DEFAULT_BASE_URL = os.environ.get("RERANKER_BASE_URL", "").strip()
 
-DEFAULT_TIMEOUT_SECONDS = _env_float("RERANKER_TIMEOUT_SECONDS", 3.0)
+DEFAULT_TIMEOUT_SECONDS = env_float("RERANKER_TIMEOUT_SECONDS", 3.0)
 
-DEFAULT_MAX_DOC_CHARS = max(1, int(_env_float("RERANKER_MAX_DOC_CHARS", 4000.0)))
+DEFAULT_MAX_DOC_CHARS = max(1, int(env_float("RERANKER_MAX_DOC_CHARS", 4000.0)))
 
 
-def _breaker_open() -> bool:
-    global _consecutive_failures, _breaker_tripped_until
-    now = time.monotonic()
+def _breaker_open(own_key_of: str | None = None) -> bool:
     with _breaker_lock:
-        if _breaker_tripped_until and now < _breaker_tripped_until:
+        until = _tripped_until.get(own_key_of)
+        if until is None:
+            return False
+        if time.monotonic() < until:
             return True
-        if _breaker_tripped_until:
-            _breaker_tripped_until = 0.0
-            _consecutive_failures = 0
-            logger.info("Cross-encoder breaker cooled down; retrying the provider")
+        del _tripped_until[own_key_of]
+        _consecutive_failures.pop(own_key_of, None)
+        logger.info("Cross-encoder breaker cooled down; retrying the provider")
         return False
 
 
-def _record_success() -> None:
-    global _consecutive_failures
+def _record_success(own_key_of: str | None = None) -> None:
     with _breaker_lock:
-        _consecutive_failures = 0
+        _consecutive_failures.pop(own_key_of, None)
 
 
-def _record_failure() -> None:
-    global _consecutive_failures, _breaker_tripped_until
+def _record_failure(own_key_of: str | None = None) -> None:
     with _breaker_lock:
-        _consecutive_failures += 1
-        if _consecutive_failures >= _BREAKER_THRESHOLD and not _breaker_tripped_until:
-            _breaker_tripped_until = time.monotonic() + _BREAKER_COOLDOWN_SECONDS
+        failures = _consecutive_failures[own_key_of] = _consecutive_failures.get(own_key_of, 0) + 1
+        if failures >= _BREAKER_THRESHOLD and own_key_of not in _tripped_until:
+            _tripped_until[own_key_of] = time.monotonic() + _BREAKER_COOLDOWN_SECONDS
             logger.warning(
-                "Cross-encoder failed %d times in a row; disabling it for %ds, falling back to the LLM judge",
-                _consecutive_failures,
+                "Cross-encoder failed %d times in a row%s; disabling it for %ds, falling back to the LLM judge",
+                failures,
+                " on an office's own key" if own_key_of else "",
                 int(_BREAKER_COOLDOWN_SECONDS),
             )
 
@@ -103,10 +94,10 @@ def _throttled_warning(message: str, *args: Any) -> None:
 
 
 def _reset_breaker_state() -> None:
-    global _consecutive_failures, _breaker_tripped_until, _last_failure_warn_at
+    global _last_failure_warn_at
     with _breaker_lock:
-        _consecutive_failures = 0
-        _breaker_tripped_until = 0.0
+        _consecutive_failures.clear()
+        _tripped_until.clear()
         _last_failure_warn_at = None
 
 
@@ -128,13 +119,13 @@ def available_providers() -> tuple[str, ...]:
 class _Credential:
     api_key: str
     base_url: str
-    byok: bool = False
+    own_key_of: str | None = None
 
 
 def _resolve_credential(base_url: str, model: str, organization_id: str | None) -> _Credential:
-    try:
-        from agent.common.credential_resolution import resolve_llm_credential
+    from agent.common.credential_resolution import resolve_llm_credential
 
+    try:
         resolved = resolve_llm_credential(
             primary_env="RERANKER_API_KEY",
             fallback_envs=(_KEY_ENV,),
@@ -146,10 +137,8 @@ def _resolve_credential(base_url: str, model: str, organization_id: str | None) 
             return _Credential(
                 api_key=resolved.api_key,
                 base_url=_normalize_base_url(resolved.base_url) or base_url,
-                byok=resolved.source == "byok",
+                own_key_of=organization_id if resolved.source == "byok" else None,
             )
-    except ImportError:
-        logger.debug("credential_resolution unavailable; falling back to a direct env read")
     except Exception as e:
         logger.warning("Reranker credential resolution failed (%s); trying the env directly", type(e).__name__)
 
@@ -162,22 +151,7 @@ def _resolve_api_key(base_url: str, model: str, organization_id: str | None) -> 
 
 
 def _pinned_body(body: dict[str, Any], base_url: str, *, licensed: bool = False) -> dict[str, Any] | None:
-    try:
-        from agent.common.openrouter import PLATFORM_FIXED
-        from agent.common.openrouter import targets_openrouter
-    except ImportError:
-        _throttled_warning("Cross-encoder skipped: the zero-data-retention seam (agent) is not installed")
-        return None
     return PLATFORM_FIXED.apply(body) if targets_openrouter(base_url) else (None if licensed else body)
-
-
-def _organization_id_in_scope() -> str | None:
-    try:
-        from agent.project_context import get_organization_id_from_context
-
-        return get_organization_id_from_context()
-    except Exception:  # noqa: BLE001 - no agent, or no request context: platform key
-        return None
 
 
 _CHARS_PER_TOKEN = 4
@@ -194,11 +168,8 @@ def _reported_usage(payload: Any) -> dict[str, Any]:
 
 
 def _record_usage(model: str, query: str, documents: list[str], payload: Any, *, byok: bool) -> None:
-    try:
-        from agent.common.cost_tracking import USAGE_ROLE_RERANK
-        from agent.common.cost_tracking import record_usage_event
-    except ImportError:  # knowledge_layer without the agent package
-        return
+    from agent.common.cost_tracking import USAGE_ROLE_RERANK
+    from agent.common.cost_tracking import record_usage_event
 
     usage = _reported_usage(payload)
     reported = usage.get("prompt_tokens") or usage.get("input_tokens") or usage.get("total_tokens")
@@ -279,7 +250,7 @@ class CrossEncoderReranker:
         return body
 
     async def _credential_for_search(self) -> _Credential:
-        organization_id = _organization_id_in_scope()
+        organization_id = get_organization_id_from_context()
         if not organization_id:
             return _Credential(api_key=self._api_key, base_url=self.base_url)
         resolved = await asyncio.to_thread(_resolve_credential, self.base_url, self.model, organization_id)
@@ -293,19 +264,17 @@ class CrossEncoderReranker:
         if not self.configured:
             _throttled_warning("Cross-encoder provider %r has no API key resolved; skipping", self.provider)
             return None
-        if _breaker_open():
+        credential = await self._credential_for_search()
+        if _breaker_open(credential.own_key_of):
             logger.debug("Cross-encoder breaker tripped; keeping retrieval order")
             return None
 
         documents, licensed = rerank_documents(chunks, self.max_doc_chars)
-        credential = await self._credential_for_search()
         url = f"{credential.base_url}{_PATH}"
         body = _pinned_body(self._build_body(query, documents, top_n), credential.base_url, licensed=licensed)
         if body is None:
             return None
         try:
-            from agent.common.openrouter import limited_async_http_client
-
             async with limited_async_http_client(timeout=self.timeout_seconds) as client:
                 response = await client.post(
                     url,
@@ -319,7 +288,7 @@ class CrossEncoderReranker:
                 response.raise_for_status()
                 payload = response.json()
         except Exception as e:
-            _record_failure()
+            _record_failure(credential.own_key_of)
             _throttled_warning(
                 "Cross-encoder rerank via %s failed (%s: %s); keeping retrieval order",
                 self.provider,
@@ -330,12 +299,12 @@ class CrossEncoderReranker:
 
         scores = _parse_rankings(payload, len(chunks))
         if scores is None:
-            _record_failure()
+            _record_failure(credential.own_key_of)
             _throttled_warning("Cross-encoder %s returned no usable ranking; keeping retrieval order", self.provider)
             return None
 
-        _record_success()
-        _record_usage(self.model, query, documents, payload, byok=credential.byok)
+        _record_success(credential.own_key_of)
+        _record_usage(self.model, query, documents, payload, byok=credential.own_key_of is not None)
 
         ranked = [with_relevance(chunks[index], score) for index, score in scores.items()]
         return ranked + [chunk for index, chunk in enumerate(chunks) if index not in scores]

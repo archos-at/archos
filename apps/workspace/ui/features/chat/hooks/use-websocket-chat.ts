@@ -212,12 +212,6 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
       if (useChatStore.getState().currentConversation?.messages.some(isTransientConnectionError)) return
       addErrorCard('connection.lost')
     },
-    onQueueFull: (conversationId: string, text: string, retryAfter: number | null) => {
-      const message = retryAfter
-        ? `${tChat('errorRegistry.researchQueueFull.full')} ${tChat('errorRegistry.researchQueueFull.retryHint', { seconds: retryAfter })}`
-        : tChat('errorRegistry.researchQueueFull.message')
-      addErrorCard('research.queue_full', message, text.trim() || undefined, conversationId)
-    },
     onConnectorsNotSaved: (conversationId: string, turnId: string) => {
       useChatStore.getState().failTurn(turnId)
       addErrorCard('system.unknown', tConnectors('menu.turnHeld'), undefined, conversationId)
@@ -271,7 +265,6 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
             return hooksRef.current.onGaveUp(conversationId)
           },
           onOffline: () => hooksRef.current.onOffline(conversationId),
-          onQueueFull: (text, retryAfter) => hooksRef.current.onQueueFull(conversationId, text, retryAfter),
         }
         return createTurnDriver(conversationId, projectId, driverHooks)
       },

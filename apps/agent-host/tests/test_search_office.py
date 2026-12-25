@@ -16,11 +16,8 @@ from httpx import AsyncClient
 from knowledge_layer.search import office_for
 
 from agent import project_context
-from agent.knowledge.factory import clear_active_ingestor
 from agent.knowledge.factory import clear_active_retriever
-from agent.knowledge.factory import set_active_ingestor
 from agent.knowledge.factory import set_active_retriever
-from agent.knowledge.schema import RetrievalResult
 from agent.project_context import ORGANIZATION_ID_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_SIG_HEADER
@@ -74,17 +71,11 @@ def app(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
     monkeypatch.setenv("REQUIRE_AUTH", "true")
     monkeypatch.setattr(project_context, "get_organization_id_from_context", lambda: None)
-    ingestor = MagicMock()
-    ingestor.backend_name = "test"
-    ingestor.get_collection.return_value = MagicMock()
-    set_active_ingestor(ingestor)
     app = FastAPI()
     router = APIRouter()
     add_document_search_routes(router)
     app.include_router(router)
-    app.state.ingestor = ingestor
     yield app
-    clear_active_ingestor()
     clear_active_retriever()
 
 
@@ -94,28 +85,22 @@ def _retriever(seen: list[str | None]) -> MagicMock:
         seen.append(office_for(collections))
         return []
 
-    async def retrieve(query, collection_name, top_k, filters):
-        seen.append(office_for([collection_name]))
-        return RetrievalResult(chunks=[], query=query, backend="test", success=True)
-
     retriever = MagicMock()
     retriever.backend_name = "test"
     retriever.search_grouped = AsyncMock(side_effect=search_grouped)
-    retriever.retrieve = AsyncMock(side_effect=retrieve)
     return retriever
 
 
-async def test_the_grouped_and_the_single_search_read_as_the_signed_office(app):
+async def test_the_grouped_search_reads_as_the_signed_office(app):
     seen: list[str | None] = []
     set_active_retriever(_retriever(seen))
     headers = _envelope({"collectionScope": ["proj_a", "proj_b"], "organizationId": "org_a"})
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        grouped = await client.post(
+        found = await client.post(
             "/v1/collections/search", json={"query": "Fluchtweg", "collections": ["proj_a", "proj_b"]}, headers=headers
         )
-        single = await client.post("/v1/collections/proj_a/search", json={"query": "Fluchtweg"}, headers=headers)
 
-    assert grouped.status_code == 200 and single.status_code == 200
-    assert seen == ["org_a", "org_a"]
+    assert found.status_code == 200
+    assert seen == ["org_a"]
     assert office_for(["proj_a"]) is None

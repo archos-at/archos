@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from agent.common.source_kinds import SHELF_QUALIFIERS
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import parse_shelf
 from agent.knowledge.turn_inventory import get_turn_documents
@@ -62,17 +61,6 @@ def attached_files_paragraph(open_file: str | None) -> str | None:
         f"**Files attached to this chat** ({len(names)}): {', '.join(f'`{name}`' for name in shown)}{tail}. "
         "A question about „die Dateien“, „beide“ or one of these names means these files, not only the open one. "
         "The names are an index, no source: read a file before you say what it contains."
-    )
-
-
-def focus_paragraph(focus_shelf: Shelf | str | None) -> str | None:
-    focused = parse_shelf(focus_shelf)
-    if focused is None:
-        return None
-    other = [SHELF_QUALIFIERS[s] for s in INVENTORY_ORDER if s != focused]
-    return (
-        f"This question asked only about **{SHELF_QUALIFIERS[focused]}**. "
-        f"Other shelves ({', '.join(other)}) exist on this request but are not listed."
     )
 
 

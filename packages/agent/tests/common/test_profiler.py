@@ -254,16 +254,11 @@ class TestDeferredFlush:
         )
         with (
             patch("agent.common.cost_tracking._post_usage_events"),
-            patch(
-                "agent.observability.usage_rollup.record_usage_turn",
-                return_value={"rollup": {}},
-            ) as record,
+            patch("agent.observability.usage_rollup.record_usage_turn") as record,
         ):
-            await flush_after_answer(tracker)
+            await flush_after_answer(None, tracker)
 
-        assert record.call_count == 1
-        assert record.call_args.kwargs["tracker"] is tracker
-        assert record.call_args.kwargs["agent"] == "chat"
+        record.assert_called_once_with(tracker)
 
     async def test_flush_after_answer_survives_a_failing_rollup(self):
         from unittest.mock import patch
@@ -279,7 +274,7 @@ class TestDeferredFlush:
                 side_effect=RuntimeError("trace store is gone"),
             ),
         ):
-            await flush_after_answer(tracker)
+            await flush_after_answer(None, tracker)
 
 
 class TestAnnotateCurrentSpan:

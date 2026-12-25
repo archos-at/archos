@@ -243,7 +243,7 @@ def get_zdr_only_from_context() -> bool:
 
 def _rebind_instance_method_patches(original: object, copy_obj: object) -> None:
     try:
-        attrs = list(vars(copy_obj).items())
+        attrs = list(vars(original).items())
     except TypeError:
         return
     for name, attr in attrs:
@@ -282,12 +282,6 @@ def override_reasoning_effort(llm: object, effort: str) -> object:
         return llm
     _rebind_instance_method_patches(llm, overridden)
     return overridden
-
-
-def _merge_zdr_extra_body(extra_body: object) -> dict[str, object]:
-    from agent.common.openrouter import ZERO_DATA_RETENTION
-
-    return ZERO_DATA_RETENTION.apply(extra_body if isinstance(extra_body, dict) else None)
 
 
 def apply_zdr_routing(llm: object) -> object:

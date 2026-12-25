@@ -8,7 +8,6 @@ import { projectTurn } from '@/features/chat/lib/turn-projection'
 import type { ChatMessage } from '@/features/chat/types'
 import {
   ANSWER_ID,
-  RUN,
   SCENARIO_IDS,
   SCENARIOS,
   type ScenarioId,
@@ -71,13 +70,6 @@ describe('/dev/turn-outcomes scenarios', () => {
     expect(eventsOf(id).length).toBeGreaterThan(0)
   })
 
-  it('handed_off: the run block stands where the preamble was', () => {
-    const { view, messages } = play('handed_off')
-    expect(view.outcome).toBe('handed_off')
-    expect(messages.map((m) => m.id)).toEqual([TURN, RUN.run_message_id])
-    expect(messages[1]!.runLedger?.runId).toBe(RUN.run_id)
-  })
-
   it('answer_retracted: the answer that follows is the one that stays', () => {
     const { messages } = play('answer_retracted')
     expect(messages[1]).toMatchObject({ id: ANSWER_ID })
@@ -126,11 +118,6 @@ describe('/dev/turn-outcomes scenarios', () => {
     expect(messages[1]!.content.length).toBeGreaterThan(0)
   })
 
-  it('job_admission_rejected: no answer row', () => {
-    const { messages } = play('job_admission_rejected')
-    expect(messages.map((m) => m.id)).toEqual([TURN])
-  })
-
   it('hitl_choice: the prompt opens, and the answer follows its resolution', () => {
     const { view, messages } = play('hitl_choice')
     expect(view.interaction).toBeUndefined()
@@ -140,9 +127,9 @@ describe('/dev/turn-outcomes scenarios', () => {
     expect(messages.at(-1)).toMatchObject({ id: ANSWER_ID })
   })
 
-  it('hitl_plan: the plan prompt, then the run', () => {
+  it('hitl_plan: the plan prompt, then the answer', () => {
     const { messages } = play('hitl_plan')
     expect(messages.find((m) => m.messageType === 'prompt')?.content).toMatch(/plan_json/)
-    expect(messages.some((m) => m.id === RUN.run_message_id)).toBe(true)
+    expect(messages.at(-1)).toMatchObject({ id: ANSWER_ID })
   })
 })

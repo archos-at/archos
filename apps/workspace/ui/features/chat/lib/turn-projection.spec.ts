@@ -7,10 +7,9 @@ import type { WireEvent } from '@/adapters/api/wire-v2'
 import { eventOf, frameOf } from '@/test-utils/wire-v2-fixtures'
 import type { ChatMessage } from '../types'
 import { foldTurnEvent, type TurnView } from '@/lib/turns/turn-fold'
-import { projectTurn, provisionalRunMessage, stagesExpected } from './turn-projection'
+import { projectTurn, stagesExpected } from './turn-projection'
 
 const body = (seq: number, raw: Record<string, unknown>): WireEvent => eventOf(frameOf(seq, raw))
-const RUN = { run_id: 'run-1', run_message_id: 'run-msg-1' }
 
 const question: ChatMessage = {
   id: 'turn-1',
@@ -41,80 +40,8 @@ const preamble = [
   }),
   body(4, { type: 'TEXT_MESSAGE_END', message_id: 'answer-1' }),
 ]
-const handedOff = (seq: number) =>
-  body(seq, {
-    type: 'RUN_FINISHED',
-    outcome: 'handed_off',
-    result: { message_id: 'answer-1', text: '', run: RUN },
-  })
 
-describe('handed_off', () => {
-  it('swaps the answer for a provisional run message in the same row', () => {
-    const drawn = play(preamble)
-    const later: ChatMessage = { ...question, id: 'other', content: 'danach' }
-    let view: TurnView | undefined
-    for (const event of preamble) view = foldTurnEvent(view, event)
-    const messages = projectTurn([...drawn, later], foldTurnEvent(view, handedOff(5)), view, {
-      draft: '',
-    }).messages
-    expect(messages.map((m) => m.id)).toEqual(['turn-1', 'run-msg-1', 'other'])
-    const run = messages[1]!
-    expect(run).toMatchObject({ role: 'assistant', messageType: 'agent_response', content: '' })
-    expect(run.runLedger).toMatchObject({ runId: 'run-1', status: 'created', steps: [] })
-    expect(run.runTitle).toBe('Prüfe die Fluchtwege im 3. OG')
-  })
-
-  it('draws the block even when nothing streamed before the hand-off', () => {
-    const messages = play([body(1, { type: 'RUN_STARTED', message_id: 'answer-1' }), handedOff(2)])
-    expect(messages.map((m) => m.id)).toEqual(['turn-1', 'run-msg-1'])
-  })
-
-  it('keeps an adopted (stored) run message and draws no second block', () => {
-    const stored: ChatMessage = {
-      ...provisionalRunMessage('run-1', 'run-msg-1'),
-      runTitle: 'Stored',
-    }
-    const messages = play(
-      [
-        ...preamble,
-        handedOff(5),
-        body(6, {
-          type: 'CUSTOM',
-          name: 'stage',
-          value: { stage: 'memory_reflection', status: 'empty' },
-        }),
-      ],
-      [question, stored]
-    )
-    expect(messages.map((m) => m.id)).toEqual(['turn-1', 'run-msg-1'])
-    expect(messages[1]).toBe(stored)
-  })
-
-  it('stamps the provisional ledger older than any the server writes', () => {
-    const { runLedger } = provisionalRunMessage('run-1', 'run-msg-1')
-    expect(runLedger!.updatedAt < '2000-01-01T00:00:00.000Z').toBe(true)
-    expect(runLedger!.startedAt > '2026-01-01T00:00:00.000Z').toBe(true)
-  })
-})
-
-describe('the other ends', () => {
-  it('job_admission_rejected: the answer leaves, the banner speaks', () => {
-    const messages = play([
-      ...preamble,
-      body(5, {
-        type: 'RUN_FINISHED',
-        outcome: 'refused',
-        result: {
-          message_id: 'answer-1',
-          text: 'Die Warteschlange ist voll.',
-          job_admission_rejected: true,
-          retry_after_seconds: 30,
-        },
-      }),
-    ])
-    expect(messages.map((m) => m.id)).toEqual(['turn-1'])
-  })
-
+describe('how a turn ends', () => {
   it('cancelled: the answer stays, marked stopped', () => {
     const messages = play([
       ...preamble,

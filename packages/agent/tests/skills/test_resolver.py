@@ -184,7 +184,6 @@ class TestLastKnownGood:
         rows = [_platform("house-rules"), _platform("an-offer", delivery="offer"), _row("office-row")]
         with mock.patch.object(resolver, "_fetch_org_skills", return_value=rows):
             resolver.resolve("org-1")
-        shared_cache.delete("skills:org-2:_:_")
         with mock.patch.object(resolver, "_fetch_org_skills", side_effect=RuntimeError("down")):
             names = {s.name for s in resolver.resolve("org-2")}
         assert names == {"house-rules"}

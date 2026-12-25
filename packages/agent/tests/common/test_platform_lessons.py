@@ -3,7 +3,6 @@ import pytest
 from agent_testing.bff import FakeBff
 from agent_testing.bff import fake_bff
 
-from agent.common.platform_lessons import get_platform_lessons_digest
 from agent.common.platform_lessons import is_in_holdout_slice
 from agent.common.platform_lessons import render_lessons_block
 from agent.common.platform_lessons import reset_platform_lessons_cache
@@ -46,13 +45,13 @@ class TestSanitize:
 class TestResolution:
     def test_no_token_yields_none_without_fetch(self, monkeypatch):
         calls = _mock_bff(monkeypatch, {"digest": DIGEST})
-        assert get_platform_lessons_digest() is None
+        assert resolve_platform_lessons().digest is None
         assert calls.n == 0
 
     def test_http_error_fails_open(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
         _mock_bff(monkeypatch, error=httpx.ConnectError("down"))
-        assert get_platform_lessons_digest() is None
+        assert resolve_platform_lessons().digest is None
 
     def test_malformed_payload_counts_as_a_failure_so_delivered_lessons_stay(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
@@ -62,15 +61,15 @@ class TestResolution:
     def test_negative_result_cached(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
         calls = _mock_bff(monkeypatch, {"digest": None})
-        assert get_platform_lessons_digest() is None
-        assert get_platform_lessons_digest() is None
+        assert resolve_platform_lessons().digest is None
+        assert resolve_platform_lessons().digest is None
         assert calls.n == 1
 
     def test_frontend_internal_url_and_token_respected(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
         monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://bff:3000/")
         calls = _mock_bff(monkeypatch, {"digest": None})
-        get_platform_lessons_digest()
+        resolve_platform_lessons()
         assert calls.calls[-1].url == "http://bff:3000/api/internal/platform-lessons/digest"
         assert calls.calls[-1].headers["x-internal-token"] == "tok"
 

@@ -4,8 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ChatMessage } from '@/features/chat/types'
 import { useChatStore } from '@/features/chat/store'
 import { isTerminalRunStatus, type RunLedger } from '@/lib/runs/run-ledger-types'
-import { addRunDocument, cancelRun, fetchLiveRunView, fetchRunView, RunViewError, writeNowRun } from '@/lib/runs/run-view-client'
-import type { PlanDocument } from '@/lib/runs/plan-documents'
+import { cancelRun, fetchLiveRunView, fetchRunView } from '@/lib/runs/run-view-client'
 import { runDisplayStatus } from '@/lib/runs/run-vocabulary'
 
 export interface UseRunLedgerInput {
@@ -17,18 +16,7 @@ export interface UseRunLedgerInput {
 export interface UseRunLedgerResult {
   ledger: RunLedger | null
   cancel: (() => Promise<void>) | null
-  writeNow: (() => Promise<void>) | null
-  addDocument: ((doc: PlanDocument) => Promise<void>) | null
-  addDocumentFailure: AddDocumentFailure | null
 }
-
-export interface AddDocumentFailure {
-  message: string | null
-}
-
-const failureOf = (error: unknown): AddDocumentFailure => ({
-  message: error instanceof RunViewError && error.code === 'CONVERSATION_CONFINED' ? error.message : null,
-})
 
 function notOlder(current: RunLedger | null, candidate: RunLedger): RunLedger {
   if (!current) return candidate
@@ -93,36 +81,8 @@ export function useRunLedger({
     }
   }, [runId, projectId])
 
-  const writeNow = useCallback(async (): Promise<void> => {
-    if (!runId || !projectId) return
-    try {
-      const view = await writeNowRun(projectId, runId)
-      if (view.ledger) setLedger((current) => notOlder(current, view.ledger as RunLedger))
-    } catch {
-      // Fail-open, like the cancel: the run goes on and the person can try again.
-    }
-  }, [runId, projectId])
-
-  const [addDocumentFailure, setAddDocumentFailure] = useState<AddDocumentFailure | null>(null)
-  const addDocument = useCallback(
-    async (doc: PlanDocument): Promise<void> => {
-      if (!runId || !projectId) return
-      setAddDocumentFailure(null)
-      try {
-        const view = await addRunDocument(projectId, runId, doc)
-        if (view.ledger) setLedger((current) => notOlder(current, view.ledger as RunLedger))
-      } catch (error) {
-        setAddDocumentFailure(failureOf(error))
-      }
-    },
-    [runId, projectId]
-  )
-
   return {
     ledger,
     cancel: terminal || !runId || !projectId ? null : cancel,
-    writeNow: terminal || !runId || !projectId ? null : writeNow,
-    addDocument: terminal || !runId || !projectId ? null : addDocument,
-    addDocumentFailure,
   }
 }

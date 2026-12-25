@@ -11,20 +11,12 @@ export type NormRank = (typeof NORM_RANKS)[number]
 
 export const normRankSchema = z.enum(NORM_RANKS)
 
-export const LAW_RANKS = ['federal_law', 'state_law', 'ordinance'] as const
-export type LawRank = (typeof LAW_RANKS)[number]
-
-export function isLawRank(rank: NormRank): rank is LawRank {
-  return (LAW_RANKS as readonly string[]).includes(rank)
-}
-
 export const normVerifySeedSchema = z.object({
   title_query: z.string().default(''),
   expect: z.string().optional(),
   exclude: z.array(z.string()).default([]),
   statute_number: z.string().optional(),
 })
-export type NormVerifySeed = z.infer<typeof normVerifySeedSchema>
 
 export const normEntrySchema = z.object({
   id: z.string().min(1),
@@ -79,7 +71,6 @@ export const verifyCandidateSchema = z.object({
   citation_url: z.string(),
   full_law_url: z.string(),
 })
-export type VerifyCandidate = z.infer<typeof verifyCandidateSchema>
 
 export const verifyNormResponseSchema = z.object({
   candidates: z.array(verifyCandidateSchema),

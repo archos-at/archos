@@ -6,7 +6,6 @@ import uuid
 
 import pytest
 
-from agent.common.budget_guard import RunBudgetExceededError
 from agent.common.cost_tracking import BudgetExceededError
 from agent.observability import otlp_logging_method as otlp
 from agent.observability import posthog_client
@@ -89,9 +88,8 @@ def test_a_logged_exception_is_captured_with_its_context(sent, log, monkeypatch)
     assert properties["$ai_trace_id"] == properties["langfuse_trace_id"] == f"{trace_id:032x}"
 
 
-@pytest.mark.parametrize("error", [BudgetExceededError("organization"), RunBudgetExceededError(100, 120)])
-def test_an_exhausted_budget_is_an_outcome_not_an_issue(sent, log, error):
-    _fail(log, "run failed", error)
+def test_an_exhausted_budget_is_an_outcome_not_an_issue(sent, log):
+    _fail(log, "run failed", BudgetExceededError("organization"))
 
     assert sent == []
 

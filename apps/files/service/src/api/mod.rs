@@ -13,7 +13,6 @@ mod zip;
 
 pub(crate) use caller::CallerKeys;
 
-use crate::outside::provider::Secret;
 use crate::read::form::Forms;
 use crate::read::picture;
 use crate::storage::db::Db;
@@ -55,7 +54,7 @@ pub(crate) struct App {
     pub(crate) store: Store,
     pub(crate) tenant_buckets: TenantBuckets,
     pub(crate) wake: Arc<Notify>,
-    pub(crate) callers: Callers,
+    pub(crate) caller_keys: CallerKeys,
     pub(crate) max_bytes: u64,
     pub(crate) forms: Forms,
     pub(crate) signer: Signer,
@@ -69,13 +68,6 @@ impl App {
     fn drawing(&self) -> picture::Drawing<'_> {
         picture::Drawing { forms: &self.forms, db: &self.db, store: &self.store, opened: &self.opened, room: &self.room }
     }
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct Callers {
-    pub(crate) web: Secret,
-    pub(crate) agent: Secret,
-    pub(crate) keys: CallerKeys,
 }
 
 #[derive(Debug, OpenApi)]

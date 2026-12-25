@@ -3,9 +3,10 @@ from __future__ import annotations
 import httpx
 import pytest
 from public_sources import routing
+from public_sources.client import SourceClient
+from public_sources.client import SourceRequestError
 from public_sources.fetcher import make_app
-from ris_adapter.client import RisClient
-from ris_adapter.client import RisError
+from ris_adapter.client import RIS_SOURCE_ID
 
 _SEARCH_BODY = {
     "OgdSearchResult": {
@@ -31,9 +32,11 @@ async def test_a_search_reaches_ris_through_the_fetcher_as_the_client_built_it(m
     monkeypatch.setenv(routing.ENV_FETCHER_URL, "http://public-source-fetcher:8095")
     upstream: list[httpx.Request] = []
     fetcher = httpx.ASGITransport(app=make_app(transport=_upstream(upstream)))
-    client = RisClient(transport=fetcher, max_retries=1)
+    client = SourceClient(RIS_SOURCE_ID, transport=fetcher, max_retries=1)
 
-    result = await client.search("LrKons", params={"Suchworte": "Bauordnung", "Bundesland.SucheInWien": "true"})
+    result = await client.search(
+        {"application": "LrKons", "query": "Bauordnung", "federal_state": "Wien", "page": "1", "page_size": "20"}
+    )
     await client.aclose()
 
     assert result.hits[0].document_number == "NOR1"
@@ -45,8 +48,8 @@ async def test_a_search_reaches_ris_through_the_fetcher_as_the_client_built_it(m
 
 async def test_without_a_fetcher_a_ris_request_is_refused_and_nothing_is_sent(monkeypatch):
     monkeypatch.delenv(routing.ENV_FETCHER_URL, raising=False)
-    client = RisClient(max_retries=3)
+    client = SourceClient(RIS_SOURCE_ID, max_retries=3)
 
-    with pytest.raises(RisError, match="no public-source fetcher"):
-        await client.search("LrKons", params={"Suchworte": "Bauordnung"})
+    with pytest.raises(SourceRequestError, match="no public-source fetcher"):
+        await client.search({"application": "LrKons", "query": "Bauordnung"})
     await client.aclose()

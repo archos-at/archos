@@ -2058,7 +2058,6 @@ export const files = {
       checkFixedDone: '{productName} answered in the threads',
       openConversation: 'Conversation',
       declined: '{productName} did not take this on. The reason is above.',
-      handedOff: '{productName} is researching this in depth. The result arrives in the chat.',
       stopped: 'This answer was stopped.',
       empty: '{productName} answered by working on the document, not in words.',
       degradedRegion: '{productName} could not see the marked detail and answered about the whole document.',

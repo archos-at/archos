@@ -1,7 +1,7 @@
 import type { ChatMessage } from '../types'
 import type { TurnView } from '@/lib/turns/turn-fold'
 
-export type AnswerOutcome = 'ok' | 'handed_off' | 'refused' | 'aborted' | 'error'
+export type AnswerOutcome = 'ok' | 'refused' | 'aborted' | 'error'
 
 export interface AnswerCompletion {
   message_id: string | undefined
@@ -11,7 +11,6 @@ export interface AnswerCompletion {
   source_kinds: string
   office_norm_citations: number
   effort: string | undefined
-  has_run: boolean
 }
 
 const outcomeOf = (view: TurnView): AnswerOutcome => {
@@ -21,8 +20,6 @@ const outcomeOf = (view: TurnView): AnswerOutcome => {
       return 'aborted'
     case 'refused':
       return 'refused'
-    case 'handed_off':
-      return 'handed_off'
     default:
       return 'ok'
   }
@@ -52,6 +49,5 @@ export const answerCompletionOf = (
     source_kinds: sourceKindsOf(answer),
     office_norm_citations: officeNormCitationsOf(answer),
     effort: answer?.reasoningEffort ?? view.effort,
-    has_run: Boolean(view.result?.run),
   }
 }

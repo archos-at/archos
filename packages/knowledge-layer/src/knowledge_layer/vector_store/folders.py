@@ -125,27 +125,6 @@ def set_folder_card_status(store: QdrantStore, scope: str, folder_path: str, sta
     )
 
 
-def folder_cards(store: QdrantStore, scopes: Sequence[str]) -> list[dict[str, Any]]:
-    found: list[dict[str, Any]] = []
-    for scope in dict.fromkeys(scopes):
-        if not store.exists(scope):
-            continue
-        offset: Any = None
-        while True:
-            page, offset = store.client.scroll(
-                store.alias(scope),
-                scroll_filter=scope_filter([scope], None, kind="folder"),
-                limit=256,
-                offset=offset,
-                with_payload=True,
-                with_vectors=False,
-            )
-            found.extend(dict(record.payload or {}) for record in page)
-            if offset is None:
-                break
-    return found
-
-
 @dataclass(frozen=True)
 class FolderHit:
     scope: str

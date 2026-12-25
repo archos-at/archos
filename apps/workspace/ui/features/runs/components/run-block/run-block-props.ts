@@ -17,9 +17,6 @@ export interface RunBlockProps {
   onAnswer?: () => void
   onRetry?: () => void
   onCancel?: (() => void | Promise<void>) | null
-  onWriteNow?: (() => void | Promise<void>) | null
-  onAddDocument?: (() => void) | null
-  addDocumentFailure?: string | null
   onOpenDocument?: ((doc: RunLedgerDoc) => void) | null
   reviewHref?: string | null
   reportHref?: string | null

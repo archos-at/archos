@@ -17,6 +17,7 @@ from .envelope import declared
 from .envelope import triangulate
 from .envelope import undecidable
 from .geometry import dominant_vertical_plane
+from .geometry import plan_polygons
 from .geometry import triangle_normals_areas
 from .model import SpatialModel
 
@@ -167,7 +168,6 @@ def _footprint(triangles: np.ndarray) -> tuple[float, str]:
 
 
 def _facing_union_area(triangles: np.ndarray, normals: np.ndarray) -> tuple[float, bool, bool]:
-    import shapely
     import shapely.ops
 
     best = 0.0
@@ -178,11 +178,7 @@ def _facing_union_area(triangles: np.ndarray, normals: np.ndarray) -> tuple[floa
         if len(facing) == 0:
             continue
         saw_facing = True
-        polygons = []
-        for tri in facing:
-            polygon = shapely.Polygon(tri[:, :2])
-            if polygon.is_valid and polygon.area > 0:
-                polygons.append(polygon)
+        polygons = plan_polygons(facing)
         if not polygons:
             continue
         try:

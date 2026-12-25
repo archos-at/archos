@@ -10,7 +10,6 @@ from agent.common.answer_markdown import answer_meta_from_fields
 from agent.common.answer_markdown import derive_answer_kind
 from agent.common.answer_markdown import header_text
 from agent.common.answer_markdown import proposed_work
-from agent.common.answer_markdown import skills_read
 from agent.common.answer_markdown import unread_parts
 from agent.common.answer_markdown import with_card_fences
 from agent.common.answer_markdown_stream import MarkdownAnswerStream
@@ -77,16 +76,6 @@ def test_work_is_what_the_turn_proposed():
         "proposed": [{"text": "Renames the folder.", "ref": "0e9c4f5a-1b2c-4d3e-8f9a-0b1c2d3e4f5a"}]
     }
     assert proposed_work([_ran(ToolFacts()), _ran(proposed, status="error")]) is None
-
-
-def test_the_skills_applied_are_the_skills_whose_method_was_read():
-    calls = [
-        {"name": "read_file", "args": {"file_path": "/skills/brandschutz/SKILL.md", "limit": 1000}},
-        {"name": "read_file", "args": {"file_path": "/skills/brandschutz/SKILL.md"}},
-        {"name": "read_file", "args": {"file_path": "/drafts/brief.md"}},
-        {"name": "knowledge_search", "args": {"query": "SKILL.md"}},
-    ]
-    assert skills_read(calls) == ("brandschutz",)
 
 
 def test_the_kind_is_derived_in_order_handoff_work_ruling_direct_walkthrough():

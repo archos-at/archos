@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState, type FC } from 'react'
-import { BookOpen, Ban, Lock, Plus, Search } from 'lucide-react'
+import { BookOpen, Ban, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import {
@@ -21,38 +21,27 @@ import { cn } from '@/lib/utils'
 
 export type DocumentsRole = 'basis' | 'excluded' | null
 
-export interface PickerDocument extends PlanDocument {
-  restricted?: boolean
-}
-
-interface CommonProps {
+export interface DocumentsDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  documents: readonly PickerDocument[]
-  loading?: boolean
+  documents: readonly PlanDocument[]
+  basis: readonly string[]
+  excluded: readonly string[]
+  onChange: (next: { basis: string[]; excluded: string[] }) => void
 }
-
-export type DocumentsDialogProps = CommonProps &
-  (
-    | {
-        mode: 'pick'
-        basis: readonly string[]
-        excluded: readonly string[]
-        onChange: (next: { basis: string[]; excluded: string[] }) => void
-      }
-    | {
-        mode: 'add'
-        named: readonly string[]
-        onAdd: (doc: PlanDocument) => void | Promise<void>
-      }
-  )
 
 const fold = (name: string): string => name.trim().toLocaleLowerCase()
 
 const shelfKey = (shelf: string | undefined): Shelf | null => asShelf(shelf) ?? null
 
-export const DocumentsDialog: FC<DocumentsDialogProps> = (props) => {
-  const { open, onOpenChange, documents, loading = false } = props
+export const DocumentsDialog: FC<DocumentsDialogProps> = ({
+  open,
+  onOpenChange,
+  documents,
+  basis,
+  excluded,
+  onChange,
+}) => {
   const t = useTranslations(runsCopy)
   const [query, setQuery] = useState('')
   const rows = useMemo(() => {
@@ -64,36 +53,28 @@ export const DocumentsDialog: FC<DocumentsDialogProps> = (props) => {
   }, [documents, query])
 
   const roleOf = (doc: PlanDocument): DocumentsRole => {
-    if (props.mode !== 'pick') return null
     const key = fold(doc.name)
-    if (props.basis.some((name) => fold(name) === key)) return 'basis'
-    if (props.excluded.some((name) => fold(name) === key)) return 'excluded'
+    if (basis.some((name) => fold(name) === key)) return 'basis'
+    if (excluded.some((name) => fold(name) === key)) return 'excluded'
     return null
   }
 
   const setRole = (doc: PlanDocument, role: DocumentsRole): void => {
-    if (props.mode !== 'pick') return
     const key = fold(doc.name)
-    const basis = props.basis.filter((name) => fold(name) !== key)
-    const excluded = props.excluded.filter((name) => fold(name) !== key)
-    if (role === 'basis') basis.push(doc.name)
-    if (role === 'excluded') excluded.push(doc.name)
-    props.onChange({ basis: basis, excluded: excluded })
+    const next = {
+      basis: basis.filter((name) => fold(name) !== key),
+      excluded: excluded.filter((name) => fold(name) !== key),
+    }
+    if (role) next[role].push(doc.name)
+    onChange(next)
   }
-
-  const alreadyNamed = (doc: PlanDocument): boolean =>
-    props.mode === 'add' && props.named.some((name) => fold(name) === fold(doc.name))
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg" data-testid="documents-dialog">
         <DialogHeader>
-          <DialogTitle>
-            {props.mode === 'pick' ? t('documents.pickTitle') : t('documents.addTitle')}
-          </DialogTitle>
-          <DialogDescription>
-            {props.mode === 'pick' ? t('documents.pickDescription') : t('documents.addDescription')}
-          </DialogDescription>
+          <DialogTitle>{t('documents.pickTitle')}</DialogTitle>
+          <DialogDescription>{t('documents.pickDescription')}</DialogDescription>
         </DialogHeader>
         <div className="relative">
           <Search
@@ -114,12 +95,7 @@ export const DocumentsDialog: FC<DocumentsDialogProps> = (props) => {
           aria-label={t('documents.list')}
           data-testid="documents-list"
         >
-          {loading && rows.length === 0 && (
-            <li className="text-muted-foreground px-3 py-6 text-center text-sm">
-              {t('documents.loading')}
-            </li>
-          )}
-          {!loading && rows.length === 0 && (
+          {rows.length === 0 && (
             <li className="text-muted-foreground px-3 py-6 text-center text-sm">
               {t('documents.empty')}
             </li>
@@ -144,78 +120,45 @@ export const DocumentsDialog: FC<DocumentsDialogProps> = (props) => {
                     </span>
                   )}
                 </span>
-                {props.mode === 'pick' ? (
-                  <span className="flex shrink-0 gap-1" role="group" aria-label={planDocumentLabel(doc)}>
-                    <button
-                      type="button"
-                      aria-pressed={role === 'basis'}
-                      aria-label={t('documents.markRead', { name: planDocumentLabel(doc) })}
-                      onClick={() => setRole(doc, role === 'basis' ? null : 'basis')}
-                      className={cn(
-                        'focus-visible:ring-ring/60 rounded-md focus-visible:ring-2'
-                      )}
-                    >
-                      <Chip size="sm" variant={role === 'basis' ? 'default' : 'outline'}>
-                        <BookOpen className="size-3" aria-hidden />
-                        {t('documents.read')}
-                      </Chip>
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={role === 'excluded'}
-                      aria-label={t('documents.markExcluded', { name: planDocumentLabel(doc) })}
-                      onClick={() =>
-                        setRole(doc, role === 'excluded' ? null : 'excluded')
-                      }
-                      className="focus-visible:ring-ring/60 rounded-md focus-visible:ring-2"
-                    >
-                      <Chip size="sm" variant={role === 'excluded' ? 'destructive' : 'outline'}>
-                        <Ban className="size-3" aria-hidden />
-                        {t('documents.exclude')}
-                      </Chip>
-                    </button>
-                  </span>
-                ) : alreadyNamed(doc) ? (
-                  <Chip size="sm" variant="muted">
-                    {t('documents.alreadyNamed')}
-                  </Chip>
-                ) : doc.restricted ? (
-                  <Chip
-                    size="sm"
-                    variant="muted"
-                    title={t('documents.restrictedReason')}
-                    aria-label={`${t('documents.restricted')}: ${t('documents.restrictedReason')}`}
-                    data-testid="documents-restricted"
+                <span className="flex shrink-0 gap-1" role="group" aria-label={planDocumentLabel(doc)}>
+                  <button
+                    type="button"
+                    aria-pressed={role === 'basis'}
+                    aria-label={t('documents.markRead', { name: planDocumentLabel(doc) })}
+                    onClick={() => setRole(doc, role === 'basis' ? null : 'basis')}
+                    className={cn(
+                      'focus-visible:ring-ring/60 rounded-md focus-visible:ring-2'
+                    )}
                   >
-                    <Lock className="size-3" aria-hidden />
-                    {t('documents.restricted')}
-                  </Chip>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="h-7 gap-1 px-2 text-xs"
-                    onClick={() => {
-                      void props.onAdd(doc)
-                      onOpenChange(false)
-                    }}
-                    aria-label={t('documents.addOne', { name: planDocumentLabel(doc) })}
+                    <Chip size="sm" variant={role === 'basis' ? 'default' : 'outline'}>
+                      <BookOpen className="size-3" aria-hidden />
+                      {t('documents.read')}
+                    </Chip>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={role === 'excluded'}
+                    aria-label={t('documents.markExcluded', { name: planDocumentLabel(doc) })}
+                    onClick={() =>
+                      setRole(doc, role === 'excluded' ? null : 'excluded')
+                    }
+                    className="focus-visible:ring-ring/60 rounded-md focus-visible:ring-2"
                   >
-                    <Plus className="size-3.5" aria-hidden />
-                    {t('documents.add')}
-                  </Button>
-                )}
+                    <Chip size="sm" variant={role === 'excluded' ? 'destructive' : 'outline'}>
+                      <Ban className="size-3" aria-hidden />
+                      {t('documents.exclude')}
+                    </Chip>
+                  </button>
+                </span>
               </li>
             )
           })}
         </ul>
-        {props.mode === 'pick' && (
-          <DialogFooter>
-            <Button size="sm" onClick={() => onOpenChange(false)}>
-              {t('documents.done')}
-            </Button>
-          </DialogFooter>
-        )}
+        <DialogFooter>
+          <Button size="sm" onClick={() => onOpenChange(false)}>
+            {t('documents.done')}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

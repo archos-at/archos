@@ -63,7 +63,8 @@ function face(problems, where, value) {
     if (!FONT_KEY.test(key)) problems.push(`${where}.files.${key} is not a weight such as 400 or 400italic`)
     if (!isFolderPath(path, 'fonts', ['.ttf', '.otf'])) problems.push(`${where}.files.${key} is not a .ttf or .otf under fonts/`)
   }
-  if (!isObject(value.files) || !(String(value.weight) in value.files)) problems.push(`${where}.weight ${value.weight} has no file in ${where}.files`)
+  if (typeof value.weight !== 'number') problems.push(`${where}.weight ${JSON.stringify(value.weight)} is not a number such as 400`)
+  else if (!isObject(value.files) || !(value.weight in value.files)) problems.push(`${where}.weight ${value.weight} has no file in ${where}.files`)
   if (keys(problems, `${where}.licence`, value.licence, ['name', 'text', 'embed'])) {
     if (!isText(value.licence.name)) problems.push(`${where}.licence.name is empty`)
     if (typeof value.licence.embed !== 'boolean') problems.push(`${where}.licence.embed is not true or false: may the face be embedded`)

@@ -1,5 +1,4 @@
 id: tavily
-kind: processor
 status: active
 order: 60
 name: AlphaAI Technologies Inc. (Tavily)

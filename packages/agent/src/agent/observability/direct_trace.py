@@ -283,20 +283,14 @@ def _start_span(feature: str, attributes: dict[str, Any]) -> Any | None:
     if tracer is None:
         return None
     try:
-        from opentelemetry.context import Context
         from opentelemetry.trace import SpanKind
 
-        parent = _parent_span.get()
-        context = Context()
-        if parent is not None:
-            from opentelemetry.trace import set_span_in_context
-
-            context = set_span_in_context(parent, context)
+        context, nested = _open_parent()
         return tracer.start_span(
             feature,
             context=context,
             kind=SpanKind.CLIENT,
-            attributes=generation_start_attributes(feature, **attributes, nested=parent is not None),
+            attributes=generation_start_attributes(feature, **attributes, nested=nested),
         )
     except Exception:
         logger.debug("direct_trace: could not start a generation span", exc_info=True)
@@ -355,12 +349,16 @@ def observed_span(feature: str, *, metadata: Mapping[str, Any] | None = None) ->
             logger.debug("direct_trace: could not start a span", exc_info=True)
             span = None
     token = _parent_span.set(span) if span is not None else None
+    failure: BaseException | None = None
     try:
         yield SpanRecorder(span)
+    except BaseException as exc:
+        failure = exc
+        raise
     finally:
         if token is not None:
             _parent_span.reset(token)
-        _end_span(span, None)
+        _end_span(span, failure)
 
 
 @contextmanager

@@ -4,7 +4,6 @@ import { BadRequestError, ConflictError, NotFoundError, UpstreamError } from '@/
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { projectClosedError } from '@/lib/projects/project-status'
 import { normalizeAgentAnswerMetadata } from '@/lib/conversations/agent-answer-metadata'
 import {
   findMessageInConversation,
@@ -17,16 +16,11 @@ import type { TaskRun } from '@/lib/db/schema/task-model'
 import { withPlatformAccess, withSystemReader } from '@/lib/db/tenant-context'
 import { resolveConversationScope } from '@/lib/conversation-context'
 import {
-  addDocumentToBackendJob,
   cancelBackendJob,
   JobCancelError,
-  writeNowBackendJob,
   type JobControlCaller,
 } from '@/lib/jobs/backend-client'
 import { jobScopeOf, signJobRequestContext } from '@/lib/jobs/request-envelope'
-import type { PlanDocument } from './plan-documents'
-import { AGENT_REFUSAL_LOCALE, requirePlanDocumentsOpen } from '@/lib/conversations/restricted-egress'
-import type { Locale } from '@/i18n/config'
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
 import * as taskRepository from '@/lib/tasks/repository'
@@ -338,12 +332,10 @@ async function runView(run: TaskRun): Promise<RunView> {
 async function requireRunActor(
   session: AuthorizedSession,
   projectId: string,
-  runId: string,
-  options: { write?: boolean } = {}
+  runId: string
 ): Promise<TaskRun> {
   await requireProjectAccess(session, projectId, 'project:view')
   const access = await requireProjectAccess(session, projectId, CHAT_PERMISSIONS)
-  if (options.write && access.closed) throw projectClosedError()
   const run = await taskRepository.findRunInProject(runId, projectId, session.organizationId)
   if (!run) throw new NotFoundError('Unknown run')
   if (access.readsBecauseClosed && run.requesterUserId !== session.userId) throw new NotFoundError('Unknown run')
@@ -378,49 +370,6 @@ export async function cancelRun(
     if (error.status === 400) throw new ConflictError('This run has already ended')
     if (error.status === 404) throw new NotFoundError('Unknown run')
     throw new UpstreamError('The run could not be cancelled')
-  }
-  return runView(run)
-}
-
-export async function addRunDocument(
-  session: AuthorizedSession,
-  projectId: string,
-  runId: string,
-  document: PlanDocument,
-  locale: Locale = AGENT_REFUSAL_LOCALE
-): Promise<RunView> {
-  const run = await requireRunActor(session, projectId, runId, { write: true })
-  if (!isActiveTaskRunStatus(run.status)) throw new ConflictError('This run has already ended')
-  if (!run.backendJobId) throw new ConflictError('This run has no backend job to hand the document to')
-  await requirePlanDocumentsOpen(session.organizationId, projectId, [document], locale)
-
-  try {
-    await addDocumentToBackendJob(run.backendJobId, document, await jobControlCaller(session, projectId))
-  } catch (error) {
-    if (!(error instanceof JobCancelError)) throw error
-    if (error.status === 400) throw new ConflictError('This run has already ended')
-    if (error.status === 404) throw new NotFoundError('Unknown run')
-    throw new UpstreamError('The document could not be handed to the run')
-  }
-  return runView(run)
-}
-
-export async function writeNowRun(
-  session: AuthorizedSession,
-  projectId: string,
-  runId: string
-): Promise<RunView> {
-  const run = await requireRunActor(session, projectId, runId)
-  if (!isActiveTaskRunStatus(run.status)) throw new ConflictError('This run has already ended')
-  if (!run.backendJobId) throw new ConflictError('This run has no backend job to write from')
-
-  try {
-    await writeNowBackendJob(run.backendJobId, await jobControlCaller(session, projectId))
-  } catch (error) {
-    if (!(error instanceof JobCancelError)) throw error
-    if (error.status === 400) throw new ConflictError('This run has already ended')
-    if (error.status === 404) throw new NotFoundError('Unknown run')
-    throw new UpstreamError('The run could not be asked to write now')
   }
   return runView(run)
 }

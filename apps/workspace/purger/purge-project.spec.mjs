@@ -2,7 +2,8 @@
  * @vitest-environment node
  */
 import { describe, expect, it, vi } from 'vitest'
-import { LEGAL_HOLD_CODE, purgeProject } from './purge-project.js'
+import { LEGAL_HOLD_CODE, purgeProject, sessionCollectionName } from './purge-project.js'
+import { sessionCollectionName as appSessionCollectionName } from '../bff/retrieval-scope/collection-scope'
 
 /**
  * A tagged-template stand-in for a postgres.js transaction.
@@ -25,7 +26,7 @@ function makeTx({
   holdRows = [],
   /**
    * `documents` rows for files attached privately to this project's chats
-   * (ADR-0047 Phase 2): `{ conversation_id, collection_name }`. A session
+   * (ADR-0047 Phase 2): `{ collection_name }`. A session
    * document's `project_id` is NULL, so no project-scoped read sees it, and its
    * files are kept in the chat's own home, not the project's.
    */
@@ -113,9 +114,17 @@ describe('purgeProject', () => {
     expect(backendCall[0]).toBe('http://backend:8000/v1/maintenance/purge-project-resources')
     expect(JSON.parse(backendCall[1].body)).toEqual({
       collection_name: 'proj_abc',
-      conversation_ids: ['c1', 'c2'],
+      conversation_ids: [],
     })
-    expect(deps.forgetHome.mock.calls).toEqual([['org1', 'project.p1']])
+    expect(deps.fetchImpl.mock.calls.slice(1).map((call) => JSON.parse(call[1].body))).toEqual([
+      { collection_name: 's_c1', conversation_ids: ['c1'] },
+      { collection_name: 's_c2', conversation_ids: ['c2'] },
+    ])
+    expect(deps.forgetHome.mock.calls).toEqual([
+      ['org1', 'project.p1'],
+      ['org1', 'chat.c1'],
+      ['org1', 'chat.c2'],
+    ])
     expect(deps.fetchImpl.mock.invocationCallOrder[0]).toBeLessThan(deps.forgetHome.mock.invocationCallOrder[0])
     expect(deps.forgetHome.mock.invocationCallOrder[0]).toBeLessThan(
       deps.workos.authorization.deleteResourceByExternalId.mock.invocationCallOrder[0],
@@ -255,7 +264,7 @@ describe('purgeProject', () => {
     const { tx } = makeTx({
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
       conversationRows: [{ id: 's_a' }, { id: 's_b' }],
-      holdOnCheck: { 3: [{ held: true }] },
+      holdOnCheck: { 5: [{ held: true }] },
     })
     const deps = makeDeps()
 
@@ -325,8 +334,8 @@ describe('session attachments', () => {
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
       conversationRows: [{ id: 's_c1' }, { id: 's_c2' }],
       sessionDocumentRows: [
-        { conversation_id: 's_c1', collection_name: 's_c1' },
-        { conversation_id: 's_c2', collection_name: 's_c2' },
+        { collection_name: 's_c1' },
+        { collection_name: 's_c2' },
       ],
     })
     const deps = makeDeps()
@@ -340,14 +349,14 @@ describe('session attachments', () => {
     expect(executed.filter((q) => q.text.startsWith('DELETE'))).not.toHaveLength(0)
   })
 
-  it('forgets the home of each chat that holds an attachment, once, after the project’s', async () => {
+  it('forgets the home of every chat, once, after the project’s', async () => {
     const { tx } = makeTx({
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
       conversationRows: [{ id: 's_c1' }, { id: 's_c2' }, { id: 's_c3' }],
       sessionDocumentRows: [
-        { conversation_id: 's_c1', collection_name: 's_c1' },
-        { conversation_id: 's_c1', collection_name: 's_c1_r0123456789ab' },
-        { conversation_id: 's_c2', collection_name: 's_c2' },
+        { collection_name: 's_c1' },
+        { collection_name: 's_c1_r0123456789ab' },
+        { collection_name: 's_c2' },
       ],
     })
     const deps = makeDeps()
@@ -358,32 +367,43 @@ describe('session attachments', () => {
       ['org1', 'project.p1'],
       ['org1', 'chat.s_c1'],
       ['org1', 'chat.s_c2'],
+      ['org1', 'chat.s_c3'],
     ])
   })
 
-  it('leaves the chat homes alone when no chat holds an attachment', async () => {
+  it('clears a chat that holds no attachment, for the texts the agent kept in it have no document row', async () => {
     const { tx } = makeTx({
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
-      conversationRows: [{ id: 's_c1' }, { id: 's_c2' }],
+      conversationRows: [{ id: 's_c1' }],
       sessionDocumentRows: [],
     })
     const deps = makeDeps()
 
     await purgeProject(tx, sessionEntry, deps)
 
-    expect(deps.forgetHome.mock.calls).toEqual([['org1', 'project.p1']])
-    expect(deps.fetchImpl).toHaveBeenCalledTimes(1)
+    const collections = deps.fetchImpl.mock.calls.map((call) => JSON.parse(call[1].body).collection_name)
+    expect(collections).toEqual(['proj_abc', 's_c1'])
+    expect(deps.forgetHome.mock.calls).toEqual([
+      ['org1', 'project.p1'],
+      ['org1', 'chat.s_c1'],
+    ])
+  })
+
+  it('names a chat’s collection exactly as the web app does', () => {
+    for (const id of ['s_c1', 'c1']) {
+      expect(sessionCollectionName(id)).toBe(appSessionCollectionName(id))
+    }
   })
 
   it('stops between chat homes when a hold appears', async () => {
     const { tx } = makeTx({
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
-      conversationRows: [],
+      conversationRows: [{ id: 's_c1' }, { id: 's_c2' }],
       sessionDocumentRows: [
-        { conversation_id: 's_c1', collection_name: 's_c1' },
-        { conversation_id: 's_c2', collection_name: 's_c2' },
+        { collection_name: 's_c1' },
+        { collection_name: 's_c2' },
       ],
-      holdOnCheck: { 6: [{ held: true }] },
+      holdOnCheck: { 8: [{ held: true }] },
     })
     const deps = makeDeps()
 
@@ -399,7 +419,7 @@ describe('session attachments', () => {
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
       conversationRows: [{ id: 's_c1' }],
       sessionDocumentRows: [
-        { conversation_id: 's_c1', collection_name: 's_c1' },
+        { collection_name: 's_c1' },
       ],
     })
     const deps = makeDeps({
@@ -421,7 +441,7 @@ describe('session attachments', () => {
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
       conversationRows: [{ id: 's_c1' }],
       sessionDocumentRows: [
-        { conversation_id: 's_c1', collection_name: 's_c1' },
+        { collection_name: 's_c1' },
       ],
     })
     const deps = makeDeps({
@@ -459,7 +479,7 @@ describe('session attachments', () => {
       projectRow: { id: 'p1', collection_name: 'proj_abc' },
       conversationRows: [{ id: 's_c1' }],
       sessionDocumentRows: [
-        { conversation_id: 's_c1', collection_name: 's_c1' },
+        { collection_name: 's_c1' },
       ],
       holdOnCheck: { 2: [{ held: true }] },
     })
@@ -497,7 +517,8 @@ describe('restricted folder collections', () => {
 
     const bodies = deps.fetchImpl.mock.calls.map((call) => JSON.parse(call[1].body))
     expect(bodies).toEqual([
-      { collection_name: 'proj_abc', conversation_ids: ['s_c1'] },
+      { collection_name: 'proj_abc', conversation_ids: [] },
+      { collection_name: 's_c1', conversation_ids: ['s_c1'] },
       { collection_name: RESTRICTED_A, conversation_ids: [] },
       { collection_name: RESTRICTED_B, conversation_ids: [] },
     ])
@@ -522,6 +543,7 @@ describe('restricted folder collections', () => {
       fetchImpl: vi
         .fn()
         .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'ok' }) })
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'ok' }) })
         .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'failed' }) }),
     })
 
@@ -534,16 +556,16 @@ describe('restricted folder collections', () => {
   })
 
   it('stops before a restricted collection when a hold appears mid-purge', async () => {
-    const { tx } = restrictedTx({ holdOnCheck: { 2: [{ held: true }] } })
+    const { tx } = restrictedTx({ holdOnCheck: { 3: [{ held: true }] } })
     const deps = makeDeps()
 
     await expect(purgeProject(tx, entry, deps)).rejects.toMatchObject({ code: LEGAL_HOLD_CODE })
-    expect(deps.fetchImpl).toHaveBeenCalledTimes(1)
+    expect(deps.fetchImpl).toHaveBeenCalledTimes(2)
   })
 
   it('does not erase a chat’s collection twice', async () => {
     const { tx } = restrictedTx({
-      sessionDocumentRows: [{ conversation_id: 's_c1', collection_name: 's_c1' }],
+      sessionDocumentRows: [{ collection_name: 's_c1' }],
       documentCollectionRows: [{ collection_name: 's_c1' }, { collection_name: RESTRICTED_A }],
     })
     const deps = makeDeps()

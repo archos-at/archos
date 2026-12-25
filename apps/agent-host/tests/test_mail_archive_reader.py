@@ -14,6 +14,8 @@ from agent_host.mail_archive import reader
 from agent_host.mail_archive.reader import Archive
 from agent_host.mail_archive.reader import ArchiveError
 from agent_host.mail_archive.reader import AttachmentTooLargeError
+from agent_host.mail_archive.reader import UnreadableItemError
+from agent_host.mail_archive.remote_file import RemoteFileError
 
 UNICODE = 0x001F
 INT32 = 0x0003
@@ -344,8 +346,6 @@ def test_a_damaged_message_is_an_unreadable_item_and_the_page_goes_on():
 
 
 def test_a_store_failure_behind_the_damage_is_raised_as_itself():
-    from agent_host.mail_archive.remote_file import RemoteFileError
-
     class Source:
         last_error = RemoteFileError("range 0-1 answered 503")
 
@@ -356,8 +356,6 @@ def test_a_store_failure_behind_the_damage_is_raised_as_itself():
 
 
 def test_a_store_failure_while_opening_is_not_called_a_bad_archive(monkeypatch):
-    from agent_host.mail_archive.remote_file import RemoteFileError
-
     class Failing:
         def open_file_object(self, _file):
             raise OSError("libpff_file_open_file_io_handle: unable to open file")
@@ -373,6 +371,71 @@ def test_a_store_failure_while_opening_is_not_called_a_bad_archive(monkeypatch):
     Source.last_error = None
     with pytest.raises(ArchiveError, match="not a readable Outlook archive"):
         reader.open_archive(Source())
+
+
+class DamagedFolder(Folder):
+    @property
+    def number_of_sub_folders(self):
+        raise OSError("libpff_folder_get_number_of_sub_folders: unable to read")
+
+
+class Storage:
+    def __init__(self) -> None:
+        self.last_error: RemoteFileError | None = None
+
+    def fail(self):
+        self.last_error = RemoteFileError("range 0-1 answered 503")
+        raise OSError("libpff: unable to read")
+
+
+def opening(monkeypatch, handle: Handle) -> None:
+    handle.open_file_object = lambda _file: None
+    monkeypatch.setattr(reader.pypff, "file", lambda: handle)
+
+
+def test_a_damaged_folder_table_is_an_archive_nobody_can_read(monkeypatch):
+    opening(monkeypatch, Handle(Folder(None, folders=[DamagedFolder("Top of Personal Folders")])))
+
+    with pytest.raises(ArchiveError, match="not a readable Outlook archive"):
+        reader.open_archive(Storage())
+
+
+def test_an_attachment_of_a_message_whose_table_is_damaged_is_an_unreadable_item():
+    class DamagedTable(Message):
+        @property
+        def number_of_attachments(self):
+            raise OSError("libpff_message_get_number_of_attachments: unable to read")
+
+    with pytest.raises(UnreadableItemError):
+        pst(Folder("Posteingang", [DamagedTable("a")])).attachment(0, 0, max_bytes=100)
+
+
+def test_a_store_failure_while_the_mail_root_is_looked_up_opens_no_archive(monkeypatch):
+    storage = Storage()
+    handle = Handle(Folder(None, folders=[Folder("Top of Personal Folders")]))
+    handle.get_message_store = storage.fail
+    opening(monkeypatch, handle)
+
+    with pytest.raises(RemoteFileError):
+        reader.open_archive(storage)
+
+
+def test_a_store_failure_while_a_body_is_read_gives_no_empty_mail():
+    storage = Storage()
+
+    class Unreached(Message):
+        @property
+        def rtf_body(self):
+            return storage.fail()
+
+        @rtf_body.setter
+        def rtf_body(self, _value):
+            pass
+
+    root = Folder(None, folders=[Folder("Top of Personal Folders", [Unreached("x", plain_text_body=None)])])
+
+    with pytest.raises(RemoteFileError):
+        Archive(Handle(root), source=storage).page(0, 10)
 
 
 def test_a_position_past_the_end_is_refused():

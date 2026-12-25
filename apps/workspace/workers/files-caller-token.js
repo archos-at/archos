@@ -59,16 +59,14 @@ async function mintFilesToken({ organizationId, actor, until = null, env = proce
 }
 
 /**
- * @param {{ organizationId: string, actor: FilesActor, filesUrl: string, retiringToken?: string, env?: NodeJS.ProcessEnv }} caller
- * @returns {Promise<Record<string, string>>}
+ * @param {{ organizationId: string, actor: FilesActor, filesUrl: string, env?: NodeJS.ProcessEnv }} caller
+ * @returns {Promise<{ authorization: string } | null>}
  */
-async function filesCallerHeaders({ organizationId, actor, filesUrl, retiringToken = '', env = process.env }) {
+async function filesCallerHeaders({ organizationId, actor, filesUrl, env = process.env }) {
   const minted = await mintFilesToken({ organizationId, actor, env })
-  /** @type {Record<string, string>} */
-  const headers = retiringToken ? { 'x-internal-token': retiringToken, 'x-organization-id': organizationId } : {}
-  if (minted) headers.authorization = `Bearer ${minted.token}`
-  if (Object.keys(headers).length > 0 && !isTokenSafeDestination(filesUrl)) throw new FilesDestinationUnsafe()
-  return headers
+  if (!minted) return null
+  if (!isTokenSafeDestination(filesUrl)) throw new FilesDestinationUnsafe()
+  return { authorization: `Bearer ${minted.token}` }
 }
 
 module.exports = {

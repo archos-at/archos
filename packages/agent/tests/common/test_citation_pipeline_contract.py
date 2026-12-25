@@ -652,18 +652,14 @@ class TestAReadVersionReachesTheWire:
             "content_hash": "sha256:ab12",
         }
 
-    def test_the_turns_cached_registry_keeps_the_version(self):
+    def test_the_turns_cached_registry_keeps_the_whole_entry(self):
         from agent.citations.session import _entry_from_cached
         from agent.common.source_records import SourceVersion
 
         entry = self._entry(SourceVersion(id=self.VERSION_ID, number=2, content_hash="sha256:ab12"))
         restored = _entry_from_cached(json.loads(json.dumps(dataclasses.asdict(entry), default=list)))
 
-        assert (restored.version_id, restored.version_number, restored.content_hash) == (
-            self.VERSION_ID,
-            2,
-            "sha256:ab12",
-        )
+        assert restored == entry
 
 
 class TestAnIndexedVersionReachesTheWire:

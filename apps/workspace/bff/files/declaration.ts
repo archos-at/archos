@@ -115,8 +115,10 @@ async function factsOf(organizationId: string, planned: Planned, projects: Map<s
   }
   if (person.tags) facts.tags = person.tags
   if (person.topics) facts.topics = person.topics
-  const typeTag = storedFilingChoice(document)?.documentType
-  if (typeTag) facts.type_tag = typeTag
+  const filed = storedFilingChoice(document)
+  if (filed?.documentType) facts.type_tag = filed.documentType
+  if (filed?.mailThread) facts.mail_thread = filed.mailThread
+  if (filed?.mailOrigin) facts.mail_origin = filed.mailOrigin
   if (document.scope === 'office_shelf') {
     const mark = await copyMarkForIngest(organizationId, document.id)
     if (mark) {
