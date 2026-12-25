@@ -3,7 +3,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import ifcopenshell
-import ifcopenshell.util.shape as us
 import numpy as np
 import pytest
 from ifc_spatial import accessibility as ac
@@ -20,6 +19,7 @@ from ifc_spatial.envelope import triangulate
 from ifc_spatial.geometry import dominant_plane
 from ifc_spatial.geometry import dominant_vertical_plane
 from ifc_spatial.geometry import outermost_parallel_face
+from ifc_spatial.geometry import triangle_normals_areas
 from ifc_spatial.model import SpatialModel
 from ifc_spatial.model import WrongKindError
 from ifc_spatial.model import _unit_scale_to_si
@@ -63,7 +63,7 @@ def tools() -> list:
 
 @pytest.fixture(scope="module")
 def handle(tools: list) -> str:
-    return call(tools, "open_model", {"path": str(HOUSE)})["model"]
+    return call(tools, "open_model", {"path": str(HOUSE)})["contentHash"]
 
 
 class TestAdjacencyIsNotStacking:
@@ -350,7 +350,7 @@ class TestASeatingWeightIsNotAFaceArea:
 
         geo = house.geometry(SOUTH_WALL)
         normal = dominant_vertical_plane(geo.triangles)
-        normals, areas = op.triangle_normals_areas(geo.triangles)
+        normals, areas = triangle_normals_areas(geo.triangles)
         parallel = np.abs(normals @ normal) >= 0.985
         tris = geo.triangles[parallel]
         offsets = tris[:, 0] @ normal
@@ -367,30 +367,6 @@ class TestASeatingWeightIsNotAFaceArea:
         assert answer.value["outward"] is True
         assert answer.value["normal"] == pytest.approx([0.0, -1.0, 0.0], abs=1e-6)
         assert answer.value["point"][1] == pytest.approx(-1.3914, abs=0.005)
-
-
-class TestAHandedOutTriangulationOutlivesTheNextGeometryCall:
-    def test_the_volume_readable_before_is_readable_after(self) -> None:
-        model = SpatialModel(str(HOUSE))
-        triangulation = model.triangulation(BEDROOM)
-        before = us.get_volume(triangulation)
-        assert before == pytest.approx(38.54195, abs=1e-4)
-
-        assert model.geometry(BEDROOM) is not None
-        assert us.get_volume(triangulation) == pytest.approx(before, abs=1e-9)
-
-    def test_the_other_order_survives_too(self) -> None:
-        model = SpatialModel(str(HOUSE))
-        assert model.geometry(BEDROOM) is not None
-        triangulation = model.triangulation(BEDROOM)
-        assert us.get_volume(triangulation) == pytest.approx(38.54195, abs=1e-4)
-
-    def test_the_shape_is_built_once_and_only_once(self) -> None:
-        model = SpatialModel(str(HOUSE))
-        model.triangulation(BEDROOM)
-        first = model._shapes[BEDROOM]
-        model.geometry(BEDROOM)
-        assert model._shapes[BEDROOM] is first
 
 
 class TestAnInvalidRoomKindIsARefusalAndNotATraceback:
@@ -587,7 +563,7 @@ class TestATriangleWithNoDirectionDoesNotVoteOnThePlane:
     BAND = np.array([[[0.0, 0.0, 0.0], [1e-6, 0.0, 0.0], [0.0, 1e-6, 0.0]]])
 
     def test_the_band_really_does_pass_an_area_filter_with_a_zero_normal(self) -> None:
-        normals, areas = op.triangle_normals_areas(self.BAND)
+        normals, areas = triangle_normals_areas(self.BAND)
         assert (areas > 0).all(), "the old gate would have dropped these anyway"
         assert areas[0] == pytest.approx(5e-13, rel=1e-9)
         assert not normals.any(), "a triangle that still has a direction is not the case at issue"

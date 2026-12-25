@@ -10,6 +10,7 @@ from .envelope import Answer
 from .envelope import MissingFact
 from .envelope import computed
 from .envelope import undecidable
+from .geometry import plan_silhouette
 from .model import SpatialModel
 
 
@@ -174,26 +175,12 @@ def _storey_id(model: SpatialModel, space: Any) -> str | None:
 
 
 def _plan_overlaps(model: SpatialModel, spaces: Sequence[Any]) -> list[dict[str, Any]]:
-    import shapely
-    import shapely.ops
-
     footprints: list[tuple[Any, Any, tuple[float, float]]] = []
     for space in spaces:
         geo = model.geometry(space.GlobalId)
-        if geo is None or geo.triangles is None or len(geo.triangles) == 0:
-            continue
-        polygons = []
-        for triangle in geo.triangles:
-            polygon = shapely.Polygon(triangle[:, :2])
-            if polygon.is_valid and polygon.area > 0:
-                polygons.append(polygon)
-        if not polygons:
-            continue
-        try:
-            merged = shapely.ops.unary_union(polygons)
-        except Exception:
-            continue
-        footprints.append((space, merged, (float(geo.box[0][2]), float(geo.box[1][2]))))
+        silhouette = None if geo is None else plan_silhouette(geo.triangles)
+        if silhouette is not None:
+            footprints.append((space, silhouette, (float(geo.box[0][2]), float(geo.box[1][2]))))
 
     out: list[dict[str, Any]] = []
     for index, (space, shape, span) in enumerate(footprints):
