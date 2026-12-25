@@ -44,6 +44,8 @@ import { measuresOn, type ViewLayout } from './view-layout'
 import { useAskedAreaShown, usePlanFrame } from './plan-frame'
 import { usePlanAnswer, usePlanRevision } from './plan-answer'
 import { useCanvasBeside, useViewerTargetShown } from './use-view-links'
+import { useIsComparisonSentTo } from '@/features/chat/compared-on-plan'
+import { usePlanComparison } from './plan-comparison'
 import { useAnswerDraftHold, useBroughtAnswerMark } from './answer-draft-hold'
 import {
   dropAskFrame,
@@ -271,8 +273,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     if (parked) dropAskFrame(file.id)
   }, [parked, file.id])
   const viewerTarget = useFilePreviewStore((state) => (state.viewerTarget?.fileId === file.id ? state.viewerTarget : null))
+  const isSentTo = useIsComparisonSentTo(file.id)
   const answerRevision = usePlanRevision(file.id, {
-    enabled: chatHosted && reviewEnabled,
+    enabled: (chatHosted || isSentTo) && reviewEnabled,
     olderShown: review.revisions.isCurrent ? null : review.revisions.shown,
   })
   const answer = usePlanAnswer(file.id, {
@@ -281,6 +284,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     revision: answerRevision,
     targeted: viewerTarget !== null || plan.linkedLocus.page !== null || review.selectedId !== null,
   })
+  const comparison = usePlanComparison(file.id, { enabled: (chatHosted || isSentTo) && reviewEnabled, visible: opened, look: plan.look, revision: answerRevision })
   const asked = useAskedAreaShown(file.id, { besideChat: chatHosted, answer, revision: answerRevision })
   const frame = usePlanFrame({
     documentId: file.id,
@@ -607,6 +611,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     rooms,
     frame,
     answer,
+    comparison,
     askAbout,
     askPassage: canAskHeld && isText ? askAbout : null,
     cited: isText ? citedPlace(viewerTarget, plan.linkedLocus) : null,

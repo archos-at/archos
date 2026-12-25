@@ -19,7 +19,11 @@ import { sharedModel } from '../../_fixtures/cad-model'
 import { useSceneHost } from '../../_fixtures/cad-host'
 import { ANSWER_TO_CHOICE, answeredWith, CAD_TURNS, CHAT_CHANGE } from '../../_fixtures/cad-chat'
 import { transportFor } from '../../_fixtures/cad-proposals'
+import { FilePreviewBridge } from '@/features/documents/components/file-preview-host'
+import { ViewerActionHost } from '@/features/documents/components/viewer-action-host'
 import { FloatingThread } from '../../_fixtures/floating-thread'
+import { COMPARED_PLAN_CARD } from '../../_fixtures/compared-floor-plan'
+import { installSampleDocumentsFake } from '../../_fixtures/sample-documents-api'
 
 const MESSAGES: ChatMessage[] = [
   {
@@ -48,6 +52,31 @@ Soll ich das als Aufgabe anlegen, damit der Abgleich bei jeder neuen Fassung wie
     },
   },
 ]
+
+const COMPARED: ChatMessage[] = [
+  {
+    id: 'ws-cq',
+    role: 'user',
+    messageType: 'user',
+    content: 'Was hat sich im 2. OG von Index C auf Index D geändert?',
+    timestamp: new Date('2026-12-08T09:20:00+01:00'),
+  },
+  {
+    id: 'ws-ca',
+    role: 'assistant',
+    messageType: 'agent_response',
+    timestamp: new Date('2026-12-08T09:20:30+01:00'),
+    content: 'Vier Änderungen im Grundriss zählen, eine fünfte ist nur klein. Am meisten bewegt sich in **Top 13**: Das Zimmer gewinnt 3,35 m², die Wohnküche verliert sie.',
+    cards: [COMPARED_PLAN_CARD],
+  },
+]
+
+const CHATS = {
+  compare: { title: 'Index C und D vergleichen', messages: COMPARED },
+  rooms: { title: 'Raumlisten abgleichen', messages: MESSAGES },
+} as const
+
+const isChat = (name: string): name is keyof typeof CHATS => name in CHATS
 
 const EARLIER = {
   id: 'ws-earlier',
@@ -95,6 +124,8 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
   const params = useSearchParams()
   const fresh = params?.get('new') === '1'
   const turn = params?.get('turn') ?? null
+  const named = params?.get('scene') ?? ''
+  const chat = CHATS[isChat(named) ? named : 'rooms']
   const name = params?.get('cad') ?? null
   const scene = isSceneName(name) ? sceneNamed(name) : null
   const client = useMemo(() => fakeCadClient(scene ?? SCENES.linked, CHANGES), [scene])
@@ -103,12 +134,13 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
   const live = turn !== null && CAD_TURNS[turn]?.at(-1)?.isStreaming === true
   const [ready, setReady] = useState(false)
   useEffect(() => {
+    installSampleDocumentsFake(projectId)
     const conversation = {
       id: 'ws-conv',
       userId: NO_SIGN_IN_USER_ID,
       projectId,
-      title: 'Raumlisten abgleichen',
-      messages: fresh ? [] : ((turn && CAD_TURNS[turn]) || MESSAGES),
+      title: chat.title,
+      messages: fresh ? [] : ((turn && CAD_TURNS[turn]) || [...chat.messages]),
       createdAt: new Date('2026-12-08T09:12:00+01:00'),
       updatedAt: new Date('2026-12-08T09:12:40+01:00'),
     }
@@ -123,7 +155,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
       SETTLES_AFTER_MS
     )
     return () => clearTimeout(timer)
-  }, [projectId, fresh, turn, live])
+  }, [projectId, fresh, turn, live, chat])
 
   const isThreadEmpty = useChatStore((s) => selectThreadPhase(s) === 'empty')
 
@@ -131,16 +163,20 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
   const thread = (
     <ChatArrivalProvider value={arrival}>
         <ProposalTransportProvider value={PROPOSALS}>
-          <FloatingThread
-            ready={ready}
-            toolbar={<ChatToolbar onDeleteSession={() => undefined} isChatStarted={!isThreadEmpty} sessionTitle={isThreadEmpty ? '' : turn ? 'Modell Lindengasse prüfen' : 'Raumlisten abgleichen'} />}
-            composer={
-              <>
-                <OpenModelNotice />
-                <InputArea isAuthenticated connectionMode="sse" canCollaborate={turn !== null || scene !== null} />
-              </>
-            }
-          />
+          <FilePreviewBridge side={projectId}>
+            <ViewerActionHost />
+            <FloatingThread
+              className="h-full"
+              ready={ready}
+              toolbar={<ChatToolbar onDeleteSession={() => undefined} isChatStarted={!isThreadEmpty} sessionTitle={isThreadEmpty ? '' : turn ? 'Modell Lindengasse prüfen' : chat.title} />}
+              composer={
+                <>
+                  <OpenModelNotice />
+                  <InputArea isAuthenticated connectionMode="sse" canCollaborate={turn !== null || scene !== null} />
+                </>
+              }
+            />
+          </FilePreviewBridge>
         </ProposalTransportProvider>
     </ChatArrivalProvider>
   )

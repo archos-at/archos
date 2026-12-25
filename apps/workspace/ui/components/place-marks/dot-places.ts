@@ -8,7 +8,6 @@ export interface PixelBox extends SheetSize {
   top: number
 }
 
-/** The part of a sheet on screen, with the tools that float at its right edge. */
 export interface SheetView extends PixelBox {
   tools?: PixelBox | null
 }
@@ -57,24 +56,32 @@ const MOVING = 0.6
 const COVERS_DOT = 2
 const TAKEN = 10
 
-const spots = ({ left, top, width, height }: PixelBox): Point[] => {
-  const away = DOT_HALF + GAP
-  const [right, bottom] = [left + width, top + height]
-  const [x, y] = [left + width / 2, top + height / 2]
-  return [
-    { x, y: top - away },
-    { x: right + away, y },
-    { x: left - away, y },
-    { x: right + away, y: top - away },
-    { x: left - away, y: top - away },
-    { x, y: bottom + away },
-    { x: right + away, y: bottom + away },
-    { x: left - away, y: bottom + away },
-    { x, y },
-  ]
-}
+/** Where a dot may stand around its place, in the order of preference: -1 before it, 0 at its middle, 1 behind it. */
+const SPOTS: readonly Point[] = [
+  { x: 0, y: -1 },
+  { x: 1, y: 0 },
+  { x: -1, y: 0 },
+  { x: 1, y: -1 },
+  { x: -1, y: -1 },
+  { x: 0, y: 1 },
+  { x: 1, y: 1 },
+  { x: -1, y: 1 },
+  { x: 0, y: 0 },
+]
+
+const AWAY = DOT_HALF + GAP
+
+const spots = ({ left, top, width, height }: PixelBox): Point[] =>
+  SPOTS.map(({ x, y }) => ({ x: left + (width * (x + 1)) / 2 + x * AWAY, y: top + (height * (y + 1)) / 2 + y * AWAY }))
 
 export const spotOf = (box: PixelBox, spot: number): Point => spots(box)[spot]
+
+/** The spot as a place within a frame with a border of `border`, so the dot follows its place at any size of the sheet without being measured again. */
+export function spotWithin(spot: number, border: number): { left: string; top: string } {
+  const along = (side: number): string => `calc(${((side + 1) / 2) * 100}% + ${side * (AWAY + border)}px)`
+  const { x, y } = SPOTS[spot]
+  return { left: along(x), top: along(y) }
+}
 
 export const holds = ({ left, top, width, height }: PixelBox, { x, y }: Point): boolean =>
   x >= left + DOT_HALF && y >= top + DOT_HALF && x <= left + width - DOT_HALF && y <= top + height - DOT_HALF

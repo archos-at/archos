@@ -244,11 +244,13 @@ describe('RevisionCompare overlays', () => {
     const boxes = screen.getAllByTestId('compare-region')
     expect(boxes.map((box) => box.dataset.region)).toEqual(['1', '2'])
     const expected = regionToPixels(overlays[0] as CompareRegion, SIZE)
-    const scale = parseFloat(boxes[0]?.style.width ?? '0') / expected.width
-    expect(scale).toBeGreaterThan(0)
-    expect(parseFloat(boxes[0]?.style.left ?? '0')).toBeCloseTo(expected.left * scale)
-    expect(parseFloat(boxes[0]?.style.top ?? '0')).toBeCloseTo(expected.top * scale)
-    expect(parseFloat(boxes[0]?.style.height ?? '0')).toBeCloseTo(expected.height * scale)
+    const style = boxes[0]?.style
+    expect([style?.left, style?.top, style?.width, style?.height].map((share) => parseFloat(share ?? ''))).toEqual([
+      expect.closeTo((expected.left / SIZE.width) * 100),
+      expect.closeTo((expected.top / SIZE.height) * 100),
+      expect.closeTo((expected.width / SIZE.width) * 100),
+      expect.closeTo((expected.height / SIZE.height) * 100),
+    ])
   })
 
   it('draws the boxes on the newer sheet only', async () => {

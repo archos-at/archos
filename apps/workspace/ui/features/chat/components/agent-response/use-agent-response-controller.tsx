@@ -46,6 +46,7 @@ import {
   proseLength,
   splitAnswerBody,
 } from '../../lib/citations'
+import { withComparedDocuments } from '../../lib/citations/compared-documents'
 
 import { MemoryNotedChip } from '../MemoryNotedChip'
 import { ViewerActionRow } from '../ViewerActionRow'
@@ -321,8 +322,8 @@ export function useAgentResponseController({
     if (retracted && retractionFaded) forgetArrivals(arrivalPrefix)
   }, [retracted, retractionFaded, arrivalPrefix])
   const documents = useMemo(
-    () => buildCitationModel({ citations, entries: sourceEntries }),
-    [citations, sourceEntries]
+    () => withComparedDocuments(buildCitationModel({ citations, entries: sourceEntries }), cards),
+    [citations, sourceEntries, cards]
   )
   const hasAnswerSources = useMemo(() => answerDocuments(documents).length > 0, [documents])
 

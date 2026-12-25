@@ -521,6 +521,21 @@ describe('FilePreviewHost', () => {
       expect(useFilePreviewStore.getState().file?.id).toBe('doc-1')
     })
 
+    it('answers Escape from the card in the chat that shows its file there', async () => {
+      renderPeekWithUndo()
+      const card = document.createElement('div')
+      card.dataset.showsBeside = ''
+      const line = card.appendChild(document.createElement('button'))
+      document.body.append(card)
+
+      await act(async () => {
+        fireEvent.keyDown(line, { key: 'Escape' })
+      })
+
+      expect(useFilePreviewStore.getState().hidden).toBe(true)
+      card.remove()
+    })
+
     it('ignores Escape pressed outside it', async () => {
       renderPeekWithUndo()
 
