@@ -19,6 +19,7 @@ from agent.common.data_sources import refused_door_call
 from agent.common.merged_routes import as_merged_call
 from agent.common.merged_routes import as_route_call
 from agent.common.merged_routes import merged_call
+from agent.common.merged_routes import only_reads
 from agent.common.merged_routes import route_of
 from agent.common.tool_call_scope import next_call_key
 from agent.common.tool_declaration import Member
@@ -202,24 +203,29 @@ def _observe(step: str, request: dict[str, Any], outcome: dict[str, Any]) -> Non
     emit_step_span(f"workspace.{step}", request, outcome)
 
 
-def _unreached(error: WorkspaceError, step: str) -> str:
+def _may_have_written(error: WorkspaceError, step: str, arguments: dict[str, Any]) -> bool:
+    if step != "call" or not error.outcome_unknown:
+        return False
+    return not only_reads(str(arguments.get("name") or "").strip(), arguments.get("input"))
+
+
+def _unreached(error: WorkspaceError, step: str, arguments: dict[str, Any]) -> str:
     if error.status == 429:
         return RATE_LIMITED
-    if step == "call" and error.outcome_unknown:
+    if _may_have_written(error, step, arguments):
         return (
-            f"Error reaching the workspace: {error}. If this call was to change something, the change may have been "
-            "made: read the current state before you say whether it worked, and do not repeat the call."
+            f"Error reaching the workspace: {error}. The change may have been made: read the current state before "
+            "you say whether it worked, and do not repeat the call."
         )
-    return (
-        f"Error reaching the workspace: {error}. Nothing was changed. Tell the person it did not work, and do "
-        "not retry in the same answer."
-    )
+    if error.outcome_unknown:
+        return f"Error reaching the workspace: {error}. Nothing was changed. You may try once more."
+    return f"Error reaching the workspace: {error}. Nothing was changed, and calling again will not help."
 
 
-def failure_of(error: WorkspaceError, step: str) -> ActionFailure:
+def failure_of(error: WorkspaceError, step: str, arguments: dict[str, Any]) -> ActionFailure:
     if error.status == RATE_LIMIT_STATUS:
         return "busy"
-    return "unclear" if step == "call" and error.outcome_unknown else "unreachable"
+    return "unclear" if _may_have_written(error, step, arguments) else "unreachable"
 
 
 async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOutcome | None = None) -> ModelContent:
@@ -252,9 +258,9 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
         result = await asyncio.to_thread(sent_with_sources, send, arguments)
     except WorkspaceError as exc:
         outcome.failed = True
-        outcome.failure = failure_of(exc, step)
+        outcome.failure = failure_of(exc, step, arguments)
         _observe(step, {"tool": SERVER_TOOLS[step]}, {"error": str(exc), "status": exc.status})
-        return _unreached(exc, step)
+        return _unreached(exc, step, arguments)
     text = result.text
     outcome.failed = result.is_error
     outcome.failure = refusal_failure(result) if step == "call" else refused_look_failure(result)

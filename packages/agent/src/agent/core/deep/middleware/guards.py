@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable
 from collections.abc import Callable
@@ -17,6 +18,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command
 
 from agent.common import nested_calls
+from agent.common import turn_clock
 from agent.common.data_sources import disabled_source_notice
 from agent.common.data_sources import unavailable_source_ids
 from agent.common.door_operations import handle_of
@@ -164,7 +166,7 @@ class ToolGuardMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
             tool_call_scope(request.tool_call.get("id")),
             nested_calls.refusing(lambda name, args: refusal({"name": name, "args": args})),
         ):
-            result = await handler(request)
+            result = await _within_the_turn(request, handler)
         return self._with_budget(request, result)
 
     def _with_budget(self, request: ToolCallRequest, result: ToolMessage | Command) -> ToolMessage | Command:
@@ -178,6 +180,38 @@ class ToolGuardMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
             max_input=self.max_input_tokens,
         )
         return with_line(result, line) if line else result
+
+
+OUT_OF_TIME = (
+    "Error: this call was stopped because the time for this turn is nearly over. If it was to change something, "
+    "the change may have been made: do not repeat it, and do not say it worked without having read it."
+)
+NO_TIME_LEFT = "Not run: the time for this turn is nearly over. Answer from what you have."
+
+
+def _stopped(request: ToolCallRequest, text: str) -> ToolMessage:
+    call = request.tool_call
+    return ToolMessage(content=text, name=call.get("name"), tool_call_id=call.get("id"), status="error")
+
+
+async def _within_the_turn(
+    request: ToolCallRequest, handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]]
+) -> ToolMessage | Command:
+    clock = turn_clock.current()
+    if clock is None:
+        return await handler(request)
+    left = clock.left_for_tools()
+    if left <= 0:
+        return _stopped(request, NO_TIME_LEFT)
+    budget = asyncio.timeout(left)
+    try:
+        async with budget:
+            return await handler(request)
+    except TimeoutError:
+        if not budget.expired():
+            raise
+        logger.warning("Tool %s stopped: the turn's time is nearly over", request.tool_call.get("name"))
+        return _stopped(request, OUT_OF_TIME)
 
 
 def _tool_error(exc: Exception, request: ToolCallRequest) -> str:

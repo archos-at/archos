@@ -54,7 +54,10 @@ class TestAnyOtherFailureIsItsOwnMessage:
 
     def test_a_failure_tells_the_model_it_is_no_fact_for_the_reader(self):
         rendered = render_tool_error(RuntimeError("BFF 503"))
-        assert "never repeat this text" in rendered and "keep confidence below high" in rendered
+        assert "says nothing about the work" in rendered and "what you could not check" in rendered
+
+    def test_it_asks_nothing_of_the_model_that_the_model_does_not_do(self):
+        assert "confidence" not in render_tool_error(RuntimeError("BFF 503"))
 
     def test_a_pydantic_link_in_the_message_is_dropped(self):
         exc = RuntimeError(

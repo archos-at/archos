@@ -262,6 +262,36 @@ async def test_a_call_whose_answer_was_lost_is_never_reported_as_not_done(monkey
     assert "may have been made" in text
 
 
+@pytest.mark.parametrize(
+    "ask",
+    [
+        lambda: workspace.run_call("project-get", {}),
+        lambda: workspace.run_search("x"),
+    ],
+)
+async def test_a_read_that_did_not_get_through_may_be_tried_again(monkeypatch, sent, ask) -> None:
+    def _down(request: Any, timeout: float) -> _Response:
+        raise OSError("connection refused")
+
+    monkeypatch.setattr(bff_http._opener, "open", _down)
+    bind(monkeypatch, turn_of("anna"))
+
+    text = await ask()
+
+    assert "You may try once more" in text
+    assert "do not repeat" not in text
+
+
+async def test_an_unknown_operation_is_treated_as_one_that_writes(monkeypatch, sent) -> None:
+    def _lost(request: Any, timeout: float) -> _Response:
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(bff_http._opener, "open", _lost)
+    bind(monkeypatch, turn_of("anna"))
+
+    assert "do not repeat the call" in await workspace.run_call("something-new", {})
+
+
 def test_an_event_stream_answer_is_read() -> None:
     sse = f"event: message\ndata: {result('from sse')}\n\n"
 

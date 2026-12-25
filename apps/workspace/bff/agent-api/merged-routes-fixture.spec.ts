@@ -8,7 +8,7 @@ import { describe, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
 import { AGENT_OPERATIONS, MERGED_OPERATIONS } from './catalog'
 import { flatFieldsOf } from './flat-input'
-import { type AgentOperation, isShelfRoutes, shelvesOf } from './operation'
+import { type AgentOperation, isShelfRoutes, shelvesOf, annotationsOf } from './operation'
 
 const FIXTURE = resolve(__dirname, '../../../../packages/agent/src/agent/common/merged_routes.json')
 
@@ -48,6 +48,9 @@ describe('the route each value of a merged operation runs, as the in-product age
             'Written by apps/workspace/bff/agent-api/merged-routes-fixture.spec.ts from MERGED_OPERATIONS. Read by agent/common/merged_routes.py. Regenerate with `task generate`.',
           operations,
           places: Object.fromEntries(AGENT_OPERATIONS.map((op) => [op.name, placesOf(op)])),
+          reads: AGENT_OPERATIONS.filter((op) => annotationsOf(op).readOnlyHint)
+            .map((op) => op.name)
+            .sort(),
         },
         null,
         2,
