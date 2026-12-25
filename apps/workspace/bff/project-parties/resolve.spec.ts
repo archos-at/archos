@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { counterpartOfThread, partyAddressOf, partyOfSender, threadPartyName, type PartyBook, type ThreadMail } from './resolve'
+import {
+  counterpartOfThread,
+  filedSenderAddress,
+  filedWriterAddress,
+  partyAddressOf,
+  partyOfSender,
+  threadPartyName,
+  type FiledMailSender,
+  type PartyBook,
+  type ThreadMail,
+} from './resolve'
 
 const BOOK: PartyBook = {
   parties: [
@@ -17,8 +27,9 @@ const BOOK: PartyBook = {
   ],
 }
 
-const mail = (senderAddress: string | null, sentAt: string, recipients: string[] = []): ThreadMail => ({
+const mail = (senderAddress: string | null, sentAt: string, recipients: string[] = [], fromOffice = false): ThreadMail => ({
   senderAddress,
+  fromOffice,
   recipients,
   sentAt: new Date(sentAt),
 })
@@ -68,6 +79,18 @@ describe('counterpartOfThread', () => {
     expect(counterpartOfThread(mails, BOOK)?.id).toBe('behoerde')
   })
 
+  it('knows the office’s own mail without a party for the office', () => {
+    const mails = [mail('m.huber@buero.example', '2026-10-14T08:00:00Z', ['a.schulz@lra-musterkreis.example'], true)]
+    expect(counterpartOfThread(mails, BOOK)?.id).toBe('behoerde')
+  })
+
+  it('never takes somebody copied in for the unknown sender who wrote', () => {
+    const wrote = mail('x@unbekannt.example', '2026-10-14T08:00:00Z', ['a.schulz@lra-musterkreis.example'])
+    const answered = mail('a.hartmann@hartmann-architekten.example', '2026-10-15T08:00:00Z', ['a.schulz@lra-musterkreis.example'], true)
+    expect(counterpartOfThread([wrote], BOOK)).toBeNull()
+    expect(counterpartOfThread([wrote, answered], BOOK)).toBeNull()
+  })
+
   it('is none while nobody outside is known', () => {
     expect(counterpartOfThread([mail('x@unbekannt.example', '2026-10-14T08:00:00Z')], BOOK)).toBeNull()
   })
@@ -101,8 +124,39 @@ describe('threadPartyName', () => {
   })
 })
 
+describe('whose party a filed e-mail shows', () => {
+  const filed: FiledMailSender = { senderTrust: 'external_verified', senderAddress: 't.keller@ib-keller.example', authorAddress: null, authorName: null }
+  const forwarded = { authorAddress: 'a.schulz@lra-musterkreis.example', authorName: 'A. Schulz' }
+
+  it('is the writer’s, when the address is verified or came with the office’s own archive', () => {
+    expect(filedWriterAddress(filed)).toBe('t.keller@ib-keller.example')
+    expect(filedWriterAddress({ ...filed, senderTrust: 'member_verified', senderAddress: 'm.huber@buero.example' })).toBe('m.huber@buero.example')
+    expect(filedWriterAddress({ ...filed, senderTrust: 'not_checked' })).toBe('t.keller@ib-keller.example')
+  })
+
+  it('is the original writer’s, when a verified colleague passes the mail on', () => {
+    const mail: FiledMailSender = { ...filed, ...forwarded, senderTrust: 'member_verified', senderAddress: 'm.huber@buero.example' }
+    expect(filedWriterAddress(mail)).toBe('a.schulz@lra-musterkreis.example')
+    expect(filedSenderAddress(mail)).toBe('a.schulz@lra-musterkreis.example')
+    expect(filedWriterAddress({ ...mail, authorAddress: null })).toBeNull()
+  })
+
+  it('is nobody’s under the name an outsider’s forward claims, while the outsider stays the thread’s sender', () => {
+    expect(filedWriterAddress({ ...filed, ...forwarded })).toBeNull()
+    expect(filedSenderAddress({ ...filed, ...forwarded })).toBe('t.keller@ib-keller.example')
+  })
+
+  it('is nobody’s for a claimed From nobody could check', () => {
+    for (const senderTrust of ['external_unverified', 'member_unverified'] as const) {
+      expect(filedWriterAddress({ ...filed, ...forwarded, senderTrust })).toBeNull()
+      expect(filedSenderAddress({ ...filed, ...forwarded, senderTrust })).toBeNull()
+    }
+  })
+})
+
 describe('partyAddressOf: whose address a held mail is asked about', () => {
-  const held = { senderAddress: 'statik@ib-keller.example', originalAuthorAddress: null }
+  const held = { senderAddress: 'statik@ib-keller.example', originalAuthorAddress: null, originalAuthorName: null, subject: 'WG: Träger DG' }
+  const passedOn = { ...held, senderClass: 'verified_writer', senderAddress: 'pl@hartmann.example', originalAuthorAddress: 's.braun@ib-keller.example' }
   it('takes a verified outside sender', () => {
     expect(partyAddressOf({ ...held, senderClass: 'external', senderTrust: 'external_verified' })).toBe('statik@ib-keller.example')
   })
@@ -111,12 +165,15 @@ describe('partyAddressOf: whose address a held mail is asked about', () => {
   })
   it('takes the forwarded original’s writer for a colleague’s forward', () => {
     expect(
-      partyAddressOf({ senderClass: 'verified_writer', senderTrust: 'member_verified', senderAddress: 'pl@hartmann.example', originalAuthorAddress: 's.braun@ib-keller.example' }),
+      partyAddressOf({ ...passedOn, senderTrust: 'member_verified' }),
     ).toBe('s.braun@ib-keller.example')
+  })
+  it('asks nothing about a colleague’s own reply, whoever it quotes', () => {
+    expect(partyAddressOf({ ...passedOn, senderTrust: 'member_verified', subject: 'AW: Träger DG' })).toBeNull()
   })
   it('lends no party through a forward from a colleague whose own address is not verified', () => {
     expect(
-      partyAddressOf({ senderClass: 'verified_writer', senderTrust: 'member_unverified', senderAddress: 'pl@hartmann.example', originalAuthorAddress: 's.braun@ib-keller.example' }),
+      partyAddressOf({ ...passedOn, senderTrust: 'member_unverified' }),
     ).toBeNull()
   })
 })

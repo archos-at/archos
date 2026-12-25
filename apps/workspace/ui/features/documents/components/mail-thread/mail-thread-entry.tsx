@@ -132,7 +132,7 @@ export function MailThreadEntryItem({ ref: handed, projectId, documentId, thread
             )}
           </h4>
           <div className="text-muted-foreground flex flex-wrap items-baseline gap-x-2.5 text-xs leading-snug">
-            {entry.party && <span data-testid="mail-thread-entry-party">{partyLabel(entry.party, locale)}</span>}
+            {entry.party && <span className="min-w-0 [overflow-wrap:anywhere]" data-testid="mail-thread-entry-party">{partyLabel(entry.party, locale)}</span>}
             <span className="tabular-nums" data-testid="mail-thread-entry-received">
               {t('entry.received', { time: receivedAtLabel(entry, locale) })}
             </span>

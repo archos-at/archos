@@ -9,7 +9,7 @@ import { decodeDocumentListCursor, encodeDocumentListCursor } from '@/lib/docume
 import { managesProject, requireInboundMailEnabled } from '@/lib/inbound-mail/access'
 import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { loadPartyBook, partyLabelView } from '@/lib/project-parties/party-book'
-import { counterpartOfThread, lendsParty, partyOfSender, threadPartyName, type PartyBook, type ThreadMail } from '@/lib/project-parties/resolve'
+import { counterpartOfThread, filedSenderAddress, filedWriterAddress, partyOfSender, threadPartyName, type PartyBook, type ThreadMail } from '@/lib/project-parties/resolve'
 import { followView } from './follows'
 import type {
   MailThreadAttachmentView,
@@ -69,20 +69,17 @@ export function attachmentViews(attachments: readonly EntryAttachment[], hiddenF
   })
 }
 
-const writerOf = (entry: EntryRow['entry']): string | null => entry.authorAddress ?? entry.senderAddress
-
-export const partyWriterOf = (entry: EntryRow['entry']): string | null => (lendsParty(entry.senderTrust) ? writerOf(entry) : null)
-
 function threadMailOf({ entry }: EntryRow): ThreadMail {
   return {
-    senderAddress: partyWriterOf(entry),
+    senderAddress: filedSenderAddress(entry),
+    fromOffice: entry.senderTrust === 'member_verified' && !entry.authorAddress && !entry.authorName,
     recipients: entry.participants.filter((participant) => participant.role === 'to' || participant.role === 'cc').map((participant) => participant.address),
     sentAt: new Date(entry.sentAt),
   }
 }
 
 function entryPartyOf(entry: EntryRow['entry'], book: PartyBook): MailThreadEntryView['party'] {
-  const resolved = partyOfSender(partyWriterOf(entry), book)
+  const resolved = partyOfSender(filedWriterAddress(entry), book)
   return resolved.kind === 'party' ? partyLabelView(resolved.party) : null
 }
 

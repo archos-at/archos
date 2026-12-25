@@ -60,6 +60,18 @@ describe('SenderPartyLine', () => {
     expect(parties.answer).toHaveBeenCalledWith('p', expect.objectContaining({ scope: 'domain' }))
   })
 
+  it('says when the parties could not be loaded, and a second try shows them', async () => {
+    const parties = client()
+    vi.mocked(parties.list).mockRejectedValueOnce(new Error('offline'))
+    render(<SenderPartyLine projectId="p" senderParty={{ kind: 'unknown', address: 's.braun@ib-keller.example', ruleDomain: 'ib-keller.example' }} mayAsk onAnswered={vi.fn()} client={parties} />)
+
+    await userEvent.click(screen.getByTestId('mail-sender-party-ask'))
+    await userEvent.click(await screen.findByTestId('load-error-retry'))
+
+    expect(await screen.findByTestId('mail-sender-party-pick')).toBeInTheDocument()
+    expect(screen.queryByTestId('load-error-retry')).toBeNull()
+  })
+
   it('offers no domain for a public mail domain, and asks nothing of a reader', () => {
     const { rerender } = render(
       <SenderPartyLine projectId="p" senderParty={{ kind: 'unknown', address: 'm.ernst@gmx.de', ruleDomain: null }} mayAsk={false} onAnswered={vi.fn()} client={client()} />,
