@@ -35,7 +35,6 @@
     "evals/oib-retrieval/src/oib_retrieval/runner.py::run_arm": 64,
     "packages/agent/src/agent/cards/register.py::emit_card": 85,
     "packages/agent/src/agent/common/citation_events.py::build_turn_events": 96,
-    "packages/agent/src/agent/core/conversation_register.py::_turn_runner": 61,
     "packages/agent/src/agent/knowledge/inventory.py::render_inventory_block": 107,
     "packages/agent/src/agent/knowledge/norm_store.py::NormRegistryStore.put": 62,
     "packages/agent/src/agent/observability/otel_header_redaction_exporter.py::otelcollector_redaction_telemetry_exporter": 91,
