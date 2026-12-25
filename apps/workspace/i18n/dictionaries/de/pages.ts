@@ -322,6 +322,10 @@ export const pages: typeof en.pages = {
       one: 'Ein Bild wurde nicht übernommen. Speichern Sie es und ziehen Sie es auf die Seite.',
       other: '{count} Bilder wurden nicht übernommen. Speichern Sie sie und ziehen Sie sie auf die Seite.',
     },
+    leftBehind: {
+      one: '{name} steht nicht auf der Seite, denn Sie haben sie vor dem Ende des Hochladens verlassen. Die Datei liegt neben der Seite.',
+      other: '{count} Dateien stehen nicht auf der Seite, denn Sie haben sie vor dem Ende des Hochladens verlassen. Die Dateien liegen neben der Seite.',
+    },
   },
   filePicker: { title: 'Datei oder Plan einfügen', search: 'Nach Name oder Inhalt suchen', empty: 'Tippen Sie, um eine Datei zu finden.' },
   icon: {

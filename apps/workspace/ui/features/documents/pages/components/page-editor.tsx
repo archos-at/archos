@@ -109,6 +109,8 @@ export function PageEditor({
       files: {
         upload: (file) => latest.current.upload(file),
         onFailed: ({ name }) => void toast.error(latest.current.t('image.failed', { name })),
+        onLeftBehind: ([first, ...others]) =>
+          void toast.warning(others.length === 0 ? latest.current.t('image.leftBehind.one', { name: first?.name ?? '' }) : latest.current.t('image.leftBehind.other', { count: others.length + 1 })),
         waiting: (name) => latest.current.t('image.uploading', { name }),
       },
       onPicturesLeftOut: (count) => void toast.warning(count === 1 ? latest.current.t('image.leftOut.one') : latest.current.t('image.leftOut.other', { count })),
