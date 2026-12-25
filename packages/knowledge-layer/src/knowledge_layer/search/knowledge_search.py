@@ -305,8 +305,16 @@ class KnowledgeSearch:
     async def _literal(self, outcome: ActionOutcome, args: SearchArgs, targets: list) -> str:
         from agent.common.action_rows import emit_literal_search
         from knowledge_layer.browse import exact_search
+        from knowledge_layer.vector_store import plan
 
         emit_literal_search(args.mode)
+        pushdown = plan(
+            doc_class=None,
+            folder=None,
+            file_name=args.file_name,
+            document_type=args.document_type,
+            refers_to=args.refers_to,
+        )
         return await exact_search(
             targets,
             args.query,
@@ -316,7 +324,7 @@ class KnowledgeSearch:
             folder=args.folder,
             doc_class=args.doc_class,
             title_contains=args.title_contains,
-            filters=args.filters,
+            filters=pushdown.narrow(args.filters, user_shelf=False),
             regex_mode=args.mode == "regex",
             context=args.context,
             stemmed=bool(args.stemmed),

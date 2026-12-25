@@ -162,6 +162,14 @@ class TestTheExclusion:
         assert 'Older versions left out: "Statik_Index_B.pdf"' in out
         assert "Gehaltsliste" not in out
 
+    async def test_the_callers_filters_reach_the_project_as_well_as_the_base_corpus(self, search):
+        store = search(POOLS)
+
+        await _ranked_search(query="Bewehrung der Decke", filters={"content_type": "table"})
+
+        assert {call["collection"] for call in store.calls} == {BASE, PROJECT}
+        assert all({"content_type": "table"} in call["filters"]["$and"] for call in store.calls)
+
     async def test_naming_the_file_reads_it_and_hides_nothing(self, search):
         store = search(POOLS, REPLACED)
 

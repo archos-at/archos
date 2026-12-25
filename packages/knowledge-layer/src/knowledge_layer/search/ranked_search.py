@@ -2,6 +2,7 @@ import asyncio
 import logging
 from collections.abc import Mapping
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 
 from agent.common.turn_status import current_retrieval_round
@@ -93,7 +94,15 @@ class RankedSearch:
     def narrowed(self) -> bool:
         args = self.args
         return any(
-            (args.doc_class, args.title_contains, args.file_name, args.folder, args.document_type, args.refers_to)
+            (
+                args.doc_class,
+                args.title_contains,
+                args.file_name,
+                args.folder,
+                args.document_type,
+                args.refers_to,
+                args.filters,
+            )
         )
 
     @property
@@ -188,7 +197,7 @@ class RankedSearch:
         coll_filters = (
             search_scope.base_collection_filters(self.args.filters, changes=self.reads_changes)
             if coll == self.base_collection
-            else None
+            else self.args.filters
         )
         if coll == self.base_collection and self.args.file_name:
             name_filter = {"file_name": {"$eq": self.args.file_name}}
@@ -222,9 +231,14 @@ class RankedSearch:
 
     def _named_selector(self) -> dict | None:
         if self.args.file_name:
-            return {"file_name": {"$eq": self.args.file_name}}
-        focus = turn_focus()
-        return focus.selector() if focus else None
+            selector = {"file_name": {"$eq": self.args.file_name}}
+        elif focus := turn_focus():
+            selector = focus.selector()
+        else:
+            return None
+        if self.args.filters:
+            selector = {"$and": [selector, self.args.filters]}
+        return replace(self.pushdown, doc_class=None, folder=None).narrow(selector, user_shelf=False)
 
     async def _named_file(self, entry):
         selector = self._named_selector()
