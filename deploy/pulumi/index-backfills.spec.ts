@@ -131,6 +131,18 @@ describe("the backfill Jobs around the rollout", () => {
     }
   });
 
+  it("runs files-database SQL as that database's owner", () => {
+    const files = loadBackfills().filter((b) => b.kind === "sql" && b.database === "files");
+    expect(files.map((b) => b.name)).toContain("files-chat-homes");
+    for (const b of files) {
+      const container = podOf(job(b.phase === "after-switch" ? AFTER : BEFORE)).initContainers!.find((c) => c.name === b.name)!;
+      const urls = (container.env ?? []).filter((e) => /DATABASE_URL$/.test(e.name));
+      expect(urls).toEqual([
+        { name: "APP_MIGRATION_DATABASE_URL", valueFrom: { secretKeyRef: expect.objectContaining({ key: "FILES_MIGRATION_DATABASE_URL" }) } },
+      ]);
+    }
+  });
+
   it("runs a Qdrant backfill in the backend image: dry run, apply, check", () => {
     for (const b of loadBackfills().filter((x) => x.kind === "qdrant")) {
       const container = podOf(job(b.phase === "after-switch" ? AFTER : BEFORE)).initContainers!.find((c) => c.name === b.name)!;

@@ -740,6 +740,16 @@
         "memory": "128Mi"
       }
     },
+    "d5cfa801365f63ff": {
+      "limits": {
+        "cpu": "250m",
+        "memory": "256Mi"
+      },
+      "requests": {
+        "cpu": "10m",
+        "memory": "64Mi"
+      }
+    },
     "2756522f4bbbafe6": {
       "limits": {
         "cpu": "500m",
