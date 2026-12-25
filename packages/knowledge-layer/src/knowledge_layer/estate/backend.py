@@ -375,11 +375,10 @@ class EstateBackend(BackendProtocol):
         return _outline_block(file.row.document_id or file.row.file_name, outline.entries) if outline.entries else ""
 
     async def _read_clause(self, file: EstateFile, clause: str, note: str) -> ToolOutput:
+        from agent.common.clause_labels import shown_clause
         from knowledge_layer.read_passage import PassageTarget
-        from knowledge_layer.read_passage import _addresses
-        from knowledge_layer.read_passage import _clause_sort_key
-        from knowledge_layer.read_passage import _fetch_all
-        from knowledge_layer.read_passage import _passage_filters
+        from knowledge_layer.read_passage import read_place
+        from knowledge_layer.read_passage import with_subclauses
 
         target = PassageTarget(
             collection=file.row.collection,
@@ -387,19 +386,20 @@ class EstateBackend(BackendProtocol):
             shelf=file.row.shelf,
             document_id=file.row.document_id,
         )
-        fetched = await _fetch_all([target], lambda target: _passage_filters(target, clause, None), clause, 12)
-        chunks = sorted((chunk for chunk in fetched.chunks if _addresses(chunk, clause, None)), key=_clause_sort_key)
-        if fetched.failures and not chunks:
+        place = await read_place([target], clause, None, clause)
+        if place.failures and not place.chunks:
             return ToolOutput(_store_down(file), status="error")
-        if not chunks:
+        if not place.chunks:
             return ToolOutput(
                 f'{file.path} has no clause "{clause}". `read_file` without `clause` returns its contents.',
                 status="empty",
             )
-        hits = tuple(_chunk_hit(file, chunk) for chunk in chunks[:12])
-        preamble = f"{one_line(file.path)}, clause {one_line(str(clause))}."
+        document = file.row.document_id or file.row.file_name
+        subtree = await with_subclauses([target], document, place.clause, place.chunks, clause)
+        hits = await asyncio.to_thread(lambda: tuple(_chunk_hit(file, chunk) for chunk in subtree.chunks))
+        preamble = f"{one_line(file.path)}, clause {one_line(shown_clause(clause))}."
         notices = [line for line in (note, _older_revision_notice(file)) if line]
-        return _render(hits, preamble=preamble, notices=notices, trailer="", tool=READ_FILE_TOOL)
+        return _render(hits, preamble=preamble, notices=notices, trailer=subtree.trailer, tool=READ_FILE_TOOL)
 
     async def _abstracts(self, files: Sequence[EstateFile], mount: Mount | None) -> dict[str, list[str]]:
         from agent.knowledge.folder_cards import listing_abstracts

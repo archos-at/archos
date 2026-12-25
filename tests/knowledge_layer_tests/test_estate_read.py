@@ -37,6 +37,8 @@ from agent.common.tool_facts import collecting_facts
 from agent.knowledge.restricted_use import RestrictedUse
 from agent.knowledge.restricted_use import bind_restricted_use
 from agent.knowledge.restricted_use import reset_restricted_use
+from agent.knowledge.schema import Chunk
+from agent.knowledge.schema import ContentType
 from agent.knowledge.scoping import ScopedCollection
 
 
@@ -204,6 +206,44 @@ class TestTheLicenceOfARead:
         result = await _backend().read_file("/project/Notiz.txt")
         assert [hit.licence.licensed for hit in result.hits] == [True]
         assert asked == [("Notiz.txt", False)]
+
+
+class _Clauses:
+    def __init__(self, stored: dict[str, str]) -> None:
+        self.chunks = [
+            Chunk(
+                chunk_id=clause,
+                content=text,
+                score=0.7,
+                file_name=BSK.file_name,
+                page_number=3,
+                display_citation=f"{BSK.file_name}, p.3",
+                content_type=ContentType.TEXT,
+                metadata={"clause_id": clause, "page_label": "3"},
+            )
+            for clause, text in stored.items()
+        ]
+
+    async def retrieve(self, query, collection_name, top_k, filters):
+        return SimpleNamespace(chunks=list(self.chunks), success=True, error_message=None)
+
+
+class TestAClauseOfAFile:
+    PATH = "/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md"
+
+    async def _read(self, monkeypatch, clause: str, stored: dict[str, str]):
+        monkeypatch.setattr("agent.knowledge.factory.get_active_retriever", lambda: _Clauses(stored))
+        return await _backend().read_file(self.PATH, clause=clause)
+
+    async def test_it_brings_the_clauses_below_it(self, monkeypatch) -> None:
+        stored = {"3.5": "Fluchtwege:", "3.5.1": "Höchstens 40 m.", "3.6": "Aufzüge."}
+        result = await self._read(monkeypatch, "3.5", stored)
+        assert [hit.body for hit in result.hits] == ["Fluchtwege:", "Höchstens 40 m."]
+
+    async def test_the_label_a_result_showed_opens_it(self, monkeypatch) -> None:
+        result = await self._read(monkeypatch, "Fluchtwege", {"-- BÜRO › Fluchtwege": "Ins Freie."})
+        assert [hit.body for hit in result.hits] == ["Ins Freie."]
+        assert f"{self.PATH}, clause Fluchtwege." in result.text
 
 
 class TestPageAddresses:
