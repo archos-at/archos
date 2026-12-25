@@ -748,6 +748,12 @@ export const chat: typeof en.chat = {
       askForExcelPrompt: 'Bitte erstelle {name} als Excel-Arbeitsmappe (.xlsx), damit ich sie im Projekt ablegen kann.',
     },
     look: {
+      counted: 'Gezählt',
+      countedAll: '{what}: alle {total} auf dem Plan zeigen',
+      countedUnnamed: 'Gefunden',
+      toCheck: '{count} zu prüfen',
+      toCheckAt: '{position} von {of} zu prüfen',
+      toCheckAll: '{what}: {count} unsichere Stellen nacheinander auf dem Plan zeigen',
       eyebrow: 'Angesehen',
       looked: 'S. {page}',
       shown: 'Gezeigt auf S. {page}',

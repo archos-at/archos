@@ -18,6 +18,7 @@ import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
 import { offersWords } from './plan-tools'
 import { TouchHint } from './plan-hint'
+import { PlaceOffView } from './place-off-view'
 import { PlanRail } from './plan-rail'
 import { useSheetMenuHost } from './use-sheet-menu-host'
 import { DeskMenu, type DeskSpot } from './desk-menu'
@@ -285,6 +286,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         }
         stageOverlay={
           <>
+            {state.answer && interactive && <PlaceOffView answer={state.answer} />}
             {wordsShown && <PlanRail state={state} footPx={wide ? 0 : coveredFoot} />}
             {desk && marks.menu && <DeskMenu at={desk} state={state} host={marks.menu} onClose={() => setDesk(null)} />}
           </>

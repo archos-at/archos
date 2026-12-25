@@ -21,6 +21,8 @@ describe('framing a region in the viewer', () => {
     const span = { box: [0.5, 0.5, 0.51, 0.5] as [number, number, number, number], page, frame }
     expect(regionZoom({ ...span, zoom: 1, maxZoom: 24 })).toBe(REGION_MAX_ZOOM)
     expect(regionZoom({ ...span, zoom: 6, maxZoom: 24 })).toBe(6)
+    const alone = { box: [0.4, 0.4, 0.5, 0.45] as [number, number, number, number], frame, maxZoom: 24, alone: true }
+    expect(regionZoom({ ...alone, page: { width: page.width * 6, height: page.height * 6 }, zoom: 6 })).toBeCloseTo(regionZoom({ ...alone, page, zoom: 1 }))
   })
 
   test('zooms out for a target that does not fit, where the caller asks to fit it', () => {

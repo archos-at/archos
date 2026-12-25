@@ -742,6 +742,12 @@ export const chat = {
       askForExcelPrompt: 'Please make {name} as an Excel workbook (.xlsx), so I can file it into the project.',
     },
     look: {
+      counted: 'Counted',
+      countedAll: '{what}: show all {total} on the plan',
+      countedUnnamed: 'Found',
+      toCheck: '{count} to check',
+      toCheckAt: '{position} of {of} to check',
+      toCheckAll: '{what}: show {count} unsure places on the plan, one after the other',
       eyebrow: 'Looked at',
       looked: 'p. {page}',
       shown: 'Shown on p. {page}',

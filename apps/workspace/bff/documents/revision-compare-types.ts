@@ -58,6 +58,22 @@ export interface CompareRegion {
   triage?: CompareTriage
 }
 
+export interface NumberedRegion {
+  number: number
+  region: CompareRegion
+  index: number
+}
+
+export function numberRegions(regions: readonly CompareRegion[]): NumberedRegion[] {
+  const given = regions.map((region, index) => ({ region, index }))
+  const pages = [...new Set(regions.map((region) => region.page))].sort((a, b) => a - b)
+  return pages
+    .flatMap((page) =>
+      byImportance(given.filter((entry) => entry.region.page === page).map((entry) => ({ ...entry, triage: entry.region.triage }))),
+    )
+    .map(({ region, index }, position) => ({ number: position + 1, region, index }))
+}
+
 const compareRegionSchema = z.object({
   page: z.number().int().min(1),
   x: unit,
