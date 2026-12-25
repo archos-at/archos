@@ -204,7 +204,7 @@ export const answerDecisionsSchema = z
   })
   .strict()
 export const remindDecisionSchema = z
-  .object({ note: z.string().trim().min(1).max(MAX_REMINDER_NOTE).optional().describe('A few words of the person for whoever is asked, such as why it cannot wait. Only for a decision.') })
+  .object({ note: z.string().trim().min(1).max(MAX_REMINDER_NOTE).optional().describe('A few words of the person for whoever is asked, such as why it cannot wait. Only for a decision, and required for one that was sent back (`returnedAt`): it says where the decision comes from.') })
   .strict()
 export type RemindDecisionRequest = z.infer<typeof remindDecisionSchema>
 export type AnswerDecisionsRequest = z.infer<typeof answerDecisionsSchema>

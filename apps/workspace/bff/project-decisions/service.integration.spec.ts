@@ -275,6 +275,8 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
 
       state.promises.set('lena', new Date('2027-01-04T07:00:00Z'))
       expect((await seenBy('timo', waiting.id)).may.remind).toBe(true)
+      await expect(remindOfDecision(sessionOf('timo'), waiting.id)).rejects.toMatchObject(refusedWith('decision-moved-on'))
+      expect((await seenBy('timo', waiting.id)).returnedAt).not.toBeNull()
       await remindOfDecision(sessionOf('timo'), waiting.id, { note: 'Baubesprechung vom 3. Dezember' })
       expect(keepAskedOf).toHaveBeenLastCalledWith(expect.anything(), 'timo')
       expect(await seenBy('lena', waiting.id)).toMatchObject({ returnedAt: null, waitsForMe: true, may: { unsure: true } })
