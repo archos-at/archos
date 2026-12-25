@@ -143,7 +143,6 @@ import {
 } from '@/lib/proposals/repository'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { MAX_OPERATION_SUMMARY_LENGTH } from '@/lib/proposals/types'
-import { requireProposable, type KindPayload } from '@/lib/proposals/kinds'
 import { applyProposal, createProposal, dismissProposal, getProposal, listOpenProposals } from '@/lib/proposals/service'
 import { proposalReachRefusal } from './conversation-audience'
 import { MAX_PROPOSED_INPUT_CHARS, proposeOperation } from './operation-proposals'

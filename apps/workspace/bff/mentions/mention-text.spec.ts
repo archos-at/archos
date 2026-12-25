@@ -17,7 +17,6 @@ import {
 
 const anna: DraftMention = { targetId: 'u-anna', display: 'Anna' }
 const annaBerger: DraftMention = { targetId: 'u-anna-b', display: 'Anna Berger' }
-const markus: DraftMention = { targetId: 'u-markus', display: 'Markus Hofer' }
 const agent: DraftMention = { targetId: AGENT_MENTION_ID, display: PRODUCT_NAME }
 
 describe('findMentionQuery — the trigger', () => {

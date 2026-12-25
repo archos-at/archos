@@ -20,11 +20,7 @@ _URL_NAME = re.compile(r"^(url|uri|href)$|_(url|ref|uri|href)$")
 
 _REGISTRAR = re.compile(r"^(add|register)_\w*routes$")
 
-NOT_REQUESTED: dict[str, str] = {
-    "NormEntry.citation_url": "a RIS citation link the norm registry stores and the UI shows; never requested here",
-    "NormEntry.full_law_url": "a RIS full-text link the norm registry stores and the UI shows; never requested here",
-    "NormEntry.source_url": "a publisher's link (wien.gv.at, oib.or.at) stored and shown; never requested here",
-}
+NOT_REQUESTED: dict[str, str] = {}
 
 GATED_BY_SOURCE: dict[str, str] = {
     "CaptureRequest.url": "a public source's page, fetched only through public_sources source_transport (ADR-0170)",
@@ -128,5 +124,4 @@ def test_no_route_takes_a_url_as_a_plain_query_path_header_or_body_parameter():
 
 
 def test_every_exemption_still_names_a_field():
-    assert set(NOT_REQUESTED) <= _url_fields().keys()
-    assert set(GATED_BY_SOURCE) <= _url_fields().keys()
+    assert set(NOT_REQUESTED) | set(GATED_BY_SOURCE) <= _url_fields().keys()
