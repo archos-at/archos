@@ -22,6 +22,7 @@ import {
 import { useAuth } from '@/adapters/auth/use-auth'
 import { AttentionDot } from '@/components/ui/attention-dot'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { personInitials } from '@/components/ui/avatar-identity'
 import { CountPill } from '@/components/ui/count-pill'
 import {
   DropdownMenu,
@@ -64,8 +65,6 @@ export interface SidebarUserMenuProps {
   menuSideOffset?: number
   menuMatchTrigger?: boolean
   compact?: boolean
-  canManageOrganization?: boolean
-  canViewOrganization?: boolean
   canManagePlatform?: boolean
   organizations?: readonly SwitchableOrganization[]
   avatarSizeClass?: string
@@ -89,8 +88,6 @@ export function SidebarUserMenu({
   menuSideOffset = 4,
   menuMatchTrigger = false,
   compact = false,
-  canManageOrganization = false,
-  canViewOrganization = false,
   canManagePlatform = false,
   organizations = [],
   avatarSizeClass = 'size-[30px]',
@@ -112,14 +109,7 @@ export function SidebarUserMenu({
   const tFeedback = useTranslations(feedbackCopy)
 
   const displayName = user?.name || user?.email || t('userMenu.defaultUser')
-  const initial =
-    String(displayName)
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((word) => word.charAt(0))
-      .join('')
-      .toUpperCase() || '?'
+  const initial = personInitials(String(displayName))
 
   return (
     <DropdownMenu>
@@ -209,14 +199,12 @@ export function SidebarUserMenu({
           </Link>
         </DropdownMenuItem>
 
-        {(canViewOrganization || canManageOrganization) && (
-          <DropdownMenuItem asChild className="gap-2">
-            <Link href="/app/organization">
-              <Building2 className="size-4 text-muted-foreground" aria-hidden />
-              {t('userMenu.organization')}
-            </Link>
-          </DropdownMenuItem>
-        )}
+        <DropdownMenuItem asChild className="gap-2">
+          <Link href="/app/organization">
+            <Building2 className="size-4 text-muted-foreground" aria-hidden />
+            {t('userMenu.organization')}
+          </Link>
+        </DropdownMenuItem>
         {organizations.length > 1 && <OrganizationSwitcherMenu organizations={organizations} />}
         {/* The platform entry is shown only to the platform owner. */}
         {canManagePlatform && (

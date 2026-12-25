@@ -30,10 +30,6 @@ vi.mock('next/link', () => ({
   }),
 }))
 
-vi.mock('@/hooks/use-last-project-section', () => ({
-  useRecordProjectSection: () => {},
-  pruneProjectSections: () => {},
-}))
 
 vi.mock('./project-switcher', async () => {
   const { useState } = await import('react')

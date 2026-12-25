@@ -28,7 +28,6 @@ const mockConversationsClient = vi.hoisted(() => ({
     return { messages: await this.listMessages(id) }
   }),
   createMessage: vi.fn(),
-  createMessages: vi.fn(),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({

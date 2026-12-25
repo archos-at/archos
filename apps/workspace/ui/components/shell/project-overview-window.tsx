@@ -60,9 +60,9 @@ export function ProjectOverviewWindow({
       setAsked(false)
       if (!onItsOwnPage) return
       setLeaving(true)
-      router.push(landingPath(lastPlace()))
+      router.push(landingPath(lastPlace(), projects.map((project) => project.id)))
     },
-    [onItsOwnPage, router, setAsked]
+    [onItsOwnPage, projects, router, setAsked]
   )
 
   const closeOnLink = useCallback(

@@ -33,7 +33,6 @@ export interface ProjectSectionFlags {
   showKnowledge?: boolean
   canCollaborate?: boolean
   canAccessInbox?: boolean
-  showModels?: boolean
 }
 
 export interface ProjectSection {

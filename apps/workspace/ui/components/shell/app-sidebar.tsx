@@ -24,7 +24,6 @@ import {
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { navCopy } from '@/i18n/namespaces/nav'
-import { pruneProjectSections, useRecordProjectSection } from '@/hooks/use-last-project-section'
 import { InboundMailWaitingBadge } from './inbound-mail-waiting-badge'
 import { useInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
 import { InboxBell, InboxPendingBadge } from '@/features/collaboration/components'
@@ -76,7 +75,6 @@ export interface AppSidebarProps extends ShellAccount {
   projects: ProjectSwitcherProject[]
   canAccessOfficeShelf?: boolean
   canAccessOfficeStandards?: boolean
-  showModels?: boolean
   showAutomation?: boolean
   canAccessInbox: boolean
   inboundMailEnabled?: boolean
@@ -127,7 +125,6 @@ function AppSidebarFrame(props: AppSidebarProps) {
     organizationName = null,
     canAccessOfficeShelf = false,
     canAccessOfficeStandards = false,
-    showModels = false,
     showAutomation = false,
     canAccessInbox,
     inboundMailEnabled = false,
@@ -167,11 +164,8 @@ function AppSidebarFrame(props: AppSidebarProps) {
   }, [paletteOpen, setMenuOpen])
 
   const projectIds = React.useMemo(() => projects.map((project) => project.id), [projects])
-  React.useEffect(() => {
-    pruneProjectSections(projectIds)
-  }, [projectIds])
 
-  const groups: RailGroupModel[] = railGroups({ showAutomation, showModels, canAccessOfficeShelf, canAccessOfficeStandards, canAccessInbox }).map(
+  const groups: RailGroupModel[] = railGroups({ showAutomation, canAccessOfficeShelf, canAccessOfficeStandards, canAccessInbox }).map(
     (group) => ({
       key: group.group,
       label: group.group === 'org' && organizationName ? organizationName : t(`sectionGroups.${group.group}`),
@@ -390,7 +384,6 @@ function PhoneInboxRow({ pathname, label, pillId }: { pathname: string; label: s
 }
 
 function ProjectRecorder({ projectId }: { projectId: string }): null {
-  useRecordProjectSection(projectId)
   useRecordRecentProject(projectId)
   return null
 }

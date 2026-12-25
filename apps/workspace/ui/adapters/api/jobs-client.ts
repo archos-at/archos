@@ -86,14 +86,6 @@ export const listJobs = async (projectId: string): Promise<Job[]> => {
   return data.tasks ?? []
 }
 
-export const getJob = async (projectId: string, jobId: string): Promise<Job> => {
-  const response = await fetch(`${jobsBase(projectId)}/${encodeURIComponent(jobId)}`, {
-    headers: jsonHeaders,
-  })
-  if (!response.ok) await throwJobApiError(response, 'Failed to load job')
-  return (await response.json()) as Job
-}
-
 export const createJob = async (projectId: string, input: CreateJobInput): Promise<Job> => {
   const response = await fetch(jobsBase(projectId), {
     method: 'POST',

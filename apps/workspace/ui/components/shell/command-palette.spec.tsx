@@ -36,7 +36,7 @@ let asked: Array<{ query: string; body: SearchBody }> = []
 function palette(): ReactElement {
   return (
     <I18nProvider initialLocale="de">
-      <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization />
+      <CommandPalette open onOpenChange={() => {}} authRequired />
     </I18nProvider>
   )
 }
@@ -45,7 +45,7 @@ function inProject(): ReactElement {
   pathname = `/app/projects/${PROJECT}/files`
   return (
     <I18nProvider initialLocale="de">
-      <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization destinations={jumpTargets({ showAutomation: true, canAccessInbox: true })} projectId={PROJECT} />
+      <CommandPalette open onOpenChange={() => {}} authRequired destinations={jumpTargets({ showAutomation: true, canAccessInbox: true })} projectId={PROJECT} />
     </I18nProvider>
   )
 }
@@ -376,7 +376,7 @@ describe('CommandPalette: the workspace search', () => {
 
     rerender(
       <I18nProvider initialLocale="de">
-        <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization showConnectors />
+        <CommandPalette open onOpenChange={() => {}} authRequired showConnectors />
       </I18nProvider>,
     )
     await userEvent.click(await screen.findByRole('option', { name: 'Meine Konnektoren' }))
@@ -423,7 +423,7 @@ describe('CommandPalette: the workspace search', () => {
   ])('Enter on „%s“ opens what it most likely means: a page only when its name holds the typed words whole', async (typed, opens) => {
     render(
       <I18nProvider initialLocale="de">
-        <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization destinations={jumpTargets({ canAccessOfficeShelf: true })} projectId={PROJECT} />
+        <CommandPalette open onOpenChange={() => {}} authRequired destinations={jumpTargets({ canAccessOfficeShelf: true })} projectId={PROJECT} />
       </I18nProvider>
     )
     await userEvent.type(field(), typed)
@@ -505,7 +505,7 @@ describe('CommandPalette: the workspace search', () => {
   it('goes to a page of the app by its name, once a word of it is typed', async () => {
     render(
       <I18nProvider initialLocale="de">
-        <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization destinations={jumpTargets({ showAutomation: true, canAccessInbox: true })} projectId={PROJECT} />
+        <CommandPalette open onOpenChange={() => {}} authRequired destinations={jumpTargets({ showAutomation: true, canAccessInbox: true })} projectId={PROJECT} />
       </I18nProvider>
     )
     await userEvent.type(field(), 'Autom')
@@ -577,7 +577,7 @@ describe('CommandPalette: a new page', () => {
   const withPalette = (around: ReactElement | null): ReactElement => (
     <I18nProvider initialLocale="de">
       {around}
-      <CommandPalette open onOpenChange={onOpenChange} authRequired canViewOrganization />
+      <CommandPalette open onOpenChange={onOpenChange} authRequired />
     </I18nProvider>
   )
 

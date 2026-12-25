@@ -113,12 +113,10 @@ export default function WorkspacePreviewPage(): JSX.Element {
           organizationName="Architekturbüro Nord"
           authRequired={false}
           canManageOrganization={false}
-          canViewOrganization
           canManagePlatform={false}
           canAccessOfficeShelf
           canAccessInbox
           showAutomation
-          showModels={false}
           tours={NO_TOURS}
           overlay={null}
         >

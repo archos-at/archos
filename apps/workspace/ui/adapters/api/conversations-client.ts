@@ -212,23 +212,6 @@ export const conversationsClient = {
     return res.json()
   },
 
-  async createMessages(
-    conversationId: string,
-    messages: Array<{ id: string; role: string; content: string; messageType?: string; metadata?: unknown; createdAt?: string }>,
-  ): Promise<Message[]> {
-    const res = await fetch(
-      `/api/conversations/${encodeURIComponent(conversationId)}/messages`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(messages),
-      },
-    )
-    await throwIfRightsLost(res)
-    if (!res.ok) throw new Error('Failed to create messages')
-    return res.json()
-  },
-
   async updateMessageCardInteractions(conversationId: string, messageId: string, cardInteractions: Record<string, { decision: string; decidedAt: string }>): Promise<Message> {
     return patchMessage(conversationId, messageId, { cardInteractions }, 'card interactions')
   },

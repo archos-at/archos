@@ -5,7 +5,6 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { getNavFlags, type NavFlags } from '@/lib/authz/nav'
 import {
-  isIfcModelsEnabled,
   isInboundMailEnabled,
   isAutomationEnabled,
   isSkillsEnabled,
@@ -43,7 +42,6 @@ export interface ShellChrome {
   organizations: SwitchableOrganization[]
   navFlags: NavFlags
   showAutomation: boolean
-  showModels: boolean
   inboundMail: boolean
   authRequired: boolean
   tours: TourEligibility
@@ -62,7 +60,6 @@ const NO_OFFICE_LOOK: OfficeLookRights = { canManage: false, designsInChat: fals
 
 const EMPTY_NAV_FLAGS: NavFlags = {
   canManageOrganization: false,
-  canViewOrganization: false,
   canManagePlatform: false,
   canAccessOfficeShelf: false,
   canAccessOfficeStandards: false,
@@ -83,7 +80,6 @@ function emptyChrome(): ShellChrome {
     organizations: [],
     navFlags: EMPTY_NAV_FLAGS,
     showAutomation: false,
-    showModels: false,
     inboundMail: false,
     authRequired: isAuthRequired(),
     tours: NO_TOURS,
@@ -181,7 +177,6 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     organizations: await switchable,
     navFlags,
     showAutomation: isAutomationEnabled(session),
-    showModels: isIfcModelsEnabled(session),
     inboundMail: isInboundMailEnabled(session),
     authRequired,
     tours,

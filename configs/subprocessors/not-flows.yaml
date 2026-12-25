@@ -129,7 +129,6 @@ env:
   LANGFUSE_SECRET_KEY: our own Langfuse's project key
   LANGFUSE_S3_BATCH_EXPORT_SECRET_ACCESS_KEY: Langfuse's key for our own SeaweedFS
   LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: Langfuse's key for our own SeaweedFS
-  LEADER_KEY: a constant's name (a keyboard shortcut), not a variable
   LOGIN_PHOTO_URL: the brand build's photo for the AuthKit page, a file we host
   NEXTAUTH_SECRET: Langfuse's sign-in secret, in the cluster
   NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: PostHog's public project token; the host it is sent to is in posthog.yaml

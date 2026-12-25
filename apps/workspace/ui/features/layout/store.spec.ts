@@ -6,7 +6,7 @@ import { useLayoutStore } from './store'
 
 const mockGetDataSources = vi.hoisted(() => vi.fn())
 
-vi.mock('@/adapters/api', () => ({
+vi.mock('@/adapters/api/data-sources-client', () => ({
   createDataSourcesClient: vi.fn(() => ({
     getDataSources: mockGetDataSources,
   })),
@@ -30,7 +30,7 @@ describe('useLayoutStore', () => {
       expect(useLayoutStore.getState().sourceCatalog).toEqual({ phase: 'unknown' })
       let resolve: (value: unknown) => void = () => undefined
       mockGetDataSources.mockReturnValueOnce(new Promise((r) => (resolve = r)))
-      const fetching = useLayoutStore.getState().fetchDataSources('token-1')
+      const fetching = useLayoutStore.getState().fetchDataSources()
       expect(useLayoutStore.getState().sourceCatalog).toEqual({ phase: 'loading' })
       resolve({ data_sources: [], knowledge_layer: false })
       await fetching
@@ -39,7 +39,7 @@ describe('useLayoutStore', () => {
 
     test('ends the source catalog in failed with the reason', async () => {
       mockGetDataSources.mockRejectedValueOnce(new Error('backend down'))
-      await useLayoutStore.getState().fetchDataSources('token-1')
+      await useLayoutStore.getState().fetchDataSources()
       expect(useLayoutStore.getState().sourceCatalog).toEqual({ phase: 'failed', error: 'backend down' })
     })
 
@@ -52,7 +52,7 @@ describe('useLayoutStore', () => {
         knowledge_layer: true,
       })
 
-      await useLayoutStore.getState().fetchDataSources('token-1')
+      await useLayoutStore.getState().fetchDataSources()
 
       expect(useLayoutStore.getState().enabledDataSourceIds).toEqual([
         'web_search',

@@ -33,6 +33,10 @@ export async function listConnectors(): Promise<ConnectorList> {
   return connectorListSchema.parse(await (await request(CONNECTORS_PATH, 'GET')).json())
 }
 
+export async function readConnector(id: string): Promise<ConnectorView> {
+  return connectorOf(await request(connectorPath(id), 'GET'))
+}
+
 export async function searchDirectory({ query, offset }: ConnectorDirectoryQuery, signal?: AbortSignal): Promise<ConnectorDirectory> {
   const asked = new URLSearchParams({ ...(query ? { query } : {}), ...(offset ? { offset: String(offset) } : {}) }).toString()
   const path = `${CONNECTORS_PATH}/directory${asked && `?${asked}`}`

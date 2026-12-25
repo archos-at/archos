@@ -3,7 +3,6 @@ import { verdictSchema } from '@/lib/upload-screening/quarantine'
 import { refusalOf } from './api-error'
 
 export const UPLOAD_OUTCOMES = ['ready', 'reading', 'quarantined', 'failed', 'stored'] as const
-export type UploadOutcome = (typeof UPLOAD_OUTCOMES)[number]
 
 const QuarantineFieldSchema = verdictSchema.nullable().catch(null)
 
@@ -82,7 +81,6 @@ const ProjectNameSchema = z.object({ name: z.string() })
 
 export type UploadSummary = z.infer<typeof UploadSummarySchema>
 export type UploadSummaryDocument = z.infer<typeof UploadSummaryDocumentSchema>
-export type UploadScope = UploadSummary['scope']
 export type UploadHistoryEntry = z.infer<typeof UploadHistoryEntrySchema>
 export type UploadHistoryPage = z.infer<typeof UploadHistorySchema>
 

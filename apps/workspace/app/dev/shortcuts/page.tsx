@@ -29,12 +29,11 @@ export default function ShortcutsPreviewPage() {
           /dev/shortcuts — Tastaturkürzel ({variant})
         </h1>
         {variant === 'palette' ? (
-          <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization />
+          <CommandPalette open onOpenChange={() => {}} authRequired />
         ) : (
         <ShortcutsCheatsheet
           open
           onOpenChange={() => {}}
-          canViewOrganization={everything}
           showKnowledge={everything}
           showAutomation={everything}
           canAccessOfficeShelf={everything}
