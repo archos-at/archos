@@ -276,6 +276,7 @@ test("a run that removes its own folder answers as an error the script made", as
   assert.equal(http, 200);
   assert.equal(body.status, "error");
   assert.match(body.stderr, /could not be read after the run/);
+  assert.equal(body.fault, undefined);
 });
 
 test("a tool error that says timed out is an error, not the run's own time limit", async () => {

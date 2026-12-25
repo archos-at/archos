@@ -22,6 +22,7 @@ vi.mock('./script-run-design', async (actual) => ({ ...(await actual<object>()),
 import { WebSocketServer } from 'ws'
 import { describeOperation, searchOperations } from './discovery'
 import { callOperationTool } from './discovery-call'
+import { createAgentDoorHandler } from './mcp-server'
 import { callOperation, validateOperationInput } from './dispatch'
 import type { AgentPrincipal } from './principal'
 import { runScript } from './script-run'
@@ -44,7 +45,8 @@ const ctx: McpCallContext = { principal: person }
 const WORDS = 'Stiegenhaus-Geheimnis'
 
 const EVERY_ATTRIBUTE = ['client_id', 'decision', 'domain', 'door', 'duration_ms', 'operation', 'outcome', 'problem_code', 'reason', 'status', 'value']
-const ALLOWED = new Set([...EVERY_ATTRIBUTE, 'variant', 'fields'])
+const OF_THE_DOOR = ['protocol_era', 'client_tasks', 'client_apps', 'via', 'trace_linked']
+const ALLOWED = new Set([...EVERY_ATTRIBUTE, ...OF_THE_DOOR, 'variant', 'fields'])
 
 interface Recorded {
   readonly operation: string
@@ -67,6 +69,21 @@ async function recorded(call: () => unknown): Promise<Recorded> {
   expect(JSON.stringify([SPANS, EVENTS])).not.toContain(WORDS)
   const { operation, reason, variant, fields } = metadata as Record<string, string>
   return { operation: operation!, reason: reason!, ...(variant ? { variant } : {}), ...(fields ? { fields } : {}) }
+}
+
+const handler = createAgentDoorHandler(() => undefined)
+
+/** A `tools/call` as a client sends it, so arguments the SDK turns away are turned away by the SDK. */
+async function overTheDoor(name: string, args: unknown): Promise<string> {
+  const response = await handler.fetch(
+    new Request('https://app.example.test/api/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json', 'mcp-protocol-version': '2025-11-25' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+    }),
+    { authInfo: { token: '', clientId: 'c', scopes: [], extra: { principal: person } } },
+  )
+  return response.text()
 }
 
 const call = (name: string, input: unknown) => () => callOperationTool(ctx, { name, input })
@@ -103,6 +120,31 @@ describe('what a refused call records', () => {
   })
 })
 
+describe('what arguments the SDK refuses record', () => {
+  beforeEach(() => vi.stubEnv('CODE_RUNNER_URL', 'http://runner.test'))
+  afterEach(() => vi.unstubAllEnvs())
+
+  it.each([
+    ['call-operation', { input: {} }, { operation: 'unknown', reason: 'bad_call', fields: 'name' }],
+    ['call-operation', { name: 'task-get', input: WORDS }, { operation: 'task-get', reason: 'input_not_object', fields: 'input' }],
+    ['call-operation', { name: 'task-get', [WORDS]: WORDS }, { operation: 'task-get', reason: 'unknown_field', fields: '?' }],
+    ['call-operation', { name: WORDS, [WORDS]: 1 }, { operation: 'unknown', reason: 'unknown_field', fields: '?' }],
+    ['search-operations', { query: 4 }, { operation: 'search-operations', reason: 'wrong_value', fields: 'query' }],
+    ['describe-operation', {}, { operation: 'describe-operation', reason: 'missing_field', fields: 'name' }],
+    ['describe-operation', { name: 'task-get', field: 7 }, { operation: 'describe-operation', reason: 'wrong_value', fields: 'field' }],
+    ['report-missing-operation', { [WORDS]: WORDS }, { operation: 'report-missing-operation', reason: 'unknown_field', fields: '?,description' }],
+    ['script-run', {}, { operation: 'script-run', reason: 'missing_field', fields: 'source' }],
+    ['script-run', { source: 'x', timeoutSeconds: WORDS }, { operation: 'script-run', reason: 'wrong_value', fields: 'timeoutSeconds' }],
+  ])('%s %j', async (tool, args, expected) => {
+    expect(await recorded(async () => expect(await overTheDoor(tool, args)).toContain('"isError":true'))).toEqual(expected)
+    expect(SPANS).toHaveLength(1)
+  })
+
+  it('records an operation nobody has, described, under its own reason', async () => {
+    expect(await recorded(() => overTheDoor('describe-operation', { name: WORDS }))).toEqual({ operation: 'describe-operation', reason: 'unknown_operation' })
+  })
+})
+
 describe('what a script that ends badly records', () => {
   let server: WebSocketServer
   let reply: (socket: import('ws').WebSocket) => void
@@ -127,6 +169,7 @@ describe('what a script that ends badly records', () => {
     ['the run takes too long', result({ status: 'timeout', stderr: 'execution timed out' }), 'script_timeout'],
     ['the script calls too often', result({ status: 'error', stderr: 'Error: A run may call tools at most 50 times.' }), 'script_call_limit'],
     ['the runner is broken', result({}, 500), 'runner_failed'],
+    ['the runner fails during a run', result({ status: 'error', stderr: WORDS, fault: 'runner' }), 'runner_failed'],
   ])('%s', async (_name, answer, reason) => {
     reply = answer
     expect(await recorded(script)).toEqual({ operation: 'script-run', reason })

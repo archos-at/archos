@@ -49,13 +49,15 @@ interface FinishedRun {
   readonly value: unknown
   readonly stdout: string
   readonly stderr: string
+  readonly runnerFailed?: boolean
 }
 
-/** A run that ends badly on its own ended in the caller's code or its limits, never in ours: none of these is a 500. */
-export function outcomeOfRun({ status, stderr, value, stdout }: FinishedRun, calls: readonly { readonly ok: boolean }[]): { status: number; why?: Why } {
+/** A run that ends badly on its own ended in the caller's code or its limits, unless the runner says the fault is its own. */
+export function outcomeOfRun({ status, stderr, value, stdout, runnerFailed }: FinishedRun, calls: readonly { readonly ok: boolean }[]): { status: number; why?: Why } {
   if (status === 'ok') return { status: 200 }
   if (status === 'timeout') return { status: 408, why: { reason: 'script_timeout' } }
   if (JSON.stringify([stderr, value, stdout]).includes(CALL_LIMIT_SAID)) return { status: 429, why: { reason: 'script_call_limit' } }
+  if (runnerFailed) return { status: 500, why: { reason: 'runner_failed' } }
   if (NOT_COMPILED.test(stderr)) return { status: 422, why: { reason: 'script_syntax' } }
   return { status: 422, why: { reason: calls.some((call) => !call.ok) ? 'script_call_refused' : 'script_error' } }
 }
