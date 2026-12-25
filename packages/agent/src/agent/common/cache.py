@@ -66,35 +66,41 @@ class CacheCounters:
         return {f"{prefix}_{name}": value for name, value in vars(self).items()}
 
 
-_process_counters = CacheCounters()
+@dataclass
+class _Tally:
+    counters: CacheCounters = CacheCounters()
+
+    def add(self, deltas: dict[str, int]) -> None:
+        self.counters = replace(
+            self.counters, **{name: getattr(self.counters, name) + value for name, value in deltas.items()}
+        )
+
+
+_process_tally = _Tally()
 _counters_lock = threading.Lock()
 
-_turn_counters: ContextVar[CacheCounters | None] = ContextVar("turn_cache_counters", default=None)
+_turn_tally: ContextVar[_Tally | None] = ContextVar("turn_cache_tally", default=None)
 
 
 def _count(**deltas: int) -> None:
-    global _process_counters
+    turn = _turn_tally.get()
     with _counters_lock:
-        _process_counters = replace(
-            _process_counters, **{name: getattr(_process_counters, name) + value for name, value in deltas.items()}
-        )
-    scoped = _turn_counters.get()
-    if scoped is not None:
-        _turn_counters.set(replace(scoped, **{name: getattr(scoped, name) + value for name, value in deltas.items()}))
+        _process_tally.add(deltas)
+        if turn is not None:
+            turn.add(deltas)
 
 
 def cache_counters() -> CacheCounters:
-    scoped = _turn_counters.get()
-    return scoped if scoped is not None else _process_counters
+    return (_turn_tally.get() or _process_tally).counters
 
 
 @contextmanager
 def count_cache_operations() -> Iterator[None]:
-    token = _turn_counters.set(CacheCounters())
+    token = _turn_tally.set(_Tally())
     try:
         yield
     finally:
-        _turn_counters.reset(token)
+        _turn_tally.reset(token)
 
 
 def _warn_store_down(message: str, *args: Any) -> None:
@@ -205,17 +211,16 @@ def _local_set(key: str, value: str, ttl_seconds: float) -> None:
 
 
 def reset_local_store() -> None:
-    global _store_down_warned_at, _process_counters
+    global _store_down_warned_at
     with _local_lock:
         _local_store.clear()
         _local_tombstones.clear()
     with _warn_lock:
         _store_down_warned_at = None
     with _counters_lock:
-        _process_counters = CacheCounters()
-    scoped = _turn_counters.get()
-    if scoped is not None:
-        _turn_counters.set(CacheCounters())
+        _process_tally.counters = CacheCounters()
+        if (turn := _turn_tally.get()) is not None:
+            turn.counters = CacheCounters()
 
 
 def _tombstone_active(key: str) -> bool:

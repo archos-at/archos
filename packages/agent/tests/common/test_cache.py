@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 
@@ -356,6 +357,20 @@ class TestCounters:
             counters = cache.cache_counters()
         assert counters.errors >= 1
         assert counters.shared_misses == 0
+
+    async def test_reads_in_a_thread_and_in_a_child_task_count_for_the_turn(self, monkeypatch):
+        monkeypatch.delenv("REDIS_URL", raising=False)
+        cache.reset_local_store()
+
+        async def read(key: str) -> None:
+            cache.get_json(key)
+
+        with cache.count_cache_operations():
+            cache.get_json("direct")
+            await asyncio.to_thread(cache.get_json, "in a thread")
+            await asyncio.create_task(read("in a task"))
+            counters = cache.cache_counters()
+        assert counters.local_misses == 3
 
     def test_a_scope_does_not_leak_into_the_next_turn(self, monkeypatch):
         monkeypatch.delenv("REDIS_URL", raising=False)
