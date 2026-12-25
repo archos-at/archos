@@ -2,13 +2,9 @@ pub(crate) mod describe;
 pub(crate) mod document;
 pub(crate) mod look;
 pub(crate) mod model;
-#[cfg(test)]
-pub(crate) mod relate;
 pub(crate) mod title_block;
 pub(crate) mod transcribe;
 
-#[cfg(test)]
-mod proof;
 #[cfg(test)]
 mod tests;
 
@@ -544,11 +540,6 @@ impl Understander {
     pub(crate) async fn permit(&self, words: &[PageWords]) -> Asked<Option<PermitRecord>> {
         document::permit(&self.asker, &self.models.text, words).await
     }
-
-    #[cfg(test)]
-    pub(crate) async fn relation(&self, new: &relate::Version, candidates: &[relate::Version]) -> Asked<Option<relate::Relation>> {
-        relate::relate(&self.asker, &self.models.text, new, candidates).await
-    }
 }
 
 fn by_rule(page: &Page) -> PageRead {
@@ -577,37 +568,6 @@ raise the step's VERSION so that reading a document again asks them again, then 
 pub(crate) fn pinned(version: u32, decided_by: &[&str]) -> (u32, String) {
     use sha2::{Digest as _, Sha256};
     (version, hex::encode(Sha256::digest(decided_by.join("\u{1f}").as_bytes())))
-}
-
-#[cfg(test)]
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub(crate) struct SheetRow {
-    pub(crate) page: u32,
-    pub(crate) kind: Option<look::PageKind>,
-    pub(crate) view: Option<look::View>,
-    pub(crate) storey: Option<look::Storey>,
-    pub(crate) drawing_number: Option<String>,
-    pub(crate) revision_index: Option<String>,
-    pub(crate) scale: Option<String>,
-    pub(crate) title_block: Option<Frame>,
-}
-
-#[cfg(test)]
-impl PageRead {
-    pub(crate) fn sheet_row(&self) -> Option<SheetRow> {
-        let look = self.look?;
-        let printed = self.title_block.clone().or(self.depiction.as_ref().and_then(|seen| seen.title_block.clone()).unwrap_or_default());
-        Some(SheetRow {
-            page: self.page,
-            kind: look.kind,
-            view: look.view,
-            storey: look.storey,
-            drawing_number: printed.document_number,
-            revision_index: printed.revision,
-            scale: printed.scale,
-            title_block: self.title_block_frame,
-        })
-    }
 }
 
 #[cfg(test)]
