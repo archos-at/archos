@@ -45,7 +45,6 @@ export async function findAnswersDrawingOn(
           FROM messages m
           JOIN conversations c ON c.id = m.conversation_id AND c.organization_id = m.organization_id
           WHERE m.organization_id = ${organizationId}
-            AND c.project_id = ${projectId}::uuid
             AND m.role = 'assistant'
             AND m.metadata IS NOT NULL
             AND m.id > ${afterId}::uuid
@@ -62,7 +61,7 @@ export async function findAnswersDrawingOn(
                 ) AS src
                 WHERE (src ->> 'document_id') = ANY(${`{${ids.join(',')}}`}::text[])
                    OR ((src ->> 'collection') || chr(31) || (src ->> 'file_name')) = ANY(${pgTextArray(refs)}::text[])
-                   OR ((src ->> 'collection') IS NULL AND (src ->> 'file_name') = ANY(${pgTextArray(names)}::text[]))
+                   OR (c.project_id = ${projectId}::uuid AND (src ->> 'collection') IS NULL AND (src ->> 'file_name') = ANY(${pgTextArray(names)}::text[]))
               )
             )
           ORDER BY m.id
@@ -133,7 +132,6 @@ export async function replaceRemovedAnswers(
 
 export async function deleteMemoryDrawnFrom(
   organizationId: string,
-  projectId: string,
   folderIds: readonly string[],
   conversationIds: readonly string[]
 ): Promise<string[]> {
@@ -147,7 +145,6 @@ export async function deleteMemoryDrawnFrom(
       .where(
         and(
           eq(projectMemory.organizationId, organizationId),
-          or(eq(projectMemory.projectId, projectId), sql`${projectMemory.projectId} IS NULL`),
           or(fromFolders, ...fromConversations)
         )
       )
