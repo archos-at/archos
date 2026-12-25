@@ -8,7 +8,6 @@ import pytest
 
 from agent.common.source_kinds import RETIRED_SHELF_QUALIFIERS
 from agent.common.source_kinds import SHELF_QUALIFIERS
-from agent.common.source_kinds import SOURCE_KINDS
 from agent.common.source_kinds import Shelf
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -91,8 +90,7 @@ class TestTheOldNamesStayOut:
 
 
 class TestOneNameInBothRuntimes:
-    def test_the_backend_names_the_kind_and_the_shelf_office_shelf(self):
-        assert SOURCE_KINDS["office"].label == NAME_DE
+    def test_the_backend_names_the_shelf_office_shelf(self):
         assert SHELF_QUALIFIERS[Shelf.OFFICE_SHELF] == NAME_DE
 
     def test_the_retired_name_is_read_but_never_written(self):
@@ -114,7 +112,7 @@ class TestOneNameInBothRuntimes:
             pytest.skip("frontend not present in this checkout")
         match = re.search(path, chat.read_text(encoding="utf-8"), re.DOTALL)
         assert match, f"{path!r} not found in {chat}"
-        assert match.group(1) == SOURCE_KINDS["office"].label
+        assert match.group(1) == SHELF_QUALIFIERS[Shelf.OFFICE_SHELF]
 
     def test_the_navigation_names_the_page_in_both_languages(self):
         nav = {lang: (DICTIONARIES / lang / "nav.ts") for lang in ("de", "en")}

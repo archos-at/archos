@@ -1,51 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from enum import StrEnum
 
 from agent.common.brand import PRODUCT_NAME
 
-
-@dataclass(frozen=True)
-class SourceKind:
-    key: str
-    label: str
-    description: str
-    css_token: str
-
-
-SOURCE_KINDS: dict[str, SourceKind] = {
-    "building_law": SourceKind(
-        key="building_law",
-        label="Baurecht & Richtlinien",
-        description="Bauordnung, OIB-Richtlinien, Normen.",
-        css_token="building_law",
-    ),
-    "office": SourceKind(
-        key="office",
-        label="Bürobibliothek",
-        description="Standards, Details und Erfahrung deines Büros.",
-        css_token="office",
-    ),
-    "project": SourceKind(
-        key="project",
-        label="Projektwissen",
-        description="Unterlagen, Bescheide und Dateien dieses Projekts.",
-        css_token="project",
-    ),
-    "web": SourceKind(
-        key="web",
-        label="Web",
-        description="Rechercheergebnisse aus dem Web.",
-        css_token="web",
-    ),
-    "measurement": SourceKind(
-        key="measurement",
-        label="Modellmessung",
-        description="Am BIM-Modell gemessen — mit Herkunft, Toleranz und Methode.",
-        css_token="model",
-    ),
-}
+SOURCE_KINDS: tuple[str, ...] = ("building_law", "office", "project", "web", "measurement")
 
 AGENT_AUTHORED_LANE = "office_agent"
 AGENT_AUTHORED_LANE_LABEL = f"{PRODUCT_NAME}-Dokument"
@@ -79,10 +38,6 @@ def kind_for_lane(lane_key: str | None) -> str:
         if key == prefix or key.startswith(f"{prefix}_"):
             return kind
     return DEFAULT_SOURCE_KIND
-
-
-def source_kind(key: str | None) -> SourceKind:
-    return SOURCE_KINDS.get((key or "").strip().lower(), SOURCE_KINDS[DEFAULT_SOURCE_KIND])
 
 
 class Shelf(StrEnum):
@@ -160,27 +115,12 @@ SHELF_QUALIFIERS: dict[Shelf, str] = {
     Shelf.PERSONAL: "Meine Ablage",
 }
 
-SCOPE_QUALIFIERS: dict[str, str] = {
-    "buero": SHELF_QUALIFIERS[Shelf.OFFICE_SHELF],
-    "projekt": SHELF_QUALIFIERS[Shelf.PROJECT],
-    "baurecht": SHELF_QUALIFIERS[Shelf.BASE],
-    "session": SHELF_QUALIFIERS[Shelf.SESSION],
-}
-
 RETIRED_SHELF_QUALIFIERS: dict[str, Shelf] = {
     "Büroablage": Shelf.OFFICE_SHELF,
     "Büroarchiv": Shelf.OFFICE_SHELF,
 }
 
-READABLE_QUALIFIERS: tuple[str, ...] = (*dict.fromkeys(SCOPE_QUALIFIERS.values()), *RETIRED_SHELF_QUALIFIERS)
-
-_QUALIFIER_SCOPES: dict[str, str] = {label.lower(): scope for scope, label in SCOPE_QUALIFIERS.items()}
-_QUALIFIER_SCOPES.update(
-    {
-        retired.lower(): _QUALIFIER_SCOPES[SHELF_QUALIFIERS[shelf].lower()]
-        for retired, shelf in RETIRED_SHELF_QUALIFIERS.items()
-    }
-)
+READABLE_QUALIFIERS: tuple[str, ...] = (*SHELF_QUALIFIERS.values(), *RETIRED_SHELF_QUALIFIERS)
 
 _QUALIFIER_SHELVES: dict[str, Shelf] = {
     **{label.lower(): shelf for shelf, label in SHELF_QUALIFIERS.items()},
@@ -208,10 +148,6 @@ def shelf_qualifier(shelf: Shelf | str | None) -> str | None:
 
 def shelf_for_qualifier(qualifier: str | None) -> Shelf | None:
     return _QUALIFIER_SHELVES.get((qualifier or "").strip().lower())
-
-
-def scope_for_qualifier(qualifier: str | None) -> str | None:
-    return _QUALIFIER_SCOPES.get((qualifier or "").strip().lower())
 
 
 def legacy_shelf_for_collection_name(collection: str | None) -> Shelf | None:
