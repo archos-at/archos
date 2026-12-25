@@ -1780,6 +1780,10 @@
     "de": "Ein Ort, den Piloti Ihnen zeigen möchte, wird direkt unter der Antwort angezeigt, sobald diese beginnt, als wartend markiert und kann sofort geöffnet werden."
   },
   {
+    "en": "A plan comparison in the chat numbers its changes, on both sheets and in the list, with the same numbers as the full comparison.",
+    "de": "Ein Planvergleich im Chat nummeriert seine Änderungen sowohl auf den Plänen als auch in der Liste mit denselben Nummern wie der vollständige Vergleich."
+  },
+  {
     "en": "A plan is read once per version: the first count shows every kind on the page with how many there are, and every count after that is instant.",
     "de": "Ein Plan wird pro Version einmal gelesen: Die erste Zählung zeigt alle Arten auf der Seite mit ihrer Anzahl, jede weitere Zählung kommt sofort."
   },
@@ -4146,6 +4150,10 @@
   {
     "en": "Changes Piloti proposes are filed again in every chat, and a proposed action now shows every value it would set in full and names the project or document it changes, so you never apply text you were not shown.",
     "de": "Von Piloti vorgeschlagene Änderungen werden in jedem Chat erneut erfasst. Eine vorgeschlagene Aktion zeigt jetzt alle Werte, die sie festlegen würde, vollständig an und nennt das Projekt oder Dokument, das sie ändert – so wenden Sie nie Text an, der Ihnen nicht angezeigt wurde."
+  },
+  {
+    "en": "Changes carry a numbered dot that avoids covering text and dimensions. Pointing at one opens it to a label and outlines the place.",
+    "de": "Änderungen sind mit nummerierten Punkten markiert, die Text und Maße nicht verdecken. Wenn Sie mit dem Mauszeiger auf einen Punkt zeigen, wird dieser zu einer Beschriftung erweitert und die Stelle umrandet."
   },
   {
     "en": "Changes found by comparing two Fassungen no longer show a seven-digit number in lists, replies and meeting minutes.",
@@ -7552,6 +7560,10 @@
     "de": "Pins und Antwortbuchstaben überdecken keine Raumstempel, Maße, Änderungsbeschriftungen oder einander. Wo nötig, werden sie mit einer kurzen Führungslinie verschoben; Pins erhalten einen weißen Rand, damit sie auf dichtem Linienwerk gut erkennbar sind. Während Antwortpositionen oder eine offene Änderung angezeigt werden, treten die übrigen Pins in den Hintergrund. Unerklärliche hohle Ringe gibt es nicht mehr."
   },
   {
+    "en": "Places ARCHOS points at on a plan carry one solid dark dot everywhere. An annotation always stays a drop whose tip points at its spot.",
+    "de": "Stellen, auf die ARCHOS im Plan zeigt, sind stets mit einem ausgefüllten dunklen Punkt markiert. Eine Anmerkung bleibt immer tropfenförmig, wobei ihre Spitze auf die jeweilige Stelle zeigt."
+  },
+  {
     "en": "Plans, sources and the building model are now also offered as views to assistants that do not say whether they show views. Buttons that change something stay in ARCHOS there.",
     "de": "Pläne, Quellen und das Gebäudemodell werden nun auch Assistenten als Ansichten bereitgestellt, die nicht angeben, ob sie Ansichten anzeigen. Schaltflächen, die Änderungen bewirken, bleiben dort in ARCHOS."
   },
@@ -9758,6 +9770,14 @@
   {
     "en": "The organization's audit log now shows what Piloti did and for whom: the Anmerkungen it set, changed or deleted, its proposals and who decided them, and every time it was woken and how that ended, with why when it gave up. Who undid one of Piloti's changes, and who took over or dismissed an Anmerkung it proposed, is in it too.",
     "de": "Das Audit-Log der Organisation zeigt jetzt, was Piloti getan hat und für wen: die Anmerkungen, die es gesetzt, geändert oder gelöscht hat, seine Vorschläge und wer darüber entschieden hat, und jedes Mal, wenn es geweckt wurde, wie das ausging und, wenn es aufgegeben hat, warum. Auch wer eine Änderung von Piloti rückgängig gemacht oder eine von Piloti vorgeschlagene Anmerkung übernommen oder verworfen hat, steht darin."
+  },
+  {
+    "en": "The overlay of two plan revisions shows a door or window that was added or removed in one colour, also inside a hatched wall.",
+    "de": "Die Überlagerung zweier Planrevisionen zeigt eine hinzugefügte oder entfernte Tür bzw. ein Fenster in einer Farbe, auch innerhalb einer schraffierten Wand."
+  },
+  {
+    "en": "The overlay of two plan revisions shows what is unchanged in light grey, so that only what is new or gone has a colour. The slider that faded the newer revision in is gone; swiping does the same.",
+    "de": "Die Überlagerung zweier Planrevisionen zeigt Unverändertes hellgrau, sodass nur Neues oder Weggefallenes farbig dargestellt wird. Der Schieberegler zum Einblenden der neueren Revision entfällt; Wischen übernimmt dieselbe Funktion."
   },
   {
     "en": "The overview of a guideline lists the new Punkte of its change list in order of their number.",
