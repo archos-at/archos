@@ -130,10 +130,18 @@ def _evidence_cite(evidence: Any) -> str:
     return f": {plain_text(first['fileName'])}" + (f" p. {page}" if page else "")
 
 
+def _reason(item: dict[str, Any]) -> str:
+    reason = plain_text(item.get("reason"))
+    return f" Reason: {reason}" if reason else ""
+
+
 def _decision_line(item: dict[str, Any]) -> str:
     year = str(item.get("recordedAt") or "")[:4]
     label = _DECISION_KIND.get(str(item.get("kind")), "Decision")
-    return f"{label} ({_decision_provenance(item)}{', ' + year if year else ''}): {plain_text(item['content'])}"
+    return (
+        f"{label} ({_decision_provenance(item)}{', ' + year if year else ''}): {plain_text(item['content'])}"
+        + _reason(item)
+    )
 
 
 def _decision_hits(decisions: list[dict[str, Any]]) -> list[GroundingHit]:

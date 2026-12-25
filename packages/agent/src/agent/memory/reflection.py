@@ -90,9 +90,9 @@ class _ReflectionFinding(BaseModel):
     )
     kind: Literal["decision", "constraint", "open_question", "derived_fact", "preference", "profile"] = Field(
         description=(
-            "Finding category. About the person: 'preference' or 'profile'. About the project: 'decision', "
-            "'constraint', 'open_question', 'derived_fact', or 'preference' for how the team wants the "
-            "assistant to work on this project."
+            "Finding category. About the person: 'preference' or 'profile'. About the project: 'constraint', "
+            "'open_question', 'derived_fact', or 'preference' for how the team wants the assistant to work on "
+            "this project; 'decision' only to correct an existing entry of that kind."
         )
     )
     content: str = Field(
@@ -182,8 +182,12 @@ def _normalize(text: str) -> str:
 _DIGEST_ENTRY_RE = re.compile(r'^\s*-\s*\[[^\]]*\]\s*"(.*)"\s*$')
 
 
+DECISION_LOG_ENTRY = "- [No. "
+
+
 def _digest_entry_contents(memory_digest: str | None) -> frozenset[str]:
-    matches = (_DIGEST_ENTRY_RE.match(line) for line in (memory_digest or "").splitlines())
+    notes = (line for line in (memory_digest or "").splitlines() if not line.startswith(DECISION_LOG_ENTRY))
+    matches = (_DIGEST_ENTRY_RE.match(line) for line in notes)
     return frozenset(filter(None, (_normalize(match.group(1)) for match in matches if match)))
 
 
@@ -247,6 +251,9 @@ def _finding_from_entry(
     if _already_noted(finding, normalized_digest):
         return None
     if finding.kind == "profile":
+        return None
+    if finding.kind == "decision" and not finding.supersedes:
+        logger.info("Memory reflection: a new decision goes to the decision log, where a person stands behind it")
         return None
     if looks_like_personal_data(finding.content):
         logger.warning("Memory reflection: dropped a %s finding matching a PII/secret pattern", finding.kind)

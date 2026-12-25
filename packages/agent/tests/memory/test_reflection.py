@@ -111,7 +111,7 @@ class TestSanitizeFindings:
     def test_drops_invalid_kind_and_empty_content(self):
         raw = [
             {"kind": "bogus", "content": "x"},
-            {"kind": "decision", "content": ""},
+            {"kind": "derived_fact", "content": ""},
             {"kind": "constraint", "content": "Facade must be brick."},
         ]
         items = _sanitize(raw)
@@ -120,13 +120,27 @@ class TestSanitizeFindings:
         assert items[0].confidence == "medium"  # defaulted
 
     def test_folds_case_and_whitespace_in_the_enums(self):
-        raw = [{"kind": " Decision ", "content": "Flat roof chosen.", "confidence": "HIGH"}]
+        raw = [{"kind": " Constraint ", "content": "Flat roof chosen.", "confidence": "HIGH"}]
         items = _sanitize(raw)
-        assert (items[0].kind, items[0].confidence) == ("decision", "high")
+        assert (items[0].kind, items[0].confidence) == ("constraint", "high")
 
     def test_an_out_of_vocabulary_confidence_defaults_to_medium(self):
-        raw = [{"kind": "decision", "content": "Flat roof chosen.", "confidence": "very sure"}]
+        raw = [{"kind": "derived_fact", "content": "Flat roof chosen.", "confidence": "very sure"}]
         assert _sanitize(raw)[0].confidence == "medium"
+
+    def test_a_new_decision_is_left_to_the_log_and_only_a_noted_one_is_corrected(self):
+        digest = (
+            "PROJECT_MEMORY v1\n"
+            '- [decision | high | unverified] "Client chose a flat roof"\n\n'
+            "DECISION_LOG v1\n"
+            '- [No. 3 | holds | Facade | 2026-10-12] "Facade in larch"'
+        )
+        raw = [
+            {"kind": "decision", "content": "Windows in aluminium."},
+            {"kind": "decision", "content": "Facade in brick.", "supersedes": "Facade in larch"},
+            {"kind": "decision", "content": "Client chose a pitched roof.", "supersedes": "Client chose a flat roof"},
+        ]
+        assert [item.content for item in _sanitize(raw, memory_digest=digest)] == ["Client chose a pitched roof."]
 
     def test_a_model_proposed_scope_is_ignored(self):
         raw = [{"kind": "constraint", "content": "Client requires metric drawings.", "scope": "organization"}]
@@ -135,11 +149,11 @@ class TestSanitizeFindings:
         assert not hasattr(items[0], "scope")
 
     def test_dropped_when_no_project_in_scope(self):
-        raw = [{"kind": "decision", "content": "Anything."}]
+        raw = [{"kind": "derived_fact", "content": "Anything."}]
         assert _sanitize(raw, has_project=False) == []
 
     def test_content_is_truncated_to_the_cap(self):
-        raw = [{"kind": "decision", "content": "x" * (R._MAX_CONTENT_CHARS + 100)}]
+        raw = [{"kind": "derived_fact", "content": "x" * (R._MAX_CONTENT_CHARS + 100)}]
         assert len(_sanitize(raw)[0].content) == R._MAX_CONTENT_CHARS
 
     def test_drops_content_already_in_digest(self):
@@ -236,7 +250,7 @@ class TestSanitizeFindings:
         digest = 'PROJECT_MEMORY v1\n- [decision | high | unverified] "Client chose a flat roof"'
         raw = [
             {
-                "kind": "decision",
+                "kind": "derived_fact",
                 "content": "Client switched to a pitched roof.",
                 "confidence": "high",
                 "supersedes": "Client chose a flat",
@@ -281,12 +295,12 @@ class TestSanitizeFindings:
 
 class TestImportance:
     def test_defaults_to_the_neutral_midpoint_when_absent(self):
-        raw = [{"kind": "decision", "content": "Flat roof chosen."}]
+        raw = [{"kind": "derived_fact", "content": "Flat roof chosen."}]
         assert _sanitize(raw)[0].importance == R._NEUTRAL_IMPORTANCE
 
     @pytest.mark.parametrize("value", [0, -3, 99, "not a number", None])
     def test_an_unusable_rating_never_drops_the_finding(self, value):
-        raw = [{"kind": "decision", "content": "Flat roof chosen.", "importance": value}]
+        raw = [{"kind": "derived_fact", "content": "Flat roof chosen.", "importance": value}]
         items = _sanitize(raw)
         assert len(items) == 1
         assert 1 <= items[0].importance <= 10
@@ -295,7 +309,7 @@ class TestImportance:
     async def test_reaches_the_write_as_a_salience_in_zero_to_one(self, monkeypatch):
         recorded = []
         monkeypatch.setattr(R, "insert_memory_item", lambda **k: recorded.append(k) or "id-1")
-        llm = _FakeLLM('{"findings": [{"kind": "decision", "content": "Flat roof.", "importance": 8}]}')
+        llm = _FakeLLM('{"findings": [{"kind": "derived_fact", "content": "Flat roof.", "importance": 8}]}')
 
         await R.run_memory_reflection(
             envelope=_ENVELOPE,
@@ -337,7 +351,7 @@ class TestRunMemoryReflection:
 
         monkeypatch.setattr(R, "insert_memory_item", fake_insert)
         llm = _FakeLLM(
-            '{"findings": [{"kind": "decision", "content": "Client chose a flat roof.", '
+            '{"findings": [{"kind": "derived_fact", "content": "Client chose a flat roof.", '
             '"confidence": "high", "scope": "project"}]}'
         )
 
@@ -350,10 +364,12 @@ class TestRunMemoryReflection:
             memory_digest="(none)",
         )
 
-        assert ids == [{"id": "id-1", "kind": "decision", "content": "Client chose a flat roof.", "about": "project"}]
+        assert ids == [
+            {"id": "id-1", "kind": "derived_fact", "content": "Client chose a flat roof.", "about": "project"}
+        ]
         assert recorded[0]["envelope"] == _ENVELOPE
         assert recorded[0]["project_id"] == "proj-1"
-        assert recorded[0]["kind"] == "decision"
+        assert recorded[0]["kind"] == "derived_fact"
         assert recorded[0]["provenance_type"] == "distillation"
         assert llm.calls, "LLM should have been invoked"
 
@@ -388,7 +404,7 @@ class TestRunMemoryReflection:
     @pytest.mark.asyncio
     async def test_requests_strict_json_schema_structured_output(self, monkeypatch):
         monkeypatch.setattr(R, "insert_memory_item", lambda **k: "id-1")
-        llm = _FakeLLM('{"findings": [{"kind": "decision", "content": "Flat roof chosen.", "confidence": "high"}]}')
+        llm = _FakeLLM('{"findings": [{"kind": "derived_fact", "content": "Flat roof chosen.", "confidence": "high"}]}')
 
         await R.run_memory_reflection(
             envelope=_ENVELOPE,
@@ -407,7 +423,7 @@ class TestRunMemoryReflection:
     @pytest.mark.asyncio
     async def test_a_provider_that_refuses_response_format_still_records(self, monkeypatch):
         monkeypatch.setattr(R, "insert_memory_item", lambda **k: "id-1")
-        llm = _RejectingLLM('```json\n{"findings": [{"kind": "decision", "content": "Flat roof."}]}\n```')
+        llm = _RejectingLLM('```json\n{"findings": [{"kind": "derived_fact", "content": "Flat roof."}]}\n```')
 
         ids = await R.run_memory_reflection(
             envelope=_ENVELOPE,
@@ -424,7 +440,7 @@ class TestRunMemoryReflection:
     @pytest.mark.asyncio
     async def test_a_rejection_is_recognised_on_the_sdks_response_object(self, monkeypatch):
         monkeypatch.setattr(R, "insert_memory_item", lambda **k: "id-1")
-        llm = _RejectingLLM('{"findings": [{"kind": "decision", "content": "Flat roof."}]}', nested=True)
+        llm = _RejectingLLM('{"findings": [{"kind": "derived_fact", "content": "Flat roof."}]}', nested=True)
 
         ids = await R.run_memory_reflection(
             envelope=_ENVELOPE,
@@ -478,9 +494,9 @@ class TestRunMemoryReflection:
 
         monkeypatch.setattr(R, "insert_memory_item", flaky)
         llm = _FakeLLM(
-            '{"findings": [{"kind": "decision", "content": "First."}, '
-            '{"kind": "decision", "content": "Second."}, '
-            '{"kind": "decision", "content": "Third."}]}'
+            '{"findings": [{"kind": "derived_fact", "content": "First."}, '
+            '{"kind": "derived_fact", "content": "Second."}, '
+            '{"kind": "derived_fact", "content": "Third."}]}'
         )
 
         ids = await R.run_memory_reflection(
@@ -504,9 +520,9 @@ class TestRunMemoryReflection:
 
         monkeypatch.setattr(R, "insert_memory_item", blocking)
         llm = _FakeLLM(
-            '{"findings": [{"kind": "decision", "content": "Alpha."}, '
-            '{"kind": "decision", "content": "Beta."}, '
-            '{"kind": "decision", "content": "Gamma."}]}'
+            '{"findings": [{"kind": "derived_fact", "content": "Alpha."}, '
+            '{"kind": "derived_fact", "content": "Beta."}, '
+            '{"kind": "derived_fact", "content": "Gamma."}]}'
         )
 
         ids = await asyncio.wait_for(
@@ -554,8 +570,8 @@ class _ScriptedLLM:
 class TestRestrictedReflection:
     _RESTRICTED = "proj-1_r0123456789ab"
     _FINDINGS = (
-        '{"findings": [{"kind": "decision", "content": "Honorar LP 5-8 ist pauschal 184.000 EUR.", '
-        '"confidence": "high"}, {"kind": "decision", "content": "Flachdach extensiv begrünt.", '
+        '{"findings": [{"kind": "derived_fact", "content": "Honorar LP 5-8 ist pauschal 184.000 EUR.", '
+        '"confidence": "high"}, {"kind": "derived_fact", "content": "Flachdach extensiv begrünt.", '
         '"confidence": "high"}]}'
     )
 
@@ -640,14 +656,14 @@ class TestMemoryReflectionAsAStage:
     async def test_schedules_and_runs(self, monkeypatch):
         recorded = []
         monkeypatch.setattr(R, "insert_memory_item", lambda **k: recorded.append(k) or "id-1")
-        llm = _FakeLLM('{"findings": [{"kind": "decision", "content": "Chose district heating."}]}')
+        llm = _FakeLLM('{"findings": [{"kind": "derived_fact", "content": "Chose district heating."}]}')
 
         outcomes = await self._run(self._facts(), llm)
 
         assert len(recorded) == 1
         assert outcomes["memory_reflection"].status == "ready"
         assert outcomes["memory_reflection"].payload == {
-            "items": [{"id": "id-1", "kind": "decision", "content": "Chose district heating."}]
+            "items": [{"id": "id-1", "kind": "derived_fact", "content": "Chose district heating."}]
         }
 
     @pytest.mark.asyncio
@@ -708,7 +724,7 @@ class TestWhomAFindingIsAbout:
         entry = {"kind": "preference", "content": "Prefers short answers without tables.", "about": about}
         assert _sanitize([entry], can_write_personal=True) == []
 
-    @pytest.mark.parametrize("kind", ["decision", "constraint", "open_question", "derived_fact"])
+    @pytest.mark.parametrize("kind", ["constraint", "open_question", "derived_fact"])
     def test_a_project_kind_with_no_usable_about_is_the_projects(self, kind):
         [finding] = _sanitize([{"kind": kind, "content": "Flat roof chosen.", "about": "??"}], can_write_personal=True)
         assert finding.about == "project"
@@ -762,7 +778,7 @@ class TestWhomAFindingIsAbout:
         assert _sanitize([_person(content="", supersedes="Mit Lord ansprechen.")], can_write_personal=True) == []
 
     def test_a_dropped_person_finding_costs_no_slot(self):
-        raw = [_person()] * 3 + [{"kind": "decision", "content": f"Decision {n}."} for n in range(R.MAX_NEW_ITEMS)]
+        raw = [_person()] * 3 + [{"kind": "derived_fact", "content": f"Decision {n}."} for n in range(R.MAX_NEW_ITEMS)]
         assert len(_sanitize(raw)) == R.MAX_NEW_ITEMS
 
     def test_the_prompt_shows_the_personal_memory_and_bounds_it(self):
@@ -777,7 +793,7 @@ class TestPersonalFindingsAreWrittenToPersonalMemory:
         '{"findings": ['
         '{"about": "person", "kind": "preference", "content": "Prefers short answers without tables.", '
         '"confidence": "high", "importance": 4, "supersedes": ""}, '
-        '{"about": "project", "kind": "decision", "content": "Client chose a flat roof.", '
+        '{"about": "project", "kind": "derived_fact", "content": "Client chose a flat roof.", '
         '"confidence": "high", "importance": 7, "supersedes": ""}]}'
     )
 
@@ -885,11 +901,11 @@ class TestPersonalFindingsAreWrittenToPersonalMemory:
 
 class TestTopics:
     def test_a_finding_parses_its_topic_trimmed(self):
-        [finding] = _sanitize([{"kind": "decision", "content": "Flachdach gewählt.", "topic": "  Dach "}])
+        [finding] = _sanitize([{"kind": "derived_fact", "content": "Flachdach gewählt.", "topic": "  Dach "}])
         assert finding.topic == "Dach"
 
     def test_an_overlong_topic_is_dropped_and_the_finding_kept(self):
-        [finding] = _sanitize([{"kind": "decision", "content": "Flachdach gewählt.", "topic": "T" * 41}])
+        [finding] = _sanitize([{"kind": "derived_fact", "content": "Flachdach gewählt.", "topic": "T" * 41}])
         assert (finding.content, finding.topic) == ("Flachdach gewählt.", "")
 
     @pytest.mark.asyncio
@@ -897,7 +913,7 @@ class TestTopics:
         project, personal = [], []
         reply = (
             '{"findings": ['
-            '{"about": "project", "kind": "decision", "content": "Flachdach gewählt.", "confidence": "high", '
+            '{"about": "project", "kind": "derived_fact", "content": "Flachdach gewählt.", "confidence": "high", '
             '"importance": 6, "supersedes": "", "topic": "Dach"}, '
             '{"about": "person", "kind": "preference", "content": "Kurze Antworten.", "confidence": "high", '
             '"importance": 4, "supersedes": "", "topic": "Stil"}]}'
@@ -930,7 +946,7 @@ class TestTopics:
     async def test_an_overlong_topic_is_written_without_one(self, monkeypatch):
         project = []
         reply = (
-            '{"findings": [{"about": "project", "kind": "decision", "content": "Flachdach gewählt.", '
+            '{"findings": [{"about": "project", "kind": "derived_fact", "content": "Flachdach gewählt.", '
             '"confidence": "high", "importance": 6, "supersedes": "", "topic": "' + "T" * 41 + '"}]}'
         )
 

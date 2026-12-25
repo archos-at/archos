@@ -10901,7 +10901,7 @@
                   "type": "integer"
                 },
                 "kind": {
-                  "description": "Finding category. About the person: 'preference' or 'profile'. About the project: 'decision', 'constraint', 'open_question', 'derived_fact', or 'preference' for how the team wants the assistant to work on this project.",
+                  "description": "Finding category. About the person: 'preference' or 'profile'. About the project: 'constraint', 'open_question', 'derived_fact', or 'preference' for how the team wants the assistant to work on this project; 'decision' only to correct an existing entry of that kind.",
                   "enum": [
                     "decision",
                     "constraint",

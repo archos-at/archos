@@ -7,6 +7,7 @@ import { fuseHybridRelevance } from '@/lib/knowledge/recall-scoring'
 import { projectMemory, type ProjectMemoryKind, type ProjectMemoryVerification } from '@/lib/db/schema/project-memory'
 import { SCREENED_ONLY } from '@/lib/documents/visibility'
 import { withServedEvidence } from '@/lib/projects/memory-evidence'
+import { sharedDecisions } from '@/lib/project-decisions/shared-log'
 import { memoryVisibleTo } from '@/lib/projects/memory-service'
 import { isConfirmedMemory } from './decision-origin'
 
@@ -22,7 +23,10 @@ export interface DecisionScope {
 export interface FoundDecision {
   projectId: string
   kind: ProjectMemoryKind
+  /** Set for one from the project's decision log, null for a note the project's memory holds. */
+  decisionId: string | null
   content: string
+  reason: string | null
   confirmed: boolean
   verification: ProjectMemoryVerification
   evidence: { fileName: string; page: string | null }[]
@@ -32,6 +36,12 @@ export interface FoundDecision {
 
 const DECISION_CANDIDATES = 300
 
+interface Candidate {
+  readonly near: number | null
+  readonly found: FoundDecision
+}
+
+/** What the projects decided: their decision logs, and the decisions and constraints their memory still holds. */
 export async function searchProjectDecisions(
   organizationId: string,
   scopes: readonly DecisionScope[],
@@ -46,7 +56,7 @@ export async function searchProjectDecisions(
   const visible = or(
     ...scopes.map((scope) => and(eq(projectMemory.projectId, scope.projectId), memoryVisibleTo(scope.readableFolderIds)))
   )
-  const rows = await getDb()
+  const notesFound = getDb()
     .select({
       projectId: projectMemory.projectId,
       kind: projectMemory.kind,
@@ -73,28 +83,53 @@ export async function searchProjectDecisions(
     .orderBy(...(embedded ? [sql`${relevance} desc nulls last`] : []), desc(projectMemory.updatedAt))
     .limit(DECISION_CANDIDATES)
 
-  const dense = rows.map((row) =>
-    embedded && row.embeddingModel === embedded.fingerprint && row.relevance !== null ? Number(row.relevance) : null
-  )
+  const [notes, logged] = await Promise.all([
+    notesFound,
+    sharedDecisions(organizationId, scopes.map((scope) => scope.projectId), { standing: 'confirmed', limit: DECISION_CANDIDATES, near: embedded }),
+  ])
+  const candidates: Candidate[] = [
+    ...logged.map(({ id, projectId, statement, appliesTo, reason, replacedFor, day, relevance: near }) => ({
+      near,
+      found: {
+        projectId,
+        kind: 'decision' as const,
+        decisionId: id,
+        content: [...(appliesTo ? [`${appliesTo}:`] : []), statement, ...replacedFor.map((part) => (part ? `(${part}: replaced since)` : '(replaced in part since)'))].join(' '),
+        reason,
+        confirmed: true,
+        verification: 'user_confirmed' as const,
+        evidence: [],
+        updatedAt: new Date(day),
+        restrictedFolderIds: null,
+      },
+    })),
+    ...notes.map((row) => ({
+      near: embedded && row.embeddingModel === embedded.fingerprint && row.relevance !== null ? Number(row.relevance) : null,
+      found: {
+        projectId: String(row.projectId),
+        kind: row.kind,
+        decisionId: null,
+        content: row.content,
+        reason: null,
+        confirmed: isConfirmedMemory(row),
+        verification: row.verification,
+        evidence: row.evidence ?? [],
+        updatedAt: new Date(row.updatedAt),
+        restrictedFolderIds: row.restrictedFolderIds && row.restrictedFolderIds.length > 0 ? [...row.restrictedFolderIds] : null,
+      },
+    })),
+  ]
   const asked = contentTokens(question, normalizeContentGerman)
-  const lexical = rows.map((row) => jaccardSimilarity(asked, contentTokens(row.content, normalizeContentGerman)))
-  const fused = fuseHybridRelevance(dense, lexical)
-
-  const found = rows
-    .map((row, index) => ({ row, score: fused[index] }))
-    .filter((entry): entry is { row: (typeof rows)[number]; score: number } => entry.score !== null)
+  const fused = fuseHybridRelevance(
+    candidates.map(({ near }) => near),
+    candidates.map(({ found }) => jaccardSimilarity(asked, contentTokens([found.content, found.reason].filter(Boolean).join(' '), normalizeContentGerman)))
+  )
+  const found = candidates
+    .map((candidate, index) => ({ found: candidate.found, score: fused[index] }))
+    .filter((entry): entry is { found: FoundDecision; score: number } => entry.score !== null)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
-    .map(({ row }) => ({
-      projectId: String(row.projectId),
-      kind: row.kind,
-      content: row.content,
-      confirmed: isConfirmedMemory(row),
-      verification: row.verification,
-      evidence: row.evidence ?? [],
-      updatedAt: new Date(row.updatedAt),
-      restrictedFolderIds: row.restrictedFolderIds && row.restrictedFolderIds.length > 0 ? [...row.restrictedFolderIds] : null,
-    }))
+    .map((entry) => entry.found)
   const clearance = new Map(scopes.map((scope) => [scope.projectId, scope.readableFolderIds]))
   return withServedEvidence(organizationId, found, {
     reader: SCREENED_ONLY,

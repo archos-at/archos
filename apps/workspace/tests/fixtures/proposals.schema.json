@@ -1926,6 +1926,12 @@
                       "null"
                     ]
                   },
+                  "appliesTo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "reason": {
                     "type": [
                       "string",
@@ -1963,6 +1969,9 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "internal": {
+                    "type": "boolean"
                   },
                   "replaces": {
                     "type": "array",
@@ -2125,11 +2134,13 @@
                   "question",
                   "standing",
                   "topic",
+                  "appliesTo",
                   "reason",
                   "decidedByName",
                   "decidedOn",
                   "basis",
                   "teamStatement",
+                  "internal",
                   "replaces",
                   "sources",
                   "revision"
@@ -3609,6 +3620,12 @@
                           "null"
                         ]
                       },
+                      "appliesTo": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "reason": {
                         "type": [
                           "string",
@@ -3646,6 +3663,9 @@
                           "string",
                           "null"
                         ]
+                      },
+                      "internal": {
+                        "type": "boolean"
                       },
                       "replaces": {
                         "type": "array",
@@ -3808,11 +3828,13 @@
                       "question",
                       "standing",
                       "topic",
+                      "appliesTo",
                       "reason",
                       "decidedByName",
                       "decidedOn",
                       "basis",
                       "teamStatement",
+                      "internal",
                       "replaces",
                       "sources",
                       "revision"

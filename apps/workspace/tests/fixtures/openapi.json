@@ -1657,6 +1657,19 @@
                     ],
                     "description": "1–3 words in the person's language; reuse a topic. null: none."
                   },
+                  "appliesTo": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The part of the project it is about, such as \"Haus B\" or \"Dach\", in the spelling the project uses. Null or left out: the whole project."
+                  },
                   "reason": {
                     "anyOf": [
                       {
@@ -2026,6 +2039,18 @@
             "description": "Only this topic, as `topics` of the answer names it."
           },
           {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only those that hold every one of these words, in the sentence, question, reason, topic or a decider without an account. Part of a word is enough: `window` finds `windowsill`.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Only those that hold every one of these words, in the sentence, question, reason, topic or a decider without an account. Part of a word is enough: `window` finds `windowsill`."
+          },
+          {
             "name": "waitingForMe",
             "in": "query",
             "required": false,
@@ -2147,6 +2172,19 @@
                     ],
                     "description": "1–3 words in the person's language; reuse a topic. null: none."
                   },
+                  "appliesTo": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The part of the project it is about, such as \"Haus B\" or \"Dach\", in the spelling the project uses. Null or left out: the whole project."
+                  },
                   "decidedByUserId": {
                     "description": "The colleague who decided: `me`, or a user id from people-list `of: issue-assignees`. That colleague is asked to confirm.",
                     "anyOf": [
@@ -2265,7 +2303,7 @@
                           "format": "uuid"
                         },
                         "onlyFor": {
-                          "description": "The part it replaces the earlier one for, such as \"Haus B\". The earlier one then goes on holding for the rest.",
+                          "description": "The part it replaces the earlier one for, such as \"Haus B\". The earlier one then goes on holding for the rest. Null: all of it. Left out: the part this decision applies to, where the earlier one covers more.",
                           "anyOf": [
                             {
                               "type": "string",
@@ -2393,7 +2431,7 @@
                           "format": "uuid"
                         },
                         "onlyFor": {
-                          "description": "The part it replaces the earlier one for, such as \"Haus B\". The earlier one then goes on holding for the rest.",
+                          "description": "The part it replaces the earlier one for, such as \"Haus B\". The earlier one then goes on holding for the rest. Null: all of it. Left out: the part this decision applies to, where the earlier one covers more.",
                           "anyOf": [
                             {
                               "type": "string",
@@ -2451,6 +2489,156 @@
         "x-mcp-annotations": {
           "title": "Say which earlier decisions a decision replaces",
           "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/decisions/topics": {
+      "patch": {
+        "operationId": "project-decision-topic-rename",
+        "summary": "Rename or merge a topic of the decision log",
+        "description": "Moves every decision of the project from topic `from` to `to`; an existing `to` merges, `to: null` ungroups. Each keeps the change in its history. Answers `{ moved }`. Only a project lead.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Topic to rename. null: no topic."
+                  },
+                  "to": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "New name; an existing one merges. null: none."
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Rename or merge a topic of the decision log",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "get": {
+        "operationId": "project-decision-topics",
+        "summary": "List the topics and parts decisions are sorted by",
+        "description": "The topics of the project’s decision log and the parts of the project its decisions apply to, most used first, and `officeTopics`: names the office already uses in the person’s other projects. Take one of these before you make up a new one.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List the topics and parts decisions are sorted by",
+          "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false

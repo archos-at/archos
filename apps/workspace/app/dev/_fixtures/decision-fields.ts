@@ -15,6 +15,7 @@ export const everyRecordedField = (ids: { document: string; attached: string; ea
   const body: Required<Omit<RecordDecisionRequest, 'newDecisionId' | 'open' | 'decidedByUserId'>> = {
     statement: 'Fassade in Lärche',
     topic: 'Gebäudehülle',
+    appliesTo: 'Haus A',
     decidedByName: 'Frau Lindner',
     decidedOn: '2026-10-12',
     basis: 'by_word',
@@ -28,6 +29,7 @@ export const everyRecordedField = (ids: { document: string; attached: string; ea
   const read: Said<typeof body, 'decidedOn' | 'basis' | 'source' | 'replaces' | 'documentIds' | 'internal'> = {
     statement: 'Fassade in Lärche',
     topic: 'Gebäudehülle',
+    appliesTo: 'Haus A',
     decidedByName: 'Frau Lindner',
     reason: 'Zu schwer für den Bestand',
     teamStatement: 'Die Fassade ist entschieden',
@@ -51,6 +53,7 @@ export const everyDecidedField = (revision: number) => {
 export const everyClearedField = (revision: number): Required<Omit<CorrectDecisionRequest, 'statement'>> => ({
   revision,
   topic: null,
+  appliesTo: null,
   reason: null,
   decidedOn: null,
   basis: null,

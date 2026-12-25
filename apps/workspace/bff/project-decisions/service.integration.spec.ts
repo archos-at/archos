@@ -48,6 +48,8 @@ vi.mock('@/lib/authz/folder-access', async () => {
     requireFolderWrite: vi.fn(),
   }
 })
+vi.mock('@/lib/projects/service', () => ({ listProjects: vi.fn(async () => []) }))
+vi.mock('@/lib/knowledge/embeddings', async (original) => ({ ...(await original<typeof import('@/lib/knowledge/embeddings')>()), embedNotes: async () => null }))
 vi.mock('@/lib/documents/quarantine-reviewers', () => ({ mayReviewQuarantine: vi.fn(async () => false) }))
 vi.mock('@/lib/sharing/directory', () => ({
   loadOrganizationDirectory: vi.fn(
@@ -62,6 +64,7 @@ import { everyClearedField, everyDecidedField, everyRecordedField, yesTo } from 
 import { decisionChangeInWords } from './asked-in-words'
 import { onConfirmationAsked, onDecisionAnswered } from './notices'
 import { answerDecisions, correctDecision, decideQuestion, listDecisions, readDecision, recordDecision, setAttached, setReplaced } from './service'
+import { readDecisionTopics, renameDecisionTopic } from './topics'
 import type { DecisionAnswerRequest, DecisionView, RecordDecisionRequest, SetAttachedRequest } from './wire'
 
 const url = process.env.TEST_DATABASE_URL
@@ -402,6 +405,48 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
     })
   })
 
+  describe('a decision about a part of the project', () => {
+    const standing = async (id: string) => (await seenBy('timo', id)).standing
+
+    it('takes only that part from an earlier one that covers more, and all of one about the same part', async () => {
+      const whole = await record('timo', { statement: 'Fenster in Holz', decidedByUserId: 'me' })
+      const first = await record('timo', { statement: 'Haus B: Fenster in Alu', decidedByUserId: 'me', appliesTo: 'Haus B', replaces: [{ decisionId: whole.id }] })
+      expect(first.replaces).toMatchObject([{ decisionId: whole.id, onlyFor: 'Haus B' }])
+      const second = await record('timo', { statement: 'Haus B: Fenster in Kunststoff', decidedByUserId: 'me', appliesTo: 'haus b', replaces: [{ decisionId: first.id }] })
+      expect(second).toMatchObject({ appliesTo: 'Haus B', replaces: [{ decisionId: first.id, onlyFor: null }] })
+      expect([await standing(whole.id), await standing(first.id)]).toEqual(['confirmed', 'replaced'])
+      const all = await record('timo', { statement: 'Haus B: alles neu', decidedByUserId: 'me', appliesTo: 'Haus B', replaces: [{ decisionId: whole.id, onlyFor: null }] })
+      expect(all.replaces).toMatchObject([{ onlyFor: null }])
+    })
+
+    it('says so to the person asked, before they agree', async () => {
+      const whole = await record('timo', { statement: 'Geländer in Glas', decidedByUserId: 'me' })
+      const body = { statement: 'Geländer in Stahl', decidedByUserId: 'me', appliesTo: 'Haus C', replaces: [{ decisionId: whole.id }] }
+      const words = await decisionChangeInWords(sessionOf('timo'), 'project-decision-record', { params: { id: context.projectId }, body })
+      expect(words).toContain('It applies only to "Haus C".')
+      expect(words).toContain(`"Geländer in Glas" (only for "Haus C")`)
+    })
+  })
+
+  describe('the topics to choose from', () => {
+    it('names the project’s own, and those of other projects this person opens', async () => {
+      await record('timo', { statement: 'Bad in Feinsteinzeug', decidedByUserId: 'me', topic: 'Bäder', appliesTo: 'Top 3' })
+      const { topics, parts, officeTopics } = await readDecisionTopics(sessionOf('timo'), context.projectId)
+      expect(topics).toContainEqual({ name: 'Bäder', count: 1 })
+      expect(parts).toContainEqual({ name: 'Top 3', count: 1 })
+      expect(officeTopics).toEqual([])
+    })
+
+    it('are renamed by a project lead only, and join one that exists', async () => {
+      await record('timo', { statement: 'Dusche bodeneben', decidedByUserId: 'me', topic: 'Sanitaer' })
+      await expect(renameDecisionTopic(sessionOf('timo'), context.projectId, { from: 'Sanitaer', to: 'Bäder' })).rejects.toMatchObject({ status: 403 })
+      expect(await renameDecisionTopic(sessionOf('lena'), context.projectId, { from: 'Sanitaer', to: 'bäder' })).toEqual({ moved: 1 })
+      const { topics } = await readDecisionTopics(sessionOf('timo'), context.projectId)
+      expect(topics.map(({ name }) => name)).not.toContain('Sanitaer')
+      expect(topics).toContainEqual({ name: 'Bäder', count: 2 })
+    })
+  })
+
   describe('what a person asked outside agrees to', () => {
     const said = (operation: string, body: Record<string, unknown>, decisionId?: string) =>
       decisionChangeInWords(sessionOf('timo'), operation, { params: { id: context.projectId, ...(decisionId ? { decisionId } : {}) }, body })
@@ -424,8 +469,8 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       const words = await said('project-decision-decide', body, question.id)
       for (const part of [...read, 'Welche Fassade?', '2026-10-12', 'in writing']) expect(words).toContain(part)
 
-      const decided = await record('timo', { statement: 'Dach in Zink', topic: 'Dach', reason: 'Haltbar', decidedOn: '2026-10-01', decidedByName: 'Bauherrin', basis: 'by_word', internal: true, teamStatement: 'Dach entschieden' })
-      expect((await said('project-decision-correct', everyClearedField(decided.revision), decided.id))?.match(/to nothing/g)).toHaveLength(5)
+      const decided = await record('timo', { statement: 'Dach in Zink', topic: 'Dach', reason: 'Haltbar', decidedOn: '2026-10-01', decidedByName: 'Bauherrin', basis: 'by_word', internal: true, teamStatement: 'Dach entschieden', appliesTo: 'Haus A' })
+      expect((await said('project-decision-correct', everyClearedField(decided.revision), decided.id))?.match(/to nothing/g)).toHaveLength(6)
     })
 
     it('stands in the history as a yes given outside, also through a proposal of our own agent', async () => {

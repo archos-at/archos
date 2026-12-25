@@ -116,6 +116,8 @@ export const EXPOSURE = {
   'memory-change#decision-replaces': OFFERED,
   'memory-change#decision-answer': OFFERED,
   'memory-change#decision-attach': OFFERED,
+  'memory-get#decision-topics': OFFERED,
+  'project-update#decision-topic': OFFERED,
   'organization-settings-get#project-upload-screening': withheld('product-config', 'a project’s upload screening override; how the agent treats uploads, set by a person'),
   'control-change#project-upload-screening': withheld('product-config', 'a project’s upload screening override; how the agent treats uploads, set by a person'),
 

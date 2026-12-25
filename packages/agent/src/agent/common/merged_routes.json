@@ -663,7 +663,8 @@
       "routes": {
         "project": "project-memory-list",
         "personal": "personal-memory-list",
-        "organization": "organization-memory-list"
+        "organization": "organization-memory-list",
+        "decision-topics": "project-decision-topics"
       }
     },
     "norm-sort": {
@@ -865,7 +866,8 @@
         "person-erase": "project-person-delete",
         "base-confirm": "project-base-confirm",
         "delete": "project-delete",
-        "restore": "project-restore"
+        "restore": "project-restore",
+        "decision-topic": "project-decision-topic-rename"
       }
     },
     "proposal-change": {
@@ -1061,6 +1063,7 @@
       "query": [
         "standing",
         "topic",
+        "query",
         "waitingForMe",
         "limit",
         "cursor"
@@ -1080,6 +1083,17 @@
         "decisionId"
       ],
       "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-topic-rename": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-topics": {
       "renamed": {
         "projectId": "params.id"
       }

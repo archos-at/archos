@@ -62,6 +62,7 @@ export const DECISION_REFUSAL = {
   deciderCannotAnswer: 'decider-cannot-answer',
   sayWhoReads: 'say-who-reads-it',
   tooMany: 'too-many-decisions',
+  leadRenames: 'lead-renames-topics',
   idTaken: 'decision-id-taken',
   nothingToAttachTo: 'nothing-to-attach-to',
   nothingToTakeOff: 'nothing-to-take-off',

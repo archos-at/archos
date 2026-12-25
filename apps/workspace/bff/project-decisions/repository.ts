@@ -15,8 +15,11 @@ import {
   type ProjectDecisionSourceRow,
 } from '@/lib/db/schema/project-decisions'
 import { withTenant } from '@/lib/db/tenant-context'
+import { lowerLikeJs } from '@/lib/text/sql-case'
 import { arrayLiteral } from '@/lib/projects/memory-scope'
 import { MAX_DECISION_DOCUMENTS, MAX_DECISIONS_PER_PROJECT, type DecisionAct, type DecisionSource, type DecisionStanding, type DecisionStatus } from './vocabulary'
+
+const FIRST_REVISION = 1
 
 export class TooManyDecisionsError extends Error {}
 export class NothingToReplaceError extends Error {}
@@ -42,7 +45,7 @@ export interface DecisionActor {
 }
 
 export type Replaced = { decisionId: string; onlyFor: string | null }
-export type NewDecision = Omit<ProjectDecisionRow, 'id' | 'number' | 'revision' | 'createdAt' | 'updatedAt'> & { id?: string }
+export type NewDecision = Omit<ProjectDecisionRow, 'id' | 'number' | 'revision' | 'confirmedRevision' | 'createdAt' | 'updatedAt'> & { id?: string }
 export type NewDecisionSource = Pick<ProjectDecisionSourceRow, 'label' | 'quote' | 'documentId' | 'documentName' | 'documentKind' | 'contentHash'>
 export interface AttachedChange {
   readonly add: readonly NewDecisionSource[]
@@ -51,7 +54,7 @@ export interface AttachedChange {
 export type DecisionChanges = Partial<
   Pick<
     ProjectDecisionRow,
-    | 'statement' | 'question' | 'teamStatement' | 'topic' | 'status' | 'decidedByUserId' | 'decidedByName' | 'decidedOn'
+    | 'statement' | 'question' | 'teamStatement' | 'topic' | 'appliesTo' | 'status' | 'decidedByUserId' | 'decidedByName' | 'decidedOn'
     | 'basis' | 'reason' | 'askedUserId' | 'confirmedBy' | 'confirmedAt'
   >
 >
@@ -74,7 +77,8 @@ const readsInternal = (reader: DecisionReader): SQL =>
 const readableBy = (reader: DecisionReader): SQL =>
   and(readsInternal(reader), reader.leads ? undefined : or(ne(projectDecisions.status, 'not_decided'), namedIn(reader.userId)))!
 
-const replacedAsAWhole = sql<boolean>`(${projectDecisions.status} = 'confirmed' AND EXISTS (
+/** True of a confirmed decision whose place a newer confirmed one took. */
+export const replacedAsAWhole = sql<boolean>`(${projectDecisions.status} = 'confirmed' AND EXISTS (
   SELECT 1 FROM project_decision_replacements r JOIN project_decisions newer ON newer.id = r.decision_id
   WHERE r.replaces_id = ${projectDecisions.id} AND r.only_for IS NULL AND newer.status = 'confirmed'))`
 
@@ -86,7 +90,7 @@ const standing = ({ row, replaced }: { row: ProjectDecisionRow; replaced: boolea
   standing: replaced ? 'replaced' : row.status,
 })
 
-const ofStanding = (wanted: DecisionStanding): SQL =>
+export const ofStanding = (wanted: DecisionStanding): SQL =>
   wanted === 'replaced'
     ? replacedAsAWhole
     : wanted === 'confirmed'
@@ -194,7 +198,7 @@ export async function insertDecision(
       if (Number(taken?.total ?? 0) >= MAX_DECISIONS_PER_PROJECT) throw new TooManyDecisionsError()
       const [row] = await tx
         .insert(projectDecisions)
-        .values({ ...values, number: Number(taken?.highest ?? 0) + 1 })
+        .values({ ...values, number: Number(taken?.highest ?? 0) + 1, confirmedRevision: values.confirmedAt ? FIRST_REVISION : null })
         .returning()
       if (replaces.length > 0) await setReplacedIn(tx, scope, row.id, { replaces, reader })
       await writeEvent(tx, row, 'recorded', actor)
@@ -225,7 +229,7 @@ export async function changeDecision(
       if (replaced) await lockLog(tx, projectId)
       const [row] = await tx
         .update(projectDecisions)
-        .set({ ...changes, revision: revision + 1, updatedAt: sql`now()` })
+        .set({ ...changes, ...(changes.confirmedAt && { confirmedRevision: revision + 1 }), revision: revision + 1, updatedAt: sql`now()` })
         .where(and(within(scope), eq(projectDecisions.id, id), eq(projectDecisions.revision, revision)))
         .returning()
       if (!row) return false
@@ -240,7 +244,15 @@ export async function changeDecision(
 export interface DecisionFilter {
   readonly standing?: DecisionStanding
   readonly topic?: string
+  /** Every one of these words stands somewhere in the decision, also inside a longer word. */
+  readonly words?: string
   readonly askedUserId?: string
+}
+
+const MAX_SOUGHT_WORDS = 10
+const holdsWords = (words: string): SQL | undefined => {
+  const text = lowerLikeJs(sql`concat_ws(' ', ${projectDecisions.statement}, ${projectDecisions.question}, ${projectDecisions.reason}, ${projectDecisions.topic}, ${projectDecisions.appliesTo}, ${projectDecisions.decidedByName})`)
+  return and(...words.split(/\s+/).filter(Boolean).slice(0, MAX_SOUGHT_WORDS).map((word) => sql`position(${word.toLowerCase()} in ${text}) > 0`))
 }
 
 export async function listDecisionRows(scope: DecisionScope, reader: DecisionReader, filter: DecisionFilter, page: OffsetPage): Promise<StandingDecision[]> {
@@ -254,6 +266,7 @@ export async function listDecisionRows(scope: DecisionScope, reader: DecisionRea
           readableBy(reader),
           filter.standing ? ofStanding(filter.standing) : undefined,
           filter.topic === undefined ? undefined : eq(projectDecisions.topic, filter.topic),
+          filter.words ? holdsWords(filter.words) : undefined,
           filter.askedUserId ? and(eq(projectDecisions.askedUserId, filter.askedUserId), eq(projectDecisions.status, 'unconfirmed')) : undefined
         )
       )
@@ -355,6 +368,64 @@ export async function replacementsAround(
     })
     return { links: told, linked }
   })
+}
+
+export interface NameCount {
+  name: string
+  count: number
+}
+const MAX_NAMES = 200
+/** `not_decided` ones count for nothing: nobody sorts what was never decided. */
+async function countNames(organizationId: string, column: typeof projectDecisions.topic | typeof projectDecisions.appliesTo, where: SQL): Promise<NameCount[]> {
+  const name = sql<string>`${column}`
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .select({ name, count: count() })
+      .from(projectDecisions)
+      .where(and(eq(projectDecisions.organizationId, organizationId), where, isNotNull(column), ne(projectDecisions.status, 'not_decided')))
+      .groupBy(name)
+      .orderBy(desc(count()), asc(name))
+      .limit(MAX_NAMES)
+  )
+  return rows.map((row) => ({ name: row.name, count: Number(row.count) }))
+}
+
+export const countTopics = (scope: DecisionScope, reader: DecisionReader): Promise<NameCount[]> =>
+  countNames(scope.organizationId, projectDecisions.topic, and(within(scope), readableBy(reader))!)
+export const countParts = (scope: DecisionScope, reader: DecisionReader): Promise<NameCount[]> =>
+  countNames(scope.organizationId, projectDecisions.appliesTo, and(within(scope), readableBy(reader))!)
+/** Never from an internal decision: the name of its topic can already give something away. */
+export const countTopicsAcross = async (organizationId: string, projectIds: readonly string[]): Promise<NameCount[]> =>
+  projectIds.length === 0 ? [] : countNames(organizationId, projectDecisions.topic, and(inArray(projectDecisions.projectId, [...projectIds]), eq(projectDecisions.internal, false))!)
+
+/**
+ * The whole project moves at once, each decision with an entry of its own in its history. An internal one this reader
+ * may not read moves with its name, which its hint tells them; without a name it stays. Answers how many they see.
+ */
+export async function moveTopic(scope: DecisionScope, reader: DecisionReader, actor: DecisionActor, from: string | null, to: string | null): Promise<number> {
+  return withTenant({ organizationId: scope.organizationId }, () =>
+    getDb().transaction(async (tx) => {
+      await lockLog(tx, scope.projectId)
+      const moved = await tx
+        .update(projectDecisions)
+        .set({ topic: to, revision: sql`${projectDecisions.revision} + 1`, updatedAt: sql`now()` })
+        .where(and(within(scope), from === null ? and(isNull(projectDecisions.topic), readableBy(reader)) : eq(projectDecisions.topic, from)))
+        .returning({ id: projectDecisions.id, revision: projectDecisions.revision, seen: sql<boolean>`${readableBy(reader)}` })
+      if (moved.length === 0) return 0
+      await tx.insert(projectDecisionEvents).values(
+        moved.map(({ id, revision }) => ({
+          organizationId: scope.organizationId,
+          decisionId: id,
+          revision,
+          act: 'corrected' as const,
+          actorUserId: actor.userId,
+          decisionSource: actor.source,
+          before: { fields: { topic: from } },
+        }))
+      )
+      return moved.filter((row) => row.seen).length
+    })
+  )
 }
 
 export async function listDecisionTopics(scope: DecisionScope, reader: DecisionReader): Promise<string[]> {

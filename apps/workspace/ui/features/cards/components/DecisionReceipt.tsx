@@ -96,6 +96,7 @@ function Change({ change, stored, proposal }: { change: ProposedDecisionChange; 
               ['decidedBy', decider],
               ['decidedOn', change.decidedOn ? day(change.decidedOn) : null],
               ['basis', known(change.basis)],
+              ['appliesTo', change.appliesTo],
               ['topic', change.topic],
               ['reason', change.reason],
               ['source', change.source?.label],
@@ -127,6 +128,7 @@ function Change({ change, stored, proposal }: { change: ProposedDecisionChange; 
           <Facts
             rows={[
               ['newStatement', change.statement],
+              ['appliesTo', change.appliesTo === null ? t('cards.decisionProposal.wholeProject') : change.appliesTo],
               ['topic', orNothing(change.topic)],
               ['reason', orNothing(change.reason)],
               ['decidedOn', orNothing(change.decidedOn && day(change.decidedOn))],
@@ -211,9 +213,11 @@ function Answered({ answer, decision, decider, day }: { answer: Answer; decision
           ['decidedOn', orNothing(decidedOn && day(decidedOn))],
           ['basis', orNothing(basis && t(`cards.decisionProposal.bases.${basis}`))],
           ['newStatement', answer.statement],
+          ['appliesTo', yes ? decision.appliesTo : null],
           ['topic', yes ? decision.topic : null],
           ['reason', yes ? decision.reason : null],
           ['teamStatement', yes ? decision.teamStatement : null],
+          ['source', yes ? decision.sources.flatMap(({ label }) => label ?? []).join(', ') : null],
           ['quote', yes ? quotes : null],
           [
             'replaces',
@@ -224,6 +228,7 @@ function Answered({ answer, decision, decider, day }: { answer: Answer; decision
           ['documents', yes ? decision.sources.filter((source) => source.state !== null).map((source) => lying(t, source)).join(', ') : null],
         ]}
       />
+      {yes && decision.internal && <Note>{t('cards.decisionProposal.staysInternal')}</Note>}
       {reopened && <Note>{t('cards.decisionProposal.reopened', { question: reopened })}</Note>}
     </>
   )
@@ -251,7 +256,7 @@ function Replaced({ links, stored }: { links: Earlier; stored: ReadonlyMap<strin
   }).join(', ')
 }
 
-type FactKey = 'documents' | 'attached' | 'takenOff' | 'decidedBy' | 'decidedOn' | 'basis' | 'topic' | 'reason' | 'source' | 'quote' | 'replaces' | 'replacedUntilNow' | 'newStatement' | 'teamStatement'
+type FactKey = 'appliesTo' | 'documents' | 'attached' | 'takenOff' | 'decidedBy' | 'decidedOn' | 'basis' | 'topic' | 'reason' | 'source' | 'quote' | 'replaces' | 'replacedUntilNow' | 'newStatement' | 'teamStatement'
 
 function Facts({ rows }: { rows: readonly (readonly [key: FactKey, value: ReactNode, shown?: boolean])[] }) {
   const t = useTranslations(chatCopy)

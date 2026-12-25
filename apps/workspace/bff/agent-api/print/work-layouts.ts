@@ -133,6 +133,7 @@ const DECISION_COLUMNS = [
   column('decided by', 'decidedByName'),
   column('on', 'decidedOn'),
   column('waits for', 'askedName'),
+  column('applies to', 'appliesTo'),
   column('reason'),
   column('replaces', 'replaces', (row) => replacing(row.replaces)),
   column('replaced by', 'replacedBy', (row) => replacing(row.replacedBy)),
@@ -156,6 +157,14 @@ export const decisions: Chosen = (body) =>
         ),
       }
     : null
+
+const TOPIC_KINDS = { topics: 'topic of this project', parts: 'part of the project', officeTopics: 'topic in other projects' } as const
+
+export const decisionTopics: Chosen = (body) => {
+  if (!Object.keys(TOPIC_KINDS).some((field) => Array.isArray(body[field]))) return null
+  const rows = Object.entries(TOPIC_KINDS).flatMap(([field, kind]) => recordsIn(body[field]).map((row) => ({ ...row, name: row.name ?? '(none)', kind })))
+  return { noun: 'names', rows, columns: [column('name'), column('kind'), column('decisions', 'count')] }
+}
 
 const DOCUMENT_STATE: Readonly<Record<string, string>> = {
   changed: 'changed since it was attached',
