@@ -14,3 +14,6 @@ export const MAX_STEP_ROWS = 2400 as const
 
 /** The most step frames it hands over for one turn: `MAX_STEP_FRAMES` in `apps/agent-host/src/agent_host/turn_record.py`. */
 export const MAX_STEP_FRAMES = 7200 as const
+
+/** The most proposals one script run files, the agent's and an MCP client's alike: `RUN_PROPOSAL_CAP` in `packages/agent/src/agent/tools/workspace/client.py`. */
+export const RUN_PROPOSAL_CAP = 20 as const

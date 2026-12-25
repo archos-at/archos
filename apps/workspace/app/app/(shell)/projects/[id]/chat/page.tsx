@@ -9,6 +9,8 @@ import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { findProjectInOrg } from '@/lib/projects/repository'
+import { OpenModelProvider } from '@/features/cad'
+import { officeBesideModel } from '@/lib/cad/office'
 import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { ProjectChatClient } from './project-chat-client'
 import { ProjectStandingSlot } from './project-standing-slot'
@@ -53,6 +55,8 @@ const ProjectChatPage = async ({ params, searchParams }: ProjectChatPageProps): 
       // Fail open: a session-lookup problem must not hide chat affordances.
     }
 
+    const office = await officeBesideModel()
+
     let projectName: string | null = null
     try {
       const project = organizationId ? await findProjectInOrg(id, organizationId) : null
@@ -61,7 +65,7 @@ const ProjectChatPage = async ({ params, searchParams }: ProjectChatPageProps): 
       // Fail open: the affordances degrade rather than blanking chat.
     }
 
-    return (
+    const chat = (
       <ProjectChatClient
         projectId={id}
         projectName={projectName}
@@ -78,6 +82,13 @@ const ProjectChatPage = async ({ params, searchParams }: ProjectChatPageProps): 
           ),
         }}
       />
+    )
+    return office ? (
+      <OpenModelProvider projectId={id} office={office}>
+        {chat}
+      </OpenModelProvider>
+    ) : (
+      chat
     )
   })
 }

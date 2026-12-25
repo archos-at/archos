@@ -255,3 +255,33 @@ def test_the_relay_is_there_only_when_the_turn_streams():
     with bound_live_prose("m7"):
         relay = MessagesAnswerRelay.for_turn()
     assert relay is not None and relay._message_id == "m7"
+
+
+PROPOSAL = {"type": "operation_proposal", "title": "Wände versetzen", "proposal_id": "p-1"}
+
+
+def _proposing_relay(cards: list[dict]) -> MessagesAnswerRelay:
+    live = _Live(settled=_settled("Fertig."), tool_cards=cards)
+    return MessagesAnswerRelay("m1", lambda handed: live, tool_cards=lambda: list(cards))
+
+
+async def test_a_proposal_goes_out_when_it_exists_and_not_again_at_the_end():
+    cards: list[dict] = []
+    relay = _proposing_relay(cards)
+    assert relay.new_proposals() == []
+
+    cards.append(PROPOSAL)
+    shown = relay.new_proposals()
+
+    assert [(body.value.index, body.value.card) for body in shown] == [(0, PROPOSAL)]
+    assert relay.new_proposals() == []
+    assert _of(await _relay(_chunks("Fertig.", "run-1"), relay=relay), CardBody) == []
+
+
+async def test_a_card_that_waits_for_nobody_keeps_its_turn_at_the_end_and_a_proposal_its_place_in_the_list():
+    draft = {"type": "document_draft", "path": "a.md"}
+    relay = _proposing_relay([draft, PROPOSAL])
+
+    assert [body.value.index for body in relay.new_proposals()] == [1]
+    closing = _of(await _relay(_chunks("Fertig.", "run-1"), relay=relay), CardBody)
+    assert [(body.value.index, body.value.card) for body in closing] == [(0, draft)]

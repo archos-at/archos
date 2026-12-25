@@ -10,10 +10,15 @@ const COMPOSER_GAP_PX = 32
 
 const GREETING_ABOVE_MIDDLE_PX = 70
 
-export const WELCOME_OFFSET_FALLBACK = `round(nearest, calc(50cqh + ${GREETING_ABOVE_MIDDLE_PX}px), 1px)`
+const WELCOME_OFFSET_FALLBACK = `round(nearest, calc(50cqh + ${GREETING_ABOVE_MIDDLE_PX}px), 1px)`
+
+export const WELCOME_REST = `var(--welcome-offset, ${WELCOME_OFFSET_FALLBACK})`
 
 /** What the resting composer leaves free under it in an empty chat. */
-export const BELOW_COMPOSER = `calc(var(--welcome-offset, ${WELCOME_OFFSET_FALLBACK}) - ${COMPOSER_GAP_PX}px - var(--composer-h, 9.5rem))`
+export const BELOW_COMPOSER = `calc(${WELCOME_REST} - ${COMPOSER_GAP_PX}px - var(--composer-h, 9.5rem))`
+
+/** The least an empty chat keeps free at its foot: the composer on the floor and the gap above it. */
+export const WELCOME_FLOOR = `calc(var(--composer-h, 9.5rem) + ${COMPOSER_GAP_PX}px)`
 
 const REST_LIFT_FALLBACK = `var(--composer-rest-lift, round(nearest, min(0px, calc(100% - ${GREETING_ABOVE_MIDDLE_PX - COMPOSER_GAP_PX}px - 50cqh)), 1px))`
 

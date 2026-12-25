@@ -4,12 +4,15 @@ import { TOOL_STATUS_KEYS } from '@/shared/agent-tools.generated'
 import { nameForPerson } from './document-names'
 import { fileFormatNoun } from './file-format'
 
+export const OPEN_WORK_STATUS = 'status.documents.openWork'
+
 export const TURN_EVENT_KEYS: Record<string, string> = {
   ...Object.fromEntries(TOOL_STATUS_KEYS.map((key) => [key, 'thinking.turnStatus.'])),
   'status.documents.officeShelf': 'thinking.turnStatus.',
   'status.documents.project': 'thinking.turnStatus.',
   'status.documents.session': 'thinking.turnStatus.',
   'status.documents.several': 'thinking.turnStatus.',
+  [OPEN_WORK_STATUS]: 'thinking.turnStatus.',
   'status.documents.waiting': 'thinking.turnStatus.',
   'status.retrieval.withQuery': 'thinking.turnStatus.',
   'status.retrieval.plain': 'thinking.turnStatus.',
@@ -32,6 +35,10 @@ export const TURN_EVENT_KEYS: Record<string, string> = {
   'status.action.annotationsUpdate': 'thinking.turnStatus.',
   'status.action.annotationsDelete': 'thinking.turnStatus.',
   'status.action.annotationsReply': 'thinking.turnStatus.',
+  'status.action.openModelRead': 'thinking.turnStatus.',
+  'status.action.openModelShow': 'thinking.turnStatus.',
+  'status.action.openModelCheck': 'thinking.turnStatus.',
+  'status.action.openModelPreview': 'thinking.turnStatus.',
   'status.action.deepResearch': 'thinking.turnStatus.',
   'status.synthesis': 'thinking.turnStatus.',
   'status.citations': 'thinking.turnStatus.',

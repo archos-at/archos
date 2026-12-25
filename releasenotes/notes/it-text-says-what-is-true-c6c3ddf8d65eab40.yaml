@@ -1,0 +1,8 @@
+---
+# area: administration
+# date: 2026-12-23
+fixes:
+  - >
+    The text for the office's IT now names the connection the workspace address really uses, and it no longer asks the
+    technician to sign in to get an update. It also says that the Archicad extension Tapir is used unchanged and that
+    its source code is public.

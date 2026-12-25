@@ -251,6 +251,8 @@ export const collaboration: typeof en.collaboration = {
       nobody: 'Niemand wartet auf Sie',
       one: '{name} wartet auf Sie',
       many: '{count} warten auf Sie',
+      oneWithMatters: '{name} wartet mit {matters} Anfragen auf Sie',
+      manyWithMatters: '{count} warten mit {matters} Anfragen auf Sie',
       numbers: { 2: 'Zwei', 3: 'Drei', 4: 'Vier', 5: 'Fünf', 6: 'Sechs', 7: 'Sieben', 8: 'Acht', 9: 'Neun', 10: 'Zehn', 11: 'Elf', 12: 'Zwölf' },
     },
     askers: {
@@ -530,6 +532,10 @@ export const collaboration: typeof en.collaboration = {
             bodyNoExcerpt: 'Verbindlich ist die Ausgabe {related}, laut {via}.',
           },
         },
+      },
+      cadComputerOutdated: {
+        title: 'Ein Rechner hat noch die alte Version von {productName} in Archicad: {subject}',
+        body: 'Dort läuft eine ältere Version. Neu ist Version {related}. Was zu tun ist, steht in der Liste beim Rechner. Wartet die Version auf die Freigabe des Büros, gibt sie frei, wer die Einstellungen des Büros verwaltet. Installiert Ihre IT sie, schicken Sie ihr den fertigen Text noch einmal: Er hat immer den Link zur neuesten Datei. Diese Nachricht kommt einmal je Rechner und Version.',
       },
       storageQuotaWarning: {
         title: 'Der Speicherplatz Ihrer Organisation wird knapp',

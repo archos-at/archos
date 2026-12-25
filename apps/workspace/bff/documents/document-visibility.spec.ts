@@ -86,6 +86,7 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/upload-batches/repository.ts#batchIdsOfDocuments': 'The settle hook: which batches the rows a reconcile moved belong to. Ids only.',
   'lib/upload-batches/repository.ts#listInFlightBatchDocuments': 'The upload sweep reconciles in-flight rows, held by definition.',
   'lib/upload-batches/repository.ts#completeSettledBatches': 'Closes batches whose rows all came to rest. No row leaves.',
+  'lib/upload-batches/repository.ts#forgetEmptyUploadBatch': 'Takes back a batch only while no row at all names it, held ones included. No row leaves.',
   'lib/upload-batches/repository.ts#latestBatchDocumentAt':
     'The upload sweep: when the last row came into an unsealed batch, held or not. A timestamp only.',
 }
@@ -102,10 +103,22 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The file id and hash of the published version of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. Ids and a hash to a service, nothing to a person.',
   'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|bimModels':
     'The digest file of the model of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. An id to a service, nothing to a person.',
+  'lib/documents/model-facts.ts#modelsRead|bimModels':
+    'Whether the building of a file the listing or `getAccessibleDocument` read for this person is read. Document ids it already has, no fact.',
+  'lib/cad/states/model-standing.ts#modelsRead|bimModels':
+    "How far the building of a model's file is read, for files `maySee` or the listing read for this person a moment ago. Document ids it already has, a status and no fact.",
+  'lib/documents/repository/shelf-reads.ts#modelRead|bimModels':
+    'A correlated check on the rows the folder tally lets through `listingWhere`. It moves a file between two counts, no fact.',
   'lib/bim/model-bounds.ts#boundsState|bimModels':
     "Whether a model's element boxes are stored and which file holds its source, for the model of a document `placeMarkViews`, the BCF import or export read for this person. A flag and a file id, no fact.",
   'lib/bim/extraction-repository.ts#startBimModel|bimModels':
     'Inside the extraction job: the files the earlier run of this document left, locked so the new run replaces them. File ids to the job, nothing to a person.',
+  'lib/bim/extraction-repository.ts#completeBimModel|bimModels':
+    'Inside the extraction job: the files the version read before this one left, locked so the finished run replaces them. File ids to the job, nothing to a person.',
+  'lib/cad/states/state-sweep.ts#thinStates|documentVersions':
+    'The sweep that thins old automatic versions of an open model: which are superseded and tied to nothing. Ids into a deletion, nothing to a person.',
+  'lib/cad/states/issued-moments.ts#printedDays|documentVersions':
+    'The same sweep: the days printed on the issued sheets of the project, so the state of the model from such a day is kept. Dates to a job, nothing to a person.',
   'lib/bim/extraction-repository.ts#modelSourceFile|bimModels':
     'The file that holds the source of a model `getAccessibleModel` read for this person, for its download. A file id, no fact.',
   'lib/files/kept-with-document.ts#blobsKeptWithDocument|bimModels':
@@ -304,6 +317,18 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/bim/query.ts#runBimQuery': {
     makes: ['internal:reloaded'],
     why: 'Models (and a comparison base) whose caller resolved them through a reader a moment ago.',
+  },
+  'lib/cad/states/model-document.ts#documentOf': {
+    makes: ['internal:identity'],
+    why: 'Whether the document of a model still exists and in which folder, so its next version goes there. A person’s list shows it only behind their own reader.',
+  },
+  'lib/cad/states/model-standing.ts#withStandings': {
+    makes: ['internal:reloaded'],
+    why: "Which version of a model's file the answers read, for files `maySee` or the listing resolved for this person a moment ago.",
+  },
+  'lib/cad/states/state-views.ts#compareWithState': {
+    makes: ['internal:identity'],
+    why: 'Which version is current of a document whose caller resolved it through a reader a moment ago. An id, compared and dropped.',
   },
   'lib/document-roles/repository.ts#findBindingsForRole': {
     makes: ['internal:identity'],

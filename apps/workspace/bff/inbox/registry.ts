@@ -51,6 +51,12 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
     gate: 'collaboration',
     push: { category: 'activity', urgency: 'low' },
   },
+  'cad.computer_outdated': {
+    actionable: false,
+    grouping: 'per-anchor',
+    gate: 'operational',
+    push: { category: 'office', urgency: 'normal' },
+  },
   'storage.quota_warning': {
     actionable: false,
     grouping: 'per-anchor',

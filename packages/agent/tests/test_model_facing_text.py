@@ -3,6 +3,7 @@ from __future__ import annotations
 import ast
 import difflib
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from typing import NamedTuple
@@ -165,3 +166,27 @@ def test_every_structured_output_schema_is_in_the_snapshot(entries: dict) -> Non
 def test_only_the_chat_promises_passage_ids(entries: dict) -> None:
     promised = sorted(key for key, entry in entries.items() if key.startswith("tool:intake:") and "[S…]" in str(entry))
     assert not promised, f"only the chat's grounding middleware heads passages with [S…] ids: {promised}"
+
+
+PLACE_BESIDE_THE_ANSWER = re.compile(
+    r"\b(?:under|below|beneath|above|over)\s+(?:your|this|the)\s+answer\b", re.IGNORECASE
+)
+
+
+def _texts_in_source() -> list[tuple[str, str]]:
+    found: list[tuple[str, str]] = []
+    for root in SOURCE_ROOTS:
+        for path in sorted(root.rglob("*.py")):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    found.append((f"{path.relative_to(root)}:{node.lineno}", node.value))
+    return found
+
+
+def test_no_text_the_model_reads_says_where_a_card_stands_beside_the_answer(entries: dict) -> None:
+    said = [*_texts_in_source(), *((key, json.dumps(entry, ensure_ascii=False)) for key, entry in entries.items())]
+    placed = sorted({where for where, text in said if PLACE_BESIDE_THE_ANSWER.search(text)})
+    assert placed == [], (
+        "A proposal leads the answer and a page or a view may follow it, so the model cannot know where a card "
+        f"stands on the screen: say it is with the answer. {placed}"
+    )

@@ -9,6 +9,7 @@ vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof i
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), insertDocument: vi.fn() }))
 vi.mock('./version-repository', () => ({
+  MAX_CHANGE_NOTE_CHARS: 500,
   latestRoundOf: vi.fn().mockResolvedValue(null),
   latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
   lastRefusalOf: vi.fn().mockResolvedValue(null),
@@ -86,6 +87,16 @@ describe('createDocumentVersion', () => {
 
     expect(vi.mocked(insertPublishedVersion).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(runEffects).mock.invocationCallOrder[0])
     expect(vi.mocked(runEffects).mock.calls[0][0]).toMatchObject({ document, version: { fileId: UPLOADED_FILE }, previous: null })
+  })
+
+  it('says what changed on a version nobody filed by hand, and announces only the one a person filed', async () => {
+    await createDocumentVersion(session, { document, op: 'upload', ...uploaded })
+    await createDocumentVersion(session, { document, op: 'upload', ...uploaded, automatic: { changeNote: 'Fire doors on level 2' } })
+
+    expect(vi.mocked(insertPublishedVersion).mock.calls.map(([values]) => values.changeNote)).toEqual([null, 'Fire doors on level 2'])
+    const [byHand, byItself] = vi.mocked(runEffects).mock.calls.map(([{ transition }]) => transition.effects)
+    expect(byHand).toContain('announceNewRevision')
+    expect(byItself).toEqual(byHand.filter((effect) => effect !== 'announceNewRevision'))
   })
 })
 

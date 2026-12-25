@@ -7,6 +7,7 @@ import posthog, {
 
 import {
   DISABLED_POSTHOG_CONFIG,
+  MODEL_CONTENT_ATTRIBUTE,
   POSTHOG_PROXY_PATH,
   REPLAY_BLOCK_CLASS,
   postHogConfigFromEnv,
@@ -17,6 +18,8 @@ import {
 import { isControlFlowExceptionEvent, isFrameworkControlFlow } from './control-flow-error'
 import { isOpaqueScriptErrorEvent } from './opaque-script-error'
 import { SENSITIVE_QUERY_KEYS, scrubDeep, scrubNamedPlace } from './posthog-scrub'
+import { cadProgramAround, keptInsideCadProgram, withoutPageTitle } from './cad-program'
+import { withoutModelNames } from './model-content-scrub'
 import { isUuid } from '@/lib/ids'
 
 export { DISABLED_POSTHOG_CONFIG, postHogConfigFromEnv, type PostHogConfig, type PostHogIdentity }
@@ -83,6 +86,11 @@ export type PostHogEvent =
   | 'norm_dialog_settled'
   | 'norm_unlisted'
   | 'norm_relisted'
+  | 'cad_installer_offered'
+  | 'cad_palette_opened'
+  | 'cad_palette_signed_out'
+  | 'cad_palette_offline'
+  | 'cad_palette_problem'
 
 let initialized = false
 
@@ -157,7 +165,7 @@ export const buildSessionRecordingOptions = (sampleRate: number): SessionRecordi
   maskAllInputs: true,
   maskTextSelector: '*',
   blockClass: REPLAY_BLOCK_CLASS,
-  blockSelector: `img, video, canvas, iframe, object, embed, [data-ph-no-capture], ${SIGNED_URL_BLOCK_SELECTOR}`,
+  blockSelector: `img, video, canvas, iframe, object, embed, [data-ph-no-capture], [${MODEL_CONTENT_ATTRIBUTE}], ${SIGNED_URL_BLOCK_SELECTOR}`,
   captureCanvas: { recordCanvas: false },
   recordHeaders: true,
   recordBody: true,
@@ -170,15 +178,15 @@ export const scrubEvent: BeforeSendFn = (capture) => {
   if (!capture) return capture
   if (isControlFlowExceptionEvent(capture.event, capture.properties)) return null
   if (isOpaqueScriptErrorEvent(capture.event, capture.properties)) return null
+  const program = cadProgramAround()
+  if (program && !keptInsideCadProgram(capture.event, program.telemetry)) return null
+  const shown = withoutModelNames(program ? withoutPageTitle(capture.properties) : capture.properties)
   const properties =
     capture.event === '$snapshot'
       ? Object.fromEntries(
-          Object.entries(capture.properties).map(([key, value]) => [
-            key,
-            key === '$snapshot_data' ? value : scrubDeep(value),
-          ])
+          Object.entries(shown).map(([key, value]) => [key, key === '$snapshot_data' ? value : scrubDeep(value)])
         )
-      : scrubDeep(capture.properties)
+      : scrubDeep(shown)
   return {
     ...capture,
     properties,
@@ -244,7 +252,7 @@ export const buildPosthogInitOptions = (
     capture_unhandled_rejections: true,
     capture_console_errors: false,
   },
-  disable_session_recording: !config.sessionReplay,
+  disable_session_recording: !config.sessionReplay || cadProgramAround() !== null,
   enable_recording_console_log: false,
   session_recording: buildSessionRecordingOptions(config.replaySampleRate),
   ...(appHostname ? { tracing_headers: [appHostname] } : {}),
@@ -268,6 +276,11 @@ export const capturePosthog = (event: PostHogEvent, properties?: PostHogProperti
 export const capturePosthogException = (error: unknown, properties?: PostHogProperties): void => {
   if (!initialized || isFrameworkControlFlow(error)) return
   posthog.captureException(error, properties)
+}
+
+export const stopPosthogReplay = (): void => {
+  if (!initialized) return
+  posthog.stopSessionRecording()
 }
 
 export const identifyPosthog = (distinctId: string): void => {

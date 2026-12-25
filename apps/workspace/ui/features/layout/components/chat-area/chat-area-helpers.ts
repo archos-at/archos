@@ -78,11 +78,13 @@ export const layoutTop = (el: HTMLElement): number => {
   }
 }
 
-export const visibleBottom = (container: HTMLElement): number => {
+/** How much of the list's foot the floating composer, and whatever bar stands above it, covers. */
+export const coveredAtFoot = (container: HTMLElement): number => {
   const composer = Number.parseFloat(getComputedStyle(container).getPropertyValue('--composer-h'))
-  const covered = (Number.isFinite(composer) ? composer : COMPOSER_FALLBACK_PX) + LIST_END_GAP_PX
-  return container.getBoundingClientRect().bottom - covered
+  return (Number.isFinite(composer) ? composer : COMPOSER_FALLBACK_PX) + LIST_END_GAP_PX
 }
+
+export const visibleBottom = (container: HTMLElement): number => container.getBoundingClientRect().bottom - coveredAtFoot(container)
 
 export const welcomeEntrance = ({
   readerActed,

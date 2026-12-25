@@ -1,6 +1,9 @@
 'use client'
 
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
+import { ModelCopyNote } from './model-copy-note'
+import { isModelRead } from '../lib/in-flight-wording'
+import { contentSince, lastEditOf } from '../lib/file-item'
 import { memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowUp, Mail, NotebookText } from 'lucide-react'
 import type { FileItem } from './project-file-workspace'
@@ -17,7 +20,6 @@ export { FileListSkeleton } from './file-list-skeleton'
 import { fileExtensionLabel, isPageFile } from '../document-kind'
 import { MarkedSnippet } from './semantic-match'
 import { DEFAULT_FILE_SORT, RELEVANCE_SORT, nextSort, sortFiles, type FileSort, type FileSortKey } from '../lib/file-sort'
-import { lastEditOf } from '../lib/file-item'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { CLAUSE_JOIN, formatAbsoluteTime, formatBytes, formatRelativeTime } from '@/lib/format'
@@ -287,7 +289,7 @@ const FileListRowItem = memo(function FileListRowItem({
   const threadFacts = useMailThreadFileFacts(file)
   const page = isPageFile(file)
   const parentPage = page ? (file.pageFacts?.parent ?? null) : null
-  const date = shownDate === 'added' ? file.createdAt : lastEditOf(file)
+  const date = shownDate === 'added' ? contentSince(file) : lastEditOf(file)
   const approvalState = documentBadgeState(approvalSubject)
   const older = isOlderRevisionEntry(file)
   const newest = useNewestWords()(file)
@@ -298,7 +300,7 @@ const FileListRowItem = memo(function FileListRowItem({
     indexCode && t('list.indexNamed', { index: indexCode }),
     older ? t('revisionBadge.older') : newest ? newest.label : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
     threadFacts ?? (page ? t('preview.formats.page') : typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : null),
-    formatRelativeTime(date, locale),
+    !file.modelCopy && formatRelativeTime(date, locale),
   ]
   const lit = useFilingHighlighted(file.id)
   const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
@@ -359,7 +361,7 @@ const FileListRowItem = memo(function FileListRowItem({
                 </span>
               )}
               <BaseKnowledgeChip file={file} className="self-center" />
-              {showsStatusBadge(file) && (
+              {showsStatusBadge(file) && !isModelRead(file.inFlight) && (
                 <DocumentStatusBadge status={file.status} inFlight={file.inFlight} className="h-5 shrink-0 self-center px-2 py-0" /* 20px, the open-marks chip's: a 22px badge made its row 42 */ />
               )}
               {/* What is still open on its pages; a press opens the review, not the row. */}
@@ -378,6 +380,7 @@ const FileListRowItem = memo(function FileListRowItem({
               </span>
               {(file.assignees?.length ?? 0) > 0 && <AssignmentFaces assignees={file.assignees} size="xs" className="shrink-0" />}
             </span>
+            {file.modelCopy && <ModelCopyNote copy={file.modelCopy} />}
             {file.sourceDeletedAt && <SourceDeletedNote at={file.sourceDeletedAt} />}
             {/* In a ranked result the second line is WHY this row is here: the snippet answers the query, and a
                 search result that hides it asks the reader to take the ranking on trust. */}
@@ -436,14 +439,7 @@ const FileListRowItem = memo(function FileListRowItem({
           ) : newest ? (
             <UnconfirmedNewerBadge file={file} className="max-w-full truncate" />
           ) : approvalState && !file.mailThread ? (
-            <DocumentVersionStateBadge
-              versionState={approvalSubject.versionState}
-              versionCount={approvalSubject.versionCount}
-              lifecycle={approvalSubject.lifecycle}
-              authoredBy={approvalSubject.authoredBy}
-              isPage={approvalSubject.isPage}
-              className="max-w-full truncate"
-            />
+            <DocumentVersionStateBadge subject={approvalSubject} className="max-w-full truncate" />
           ) : (
             <span className="text-xs text-muted-foreground" data-testid="file-list-approval-empty">
               —

@@ -7,7 +7,7 @@ import { shownTextOf } from './answer-reveal-store'
 import type { ShownAnswer } from '@/adapters/api/wire-v2'
 import type { ChatMessage } from '../types'
 import { groupByTurn } from '../lib/events-by-turn'
-import { runningTurnIn, turnStateFor, withUnseenAnswer } from '../lib/turn-selectors'
+import { questionIdOfTurn, runningTurnIn, turnStateFor, withUnseenAnswer } from '../lib/turn-selectors'
 import { conversationById, withConversation } from '../lib/conversation-records'
 import { forgetAnswerPick } from '../answer-on-plan'
 import type { MessagesGet, MessagesSet, MessagesSlice } from './messages-slice-types'
@@ -59,8 +59,9 @@ export const createTurnActions = (
       if (view.phase !== 'running' && previous?.phase === 'running') {
         unseenAnswers = withUnseenAnswer({ ...state, unseenAnswers }, conversation.id, view.phase === 'failed' ? 'failed' : 'answered')
       }
+      const answersOpenQuestion = state.currentUserMessageId === questionIdOfTurn(conversation, view.turnId)
       const answerDurationMs =
-        state.currentUserMessageId === view.turnId && state.currentTurnStartedAt !== null
+        answersOpenQuestion && state.currentTurnStartedAt !== null
           ? Math.max(1, Date.now() - state.currentTurnStartedAt)
           : undefined
       const projection = projectTurn(conversation.messages, view, previous, {
@@ -68,7 +69,7 @@ export const createTurnActions = (
         draft: state.composerDrafts[conversation.id] ?? '',
       })
       const completion =
-        state.currentUserMessageId === view.turnId
+        answersOpenQuestion
           ? answerCompletionOf(
               view,
               previous,
@@ -133,11 +134,14 @@ export const createTurnActions = (
       if (!elsewhere) forgetAnswerPick()
       const view = initialTurnView(turnId, conversationId)
       const turns = { ...get().turns, [turnId]: effort ? { ...view, effort } : view }
+      const questionId = questionIdOfTurn(get().currentConversation, turnId)
+      const resumes = get().resumableTurn?.turnId === turnId
       set(
         {
           turns,
-          ...(!elsewhere && { currentUserMessageId: turnId }),
-          ...(get().resumableTurn?.turnId === turnId && { resumableTurn: null }),
+          ...(!elsewhere && { currentUserMessageId: questionId }),
+          ...(!elsewhere && questionId !== turnId && { currentTurnStartedAt: resumes ? null : Date.now() }),
+          ...(resumes && { resumableTurn: null }),
           ...turnStateFor(turns, open),
         },
         false,
@@ -172,7 +176,7 @@ export const createTurnActions = (
         const failed: TurnView = { ...marked, phase: 'failed' }
         const { currentUserMessageId, currentTurnStartedAt, currentConversation: open } = get()
         const completion =
-          currentUserMessageId === turnId
+          currentUserMessageId === questionIdOfTurn(open, turnId)
             ? answerCompletionOf(
                 failed,
                 marked,

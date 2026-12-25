@@ -1,8 +1,10 @@
 import type { BimRuleResult } from './rule-types'
 
+export const sourceOfRule = (result: Pick<BimRuleResult, 'richtlinie'>): string => result.richtlinie
+
 export function renderBimRules(results: readonly BimRuleResult[]): string {
   const lines = results.map((result) => {
-    const head = `${result.richtlinie} ${result.clause} — ${result.titleDe}`
+    const head = `${sourceOfRule(result)} ${result.clause} — ${result.titleDe}`
     if (!result.applicable) return `${head}: nicht einschlägig (${result.notApplicableReason})`
     const checked = result.passed + result.failed + result.undecidable
     if (checked === 0) return `${head}: keine betroffenen Bauteile im Modell`

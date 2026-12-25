@@ -1,0 +1,83 @@
+'use client'
+
+import { useMemo, useState, type JSX, type ReactNode } from 'react'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useTranslations } from '@/i18n'
+import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
+import { cadCopy } from '@/i18n/namespaces/cad'
+import { useGlide } from '../hooks/use-glide'
+import type { StoryPlan as Plan } from '../lib/plan-shapes'
+import { bestYaw, hasHeights, stageOf } from '../lib/space'
+import { StoryPlan, type StoryPlanProps } from './story-plan'
+import { StorySpace } from './story-space'
+
+export type StoryView = 'plan' | 'space'
+
+const READ_IN_PLAN: ReadonlySet<string> = new Set(['Zone', 'Door', 'Slab', 'Label'])
+
+/** What gets a value of its own is read where it is written; walls, columns and windows are known by where they stand in the building; doors, rooms and what moves by the plan around them. */
+export function firstView(plan: Plan, words?: StoryPlanProps['words']): StoryView {
+  const told = plan.shapes.filter(({ role }) => role !== 'context')
+  if (words?.size || told.some(({ leftBy, type, height }) => leftBy !== undefined || (type === 'Wall' && height === undefined))) return 'plan'
+  const standing = told.filter(({ type, height }) => height !== undefined && !READ_IN_PLAN.has(type))
+  return told.length > 0 && standing.length * 2 >= told.length ? 'space' : 'plan'
+}
+
+const chosenViews = new Map<string, StoryView>()
+
+/** The story as a plan or in space, with one switch between the two. */
+export function StoryPicture({
+  belongsTo,
+  action,
+  ...picture
+}: StoryPlanProps & {
+  belongsTo: string
+  /** Beside the switch. A view in space takes a large model long, so it is only named once the person chose it. */
+  action?: (view: StoryView) => ReactNode
+}): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { plan } = picture
+  const [view, setView] = useState<StoryView>(() => chosenViews.get(belongsTo) ?? firstView(plan, picture.words))
+  const rises = hasHeights(plan)
+  const risen = useGlide(view === 'space' ? 1 : 0)
+  const yaw = useGlide(useMemo(() => (rises ? bestYaw(plan, stageOf(plan)) : 0), [plan, rises]))
+  if (!rises)
+    return (
+      <div className="flex min-w-0 flex-col gap-1.5" data-testid="cad-story-picture" {...MODEL_CONTENT}>
+        {action?.('plan')}
+        <StoryPlan {...picture} />
+      </div>
+    )
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5" data-testid="cad-story-picture" {...MODEL_CONTENT}>
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+      <div className="min-w-0 grow basis-40">{action?.(chosenViews.get(belongsTo) ?? 'plan')}</div>
+      <ToggleGroup
+        type="single"
+        segmented
+        className="flex-wrap"
+        aria-label={t('plan.view')}
+        value={view}
+        onValueChange={(next) => {
+          if (next !== 'plan' && next !== 'space') return
+          setView(next)
+          chosenViews.set(belongsTo, next)
+          risen.to(next === 'space' ? 1 : 0)
+        }}
+      >
+        <ToggleGroupItem value="plan" size="sm" className="px-[10px] text-xs" data-attr="cad-view-plan">
+          {t('plan.flat')}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="space" size="sm" className="px-[10px] text-xs" data-attr="cad-view-space">
+          {t('plan.space')}
+        </ToggleGroupItem>
+      </ToggleGroup>
+      </div>
+      {view === 'plan' && risen.value === 0 ? (
+        <StoryPlan {...picture} />
+      ) : (
+        <StorySpace {...picture} yaw={yaw} risen={risen.value} />
+      )}
+    </div>
+  )
+}

@@ -8,7 +8,8 @@ export const organization = {
     label: 'Organization sections',
     overview: 'Overview',
     access: 'People & access',
-    models: 'Models',
+    cad: 'Archicad & computers',
+    models: 'Artificial intelligence',
     connectors: 'Connectors',
     budgets: 'Usage & budgets',
     storage: 'Storage',
@@ -30,8 +31,12 @@ export const organization = {
       subtitle:
         'Who is in the organization, the role each of them holds, and what that role is allowed to do.',
     },
+    cad: {
+      title: 'Archicad & computers',
+      subtitle: 'How {productName} in Archicad comes to the office, which computers are connected, and what is copied.',
+    },
     models: {
-      title: 'Models',
+      title: 'Artificial intelligence',
       subtitle:
         'Which AI model does which work, and whether it is paid through {productName} or through your office’s own account with the AI provider.',
     },
@@ -70,7 +75,13 @@ export const organization = {
     enterprise: {
       title: 'Enterprise',
       subtitle:
+        'Single sign-on, directory sync, domains and audit log streaming. You can also have unread files read again. Only admins can change these.',
+      subtitleWithoutConnections:
+        'Here you can have unread files read again. Single sign-on, directory sync and domains cannot be set up with your account.',
+      subtitleWithoutReingest:
         'Single sign-on, directory sync, domains and audit log streaming. Only admins can change these.',
+      subtitleNothingToSet:
+        'Single sign-on, directory sync and domains cannot be set up with your account.',
     },
   },
   downloadLog: {
@@ -290,7 +301,7 @@ export const organization = {
     title: 'Organization settings',
     description: 'Apply to everyone in your office.',
     displayName: 'Display name',
-    displayNameHint: 'Shown inside {productName}. Leave blank to use the WorkOS organization name.',
+    displayNameHint: 'Shown inside {productName}. Leave blank to use the name your office was set up with.',
     displayNamePlaceholder: 'e.g. Acme Architektur GmbH',
     defaultLocale: 'Default language for new members',
     defaultLocaleHint: 'New members start in this language until they choose their own.',
@@ -327,7 +338,7 @@ export const organization = {
   },
   members: {
     title: 'Change a role, remove someone, withdraw an invitation',
-    description: 'This area comes from WorkOS, the sign-in service, and is in English only.',
+    description: 'The list below is in English only. To remove someone, click “⋯” at the far right of their row, then “Remove user”. Only the red “Remove” in the next window removes them, at once and for good. “Cancel” stops. In the same menu, “Edit role” changes the role, and for an open invitation “Revoke invitation” withdraws it.',
   },
   invite: {
     title: 'Invite colleagues',
@@ -390,8 +401,24 @@ export const organization = {
     title: 'Models in use',
     description:
       'A change applies to new chats at once. Every save is a version you can return to.',
+    groups: {
+      agent: {
+        label: 'Answers in the chat',
+        description: 'Answers questions, looks things up in documents, regulations and on the web for them, and reads a new project in.',
+      },
+      small: {
+        label: 'Helper tasks',
+        description: 'Short work around each answer: preparing and ordering the search, checking the answer, follow-up questions, correcting quotes, notes and summaries of documents.',
+      },
+      vision: {
+        label: 'Images and drawings',
+        description: 'Reads images and drawings such as floor plans, sections and elevations: describes them, recognizes text, looks closely, compares revisions.',
+      },
+    },
     defaultModel: 'Platform default',
     defaultBadge: 'Default',
+    maker: 'From {company}, {country}',
+    makerWithoutCountry: 'From {company}',
     overrideBadge: 'Override',
     discard: 'Discard changes',
     unsavedChanges: 'Unsaved changes — save them as a new version or discard.',
@@ -440,9 +467,6 @@ export const organization = {
     zdrDisableDescription: 'Then the model providers behind OpenRouter may store your office’s questions, uploaded documents, drawings and answers and, depending on the provider, use them to train their models. This applies to everyone in your office, from the next request on.',
     zdrDisableAcknowledge: 'I understand that questions, documents, drawings and answers of this office may then be stored by AI providers and used for training.',
     zdrDisableConfirm: 'Allow keeping',
-    zdrOffTitle: 'AI providers may keep data',
-    zdrOffBody: 'The model providers behind OpenRouter may store your office’s questions, documents, drawings and answers and, depending on the provider, use them for training. You can turn it back on above at any time, without confirmation.',
-    zdrBlockedSummary: '{count, plural, one {# task cannot run at a provider that keeps nothing with its current model} other {# tasks cannot run at a provider that keeps nothing with their current models}}. See the marked rows below.',
     zdrBlockedNotZdr: '{model} ({source}) is offered by no provider that keeps nothing. Requests for this task are refused until you choose another model here.',
     zdrBlockedCapability: '{model} ({source}) is offered by providers that keep nothing, but none of them supports what this task needs. Requests for this task are refused until you choose a different model here.',
     zdrSource: {
@@ -450,7 +474,15 @@ export const organization = {
       platform: 'platform default',
       workflow: 'workflow configuration',
     },
-    zdrCoverageUnknown: 'Right now it cannot be checked whether every model below is offered by a provider that keeps nothing. Your data is protected all the same: if there is no such provider, the request is refused.',
+    keeping: {
+      met: 'The AI providers keep nothing from your office. Questions, documents and answers are neither stored there nor used for training, for every model your office uses.',
+      refused: 'The AI providers keep nothing from your office. That is why {count, plural, one {{models} is blocked: this model is} other {{models} are blocked: these models are}} offered only by providers that may keep data. Questions for {count, plural, one {it} other {them}} are refused until your office chooses another model.',
+      refusedUnnamed: 'The AI providers keep nothing from your office. That is why {count, plural, one {one model of your office is blocked: it is} other {# models of your office are blocked: they are}} offered only by providers that may keep data. Questions for {count, plural, one {it} other {them}} are refused until your office chooses another model.',
+      modelsUnchecked: 'The AI providers keep nothing from your office: every question goes only to providers that keep nothing. Whether every model of your office is offered by such a provider cannot be checked right now. Questions for a model that is not are refused.',
+      keyUnchecked: 'Whether the AI providers keep anything from your office cannot be said for certain right now. Through {productName}, every question goes only to providers that keep nothing. Whether your office uses its own access to an AI provider instead cannot be read right now; with its own access, the provider decides.',
+      allowed: 'The AI providers may keep what your office sends them: they may store questions, documents and answers and, depending on the provider, train on them. Your office has set it so.',
+      unenforceable: 'Whether the AI providers keep anything from your office is governed by your contract with the provider: your office asks that nothing be kept but uses its own access directly at the AI provider, where this cannot be enforced. Questions are answered.',
+    },
     zdrUnresolved: 'The default model for this task could not be determined, so whether a provider that keeps nothing runs it is unknown.',
     zdrListUnavailable: 'The list of providers that keep nothing could not be loaded, so no model can be offered right now. Try again shortly.',
     noZdrResults: 'No model offered by a provider that keeps nothing matches.',
@@ -470,7 +502,7 @@ export const organization = {
   byok: {
     title: 'LLM API key (BYOK)',
     description:
-      'Bring your own LLM provider key: research traffic is billed to your provider account and the key is envelope-encrypted per organization in WorkOS Vault. Keys are verified live before activation; rotation and revocation are audited.',
+      'Bring your own LLM provider key: research traffic is billed to your provider account and the key is envelope-encrypted per organization in WorkOS Vault. Keys are verified live before activation; rotation and revocation are recorded in the audit log.',
     loading: 'Loading credentials…',
     loadError: 'Could not load the LLM credentials.',
     noCredential: 'No organization key connected — {productName} uses the platform key.',
@@ -611,7 +643,7 @@ export const organization = {
   audit: {
     title: 'Audit logs',
     description:
-      'Changes to budgets, models, settings and legal holds are recorded. The log opens in a new tab, where you can export it.',
+      'Changes to budgets, AI models, settings and legal holds are recorded. The log opens in a new tab, where you can export it.',
     open: 'View audit logs',
     error: 'Could not open the audit log viewer.',
   },

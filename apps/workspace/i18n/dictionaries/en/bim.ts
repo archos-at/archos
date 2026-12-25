@@ -32,7 +32,7 @@ export const bim = {
     project: 'Project',
     site: 'Site',
     building: 'Building',
-    schema: 'IFC schema',
+    schema: 'File format',
     author: 'Author',
     exportedWith: 'Exported with',
     exportedAt: 'Exported on',
@@ -128,6 +128,9 @@ export const bim = {
     description:
       'Matched by IFC GlobalId, so a re-export that renumbers everything still reports no change.',
     against: 'Compare against',
+    state: 'Version: {time}',
+    stateBy: 'Version: {time}, {name}',
+    shape: 'Shape or position',
     ranAgainst: 'Compared against {model}',
     sameRevision: 'Both names refer to the same revision, so there is nothing to compare.',
     none: 'Upload a second revision to compare.',
@@ -332,7 +335,7 @@ export const bim = {
     notFound: 'This element is not in the model.',
   },
   link: {
-    copy: 'Copy view link',
+    copy: 'Copy link for people in the project',
     copied: 'Copied',
     failed: 'The link could not be copied',
   },
@@ -436,8 +439,8 @@ export const bim = {
       height: 'Cut at',
       depth: 'Section depth',
       metres: '{value} m',
-      aboveFloor: 'Cut {value}',
-      aboveFloorLong: 'Cut {value} m above the floor',
+      overFloor: 'above floor',
+      overZero: 'from ±0.00',
       down: 'Looking down',
       up: 'Looking up',
     },
@@ -467,15 +470,21 @@ export const bim = {
     unavailable: {
       title: 'The 3D view could not be loaded',
       description:
-        'Only the picture is missing. The model and everything read from it are fine, and the figures beside it still hold.',
+        'You can still see the rooms and components {productName} read from the model.',
       cause: {
         expired: 'The download link has expired. Load again fetches a new one.',
-        download: 'The model file could not be downloaded.',
+        download: 'The model file cannot be reached right now. Try again in a few minutes.',
         gpu: "This device's graphics card could not be started.",
         'device-lost':
           'The graphics card stopped drawing, for example because the tab was in the background.',
         unknown: 'Something went wrong while building the model.',
       },
+    },
+    noGraphics: {
+      title: 'No 3D picture can be drawn here',
+      description:
+        'This browser cannot reach the graphics of the computer, often with remote access or on a virtual machine. The model is fine: on another computer you see it in 3D, and its rooms and elements here too.',
+      action: 'See rooms and elements',
     },
     unsupported: {
       title: '3D view not available in this browser',
@@ -485,8 +494,9 @@ export const bim = {
   },
   facts: {
     title: 'From the model',
+    file: 'File',
     caption:
-      'Taken from the model file when it was uploaded. A figure the file does not contain is left out, never shown as zero.',
+      'Counted from the model file. A figure that is missing here is not in the file.',
   },
   preview: {
     loading: 'Loading model…',
@@ -555,6 +565,18 @@ export const bim = {
     removeBox: 'Remove the box',
     stopMeasuring: 'Stop measuring',
   },
+  stand: {
+    older: 'Older version: {time}',
+    sameAsOpen: 'same as open in Archicad now',
+    changedSince: 'changed in Archicad since',
+    reading: 'reading a new version',
+    failed: 'new version could not be read',
+    offered: 'new version ready',
+    opening: 'loading the new version',
+    refused: 'new version not loaded',
+    show: 'Show',
+    showAgain: 'Try again',
+  },
   view: {
     tools: 'Measure, section, walk and annotate',
     place: 'View of the model',
@@ -578,7 +600,7 @@ export const bim = {
     structure: 'Structure',
     tables: 'Tables',
     check: 'Check model',
-    bcf: 'BCF',
+    bcf: 'Annotations as BCF',
   },
   marks: {
     title: 'Annotations',
@@ -600,7 +622,7 @@ export const bim = {
     dismiss: 'Dismiss',
     pin: 'Annotation {number}',
     bcf: {
-      menu: 'BCF',
+      menu: 'Exchange',
       menuLabel: 'Exchange the annotations as BCF',
       download: 'Download',
       scopeOpen: 'Open annotations ({count})',
