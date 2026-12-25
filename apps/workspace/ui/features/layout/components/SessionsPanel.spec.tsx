@@ -24,8 +24,8 @@ vi.mock('@/features/chat/store', () => ({
   useChatStore: vi.fn(),
 }))
 
-vi.mock('./DeleteSessionConfirmationModal', () => ({
-  DeleteSessionConfirmationModal: ({
+vi.mock('./DeleteConfirmationModal', () => ({
+  DeleteConfirmationModal: ({
     open,
     onConfirm,
     onOpenChange,

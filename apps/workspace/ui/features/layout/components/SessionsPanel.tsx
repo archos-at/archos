@@ -27,7 +27,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { useLayoutStore } from '../store'
 import { useChatStore } from '@/features/chat/store'
-import { DeleteSessionConfirmationModal } from './DeleteSessionConfirmationModal'
+import { DeleteConfirmationModal } from './DeleteConfirmationModal'
 import { DeleteAllSessionsConfirmationModal } from './DeleteAllSessionsConfirmationModal'
 import { groupSessionsByDate } from '../lib/group-sessions-by-date'
 import { SCOPE_LABEL_KEY, historyScopes, inHistoryScope, isHistoryScope, type HistoryScope } from '../lib/history-scope'
@@ -355,11 +355,12 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
         </div>
       </div>
 
-      <DeleteSessionConfirmationModal
+      <DeleteConfirmationModal
+        what="session"
         open={deleteModalOpen}
         onOpenChange={setDeleteModalOpen}
         onConfirm={handleConfirmDelete}
-        sessionTitle={sessions.find((s) => s.id === sessionToDelete)?.title}
+        name={sessions.find((s) => s.id === sessionToDelete)?.title}
       />
 
       <DeleteAllSessionsConfirmationModal

@@ -107,8 +107,8 @@ vi.mock('@/features/documents/components/file-preview-dialog', () => ({
     file ? <div data-testid="file-preview">{file.filename}</div> : null,
 }))
 
-vi.mock('./DeleteFileConfirmationModal', () => ({
-  DeleteFileConfirmationModal: ({
+vi.mock('./DeleteConfirmationModal', () => ({
+  DeleteConfirmationModal: ({
     open,
     onConfirm,
     onOpenChange,

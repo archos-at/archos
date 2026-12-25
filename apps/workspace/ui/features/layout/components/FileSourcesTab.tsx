@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { AnimatePresence } from '@/components/motion'
 import { FileSourceCard, FileSourceCardSkeleton } from './FileSourceCard'
-import { DeleteFileConfirmationModal } from './DeleteFileConfirmationModal'
+import { DeleteConfirmationModal } from './DeleteConfirmationModal'
 import { useUploadDestination } from './UploadDestination'
 import { FilePreviewDialog } from '@/features/documents/components/file-preview-dialog'
 import { useFileUpload, FileUploadZone, UploadAnywayButton } from '@/features/documents'
@@ -356,11 +356,12 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
       </AnimatePresence>
 
       {/* Delete Confirmation Modal */}
-      <DeleteFileConfirmationModal
+      <DeleteConfirmationModal
+        what="file"
         open={isDeleteModalOpen}
         onOpenChange={handleModalOpenChange}
         onConfirm={() => void handleConfirmDelete()}
-        fileName={targetFiles.find((f) => f.id === fileIdToDelete)?.fileName}
+        name={targetFiles.find((f) => f.id === fileIdToDelete)?.fileName}
       />
 
       {/* Read-only preview opened by tapping an available file row. */}

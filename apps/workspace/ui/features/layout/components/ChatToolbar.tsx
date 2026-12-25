@@ -38,7 +38,7 @@ import { useHeaderHeight } from '../hooks/use-header-height'
 import { ChatConnectionLine } from './ChatConnectionLine'
 import { THREAD_COLUMN_INNER, THREAD_GUTTER } from '@/components/ui/thread-column'
 import { ChatTitleText } from './chat-title-text'
-import { DeleteSessionConfirmationModal } from './DeleteSessionConfirmationModal'
+import { DeleteConfirmationModal } from './DeleteConfirmationModal'
 import { formatCalendarDate } from '@/lib/format'
 import { PhonePlaceOfShell } from '@/components/shell/phone-floating-bar'
 
@@ -408,10 +408,11 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
           />
         )}
       </WhileOpen>
-      <DeleteSessionConfirmationModal
+      <DeleteConfirmationModal
+        what="session"
         open={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
-        sessionTitle={sessionTitle}
+        name={sessionTitle}
         onConfirm={async () => {
           if (currentSessionId) await onDeleteSession?.(currentSessionId)
         }}
