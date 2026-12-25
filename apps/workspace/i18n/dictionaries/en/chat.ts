@@ -766,6 +766,7 @@ export const chat = {
       side: '{side}, page {page}',
       open: '{side}, page {page}: open with the changes',
       minor: '{count, plural, one {and # minor change} other {and # minor changes}}',
+      minorNote: 'Probably no design change',
       openCompare: 'Open in the comparison',
       against: 'Compared with {name}',
       openCompareLabel: '{title}: open in the comparison',

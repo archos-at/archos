@@ -36,24 +36,30 @@ const MOVING = 0.1
 const COVERS_DOT = 2
 const TAKEN = 10
 
-const spots = ({ left, top, width, height }: PixelBox): Point[] => {
-  const away = DOT_HALF + GAP
-  const [right, bottom] = [left + width, top + height]
-  const [x, y] = [left + width / 2, top + height / 2]
-  return [
-    { x, y: top - away },
-    { x: right + away, y },
-    { x: left - away, y },
-    { x: right + away, y: top - away },
-    { x: left - away, y: top - away },
-    { x, y: bottom + away },
-    { x: right + away, y: bottom + away },
-    { x: left - away, y: bottom + away },
-    { x, y },
-  ]
-}
+/** Where a dot may stand around its place, in the order of preference: -1 before it, 0 at its middle, 1 behind it. */
+const SPOTS: readonly Point[] = [
+  { x: 0, y: -1 },
+  { x: 1, y: 0 },
+  { x: -1, y: 0 },
+  { x: 1, y: -1 },
+  { x: -1, y: -1 },
+  { x: 0, y: 1 },
+  { x: 1, y: 1 },
+  { x: -1, y: 1 },
+  { x: 0, y: 0 },
+]
 
-export const spotOf = (box: PixelBox, spot: number): Point => spots(box)[spot]
+const AWAY = DOT_HALF + GAP
+
+const spots = ({ left, top, width, height }: PixelBox): Point[] =>
+  SPOTS.map(({ x, y }) => ({ x: left + (width * (x + 1)) / 2 + x * AWAY, y: top + (height * (y + 1)) / 2 + y * AWAY }))
+
+/** The spot as a place within a frame with a border of `border`, so the dot follows its place at any size of the sheet without being measured again. */
+export function spotWithin(spot: number, border: number): { left: string; top: string } {
+  const along = (side: number): string => `calc(${((side + 1) / 2) * 100}% + ${side * (AWAY + border)}px)`
+  const { x, y } = SPOTS[spot]
+  return { left: along(x), top: along(y) }
+}
 
 const inside = ({ x, y }: Point, sheet: SheetSize): boolean =>
   x >= DOT_HALF && y >= DOT_HALF && x <= sheet.width - DOT_HALF && y <= sheet.height - DOT_HALF

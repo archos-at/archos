@@ -2,27 +2,35 @@ import { animate } from 'motion/react'
 import { create } from 'zustand'
 import { asWebAnimation, motionBase, prefersReducedMotion } from '@/components/motion'
 
-/** A drawing on its way from the picture someone pressed to its place in the view that opens. */
+/** A drawing on its way between the picture in an answer and the view beside it. */
 interface SheetFlight {
   documentId: string | null
-  /** False while the sheet still lies where it was lifted, until the view has a place for it. */
+  heading: 'view' | 'picture'
+  /** Whether a sheet heading for the view is clear of the answer it was lifted from. */
   hasLeft: boolean
 }
 
-export const useSheetFlight = create<SheetFlight>(() => ({ documentId: null, hasLeft: false }))
+const AT_REST: SheetFlight = { documentId: null, heading: 'view', hasLeft: false }
 
-export const useIsSheetOnItsWay = (documentId: string): boolean => useSheetFlight((state) => state.documentId === documentId)
+export const useSheetFlight = create<SheetFlight>(() => AT_REST)
 
-type Place = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>
+/** Whether the view still waits for this sheet. */
+export const useIsSheetOnItsWay = (documentId: string): boolean =>
+  useSheetFlight((state) => state.documentId === documentId && state.heading === 'view')
 
-const TRAVEL_SECONDS = 0.62
-const TRAVEL_EASE: [number, number, number, number] = [0.6, 0, 0.15, 1]
-/** How long the sheet waits over its place for a page that is not drawn yet. */
+export const useIsSheetInTheAir = (documentId: string): boolean => useSheetFlight((state) => state.documentId === documentId)
+
+export type Place = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>
+
+const TRAVEL_SECONDS = 0.6
+const TRAVEL_EASE: [number, number, number, number] = [0.4, 0, 0.1, 1]
+const RETURN_SECONDS = 0.46
+/** The share of the way after which the answer closes the gap the sheet left. */
+const CLEAR_OF_ANSWER = 0.42
+/** How long the sheet waits for a view to open, and over its place for a page that is not drawn yet. */
 const WAIT_MS = 5000
 /** What the view keeps free around a page: left and right, above, below. */
-const STAGE_INSET = { side: 12, top: 16, foot: 64 }
-/** How far of the way to a place that moved the sheet's aim goes per frame. */
-const AIM_FOLLOWS = 0.3
+const STAGE_INSET = { side: 25, top: 16, foot: 64 }
 
 /** The largest sheet of `aspect` that stands whole in the view's stage. */
 export function sheetWithin(stage: Place, aspect: number): Place {
@@ -46,23 +54,30 @@ export const placeBetween = (from: Place, to: Place, share: number): Place => ({
   height: between(from.height, to.height, share),
 })
 
-function pictureOf(sheet: HTMLElement): CanvasImageSource | null {
-  const canvas = sheet.querySelector('canvas')
-  return canvas && canvas.width > 0 && !canvas.classList.contains('invisible') ? canvas : null
+/** What of `place` lies outside `frame`, as shares of `place`: top, right, bottom, left. */
+export function hiddenShares(place: Place, frame: Place): [number, number, number, number] {
+  const outside = (length: number, whole: number): number => Math.min(1, Math.max(0, length / whole))
+  return [
+    outside(frame.top - place.top, place.height),
+    outside(place.left + place.width - frame.left - frame.width, place.width),
+    outside(place.top + place.height - frame.top - frame.height, place.height),
+    outside(frame.left - place.left, place.width),
+  ]
 }
 
-function copyOf(sheet: HTMLElement, { width, height, left, top }: Place): HTMLElement | null {
-  const picture = pictureOf(sheet)
-  if (!(picture instanceof HTMLCanvasElement)) return null
-  const copy = sheet.cloneNode(true) as HTMLElement
-  const canvas = copy.querySelector('canvas')
+function copyOf(sheet: HTMLElement, { width, height, left, top }: Place): { node: HTMLElement; marks: HTMLElement[] } | null {
+  const picture = sheet.querySelector('canvas')
+  if (!picture || picture.width === 0 || picture.classList.contains('invisible')) return null
+  const node = sheet.cloneNode(true) as HTMLElement
+  const canvas = node.querySelector('canvas')
   if (!canvas) return null
   canvas.width = picture.width
   canvas.height = picture.height
   canvas.getContext('2d')?.drawImage(picture, 0, 0)
-  copy.setAttribute('aria-hidden', 'true')
-  copy.dataset.sheetFlight = ''
-  Object.assign(copy.style, {
+  node.classList.remove('invisible')
+  node.setAttribute('aria-hidden', 'true')
+  node.dataset.sheetFlight = ''
+  Object.assign(node.style, {
     position: 'fixed',
     zIndex: '60',
     left: `${left}px`,
@@ -75,19 +90,53 @@ function copyOf(sheet: HTMLElement, { width, height, left, top }: Place): HTMLEl
     transformOrigin: '0 0',
     willChange: 'transform',
   })
-  for (const mark of copy.children) {
-    if (!mark.contains(canvas)) mark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' })
-  }
-  return copy
+  return { node, marks: Array.from(node.children).filter((child): child is HTMLElement => child instanceof HTMLElement && !child.contains(canvas)) }
 }
 
 const isOnScreen = ({ top, height, width }: Place): boolean => width > 0 && top + height * 0.75 > 0 && top + height * 0.25 < window.innerHeight
 
-let landing: ((painted: boolean) => void) | null = null
+const seenAt = (at: Place, laid: Place): string =>
+  `translate3d(${at.left - laid.left}px, ${at.top - laid.top}px, 0) scale(${at.width / laid.width})`
+
+const stageOf = (documentId: string): HTMLElement | null => {
+  const stage = document.querySelector<HTMLElement>(`[data-sheet-stage="${CSS.escape(documentId)}"]`)
+  return stage && !stage.closest('[data-mode=parked]') ? stage : null
+}
+
+const pageOn = (stage: HTMLElement, page: number): HTMLElement | null => stage.querySelector<HTMLElement>(`[data-page="${page}"]`)
+
+const slideOf = (element: Element | null): number => {
+  const { transform } = element ? getComputedStyle(element) : { transform: 'none' }
+  return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41
+}
+
+/** Where the stage stands once the view beside the chat has slid in: its content keeps its width meanwhile and hangs over the edge. */
+function stageAtRest(stage: HTMLElement): Place {
+  const { left, top, width, height } = stage.getBoundingClientRect()
+  const dock = stage.closest('[data-panel]')
+  const edge = dock?.closest('[data-group]')?.getBoundingClientRect().right
+  const hangsOver = dock?.firstElementChild?.getBoundingClientRect().right
+  const slide = slideOf(stage.closest('[data-mode]'))
+  return { left: left - slide - Math.max(0, edge !== undefined && hangsOver !== undefined ? hangsOver - edge : 0), top, width, height }
+}
+
+interface Landing {
+  documentId: string
+  painted: () => void
+  abandon: () => void
+}
+
+let current: Landing | null = null
 
 /** Tells a sheet on its way that the page under it is drawn. */
 export const receiveSheet = (documentId: string): void => {
-  if (useSheetFlight.getState().documentId === documentId) landing?.(true)
+  if (current?.documentId === documentId) current.painted()
+}
+
+function fadeOut(node: HTMLElement): void {
+  const fade = node.animate([{ opacity: 1 }, { opacity: 0 }], { ...asWebAnimation(motionBase), fill: 'forwards' })
+  fade.onfinish = () => node.remove()
+  fade.oncancel = () => node.remove()
 }
 
 /** Lifts the pictured sheet off its card and carries it to where the view shows the document; the view keeps its stage empty until it lands. */
@@ -96,50 +145,83 @@ export function sendSheet(sheet: HTMLElement | null, { documentId, page }: { doc
   const from = sheet.getBoundingClientRect()
   const copy = isOnScreen(from) ? copyOf(sheet, from) : null
   if (!copy) return
-  landing?.(false)
-  document.body.append(copy)
-  useSheetFlight.setState({ documentId, hasLeft: false })
+  current?.abandon()
+  document.body.append(copy.node)
+  for (const mark of copy.marks) mark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' })
+  useSheetFlight.setState({ documentId, heading: 'view', hasLeft: false })
 
-  let share = 0
-  let isPainted = false
+  const kept = document.querySelector<HTMLElement>(`[data-sheet-stage="${CSS.escape(documentId)}"]`)
+  let isPainted = Boolean(kept && pageOn(kept, page)?.querySelector('canvas')?.width)
+  let hasArrived = false
   let frame = 0
-  let aim: Place | null = null
-  const startedAt = performance.now()
-
-  const target = (): Place | null => {
-    const well = document.querySelector<HTMLElement>(`[data-sheet-stage="${CSS.escape(documentId)}"]`)
-    if (!well) return null
-    const drawn = well.querySelector<HTMLElement>(`[data-page="${page}"]`)?.getBoundingClientRect()
-    return drawn && drawn.width > 0 ? drawn : sheetWithin(well.getBoundingClientRect(), from.width / from.height)
-  }
+  const timers: number[] = []
   const land = (): void => {
-    landing = null
+    if (current !== flight) return
+    current = null
     cancelAnimationFrame(frame)
-    travel?.stop()
-    useSheetFlight.setState({ documentId: null, hasLeft: false })
-    const fade = copy.animate([{ opacity: 1 }, { opacity: 0 }], { ...asWebAnimation(motionBase), fill: 'forwards' })
-    fade.onfinish = () => copy.remove()
-    fade.oncancel = () => copy.remove()
+    for (const timer of timers) window.clearTimeout(timer)
+    useSheetFlight.setState(AT_REST)
+    fadeOut(copy.node)
   }
-  let travel: ReturnType<typeof animate> | null = null
-  const step = (): void => {
-    const next = target()
-    if (next) {
-      aim = aim ? placeBetween(aim, next, share >= 1 ? 1 : AIM_FOLLOWS) : next
-      if (!travel) {
-        travel = animate(0, 1, { duration: TRAVEL_SECONDS, ease: TRAVEL_EASE, onUpdate: (value) => (share = value) })
-        useSheetFlight.setState({ hasLeft: true })
-      }
-      const at = placeBetween(from, aim, share)
-      copy.style.transform = `translate3d(${at.left - from.left}px, ${at.top - from.top}px, 0) scale(${at.width / from.width})`
+  const flight: Landing = {
+    documentId,
+    painted: () => {
+      isPainted = true
+      if (hasArrived) land()
+    },
+    abandon: land,
+  }
+  current = flight
+  const leave = (): void => {
+    const stage = stageOf(documentId)
+    if (!stage) {
+      frame = requestAnimationFrame(leave)
+      return
     }
-    const waited = performance.now() - startedAt
-    if ((share >= 1 && isPainted) || waited > WAIT_MS || (travel && !next)) land()
-    else frame = requestAnimationFrame(step)
+    const to = sheetWithin(stageAtRest(stage), from.width / from.height)
+    const travel = copy.node.animate([{ transform: 'none' }, { transform: seenAt(to, from) }], {
+      ...asWebAnimation({ duration: TRAVEL_SECONDS, ease: TRAVEL_EASE }),
+      fill: 'forwards',
+    })
+    timers.push(window.setTimeout(() => useSheetFlight.setState({ hasLeft: true }), TRAVEL_SECONDS * CLEAR_OF_ANSWER * 1000))
+    travel.onfinish = () => {
+      hasArrived = true
+      if (isPainted) land()
+    }
   }
-  landing = (painted) => {
-    if (painted) isPainted = true
-    else land()
+  timers.push(window.setTimeout(land, WAIT_MS))
+  frame = requestAnimationFrame(leave)
+}
+
+/** Brings the sheet back from the view that closes into its picture, whose place moves while the answer makes room again. */
+export function returnSheet(sheet: HTMLElement | null, { documentId, page }: { documentId: string; page: number }): void {
+  if (!sheet || prefersReducedMotion()) return
+  const stage = stageOf(documentId)
+  const shown = stage && pageOn(stage, page)
+  const laid = sheet.getBoundingClientRect()
+  if (!stage || !shown || !isOnScreen(laid)) return
+  const copy = copyOf(sheet, laid)
+  if (!copy) return
+  const from = shown.getBoundingClientRect()
+  const hidden = hiddenShares(from, stage.getBoundingClientRect())
+  current?.abandon()
+  for (const mark of copy.marks) mark.style.opacity = '0'
+  const show = (share: number): void => {
+    copy.node.style.transform = seenAt(placeBetween(from, sheet.getBoundingClientRect(), share), laid)
+    copy.node.style.clipPath = share < 1 ? `inset(${hidden.map((side) => `${side * (1 - share) * 100}%`).join(' ')})` : ''
   }
-  frame = requestAnimationFrame(step)
+  show(0)
+  document.body.append(copy.node)
+  copy.node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 })
+  useSheetFlight.setState({ documentId, heading: 'picture', hasLeft: true })
+  const land = (): void => {
+    if (current !== flight) return
+    current = null
+    travel.stop()
+    useSheetFlight.setState(AT_REST)
+    fadeOut(copy.node)
+  }
+  const flight: Landing = { documentId, painted: () => {}, abandon: land }
+  current = flight
+  const travel = animate(0, 1, { duration: RETURN_SECONDS, ease: TRAVEL_EASE, onUpdate: show, onComplete: land })
 }

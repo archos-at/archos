@@ -3,7 +3,7 @@
 import type { JSX } from 'react'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { placeDots, spotOf, type MarkPlacement, type PixelBox, type SheetInk, type SheetSize } from './dot-places'
+import { placeDots, spotWithin, type MarkPlacement, type PixelBox, type SheetInk, type SheetSize } from './dot-places'
 import { FRAME_WIDTH, placeFrame } from './place-frame'
 import { PlaceMarker } from './place-marker'
 import { useSettled } from './use-settled'
@@ -43,6 +43,7 @@ const boxOn = ({ x, y, w, h }: PlaceMark['box'], { width, height }: SheetSize): 
   height: Math.min(share(h), 1 - share(y)) * height,
 })
 
+const WHOLE: SheetSize = { width: 100, height: 100 }
 const NO_WIDTHS: ReadonlyMap<string, number> = new Map()
 const NO_DOTS: readonly MarkPlacement[] = []
 
@@ -73,15 +74,14 @@ export function PlaceMarks({ marks, size, ink, ready = true, repeated = false }:
   return (
     <>
       {marks.map((mark, index) => {
-        const box = boxOn(mark.box, size)
         const { spot, opens } = dots[index]
-        const { x, y } = spotOf(box, spot)
+        const box = boxOn(mark.box, WHOLE)
         const frame = {
           ...mark.data,
           'data-active': mark.active || undefined,
           'aria-label': mark.name,
           className: cn(placeFrame(mark.active || Boolean(mark.outlined)), !ready && 'opacity-0'),
-          style: { left: box.left, top: box.top, width: box.width, height: box.height },
+          style: { left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height}%` },
         }
         const marker = (
           <PlaceMarker
@@ -92,7 +92,7 @@ export function PlaceMarks({ marks, size, ink, ready = true, repeated = false }:
             quiet={mark.quiet}
             glides={width === size.width}
             onMeasure={measured}
-            style={{ left: x - box.left - FRAME_WIDTH, top: y - box.top - FRAME_WIDTH }}
+            style={spotWithin(spot, FRAME_WIDTH)}
           />
         )
         if (!mark.press) {

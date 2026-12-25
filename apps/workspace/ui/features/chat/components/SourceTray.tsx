@@ -125,6 +125,8 @@ const TrayCard: FC<{ document: CitedDocument; anchorPrefix: string; numbered: bo
 /** What leaves is gone before the cards that stay close the gap. */
 const LEAVE_SECONDS = 0.14
 const SETTLE_STEP_SECONDS = 0.03
+/** A card the settled answer brings waits until the ones that stay stand. */
+const JOIN_SECONDS = 0.44
 
 const TrayCards: FC<{ documents: readonly CitedDocument[]; columns: number; anchorPrefix: string; numbered: boolean; label: string }> = ({
   documents,
@@ -179,7 +181,7 @@ export const SourceTray: FC<{
               layout="position"
               layoutDependency={order}
               initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0, transition: live ? move : { ...move, delay: waits * 2 } }}
+              animate={{ opacity: 1, y: 0, transition: live ? move : { ...move, delay: waits && JOIN_SECONDS } }}
               exit={{ opacity: 0, transition: leave }}
               transition={live ? move : { ...move, delay: waits && waits + index * SETTLE_STEP_SECONDS }}
               className="min-w-0"

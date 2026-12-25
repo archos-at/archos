@@ -22,8 +22,8 @@ import { PlanRail } from './plan-rail'
 import { useSheetMenuHost } from './use-sheet-menu-host'
 import { DeskMenu, type DeskSpot } from './desk-menu'
 import { ChangeMarks, markPins } from './change-marks'
-import { PlanComparisonLayer, PlanComparisonLine } from './plan-comparison'
-import { receiveSheet, useIsSheetOnItsWay } from '../../lib/sheet-flight'
+import { PlanComparisonLayer, PlanComparisonLine, PlanComparisonSteps } from './plan-comparison'
+import { receiveSheet, useIsSheetInTheAir, useIsSheetOnItsWay } from '../../lib/sheet-flight'
 import { IndexChip } from './index-chip'
 import { hasUnconfirmedNewer } from '../revision-badge'
 import { LinkQuestionLine } from './link-question-line'
@@ -53,6 +53,7 @@ export function ViewPlan({ state, meeting, fileMenu }: { state: DocumentViewStat
   const fillsWell = isModel || pagesInWell
   const [well, setWell] = useState<HTMLDivElement | null>(null)
   const awaitsSheet = useIsSheetOnItsWay(state.file.id)
+  const hasLifted = useIsSheetInTheAir(state.file.id)
   const holdWell = useCallback(
     (node: HTMLDivElement | null) => {
       wellRef(node)
@@ -67,7 +68,8 @@ export function ViewPlan({ state, meeting, fileMenu }: { state: DocumentViewStat
       data-sheet-stage={state.file.id}
       tabIndex={0}
       className={cn(
-        awaitsSheet && '[&_[data-page-keys]]:opacity-0',
+        hasLifted && '[&_[data-page-keys]]:opacity-0',
+        hasLifted && !awaitsSheet && '[&_[data-page-keys]]:duration-quick [&_[data-page-keys]]:transition-opacity [&_[data-page-keys]]:ease-out',
         'bg-desk focus-visible:ring-ring/60 relative flex min-h-0 min-w-0 flex-1 justify-center focus-visible:ring-2 focus-visible:ring-inset',
         fillsWell
           ? 'overflow-hidden'
@@ -217,6 +219,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
   const wide = state.layout.width === 'wide'
   const narrow = state.layout.width === 'narrow'
   const wordsShown = !meeting.bar && offersWords(state.planTools)
+  const stepsThroughChanges = state.comparison !== null && state.layout.device === 'phone'
   const scaleTool = state.planTools.has('measure') ? fileView : null
   const checkScale = scaleCheck(calibration, scaleTool)
   const cardSheet = interactive && !wide && Boolean(review.draft || review.selectedId) && !marks.covered
@@ -273,7 +276,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
             ? (page) => (
                 <>
                   {state.comparison?.page === page ? (
-                    <PlanComparisonLayer page={page} comparison={state.comparison} newer={compared} inert={!looking(fileView.state)} />
+                    <PlanComparisonLayer page={page} comparison={state.comparison} newer={compared} isNamedElsewhere={stepsThroughChanges} inert={!looking(fileView.state)} />
                   ) : (
                     <ChangeMarks
                       page={page}
@@ -297,7 +300,8 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         }
         stageOverlay={
           <>
-            {wordsShown && <PlanRail state={state} footPx={wide ? 0 : coveredFoot} />}
+            {stepsThroughChanges && state.comparison && !awaitsSheet && <PlanComparisonSteps comparison={state.comparison} />}
+            {wordsShown && !stepsThroughChanges && <PlanRail state={state} footPx={wide ? 0 : coveredFoot} />}
             {desk && marks.menu && <DeskMenu at={desk} state={state} host={marks.menu} onClose={() => setDesk(null)} />}
           </>
         }
@@ -324,7 +328,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         }
         coveredFootPx={wide ? 0 : coveredFoot}
         sheetIsAboutFocus={!cardSheet}
-        className="evidence-plan size-full"
+        className={cn('evidence-plan size-full', stepsThroughChanges && '[&_[data-controls-dock]]:invisible')}
       />
       {interactive && <PlanCardSheet {...marks} />}
       {interactive && !wide && <PlanRoomSheet rooms={rooms} checkScale={checkScale} />}

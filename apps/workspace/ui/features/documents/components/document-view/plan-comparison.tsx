@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
-import { X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { PlaceMarks, type PlaceMark } from '@/components/place-marks'
 import { useSettled } from '@/components/place-marks/use-settled'
 import { FloatingToolbar, ToolbarIconButton } from '@/components/ui/floating-toolbar'
@@ -52,7 +53,7 @@ const viewOf = ({ x, y, w, h }: CompareRegion): [number, number, number, number]
 
 export function usePlanComparison(
   documentId: string,
-  { enabled, look, revision }: { enabled: boolean; look: PlanMarks['look']; revision: PlanRevision | null | typeof REVISIONS_LOADING },
+  { enabled, visible, look, revision }: { enabled: boolean; visible: boolean; look: PlanMarks['look']; revision: PlanRevision | null | typeof REVISIONS_LOADING },
 ): ComparedOnPlan | null {
   const picked = useComparedOnPlan((state) => state.picked)
   const dismissed = useComparedOnPlan((state) => state.dismissed)
@@ -70,7 +71,7 @@ export function usePlanComparison(
   useEffect(() => {
     latest.current = comparison
   })
-  useEffect(() => (shown ? drawComparisonOn(documentId, shown) : undefined), [documentId, shown])
+  useEffect(() => (shown && visible ? drawComparisonOn(documentId, shown) : undefined), [documentId, shown, visible])
   useEffect(() => {
     const current = latest.current
     if (!current || (pointed?.comparison === current.key && !isOnItsWay)) return
@@ -163,22 +164,26 @@ export function PlanComparisonLayer({
   comparison,
   newer,
   inert = false,
+  isNamedElsewhere = false,
   loadSource = openPageSource,
 }: {
   page: number
   comparison: ComparedOnPlan | null
   newer: CompareFile
   inert?: boolean
+  /** The change someone opened has its words in a bar over the plan, so its dot opens none. */
+  isNamedElsewhere?: boolean
   loadSource?: SourceLoader
 }): JSX.Element | null {
   if (!comparison || comparison.page !== page) return null
-  return <ComparisonOnPage key={comparison.key} comparison={comparison} newer={newer} inert={inert} loadSource={loadSource} />
+  return <ComparisonOnPage key={comparison.key} comparison={comparison} newer={newer} inert={inert} isNamedElsewhere={isNamedElsewhere} loadSource={loadSource} />
 }
 
-function ComparisonOnPage({ comparison, newer, inert, loadSource }: {
+function ComparisonOnPage({ comparison, newer, inert, isNamedElsewhere, loadSource }: {
   comparison: ComparedOnPlan
   newer: CompareFile
   inert: boolean
+  isNamedElsewhere: boolean
   loadSource: SourceLoader
 }): JSX.Element {
   const t = useTranslations(filesCopy)
@@ -211,7 +216,7 @@ function ComparisonOnPage({ comparison, newer, inert, loadSource }: {
   const marks: PlaceMark[] = changes.map(({ number, region }) => ({
     key: `${number}`,
     sign: number,
-    words: region.label,
+    words: isNamedElsewhere ? undefined : region.label,
     name: t('compare.changeTag', { number, label: region.label }),
     box: region,
     quiet: isMinor(region),
@@ -259,5 +264,40 @@ export function PlanComparisonLine({ comparison, narrow }: { comparison: Compare
         <X aria-hidden />
       </ToolbarIconButton>
     </FloatingToolbar>
+  )
+}
+
+/** The changes one after the other where the list they are numbered in is out of sight: on a phone the plan covers the chat. */
+export function PlanComparisonSteps({ comparison }: { comparison: ComparedOnPlan }): JSX.Element {
+  const t = useTranslations(filesCopy)
+  const { key } = comparison
+  const worth = comparison.changes.filter(({ region }) => !isMinor(region))
+  const changes = worth.length > 0 ? worth : comparison.changes
+  const { pressed } = useLookedAtChange(key)
+  const at = changes.findIndex(({ number }) => number === pressed)
+  const shown = changes[at]
+  const step = (by: 1 | -1): void => pointChange(key, changes[at < 0 && by < 0 ? changes.length - 1 : at + by]?.number ?? null)
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <FloatingToolbar className="animate-in fade-in-0 slide-in-from-bottom-2 duration-base ease-entrance pointer-events-auto w-full max-w-md items-center motion-reduce:animate-none" data-testid="plan-comparison-steps">
+        <ToolbarIconButton aria-label={t('compare.previousChange')} data-attr="plan-comparison-previous" onClick={() => step(-1)}>
+          <ChevronLeft aria-hidden />
+        </ToolbarIconButton>
+        <button
+          type="button"
+          data-attr="plan-comparison-overview"
+          onClick={() => pointChange(key, null)}
+          className={cn('flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-control text-center', FOCUS_RING_INSET)}
+        >
+          <span aria-live="polite" className="text-foreground w-full truncate text-sm font-medium">
+            {shown ? shown.region.label : t('compare.changesFound', { count: changes.length })}
+          </span>
+          {shown && <span className="text-muted-foreground text-xs tabular-nums">{t('compare.changeOf', { number: at + 1, count: changes.length })}</span>}
+        </button>
+        <ToolbarIconButton aria-label={t('compare.nextChange')} data-attr="plan-comparison-next" onClick={() => step(1)}>
+          <ChevronRight aria-hidden />
+        </ToolbarIconButton>
+      </FloatingToolbar>
+    </div>
   )
 }

@@ -23,7 +23,7 @@ const INK = 0.3
 const LINE = 3
 const SOLID = 5
 const GAP = 12
-/** How strongly ink still shows that something new took the place of. */
+/** How strongly the area something new took from a solid is coloured as new. */
 const REPLACED_INK = 0.15
 
 export const DRAWN_ANEW = 1
@@ -90,8 +90,8 @@ export function drawnAnew(older: Uint8ClampedArray, newer: Uint8ClampedArray, { 
 /** What both drawings carry at a pixel, what only the older one does and what only the newer one. */
 function inkParts(before: number, after: number, mark: number): { both: number; gone: number; added: number } {
   const both = mark === DRAWN_ANEW ? 0 : Math.min(before, after)
-  const gone = mark === DRAWN_ANEW ? 0 : (before - both) * (mark === REPLACED ? REPLACED_INK : 1)
-  return { both, gone, added: after - both }
+  const gone = mark === 0 ? before - both : 0
+  return { both, gone, added: after - both + (mark === REPLACED ? (before - both) * REPLACED_INK : 0) }
 }
 
 /** Lays two drawings of one size over each other, in place on `newer`: ink both carry in grey, ink only one carries in its colour. */

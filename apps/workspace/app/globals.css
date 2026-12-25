@@ -326,12 +326,6 @@ body {
    When the element does not overflow, the timeline is inactive and the mask
    lands on the container's own bottom padding, where there is nothing to
    dissolve. */
-@property --sheet-scale {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 1;
-}
-
 @property --scroll-fade-size {
   syntax: '<length>';
   inherits: false;

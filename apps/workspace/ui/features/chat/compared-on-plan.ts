@@ -52,6 +52,10 @@ export function drawComparisonOn(documentId: string, comparison: string): () => 
     })
 }
 
+/** Whether the chat sent its reader to this document to see a comparison there. */
+export const useIsComparisonSentTo = (documentId: string): boolean =>
+  useComparedOnPlan(({ pointed, picked }) => pointed !== null && picked !== null && picked.split(':')[1] === documentId)
+
 export interface LookedAtChange {
   /** The change someone opened; it stays until another is opened. */
   pressed: number | null

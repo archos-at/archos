@@ -23,13 +23,27 @@ export const transformCss = (transform: StackTransform): string =>
 /** How large the sheet is seen while it moves; what keeps its size on it, such as a place's dot, scales back by this. */
 const SHEET_SCALE = '--sheet-scale'
 
+/** Said on the sheet while it travels to another place, so what would be in the way then can wait. */
+const MOVING = 'sheetMoving'
+/** What keeps its size while the sheet grows or shrinks under it. */
+const KEEPS_SIZE = '[data-slot=place-marker]'
+const KEEP_STEPS = 24
+
+/** Holds the marks at their size through a transition of the sheet, on the same clock as the sheet, so they stay steady while a page is being drawn. */
+function keepSizes(node: HTMLElement, from: number): Animation[] {
+  const { transitionDuration, transitionTimingFunction } = getComputedStyle(node)
+  const duration = Number.parseFloat(transitionDuration) * (transitionDuration.includes('ms') ? 1 : 1000)
+  if (!(duration > 0)) return []
+  const frames = Array.from({ length: KEEP_STEPS + 1 }, (_, step) => ({ scale: String(1 / (from + ((1 - from) * step) / KEEP_STEPS)) }))
+  const easing = transitionTimingFunction.split(/,(?![^(]*\))/)[0]
+  return Array.from(node.querySelectorAll<HTMLElement>(KEEPS_SIZE), (mark) => mark.animate?.(frames, { duration, easing, fill: 'forwards' })).filter(Boolean)
+}
+
 function place(node: HTMLElement, transform: StackTransform | null): void {
   node.style.transform = transform ? transformCss(transform) : ''
   if (transform) node.style.setProperty(SHEET_SCALE, String(transform.scale))
   else node.style.removeProperty(SHEET_SCALE)
 }
-
-const eased = (timing: string): string => `transform ${timing}, ${SHEET_SCALE} ${timing}`
 
 export class ContentTransform {
   private node: HTMLElement | null = null
@@ -85,7 +99,9 @@ export class ContentTransform {
     node.style.transition = 'none'
     place(node, from)
     void node.offsetWidth
-    node.style.transition = eased(options.travel ? 'var(--motion-travel) var(--ease-move)' : 'var(--motion-base) var(--ease-entrance)')
+    if (options.travel) node.dataset[MOVING] = ''
+    node.style.transition = `transform ${options.travel ? 'var(--motion-travel) var(--ease-move)' : 'var(--motion-base) var(--ease-entrance)'}`
+    const kept = keepSizes(node, from.scale)
     place(node, IDENTITY)
     const done = (): void => {
       node.removeEventListener('transitionend', onEnd)
@@ -94,6 +110,8 @@ export class ContentTransform {
       this.settling = null
       node.style.transition = ''
       place(node, null)
+      for (const mark of kept) mark.cancel()
+      delete node.dataset[MOVING]
       node.style.willChange = ''
       this.rest()
     }

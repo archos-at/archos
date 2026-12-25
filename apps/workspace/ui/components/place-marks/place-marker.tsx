@@ -30,18 +30,19 @@ export function PlaceMarker({
     if (words.current && label) onMeasure?.(label, words.current.offsetWidth)
   }, [label, onMeasure])
   const toRight = opens === 'right'
+  const folded = `inset(4px ${toRight ? 'calc(100% - 22px) 4px 4px' : '4px 4px calc(100% - 22px)'} round 9px)`
   return (
-    <span aria-hidden data-slot="place-marker" data-open={open || undefined} className={cn('absolute size-0 [scale:calc(1/var(--sheet-scale))] drop-shadow-sm', glides && 'duration-base transition-[left,top] ease-entrance motion-reduce:transition-none')} style={style}>
+    <span aria-hidden data-slot="place-marker" data-open={open || undefined} className={cn('absolute size-0 [scale:calc(1/var(--sheet-scale,1))] drop-shadow-sm', glides && 'duration-base transition-[left,top] ease-entrance motion-reduce:transition-none')} style={style}>
       {label && (
         <span
           ref={words}
           className={cn(
             'bg-paper-ink text-paper-ink-foreground absolute -top-[13px] flex h-[26px] w-max max-w-[min(24rem,70vw)] items-center text-xs font-medium',
-            'transition-[clip-path] ease-entrance motion-reduce:transition-none',
+            '[clip-path:var(--pill)] transition-[clip-path] ease-entrance in-data-sheet-moving:[clip-path:var(--pill-folded)] in-data-sheet-moving:transition-none motion-reduce:transition-none',
             toRight ? '-left-[13px] pr-3 pl-[31px]' : '-right-[13px] pr-[31px] pl-3',
             open ? 'duration-base' : 'duration-snap pointer-events-none',
           )}
-          style={{ clipPath: open ? 'inset(0 round 13px)' : `inset(4px ${toRight ? 'calc(100% - 22px) 4px 4px' : '4px 4px calc(100% - 22px)'} round 9px)` }}
+          style={{ '--pill': open ? 'inset(0 round 13px)' : folded, '--pill-folded': folded } as CSSProperties}
         >
           <span className="truncate">{label}</span>
         </span>
