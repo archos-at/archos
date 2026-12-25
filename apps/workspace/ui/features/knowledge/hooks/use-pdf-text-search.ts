@@ -137,5 +137,5 @@ export function usePdfTextSearch({
     scrollRef.current?.focus({ preventScroll: true })
   }, [])
 
-  return { queryTooShort, shownHit, stepHit, searchMarks, openSearch, closeSearch }
+  return { stepHit, searchMarks, openSearch, closeSearch }
 }
