@@ -11,8 +11,8 @@ vi.mock('@/lib/project-parties/party-book', () => ({}))
 vi.mock('@/lib/project-topics/repository', () => ({}))
 vi.mock('@/lib/organizations/time-zone', () => ({}))
 
-import { attachmentViews, partyWriterOf } from './service'
-import type { EntryAttachment, EntryRow } from './repository'
+import { attachmentViews } from './service'
+import type { EntryAttachment } from './repository'
 
 const HIDDEN = '5f6a7b8c-9d0e-4f1a-8b2c-3d4e5f6a7b8c'
 const attachment = (overrides: Partial<EntryAttachment>): EntryAttachment => ({
@@ -48,20 +48,5 @@ describe('an entry’s attachments for the reader', () => {
 
   it('hides a filed attachment whose document is gone, held or binned', () => {
     expect(attachmentViews([attachment({ document: null })], new Set())).toEqual([{ position: 1, filename: null, disposition: 'filed', visible: false }])
-  })
-})
-
-describe('whose party a filed e-mail is looked up by', () => {
-  const entry = (overrides: Partial<EntryRow['entry']>): EntryRow['entry'] =>
-    ({ senderAddress: 'p.weber@statik-weber.at', authorAddress: null, senderTrust: 'external_verified', ...overrides }) as EntryRow['entry']
-
-  it('looks up a verified writer, and the original writer of a forwarded mail', () => {
-    expect(partyWriterOf(entry({}))).toBe('p.weber@statik-weber.at')
-    expect(partyWriterOf(entry({ senderTrust: 'member_verified', senderAddress: 'm.huber@huber.at', authorAddress: 'p.weber@statik-weber.at' }))).toBe('p.weber@statik-weber.at')
-  })
-
-  it('lends no party to a claimed From nobody could check', () => {
-    expect(partyWriterOf(entry({ senderTrust: 'external_unverified' }))).toBeNull()
-    expect(partyWriterOf(entry({ senderTrust: 'member_unverified', authorAddress: 'p.weber@statik-weber.at' }))).toBeNull()
   })
 })

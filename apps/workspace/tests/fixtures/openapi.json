@@ -16583,7 +16583,7 @@
       "delete": {
         "operationId": "project-party-address-delete",
         "summary": "Remove an address rule from a party",
-        "description": "Removes one address or domain rule from its party; mail from there is asked about again with „Wer ist das?“.",
+        "description": "Removes one address or domain rule. A sender no other rule or colleague’s address names is asked about again with „Wer ist das?“.",
         "tags": [
           "mail"
         ],
@@ -16648,7 +16648,7 @@
       "delete": {
         "operationId": "project-party-delete",
         "summary": "Remove a party and its address rules",
-        "description": "Removes the party and its address rules; its senders are asked about again. Filed mail is kept.",
+        "description": "Removes the party and its address rules. A sender no other rule names is asked about again. Filed mail is kept.",
         "tags": [
           "mail"
         ],

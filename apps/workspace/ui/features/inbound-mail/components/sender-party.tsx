@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { LoadError } from '@/components/ui/load-error'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { addPartyAddress, listProjectParties } from '@/adapters/api/project-parties-client'
@@ -54,6 +55,7 @@ export function SenderPartyLine({ projectId, senderParty, mayAsk, onAnswered, cl
   const { locale } = useLocale()
   const [open, setOpen] = useState(false)
   const [book, setBook] = useState<ProjectPartiesView | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [wholeDomain, setWholeDomain] = useState(false)
   const [name, setName] = useState('')
   const [role, setRole] = useState('')
@@ -70,11 +72,18 @@ export function SenderPartyLine({ projectId, senderParty, mayAsk, onAnswered, cl
   if (!mayAsk) return null
   const { address, ruleDomain } = senderParty
 
+  const load = async (): Promise<void> => {
+    try {
+      setBook(await client.list(projectId))
+      setLoadFailed(false)
+    } catch {
+      setLoadFailed(true)
+    }
+  }
+
   const opened = (next: boolean): void => {
     setOpen(next)
-    if (next && book === null) {
-      client.list(projectId).then(setBook, () => toast.error(t('party.loadFailed')))
-    }
+    if (next && book === null) void load()
   }
 
   const answer = async (party: PartyAddressCreateInput['party']): Promise<void> => {
@@ -101,20 +110,22 @@ export function SenderPartyLine({ projectId, senderParty, mayAsk, onAnswered, cl
           {t('party.ask')}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="flex w-80 flex-col gap-3 text-sm" data-testid="mail-sender-party-dialog">
+      <PopoverContent align="start" className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col gap-3 overflow-y-auto overscroll-contain text-sm" data-testid="mail-sender-party-dialog">
         <p className="[overflow-wrap:anywhere]">{t('party.question', { address })}</p>
-        {book === null ? (
+        {loadFailed ? (
+          <LoadError title={t('party.loadFailed')} onRetry={load} />
+        ) : book === null ? (
           <p className="text-muted-foreground text-xs">{t('party.loading')}</p>
         ) : (
           book.parties.length > 0 && (
-            <ul className="flex flex-col gap-1" data-testid="mail-sender-party-choices">
+            <ul className="flex max-h-56 shrink-0 flex-col gap-1 overflow-y-auto overscroll-contain p-px" data-testid="mail-sender-party-choices">
               {book.parties.map((party) => (
                 <li key={party.id}>
                   <Button
                     type="button"
                     variant="secondary"
                     size="sm"
-                    className="h-auto w-full justify-start py-1.5 text-left"
+                    className="h-auto w-full justify-start py-1.5 text-left whitespace-normal [overflow-wrap:anywhere] pointer-coarse:h-auto pointer-coarse:min-h-11"
                     disabled={busy}
                     onClick={() => void answer({ id: party.id })}
                     data-testid="mail-sender-party-pick"

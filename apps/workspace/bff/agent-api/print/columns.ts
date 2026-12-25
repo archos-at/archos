@@ -170,19 +170,21 @@ const PARTY_COLUMNS = [
   column('id'),
   column('name'),
   column('role', 'role', (row) => roleOf(row.role)),
-  column('addresses', 'addresses', (row) =>
-    recordsIn(row.addresses)
-      .map((rule) => `${String(rule.value)} (${String(rule.kind)}, ruleId ${String(rule.id)})`)
-      .join('; '),
-  ),
+  column('address rules', 'addresses', (row) => recordsIn(row.addresses).length || null),
 ]
 
-const partyRoles = (body: Row): Partial<Layout> => {
-  const roles = recordsIn(body.roles).map((role) => (isRecord(role) && 'id' in role ? `${String(role.label)} (id ${String(role.id)})` : String(roleOf(role))))
+const PARTY_RULE_COLUMNS = [column('ruleId', 'id'), column('address or domain', 'value'), column('kind'), column('party')]
+
+const PARTY_ROLE_COLUMNS = [column('role', ['key', 'label']), column('id')]
+
+const partyRulesAndRoles = (body: Row): Partial<Layout> => {
+  const rules = recordsIn(body.parties).flatMap((party) => recordsIn(party.addresses).map((rule) => ({ ...rule, party: party.name })))
+  const roles = recordsIn(body.roles)
   return {
-    facts: [
-      ...(roles.length > 0 ? [`Roles to pick: ${roles.join(', ')}.`] : []),
-      ...(body.canEdit === false ? ['The person may read the parties but not change them.'] : []),
+    facts: body.canEdit === false ? ['The person may read the parties but not change them.'] : [],
+    sections: [
+      ...(rules.length > 0 ? [titled(rules, PARTY_RULE_COLUMNS, 'Address rules')] : []),
+      ...(roles.length > 0 ? [titled(roles, PARTY_ROLE_COLUMNS, 'Roles to pick')] : []),
     ],
   }
 }
@@ -393,7 +395,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-issue-chat-list': list('issues', 'issues', [column('messageId'), ...MARK_COLUMNS]),
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
-  'project-parties-get': list('parties', 'parties', PARTY_COLUMNS, partyRoles),
+  'project-parties-get': list('parties', 'parties', PARTY_COLUMNS, partyRulesAndRoles),
   'project-topics-get': list('topics', 'topics', TOPIC_COLUMNS, (body) => ({ facts: topicsReadOnly(body) })),
   'project-topic-get': list('mails', 'e-mails', TOPIC_MAIL_COLUMNS, topicPage),
   'connector-overview-get': connectors,
