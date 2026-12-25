@@ -48,7 +48,7 @@ export interface SimilarProject {
   name: string
   period: ReferencePeriod
   federal_state: ReferenceFact<string> | null
-  oibEdition: ReferenceFact<string> | null
+  filedOn: ReferenceFact<string> | null
   alike: boolean
   sharedTraits: ReferenceFact<string>[]
   decisions: ReferenceDecision[]

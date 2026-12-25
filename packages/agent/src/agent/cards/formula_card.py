@@ -13,6 +13,7 @@ from agent.cards.card_model import CardModel
 from agent.cards.schematic_cards import NormReference
 from agent.cards.schematic_cards import Provenance
 from agent.common.knowledge_context import get_turn_knowledge_context
+from agent.profile_fact_names import fact_form
 
 FormulaStairType = Literal["main", "dwelling", "secondary"]
 
@@ -265,8 +266,8 @@ class UValueFormula(CardModel):
         description=(
             "'new_build' (Pkt. 4.4.1), 'renovation' (single measures or a renewed component, Pkt. 4.5) or "
             "'major_renovation' (a größere Renovierung, held to the energy figures of Pkt. 4.3, which this "
-            "card does not judge). Read it from the project context (existing_or_new); null when it is not "
-            "known, and the card then says it cannot judge"
+            f"card does not judge). Read it from the project context ({fact_form('construction_status')}, "
+            f"{fact_form('major_renovation')}); null when it is not known, and the card then says it cannot judge"
         ),
     )
     layers: list[UValueLayer] = Field(min_length=1, max_length=8, description="The layers, inside to outside")

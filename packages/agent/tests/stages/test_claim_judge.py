@@ -395,6 +395,14 @@ class TestTheReply:
 
         assert read.source == "[1]"
 
+    @pytest.mark.parametrize("held_against", ["turn_context", "lookup_notes", "none"])
+    def test_a_contradiction_held_against_nothing_a_reader_could_open_is_dropped(self, held_against):
+        finding = {"statement": "Sie haben das schon abgelehnt.", "problem": "contradicted", "citation": "none"}
+
+        check = parse_reply(json.dumps({"findings": [{**finding, "reason": "r", "source": held_against}]}), self.READ)
+
+        assert check.findings == ()
+
     def test_a_record_a_finding_was_held_against_counts_as_checked(self):
         finding = {"statement": "s", "problem": "contradicted", "citation": "none", "reason": "r"}
         named = {**finding, "source": "project-approvals-list", "evidence_says": '"status": "pending"'}

@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Bell,
   Folder,
+  ListTodo,
   MessageSquare,
   Search,
   Settings,
@@ -16,6 +17,7 @@ export type ProjectSectionKey =
   | 'chat'
   | 'automation'
   | 'files'
+  | 'openPoints'
   | 'knowledge'
   | 'officeShelf'
   | 'baseKnowledge'
@@ -66,6 +68,15 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
     i18nKey: 'files',
     inRail: true,
     shortcutKey: 'f',
+    group: 'work',
+  },
+  {
+    key: 'openPoints',
+    segment: 'open-points',
+    icon: ListTodo,
+    i18nKey: 'open-points',
+    inRail: true,
+    shortcutKey: 'l',
     group: 'work',
   },
   {

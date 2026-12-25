@@ -123,16 +123,16 @@ describe('SearchWorkspaceView', () => {
         onLoadMore={() => {}}
       />
     )
-    for (const kind of ['folder', 'project', 'conversation']) {
+    for (const kind of ['decision', 'folder', 'project', 'conversation']) {
       expect(screen.getByTestId(`search-kind-${kind}`)).toBeDisabled()
       expect(screen.getByTestId(`search-kind-${kind}`)).toHaveAttribute(
         'title',
-        'Die Filter gelten für Dokumente und ihre Anmerkungen. Ordner, Projekte und Chats werden so lange nicht durchsucht.'
+        'Die Filter gelten für Dokumente und ihre Anmerkungen. Entscheidungen, Ordner, Projekte und Chats werden so lange nicht durchsucht.'
       )
     }
     expect(screen.getByTestId('search-kind-annotation')).toBeEnabled()
     expect(screen.getByTestId('search-note-set-aside')).toHaveTextContent(
-      'Die Filter gelten für Dokumente und ihre Anmerkungen. Ordner, Projekte und Chats werden so lange nicht durchsucht.'
+      'Die Filter gelten für Dokumente und ihre Anmerkungen. Entscheidungen, Ordner, Projekte und Chats werden so lange nicht durchsucht.'
     )
     expect(screen.getAllByTestId(/^search-hit-annotation-/)).toHaveLength(1)
     expect(searchFixtureAnswer({ ...state, filters: { documentTypes: ['fire_safety_concept'] } }).sections.annotation?.hits).toEqual([])

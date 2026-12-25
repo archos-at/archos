@@ -16,6 +16,7 @@ import {
   allRows,
   isInterrupted,
   prefetchRounds,
+  roundGist,
   withActionRounds,
   workRounds,
   type WorkRound,
@@ -419,6 +420,7 @@ export interface DerivationOverview {
   cited: number
   failed: number
   open: number
+  nothingWorked: boolean
   researched: boolean
   single: WorkRow | null
 }
@@ -437,11 +439,16 @@ export function derivationOverview(
   const rows = work.flatMap(allRows)
   const settled = rows.filter((row) => !row.running && !row.recovered)
   const only = rows.length === 1 && !rows[0].fold ? rows[0] : null
+  const gists = new Map(work.map((round) => [round.round, roundGist(round)]))
+  const drawn = rounds.map((round) => gists.get(round.index))
+  const cited = cards.filter(isCited).length
   return {
-    steps: rounds.length,
-    cited: cards.filter(isCited).length,
-    failed: settled.filter((row) => row.action.status === 'error').length,
-    open: settled.filter((row) => row.action.status === 'empty' || isInterrupted(row)).length,
+    steps: drawn.reduce((total, gist) => total + (gist?.calls ?? 1), 0),
+    cited,
+    failed: drawn.reduce((total, gist) => total + (gist?.failed ?? 0), 0),
+    open: drawn.reduce((total, gist) => total + (gist?.misses ?? 0), 0),
+    nothingWorked:
+      cited === 0 && settled.some((row) => row.action.status === 'error') && !settled.some((row) => row.action.status === 'ok'),
     researched:
       cards.length > 0 ||
       rounds.length > 0 ||

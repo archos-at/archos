@@ -1,48 +1,69 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { ChevronsLeftRight } from 'lucide-react'
-import { MARK_INK, NEWER_INK, OLDER_INK, rgbCss } from '@/features/documents/revision-inks'
-import { MiddleTruncate } from '@/components/ui/middle-truncate'
-import { PlaceDot } from '@/components/ui/place-dot'
+import { animate } from 'motion/react'
+import { motionTravel, prefersReducedMotion } from '@/components/motion'
+import { PlaceMarks, type PlaceMark } from '@/components/place-marks'
+import { NEWER_INK, OLDER_INK, rgbCss } from '@/features/documents/revision-inks'
 import { useTranslations } from '@/i18n'
 import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
 import type { CompareRegion } from '@/lib/documents/revision-compare-types'
 import { cn } from '@/lib/utils'
-import { OnSheet, share, SHEET_GLIDE, SheetStage } from '../host/sheet-stage'
-import type { Zoom } from '../host/zoom'
+import { share, SheetStage } from '../host/sheet-stage'
+import { WHOLE_SHEET, zoomOnto, type Zoom } from '../host/zoom'
+import { ChangesOverlay, useChangesOverlay } from './changes-overlay'
 import { olderTransform, type ComparedPage } from './compare-result'
 
-export type CompareMode = 'swipe' | 'overlay'
+export type CompareMode = 'overlay' | 'swipe'
 export interface Sheets {
   older: string
   newer: string
 }
 
-const MARK = rgbCss(MARK_INK)
 const KEY_STEP = 0.05
-const WIPE_AFTER_MS = 350
 const STEPS: Readonly<Record<string, number>> = { ArrowLeft: -KEY_STEP, ArrowRight: KEY_STEP, Home: -1, End: 1 }
 
 const clamp = (value: number): number => Math.min(1, Math.max(0, value))
+
+const CROWDED_BELOW = 440
+const CLOSEST_WITH_ROOM_AROUND = 2.4
+const BESIDE_THE_CHANGE = 0.03
+const HANDLE_ROOM = 24
+const WORD_ROOM = 74
+
+export const lookAt = (change: CompareRegion | null): Zoom => (change ? zoomOnto(change, CLOSEST_WITH_ROOM_AROUND) : WHOLE_SHEET)
+
+/** Left of the change once the view has reached it: the change is seen whole in the newer version, and a drag brings the older one over it. */
+export function restingPlace(change: CompareRegion | null): number {
+  if (!change) return 0.5
+  const { scale, x } = lookAt(change)
+  return Math.min(0.9, Math.max(0.1, change.x * scale - x - BESIDE_THE_CHANGE))
+}
 
 interface PlanStageProps {
   sheets: Sheets
   compared: ComparedPage
   mode: CompareMode
   picked: CompareRegion | null
+  hovered: CompareRegion | null
   zoom: Zoom
   onZoom: (zoom: Zoom) => void
   onPick: (region: CompareRegion | null) => void
+  onHover: (region: CompareRegion | null) => void
+  onLetGo: () => void
 }
 
-export function PlanStage({ sheets, compared, mode, picked, zoom, onZoom, onPick }: PlanStageProps) {
+export function PlanStage({ sheets, compared, mode, picked, hovered, zoom, onZoom, onPick, onHover, onLetGo }: PlanStageProps) {
   const t = useTranslations(mcpAppsCopy)
   const frame = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
-  const [divider, setDivider] = useState(1)
-  const [held, setHeld] = useState(false)
-  const overlay = mode === 'overlay'
+  const [drawn, setDrawn] = useState(false)
+  const showDrawn = useCallback(() => setDrawn(true), [])
+  const { overlay, ink, settled } = useChangesOverlay(sheets, compared.alignment)
+  const overlaid = mode === 'overlay'
+  const { at: divider, move: moveDivider } = useDivider(overlaid, picked)
+  const hold = useHold(frame, moveDivider)
 
   useLayoutEffect(() => {
     const element = frame.current
@@ -52,88 +73,125 @@ export function PlanStage({ sheets, compared, mode, picked, zoom, onZoom, onPick
     return () => observer.disconnect()
   }, [])
 
-  useEffect(() => {
-    const wipe = setTimeout(() => setDivider(0.5), WIPE_AFTER_MS)
-    return () => clearTimeout(wipe)
-  }, [])
-
-  const showsOlderTo = (zoom.x + divider) / zoom.scale
+  const view = useMemo(() => ({ left: zoom.x * size.width, top: zoom.y * size.height, ...size }), [zoom, size])
+  const sheet = { width: size.width * zoom.scale, height: size.height * zoom.scale }
+  const namedBelow = size.width < CROWDED_BELOW
+  const marks = compared.changes.map(
+    (change, index): PlaceMark => ({
+      key: String(index),
+      sign: index + 1,
+      words: namedBelow ? undefined : change.label,
+      name: change.label ?? String(index + 1),
+      box: change,
+      active: picked === change || hovered === change,
+      pressed: picked === change,
+      preview: (on) => onHover(on ? change : null),
+      press: () => onPick(picked === change ? null : change),
+      data: { 'data-testid': 'plan-stage-change' },
+    }),
+  )
   return (
-    <SheetStage
-      frame={frame}
-      zoom={zoom}
-      onZoom={onZoom}
-      testId="plan-stage"
-      over={
-        <>
-          {compared.changes.map((change, index) => (
-            <OnSheet key={index} x={change.x + change.w} y={change.y} zoom={zoom}>
-              <button
-                type="button"
-                tabIndex={-1}
-                title={change.label}
-                aria-label={String(index + 1)}
-                data-testid="plan-stage-change"
-                onClick={() => onPick(picked === change ? null : change)}
-                className="touch-target pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full"
-              >
-                <PlaceDot mark={index + 1} onPlan active={picked === change} className="shadow-sm" />
-              </button>
-            </OnSheet>
-          ))}
-          {!overlay && <Divider frame={frame} at={divider} held={held} onHold={setHeld} onMove={setDivider} />}
-        </>
-      }
-    >
-      <Sheet src={sheets.newer} alt={t('planCompare.newerSheet', { name: compared.newerName })} ink={overlay ? rgbCss(NEWER_INK) : null} />
-      <div
-        className={cn('absolute inset-0 overflow-hidden', overlay ? 'mix-blend-multiply' : 'bg-white', !held && 'transition-[clip-path] duration-deliberate ease-move group-data-held/stage:transition-none motion-reduce:transition-none')}
-        style={{ clipPath: `inset(0 ${overlay ? 0 : share(1 - showsOlderTo)} 0 0)` }}
+    <>
+      <SheetStage
+        frame={frame}
+        zoom={zoom}
+        onZoom={onZoom}
+        glides={false}
+        onBareTap={onLetGo}
+        testId="plan-stage"
+        over={
+          <>
+            {!overlaid && <DividerLine at={divider} hold={hold} />}
+            <div
+              className="pointer-events-none absolute top-0 left-0 [&>button]:pointer-events-auto"
+              style={{ ...sheet, transform: `translate(${-view.left}px, ${-view.top}px)` }}
+            >
+              {size.height > 0 && <PlaceMarks marks={marks} size={sheet} ink={ink} ready={settled && (drawn || !overlay)} view={view} repeated />}
+            </div>
+          </>
+        }
       >
-        <div className="absolute inset-0 origin-top-left" style={{ transform: olderTransform(compared.alignment, size.width, size.height) }}>
-          <Sheet src={sheets.older} alt={t('planCompare.olderSheet', { name: compared.olderName })} ink={overlay ? rgbCss(OLDER_INK) : null} filled />
-        </div>
-      </div>
-      {compared.changes.map((change, index) => (
-        <span
-          key={index}
-          aria-hidden
-          className={cn('rounded-inline pointer-events-none absolute transition-opacity duration-quick', picked && picked !== change && 'opacity-30')}
-          style={{
-            left: share(change.x),
-            top: share(change.y),
-            width: share(change.w),
-            height: share(change.h),
-            outline: `${(picked === change ? 2 : 1.25) / zoom.scale}px solid ${MARK}`,
-            outlineOffset: `${3 / zoom.scale}px`,
-            background: picked === change ? 'none' : `color-mix(in srgb, ${MARK} 8%, transparent)`,
-          }}
-        />
-      ))}
-    </SheetStage>
+        <Sheet src={sheets.newer} alt={t('planCompare.newerSheet', { name: compared.newerName })} />
+        <ChangesOverlay overlay={overlay} shown={overlaid} onDrawn={showDrawn} />
+        {!overlaid && (
+          <div className="absolute inset-0 overflow-hidden bg-white" style={{ clipPath: `inset(0 ${share(1 - (zoom.x + divider) / zoom.scale)} 0 0)` }}>
+            <div className="absolute inset-0 origin-top-left" style={{ transform: olderTransform(compared.alignment, size.width, size.height) }}>
+              <Sheet src={sheets.older} alt={t('planCompare.olderSheet', { name: compared.olderName })} filled />
+            </div>
+          </div>
+        )}
+      </SheetStage>
+      {overlaid ? <InkLegend /> : <DividerHandle width={size.width} at={divider} hold={hold} onMove={moveDivider} />}
+    </>
   )
 }
 
-interface DividerProps {
-  frame: RefObject<HTMLDivElement | null>
-  at: number
-  held: boolean
-  onHold: (held: boolean) => void
-  onMove: (to: (at: number) => number) => void
+/** Where the two versions meet: it comes in from the side, travels to each change with the view, and is the person's as soon as they take it. */
+function useDivider(hidden: boolean, picked: CompareRegion | null): { at: number; move: (to: (at: number) => number) => void } {
+  const [at, setAt] = useState(0)
+  const drawn = useRef(0)
+  const running = useRef<{ stop: () => void } | null>(null)
+  const wasHidden = useRef(true)
+  const move = useCallback((to: (at: number) => number) => {
+    running.current?.stop()
+    drawn.current = to(drawn.current)
+    setAt(drawn.current)
+  }, [])
+  useEffect(() => {
+    const comesIn = wasHidden.current
+    wasHidden.current = hidden
+    if (hidden || !(comesIn || picked)) return
+    if (comesIn) drawn.current = 0
+    const draw = (next: number) => {
+      drawn.current = next
+      setAt(next)
+    }
+    running.current = animate(drawn.current, restingPlace(picked), { ...motionTravel, ...(prefersReducedMotion() && { duration: 0 }), onUpdate: draw })
+    return () => running.current?.stop()
+  }, [hidden, picked])
+  return { at, move }
 }
 
-function Divider({ frame, at, held, onHold, onMove }: DividerProps) {
+interface Hold {
+  onPointerDown: (event: PointerEvent<HTMLElement>) => void
+  onPointerMove: (event: PointerEvent<HTMLElement>) => void
+  onPointerUp: () => void
+  onPointerCancel: () => void
+}
+
+function useHold(frame: RefObject<HTMLDivElement | null>, onMove: (to: (at: number) => number) => void): Hold {
+  const [held, setHeld] = useState(false)
+  const letGo = () => setHeld(false)
+  return {
+    onPointerDown: (event) => {
+      if (event.button !== 0) return
+      event.stopPropagation()
+      event.currentTarget.setPointerCapture(event.pointerId)
+      setHeld(true)
+    },
+    onPointerMove: ({ clientX }) => {
+      const box = frame.current?.getBoundingClientRect()
+      if (held && box) onMove(() => clamp((clientX - box.left) / box.width))
+    },
+    onPointerUp: letGo,
+    onPointerCancel: letGo,
+  }
+}
+
+function DividerLine({ at, hold }: { at: number; hold: Hold }) {
+  return (
+    <div className="pointer-events-none absolute inset-0" style={{ transform: `translateX(${share(at)})` }}>
+      <span aria-hidden className="bg-paper-ink absolute inset-y-0 left-0 w-px" />
+      <div aria-hidden {...hold} className="pointer-events-auto absolute inset-y-0 -left-3 w-6 cursor-ew-resize touch-none" />
+    </div>
+  )
+}
+
+const LEGEND_ROW = '-my-1 relative flex h-9 items-center text-xs'
+
+/** Under the sheet, between the names of the two versions, so it never lies on the drawing or on a dot. A name steps aside when the handle reaches it. */
+function DividerHandle({ width, at, hold, onMove }: { width: number; at: number; hold: Hold; onMove: (to: (at: number) => number) => void }) {
   const t = useTranslations(mcpAppsCopy)
-  const grab = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0) return
-    event.stopPropagation()
-    event.currentTarget.setPointerCapture(event.pointerId)
-    onHold(true)
-  }
-  const drag = ({ clientX }: PointerEvent<HTMLElement>) => {
-    const box = frame.current?.getBoundingClientRect()
-    if (held && box) onMove(() => clamp((clientX - box.left) / box.width))
-  }
   const turn = (event: KeyboardEvent) => {
     const step = STEPS[event.key]
     if (step === undefined) return
@@ -141,60 +199,52 @@ function Divider({ frame, at, held, onHold, onMove }: DividerProps) {
     onMove((from) => clamp(from + step))
   }
   const percent = Math.round(at * 100)
+  const inwards = Math.max(0, HANDLE_ROOM - at * width) - Math.max(0, HANDLE_ROOM - (1 - at) * width)
+  const word = (room: number) => cn('transition-opacity duration-quick motion-reduce:transition-none', room < WORD_ROOM && 'opacity-0')
   return (
-    <div className={cn('pointer-events-none absolute inset-0', !held && SHEET_GLIDE)} style={{ transform: `translateX(${share(at)})` }}>
-      <div
-        role="slider"
-        tabIndex={0}
-        aria-label={t('planCompare.divider')}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        aria-valuetext={t('planCompare.dividerAt', { share: percent })}
-        data-testid="plan-stage-divider"
-        onKeyDown={turn}
-        onPointerDown={grab}
-        onPointerMove={drag}
-        onPointerUp={() => onHold(false)}
-        onPointerCancel={() => onHold(false)}
-        className="group pointer-events-auto absolute inset-y-0 -left-5 flex w-10 cursor-ew-resize touch-none items-center justify-center outline-none!"
-      >
-        <span className="bg-paper-ink absolute inset-y-0 w-px" />
-        <span className="bg-paper-ink text-paper-ink-foreground group-focus-visible:ring-ring relative flex size-9 items-center justify-center rounded-full shadow-md transition-transform duration-quick group-hover:scale-105 group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-active:scale-95 motion-reduce:transition-none">
-          <ChevronsLeftRight aria-hidden className="size-4" />
-        </span>
+    <div className={cn(LEGEND_ROW, 'justify-between')} data-testid="plan-compare-legend">
+      <span className={word(at * width)}>{t('planCompare.before')}</span>
+      <span className={word((1 - at) * width)}>{t('planCompare.after')}</span>
+      <div className="pointer-events-none absolute inset-0" style={{ transform: `translateX(${share(at)})` }}>
+        <span aria-hidden className="bg-paper-ink absolute -top-2 bottom-1/2 left-0 w-px" />
+        <div
+          role="slider"
+          style={{ translate: `${inwards}px 0` }}
+          tabIndex={0}
+          aria-label={t('planCompare.divider')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          aria-valuetext={t('planCompare.dividerAt', { share: percent })}
+          data-testid="plan-stage-divider"
+          onKeyDown={turn}
+          {...hold}
+          className="group pointer-events-auto absolute -top-1 -left-5.5 flex size-11 cursor-ew-resize touch-none items-center justify-center outline-none!"
+        >
+          <span className="bg-paper-ink text-paper-ink-foreground group-focus-visible:ring-ring relative flex size-9 items-center justify-center rounded-full shadow-md transition-transform duration-quick group-hover:scale-105 group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-active:scale-95 motion-reduce:transition-none">
+            <ChevronsLeftRight aria-hidden className="size-4" />
+          </span>
+        </div>
       </div>
     </div>
   )
 }
 
-function Sheet({ src, alt, ink, filled = false }: { src: string; alt: string; ink: string | null; filled?: boolean }) {
-  return (
-    <div className={cn('relative isolate', filled && 'size-full')}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- a data URL in a host's frame; there is no image optimizer there */}
-      <img src={src} alt={alt} draggable={false} className={filled ? 'block size-full' : 'block h-auto w-full'} />
-      {ink && <div aria-hidden className="absolute inset-0" style={{ background: ink, mixBlendMode: 'lighten' }} />}
-    </div>
-  )
+function Sheet({ src, alt, filled = false }: { src: string; alt: string; filled?: boolean }) {
+  // eslint-disable-next-line @next/next/no-img-element -- a data URL in a host's frame; there is no image optimizer there
+  return <img src={src} alt={alt} draggable={false} className={filled ? 'block size-full' : 'block h-auto w-full'} />
 }
 
-/** Which side of the divider is which version, over the sheet so nothing drawn is covered. */
-export function VersionNames({ compared, mode }: { compared: ComparedPage; mode: CompareMode }) {
+export function InkLegend() {
+  const t = useTranslations(mcpAppsCopy)
   return (
-    <div className="grid grid-cols-2 gap-4 text-xs" data-testid="plan-compare-names">
-      <VersionName ink={mode === 'overlay' ? OLDER_INK : null}>{compared.olderName}</VersionName>
-      <VersionName ink={mode === 'overlay' ? NEWER_INK : null} newer>
-        {compared.newerName}
-      </VersionName>
-    </div>
-  )
-}
-
-function VersionName({ ink, newer = false, children }: { ink: Parameters<typeof rgbCss>[0] | null; newer?: boolean; children: string }) {
-  return (
-    <span className={cn('flex min-w-0 items-center gap-1.5', newer ? 'justify-end font-medium' : 'text-muted-foreground')}>
-      {ink && <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: rgbCss(ink) }} />}
-      <MiddleTruncate text={children} tail={12} />
-    </span>
+    <ul aria-label={t('planCompare.legend')} className={cn(LEGEND_ROW, 'gap-4')} data-testid="plan-compare-legend">
+      {([['added', NEWER_INK], ['gone', OLDER_INK]] as const).map(([key, ink]) => (
+        <li key={key} className="flex items-center gap-1.5">
+          <span aria-hidden className="ring-border size-3 rounded-[3px] ring-1" style={{ background: rgbCss(ink) }} />
+          {t(`planCompare.${key}`)}
+        </li>
+      ))}
+    </ul>
   )
 }

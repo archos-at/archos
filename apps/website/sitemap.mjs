@@ -30,6 +30,7 @@ const PAGE_SOURCES = {
   buildingLaw: ['src/views/BuildingLawView.astro', 'src/i18n/pages/building-law.ts'],
   glossary: ['src/views/GlossaryView.astro', 'src/i18n/pages/glossary.ts'],
   architectureAi: ['src/views/ArchitectureAiView.astro', 'src/i18n/pages/architecture-ai.ts', 'src/data/architect-tasks.json', 'src/components/TaskThreads.astro', 'src/lib/task-threads.ts', 'src/components/AnswerHatching.astro', 'src/lib/answer-hatching.ts', 'src/components/PlanDifferences.astro'],
+  comparison: ['src/views/ComparisonView.astro', 'src/i18n/pages/comparison.ts', 'src/data/office-programs.json', 'src/components/ProgramWeave.astro', 'src/lib/program-weave.ts'],
   revisions: ['src/views/RevisionsView.astro', 'src/i18n/pages/revisions.ts'],
   buildingModel: ['src/views/BuildingModelView.astro', 'src/i18n/pages/building-model.ts'],
   assistants: ['src/views/AssistantsView.astro', 'src/i18n/pages/assistants.ts'],

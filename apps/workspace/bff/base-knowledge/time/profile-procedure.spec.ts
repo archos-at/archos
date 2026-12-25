@@ -11,18 +11,20 @@ const fact = (value: unknown) => ({ value })
 describe('procedureFromProfile', () => {
   it('reads the procedure’s scoped facts (positive control)', () => {
     const facts = {
-      'procedure_type@p1': fact('building_permit'),
       'filed_on@p1': fact('2023-06-01'),
       'decided_on@p1': fact('pending'),
       'filed_on@p2': fact('2020-01-01'),
     }
     expect(procedureFromProfile(facts, 'p1')).toEqual({
-      procedureType: 'building_permit',
+      procedureType: null,
       filedOn: '2023-06-01',
       decidedOn: 'pending',
       worksStartedOn: null,
     })
-    expect(procedureFromProfile(facts, 'p2').filedOn).toBe('2020-01-01')
+  })
+
+  it('reads no procedure type, because the intake asks for none and nothing else writes one', () => {
+    expect(procedureFromProfile({ 'procedure_type@p1': fact('building_permit'), 'filed_on@p1': fact('2023-06-01') }, 'p1').procedureType).toBeNull()
   })
 
   it('reads a malformed value as unknown, never as a date', () => {
@@ -38,6 +40,10 @@ describe('procedureFromProfile', () => {
   it('knows whether the profile names the procedure', () => {
     expect(profileHasProcedure({ 'filed_on@p1': fact('2023-06-01') }, 'p1')).toBe(true)
     expect(profileHasProcedure({ 'filed_on@p1': fact('2023-06-01') }, 'p2')).toBe(false)
+  })
+
+  it('names only a procedure the intake asks about, whatever an old profile holds', () => {
+    expect(profileHasProcedure({ 'filed_on@p2': fact('2020-01-01') }, 'p2')).toBe(false)
   })
 })
 

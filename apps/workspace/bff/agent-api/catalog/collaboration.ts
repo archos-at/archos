@@ -330,7 +330,8 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Remember a note in project, personal or organization memory',
     description:
-      'Writes one memory note; `scope` decides who reads it. Answers `{ item, created }`: a personal note saying what one ' +
+      'Writes one memory note; `scope` decides who reads it. Where `act: decision-record` is offered, what was decided on a project ' +
+      'is no note: it goes in its decision log with that act. Answers `{ item, created }`: a personal note saying what one ' +
       'already says returns that one (200, created false). 400 when the content holds a secret.',
     method: 'POST',
     path: '/api/memory/notes',

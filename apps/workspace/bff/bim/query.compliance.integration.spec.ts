@@ -87,10 +87,11 @@ describe.skipIf(!url)('BIM compliance, profile and revision comparison against l
   it('derives project facts from the model, each with its evidence', async () => {
     const result = await run({ op: 'profile' })
     const suggestions = result.profileSuggestions ?? []
-    const storeys = suggestions.find((entry) => entry.key === 'storeys_above_ground')
+    const storeys = suggestions.find((entry) => entry.name === 'storeys_above_ground')
     expect(storeys?.value).toBe(2)
+    expect(storeys?.key).toBe('storeys_above_ground@bldgN')
     expect(storeys?.evidence).toContain('Erdgeschoss')
-    expect(suggestions.find((entry) => entry.key === 'escape_level')?.confidence).toBe('medium')
+    expect(suggestions.find((entry) => entry.name === 'escape_level_m')?.confidence).toBe('medium')
   })
 
   it('compares two revisions by GlobalId', async () => {

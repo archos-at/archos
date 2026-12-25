@@ -31,7 +31,7 @@ const view = (over: Partial<Omit<FileViewFacts, 'tape'>> = {}, tape: Partial<Fil
     scale: { setting: false, shown: false, canCalibrate: false },
     unscaled: false,
     frameHeld: false,
-    selected: { frame: false, annotation: false, room: false },
+    selected: { frame: false, annotation: false, room: false, place: false },
     ...over,
     tape: { mode: 'drawn', phase: 'placing', points: [], reading: null, ...tape },
   })
@@ -95,6 +95,6 @@ describe('the right-click menu, by state and target', () => {
 
   it('gives a host without a machine, the guest review, the menu of nothing in hand', () => {
     expect(entriesAt(STATES.looking, 'spot', { ...ALL, file: false }).includes('file')).toBe(false)
-    expect(words(entriesAt(view({ selected: { frame: false, annotation: true, room: true } }), 'spot', ALL))[0]).toBe('# place')
+    expect(words(entriesAt(view({ selected: { frame: false, annotation: true, room: true, place: false } }), 'spot', ALL))[0]).toBe('# place')
   })
 })

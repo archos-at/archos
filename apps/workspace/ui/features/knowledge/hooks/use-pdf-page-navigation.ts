@@ -79,7 +79,7 @@ export function usePdfPageNavigation({
   useEffect(() => {
     const frameNode = scrollRef.current
     const focus = focusRef.current
-    if (!focus || focus.box || !doc || !frameNode || !pagesSized) return
+    if (!focus || focus.box || focus.back || !doc || !frameNode || !pagesSized) return
     const pageNode = pageRefs.current.get(clampPage(focus.page, doc.numPages))
     if (!pageNode) return
     const frameBox = frameNode.getBoundingClientRect()

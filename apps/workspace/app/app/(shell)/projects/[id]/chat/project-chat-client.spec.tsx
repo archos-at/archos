@@ -125,7 +125,7 @@ describe('ProjectChatClient ?session= hydration', () => {
     unmount()
 
     window.history.replaceState(null, '', '/app/projects/p1/chat?new=1')
-    noteNavigationStart('/app/projects/p1/files/open-points', 'push')
+    noteNavigationStart('/app/projects/p1/open-points', 'push')
     render(<ProjectChatClient {...clientProps} />)
     expect(chatState.startNewSessionDraft).toHaveBeenCalledTimes(2)
     expect(window.location.search).toBe('?new=1')

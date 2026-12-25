@@ -325,7 +325,7 @@ def _settled(finding: _Finding, answer_markers: set[str]) -> bool:
         return bool(cited) and cited <= answer_markers
     if finding.problem == "unbacked":
         return not _absent(finding.regulation)
-    return not _absent(finding.source)
+    return not _absent(_source(finding))
 
 
 def _source(finding: _Finding) -> str:

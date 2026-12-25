@@ -1,0 +1,8 @@
+---
+# area: projects
+# date: 2026-12-24
+fixes:
+  - >
+    The project facts ARCHOS proposes now use the questions of your project setup, per building where a
+    question is asked per building, so a fact you accept shows under its question and counts towards the
+    building class. Before, some were filed under names the project never reads.

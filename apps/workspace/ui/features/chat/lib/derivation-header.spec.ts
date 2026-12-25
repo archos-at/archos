@@ -16,7 +16,7 @@ const finding = (problem: Problem) => ({
   statement: 'Im Burgenland gilt die Ausgabe April 2019.',
   problem,
   reason: 'Keine Passage belegt das Datum.',
-  source: 'none',
+  source: problem === 'contradicted' ? '[1]' : 'none',
 })
 
 const judged = (level: 'low' | 'medium' | 'high', ...problems: Problem[]): ConfidenceCheck => ({
@@ -36,15 +36,20 @@ const settled: HeaderStatusInput = {
   worst: null,
 }
 
-const sinking: WorstFinding = { problem: 'contradicted', count: 2, sinks: true }
+const sinking: WorstFinding = { problem: 'contradicted', findings: [finding('contradicted'), finding('contradicted')], sinks: true }
 
 describe('worstFinding', () => {
-  it('names the contradictions, with their own count', () => {
+  it('names the contradictions, each with the source it was checked against', () => {
     expect(worstFinding(judged('low', 'unbacked', 'contradicted', 'unbacked'))).toEqual({
       problem: 'contradicted',
-      count: 1,
+      findings: [finding('contradicted')],
       sinks: true,
     })
+  })
+
+  it('names no contradiction held against nothing a reader could open', () => {
+    const check = judged('low', 'contradicted')
+    expect(worstFinding({ ...check, findings: check.findings.map((one) => ({ ...one, source: 'none' })) })).toBeNull()
   })
 
   it('never names an unbacked statement in the header, whatever the level', () => {
@@ -71,6 +76,11 @@ describe('worstFinding', () => {
 describe('headerStatus', () => {
   it('is done for an answer the check found nothing in', () => {
     expect(headerStatus(settled)).toBe('done')
+  })
+
+  it('is flagged, not done, when every step of the turn failed', () => {
+    expect(headerStatus({ ...settled, nothingWorked: true })).toBe('flagged')
+    expect(headerStatus({ ...settled, nothingWorked: true, asksBack: true })).toBe('flagged')
   })
 
   it('is askedBack for an answer that asks back', () => {

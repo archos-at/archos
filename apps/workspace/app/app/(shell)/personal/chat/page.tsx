@@ -10,6 +10,7 @@ import { isCollaborationEnabled } from '@/lib/authz/feature-flags'
 import { chatRouteElsewhere } from '@/lib/conversations/chat-route'
 import { chatArrivalResumes } from '@/lib/conversations/chat-arrival'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { PersonalChatClient } from './personal-chat-client'
 
 interface PersonalChatPageProps {
@@ -33,6 +34,7 @@ const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promis
     const arrival = {
       resumes: await chatArrivalResumes(null, search),
       greetingName: session?.name ?? null,
+      officeTimeZone: session?.organizationId ? await officeTimeZone(session.organizationId) : undefined,
       standing: steps ? <FirstSteps {...steps} /> : <LookOfferOnArrival />,
     }
     return <PersonalChatClient canCollaborate={canCollaborate} arrival={arrival} />

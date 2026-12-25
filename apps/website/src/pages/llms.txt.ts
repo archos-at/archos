@@ -3,6 +3,7 @@ import architectureAi from '../i18n/pages/architecture-ai';
 import assistants from '../i18n/pages/assistants';
 import buildingLaw from '../i18n/pages/building-law';
 import buildingModel from '../i18n/pages/building-model';
+import comparison from '../i18n/pages/comparison';
 import firms from '../i18n/pages/firms';
 import glossary from '../i18n/pages/glossary';
 import home from '../i18n/pages/home';
@@ -39,6 +40,7 @@ const PRODUCT_PAGES: Entry[] = [
 const KNOWLEDGE_PAGES: Entry[] = [
   { path: ROUTES.glossary, copy: glossary },
   { path: ROUTES.architectureAi, copy: architectureAi },
+  { path: ROUTES.comparison, copy: comparison },
 ];
 
 export const GET: APIRoute = async ({ site }) => {
