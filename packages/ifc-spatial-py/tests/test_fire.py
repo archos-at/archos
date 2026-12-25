@@ -316,6 +316,38 @@ def test_modelled_terrain_beats_the_lowest_floor_and_changes_the_number(tmp_path
     assert not any("Kein Geländemodell" in reason for reason in answer.because)
 
 
+def test_terrain_on_another_height_datum_is_not_subtracted_from_the_storeys(tmp_path: Path) -> None:
+    w = _Writer("Geschosse auf Meereshoehe")
+    site = w.file.create_entity(
+        "IfcSite",
+        GlobalId=BAUPLATZ,
+        Name="Bauplatz mit Gelaendemodell",
+        ObjectPlacement=w.placement,
+        Representation=w.box("Gelaende", (-10.0, 20.0, -10.0, 20.0, -1.0, 0.0)),
+        CompositionType="ELEMENT",
+    )
+    building = w.product("IfcBuilding", "Building", "Haus", CompositionType="ELEMENT")
+    eg = w.product("IfcBuildingStorey", "StoreyEG", "Erdgeschoss", CompositionType="ELEMENT", Elevation=440.0)
+    og = w.product("IfcBuildingStorey", "StoreyOG", "Obergeschoss", CompositionType="ELEMENT", Elevation=443.0)
+    unten = w.product("IfcSpace", "Space01", "R.01", (0.0, 4.0, 0.0, 5.0, 0.0, 2.8), LongName="Buero 01")
+    oben = w.product("IfcSpace", "Space02", "R.02", (0.0, 4.0, 0.0, 5.0, 3.0, 5.8), LongName="Buero 02")
+    w.rel("IfcRelAggregates", "Aggr1", RelatingObject=w.project, RelatedObjects=[site])
+    w.rel("IfcRelAggregates", "Aggr2", RelatingObject=site, RelatedObjects=[building])
+    w.rel("IfcRelAggregates", "Aggr3", RelatingObject=building, RelatedObjects=[eg, og])
+    w.rel("IfcRelAggregates", "Aggr4", RelatingObject=eg, RelatedObjects=[unten])
+    w.rel("IfcRelAggregates", "Aggr5", RelatingObject=og, RelatedObjects=[oben])
+
+    answer = fire.escape_level(w.write(tmp_path / "meereshoehe.ifc"))
+
+    assert answer.value["escape_level"] == pytest.approx(3.0, abs=1e-6)
+    ground = answer.value["groundReference"]
+    assert ground["from"] == [EG]
+    assert [entry["z"] for entry in ground["candidates"]] == [440.0]
+    assert "verschiedenen Höhenbezügen" in answer.caveat
+    assert not any("Kein Geländemodell" in reason for reason in answer.because)
+    assert answer.confidence < 0.85
+
+
 def test_escape_level_never_names_a_building_class(office: SpatialModel, house: SpatialModel) -> None:
     for model in (office, house):
         answer = fire.escape_level(model)
