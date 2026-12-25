@@ -23,6 +23,7 @@ import { type AgentOperation, annotationsOf } from './operation'
 import { describeTargets, targetsOf } from './operation-targets'
 import { findProjectName } from './operation-targets-repository'
 import { clip, summaryOfOperation } from './operation-proposals'
+import { findOperation } from './catalog'
 import { callDecision, findVisibleOperation, visibleRoute } from './policy'
 import { PERSON_DECISION_REQUIRED } from './person-decision'
 import type { AgentPrincipal } from './principal'
@@ -237,6 +238,9 @@ async function decisionMessage(principal: AgentPrincipal, op: AgentOperation, in
   const read = await decidedProposal(principal, input)
   if (!read) return null
   const verb = op.name === 'proposal-dismiss' ? 'discard' : 'apply'
+  const proposed = read.proposal.kind === 'operation' ? read.proposal.payload : null
+  const stated = proposed && findOperation(proposed.operation)?.askedInWords
+  if (proposed && stated && verb === 'apply') return askedInWords(principal, stated, proposed.input)
   const where = read.project ? ` In project "${oneLine(read.project, 80)}".` : ''
   const effect = verb === 'discard' ? ' Discarding changes nothing in the workspace.' : ''
   return (
@@ -245,7 +249,19 @@ async function decisionMessage(principal: AgentPrincipal, op: AgentOperation, in
   )
 }
 
+async function askedInWords({ session }: AgentPrincipal, words: NonNullable<AgentOperation['askedInWords']>, input: OperationInput): Promise<string | null> {
+  return withTenant({ organizationId: session.organizationId, userId: session.userId }, async () => {
+    const what = await words(session, input)
+    if (what === null) return null
+    const project = typeof input.params?.id === 'string' ? await findProjectName(session.organizationId, input.params.id) : null
+    const where = project ? ` in project "${oneLine(project, 80)}"` : ''
+    return `An agent connected to ${PRODUCT_NAME} wants to put this into the decisions${where} as you:\n${what}\nNothing changes unless you confirm.`
+  })
+}
+
 export async function confirmationMessage(principal: AgentPrincipal, op: AgentOperation, input: OperationInput): Promise<string> {
+  const words = op.askedInWords && (await askedInWords(principal, op.askedInWords, input))
+  if (words) return words
   const decision = op.personDecides ? await decisionMessage(principal, op, input) : null
   if (decision) return decision
   const what = summaryOfOperation(op, input).replace(/\.$/, '')

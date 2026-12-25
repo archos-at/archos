@@ -51,6 +51,7 @@ import { drawingReviewOperations } from './drawing-reviews'
 import { reviewMeetingOperations } from './review-meetings'
 import { sitePhotoOperations } from './site-photos'
 import { savedSearchOperations } from './saved-searches'
+import { projectDecisionOperations } from './project-decisions'
 import { projectIssueOperations } from './project-issues'
 import { skillsOperations } from './skills'
 import { tasksOperations } from './tasks'
@@ -60,6 +61,7 @@ const unordered = [
   ...projectIntakeReadingOperations,
   ...documentsOperations,
   ...savedSearchOperations,
+  ...projectDecisionOperations,
   ...projectIssueOperations,
   ...foldersOperations,
   ...binOperations,

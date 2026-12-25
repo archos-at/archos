@@ -2656,6 +2656,34 @@
     "cross-project-brief"
    ]
   },
+  "project-get#decisions": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-list"
+   ]
+  },
+  "project-get#decision": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-get"
+   ]
+  },
   "project-update#name": {
    "kind": "variant",
    "domain": "projects",
@@ -2822,6 +2850,20 @@
    "reason": null,
    "routes": [
     "project-restore"
+   ]
+  },
+  "project-update#decision-folder": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-folder-rename"
    ]
   },
   "project-check#classification": {
@@ -5166,6 +5208,20 @@
     "organization-memory-list"
    ]
   },
+  "memory-get#decision-folders": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-folders"
+   ]
+  },
   "memory-change#create": {
    "kind": "variant",
    "domain": "collaboration",
@@ -5262,6 +5318,90 @@
    "reason": null,
    "routes": [
     "project-experience-extract"
+   ]
+  },
+  "memory-change#decision-record": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-record"
+   ]
+  },
+  "memory-change#decision-correct": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-correct"
+   ]
+  },
+  "memory-change#decision-decide": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-decide"
+   ]
+  },
+  "memory-change#decision-replaces": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-replaces-set"
+   ]
+  },
+  "memory-change#decision-answer": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-answer"
+   ]
+  },
+  "memory-change#decision-attach": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-attachments-set"
    ]
   },
   "personal-memory-change#update": {

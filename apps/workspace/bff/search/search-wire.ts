@@ -5,11 +5,12 @@ import { dayBoundSchema } from '@/lib/day-bound'
 import { ANNOTATION_KINDS, ANNOTATION_STATUSES } from '@/lib/annotations/types'
 import { DOSSIER_DOCUMENT_TYPES, DOSSIER_FACT_KEYS, DOSSIER_PARTY_ROLES } from '@/lib/documents/dossier'
 import { ALLOWED_TAGS } from '@/lib/documents/tag-vocabulary'
+import type { DecisionStanding } from '@/lib/project-decisions/vocabulary'
 import type { SearchSyntaxPart } from './query-syntax'
 
 export type { SearchSyntaxPart, SearchSyntaxPartKind } from './query-syntax'
 
-export const SEARCH_KINDS = ['document', 'annotation', 'folder', 'project', 'conversation'] as const
+export const SEARCH_KINDS = ['document', 'decision', 'annotation', 'folder', 'project', 'conversation'] as const
 export type SearchKind = (typeof SEARCH_KINDS)[number]
 
 export const SEARCH_READ_STATES = ['readable', 'reading', 'failed', 'held', 'unindexed'] as const
@@ -130,7 +131,7 @@ export const searchBodySchema = z.object({
     .max(500)
     .optional()
     .describe(
-      'Matches names, what documents are and say (with the page), annotations, folders, projects, conversations. Write it in the language of the documents. ' +
+      'Matches names, what documents are and say (with the page), decisions of a project, annotations, folders, projects, conversations. Write it in the language of the documents. ' +
         'Every word must be in a name for it to count as a name match. Understood syntax: `*.ifc`, `.pdf` or `typ:dwg` (file type), ' +
         '`*` inside a word (wildcard on names, e.g. `EP-0*`), `"exact phrase"`, `-word` (leave out), `projekt:Name` (project), ' +
         '`von Name` (uploaded by a member of the office). The answer’s `understood` names what was read as syntax.'
@@ -215,6 +216,20 @@ export interface DocumentHit {
   pageIcon?: string
 }
 
+export interface DecisionHit {
+  kind: 'decision'
+  id: string
+  projectId: string
+  projectName: string
+  number: number
+  statement: string
+  standing: DecisionStanding
+  folder: string | null
+  appliesTo: string | null
+  day: string
+  excerpt: string | null
+}
+
 export interface AnnotationHit {
   kind: 'annotation'
   id: string
@@ -258,7 +273,7 @@ export interface ConversationHit {
   updatedAt: string
 }
 
-export type SearchHit = DocumentHit | AnnotationHit | FolderHit | ProjectHit | ConversationHit
+export type SearchHit = DocumentHit | DecisionHit | AnnotationHit | FolderHit | ProjectHit | ConversationHit
 
 export interface SearchSection<T extends SearchHit = SearchHit> {
   hits: T[]
@@ -337,6 +352,7 @@ export interface SearchResponse {
   setAside: Partial<Record<SearchKind, SetAsideReason>>
   sections: {
     document?: SearchSection<DocumentHit>
+    decision?: SearchSection<DecisionHit>
     annotation?: SearchSection<AnnotationHit>
     folder?: SearchSection<FolderHit>
     project?: SearchSection<ProjectHit>

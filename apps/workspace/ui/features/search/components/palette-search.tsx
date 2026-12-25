@@ -3,7 +3,7 @@
 import type { JSX } from 'react'
 import { createContext, useContext } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { ArrowRight, Building2, FileText, Folder, MessageSquare, MessageSquareWarning, RotateCw, SpellCheck } from 'lucide-react'
+import { ArrowRight, Building2, CircleCheck, FileText, Folder, MessageSquare, MessageSquareWarning, RotateCw, SpellCheck } from 'lucide-react'
 
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
@@ -263,6 +263,7 @@ function allResultsLabel(t: Translate, response: SearchResponse | null): string 
 const OPENED_ICON: Record<SearchKind, LucideIcon> = {
   document: FileText,
   annotation: MessageSquareWarning,
+  decision: CircleCheck,
   folder: Folder,
   project: Building2,
   conversation: MessageSquare,

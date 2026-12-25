@@ -13,6 +13,7 @@ import {
   PROPOSAL_ANCHORED_INBOX_TYPES,
   REVISION_INBOX_TYPES,
 } from './registry'
+import { decisionIdHref, decisionsWaitingHref } from '@/lib/project-decisions/href'
 import { findOwnUploadBatch } from '@/lib/upload-batches/service'
 import { getOwnProductFeedback } from '@/lib/product-feedback/repository'
 import { feedbackThreadHref } from '@/lib/product-feedback/types'
@@ -133,6 +134,8 @@ const projectTarget: InboxTargetDescriptor = {
         if (MARK_ANCHORED_INBOX_TYPES.includes(context.itemType) && context.anchorId) {
           return `/app/projects/${resourceId}/files/open-points?issue=${encodeURIComponent(context.anchorId)}`
         }
+        if (context.itemType === 'decision.confirm_requested') return decisionsWaitingHref(resourceId)
+        if (context.itemType === 'decision.answered' && context.anchorId) return decisionIdHref(resourceId, context.anchorId)
         if (context.itemType === 'project.member_added' || context.itemType === 'project.role_changed') return `/app/projects/${resourceId}`
         if (context.itemType === 'agent.intake_ready') return `/app/projects/${resourceId}/setup`
         const mailLink = inboundMailLink(resourceId, context)

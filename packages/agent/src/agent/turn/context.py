@@ -48,6 +48,7 @@ class TurnContext:
     project_memory: str | None = None
     office_memory: str | None = None
     recalled_memory: str | None = None
+    decision_log: str | None = None
     proposal_decisions: str | None = None
     review_decisions: str | None = None
     folder_descriptions: str | None = None
@@ -180,6 +181,7 @@ async def _platform_lessons(conversation_id: str | None) -> LessonsResolution:
 
 _UNAVAILABLE_VALUES: dict[str, tuple[str, ...]] = {
     "personalMemory": ("personal_memory",),
+    "decisionLog": ("decision_log",),
     "proposalDecisions": ("proposal_decisions",),
     "reviewDecisions": ("review_decisions",),
     "folderDescriptions": ("folder_descriptions", "office_folder_descriptions"),
@@ -236,6 +238,7 @@ async def _load_turn_context(
         cross.drew_on_others = True
     memory = ContextParts(
         notes=blocks.project_memory,
+        decision_log=blocks.decision_log,
         proposal_decisions=blocks.proposal_decisions,
         review_decisions=blocks.review_decisions,
         folder_descriptions=blocks.folder_descriptions,
@@ -246,6 +249,7 @@ async def _load_turn_context(
         project_memory=blocks.standing_memory,
         office_memory=blocks.office_memory,
         recalled_memory=blocks.recalled_memory,
+        decision_log=blocks.decision_log,
         proposal_decisions=blocks.proposal_decisions,
         review_decisions=blocks.review_decisions,
         folder_descriptions=blocks.folder_descriptions,

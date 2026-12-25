@@ -26,6 +26,7 @@ export const search: typeof en.search = {
   },
   kinds: {
     document: 'Dokumente',
+    decision: 'Entscheidungen',
     annotation: 'Anmerkungen',
     folder: 'Ordner',
     project: 'Projekte',
@@ -105,6 +106,10 @@ export const search: typeof en.search = {
     personalShelf: 'Meine Ablage',
     folder: 'Ordner',
     separator: ' · ',
+  },
+  decision: {
+    appliesTo: 'Gilt nur für {part}',
+    standings: { open: 'Offen', unconfirmed: 'Unbestätigt', replaced: 'Ersetzt', outdated: 'Gilt nicht mehr' },
   },
   document: {
     superseded: 'Ersetzt',
@@ -377,6 +382,7 @@ export const search: typeof en.search = {
     allIn: 'In {project}',
     recentOpened: 'Zuletzt geöffnet',
     opened: {
+      decision: 'Entscheidung',
       annotation: 'Anmerkung',
       folder: 'Ordner',
       project: 'Projekt',

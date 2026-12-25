@@ -28,6 +28,7 @@ def _conversation(state: ResearchAgentState) -> ConversationState:
     context = {
         "project_context": parts.profile,
         "project_memory": parts.notes,
+        "decision_log": parts.decision_log,
         "proposal_decisions": parts.proposal_decisions,
         "review_decisions": parts.review_decisions,
         "folder_descriptions": parts.folder_descriptions,

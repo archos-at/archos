@@ -118,6 +118,8 @@ def _decision(content: str, **extra: Any) -> dict[str, Any]:
         "project": {"id": OTHER, "name": "Wohnbau Graz", "status": "closed", "federal_state": "styria"},
         "collection": OTHER_COLLECTION,
         "kind": "decision",
+        "decisionId": "3f0c1c9e-5a55-4b0e-9a55-1f6f0f6f7a10",
+        "reason": None,
         "content": content,
         "origin": "person",
         "confirmed": True,

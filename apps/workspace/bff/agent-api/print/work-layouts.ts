@@ -1,6 +1,6 @@
 import { isRecord } from '../json-record'
 import { callOfRoute, callText, type DoorCall } from './call'
-import { isEmpty } from './cell'
+import { isEmpty, type Row } from './cell'
 import { at, type Chosen, column, countOf, dayColumn, namesOf, onlyFrom, totalOf } from './layout'
 import { moreFollow, words } from './shape'
 import { recordsIn } from './table'
@@ -114,6 +114,117 @@ export const projectIssue: Chosen = (body) => {
     sections: [
       ...(typeof answer === 'string' ? [{ lead: 'The answer it came from:', blocks: [answer] }] : []),
       ...(replies.length > 0 ? [{ lead: 'Its replies, oldest first:', blocks: replies }] : []),
+    ],
+  }
+}
+
+const NOT_HOLDING: Readonly<Record<string, string>> = { unconfirmed: 'not confirmed, does not hold yet', outdated: 'no longer holds', not_decided: 'not decided after all' }
+
+const replacing = (links: unknown): string =>
+  recordsIn(links)
+    .map((link) => `${link.number === null ? 'an internal decision' : `no. ${String(link.number)}`}${link.appliesTo ? ` for ${String(link.appliesTo)}` : ''}`)
+    .join(', ')
+
+const DECISION_COLUMNS = [
+  column('no.', 'number'),
+  column('decision', 'statement'),
+  column('standing', 'standing', (row) => NOT_HOLDING[String(row.standing)] ?? (row.standing === 'confirmed' ? 'holds' : row.standing)),
+  column('folder'),
+  column('decided by', 'decidedByName'),
+  column('proof', 'withoutProof', (row) => (row.withoutProof === true ? 'no document shows it' : '')),
+  column('on', 'decidedOn'),
+  column('waits for', 'askedName', (row) => (row.returnedAt ? row.createdByName : row.askedName)),
+  column('applies to', 'appliesTo'),
+  column('reason'),
+  column('replaces', 'replaces', (row) => replacing(row.replaces)),
+  column('already holds beside it', 'alongside', (row) => replacing(row.alongside)),
+  column('may be reminded of', 'may', (row) => (isRecord(row.may) && row.may.remind === true ? 'yes' : '')),
+  column('replaced by', 'replacedBy', (row) => replacing(row.replacedBy)),
+  column('holds in its place now', 'nowHolds', (row) => replacing(row.nowHolds)),
+  column('with it', 'sources', (row) => recordsIn(row.sources).filter((source) => source.state).map(lyingWith).join(', ')),
+  column('revision'),
+  column('id'),
+]
+
+export const decisions: Chosen = (body) =>
+  Array.isArray(body.decisions)
+    ? {
+        noun: 'decisions',
+        rows: recordsIn(body.decisions),
+        columns: DECISION_COLUMNS,
+        more: moreFollow(body),
+      }
+    : null
+
+const COUNTED_NAMES = { parts: 'part of the project', officeFolders: 'folder in other projects' } as const
+
+export const decisionFolders: Chosen = (body) => {
+  if (!Array.isArray(body.folders) && !Object.keys(COUNTED_NAMES).some((field) => Array.isArray(body[field]))) return null
+  const rows = [
+    ...recordsIn(body.folders).map((row) => ({ ...row, kind: 'folder' })),
+    ...Object.entries(COUNTED_NAMES).flatMap(([field, kind]) => recordsIn(body[field]).map((row) => ({ ...row, kind }))),
+  ]
+  return { noun: 'names', rows, columns: [column('name'), column('kind'), column('hold', 'holds'), column('not confirmed', 'unconfirmed'), column('open'), column('replaced'), column('outdated'), column('decisions', 'count')] }
+}
+
+const DOCUMENT_STATE: Readonly<Record<string, string>> = {
+  changed: 'changed since it was attached',
+  'in-bin': 'in the bin',
+  deleted: 'deleted',
+}
+
+const lyingWith = (source: Row): string => {
+  const name = source.documentName ?? (source.state === 'deleted' ? 'a document' : null)
+  if (source.state && name === null) return 'a document the person may not open'
+  const state = DOCUMENT_STATE[String(source.state)]
+  return `${String(name)}${state ? ` (${state})` : ''}`
+}
+
+const saidAt = (source: Row): string =>
+  [
+    source.label,
+    source.quote && `“${String(source.quote)}”`,
+    source.state && lyingWith(source),
+    source.documentId && `(document ${String(source.documentId)})`,
+    source.state && `attached ${String(source.addedAt).slice(0, 10)}`,
+    source.mayTakeOff === true && `source ${String(source.id)}`,
+  ]
+    .filter(Boolean)
+    .join(', ')
+
+const attachedThen = (what: string, names: unknown): string[] =>
+  Array.isArray(names) && names.length > 0 ? [`${what}: ${names.map((name) => (name === null ? 'a document the person may not open' : String(name))).join(', ')}`] : []
+
+const doneTo = (event: Row): string => {
+  const before = Object.entries(isRecord(event.before) ? event.before : {}).map(([field, was]) => `${field} was ${was === null ? 'empty' : `“${String(was)}”`}`)
+  const replacedBefore = replacing(event.replacedBefore)
+  return [
+    `${String(event.at)}, ${event.byAgent === true ? 'the agent for ' : ''}${String(event.byName ?? 'someone')}: ${words(String(event.act))}`,
+    ...before,
+    ...(replacedBefore ? [`replaced ${replacedBefore} until then`] : []),
+    ...attachedThen('attached', event.attached),
+    ...attachedThen('taken off', event.takenOff),
+  ].join('; ')
+}
+
+export const decision: Chosen = (body) => {
+  if (!isRecord(body.decision)) return null
+  const { decision: one } = body
+  const sources = recordsIn(one.sources).map(saidAt).filter(Boolean)
+  const history = recordsIn(body.history).map(doneTo)
+  return {
+    noun: 'decision',
+    rows: [one],
+    columns: DECISION_COLUMNS,
+    facts: [
+      `Its file: ${String(one.path)}`,
+      ...(one.confirmedAt ? [`Confirmed by ${String(one.confirmedByName ?? 'somebody')} on ${String(one.confirmedAt).slice(0, 10)}.`] : []),
+      ...(one.question ? [`It answers the question “${String(one.question)}”.`] : []),
+      ...(one.internal === true ? [`Internal: only the people it names read it.`] : []),
+    ],
+    sections: [
+      ...(sources.length > 0 ? [{ lead: 'Where it was said and what lies with it:', blocks: sources }] : []),
+      ...(history.length > 0 ? [{ lead: 'What was done to it, newest first:', blocks: history }] : []),
     ],
   }
 }

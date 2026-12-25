@@ -255,7 +255,7 @@
     },
     {
       "name": "files-browse",
-      "summary": "Read pages of the documents stored in the project and the office as files by path: browse folders and revisions, find files by name pattern, grep wording across documents",
+      "summary": "Read pages of the documents stored in the project and the office, and the project’s decisions, as files by path: browse folders and revisions, find files by name pattern, grep wording across documents",
       "inputSchema": {
         "properties": {
           "projectId": {
