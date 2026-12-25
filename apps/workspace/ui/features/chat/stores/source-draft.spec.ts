@@ -8,10 +8,7 @@ import type { Conversation } from '../types'
 
 const ALL = ['ris', 'web_search']
 const picked = (): string[] => useLayoutStore.getState().enabledDataSourceIds
-const pick = (ids: string[]): void => {
-  useLayoutStore.getState().setEnabledDataSources(ids)
-  useChatStore.getState().saveDataSourcesToConversation(ids)
-}
+const pick = (ids: string[]): void => useLayoutStore.getState().setEnabledDataSources(ids)
 
 const restricted: Conversation = {
   id: 's_restricted',

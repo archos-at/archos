@@ -229,7 +229,6 @@
   "ui/features/layout/components/sessions-panel/recent-chats-section.tsx": 1,
   "ui/features/layout/components/sessions-panel/session-item.tsx": 3,
   "ui/features/layout/components/SessionsPanel.tsx": 3,
-  "ui/features/layout/components/source-basis/SourceBasisPicker.tsx": 1,
   "ui/features/notifications/components/notification-prompt.tsx": 2,
   "ui/features/onboarding/components/organization-setup.tsx": 2,
   "ui/features/organization/components/custom-role-dialog.tsx": 1,

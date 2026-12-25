@@ -15,7 +15,6 @@ export interface AskContext {
   canvas: CanvasFocus | undefined
   subject: ComposerSubject | null
   beside: ReturnType<typeof canvasBeside>
-  sourcePreset: ReturnType<typeof useLayoutStore.getState>['activeSourcePreset']
 }
 
 const ownSubjectOf = (conversation: Conversation | undefined): ComposerSubject | null =>
@@ -23,7 +22,7 @@ const ownSubjectOf = (conversation: Conversation | undefined): ComposerSubject |
 
 export function askContextOf(conversationId: string, asked?: CanvasFocus): AskContext {
   if (!isOpenChat(conversationId)) {
-    return { canvas: asked, subject: ownSubjectOf(chatInStore(conversationId)), beside: null, sourcePreset: null }
+    return { canvas: asked, subject: ownSubjectOf(chatInStore(conversationId)), beside: null }
   }
   const canvas = asked ?? openCanvasFocus() ?? undefined
   const subject = useChatStore.getState().composerSubject
@@ -31,7 +30,6 @@ export function askContextOf(conversationId: string, asked?: CanvasFocus): AskCo
     canvas,
     subject,
     beside: canvas || subject ? null : canvasBeside(),
-    sourcePreset: useLayoutStore.getState().activeSourcePreset ?? null,
   }
 }
 

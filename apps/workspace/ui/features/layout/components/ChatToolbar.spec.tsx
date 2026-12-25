@@ -40,21 +40,6 @@ vi.mock('@/features/collaboration/hooks/use-sharing', () => ({
   useShareCandidates: () => ({ candidates: [], loading: false, error: false, reload: vi.fn() }),
 }))
 
-const mockToggleSessionsPanel = vi.fn()
-
-function getLayoutState() {
-  return {
-    toggleSessionsPanel: mockToggleSessionsPanel,
-  }
-}
-
-vi.mock('../store', () => ({
-  useLayoutStore: vi.fn((selector?: (s: ReturnType<typeof getLayoutState>) => unknown) => {
-    const state = getLayoutState()
-    return selector ? selector(state) : state
-  }),
-}))
-
 const mockIsMobile = false
 vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => mockIsMobile }))
 vi.mock('@/shared/hooks/use-connection-presence', () => ({

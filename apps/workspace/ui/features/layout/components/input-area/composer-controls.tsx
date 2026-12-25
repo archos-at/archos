@@ -55,37 +55,6 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
         </AnimatePresence>
 
         <div className="contents">
-          {/* Datenbasis — the one control for WHERE the agent may look.
-                  WITHHELD for now (product decision, 2026-08): the picker is
-                  commented out rather than deleted so it can return. While it is
-                  hidden, every turn goes out with the fetch default — every
-                  available source enabled (`fetchDataSources`) — so nothing
-                  narrows silently; only a conversation that saved a narrower
-                  selection while the control existed still restores it.
-                  To restore: uncomment this block and import `SourceBasisPicker`,
-                  `SourceBasisTrigger` and `Popover`, `PopoverTrigger`,
-                  `PopoverContent`.
-
-                  The trigger names the mix (a preset, a set of strata, "Alle
-                  Quellen"); it never renders a bare count, because the count it
-                  used to render was wrong in both directions — see
-                  components/source-basis. Open state is lifted so the trigger can
-                  tell "the reader is watching the picker" from "a preset click
-                  landed off-screen".
-
-                  <Popover open={sourcesOpen} onOpenChange={setSourcesOpen}>
-                    <PopoverTrigger asChild>
-                      <SourceBasisTrigger disabled={cannotContribute} pickerOpen={sourcesOpen} />
-                    </PopoverTrigger>
-                    <PopoverContent
-                      side="top"
-                      align="start"
-                      className="w-88 max-w-[calc(100vw-2rem)] p-3"
-                    >
-                      <SourceBasisPicker />
-                    </PopoverContent>
-                  </Popover> */}
-
           {/* Right Actions: manage-files, effort, attach, dictation, send —
                   pushed right. Dictation sits beside Send, where the thumb ends up. */}
           <div data-testid="composer-actions" className={COMPOSER_ACTIONS}>

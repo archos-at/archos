@@ -62,7 +62,6 @@ vi.mock('@/features/layout/store', () => ({
     getState: () => ({
       ...layout.sources,
       knowledgeLayerAvailable: false,
-      activeSourcePreset: null,
       setEnabledDataSources: vi.fn(),
     }),
   },

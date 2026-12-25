@@ -56,7 +56,6 @@ export type SessionsSlice = {
   updateConversationTitle: (conversationId: string, title: string) => void
   markConversationShared: (conversationId: string, shared: boolean) => void
   maybeGenerateConversationName: (conversationId: string) => void
-  saveDataSourcesToConversation: (ids: string[]) => void
   restoreSessionState: (conversation: Conversation) => void
   _recoverInterruptedAssistantMessage: (
     conversationId: string,

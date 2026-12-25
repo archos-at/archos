@@ -50,53 +50,6 @@ export const research: typeof en.research = {
     changedOn: 'Geändert am {date}',
   },
 
-  dataSources: {
-    loading: 'Datenquellen werden geladen',
-    loadingEllipsis: 'Datenquellen werden geladen...',
-    unableToLoad: 'Datenquellen konnten nicht geladen werden',
-    retryAria: 'Laden der Datenquellen erneut versuchen',
-  },
-
-  sourceBasis: {
-    label: 'Datenbasis',
-    triggerAria: 'Datenbasis: {summary}. Öffnet die Auswahl.',
-    description:
-      'Worin {productName} suchen darf. Was tatsächlich verwendet wurde, steht in der Herleitung.',
-    allSources: 'Alle Quellen',
-    internalOnly: 'Nur Projektwissen',
-    overflowAria: '{count, plural, one {# weitere Quellenart} other {# weitere Quellenarten}}',
-    alwaysOn: 'Immer dabei',
-    alwaysOnChip: 'Immer aktiv',
-    external: 'Externe Quellen',
-    signInRequired: 'Anmeldung nötig',
-    signInReason: 'Melden Sie sich an, um diese Quelle zu nutzen.',
-    lockedBusy: 'Während einer laufenden Recherche lässt sich die Datenbasis nicht ändern.',
-    noExternalWarning: '{productName} sucht dann nur noch in Ihren Projektunterlagen.',
-    presetsLabel: 'Voreinstellungen',
-    emptyTitle: 'Keine externen Quellen',
-    emptyBody:
-      'Für dieses Projekt sind derzeit keine externen Quellen freigeschaltet. {productName} sucht in Ihren Projektunterlagen.',
-    toggleAria: '{name} zulassen',
-    strata: {
-      law: 'Baurecht',
-      office: 'Bürobibliothek',
-      project: 'Projektwissen',
-      auto: 'Web',
-    },
-    presets: {
-      all: 'Alle Quellen',
-      law: 'Baurecht & Richtlinien',
-      project: 'Projektunterlagen',
-      office: 'Bürobibliothek',
-    },
-    knowledge: {
-      projectName: 'Projektwissen',
-      projectDescription: 'Ihre Projektunterlagen in diesem Projekt.',
-      officeName: 'Bürobibliothek',
-      officeDescription: 'Freigegebene Unterlagen Ihres Büros.',
-    },
-  },
-
   deleteFeedback: {
     oneFailed: 'Der Chat wurde nicht gelöscht.',
     allFailed: 'Die Chats wurden nicht gelöscht.',

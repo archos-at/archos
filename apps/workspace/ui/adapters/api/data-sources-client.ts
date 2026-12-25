@@ -17,7 +17,6 @@ export interface DataSourceFromAPI {
 export interface DataSourcesResponse {
   data_sources: DataSourceFromAPI[]
   knowledge_layer: boolean
-  vlm_available: boolean
 }
 
 export interface DataSourcesClientOptions {
@@ -62,8 +61,6 @@ export const createDataSourcesClient = (options: DataSourcesClientOptions = {}) 
         ? data
         : (data.data_sources ?? [])
 
-      const vlmAvailable = !Array.isArray(data) && data?.vlm_available === true
-
       const hasKnowledgeLayer = rawDataSources.some((source) => source.id === 'knowledge_layer')
 
       const filteredDataSources = rawDataSources.filter((source) => source.id !== 'knowledge_layer')
@@ -71,7 +68,6 @@ export const createDataSourcesClient = (options: DataSourcesClientOptions = {}) 
       return {
         data_sources: filteredDataSources,
         knowledge_layer: hasKnowledgeLayer,
-        vlm_available: vlmAvailable,
       }
     },
   }
