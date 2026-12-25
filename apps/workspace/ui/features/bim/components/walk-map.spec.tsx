@@ -25,12 +25,23 @@ function stage(onStand = vi.fn(() => true)) {
   return { canvas, onStand }
 }
 
+const walkerInTheFirstFrame = () =>
+  new Promise<string | null>((resolve) => {
+    const observer = new MutationObserver(() => {
+      const map = screen.queryByTestId('model-walk-map')
+      if (!map) return
+      observer.disconnect()
+      resolve(map.querySelector('g')?.getAttribute('transform') ?? null)
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+  })
+
 describe('WalkMap', () => {
-  it('draws the storey a metre above the feet once the glide settles, with the walker on it', async () => {
+  it('draws the storey a metre above the feet once the glide settles, with the walker on it from the first frame', async () => {
+    const walker = walkerInTheFirstFrame()
     stage()
-    const map = await waitFor(() => screen.getByTestId('model-walk-map'))
+    expect(await walker).toBe('translate(100.0 60.0) rotate(0.0)')
     expect(drawPlan).toHaveBeenLastCalledWith(renderer, expect.closeTo(4), null, null)
-    expect(map.querySelector('g')?.getAttribute('transform')).toBe('translate(100.0 60.0) rotate(0.0)')
   })
 
   it('walks to the point clicked on the map, on the same storey', async () => {
