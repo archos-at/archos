@@ -6,7 +6,7 @@ import { useId, useState } from 'react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { DateInput } from '@/components/ui/date-input'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SuggestInput, type SuggestOption } from '@/components/ui/suggest-input'
@@ -139,13 +139,12 @@ export function SearchFilterForm({ state, onChange, currentUserId, defaultOpen =
 
 interface CommitTextProps {
   label: string
-  hint?: string
   placeholder?: string
   title?: string
   value: string
   onCommit: (value: string) => void
   clearOnCommit?: boolean
-  suggest?: Omit<SuggestQuestion, 'prefix'>
+  suggest: Omit<SuggestQuestion, 'prefix'>
   list?: boolean
   testId?: string
 }
@@ -154,7 +153,7 @@ function CommitText(props: CommitTextProps): JSX.Element {
   return <CommitTextField key={props.value} {...props} />
 }
 
-function useSuggestOptions(dimension: SuggestDimension | undefined): (values: readonly FacetCount[]) => SuggestOption[] {
+function useSuggestOptions(dimension: SuggestDimension): (values: readonly FacetCount[]) => SuggestOption[] {
   const t = useTranslations(searchCopy, 'filters')
   return (values) =>
     values.map((facet) => {
@@ -170,7 +169,6 @@ function useSuggestOptions(dimension: SuggestDimension | undefined): (values: re
 
 function CommitTextField({
   label,
-  hint,
   placeholder,
   title,
   value,
@@ -185,8 +183,8 @@ function CommitTextField({
   const [draft, setDraft] = useState(value)
   const [focused, setFocused] = useState(false)
   const typing = list ? (draft.split(',').at(-1) ?? '') : draft
-  const values = useFilterSuggestions(suggest ?? null, typing, focused)
-  const toOptions = useSuggestOptions(suggest?.dimension)
+  const values = useFilterSuggestions(suggest, typing, focused)
+  const toOptions = useSuggestOptions(suggest.dimension)
   const taken = new Set(list ? splitList(draft).map((entry) => entry.toLocaleLowerCase()) : [])
   const options = toOptions(values.filter((facet) => !taken.has(facet.value.toLocaleLowerCase())))
   const commit = (text: string = draft): void => {
@@ -195,14 +193,8 @@ function CommitTextField({
     onCommit(next)
     if (clearOnCommit) setDraft('')
   }
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      commit()
-    }
-  }
   const pick = (option: SuggestOption, index: number): void => {
-    if (suggest) captureSuggestionPicked(suggest.dimension, index + 1, typing)
+    captureSuggestionPicked(suggest.dimension, index + 1, typing)
     const text = list ? [...splitList(draft.slice(0, Math.max(0, draft.lastIndexOf(',')))), option.value].join(', ') : option.value
     setDraft(text)
     commit(text)
@@ -210,33 +202,19 @@ function CommitTextField({
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      {suggest ? (
-        <SuggestInput
-          id={id}
-          value={draft}
-          onValueChange={setDraft}
-          options={options}
-          onPick={pick}
-          onCommit={() => commit()}
-          onFocusChange={setFocused}
-          listLabel={t('suggestions')}
-          placeholder={placeholder}
-          title={title}
-          data-testid={testId}
-        />
-      ) : (
-        <Input
-          id={id}
-          value={draft}
-          placeholder={placeholder}
-          title={title}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={() => commit()}
-          onKeyDown={onKeyDown}
-          data-testid={testId}
-        />
-      )}
-      {hint ? <FieldDescription>{hint}</FieldDescription> : null}
+      <SuggestInput
+        id={id}
+        value={draft}
+        onValueChange={setDraft}
+        options={options}
+        onPick={pick}
+        onCommit={() => commit()}
+        onFocusChange={setFocused}
+        listLabel={t('suggestions')}
+        placeholder={placeholder}
+        title={title}
+        data-testid={testId}
+      />
     </Field>
   )
 }

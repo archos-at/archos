@@ -6,7 +6,6 @@ import {
   activeFilterCount,
   EMPTY_SEARCH_STATE,
   fromSearchBody,
-  hasSearchParams,
   parseFactParam,
   parsePartyParam,
   parseSearchParams,
@@ -76,9 +75,7 @@ describe('the URL and the search state', () => {
     expect(state).toEqual(EMPTY_SEARCH_STATE)
   })
 
-  it('knows when a URL carries a search, and what leaving it keeps', () => {
-    expect(hasSearchParams(new URLSearchParams('folder=f1'))).toBe(false)
-    expect(hasSearchParams(new URLSearchParams('folder=f1&type=permit'))).toBe(true)
+  it('leaves a search with what is not its own', () => {
     expect(withoutSearchParams(new URLSearchParams('folder=f1&q=x&cites=EP-05')).toString()).toBe('folder=f1')
   })
 })

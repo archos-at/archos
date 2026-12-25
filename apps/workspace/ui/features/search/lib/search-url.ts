@@ -309,10 +309,6 @@ export function writeSearchParams(state: SearchUrlState, base: URLSearchParams =
   return params
 }
 
-export function hasSearchParams(params: URLSearchParams): boolean {
-  return ALL_SEARCH_PARAM_NAMES.some((name) => params.has(name))
-}
-
 export function withoutSearchParams(params: URLSearchParams): URLSearchParams {
   const kept = new URLSearchParams(params.toString())
   for (const name of ALL_SEARCH_PARAM_NAMES) kept.delete(name)
