@@ -18,7 +18,7 @@ import { failedWhileReading } from '../lib/ingest-failure'
 import { ingestionMarkOfPhase, IngestionStatusWord } from './ingestion-atoms'
 import { quarantineVerdictOf, type QuarantineVerdict } from '@/lib/upload-screening/quarantine'
 import { photoIntake, prepareSitePhotos } from '../lib/site-photo'
-import { ACCEPTED_FILE_TYPES, MAX_FILE_SIZE } from '../constants'
+import { useAppConfig } from '@/shared/context'
 import type { Transition } from 'motion/react'
 import {
   AnimatePresence,
@@ -46,8 +46,6 @@ const IN_FLIGHT: ReadonlySet<UploadPhase> = new Set<UploadPhase>(['queued', 'upl
 interface FileUploadZoneProps {
   collectionName?: string
   sessionId?: string
-  maxFileSize?: number
-  acceptedTypes?: string
   onUpload?: (files: File[]) => void
   isUploading?: boolean
   label?: string
@@ -58,14 +56,13 @@ const rowTransition: Transition = { ...springDrawer, opacity: motionQuick }
 export const FileUploadZone: FC<FileUploadZoneProps> = ({
   collectionName,
   sessionId,
-  maxFileSize = MAX_FILE_SIZE,
-  acceptedTypes = ACCEPTED_FILE_TYPES,
   onUpload,
   isUploading = false,
   label,
 }) => {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
+  const { acceptedTypes, maxFileSize } = useAppConfig().fileUpload
   const row = useMotionToken(rowTransition)
   const isBusy = useIsCurrentSessionBusy()
   const targetCollectionName = collectionName ?? sessionId

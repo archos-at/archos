@@ -285,8 +285,6 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
         {knowledgeLayerAvailable && (
           <FileUploadZone
             collectionName={targetCollectionName}
-            acceptedTypes={fileUploadConfig.acceptedTypes}
-            maxFileSize={fileUploadConfig.maxFileSize}
             onUpload={(files) => void handleUpload(files)}
             isUploading={uploadDisabled}
           />

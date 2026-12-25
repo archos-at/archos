@@ -2,7 +2,7 @@ import type { FileUploadConfig } from '@/shared/context'
 import { BCF_EXTENSIONS, IFC_EXTENSIONS, IFC_MIME_TYPES } from '@/lib/bim/types'
 import { maxDocumentBytesFrom, maxIfcBytesFrom } from './request-body-limit'
 
-export const DEFAULT_ACCEPTED_TYPES = '.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx,.dxf'
+const DEFAULT_ACCEPTED_TYPES = '.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx,.dxf'
 const DEFAULT_MAX_FILE_COUNT = 10
 
 const EXTENSION_TO_MIME: Record<string, string[]> = {

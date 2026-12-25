@@ -31,12 +31,6 @@ vi.mock('@/shared/context', () => ({
   }),
 }))
 
-vi.mock('../constants', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../constants')>()),
-  ACCEPTED_FILE_TYPES: '.pdf,.docx,.txt',
-  MAX_FILE_SIZE: 10 * 1e6, // 10 MB, decimal like the server
-}))
-
 describe('FileUploadZone', () => {
   const mockOnUpload = vi.fn()
 
