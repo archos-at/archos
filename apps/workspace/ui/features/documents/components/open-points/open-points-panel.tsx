@@ -98,7 +98,7 @@ export interface OpenPointsPanelProps {
 
 export function OpenPointsPanel({ projectId, currentUserId, initial, filing = null }: OpenPointsPanelProps): JSX.Element {
   const t = useTranslations(filesCopy)
-  const pathname = usePathname() ?? `/app/projects/${projectId}/files/open-points`
+  const pathname = usePathname() ?? `/app/projects/${projectId}/open-points`
   const searchParams = useSearchParams()
   const [assignee, setAssigneeState] = useState<AssigneeChoice>(() => choicesOf(searchParams).assignee)
   const [due, setDueState] = useState<DueChoice>(() => choicesOf(searchParams).due)
@@ -162,7 +162,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
   return (
     <div className="h-full overflow-y-auto">
       <div className="flex listing-container flex-col gap-6 px-4 pb-4 pt-2 md:gap-8 md:px-8" data-testid="open-points" /* 32px between sections (paper on a desk, principle 5); 24 on a phone */>
-        {/* The title and the way back are the section frame's (`Dateien ›`); the protocol is this page's action. */}
+        {/* The title and the way back are the section frame's; the protocol is this page's action. */}
         <ProjectSectionActions onTitleLine={phone}>
           {phone ? (
             protocol

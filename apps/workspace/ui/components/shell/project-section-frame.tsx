@@ -12,7 +12,7 @@ import {
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ArrowLeft, FolderOpen, ListTodo, Mail } from 'lucide-react'
+import { ArrowLeft, FolderOpen, Mail, Milestone } from 'lucide-react'
 
 import { PageHeader } from '@/components/ui/page-header'
 import { useTranslations } from '@/i18n'
@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils'
 
 const PROJECT_SECTION_KEYS = [
   'files',
+  'open-points',
   'automation',
   'referenzen',
   'settings',
@@ -46,7 +47,10 @@ type ProjectChromeSection = (typeof PROJECT_SECTION_KEYS)[number]
 
 const PROJECT_SECTION_KEY_SET: ReadonlySet<string> = new Set(PROJECT_SECTION_KEYS)
 
-const FILL_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['files', 'automation'])
+const FILL_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['files', 'open-points', 'automation'])
+
+/** Sections whose head is a shelf's: one tool row under the title, for the search and the page's actions. */
+const SHELF_SECTIONS: ReadonlySet<string> = new Set(['files', 'open-points'])
 
 /** Sections with places of their own (`ProjectSectionTabs`): the slot holds their height before they arrive. */
 const TABBED_SECTIONS: ReadonlyMap<string, string> = new Map([
@@ -60,7 +64,7 @@ const BARE_SECTIONS: ReadonlySet<string> = new Set(['setup', 'checks'])
 
 const RETURN_TARGET_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['members', 'model'])
 
-const SUBPAGES = ['files/mail', 'files/open-points'] as const
+const SUBPAGES = ['files/mail', 'files/decisions'] as const
 type Subpage = (typeof SUBPAGES)[number]
 const SUBPAGE_SET: ReadonlySet<string> = new Set(SUBPAGES)
 
@@ -164,7 +168,7 @@ function FilesTabs({ projectId, inboundMail, pathname }: { projectId: string; in
           },
         ]
       : []),
-    { key: 'open-points', href: `${base}/open-points`, icon: ListTodo, label: t('subpages.files/open-points.title') },
+    { key: 'decisions', href: `${base}/decisions`, icon: Milestone, label: t('subpages.files/decisions.title') },
   ]
   return (
     <SectionNav
@@ -219,6 +223,7 @@ export function ProjectSectionFrame({
       ? t(`returnTargets.${segment}`)
       : t(`sections.${segment}`)
   const files = segment === 'files'
+  const shelf = SHELF_SECTIONS.has(segment)
   const sectionSubtitle = known && SUBTITLE_SECTIONS.has(segment) ? t(`sectionSubtitles.${segment}`) : undefined
   const fill = known && FILL_SECTIONS.has(segment)
   const subpage = subpageOf(pathname)
@@ -241,19 +246,19 @@ export function ProjectSectionFrame({
     <PlaceContext.Provider value={allFiles ? setPlace : null}>
     <ActionsContext.Provider value={setActions}>
     <TabsSlotContext.Provider value={tabsSlot}>
-    <SectionToolRowScope enabled={files && !phone}>
+    <SectionToolRowScope enabled={shelf && !phone}>
       <div className="@container/section flex h-full min-h-0 flex-col">
         {/* One content container for every section's head and page, so the title stands on the content's left edge. */}
-        {files ? (
+        {shelf ? (
           <ShelfHead
             crumb={[projectName, t('projectTeam')]}
-            title={phone && opened && subpage ? t(`subpages.${subpage}.title`) : t('sections.files')}
+            title={phone && opened && subpage ? t(`subpages.${subpage}.title`) : sectionLabel}
             place={allFiles ? placeState : null}
             phone={phone}
             tools={actions}
             toolsPending={allFiles}
             toolsAtEnd={actionsOnTitle}
-            places={<FilesTabs projectId={projectId} inboundMail={inboundMail} pathname={pathname} />}
+            places={files ? <FilesTabs projectId={projectId} inboundMail={inboundMail} pathname={pathname} /> : undefined}
             placesOnPhone={!opened}
             titleStart={backLink}
           />

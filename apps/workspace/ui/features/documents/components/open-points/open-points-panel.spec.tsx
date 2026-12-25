@@ -6,7 +6,7 @@ vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 const nav = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: nav.replace, back: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/app/projects/proj_1/files/open-points',
+  usePathname: () => '/app/projects/proj_1/open-points',
   useSearchParams: () => nav.params,
 }))
 
@@ -94,13 +94,13 @@ afterEach(() => {
 
 const show = (initial: ProjectMarksResponse | null = PAGE) =>
   render(
-    <ProjectSectionFrame projectId="proj_1" projectName="Lend" pathname="/app/projects/proj_1/files/open-points">
+    <ProjectSectionFrame projectId="proj_1" projectName="Lend" pathname="/app/projects/proj_1/open-points">
       <OpenPointsPanel projectId="proj_1" currentUserId="user_anna" initial={initial} />
     </ProjectSectionFrame>
   )
 
 const backOf = (href: string | null) => new URL(href ?? '', 'https://example.test').searchParams.get('back')
-const HERE = '/app/projects/proj_1/files/open-points'
+const HERE = '/app/projects/proj_1/open-points'
 
 describe('OpenPointsPanel', () => {
   it('groups the marks by document, each row a link into that document’s review at the mark', () => {
@@ -325,7 +325,7 @@ describe('filing the project’s Protokoll', () => {
   }
   const showFiling = () =>
     render(
-      <ProjectSectionFrame projectId="proj_1" projectName="Lend" pathname="/app/projects/proj_1/files/open-points">
+      <ProjectSectionFrame projectId="proj_1" projectName="Lend" pathname="/app/projects/proj_1/open-points">
         <OpenPointsPanel projectId="proj_1" currentUserId="user_anna" initial={PAGE} filing={{ projectName: 'Lend' }} />
       </ProjectSectionFrame>
     )

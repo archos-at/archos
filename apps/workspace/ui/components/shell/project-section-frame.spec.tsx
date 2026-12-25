@@ -87,7 +87,7 @@ describe('ProjectSectionFrame', () => {
     )
     const tabs = screen.getByTestId('files-tabs')
     const names = Array.from(tabs.querySelectorAll('a')).map((link) => link.textContent)
-    expect(names).toEqual(['Files', 'Project mail', 'Open points'])
+    expect(names).toEqual(['Files', 'Project mail', 'Decisions'])
     expect(screen.getByRole('link', { name: 'Project mail' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { level: 1, name: 'Documents' })).toBeInTheDocument()
     expect(screen.getByTestId('page-header-crumb')).toHaveTextContent(/^Stadthaus Wien·Project team$/)
@@ -130,7 +130,7 @@ describe('ProjectSectionFrame', () => {
   })
 
   test('the Ablage’s head stands still: every place has its crumb, its title and its tool row, a place’s own tools at the row’s end (KAN-86)', () => {
-    for (const path of ['/app/projects/p1/files', '/app/projects/p1/files/mail', '/app/projects/p1/files/mail/m1', '/app/projects/p1/files/open-points']) {
+    for (const path of ['/app/projects/p1/files', '/app/projects/p1/files/mail', '/app/projects/p1/files/mail/m1', '/app/projects/p1/files/decisions']) {
       pathname = path
       const { unmount } = render(
         <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" inboundMail>
@@ -158,6 +158,21 @@ describe('ProjectSectionFrame', () => {
     expect(screen.getByTestId('files-tool-row')).toContainElement(tool)
     expect(tool.parentElement).toHaveClass('ml-auto')
     expect(screen.getByRole('heading', { level: 1 }).closest('header')).not.toContainElement(tool)
+  })
+
+  test('Offene Punkte is a place of its own: its title, its tool row, no tabs of the Ablage', () => {
+    pathname = '/app/projects/p1/open-points'
+    render(
+      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" inboundMail>
+        <ProjectSectionActions>
+          <button type="button">Export</button>
+        </ProjectSectionActions>
+      </ProjectSectionFrame>,
+    )
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Open points$/)
+    expect(screen.getByTestId('page-header-crumb')).toHaveTextContent(/^Stadthaus Wien·Project team$/)
+    expect(screen.getByTestId('files-tool-row')).toContainElement(screen.getByRole('button', { name: 'Export' }))
+    expect(screen.queryByTestId('files-tabs')).toBeNull()
   })
 
   describe('the header below the rail’s width', () => {
