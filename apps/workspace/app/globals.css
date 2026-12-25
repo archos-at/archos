@@ -282,8 +282,15 @@ body {
   outline: none;
 }
 
-[data-focus-inset]:focus-visible {
+[data-focus-inset]:focus-visible,
+[role^='menuitem']:focus-visible {
   outline-offset: -2px;
+}
+
+/* An open menu or select moves the focus to the row under the pointer, and the browser calls that focus visible too.
+   The outline is the keyboard's: the row a pointer rests on has its fill. */
+:is([role^='menuitem'], [role='option']):hover:focus-visible {
+  outline: none;
 }
 
 /* Bottom edge of a scrollable list, made legibly intentional.
