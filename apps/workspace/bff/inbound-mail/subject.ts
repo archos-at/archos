@@ -21,6 +21,18 @@ export function isForwardSubject(subject: string | null | undefined): boolean {
   return false
 }
 
+export interface ForwardedMail {
+  subject: string | null
+  originalAuthorName: string | null
+  originalAuthorAddress: string | null
+}
+
+/** The person a forward passes on. A reply quotes people too, so only a forward's subject makes them its author. */
+export function forwardedAuthor(mail: ForwardedMail): { name: string | null; address: string | null } | null {
+  if (!isForwardSubject(mail.subject) || !(mail.originalAuthorName || mail.originalAuthorAddress)) return null
+  return { name: mail.originalAuthorName, address: mail.originalAuthorAddress }
+}
+
 const AFTER_NAME = /^\s*[–—\-:|·/]\s*/u
 
 export function subjectWithinThread(subject: string | null, threadName: string): string | null {
