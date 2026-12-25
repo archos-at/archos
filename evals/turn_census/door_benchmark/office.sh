@@ -39,8 +39,6 @@ export KNOWLEDGE_SINGLE_OPERATOR=true
 export FILES_URL="http://127.0.0.1:$FILES_PORT"
 export FILES_GRANT_TOKEN=door-benchmark-grant FILES_CALLBACK_TOKEN=door-benchmark-callback # pragma: allowlist secret
 export FILES_SIGNING_KEY=MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr # pragma: allowlist secret
-export LOCAL_STACK_BACKEND_ENV="FILES_TOKEN=door-benchmark-agent"
-export LOCAL_STACK_UI_ENV="FILES_TOKEN=door-benchmark-web"
 
 say() { printf '==> %s\n' "$*" >&2; }
 compose() { docker compose -f "$HERE/stores.yaml" "$@"; }
@@ -89,7 +87,6 @@ files_up() {
   curl -fsS -o /dev/null -X PUT "$OBJECT_STORE/door-benchmark" || true
   start files "$DOOR_HOME" env OPENROUTER_API_KEY="$(provider_key)" \
     FILES_DATABASE_URL="postgres://files:files_dev@127.0.0.1:$LOCAL_STACK_PG_PORT/files" \
-    FILES_WEB_TOKEN=door-benchmark-web FILES_AGENT_TOKEN=door-benchmark-agent \
     FILES_CALLER_KEY=IUiFeuMQrCW3VIXOnxOMoqHo6sksi-0F04kCNLhAnwE \
     FILES_S3_ENDPOINT="$OBJECT_STORE" FILES_S3_BUCKET=door-benchmark FILES_S3_ACCESS_KEY=any FILES_S3_SECRET_KEY=any \
     FILES_LISTEN="127.0.0.1:$FILES_PORT" FILES_TENANT_BUCKET_PREFIX=door-org- \

@@ -184,7 +184,6 @@ function main() {
     eraseConversationTraces: createConversationTraceEraser({ env: process.env }),
     forgetHome: createForgetHome({
       filesUrl: (process.env.FILES_URL || 'http://files:8700').replace(/\/$/, ''),
-      filesToken: process.env.FILES_TOKEN || '',
     }),
   }
 

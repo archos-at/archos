@@ -235,7 +235,7 @@ def test_the_stand_in_model_takes_every_model_address_of_the_backend():
 
 def test_the_ui_asks_the_stand_in_for_models_unless_the_provider_is_chosen():
     sources = " ".join(f'. "{STACK / name}";' for name in ("services.sh", "ui.sh"))
-    show = f"{sources} FILES_WEB_TOKEN=; ui_env; printf '%s\\n' \"${{UI_ENV[@]}}\""
+    show = f"{sources} ui_env; printf '%s\\n' \"${{UI_ENV[@]}}\""
     shell = {
         "UI_URL": "",
         "WORKOS_URL": "",

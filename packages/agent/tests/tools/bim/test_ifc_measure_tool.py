@@ -8,7 +8,6 @@ import urllib.error
 import pytest
 from agent_testing.file_service import FILE_ID
 from agent_testing.file_service import ORGANISATION
-from agent_testing.file_service import TOKEN
 from agent_testing.file_service import stand_in_file_service
 
 from agent.common.bff_http import SignedEnvelope
@@ -929,8 +928,7 @@ class TestTheModelIsFetchedFromTheFileService:
             ("GET /v1/files/{id}", f"/v1/files/{FILE_ID}", {}),
             ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes", {}),
         ]
-        assert {asked.headers["x-internal-token"] for asked in service.asked} == {TOKEN}
-        assert {asked.headers["x-organization-id"] for asked in service.asked} == {ORGANISATION}
+        assert {asked.organization for asked in service.asked} == {ORGANISATION}
         assert service.off_contract == []
 
     @pytest.mark.parametrize("arrived", [b"", b"ISO-10303-21;\n"], ids=["nothing", "the_start"])
@@ -991,7 +989,6 @@ class TestTheSourceClientDrawsTheSameDistinction:
     @pytest.fixture(autouse=True)
     def _token(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
-        monkeypatch.setenv("FILES_TOKEN", "test-token")
 
     @staticmethod
     def _http_error(status: int, body) -> urllib.error.HTTPError:
@@ -1183,7 +1180,7 @@ class TestTheSameModelIsParsedOncePerProcess:
         with pytest.raises(ModelSourceUnavailableError):
             engine.open_model("org_other", self._source())
 
-        assert [asked.headers["x-organization-id"] for asked in served.asked] == [
+        assert [asked.organization for asked in served.asked] == [
             ORGANISATION,
             ORGANISATION,
             "org_other",

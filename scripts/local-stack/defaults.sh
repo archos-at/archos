@@ -116,12 +116,6 @@ LOCAL_STACK_JOBS="${LOCAL_STACK_JOBS:-true}"
 # as staging does; `smoke-ask` needs it to catch a broken handshake.
 LOCAL_STACK_BACKEND_AUTH="${LOCAL_STACK_BACKEND_AUTH:-false}"
 
-# More settings for one side only, as `NAME=value NAME=value`: the backend's two
-# roles, and the UI. For a service this stack does not start, beside which the
-# two need different values (FILES_TOKEN: evals/turn_census/door_benchmark).
-LOCAL_STACK_BACKEND_ENV="${LOCAL_STACK_BACKEND_ENV:-}"
-LOCAL_STACK_UI_ENV="${LOCAL_STACK_UI_ENV:-}"
-
 # `true`: fake-workos.mjs also knows the platform organization, with no members,
 # which the knowledge carry records its index runs under.
 export LOCAL_STACK_PLATFORM_OFFICE="${LOCAL_STACK_PLATFORM_OFFICE:-false}"

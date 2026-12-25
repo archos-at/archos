@@ -70,7 +70,7 @@ async def test_a_whole_page_of_a_base_corpus_pdf_is_the_file_services_picture_of
     assert base64.b64decode(url.split(",", 1)[1]) == picture
     (asked,) = service.asked_of(PICTURE)
     assert (asked.path, asked.query) == (f"/v1/files/{CORPUS_FILE.file_id}/pages/3/picture", {"long_side": "2048"})
-    assert {asked.headers["x-organization-id"] for asked in service.asked} == {"platform"}
+    assert {asked.organization for asked in service.asked} == {"platform"}
     assert sorted(service.routes) == [PICTURE, WORDS] and service.reads == 0
     assert service.off_contract == []
 
@@ -89,7 +89,7 @@ async def test_a_region_of_a_base_corpus_pdf_is_the_file_services_picture_of_tha
         (PICTURE, {**BOX, "long_side": "2048"}),
         (WORDS, BOX),
     ]
-    assert {asked.headers["x-organization-id"] for asked in service.asked} == {"platform"}
+    assert {asked.organization for asked in service.asked} == {"platform"}
 
 
 @pytest.mark.asyncio
@@ -290,7 +290,7 @@ async def test_a_whole_page_of_a_project_pdf_is_the_file_services_picture(monkey
     assert result.jpeg == picture
     (asked,) = service.asked_of(PICTURE)
     assert (asked.path, asked.query) == (f"/v1/files/{FILE_ID}/pages/3/picture", {"long_side": "2048"})
-    assert asked.headers["x-organization-id"] == ORGANISATION
+    assert asked.organization == ORGANISATION
     assert sorted(service.routes) == [PICTURE, WORDS] and service.reads == 0
     assert service.off_contract == []
 
@@ -511,7 +511,7 @@ async def test_look_shows_a_released_base_corpus_page_from_the_file_service_alon
     assert isinstance(result, View) and "Rendered page 2 of 'OIB-3.pdf' (100x141px)" in result.text
     assert result.jpeg == picture
     assert {asked.path.split("/")[3] for asked in service.asked} == {row.file_id}
-    assert {asked.headers["x-organization-id"] for asked in service.asked} == {"platform"}
+    assert {asked.organization for asked in service.asked} == {"platform"}
     assert sorted(service.routes) == [PICTURE, WORDS] and service.off_contract == []
 
 

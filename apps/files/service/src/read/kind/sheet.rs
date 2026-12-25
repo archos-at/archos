@@ -1,5 +1,6 @@
-use super::{Rows, table_pages};
-use calamine::{Data, DataRef, DataType, Dimensions, Reader, SheetType, SheetVisible, Sheets, open_workbook_auto_from_rs};
+use super::{ROWS_PER_PAGE, Rows, table_pages};
+use crate::read::workbook::may_be_one_page;
+use calamine::{Data, DataRef, DataType, Dimensions, Range, Reader, Sheet, SheetType, SheetVisible, Sheets, open_workbook_auto_from_rs};
 use reader::Page;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -9,9 +10,12 @@ use zip::{ZipArchive, ZipWriter};
 
 const MOST_TEXT_COPIED: usize = 4 << 20;
 const UNPACKED_AT_MOST: u64 = 128 << 20;
+const SECONDS_PER_DAY: f64 = 86_400.0;
 
 fn cell(data: &Data) -> Option<String> {
     let text = match data {
+        Data::DateTime(moment) if moment.is_duration() => clock(moment.as_f64(), 1),
+        Data::DateTime(moment) if moment.is_datetime() && (0.0..1.0).contains(&moment.as_f64()) => clock(moment.as_f64(), 2),
         Data::DateTime(moment) if moment.is_datetime() => {
             let (year, month, day, hour, minute, _, _) = moment.to_ymd_hms_milli();
             let date = format!("{year:04}-{month:02}-{day:02}");
@@ -21,6 +25,14 @@ fn cell(data: &Data) -> Option<String> {
         other => other.to_string(),
     };
     Some(text.trim().to_owned()).filter(|text| !text.is_empty())
+}
+
+fn clock(days: f64, hour_digits: usize) -> String {
+    let seconds = (days.abs() * SECONDS_PER_DAY).round() as u64;
+    let sign = if days < 0.0 && seconds > 0 { "-" } else { "" };
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    let shown = format!("{sign}{hours:0hour_digits$}:{minutes:02}");
+    if seconds == 0 { shown } else { format!("{shown}:{seconds:02}") }
 }
 
 type Packed<'a> = ZipArchive<Cursor<&'a [u8]>>;
@@ -49,14 +61,30 @@ fn openable(bytes: &[u8]) -> Option<Cow<'_, [u8]>> {
 pub(crate) fn sheet_pages(bytes: &[u8]) -> Option<Vec<Page>> {
     let workbook = openable(bytes)?;
     let mut book: Sheets<Cursor<&[u8]>> = open_workbook_auto_from_rs(Cursor::new(workbook.as_ref())).ok()?;
+    let sheets = book.sheets_metadata().to_vec();
+    let mut shown_first = sheets.clone();
+    shown_first.sort_by_key(|sheet| sheet.visible != SheetVisible::Visible);
+    pages_of(&mut book, &shown_first, true).or_else(|| pages_of(&mut book, &sheets, false))
+}
+
+fn pages_of(book: &mut Sheets<Cursor<&[u8]>>, sheets: &[Sheet], a_page_each: bool) -> Option<Vec<Page>> {
     let mut pages = Vec::new();
     let mut next = 1;
-    for name in book.sheet_names() {
-        let Ok(range) = book.worksheet_range(&name) else { continue };
+    for sheet in sheets {
+        let range = book.worksheet_range(&sheet.name).ok();
+        if a_page_each && !range.as_ref().is_some_and(|range| fits_on_a_page(sheet, range)) {
+            return None;
+        }
+        let Some(range) = range else { continue };
         let rows: Rows = range.rows().map(|row| row.iter().map(cell).collect()).collect();
-        pages.extend(table_pages(Some(&name), &rows, &mut next));
+        pages.extend(table_pages(Some(&sheet.name), &rows, if a_page_each { usize::MAX } else { ROWS_PER_PAGE }, &mut next));
     }
     Some(pages)
+}
+
+fn fits_on_a_page(sheet: &Sheet, range: &Range<Data>) -> bool {
+    let shown_rows = range.end().filter(|_| sheet.visible == SheetVisible::Visible).map_or(0, |(last, _)| last + 1);
+    may_be_one_page(sheet.typ == SheetType::WorkSheet, range.used_cells().count(), shown_rows)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -217,6 +245,44 @@ pub(crate) mod tests {
         );
         assert_eq!(pages.iter().map(|page| page.number).collect::<Vec<_>>(), vec![1, 2]);
         assert!(sheet_pages(b"PK\x03\x04 broken").is_none());
+    }
+
+    #[test]
+    fn a_page_is_a_shown_sheet_as_it_opens_and_the_hidden_ones_come_after() {
+        let long: Vec<Vec<String>> = (0..150).map(|at| vec![format!("Raum {at}"), at.to_string()]).collect();
+        let long: Vec<Vec<&str>> = long.iter().map(|row| row.iter().map(String::as_str).collect()).collect();
+        let long: Vec<&[&str]> = long.iter().map(Vec::as_slice).collect();
+        let bytes = workbook(&[(r#"Intern" state="hidden"#, &[&["Marge"], &["12"]]), ("Leer", &[]), ("Räume", &long), ("Kosten", &[&["Gewerk"], &["Rohbau"]])]);
+        let pages = sheet_pages(&bytes).unwrap_or_default();
+        let begins: Vec<(u32, String)> = pages.iter().map(|page| (page.number, page.text().lines().next().unwrap_or_default().to_owned())).collect();
+        assert_eq!(begins, [(1, "Räume".to_owned()), (2, "Kosten".to_owned()), (3, "Intern".to_owned())]);
+        let passages = passages::cut_named(&pages, passages::Source::Office, passages::Label { file_name: "Raumbuch.xlsx", doc_class: None });
+        let last = passages.iter().find(|passage| passage.text.contains("| Raum 149 | 149 |"));
+        assert_eq!(last.map(|passage| (passage.page, passage.text.contains("| Raum 0 | 0 |"))), Some((1, true)));
+    }
+
+    #[test]
+    fn a_list_too_long_for_one_page_is_numbered_as_it_is_printed() {
+        let rows: Vec<Vec<String>> = (0..101).map(|at| (0..26).map(|column| format!("{at}.{column}x")).collect()).collect();
+        let rows: Vec<Vec<&str>> = rows.iter().map(|row| row.iter().map(String::as_str).collect()).collect();
+        let rows: Vec<&[&str]> = rows.iter().map(Vec::as_slice).collect();
+        let numbers = |bytes: &[u8]| sheet_pages(bytes).unwrap_or_default().iter().map(|page| page.number).collect::<Vec<_>>();
+        assert_eq!(numbers(&workbook(&[("Liste", &rows)])), [1]);
+        let many: Vec<&[&str]> = rows.iter().cycle().take(1_201).copied().collect();
+        assert_eq!(numbers(&workbook(&[("Liste", &many)])).len(), 24);
+    }
+
+    #[test]
+    fn a_time_is_written_as_a_time_and_a_duration_in_hours() {
+        use calamine::{ExcelDateTime, ExcelDateTimeType};
+        let written = |value, kind| cell(&Data::DateTime(ExcelDateTime::new(value, kind, false))).unwrap_or_default();
+        let moments = [(8.5 / 24.0, "08:30"), (0.0, "00:00"), (0.354_166, "08:30"), (30_615.0 / 86_400.0, "08:30:15"), (45_000.0, "2023-03-15")];
+        for (value, said) in moments.into_iter().chain([(45_000.0 + 8.5 / 24.0, "2023-03-15 08:30")]) {
+            assert_eq!(written(value, ExcelDateTimeType::DateTime), said);
+        }
+        for (value, said) in [(1.5, "36:00"), (7.75 / 24.0, "7:45"), (-0.5 / 24.0, "-0:30"), (0.0, "0:00")] {
+            assert_eq!(written(value, ExcelDateTimeType::TimeDelta), said);
+        }
     }
 
     #[test]

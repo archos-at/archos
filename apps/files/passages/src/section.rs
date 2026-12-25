@@ -1,5 +1,5 @@
 use super::clause::{REPEATED_ON, repeated_margins};
-use super::leaf::{Flow, Leaf, Line, body_style, chars, mark_broken_words, matches, wrapped_span, wrapped_title};
+use super::leaf::{Flow, Leaf, Line, body_style, chars, mark_broken_words, wrapped_span, wrapped_title};
 use super::split::Budget;
 use super::table::{self, Home, Stretch};
 use super::{Cut, Draft, Heading, PATH_SEPARATOR, Pages, Place};
@@ -100,13 +100,13 @@ fn body_size(lines: &[Line<'_>]) -> Option<u32> {
 }
 
 fn shape_ok(text: &str) -> bool {
-    if chars(text) > MAX_HEADING_CHARS || text.split_whitespace().count() > MAX_HEADING_WORDS || matches(&DOT_LEADER, text) {
+    if chars(text) > MAX_HEADING_CHARS || text.split_whitespace().count() > MAX_HEADING_WORDS || DOT_LEADER.is_match(text) {
         return false;
     }
-    if !matches(&LETTER, text) && !matches(&WORD_NUMBERED, text) {
+    if !LETTER.is_match(text) && !WORD_NUMBERED.is_match(text) {
         return false;
     }
-    if matches(&NUMBERED, text) && matches(&TRAILING_PAGE_NUMBER, text) {
+    if NUMBERED.is_match(text) && TRAILING_PAGE_NUMBER.is_match(text) {
         return false;
     }
     !text.ends_with(['.', ',', ';'])
@@ -312,11 +312,9 @@ fn section_drafts(section: &Section<'_>, order: u32) -> Vec<Draft> {
         return vec![Draft::new(lead.to_owned(), place(Pages { first: opening, last: closing }, 0))];
     }
     let mut drafts = Vec::with_capacity(spans.len());
-    let mut seen = 0;
     for (nth, span) in spans.into_iter().enumerate() {
-        let first = if nth == 0 { opening } else { body.page_from(span.start.max(seen)).unwrap_or(opening) };
+        let first = if nth == 0 { opening } else { body.page_from(span.start).unwrap_or(opening) };
         let last = body.page_from(span.end.saturating_sub(1)).unwrap_or(first);
-        seen = span.end;
         drafts.push(Draft::flowing(lead, &body, span, place(Pages { first, last }, nth)));
     }
     drafts
