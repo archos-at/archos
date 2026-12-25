@@ -931,6 +931,7 @@ export const chat: typeof en.chat = {
       heldAgain: 'Sie gilt dann wieder, wenn keine andere Entscheidung sie ersetzt.',
       saysOver: '{name} wird gefragt. Bis zur Antwort gilt die Entscheidung weiter.',
       saysOverUnnamed: 'Die Projektleitung wird gefragt. Bis zur Antwort gilt die Entscheidung weiter.',
+      readsWhileAsked: 'Sie ist intern. {name} liest sie dann, bis die Antwort da ist.',
       stillHolds: '{name} meint, sie gilt nicht mehr. Mit dieser Antwort ist das erledigt.',
       stillHoldsUnnamed: 'Jemand meint, sie gilt nicht mehr. Mit dieser Antwort ist das erledigt.',
       unsure: '{name} wird gefragt, woher das kommt. Bis zur Bestätigung gilt sie nicht.',

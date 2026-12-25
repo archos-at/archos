@@ -1954,13 +1954,6 @@
                   "withoutProof": {
                     "type": "boolean"
                   },
-                  "confirmedByName": {
-                    "description": "Who stood behind it. On an `outdated` one: it held once and was ended; null there means that it was never confirmed.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
                   "internal": {
                     "type": "boolean"
                   },
@@ -2152,6 +2145,13 @@
                     ],
                     "description": "Somebody said that it is over, and `askedName` is asked. It goes on holding until that person ends it or says that it still holds."
                   },
+                  "asksIfOver": {
+                    "description": "With `may.sayOver`: who is then asked, and reads it for as long as they are, also where it is internal.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "sources": {
                     "type": "array",
                     "items": {
@@ -2272,7 +2272,6 @@
                   "decidedByName",
                   "decidedOn",
                   "withoutProof",
-                  "confirmedByName",
                   "internal",
                   "readByNames",
                   "createdByName",
@@ -2282,6 +2281,7 @@
                   "beside",
                   "alongside",
                   "saidOver",
+                  "asksIfOver",
                   "sources",
                   "revision"
                 ]
@@ -3788,13 +3788,6 @@
                       "withoutProof": {
                         "type": "boolean"
                       },
-                      "confirmedByName": {
-                        "description": "Who stood behind it. On an `outdated` one: it held once and was ended; null there means that it was never confirmed.",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
                       "internal": {
                         "type": "boolean"
                       },
@@ -3986,6 +3979,13 @@
                         ],
                         "description": "Somebody said that it is over, and `askedName` is asked. It goes on holding until that person ends it or says that it still holds."
                       },
+                      "asksIfOver": {
+                        "description": "With `may.sayOver`: who is then asked, and reads it for as long as they are, also where it is internal.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "sources": {
                         "type": "array",
                         "items": {
@@ -4106,7 +4106,6 @@
                       "decidedByName",
                       "decidedOn",
                       "withoutProof",
-                      "confirmedByName",
                       "internal",
                       "readByNames",
                       "createdByName",
@@ -4116,6 +4115,7 @@
                       "beside",
                       "alongside",
                       "saidOver",
+                      "asksIfOver",
                       "sources",
                       "revision"
                     ]

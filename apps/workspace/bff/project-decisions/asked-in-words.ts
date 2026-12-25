@@ -121,7 +121,9 @@ function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, { 
     return `${called(decision)}${factsOf(decision, nameOf)}: you cannot say whether that was decided. ${decision.createdByName ?? 'Whoever wrote it down'} is asked where it comes from. Until it is confirmed it does not hold.`
   }
   if (answer.answer === 'says_over') {
-    return `${called(decision)}${factsOf(decision, nameOf)}: you say that it is over${answer.note ? `, because ${quoted(answer.note)}` : ''}. ${decision.confirmedByName ?? 'Whoever leads the project'} is asked, and it goes on holding until they end it.`
+    const asked = decision.asksIfOver ?? 'Whoever leads the project'
+    const reads = decision.internal && !decision.readByNames?.includes(asked) ? ` It is internal, and ${asked} reads it for as long as they are asked.` : ''
+    return `${called(decision)}${factsOf(decision, nameOf)}: you say that it is over${answer.note ? `, because ${quoted(answer.note)}` : ''}. ${asked} is asked, and it goes on holding until they end it.${reads}`
   }
   if (answer.answer === 'still_holds') {
     return `${called(decision)}${factsOf(decision, nameOf)}: it still holds, though ${decision.saidOver?.byName ?? 'somebody'} said that it is over${decision.saidOver?.note ? `, because ${quoted(decision.saidOver.note)}` : ''}. Nobody is asked about it any more.`
