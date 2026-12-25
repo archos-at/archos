@@ -20,6 +20,7 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   const frame = one('.app-window')
   const plan = one('[data-plan]')
   const area = one('[data-area]')
+  const mark = one('[data-area] > .app-mark')
   const agent = one('[data-agent]')
   const spoken = one('[data-text]')
   const entry = one('[data-entry="1"]')
@@ -30,7 +31,6 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   const homes = HOMES[crop]
   const aside: Point = crop === 'narrow' ? [622, 330] : [560, 420]
   const cursors = all('[data-cursor]')
-  const pinOf = (number: number): HTMLElement => one(`[data-pin="${number}"]`)
 
   const open = (number: number | null): void => {
     for (const pin of all('[data-covered]')) pin.removeAttribute('data-covered')
@@ -46,7 +46,8 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   }
   const answers = (on: boolean): void => {
     toggle(one('[data-spoken]'), on)
-    toggle(one('[data-dot]'), on)
+    toggle(mark, on)
+    mark.toggleAttribute('data-open', on)
   }
   const types = (text: string | null): void => {
     entry.toggleAttribute('data-typing', text !== null)
@@ -252,7 +253,8 @@ export function directNotes(player: Player, takePart: () => void): Scene {
       await wait(350)
       for (const draft of all('[data-draft]')) draft.remove()
       toggle(agent, false)
-      toggle(one('[data-dot]'), false)
+      mark.removeAttribute('data-open')
+      toggle(mark, false)
       frame.classList.remove('is-panned')
       await wait(700)
     },

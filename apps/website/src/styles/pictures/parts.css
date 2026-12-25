@@ -9,6 +9,7 @@
   --app-muted: oklch(0.473 0.007 75.3);
   --app-line: color-mix(in oklch, var(--app-ink) 9%, transparent);
   --app-control: color-mix(in oklch, var(--app-ink) 12%, transparent);
+  --app-new: oklch(0.66 0.21 41);
   --app-mark: oklch(0.24 0.005 270);
   --app-project: oklch(0.942 0.023 157.6);
   --app-project-text: oklch(0.45 0.12 151.5);
@@ -61,7 +62,7 @@
 .app-face { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in oklab, var(--tint) 16%, var(--app-paper)); color: color-mix(in oklab, var(--tint) 55%, var(--app-ink)); font-size: 10px; font-weight: 500; line-height: 1; }
 .app-button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 7px; background: var(--app-paper); box-shadow: 0 0 0 1px var(--app-control); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .app-button.is-icon { width: 32px; padding: 0; justify-content: center; }
-.app-button.is-bare { box-shadow: none; }
+.app-button.is-bare { background: none; box-shadow: none; }
 .app-button.is-small { height: 28px; padding: 0 10px; }
 .app-button.is-ink { background: var(--app-ink); color: var(--app-paper); box-shadow: none; }
 
@@ -83,6 +84,18 @@ button.app-pin:hover, button.app-pin[aria-expanded="true"] { scale: 1.1; }
 button.app-pin[data-covered] { opacity: 0; }
 button.app-pin::before { content: ""; position: absolute; inset: -11px; }
 .app-dot { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--app-ink); color: var(--app-paper); font-size: 11px; font-weight: 600; line-height: 1; }
+
+/* The dot opens into a pill that says what it points at, and folds back to a dot. */
+.app-mark { position: absolute; width: max-content; z-index: 4; display: inline-flex; align-items: center; height: 24px; padding: 2px; border-radius: 99px; background: var(--app-ink); color: var(--app-paper); box-shadow: 0 0 0 1.5px var(--app-paper), var(--app-float); font-size: 12px; font-weight: 500; line-height: 20px; white-space: nowrap; transform-origin: 12px 50%; }
+.app-mark[data-on] { transition: opacity 180ms ease-out, scale 360ms cubic-bezier(0.2, 1.5, 0.4, 1), visibility 0ms; }
+.app-mark > b { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 11px; font-weight: 600; transition: background-color 200ms, color 200ms; }
+.app-mark > span { display: grid; grid-template-columns: 0fr; transition: grid-template-columns 420ms var(--app-settle); }
+.app-mark > span > span { min-width: 0; overflow: hidden; opacity: 0; transition: opacity 160ms ease-out; }
+.app-mark > span > span::before { content: ""; display: inline-block; width: 7px; }
+.app-mark > span > span::after { content: ""; display: inline-block; width: 9px; }
+[aria-pressed="true"] > .app-mark > b, .app-mark[data-open] > b { background: var(--app-paper); color: var(--app-ink); }
+[aria-pressed="true"] > .app-mark > span, .app-mark[data-open] > span { grid-template-columns: 1fr; }
+[aria-pressed="true"] > .app-mark > span > span, .app-mark[data-open] > span > span { opacity: 1; transition: opacity 260ms ease-out 120ms; }
 
 .app-card { position: absolute; z-index: 5; border-radius: 14px; background: var(--app-paper); box-shadow: var(--app-over); transform-origin: 0 14px; }
 .app-pops { visibility: hidden; opacity: 0; scale: 0.95; transition: opacity 120ms ease-out, scale 120ms ease-out, visibility 120ms; }
@@ -144,7 +157,8 @@ button.app-pin::before { content: ""; position: absolute; inset: -11px; }
 .app-peek > p:last-child { font-size: 12px; font-weight: 500; }
 .app-peek > p:last-child svg { width: 12px; height: 12px; }
 
-.app-cursor { position: absolute; z-index: 7; left: 0; top: 0; translate: calc(var(--x) * var(--k) * 1px) calc(var(--y) * var(--k) * 1px); pointer-events: none; will-change: translate; }
+.app-cursor { position: absolute; z-index: 7; left: 0; top: 0; translate: calc(var(--x) * var(--k) * 1px) calc(var(--y) * var(--k) * 1px); pointer-events: none; will-change: translate; transition: opacity 240ms; }
+.app-cursor[data-away] { opacity: 0; }
 .app-cursor.is-resting { transition: translate 900ms cubic-bezier(0.45, 0, 0.15, 1); }
 .app-cursor > svg { display: block; width: 18px; height: 20px; fill: var(--ink); stroke: var(--app-paper); stroke-width: 1.4; transform-origin: 0 0; transition: scale 110ms ease-out; filter: drop-shadow(0 1px 1.5px color-mix(in oklch, var(--app-ink) 35%, transparent)); }
 .app-cursor[data-on] > svg { scale: 0.82; }

@@ -1,0 +1,11 @@
+---
+interface Props {
+  number: number;
+  /** What the dot says once it opens into a pill */
+  label: string;
+}
+
+const { number, label } = Astro.props;
+---
+
+<span class="app-mark app-pops"><b>{number}</b><span><span>{label}</span></span></span>

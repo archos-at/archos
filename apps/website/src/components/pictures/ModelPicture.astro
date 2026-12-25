@@ -38,7 +38,7 @@ const STOREYS = [
       {c.levels.map((level, i) => <button type="button" data-storey={i} aria-pressed="false">{level.title}<span>{level.height}</span></button>)}
     </div>
     <div class="app-card model-check">
-      <p class="model-check-title"><strong>{c.title}</strong><small>{c.scope}</small></p>
+      <p class="model-check-title"><strong>{c.name}</strong><small>{c.scope}</small></p>
       <div class="takes-turns">
         <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.working}</span></p>
         <button type="button" class="model-finding fades" data-finding aria-label={`${c.finding}, ${c.show}`}><span class="app-dot" aria-hidden="true">1</span><strong>{c.finding}</strong><span>{c.where}</span></button>

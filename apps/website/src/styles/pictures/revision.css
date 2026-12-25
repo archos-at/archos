@@ -24,16 +24,22 @@
 .revision-plan { display: flex; flex-direction: column; min-width: 0; background: var(--app-paper); }
 .revision-pane { position: relative; flex: 1; overflow: clip; background: var(--app-paper); }
 .revision-sheet { position: absolute; left: 0; top: 0; width: 100%; transform-origin: 0 0; transition: transform 900ms cubic-bezier(0.5, 0, 0.1, 1); --z: 1; }
+.revision-sheet > .revision-new { position: absolute; inset: 0; transition-duration: 500ms; }
+[data-new="0"] { clip-path: inset(32.4% 56.6% 62.4% 26.8%); }
+[data-new="1"] { clip-path: inset(48.2% 50.6% 44.8% 35.8%); }
+[data-new="2"] { clip-path: inset(48.2% 44.8% 30.4% 47.7%); }
 .revision-sheet > img { display: block; width: 100%; height: auto; }
 .app-region { position: absolute; left: calc(var(--x) / 1376 * 100%); top: calc(var(--y) / 1656 * 100%); width: calc(var(--w) / 1376 * 100%); height: calc(var(--h) / 1656 * 100%); }
-.app-region > i { position: absolute; inset: 0; border: calc(1.5px / var(--z)) dashed var(--app-mark); border-radius: calc(4px / var(--z)); background: color-mix(in oklch, var(--app-mark) 6%, transparent); opacity: 0; transition: opacity 260ms ease-out; }
-.app-region > .app-dot { position: absolute; left: 0; top: 0; translate: -50% -50%; box-shadow: 0 0 0 1.5px var(--app-paper); transform: scale(calc(1 / var(--z))); transform-origin: 50% 50%; transition-property: opacity, scale, visibility, transform; }
-.app-region > .app-dot[data-on] { transition: opacity 180ms ease-out, scale 320ms cubic-bezier(0.2, 1.5, 0.4, 1), visibility 0ms, transform 900ms cubic-bezier(0.5, 0, 0.1, 1); }
+.app-region > i { position: absolute; inset: 0; border: calc(1.25px / var(--z)) solid var(--app-mark); border-radius: calc(4px / var(--z)); background: none; opacity: 0; transition: opacity 260ms ease-out; }
+.app-region > .app-mark { left: 50%; bottom: 100%; margin: 0 0 calc(5px / var(--z)) -12px; transform: scale(calc(1 / var(--z))); transform-origin: 12px 100%; }
+.app-region > .app-mark[data-on] { transition: opacity 180ms ease-out, scale 360ms cubic-bezier(0.2, 1.5, 0.4, 1), visibility 0ms, transform 900ms cubic-bezier(0.5, 0, 0.1, 1), margin 900ms cubic-bezier(0.5, 0, 0.1, 1); }
 .app-region:is(:hover, [aria-pressed="true"]) > i { opacity: 1; }
-.app-region::before { content: ""; position: absolute; left: 0; top: 0; width: calc(44px / var(--z)); height: calc(44px / var(--z)); translate: -50% -50%; }
-[data-mark="0"] { --x: 372; --y: 536; --w: 222; --h: 152; }
+.app-region::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: calc(44px / var(--z)); height: calc(44px / var(--z)); translate: -50% 30%; }
+[data-mark="0"] { --x: 366; --y: 534; --w: 232; --h: 92; }
 [data-mark="1"] { --x: 492; --y: 798; --w: 188; --h: 118; }
 [data-mark="2"] { --x: 656; --y: 922; --w: 38; --h: 230; }
+[data-picture="revision"] .app-cursor { --k: 1; }
+[data-picture="revision"] [data-crop="narrow"] .app-cursor { display: none; }
 .revision-pane > .app-pager { left: 50%; bottom: 14px; translate: -50%; }
 
 [data-crop="middle"] .app-rail { display: none; }
