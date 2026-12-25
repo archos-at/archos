@@ -224,6 +224,7 @@ override-dependencies = [
     "virtualenv>=21.7.13",
     "langgraph-sdk>=0.4.4",
     "fsspec>=2026.6.0",
+    "mcp>=1.30.0,<2",
 ]
 
 [tool.uv.workspace]
