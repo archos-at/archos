@@ -219,6 +219,7 @@ const areMessageRendererPropsEqual = (
   prev.showReasoning === next.showReasoning &&
   prev.grouped === next.grouped &&
   prev.currentUserId === next.currentUserId &&
+  prev.promptAddresseeName === next.promptAddresseeName &&
   Boolean(prev.author) === Boolean(next.author) &&
   prev.author?.userId === next.author?.userId &&
   prev.author?.name === next.author?.name &&
