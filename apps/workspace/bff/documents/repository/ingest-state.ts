@@ -81,7 +81,6 @@ export async function stampDeclarations(
   return attempts
 }
 
-/** Why a read that waits on a job of ours will not end by itself: the job is gone or dead, or it never started while nothing of its office ran. */
 export type StuckBecause = 'job_lost' | 'never_started'
 
 export interface StuckExtraction {
@@ -93,13 +92,12 @@ export interface StuckExtraction {
 
 const busyJobs = alias(bffJobQueue, 'busy_jobs')
 
-/** Queued and never taken, while no job of the same office was alive since the read began: nobody is coming for it. */
-function neverStarted(db: ReturnType<typeof getDb>, stranded: Date): SQL | undefined {
-  const officeRan = db
+function neverStartedAndOfficeIdleSince(db: ReturnType<typeof getDb>, cutoff: Date): SQL | undefined {
+  const officeRanSinceCutoff = db
     .select({ one: sql`1` })
     .from(busyJobs)
-    .where(and(eq(busyJobs.lane, bffJobQueue.lane), eq(busyJobs.status, 'claimed'), gte(busyJobs.heartbeatAt, stranded)))
-  return and(eq(bffJobQueue.status, 'queued'), eq(bffJobQueue.attempts, 0), isNull(bffJobQueue.claimedAt), notExists(officeRan))
+    .where(and(eq(busyJobs.lane, bffJobQueue.lane), eq(busyJobs.status, 'claimed'), gte(busyJobs.heartbeatAt, cutoff)))
+  return and(eq(bffJobQueue.status, 'queued'), eq(bffJobQueue.attempts, 0), isNull(bffJobQueue.claimedAt), notExists(officeRanSinceCutoff))
 }
 
 export async function listStuckExtractions(stranded: Date | { deadJobId: string }, limit: number): Promise<StuckExtraction[]> {
@@ -120,7 +118,7 @@ export async function listStuckExtractions(stranded: Date | { deadJobId: string 
           eq(documents.status, 'processing'),
           sql`${BACKGROUND_JOB} IS NOT NULL`,
           stranded instanceof Date
-            ? and(lt(documents.updatedAt, stranded), or(lost, neverStarted(db, stranded)))
+            ? and(lt(documents.updatedAt, stranded), or(lost, neverStartedAndOfficeIdleSince(db, stranded)))
             : and(eq(bffJobQueue.jobId, stranded.deadJobId), lost),
           documentVisibleTo(internalRead('ingest')),
         ),

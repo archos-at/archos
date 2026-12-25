@@ -8,7 +8,6 @@ export const STUCK_AFTER_MINUTES = 15
 
 export const STUCK_BATCH = 50
 
-/** A job that never started read nothing, so the person may simply read again; one that died may have choked on the file. */
 const FAILED_AS: Readonly<Record<StuckBecause, ReadingFailure>> = { job_lost: 'extraction_failed', never_started: 'dispatch_failed' }
 
 export interface StuckProcessingSweepResult {
