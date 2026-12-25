@@ -306,7 +306,7 @@ describe('ModelView — Eigenschaften', () => {
     await user.click(await screen.findByRole('button', { name: 'Properties' }))
     expect(controller.propertiesOpen).toBe(true)
 
-    act(() => controller.handleSelect({ ...WALL, globalId: 'g-w2', expressId: 22 }))
+    act(() => controller.handleSelect({ ...WALL, globalId: 'g-w2' }))
     expect(controller.propertiesOpen).toBe(true)
     expect(controller.selectedGlobalId).toBe('g-w2')
 
@@ -676,6 +676,47 @@ describe('ModelView — marks', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(screen.getByTestId('model-marks-panel')).toBeInTheDocument()
     expect(controller.marks.review.selectedId).toBe('ann-1')
+  })
+
+  it('shows the view of the mark opened last, whichever view arrives first', async () => {
+    const [first, second] = ['1'.repeat(22), '2'.repeat(22)]
+    const viewOf = (annotationId: string, selected: string) => ({
+      viewpoint: {
+        id: `view-${annotationId}`,
+        annotationId,
+        versionId: null,
+        origin: 'captured',
+        camera: null,
+        clippingPlanes: [],
+        components: { ...EMPTY_COMPONENTS, selection: [selected] },
+        pin: null,
+        hasSnapshot: false,
+        createdAt: MARK.createdAt,
+      },
+    })
+    const answer = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response
+    const late = Promise.withResolvers<Response>()
+    const marks = [
+      { ...MARK, status: 'resolved' },
+      { ...MARK, id: 'ann-2', number: 2, viewpoint: { ...MARK.viewpoint!, id: 'vp-2' } },
+    ]
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/annotations/ann-1/viewpoint')) return late.promise
+      if (url.includes('/annotations/ann-2/viewpoint')) return answer(viewOf('ann-2', second))
+      if (url.endsWith('/api/documents/doc-1/annotations')) return answer({ annotations: marks, canAnnotate: true })
+      return { ok: false, status: 404, json: async () => ({}) } as Response
+    })
+    const shown = () => controller.marks.bridge?.restore?.viewpoint.components?.selection
+    render(<Harness />)
+    await waitFor(() => expect(controller.marks.canJump && controller.marks.marks).toHaveLength(2))
+    act(() => controller.marks.openMark('ann-1'))
+    act(() => controller.marks.openMark('ann-2'))
+    await waitFor(() => expect(shown()).toEqual([second]))
+
+    late.resolve(answer(viewOf('ann-1', first)))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(shown()).toEqual([second])
   })
 
   it('keeps a mark being drafted while the review answers', async () => {

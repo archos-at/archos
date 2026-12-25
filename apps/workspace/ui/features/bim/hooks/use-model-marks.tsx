@@ -83,6 +83,7 @@ export function useModelMarks(stage: ModelMarksStage) {
   const reached = useRef<string | null>(null)
   const restoreNonce = useRef(0)
   const pending = useRef<ViewpointInput | null>(null)
+  const awaitedMark = useRef<string | null>(null)
 
   const dropDraft = useCallback(() => {
     setDraftState((current) => {
@@ -101,6 +102,7 @@ export function useModelMarks(stage: ModelMarksStage) {
   useEffect(() => {
     opened.current = null
     linked.current = null
+    awaitedMark.current = null
     setPictures(new Map())
     setOpen(false)
     setCapturing(false)
@@ -167,16 +169,18 @@ export function useModelMarks(stage: ModelMarksStage) {
 
   const jump = useCallback(
     async (annotationId: string) => {
+      awaitedMark.current = annotationId
       if (!canJump) return
       setNotice(null)
       try {
         const viewpointId = marks.find((mark) => mark.id === annotationId)?.viewpoint?.id
         const viewpoint = asInput(await read(annotationId, viewpointId))
+        if (awaitedMark.current !== annotationId) return
         pending.current = viewpoint
         restoreNonce.current += 1
         setRestore({ nonce: restoreNonce.current, viewpoint })
       } catch {
-        setNotice({ kind: 'jumpFailed' })
+        if (awaitedMark.current === annotationId) setNotice({ kind: 'jumpFailed' })
       }
     },
     [read, canJump, marks]
@@ -220,6 +224,7 @@ export function useModelMarks(stage: ModelMarksStage) {
   const openMark = useCallback(
     (annotationId: string | null) => {
       review.select(annotationId)
+      awaitedMark.current = annotationId
       if (!annotationId) return
       setOpen(true)
       dropDraft()
@@ -229,6 +234,7 @@ export function useModelMarks(stage: ModelMarksStage) {
   )
 
   const startMark = useCallback(() => {
+    awaitedMark.current = null
     setOpen(true)
     setNotice(null)
     review.select(null)
@@ -290,6 +296,7 @@ export function useModelMarks(stage: ModelMarksStage) {
   }, [markInLink, documentId, canJump])
 
   const close = useCallback(() => {
+    awaitedMark.current = null
     setOpen(false)
     setCapturing(false)
     dropDraft()
