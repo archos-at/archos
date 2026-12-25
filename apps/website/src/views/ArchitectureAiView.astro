@@ -1,0 +1,202 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AnswerHatching from '../components/AnswerHatching.astro';
+import CTABand from '../components/CTABand.astro';
+import FAQ from '../components/FAQ.astro';
+import Hero from '../components/Hero.astro';
+import PlanDifferences from '../components/PlanDifferences.astro';
+import SectionIntro from '../components/SectionIntro.astro';
+import TaskThreads from '../components/TaskThreads.astro';
+import TextLink from '../components/TextLink.astro';
+import { navigation } from '../i18n/nav';
+import copy from '../i18n/pages/architecture-ai';
+import { localePath, type Locale } from '../i18n/paths';
+import { t } from '../i18n/ui';
+import { EXPERTS_ASTRAY, MODEL_ASTRAY } from '../lib/answer-hatching';
+import { MEASURED_NOW } from '../lib/architect-tasks';
+import { withName } from '../lib/identity';
+import { postOfPage } from '../lib/page-posts';
+import { ROWS } from '../lib/task-threads';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const c = withName(copy[locale]);
+const nav = navigation(locale);
+const firms = { label: t(locale).navFirms, href: localePath('firms', locale), key: 'firms' };
+const names = c.tasks.names as Record<string, string>;
+const tasks = ROWS.map((task) => ({ name: names[task.id], measured: MEASURED_NOW.includes(task) }));
+---
+
+<BaseLayout locale={locale} title={c.title} description={c.description} faq={c.faq}>
+  <Hero title={c.hero.title} text={c.hero.text} />
+
+  <section class="ui-wide ai-threads">
+    <TaskThreads words={{ label: c.drawing.label, from: c.drawing.from, to: c.drawing.to, names }} />
+    <p class="small ai-source"><a class="ui-link" href={c.drawing.source.href} rel="noopener">{c.drawing.source.text}</a></p>
+  </section>
+
+  <section class="ui-container ui-section">
+    <SectionIntro layout="split" title={c.tasks.title} lead={c.tasks.lead} text={c.tasks.text} />
+    <ul class="ai-tasks heading-2" role="list">
+      {tasks.map(({ name, measured }) => (
+        <li class:list={[!measured && 'ai-task-still']}>
+          {name}<span class="ai-hidden">, {measured ? c.tasks.measured : c.tasks.unmeasured}</span>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="ui-container page-section ai-output">
+    <div class="ai-output-intro">
+      <SectionIntro title={c.output.title} lead={c.output.lead} text={c.output.text} />
+      <p class="small ai-source"><a class="ui-link" href={c.output.source.href} rel="noopener">{c.output.source.text}</a></p>
+    </div>
+    <ul class="ai-output-figures" role="list">
+      {c.output.figures.map((figure) => (
+        <li>
+          <p class="display-xl">{figure.value}</p>
+          <p class="lead">{figure.text}</p>
+          <p class="small"><a class="ui-link" href={figure.source.href} rel="noopener">{figure.source.text}</a></p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="ui-container page-section">
+    <SectionIntro layout="split" title={c.reading.title} lead={c.reading.lead} text={c.reading.text} />
+    <div class="page-gap">
+      <AnswerHatching
+        label={c.reading.drawing}
+        wrong={c.reading.wrong}
+        locale={locale}
+        fields={[
+          { name: c.reading.people, straying: EXPERTS_ASTRAY, seed: 17 },
+          { name: c.reading.model, straying: MODEL_ASTRAY, seed: 52 },
+        ]}
+      />
+    </div>
+    <p class="small ai-after">
+      <span>{c.reading.unit}</span>
+      {c.reading.sources.map((source) => <a class="ui-link" href={source.href} rel="noopener">{source.text}</a>)}
+    </p>
+  </section>
+
+  <section class="ui-container page-section">
+    <SectionIntro layout="split" title={c.office.title} lead={c.office.lead} text={c.office.text}>
+      <TextLink href={postOfPage('buildingModel', locale)} arrow>{c.office.link}</TextLink>
+    </SectionIntro>
+    <div class="page-gap">
+      <PlanDifferences locale={locale} steps={c.office.steps} unit={c.office.unit} />
+    </div>
+  </section>
+
+  <section class="ui-band">
+    <div class="ui-container ui-section">
+      <SectionIntro size="display" align="center" title={c.time.title} />
+      <ul class="ai-time" role="list">
+        {c.time.figures.map((figure) => (
+          <li>
+            <p class="display">{figure.value}</p>
+            <p class="body">{figure.text}</p>
+            <p class="small"><a class="ui-link" href={figure.source.href} rel="noopener">{figure.source.text}</a></p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="ui-container ui-section">
+    <div class="ui-rows">
+      <h2 class="heading-1">{c.law.title.split('\n').map((line, i) => (<>{i > 0 && <br />}{line}</>))}</h2>
+      <ul class="ai-law" role="list">
+        {c.law.items.map((item) => (
+          <li>
+            <h3 class="heading-3">{item.key}</h3>
+            <p class="body">{item.text}</p>
+            <p class="small"><a class="ui-link" href={item.source.href} rel="noopener">{item.source.text}</a></p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="ui-container page-section">
+    <h2 class="heading-2">{c.method.title}</h2>
+    <dl class="ai-method small">
+      {c.method.items.map((item) => (
+        <div>
+          <dt>{item.key}</dt>
+          <dd>{item.text}</dd>
+        </div>
+      ))}
+    </dl>
+    <p class="small ai-after">
+      {c.method.sources.map((source) => <a class="ui-link" href={source.href} rel="noopener">{source.text}</a>)}
+    </p>
+  </section>
+
+  <section class="ui-container page-section">
+    <FAQ title={c.faqTitle} items={c.faq} />
+  </section>
+
+  <section class="ui-container page-section">
+    <CTABand title={c.cta.title} text={c.cta.text} primary={nav.demo} secondary={firms} area="architecture_ai_cta" />
+  </section>
+</BaseLayout>
+
+<style>
+  .ai-threads { padding-top: var(--space-8); }
+  .ai-source { margin: var(--space-6) 0 0; color: var(--ink-muted); }
+  .ai-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .ai-tasks { list-style: none; margin: var(--space-16) 0 0; padding: 0; }
+  .ai-tasks li { display: inline; }
+  .ai-tasks li:not(:last-child)::after { content: '. '; }
+  .ai-tasks li:last-child::after { content: '.'; }
+  .ai-task-still { color: var(--ink-muted); }
+
+  .ai-output { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-12) var(--space-16); }
+  .ai-output-figures { list-style: none; margin: 0; padding: 0; }
+  .ai-output-figures li + li { margin-top: var(--space-12); }
+  .ai-output-figures li { padding-top: var(--space-6); border-top: var(--stroke-hairline) solid var(--ink); }
+  .ai-output-figures p { margin: 0; max-width: 34ch; font-variant-numeric: tabular-nums; }
+  .ai-output-figures .lead { margin-top: var(--space-3); }
+  .ai-output-figures .small { margin-top: var(--space-4); color: var(--ink-muted); }
+
+  .ai-after { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); margin: var(--space-8) 0 0; color: var(--ink-muted); }
+
+  .ai-time { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-12); margin: var(--space-24) 0 0; padding: 0; }
+  .ai-time li { padding-top: var(--space-6); border-top: var(--stroke-hairline) solid var(--ink); }
+  .ai-time p { margin: 0; font-variant-numeric: tabular-nums; }
+  .ai-time .body { margin-top: var(--space-3); max-width: 32ch; }
+  .ai-time .small { margin-top: var(--space-4); color: var(--ink-muted); }
+
+  .ai-law { grid-column: 6 / span 7; list-style: none; margin: 0; padding: 0; }
+  .ai-law li { padding: var(--space-8) 0; border-top: var(--stroke-hairline) solid var(--line-strong); }
+  .ai-law li:first-child { padding-top: 0; border-top: 0; }
+  .ai-law :is(h3, p) { margin: 0; }
+  .ai-law .body { margin-top: var(--space-3); max-width: var(--measure); }
+  .ai-law .small { margin-top: var(--space-3); color: var(--ink-muted); }
+
+  .ai-method { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-8); margin: var(--space-12) 0 0; }
+  .ai-method div { padding-top: var(--space-4); border-top: var(--stroke-strong) solid var(--ink); }
+  .ai-method dt { color: var(--ink); }
+  .ai-method dd { margin: var(--space-2) 0 0; color: var(--ink-muted); }
+
+  @media (max-width: 1023px) {
+    .ai-law { grid-column: 1 / -1; }
+    .ai-output { grid-template-columns: minmax(0, 1fr); }
+    .ai-method { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ai-time { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+  }
+
+  @media (max-width: 767px) {
+    .ai-threads { padding-top: 0; }
+    .ai-tasks { margin-top: var(--space-12); font: var(--text-heading-3); }
+    .ai-method { grid-template-columns: minmax(0, 1fr); }
+    .ai-time { margin-top: var(--space-12); }
+  }
+</style>

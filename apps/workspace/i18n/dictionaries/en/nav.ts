@@ -150,6 +150,7 @@ export const nav = {
     switchOrganizationFailed: 'Could not switch. Please try again.',
     settings: 'Settings',
     whatsNew: "What's new",
+    whatsNewUnseen: 'New',
     productTour: 'Product tour',
   },
 }

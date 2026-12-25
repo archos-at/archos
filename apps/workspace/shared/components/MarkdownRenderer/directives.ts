@@ -148,6 +148,39 @@ function transform(node: Directive, source: string): RootContent[] {
   return [node]
 }
 
+const MAX_PLACE_NAME = 48
+const WORD_END = /[\p{L}\p{N}]$/u
+
+const nameGivenTo = (node: RootContent): string => {
+  const name = node.type === 'textDirective' && node.data?.hName === ANSWER_PLACE_TAG ? (node.attributes?.name ?? '').trim() : ''
+  return name.length <= MAX_PLACE_NAME ? name : ''
+}
+
+/** The sentence's own words for a place, taken off its end where they are the name the place gives itself. */
+function takeName(sentence: RootContent[], name: string): string | null {
+  const last = sentence.at(-1)
+  if (last?.type !== 'text') return null
+  const said = last.value.trimEnd()
+  const emphasised = sentence.at(-2)
+  if (said === '' && (emphasised?.type === 'strong' || emphasised?.type === 'emphasis')) {
+    const words = plainText(emphasised.children, '')
+    if (words.toLowerCase() !== name.toLowerCase()) return null
+    sentence.splice(-2)
+    return words
+  }
+  const before = said.slice(0, -name.length)
+  const words = said.slice(before.length)
+  if (words.toLowerCase() !== name.toLowerCase() || WORD_END.test(before)) return null
+  sentence[sentence.length - 1] = { type: 'text', value: before }
+  return words
+}
+
+function joinName(sentence: RootContent[], place: RootContent): void {
+  const name = nameGivenTo(place)
+  const words = name ? takeName(sentence, name) : null
+  if (words) place.data = { ...place.data, hProperties: { ...place.data?.hProperties, dataName: words } }
+}
+
 function visit(parent: Parent, source: string): void {
   const next: RootContent[] = []
   let changed = false
@@ -157,6 +190,7 @@ function visit(parent: Parent, source: string): void {
       changed = true
       for (const node of replaced) {
         if ('children' in node) visit(node as Parent, source)
+        joinName(next, node)
         next.push(node)
       }
       continue

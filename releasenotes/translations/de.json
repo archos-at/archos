@@ -576,6 +576,10 @@
     "de": "Eine Zählung zeigt jetzt „4 weitere wie dieses“ und „insgesamt 5 einschließlich dieses, wenn es in der Zeichnung und nicht in einer Legende vorkommt“; eine beibehaltene Zählung zeigt dasselbe."
   },
   {
+    "en": "A count now stands under the answer as a button that shows every counted symbol on the plan. Places that are not certain have their own button, which leads through them one by one.",
+    "de": "Die Anzahl wird jetzt unter der Antwort als Schaltfläche angezeigt, über die Sie jedes gezählte Symbol im Plan sehen. Unsichere Stellen haben eine eigene Schaltfläche, über die Sie sie nacheinander durchgehen."
+  },
+  {
     "en": "A count on a busy floor plan comes out the same each time you ask, with far fewer symbols left to check.",
     "de": "Eine Zählung auf einem dichten Grundriss ergibt bei jeder Anfrage dasselbe, mit deutlich weniger Symbolen zum Prüfen."
   },
@@ -1778,6 +1782,14 @@
   {
     "en": "A place Piloti wants to show you appears under the answer as soon as the answer starts, marked as waiting, and you can open it right away.",
     "de": "Ein Ort, den Piloti Ihnen zeigen möchte, wird direkt unter der Antwort angezeigt, sobald diese beginnt, als wartend markiert und kann sofort geöffnet werden."
+  },
+  {
+    "en": "A plan comparison in the chat numbers its changes, on both sheets and in the list, with the same numbers as the full comparison.",
+    "de": "Ein Planvergleich im Chat nummeriert seine Änderungen sowohl auf den Plänen als auch in der Liste mit denselben Nummern wie der vollständige Vergleich."
+  },
+  {
+    "en": "A plan comparison opened inside another assistant now shows what is new in orange and what is gone in blue on one drawing. Pressing a change glides to it, and two fingers zoom the plan on a phone.",
+    "de": "Ein Planvergleich, der in einem anderen Assistenten geöffnet wird, zeigt jetzt auf einer Zeichnung in Orange, was neu ist, und in Blau, was weggefallen ist. Wenn Sie auf eine Änderung tippen, springt die Ansicht dorthin. Auf dem Smartphone können Sie den Plan mit zwei Fingern zoomen."
   },
   {
     "en": "A plan is read once per version: the first count shows every kind on the page with how many there are, and every count after that is instant.",
@@ -4148,6 +4160,10 @@
     "de": "Von Piloti vorgeschlagene Änderungen werden in jedem Chat erneut erfasst. Eine vorgeschlagene Aktion zeigt jetzt alle Werte, die sie festlegen würde, vollständig an und nennt das Projekt oder Dokument, das sie ändert – so wenden Sie nie Text an, der Ihnen nicht angezeigt wurde."
   },
   {
+    "en": "Changes carry a numbered dot that avoids covering text and dimensions. Pointing at one opens it to a label and outlines the place.",
+    "de": "Änderungen sind mit nummerierten Punkten markiert, die Text und Maße nicht verdecken. Wenn Sie mit dem Mauszeiger auf einen Punkt zeigen, wird dieser zu einer Beschriftung erweitert und die Stelle umrandet."
+  },
+  {
     "en": "Changes found by comparing two Fassungen no longer show a seven-digit number in lists, replies and meeting minutes.",
     "de": "Beim Vergleich zweier Fassungen gefundene Änderungen zeigen in Listen, Antworten und Sitzungsprotokollen keine siebenstellige Zahl mehr an."
   },
@@ -5138,6 +5154,10 @@
   {
     "en": "File lists and answers about recent changes now show the day a file was uploaded. Before, a file that ARCHOS had read again showed the day of that reading.",
     "de": "Dateilisten und Antworten zu den letzten Änderungen zeigen jetzt den Tag des Datei-Uploads. Bisher wurde bei erneutem Lesen durch ARCHOS der Tag dieses Lesens angezeigt."
+  },
+  {
+    "en": "File names in the list stand on one line with their type and description again, and the rows are lower, so more files fit on the screen.",
+    "de": "Dateinamen werden in der Liste wieder gemeinsam mit Typ und Beschreibung in einer Zeile angezeigt; die Zeilen sind niedriger, sodass mehr Dateien auf den Bildschirm passen."
   },
   {
     "en": "File names keep their ending on a phone, so revision letters and drawing numbers stay readable, and folders are listed as compact rows.",
@@ -6404,6 +6424,10 @@
     "de": "Das Messen auf einer PDF-Zeichnung funktioniert jetzt überall auf dem Blatt, sodass Sie mehrere Bereiche hintereinander messen können. Punkte rasten weiterhin in der Nähe von Ecken und Linien ein. Wenn Sie Strg (Cmd auf einem Mac) gedrückt halten, setzen Sie einen Punkt genau an der Position des Mauszeigers."
   },
   {
+    "en": "Measuring rooms and walls on a plan with very dense hatching or thousands of dimensions is now several times faster.",
+    "de": "Das Messen von Räumen und Wänden auf Plänen mit sehr dichter Schraffur oder Tausenden von Maßangaben ist jetzt um ein Vielfaches schneller."
+  },
+  {
     "en": "Measuring snaps to the lines of a plan again when the drawing runs past the edge of its page.",
     "de": "Beim Messen rastet die Messung wieder an den Planlinien ein, wenn die Zeichnung über den Seitenrand hinausragt."
   },
@@ -6738,6 +6762,10 @@
   {
     "en": "On a phone, menus, filters and pickers now open as a sheet at the bottom of the screen, with rows large enough for a thumb. Swipe a sheet down or the menu to the left to close it.",
     "de": "Auf dem Smartphone öffnen sich Menüs, Filter und Auswahlfelder jetzt als Leiste am unteren Bildschirmrand – mit Zeilen, die groß genug für den Daumen sind. Wischen Sie die Leiste nach unten oder das Menü nach links, um es zu schließen."
+  },
+  {
+    "en": "On a phone, pressing a place in an answer now opens the plan at that place. Before, nothing visible happened.",
+    "de": "Auf dem Smartphone öffnet sich jetzt durch Tippen auf einen Ort in einer Antwort der Plan an dieser Stelle. Zuvor war keine sichtbare Reaktion erkennbar."
   },
   {
     "en": "On a phone, pressing and holding a file opened two menus on top of each other. Only the file's menu opens now.",
@@ -7544,6 +7572,10 @@
     "de": "Pins und Antwortbuchstaben überdecken keine Raumstempel, Maße, Änderungsbeschriftungen oder einander. Wo nötig, werden sie mit einer kurzen Führungslinie verschoben; Pins erhalten einen weißen Rand, damit sie auf dichtem Linienwerk gut erkennbar sind. Während Antwortpositionen oder eine offene Änderung angezeigt werden, treten die übrigen Pins in den Hintergrund. Unerklärliche hohle Ringe gibt es nicht mehr."
   },
   {
+    "en": "Places ARCHOS points at on a plan carry one solid dark dot everywhere. An annotation always stays a drop whose tip points at its spot.",
+    "de": "Stellen, auf die ARCHOS im Plan zeigt, sind stets mit einem ausgefüllten dunklen Punkt markiert. Eine Anmerkung bleibt immer tropfenförmig, wobei ihre Spitze auf die jeweilige Stelle zeigt."
+  },
+  {
     "en": "Plans, sources and the building model are now also offered as views to assistants that do not say whether they show views. Buttons that change something stay in ARCHOS there.",
     "de": "Pläne, Quellen und das Gebäudemodell werden nun auch Assistenten als Ansichten bereitgestellt, die nicht angeben, ob sie Ansichten anzeigen. Schaltflächen, die Änderungen bewirken, bleiben dort in ARCHOS."
   },
@@ -7554,6 +7586,10 @@
   {
     "en": "Pointing at a folder in the search results shows its whole path again.",
     "de": "Wenn Sie in den Suchergebnissen mit dem Mauszeiger auf einen Ordner zeigen, wird sein vollständiger Pfad wieder angezeigt."
+  },
+  {
+    "en": "Pointing at such a name opens its dot on the plan with what ARCHOS says about it. If the place is out of view, the edge of the plan shows which way it lies.",
+    "de": "Wenn Sie mit dem Mauszeiger auf einen solchen Namen zeigen, öffnet sich der zugehörige Punkt im Plan samt den Angaben von ARCHOS dazu. Liegt der Ort außerhalb des sichtbaren Bereichs, zeigt der Planrand, in welcher Richtung er liegt."
   },
   {
     "en": "Points you pick to align a page, and the check of a site photo, start at once too.",
@@ -9752,6 +9788,14 @@
     "de": "Das Audit-Log der Organisation zeigt jetzt, was Piloti getan hat und für wen: die Anmerkungen, die es gesetzt, geändert oder gelöscht hat, seine Vorschläge und wer darüber entschieden hat, und jedes Mal, wenn es geweckt wurde, wie das ausging und, wenn es aufgegeben hat, warum. Auch wer eine Änderung von Piloti rückgängig gemacht oder eine von Piloti vorgeschlagene Anmerkung übernommen oder verworfen hat, steht darin."
   },
   {
+    "en": "The overlay of two plan revisions shows a door or window that was added or removed in one colour, also inside a hatched wall.",
+    "de": "Die Überlagerung zweier Planrevisionen zeigt eine hinzugefügte oder entfernte Tür bzw. ein Fenster in einer Farbe, auch innerhalb einer schraffierten Wand."
+  },
+  {
+    "en": "The overlay of two plan revisions shows what is unchanged in light grey, so that only what is new or gone has a colour. The slider that faded the newer revision in is gone; swiping does the same.",
+    "de": "Die Überlagerung zweier Planrevisionen zeigt Unverändertes hellgrau, sodass nur Neues oder Weggefallenes farbig dargestellt wird. Der Schieberegler zum Einblenden der neueren Revision entfällt; Wischen übernimmt dieselbe Funktion."
+  },
+  {
     "en": "The overview of a guideline lists the new Punkte of its change list in order of their number.",
     "de": "Die Übersicht einer Richtlinie listet die neuen Punkte ihres Changelogs nach Nummer sortiert auf."
   },
@@ -9910,6 +9954,10 @@
   {
     "en": "The project selector at the top of the sidebar is one button with the project's name on a single line, and the list of projects opens right under it.",
     "de": "Die Projektauswahl oben in der Seitenleiste ist eine einzelne Schaltfläche mit dem Projektnamen in einer Zeile, und die Projektliste öffnet sich direkt darunter."
+  },
+  {
+    "en": "The project settings open on three short lists, each line with its current value and one tap from the page behind it. Members shows the people first, and similar projects list only what is known about them.",
+    "de": "Die Projekteinstellungen öffnen sich mit drei kurzen Listen: Jede Zeile zeigt den aktuellen Wert und ist mit einem Tippen erreichbar. Unter „Mitglieder“ werden zuerst die Personen angezeigt; ähnliche Projekte führen nur die dazu bekannten Informationen auf."
   },
   {
     "en": "The project setup asks for the Bundesland right away, before a country is chosen, and hides it only when the project is outside Austria.",
@@ -10316,6 +10364,14 @@
     "de": "Die Ansichten, die {productName} in Claude und ChatGPT anzeigt, weisen jetzt darauf hin, was darin fehlt: ein abgeschnittenes Gebäude, Bereiche, die ein Planvergleich nicht markiert, Blätter, die bei einer Zählung nicht geprüft wurden, und offene Punkte, die keinem Dokument zugeordnet sind."
   },
   {
+    "en": "The website compares 13 programs on nine tasks of an architecture office, ARCHOS included, and says which one to take for what. Every claim links the vendor's own page, in German and English.",
+    "de": "Die Website vergleicht 13 Programme anhand von neun Aufgaben eines Architekturbüros, darunter ARCHOS, und zeigt, welches Programm sich wofür eignet. Jede Aussage ist mit der jeweiligen Herstellerseite auf Deutsch und Englisch verlinkt."
+  },
+  {
+    "en": "The website explains 23 Austrian building terms, each at its place in one drawn house, and the building code of each of the nine states. Every figure names its clause and edition, in German and English.",
+    "de": "Die Website erklärt 23 österreichische Baubegriffe, jeweils an ihrer Stelle in einem gezeichneten Haus, sowie die Bauordnung jedes der neun Bundesländer. Jede Abbildung nennt den zugehörigen Paragraphen und die Ausgabe auf Deutsch und Englisch."
+  },
+  {
     "en": "The website explains how an office can trust AI in the building model. A drawing shows changes running through five stages, where the wrong ones stop and a person decides last.",
     "de": "Die Website erklärt, wie ein Büro der KI im Gebäudemodell vertrauen kann. Eine Grafik zeigt, wie Änderungen fünf Phasen durchlaufen: Fehlerhafte Änderungen werden gestoppt, und am Ende entscheidet ein Mensch."
   },
@@ -10370,6 +10426,10 @@
   {
     "en": "The weekly news and the right-click menu in the building view no longer take the cursor away from where you are working, and long file names, the pop-up on selected text and the sidebar edge behave on the first try.",
     "de": "Die wöchentlichen News und das Rechtsklick-Menü in der Gebäudeansicht lassen den Cursor dort, wo Sie arbeiten; lange Dateinamen, das Pop-up bei markiertem Text und die Kante der Seitenleiste funktionieren auf Anhieb."
+  },
+  {
+    "en": "The weekly summary of what is new no longer opens over the page and covers the send button. A small mark in your account menu shows when there is one you have not read.",
+    "de": "Die wöchentliche Zusammenfassung der Neuigkeiten öffnet sich nicht mehr als Overlay über der Seite, das den Senden-Button verdeckt. Eine kleine Markierung in Ihrem Kontomenü zeigt an, wenn Sie eine ungelesene Zusammenfassung haben."
   },
   {
     "en": "The welcome and project tours show the app as it is today: the Persönlich | Projekt switch, your projects, the Bürobibliothek, the Postfach, search and your account with the switch to another office. On a phone they point at the switch at the top of the chat, the tab bar and „Mehr“.",
@@ -11154,6 +11214,10 @@
   {
     "en": "When an answer names an edition of a guideline or standard that binds at the project's site, it now also says since when it binds there and through which instrument, as the platform's records state.",
     "de": "Wenn eine Antwort eine am Projektstandort verbindliche Fassung einer Richtlinie oder Norm nennt, gibt sie nun auch an, seit wann diese dort verbindlich ist und durch welchen Rechtsakt – laut den Aufzeichnungen der Plattform."
+  },
+  {
+    "en": "When an answer names places on a plan, their names in the text are now buttons with the letter that stands on the plan. A click glides to the place, and a second click or Escape glides back.",
+    "de": "Wenn eine Antwort Orte auf einem Plan nennt, sind ihre Namen im Text jetzt Buttons mit dem jeweiligen Buchstaben auf dem Plan. Ein Klick scrollt sanft zum Ort, ein zweiter Klick oder Escape zurück."
   },
   {
     "en": "When an answer names the ordinance that makes an OIB guideline binding, such as the Styrian or Salzburg technical ordinance, it now quotes that ordinance's section from the official legal database instead of reporting that nothing was found.",
