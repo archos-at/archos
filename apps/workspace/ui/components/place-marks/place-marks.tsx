@@ -4,7 +4,7 @@ import type { JSX, MouseEvent } from 'react'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { scrollTravel } from '@/components/motion/reduced-motion'
 import { cn } from '@/lib/utils'
-import { placeDots, roomFor, seen, spotOf, type MarkPlacement, type PixelBox, type SheetInk, type SheetSize, type SheetView } from './dot-places'
+import { placeDots, roomFor, seen, spotOf, widthFor, type MarkPlacement, type PixelBox, type SheetInk, type SheetSize, type SheetView } from './dot-places'
 import { FRAME_WIDTH, placeFrame } from './place-frame'
 import { PlaceMarker } from './place-marker'
 import { useSettled } from './use-settled'
@@ -89,7 +89,7 @@ export function PlaceMarks({ marks, size, ink, ready = true, view = null, repeat
         const { opens, grows } = dots[index]
         const { x, y } = spots[index]
         const roomIn = [settledView, view].find((part) => part && seen(part, spots[index]))
-        const room = roomIn ? roomFor(spots[index], opens, roomIn) : undefined
+        const room = roomIn ? widthFor(widths.get(mark.words ?? '') ?? Infinity, roomFor(spots[index], opens, roomIn)) : undefined
         const shown = mark.active || Boolean(mark.pressed)
         const frame = {
           ...mark.data,

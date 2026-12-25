@@ -5,6 +5,7 @@ import { hoverAnswerPlace, leaveAnswerPlace, pointAnswerPlace, returnFromAnswerP
 import { PlaceMarks, type PlaceMark, type SheetInk, type SheetSize, type SheetView } from '@/components/place-marks'
 import { cn } from '@/lib/utils'
 import { nextToCheck, type AnswerOnPlan, type AnswerRing } from '@/shared/cards/answer-places'
+import { tapsOnWhatLeft } from '../../lib/taps-on-what-left'
 import { shownDocument } from '../../lib/open-subject-file'
 import { box } from '../../lib/review-overlay-geometry'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
@@ -15,7 +16,7 @@ const LEAST_PX = 13
 const SMALL_PX = 20
 const ONE_BY_ONE_MS = 22
 const ALL_WITHIN_MS = 420
-const NEXT_RING_WITHIN_MS = 220
+const NEXT_RING_WITHIN_MS = 700
 
 export const ringSign = ({ unsure, position }: AnswerRing): string | number => (unsure ? '?' : position)
 
@@ -75,6 +76,8 @@ export function CountedPlaces({ answer, rings, words, size, ink, ready, view, he
       return covers ? 1 : ink(at, half, width)
     }
   }, [boxes, active, ink, size])
+  const [firstShown, setFirstShown] = useState<number | null>(null)
+  if (ready && firstShown === null) setFirstShown(pointed?.key ?? 0)
   const open = rings[active]
   const said = open && words.get(open.key)
   const mark: PlaceMark | null = open && onScreen ? {
@@ -93,7 +96,14 @@ export function CountedPlaces({ answer, rings, words, size, ink, ready, view, he
       const next = nextToCheck(answer, open.key)
       if (other) pointAnswerPlace(messageId, other, 'plan')
       else if (held !== open.key) pointAnswerPlace(messageId, open.key, 'plan')
-      else if (next) pointAnswerPlace(messageId, next, 'text')
+      else if (next) {
+        pointAnswerPlace(messageId, next, 'text')
+        tapsOnWhatLeft(event, () => {
+          const at = useAnswerOnPlan.getState().pointed?.letter
+          const further = at ? nextToCheck(answer, at) : null
+          if (further) pointAnswerPlace(messageId, further, 'text')
+        })
+      }
       else returnFromAnswerPlace()
     },
     data: { 'data-testid': 'plan-answer-counted', 'data-attr': 'plan-answer-counted', 'data-letter': open.key },
@@ -118,7 +128,8 @@ export function CountedPlaces({ answer, rings, words, size, ink, ready, view, he
             className={cn(
               'plan-evidence pointer-events-auto absolute z-20 cursor-pointer rounded-full transition-opacity duration-base ease-out data-quiet:opacity-35 motion-reduce:transition-none',
               !ready && 'opacity-0',
-              again > 0 && 'animate-count-lands motion-reduce:animate-none',
+              again > 0 && (again === firstShown ? 'animate-count-lands' : 'animate-count-ripples'),
+              'motion-reduce:animate-none',
             )}
             style={{ ...box(x, y, w, h), animationDelay: again > 0 ? lands(index, rings.length) : undefined }}
             onPointerEnter={(event) => event.pointerType === 'mouse' && hoverAnswerPlace(messageId, key)}

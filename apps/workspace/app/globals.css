@@ -622,6 +622,16 @@ body {
   animation: pill-opens var(--motion-base) var(--ease-entrance) backwards;
 }
 
+@keyframes count-ripples {
+  40% {
+    scale: 1.35;
+  }
+}
+
+@utility animate-count-ripples {
+  animation: count-ripples var(--motion-deliberate) var(--ease-out);
+}
+
 @utility animate-count-lands {
   animation: count-lands var(--motion-base) var(--ease-entrance) backwards;
 }

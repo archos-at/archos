@@ -2,7 +2,7 @@
  "description": "Specs that reach each module reached by at least `recordFloor` specs, out of `specs`, read by apps/workspace/scripts/blast-radius.mjs. A module outside it fails at `threshold`. Rewrite with `task workspace:blast-radius -- --update` and say in the pull request why a hub grew.",
  "threshold": 300,
  "recordFloor": 240,
- "specs": 3234,
+ "specs": 3235,
  "modules": {
   "bff/agent-api/acting-session.ts": 767,
   "bff/agent-api/json-record.ts": 1564,

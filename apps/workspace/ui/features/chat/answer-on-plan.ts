@@ -38,12 +38,13 @@ export function pointAnswerPlace(
   useAnswerOnPlan.setState({
     pointed: { messageId, letter, from, documentId, key: issued },
     hovered: null,
+    left: null,
     ...(from === 'text' ? { picked: messageId } : {}),
   })
   return issued
 }
 
-export const forgetAnswerPick = (): void => useAnswerOnPlan.setState({ picked: null, pointed: null, hovered: null })
+export const forgetAnswerPick = (): void => useAnswerOnPlan.setState({ picked: null, pointed: null, hovered: null, left: null })
 
 const letGo = (stays: boolean): void =>
   useAnswerOnPlan.setState(({ pointed }) => ({ pointed: null, hovered: null, left: pointed && { ...pointed, stays } }))

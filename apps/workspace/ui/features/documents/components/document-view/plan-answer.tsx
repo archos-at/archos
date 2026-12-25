@@ -29,7 +29,10 @@ function onBareSheet(run: () => void): () => void {
     down = { x: event.clientX, y: event.clientY }
   }
   const click = (event: MouseEvent): void => {
-    if (!(event.target instanceof Element) || !event.target.closest('[data-page]') || event.target.closest(PRESSES_ITSELF)) return
+    if (!(event.target instanceof Element)) return
+    const sheet = event.target.closest('[data-page]')
+    const control = event.target.closest(PRESSES_ITSELF)
+    if (!sheet || (control && !control.contains(sheet))) return
     if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) <= DRAGGED_PX) run()
   }
   document.addEventListener('pointerdown', press, true)
