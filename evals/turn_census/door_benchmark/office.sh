@@ -25,11 +25,11 @@ export LOCAL_STACK_UI_MODE="${LOCAL_STACK_UI_MODE:-production}" LOCAL_STACK_BACK
 export LOCAL_STACK_FLAGS=agent-mcp,task-automation,collaboration LOCAL_STACK_PLATFORM_OFFICE=true LOCAL_STACK_LLM=provider LOCAL_STACK_JOBS=false
 export DOOR_QDRANT_PORT=6433 DOOR_QDRANT_GRPC_PORT=6434 DOOR_S3_PORT=8433
 OFFICE=org_01LOCALOFFICE0000000000000
+OBJECT_STORE="http://127.0.0.1:$DOOR_S3_PORT"
 FILES_PORT=8470 KEYS_PORT=4455 FETCHER_PORT=8480 RUNNER_PORT=8490
 FILES_BINARY="${FILES_BINARY:-$DOOR_HOME/target/debug/files}"
 
 export QDRANT_URL="http://127.0.0.1:$DOOR_QDRANT_PORT"
-export SEAWEED_ENDPOINT="http://127.0.0.1:$DOOR_S3_PORT"
 export PUBLIC_SOURCE_FETCHER_URL="http://127.0.0.1:$FETCHER_PORT"
 export CODE_RUNNER_URL="http://127.0.0.1:$RUNNER_PORT"
 export WORKOS_AUTHKIT_DOMAIN="localhost:$KEYS_PORT"
@@ -86,12 +86,12 @@ files_database() {
 
 files_up() {
   files_database
-  curl -fsS -o /dev/null -X PUT "$SEAWEED_ENDPOINT/door-benchmark" || true
+  curl -fsS -o /dev/null -X PUT "$OBJECT_STORE/door-benchmark" || true
   start files "$DOOR_HOME" env OPENROUTER_API_KEY="$(provider_key)" \
     FILES_DATABASE_URL="postgres://files:files_dev@127.0.0.1:$LOCAL_STACK_PG_PORT/files" \
     FILES_WEB_TOKEN=door-benchmark-web FILES_AGENT_TOKEN=door-benchmark-agent \
     FILES_CALLER_KEY=IUiFeuMQrCW3VIXOnxOMoqHo6sksi-0F04kCNLhAnwE \
-    FILES_S3_ENDPOINT="$SEAWEED_ENDPOINT" FILES_S3_BUCKET=door-benchmark FILES_S3_ACCESS_KEY=any FILES_S3_SECRET_KEY=any \
+    FILES_S3_ENDPOINT="$OBJECT_STORE" FILES_S3_BUCKET=door-benchmark FILES_S3_ACCESS_KEY=any FILES_S3_SECRET_KEY=any \
     FILES_LISTEN="127.0.0.1:$FILES_PORT" FILES_TENANT_BUCKET_PREFIX=door-org- \
     FILES_CHANGES_URL="http://127.0.0.1:$LOCAL_STACK_UI_PORT/api/internal/files/changed" \
     FILES_AGENT_CHANGES_URL="http://127.0.0.1:$LOCAL_STACK_API_PORT/v1/documents/learned" \
