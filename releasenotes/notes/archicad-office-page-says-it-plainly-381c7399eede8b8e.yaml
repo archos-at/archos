@@ -18,3 +18,6 @@ improvements:
     Someone who is not an administrator no longer meets a link to the text for your IT that leads nowhere: the page says that the office's administrators see that text here.
   - >
     The installer, the window in Archicad and the office's page now say the same about new versions: they arrive by themselves, the office chooses from when under „Neue Versionen“, for example only once it approves one after a deadline, and your IT can hold a computer back.
+  - >
+    The menu item in Archicad is now called „Über ARCHOS in Archicad“, so nobody fears it starts a removal, and the link to unassign a model from its project looks like a link.
+    While Archicad is busy, for example with an open menu, the window beside it says so instead of asking you to close a window that is not there.

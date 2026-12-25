@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { dictionaries } from '@/i18n/dictionaries'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { CAD_PLACES, type CadPlace } from './cad-places'
 
 function strings(node: unknown, path = ''): [string, string][] {
@@ -58,7 +59,7 @@ describe('the way from the menu of the CAD program to what it installed and how 
     ['INSTALLATION_MENU_GERMAN', 'de'],
     ['INSTALLATION_MENU_ENGLISH', 'en'],
   ] as const)('is called in %s by the name of that place', (menu, locale) => {
-    const items = read('apps/archicad-addon/palette/resources/addon.grc').split(`'STR#' ${menu} `)[1].split('\n}')[0].toLowerCase()
+    const items = read('apps/archicad-addon/palette/resources/addon.grc').split(`'STR#' ${menu} `)[1].split('\n}')[0].replaceAll('{productName}', PRODUCT_NAME).toLowerCase()
     expect(items).toContain(`"${dictionaries[locale].cad.places.ownInstallation.toLowerCase()}^`)
   })
 })

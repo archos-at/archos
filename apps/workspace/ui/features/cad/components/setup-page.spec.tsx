@@ -421,7 +421,7 @@ describe('the connection in the profile', () => {
     window.location.hash = '#cad-installation'
     try {
       draw(SCENES['browser-linked'], <CadConnectionCard />)
-      const heading = await screen.findByRole('heading', { name: 'Installation und Entfernen', level: 3 })
+      const heading = await screen.findByRole('heading', { name: `Über ${PRODUCT_NAME} in Archicad`, level: 3 })
       const part = heading.closest('section')
       expect(part).toHaveAttribute('id', 'cad-installation')
       expect(part?.firstElementChild).toBe(heading)

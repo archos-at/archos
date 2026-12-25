@@ -17,7 +17,7 @@
 
 'STR#' INSTALLATION_MENU_ENGLISH "Menu" {
 /* [   ] */ "{productName}"
-/* [  1] */ "Installation and Removal^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+/* [  1] */ "About {productName} in Archicad^E3^ES^EE^EI^ED^EL^EW^ET^EM"
 }
 
 'STR#' MENU_GERMAN "Menu" {
@@ -27,7 +27,7 @@
 
 'STR#' INSTALLATION_MENU_GERMAN "Menu" {
 /* [   ] */ "{productName}"
-/* [  1] */ "Installation und Entfernen^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+/* [  1] */ "Über {productName} in Archicad^E3^ES^EE^EI^ED^EL^EW^ET^EM"
 }
 
 'GDLG' PALETTE Palette | topCaption | close | grow 0 0 400 640 "{productName}" {

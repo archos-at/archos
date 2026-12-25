@@ -69,7 +69,7 @@ export function LinkedModelRow({
             type="button"
             variant="link"
             size="sm"
-            className="text-muted-foreground h-auto p-0 text-xs"
+            className="text-foreground h-auto p-0 text-xs underline underline-offset-4"
             onClick={() => setWrong(true)}
             data-attr="cad-model-unlink"
           >
