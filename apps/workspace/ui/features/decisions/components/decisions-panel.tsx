@@ -52,7 +52,7 @@ type Showing =
   | { window: 'attach' | 'correct' | 'history' | 'withdraw' | 'what-changed' | 'ask-again'; decision: DecisionView }
 
 const windowOf = (action: Exclude<DecisionAction, 'remind' | 'takeBack' | 'yes' | 'unsure' | 'instead'>, decision: DecisionView, mayRecord: boolean): Showing => {
-  if (action === 'answer' || action === 'answerAfterAll' || action === 'wrong') return { window: 'answer', ids: [decision.id], start: action === 'wrong' ? 'wrong' : 'read' }
+  if (action === 'answer' || action === 'answerAfterAll' || action === 'wrong' || action === 'putRight') return { window: 'answer', ids: [decision.id], start: action === 'wrong' || action === 'putRight' ? 'wrong' : 'read' }
   if (action === 'decide') return { window: 'record', recording: { kind: 'answer', question: decision } }
   if (action === 'change') {
     if (!mayDecideAnew(decision, mayRecord)) return { window: 'correct', decision }
@@ -214,7 +214,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
               }
             />
           )}
-          {log.load === 'ready' && linked && <DecisionPage key={linked.id} projectId={projectId} decision={linked} sending={sending.get(linked.id) ?? null} mayRecord={log.mayRecord} onAction={act} onTakeOff={(source, decision) => setShowing({ window: 'take-off', source, decision })} onOpen={openById} />}
+          {log.load === 'ready' && linked && <DecisionPage key={linked.id} projectId={projectId} decision={linked} log={log.decisions} sending={sending.get(linked.id) ?? null} mayRecord={log.mayRecord} onAction={act} onTakeOff={(source, decision) => setShowing({ window: 'take-off', source, decision })} onOpen={openById} />}
           {log.load === 'ready' && !linked && (
             <>
               {log.rest === 'error' && <LoadError title={t('partial')} onRetry={log.refresh} />}

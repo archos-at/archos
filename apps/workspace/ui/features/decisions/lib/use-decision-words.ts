@@ -15,7 +15,8 @@ export interface DecisionWords {
   /** What somebody needs to know before they say that it is right. */
   asked: (decision: DecisionView) => string[]
   readBy: (decision: DecisionView) => string[]
-  replaces: (decision: DecisionView) => string[]
+  /** With what is known of the log, also who had decided what gives way. */
+  replaces: (decision: DecisionView, log?: readonly DecisionView[]) => string[]
   listed: (names: readonly string[]) => string
   standsNow: (source: DecisionSourceView) => string | null
 }
@@ -53,8 +54,12 @@ export function useDecisionWords(): DecisionWords {
       const what = t(said, { name: decidedByName ?? someone, on: decidedOn ? formatCalendarDay(decidedOn, locale) : '' })
       return byAgent ? t('told.agentWrote', { what, date: day(createdAt) }) : t('told.wrote', { writer: createdByName ?? someone, what, date: day(createdAt) })
     }
-    const replaces = (decision: DecisionView): string[] =>
-      decision.replaces.filter(({ confirmed }) => confirmed).map(({ statement }) => (statement === null ? t('told.replacesInternal') : t('told.replaces', { statement })))
+    const replaces = (decision: DecisionView, log: readonly DecisionView[] = []): string[] =>
+      decision.replaces.filter(({ confirmed }) => confirmed).map(({ decisionId, statement }) => {
+        if (statement === null) return t('told.replacesInternal')
+        const name = log.find(({ id }) => id === decisionId)?.decidedByName
+        return name ? t('told.replacesOf', { statement, name }) : t('told.replaces', { statement })
+      })
     const found = ({ label, quote, documentName }: DecisionView['sources'][number]): string[] => {
       const place = label ?? documentName
       if (quote) return [place ? t('told.quoteFrom', { quote, place }) : t('told.quote', { quote })]

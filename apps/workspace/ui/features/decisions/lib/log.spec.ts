@@ -75,8 +75,7 @@ describe('coversAll', () => {
   })
 })
 
-it('asks first about what would replace something', () => {
-  const holds = decision(1, 'Zink')
-  const log = [waitingFixture(2, 'Eiche'), waitingFixture(3, 'Blech', { replaces: [linkTo(holds)] }), waitingFixture(4, 'Glas', { waitsForMe: false }), holds]
-  expect(waitingForReader(log).map(({ number }) => number)).toEqual([3, 2])
+it('asks about the oldest decision first, so that the newest has the last word', () => {
+  const log = [waitingFixture(1, 'Innentüren Buche', { decidedOn: '2026-12-10' }), waitingFixture(2, 'Innentüren weiß', { decidedOn: '2026-11-03' }), waitingFixture(3, 'Glas', { waitsForMe: false })]
+  expect(waitingForReader(log).map(({ number }) => number)).toEqual([2, 1])
 })

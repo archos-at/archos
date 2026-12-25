@@ -1,6 +1,7 @@
 import type { DecisionView, LinkedDecision } from '@/lib/project-decisions/view'
 import { holdingAlongside, type Holding } from '@/lib/project-decisions/alongside'
 import { matchesEveryWord } from '@/shared/utils/every-word'
+import { dayOf } from './filters'
 
 export interface LogEntry {
   decision: DecisionView
@@ -19,7 +20,7 @@ const inReadingOrder = (a: DecisionView, b: DecisionView): number => READING_ORD
 export const isPast = ({ standing }: DecisionView): boolean => standing === 'replaced' || standing === 'outdated' || standing === 'not_decided'
 
 export const waitingForReader = (decisions: readonly DecisionView[]): DecisionView[] =>
-  decisions.filter((decision) => decision.waitsForMe && decision.returnedAt === null).sort((a, b) => Number(b.replaces.length > 0) - Number(a.replaces.length > 0) || a.number - b.number)
+  decisions.filter((decision) => decision.waitsForMe && decision.returnedAt === null).sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || a.number - b.number)
 
 export const sentBackToReader = (decisions: readonly DecisionView[]): DecisionView[] => decisions.filter(({ waitsForMe, returnedAt }) => waitsForMe && returnedAt !== null)
 
@@ -39,9 +40,9 @@ export const coversAll = (newer: Reach, earlier: Reach): boolean =>
 
 export type SameMatter = Holding
 
-export function sameMatter(decisions: readonly DecisionView[], said: Reach & Pick<DecisionView, 'id' | 'statement'>, folder: string | null = null): SameMatter[] {
+export function sameMatter(decisions: readonly DecisionView[], said: Reach & Pick<DecisionView, 'id' | 'statement' | 'folder'>, { folderAlone = false }: { folderAlone?: boolean } = {}): SameMatter[] {
   const holding = decisions.filter(({ standing }) => standing === 'confirmed')
-  const near = holdingAlongside([{ id: said.id, statement: said.statement, appliesTo: said.appliesTo, folder, replaces: [] }], holding).get(said.id) ?? []
+  const near = holdingAlongside([{ id: said.id, statement: said.statement, appliesTo: said.appliesTo, folder: said.folder, replaces: [] }], holding, { folderAlone }).get(said.id) ?? []
   return near.filter((one) => coversAll(said, one))
 }
 

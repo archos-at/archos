@@ -116,7 +116,7 @@ export function RecordDialog({
   const holding = useMemo(() => decisions.filter(({ standing }) => standing === 'confirmed'), [decisions])
   const beside = useMemo(() => {
     if (recording.kind !== 'new' || typed === '') return []
-    const near = sameMatter(holding, { id: newDecisionId, statement: typed, appliesTo: null }, draft.folder)
+    const near = sameMatter(holding, { id: newDecisionId, statement: typed, appliesTo: null, folder: draft.folder }, { folderAlone: true })
     const chosen = holding.find(({ id }) => id === draft.changes)
     return chosen && !near.some(({ id }) => id === chosen.id) ? [chosen, ...near] : near
   }, [recording.kind, typed, holding, newDecisionId, draft.changes, draft.folder])
@@ -139,7 +139,8 @@ export function RecordDialog({
     })
   }
   const ready = statement !== '' && (statement !== earlier?.statement || draft.appliesTo !== earlier.appliesTo) && !deciderMissing(decider) && isFolderChoice(draft.folder)
-  const unsettled = recording.kind === 'new' && !isQuestion && changes === null ? sameMatter(holding, { id: newDecisionId, statement, appliesTo: draft.appliesTo }) : []
+  const holdsAtOnce = !isQuestion && holdsWhen(decider, leads) === 'holdsNow'
+  const unsettled = recording.kind === 'new' && holdsAtOnce && changes === null ? sameMatter(holding, { id: newDecisionId, statement, appliesTo: draft.appliesTo, folder: draft.folder }) : []
   const save = async (answered?: { replaced: SameMatter | null }): Promise<void> => {
     if (!ready || busy) return
     if (!answered && unsettled.length > 0) return setAsking(true)
@@ -174,7 +175,7 @@ export function RecordDialog({
       onClose={onClose}
       questionFirst={
         asking && unsettled.length > 0 ? (
-          <WhichHolds statement={statement} already={unsettled} until={holdsWhen(decider, leads) === 'holdsNow' ? null : `${willHold} ${t('which.untilThen')}`} busy={busy} onPick={(replaced) => void save({ replaced })} onBack={() => setAsking(false)} />
+          <WhichHolds statement={statement} already={unsettled} busy={busy} onPick={(replaced) => void save({ replaced })} onBack={() => setAsking(false)} />
         ) : null
       }
     >

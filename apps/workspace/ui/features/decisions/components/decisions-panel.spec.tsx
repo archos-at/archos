@@ -242,6 +242,33 @@ describe('answering', () => {
     expect(sent[0].body.answers?.[0]).toEqual({ decisionId: log[0].id, revision: 1, answer: 'yes', replaces: [holds.id] })
   })
 
+  it('asks about what the card lists from the same folder, unless it is only the folder that is the same', async () => {
+    const beech = decision(1, 'Alle Türen im Kindergarten in Buche massiv', { folder: 'Türen' })
+    const bar = decision(2, 'Panikstange am Ausgang', { folder: 'Türen' })
+    const white = waits(3, 'Innentüren weiß lackiert statt furniert.', { folder: 'Türen', decidedOn: '2026-11-01', alongside: [besides(beech), besides(bar)] })
+    const handles = waits(4, 'Beschläge aus Edelstahl', { folder: 'Türen', alongside: [besides(beech), besides(bar)] })
+    log = [beech, bar, white, handles]
+    write = () => answered(decision(3, white.statement))
+    const user = show()
+    await user.click(screen.getByTestId('decisions-waiting'))
+    await user.click(screen.getByTestId('decision-answer-yes'))
+    expect(sent).toEqual([])
+    expect(screen.getByTestId('decision-which-holds')).toHaveTextContent('Buche massiv')
+    expect(screen.getByTestId('decision-which-holds')).not.toHaveTextContent('Panikstange')
+    await user.click(screen.getByTestId('decision-which-both'))
+    expect(await screen.findByRole('heading', { name: handles.statement })).toBeInTheDocument()
+    await user.click(screen.getByTestId('decision-answer-yes'))
+    await waitFor(() => expect(sent).toHaveLength(2))
+  })
+
+  it('says who had decided what gives way', async () => {
+    const rubber = decision(1, 'Kautschuk im Kindergarten', { decidedByName: 'Gemeinderat' })
+    log = [rubber, waits(2, 'Korkboden', { replaces: [linkTo(rubber)] })]
+    const user = show()
+    await user.click(screen.getByTestId('decisions-waiting'))
+    expect(screen.getByTestId('decision-answer-replaces')).toHaveTextContent('Replaces “Kautschuk im Kindergarten”, decided by Gemeinderat')
+  })
+
   it('asks before two sentences about the same matter hold, and takes either answer', async () => {
     const steel = waits(1, 'Schneefang aus Stahl statt Rundholz')
     const wood = decision(2, 'Schneefang als Rundholz')
@@ -701,6 +728,23 @@ describe('knowing nothing of it', () => {
     expect(sent[0].body.answers).toEqual([{ decisionId: log[0].id, revision: 1, answer: 'unsure' }])
     expect(toast.success).toHaveBeenCalledWith('Ben is asked where it comes from.')
     expect(screen.queryByTestId('decision-answer-unsure')).toBeNull()
+  })
+
+  it('lets the writer say who it was instead, and nothing that would confirm it', async () => {
+    log = [waits(1, 'Zaun 1,50 m', { ...client, askedName: 'Leon', createdByName: 'Anna', returnedAt: '2026-12-25T10:00:00.000Z', may: { answer: false, putRight: true, withdraw: true, remind: true } })]
+    write = () => answered(waits(1, 'Zaun 1,50 m', { decidedByUserId: null, decidedByName: 'Kindergartenleitung', askedName: 'Leon', waitsForMe: false }))
+    const user = show(log[0])
+    expect(within(screen.getByTestId('decision-actions')).getAllByTestId(/^decision-page-/).map(({ dataset }) => dataset.testid)).toEqual(['decision-page-putRight', 'decision-page-askAgain', 'decision-page-withdraw'])
+    await press(user, 'putRight')
+    expect(screen.queryByTestId('decision-answer-outdated')).toBeNull()
+    expect(screen.getByTestId('decision-otherwise-save')).toBeDisabled()
+    await user.click(screen.getByTestId('decision-decider'))
+    await user.click(await screen.findByRole('option', { name: 'somebody else …' }))
+    await user.type(screen.getByTestId('decision-decider-name'), 'Kindergartenleitung')
+    await user.click(screen.getByTestId('decision-otherwise-save'))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body.answers).toEqual([{ decisionId: log[0].id, revision: 1, answer: 'someone_else', decidedByName: 'Kindergartenleitung' }])
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Leon was asked.'))
   })
 
   it('lets the writer say where it comes from, and asks again', async () => {

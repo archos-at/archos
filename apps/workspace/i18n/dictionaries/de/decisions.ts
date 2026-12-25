@@ -69,6 +69,8 @@ export const decisions: typeof en = {
     not_decided: 'Nicht entschieden',
     do: {
       unsure: 'Weiß ich nicht',
+      putRight: 'Richtigstellen',
+      withdraw: 'Zurückziehen',
       askAgain: 'Noch einmal fragen',
       yes: 'Stimmt',
       wrong: 'Stimmt nicht',
@@ -195,6 +197,7 @@ export const decisions: typeof en = {
     answers: 'Antwort auf „{question}“, gefragt von {name} am {date}.',
     denied: 'Das hat niemand entschieden.',
     replaces: 'Ersetzt „{statement}“',
+    replacesOf: 'Ersetzt „{statement}“, entschieden von {name}',
     replacesInternal: 'Ersetzt eine interne Entscheidung',
     internal: '{count, plural, one {Nur {names} liest das.} other {Nur {names} lesen das.}}',
     someone: 'Unbekannt',
@@ -244,7 +247,6 @@ export const decisions: typeof en = {
     replaces: 'Wird ersetzt',
     beside: 'Gilt daneben weiter',
     besideAll: 'Alle gelten daneben weiter',
-    untilThen: 'Bis dahin bleibt alles, wie es ist.',
     back: 'Zurück',
   },
   attach: {

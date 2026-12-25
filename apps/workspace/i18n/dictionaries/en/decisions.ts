@@ -67,6 +67,8 @@ export const decisions = {
     not_decided: 'Not decided',
     do: {
       unsure: 'I don’t know',
+      putRight: 'Put right',
+      withdraw: 'Withdraw',
       askAgain: 'Ask again',
       yes: 'That is right',
       wrong: 'Not right',
@@ -193,6 +195,7 @@ export const decisions = {
     answers: 'Answers “{question}”, asked by {name} on {date}.',
     denied: 'Nobody decided this.',
     replaces: 'Replaces “{statement}”',
+    replacesOf: 'Replaces “{statement}”, decided by {name}',
     replacesInternal: 'Replaces an internal decision',
     internal: '{count, plural, one {Only {names} reads this.} other {Only {names} read this.}}',
     someone: 'Unknown',
@@ -242,7 +245,6 @@ export const decisions = {
     replaces: 'It is replaced',
     beside: 'It goes on beside it',
     besideAll: 'All of them go on beside it',
-    untilThen: 'Until then everything stays as it is.',
     back: 'Back',
   },
   attach: {

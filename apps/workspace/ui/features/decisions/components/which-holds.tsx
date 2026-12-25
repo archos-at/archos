@@ -11,14 +11,12 @@ import { Statement } from './statement'
 export function WhichHolds({
   statement,
   already,
-  until,
   busy,
   onPick,
   onBack,
 }: {
   statement: string
   already: readonly SameMatter[]
-  until: string | null
   busy: boolean
   onPick: (replaced: SameMatter | null) => void
   onBack: () => void
@@ -48,7 +46,6 @@ export function WhichHolds({
         ))}
       </ul>
       <p className="text-base break-words">{t('which.question', { statement })}</p>
-      {until && <p className="text-muted-foreground pt-2 text-sm">{until}</p>}
       <div className={only ? 'mt-8 grid grid-cols-2 gap-2 phone:grid-cols-1' : 'mt-8 grid'}>
         {only && replace(only, true)}
         <Button type="button" variant="secondary" className="phone:h-12 phone:text-base" disabled={busy} onClick={() => onPick(null)} data-attr="decision-which-both" data-testid="decision-which-both">

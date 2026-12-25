@@ -16,7 +16,7 @@ import type { DecisionAnswerRequest } from '@/lib/project-decisions/wire'
 import { cn } from '@/lib/utils'
 import { useDecisionWrite, type DecisionWrite } from '../hooks/use-decision-write'
 import { useSeenDecision } from '../hooks/use-seen-decision'
-import { deciderFields, deciderMissing, holdsWhen, UNSAID, type Decider } from '../lib/decider'
+import { deciderFields, deciderOf, deciderMissing, holdsWhen, UNSAID, type Decider } from '../lib/decider'
 import { sameMatter, stillReplacing } from '../lib/log'
 import { LEAD, readersAfter, YOU } from '../lib/readers'
 import { useDecisionWords } from '../lib/use-decision-words'
@@ -108,7 +108,7 @@ export function AnswerDialog({
     next()
     void readAgain()
   }
-  const settled = decision !== undefined && !decision.may.answer && !answered.has(decision.id)
+  const settled = decision !== undefined && !decision.may.answer && !decision.may.putRight && !answered.has(decision.id)
   return (
     <Dialog open={open} onOpenChange={(stays) => !stays && leave()}>
       <DialogContent fullScreenOnMobile className={cn('sm:max-w-xl phone:grid-rows-[1fr]', STANDS_STILL)} onOpenAutoFocus={(event) => {
@@ -179,13 +179,13 @@ function Question({
     if (asked) await onAnswer({ ...asked, ...(replaced && { replaces: [replaced] }) })
     setAsked(null)
   }
-  const which = asked && <WhichHolds statement={asked.statement ?? decision.statement} already={beside(asked)} until={null} busy={busy} onPick={(replaced) => void pick(replaced?.id ?? null)} onBack={() => (start === 'yes' ? onLeave() : setAsked(null))} />
+  const which = asked && <WhichHolds statement={asked.statement ?? decision.statement} already={beside(asked)} busy={busy} onPick={(replaced) => void pick(replaced?.id ?? null)} onBack={() => (start === 'yes' ? onLeave() : setAsked(null))} />
   if (wrong) {
     return (
       <>
         {which}
         <div className={asked ? 'hidden' : 'contents'}>
-          <Otherwise projectId={projectId} decision={now} names={names} leads={leads} chosen={chosen} busy={busy} refused={refused} onAnswer={settle} />
+          <Otherwise projectId={projectId} decision={now} decisions={decisions} names={names} leads={leads} chosen={chosen} busy={busy} refused={refused} onAnswer={settle} />
         </div>
       </>
     )
@@ -200,7 +200,7 @@ function Question({
           <DialogTitle ref={sentence} tabIndex={-1} className="text-2xl leading-8 font-medium break-words outline-none!">
             <Statement of={decision} />
           </DialogTitle>
-          {[...words.replaces(decision), ...words.readBy(decision)].map((line) => (
+          {[...words.replaces(decision, decisions), ...words.readBy(decision)].map((line) => (
             <p key={line} className="text-foreground text-base break-words" data-testid="decision-answer-replaces">
               {line}
             </p>
@@ -242,6 +242,7 @@ function Question({
 function Otherwise({
   projectId,
   decision,
+  decisions,
   names,
   leads,
   chosen,
@@ -251,6 +252,7 @@ function Otherwise({
 }: {
   projectId: string
   decision: DecisionView
+  decisions: readonly DecisionView[]
   names: readonly string[]
   leads: boolean
   chosen: string | null
@@ -262,7 +264,9 @@ function Otherwise({
   const people = useIssuePeople(projectId, true)
   const { seen, edits, edit, value } = useSeenDecision(decision, refused)
   const said = useDecisionWords()
-  const [decider, setDecider] = useState<Decider>(UNSAID)
+  const mayOnlyPutRight = !seen.may.answer
+  const [first] = useState<Decider>(() => (mayOnlyPutRight ? deciderOf(seen) : UNSAID))
+  const [decider, setDecider] = useState(first)
   const statement = value('statement')
   const words = {
     ...(edits.statement !== undefined && statement.trim() !== seen.statement && { statement: statement.trim() }),
@@ -278,7 +282,7 @@ function Otherwise({
   const readers = seen.internal && someoneElse && !deciderMissing(decider) ? readersAfter(seen, asked, me?.name) : []
   const readBy = readers.map((one) => (one === YOU ? t('answer.you') : one === LEAD ? t('answer.lead') : one))
   const thenRead = readBy.length > 0 ? [readers.includes(YOU) ? t('answer.thenRead', { names: said.listed(readBy) }) : t('answer.thenReadWithoutYou', { count: readBy.length, names: said.listed(readBy) })] : []
-  const ready = statement.trim() !== '' && !deciderMissing(decider) && (someoneElse || Object.keys(words).length > 0)
+  const ready = statement.trim() !== '' && !deciderMissing(decider) && (mayOnlyPutRight ? someoneElse && (decider !== first || Object.keys(words).length > 0) : someoneElse || Object.keys(words).length > 0)
   return (
     <form
       className="flex min-w-0 flex-col phone:justify-between"
@@ -299,7 +303,7 @@ function Otherwise({
         <DeciderRow people={people} names={names} value={decider} onChange={setDecider} unsaidLabel={seen.decidedByName ?? undefined} />
         <DecidedOnRow value={value('decidedOn')} onChange={(decidedOn) => edit({ decidedOn })} />
         <p className="text-muted-foreground border-t pt-3 text-sm" data-testid="decision-otherwise-holds">
-          {[holds, ...said.replaces(seen), ...(replaced ? [!confirms ? t('record.bothHold') : t('told.replaces', { statement: replaced.statement })] : []), ...thenRead].join(' ')}
+          {[holds, ...said.replaces(seen, decisions), ...(replaced ? [!confirms ? t('record.bothHold') : t('told.replaces', { statement: replaced.statement })] : []), ...thenRead].join(' ')}
         </p>
         <Arrival>{refused && <FieldError className="pt-3">{t(`refused.${refused}`)}</FieldError>}</Arrival>
       </div>
@@ -311,9 +315,11 @@ function Otherwise({
           <Button type="button" variant="ghost" className="sm:-ml-5" disabled={busy} onClick={() => void onAnswer({ revision: seen.revision, answer: 'no' }, false)} data-attr="decision-answer-no" data-testid="decision-answer-no">
             {t('answer.nobody')}
           </Button>
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => void onAnswer({ revision: seen.revision, answer: 'outdated' }, false)} data-attr="decision-answer-outdated" data-testid="decision-answer-outdated">
-            {t('answer.outdated')}
-          </Button>
+          {!mayOnlyPutRight && (
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => void onAnswer({ revision: seen.revision, answer: 'outdated' }, false)} data-attr="decision-answer-outdated" data-testid="decision-answer-outdated">
+              {t('answer.outdated')}
+            </Button>
+          )}
         </div>
       </div>
     </form>

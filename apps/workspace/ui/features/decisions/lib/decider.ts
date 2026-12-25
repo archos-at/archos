@@ -1,4 +1,5 @@
 import { ME } from '@/lib/auth/me'
+import type { DecisionView } from '@/lib/project-decisions/view'
 
 export type Decider =
   | { kind: 'unsaid' }
@@ -9,6 +10,11 @@ export type Decider =
 
 export const UNSAID: Decider = { kind: 'unsaid' }
 export const MYSELF = { userId: ME, name: '', email: null, you: true }
+
+export function deciderOf({ decidedByUserId, decidedByName }: Pick<DecisionView, 'decidedByUserId' | 'decidedByName'>): Decider {
+  if (decidedByName === null) return UNSAID
+  return decidedByUserId === null ? { kind: 'outside', name: decidedByName } : { kind: 'member', userId: decidedByUserId, name: decidedByName, you: false }
+}
 
 interface DeciderFields {
   decidedByUserId?: string

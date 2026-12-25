@@ -1,6 +1,6 @@
 import type { DecisionView } from '@/lib/project-decisions/view'
 
-export type DecisionAction = 'yes' | 'wrong' | 'unsure' | 'askAgain' | 'answerAfterAll' | 'answer' | 'decide' | 'instead' | 'change' | 'withdraw' | 'history' | 'attach' | 'remind' | 'takeBack'
+export type DecisionAction = 'yes' | 'wrong' | 'unsure' | 'askAgain' | 'putRight' | 'answerAfterAll' | 'answer' | 'decide' | 'instead' | 'change' | 'withdraw' | 'history' | 'attach' | 'remind' | 'takeBack'
 
 export interface OfferedActions {
   /** What somebody comes for, as buttons. The first is the likely one. */
@@ -23,18 +23,20 @@ export function offeredActions(decision: DecisionView, mayRecord: boolean): Offe
       ['yes', mine],
       ['wrong', mine],
       ['unsure', mine && may.unsure],
+      ['putRight', may.putRight],
       ['askAgain', returned && may.remind],
+      ['withdraw', may.withdraw && may.putRight],
       ['decide', may.decide],
       ['instead', mayRecord && decision.standing === 'outdated'],
-      ['change', change && !mine],
+      ['change', change && !mine && !may.putRight],
       ['remind', may.remind && !returned],
     ]),
     rare: among([
-      ['change', change && mine],
+      ['change', change && (mine || may.putRight)],
       ['answer', may.answer && !mine && !returned],
       ['answerAfterAll', may.answer && returned],
       ['takeBack', may.takeBack],
-      ['withdraw', may.withdraw],
+      ['withdraw', may.withdraw && !may.putRight],
     ]),
   }
 }

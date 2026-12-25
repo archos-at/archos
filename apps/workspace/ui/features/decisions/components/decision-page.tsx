@@ -26,6 +26,7 @@ const NEVER_FIRST: ReadonlySet<DecisionAction> = new Set(['change', 'remind'])
 export function DecisionPage({
   projectId,
   decision,
+  log,
   sending,
   mayRecord,
   onAction,
@@ -34,6 +35,7 @@ export function DecisionPage({
 }: {
   projectId: string
   decision: DecisionView
+  log: readonly DecisionView[]
   sending: DecisionAction | null
   mayRecord: boolean
   onAction: (action: DecisionAction, decision: DecisionView) => void
@@ -76,7 +78,7 @@ export function DecisionPage({
       {next.length + entries.length > 0 && (
         <div className="mt-6 flex flex-wrap items-center gap-2" data-testid="decision-actions">
           {next.map((action, at) => (
-            <BusyButton key={action} busy={sending === action} blocked={sending !== null} busyLabel={t('saving')} variant={at === 0 && !NEVER_FIRST.has(action) ? 'default' : 'secondary'} className={cn('phone:h-12 phone:flex-1 phone:px-3 phone:text-base', at === 0 && next.length > 2 && 'phone:basis-full')} onClick={() => onAction(action, decision)} data-attr={`decision-page-${action}`} data-testid={`decision-page-${action}`}>
+            <BusyButton key={action} busy={sending === action} blocked={sending !== null} busyLabel={t('saving')} variant={at === 0 && !NEVER_FIRST.has(action) ? 'default' : 'secondary'} className={cn('phone:h-12 phone:flex-auto phone:px-3 phone:text-base', at === 0 && next.length > 2 && 'phone:basis-full')} onClick={() => onAction(action, decision)} data-attr={`decision-page-${action}`} data-testid={`decision-page-${action}`}>
               {t(`page.do.${action}`, named)}
             </BusyButton>
           ))}
@@ -104,6 +106,7 @@ export function DecisionPage({
                   <button type="button" className={cn('hover:bg-hover -mx-2.5 flex min-h-9 w-[calc(100%+1.25rem)] items-center justify-between gap-3 rounded-control px-2.5 py-1 text-left text-[15px] break-words pointer-coarse:min-h-11', FOCUS_RING)} onClick={() => onOpen(decisionId)} data-attr="decision-page-link" data-testid="decision-page-link">
                     <span className="min-w-0">
                       <Statement of={{ statement, appliesTo }} />
+                      <span className="text-muted-foreground block text-sm">{log.find(({ id }) => id === decisionId)?.decidedByName}</span>
                     </span>
                     <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
                   </button>
