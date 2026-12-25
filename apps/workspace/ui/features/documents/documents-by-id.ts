@@ -1,6 +1,5 @@
-import { createDocumentByIdClient, ByIdResolveError } from '@/lib/documents/by-id-client'
-import type { ResolvedDocumentRow } from '@/lib/documents/by-name-client'
 import { onDocumentsChanged } from '@/lib/documents/document-changes'
+import { createDocumentByIdClient, DocumentLookupError, type ResolvedDocumentRow } from '@/lib/documents/document-lookup-client'
 import { isUuidString } from '@/lib/ids'
 
 export interface IdentifiedDocument {
@@ -38,7 +37,7 @@ async function settled(
   try {
     return { rows: await request, failed: false }
   } catch (error) {
-    const status = error instanceof ByIdResolveError ? error.status : 0
+    const status = error instanceof DocumentLookupError ? error.status : 0
     return { rows: [], failed: !soft.has(status) }
   }
 }

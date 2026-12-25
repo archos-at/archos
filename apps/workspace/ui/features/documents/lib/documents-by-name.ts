@@ -1,4 +1,4 @@
-import { createDocumentByNameClient, ByNameResolveError, type ResolvedDocumentRow } from '@/lib/documents/by-name-client'
+import { createDocumentByNameClient, DocumentLookupError, type ResolvedDocumentRow } from '@/lib/documents/document-lookup-client'
 import { onDocumentsChanged } from '@/lib/documents/document-changes'
 
 export interface NamedDocuments {
@@ -41,7 +41,7 @@ async function settled(
   try {
     return { rows: await request, failed: false }
   } catch (error) {
-    const status = error instanceof ByNameResolveError ? error.status : 0
+    const status = error instanceof DocumentLookupError ? error.status : 0
     return { rows: [], failed: !soft.has(status) }
   }
 }

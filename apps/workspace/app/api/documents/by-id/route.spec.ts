@@ -26,7 +26,7 @@ vi.mock('@/lib/documents/lifecycle', () => ({
 import { ForbiddenError } from '@/lib/api/errors'
 import type { ListedDocument } from '@/lib/documents/document-listing'
 import { resolveShelfDocumentsById } from '@/lib/documents/resolve-by-id'
-import { BY_ID_PATH, ByIdResolveError, createDocumentByIdClient } from '@/lib/documents/by-id-client'
+import { BY_ID_PATH, createDocumentByIdClient, DocumentLookupError } from '@/lib/documents/document-lookup-client'
 import { DOCUMENT_ID_LOOKUP_MAX_IDS } from '@/lib/documents/id-lookup'
 import { POST } from './route'
 
@@ -131,6 +131,6 @@ describe('POST /api/documents/by-id', () => {
     const offline = createDocumentByIdClient(async () => {
       throw new TypeError('network')
     })
-    await expect(offline.project('proj_1', [DRAFT_ID])).rejects.toEqual(new ByIdResolveError(0))
+    await expect(offline.project('proj_1', [DRAFT_ID])).rejects.toEqual(new DocumentLookupError(0))
   })
 })
