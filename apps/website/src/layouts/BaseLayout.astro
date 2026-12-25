@@ -38,6 +38,8 @@ interface Props {
   graph?: GraphNode[];
   /** The page links its blog feed (`<link rel="alternate" type="application/rss+xml">`) */
   feed?: string;
+  /** The page's text as Markdown, for assistants that read it */
+  markdown?: string;
   /** The page's own share image (1200 × 630) and its alt text; every other page shares the share card */
   image?: { path: string; alt: string };
 }
@@ -54,6 +56,7 @@ const {
   faq,
   graph = [],
   feed,
+  markdown,
   image,
 } = Astro.props;
 const ui = t(locale);
@@ -85,7 +88,7 @@ const structuredData = jsonLd(siteGraph(site, locale, nodes));
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
-    {noindex && <meta name="robots" content="noindex" />}
+    <meta name="robots" content={noindex ? 'noindex' : 'max-image-preview:large'} />
     {!noindex && <link rel="canonical" href={canonical} />}
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
@@ -113,6 +116,7 @@ const structuredData = jsonLd(siteGraph(site, locale, nodes));
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     {feed && <link rel="alternate" type="application/rss+xml" title={ui.rssTitle} href={feed} />}
+    {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
     <meta name="theme-color" content={surfaceColor} />
     <script type="application/ld+json" set:html={structuredData} />
     <!-- Blocking on purpose and tiny: swaps Login for "App öffnen" before the header paints (README, "Signed in"). -->

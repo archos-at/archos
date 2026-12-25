@@ -29,28 +29,30 @@ export function askHref(projectId: string, question: string): string {
 function ComparedBy({ projectId, basis }: { projectId: string; basis: ReferenceBasis }): JSX.Element {
   const t = useTranslations(referencesCopy)
   const tp = useTranslations(projectsCopy)
-  const facts = basis.facts.filter((fact) => fact.applies)
+  const labelOf = (key: FingerprintKey): string => tp(`lifecycle.debrief.fingerprint.labels.${key}`)
+  const applying = basis.facts.filter((fact) => fact.applies)
+  const missing = applying.filter((fact) => fact.editable && fact.value === null).map((fact) => labelOf(fact.key))
   return (
     <section aria-labelledby="references-basis" className="grid max-w-prose gap-2">
       <SectionLabel as="h2" id="references-basis">
         {t('basis.title')}
       </SectionLabel>
       <ul className="flex flex-wrap gap-1.5">
-        {facts.map((fact) => {
-          const label = tp(`lifecycle.debrief.fingerprint.labels.${fact.key satisfies FingerprintKey}`)
-          return (
-            <li key={fact.key} className="inline-flex items-center gap-1">
-              <Chip variant={fact.value === null ? 'muted' : 'secondary'} size="sm">
-                {fact.value === null ? t('basis.open', { label }) : t('basis.fact', { label, value: fact.value })}
-              </Chip>
-              {fact.suggested && <UnconfirmedMark />}
-            </li>
-          )
-        })}
+        {applying.map(
+          (fact) =>
+            fact.value !== null && (
+              <li key={fact.key} className="inline-flex items-center gap-1">
+                <Chip variant="secondary" size="sm">
+                  {t('basis.fact', { label: labelOf(fact.key), value: fact.value })}
+                </Chip>
+                {fact.suggested && <UnconfirmedMark />}
+              </li>
+            )
+        )}
       </ul>
-      {basis.missing > 0 && (
+      {missing.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          {t('basis.missing', { count: basis.missing })}
+          {t('basis.missing', { facts: missing.join(', ') })}
           {/* A closed project's briefing is read-only, and so is it for a reader without `project:edit`. */}
           {basis.editable && (
             <>
@@ -77,25 +79,21 @@ function SimilarProjectCard({ projectId, project }: { projectId: string; project
         </h3>
         <dl className="grid gap-1.5">
           <ReferenceRow label={t('fields.period')}>{periodYears(project.period)}</ReferenceRow>
-          <ReferenceRow label={t('fields.bundesland')}>
-            {project.federal_state ? (
+          {project.federal_state && (
+            <ReferenceRow label={t('fields.bundesland')}>
               <ReferenceFactText fact={project.federal_state}>{project.federal_state.value}</ReferenceFactText>
-            ) : (
-              t('fields.notRecorded')
-            )}
-          </ReferenceRow>
-          <ReferenceRow label={t('fields.oibEdition')}>
-            {project.oibEdition ? (
+            </ReferenceRow>
+          )}
+          {project.oibEdition && (
+            <ReferenceRow label={t('fields.oibEdition')}>
               <ReferenceFactText fact={project.oibEdition}>
                 {t('fields.oibEditionValue', { edition: project.oibEdition.value })}
               </ReferenceFactText>
-            ) : (
-              t('fields.notRecorded')
-            )}
-          </ReferenceRow>
+            </ReferenceRow>
+          )}
         </dl>
-        <ReferenceSection title={t('fields.sharedTraits')}>
-          {project.sharedTraits.length > 0 ? (
+        {project.sharedTraits.length > 0 && (
+          <ReferenceSection title={t('fields.sharedTraits')}>
             <ul className="flex flex-wrap gap-1.5">
               {project.sharedTraits.map((trait) => (
                 <li key={trait.value} className="inline-flex items-center gap-1">
@@ -106,35 +104,29 @@ function SimilarProjectCard({ projectId, project }: { projectId: string; project
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t('fields.noSharedTraits')}</p>
-          )}
-        </ReferenceSection>
-        <ReferenceSection title={t('decisions.title')}>
-          {project.decisions.length > 0 ? (
+          </ReferenceSection>
+        )}
+        {project.decisions.length > 0 && (
+          <ReferenceSection title={t('decisions.title')}>
             <ul className="grid gap-3">
               {project.decisions.map((decision) => (
                 <ReferenceDecisionItem key={decision.id} decision={decision} />
               ))}
             </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t('decisions.empty')}</p>
-          )}
-        </ReferenceSection>
-        <ReferenceSection title={t('permits.title')}>
-          {project.permits.length > 0 ? (
+          </ReferenceSection>
+        )}
+        {project.permits.length > 0 && (
+          <ReferenceSection title={t('permits.title')}>
             <ul className="grid gap-3">
               {project.permits.map((permit) => (
                 <ReferencePermitItem key={permit.id} permit={permit} />
               ))}
             </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t('permits.empty')}</p>
-          )}
-        </ReferenceSection>
+          </ReferenceSection>
+        )}
       </RaisedCardBody>
       <RaisedCardFooter className="justify-between">
-        <span>{t('summary', project.counts)}</span>
+        <span>{project.counts.decisions + project.counts.permits > 0 && t('summary', project.counts)}</span>
         {/* Above the stretched project link, so it is its own target. */}
         <Link
           href={askHref(projectId, t('ask.question', { name: project.name }))}

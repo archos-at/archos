@@ -15,3 +15,7 @@ improvements:
   - >
     Places ARCHOS points at on a plan carry one solid dark dot everywhere.
     An annotation always stays a drop whose tip points at its spot.
+fixes:
+  - >
+    The overlay of two plan revisions shows a door or window that was added or
+    removed in one colour, also inside a hatched wall.

@@ -6,6 +6,7 @@ import type { CompareBox } from '@/lib/documents/revision-compare-types'
 import { cn } from '@/lib/utils'
 import { centre } from './lib/findings'
 import { regionToPixels } from './lib/regions'
+import type { LoneOpening } from './lib/overlay-source'
 import type { PageSize } from './types'
 
 export interface PlacedMove {
@@ -29,6 +30,8 @@ export interface StageOpening {
 export interface StageFindings {
   moves: readonly PlacedMove[]
   openings: readonly StageOpening[]
+  /** The openings only one revision has, which the overlay paints in that revision's colour. */
+  lone: readonly LoneOpening[]
   shown: string | null
   preview: (key: string | null) => void
   choose: (key: string | null) => void

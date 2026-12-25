@@ -28,7 +28,7 @@ const overlayOf = async (sheets: Sheets, alignment: CompareAlignment | null): Pr
       return { source, size: await source.pageSize(1) }
     }),
   )
-  const drawnWith = (inks: typeof inksWhereNoLabelBelongs) => within(newer.size, overlaySource(older, newer, alignment, inks))
+  const drawnWith = (inks: typeof inksWhereNoLabelBelongs) => within(newer.size, overlaySource(older, newer, alignment, [], inks))
   return { source: drawnWith(overlayPictureInks), weighed: drawnWith(inksWhereNoLabelBelongs), size: newer.size }
 }
 
