@@ -81,7 +81,7 @@ def _pick_many(ordered: list[dict], max_files: int) -> list[dict]:
     if best - second >= CLEAR_WINNER_GAP:
         return [winner]
     winner_kind = _file_kind(str(winner["file_name"]))
-    cap = max(1, min(max_files, MAX_SURFACED_FILES))
+    cap = max(1, max_files)
     floor = max(MIN_SURFACE_SCORE, best - MANY_RELATIVE_DROP)
     kept = [winner]
     for row in ordered[1:]:
@@ -120,5 +120,5 @@ def _pick_browse(rows: list[dict], query: str, max_files: int) -> list[dict]:
     if not rows:
         return []
     kind = _file_kind(rows[0]["file_name"])
-    cap = max(1, min(max_files, MAX_SURFACED_FILES))
+    cap = max(1, max_files)
     return [row for row in rows if _file_kind(row["file_name"]) == kind][:cap]
