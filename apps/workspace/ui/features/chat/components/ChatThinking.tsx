@@ -515,7 +515,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                     <ReasoningFlow
                       steps={steps}
                       userQuestion={userQuestion}
-                      answerConfidence={answerConfidence}
                       citations={citations}
                       escalationReason={escalationReason}
                       retrievalLedger={retrievalLedger}

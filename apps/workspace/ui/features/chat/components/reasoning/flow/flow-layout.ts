@@ -36,16 +36,14 @@ export interface FanLayout {
   columns: number[][]
   colW: number
   gap: number
-  fanX: number
   contentW: number
-  grouped: boolean
 }
 
 export function planFan(width: number, cardCount: number): FanLayout {
   const contentW = Math.max(MIN_CONTENT_W, Math.floor(width) || MIN_CONTENT_W)
   const grouped = contentW <= GROUPED_MAX_W
   if (cardCount <= 0) {
-    return { columns: [], colW: contentW, gap: COL_GAP, fanX: 0, contentW, grouped: false }
+    return { columns: [], colW: contentW, gap: COL_GAP, contentW }
   }
   const capacity = grouped
     ? 1
@@ -54,8 +52,6 @@ export function planFan(width: number, cardCount: number): FanLayout {
   const colW = grouped
     ? contentW
     : Math.min(MAX_COL_W, Math.floor((contentW - (count - 1) * COL_GAP) / count))
-  const fanW = count * colW + (count - 1) * COL_GAP
-  const fanX = Math.max(0, Math.round((contentW - fanW) / 2))
 
   const base = Math.floor(cardCount / count)
   const remainder = cardCount % count
@@ -65,7 +61,7 @@ export function planFan(width: number, cardCount: number): FanLayout {
     const size = base + (c < remainder ? 1 : 0)
     columns.push(Array.from({ length: size }, () => next++))
   }
-  return { columns, colW, gap: COL_GAP, fanX, contentW, grouped }
+  return { columns, colW, gap: COL_GAP, contentW }
 }
 
 export function packSlots(width: number, slots: readonly ColumnSlot[]): FanLayout {
