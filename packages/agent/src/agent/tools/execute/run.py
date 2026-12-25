@@ -97,6 +97,12 @@ NO_RUNNER = "Code execution is not available in this deployment. Answer without 
 NO_ENVELOPE = "This run carries no signed request context, so no project file can be read for the script."
 
 
+LICENSED_COPY = (
+    "'{name}' is a copy of a standard that is licensed or not yet confirmed, so no script reads its file. "
+    "Search it with knowledge-search and name the document, page and clause."
+)
+
+
 class _Refusal(Exception):
     def __init__(self, message: str, code: str) -> None:
         super().__init__(message)
@@ -157,11 +163,14 @@ async def _document_bytes(name: str, budget: int) -> tuple[str, str, bytes, str 
             headers,
             document_id=resolved.document_id,
             version=resolved.version,
+            for_script=True,
         )
         data = await asyncio.to_thread(read_stored_file, stored, min(budget, MAX_FILE_BYTES))
     except StoredFileUnavailable as exc:
         if exc.reason == "too_large":
             raise _too_large(resolved.file_name, exc.size, budget) from exc
+        if exc.reason == "licensed_copy":
+            raise _Refusal(LICENSED_COPY.format(name=resolved.file_name), "licensed_copy") from exc
         if exc.reason == "ambiguous":
             raise _Refusal(ambiguous_name_message(resolved.file_name), "unresolved") from exc
         if exc.reason in VERSION_REFUSALS:

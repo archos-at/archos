@@ -15,6 +15,7 @@ from langgraph.store.memory import InMemoryStore
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
+from agent.common import bff_http
 from agent.common.stored_file import StoredFile
 from agent.common.tool_facts import collecting_facts
 from agent.tools.documents.draft_store import DERIVED_FROM_KEY
@@ -237,7 +238,7 @@ async def test_a_resolved_document_is_read_by_its_id(store, monkeypatch) -> None
     async def resolve(name: str) -> Resolved:
         return Resolved("Plan.pdf", "proj_abc", Target(document_id, "Plan.pdf", "proj_abc"))
 
-    def locate(collection, name, headers, document_id=None, version=None):
+    def locate(collection, name, headers, document_id=None, version=None, for_script=False):
         located.append(document_id)
         return StoredFile(ORGANISATION, FILE_ID)
 
@@ -252,6 +253,28 @@ async def test_a_resolved_document_is_read_by_its_id(store, monkeypatch) -> None
     assert located == [document_id]
 
 
+async def test_a_copy_the_app_keeps_from_an_agent_is_not_handed_to_the_script(store, monkeypatch) -> None:
+    from agent.tools.look.resolve import Resolved
+
+    async def resolve(name: str) -> Resolved:
+        return Resolved("Norm.pdf", "archiv_abc")
+
+    def refuse(path, *, timeout, query, headers):
+        assert query["forScript"] == "1"
+        raise bff_http.BffRefusedError("refused", status=403, body={"code": "LICENSED_COPY_NOT_SENT"})
+
+    monkeypatch.setattr(run, "resolve_document", resolve)
+    monkeypatch.setattr(run, "_headers", lambda: {"x": "y"})
+    monkeypatch.setattr(bff_http, "get_json", refuse)
+    sent: list = []
+    _runner(monkeypatch, _ok({}), sent)
+
+    answer = await run.execute(RUNNER, "export default () => 1", documents=["Norm.pdf"])
+
+    assert "licensed or not yet confirmed" in answer
+    assert sent == []
+
+
 async def test_a_named_document_reports_its_collection(store, monkeypatch) -> None:
     from agent.tools.look.resolve import Resolved
 
@@ -263,7 +286,7 @@ async def test_a_named_document_reports_its_collection(store, monkeypatch) -> No
     monkeypatch.setattr(
         run,
         "locate_stored_file",
-        lambda collection, name, headers, document_id=None, version=None: StoredFile(ORGANISATION, FILE_ID),
+        lambda collection, name, headers, **_: StoredFile(ORGANISATION, FILE_ID),
     )
     monkeypatch.setattr(run, "read_stored_file", lambda stored, budget: b"%PDF-1.7")
     seen: list[dict] = []
@@ -286,7 +309,7 @@ def _documents(monkeypatch: pytest.MonkeyPatch, named: dict[str, tuple[str, str,
     monkeypatch.setattr(run, "resolve_document", resolve)
     monkeypatch.setattr(run, "_headers", lambda: {"x": "y"})
 
-    def locate(collection, name, headers, document_id=None, version=None):
+    def locate(collection, name, headers, document_id=None, version=None, for_script=False):
         return StoredFile(ORGANISATION, f"{collection}/{name}")
 
     monkeypatch.setattr(run, "locate_stored_file", locate)
