@@ -81,9 +81,9 @@ def tiers_for(changed: list[str], filters: dict[str, list[str]]) -> set[str]:
 
 
 def _backend_tasks(
-    changed: list[str], test_files: dict[str, str], code: pr_selection.Code | None
+    changed: list[str], test_files: dict[str, str], code: pr_selection.Code | None, runners: pr_selection.Code | None
 ) -> tuple[str, list[str], str]:
-    mode, extra, reason = pr_selection.decide_python(changed, test_files, recorded=True, code=code)
+    mode, extra, reason = pr_selection.decide_python(changed, test_files, recorded=True, code=code, runners=runners)
     if mode == "full":
         return "be:verify:fast", [], f"Python suites: whole ({reason})"
     return SELECTED, extra, f"Python suites: what testmon selects ({reason})"
@@ -103,10 +103,14 @@ def harness_tests(backend: Path = ROOT / "taskfiles" / "backend.yml") -> list[st
 
 
 def _harness_tasks(
-    changed: list[str], filters: dict[str, list[str]], test_files: dict[str, str], code: pr_selection.Code | None
+    changed: list[str],
+    filters: dict[str, list[str]],
+    test_files: dict[str, str],
+    code: pr_selection.Code | None,
+    runners: pr_selection.Code | None,
 ) -> tuple[list[str], list[str], str]:
     machinery = [path for path in changed if not tiers_for([path], filters) & TIER_TASKS.keys()]
-    mode, extra, _ = pr_selection.decide_python(changed, test_files, recorded=True, code=code)
+    mode, extra, _ = pr_selection.decide_python(changed, test_files, recorded=True, code=code, runners=runners)
     if machinery or mode == "full":
         return [HARNESS], [], f"harness tests: all ({(machinery or changed)[0]} is in no product tier)"
     tests = harness_tests()
@@ -126,6 +130,7 @@ def plan(
     disk_readers: pr_selection.DiskReaders,
     test_files: dict[str, str] | None = None,
     code: pr_selection.Code | None = None,
+    runners: pr_selection.Code | None = None,
 ) -> Plan:
     if not changed:
         return Plan(tasks=(), notes=("nothing changed against the base, so there is nothing to verify",))
@@ -136,7 +141,7 @@ def plan(
     py_extra: list[str] = []
     harness: list[str] = []
     if "backend" in hit:
-        backend, py_extra, note = _backend_tasks(changed, test_files or {}, code)
+        backend, py_extra, note = _backend_tasks(changed, test_files or {}, code, runners)
         tasks[tasks.index("be:verify:fast")] = backend
         notes.append(note)
     if "workspace" in hit:
@@ -144,7 +149,7 @@ def plan(
         tasks += ui
         notes.append(note)
     if "backend" not in hit:
-        reached, harness, note = _harness_tasks(changed, filters, test_files or {}, code)
+        reached, harness, note = _harness_tasks(changed, filters, test_files or {}, code, runners)
         tasks += reached
         notes.append(note)
     notes += [f"not in verify, and this change touches it: {ALSO_RUN[tier]}" for tier in ALSO_RUN if tier in hit]
@@ -257,6 +262,7 @@ def decide(args: argparse.Namespace, testmon: Path) -> Plan:
         pr_selection._disk_readers(),
         pr_selection._python_test_files(),
         run_time_inputs.code_naming(changed),
+        pr_selection.runners_of(changed),
     )
     return with_import_time(dataclasses.replace(decided, merge_base=merge_base), changed, merge_base, testmon)
 

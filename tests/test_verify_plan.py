@@ -128,6 +128,15 @@ def test_a_config_only_a_generator_reads_runs_what_holds_the_generator(verify_pl
     assert "be:verify:fast" in verify_plan.plan(changed, filters, READERS, tests).tasks
 
 
+def test_a_script_runs_the_tests_that_reach_it(verify_plan, filters) -> None:
+    changed = ["scripts/generate/feature_views.py"]
+    tests = {"tests/test_feature_map.py": "REPO_ROOT / 'scripts' / 'generate' / 'feature_views.py'"}
+    decided = verify_plan.plan(changed, filters, READERS, tests, runners={changed[0]: ""})
+    assert "be:verify:affected" in decided.tasks
+    assert decided.py_extra == ("tests/test_feature_map.py",)
+    assert "be:verify:fast" in verify_plan.plan(changed, filters, READERS, tests).tasks
+
+
 def test_each_suite_runs_the_extra_test_files_under_its_own_roots(verify_plan) -> None:
     extra = ("apps/agent-host/tests/test_a.py", "packages/ris-adapter/tests/test_b.py", "tests/test_c.py")
     assert verify_plan.by_suite(extra) == {

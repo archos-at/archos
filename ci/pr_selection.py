@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import run_time_inputs
+import script_reach
 from passed_tiers import available
 from passed_tiers import jobs_of
 from shared_testmon import RECORDING
@@ -30,6 +31,7 @@ Get = Callable[[str], Any]
 CACHE_PREFIX = f"testmon-{RECORDING}-"
 
 SELECTION = ("ci/pr_selection.py", "ci/run_time_inputs.py")
+PY_SELECTION = (*SELECTION, "ci/script_reach.py", "ci/python_imports.py")
 
 PY_FULL = (
     "**/conftest.py",
@@ -44,7 +46,7 @@ PY_FULL = (
     ".github/actions/setup-python-env/**",
     ".github/actions/setup-workspace/**",
     ".github/actions/setup-bun/**",
-    *SELECTION,
+    *PY_SELECTION,
     "scripts/rls-test-db.sh",
     "scripts/rls-test-db/**",
     "contracts/cards/**",
@@ -254,18 +256,13 @@ def _read_by_the_app(path: str, code: Code | None, runs: tuple[str, ...]) -> str
     return ""
 
 
-def _quoted(word: str, text: str, marks: str) -> bool:
-    return any(f"{lead}{word}{end}" in text for lead in marks for end in marks)
-
-
-def _loads(script: str, text: str) -> bool:
-    module, directory = Path(script).stem, Path(script).parent.name
-    return _quoted(module, text, "\"'") and _quoted(directory, text, "\"'/")
-
-
 def _tests_of_a_tool(tool: str, test_files: dict[str, str]) -> tuple[set[str], str]:
     named, unconnected = _tests_reading(tool, test_files)
-    loading = {file for file, text in test_files.items() if run_time_inputs.is_test(file) and _loads(tool, text)}
+    loading = {
+        file
+        for file, text in test_files.items()
+        if run_time_inputs.is_test(file) and script_reach.names_its_parts(text, tool)
+    }
     return named | loading, unconnected
 
 
@@ -278,7 +275,7 @@ def _tests_of_an_input(path: str, test_files: dict[str, str], code: Code | None)
         for file, text in test_files.items()
         if run_time_inputs.is_test(file) and run_time_inputs.may_read(text, path)
     }
-    for tool in sorted(run_time_inputs.tools(path, code) - set(SELECTION)):
+    for tool in sorted(run_time_inputs.tools(path, code) - set(PY_SELECTION)):
         holding, unconnected = _tests_of_a_tool(tool, test_files)
         if unconnected or not holding:
             return set(), unconnected or f"{path} is read by {tool}, which no test names"
@@ -302,18 +299,36 @@ def _tests_of_data(path: str, test_files: dict[str, str], code: Code | None) -> 
     return named, ""
 
 
+def _is_script(path: str) -> bool:
+    return path.endswith(".py") and not _matches(path, PY_TRACKED)
+
+
+def runners_of(changed: Iterable[str]) -> Code:
+    return script_reach.runners() if any(map(_is_script, changed)) else {}
+
+
+def _tests_of_scripts(changed: list[str], test_files: dict[str, str], runners: Code | None) -> tuple[set[str], str]:
+    scripts = [path for path in changed if _is_script(path)]
+    if scripts and runners is None:
+        return set(), f"{scripts[0]} is Python outside the tested packages, and nothing was searched for what runs it"
+    return script_reach.tests_of(scripts, {**(runners or {}), **test_files}, PY_SELECTION)
+
+
 def decide_python(
-    changed: list[str], test_files: dict[str, str], recorded: bool, code: Code | None = None
+    changed: list[str],
+    test_files: dict[str, str],
+    recorded: bool,
+    code: Code | None = None,
+    runners: Code | None = None,
 ) -> tuple[str, list[str], str]:
     if not recorded:
         return "full", [], "no recorded testmon database to select from"
     forced = [path for path in changed if _matches(path, PY_FULL)]
     if forced:
         return "full", [], f"{forced[0]} changes how every test runs"
-    untracked = [path for path in changed if path.endswith(".py") and not _matches(path, PY_TRACKED)]
-    if untracked:
-        return "full", [], f"{untracked[0]} is Python outside the tested packages"
-    extra: set[str] = set()
+    extra, unknown = _tests_of_scripts(changed, test_files, runners)
+    if unknown:
+        return "full", [], unknown
     for path in changed:
         if path.endswith(".py"):
             continue
@@ -321,7 +336,9 @@ def decide_python(
         if unknown:
             return "full", [], unknown
         extra |= named
-    reason = f"{len(changed)} changed files; testmon selects, plus {len(extra)} test files naming a non-Python change"
+    reason = (
+        f"{len(changed)} changed files; testmon selects, plus {len(extra)} test files that reach what it cannot see"
+    )
     package = [path for path in changed if _matches(path, PY_PACKAGE_SRC)]
     if package:
         spawners, measured, unconnected = _spawners(test_files)
@@ -501,18 +518,19 @@ def main(argv: list[str]) -> int:
     workflow = (ROOT / WORKFLOW).read_text(encoding="utf-8")
 
     references = changed_paths(argv[1], os.environ.get("TESTED", ""))
-    code = run_time_inputs.code_naming({path for paths, *_ in references for path in paths})
+    touched = {path for paths, *_ in references for path in paths}
+    code, runners = run_time_inputs.code_naming(touched), runners_of(touched)
 
     def full_suites(candidate: Reference) -> int:
         paths, *_, commit = candidate
         redefined = rewired(_git("show", f"{commit}:{WORKFLOW}"), workflow)
-        python = "py" in redefined or decide_python(paths, test_files, recorded, code)[0] == "full"
+        python = "py" in redefined or decide_python(paths, test_files, recorded, code, runners)[0] == "full"
         ui = "ui" in redefined or decide_ui(paths, disk_readers)[0] == "full"
         return python + ui
 
     chosen = cheaper(references, full_suites)
     changed, since, reference, commit = chosen
-    py_mode, py_extra, py_reason = decide_python(changed, test_files, recorded, code)
+    py_mode, py_extra, py_reason = decide_python(changed, test_files, recorded, code, runners)
     ui_mode, ui_specs, ui_reason = decide_ui(changed, disk_readers)
     rls_mode, rls_reason = decide_rls(changed, disk_readers, code)
     redefined = rewired(_git("show", f"{commit}:{WORKFLOW}"), workflow)
