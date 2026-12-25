@@ -346,3 +346,18 @@ def test_the_hooks_the_backend_tier_covers_are_skipped_only_when_it_runs(verify_
     skipped = verify_plan.lint_env(("lint:changed", "be:verify:affected"), {"SKIP": "docs"})["SKIP"]
     assert skipped == "docs,ruff-check,ruff-format,english-names,tool-declarations"
     assert "SKIP" not in verify_plan.lint_env(("lint:changed", "be:test:harness"), {})
+
+
+def test_a_renamed_file_counts_where_it_was_and_where_it_went(verify_plan, tmp_path, monkeypatch):
+    def git(*args):
+        identity = ["-c", "user.name=t", "-c", "user.email=t@t.invalid"]
+        subprocess.run(["git", *identity, *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q")
+    (tmp_path / "old.ts").write_text("export const kept = 1\n")
+    git("add", "-A")
+    git("commit", "-qm", "first")
+    git("mv", "old.ts", "new.ts")
+    monkeypatch.setattr(verify_plan, "ROOT", tmp_path)
+
+    assert verify_plan.changed_paths("HEAD") == ["new.ts", "old.ts"]
