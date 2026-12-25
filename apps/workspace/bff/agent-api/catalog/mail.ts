@@ -212,7 +212,7 @@ export const mailOperations = [
     domain: 'mail',
     summary: 'Dismiss held email',
     description:
-      'Restorable for seven days with inbound-mail-change `act: restore`, except mail from an unconfirmed domain outside the office, which is erased. Any reviewer may dismiss, mail that claims another member included. Runs only on the person’s own yes.',
+      'Restorable for seven days with inbound-mail-change `act: restore`. Any reviewer may dismiss, mail that claims another member included. Runs only on the person’s own yes.',
     method: 'POST',
     path: '/api/projects/[id]/inbound-mails/dismiss',
     params: projectParams,
@@ -226,7 +226,7 @@ export const mailOperations = [
     domain: 'mail',
     summary: 'Restore dismissed or expired email',
     description:
-      'Its dismissed or expired parts wait again, within seven days of their end; else 409 `not_restorable`. An outsider’s expired mail never returns. An impersonation of a member only they restore (`sender_only`).',
+      'Its dismissed or expired parts wait again, within seven days of their end; else 409 `not_restorable`. An impersonation of a member only they restore (`sender_only`).',
     method: 'POST',
     path: '/api/projects/[id]/inbound-mails/[mailId]/restore',
     params: mailParams,
