@@ -25,7 +25,6 @@ import {
   listOpenRequestsForResource,
   listOpenRequestsForSubject,
   resolveRequests,
-  voidOpenRequestsForResource,
   voidOpenRequestsForSubject,
 } from './repository'
 import {
@@ -55,17 +54,6 @@ export async function voidRequestsForSubject(
   subjectUserId: string,
 ): Promise<number> {
   const voided = await voidOpenRequestsForSubject(resourceType, resourceId, subjectUserId)
-  if (voided.length === 0) return 0
-
-  await resolveInboxItemsFor(requestedInboxTargets(voided))
-  return voided.length
-}
-
-export async function voidRequestsForResource(
-  resourceType: ShareableResourceType,
-  resourceId: string,
-): Promise<number> {
-  const voided = await voidOpenRequestsForResource(resourceType, resourceId)
   if (voided.length === 0) return 0
 
   await resolveInboxItemsFor(requestedInboxTargets(voided))

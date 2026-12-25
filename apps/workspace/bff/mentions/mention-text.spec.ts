@@ -12,7 +12,6 @@ import {
   insertMention,
   reconcileMentions,
   splitMentionSegments,
-  toMentionInputs,
   type DraftMention,
 } from './mention-text'
 
@@ -109,14 +108,7 @@ describe('reconcileMentions — structured, never re-derived (MN-3)', () => {
   })
 })
 
-describe('toMentionInputs / humanMentions', () => {
-  test('collapses repeats to one addressee per person, in first-mentioned order', () => {
-    expect(toMentionInputs([markus, anna, markus])).toEqual([
-      { targetId: 'u-markus' },
-      { targetId: 'u-anna' },
-    ])
-  })
-
+describe('humanMentions', () => {
   test('separates the assistant from the people', () => {
     expect(humanMentions([agent, anna])).toEqual([anna])
     expect(humanMentions([agent])).toEqual([])
