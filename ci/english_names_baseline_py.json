@@ -1,4 +1,5 @@
 {
+  "evals/answer_loop/loop_eval_flags.py": 2,
   "evals/oib-retrieval/src/oib_retrieval/evaluator.py": 5,
   "evals/oib-retrieval/src/oib_retrieval/qdrant_parity/sample.py": 2,
   "evals/oib-retrieval/src/oib_retrieval/qrels.py": 30,
@@ -10,10 +11,7 @@
   "packages/agent/tests/common/test_turn_status.py": 1,
   "packages/agent/tests/core/test_retrieval_ledger.py": 3,
   "packages/ifc-spatial-py/tests/test_fire.py": 5,
-  "packages/knowledge-layer/tests/test_vector_store_adapter.py": 1,
-  "packages/knowledge-layer/tests/test_vector_store_store.py": 3,
   "packages/knowledge-layer/tests/test_vector_store_structural_fetch.py": 3,
-  "evals/answer_loop/loop_eval_flags.py": 2,
   "tests/knowledge_layer_tests/test_read_passage.py": 1,
   "tests/knowledge_layer_tests/test_restricted_reads.py": 3
 }
