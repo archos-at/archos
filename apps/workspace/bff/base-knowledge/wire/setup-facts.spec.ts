@@ -100,27 +100,4 @@ describe('the setup records', () => {
     expect(rulesetFromRow(row)).toEqual({ id: 'rec-1', values })
     expect(rulesetFromRow({ ...row, payload: { entries: [] } })).toBeNull()
   })
-
-  it('names no subdivision to assume when a project states none, and reads a stored row that still does without it', () => {
-    const values = rulesetValuesSchema.parse(definitionsSeed)
-    if (values.body.kind !== 'fact_definitions') throw new Error('a fact_definitions body')
-    const { payload } = values.body
-    const subdivisions = payload.subdivisions
-    if (!subdivisions) throw new Error('a body with subdivisions')
-    const stored = { ...payload, subdivisions: { ...subdivisions, assumedWhenUnstated: subdivisions.options[0]?.token } }
-    expect(factDefinitionsSchema.safeParse(stored).success).toBe(false)
-    const row = {
-      recordId: 'rec-2',
-      purpose: values.purpose,
-      territoryIds: values.territoryIds,
-      workIds: values.workIds,
-      validFrom: values.validFrom,
-      validTo: values.validTo,
-      basisEditionId: values.basisEditionId,
-      inherits: null,
-      payloadSchema: values.body.payloadSchema,
-      payload: stored,
-    } as unknown as Parameters<typeof rulesetFromRow>[0]
-    expect(rulesetFromRow(row)).toEqual({ id: 'rec-2', values })
-  })
 })

@@ -71,7 +71,16 @@ def test_an_edition_no_law_binds_anywhere_gets_no_statement():
     assert edition_note("edition:commentary-2019", "commentary.pdf", base=True) is None
 
 
-def test_a_place_asked_about_by_name_is_not_called_the_project_s_site():
+def test_without_a_project_the_note_names_the_place_and_claims_no_project_site():
+    _site(_binding(), basis="office")
+
+    assert edition_note(NEW, None, base=True) == (
+        "Edition May 2023: binding in North (the office's default place, no project site is stated) "
+        "through TO since 2024-01-01"
+    )
+
+
+def test_a_place_asked_about_by_name_is_neither_the_project_nor_the_office():
     _site(_binding(), basis="stated")
 
     assert edition_note(NEW, None, base=True) == "Edition May 2023: binding in North through TO since 2024-01-01"

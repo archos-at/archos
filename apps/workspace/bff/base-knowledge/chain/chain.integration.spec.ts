@@ -166,7 +166,6 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
       resolveKnowledgeContext({
         homeCountry: 'AT',
         entitled: new Set(['AT']),
-        released: new Set(['AT']),
         sites: [{ territoryId: land, certainty: 'verified', basis: 'project' }],
         graph,
         truncated: false,

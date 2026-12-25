@@ -58,8 +58,8 @@ def describe(law: LawSource) -> str:
         f"in `instrument` when it is named and else in all law in force; one word the law itself uses finds most, and "
         f"it is never parsed for a section, date or {word}.\n"
         f"`jurisdiction`: the {word} ({examples}, …, or its territory id), or {law.source.territory} for national law; "
-        f"omitted, this turn's project site, and without one pass it, or ask the person where the project is; "
-        f"an unknown or ambiguous value is refused with the names it accepts.\n"
+        f"omitted, this turn's project site or the "
+        f"office's default place; an unknown or ambiguous value is refused with the names it accepts.\n"
         f"`as_of`: YYYY-MM-DD, the version in force that day; today or later reads today's text and says so, a past "
         f"day reads only that day's versions (a miss rather than today's text).\n"
         f"`application`: only for {_collections_line(law) or 'other collections'}; default statutes.\n"
@@ -88,8 +88,8 @@ _QUERY_DESCRIPTION = (
 )
 _JURISDICTION_DESCRIPTION = (
     "The state, or the country for national law (a full name, alias or territory id), or empty for this "
-    "turn’s project site, and without one pass it, or ask the person where the project is; an unknown or "
-    "ambiguous value is refused with the names it accepts. Never guessed from `query`."
+    "turn’s project site or the office’s default place; an unknown or ambiguous value is refused with the "
+    "names it accepts. Never guessed from `query`."
 )
 _AS_OF_DESCRIPTION = (
     "YYYY-MM-DD, the version in force that day; today or later reads today’s text and says so, a past "

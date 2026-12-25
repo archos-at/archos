@@ -3,10 +3,6 @@
 # date: 2026-12-24
 fixes:
   - >
-    ARCHOS could promise checks against building law that your office cannot run yet, and could tell an administrator
-    to ask their administrator. It now says from the start when no building law is available to your office, and that
-    the ARCHOS team releases it, not anyone in the office.
-  - >
     An answer could point to a suggestion below it that never appeared. ARCHOS now hears in the same turn that the
     suggestion could not be shown, and either fixes it or no longer mentions it.
   - >

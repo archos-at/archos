@@ -32,8 +32,7 @@ class ReadPassageInput(BaseModel):
         default=None,
         description=(
             "The Land whose binding editions this read is for: a full name, alias or territory id the binding data "
-            "names. Omitted, the read uses the project's site, and without one pass it, or ask the person "
-            "where the project is. An unknown or "
+            "names. Omitted, the read uses the project's site or the office's default. An unknown or "
             "ambiguous jurisdiction is refused with the names it accepts."
         ),
     )

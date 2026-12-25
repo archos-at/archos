@@ -9,7 +9,6 @@ from dataclasses import field
 from typing import TYPE_CHECKING
 from typing import Any
 
-from agent.common.brand import WORKSPACE_PROVIDER
 from agent.common.edition_bindings import EditionBindings
 from agent.common.edition_bindings import parse_editions
 from agent.common.wire_values import day_of
@@ -439,7 +438,7 @@ _GATE_NOTES: dict[str, str] = {
         "## Building law: the office's country is not set\n\n"
         "No country's building law is read for this turn: the legal corpus and the legal-database tools are "
         "withheld. Answer from the project's documents and general planning knowledge, present no rule as "
-        "binding, and say once that the office's country is not set. {set_by}"
+        "binding, and say once that an administrator sets the office's country in the settings."
     ),
     "site_unknown": (
         "## Building law: site not stated\n\n"
@@ -455,7 +454,7 @@ _GATE_NOTES: dict[str, str] = {
         "## Building law: {country}, not included\n\n"
         "The site is in {country}, whose building law this office's workspace does not include. Present no rule "
         "as binding for it, derive no building class, and do not cite another country's law as a requirement "
-        "here. Say so once; the project's documents and general planning knowledge still answer. {released_by}"
+        "here. Say so once; the project's documents and general planning knowledge still answer."
     ),
     "knowledge_unavailable": (
         "## Building law: not available this turn\n\n"
@@ -475,13 +474,6 @@ _GATE_NOTES: dict[str, str] = {
     ),
 }
 
-NO_LAW_SOURCE_NOTE = (
-    "## Building law: {country}, no base yet\n\n"
-    "{country}'s base knowledge is not published yet, and no legal database for {country} is connected, so its "
-    "law cannot be read here. Present no rule as binding at this site and derive no building class; say once "
-    "that {country}'s building law is not available here yet."
-)
-
 WEB_IS_INFORMATION = (
     "A web page is never the source of a requirement or of which edition binds: what the web says about a "
     "law is unverified information, labelled as such, and a norm the knowledge base holds is cited from the "
@@ -489,22 +481,11 @@ WEB_IS_INFORMATION = (
 )
 
 
-RELEASED_BY = (
-    f"Only {WORKSPACE_PROVIDER} releases a country's building law to an office; nobody in the office can, its "
-    "administrators neither."
-)
-
-HOME_COUNTRY_SET_BY = (
-    "A person who manages the office's settings states it once: organization-change `act: settings` with `homeCountry`."
-)
-
-
 def covered_sentences(countries: frozenset[str]) -> str:
     if not countries:
         return (
-            "No country's building law is released for this office: no law, ordinance or technical guideline "
-            "is read or checked against here, for whatever place, and no requirement is cited from one. Say so "
-            f"plainly where it matters. {RELEASED_BY}"
+            "This office's base covers no country, so no country's primary law is read here: a place the "
+            "question names is not covered, so say so plainly."
         )
     covered = ", ".join(sorted(countries))
     return (
@@ -520,19 +501,25 @@ ASSUMED_SITE_NOTE = (
 )
 
 
+OFFICE_SITE_NOTE = (
+    "No project site is stated, so the law is read for {place}, the office's default place. That is no project's "
+    "site: say once that the answer holds for {place}, and that a project elsewhere has its own law. Never call a "
+    "rule binding for a project here."
+)
+
+
 def _site_note(context: KnowledgeContext) -> str | None:
     if not context.site_assumed or not gate_policy(context.gate).may_bind:
         return None
-    return ASSUMED_SITE_NOTE
+    if context.site_basis != "office":
+        return ASSUMED_SITE_NOTE
+    return OFFICE_SITE_NOTE.format(place=context.site_places[0] if context.site_places else "one place")
 
 
-def gate_note(context: KnowledgeContext, law_source_countries: frozenset[str] = frozenset()) -> str | None:
+def gate_note(context: KnowledgeContext) -> str | None:
     note = _GATE_NOTES.get(context.gate)
-    if context.gate == "none" and (context.site_country or "").upper() not in law_source_countries:
-        note = NO_LAW_SOURCE_NOTE
     covered = covered_sentences(context.retrieval_countries)
-    facts = {"covered": covered, "released_by": RELEASED_BY, "set_by": HOME_COUNTRY_SET_BY}
-    lines = [note.format(country=context.site_country or "the site's country", **facts)] if note else []
+    lines = [note.format(country=context.site_country or "the site's country", covered=covered)] if note else []
     if note:
         lines.append(WEB_IS_INFORMATION)
     if site := _site_note(context):

@@ -1,5 +1,5 @@
-import { isOfficeDefault } from '@/lib/project-profile/site'
-import { postalPlaceOf } from '@/lib/project-profile/postal-place'
+import { isOfficeDefault, profileNamesSite } from '@/lib/project-profile/site'
+import { namesAnotherCountry, postalPlaceOf } from '@/lib/project-profile/postal-place'
 import type { SiteLeaf } from './resolve'
 
 type Entry = { value?: unknown; source?: unknown; evidence?: unknown } | undefined
@@ -12,7 +12,9 @@ const TERRITORY_ID = /^[A-Z]{2}(?:-[A-Z0-9]{1,3}|:[a-z]{2,8}:[A-Za-z0-9]{1,20})?
 
 export type SubdivisionTerritories = Readonly<Record<string, string>>
 
-export type PlacementStep = 'fact' | 'assumption' | 'address'
+export type PlacementStep = 'fact' | 'assumption' | 'address' | 'onboarding_default' | 'office_default'
+
+const OFFICE_STEPS: ReadonlySet<PlacementStep> = new Set(['onboarding_default', 'office_default'])
 
 export interface SitePlacement {
   step: PlacementStep
@@ -30,8 +32,16 @@ function leafOf(entries: Readonly<Record<string, Entry>>, subdivisions: Subdivis
   return null
 }
 
-function recordedAssumptions(assumptions: Readonly<Record<string, Entry>>): Record<string, Entry> {
-  return Object.fromEntries(Object.entries(assumptions).filter(([, entry]) => !isOfficeDefault(entry)))
+function split(assumptions: Readonly<Record<string, Entry>>): [Record<string, Entry>, Record<string, Entry>] {
+  const recorded: Record<string, Entry> = {}
+  const defaults: Record<string, Entry> = {}
+  for (const [key, entry] of Object.entries(assumptions)) (isOfficeDefault(entry) ? defaults : recorded)[key] = entry
+  return [recorded, defaults]
+}
+
+function addressAbroad(profile: ProfileSiteEntries | null | undefined): boolean {
+  const address = profile?.facts?.site_address?.value ?? profile?.assumptions?.site_address?.value
+  return typeof address === 'string' && namesAnotherCountry(address)
 }
 
 function addressPlacement(profile: ProfileSiteEntries, subdivisions: SubdivisionTerritories): SitePlacement | null {
@@ -41,16 +51,35 @@ function addressPlacement(profile: ProfileSiteEntries, subdivisions: Subdivision
   return place && territoryId ? { step: 'address', territoryId, token: place.federalState } : null
 }
 
-export function sitePlacement(profile: ProfileSiteEntries | null | undefined, subdivisions: SubdivisionTerritories): SitePlacement | null {
+export function sitePlacement(
+  profile: ProfileSiteEntries | null | undefined,
+  subdivisions: SubdivisionTerritories,
+  officeAssumed: string | null = null
+): SitePlacement | null {
   const confirmed = leafOf(profile?.facts ?? {}, subdivisions)
   if (confirmed) return { step: 'fact', territoryId: confirmed }
-  const assumed = leafOf(recordedAssumptions(profile?.assumptions ?? {}), subdivisions)
+  const [recorded, defaults] = split(profile?.assumptions ?? {})
+  const assumed = leafOf(recorded, subdivisions)
   if (assumed) return { step: 'assumption', territoryId: assumed }
-  return profile ? addressPlacement(profile, subdivisions) : null
+  const addressed = profile ? addressPlacement(profile, subdivisions) : null
+  if (addressed) return addressed
+  const defaulted = leafOf(defaults, subdivisions)
+  if (defaulted) return { step: 'onboarding_default', territoryId: defaulted }
+  return officeAssumed && !profileNamesSite(profile) && !addressAbroad(profile) ? { step: 'office_default', territoryId: officeAssumed } : null
 }
 
-export function siteLeaves(profile: ProfileSiteEntries | null | undefined, subdivisions: SubdivisionTerritories): SiteLeaf[] {
-  const placed = sitePlacement(profile, subdivisions)
+export function siteLeaves(
+  profile: ProfileSiteEntries | null | undefined,
+  subdivisions: SubdivisionTerritories,
+  officeAssumed: string | null = null
+): SiteLeaf[] {
+  const placed = sitePlacement(profile, subdivisions, officeAssumed)
   if (!placed) return []
-  return [{ territoryId: placed.territoryId, certainty: placed.step === 'fact' ? 'verified' : 'unverified', basis: 'project' }]
+  return [
+    {
+      territoryId: placed.territoryId,
+      certainty: placed.step === 'fact' ? 'verified' : 'unverified',
+      basis: OFFICE_STEPS.has(placed.step) ? 'office' : 'project',
+    },
+  ]
 }

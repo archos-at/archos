@@ -3,8 +3,6 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
-from agent.common.knowledge_context import HOME_COUNTRY_SET_BY
-from agent.common.knowledge_context import RELEASED_BY
 from agent.common.knowledge_context import base_update_note
 from agent.common.knowledge_context import gate_note
 from agent.common.knowledge_context import gate_policy
@@ -44,12 +42,9 @@ def withheld_notice_for_country(country: str, label: str) -> str | None:
         "not_entitled": f"the site is in {site} and this office's workspace does not include its law",
         "knowledge_unavailable": "the building-law base could not be read for this turn",
     }.get(context.gate, f"{label} holds the law of {country}, which this turn does not read")
-    who = {"organization_unplaced": HOME_COUNTRY_SET_BY, "not_entitled": RELEASED_BY}.get(context.gate)
-    if context.gate == "site_unknown" and country.upper() not in context.retrieval_countries:
-        reason, who = f"no building law of {country} is released for this office", RELEASED_BY
     return (
-        f"Not executed: {label} was not consulted because {reason}.{f' {who}' if who else ''} Answer with what "
-        "you already have, say in one sentence which source could not be read and why."
+        f"Not executed: {label} was not consulted because {reason}. Answer with what you already have, say in "
+        "one sentence which source could not be read and why."
     )
 
 
@@ -63,7 +58,7 @@ def law_unsettled(cited: Iterable[SourceEntry]) -> bool:
 
 
 def jurisdiction_note() -> str | None:
-    return gate_note(turn_knowledge_context(), frozenset(LAW_SOURCE_COUNTRIES.values()))
+    return gate_note(turn_knowledge_context())
 
 
 def law_base_update() -> str | None:

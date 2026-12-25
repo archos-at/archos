@@ -21,16 +21,6 @@ const KIND_OF_SCHEMA = {
 
 type RulesetRow = typeof knowledgeRulesetRevisions.$inferSelect
 
-const RETIRED_SUBDIVISION_KEYS: ReadonlySet<string> = new Set(['assumedWhenUnstated'])
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
-
-function withoutRetiredKeys(payloadSchema: RulesetRow['payloadSchema'], payload: unknown): unknown {
-  if (payloadSchema !== 'fact_definitions.v1' || !isRecord(payload) || !isRecord(payload.subdivisions)) return payload
-  const subdivisions = Object.fromEntries(Object.entries(payload.subdivisions).filter(([key]) => !RETIRED_SUBDIVISION_KEYS.has(key)))
-  return { ...payload, subdivisions }
-}
-
 export function rulesetFromRow(row: RulesetRow): StoredRuleset | null {
   const parsed = rulesetValuesSchema.safeParse({
     purpose: row.purpose,
@@ -44,7 +34,7 @@ export function rulesetFromRow(row: RulesetRow): StoredRuleset | null {
       : {
           kind: row.payloadSchema ? KIND_OF_SCHEMA[row.payloadSchema] : undefined,
           payloadSchema: row.payloadSchema,
-          payload: withoutRetiredKeys(row.payloadSchema, row.payload),
+          payload: row.payload,
         },
   })
   return parsed.success ? { id: row.recordId, values: parsed.data } : null

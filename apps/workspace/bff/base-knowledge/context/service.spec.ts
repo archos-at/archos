@@ -31,11 +31,7 @@ const { findProjectProfileInOrg, loadGraph, loadEditionBindings, officeTimeZone,
       }),
     }
   })
-const { unavailableAdd, releasedJurisdictions } = vi.hoisted(() => ({
-  unavailableAdd: vi.fn(),
-  releasedJurisdictions: vi.fn(async () => [{ territoryId: 'AT', name: 'Österreich', aliases: [] as string[] }]),
-}))
-vi.mock('./released-jurisdictions', () => ({ releasedJurisdictions }))
+const { unavailableAdd } = vi.hoisted(() => ({ unavailableAdd: vi.fn() }))
 vi.mock('@opentelemetry/api', () => ({ metrics: { getMeter: () => ({ createCounter: () => ({ add: unavailableAdd }) }) } }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectProfileInOrg }))
 vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone }))
@@ -103,18 +99,6 @@ describe('knowledgeContextForTurn', () => {
     expect(rememberTurnContext).toHaveBeenCalledTimes(1)
   })
 
-  it('names, while no site is stated, only the entitled countries a place can be named in: none when nothing is released', async () => {
-    findProjectProfileInOrg.mockResolvedValue({ profile: { facts: {}, assumptions: {}, goals: {}, unknowns: [] } })
-    const released = await knowledgeContextForTurn('org_a', 'project_1')
-    expect(released.gate.state).toBe('site_unknown')
-    expect(released.retrieval.countries).toEqual(['AT'])
-
-    releasedJurisdictions.mockResolvedValueOnce([])
-    const nothing = await knowledgeContextForTurn('org_b', 'project_1')
-    expect(nothing.gate.state).toBe('site_unknown')
-    expect(nothing.retrieval.countries).toEqual([])
-  })
-
   it('fails closed to knowledge_unavailable when a read throws', async () => {
     readOrganizationCountries.mockRejectedValue(new Error('database gone'))
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -135,7 +119,7 @@ describe('knowledgeContextForTurn', () => {
 })
 
 describe('contextDigest', () => {
-  const inputs = { homeCountry: 'AT', entitled: ['AT', 'DE'], released: ['AT'], sites: [], date: '2026-12-14', packSeqs: { AT: 4, EU: 1 }, procedures: [] }
+  const inputs = { homeCountry: 'AT', entitled: ['AT', 'DE'], sites: [], date: '2026-12-14', packSeqs: { AT: 4, EU: 1 }, procedures: [] }
 
   it('is the same for the same inputs in any order', () => {
     expect(contextDigest(inputs)).toBe(contextDigest({ ...inputs, entitled: ['DE', 'AT'], packSeqs: { EU: 1, AT: 4 } }))
@@ -143,10 +127,6 @@ describe('contextDigest', () => {
 
   it('changes with a release, so a publish is read on the next turn', () => {
     expect(contextDigest(inputs)).not.toBe(contextDigest({ ...inputs, packSeqs: { AT: 5, EU: 1 } }))
-  })
-
-  it('changes when a country’s first territory is released, so the next turn may name a place in it', () => {
-    expect(contextDigest(inputs)).not.toBe(contextDigest({ ...inputs, released: ['AT', 'DE'] }))
   })
 
   it('changes with an office record or a platform check, which move no pack sequence', () => {

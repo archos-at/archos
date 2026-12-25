@@ -44,7 +44,6 @@ const uses = () =>
     resolveKnowledgeContext({
       homeCountry: 'XA',
       entitled: new Set(['XA']),
-      released: new Set(['XA']),
       sites: [{ territoryId: 'XA-1', certainty: 'verified', basis: 'project' }],
       graph,
       truncated: false,

@@ -60,6 +60,7 @@
                     "type": "string",
                     "enum": [
                       "project",
+                      "office",
                       "stated",
                       "jurisdiction"
                     ]

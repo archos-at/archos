@@ -1,6 +1,5 @@
 import 'server-only'
 import { z } from 'zod'
-import { WORKSPACE_PROVIDER } from '@/lib/brand'
 import { latinize } from '@/lib/text/latinize'
 import type { KnowledgeContext } from './wire'
 
@@ -25,16 +24,6 @@ export interface ReleasedJurisdiction extends Jurisdiction {
 export type JurisdictionResolution =
   | { ok: true; jurisdiction: Jurisdiction }
   | { ok: false; reason: 'unknown' | 'ambiguous' | 'unavailable'; candidates: Jurisdiction[]; message: string }
-
-const LISTED = 16
-
-export const RELEASED_BY = `Only ${WORKSPACE_PROVIDER} releases a country’s building law to an office; nobody in the office can, its administrators neither.`
-
-export const NOTHING_RELEASED = `No country’s building law is released for this office, so no \`jurisdiction\` can be read. ${RELEASED_BY}`
-
-export function listedJurisdictions(items: readonly Jurisdiction[]): string {
-  return `${items.slice(0, LISTED).map((item) => item.name).join(', ')}${items.length > LISTED ? ', …' : ''}`
-}
 
 function fold(value: string): string {
   return latinize(value).toLowerCase().replace(/[\s-]+/g, '')
@@ -63,7 +52,7 @@ export function resolveJurisdiction(released: readonly ReleasedJurisdiction[], c
       ok: false,
       reason: 'unavailable',
       candidates: [],
-      message: NOTHING_RELEASED,
+      message: 'No released territory record is readable for this office, so an explicit jurisdiction cannot be resolved.',
     }
   }
   const wanted = fold(token)
@@ -82,7 +71,7 @@ export function resolveJurisdiction(released: readonly ReleasedJurisdiction[], c
   return {
     ok: false,
     reason: 'unknown',
-    candidates: available.slice(0, LISTED),
-    message: `jurisdiction '${token}' is not a released territory. Valid: ${listedJurisdictions(available)}.`,
+    candidates: available.slice(0, 16),
+    message: `jurisdiction '${token}' is not a released territory. Valid: ${listed(available.slice(0, 16))}${available.length > 16 ? ', …' : ''}.`,
   }
 }

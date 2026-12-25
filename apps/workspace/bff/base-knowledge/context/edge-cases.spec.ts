@@ -86,7 +86,6 @@ describe('the edge cases of country base knowledge', () => {
     const context = resolveKnowledgeContext({
       homeCountry: edgeCase.office.homeCountry,
       entitled: new Set(edgeCase.office.entitled),
-      released: new Set(edgeCase.office.entitled),
       sites: edgeCase.site ? [{ ...edgeCase.site, basis: 'project' }] : [],
       graph: graphOf(edgeCase),
       truncated: false,

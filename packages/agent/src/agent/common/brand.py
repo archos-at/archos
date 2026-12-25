@@ -10,10 +10,6 @@ def _identity() -> dict:
 
 PRODUCT_NAME = str(_identity()["name"])
 
-CONTACT_EMAIL = str(_identity()["email"])
-
-WORKSPACE_PROVIDER = f"the provider of this office's {PRODUCT_NAME} workspace ({CONTACT_EMAIL})"
-
 PRODUCT_DOMAINS: tuple[str, ...] = tuple(
     str(domain).lower() for domain in (_identity().get("domain"), *_identity().get("formerDomains", ())) if domain
 )

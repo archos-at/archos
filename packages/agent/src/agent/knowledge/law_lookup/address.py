@@ -20,6 +20,7 @@ _DOCUMENT_NUMBER_RE = re.compile(r"^(?=[A-Za-z0-9_.\-]*\d{4})[A-Za-z]{2,4}[A-Za-
 
 TERRITORY_FROM_ARGUMENT = "jurisdiction argument"
 TERRITORY_FROM_SITE = "the project's site"
+TERRITORY_FROM_OFFICE = "the office's default place"
 
 _MAX_RANGE_SPAN = 1000
 
@@ -299,10 +300,11 @@ def _territory_from_context(law: LawSource) -> tuple[str, str]:
     except Exception:  # noqa: BLE001 — no request context is the normal case off-request
         logger.debug("law_lookup: no site territory available", exc_info=True)
         return "", ""
+    basis = TERRITORY_FROM_OFFICE if context.site_basis == "office" else TERRITORY_FROM_SITE
     nodes = (node for chain in context.chains.values() for node in chain)
     from_chain = next((names[node] for node in nodes if node in names), "")
     if from_chain:
-        return from_chain, TERRITORY_FROM_SITE
+        return from_chain, basis
     for place in context.site_places:
         wanted = fold(place)
         found = next(
@@ -310,7 +312,7 @@ def _territory_from_context(law: LawSource) -> tuple[str, str]:
             "",
         )
         if found:
-            return found, TERRITORY_FROM_SITE
+            return found, basis
         alias = next(
             (
                 choice
@@ -320,7 +322,7 @@ def _territory_from_context(law: LawSource) -> tuple[str, str]:
             "",
         )
         if alias:
-            return alias, TERRITORY_FROM_SITE
+            return alias, basis
     return "", ""
 
 

@@ -1,5 +1,6 @@
 import { officeDay } from '@/lib/format'
 import { selectRecord, selectRuleset, type StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
+import { SHIPPED_SETUP_RECORDS } from '@/lib/base-knowledge/rulesets/shipped'
 import type { DecisionTable } from '@/lib/base-knowledge/wire/ruleset'
 import type { AddressRegisterRecord, DerivationDefinition, FactDefinitions, FactSources } from '@/lib/base-knowledge/wire/setup-facts'
 import { siteCountry } from '@/lib/project-profile/site'
@@ -119,6 +120,25 @@ export function subdivisionTerritories(records: readonly StoredRuleset[], on: st
       found.set(option.token, known === undefined || known === option.territoryId ? option.territoryId : null)
     }
   return Object.fromEntries([...found].filter((entry): entry is [string, string] => entry[1] !== null))
+}
+
+export interface AssumedSubdivision {
+  factKey: string
+  token: string
+  territoryId: string
+}
+
+export function assumedSubdivisionOf(
+  records: readonly StoredRuleset[],
+  homeCountry: string | null,
+  on: string = officeDay(),
+  fallback: readonly StoredRuleset[] = SHIPPED_SETUP_RECORDS
+): AssumedSubdivision | null {
+  if (!homeCountry || !/^[A-Z]{2}$/.test(homeCountry)) return null
+  const subdivisions = definitionsAt(records, [homeCountry], on)?.subdivisions
+  const token = subdivisions?.assumedWhenUnstated ?? definitionsAt(fallback, [homeCountry], on)?.subdivisions?.assumedWhenUnstated
+  const option = token ? subdivisions?.options.find((entry) => entry.token === token) : undefined
+  return subdivisions && option ? { factKey: subdivisions.factKey, token: option.token, territoryId: option.territoryId } : null
 }
 
 export function subdivisionLabels(records: readonly StoredRuleset[], on: string = officeDay()): Readonly<Record<string, string>> {
