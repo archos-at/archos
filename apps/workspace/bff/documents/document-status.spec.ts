@@ -8,7 +8,7 @@ import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { getByPath } from '@/i18n/translate'
-import { lineOf, nodesOf, parseSource, ts, walk } from '@/test-utils/source-ast'
+import { fileMatches, lineOf, nodesOf, parseSource, ts, walk } from '@/test-utils/source-ast'
 import { functionCalls, parseSql, readSql, type SqlStatement, type SqlToken } from '@/test-utils/sql-statements'
 import { SOURCE_DIRS } from '@/test-utils/source-tree'
 import {
@@ -279,6 +279,7 @@ function writesDocumentsTable(source: ts.SourceFile): boolean {
 
 function tableWriterFiles(): string[] {
   return SOURCE_DIRS.flatMap((dir) => filesUnder(join(process.cwd(), dir), isAnySource))
+    .filter((file) => fileMatches(file, /\bdocuments\b/i) && fileMatches(file, /\b(?:insert|update)\b/i))
     .filter((file) => writesDocumentsTable(parseSource(file)))
     .map((file) => toPosix(relative(process.cwd(), file)))
     .sort()

@@ -98,11 +98,14 @@ function scan(source: string, path: string): { writers: string[]; namesOutcomeWr
   return { writers: [...writers], namesOutcomeWriter }
 }
 
+const mayWrite = (source: string): boolean =>
+  /\bapplyFilesState\b/.test(source) || (/\bdocuments\b/.test(source) && /\b(?:insert|update)\b/.test(source))
+
 describe('who may set documents.status', () => {
   const files = ROOTS.flatMap((root) => sourceFiles(join(process.cwd(), root))).map((file) => {
     const path = relative(process.cwd(), file).replace(/\\/g, '/')
     const source = readFileSync(file, 'utf8')
-    return { path, source, ...scan(source, path) }
+    return { path, source, ...(mayWrite(source) ? scan(source, path) : { writers: [], namesOutcomeWriter: false }) }
   })
 
   it('is the listed functions and no other', () => {

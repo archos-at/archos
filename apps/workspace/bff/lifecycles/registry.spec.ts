@@ -5,15 +5,16 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createMachine, transition } from 'xstate'
-import { callsTo, parseSource, productionSources } from '@/test-utils/source-ast'
+import { callsTo, parseSource, sourcesNaming } from '@/test-utils/source-ast'
 import { LIFECYCLES } from './registry'
 
 const ROOT = process.cwd()
+const DECLARES = 'defineLifecycle'
 
 function declaringFiles(): string[] {
-  return productionSources(ROOT, ['bff'])
+  return sourcesNaming([DECLARES], ROOT, ['bff'])
     .flatMap((file) => {
-      const calls = callsTo(parseSource(file, ROOT), 'defineLifecycle')
+      const calls = callsTo(parseSource(file, ROOT), DECLARES)
       return calls.map(() => file)
     })
     .sort()

@@ -9,7 +9,7 @@ import { en } from './dictionaries/en'
 import { de } from './dictionaries/de'
 import type { Namespace } from './namespace'
 import { getByPath } from './translate'
-import { nodesOf, parseSource, ts } from '@/test-utils/source-ast'
+import { fileNames, nodesOf, parseSource, ts } from '@/test-utils/source-ast'
 import { srcEntries, srcPath } from '@/test-utils/source-tree'
 
 const ROOT = process.cwd()
@@ -17,7 +17,9 @@ const ROOT = process.cwd()
 const TRANSLATOR_FACTORIES = new Set(['useTranslations', 'getTranslations', 'getStoreTranslator'])
 
 function sourceFiles(): string[] {
-  return srcEntries(ROOT).filter((key) => /\.tsx?$/.test(key) && !key.startsWith('i18n/'))
+  return srcEntries(ROOT)
+    .filter((key) => /\.tsx?$/.test(key) && !key.startsWith('i18n/'))
+    .filter((key) => fileNames(srcPath(key, ROOT), [...TRANSLATOR_FACTORIES]))
 }
 
 function translatorBindings(source: ts.SourceFile): Map<string, string> {
