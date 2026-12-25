@@ -185,10 +185,10 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@babel/parser": "8.1.7",
+    "@babel/parser": "8.1.8",
     "@faker-js/faker": "^10.2.0",
     "@mswjs/data": "^0.16.2",
-    "@posthog/cli": "0.20.2",
+    "@posthog/cli": "0.20.3",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.15",
@@ -215,7 +215,7 @@
     "msw": "^2.15.0",
     "oxlint": "1.98.0",
     "pdf-lib": "1.17.1",
-    "playwright-core": "^1.66.0",
+    "playwright-core": "^1.66.1",
     "postcss": "^8.5.35",
     "tailwindcss": "^4.3.5",
     "tsrs": "7.1.0-rc.4",
