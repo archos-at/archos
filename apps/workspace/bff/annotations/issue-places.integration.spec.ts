@@ -88,6 +88,15 @@ describe.skipIf(!url)('an Anmerkung and its issue against live Postgres', () => 
     return row
   }
 
+  async function untilWaiting(writers: number) {
+    await expect
+      .poll(async () => {
+        const [row] = await rows<{ n: number }>(ANNA, sql`select count(distinct pid)::int as n from pg_locks where not granted`)
+        return row.n
+      }, { timeout: 5_000 })
+      .toBe(writers)
+  }
+
   const issuesAtHome = async (documentId: string, by = ANNA, organizationId = ORG) =>
     (await rows<{ body: string }>(by, sql`select body from project_issues where home_document_id = ${documentId}::uuid order by body`, organizationId)).map((row) => row.body)
 
@@ -158,6 +167,31 @@ describe.skipIf(!url)('an Anmerkung and its issue against live Postgres', () => 
     expect(await read(older, source.id)).toMatchObject({ body: 'Tür zu schmal', status: 'open' })
     const again = await carry((await read(older, source.id))!, newer)
     expect((await issueOf(again.id)).id).toBe((await issueOf(source.id)).id)
+  })
+
+  it.each(['the carry is taken back first', 'the reply is written first'])('keeps a reply on the issue of its place when both happen at once and %s', async (first) => {
+    const [older, newer] = [await plan('Index A'), await plan('Index B')]
+    const source = await anmerkung(older)
+    const copy = await carry(source, newer)
+    const undo = () => as(ANNA, () => carrying.undoAcross(copy, source.id, ANNA))
+    const write = () => reply(copy.id, 'Währenddessen')
+    const [one, other] = first === 'the reply is written first' ? [write, undo] : [undo, write]
+
+    const underWay: Promise<unknown>[] = []
+    await as(ANNA, () =>
+      db.transaction(async (holding) => {
+        await holding.execute(sql`select 1 from document_annotations where id = ${copy.id}::uuid for no key update`)
+        underWay.push(one())
+        await untilWaiting(1)
+        underWay.push(other())
+        await untilWaiting(2)
+      })
+    )
+    await Promise.all(underWay)
+
+    const [written] = await rows<{ issue: string }>(ANNA, sql`select issue_id as issue from project_issue_replies where annotation_id = ${copy.id}::uuid`)
+    expect(written.issue).toBe((await issueOf(copy.id)).id)
+    expect(written.issue).not.toBe((await issueOf(source.id)).id)
   })
 
   it('makes an issue of its own of an older place somebody opens again', async () => {

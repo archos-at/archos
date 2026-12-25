@@ -40,7 +40,27 @@ copy_0374() {
   PATH="$PGBIN:$PATH" APP_MIGRATION_DATABASE_URL="postgresql://$OWNER@127.0.0.1:$PORT/sf_0374" sh backfills/run-sql.sh annotations-into-issues test \
     backfills/annotations-into-issues/dry-run.sql backfills/annotations-into-issues/apply.sql
 }
+sql_in sf_0374 <<'SQL' &
+BEGIN;
+INSERT INTO document_annotation_replies (organization_id, annotation_id, author_kind, body, created_by)
+  VALUES ('org', '00000000-0000-4000-8000-0000000a0010', 'person', 'written during the copy', 'ben');
+SELECT pg_sleep(2);
+COMMIT;
+SQL
+sql_in sf_0374 <<'SQL' &
+BEGIN;
+DELETE FROM document_annotation_replies WHERE body = 'reply to proposed';
+DELETE FROM replies_before WHERE said ->> 'body' = 'reply to proposed';
+SELECT pg_sleep(4);
+COMMIT;
+SQL
+for _ in $(seq 50); do
+  [ "$($PGBIN/psql -h "$WORKDIR" -p "$PORT" -U "$OWNER" -d sf_0374 -tAc "SELECT count(*) FROM pg_stat_activity WHERE datname = 'sf_0374' AND query LIKE 'SELECT pg_sleep%'")" = 2 ] && break
+  sleep 0.1
+done
 first_0374="$(copy_0374)" || { echo "$first_0374" >&2; echo "FAIL: the copy left differences on sf_0374" >&2; exit 1; }
+wait
+check_in sf_0374 "SELECT count(*) FROM project_issue_replies r JOIN document_annotations a ON a.id = r.annotation_id AND a.issue_id = r.issue_id WHERE r.body = 'written during the copy'" "1" "0374: a reply written during the copy is on the issue"
 second_0374="$(copy_0374)" || { echo "$second_0374" >&2; echo "FAIL: the second copy left differences on sf_0374" >&2; exit 1; }
 grep '"event":"backfill.done"' <<<"$first_0374"
 grep -q '"event":"backfill.done".*"before":0,"written":0,"after":0' <<<"$second_0374" || { echo "$second_0374" >&2; echo "FAIL: the copy is not idempotent on sf_0374" >&2; exit 1; }
@@ -52,6 +72,8 @@ check_in sf_0374 "SELECT string_agg(i.body, ', ' ORDER BY i.body) FROM project_i
 check_in sf_0374 "SELECT string_agg(a.number || CASE WHEN a.carried_on THEN ' was' ELSE ' is' END, ', ' ORDER BY a.number) FROM document_annotations a JOIN project_issues i ON i.id = a.issue_id WHERE i.body = 'on the third plan'" \
   "11 was, 12 was, 13 is" "0374: a matter carried twice is one issue with its three places"
 check_in sf_0374 "SELECT created_at::date FROM project_issues WHERE body = 'on the third plan'" "2026-10-12" "0374: it was raised on the day of its first place"
+sql_in sf_0374 <<<"UPDATE project_issue_replies SET issue_id = (SELECT id FROM project_issues WHERE body = 'proposed') WHERE body = 'reply to alone'"
+copy_0374 >/dev/null || { echo "FAIL: the copy does not bring a reply back to the issue of its place on sf_0374" >&2; exit 1; }
 check_in sf_0374 "SELECT count(*) FROM project_issue_replies WHERE issue_id IS NULL" "2" "0374: a reply where nobody settles anything has a place alone"
 refused_in sf_0374 "UPDATE document_annotations SET issue_id = (SELECT id FROM project_issues LIMIT 1) WHERE number = 18" "document_annotations_nobody_settles" "0374: a measurement has no issue"
 refused_in sf_0374 "UPDATE project_issues SET home_document_id = NULL WHERE body = 'alone'" "project_issues_one_home" "0374: an issue has a home"

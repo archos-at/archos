@@ -288,6 +288,8 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+-- A reply waits for whoever moves its annotation to another issue, and they for it. The lock is the one the writer's own
+-- update of the annotation takes next, so two of them never hold it at once and wait for each other.
 CREATE OR REPLACE FUNCTION issue_reply_follows_annotation_reply() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
@@ -304,6 +306,7 @@ BEGIN
     NEW.organization_id, NEW.body, NEW.created_by, NEW.created_at, NEW.mentions, NEW.addresses_agent,
     NEW.edited_at, NEW.source_comment_guid, NEW.import_id, NEW.imported_by, NEW.source_author, NEW.source_date
     FROM document_annotations a WHERE a.id = NEW.annotation_id AND a.organization_id = NEW.organization_id
+     FOR NO KEY UPDATE OF a
   ON CONFLICT (id) DO UPDATE SET
     by_agent = excluded.by_agent, body = excluded.body, created_by = excluded.created_by,
     created_at = excluded.created_at, mentions = excluded.mentions, addresses_agent = excluded.addresses_agent,

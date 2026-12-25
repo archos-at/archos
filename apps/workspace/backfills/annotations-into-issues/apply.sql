@@ -7,8 +7,10 @@
 
 BEGIN;
 
--- A plan carried on while this runs would leave its two places on two issues. Reading goes on, writing waits.
-LOCK TABLE document_annotations IN SHARE ROW EXCLUSIVE MODE;
+-- A plan carried on while this runs would leave its two places on two issues, a reply deleted meanwhile
+-- would stay on its issue. Reading goes on, writing waits. Replies first: whoever writes one goes on to its
+-- annotation.
+LOCK TABLE document_annotation_replies, document_annotations IN SHARE ROW EXCLUSIVE MODE;
 
 -- An Anmerkung that is nobody's earlier place is an issue of its own. One that was closed because its plan was carried
 -- on is an earlier place; one that was opened again since stands for itself.
@@ -47,5 +49,10 @@ SELECT
   FROM document_annotation_replies r
   JOIN document_annotations a ON a.id = r.annotation_id AND a.organization_id = r.organization_id
 ON CONFLICT (id) DO NOTHING;
+
+UPDATE project_issue_replies r
+   SET issue_id = a.issue_id
+  FROM document_annotations a
+ WHERE a.id = r.annotation_id AND a.organization_id = r.organization_id AND r.issue_id IS DISTINCT FROM a.issue_id;
 
 COMMIT;
