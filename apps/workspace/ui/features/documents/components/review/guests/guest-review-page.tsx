@@ -8,6 +8,7 @@ import { readGuestSession } from '@/lib/guest-review/client'
 import type { GuestSessionView } from '@/lib/guest-review/wire'
 import { DocumentReviewMode } from '../document-review'
 import { useDocumentReview } from '../../../hooks/use-document-review'
+import { useReadOnReturn } from '../../../hooks/use-read-on-return'
 import { firstItemOpened, firstWaitingOn, rememberFirstItemOpened } from '../../../lib/guest-review/first-visit'
 import { installGuestFetch } from '../../../lib/guest-review/guest-routes'
 import { guestInbox, quietRoomTransport } from '../../../lib/guest-review/quiet-stand-ins'
@@ -79,7 +80,7 @@ function GuestReview({ session }: { session: GuestSessionView }): JSX.Element {
     revision: null,
   })
   const focusRequest = useFirstVisitFocus(review)
-  useRefreshOnReturn(review.round.reload)
+  useReadOnReturn(true, review.room.status, review.round.reload)
 
   return (
     <DocumentReviewMode
@@ -108,14 +109,4 @@ function useFirstVisitFocus(review: ReturnType<typeof useDocumentReview>): { ann
     setRequest({ annotationId: waiting.id, key: Date.now() })
   }, [reviewId, waiting, request])
   return request
-}
-
-function useRefreshOnReturn(reload: () => Promise<unknown>): void {
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void reload().catch(() => {})
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [reload])
 }

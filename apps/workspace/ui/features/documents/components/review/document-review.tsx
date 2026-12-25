@@ -54,10 +54,6 @@ import { roomCentreY } from '../../lib/detected-rooms'
 import { DetectedRoomsPanel } from './measure/detected-rooms-panel'
 import { useSheetScreen } from './sheet/use-sheet-screen'
 
-export { TOOLS_INTRO_KEY, toolsIntroSeen } from '../../lib/review-tools-intro'
-export { walkPosition } from '../../lib/proposal-walk'
-export { people, peerSide, roomCompanyOf } from '../../lib/review-peers'
-export type { PeerSide, RoomCompany } from '../../lib/review-peers'
 export { useRoomCompany } from '../../hooks/use-room-company'
 export { Presence } from './document-review/presence'
 

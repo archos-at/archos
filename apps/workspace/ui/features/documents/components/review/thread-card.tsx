@@ -50,7 +50,6 @@ import { markRef, pinFace } from '../../lib/mark-ref'
 export { DraftCard } from './thread-card/draft-card'
 
 export { toggleDelegation } from './thread-card/delegation'
-export { KIND_ICONS } from './thread-card/kind-picker'
 export { CARD_CLOSE, ReviewCard, type CardPlacement } from './thread-card/review-card'
 
 export function ThreadCard({

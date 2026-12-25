@@ -37,24 +37,6 @@ import { touchedIds } from '../../lib/revision-changes'
 
 const LABEL_CLEARANCE_PX = 48
 
-export {
-  AGENT_REST_MS,
-  agentCursorLabel,
-  agentForShort,
-  agentResting,
-  CURSOR_IDLE_MS,
-  isAgentPeer,
-  peerSelections,
-} from '../../lib/review-peer-state'
-export { useRestedFor } from '../../hooks/use-rested-for'
-export {
-  CARD_SPAN,
-  CARD_WIDTH,
-  draftTagPlace,
-  placeCard,
-  SELECTION_TAG_NEAR,
-  selectionTagged,
-} from '../../lib/review-overlay-geometry'
 export type { CardAnchor, CardSide } from '../../lib/review-overlay-geometry'
 export { markInk } from './review-page-layer/page-marks'
 export { pinLabel } from '../../lib/review-pin-label'
