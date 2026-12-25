@@ -203,7 +203,7 @@ class TestTheDrawings:
     async def test_a_page_with_more_changes_than_are_listed_still_finds_the_one_under_every_note(self, looked):
         (older, marks), (newer, _) = _hotel(changed=0), _hotel(changed=44)
 
-        said = await recheck.recheck(older, newer, marks, look=False)
+        said = await recheck.recheck(older, newer, marks, look=False, organization_id=None)
 
         assert [answer["verdict"] for answer in said] == ["changed"] * 44 + ["still"] * 4
         assert len(recheck_page(older, newer).shown) == revision_geometry.MAX_REGIONS

@@ -18,9 +18,17 @@ def quiet(monkeypatch):
     monkeypatch.setattr(queue, "QUIET_SECONDS", 0)
 
 
+DECISIONS = ("Bescheid 1.pdf", "Bescheid 2.pdf", "Bescheid 3.pdf")
+
+
 def _file(name, folder, summary="Ein Dokument."):
     factory.register_summary("proj", name, summary)
     factory.set_document_folder_path("proj", name, folder)
+
+
+def _refile(names, folder):
+    for name in names:
+        factory.set_document_folder_path("proj", name, folder)
 
 
 def _paths():
@@ -31,7 +39,7 @@ def _paths():
 def project(agent_db, bff, quiet):
     for name in ("BS-Gutachten.pdf", "Statik.pdf", "Schall.pdf"):
         _file(name, "Gutachten")
-    for name in ("Bescheid 1.pdf", "Bescheid 2.pdf", "Bescheid 3.pdf"):
+    for name in DECISIONS:
         _file(name, "Gutachten/Behörde")
     _file("Grundriss.pdf", "Pläne")
     bff.folders |= {("proj", "Gutachten"), ("proj", "Gutachten/Behörde"), ("proj", "Pläne")}
@@ -502,7 +510,7 @@ class TestTheQdrantPoint:
     async def test_a_renamed_folder_takes_its_point_along_without_a_model_call(self, project):
         await _run(FakeModel(_abstracts))
         project.rename("proj", "Gutachten/Behörde", "Gutachten/Baubehörde")
-        factory.rewrite_document_folder_paths("proj", "Gutachten/Behörde", "Gutachten/Baubehörde")
+        _refile(DECISIONS, "Gutachten/Baubehörde")
         queue.drop("proj", "Gutachten")
         model = FakeModel(_abstracts)
 
@@ -515,7 +523,7 @@ class TestTheQdrantPoint:
     async def test_a_folder_renamed_in_case_only_keeps_the_point_both_names_share(self, project):
         await _run(FakeModel(_abstracts))
         project.rename("proj", "Gutachten/Behörde", "Gutachten/BEHÖRDE")
-        factory.rewrite_document_folder_paths("proj", "Gutachten/Behörde", "Gutachten/BEHÖRDE")
+        _refile(DECISIONS, "Gutachten/BEHÖRDE")
         queue.drop("proj", "Gutachten")
 
         await _run(FakeModel(_abstracts))
