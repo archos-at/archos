@@ -1700,6 +1700,8 @@ export const files = {
         removed: '{count, plural, one {# line removed} other {# lines removed}}',
         gap: '{count, plural, one {# line unchanged} other {# lines unchanged}}',
         identical: 'The two revisions are identical, line for line.',
+        identicalStarts: 'The compared beginnings are identical.',
+        startsOnly: 'Only the beginning of these long files was compared, so their last lines can show as added or removed.',
         truncated: 'This comparison is long — showing the first {count} lines.',
         addedLine: 'added',
         removedLine: 'removed',

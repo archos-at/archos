@@ -151,6 +151,7 @@ export function DocumentRevisions({
           status: 'done',
           from: { number: numberOf(older.id), content: from.text },
           to: { number: numberOf(newer.id), content: to.text },
+          startsOnly: from.truncated || to.truncated,
         })
       } catch {
         if (currentId.current === fileId) setTextComparison({ rowKey: row.key, status: 'failed' })

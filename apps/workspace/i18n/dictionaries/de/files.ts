@@ -1720,6 +1720,8 @@ export const files: typeof en.files = {
         removed: '{count, plural, one {# Zeile entfernt} other {# Zeilen entfernt}}',
         gap: '{count, plural, one {# Zeile unverändert} other {# Zeilen unverändert}}',
         identical: 'Die beiden Fassungen sind Zeile für Zeile identisch.',
+        identicalStarts: 'Die verglichenen Anfänge sind identisch.',
+        startsOnly: 'Von diesen langen Dateien wurde nur der Anfang verglichen. Die letzten Zeilen können deshalb als neu oder entfernt erscheinen.',
         truncated: 'Der Vergleich ist lang – gezeigt werden die ersten {count} Zeilen.',
         addedLine: 'hinzugefügt',
         removedLine: 'entfernt',
