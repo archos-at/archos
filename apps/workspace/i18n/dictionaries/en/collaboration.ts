@@ -160,7 +160,6 @@ export const collaboration = {
       viaVisibilityOrganization: 'Everyone in your organization can also read and contribute.',
       viaVisibilityPrivate: 'Only the people listed here.',
       namedHeading: 'Invited by name',
-      derivedMore: 'and {count} more',
     },
   },
 
