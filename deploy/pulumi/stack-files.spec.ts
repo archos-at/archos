@@ -190,13 +190,12 @@ describe("committed stack files", () => {
 });
 
 describe("the CMS the blog is written in", () => {
-  it("is prod's, which is off for this deploy, and every other stack's CMS says so to whoever opens it", () => {
+  it("is prod's, and every other stack's CMS says so to whoever opens it", () => {
     const running = stacks().filter((stack) => str(stack.config, "cmsEnabled") === "true");
     const written = running.filter((stack) => str(stack.config, "cmsWriteAt") === undefined);
-    expect(written.map((stack) => stack.file)).toEqual([]);
-    const prod = stacks().find((stack) => stack.file === "Pulumi.prod.yaml")!;
-    const address = `https://cms.${str(prod.config, "baseDomain")}`;
-    for (const stack of running) {
+    expect(written.map((stack) => stack.file)).toEqual(["Pulumi.prod.yaml"]);
+    const address = `https://cms.${str(written[0].config, "baseDomain")}`;
+    for (const stack of running.filter((other) => other !== written[0])) {
       expect(str(stack.config, "cmsWriteAt"), stack.file).toBe(address);
     }
   });
