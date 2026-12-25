@@ -4,6 +4,7 @@ import asyncio
 import logging
 import threading
 from collections.abc import Sequence
+from contextlib import suppress
 from typing import Any
 
 from agent.common.db_utils import ensure_schema
@@ -80,9 +81,19 @@ class EventStore:
 
     @classmethod
     async def dispose_all_engines_async(cls):
-        for db_url in list(DocumentMetadataStore._sync_engine_cache):
-            DocumentMetadataStore.dispose_engine(db_url)
-        cls._tables_initialized.clear()
+        caches = DocumentMetadataStore._sync_engine_cache, DocumentMetadataStore._async_engine_cache
+        with DocumentMetadataStore._cache_lock:
+            sync_engines, async_engines = [[engine for engine, _ in cache.values()] for cache in caches]
+            for cache in caches:
+                cache.clear()
+            cls._tables_initialized.clear()
+
+        for engine in sync_engines:
+            with suppress(RuntimeError, OSError):
+                engine.dispose()
+        for engine in async_engines:
+            with suppress(RuntimeError, OSError):
+                await engine.dispose()
 
     def store(self, event: dict):
         import json

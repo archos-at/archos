@@ -206,3 +206,25 @@ class _Slot:
 
     def set(self, value):
         self._value = value
+
+
+async def test_disposing_the_engines_returns_once_their_async_connections_are_closed(tmp_path):
+    from sqlalchemy import text
+
+    from agent.knowledge.document_metadata_store import DocumentMetadataStore
+    from agent_host.jobs.event_store import EventStore
+
+    with_events = f"sqlite+aiosqlite:///{tmp_path}/events.db"
+    without_events = f"sqlite+aiosqlite:///{tmp_path}/documents.db"
+    EventStore(with_events, "job-1")
+    pools = []
+    for db_url in (with_events, without_events):
+        engine = DocumentMetadataStore._get_or_create_async_engine(db_url)
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+        pools.append(engine.pool)
+    assert [pool.checkedin() for pool in pools] == [1, 1]
+
+    await EventStore.dispose_all_engines_async()
+
+    assert [pool.checkedin() for pool in pools] == [0, 0]
