@@ -74,13 +74,14 @@ export function RecordDialog({
   const set = (change: Partial<Draft>): void => setDraft((was) => ({ ...was, ...change }))
 
   const answers = recording.kind === 'answer'
+  const question = answers ? (decisions.find(({ id }) => id === recording.question.id) ?? recording.question) : null
   const isQuestion = draft.decider.kind === 'open'
   const statement = draft.statement.trim()
   const reason = draft.reason.trim() ? { reason: draft.reason.trim() } : {}
   const decided = { ...deciderFields(draft.decider, draft.basis), ...(draft.decidedOn && { decidedOn: draft.decidedOn }) }
 
   const write = (): Promise<DecisionView> => {
-    if (recording.kind === 'answer') return decideQuestion(projectId, recording.question.id, { revision: recording.question.revision, statement, ...decided, ...reason })
+    if (question) return decideQuestion(projectId, question.id, { revision: question.revision, statement, ...decided, ...reason })
     const onlyFor = draft.changes?.onlyFor.trim()
     const topic = draft.topic?.trim()
     const teamStatement = draft.teamStatement.trim()
@@ -103,7 +104,7 @@ export function RecordDialog({
     onClose()
   }
 
-  const about = recording.kind === 'answer' ? recording.question.statement : recording.kind === 'change' ? t('record.insteadOf', { statement: recording.earlier.statement }) : null
+  const about = question ? question.statement : recording.kind === 'change' ? t('record.insteadOf', { statement: recording.earlier.statement }) : null
   return (
     <DecisionWindow
       open={open}

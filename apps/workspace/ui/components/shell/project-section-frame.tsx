@@ -180,7 +180,6 @@ function FilesTabs({ projectId, inboundMail, pathname }: { projectId: string; in
       pathname={pathname}
       words
       wordsOnPhone
-      asTitle
       data-testid="files-tabs"
     />
   )
@@ -258,10 +257,9 @@ export function ProjectSectionFrame({
             phone={phone}
             tools={actions}
             toolsPending={allFiles}
-            toolsAtEnd={actionsOnTitle || subpage === 'files/decisions'}
+            toolsAtEnd={actionsOnTitle}
             places={files ? <FilesTabs projectId={projectId} inboundMail={inboundMail} pathname={pathname} /> : undefined}
             placesOnPhone={!opened}
-            placesAreTitle={files}
             titleStart={backLink}
           />
         ) : (

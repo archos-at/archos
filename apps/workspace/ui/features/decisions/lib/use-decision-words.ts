@@ -10,11 +10,13 @@ import { successors } from './log'
 
 export interface DecisionWords {
   day: (iso: string) => string
+  calendarDay: (day: string) => string
   /** Who, when and why. Who wrote it down and who confirmed it stands in the history. */
   told: (decision: DecisionView) => string[]
   /** What somebody needs to know before they say that it is right. */
   asked: (decision: DecisionView) => string[]
-  /** What it takes the place of. */
+  /** Who else reads an internal one, and in which words. */
+  readBy: (decision: DecisionView) => string[]
   replaces: (decision: DecisionView) => string[]
 }
 
@@ -50,13 +52,24 @@ export function useDecisionWords(): DecisionWords {
     const replacedBy = (link: LinkedDecision): string => (link.statement === null ? t('told.replacedByInternal') : t('told.replacedBy', { statement: link.statement }))
     const told = (decision: DecisionView): string[] => {
       const reason = decision.reason ? [decision.reason] : []
-      if (decision.standing === 'open') return [t('told.asked', { name: decision.createdByName ?? someone, date: day(decision.createdAt) }), ...reason]
+      if (decision.standing === 'open') return [decision.byAgent ? recorded(decision) : t('told.asked', { name: decision.createdByName ?? someone, date: day(decision.createdAt) }), ...reason]
+      if (decision.standing === 'not_decided') return [...(decision.decidedByName ? [t('told.claimed', { name: decision.decidedByName })] : []), t('told.denied')]
       const lines = [decided(decision, decision.createdAt), ...reason]
       if (decision.standing === 'unconfirmed') return [...lines, waits(decision)]
-      if (decision.standing === 'not_decided') return [...lines, t('told.denied')]
-      return [...lines, ...successors(decision).map(replacedBy)]
+      const hidden = decision.standing === 'confirmed' && decision.replacedBy.some(({ statement, confirmed }) => statement === null && confirmed)
+      return [...lines, ...(hidden ? [t('told.partInternal')] : []), ...successors(decision).map(replacedBy)]
     }
-    const asked = (decision: DecisionView): string[] => [decided(decision), ...(decision.reason ? [decision.reason] : []), recorded(decision)]
-    return { day, told, asked, replaces }
+    const found = ({ label, quote, documentName }: DecisionView['sources'][number]): string[] => {
+      const place = label ?? documentName
+      if (quote) return [place ? t('told.quoteFrom', { quote, place }) : t('told.quote', { quote })]
+      return label ? [t('told.saidIn', { place: label })] : []
+    }
+    const asked = (decision: DecisionView): string[] => [decided(decision), ...(decision.reason ? [decision.reason] : []), ...decision.sources.flatMap(found), recorded(decision)]
+    const readBy = ({ internal, teamStatement, sources }: DecisionView): string[] => {
+      if (!internal) return []
+      if (teamStatement) return [t('told.teamReads', { statement: teamStatement })]
+      return [t(sources.some(({ state }) => state !== null) ? 'told.internalByFolder' : 'told.internal')]
+    }
+    return { day, calendarDay: (on) => formatCalendarDay(on, locale), told, asked, readBy, replaces }
   }, [t, day, locale])
 }

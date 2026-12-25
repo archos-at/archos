@@ -10,6 +10,8 @@ import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import type { DecisionHint, DecisionView } from '@/lib/project-decisions/wire'
 import { cn } from '@/lib/utils'
+import { dayOf } from '../lib/filters'
+import { unsaidPart } from '../lib/log'
 import { useDecisionWords } from '../lib/use-decision-words'
 
 export type DecisionAction = 'answer' | 'decide' | 'change' | 'correct' | 'withdraw' | 'history'
@@ -19,6 +21,7 @@ const SENTENCE = 'text-[17px] leading-6 break-words'
 /** What does not hold says so before its words, in grey: nobody has to know a colour to tell the two apart. */
 function Words({ decision }: { decision: DecisionView }): JSX.Element {
   const t = useTranslations(decisionsCopy)
+  const part = unsaidPart(decision)
   const holds = decision.standing === 'confirmed'
   const marks = [decision.internal && t('mark.internal'), decision.standing !== 'confirmed' && t(`mark.${decision.standing}`)].filter((mark) => mark !== false)
   return (
@@ -28,6 +31,7 @@ function Words({ decision }: { decision: DecisionView }): JSX.Element {
           {mark}
         </span>
       ))}
+      {part && <span className="mr-2 font-medium">{part}</span>}
       {decision.statement}
     </span>
   )
@@ -36,12 +40,14 @@ function Words({ decision }: { decision: DecisionView }): JSX.Element {
 export function DecisionSentence({
   decision,
   mayRecord,
+  dated,
   opened,
   onOpenChange,
   onAction,
 }: {
   decision: DecisionView
   mayRecord: boolean
+  dated: boolean
   opened: boolean
   onOpenChange: (open: boolean) => void
   onAction: (action: DecisionAction, decision: DecisionView) => void
@@ -67,12 +73,13 @@ export function DecisionSentence({
       : []
   return (
     <Collapsible ref={place} open={opened} onOpenChange={onOpenChange} data-testid="decision" data-decision={decision.id}>
-      <CollapsibleTrigger className={cn('block w-full rounded-control py-1.5 text-left pointer-coarse:py-2', FOCUS_RING)} data-attr="decision-open">
+      <CollapsibleTrigger className={cn('flex w-full items-baseline justify-between gap-6 rounded-control py-1.5 text-left pointer-coarse:py-2', FOCUS_RING)} data-attr="decision-open">
         <Words decision={decision} />
+        {dated && <span className="text-muted-foreground shrink-0 text-sm tabular-nums">{words.calendarDay(dayOf(decision))}</span>}
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="flex items-end gap-3 pb-2" data-testid="decision-told">
-          <p className="text-muted-foreground min-w-0 text-sm leading-5 break-words">{[...words.told(decision), ...(decision.internal ? [decision.teamStatement ? t('told.teamReads', { statement: decision.teamStatement }) : t('told.internal')] : [])].join(' ')}</p>
+          <p className="text-muted-foreground min-w-0 text-sm leading-5 break-words">{[...words.told(decision), ...words.readBy(decision)].join(' ')}</p>
           <ActionMenu
             mode="dropdown"
             subject={decision.statement}

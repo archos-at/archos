@@ -2,25 +2,25 @@
 
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { AlertTriangle, ChevronRight, RefreshCw, Search } from 'lucide-react'
-import { PhoneBarSearch } from '@/components/shell/phone-bar-actions'
+import { AlertTriangle, ChevronRight, Plus, RefreshCw } from 'lucide-react'
 import { ProjectSectionActions } from '@/components/shell/project-section-frame'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadError } from '@/components/ui/load-error'
 import { Spinner } from '@/components/ui/spinner'
 import { WhileOpen } from '@/components/ui/while-open'
-import { usePhoneLayout } from '@/features/documents'
+import { UploadFab, usePhoneLayout } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import { DECISIONS_WAITING_PARAM, DECISION_PARAM, decisionsHref, type DecisionList, type DecisionView } from '@/lib/project-decisions/wire'
 import { useDecisions } from '../hooks/use-decisions'
+import { filterChoices, isFiltering, matchesFilters, NO_FILTERS } from '../lib/filters'
 import { countRead, logTopics, namesOutside, waitingForReader } from '../lib/log'
 import { AnswerDialog } from './answer-dialog'
 import { CorrectDialog } from './correct-dialog'
 import type { DecisionAction } from './decision-sentence'
 import { DecisionTopic } from './decision-topic'
-import { DecisionsSearch } from './decisions-search'
+import { ActiveFilters, DecisionsSearch } from './decisions-search'
 import { HistoryDialog } from './history-dialog'
 import { RecordDialog, type Recording } from './record-dialog'
 import { WithdrawDialog } from './withdraw-dialog'
@@ -42,58 +42,48 @@ export function DecisionsPanel({ projectId, initial }: { projectId: string; init
   const phone = usePhoneLayout()
   const log = useDecisions(projectId, initial)
   const [query, setQuery] = useState('')
-  const [seeking, setSeeking] = useState(false)
-  const seek = useCallback(() => setSeeking(true), [])
-  const leaveSearch = useCallback(() => {
-    setSeeking(false)
-    setQuery('')
-  }, [])
+  const [filters, setFilters] = useState(NO_FILTERS)
+  const filtering = isFiltering(filters)
   const [opened, show] = useOpenedDecision(projectId)
   const [showing, setShowing] = useState<Showing | null>(null)
   const waiting = waitingForReader(log.decisions)
   useWaitingLink(log.rest === 'complete', () => waiting.length > 0 && setShowing({ window: 'answer', ids: waiting.map(({ id }) => id) }))
 
-  const topics = logTopics(log, { query, openedId: opened })
-  const nothing = log.decisions.length + log.hints.length === 0
+  const topics = logTopics(log, { query, openedId: opened, fits: filtering ? (decision) => matchesFilters(decision, filters) : null })
+  const found = countRead(topics)
   const searching = query.trim() !== ''
   const unsorted = topics.length === 1 && topics[0]?.topic === null
+  const asItStands = (decision: DecisionView): DecisionView => log.decisions.find(({ id }) => id === decision.id) ?? decision
   const close = (): void => setShowing(null)
   const written = (decision: DecisionView): void => {
     log.put(decision)
-    leaveSearch()
+    setQuery('')
+    setFilters(NO_FILTERS)
     show(decision.id)
     void log.refresh()
   }
   const record = (): void => setShowing({ window: 'record', recording: { kind: 'new' } })
-  const searchable = !nothing && log.load === 'ready'
-  const search = seeking ? <DecisionsSearch value={query} onChange={setQuery} onClose={leaveSearch} /> : null
+  const recording = log.mayRecord && (
+    <Button variant={phone ? 'default' : 'secondary'} size="default" onClick={record} aria-label={phone ? t('record.title') : undefined} data-attr="decision-new" data-testid="decision-new">
+      <Plus className="size-4" aria-hidden />
+      {!phone && t('record.start')}
+    </Button>
+  )
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="decisions">
-      {!phone && (
-        <ProjectSectionActions onTitleLine>
-          <div className="flex items-center gap-2">
-            {search && <div className="flex w-56">{search}</div>}
-            {searchable && !seeking && (
-              <Button variant="ghost" size="icon" aria-label={t('search.label')} onClick={seek} data-attr="decisions-search-open" data-testid="decisions-search-open">
-                <Search aria-hidden />
-              </Button>
-            )}
-            {log.mayRecord && (
-              <Button size="sm" onClick={record} data-attr="decision-new" data-testid="decision-new">
-                {t('record.start')}
-              </Button>
-            )}
-          </div>
-        </ProjectSectionActions>
-      )}
+    <div className="relative flex h-full min-h-0 flex-col" data-testid="decisions">
+      <ProjectSectionActions>
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <DecisionsSearch phone={phone} query={query} onQuery={setQuery} choices={filterChoices(log.decisions)} filters={filters} onFilters={setFilters} found={found} />
+          {!phone && <div className="ml-auto flex shrink-0 items-center">{recording}</div>}
+        </div>
+      </ProjectSectionActions>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="flex max-w-5xl flex-col gap-8 px-4 pt-4 pb-10 md:gap-10 md:px-8 md:pt-8">
+        <div className="flex max-w-5xl flex-col gap-8 px-4 pt-4 pb-24 md:gap-10 md:px-8 md:pt-8">
           <p role="status" className="sr-only">
-            {searching && log.load === 'ready' ? t('search.results', { count: countRead(topics) }) : ''}
+            {(searching || filtering) && log.load === 'ready' ? t('search.results', { count: found }) : ''}
           </p>
-          {phone && search}
-          {phone && searchable && <PhoneBarSearch label={t('search.label')} onOpen={seek} />}
+          <ActiveFilters filters={filters} found={found} all={countRead(logTopics(log, { query: '', openedId: null }))} onFilters={setFilters} />
           {log.load === 'loading' && (
             <div className="flex justify-center py-12" role="status" aria-label={t('loading')}>
               <Spinner size="sm" />
@@ -116,7 +106,7 @@ export function DecisionsPanel({ projectId, initial }: { projectId: string; init
           {log.load === 'ready' && (
             <>
               {log.rest === 'error' && <LoadError title={t('partial')} onRetry={log.refresh} />}
-              {waiting.length > 0 && !searching && (
+              {waiting.length > 0 && !searching && !filtering && (
                 <button
                   type="button"
                   className="focus-visible:ring-ring/60 flex min-h-8 items-center gap-1 self-start rounded-control text-[15px] font-medium focus-visible:ring-2 pointer-coarse:min-h-11 md:ml-40"
@@ -130,8 +120,8 @@ export function DecisionsPanel({ projectId, initial }: { projectId: string; init
               )}
               {topics.length === 0 && (
                 <div className="flex flex-col items-center py-24 text-center" data-testid={searching ? 'decisions-no-match' : 'decisions-empty'}>
-                  <p className="text-[17px] leading-6 font-medium">{searching ? t('search.none', { query }) : t('empty.title')}</p>
-                  {!searching && log.mayRecord && <p className="text-muted-foreground text-sm">{t('empty.body')}</p>}
+                  <p className="text-[17px] leading-6 font-medium">{searching ? t('search.none', { query }) : t(filtering ? 'filters.none' : 'empty.title')}</p>
+                  {!searching && !filtering && log.mayRecord && <p className="text-muted-foreground text-sm">{t('empty.body')}</p>}
                 </div>
               )}
               {topics.map((topic) => (
@@ -141,6 +131,7 @@ export function DecisionsPanel({ projectId, initial }: { projectId: string; init
                   untitled={unsorted}
                   opened={opened}
                   mayRecord={log.mayRecord}
+                  dated={filters.when.length + filters.decider.length > 0}
                   onOpen={show}
                   onAction={(action, decision) => setShowing(windowOf(action, decision))}
                 />
@@ -155,26 +146,14 @@ export function DecisionsPanel({ projectId, initial }: { projectId: string; init
           )}
         </div>
       </div>
-      {phone && log.mayRecord && (
-        <div className="shrink-0 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <button
-            type="button"
-            onClick={record}
-            className="bg-sheet text-muted-foreground focus-visible:ring-ring/60 h-12 w-full rounded-bubble px-4 text-left text-base shadow-sm focus-visible:ring-2"
-            data-attr="decision-new"
-            data-testid="decision-new"
-          >
-            {t('record.placeholder')}
-          </button>
-        </div>
-      )}
+      {phone && recording && <UploadFab inSheet={false}>{recording}</UploadFab>}
       <WhileOpen value={showing}>
         {(now, open) => {
           const window = { open, projectId, readAgain: log.refresh, onClose: close }
           if (now.window === 'record') return <RecordDialog {...window} recording={now.recording} decisions={log.decisions} topics={log.topics} onRecorded={written} />
           if (now.window === 'answer') return <AnswerDialog {...window} ids={now.ids} decisions={log.decisions} names={namesOutside(log.decisions)} />
-          if (now.window === 'correct') return <CorrectDialog {...window} decision={now.decision} decisions={log.decisions} topics={log.topics} onCorrected={written} />
-          if (now.window === 'withdraw') return <WithdrawDialog {...window} decision={now.decision} />
+          if (now.window === 'correct') return <CorrectDialog {...window} decision={asItStands(now.decision)} decisions={log.decisions} topics={log.topics} onCorrected={written} />
+          if (now.window === 'withdraw') return <WithdrawDialog {...window} decision={asItStands(now.decision)} />
           return <HistoryDialog open={open} projectId={projectId} decision={now.decision} onClose={close} />
         }}
       </WhileOpen>

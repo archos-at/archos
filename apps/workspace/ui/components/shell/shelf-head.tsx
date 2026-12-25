@@ -22,8 +22,6 @@ export interface ShelfHeadProps {
   toolsAtEnd?: boolean
   places?: ReactNode
   placesOnPhone?: boolean
-  /** The open place names the page: the places take the title's line, and the title is only read out. */
-  placesAreTitle?: boolean
   action?: ReactNode
   titleStart?: ReactNode
   titleEnd?: ReactNode
@@ -41,7 +39,6 @@ export function ShelfHead({
   toolsAtEnd = false,
   places,
   placesOnPhone = true,
-  placesAreTitle = false,
   action,
   titleStart,
   titleEnd,
@@ -52,7 +49,6 @@ export function ShelfHead({
   const placesShown = Boolean(places) && placesOnPhone && !place
   const toolRowUnderPlaces = phone && tools != null && !toolsAtEnd
   const holdingRow = tools == null ? toolsPending : !phone && !toolsAtEnd
-  const placesLead = placesAreTitle && Boolean(places) && !phone
   const pathPlace = phone ? null : reached
   const titledAbove = place !== null || (!titleStart && !titleEnd && !action)
   const toolRowGap = placesShown ? 'mt-3' : titledAbove ? 'mt-4 max-md:mt-0' : 'mt-4'
@@ -77,7 +73,7 @@ export function ShelfHead({
               </span>
             )
           }
-          titleClassName={placesLead ? 'sr-only' : 'line-clamp-2'}
+          titleClassName="line-clamp-2"
           titleTooltip={place ? [place.title, place.count].filter(Boolean).join(CLAUSE_JOIN) : undefined}
           crumb={phone ? undefined : crumb.length > 0 ? <CrumbSteps steps={crumb} /> : undefined}
           crumbClassName="max-md:hidden"
@@ -90,14 +86,8 @@ export function ShelfHead({
         {place && <PhoneBarPlace place={place} />}
         {place && action && <PhoneBarActions>{action}</PhoneBarActions>}
         {phone && toolsAtEnd && tools && <PhoneBarActions>{tools}</PhoneBarActions>}
-        {placesLead && (
-          <div className="flex min-w-0 items-center justify-between gap-6" data-testid="shelf-head-places">
-            <div className="min-w-0 flex-1">{places}</div>
-            {toolsAtEnd && row}
-          </div>
-        )}
-        {!phone && !(placesLead && toolsAtEnd) && <SectionToolRow className={cn('h-9 phone:hidden', placesLead ? 'mt-3' : 'mt-6')}>{row}</SectionToolRow>}
-        {places && !placesLead && (
+        {!phone && <SectionToolRow className="mt-6 h-9 phone:hidden">{row}</SectionToolRow>}
+        {places && (
           <div
             className={cn('-mb-4 mt-4 min-w-0 phone:-mb-2', titledAbove && 'max-md:mt-0', (!placesOnPhone || place) && 'phone:hidden', (toolRowUnderPlaces || holdingRow) && 'phone:mb-0')}
             data-testid="shelf-head-places"

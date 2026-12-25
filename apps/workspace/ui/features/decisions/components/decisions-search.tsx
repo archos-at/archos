@@ -1,30 +1,118 @@
 'use client'
 
-import type { JSX } from 'react'
-import { Search, X } from 'lucide-react'
+import { useState, type JSX } from 'react'
+import { SlidersHorizontal, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Chip, ChipLabel } from '@/components/ui/chip'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { FileSearchField, TOOL_ROW_SEARCH_CLASS } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
+import { FILTER_GROUPS, isFiltering, NO_FILTERS, type DecisionFilters } from '../lib/filters'
+import { FilterPanel, useFilterWords } from './filter-panel'
 
-/** Unfolded from a glass, focused, and gone with one press. */
-export function DecisionsSearch({ value, onChange, onClose }: { value: string; onChange: (value: string) => void; onClose: () => void }): JSX.Element {
+/** The search of the Ablage, as it stands on every place. Here it also offers the words that narrow the log. */
+export function DecisionsSearch({
+  phone,
+  query,
+  onQuery,
+  choices,
+  filters,
+  onFilters,
+  found,
+}: {
+  phone: boolean
+  query: string
+  onQuery: (query: string) => void
+  choices: DecisionFilters
+  filters: DecisionFilters
+  onFilters: (filters: DecisionFilters) => void
+  found: number
+}): JSX.Element {
   const t = useTranslations(decisionsCopy)
+  const [open, setOpen] = useState(false)
+  const field = (
+    <FileSearchField
+      className={phone ? 'flex-1' : 'w-full'}
+      size={phone ? 'default' : 'sm'}
+      value={query}
+      onChange={(next) => {
+        onQuery(next)
+        if (!phone) setOpen(true)
+      }}
+      onSubmit={() => setOpen(false)}
+      onClear={() => onQuery('')}
+      placeholder={t(phone ? 'search.short' : 'search.placeholder')}
+      searchLabel={t('search.label')}
+      resetLabel={t('search.clear')}
+    />
+  )
   return (
-    <div role="search" className="text-muted-foreground focus-within:text-foreground flex h-9 min-w-0 flex-1 items-center gap-2 pointer-coarse:h-11">
-      <Search className="size-4 shrink-0" aria-hidden />
-      <input
-        type="text"
-        autoFocus
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => event.key === 'Escape' && onClose()}
-        aria-label={t('search.label')}
-        placeholder={t('search.placeholder')}
-        className="placeholder:text-muted-foreground text-foreground h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none! pointer-coarse:text-base"
-        data-testid="decisions-search"
-      />
-      <Button variant="ghost" size="icon" className="-mr-2" aria-label={t('search.clear')} onClick={onClose} data-attr="decisions-search-close" data-testid="decisions-search-close">
-        <X aria-hidden />
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverAnchor asChild>
+        {phone ? (
+          <div className="flex min-w-0 flex-1 items-center gap-2" data-testid="decisions-search">
+            {field}
+            <Button variant="secondary" size="icon" className="shrink-0" aria-label={t('filters.label')} aria-expanded={open} onClick={() => setOpen(!open)} data-attr="decisions-filter" data-testid="decisions-filter">
+              <SlidersHorizontal className="size-4" aria-hidden />
+            </Button>
+          </div>
+        ) : (
+          <div className={TOOL_ROW_SEARCH_CLASS} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} data-testid="decisions-search">
+            {field}
+          </div>
+        )}
+      </PopoverAnchor>
+      <PopoverContent
+        anchoredOnPhone
+        align="start"
+        className="flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col overflow-hidden p-0 md:min-w-[40rem]"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        onInteractOutside={(event) => {
+          if (event.target instanceof Element && event.target.closest('[data-testid=decisions-search]')) event.preventDefault()
+        }}
+      >
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <FilterPanel choices={choices} filters={filters} query={phone ? '' : query} onChange={onFilters} />
+        </div>
+        {phone && (
+          <div className="border-t p-3">
+            <Button className="w-full" onClick={() => setOpen(false)} data-attr="decisions-filter-show" data-testid="decisions-filter-show">
+              {t('filters.show', { count: found })}
+            </Button>
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Which words narrow the log, each gone with one press, and how much of it is left. */
+export function ActiveFilters({ filters, found, all, onFilters }: { filters: DecisionFilters; found: number; all: number; onFilters: (filters: DecisionFilters) => void }): JSX.Element | null {
+  const t = useTranslations(decisionsCopy)
+  const words = useFilterWords()
+  if (!isFiltering(filters)) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="decisions-filtered">
+      {FILTER_GROUPS.flatMap((group) =>
+        filters[group].map((value) => (
+          <Chip key={`${group}-${value}`} asChild variant="secondary" interactive size="md">
+            <button
+              type="button"
+              onClick={() => onFilters({ ...filters, [group]: filters[group].filter((one) => one !== value) })}
+              aria-label={t('filters.remove', { name: words(group, value) })}
+              data-attr="decisions-filter-remove"
+            >
+              <ChipLabel>{words(group, value)}</ChipLabel>
+              <X aria-hidden />
+            </button>
+          </Chip>
+        ))
+      )}
+      <span className="text-muted-foreground text-sm tabular-nums">{t('filters.found', { count: found, all })}</span>
+      <Button variant="ghost" size="sm" onClick={() => onFilters(NO_FILTERS)} data-attr="decisions-filter-reset" data-testid="decisions-filter-reset">
+        {t('filters.reset')}
       </Button>
     </div>
   )

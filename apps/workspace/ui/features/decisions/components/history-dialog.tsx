@@ -72,16 +72,21 @@ export function HistoryDialog({ open, projectId, decision, onClose }: { open: bo
           <ol className="flex flex-col gap-4">
             {history.map((event) => (
               <li key={`${event.at}-${event.act}`} className="flex flex-col text-sm leading-5">
-                <span className="text-foreground">{t(event.byAgent ? 'acts.byAgent' : 'acts.by', { act: t(`acts.${event.act}`), name: event.byName ?? t('told.someone') })}</span>
+                <span className="text-foreground">{t(event.source === 'elicitation' ? 'acts.elsewhere' : event.byAgent ? 'acts.byAgent' : 'acts.by', { act: t(`acts.${event.act}`), name: event.byName ?? t('told.someone') })}</span>
                 <span className="text-muted-foreground">{words.day(event.at)}</span>
-                {TOLD.filter((field) => event.before[field]).map((field) => (
+                {TOLD.filter((field) => field in event.before).map((field) => (
                   <span key={field} className="text-muted-foreground break-words">
-                    {t('history.before', { field: t(`changed.${field}`), value: told(field, event.before[field] ?? '') })}
+                    {event.before[field] ? t('history.before', { field: t(`changed.${field}`), value: told(field, event.before[field]) }) : t('history.added', { field: t(`changed.${field}`) })}
                   </span>
                 ))}
                 {event.replacedBefore.map((link, index) => (
                   <span key={link.decisionId ?? index} className="text-muted-foreground break-words">
-                    {link.statement === null ? t('told.replacesInternal') : t('history.before', { field: t('changed.replaces'), value: link.statement })}
+                    {link.statement === null ? t('history.replacedInternal') : t('history.before', { field: t('changed.replaces'), value: link.statement })}
+                  </span>
+                ))}
+                {[...event.attached.map((name) => ['attached', name] as const), ...event.takenOff.map((name) => ['takenOff', name] as const)].map(([what, name], index) => (
+                  <span key={index} className="text-muted-foreground break-words">
+                    {name === null ? t(`history.${what}Hidden`) : t(`history.${what}`, { name })}
                   </span>
                 ))}
               </li>

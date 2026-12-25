@@ -12,6 +12,7 @@ export function DecisionTopic({
   untitled,
   opened,
   mayRecord,
+  dated,
   onOpen,
   onAction,
 }: {
@@ -20,13 +21,15 @@ export function DecisionTopic({
   untitled: boolean
   opened: string | null
   mayRecord: boolean
+  /** Each sentence shows its day: the reader asked for a time or for a person. */
+  dated: boolean
   onOpen: (decisionId: string | null) => void
   onAction: (action: DecisionAction, decision: DecisionView) => void
 }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   const id = useId()
   const sentence = (decision: DecisionView): JSX.Element => (
-    <DecisionSentence decision={decision} mayRecord={mayRecord} opened={opened === decision.id} onOpenChange={(open) => onOpen(open ? decision.id : null)} onAction={onAction} />
+    <DecisionSentence decision={decision} mayRecord={mayRecord} dated={dated} opened={opened === decision.id} onOpenChange={(open) => onOpen(open ? decision.id : null)} onAction={onAction} />
   )
   return (
     <section aria-labelledby={id} className="flex min-w-0 flex-col md:flex-row" data-testid="decision-topic-section">

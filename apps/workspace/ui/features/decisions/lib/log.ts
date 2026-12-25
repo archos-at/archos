@@ -16,7 +16,7 @@ const READING_ORDER: Record<DecisionView['standing'], number> = { confirmed: 0, 
 
 const inReadingOrder = (a: DecisionView, b: DecisionView): number => READING_ORDER[a.standing] - READING_ORDER[b.standing] || a.number - b.number
 
-const isPast = ({ standing }: DecisionView): boolean => standing === 'replaced' || standing === 'not_decided'
+export const isPast = ({ standing }: DecisionView): boolean => standing === 'replaced' || standing === 'not_decided'
 
 export const waitingForReader = (decisions: readonly DecisionView[]): DecisionView[] =>
   decisions.filter((decision) => decision.waitsForMe).sort((a, b) => Number(b.replaces.length > 0) - Number(a.replaces.length > 0) || a.number - b.number)
@@ -36,15 +36,27 @@ const byName = (a: LogTopic, b: LogTopic): number => {
   return a.topic.localeCompare(b.topic, 'de')
 }
 
-export const successors = ({ replacedBy }: Pick<DecisionView, 'replacedBy'>): LinkedDecision[] => replacedBy.filter(({ confirmed, onlyFor }) => confirmed && onlyFor === null)
+export const successors = ({ standing, replacedBy }: DecisionView): LinkedDecision[] =>
+  standing === 'replaced' ? replacedBy.filter(({ confirmed, onlyFor }) => confirmed && onlyFor === null) : []
+
+/** The part of the building a sentence holds for, where it does not hold everywhere. */
+export const partOf = ({ replaces }: DecisionView): string | null => replaces.find(({ onlyFor }) => onlyFor !== null)?.onlyFor ?? null
+
+const saysPart = ({ statement }: DecisionView, part: string): boolean => statement.toLocaleLowerCase('de').includes(part.toLocaleLowerCase('de'))
+
+export const unsaidPart = (decision: DecisionView): string | null => {
+  const part = partOf(decision)
+  return part && !saysPart(decision, part) ? part : null
+}
 
 /** Reads the log by what holds now: a past sentence is followed to the one that took its place. */
-function whatHolds(decisions: readonly DecisionView[]): (decisionId: string | null) => DecisionView | null {
+function whatHolds(decisions: readonly DecisionView[]): (link: LinkedDecision) => DecisionView | null {
   const byId = new Map(decisions.map((decision) => [decision.id, decision]))
-  return (decisionId) => {
+  return ({ decisionId, onlyFor }) => {
     const seen = new Set<string>()
     for (let at = byId.get(decisionId ?? ''); at && !seen.has(at.id); at = byId.get(successors(at)[0]?.decisionId ?? '')) {
       if (at.standing === 'confirmed') return at
+      if (onlyFor === null) return null
       seen.add(at.id)
     }
     return null
@@ -52,24 +64,24 @@ function whatHolds(decisions: readonly DecisionView[]): (decisionId: string | nu
 }
 
 /** The sentence each one belongs under: the one in force that it changes, followed up to one that changes nothing itself. */
-function sentenceAbove(decision: DecisionView, holding: (decisionId: string | null) => DecisionView | null): DecisionView | null {
+function sentenceAbove(decision: DecisionView, holding: (link: LinkedDecision) => DecisionView | null): DecisionView | null {
   const seen = new Set([decision.id])
   let above: DecisionView | null = null
   for (let at: DecisionView | undefined = decision; at; ) {
-    const next: DecisionView | undefined = at.replaces.flatMap(({ decisionId }) => holding(decisionId) ?? []).find(({ id }) => !seen.has(id))
+    const next: DecisionView | undefined = at.replaces.flatMap((link) => holding(link) ?? []).find(({ id }) => !seen.has(id))
     if (next) seen.add((above = next).id)
     at = next
   }
   return above
 }
 
-/** What is read: everything that stands, and what is past only where it was searched for or opened. */
 export function logTopics(
   { decisions, hints }: { decisions: readonly DecisionView[]; hints: readonly DecisionHint[] },
-  { query, openedId }: { query: string; openedId: string | null }
+  { query, openedId, fits = null }: { query: string; openedId: string | null; fits?: ((decision: DecisionView) => boolean) | null }
 ): LogTopic[] {
   const searching = query.trim() !== ''
-  const readable = decisions.filter((decision) => !isPast(decision) || searching || decision.id === openedId)
+  const readable = decisions.filter((decision) => (fits ? fits(decision) : !isPast(decision) || searching) || decision.id === openedId)
+  const shown = new Set(readable.map(({ id }) => id))
   const holding = whatHolds(decisions)
   const entries = new Map<string, LogEntry>()
   const entryOf = (decision: DecisionView): LogEntry => {
@@ -79,7 +91,7 @@ export function logTopics(
   }
   for (const decision of readable) {
     const above = isPast(decision) ? null : sentenceAbove(decision, holding)
-    if (above) entryOf(above).under.push(decision)
+    if (above && shown.has(above.id)) entryOf(above).under.push(decision)
     else entryOf(decision)
   }
   const topics = new Map<string | null, LogTopic>()
@@ -94,7 +106,7 @@ export function logTopics(
     entry.under.sort(inReadingOrder)
     topicOf(entry.decision.topic).entries.push(entry)
   }
-  for (const hint of hints) {
+  for (const hint of fits ? [] : hints) {
     if (!searching || matchesEveryWord([hint.teamStatement, hint.topic, hint.askName], query)) topicOf(hint.topic).hints.push(hint)
   }
   for (const topic of topics.values()) topic.entries.sort((a, b) => inReadingOrder(a.decision, b.decision))

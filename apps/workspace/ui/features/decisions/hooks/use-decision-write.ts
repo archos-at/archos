@@ -7,6 +7,7 @@ export interface DecisionWrite {
   busy: boolean
   /** The key under `refused`, until the next attempt. */
   refused: string | null
+  forget: () => void
   run: <T>(write: () => Promise<T>) => Promise<T | null>
 }
 
@@ -31,5 +32,6 @@ export function useDecisionWrite(readAgain: () => Promise<void>): DecisionWrite 
     },
     [readAgain]
   )
-  return { busy, refused, run }
+  const forget = useCallback(() => setRefused(null), [])
+  return { busy, refused, run, forget }
 }

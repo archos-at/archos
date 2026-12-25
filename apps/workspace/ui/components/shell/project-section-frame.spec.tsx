@@ -129,7 +129,7 @@ describe('ProjectSectionFrame', () => {
     resetInboundMailWaitingForTests()
   })
 
-  test('the Ablage’s head stands still: in every place its places stand right under the crumb, where the title would, and only a tool row can follow (KAN-86)', () => {
+  test('the Ablage’s head stands still: every place has its crumb, its title and its tool row, a place’s own tools at the row’s end (KAN-86)', () => {
     for (const path of ['/app/projects/p1/files', '/app/projects/p1/files/mail', '/app/projects/p1/files/mail/m1', '/app/projects/p1/files/decisions']) {
       pathname = path
       const { unmount } = render(
@@ -139,12 +139,9 @@ describe('ProjectSectionFrame', () => {
       )
       expect(screen.getByRole('heading', { level: 1 }), path).toHaveTextContent(/^Documents$/)
       expect(screen.getByTestId('page-header-crumb'), path).toHaveTextContent(/^Stadthaus Wien·Project team$/)
-      const places = screen.getByTestId('shelf-head-places')
-      expect(places, path).toContainElement(screen.getByTestId('files-tabs'))
-      expect(places.previousElementSibling, path).toBe(screen.getByRole('heading', { level: 1 }).closest('header'))
-      const row = screen.queryByTestId('files-tool-row')
-      if (path.endsWith('/decisions')) expect(row).toBeNull()
-      else expect(places.nextElementSibling, path).toBe(row)
+      const row = screen.getByTestId('files-tool-row')
+      expect(row, path).toHaveClass('h-9')
+      expect(row.nextElementSibling, path).toContainElement(screen.getByTestId('files-tabs'))
       unmount()
     }
 
@@ -158,7 +155,7 @@ describe('ProjectSectionFrame', () => {
       </ProjectSectionFrame>,
     )
     const tool = screen.getByRole('button', { name: 'Copy address' })
-    expect(screen.getByTestId('shelf-head-places')).toContainElement(tool)
+    expect(screen.getByTestId('files-tool-row')).toContainElement(tool)
     expect(tool.parentElement).toHaveClass('ml-auto')
     expect(screen.getByRole('heading', { level: 1 }).closest('header')).not.toContainElement(tool)
   })
