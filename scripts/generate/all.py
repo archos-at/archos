@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -23,7 +24,7 @@ import verify_plan  # noqa: E402
 from repo_files import repo_files  # noqa: E402
 
 WORKSPACE = ROOT / "apps" / "workspace"
-PYTHON = os.environ.get("GENERATE_PYTHON", str(ROOT / ".venv" / "bin" / "python"))
+PYTHON = sys.executable
 
 SCRIPT_GENERATORS = ("scripts/generate/*.py",)
 NODE_GENERATORS = ("apps/workspace/scripts/generate-*.mjs", "apps/workspace/scripts/sync-*.mjs", "packages/*/sync.mjs")
@@ -36,6 +37,9 @@ RUN_EVERYTHING = "task generate -- --all"
 MOST_AT_ONCE = min(4, os.cpu_count() or 1)
 
 RECORDER = ROOT / "ci" / "file_recorder"
+LOADED_AGENT = ROOT / "ci" / "loaded_agent.py"
+IMPORTS_THE_AGENT = re.compile(r"^ *(?:from|import) agent(?:_host)?\b", re.MULTILINE)
+SCRIPT = {"PYTHONPATH": str(ROOT / "packages" / "agent" / "src")}
 COMPILED = re.compile(r"__pycache__/([^./]+)\.[^/]+$")
 
 Written = dict[str, set[str]]
@@ -49,6 +53,7 @@ class Step:
     argv: list[str]
     cwd: Path = ROOT
     env: dict[str, str] = field(default_factory=dict)
+    imports_the_agent: bool = False
 
 
 def _tracked(*patterns: str) -> list[str]:
@@ -83,8 +88,9 @@ def _run_of(program: str) -> Step:
         return Step(program, [program], ["node", program])
     if Path(program).name.startswith("test_"):
         return Step(program, [program], [PYTHON, "-m", "pytest", "-q", "-p", "no:cacheprovider", program], env=UPDATE)
-    env = {"PYTHONPATH": str(ROOT / "packages" / "agent" / "src")}
-    return Step(program, [program], [PYTHON, program], env=env)
+    source = (ROOT / program).read_text(encoding="utf-8")
+    shares = IMPORTS_THE_AGENT.search(source) is not None
+    return Step(program, [program], [PYTHON, program], env=SCRIPT, imports_the_agent=shares)
 
 
 def steps(programs: Iterable[str]) -> list[Step]:
@@ -109,8 +115,12 @@ class Ran:
 
 
 def run_together(together: list[Step]) -> list[Ran]:
+    importing = [step for step in together if step.imports_the_agent]
+    sharing = importing if len(importing) > 1 and sys.platform == "linux" else []
     with ThreadPoolExecutor(max_workers=MOST_AT_ONCE) as pool:
-        return list(pool.map(run, together))
+        shared = pool.submit(run_on_one_agent, sharing) if sharing else None
+        alone = pool.map(run, (step for step in together if step not in sharing))
+        return [*alone, *(shared.result() if shared else [])]
 
 
 def recorded(log: str) -> tuple[frozenset[str], frozenset[str]]:
@@ -119,19 +129,50 @@ def recorded(log: str) -> tuple[frozenset[str], frozenset[str]]:
     return frozenset(read), frozenset(path for how, _, path in touched if how == "written")
 
 
+def _recording(env: dict[str, str], log: str) -> dict[str, str]:
+    path = os.pathsep.join(filter(None, [str(RECORDER), env.get("PYTHONPATH")]))
+    return {**env, "PYTHONPATH": path, "RECORD_FILES": log, "OPENBLAS_NUM_THREADS": "1"}
+
+
+def _ran(step: Step, code: int, said: str, log: str) -> Ran:
+    if code != 0:
+        print(said[-3000:], file=sys.stderr)
+        print(f"✗ {step.label} failed (exit {code})", file=sys.stderr)
+    return Ran(step, code == 0, *recorded(log))
+
+
 def run(step: Step) -> Ran:
     print(f"→ {step.label}", flush=True)
     with tempfile.NamedTemporaryFile("r", encoding="utf-8", prefix="generate-", suffix=".files") as log:
         env = {**os.environ, **step.env}
         if step.argv[0] == PYTHON:
-            env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(RECORDER), env.get("PYTHONPATH")]))
-            env["RECORD_FILES"] = log.name
+            env = _recording(env, log.name)
         done = subprocess.run(step.argv, cwd=step.cwd, env=env, capture_output=True, text=True, check=False)
-        read, written = recorded(log.read())
-    if done.returncode != 0:
-        print((done.stdout + done.stderr)[-3000:], file=sys.stderr)
-        print(f"✗ {step.label} failed (exit {done.returncode})", file=sys.stderr)
-    return Ran(step, done.returncode == 0, read, written)
+        return _ran(step, done.returncode, done.stdout + done.stderr, log.read())
+
+
+def run_on_one_agent(sharing: list[Step]) -> list[Ran]:
+    with tempfile.TemporaryDirectory(prefix="generate-") as folder:
+        logs = Path(folder)
+        done = subprocess.run(
+            [PYTHON, str(LOADED_AGENT), folder, *(program for step in sharing for program in step.programs)],
+            cwd=ROOT,
+            env=_recording({**os.environ, **SCRIPT}, f"{folder}/loading.files"),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if done.returncode != 0:
+            error = done.stderr.strip().splitlines()[-1:]
+            print(f"The agent does not load, so each step that imports it runs alone: {''.join(error)}")
+            return [run(step) for step in sharing]
+        print("\n".join(f"→ {step.label}" for step in sharing), flush=True)
+        loading = (logs / "loading.files").read_text(encoding="utf-8")
+        codes = json.loads(done.stdout.splitlines()[-1])
+        return [
+            _ran(step, code, (logs / f"{index}.said").read_text(), loading + (logs / f"{index}.files").read_text())
+            for index, (step, code) in enumerate(zip(sharing, codes, strict=True))
+        ]
 
 
 def changed_files() -> dict[str, str]:

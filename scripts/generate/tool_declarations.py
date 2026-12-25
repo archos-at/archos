@@ -1,5 +1,4 @@
 import argparse
-import importlib.metadata
 import json
 import sys
 from collections.abc import Sequence
@@ -13,8 +12,10 @@ DECLARATIONS = (
 
 
 def load_declarations():
-    for entry_point in importlib.metadata.entry_points(group="nat.plugins"):
-        entry_point.load()
+    sys.path.insert(0, str(ROOT / "ci"))
+    from loaded_agent import load_every_plugin
+
+    load_every_plugin()
     from agent.common.tool_declaration import live_declarations
 
     return live_declarations()
