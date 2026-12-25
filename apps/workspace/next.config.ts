@@ -2,8 +2,7 @@ import type { NextConfig } from 'next'
 import { PHASE_DEVELOPMENT_SERVER } from 'next/constants'
 import { AVATAR_IMAGE_PATTERNS } from './bff/images/avatar-hosts'
 import { LOCAL_IMAGE_PATTERNS } from './bff/images/optimizable'
-import { olderViewLibraries } from './bff/html-views/libraries'
-import { APP_PAGE_POLICY, HTML_VIEW_ROUTES, VIEW_LIBRARIES_ROUTE } from './bff/html-views/routes'
+import { ANY_VIEW_LIBRARY_VERSION, APP_PAGE_POLICY, HTML_VIEW_ROUTES, VIEW_LIBRARIES_ROUTE } from './bff/html-views/routes'
 import { requestBodyLimitBytes } from './shared/config/request-body-limit'
 
 function workspaceShellPreview(env: NodeJS.ProcessEnv): boolean {
@@ -82,7 +81,7 @@ export const nextConfig: NextConfig = {
       afterFiles: [
         { source: '/api/archiv/:path*', destination: '/api/office-shelf/:path*' },
         { source: '/g/:token', destination: '/api/guest/enter/:token' },
-        ...olderViewLibraries(),
+        ANY_VIEW_LIBRARY_VERSION,
       ],
       fallback: [],
     }

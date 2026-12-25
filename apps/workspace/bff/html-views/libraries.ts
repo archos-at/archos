@@ -40,13 +40,6 @@ export function viewLibraryUrl(name: string, file: string): string {
   return `${viewLibraryBase(name)}${file}`
 }
 
-/** A saved view keeps the version it was drawn with, and only the newest one is staged. */
-export const olderViewLibraries = (): { source: string; destination: string }[] =>
-  VIEW_LIBRARIES.map(({ package: name }) => ({
-    source: `${VIEW_LIBRARIES_ROOT}/${name}@:version/:path*`,
-    destination: `${viewLibraryBase(name)}:path*`,
-  }))
-
 export interface ViewFont {
   family: string
   weight: string

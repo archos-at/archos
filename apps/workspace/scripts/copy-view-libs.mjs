@@ -21,7 +21,7 @@ async function stageLibrary({ package: name, files }, version) {
     } catch {
       throw new Error(`${name}@${version} has no ${source}`)
     }
-    const to = join(OUT_DIR, `${name}@${version}`, published)
+    const to = join(OUT_DIR, name, published)
     await mkdir(dirname(to), { recursive: true })
     await copyFile(from, to)
   }
