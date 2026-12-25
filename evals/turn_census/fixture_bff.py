@@ -266,6 +266,8 @@ class FixtureOffice:
             {
                 "project": self._ref(candidates[index][0]),
                 "collection": candidates[index][0]["collection"],
+                "decisionId": None,
+                "reason": None,
                 **candidates[index][1],
                 "origin": "person" if candidates[index][1]["confirmed"] else "agent",
                 "evidence": [],

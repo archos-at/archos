@@ -191,7 +191,7 @@ export const WorkRowView: FC<{
     onUnread: () => toast.error(t('cards.page.unread')),
   })
   const pressed = linkable && linking ? isLinked(linking.selection, row.callIds) : false
-  const times = row.fold ? t('thinking.work.times', { count: row.fold.count }) : ''
+  const times = parts.times ? t('thinking.work.times', { count: parts.times }) : ''
 
   const text = (
     <span className="min-w-0 [overflow-wrap:anywhere] break-words">

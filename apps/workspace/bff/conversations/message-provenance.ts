@@ -55,7 +55,7 @@ export type ActionFailure = (typeof ACTION_FAILURES)[number]
 export const ACTION_MODES = ['meaning', 'exact', 'regex'] as const
 export type ActionMode = (typeof ACTION_MODES)[number]
 
-export const ACTION_MOUNTS = ['project', 'office', 'personal', 'chat', 'law', 'estate'] as const
+export const ACTION_MOUNTS = ['project', 'office', 'personal', 'chat', 'law', 'decisions', 'estate'] as const
 export type ActionMount = (typeof ACTION_MOUNTS)[number]
 
 export interface StoredActionCounts {

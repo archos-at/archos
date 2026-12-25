@@ -40,7 +40,7 @@ describe('what is new and open, beside the question field of a project', () => {
     render(<ProjectStanding standing={{ ...NOTHING, yourPoints: 2 }} />)
     expect(screen.getByRole('link', { name: /^2 (open points for you|offene Punkte für Sie)$/ })).toHaveAttribute(
       'href',
-      '/app/projects/p1/files/open-points?assignee=me'
+      '/app/projects/p1/open-points?assignee=me'
     )
   })
 })

@@ -13,6 +13,16 @@ const auth = {
 vi.mock('@/adapters/auth', () => ({ useAuth: () => auth }))
 
 describe('WelcomeState', () => {
+  test('seven minutes past midnight on a computer in Vienna it says hello, by that computer’s clock', () => {
+    vi.stubEnv('TZ', 'Europe/Vienna')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-23T23:07:00Z'))
+
+    render(<WelcomeState isAuthenticated />)
+
+    expect(screen.getByRole('heading')).toHaveTextContent('Hello, Anna.')
+  })
+
   test('says under the greeting who sees the chat, and nothing about what the agent writes', () => {
     render(<WelcomeState isAuthenticated />)
 
@@ -73,4 +83,6 @@ afterEach(() => {
     resetTemporarySettling()
     useChatStore.setState({ currentConversation: null, conversations: [] })
   })
+  vi.unstubAllEnvs()
+  vi.useRealTimers()
 })
