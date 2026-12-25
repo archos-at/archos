@@ -7,8 +7,8 @@ import { isAutomationEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { getTranslations } from '@/i18n/server'
 import { navCopy } from '@/i18n/namespaces/nav'
-import { AutomationPanel } from '@/features/automation/components/automation-panel'
 import { skillsHrefFor } from '@/features/automation/lib/skills-moved'
+import { TasksPanel } from '@/features/tasks/components/tasks-panel'
 
 interface AutomationPageProps {
   params: Promise<{ id: string }>
@@ -51,7 +51,7 @@ export default async function AutomationPage({
     }
 
     return (
-      <AutomationPanel
+      <TasksPanel
         projectId={id}
         canManageJobs={canManageJobs}
       />
