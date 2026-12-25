@@ -310,6 +310,11 @@ def get_manifest(collection: str, folder_path: str, *, url: str | None = None) -
     return rows[0][0] if rows else None
 
 
+def carded_folders(collection: str, *, url: str | None = None) -> set[str]:
+    statement = f"SELECT folder_path FROM {MANIFEST_TABLE} WHERE collection = :collection"
+    return {row[0] for row in _read(statement, {"collection": collection}, url)}
+
+
 def put_manifest(collection: str, folder_path: str, manifest: str, *, url: str | None = None) -> None:
     _write(
         f"INSERT INTO {MANIFEST_TABLE} (collection, folder_path, manifest) "
