@@ -1806,7 +1806,7 @@ export const platform: typeof en.platform = {
         meaning:
           '{sources} verschiedene Quelle(n) wurden in {turns} Turn(s) zitiert, keine davon liegt im Basiskorpus oder im Normenkatalog. Am häufigsten: {subject}.',
         action:
-          'Arbeiten Sie die Liste „Quellen zum Ergänzen“ unten ab. {automatic} davon sind RIS-Verweise, bei denen nur der Rechtsrang zu bestätigen ist; der Rest sind Dokumente, deren PDF Sie beisteuern müssen.',
+          'Arbeiten Sie die Liste „Quellen zum Ergänzen“ unten ab. {automatic} davon sind aus dem RIS zitiert, der Rest sind Dokumente mit Namen. Jede kommt in ihr Land und wird dort geprüft.',
       },
       sources_unretrievable: {
         title: 'Vorhandene Quellen erreichen die Antworten nicht',
@@ -1867,8 +1867,8 @@ export const platform: typeof en.platform = {
       'Quellen, die Antworten immer wieder zitieren und die die Prüfung nicht bestätigen konnte, abgeglichen mit dem Bestand der Plattform. Meistzitierte zuerst.',
     missingCited: '{turns} Turn(s) · {organizations} Org.',
     missingCaveat:
-      'Jede Schaltfläche öffnet die zuständige Verwaltung und legt die Kennung in die Zwischenablage. Ein PDF muss von Ihnen kommen, und ein Eintrag im Normenkatalog braucht bestätigten Rechtsrang und Bundesland, bevor {productName} ihn als verbindlich zitieren darf.',
-    missingReadOnly: 'Zum Ergänzen von Quellen braucht es die Berechtigung, Plattformwissen zu schreiben, oder für den Normenkatalog, Plattform-Einstellungen zu verwalten.',
+      'Jede Schaltfläche öffnet die Länder und legt die Kennung in die Zwischenablage. Fügen Sie die Quelle dort als Dokument ihres Landes hinzu; eine zweite Person prüft sie, bevor {productName} sie zitieren darf.',
+    missingReadOnly: 'Zum Ergänzen von Quellen braucht es die Berechtigung, Plattformwissen zu schreiben.',
     shownOfTotal: '{shown} von {total} angezeigt.',
     missingInventoryUnknown:
       'Der Bestand der Plattform konnte nicht geprüft werden. Ob diese Quellen schon vorhanden sind, ist offen; Ergänzen ist ausgeblendet, bis die Prüfung wieder klappt.',
@@ -1890,7 +1890,7 @@ export const platform: typeof en.platform = {
     },
     missingActions: {
       upload_to_base_knowledge: 'Zum Basiswissen hinzufügen',
-      add_to_norm_catalog: 'Zum Normenkatalog hinzufügen',
+      add_to_norm_catalog: 'Zum Basiswissen hinzufügen',
       investigate_retrieval: 'Indexierung prüfen',
       none: 'Außerhalb des Korpus',
       inventory_unknown: 'Bestand nicht abrufbar',

@@ -50,15 +50,15 @@ const snapshot = {
     emptyRegistries: 1,
   },
   findings: [
-    finding('quotes_fabricated', 'warn', { turns: 4, quotes: 7, share: 0.02 }),
     {
       id: 'answers_ungrounded',
       severity: 'error',
       subject: { type: 'organization', label: 'Bauwerk' },
       metrics: { turns: 5, share: 0.025 },
     },
-    finding('duplicates_only', 'info', { share: 0.55 }),
+    finding('quotes_fabricated', 'warn', { turns: 4, quotes: 7, share: 0.02 }),
     finding('citation_format_unparsed', 'warn'),
+    finding('duplicates_only', 'info', { share: 0.55 }),
   ],
   unavailableTools: [],
   missingSources: [
@@ -294,7 +294,7 @@ describe('CitationHealth', () => {
     expect(screen.getByText(new RegExp(`per UTC day, ${SEPTEMBER_LABEL}\\.`))).toBeDefined()
   })
 
-  test('ranks findings by severity, shows three, and reveals the rest and the next step on demand', async () => {
+  test('shows the first three findings, and reveals the rest and the next step on demand', async () => {
     vi.stubGlobal('fetch', okFetch())
 
     render(<CitationHealth scope={SEPTEMBER} />)
@@ -414,7 +414,7 @@ describe('CitationHealth', () => {
     expect(times[0].getAttribute('title')).toBe('Jul 28, 2026, 11:41 PM UTC')
   })
 
-  test('offers the add actions to a viewer who may manage settings', async () => {
+  test('offers the add actions to a viewer who may add', async () => {
     vi.stubGlobal('fetch', okFetch())
 
     render(<CitationHealth scope={SEPTEMBER} />)
@@ -443,7 +443,7 @@ describe('CitationHealth', () => {
         .disabled
     ).toBe(true)
     expect(
-      within(card).getByText('Adding sources needs permission to write platform knowledge, or to manage platform settings for the norm catalog.')
+      within(card).getByText('Adding sources needs permission to write platform knowledge.')
     ).toBeDefined()
   })
 
@@ -458,6 +458,26 @@ describe('CitationHealth', () => {
 
     const card = await screen.findByTestId('citation-missing-sources')
     expect(within(card).getByRole('link', { name: 'Add to base knowledge' }).getAttribute('href')).toBe('/app/platform/countries')
+  })
+
+  test('offers a cited law not yet held to the same holder, on the page that adds it', async () => {
+    const [document] = snapshot.missingSources
+    const law = { ...document, target: 'https://law.example/NOR40021234', kind: 'ris', action: 'add_to_norm_catalog', fileName: null, documentNumber: 'NOR40021234' }
+    vi.stubGlobal('fetch', okFetch({ ...snapshot, missingSources: [law] }))
+    const card = async (permissions: string[]) => {
+      const { unmount } = render(
+        <PlatformAccessProvider permissions={permissions}>
+          <CitationHealth scope={SEPTEMBER} />
+        </PlatformAccessProvider>
+      )
+      const found = await screen.findByTestId('citation-missing-sources')
+      const href = within(found).queryByRole('link', { name: 'Add to base knowledge' })?.getAttribute('href')
+      unmount()
+      return href
+    }
+
+    expect(await card(['platform:settings:view', 'platform:knowledge:write'])).toBe('/app/platform/countries')
+    expect(await card(['platform:settings:view', 'platform:settings:manage'])).toBeUndefined()
   })
 
   test('claims nothing about held sources when the inventory could not be checked', async () => {

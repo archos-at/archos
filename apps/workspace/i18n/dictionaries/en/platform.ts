@@ -1792,7 +1792,7 @@ export const platform = {
         meaning:
           '{sources} distinct source(s) were cited across {turns} turn(s) and none of them is in the base corpus or the norm catalog. The most-cited is {subject}.',
         action:
-          'Work the “Sources to add” list below. {automatic} of them are RIS pointers that only need their legal rank confirmed; the rest are documents whose PDF you have to supply.',
+          'Work the “Sources to add” list below. {automatic} of them are cited from RIS, the rest are documents by name. Each is added to its country and checked by a reviewer.',
       },
       sources_unretrievable: {
         title: 'Sources the platform HAS are not reaching answers',
@@ -1852,8 +1852,8 @@ export const platform = {
       'Sources that answers keep citing but verification could not confirm, checked against what the platform holds. Most-cited first.',
     missingCited: '{turns} turn(s) · {organizations} org(s)',
     missingCaveat:
-      'Each button opens the manager that owns the add flow and copies the identifier to your clipboard. A PDF has to come from you, and a norm-catalog entry needs its legal rank and federal state confirmed before {productName} may quote it as binding.',
-    missingReadOnly: 'Adding sources needs permission to write platform knowledge, or to manage platform settings for the norm catalog.',
+      'Each button opens the countries and copies the identifier to your clipboard. Add the source there as a document of its country; a reviewer checks it before {productName} may quote it.',
+    missingReadOnly: 'Adding sources needs permission to write platform knowledge.',
     shownOfTotal: 'Showing {shown} of {total}.',
     missingInventoryUnknown:
       'The platform inventory could not be checked, so it is unknown whether these sources are already held. Adding is hidden until the check works again.',
@@ -1875,7 +1875,7 @@ export const platform = {
     },
     missingActions: {
       upload_to_base_knowledge: 'Add to base knowledge',
-      add_to_norm_catalog: 'Add to norm catalog',
+      add_to_norm_catalog: 'Add to base knowledge',
       investigate_retrieval: 'Check indexing',
       none: 'Outside the corpus',
       inventory_unknown: 'Inventory not available',

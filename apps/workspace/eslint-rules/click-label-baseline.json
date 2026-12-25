@@ -250,7 +250,6 @@
   "ui/features/platform/components/citation-health.tsx": 2,
   "ui/features/platform/components/citation-health/findings-card.tsx": 1,
   "ui/features/platform/components/citation-health/missing-sources-card.tsx": 2,
-  "ui/features/platform/components/citation-health/organizations-card.tsx": 1,
   "ui/features/platform/components/citation-health/recent-card.tsx": 1,
   "ui/features/platform/components/copyable-id.tsx": 1,
   "ui/features/platform/components/corpus-placement.tsx": 1,
