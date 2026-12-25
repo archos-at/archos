@@ -52,6 +52,8 @@ const MODEL: BimModelHeaderView = {
   schemaVersion: 'IFC4',
   elementCount: BUILDING_ELEMENTS.length,
   errorMessage: null,
+  extractedAt: null,
+  newerVersion: null,
   summary: {
     schema: 'IFC4',
     header: { name: FILENAME, description: [], author: [], organization: [], preprocessorVersion: null, originatingSystem: null, timeStamp: null },

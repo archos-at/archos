@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { isOrgAdmin } from '@/lib/authz/organizations'
+import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { NoAccessCard } from '@/components/settings/no-access-card'
 import { PageHeader } from '@/components/ui/page-header'
 import { getTranslations } from '@/i18n/server'
@@ -13,24 +14,30 @@ export default async function OrganizationEnterprisePage(): Promise<JSX.Element>
     const t = await getTranslations(organizationCopy)
 
     const admin = isOrgAdmin(session)
-    const perms = session.permissions
+    const connections = {
+      canManageSso: session.permissions.includes('widgets:sso:manage'),
+      canManageDirectory: session.permissions.includes('widgets:dsync:manage'),
+      canManageDomains: session.permissions.includes('widgets:domain-verification:manage'),
+      canManageAuditLogs: session.permissions.includes('widgets:audit-log-streaming:manage'),
+    }
+    const holdsConnections = admin && Object.values(connections).some(Boolean)
+    const canReingest = admin && hasPermission(session, ORG_PERMISSIONS.settingsManage)
+    const subtitle = holdsConnections
+      ? canReingest
+        ? 'sections.enterprise.subtitle'
+        : 'sections.enterprise.subtitleWithoutReingest'
+      : canReingest
+        ? 'sections.enterprise.subtitleWithoutConnections'
+        : 'sections.enterprise.subtitleNothingToSet'
 
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader
-          title={t('sections.enterprise.title')}
-          subtitle={t('sections.enterprise.subtitle')}
-        />
+        <PageHeader title={t('sections.enterprise.title')} subtitle={t(subtitle)} />
 
         {admin ? (
           <>
-            <OrgWidgets
-              canManageSso={perms.includes('widgets:sso:manage')}
-              canManageDirectory={perms.includes('widgets:dsync:manage')}
-              canManageDomains={perms.includes('widgets:domain-verification:manage')}
-              canManageAuditLogs={perms.includes('widgets:audit-log-streaming:manage')}
-            />
-            <OrgReingestFailedCard />
+            <OrgWidgets {...connections} />
+            {canReingest && <OrgReingestFailedCard />}
           </>
         ) : (
           <NoAccessCard title={t('notAdmin.title')} description={t('notAdmin.description')} />

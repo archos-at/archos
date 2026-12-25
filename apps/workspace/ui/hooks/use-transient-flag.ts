@@ -6,7 +6,7 @@ export const TRANSIENT_FLAG_MS = 1500
 
 export const BUSY_REVEAL_DELAY_MS = 150
 
-export function useTransientFlag(durationMs: number = TRANSIENT_FLAG_MS): [boolean, () => void] {
+export function useTransientFlag(durationMs: number = TRANSIENT_FLAG_MS): [on: boolean, raise: () => void, lower: () => void] {
   const [on, setOn] = useState(false)
   const timer = useRef<number | null>(null)
 
@@ -27,7 +27,12 @@ export function useTransientFlag(durationMs: number = TRANSIENT_FLAG_MS): [boole
 
   useEffect(() => clear, [clear])
 
-  return [on, raise]
+  const lower = useCallback((): void => {
+    clear()
+    setOn(false)
+  }, [clear])
+
+  return [on, raise, lower]
 }
 
 export function useDelayedFlag(active: boolean, delayMs: number = BUSY_REVEAL_DELAY_MS, minShownMs: number = 0): boolean {

@@ -31,7 +31,7 @@ from nat.plugin_api import register_function
 logger = logging.getLogger(__name__)
 
 _PROPOSED = (
-    "A proposal was shown under your answer. NOTHING has been changed YET — "
+    "A proposal was shown with your answer. NOTHING has been changed YET — "
     "do not say it is done; the person decides on the proposal."
 )
 

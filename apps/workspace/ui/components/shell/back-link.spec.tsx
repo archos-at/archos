@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
+import { I18nProvider } from '@/i18n'
 import { BackLink } from './back-link'
 import { writeTrail, type ReturnTrail } from '@/lib/navigation/return-trail'
 
@@ -44,6 +45,12 @@ describe('BackLink — where it points', () => {
     const link = screen.getByTestId('back-link')
     await waitFor(() => expect(link).toHaveTextContent('Back to Documents'))
     expect(link).toHaveAttribute('href', '/app/projects/p1/files')
+  })
+
+  test('says the way back to a place in one plain German phrase', async () => {
+    writeTrail(visits('/app/profile', '/app/office-shelf'))
+    render(<I18nProvider initialLocale="de"><BackLink fallbackHref="/app" fallbackLabel="Zurück" /></I18nProvider>)
+    await waitFor(() => expect(screen.getByTestId('back-link').textContent).toBe('Zurück zu Ihrem Profil'))
   })
 
   test('names the PROJECT the reader came out of, when the project said its name', async () => {

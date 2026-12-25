@@ -17,6 +17,7 @@ from agent.citations.registry import SourceRegistry
 from agent.common.claim_judge import Evidence
 from agent.common.claim_judge import Finding
 from agent.common.claim_judge import Unavailable
+from agent.common.tool_facts import Proposed
 from agent.common.tool_facts import ToolFacts
 from agent.common.tool_facts import with_facts
 from agent.core import answer_pipeline
@@ -138,6 +139,27 @@ async def test_the_check_reads_the_question_the_answer_and_this_turns_records():
     assert evidence.question == "Was liegt bei Anna?" and evidence.answer == prose
     assert any(r.startswith("project-approvals-list (read):") and "Anna Berger" in r for r in evidence.records)
     assert any("Lacknergasse 98" in c for c in evidence.context)
+
+
+async def test_an_offer_this_turn_made_reaches_the_check_as_an_offer_and_no_record():
+    offered = ToolFacts(from_door=True, evidence="Change c1: previewed.", proposed=Proposed("Wand verschieben"))
+    offer = [
+        AIMessage(
+            content="", tool_calls=[{"id": "o1", "name": "call_operation", "args": {"name": "cad-change-preview"}}]
+        ),
+        ToolMessage(content="x", tool_call_id="o1", name="call_operation", artifact=with_facts(None, offered)),
+    ]
+    messages = [
+        HumanMessage("Schieb die Wand."),
+        *_workspace_read(),
+        *offer,
+        AIMessage(ANSWER_ENVELOPE.format(prose="Bereit.")),
+    ]
+
+    evidence = await _evidence(messages)
+
+    assert [r.partition(" (")[0] for r in evidence.records] == ["project-approvals-list"]
+    assert [o.partition(":")[0] for o in evidence.offers] == ["cad-change-preview (proposed)"]
 
 
 async def test_last_turns_workspace_read_is_not_this_turns_evidence():

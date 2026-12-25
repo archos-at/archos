@@ -7,6 +7,7 @@ import { RailTool, ToolbarRail } from '@/components/ui/toolbar-rail'
 
 import { formatMetresIn } from '../lib/format-value'
 import { atDepth, depthOf } from '../lib/section-axis'
+import { formatLevelElevation } from '../lib/stage-model'
 import { measurementText } from '../lib/measure-overlay'
 import { measuredTotals } from '../lib/viewer-measure'
 import type { ModelViewController } from './use-model-view-controller'
@@ -129,7 +130,7 @@ function MeasureBeside({ model, touch }: { model: ModelViewController; touch: bo
 }
 
 function SectionBeside({ model }: { model: ModelViewController }): JSX.Element | null {
-  const { locale, section, t, viewport } = model
+  const { cutAboveFloor, cutAboveZero, locale, section, t, viewport } = model
   const extent = viewport.cutExtent
   if (!section || !viewport.bounds || !extent) return null
   if (section.axis) {
@@ -156,7 +157,10 @@ function SectionBeside({ model }: { model: ModelViewController }): JSX.Element |
       min={extent.minMetres}
       max={extent.maxMetres}
       value={section.atMetres}
-      display={t('viewer.section.metres', { value: formatMetresIn(section.atMetres, locale) })}
+      display={t('viewer.section.metres', {
+        value: cutAboveFloor === null ? formatLevelElevation(cutAboveZero ?? section.atMetres, locale) : formatMetresIn(cutAboveFloor, locale),
+      })}
+      countedFrom={t(cutAboveFloor === null ? 'viewer.section.overZero' : 'viewer.section.overFloor')}
       onChange={viewport.previewCut}
       onCommit={(atMetres) => viewport.setSection({ ...section, atMetres })}
       action={

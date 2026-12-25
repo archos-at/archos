@@ -5,6 +5,7 @@ import {
   decisionDetailSchema,
   decisionListSchema,
   decisionFoldersSchema,
+  decisionSuggestionSchema,
   decisionViewSchema,
   type AnswerDecisionsRequest,
   type AnsweredDecisions,
@@ -13,6 +14,7 @@ import {
   type DecisionDetail,
   type DecisionList,
   type DecisionFolders,
+  type DecisionSuggestion,
   type DecisionView,
   type ListDecisionsQuery,
   type RecordDecisionRequest,
@@ -67,9 +69,18 @@ export const sayOutdated = (projectId: string, { id, revision }: Pick<DecisionVi
 export const sayUnsure = (projectId: string, { id, revision }: Pick<DecisionView, 'id' | 'revision'>): Promise<AnsweredDecisions> =>
   answerDecisions(projectId, { answers: [{ decisionId: id, revision, answer: 'unsure' }] })
 
+export const sayOver = (projectId: string, { id, revision }: Pick<DecisionView, 'id' | 'revision'>, note?: string): Promise<AnsweredDecisions> =>
+  answerDecisions(projectId, { answers: [{ decisionId: id, revision, answer: 'says_over', note }] })
+
+export const sayStillHolds = (projectId: string, { id, revision }: Pick<DecisionView, 'id' | 'revision'>): Promise<AnsweredDecisions> =>
+  answerDecisions(projectId, { answers: [{ decisionId: id, revision, answer: 'still_holds' }] })
+
 /** What already holds for the same matter as a sentence somebody is about to record. */
 export const holdingNear = (projectId: string, given: { nearTo: string; folder?: string }): Promise<DecisionView[]> =>
   readDecisions(projectId, given).then(({ decisions }) => decisions)
+
+export const suggestFor = (projectId: string, statement: string, signal?: AbortSignal): Promise<DecisionSuggestion> =>
+  request(run, `${decisionsPath(projectId)}/suggestion`, { ...sending('POST', { statement }), signal }, (value) => decisionSuggestionSchema.parse(value))
 
 export const readDecisionFolders = (projectId: string): Promise<DecisionFolders> =>
   request(run, `${decisionsPath(projectId)}/folders`, { method: 'GET' }, (value) => decisionFoldersSchema.parse(value))

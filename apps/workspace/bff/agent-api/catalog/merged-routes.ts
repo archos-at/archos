@@ -1,5 +1,6 @@
 import { type VariantOfRoute, variantKey } from '../variants'
 import { MAIL_ROUTES } from './mail-routes'
+import { MODEL_ROUTES } from './model-routes'
 import { PREFERENCE_ROUTES } from './preference-routes'
 import { SENSITIVE_ROUTES } from './sensitive-routes'
 import { TASK_ROUTES } from './task-routes'
@@ -195,14 +196,7 @@ export const MERGED_ROUTES = {
     'meeting-record': 'review-meeting-record',
     'minutes-save': 'review-minutes-save',
   },
-  'bim-check-get': {
-    list: 'bim-check-list',
-    export: 'bim-checks-export',
-  },
-  'bim-check-change': {
-    confirm: 'bim-check-confirm',
-    withdraw: 'bim-check-withdraw',
-  },
+  ...MODEL_ROUTES,
   'drawing-change': {
     'rooms-read': 'document-rooms-read',
     'rooms-keep': 'document-rooms-keep',
@@ -461,6 +455,10 @@ export const MERGED_ROUTES = {
     'download-log': 'organization-download-log-list',
     conventions: 'office-conventions-list',
     holds: 'hold-list',
+    computers: 'organization-computers-get',
+    'model-copies': 'organization-model-copies-get',
+    'cad-updates': 'organization-cad-updates-get',
+    'cad-reports': 'organization-cad-reports-get',
     usage: 'organization-usage-get',
     'usage-notice': 'organization-usage-notice-get',
     budgets: 'organization-budget-get',
@@ -476,6 +474,7 @@ export const MERGED_ROUTES = {
     'confidential-release': 'organization-confidential-release-get',
     'member-connectors': 'organization-member-connectors-get',
     'deleted-folder-content': 'organization-deleted-folder-content-get',
+    'model-sharing': 'organization-model-sharing-get',
     'widget-token': 'widget-token-get',
   },
   'organization-change': {
@@ -487,6 +486,9 @@ export const MERGED_ROUTES = {
     instructions: 'organization-instructions-set',
     'model-config': 'organization-model-config-set',
     'model-config-activate': 'organization-model-config-version-activate',
+    'computer-end': 'organization-computer-end',
+    'cad-updates': 'organization-cad-updates-set',
+    'cad-reports': 'organization-cad-reports-set',
   },
   'design-system-get': {
     resolved: 'design-system-resolve',
@@ -504,6 +506,11 @@ export const MERGED_ROUTES = {
     'file-delete': 'design-system-file-delete',
     delete: 'design-system-delete',
     'use-for-project': 'project-design-system-set',
+  },
+  'platform-cad-release': {
+    get: 'platform-cad-releases-get',
+    rollout: 'platform-cad-release-rollout-set',
+    withdraw: 'platform-cad-release-withdraw',
   },
   ...MAIL_ROUTES,
   ...PREFERENCE_ROUTES,

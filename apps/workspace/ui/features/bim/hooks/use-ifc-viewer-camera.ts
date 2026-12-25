@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef } from 'react'
 import { cameraMoveDuration } from '../lib/reduced-motion'
 import { boundsCentre, framedBounds, keptBySection, rendererPreset } from '../lib/viewer-camera'
 import { captureFrameOptions } from '../lib/viewer-performance'
-import { modelBoundsMetres, type CameraLike } from '../components/ifc-viewer-canvas-helpers'
+import { allMeshes, modelBoundsMetres, type CameraLike, type RendererLike } from '../components/ifc-viewer-canvas-helpers'
 import { storeyBaseOf } from '../lib/render-frame'
-import { isAlignment, lookingDownOnto, overviewOnto, PICKED_ELEMENT_PADDING, sceneAround } from '../lib/element-framing'
+import { buildingDrawn, isAlignment, lookingDownOnto, overviewOnto, PICKED_ELEMENT_PADDING, sceneAround } from '../lib/element-framing'
 import {
   fitInFreeSpan,
   freeSpanOf,
@@ -50,18 +50,21 @@ function inFreeAspect(camera: CameraLike, share: number, fit: () => void): void 
   }
 }
 
+const buildingOnStage = (renderer: RendererLike | null): ReadonlySet<number> | null => renderer && buildingDrawn(allMeshes(renderer))
+
 export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcViewerFrame) {
   const {
     afterLead,
     canvasRef,
     captureNonce,
+    drawnVersion,
     fitNonce,
     flyTo,
     glides,
     fittedOnLoadRef,
     focusNonce,
     frameOptions,
-    isolatedRef,
+    framedRef,
     onBoundsRef,
     onCaptureRef,
     orthographic,
@@ -84,7 +87,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
     if (!renderer) return
     const scene = renderer.getScene()
     const whole = keptBySection(
-      framedBounds(renderer.getModelBounds(), isolatedRef.current, (id) => scene.getEntityBoundingBox(id)),
+      framedBounds(renderer.getModelBounds(), framedRef.current ?? buildingOnStage(renderer), (id) => scene.getEntityBoundingBox(id)),
       sectionRef.current
     )
     const preset = rendererPreset(view)
@@ -214,7 +217,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
       return
     }
     camera.setOrbitCenter(boundsCentre(box))
-  }, [selectedExpressId, ready])
+  }, [selectedExpressId, drawnVersion, ready])
 
   useEffect(() => {
     if (!ready) {
@@ -229,7 +232,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
         ? { ...bounds, storeyBaseMetres: storeyBaseOf(renderer), box: { min: { ...box.min }, max: { ...box.max } } }
         : null
     )
-  }, [ready])
+  }, [drawnVersion, ready])
 
   useEffect(() => {
     if (!ready) return
@@ -245,7 +248,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
 
   useEffect(() => {
     if (!ready) return
-    const keepLoadFit = rendererPreset(view) === null && fittedOnLoadRef.current
+    const keepLoadFit = rendererPreset(view) === null && fittedOnLoadRef.current && !framedRef.current && !buildingOnStage(rendererRef.current)
     fittedOnLoadRef.current = false
     if (!keepLoadFit) afterLead(fitModel)
   }, [view, viewNonce, ready, fitModel, afterLead])

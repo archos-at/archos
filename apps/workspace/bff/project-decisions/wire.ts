@@ -9,6 +9,7 @@ import {
   type DecisionAnswer,
   MAX_ANSWERS_AT_ONCE,
   MAX_ATTACHED_AT_ONCE,
+  MAX_BESIDE_AT_ONCE,
   MAX_DECISION_DOCUMENTS,
   MAX_DECIDER_NAME,
   MAX_DECISION_FOLDER,
@@ -16,6 +17,7 @@ import {
   MAX_DECISION_REASON,
   MAX_DECISION_SOURCE,
   MAX_DECISION_STATEMENT,
+  MAX_OVER_NOTE,
   MAX_REMINDER_NOTE,
   MAX_REPLACED_AT_ONCE,
 } from './vocabulary'
@@ -30,6 +32,7 @@ export {
   MAX_DECISION_REASON,
   MAX_DECISION_SOURCE,
   MAX_DECISION_STATEMENT,
+  MAX_OVER_NOTE,
   type DecisionAct,
   type DecisionAnswer,
   type DecisionDocumentKind,
@@ -104,6 +107,15 @@ const replaces = z
   .refine((all) => new Set(all).size === all.length, 'Name each earlier decision once.')
   .describe('Ids of the earlier decisions it takes the place of. Only where a person said so, never because two sentences look alike. One about a part of the project replaces only one about the same part; beside one that covers more it simply stands.')
 
+const beside = z
+  .array(decisionId)
+  .max(MAX_BESIDE_AT_ONCE)
+  .refine((all) => new Set(all).size === all.length, 'Name each decision once.')
+  .describe('Ids of decisions that hold and go on holding beside it, such as the rule this one is an exception to. Both then name each other. Only where a person said so.')
+
+const eitherWay = ({ replaces: over = [], beside: stays = [] }: { replaces?: readonly string[]; beside?: readonly string[] }) => !stays.some((id) => over.includes(id))
+const EITHER_WAY = 'What it takes the place of does not hold beside it: name each decision in `replaces` or in `beside`.'
+
 export const recordDecisionSchema = z
   .object({
     newDecisionId: z.guid().optional().describe('A fresh UUID for the decision to be made, so that sending the same request twice records it once.'),
@@ -129,10 +141,12 @@ export const recordDecisionSchema = z
       .optional()
       .describe('True: only the people it names read it: who wrote it down, who decided, who is asked and who confirmed. Must be said, true or false, when a document of it lies in a restricted folder.'),
     replaces: replaces.optional(),
+    beside: beside.optional(),
     documentIds: attachedDocuments.optional(),
   })
   .strict()
   .refine(oneDecider, ONE_DECIDER)
+  .refine(eitherWay, EITHER_WAY)
 export type RecordDecisionRequest = z.infer<typeof recordDecisionSchema>
 
 export const correctDecisionSchema = z
@@ -154,7 +168,11 @@ export const decideQuestionSchema = z
   .refine(oneDecider, ONE_DECIDER)
 export type DecideQuestionRequest = z.infer<typeof decideQuestionSchema>
 
-export const setReplacedSchema = z.object({ revision, replaces }).strict()
+export const setReplacedSchema = z
+  .object({ revision, replaces: replaces.optional(), beside: beside.optional() })
+  .strict()
+  .refine((value) => value.replaces !== undefined || value.beside !== undefined, 'Say what it replaces or what holds beside it.')
+  .refine(eitherWay, EITHER_WAY)
 export type SetReplacedRequest = z.infer<typeof setReplacedSchema>
 
 export const setAttachedSchema = z
@@ -172,7 +190,7 @@ export const setAttachedSchema = z
   .refine((value) => value.documentIds !== undefined || value.takeOff !== undefined, 'Say what to attach or to take off.')
 export type SetAttachedRequest = z.infer<typeof setAttachedSchema>
 
-const ALONE: readonly DecisionAnswer[] = ['no', 'outdated', 'unsure', 'take_back']
+const ALONE: readonly DecisionAnswer[] = ['no', 'outdated', 'unsure', 'take_back', 'says_over', 'still_holds']
 
 export const answerDecisionsSchema = z
   .object({
@@ -184,19 +202,23 @@ export const answerDecisionsSchema = z
             revision,
             answer: z
               .enum(DECISION_ANSWERS)
-              .describe('`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds. One that waits is then never confirmed and replaces nothing; one that holds (`may.outdate`) is ended, and what it had replaced stays replaced. Both stay as history. `unsure`: the person asked cannot say whether somebody else decided that (`may.unsure`); whoever wrote it down is asked where it comes from, and it goes on not holding. They may then say with `someone_else` who did decide it, or the same person in the right words (`may.putRight`). `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. On one they ended: it holds again. Not for a changed mind: that is a new decision.'),
+              .describe('`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds. One that waits is then never confirmed and replaces nothing; one that holds (`may.outdate`) is ended, and what it had replaced stays replaced. Both stay as history. `unsure`: the person asked cannot say whether somebody else decided that (`may.unsure`); whoever wrote it down is asked where it comes from, and it goes on not holding. They may then say with `someone_else` who did decide it, or the same person in the right words (`may.putRight`). `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. On one they ended: it holds again. Not for a changed mind: that is a new decision. `says_over`: they say that one which holds is over but cannot end it themselves (`may.sayOver`); whoever confirmed it is asked, and it goes on holding until then. `still_holds`: the answer to that, or whoever said it takes it back (`may.stillHolds`).'),
             statement: sentence.optional().describe('With `yes` or `someone_else`: the wording as it was decided, where it differs.'),
             replaces: replaces.optional().describe('With `yes`, or a `someone_else` that confirms it at once, as a project lead naming a client does: earlier decisions it takes the place of as well, beside those it names already. Both happen, or neither. Given, even empty, what it names that holds no longer falls away; left out, such a one refuses the yes with 409 replaced-no-longer-holds.'),
+            beside: beside.optional().describe('With `yes`, or a `someone_else` that confirms it at once: what goes on holding beside it, such as the rule it is an exception to. Added to what it names already.'),
+            note: z.string().trim().min(1).max(MAX_OVER_NOTE).refine(oneLine, ONE_LINE).optional().describe('With `says_over`: why, in the person’s words.'),
             replacedBy: decisionId.optional().describe('With `outdated` on one that holds: the decision that took its place, if it is recorded and holds. `nowHolds` of the ended one then names it. Only where a person said so, and only for somebody who may write in the project.'),
             ...decider,
           })
           .strict()
           .refine(oneDecider, ONE_DECIDER)
-          .refine((value) => value.answer === 'yes' || value.answer === 'someone_else' || value.replaces === undefined, 'What it replaces goes with an answer that confirms it.')
+          .refine(eitherWay, EITHER_WAY)
+          .refine(({ answer, replaces: over, beside: stays }) => answer === 'yes' || answer === 'someone_else' || (over === undefined && stays === undefined), 'What it replaces and what holds beside it go with an answer that confirms it.')
           .refine((value) => value.answer === 'someone_else' || !(value.decidedByUserId || value.decidedByName), 'Who decided it goes with `someone_else`.')
           .refine(
-            ({ decisionId: _id, revision: _read, answer, replacedBy, ...rest }) => (replacedBy === undefined || answer === 'outdated') && (!ALONE.includes(answer) || Object.values(rest).every((value) => value === undefined)),
-            '`no`, `outdated`, `unsure` and `take_back` take nothing beside them, only `outdated` a `replacedBy`.'
+            ({ decisionId: _id, revision: _read, answer, replacedBy, note, ...rest }) =>
+              (replacedBy === undefined || answer === 'outdated') && (note === undefined || answer === 'says_over') && (!ALONE.includes(answer) || Object.values(rest).every((value) => value === undefined)),
+            '`no`, `outdated`, `unsure`, `take_back`, `says_over` and `still_holds` take nothing with them, only `outdated` a `replacedBy` and `says_over` a `note`.'
           )
           .refine((value) => value.answer !== 'someone_else' || Boolean(value.decidedByUserId || value.decidedByName), 'Say who decided it.')
       )
@@ -222,7 +244,7 @@ export const listDecisionsQuerySchema = z.object({
     .optional()
     .describe('Only those that hold every one of these words, in the sentence, question, reason, folder or a decider without an account. Part of a word is enough: `window` finds `windowsill`.'),
   forEverybody: z.enum(['true']).optional().describe('Only what everybody in the project may read, whoever asks: no internal decision, and no document from a restricted folder. For an answer that others see too.'),
-  waitingForMe: z.enum(['true']).optional().describe('Only what waits for the person: to confirm, or sent back to them.'),
+  waitingForMe: z.enum(['true']).optional().describe('Only what waits for the person: to confirm, sent back to them, or said to be over.'),
   nearTo: sentence.optional().describe('At most three that hold already for the same matter as this sentence, nearest first. Ask before recording: two values for one thing would both hold. With `folder`, the one it would lie in; every other field is left out.'),
   asFiles: z.enum(['true']).optional().describe('Each one also as the Markdown it reads as, in `file`. Written for this answer and stored nowhere. `alongside` then stays empty: read one decision for what holds beside it.'),
   ...pageQueryShape,
@@ -252,6 +274,8 @@ export const decisionDetailSchema = z.object({
       at: z.string(),
       before: z.record(z.string(), z.string().nullable()),
       replacedBefore: z.array(linkedDecisionSchema),
+      besideBefore: z.array(linkedDecisionSchema),
+      note: z.string().nullable(),
       attached: z.array(z.string().nullable()),
       takenOff: z.array(z.string().nullable()),
     })
@@ -269,6 +293,10 @@ export const answeredDecisionsSchema = z.object({
   ),
 })
 export type AnsweredDecisions = z.infer<typeof answeredDecisionsSchema>
+
+export const suggestForDecisionSchema = z.object({ statement: sentence }).strict()
+export const decisionSuggestionSchema = z.object({ folder: z.string().nullable(), conflicts: z.array(z.string()) })
+export type DecisionSuggestion = z.infer<typeof decisionSuggestionSchema>
 
 const nameCounts = z.array(z.object({ name: z.string(), count: z.number() }))
 export const decisionFoldersSchema = z.object({

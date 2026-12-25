@@ -26,6 +26,7 @@ class OperationProposal:
     proposal_id: str
     operation: str
     summary: str
+    input: dict[str, Any] | None = None
     awaited: bool = False
 
 
@@ -49,7 +50,14 @@ def proposal_from(records: dict[str, Any], structured: dict[str, Any] | None) ->
         return None
     if not operation.strip() or not summary.strip():
         return None
-    return OperationProposal(proposal_id, operation, summary, awaited=stated.get("awaited") is True)
+    asked = stated.get("input")
+    return OperationProposal(
+        proposal_id=proposal_id,
+        operation=operation,
+        summary=summary,
+        input={key: value for key, value in asked.items() if value is not None} if isinstance(asked, dict) else None,
+        awaited=stated.get("awaited") is True,
+    )
 
 
 def emit_operation_proposal_card(proposal: OperationProposal, call_input: dict[str, Any] | None) -> bool:
@@ -64,7 +72,7 @@ def emit_operation_proposal_card(proposal: OperationProposal, call_input: dict[s
                 "type": CARD_TYPE,
                 "title": proposal.summary,
                 "operation": proposal.operation,
-                "input": call_input or {},
+                "input": proposal.input or call_input or {},
                 "proposal_id": proposal.proposal_id,
             }
         ).model_dump(exclude_none=True)

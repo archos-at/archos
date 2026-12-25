@@ -1,0 +1,7 @@
+---
+# area: administration
+# date: 2026-12-23
+fixes:
+  - >
+    The text for your IT on the "ARCHOS in Archicad" page now gives the address where the newest file always is and
+    where a person gets a code, names the Windows tool where the sign-in stays, and says what the network has to allow.

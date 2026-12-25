@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-24
+fixes:
+  - >
+    An answer built from your Archicad model or your project's open work could say it rested on general knowledge, or
+    that nothing was looked up. It now says what it read.

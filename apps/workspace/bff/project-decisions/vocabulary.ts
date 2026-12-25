@@ -20,10 +20,11 @@ export const DECISION_LIFECYCLE = defineLifecycle<DecisionStatus, 'decide' | 're
 export const DECISION_STANDINGS = [...DECISION_STATUSES, 'replaced'] as const
 export type DecisionStanding = (typeof DECISION_STANDINGS)[number]
 
-export const DECISION_ACTS = ['recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'outdated', 'returned', 'taken_back', 'held_again', 'replaces_set', 'attachments_set'] as const
+export const DECISION_ACTS = ['recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'outdated', 'returned', 'taken_back', 'held_again', 'said_over', 'still_holds', 'replaces_set', 'beside_set', 'attachments_set'] as const
 export type DecisionAct = (typeof DECISION_ACTS)[number]
+export const ACTS_OF_A_PERSON = ['confirmed', 'passed_on', 'denied', 'outdated', 'returned', 'taken_back', 'held_again', 'said_over', 'still_holds'] as const satisfies readonly DecisionAct[]
 
-export const DECISION_ANSWERS = ['yes', 'someone_else', 'outdated', 'unsure', 'no', 'take_back'] as const
+export const DECISION_ANSWERS = ['yes', 'someone_else', 'outdated', 'unsure', 'no', 'take_back', 'says_over', 'still_holds'] as const
 export type DecisionAnswer = (typeof DECISION_ANSWERS)[number]
 
 /** Whose hand it was: a press here, a yes the person gave to an agent outside, or the agent on its own. */
@@ -44,9 +45,11 @@ export const MAX_DECIDER_NAME = 120
 export const MAX_DECISION_PART = 120
 export const MAX_DECISION_FOLDER = 60
 export const MAX_REMINDER_NOTE = 200
+export const MAX_OVER_NOTE = 200
 export const MAX_ATTACHED_AT_ONCE = 10
 export const MAX_DECISION_DOCUMENTS = 50
 export const MAX_REPLACED_AT_ONCE = 20
+export const MAX_BESIDE_AT_ONCE = 20
 export const MAX_ANSWERS_AT_ONCE = 50
 export const MAX_DECISIONS_PER_PROJECT = 5000
 
@@ -70,6 +73,7 @@ export const DECISION_REFUSAL = {
   leadRenames: 'lead-renames-folders',
   folderExists: 'folder-exists',
   coversMore: 'covers-more',
+  nothingBeside: 'nothing-to-stand-beside',
   idTaken: 'decision-id-taken',
   nothingToAttachTo: 'nothing-to-attach-to',
   nothingToTakeOff: 'nothing-to-take-off',

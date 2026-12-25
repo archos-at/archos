@@ -22,6 +22,7 @@ import { remarkCitationMarkers } from '@/features/layout/lib/citation-markers'
 import { remarkFileReferences } from '@/features/layout/lib/file-reference-markers'
 import { AnswerCardItem } from '@/features/cards/components/AnswerCards'
 import { looksAtNothing } from '@/shared/cards/look'
+import { leadingIndices, leadsAnswer } from '@/shared/cards/leading-cards'
 import { PagePlaceDialog } from '@/features/knowledge/page-clip'
 import { useDecidedProposals } from '@/features/cards/decided-proposals'
 import {
@@ -51,11 +52,14 @@ import { MemoryNotedChip } from '../MemoryNotedChip'
 import { ViewerActionRow } from '../ViewerActionRow'
 import { turnMemoryItems } from '../../lib/turn-memory'
 import { usePersonalTurnNotes } from '../../stores/turn-notes-store'
-import { answerMetaToAnatomy, summaryDuplicatesBody } from '../../lib/answer-meta-cards'
+import { anatomyBesideCards, answerMetaToAnatomy, summaryDuplicatesBody } from '../../lib/answer-meta-cards'
+import { proposesModelChange } from '@/shared/cards/model-change'
+import { awaitsDecision } from '@/lib/turns/stopped-answer'
 import { holdsDrawnDesign } from '@/features/design-systems/drawn-design'
 import { AnatomyBlock, AnatomyMasthead, mastheadShows } from '../AnswerAnatomy'
 
 import { CardSlot, forgetArrivals } from '../CardSlotArrival'
+import { hidesText, LeadingCards, StandaloneCards, TextBeforeDecisionToggle, useTextBeforeDecision } from './standalone-cards'
 import { checkedNothing } from '@/lib/conversations/confidence-check'
 import { projectKeysIn } from '@/lib/text/answer-directives'
 import { type AnswerData } from '@/shared/components/MarkdownRenderer/answer-block-context'
@@ -265,7 +269,10 @@ export function useAgentResponseController({
     [citationNumbers, anchorPrefix]
   )
   const fallbackCardIndices = useMemo(
-    () => unplacedCardIndices(body, cardCount).filter((index) => !looksAtNothing(cards?.[index])),
+    () =>
+      unplacedCardIndices(body, cardCount).filter(
+        (index) => !looksAtNothing(cards?.[index]) && !leadsAnswer(cards?.[index])
+      ),
     [body, cardCount, cards]
   )
   const unplacedIsFinal =
@@ -273,14 +280,15 @@ export function useAgentResponseController({
   const [unplacedDrawnLive, setUnplacedDrawnLive] = useState(false)
   if (live && unplacedIsFinal && !unplacedDrawnLive) setUnplacedDrawnLive(true)
   const drawUnplaced = unplacedIsFinal && (!cutShort || unplacedDrawnLive)
+  const unplacedShown = drawUnplaced
+    ? fallbackCardIndices
+    : fallbackCardIndices.filter((index) => awaitsDecision(cards?.[index]))
+  const decidedProposals = useDecidedProposals((state) => state.byId)
   const drawnDesign = holdsDrawnDesign(cards)
-  const anatomyBelow = useMemo(() => {
-    if (!anatomy || drawnDesign) return []
-    if (anatomy.callout && hasPlacedCalloutMarker(body)) {
-      return anatomy.below.filter((card) => card.type !== 'callout')
-    }
-    return anatomy.below
-  }, [anatomy, body, drawnDesign])
+  const anatomyBelow = useMemo(
+    () => drawnDesign ? [] : anatomyBesideCards(anatomy, { cards, decidedProposals, calloutPlaced: hasPlacedCalloutMarker(body) }),
+    [anatomy, body, cards, decidedProposals, drawnDesign]
+  )
   const arrivalPrefix = messageId ?? fallbackId
   const renderCardSlot = useCallback(
     (index: number) => {
@@ -294,7 +302,7 @@ export function useAgentResponseController({
       }
       const card = cards?.[index]
       const arrivalKey = `${arrivalPrefix}:${index}`
-      if (looksAtNothing(card)) return null
+      if (looksAtNothing(card) || leadsAnswer(card)) return null
       if (!card) return <CardSlot arrivalKey={arrivalKey} refused={index < (cards?.length ?? 0)} />
       return (
         <CardSlot arrivalKey={arrivalKey}>
@@ -319,7 +327,6 @@ export function useAgentResponseController({
   )
   const hasAnswerSources = useMemo(() => answerDocuments(documents).length > 0, [documents])
 
-  const decidedProposals = useDecidedProposals((state) => state.byId)
   const personalNotes = usePersonalTurnNotes(conversationId, messageId)
   const memoryItems = useMemo(
     () => turnMemoryItems({ stages, cards, cardInteractions, decidedProposals, personalNotes }),
@@ -454,7 +461,10 @@ export function useAgentResponseController({
 
   const mastheadExitToken = useMotionToken(motionQuickExit)
   const mastheadEnter = useMotionToken(motionQuick)
+  const textBeforeDecision = useTextBeforeDecision(cards, body.trim() !== '')
+  const textHidden = hidesText(textBeforeDecision)
   const showMasthead =
+    !textHidden &&
     anatomy !== null &&
     mastheadShows({
       verdict: anatomy.verdict,
@@ -495,6 +505,11 @@ export function useAgentResponseController({
     </AnimatePresence>
   )
 
+  const standalone = { cards, arrivalPrefix, arriving: mountedLive, projectId, messageId: cardMessageId, decisionsMustPersist: readOnly }
+  const leadingCards = <LeadingCards {...standalone} text={textBeforeDecision} />
+  const textToggleBelowModel =
+    textBeforeDecision.folds && leadingIndices(cards).length === 0 ? <TextBeforeDecisionToggle text={textBeforeDecision} /> : null
+
   const lateBlocks = (
     <AnimatePresence initial={false}>
       {!stripAbove && stripKeys.length > 0 && (
@@ -509,23 +524,9 @@ export function useAgentResponseController({
           ))}
         </HeightArrival>
       )}
-      {drawUnplaced && cards && fallbackCardIndices.length > 0 && (
+      {unplacedShown.length > 0 && (
         <HeightArrival key="unplaced-cards" className="mt-1 [&>:last-child]:mb-0">
-          {fallbackCardIndices.map((index) => {
-            const card = cards[index]
-            if (!card) return null
-            return (
-              <CardSlot key={index} arrivalKey={`${arrivalPrefix}:${index}`} arriving={mountedLive}>
-                <AnswerCardItem
-                  card={card}
-                  index={index}
-                  projectId={projectId}
-                  messageId={cardMessageId}
-                  decisionsMustPersist={readOnly}
-                />
-              </CardSlot>
-            )
-          })}
+          <StandaloneCards indices={unplacedShown} {...standalone} />
         </HeightArrival>
       )}
     </AnimatePresence>
@@ -597,7 +598,7 @@ export function useAgentResponseController({
     confidenceCheck,
     answerConfidenceVersion,
     confidencePending,
-    lookupFoundNothing,
+    lookupFoundNothing: lookupFoundNothing && !proposesModelChange(cards),
     citationsRemoved,
     readSources,
     researchTruncated,
@@ -639,6 +640,10 @@ export function useAgentResponseController({
     frameRef,
     footerReserved,
     masthead,
+    leadingCards,
+    textToggleBelowModel,
+    textHidden,
+    textId: textBeforeDecision.id,
     lateBlocks,
     dimmed,
     stoppedMarker,

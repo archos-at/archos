@@ -1,0 +1,7 @@
+---
+# area: administration
+# date: 2026-12-24
+fixes:
+  - >
+    The usage of the organization and of each project names every model as the AI settings do, such as "Claude Opus
+    5.5"; the technical name stays in the tooltip.

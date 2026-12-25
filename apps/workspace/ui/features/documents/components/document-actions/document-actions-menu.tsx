@@ -204,6 +204,7 @@ export function useDocumentActionMenu({
       copyTo: filesT('actions.copyTo'),
       copyOriginPath: t('actions.copyOriginPath'),
       copyLink: t('actions.copyLink'),
+      linkOpensFor: filesT(`actions.linkOpensFor.${scope}`),
       tags: filesT('actions.editTags'),
       openNewTab: t('actions.openNewTab'),
       showInFolder: filesT('actions.showInFolder'),

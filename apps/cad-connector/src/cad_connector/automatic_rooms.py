@@ -1,0 +1,25 @@
+from collections.abc import Mapping
+from typing import Any
+
+from cad_connector.wire import CallFailed
+
+CREATE_ZONES = "CreateZones"
+OVERLAP = (
+    "allowOverlap goes only with a room given by its outline: where Archicad finds the outline itself "
+    "(geometry.referencePosition), it opens a window and waits. Give geometry.polygonCoordinates, or leave it out."
+)
+
+
+def finds_rooms(title: str, params: Mapping[str, Any]) -> bool:
+    """Whether Archicad looks for the outline itself: it may then open a window and wait, also in a rehearsal."""
+    return bool(_automatic(title, params))
+
+
+def refuse_overlapping_rooms(said: str, title: str, params: Mapping[str, Any]) -> None:
+    if any(one.get("allowOverlap") is True for one in _automatic(title, params)):
+        raise CallFailed("invalid", f"{said}: {OVERLAP}")
+
+
+def _automatic(title: str, params: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    rooms = params.get("zonesData", ()) if title == CREATE_ZONES else ()
+    return [one for one in rooms if "polygonCoordinates" not in one["geometry"]]

@@ -5,6 +5,7 @@ import {
   GESTURE_SETTLE_MS,
   READER_SCROLL_MS,
   UNSEEN_SLACK_PX,
+  coveredAtFoot,
   layoutTop,
   visibleBottom,
 } from '../components/chat-area/chat-area-helpers'
@@ -16,6 +17,7 @@ export function useThreadScrollState() {
   const lastReaderInputRef = useRef(0)
   const lastScrollHeightRef = useRef(0)
   const touchActiveRef = useRef(false)
+  const pressedAtRestRef = useRef(false)
   const jumpedRef = useRef(false)
   const followRafRef = useRef(0)
   const glideRef = useRef<GlideHandle | null>(null)
@@ -23,6 +25,7 @@ export function useThreadScrollState() {
   const [showScrollButton, setShowScrollButton] = useState(false)
   const anchorSpacerRef = useRef<HTMLDivElement>(null)
   const anchoredRef = useRef(false)
+  const anchorSettledRef = useRef(false)
   const deepLinkedConversationRef = useRef<string | undefined>(undefined)
   const shownConversationIdRef = useRef<string | undefined>(undefined)
   const positionRafRef = useRef(0)
@@ -33,6 +36,7 @@ export function useThreadScrollState() {
     lastReaderInputRef,
     lastScrollHeightRef,
     touchActiveRef,
+    pressedAtRestRef,
     jumpedRef,
     followRafRef,
     glideRef,
@@ -41,6 +45,7 @@ export function useThreadScrollState() {
     setShowScrollButton,
     anchorSpacerRef,
     anchoredRef,
+    anchorSettledRef,
     deepLinkedConversationRef,
     shownConversationIdRef,
     positionRafRef,
@@ -74,12 +79,14 @@ export function useThreadFollow(
     contentRef,
     anchorSpacerRef,
     anchoredRef,
+    anchorSettledRef,
     followRef,
     jumpedRef,
     glideRef,
     lastReaderInputRef,
     lastScrollHeightRef,
     touchActiveRef,
+    pressedAtRestRef,
     followRafRef,
     shownConversationIdRef,
     positionRafRef,
@@ -115,6 +122,9 @@ export function useThreadFollow(
     const touched = () => {
       lastReaderInputRef.current = performance.now()
     }
+    const pressed = () => {
+      pressedAtRestRef.current = !turnLiveRef.current
+    }
     const touchStart = () => {
       touchActiveRef.current = true
       touched()
@@ -125,12 +135,14 @@ export function useThreadFollow(
     }
     const events = ['wheel', 'touchmove', 'pointerdown'] as const
     for (const type of events) container.addEventListener(type, touched, { passive: true })
+    container.addEventListener('pointerdown', pressed, { passive: true })
     container.addEventListener('touchstart', touchStart, { passive: true })
     container.addEventListener('touchend', touchEnd, { passive: true })
     container.addEventListener('touchcancel', touchEnd, { passive: true })
     window.addEventListener('keydown', touched)
     return () => {
       for (const type of events) container.removeEventListener(type, touched)
+      container.removeEventListener('pointerdown', pressed)
       container.removeEventListener('touchstart', touchStart)
       container.removeEventListener('touchend', touchEnd)
       container.removeEventListener('touchcancel', touchEnd)
@@ -152,6 +164,22 @@ export function useThreadFollow(
     return null
   }, [unseenBelow])
 
+  const fitAnchorSpacer = useCallback(() => {
+    const container = scrollContainerRef.current
+    const spacer = anchorSpacerRef.current
+    if (!anchoredRef.current || !container || !spacer) return
+    const target = container.querySelector<HTMLElement>('[data-chat-anchor="true"]')
+    if (!target) return
+    const padding =
+      Number.parseFloat(getComputedStyle(spacer.parentElement ?? spacer).paddingBottom) || 0
+    const top = spacer.getBoundingClientRect().top
+    const unfilled = container.clientHeight - (top - layoutTop(target)) - padding
+    const inView = container.getBoundingClientRect().bottom - padding - top
+    const settled = anchorSettledRef.current && !turnLiveRef.current
+    const room = `${Math.max(0, Math.round(settled ? Math.min(unfilled, inView) : unfilled))}px`
+    if (spacer.style.minHeight !== room) spacer.style.minHeight = room
+  }, [])
+
   const handleScroll = useCallback(() => {
     const el = scrollContainerRef.current
     if (!el) return
@@ -164,6 +192,10 @@ export function useThreadFollow(
       const atEnd = unseenBelow() <= 80
       followRef.current = atEnd && (!anchoredRef.current || jumpedRef.current)
     }
+    if (anchorSettledRef.current && !turnLiveRef.current) {
+      fitAnchorSpacer()
+      lastScrollHeightRef.current = el.scrollHeight
+    }
     updateScrollButton()
     const conversationId = shownConversationIdRef.current
     if (!conversationId || positionRafRef.current) return
@@ -173,20 +205,8 @@ export function useThreadFollow(
       const position = capturePosition()
       if (position) rememberThreadPosition(conversationId, position)
     })
-  }, [unseenBelow, updateScrollButton, capturePosition])
+  }, [unseenBelow, updateScrollButton, capturePosition, fitAnchorSpacer])
 
-  const fitAnchorSpacer = useCallback(() => {
-    const container = scrollContainerRef.current
-    const spacer = anchorSpacerRef.current
-    if (!anchoredRef.current || !container || !spacer) return
-    const target = container.querySelector<HTMLElement>('[data-chat-anchor="true"]')
-    if (!target) return
-    const padding =
-      Number.parseFloat(getComputedStyle(spacer.parentElement ?? spacer).paddingBottom) || 0
-    const filled = spacer.getBoundingClientRect().top - layoutTop(target)
-    const room = `${Math.max(0, Math.round(container.clientHeight - filled - padding))}px`
-    if (spacer.style.minHeight !== room) spacer.style.minHeight = room
-  }, [])
 
   useEffect(() => {
     const content = contentRef.current
@@ -203,7 +223,8 @@ export function useThreadFollow(
       const grew = height > lastHeight
       lastHeight = height
       fitAnchorSpacer()
-      if (followRef.current && (grew || viewportResized) && !isTargetPending()) {
+      const grewUnderPress = pressedAtRestRef.current && !turnLiveRef.current
+      if (followRef.current && ((grew && !grewUnderPress) || viewportResized) && !isTargetPending()) {
         cancelAnimationFrame(followRafRef.current)
         followRafRef.current = requestAnimationFrame(() => {
           if (!followRef.current) return
@@ -218,7 +239,18 @@ export function useThreadFollow(
     })
     observer.observe(content)
     if (viewport) observer.observe(viewport)
-    const composerWatch = new MutationObserver(() => fitAnchorSpacer())
+    let covered = viewport ? coveredAtFoot(viewport) : 0
+    const composerWatch = new MutationObserver(() => {
+      fitAnchorSpacer()
+      if (!viewport) return
+      const grew = coveredAtFoot(viewport) - covered
+      covered += grew
+      const unseen = unseenBelow()
+      if (grew > 0 && unseen > 0 && unseen - grew <= UNSEEN_SLACK_PX && !touchActiveRef.current && !isTargetPending()) {
+        scrollToContentEnd('auto')
+      }
+      updateScrollButton()
+    })
     for (let host = viewport?.parentElement; host; host = host.parentElement) {
       composerWatch.observe(host, { attributes: true, attributeFilter: ['style'] })
     }
@@ -231,6 +263,7 @@ export function useThreadFollow(
     scrollToContentEnd,
     fitAnchorSpacer,
     updateScrollButton,
+    unseenBelow,
     isTargetPending,
     isEmpty,
     listReady,
@@ -239,13 +272,19 @@ export function useThreadFollow(
 
   useEffect(() => () => glideRef.current?.stop(), [])
 
+  const settleAnchorSpacer = useCallback(() => {
+    anchorSettledRef.current = true
+    fitAnchorSpacer()
+  }, [fitAnchorSpacer])
+
   const handleScrollToLatest = useCallback(() => {
     glideRef.current?.stop()
     followRef.current = true
     jumpedRef.current = true
+    pressedAtRestRef.current = false
     setShowScrollButton(false)
     scrollToContentEnd(reducedMotionRef.current ? 'auto' : 'smooth')
   }, [scrollToContentEnd])
 
-  return { handleScroll, handleScrollToLatest, fitAnchorSpacer }
+  return { handleScroll, handleScrollToLatest, fitAnchorSpacer, settleAnchorSpacer }
 }

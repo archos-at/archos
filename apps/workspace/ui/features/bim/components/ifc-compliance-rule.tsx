@@ -17,6 +17,7 @@ import type { CheckStage } from '../hooks/use-model-check'
 import type { CheckFinding } from '../lib/check-stage'
 import { byReading, ruleName, sentences } from '../lib/rule-reading'
 import { isOpenStanding, type RuleStanding } from '../lib/rule-standing'
+import { ShowLink } from './show-in-program'
 import { Confirmation } from './ifc-compliance-confirmation'
 
 const VISIBLE_ELEMENTS = 6
@@ -120,7 +121,8 @@ export function RuleRow({
             <p className="text-xs text-muted-foreground">
               {t('compliance.required', { threshold: rule.thresholdDe })}
               <br />
-              {sourceOf(rule)}
+              {sourceOf(rule)}{' '}
+              <ShowLink globalIds={findings.map(({ globalId }) => globalId)} className="underline underline-offset-2 pointer-coarse:min-h-11" />
             </p>
             <Confirmation rule={rule} onConfirm={onConfirm} onWithdraw={onWithdraw} />
           </div>

@@ -1,0 +1,10 @@
+---
+# area: documents
+# date: 2026-12-25
+improvements:
+  - >
+    If you learn that a decision no longer holds, you can now tell the person
+    who confirmed it. It goes on holding until they answer.
+  - >
+    A decision and its exception now name each other: say that both hold, and
+    each page shows the other one.

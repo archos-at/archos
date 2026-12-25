@@ -30,8 +30,8 @@ copy:
     de: Betrieb des von Ihrer Organisation gewählten KI-Modells
     en: Operating the AI model selected by your organization
   data:
-    de: Gleiche Inhalte wie OpenRouter
-    en: Same content as OpenRouter receives
+    de: Gleiche Inhalte wie OpenRouter, auch die Angaben aus einem in Archicad geöffneten Modell
+    en: Same content as OpenRouter receives, including the details from a model open in Archicad
   location:
     de: Abhängig vom gewählten Modell (auch außerhalb EU/EWR möglich)
     en: Depends on selected model (may be outside EU/EEA)

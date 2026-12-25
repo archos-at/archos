@@ -6,6 +6,7 @@ import { useTranslations, type Translator } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import {
+  badgeStateAlways,
   documentBadgeState,
   type DocumentBadgeState,
   type DocumentVersionBadgeSubject,
@@ -39,22 +40,21 @@ export function documentVersionStateLabel(state: DocumentBadgeState, t: Translat
   return t(LABEL_KEY[state])
 }
 
-export interface DocumentVersionStateBadgeProps extends DocumentVersionBadgeSubject {
+export interface DocumentVersionStateBadgeProps {
+  subject: DocumentVersionBadgeSubject
   className?: string
   always?: boolean
   testId?: string
 }
 
 export function DocumentVersionStateBadge({
+  subject,
   className,
   always = false,
   testId = 'document-version-badge',
-  ...subject
 }: DocumentVersionStateBadgeProps): JSX.Element | null {
   const t = useTranslations(filesCopy)
-  const state = always
-    ? (subject.lifecycle === 'archived' ? 'archived' : (subject.versionState ?? null))
-    : documentBadgeState(subject)
+  const state = always ? badgeStateAlways(subject) : documentBadgeState(subject)
   if (!state) return null
 
   return (

@@ -21,6 +21,10 @@ import { createRoleSchema, updateRoleSchema } from '@/lib/authz/role-wire'
 import { createCredentialSchema, providerModeSchema } from '@/lib/llm-credentials/credential-wire'
 import { uploadScreeningPolicySchema } from '@/lib/upload-screening/policy'
 import type { AgentOperation } from '../operation'
+import { organizationCadReports } from './organization-cad-reports'
+import { organizationCadUpdates } from './organization-cad-updates'
+import { organizationComputers } from './organization-computers'
+import { organizationModelSharing } from './organization-model-sharing'
 import { CONTACT_EMAIL, PRODUCT_NAME } from '@/lib/brand'
 
 const memoryParams = z.object({
@@ -528,6 +532,10 @@ export const organizationOperations = [
     sensitivity: 'control',
     load: () => import('@/app/api/organization/confidential-release/route'),
   },
+  ...organizationModelSharing,
+  ...organizationComputers,
+  ...organizationCadUpdates,
+  ...organizationCadReports,
   {
     name: 'organization-deleted-folder-content-get',
     domain: 'organization',

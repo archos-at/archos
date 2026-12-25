@@ -1,5 +1,7 @@
 import 'server-only'
 import { z } from 'zod'
+import { minuteIn } from '@/lib/format'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { maskChatText } from '@/lib/upload-screening/service'
 import { listRecentMessagesWithCardDecisions } from '@/lib/conversations/repository'
 import { buildPatchPreviewRows } from '@/lib/project-profile/patch-preview'
@@ -96,7 +98,7 @@ interface DecidedProposal {
   maxChars?: number
 }
 
-function decisionsOf(metadata: unknown, fallbackDate: Date): DecidedProposal[] {
+function decisionsOf(metadata: unknown, fallbackDate: Date, timeZone: string): DecidedProposal[] {
   if (!isRecord(metadata) || !isRecord(metadata.cardInteractions)) return []
   const cards = Array.isArray(metadata.cards) ? metadata.cards : []
   const out: DecidedProposal[] = []
@@ -114,7 +116,7 @@ function decisionsOf(metadata: unknown, fallbackDate: Date): DecidedProposal[] {
     const decidedAt = instantOf(interaction.decidedAt) ?? fallbackDate.toISOString()
     out.push({
       decidedAt,
-      item: { tags: [verdict, described.kind, decidedAt.slice(0, 10)], content: described.content },
+      item: { tags: [verdict, described.kind, minuteIn(timeZone, new Date(decidedAt))], content: described.content },
     })
   }
   return out
@@ -192,14 +194,25 @@ function describePayload(kind: string, payload: unknown): { kind: string; conten
   return null
 }
 
-function decisionOfRow(row: DecidedProposalRow): DecidedProposal | null {
+const elementsCounted = (count: number): string => `${count} ${count === 1 ? 'element' : 'elements'}`
+
+function tagsOf(row: DecidedProposalRow, kind: string, timeZone: string): string[] {
+  const verdict = row.status === 'dismissed' ? 'declined' : 'accepted'
+  const decided = minuteIn(timeZone, row.decidedAt)
+  const change = row.modelChange
+  if (!change) return [verdict, kind, decided]
+  const written = `model change of ${elementsCounted(change.elements)}`
+  return change.takenBackAt
+    ? ['taken back', written, `accepted ${decided}`, `taken back ${minuteIn(timeZone, change.takenBackAt)}`]
+    : [verdict, written, decided]
+}
+
+function decisionOfRow(row: DecidedProposalRow, timeZone: string): DecidedProposal | null {
   const described = describePayload(row.kind, row.payload)
   if (!described || Number.isNaN(row.decidedAt.getTime())) return null
-  const decidedAt = row.decidedAt.toISOString()
-  const verdict = row.status === 'dismissed' ? 'declined' : 'accepted'
   return {
-    decidedAt,
-    item: { tags: [verdict, described.kind, decidedAt.slice(0, 10)], content: described.content },
+    decidedAt: row.decidedAt.toISOString(),
+    item: { tags: tagsOf(row, described.kind, timeZone), content: described.content },
     suffix: row.status === 'partially_applied' ? ' (partially applied)' : undefined,
     maxChars: ROW_LINE_MAX_CHARS,
   }
@@ -209,13 +222,14 @@ export async function buildProposalDecisionsBlock(
   projectId: string,
   organizationId: string,
 ): Promise<string | null> {
-  const [messageRows, proposalRows] = await Promise.all([
+  const [messageRows, proposalRows, timeZone] = await Promise.all([
     listRecentMessagesWithCardDecisions(projectId, organizationId, MESSAGE_SCAN_LIMIT),
     listRecentDecidedProposals(projectId, organizationId, MESSAGE_SCAN_LIMIT),
+    officeTimeZone(organizationId),
   ])
   const decided = [
-    ...messageRows.flatMap((row) => decisionsOf(row.metadata, row.createdAt)),
-    ...proposalRows.flatMap((row) => decisionOfRow(row) ?? []),
+    ...messageRows.flatMap((row) => decisionsOf(row.metadata, row.createdAt, timeZone)),
+    ...proposalRows.flatMap((row) => decisionOfRow(row, timeZone) ?? []),
   ]
     .sort((a, b) => (a.decidedAt < b.decidedAt ? 1 : a.decidedAt > b.decidedAt ? -1 : 0))
     .slice(0, MAX_DECISIONS)

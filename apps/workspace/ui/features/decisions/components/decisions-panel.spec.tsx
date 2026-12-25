@@ -32,7 +32,7 @@ import type { DecisionView } from '@/lib/project-decisions/view'
 import type { DecisionList } from '@/lib/project-decisions/wire'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
-import { act, render, screen, waitFor, within } from '@/test-utils'
+import { act, cleanup, render, screen, waitFor, within } from '@/test-utils'
 import { decisionFixture as decision, linkTo, waitingFixture as waits } from '../lib/decision-fixture'
 import { DecisionsPanel } from './decisions-panel'
 
@@ -45,6 +45,7 @@ let log: DecisionView[] = []
 let leads = false
 let sent: Sent[] = []
 let write: (sent: Sent) => Response
+let hint: (statement: string) => Response
 const pages: Record<string, string> = {}
 
 const foldersIn = (decisions: readonly DecisionView[]): DecisionList['folders'] =>
@@ -66,6 +67,7 @@ beforeEach(() => {
   sent = []
   uploads.started = 0
   write = () => ok({ decision: log[0] })
+  hint = () => ok({ folder: null, conflicts: [] })
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string, init?: RequestInit) => {
@@ -73,6 +75,7 @@ beforeEach(() => {
       if (path in pages) return new Response(pages[path])
       if (method === 'GET') return ok(list())
       const one: Sent = { method, path, body: init?.body ? JSON.parse(String(init.body)) : {} }
+      if (path.endsWith('/suggestion')) return hint(String(one.body.statement))
       sent.push(one)
       return write(one)
     })
@@ -292,7 +295,7 @@ describe('answering', () => {
     write = () => answered(decision(1, steel.statement, { revision: 2, may: { takeBack: true } }))
     const user = show()
     for (const [press, replaces] of [
-      ['decision-which-both', {}],
+      ['decision-which-both', { beside: [wood.id] }],
       ['decision-which-replaces', { replaces: [wood.id] }],
     ] as const) {
       sent = []
@@ -476,15 +479,15 @@ describe('answering', () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 
-  it('says on the page of one that no longer holds what does, in the same folder and for the same part', async () => {
-    log = [decision(1, 'Holzwolldecke', { folder: 'Decken', appliesTo: 'Haus B', standing: 'outdated' })]
+  it.each([{ held: true }, { held: false }])('says on the page of one that no longer holds what does, in the same place, and is not asked about the rest of the folder (held: $held)', async ({ held }) => {
+    log = [decision(1, 'Holzwolldecke', { folder: 'Decken', appliesTo: 'Haus B', standing: 'outdated', confirmedByUserId: held ? 'someone' : null }), decision(3, 'Übergabe im März', { folder: 'Decken', appliesTo: 'Haus B' })]
     write = () => ok({ decision: decision(2, 'Gipsdecke', { folder: 'Decken' }) })
     const user = show(log[0])
     expect(screen.getByTestId('decision-standing')).toHaveTextContent('No longer holds')
     await press(user, 'instead')
     await user.type(await screen.findByTestId('decision-statement'), 'Gipsdecke{Enter}')
     await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Gipsdecke', decidedByUserId: 'me', folder: 'Decken', appliesTo: 'Haus B' })
+    expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Gipsdecke', decidedByUserId: 'me', folder: 'Decken', appliesTo: 'Haus B', ...(held && { replaces: [log[0].id] }) })
   })
 
   it('gives the focus back to what opened a window', async () => {
@@ -588,7 +591,7 @@ it('records one sentence in the opened folder, with nothing else to fill in', as
   await user.type(screen.getByTestId('decision-statement'), 'Rinne außen{Enter}')
   await user.click(await screen.findByTestId('decision-which-both'))
   await waitFor(() => expect(sent).toHaveLength(1))
-  expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Rinne außen', decidedByUserId: 'me', folder: 'Dach' })
+  expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Rinne außen', decidedByUserId: 'me', folder: 'Dach', beside: [log[0].id] })
 })
 
 it('does not take the folder from the decision that is open, but from the one it replaces, with its part', async () => {
@@ -640,6 +643,68 @@ it('tells whoever cannot end one who can, instead of leaving the choice out', as
   await press(user, 'change')
   expect(screen.queryByTestId('decision-changing-over')).toBeNull()
   expect(screen.getByTestId('decision-changing-over-not-mine')).toHaveTextContent('It no longer holdsJulian Thaler or the project lead can note that. Until then it goes on holding.')
+})
+
+const over = (said: Partial<NonNullable<DecisionView['saidOver']>> = {}): DecisionView['saidOver'] => ({ byName: 'Lena', askedName: 'Julian Thaler', at: '2026-12-20T10:00:00.000Z', note: null, ...said })
+
+it('lets whoever cannot end one ask the person who can', async () => {
+  log = [decision(1, 'Besucher gehen hinten hinein.', { confirmedByName: 'Vera Holm', asksIfOver: 'Julian Thaler', internal: true, readByNames: [], may: { sort: true, sayOver: true } })]
+  write = () => answered({ ...log[0], saidOver: over({ byName: 'Mia' }) })
+  const user = show(log[0])
+  await press(user, 'change')
+  expect(screen.getByTestId('decision-changing-say-over')).toHaveTextContent('It no longer holdsYou let Julian Thaler know. Until then it goes on holding.')
+  await user.click(screen.getByTestId('decision-changing-say-over'))
+  expect(screen.getByTestId('decision-say-over')).toHaveTextContent('Julian Thaler is asked. Until then it goes on holding. It is internal. Julian Thaler then reads it until they have answered.')
+  await user.type(screen.getByTestId('decision-say-over-note'), 'Seit dem Umbau vorne.')
+  await user.click(screen.getByTestId('decision-say-over-save'))
+  await waitFor(() => expect(sent[0]?.body.answers).toEqual([{ decisionId: log[0].id, revision: 1, answer: 'says_over', note: 'Seit dem Umbau vorne.' }]))
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Julian Thaler was asked.'))
+})
+
+it('says on one that holds who thinks otherwise and who is asked', async () => {
+  log = [decision(1, 'Besucher gehen hinten hinein.', { saidOver: over({ note: 'Seit dem Umbau vorne.' }), confirmedByName: 'Julian Thaler', may: { sort: true } })]
+  const user = show(log[0])
+  expect(screen.getByTestId('decision-page')).toHaveTextContent('“Seit dem Umbau vorne.”')
+  expect(screen.getByTestId('decision-page')).toHaveTextContent('Waits for Julian Thaler.')
+  expect(screen.queryByTestId('decision-page-stillHolds')).toBeNull()
+  await press(user, 'change')
+  expect(screen.getByTestId('decision-changing-over-not-mine')).toHaveTextContent('Lena has asked Julian Thaler already.')
+})
+
+it('asks the person told among the waiting ones whether it still holds', async () => {
+  const doors = decision(1, 'Besucher gehen hinten hinein.', { saidOver: over({ note: 'Seit dem Umbau vorne.' }), waitsForMe: true, may: { outdate: true, stillHolds: true } })
+  for (const [button, answer] of [['decision-answer-still-holds', 'still_holds'], ['decision-answer-over', 'outdated']]) {
+    log = [doors]
+    sent = []
+    write = () => answered({ ...doors, saidOver: null, waitsForMe: false, standing: answer === 'outdated' ? 'outdated' : 'confirmed', may: { ...doors.may, takeBack: true } })
+    const user = show()
+    await user.click(screen.getByTestId('decisions-waiting'))
+    expect(screen.getByTestId('decision-still-holds')).toHaveTextContent('Seit dem Umbau vorne.')
+    await user.click(screen.getByTestId(button))
+    await waitFor(() => expect(sent[0]?.body.answers).toEqual([{ decisionId: doors.id, revision: 1, answer }]))
+    cleanup()
+  }
+})
+
+it('answers on the page of one that somebody says is over', async () => {
+  log = [decision(1, 'Besucher gehen hinten hinein.', { saidOver: over(), waitsForMe: true, may: { outdate: true, stillHolds: true } })]
+  write = () => answered({ ...log[0], saidOver: null })
+  const user = show(log[0])
+  expect(screen.getByTestId('decision-page-end')).toBeInTheDocument()
+  await press(user, 'stillHolds')
+  await waitFor(() => expect(sent[0]?.body.answers).toEqual([{ decisionId: log[0].id, revision: 1, answer: 'still_holds' }]))
+})
+
+it('names a decision and its exception on both pages', () => {
+  const stone = decision(1, 'Alle Böden in Stein.')
+  const wood = decision(2, 'Büro in Eiche.', { beside: [linkTo(stone)], alongside: [besides(stone)] })
+  for (const [one, other] of [[{ ...stone, beside: [linkTo(wood)] }, wood], [wood, stone]]) {
+    log = [one, other]
+    show(one)
+    expect(screen.getByTestId('decision-around')).toHaveTextContent(`Holds beside it${other.statement}`)
+    expect(within(screen.getByTestId('decision-around')).getAllByTestId('decision-page-link')).toHaveLength(1)
+    cleanup()
+  }
 })
 
 it('names on one that holds what waits beside it', () => {
@@ -746,6 +811,66 @@ it('says what already holds while a new sentence is written, and replaces it', a
   expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Zaun Pausenhof 1,40 m', decidedByUserId: 'me', folder: 'Garten', replaces: [fence.id] })
 })
 
+describe('a hint while a sentence is written', () => {
+  const heatPump = decision(1, 'Heizung über Wärmepumpe', { folder: 'Haustechnik' })
+  const type = async (sentence: string): Promise<UserEvent> => {
+    const user = show()
+    await user.click(screen.getByTestId('decision-new'))
+    await user.type(screen.getByTestId('decision-statement'), sentence)
+    return user
+  }
+  beforeEach(() => {
+    log = [heatPump, decision(2, 'Eiche', { folder: 'Böden' }), decision(4, 'Lüftungsgerät im Keller', { folder: 'Haustechnik' })]
+    write = () => ok({ decision: decision(3, 'Wir gehen auf Fernwärme') })
+  })
+
+  it('offers a folder, and what can no longer hold though no word is the same', async () => {
+    hint = (statement) => ok(statement === 'Wir gehen auf Fernwärme' ? { folder: 'Haustechnik', conflicts: [heatPump.id] } : { folder: null, conflicts: [] })
+    const user = await type('Wir gehen auf Fernwärme')
+    await user.click(await screen.findByTestId('decision-folder-suggested', {}, { timeout: 3000 }))
+    expect(screen.queryByTestId('decision-folder-suggested')).toBeNull()
+    expect(screen.getByTestId('decision-already-holds')).toHaveTextContent('Heizung über Wärmepumpe')
+    expect(screen.getByTestId('decision-already-holds')).not.toHaveTextContent('Lüftungsgerät')
+    await user.click(screen.getByTestId('decision-record-save'))
+    await user.click(screen.getByTestId('decision-which-both'))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body).toMatchObject({ folder: 'Haustechnik', beside: [heatPump.id] })
+  })
+
+  it('changes nothing by itself: saved without a press, the sentence lies in no folder', async () => {
+    hint = () => ok({ folder: 'Haustechnik', conflicts: [] })
+    const user = await type('Wir gehen auf Fernwärme')
+    await screen.findByTestId('decision-folder-suggested', {}, { timeout: 3000 })
+    await user.click(screen.getByTestId('decision-record-save'))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body).not.toHaveProperty('folder')
+  })
+
+  it('goes away with the sentence it was for, and nobody misses it where no model answers', async () => {
+    hint = () => ok({ folder: 'Haustechnik', conflicts: [heatPump.id] })
+    const user = await type('Wir gehen auf Fernwärme')
+    await screen.findByTestId('decision-folder-suggested', {}, { timeout: 3000 })
+    hint = () => refuse(429, 'slow')
+    await user.type(screen.getByTestId('decision-statement'), ' ab Mai')
+    await waitFor(() => expect(screen.queryByTestId('decision-folder-suggested')).toBeNull())
+    expect(screen.queryByTestId('decision-already-holds')).toBeNull()
+    await user.click(screen.getByTestId('decision-record-save'))
+    await waitFor(() => expect(sent).toHaveLength(1))
+  })
+
+  it('shows no model an internal sentence', async () => {
+    const asked = vi.fn(() => ok({ folder: 'Haustechnik', conflicts: [] }))
+    hint = asked
+    const user = show()
+    await user.click(screen.getByTestId('decision-new'))
+    await user.click(screen.getByTestId('decision-more'))
+    await user.click(screen.getByTestId('decision-internal'))
+    await user.type(screen.getByTestId('decision-statement'), 'Preisgrenze Fernwärme 40.000 Euro')
+    await act(() => new Promise((passed) => setTimeout(passed, 900)))
+    expect(asked).not.toHaveBeenCalled()
+  })
+})
+
 it('leaves open who decided the change of somebody else’s decision', async () => {
   log = [decision(1, 'Zaun 1,20 m', { decidedByUserId: 'user_ben', decidedByName: 'Ben' })]
   const user = show(log[0])
@@ -815,6 +940,18 @@ it('says what holds again, and stays on the page', async () => {
   await waitFor(() => expect(toast.success).toHaveBeenCalledWith('The confirmation is taken back. “Schiefer” holds again.'))
   await waitFor(() => expect(screen.getByTestId('decision-told')).toHaveTextContent('Waits for'))
   expect(heading()).toHaveTextContent('Zink')
+})
+
+it.each([
+  { standing: 'confirmed', said: '“Holzzaun” holds again.' },
+  { standing: 'replaced', said: '“Holzzaun” stays replaced. Something else was recorded since.' },
+] as const)('says after undoing an end how it stands now: $standing', async ({ standing, said }) => {
+  const fence = decision(1, 'Holzzaun', { standing: 'outdated', may: { takeBack: true } })
+  log = [fence]
+  write = () => answered({ ...fence, standing })
+  const user = show(fence)
+  await press(user, 'holdsAgain')
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith(said))
 })
 
 it('says who reads an internal decision once it is passed on, and leaves it', async () => {

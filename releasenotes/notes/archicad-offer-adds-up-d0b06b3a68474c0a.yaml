@@ -1,0 +1,13 @@
+---
+# area: bim
+# date: 2026-12-24
+improvements:
+  - >
+    A proposed change to your Archicad model now says on its face which library parts it touches, such as „13 × Blockrahmentür 1-Fl, 5 × Rechteckige Türöffnung DACH“.
+    Where Archicad works out a value for only some of the elements, the card says for how many, such as „bei 9 der 18“.
+  - >
+    The button that applies a proposed change stays in sight above the message field while you scroll through a long proposal.
+fixes:
+  - >
+    After you took a change back, the elements it had touched stood selected in Archicad for a few seconds.
+    Your own selection is now back as soon as Archicad has undone the change.

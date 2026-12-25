@@ -109,6 +109,14 @@ export const forServer = (message: ClientMessage, accepts: ReadonlySet<string>):
     shaped = { ...shaped }
     for (const gone of [field, ...along]) delete shaped[gone]
   }
+  if (shaped.answer_read_in !== undefined && !accepts.has('user_message.answer_read_in')) {
+    const { answer_read_in: _unread, ...rest } = shaped
+    shaped = rest
+  }
+  if (shaped.asked_on_computer !== undefined && !accepts.has('user_message.asked_on_computer')) {
+    const { asked_on_computer: _unread, ...rest } = shaped
+    shaped = rest
+  }
   if (shaped.answer_excerpt != null && !accepts.has('user_message.answer_excerpt')) {
     const { answer_excerpt: excerpt, ...rest } = shaped
     shaped = { ...rest, text: `${asBlockquote(excerpt)}\n\n${rest.text}` }

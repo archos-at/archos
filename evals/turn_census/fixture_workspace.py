@@ -19,6 +19,7 @@ from phrase_likeness import likeness_of
 from agent.common.merged_routes import SLOTS
 
 FIXTURES = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "workspace"
+BRAND = ROOT / "packages" / "brand" / "identity.json"
 VOCABULARY = ROOT / "apps" / "workspace" / "bff" / "text" / "operation-search-vocabulary.json"
 
 DEFAULT_SEARCH_LIMIT = 10
@@ -295,7 +296,9 @@ class FixtureWorkspace:
         self.by_name = {op["name"]: op for op in self.operations}
         self.office = json.loads((directory / "office.json").read_text(encoding="utf-8"))
         rendered = directory / "rendered.json"
-        self.rendered: dict[str, Any] = json.loads(rendered.read_text(encoding="utf-8")) if rendered.exists() else {}
+        written = rendered.read_text(encoding="utf-8") if rendered.exists() else "{}"
+        name = json.loads(BRAND.read_text(encoding="utf-8"))["name"]
+        self.rendered: dict[str, Any] = json.loads(written.replace("{productName}", name))
         self.vocabulary = Vocabulary()
         self.searched = [_without_code_values(op) for op in self.operations]
         offered = {value: summary for op in self.operations for value, summary in _summaries(op).items()}

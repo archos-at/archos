@@ -15,6 +15,7 @@ const SAYS_READ_AGAIN: ReadonlySet<string> = new Set([
   DECISION_REFUSAL.moved,
   DECISION_REFUSAL.replacedMovedOn,
   DECISION_REFUSAL.replacementNotHolding,
+  DECISION_REFUSAL.nothingBeside,
   DECISION_REFUSAL.notYours,
   DECISION_REFUSAL.notOpen,
   DECISION_REFUSAL.notWaiting,

@@ -1,4 +1,5 @@
 import type { WorldBox } from '@/lib/annotations/view-frame'
+import type { BimViewerElement } from './model-index'
 
 import type { Vec3 } from './viewpoint'
 
@@ -83,4 +84,15 @@ export function overviewOnto(box: WorldBox, fovRadians: number, aspect: number):
     },
     target,
   }
+}
+
+const STANDS_AS_BUILDING = new Set(['IfcWall', 'IfcWallStandardCase', 'IfcColumn', 'IfcDoor', 'IfcWindow', 'IfcRoof', 'IfcCurtainWall'])
+
+export function buildingAmong(elements: readonly BimViewerElement[], shown: ReadonlySet<number> | null): ReadonlySet<number> | null {
+  return buildingDrawn(elements.filter(({ expressId }) => shown?.has(expressId) ?? true)) ?? shown
+}
+
+export function buildingDrawn(bodies: readonly { ifcType?: string; expressId: number }[]): ReadonlySet<number> | null {
+  const building = bodies.filter(({ ifcType }) => ifcType !== undefined && STANDS_AS_BUILDING.has(ifcType))
+  return building.length > 0 ? new Set(building.map(({ expressId }) => expressId)) : null
 }

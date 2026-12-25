@@ -43,6 +43,14 @@ To change a tile, edit its file, run `python3 deploy/posthog/weekly-report/compa
 for the one-line string, test it with the PostHog MCP's `execute-sql`, then save
 it into the insight (`insight-update`, or paste it in the SQL editor).
 
+## Archicad: `cad/`
+
+The dashboard "Archicad" (1245821) and its alert. Each file names its insight and,
+for `failure-jump.sql`, its alert. Change a tile as in the weekly report: edit,
+`compact.py`, `execute-sql`, then `insight-update`. Each tile keeps its own window
+in the SQL rather than `{filters}`: a funnel needs 90 days, version uptake 180, and the
+alert compares the last hour with the week before, so the date picker must not move them.
+
 ## Views: `views/`
 
 Saved views that put production, and the customer offices, in the data rather
