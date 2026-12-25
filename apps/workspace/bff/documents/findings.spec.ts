@@ -91,6 +91,7 @@ describe('squashDrawingNumber and normalizeFactValue', () => {
   it('reads a decimal comma as a dot and 4.0 as 4', () => {
     expect(normalizeFactValue(' 12,5 ')).toBe('12.5')
     expect(normalizeFactValue('4.0')).toBe('4')
+    expect(normalizeFactValue('1.250,50')).toBe(normalizeFactValue('1250,5'))
     expect(normalizeFactValue('Wohnen  und Büro')).toBe('wohnen und büro')
     expect(normalizeFactValue('GK 4')).toBe('gk 4')
   })

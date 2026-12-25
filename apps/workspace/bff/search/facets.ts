@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { NewDocumentSearchFacetsRow, SearchFacetChange, SearchFacetFact, SearchFacetParty } from '@/lib/db/schema/document-search'
 import type { DocumentMetadata } from '@/lib/documents/reconcile-status'
 import { squashDrawingNumber } from '@/lib/documents/findings'
+import { withoutThousandsSeparators } from '@/lib/documents/profile-contradictions'
 
 export interface FacetSubject {
   documentId: string
@@ -20,7 +21,7 @@ export function referenceToken(kind: string, key: string): string {
 }
 
 export function foldFactValue(key: string, value: string): string {
-  let text = collapse(value).toLowerCase().replace(/,/g, '.')
+  let text = withoutThousandsSeparators(collapse(value).toLowerCase()).replace(/,/g, '.')
   if (key === 'building_class') {
     const words = text.split(' ')
     const last = words.at(-1) ?? text

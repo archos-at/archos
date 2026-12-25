@@ -5,6 +5,7 @@ import {
   PROFILE_COMPARED_KEYS,
   type ProfileComparedKey,
   type ProfileFacts,
+  withoutThousandsSeparators,
 } from './profile-contradictions'
 import type {
   CoverageReason,
@@ -219,7 +220,7 @@ export function referencedBy(document: FindingsDocument, documents: readonly Fin
 }
 
 export function normalizeFactValue(value: string): string {
-  const text = value.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase().replace(/(\d),(\d)/g, '$1.$2')
+  const text = withoutThousandsSeparators(value.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()).replace(/(\d),(\d)/g, '$1.$2')
   return /^-?\d+(\.\d+)?$/.test(text) ? String(Number(text)) : text
 }
 

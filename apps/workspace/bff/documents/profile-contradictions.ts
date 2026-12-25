@@ -104,6 +104,13 @@ export function germanNumber(value: unknown): number | null {
   return Number(normalized)
 }
 
+const GROUPED_THOUSANDS = /^-?\d{1,3}(?:(?:\.\d{3})+(?!\d|\.\d)|(?: \d{3})+(?!\d))/
+
+/** A figure at the start of the text without the dots or spaces that group its thousands: 1.250,50 and 1 250,50 are 1250,50. */
+export function withoutThousandsSeparators(text: string): string {
+  return text.replace(GROUPED_THOUSANDS, (figure) => figure.replace(/[. ]/g, ''))
+}
+
 const SQUARE_METRES = new Set(['m²', 'm2', 'qm', 'm^2'])
 
 const CONSTRUCTION_WORDS: ReadonlyArray<[RegExp, string]> = [

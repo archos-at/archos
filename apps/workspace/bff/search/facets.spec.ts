@@ -54,6 +54,24 @@ describe('the payload tokens', () => {
     expect(factNumber('room_height', '2,60')).toBe(2.6)
     expect(factNumber('use', 'Wohnen')).toBeNull()
   })
+
+  it.each([
+    ['1.250,50', 1250.5],
+    ['1.250', 1250],
+    ['1 250', 1250],
+    ['1\u202f250.5 m²', 1250.5],
+    ['12.345.678', 12345678],
+    ['1250,5', 1250.5],
+    ['1.25', 1.25],
+    ['1.250.50', 1.25],
+  ])('reads %s as %s, whatever groups the thousands', (written, number) => {
+    expect(factNumber('gross_floor_area', written)).toBe(number)
+  })
+
+  it('finds a figure written with a separator by the figure without one', () => {
+    expect(factToken('gross_floor_area', '1.250')).toBe(factToken('gross_floor_area', '1250'))
+    expect(factToken('gross_floor_area', '1.250,50')).toBe(factToken('gross_floor_area', '1 250,50'))
+  })
 })
 
 describe('toSearchFacets', () => {
