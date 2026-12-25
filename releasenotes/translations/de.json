@@ -4272,6 +4272,10 @@
     "de": "Mit Begehen in 3D können Sie das Gebäude auf Augenhöhe erkunden. Klicken Sie auf ein Geschoss, um sich dort zu positionieren, ziehen Sie die Maus, um sich umzusehen, und bewegen Sie sich mit W A S D; mit Esc kehren Sie zurück."
   },
   {
+    "en": "Below stand the values the model itself holds, smallest first, and the elements without one. A place becomes an annotation with one click.",
+    "de": "Unten werden die im Modell selbst enthaltenen Werte aufsteigend sortiert sowie die Elemente ohne Wert angezeigt. Mit einem Klick wird ein Ort zur Anmerkung."
+  },
+  {
     "en": "Bereits abgerufen now marks only a passage that really was fetched again.",
     "de": "„Bereits abgerufen“ steht jetzt nur dort, wo eine Stelle tatsächlich noch einmal geholt wurde."
   },
@@ -10604,6 +10608,10 @@
     "de": "Das Antwortfeld eines Kommentars bleibt sichtbar, während Antworten eingehen."
   },
   {
+    "en": "The requirement check of a building model and the 3D model are one picture: numbers tie each line of the list to its place, and the building opens at the storey you look at.",
+    "de": "Die Anforderungsprüfung eines Gebäudemodells und das 3D-Modell sind in einer Ansicht vereint: Nummern verknüpfen jede Zeile der Liste mit der entsprechenden Stelle, und das Gebäude öffnet sich auf dem Geschoss, das Sie gerade betrachten."
+  },
+  {
     "en": "The requirements check of a model in the model view now takes the building class and the main use from your project's buildings. Before, it looked for them under names the project setup never writes, so they always showed as missing.",
     "de": "Die Anforderungsprüfung eines Modells in der Modellansicht übernimmt jetzt Gebäudeklasse und Hauptnutzung aus den Gebäuden Ihres Projekts. Zuvor suchte sie nach Bezeichnungen, die bei der Projekteinstellung nie verwendet werden, weshalb diese Angaben immer als fehlend angezeigt wurden."
   },
@@ -12506,6 +12514,10 @@
   {
     "en": "When you open one annotation on a model after another, the view stays at the last one, and copying the link to an annotation says whether it worked.",
     "de": "Wenn Sie nacheinander Anmerkungen in einem Modell öffnen, bleibt die Ansicht bei der zuletzt geöffneten, und beim Kopieren des Links zu einer Anmerkung wird angezeigt, ob der Vorgang erfolgreich war."
+  },
+  {
+    "en": "When you open the model from an answer in which ARCHOS judged elements, what it judged stands on top, unmet requirements first. Arrows walk through every place, each with its measured value.",
+    "de": "Wenn Sie das Modell aus einer Antwort öffnen, in der ARCHOS Elemente bewertet hat, werden die bewerteten Elemente oben angezeigt – nicht erfüllte Anforderungen zuerst. Pfeile führen durch alle Stellen und zeigen jeweils den gemessenen Wert."
   },
   {
     "en": "When you open the search page from another page, for example with Ctrl+K, a link above its title now takes you back to where you were, even after you have changed filters.",
