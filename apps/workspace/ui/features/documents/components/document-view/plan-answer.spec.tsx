@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { answersShownOn, forgetAnswerPick, pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
+import { answersShownOn, forgetAnswerPick, hoverAnswerPlace, leaveAnswerPlace, pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { useChatStore } from '@/features/chat/store'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
@@ -172,7 +172,7 @@ describe('the Fassung on screen', () => {
 
 describe('an answer’s letters on the plan', () => {
   const answer: AnswerOnPlan = {
-    messageId: 'm1', words: new Map(),
+    messageId: 'm1',
     rings: [],
     places: [
       { documentId: 'doc', letter: 'A', page: 1, box: [0.2, 0.2, 0.1, 0.1], point: null },
@@ -180,6 +180,23 @@ describe('an answer’s letters on the plan', () => {
     ],
   }
   const letter = (name: string) => screen.getAllByTestId('plan-answer-letter').find((one) => one.dataset.letter === name) as HTMLElement
+
+  it('say what the answer says about their place, and light with their letter in the text', () => {
+    act(() =>
+      useChatStore.setState({
+        currentConversation: { id: 'conv-1', messages: [{ ...answerMessage('m1', []), content: 'Die Tür :place[A]{page=1 x=0.2 y=0.2} ist zu schmal.' }] } as never,
+      })
+    )
+    render(<AnswerPlacesLayer page={1} answer={answer} />)
+    expect(letter('A')).toHaveAccessibleName('A: Die Tür ist zu schmal')
+    expect(letter('B')).toHaveAccessibleName('Place B, drawn on the page')
+    act(() => hoverAnswerPlace('m1', 'A'))
+    expect(letter('A').querySelector('[data-active]')).not.toBeNull()
+    act(() => leaveAnswerPlace('m1', 'B'))
+    expect(letter('A').querySelector('[data-active]')).not.toBeNull()
+    act(() => leaveAnswerPlace('m1', 'A'))
+    expect(letter('A').querySelector('[data-active]')).toBeNull()
+  })
 
   it('step off a stamp, a dimension or a pin on a short leader in the evidence ink', () => {
     const tags = new Map([

@@ -1,12 +1,13 @@
 'use client'
 
 import { useEffect, useMemo, useRef, type JSX } from 'react'
-import { pointAnswerPlace, showAnswersOn, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
+import { hoverAnswerPlace, leaveAnswerPlace, pointAnswerPlace, showAnswersOn, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { useChatStore } from '@/features/chat/store'
 import { PlaceDot } from '@/components/ui/place-dot'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox, type PlanRevision } from '@/shared/cards/answer-places'
+import { placeWords } from '@/lib/text/place-words'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import type { PageRegion } from '@/shared/page-region'
 import { useSheetRevisions } from '../../hooks/use-sheet-revisions'
@@ -126,6 +127,16 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
   return answer
 }
 
+const NOTHING_SAID: ReadonlyMap<string, string> = new Map()
+
+/** What the answer on the plan says about each of its lettered places. */
+export function useAnswerWords(answer: AnswerOnPlan | null): ReadonlyMap<string, string> {
+  const said = useChatStore((state) =>
+    answer ? state.currentConversation?.messages.find((message) => message.id === answer.messageId)?.content : undefined
+  )
+  return useMemo(() => (said ? placeWords(said) : NOTHING_SAID), [said])
+}
+
 export function AnswerPlacesLayer({
   page,
   answer,
@@ -137,6 +148,8 @@ export function AnswerPlacesLayer({
 }): JSX.Element | null {
   const t = useTranslations(commonCopy)
   const pointed = useAnswerOnPlan((state) => state.pointed)
+  const hovered = useAnswerOnPlan((state) => state.hovered)
+  const words = useAnswerWords(answer)
   if (!answer) return null
   const places = answer.places.filter((place) => place.page === page)
   const rings = answer.rings.filter((ring) => ring.page === page)
@@ -161,6 +174,9 @@ export function AnswerPlacesLayer({
       {places.map((place) => {
         const [x, y, w, h] = place.box
         const lit = pointed?.messageId === answer.messageId && pointed.letter === place.letter
+        const hinted = hovered?.messageId === answer.messageId && hovered.letter === place.letter
+        const said = words.get(place.letter)
+        const name = t('markdown.placeLetter', { letter: place.letter })
         const [px, py] = place.point ?? [x, y]
         const spot = tags?.get(letterTag(place.letter))
         const end = spot?.end ?? null
@@ -182,13 +198,15 @@ export function AnswerPlacesLayer({
               data-led={end ? true : undefined}
               data-attr="plan-answer-letter"
               aria-pressed={lit}
-              aria-label={t('markdown.placeLetter', { letter: place.letter })}
-              title={t('markdown.placeLetter', { letter: place.letter })}
+              aria-label={said ? `${place.letter}: ${said}` : name}
+              title={said ?? name}
+              onPointerEnter={(event) => event.pointerType === 'mouse' && hoverAnswerPlace(answer.messageId, place.letter)}
+              onPointerLeave={() => leaveAnswerPlace(answer.messageId, place.letter)}
               onClick={() => pointAnswerPlace(answer.messageId, place.letter, 'plan')}
               className="pointer-events-auto absolute z-30 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring/60 pointer-coarse:size-11"
               style={spot && end ? ledAt(px, py, spot) : at(px, py)}
             >
-              <PlaceDot mark={place.letter} onPlan active={lit} className="shadow-sm" />
+              <PlaceDot mark={place.letter} onPlan active={lit || hinted} className="shadow-sm" />
             </button>
           </span>
         )
