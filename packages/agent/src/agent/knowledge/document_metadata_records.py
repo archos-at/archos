@@ -209,20 +209,17 @@ def unregister(
     from sqlalchemy import text
 
     where, keyed = _match(filename, document_id)
-    try:
-        with store._sync_engine.begin() as conn:
-            if permanent:
-                store._forget_links_to(conn, collection, filename, document_id=document_id)
-            else:
-                store._retain(conn, collection, filename, document_id=document_id)
-            conn.execute(
-                # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-                text(f"DELETE FROM {TABLE_NAME} WHERE collection = :collection AND {where}"),
-                {"collection": collection, **keyed},
-            )
-        logger.debug("Unregistered metadata for %s in %s (permanent=%s)", filename, collection, permanent)
-    except Exception as e:
-        logger.warning("Failed to unregister metadata for %s: %s", filename, e)
+    with store._sync_engine.begin() as conn:
+        if permanent:
+            store._forget_links_to(conn, collection, filename, document_id=document_id)
+        else:
+            store._retain(conn, collection, filename, document_id=document_id)
+        conn.execute(
+            # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
+            text(f"DELETE FROM {TABLE_NAME} WHERE collection = :collection AND {where}"),
+            {"collection": collection, **keyed},
+        )
+    logger.debug("Unregistered metadata for %s in %s (permanent=%s)", filename, collection, permanent)
 
 
 def _retain(store, conn, collection: str, filename: str, *, document_id: str | None = None) -> None:
@@ -310,22 +307,14 @@ def set_file_name(
 def clear_collection(store, collection: str) -> None:
     from sqlalchemy import text
 
-    try:
-        with store._sync_engine.connect() as conn:
+    with store._sync_engine.begin() as conn:
+        for table in (TABLE_NAME, RETAINED_TABLE_NAME):
             conn.execute(
                 # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-                text(f"DELETE FROM {TABLE_NAME} WHERE collection = :collection"),
+                text(f"DELETE FROM {table} WHERE collection = :collection"),
                 {"collection": collection},
             )
-            conn.execute(
-                # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-                text(f"DELETE FROM {RETAINED_TABLE_NAME} WHERE collection = :collection"),
-                {"collection": collection},
-            )
-            conn.commit()
-            logger.debug("Cleared metadata for collection %s", collection)
-    except Exception as e:
-        logger.warning("Failed to clear metadata for %s: %s", collection, e)
+    logger.debug("Cleared metadata for collection %s", collection)
 
 
 def clear_all(store) -> None:

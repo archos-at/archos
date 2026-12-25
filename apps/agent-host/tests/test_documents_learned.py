@@ -287,6 +287,27 @@ async def test_a_forgotten_document_loses_its_row_and_a_late_push_does_not_bring
     assert searchable["id"] not in stored()
 
 
+async def test_a_forgotten_document_whose_row_would_not_go_is_asked_for_again(rows):
+    states = by_state(fixture())
+    searchable, forgotten = states["searchable"][0], states["forgotten"][0]
+    passages(searchable["id"], "Der Plan zeigt das Erdgeschoss.")
+    await push({"documents": [searchable]})
+    gone = {**forgotten, "id": searchable["id"], "revision": searchable["revision"] + 1}
+
+    with rows._sync_engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TRIGGER locked BEFORE DELETE ON document_metadata BEGIN SELECT RAISE(ABORT, 'locked'); END"
+        )
+    refused = await push({"documents": [gone]})
+    with rows._sync_engine.begin() as conn:
+        conn.exec_driver_sql("DROP TRIGGER locked")
+    again = await push({"documents": [gone]})
+
+    assert refused.json() == {"not_written": 1, "refused": [searchable["id"]]}
+    assert again.json() == {"removed": 1}
+    assert searchable["id"] not in stored()
+
+
 async def test_a_first_read_starts_the_revision_judge_with_ids_only(rows, steps):
     searchable = by_state(fixture())["searchable"][0]
     passages(searchable["id"], "Der Plan zeigt das Erdgeschoss.")

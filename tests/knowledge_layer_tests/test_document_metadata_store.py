@@ -525,6 +525,21 @@ class TestDocumentMetadataStore:
         assert store.get_all("collection") == []
         assert len(store.get_all("other_collection")) == 1
 
+    @pytest.mark.parametrize(
+        "delete",
+        [lambda store: store.unregister("collection", "doc1.pdf"), lambda store: store.clear_collection("collection")],
+        ids=["unregister", "clear_collection"],
+    )
+    def test_a_delete_the_database_refused_is_not_passed_over(self, store, delete):
+        store.register("collection", "doc1.pdf", "Summary 1")
+        with store._sync_engine.begin() as conn:
+            conn.exec_driver_sql(
+                "CREATE TRIGGER refuse BEFORE DELETE ON document_metadata BEGIN SELECT RAISE(ABORT, 'refused'); END"
+            )
+
+        with pytest.raises(Exception, match="refused"):
+            delete(store)
+
     def test_clear_all(self, store):
         store.register("collection1", "doc1.pdf", "Summary 1")
         store.register("collection2", "doc2.pdf", "Summary 2")
