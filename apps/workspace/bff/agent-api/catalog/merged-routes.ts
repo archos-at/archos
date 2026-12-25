@@ -140,9 +140,9 @@ export const MERGED_ROUTES = {
     recheck: 'annotation-recheck',
     'site-photo-check': 'site-photo-check-get',
     'answer-draft': 'answer-annotation-draft',
+    'unread-anchors': 'inbox-unread-anchor-list',
     'project-one': 'project-issue-get',
     'project-chat': 'project-issue-chat-list',
-    'unread-anchors': 'inbox-unread-anchor-list',
   },
   'issue-file-get': {
     photo: 'annotation-photo-get',

@@ -259,7 +259,7 @@
                 "content": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 500
+                  "maxLength": 2000
                 },
                 "confidence": {
                   "type": "string",
@@ -632,7 +632,7 @@
         "content": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 500
+          "maxLength": 2000
         },
         "confidence": {
           "type": "string",
@@ -1340,7 +1340,7 @@
                 "content": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 500
+                  "maxLength": 2000
                 },
                 "confidence": {
                   "type": "string",
@@ -2802,7 +2802,7 @@
                     "content": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 500
+                      "maxLength": 2000
                     },
                     "confidence": {
                       "type": "string",

@@ -76,7 +76,7 @@ const isScenario = (value: string | null): value is ScenarioId =>
 export default function TurnOutcomesPage() {
   const params = useSearchParams()
   const requested = params.get('scenario')
-  const id: ScenarioId = isScenario(requested) ? requested : 'handed_off'
+  const id: ScenarioId = isScenario(requested) ? requested : 'answer_retracted'
   const auto = params.get('auto') === '1'
   const scenario = SCENARIOS[id]
   const [ready, setReady] = useState(false)
@@ -101,7 +101,7 @@ export default function TurnOutcomesPage() {
         if (auto && asks) at(1500, () => autoAnswer(id))
       },
     })
-    const restoreFetch = stubApi(scenario)
+    const restoreFetch = stubApi()
 
     const previous = useChatStore.getState()
     const persistedAs = useChatStore.persist.getOptions().name

@@ -29,18 +29,11 @@ def _build_run_agent_payload(
     input_text,
     agent_type,
     parent_trace_context,
-    available_documents,
     data_sources,
-    auth_token,
     project_context,
     project_memory,
-    platform_lessons,
     model_overrides,
     usage_context,
-    user_info,
-    clarifier_result,
-    memory_reflection_enabled,
-    memory_reflection_llm,
     run_id,
     documents=None,
     request_envelope=None,
@@ -71,18 +64,11 @@ def _build_run_agent_payload(
         "parent_workflow_trace_id": parent_workflow_trace_id,
         "parent_conversation_id": parent_conversation_id,
         "request_trace_tags": request_trace_tags,
-        "available_documents": available_documents,
         "data_sources": data_sources,
-        "auth_token": auth_token,
         "project_context": project_context,
         "project_memory": project_memory,
-        "platform_lessons": platform_lessons,
         "model_overrides": model_overrides,
         "usage_context": usage_context,
-        "user_info": user_info,
-        "clarifier_result": clarifier_result,
-        "memory_reflection_enabled": memory_reflection_enabled,
-        "memory_reflection_llm": memory_reflection_llm,
         "run_id": run_id,
         "documents": documents,
         "request_envelope": request_envelope,
@@ -145,10 +131,7 @@ def _get_parent_trace_context() -> tuple[
     str | None,  # parent_conversation_id
     dict[str, str],  # request_trace_tags
 ]:
-    try:
-        from nat.plugin_api import ContextState
-    except ImportError:
-        return (None, None, None, None, None, None, {})
+    from nat.plugin_api import ContextState
 
     context_state = ContextState.get()
 
@@ -210,15 +193,9 @@ def signed_job_scope(request_envelope: dict[str, str] | None) -> list[str] | Non
 
 
 def _captured_request_context(
-    auth_token: str | None,
     project_context: str | None,
     model_overrides: dict[str, str] | None,
-) -> tuple[str | None, str | None, dict[str, str] | None]:
-    if auth_token is None:
-        from agent.auth import get_auth_token
-
-        auth_token = get_auth_token()
-
+) -> tuple[str | None, dict[str, str] | None]:
     if project_context is None:
         from agent.project_context import get_project_context_from_context
 
@@ -228,7 +205,7 @@ def _captured_request_context(
         from agent.common import get_model_overrides_from_context
 
         model_overrides = get_model_overrides_from_context() or None
-    return auth_token, project_context, model_overrides
+    return project_context, model_overrides
 
 
 def _effective_data_sources(data_sources: list[str] | None) -> list[str] | None:
@@ -307,18 +284,11 @@ async def submit_agent_job(
     principal: Principal | None = None,
     job_id: str | None = None,
     expiry_seconds: int = 86400,
-    available_documents: list[dict] | None = None,
     data_sources: list[str] | None = None,
-    auth_token: str | None = None,
     project_context: str | None = None,
     project_memory: str | None = None,
-    platform_lessons: str | None = None,
     model_overrides: dict[str, str] | None = None,
     usage_context: dict | None = None,
-    user_info: dict | None = None,
-    clarifier_result: str | None = None,
-    memory_reflection_enabled: bool = False,
-    memory_reflection_llm: str | None = None,
     conversation_id: str | None = None,
     run_id: str | None = None,
     documents: dict | None = None,
@@ -332,8 +302,8 @@ async def submit_agent_job(
 
     get_agent_config(agent_type)
     db_url, config_path, log_level = _job_store_settings()
-    auth_token, project_context, model_overrides = await asyncio.to_thread(
-        _captured_request_context, auth_token, project_context, model_overrides
+    project_context, model_overrides = await asyncio.to_thread(
+        _captured_request_context, project_context, model_overrides
     )
     data_sources = _effective_data_sources(data_sources)
 
@@ -366,18 +336,11 @@ async def submit_agent_job(
             input_text=input_text,
             agent_type=agent_type,
             parent_trace_context=parent_trace_context,
-            available_documents=available_documents,
             data_sources=data_sources,
-            auth_token=auth_token,
             project_context=project_context,
             project_memory=project_memory,
-            platform_lessons=platform_lessons,
             model_overrides=model_overrides,
             usage_context=usage_context,
-            user_info=user_info,
-            clarifier_result=clarifier_result,
-            memory_reflection_enabled=memory_reflection_enabled,
-            memory_reflection_llm=memory_reflection_llm,
             run_id=run_id,
             documents=documents,
             request_envelope=request_envelope,

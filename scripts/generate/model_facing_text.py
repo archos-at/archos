@@ -42,7 +42,6 @@ def _response_format(key: str, payload: dict[str, Any]) -> dict[str, dict[str, A
 
 
 async def _nat_tools(out: dict[str, dict[str, Any]]) -> None:
-    from agent.agents.intake.lookups import make_intake_lookup_tools
     from agent.agents.intake.reading import make_read_document_tool
     from agent.agents.intake.tools import make_intake_tools
     from agent.common.agent_tools import load_agent_tools
@@ -85,7 +84,6 @@ async def _nat_tools(out: dict[str, dict[str, Any]]) -> None:
         shared = await load_agent_tools(builder, list(intake_config.tools))
         names = {tool.name for tool in own}
         out.update(_tool_entries("intake", [*own, *(tool for tool in shared if tool.name not in names)]))
-        out.update(_tool_entries("intake.lookups", make_intake_lookup_tools()))
 
         bound = {key.split(":", 2)[2] for key in out}
         tools = [name for name, config in functions.items() if config.get("_type") not in AGENT_TYPES]
@@ -138,15 +136,9 @@ def _chat_file_tools(out: dict[str, dict[str, Any]]) -> None:
 
 
 def _response_formats(out: dict[str, dict[str, Any]]) -> None:
-    from openai.lib._parsing._completions import type_to_response_format_param
-    from ris_adapter.lookup.picker import RisPassagePlan
-    from ris_adapter.register import RisSearchPlan
-
     from agent.common.claim_judge import CheckReply
     from agent.common.llm_factory import strict_json_response_format
-    from agent.knowledge.dossier import DossierReply
     from agent.knowledge.folder_cards.build import CardReply
-    from agent.knowledge.permit_extraction import PermitExtraction
     from agent.knowledge.project_experience import ChosenFiles
     from agent.knowledge.project_experience import DecisionReply
     from agent.knowledge.project_experience import FingerprintReply
@@ -156,9 +148,7 @@ def _response_formats(out: dict[str, dict[str, Any]]) -> None:
 
     bound = (
         CheckReply,
-        DossierReply,
         CardReply,
-        PermitExtraction,
         ChosenFiles,
         DecisionReply,
         FingerprintReply,
@@ -168,8 +158,6 @@ def _response_formats(out: dict[str, dict[str, Any]]) -> None:
     )
     for model in bound:
         out.update(_response_format(model.__qualname__, strict_json_response_format(model)))
-    for model in (RisSearchPlan, RisPassagePlan):
-        out.update(_response_format(model.__qualname__, type_to_response_format_param(model)))
 
 
 def _prompt_texts(out: dict[str, dict[str, Any]]) -> None:

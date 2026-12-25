@@ -10,7 +10,6 @@ export const EXPERIENCE_QUOTE_MAX_CHARS = 300
 
 export const EXPERIENCE_ERRORS = ['no_documents', 'no_model', 'extraction_failed'] as const
 export const EXPERIENCE_DECISION_KINDS = ['decision', 'constraint'] as const
-export const EXPERIENCE_OUTCOMES = ['accepted', 'condition', 'rejected', 'unknown'] as const
 
 export const experienceVocabularyEntrySchema = z.object({
   multiple: z.boolean(),
@@ -50,7 +49,6 @@ export const experienceFingerprintSchema = z.object({
 export const experienceDecisionSchema = z.object({
   kind: z.enum(EXPERIENCE_DECISION_KINDS),
   content: text(EXPERIENCE_DECISION_MAX_CHARS),
-  outcome: z.preprocess((value) => (value === 'auflage' ? 'condition' : value), z.enum(EXPERIENCE_OUTCOMES)),
   evidence: z.array(experienceEvidenceSchema),
 })
 

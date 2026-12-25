@@ -10,7 +10,6 @@ from agent.cards.catalog import shape_hint_for
 from agent.cards.formula_card import UValueFormula
 from agent.cards.model_cards import REFUSED_SHAPE
 from agent.cards.model_cards import validate_model_card
-from agent.common.law_gate import JURISDICTION_GROUNDING
 from agent.profile_fact_names import fact_key_refusal
 from agent.profile_fact_names import profile_fact
 from agent.profile_fact_names import profile_fact_names
@@ -76,12 +75,6 @@ def test_a_name_the_workspace_never_read_is_refused(name):
     assert name not in {fact.name for fact in NAMES.facts}
 
 
-def test_an_old_name_a_stored_profile_holds_is_still_taken_as_the_new_one():
-    assert fact_key_refusal("fluchtniveau_m@bw1") is None
-    assert fact_key_refusal("bundesland") is None
-    assert fact_key_refusal("wohneinheiten@bw2@wohnen") is None
-
-
 def test_the_card_names_every_fact_and_the_form_it_takes():
     rendered = render_profile_fact_names()
     for fact in NAMES.facts:
@@ -121,12 +114,10 @@ def test_the_worked_example_proposes_facts_the_workspace_reads():
 
 
 def test_the_names_the_agent_is_told_in_prose_are_the_workspace_names():
-    wizard_line = JURISDICTION_GROUNDING.split("Wizard facts", 1)[1].split("\n- ", 1)[0]
-    named = {name.strip() for bold in re.findall(r"\*\*([^*]+)\*\*", wizard_line) for name in bold.split("/")}
     held_examples = (HeldValue.model_fields["key"].description or "").split(":", 1)[1]
     held = re.findall(r"\b[a-z]+(?:_[a-z0-9]+)+\b", held_examples)
     measure = UValueFormula.model_fields["measure"].description or ""
-    for name in named | {name.split("@")[0] for name in held}:
+    for name in {name.split("@")[0] for name in held}:
         assert profile_fact(name), name
     assert "construction_status@bldgN" in measure and "major_renovation@bldgN" in measure
 

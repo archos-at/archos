@@ -14,7 +14,6 @@ from agent.common import data_sources
 from agent.common import tool_calls
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
-from agent.common.tool_calls import fetch_signature
 from agent.common.tool_facts import hits_from_artifact
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.documents.draft_store import draft_namespace
@@ -138,14 +137,6 @@ class TestTheEstate:
 
 
 class TestTheRound:
-    def test_the_guard_signs_an_estate_read_and_never_a_draft(self) -> None:
-        estate = fetch_signature({"name": "read_file", "args": {"file_path": PATH, "pages": "2"}})
-        assert estate is not None
-        assert fetch_signature({"name": "read_file", "args": {"file_path": PATH.upper(), "pages": " 2 "}}) == estate
-        assert fetch_signature({"name": "read_file", "args": {"file_path": PATH, "pages": "3"}}) != estate
-        assert fetch_signature({"name": "read_file", "args": {"file_path": "/drafts/a.md"}}) is None
-        assert fetch_signature({"name": "ls", "args": {"path": "/project/"}}) is None
-
     def test_the_knowledge_toggle_refuses_the_estate_and_keeps_the_drafts(self, monkeypatch) -> None:
         monkeypatch.setattr(data_sources, "get_source_id_for_tool", {"knowledge_search": "knowledge_layer"}.get)
         monkeypatch.setattr(data_sources, "get_source", lambda _id: None)
@@ -190,12 +181,11 @@ class TestTheSkillsRoute:
         read = await _call(tools, "read_file", file_path="/skills/fire-safety/SKILL.md")
         assert read.status != "error", read.content
 
-    def test_a_skill_read_is_no_source_no_signature_and_no_toggle(self, monkeypatch) -> None:
+    def test_a_skill_read_is_no_source_and_no_toggle(self, monkeypatch) -> None:
         monkeypatch.setattr(data_sources, "get_source_id_for_tool", {"knowledge_search": "knowledge_layer"}.get)
         args = {"file_path": "/skills/fire-safety/SKILL.md"}
         assert data_sources.source_id_for_call("read_file", args) is None
         assert data_sources.disabled_source_notice("read_file", {"knowledge_layer"}, args) is None
-        assert fetch_signature({"name": "read_file", "args": args}) is None
 
 
 class TestGrepOnTheDrafts:
@@ -204,13 +194,6 @@ class TestGrepOnTheDrafts:
         await _call(tools, "write_file", file_path="/drafts/a.md", content="# A\nFluchtweg hier")
         found = await _call(tools, "grep", pattern="Fluchtweg", path="/drafts/")
         assert "/drafts/a.md" in found.content and found.artifact is None
-
-    def test_an_estate_grep_is_signed_and_a_drafts_grep_is_not(self) -> None:
-        signed = fetch_signature({"name": "grep", "args": {"pattern": "Fluchtweg", "path": "/project/"}})
-        assert signed is not None
-        assert fetch_signature({"name": "grep", "args": {"pattern": "fluchtweg", "path": "/project/"}}) == signed
-        assert fetch_signature({"name": "grep", "args": {"pattern": "Fluchtweg", "mode": "regex"}}) != signed
-        assert fetch_signature({"name": "grep", "args": {"pattern": "x", "path": "/drafts/"}}) is None
 
 
 class TestKnowledgeSearchPath:

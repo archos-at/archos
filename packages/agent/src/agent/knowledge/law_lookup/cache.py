@@ -5,7 +5,7 @@ import hashlib
 import logging
 from typing import Any
 
-from agent.knowledge.law_lookup.client import Document
+from public_sources.client import Document
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ async def cache_set_json(key: str, value: Any, ttl: int) -> None:
 
 
 async def fetch_document_cached(client, url: str, ttl: int, read_on: str = "") -> Document:
-    key = doc_cache_key(client.law.namespace, url, read_on)
+    key = doc_cache_key(client.source.namespace, url, read_on)
     cached = await cache_get_json(key)
     if isinstance(cached, dict) and cached.get("text"):
         return Document(url=cached.get("url", url), title=cached.get("title", ""), text=cached["text"])

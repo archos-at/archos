@@ -118,16 +118,15 @@ def add_revision_recheck_routes(router: APIRouter) -> None:
             revision_recheck.mark(found.id, found.page, found.x, found.y, found.w, found.h, found.text)
             for found in request.marks
         ]
-        pdfs = await _pdfs(collection_name, pair, internal_office(http_request))
+        office = internal_office(http_request)
+        pdfs = await _pdfs(collection_name, pair, office)
         if pdfs is None:
             unread = [revision_recheck.answer(found, reason="not_a_drawing") for found in marks]
             return RevisionRecheckResponse(marks=[RecheckAnswerModel(**found) for found in unread], withheld=False)
         look, licence = await asyncio.to_thread(_looking, collection_name, pair)
         with (
             licensed_document_scope(licence),
-            observed_surface(
-                "revision-recheck", organization_id=internal_office(http_request), metadata={"marks": len(marks)}
-            ),
+            observed_surface("revision-recheck", organization_id=office, metadata={"marks": len(marks)}),
         ):
-            answers = await revision_recheck.recheck(*pdfs, marks, look=look)
+            answers = await revision_recheck.recheck(*pdfs, marks, look=look, organization_id=office)
         return RevisionRecheckResponse(marks=[RecheckAnswerModel(**found) for found in answers], withheld=not look)

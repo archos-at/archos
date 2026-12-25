@@ -54,10 +54,8 @@ def _registry():
         ]
     )
     RAN.clear()
-    turn_status._retrieval_round.set(None)
     yield
     reset_registry()
-    turn_status._retrieval_round.set(None)
 
 
 def _rounds(*script: AIMessage) -> tuple[DeepRounds, ScriptedChatModel]:
@@ -131,4 +129,4 @@ class TestTheRecord:
         assert record.id == "status:refused:0"
         assert (record.detail["round"], record.detail["withheld"]) == (0, 1)
         assert record.channel == turn_status.CHANNEL_TECHNICAL
-        assert "key" not in record
+        assert record.key is None

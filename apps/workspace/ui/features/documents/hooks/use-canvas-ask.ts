@@ -35,7 +35,6 @@ export type CanvasAskStatus =
   | 'thinking'
   | 'answered'
   | 'declined'
-  | 'handedOff'
   | 'stopped'
   | 'failed'
 
@@ -98,8 +97,7 @@ export const stepsOf = (view: TurnView | null): StoredThinkingStep[] =>
 export function statusOf(view: TurnView): CanvasAskStatus {
   if (view.phase === 'running') return 'thinking'
   if (view.phase === 'failed') return 'failed'
-  if (view.result?.job_admission_rejected || view.outcome === 'refused') return 'declined'
-  if (view.result?.run || view.outcome === 'handed_off') return 'handedOff'
+  if (view.outcome === 'refused') return 'declined'
   if (view.outcome === 'cancelled') return 'stopped'
   return 'answered'
 }

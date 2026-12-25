@@ -26,11 +26,10 @@ from langgraph.checkpoint.memory import InMemorySaver
 from starlette.datastructures import QueryParams
 from starlette.websockets import WebSocketDisconnect
 
+from agent.auth.errors import AuthError
 from agent.auth.request_identity import get_current_user
 from agent.common.content_screen import ScreeningRules
 from agent.common.fenced_checkpointer import FencedCheckpointer
-from agent.common.human_prompt import build_human_prompt
-from agent.common.human_prompt import extract_user_response
 from agent.common.merged_routes import as_merged_call
 from agent.common.steering import current_steer_inbox
 from agent.common.wire_interaction import InteractionOption
@@ -76,10 +75,8 @@ from agent_host import chat_socket
 from agent_host import chat_turn
 from agent_host import chat_wire
 from agent_host import internal_api as chat_socket_internal
-from agent_host.auth.errors import AuthError
 from agent_host.chat_auth import authenticate_websocket_connection
 from agent_host.chat_auth import configure_websocket_auth
-from agent_host.chat_auth import handshake_conversation_binding
 from agent_host.chat_registry import ChatRegistry
 from agent_host.chat_socket import ChatSocket
 from agent_host.chat_turn import persist_turn_result
@@ -90,7 +87,6 @@ from agent_host.conversation_bus import reset_bus_for_tests
 from agent_host.internal_api import ChatScreening
 from agent_host.late_answers import reset_late_answers_for_tests
 from agent_host.turn_record import turn_row_metadata
-from nat.plugin_api import InteractionPrompt
 
 CONV = "conv-1"
 _SECRET = "test-envelope-secret"  # pragma: allowlist secret (test signing key)
@@ -103,9 +99,9 @@ class _Validator:
     def can_handle(self, token: str) -> bool:
         return True
 
-    async def validate(self, token: str) -> dict | None:
+    async def validate(self, token: str) -> tuple[dict | None, str | None]:
         user = USERS.get(token)
-        return dict(user) if user else None
+        return (dict(user), None) if user else (None, "token_invalid")
 
 
 class FakeSocket:
@@ -153,7 +149,7 @@ class FakeSocket:
         return [frame["value"] for frame in self.sent if frame["seq"] == 0]
 
 
-Turn = Callable[[Any, Callable], AsyncIterator[Any]]
+Turn = Callable[[Any], AsyncIterator[Any]]
 
 
 class FakeSessions:
@@ -164,11 +160,10 @@ class FakeSessions:
     @asynccontextmanager
     async def session(self, **kwargs: Any):
         self.opened.append(kwargs)
-        ask = kwargs["user_input_callback"]
 
         @asynccontextmanager
         async def run(payload):
-            yield SimpleNamespace(result_stream=lambda: self.turn(payload, ask))
+            yield SimpleNamespace(result_stream=lambda: self.turn(payload))
 
         yield SimpleNamespace(run=run)
 
@@ -178,7 +173,7 @@ def _finished(request, text: str = "Antwort [1].", outcome: str = "answered", **
     return RunFinishedBody(outcome=outcome, result=TurnResult(message_id=message_id, text=text, **result))
 
 
-async def answering(request, ask):
+async def answering(request):
     yield StepFinishedBody(step=StatusStep(id="status:documents", slot="documents", key="status.documents.session"))
     yield TextMessageStartBody(message_id="m")
     yield TextMessageContentBody(message_id="m", delta="Antwort [1].")
@@ -191,7 +186,7 @@ class Gate:
         self.calls = 0
         self.torn_down = False
 
-    async def turn(self, request, ask):
+    async def turn(self, request):
         try:
             yield TextMessageStartBody(message_id="m")
             yield TextMessageContentBody(message_id="m", delta="Nach § 87 [2] ")
@@ -220,7 +215,7 @@ def _envelope(payload: dict, *, secret: str = _SECRET) -> list[tuple[bytes, byte
 @pytest.fixture(autouse=True)
 def _wiring(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", _SECRET)
-    configure_websocket_auth(validators=[_Validator()], require_auth=True, external_hostnames={"public.test"})
+    configure_websocket_auth(validators=[_Validator()])
     reset_bus_for_tests()
     reset_late_answers_for_tests()
     persisted: list[dict] = []
@@ -358,32 +353,20 @@ async def test_the_first_frame_is_hello_before_any_client_message(harness, monke
     assert sock.frames[0] is hello  # and it stays the first
 
 
-async def test_an_unauthenticated_socket_gets_no_hello(harness):
-    sock = harness().connect(token="tok-forged", headers=[(b"host", b"public.test")])
-    await until(lambda: sock.closed_with is not None)
-
-    assert sock.frames == []
-
-
-async def test_an_external_caller_without_a_valid_token_is_closed_1008(harness):
-    sock = harness().connect(token="tok-forged", headers=[(b"host", b"public.test")])
-    await until(lambda: sock.closed_with is not None)
-
-    assert sock.closed_with == 1008
-
-
 async def test_the_handshake_resolves_the_verified_user():
     sock = FakeSocket(token="tok-asker")
-    assert await authenticate_websocket_connection(sock) == ({"sub": "user_asker", "name": "Anna Asker"}, None)
+    assert await authenticate_websocket_connection(sock) == {"sub": "user_asker", "name": "Anna Asker"}
 
     internal = FakeSocket(token=None)
-    assert (await authenticate_websocket_connection(internal))[0]["type"] == "internal"
+    assert (await authenticate_websocket_connection(internal))["type"] == "internal"
 
 
 def test_a_forged_envelope_binds_nothing():
-    headers = _envelope({"conversationId": "conv-b"}, secret="not-the-secret")
+    forged = FakeSocket(headers=_envelope({"conversationId": "conv-b"}, secret="not-the-secret"))
 
-    assert handshake_conversation_binding({"headers": headers}) == (False, None)
+    socket = ChatSocket(forged, session_manager=None, registry=ChatRegistry())
+
+    assert (socket.envelope_present, socket.bound) == (False, None)
 
 
 async def test_a_message_for_another_conversation_is_refused_and_runs_nothing(harness):
@@ -500,7 +483,7 @@ async def test_the_workflow_runs_in_the_trace_its_answer_row_names(harness, pers
 
     seen: list[int | None] = []
 
-    async def recording(request, ask):
+    async def recording(request):
         seen.append(ContextState.get().workflow_trace_id.get())
         yield _finished(request)
 
@@ -548,7 +531,7 @@ class SlowToStop:
         self.teardown = asyncio.Event()
         self.ran: list[str] = []
 
-    async def turn(self, request, ask):
+    async def turn(self, request):
         self.ran.append(request.message_id)
         try:
             yield TextMessageStartBody(message_id="m")
@@ -615,7 +598,7 @@ async def test_a_second_stop_keeps_what_the_first_one_was_saving(harness, persis
     ],
 )
 async def test_a_failed_turn_ends_with_run_error_and_is_not_persisted(harness, persisted, raised, code):
-    async def failing(request, ask):
+    async def failing(request):
         yield TextMessageStartBody(message_id="m")
         raise raised
 
@@ -628,7 +611,7 @@ async def test_a_failed_turn_ends_with_run_error_and_is_not_persisted(harness, p
 
 
 async def test_a_turn_that_yields_no_result_still_ends(harness):
-    async def silent(request, ask):
+    async def silent(request):
         yield TextMessageStartBody(message_id="m")
 
     sock = harness(silent).connect()
@@ -702,7 +685,7 @@ class Reading:
     def __init__(self) -> None:
         self.streamed = asyncio.Event()
 
-    async def turn(self, request, ask):
+    async def turn(self, request):
         yield TextMessageStartBody(message_id="m")
         yield TextMessageContentBody(message_id="m", delta=self.SEEN)
         yield TextMessageContentBody(message_id="m", delta=self.UNSEEN)
@@ -834,68 +817,19 @@ async def test_a_stop_received_by_another_replica_is_authorised_by_the_owner(har
     assert asker.events()[-1]["outcome"] == "cancelled"
 
 
-def _asking(answers: list[str]):
-    async def turn(request, ask):
-        response = await ask(
-            InteractionPrompt(
-                id="ask_01",
-                timestamp="2026-09-27T10:00:00Z",
-                content=build_human_prompt("Welches Modell?", ["Castle.ifc", "Institute.ifc"]),
-            )
-        )
-        answers.append(extract_user_response(SimpleNamespace(content=response)))
-        yield _finished(request, text=f"Gewählt: {answers[-1]}")
-
-    return turn
-
-
-async def test_a_question_goes_out_and_the_asker_s_choice_comes_back(harness):
-    answers: list[str] = []
-    h = harness(_asking(answers))
-    asker = h.connect()
-    colleague = h.connect(token="tok-colleague")
-
-    asker.client(type="user_message", message_id="t1", text="?")
-    await until(lambda: "interaction_request" in _types(asker.events()))
-    request = asker.events()[-1]["value"]
-    assert (request["interaction_id"], request["input"]) == ("ask_01", "choice")  # the runtime's prompt id
-
-    colleague.client(type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"option_id": "1"})
-    asker.client(type="interaction_response", turn_id="t1", interaction_id="ask_other", answer={"text": "x"})
-    await until(lambda: colleague.rejected() and asker.rejected())
-    assert colleague.rejected() == [{"of": "interaction_response", "code": "not_asker"}]
-    assert asker.rejected() == [{"of": "interaction_response", "code": "no_pending_interaction"}]
-
-    asker.client(type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"option_id": "2"})
-    await until(lambda: asker.events("t1")[-1]["type"] == "RUN_FINISHED")
-
-    assert answers == ["Institute.ifc"]
-    resolved = next(e for e in asker.events() if e.get("name") == "interaction_resolved")
-    assert resolved["value"] == {"interaction_id": "ask_01", "outcome": "answered"}
-
-
-async def test_an_unanswered_question_expires_and_ends_the_turn(harness, monkeypatch):
-    monkeypatch.setattr(chat_turn, "HITL_RESPONSE_TIMEOUT_SECONDS", 0.02)
-    sock = harness(_asking([])).connect()
-
+async def test_an_answer_to_a_turn_that_is_still_working_meets_no_question(harness):
+    gate = Gate()
+    sock = harness(gate.turn).connect()
     sock.client(type="user_message", message_id="t1", text="?")
-    await until(lambda: _last(sock) == "RUN_ERROR")
+    await until(lambda: gate.calls)
 
-    assert _types(sock.events())[-3:] == ["interaction_request", "interaction_resolved", "RUN_ERROR"]
-    assert sock.events()[-2]["value"]["outcome"] == "expired"
-    assert sock.events()[-1]["code"] == "interaction_expired"
+    sock.client(type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"text": "x"})
+    await until(lambda: sock.rejected())
 
-
-async def test_a_stop_while_asking_resolves_the_question_as_cancelled(harness):
-    sock = harness(_asking([])).connect()
-
-    sock.client(type="user_message", message_id="t1", text="?")
-    await until(lambda: "interaction_request" in _types(sock.events()))
-    sock.client(type="cancel_turn", turn_id="t1")
-    await until(lambda: sock.events()[-1]["type"] == "RUN_FINISHED")
-
-    assert _types(sock.events())[-2:] == ["interaction_resolved", "RUN_FINISHED"]
-    assert sock.events()[-2]["value"]["outcome"] == "cancelled"
+    assert sock.rejected() == [{"of": "interaction_response", "code": "no_pending_interaction"}]
+    gate.release.set()
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+    assert sock.events()[-1]["outcome"] == "answered"
 
 
 _OPEN_QUESTION = InteractionRequestValue(
@@ -908,7 +842,7 @@ _OPEN_QUESTION = InteractionRequestValue(
 
 
 def _stops_on_a_question(seen: list[dict]):
-    async def turn(request, ask):
+    async def turn(request):
         seen.append(
             {
                 "request": request,
@@ -1202,9 +1136,9 @@ async def test_a_failing_stage_never_changes_the_answer_frames(harness, one_fram
     facts = TurnFacts(conversation_id=CONV, ws_parent_id="t1", enabled_stages=frozenset({"follow_ups"}))
     stage_tasks: list[asyncio.Task] = []
 
-    async def turn_with_stages(request, ask):
+    async def turn_with_stages(request):
         stage_tasks.extend(runner.schedule_post_answer_stages(facts, llms={"follow_ups": object()}))
-        async for body in answering(request, ask):
+        async for body in answering(request):
             yield body
 
     h = harness(turn_with_stages)
@@ -1233,7 +1167,7 @@ async def test_a_failing_stage_never_changes_the_answer_frames(harness, one_fram
     assert all(stage["seq"] > answer[-1]["seq"] for stage in stages)
 
 
-async def _hung(request, ask):
+async def _hung(request):
     yield TextMessageStartBody(message_id="m")
     await asyncio.sleep(3600)  # a model call that never returns
 
@@ -1242,9 +1176,9 @@ async def test_a_hung_turn_ends_at_its_deadline_with_run_error(harness, monkeypa
     monkeypatch.setattr(chat_turn, "TURN_DEADLINE_SECONDS", 0.1)
     torn_down = asyncio.Event()
 
-    async def hung(request, ask):
+    async def hung(request):
         try:
-            async for body in _hung(request, ask):
+            async for body in _hung(request):
                 yield body
         finally:
             torn_down.set()
@@ -1263,31 +1197,8 @@ async def test_a_hung_turn_ends_at_its_deadline_with_run_error(harness, monkeypa
     assert persisted == []
 
 
-async def test_waiting_on_a_person_does_not_count_against_the_deadline_but_model_work_does(harness, monkeypatch):
-    monkeypatch.setattr(chat_turn, "TURN_DEADLINE_SECONDS", 0.15)
-    answered = asyncio.Event()
-
-    async def asks_then_hangs(request, ask):
-        content = build_human_prompt("Welches?", ["A", "B"])
-        await ask(InteractionPrompt(id="ask_01", timestamp="2026-09-27T10:00:00Z", content=content))
-        answered.set()
-        async for body in _hung(request, ask):
-            yield body
-
-    sock = harness(asks_then_hangs).connect()
-    sock.client(type="user_message", message_id="t1", text="?")
-    await until(lambda: "interaction_request" in _types(sock.events()))
-    await asyncio.sleep(0.4)  # the asker reads a drawing for longer than the whole deadline
-    assert _types(sock.events())[-1] == "interaction_request"
-
-    sock.client(type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"option_id": "1"})
-    await until(answered.is_set)
-    await until(lambda: _last(sock) == "RUN_ERROR")
-    assert sock.events()[-1]["details"].startswith(chat_run.DEADLINE_DETAILS)
-
-
 async def test_a_base_exception_group_still_ends_the_turn_and_is_logged(harness, caplog):
-    async def grouped(request, ask):
+    async def grouped(request):
         yield TextMessageStartBody(message_id="m")
         raise BaseExceptionGroup("tg", [asyncio.CancelledError()])
 
@@ -1308,7 +1219,7 @@ async def test_a_stop_ends_the_turn_even_when_the_workflow_teardown_hangs(harnes
     monkeypatch.setattr(workflow_stream, "PRODUCER_TEARDOWN_SECONDS", 0.05)
     started, unstuck = asyncio.Event(), asyncio.Event()
 
-    async def stubborn(request, ask):
+    async def stubborn(request):
         try:
             yield TextMessageStartBody(message_id="m")
             yield TextMessageContentBody(message_id="m", delta="Bis hier")
@@ -1495,9 +1406,9 @@ async def test_a_second_question_on_another_replica_starts_only_after_the_first_
     gate = Gate()
     started_after_stop: list[bool] = []
 
-    async def second(request, ask):
+    async def second(request):
         started_after_stop.append(gate.torn_down)  # the stale turn's graph run is gone by now
-        async for body in answering(request, ask):
+        async for body in answering(request):
             yield body
 
     first = harness(gate.turn, owner).connect()
@@ -1651,7 +1562,7 @@ async def test_the_steps_of_an_interrupted_turn_without_a_word_are_kept_on_the_q
     monkeypatch.setattr(chat_turn, "post_internal_turn_steps", steps)
     started = asyncio.Event()
 
-    async def searching(request, ask):
+    async def searching(request):
         yield StepStartedBody(step=ToolStep(id="tool:1", tool="knowledge_search"))
         started.set()
         await asyncio.Event().wait()
@@ -1671,7 +1582,7 @@ async def test_the_steps_of_an_interrupted_turn_without_a_word_are_kept_on_the_q
 async def test_a_stop_the_person_asked_for_stays_theirs_when_the_restart_comes_after_it(harness):
     cleaning_up = asyncio.Event()
 
-    async def slow_to_stop(request, ask):
+    async def slow_to_stop(request):
         yield StepStartedBody(step=ToolStep(id="tool:1", tool="knowledge_search"))
         try:
             await asyncio.Event().wait()
@@ -1847,16 +1758,8 @@ def test_the_quote_stamps_are_kept_on_the_row_in_wire_spelling():
     }
 
 
-@pytest.mark.parametrize(
-    "result",
-    [
-        _result(job_admission_rejected=True, retry_after_seconds=30),  # a transient notice, not an answer
-        _result(text="  "),  # nothing to show
-        _result(text="", run={"run_id": "r", "run_message_id": "rm"}),  # the run's block is the narration
-    ],
-)
-def test_a_turn_with_nothing_to_keep_writes_no_row(result):
-    assert turn_row_metadata(RunFinishedBody(outcome="answered", result=result)) is None
+def test_a_turn_with_nothing_to_keep_writes_no_row():
+    assert turn_row_metadata(RunFinishedBody(outcome="answered", result=_result(text="  "))) is None
 
 
 async def test_the_row_goes_to_the_internal_route_under_the_answer_s_id(persisted):
@@ -1986,7 +1889,7 @@ def office(monkeypatch) -> OfficeScreening:
 
 
 def _recording(seen: list[str]):
-    async def turn(request, ask):
+    async def turn(request):
         seen.append(request.text)
         yield _finished(request, text="ok")
 
@@ -2021,23 +1924,17 @@ async def test_a_colleague_s_line_is_masked_before_the_agent_s_history_keeps_it(
     assert stored == [(CONV, "Anna Asker: Konto [IBAN entfernt]")]
 
 
-async def test_a_typed_answer_reaches_the_turn_masked_and_a_chosen_option_untouched(harness, office):
-    answers: list[str] = []
-
-    async def asking_free_text(request, ask):
-        prompt = InteractionPrompt(id="ask_01", timestamp="2026-10-02T10:00:00Z", content=build_human_prompt("Konto?"))
-        answers.append(extract_user_response(SimpleNamespace(content=await ask(prompt))))
-        yield _finished(request, text="ok")
-
-    h = harness(asking_free_text)
-    sock = h.connect(headers=_office_envelope())
-
+async def test_a_typed_answer_reaches_the_agent_masked(harness, office):
+    seen: list[dict] = []
+    sock = harness(_stops_on_a_question(seen)).connect(headers=_office_envelope())
     sock.client(type="user_message", message_id="t1", text="?")
-    await until(lambda: "interaction_request" in _types(sock.events()))
-    sock.client(type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"text": f"Es ist {_IBAN}"})
     await until(lambda: _last(sock) == "RUN_FINISHED")
 
-    assert answers == ["Es ist [IBAN entfernt]"]
+    sock.client(type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"text": f"Es ist {_IBAN}"})
+    await until(lambda: len(seen) == 2)
+
+    assert seen[1]["reply"] == Reply(interaction_id="ask_01", text="Es ist [IBAN entfernt]", typed=True)
+    assert seen[1]["request"].text == "Es ist [IBAN entfernt]"
 
 
 async def test_a_masked_question_is_masked_once(harness, office):
@@ -2054,7 +1951,7 @@ async def test_a_masked_question_is_masked_once(harness, office):
 async def test_the_focus_file_name_reaches_the_agent_masked(harness, office):
     names: list[str | None] = []
 
-    async def turn(request, ask):
+    async def turn(request):
         names.append(request.focus_file_name)
         yield _finished(request, text="ok")
 
@@ -2076,7 +1973,7 @@ async def test_the_focus_file_name_reaches_the_agent_masked(harness, office):
 async def test_the_selected_part_of_an_answer_reaches_the_agent_masked(harness, office):
     excerpts: list[str | None] = []
 
-    async def turn(request, ask):
+    async def turn(request):
         excerpts.append(request.answer_excerpt)
         yield _finished(request, text="ok")
 
@@ -2191,7 +2088,7 @@ class FencedReplica:
         checkpoint["id"] = f"{self.who}-{self.writes_made:06d}"
         await self.checkpointer.aput({"configurable": {"thread_id": CONV, "checkpoint_ns": ""}}, checkpoint, {}, {})
 
-    async def turn(self, request, ask):
+    async def turn(self, request):
         self.log.add(self.who, f"start {request.message_id}")
         try:
             yield TextMessageStartBody(message_id="m")
@@ -2266,7 +2163,7 @@ async def test_a_starved_renewal_task_cannot_leave_a_stale_still_the_owner(harne
     a, _, _ = _fenced_cluster(monkeypatch, log)
     seen: dict[str, Any] = {}
 
-    async def turn(request, ask):
+    async def turn(request):
         yield TextMessageStartBody(message_id="m")
         await a.write()
         fence = current_write_fence()
@@ -2286,6 +2183,22 @@ async def test_a_starved_renewal_task_cannot_leave_a_stale_still_the_owner(harne
     assert log.count("A", "write") == 1
 
 
+async def test_a_turn_that_lost_its_conversation_is_not_traced_as_a_failure(harness, monkeypatch):
+    traced: list[str] = []
+    monkeypatch.setattr(chat_run, "record_turn_error", lambda code, message=None: traced.append(code))
+
+    async def turn(request):
+        yield TextMessageStartBody(message_id="m")
+        raise TurnFenced("another replica owns the conversation")
+
+    sock = harness(turn).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    assert sock.events()[-1]["outcome"] == "cancelled"
+    assert traced == []
+
+
 async def test_a_write_in_flight_when_the_deadline_passes_lands_before_a_new_owner_can_take_the_marker(
     harness, monkeypatch
 ):
@@ -2294,7 +2207,7 @@ async def test_a_write_in_flight_when_the_deadline_passes_lands_before_a_new_own
     _lose_the_cancel_and_the_renewals(a)
     a.saver.delay = FENCE_WRITE_TIMEOUT * 0.75  # the longest write the bound lets through, nearly
 
-    async def turn(request, ask):
+    async def turn(request):
         yield TextMessageStartBody(message_id="m")
         fence = current_write_fence()
         await asyncio.sleep(max(0.0, fence.remaining() - 0.02))  # the check passes, and the write outlives the deadline
@@ -2458,7 +2371,7 @@ _POSTHOG_SESSION = "0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70"
 
 def _contributions_seen_by(seen: list):
 
-    async def turn(request, ask):
+    async def turn(request):
         seen.append(snapshot_contributions())
         yield TextMessageStartBody(message_id="m")
         yield _finished(request)
@@ -2504,7 +2417,7 @@ class Steered:
         self.release = asyncio.Event()
         self.torn_down = False
 
-    async def turn(self, request, ask):
+    async def turn(self, request):
         from agent.common.steering import current_steer_inbox
         from agent.common.wire_v2 import SteerAppliedBody
         from agent.common.wire_v2 import SteerAppliedValue
@@ -2706,7 +2619,7 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
 
     model = _Deciding(script=replies)
 
-    async def graph_turn(request, ask, model=model):
+    async def graph_turn(request, model=model):
         agent = DeepChatHarness(deep_chat(model, [look, door]))
         with (
             patch.object(SourceRegistry, "all_sources", return_value=[SourceEntry(url="https://example.com")]),
@@ -2728,7 +2641,7 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
     # The first turn of a process loads the language model and the drawing modules: load them before the clock runs.
     warm = ScriptedChatModel(script=[replies[0].model_copy(deep=True), AIMessage(content="Fertig.")])
     asked = SimpleNamespace(conversation_id="warm", message_id="w", text="Markier die Tür.")
-    async for _ in graph_turn(asked, None, model=warm):
+    async for _ in graph_turn(asked, model=warm):
         pass
     ran.clear()
 
@@ -2815,10 +2728,7 @@ async def test_the_event_that_woke_a_turn_is_on_its_trace(harness):
 async def test_a_headless_socket_s_caller_skips_the_clarifier_and_says_it_is_headless():
     sock = FakeSocket(headers=[(b"x-chat-mode", b"headless")])
 
-    caller, code = await authenticate_websocket_connection(sock)
-
-    assert code is None
-    assert caller["headless"] is True
+    assert (await authenticate_websocket_connection(sock))["headless"] is True
 
 
 OUTCOME_SCHEMA = (
@@ -2896,7 +2806,7 @@ async def test_a_headless_turn_hands_its_steps_over_after_its_row_and_its_outcom
 
     monkeypatch.setattr(chat_turn, "post_internal_turn_steps", steps)
 
-    async def stepping(request, ask):
+    async def stepping(request):
         yield StepStartedBody(step=ToolStep(id="tool:1", tool="knowledge_search"))
         yield TextMessageStartBody(message_id="m")
         yield TextMessageContentBody(message_id="m", delta="Antwort.")
@@ -2927,7 +2837,7 @@ async def test_a_turn_that_took_no_step_hands_nothing_over(harness, monkeypatch)
 
     monkeypatch.setattr(chat_turn, "post_internal_turn_steps", steps)
 
-    async def plain(request, ask):
+    async def plain(request):
         yield _finished(request, text="Antwort.")
 
     sock = harness(plain).connect()
@@ -2938,29 +2848,23 @@ async def test_a_turn_that_took_no_step_hands_nothing_over(harness, monkeypatch)
     assert handed == []
 
 
-@pytest.mark.parametrize(
-    ("outcome", "text", "expected"),
-    [
-        (
-            "refused",
-            "Das Monatsbudget ist aufgebraucht.",
-            {"outcome": "refused", "reason": "Das Monatsbudget ist aufgebraucht."},
-        ),
-        ("handed_off", "", {"outcome": "handed_off"}),
-    ],
-)
-async def test_every_finished_terminal_is_reported_in_the_bff_s_words(
-    harness, bff, outcome_contract, outcome, text, expected
-):
-    async def ending(request, ask):
-        yield _finished(request, text=text, outcome=outcome)
+async def test_a_refused_headless_turn_reports_its_reason(harness, bff, outcome_contract):
+    async def refused(request):
+        yield _finished(request, text="Das Monatsbudget ist aufgebraucht.", outcome="refused")
 
-    sock = harness(ending).connect(headers=HEADLESS)
+    sock = harness(refused).connect(headers=HEADLESS)
     sock.client(type="user_message", message_id=WAKE, text="?")
     await until(lambda: bff.outcomes)
     await _settle_background()
 
-    assert bff.outcomes == [{"conversationId": CONV, "turnId": WAKE, **expected}]
+    assert bff.outcomes == [
+        {
+            "conversationId": CONV,
+            "turnId": WAKE,
+            "outcome": "refused",
+            "reason": "Das Monatsbudget ist aufgebraucht.",
+        }
+    ]
     outcome_contract["TurnOutcomeRequest"].validate(bff.outcomes[0])
 
 
@@ -2981,7 +2885,7 @@ async def test_a_stopped_headless_turn_reports_stopped(harness, bff, outcome_con
 async def test_a_failed_headless_turn_reports_failed_with_the_reader_s_words_never_the_trace(
     harness, bff, outcome_contract, persisted
 ):
-    async def failing(request, ask):
+    async def failing(request):
         yield TextMessageStartBody(message_id="m")
         raise RuntimeError('Traceback: File "/srv/secret.py", line 7, KeyError: org_42')
 
@@ -2999,7 +2903,7 @@ async def test_a_failed_headless_turn_reports_failed_with_the_reader_s_words_nev
 
 
 async def test_a_headless_turn_with_no_result_reports_failed_once(harness, bff, outcome_contract):
-    async def silent(request, ask):
+    async def silent(request):
         yield TextMessageStartBody(message_id="m")
 
     sock = harness(silent).connect(headers=HEADLESS)
@@ -3096,7 +3000,7 @@ async def test_a_drain_reports_the_outcome_of_a_headless_turn_whose_teardown_han
     monkeypatch.setattr(chat_turn, "post_internal_turn_outcome", notice)
     started, unstuck = asyncio.Event(), asyncio.Event()
 
-    async def stubborn(request, ask):
+    async def stubborn(request):
         try:
             yield TextMessageStartBody(message_id="m")
             started.set()
@@ -3150,7 +3054,7 @@ def thread_posts(monkeypatch) -> list[tuple[dict, Any]]:
 
 def _thread_turn(*, replied: bool = False, text: str = "Die Tür ist zu schmal [1].", fail: bool = False):
 
-    async def turn(request, ask):
+    async def turn(request):
         if replied:
             note_thread_post(MARK)
         settle_thread_reply()  # what `leave_canvas` does in the real workflow's `finally`
@@ -3221,7 +3125,7 @@ async def test_a_failed_thread_turn_posts_nothing(harness, thread_posts, bff):
 async def test_a_stopped_thread_turn_posts_nothing(harness, thread_posts, persisted):
     release = asyncio.Event()
 
-    async def waiting(request, ask):
+    async def waiting(request):
         settle_thread_reply()
         yield TextMessageStartBody(message_id="m")
         yield TextMessageContentBody(message_id="m", delta="Die Tür ")
@@ -3242,8 +3146,8 @@ async def test_a_stopped_thread_turn_posts_nothing(harness, thread_posts, persis
 async def test_one_turn_s_reply_is_not_the_next_turn_s(harness, thread_posts, persisted):
     turns = iter([_thread_turn(replied=True), _thread_turn(text="Zweite Antwort."), _thread_turn(text="Dritte.")])
 
-    async def next_turn(request, ask):
-        async for body in next(turns)(request, ask):
+    async def next_turn(request):
+        async for body in next(turns)(request):
             yield body
 
     sock = harness(next_turn).connect(headers=SIGNED)
@@ -3271,7 +3175,7 @@ async def test_a_turn_whose_only_search_was_literal_scores_navigate(harness, mon
 
     monkeypatch.setattr(chat_run, "emit_scores", capture)
 
-    async def turn(request, ask):
+    async def turn(request):
         yield StepStartedBody(step=ToolStep(id="tool:1", tool="knowledge_search"))
         yield StepFinishedBody(step=status_step("literal-search:abc", channel="technical", match="exact"))
         yield StepFinishedBody(step=ToolStep(id="tool:1", tool="knowledge_search", status="ok"))
@@ -3337,7 +3241,7 @@ async def test_an_answered_chat_turn_sends_answer_finished_once_with_its_ids(har
 
 
 async def test_a_turn_that_fails_before_it_streams_sends_answer_finished_error_once(harness, product_events):
-    async def failing(request, ask):
+    async def failing(request):
         raise RuntimeError("the model is down")
         yield  # pragma: no cover - makes this an async generator
 

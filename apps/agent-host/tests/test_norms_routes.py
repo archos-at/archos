@@ -110,6 +110,18 @@ async def test_put_version_conflict_is_409(app, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_a_put_the_database_refused_is_503_not_a_conflict(app, configured_store, monkeypatch):
+    monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
+    with configured_store._sync_engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TRIGGER refuse BEFORE UPDATE ON norm_registry BEGIN SELECT RAISE(ABORT, 'refused'); END"
+        )
+    async with _client(app) as client:
+        resp = await client.put("/v1/admin/norms", json=_valid_body())
+    assert resp.status_code == 503
+
+
+@pytest.mark.asyncio
 async def test_put_get_roundtrips_the_states(app, monkeypatch):
     monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
     body = _valid_body(entry_id="fed-overrides")
@@ -187,7 +199,7 @@ async def test_verify_returns_filtered_candidates(app, monkeypatch):
         "exclude": ["Novelle"],
     }
     async with _client(app) as client:
-        with patch("ris_adapter.client.RisClient", _fake_ris_client(hits)):
+        with patch("public_sources.client.SourceClient", _fake_ris_client(hits)):
             resp = await client.post("/v1/admin/norms/verify", json=body)
 
     assert resp.status_code == 200
@@ -200,15 +212,15 @@ async def test_verify_returns_filtered_candidates(app, monkeypatch):
 @pytest.mark.asyncio
 async def test_verify_ris_error_is_502(app, monkeypatch):
     monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
-    from ris_adapter.client import RisError
+    from public_sources.client import SourceRequestError
 
     client_obj = MagicMock()
-    client_obj.search = AsyncMock(side_effect=RisError("boom"))
+    client_obj.search = AsyncMock(side_effect=SourceRequestError("boom"))
     client_obj.aclose = AsyncMock()
 
     body = {"title_query": "X", "application": "LrKons"}
     async with _client(app) as client:
-        with patch("ris_adapter.client.RisClient", MagicMock(return_value=client_obj)):
+        with patch("public_sources.client.SourceClient", MagicMock(return_value=client_obj)):
             resp = await client.post("/v1/admin/norms/verify", json=body)
 
     assert resp.status_code == 502

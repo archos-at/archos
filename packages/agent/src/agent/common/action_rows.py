@@ -22,7 +22,6 @@ from agent.common.tool_calls import FILESYSTEM_READ_TOOLS
 from agent.common.tool_calls import tool_basename
 from agent.common.turn_status import clip
 from agent.common.turn_status import current_retrieval_round
-from agent.common.turn_status import current_subagent
 from agent.common.wire_action import ActionCounts
 from agent.common.wire_action import ActionVerb
 from agent.common.wire_steps import ActionStep
@@ -181,18 +180,15 @@ def is_literal_search(step: Any) -> bool:
 
 class ToolStepCallback(AsyncCallbackHandler):
     def __init__(self) -> None:
-        self._running: dict[UUID, tuple[str, str | None, str | None]] = {}
+        self._running: dict[UUID, tuple[str, str | None]] = {}
 
     async def on_tool_start(self, serialized: dict[str, Any], input_str: str, *, run_id: UUID, **kwargs: Any) -> None:
         tool, inputs = _stepped_tool(str(serialized.get("name") or kwargs.get("name") or ""), kwargs.get("inputs"))
         mount = _tool_mount(tool, inputs)
         if mount in UNSEEN_FILE_MOUNTS:
             return
-        subagent = _tool_subagent(kwargs.get("tool_call_id"))
-        self._running[run_id] = (tool, mount, subagent)
-        turn_status.emit_step(
-            ToolStep(id=f"tool:{run_id}", tool=tool, mount=mount), started=True, subagent_run_id=subagent
-        )
+        self._running[run_id] = (tool, mount)
+        turn_status.emit_step(ToolStep(id=f"tool:{run_id}", tool=tool, mount=mount), started=True)
 
     async def on_tool_end(self, output: Any, *, run_id: UUID, **kwargs: Any) -> None:
         self._finish(run_id, "ok")
@@ -203,19 +199,8 @@ class ToolStepCallback(AsyncCallbackHandler):
     def _finish(self, run_id: UUID, status: Literal["ok", "error"]) -> None:
         running = self._running.pop(run_id, None)
         if running is not None:
-            tool, mount, subagent = running
-            turn_status.emit_step(
-                ToolStep(id=f"tool:{run_id}", tool=tool, status=status, mount=mount), subagent_run_id=subagent
-            )
-
-
-def _tool_subagent(tool_call_id: Any) -> str | None:
-    frame = current_subagent()
-    if frame is None:
-        return None
-    if frame.tool_call_id is not None and isinstance(tool_call_id, str) and tool_call_id[:128] == frame.tool_call_id:
-        return frame.parent_run_id
-    return frame.run_id
+            tool, mount = running
+            turn_status.emit_step(ToolStep(id=f"tool:{run_id}", tool=tool, status=status, mount=mount))
 
 
 def _stepped_tool(name: str, inputs: Any) -> tuple[str, Any]:

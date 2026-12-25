@@ -20,9 +20,9 @@ back (never clobbering curated fields; fails loudly on unverifiable seeds). A ne
 
 ## The source record: RIS is configuration (ADR-0162)
 
-**Through the fetcher, always.** `RisClient` makes its requests through
-`public_sources.routing.source_transport("at-ris")`, which sends them to the
+**Through the fetcher, always.** RIS is read with the client every source is
+read with (`public_sources.client.SourceClient`), which sends its requests to the
 sandboxed `public-source-fetcher` (`PUBLIC_SOURCE_FETCHER_URL`). Without a
-fetcher a RIS request is a `RisError`; there is no in-process path (ADR-0162
+fetcher a RIS request is a `SourceRequestError`; there is no in-process path (ADR-0162
 amendment). For the answer suite, run the fetcher (`python -m
 public_sources.fetcher`) and point the variable at it.

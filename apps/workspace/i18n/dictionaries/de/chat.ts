@@ -1495,9 +1495,7 @@ export const chat: typeof en.chat = {
         taskDelete: { doing: 'Löscht eine Aufgabe', done: 'Aufgabe gelöscht', name: 'Aufgabe löschen' },
         taskRun: { doing: 'Startet eine Aufgabe jetzt', done: 'Aufgabe gestartet', name: 'Aufgabe jetzt starten' },
         taskRunCancel: { doing: 'Stoppt einen Lauf', done: 'Lauf gestoppt', name: 'Lauf stoppen' },
-        taskRunAddDocument: { doing: 'Gibt einem Lauf ein Dokument dazu', done: 'Dokument zum Lauf gegeben', name: 'Dokument zum Lauf geben' },
         taskRunReview: { doing: 'Nimmt einen Lauf ab', done: 'Lauf abgenommen', name: 'Lauf abnehmen' },
-        taskRunWriteNow: { doing: 'Lässt den Lauf jetzt berichten', done: 'Bericht angestoßen', name: 'Jetzt berichten lassen' },
         taskTemplatesRead: { doing: 'Liest die Aufgabenvorlagen', done: 'Aufgabenvorlagen gelesen', name: 'Aufgabenvorlagen lesen' },
         taskTemplateSave: { doing: 'Speichert eine Aufgabe als Vorlage', done: 'Vorlage gespeichert', name: 'Aufgabe als Vorlage speichern' },
         taskTemplateUpdate: { doing: 'Ändert eine Aufgabenvorlage', done: 'Vorlage geändert', name: 'Aufgabenvorlage ändern' },
@@ -2372,11 +2370,8 @@ export const chat: typeof en.chat = {
     },
     researchQueueFull: {
       title: 'Recherche ausgelastet',
-      full: 'Die Recherche-Warteschlange ist gerade voll.',
       message:
         'Die Recherche-Warteschlange ist gerade voll. Bitte senden Sie Ihre Anfrage in einem Moment erneut.',
-      retryHint:
-        'Bitte in etwa {seconds, plural, one {# Sekunde} other {# Sekunden}} erneut senden.',
     },
   },
   budgetExhausted: {

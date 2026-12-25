@@ -10,10 +10,9 @@ from knowledge_layer.searched_text import searched_text
 from knowledge_layer.vector_store import literal_tokens
 from knowledge_layer.vector_store import rebuild
 from knowledge_layer.vector_store import retrieval
-from knowledge_layer.vector_store.payload import build_payload
 from knowledge_layer.vector_store.schema import BM25_DEFAULT_LENGTH
 from knowledge_layer.vector_store.schema import LEXICAL
-from knowledge_layer.vector_store.store import QdrantStore
+from knowledge_layer_testing import chunk_writer
 from knowledge_layer_testing.vector_store import TEST_OFFICE
 from knowledge_layer_testing.vector_store import record
 from knowledge_layer_testing.vector_store import write
@@ -74,13 +73,13 @@ def test_the_prefilter_still_names_the_whole_words_of_a_phrase() -> None:
 
 
 def test_the_stored_payload_shows_the_text_as_read_and_searches_it_joined() -> None:
-    payload = build_payload("proj_a", record("Die Gän-\nge und OIB-\nRichtlinie", "a.pdf"))
+    payload = chunk_writer.build_payload("proj_a", record("Die Gän-\nge und OIB-\nRichtlinie", "a.pdf"))
     assert payload["text"] == "Die Gän-\nge und OIB-\nRichtlinie"
     assert payload["text_stem"] == "Die Gänge und OIB-\nRichtlinie"
 
 
 def test_the_lexical_channel_and_a_rebuild_read_the_joined_text() -> None:
-    point = QdrantStore._point(SCOPE, record("Die Gän-\nge", "a.pdf"), None)
+    point = chunk_writer._point(SCOPE, record("Die Gän-\nge", "a.pdf"), None, BM25_DEFAULT_LENGTH)
     assert point.vector[LEXICAL].text == "Die Gänge"
     old = SimpleNamespace(payload={"text": "Die Gän-\nge", "text_stem": "Die Gän-\nge"}, vector={"dense": [0.0]})
     assert rebuild._copied_payload(old)["text_stem"] == "Die Gänge"

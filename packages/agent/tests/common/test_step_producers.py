@@ -244,15 +244,6 @@ async def test_a_files_browse_call_is_stepped_as_the_verb_it_runs_on_its_mount()
     assert started == {("ls", "office"), ("call_operation", None)}
 
 
-async def test_a_step_emitted_inside_deep_research_carries_its_scope() -> None:
-    async def work() -> None:
-        with turn_status.step_scope("deep"):
-            retrieval_status.emit_synthesis()
-        retrieval_status.emit_citation_check()
-
-    assert [body.step.scope for body in await stream_custom(work)] == ["deep", "chat"]
-
-
 async def test_the_setup_phase_returns_its_steps_and_emits_nothing() -> None:
     returned = []
 

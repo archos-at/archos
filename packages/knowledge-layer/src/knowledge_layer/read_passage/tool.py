@@ -19,7 +19,6 @@ from agent.common.tool_declaration import Source
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
 from nat.plugin_api import Builder
-from nat.plugin_api import Context
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
 from nat.plugin_api import FunctionRef
@@ -28,106 +27,57 @@ from nat.plugin_api import register_function
 from .changes import changed
 from .changes import changes_trailer
 from .changes import unmarked_message
-from .cursor import _PAGES_PATTERN  # noqa: F401
-from .cursor import RangeRefused  # noqa: F401
-from .cursor import ReadCursor  # noqa: F401
-from .cursor import _coerce_page  # noqa: F401
-from .cursor import _cursor_check  # noqa: F401
-from .cursor import _cursor_refusal  # noqa: F401
-from .cursor import _is_int  # noqa: F401
-from .cursor import _next_cursor  # noqa: F401
-from .cursor import _parse_pages  # noqa: F401
-from .cursor import decode_cursor  # noqa: F401
-from .cursor import encode_cursor  # noqa: F401
+from .cursor import RangeRefused
+from .cursor import _coerce_page
+from .cursor import _cursor_refusal
+from .cursor import _next_cursor
+from .cursor import _parse_pages
+from .cursor import decode_cursor
 from .designation import edition_of_title
-from .fetch import _fetch  # noqa: F401
-from .fetch import _fetch_all  # noqa: F401
-from .fetch import _fetch_query  # noqa: F401
-from .fetch import _structural_fetch  # noqa: F401
+from .fetch import _fetch_all
+from .fetch import _fetch_query
 from .labels import missed_place
-from .labels import stored_clause
-from .models import Fetched
+from .labels import read_place
 from .models import PassageTarget
-from .models import ReadPassageInput  # noqa: F401
-from .outline import _EXCERPT_CHARS  # noqa: F401
-from .outline import _MAX_OUTLINE_CHUNKS  # noqa: F401
-from .outline import _MAX_OUTLINE_LINES  # noqa: F401
-from .outline import _NO_CLAUSES_LINE  # noqa: F401
-from .outline import _OUTLINE_DEPTHS  # noqa: F401
-from .outline import _OUTLINE_NOTE  # noqa: F401
-from .outline import Outline  # noqa: F401
-from .outline import OutlineEntry  # noqa: F401
-from .outline import _addresses  # noqa: F401
-from .outline import _clause_depth  # noqa: F401
-from .outline import _clause_number  # noqa: F401
-from .outline import _clause_of  # noqa: F401
-from .outline import _clause_sort_key  # noqa: F401
-from .outline import _covers_page  # noqa: F401
-from .outline import _document_order  # noqa: F401
-from .outline import _excerpt_of  # noqa: F401
-from .outline import _is_outline_chunk  # noqa: F401
-from .outline import _outline_block  # noqa: F401
-from .outline import _outline_entries  # noqa: F401
-from .outline import _outline_filters  # noqa: F401
-from .outline import _outline_lines  # noqa: F401
-from .outline import _scope_chunks  # noqa: F401
-from .outline import _whole_document_filters  # noqa: F401
-from .outline import outline_for  # noqa: F401
-from .ranges import _FILTER_KINDS  # noqa: F401
-from .ranges import _MAX_PASSAGE_CHUNKS  # noqa: F401
-from .ranges import _MAX_RANGE_PAGES  # noqa: F401
-from .ranges import _MAX_READ_CHARS  # noqa: F401
-from .ranges import _PAGE_SPAN_WINDOW  # noqa: F401
-from .ranges import LABEL_FILTERS  # noqa: F401
-from .ranges import ORDER_FILTERS  # noqa: F401
-from .ranges import _chunk_ordinal  # noqa: F401
-from .ranges import _chunk_position  # noqa: F401
-from .ranges import _clause_spellings  # noqa: F401
-from .ranges import _filters_for  # noqa: F401
-from .ranges import _in_range  # noqa: F401
-from .ranges import _is_range_text  # noqa: F401
-from .ranges import _is_text  # noqa: F401
-from .ranges import _locus_label  # noqa: F401
-from .ranges import _meets_range  # noqa: F401
-from .ranges import _neighbours  # noqa: F401
-from .ranges import _page_clauses  # noqa: F401
-from .ranges import _page_range_text  # noqa: F401
-from .ranges import _page_span  # noqa: F401
-from .ranges import _passage_filters  # noqa: F401
-from .ranges import _range_filters  # noqa: F401
-from .ranges import _range_label_filters  # noqa: F401
-from .ranges import _range_order  # noqa: F401
-from .ranges import _range_trailer  # noqa: F401
-from .ranges import _within_budget  # noqa: F401
-from .ranges import _without_overlap  # noqa: F401
-from .revisions import _current_revision  # noqa: F401
-from .revisions import _older_revision_notice  # noqa: F401
+from .models import ReadPassageInput
+from .outline import _MAX_OUTLINE_CHUNKS
+from .outline import _NO_CLAUSES_LINE
+from .outline import _clause_sort_key
+from .outline import _outline_block
+from .outline import _scope_chunks
+from .outline import _whole_document_filters
+from .outline import outline_for
+from .ranges import _MAX_PASSAGE_CHUNKS
+from .ranges import _MAX_READ_CHARS
+from .ranges import LABEL_FILTERS
+from .ranges import ORDER_FILTERS
+from .ranges import _filters_for
+from .ranges import _in_range
+from .ranges import _is_range_text
+from .ranges import _locus_label
+from .ranges import _range_order
+from .ranges import _range_trailer
+from .ranges import _within_budget
+from .ranges import _without_overlap
 from .revisions import _target_notices
-from .revisions import older_revision_line  # noqa: F401
-from .revisions import unconfirmed_revision_line  # noqa: F401
 from .subclauses import with_subclauses
-from .suggestions import _DID_YOU_MEAN_CUTOFF  # noqa: F401
-from .suggestions import _MAX_DID_YOU_MEAN  # noqa: F401
-from .suggestions import _NOT_READABLE_IS_NOT_ABSENT  # noqa: F401
-from .suggestions import _count  # noqa: F401
-from .suggestions import _empty_document_message  # noqa: F401
-from .suggestions import _nameable  # noqa: F401
-from .suggestions import _no_passage_message  # noqa: F401
-from .suggestions import _note_target  # noqa: F401
-from .suggestions import _read_row_fields  # noqa: F401
-from .suggestions import _store_silent_message  # noqa: F401
-from .suggestions import _suggestion_names  # noqa: F401
-from .suggestions import _unknown_document_message  # noqa: F401
+from .suggestions import _count
+from .suggestions import _empty_document_message
+from .suggestions import _nameable
+from .suggestions import _no_passage_message
+from .suggestions import _note_target
+from .suggestions import _read_row_fields
+from .suggestions import _store_silent_message
+from .suggestions import _suggestion_names
+from .suggestions import _unknown_document_message
 from .tables import elsewhere_lines
 from .tables import joined_tables
 from .tables import openable_tables
 from .tables import tables_elsewhere
 from .tables import tables_line
 from .tables import tables_named
-from .targets import _document_names  # noqa: F401
-from .targets import _documents_in  # noqa: F401
-from .targets import _matches  # noqa: F401
-from .targets import _resolve_targets  # noqa: F401
+from .targets import _documents_in
+from .targets import _resolve_targets
 from .targets import namesakes_refusal
 from .targets import reading_label
 
@@ -202,6 +152,7 @@ class ReadPassageConfig(FunctionBaseConfig, name="read_passage"):
 
 
 def _scoped_entries(search_config: Any) -> list[Any]:
+    from knowledge_layer.browse import _session_collection
     from knowledge_layer.search import resolve_base_collection
     from knowledge_layer.search import restrict_scope_to_shelf
     from knowledge_layer.search import restrict_scope_to_turn
@@ -267,15 +218,14 @@ async def _compare(
     left, right = reading_label(document, primary), reading_label(against, other)
     query = _fetch_query(left, clause, page)
     chunks: list[Any] = []
-    top_k = _MAX_PASSAGE_CHUNKS if page is None else _MAX_OUTLINE_CHUNKS
     for label, targets in ((left, primary), (right, other)):
-        fetched, found = await _addressed(targets, clause, page, query, top_k)
-        if fetched.failures and not found:
-            logger.warning("read_passage: every compare fetch failed for %r", query, exc_info=fetched.failures[0])
+        place = await read_place(targets, clause, page, query)
+        if place.failures and not place.chunks:
+            logger.warning("read_passage: every compare fetch failed for %r", query, exc_info=place.failures[0])
             return await shelves.miss(label, targets, _store_silent_message(query), outcome)
-        if not found:
+        if not place.chunks:
             return await shelves.miss(label, targets, _no_passage_message(label, clause, page), outcome)
-        chunks.extend(found)
+        chunks.extend(place.chunks)
         _note_target(outcome, targets)
     merged = _passage_result(chunks, query)
     _count(outcome, len(merged.chunks), primary + other)
@@ -378,19 +328,16 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
         document = reading_label(document, targets)
         _note_target(outcome, targets)
         query = _fetch_query(document, clause, page)
-        top_k = _MAX_PASSAGE_CHUNKS if page is None else _MAX_OUTLINE_CHUNKS
-        fetched, chunks = await _addressed(targets, clause, page, query, top_k)
-        if clause and not chunks and not fetched.failures and (stored := await stored_clause(targets, clause)):
-            clause = stored
-            fetched, chunks = await _addressed(targets, clause, page, query, top_k)
-        if fetched.failures and not chunks:
-            logger.warning("read_passage: every fetch failed for %r", query, exc_info=fetched.failures[0])
+        place = await read_place(targets, clause, page, query)
+        clause = place.clause
+        if place.failures and not place.chunks:
+            logger.warning("read_passage: every fetch failed for %r", query, exc_info=place.failures[0])
             return await _miss(document, targets, _store_silent_message(query), outcome)
-        if not chunks:
+        if not place.chunks:
             outcome.hits = 0
             return await _miss(document, targets, await missed_place(targets, document, clause, page), outcome)
 
-        subtree = await with_subclauses(targets, document, clause, chunks, query)
+        subtree = await with_subclauses(targets, document, clause, place.chunks, query, page=page)
         merged = _passage_result(joined_tables(subtree.chunks), query)
         _count(outcome, len(merged.chunks), targets)
         work = (edition_of_title(document) or (document, ""))[0]
@@ -538,22 +485,7 @@ def _document_with_edition(document: str, edition: str | None) -> str:
     return f"{document}, {prefix}{chosen}"
 
 
-def _session_collection() -> str | None:
-    try:
-        ctx = Context.get()
-        return ctx.conversation_id if ctx else None
-    except Exception:  # noqa: BLE001 — no context is a valid standalone run
-        return None
-
-
 def _passage_result(chunks: list[Any], query: str):
     from agent.knowledge.schema import RetrievalResult
 
     return RetrievalResult(chunks=chunks, query=query, backend="read_passage", success=True)
-
-
-async def _addressed(
-    targets: list[PassageTarget], clause: str | None, page: int | None, query: str, top_k: int
-) -> tuple[Fetched, list[Any]]:
-    fetched = await _fetch_all(targets, lambda target: _passage_filters(target, clause, page), query, top_k)
-    return fetched, [chunk for chunk in fetched.chunks if _addresses(chunk, clause, page)]

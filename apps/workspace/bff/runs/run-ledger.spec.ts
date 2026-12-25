@@ -378,6 +378,13 @@ describe('an ended ledger stays ended', () => {
     expect(finished.phases.every((entry) => entry.endedAt)).toBe(true)
   })
 
+  it('interrupts a run that never said it started, and takes its result', () => {
+    const interrupted = applyRunLedgerAppend(emptyRunLedger('run-1', T0), { status: 'interrupted' }, T1)
+    const finished = applyRunLedgerFinish(interrupted, { result: { filedAt: T2.toISOString(), reportMessageId: 'm-1' } }, T2)
+    expect(finished.status).toBe('interrupted')
+    expect(finished.result).toEqual({ filedAt: T2.toISOString(), reportMessageId: 'm-1' })
+  })
+
   it('lets a finished run become interrupted, the one move between two endings', () => {
     const done = finishRun(researching(), { filedAt: T1.toISOString() }, T1)
     expect(setRunStatus(done, 'interrupted', T2).status).toBe('interrupted')

@@ -29,6 +29,7 @@ _EQUIVALENT = {
     "ü": "(?:ü|u\u0308|ue)",
     "ß": "(?:ß|ss)",
 }
+_EQUIVALENT |= {spelt: _EQUIVALENT[letter] for spelt, letter in (("ae", "ä"), ("oe", "ö"), ("ue", "ü"), ("ss", "ß"))}
 
 _TOKEN = re.compile(f"[\\s{_SEPARATOR_CHARS}]+|ae|oe|ue|ss|.", re.DOTALL)
 

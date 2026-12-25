@@ -25,7 +25,6 @@ TOLERANCE_CELLS = 2
 BLOCK_CELLS = 8
 MIN_CHANGE_MM = 4.0
 MAX_CHANGED_SHARE = 0.35
-MAX_CHANGES = 40
 ANCHOR_TOLERANCE_SHARE = 0.003
 MIN_ANCHORS = 3
 MIN_POINTS_APART_SHARE = 0.05
@@ -101,7 +100,6 @@ class Change:
 class SheetDiff:
     alignment: Alignment
     changes: tuple[Change, ...]
-    more: int
     removed_mm: float
     added_mm: float
     ignored: tuple[Box, ...]
@@ -553,13 +551,11 @@ def compare(
     found = diff(older, newer, alignment, ignore)
     if isinstance(found, TooDifferent):
         return found
-    kept = found.changes[:MAX_CHANGES]
     return SheetDiff(
         alignment=alignment,
-        changes=kept,
-        more=max(0, len(found.changes) - MAX_CHANGES),
+        changes=found.changes,
         removed_mm=found.removed_mm,
         added_mm=found.added_mm,
         ignored=found.ignored,
-        moves=found.moves([change.box for change in kept]),
+        moves=found.moves([change.box for change in found.changes]),
     )

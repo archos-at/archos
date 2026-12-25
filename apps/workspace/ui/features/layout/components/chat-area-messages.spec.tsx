@@ -25,7 +25,7 @@ vi.mock('@/features/runs/hooks/use-run-ledger', () => ({
   useRunLedger: (input: { message: ChatMessage }) => mockUseRunLedger(input),
 }))
 vi.mock('@/features/runs/hooks/use-project-inventory', () => ({
-  useProjectInventory: () => ({ documents: null, loading: false }),
+  useProjectInventory: () => ({ documents: null }),
 }))
 vi.mock('@/features/runs/components/RunBlock', () => ({
   RunBlock: ({ ledger, title }: { ledger: { status: string }; title?: string | null }) => (

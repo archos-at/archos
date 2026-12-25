@@ -1485,9 +1485,7 @@ export const chat = {
         taskDelete: { doing: 'Deletes a task', done: 'Task deleted', name: 'Delete a task' },
         taskRun: { doing: 'Runs a task now', done: 'Task started', name: 'Run a task now' },
         taskRunCancel: { doing: 'Stops a run', done: 'Run stopped', name: 'Stop a run' },
-        taskRunAddDocument: { doing: 'Adds a document to a run', done: 'Document added to the run', name: 'Add a document to a run' },
         taskRunReview: { doing: 'Reviews a finished run', done: 'Run reviewed', name: 'Review a run' },
-        taskRunWriteNow: { doing: 'Asks the run for its report now', done: 'Report requested', name: 'Ask for the report now' },
         taskTemplatesRead: { doing: 'Reads the task templates', done: 'Task templates read', name: 'Read the task templates' },
         taskTemplateSave: { doing: 'Saves a task as a template', done: 'Template saved', name: 'Save a task as a template' },
         taskTemplateUpdate: { doing: 'Changes a task template', done: 'Template changed', name: 'Change a task template' },
@@ -2361,9 +2359,7 @@ export const chat = {
     },
     researchQueueFull: {
       title: 'Research is busy',
-      full: 'The research queue is currently full.',
       message: 'The research queue is currently full. Please resend your request in a moment.',
-      retryHint: 'Please try again in about {seconds, plural, one {# second} other {# seconds}}.',
     },
   },
   budgetExhausted: {

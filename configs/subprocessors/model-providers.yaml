@@ -1,5 +1,4 @@
 id: model-providers
-kind: processor
 status: active
 order: 30
 name: Upstream AI model providers (via OpenRouter)

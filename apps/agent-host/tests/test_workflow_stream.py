@@ -232,11 +232,11 @@ async def test_a_turn_whose_teardown_hangs_gives_its_admission_slot_back_when_it
     try:
         await _read_then_stop(workflow_stream.stream_workflow({"q": 1}, session=wf), count=2)
         assert wf.admitted.is_set()
-        with turn_admission.admit_turn("org_1"):
+        async with turn_admission.admit_turn_async("org_1"):
             pass
         await asyncio.sleep(0.5)  # longer than a lease: only a renewal could still hold the slot
 
-        with turn_admission.admit_turn("org_1"):  # refused while the slot was the teardown's
+        async with turn_admission.admit_turn_async("org_1"):  # refused while the slot was the teardown's
             pass
     finally:
         wf.unstuck.set()
@@ -270,10 +270,10 @@ async def test_a_second_cancel_during_the_teardown_wait_still_gives_the_slot_bac
         task.cancel()  # the second cancel
         with pytest.raises(asyncio.CancelledError):
             await task
-        with turn_admission.admit_turn("org_1"):
+        async with turn_admission.admit_turn_async("org_1"):
             pass
         await asyncio.sleep(0.5)  # longer than a lease: no renewal holds it either
-        with turn_admission.admit_turn("org_1"):
+        async with turn_admission.admit_turn_async("org_1"):
             pass
     finally:
         wf.unstuck.set()

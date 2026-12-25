@@ -91,10 +91,6 @@ class ResearchAgentConfig(FunctionBaseConfig, name="research_agent"):
             "behind `read_file` (ADR-0135). False offers no catalog and no skill read."
         ),
     )
-    skill_allowlist: list[str] = Field(
-        default_factory=list,
-        description="Optional skill-name allowlist; empty = every resolved skill is offered.",
-    )
 
 
 async def _load_tools(config: ResearchAgentConfig, builder: Builder) -> list[Any]:
@@ -117,9 +113,6 @@ async def _resolve_skill_runtime(config: ResearchAgentConfig) -> SkillRuntime | 
     resolved = await asyncio.to_thread(
         resolver.resolve, context.organization_id, project_id=context.project_id, user_id=context.user_id
     )
-    if config.skill_allowlist:
-        allow = set(config.skill_allowlist)
-        resolved = tuple(skill for skill in resolved if skill.name in allow)
     if not resolved:
         return None
     return SkillRuntime(resolved, project_id=context.project_id)

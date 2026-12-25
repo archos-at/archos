@@ -62,10 +62,6 @@ def reset_thread_reply(token: contextvars.Token) -> None:
     _thread_reply.reset(token)
 
 
-def current_thread_reply() -> ThreadReply | None:
-    return _thread_reply.get()
-
-
 def note_thread_post(annotation_id: str | None) -> None:
     record = _thread_reply.get()
     if record is not None and annotation_id:

@@ -147,12 +147,6 @@ class NormsFile(BaseModel):
 class NormRegistry(BaseModel):
     entries: list[NormEntry] = Field(default_factory=list)
 
-    def by_id(self, entry_id: str) -> NormEntry | None:
-        for entry in self.entries:
-            if entry.id == entry_id:
-                return entry
-        return None
-
 
 def _normalize(text: str) -> str:
     return text.strip().lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")

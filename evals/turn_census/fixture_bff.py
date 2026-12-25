@@ -4,6 +4,7 @@ import json
 import math
 import re
 import threading
+import time
 import unicodedata
 import urllib.parse
 from collections import Counter
@@ -29,6 +30,7 @@ MAX_DECISIONS = 6
 MAX_PERMITS = 8
 MAX_PERMIT_REQUIREMENTS = 6
 RRF_K = 60
+GRANT_SECONDS = 3600
 _TOKEN = re.compile(r"[a-z0-9]+")
 
 ABILITIES = frozenset({"proposals", "marks"})
@@ -459,6 +461,8 @@ class FixtureBFF:
             document_file = getattr(self.workspace, "document_file", None)
             if path == "/api/internal/document-file" and document_file is not None:
                 return document_file(body)
+            if path == "/api/internal/files/grant" and document_file is not None:
+                return 200, {"token": self.token, "expiresAt": int(time.time()) + GRANT_SECONDS}
             return None
         if path == "/api/internal/turn-context":
             return 200, fixture_law.with_law(office.turn_context(), office.current)
@@ -484,7 +488,8 @@ class FixtureBFF:
                     body = {key: values[0] for key, values in urllib.parse.parse_qs(query).items()}
                 trusted = self.headers.get("X-Internal-Token") == bff.token
                 files = getattr(bff.workspace, "file_service", None)
-                held = files(path, body) if files is not None and trusted and self.command == "GET" else None
+                granted = self.headers.get("Authorization") == f"Bearer {bff.token}"
+                held = files(path, body) if files is not None and granted and self.command == "GET" else None
                 if held is not None:
                     media, blob = held
                     self.send_response(200)

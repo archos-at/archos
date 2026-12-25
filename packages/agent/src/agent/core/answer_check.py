@@ -49,12 +49,6 @@ def prose_without_references(content: str) -> str:
 
 
 @dataclass(frozen=True)
-class TurnCheck:
-    judge: JudgeFn | None = None
-    context: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
 class Answered:
     messages: Sequence[Any]
     content: str
@@ -92,14 +86,13 @@ def turn_check_context(state: Any) -> tuple[str, ...]:
     return tuple(part for part in parts if part)
 
 
-def turn_check(state: Any, llm: Any) -> TurnCheck:
+def answer_judge(llm: Any) -> JudgeFn | None:
     from agent.common.claim_judge import llm_judge
     from agent.common.model_overrides import AgentGroup
     from agent.stages.runner import resolve_group_llm
 
     resolved = resolve_group_llm(llm, AgentGroup.SMALL, label="answer check")
-    context = turn_check_context(state)
-    return TurnCheck(llm_judge(resolved) if resolved is not None else None, context)
+    return llm_judge(resolved) if resolved is not None else None
 
 
 def quoted_spans(answer_text: str) -> list[str]:

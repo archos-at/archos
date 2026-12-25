@@ -51,7 +51,7 @@ class _Live:
         offset = len(self._tool_cards)
         return re.sub(r"\[\[card:(\d+)\]\]", lambda m: f"[[card:{int(m.group(1)) + offset}]]", text)
 
-    def masthead(self, fields, prose=""):
+    def masthead(self, fields):
         self.asked.append(("masthead", fields))
         return self._masthead
 

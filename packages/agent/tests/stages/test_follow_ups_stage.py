@@ -98,7 +98,6 @@ class TestGate:
     @pytest.mark.parametrize(
         ("overrides", "reason"),
         [
-            ({"run_id": "run_1"}, "commissioned_run"),
             ({"routing_decision": "meta"}, "routing_meta"),
             ({"routing_decision": "error"}, "routing_error"),
             ({"research_truncated": True}, "research_truncated"),

@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
 from pathlib import Path
 
 _EARLIER_CHANGES = re.compile(r"aenderungen-gegenueber-version-\d{4}")
-_CHANGED_GUIDELINE = re.compile(r"^Änderungen zu (?P<guideline>[^,]+)")
 _GUIDE = re.compile(r"[_-]leitfaden")
 _YEAR = re.compile(r"(?:19|20)\d{2}")
 
@@ -14,11 +12,6 @@ COLOUR_MARKS = "the PDF marks content changes in blue and editorial ones in gree
 
 def lists_earlier_changes(file_name: str) -> bool:
     return bool(_EARLIER_CHANGES.search(_name(file_name)))
-
-
-def names_guideline(file_name: str, numbers: Iterable[str]) -> bool:
-    name = _name(file_name)
-    return any(re.search(rf"(?<=[_-]){re.escape(number)}(?=[_-])", name) for number in numbers)
 
 
 def is_guide(file_name: str) -> bool:
@@ -42,11 +35,6 @@ def earlier_edition(file_name: str) -> str | None:
         (year, edition.label) for edition in editions_in_reach() if (year := _year_of(edition.label)) and year < own
     ]
     return max(older)[1] if older else None
-
-
-def changed_guideline(title: str) -> str | None:
-    found = _CHANGED_GUIDELINE.match(title)
-    return found["guideline"] if found else None
 
 
 def _year_of(text: str) -> int | None:

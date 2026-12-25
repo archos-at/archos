@@ -532,7 +532,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                     />
                   </div>
 
-                  {/* The subagents the turn ran (AG-UI 1.0 SUBAGENT_*), nested; nothing without one. */}
+                  {/* The subagents a stored turn ran, nested; nothing without one. */}
                   <SubagentGroups steps={steps} className="border-base border-t px-4 pb-3 pt-3" />
 
                   {/* Executed steps — what actually ran, as compact chips, under

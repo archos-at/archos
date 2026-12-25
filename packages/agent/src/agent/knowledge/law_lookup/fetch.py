@@ -4,10 +4,11 @@ import asyncio
 import logging
 from dataclasses import dataclass
 
+from public_sources.client import Document
+
 from agent.knowledge.law_lookup.as_of import today
 from agent.knowledge.law_lookup.cache import fetch_document_cached
 from agent.knowledge.law_lookup.candidates import Candidate
-from agent.knowledge.law_lookup.client import Document
 from agent.knowledge.law_lookup.trace import LookupTrace
 
 logger = logging.getLogger(__name__)

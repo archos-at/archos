@@ -4,7 +4,7 @@ use std::time::Duration;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinError;
 
-pub const UNIT: u64 = 1 << 20;
+const UNIT: u64 = 1 << 20;
 const MOST_UNITS: u32 = u32::MAX >> 4;
 const CALM_CHECK: Duration = Duration::from_millis(250);
 
@@ -63,16 +63,6 @@ impl Room {
             let done = work();
             drop(turn);
             (done, claim)
-        });
-        Ok(done.await?)
-    }
-
-    pub async fn turn<T: Send + 'static>(&self, work: impl FnOnce() -> T + Send + 'static) -> Result<T, Stopped> {
-        let turn = Arc::clone(&self.turns).acquire_owned().await.map_err(|_| Stopped::Closed)?;
-        let done = tokio::task::spawn_blocking(move || {
-            let done = work();
-            drop(turn);
-            done
         });
         Ok(done.await?)
     }
@@ -160,7 +150,7 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_claim_larger_than_the_room_waits_for_the_whole_room_and_is_never_refused() -> Outcome {
         let room = Room::new(64 * MIB, 2);
         let small = room.claim(MIB).await?;
@@ -190,7 +180,7 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn no_new_work_is_admitted_while_the_group_is_above_its_high_water_mark() -> Outcome {
         let group = tempfile::tempdir()?;
         let root = group.path();

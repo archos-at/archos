@@ -25,9 +25,7 @@ DROPPED = {
     "already_read_block": "the history is append-only and says what was read",
     "drafting_enabled": "write_file is always bound and refuses without a conversation",
     "deep_research_enabled": "the deep-research subagent's gate answers a disallowed call",
-    "confined": "the deep-research gate and the confined tools refuse; nothing to tell in advance",
     "available_documents": "ls and glob list the shelves; only the names attached to this chat stand in the note",
-    "document_inventory": "as available_documents",
 }
 PROFILE = "PROJECT_CONTEXT v1\n\nconfirmed:\n- name=Wohnbau"
 STANDING = 'PROJECT_MEMORY v1\n- ["Tiefgarage" | decision | high | unverified] "Tiefgarage geplant"'
@@ -78,7 +76,6 @@ def test_each_value_reaches_the_model_once_and_a_dropped_one_never():
         workspace_block="project: p-1",
         in_flight_documents=["Schnitt_AA.pdf"],
         still_reading_documents=["Ansicht_Nord.pdf"],
-        confined=True,
     )
     sent = "".join(content_to_text(m.content) for m in turn_messages(context, [], HumanMessage("Frage"), TOOL_NAMES))
     for text in ("2026-10-01", "Anna Weber", "Grundriss_EG.pdf", "p-1", "Schnitt_AA.pdf", "Ansicht_Nord.pdf"):

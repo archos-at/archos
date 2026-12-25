@@ -46,6 +46,10 @@ function sizeText(bytes: number | null): string {
 
 const SAFE_URI_SEGMENT = /[^\w.-]+/g
 
+function operationUri(opName: string, name: string): string {
+  return `workspace://operation/${opName}/${name.replace(SAFE_URI_SEGMENT, '_')}`
+}
+
 function binaryResult(opName: string, file: BinaryBody): CallToolResult {
   const mimeType = file.contentType?.split(';')[0]?.trim() || 'application/octet-stream'
   const label = file.filename ? `"${file.filename}", ` : ''
@@ -63,11 +67,10 @@ function binaryResult(opName: string, file: BinaryBody): CallToolResult {
       ],
     }
   }
-  const name = (file.filename ?? 'result').replace(SAFE_URI_SEGMENT, '_')
   return {
     content: [
       { type: 'text', text: `Returned ${label}${mimeType}, ${sizeText(file.bytes)}, as the attached resource.` },
-      { type: 'resource', resource: { uri: `workspace://operation/${opName}/${name}`, mimeType, blob: file.base64 } },
+      { type: 'resource', resource: { uri: operationUri(opName, file.filename ?? 'result'), mimeType, blob: file.base64 } },
     ],
   }
 }
@@ -160,14 +163,23 @@ export interface BackendReader {
   readonly signedTurn?: boolean
 }
 
+function attachedFile(op: BackendOperation, body: unknown, reader: BackendReader): CallToolResult['content'] {
+  const data = isRecord(body) ? body.data : undefined
+  const file = isRecord(data) ? data.file : undefined
+  if (!op.answersWithRecords || reader.signedTurn || reader.codeRun || !isRecord(file)) return []
+  const { name, mediaType, text } = file
+  if (typeof name !== 'string' || typeof mediaType !== 'string' || typeof text !== 'string') return []
+  return [{ type: 'resource', resource: { uri: operationUri(op.name, name), mimeType: mediaType, text } }]
+}
+
 function textAnswer(op: BackendOperation, value: unknown, body: unknown, reader: BackendReader, asked: Asked): CallToolResult {
   const blocks = Array.isArray(value) ? toMcpContent(value) : [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value) }]
   const records = recordsOf(op, body)
   const filed = { ...records, ...(reader.signedTurn && op.answersWithRecords ? picked(body, SIGNED_TURN_KEYS) : {}) }
   const text = blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n')
-  const images = blocks.filter((block) => block.type !== 'text')
+  const attached = [...blocks.filter((block) => block.type !== 'text'), ...attachedFile(op, body, reader)]
   const result: CallToolResult = {
-    content: [...(text === '' ? [] : [{ type: 'text' as const, text: printText(text, asked, op.answersWithSources === true) }]), ...((asked.page ?? 1) > 1 ? [] : images)],
+    content: [...(text === '' ? [] : [{ type: 'text' as const, text: printText(text, asked, op.answersWithSources === true) }]), ...((asked.page ?? 1) > 1 ? [] : attached)],
   }
   if (records) result._meta = { [RECORDS_META_KEY]: filed }
   if (reader.codeRun) result.structuredContent = { result: text, ...records }

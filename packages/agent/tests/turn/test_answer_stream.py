@@ -5,7 +5,7 @@ def test_the_answer_streams_unless_the_platform_switch_is_off(monkeypatch):
     from agent.common import retrieval_settings
 
     settings: dict[str, int] = {}
-    monkeypatch.setattr(retrieval_settings, "_resolve", lambda: settings)
+    monkeypatch.setattr(retrieval_settings._settings, "resolve", lambda: settings)
     assert answer_stream.answer_streaming_enabled() is True
     settings["chat.answer_streaming"] = 0
     assert answer_stream.answer_streaming_enabled() is False

@@ -13,7 +13,6 @@ from agent.common.wire_v2 import InteractionRequestValue
 from agent.common.wire_v2 import KeyedCard
 from agent.common.wire_v2 import QuoteStamp
 from agent.common.wire_v2 import RunFinishedBody
-from agent.common.wire_v2 import RunHandoff
 from agent.common.wire_v2 import TurnResult
 from agent.common.wire_v2 import card_key
 from agent.knowledge.project_memory import TurnMemoryNote
@@ -57,13 +56,7 @@ def answer_text(state: ConversationState) -> str:
 
 def _shown_text(state: ConversationState, cards: list[dict[str, Any]]) -> str:
     text = answer_text(state)
-    return text if text.strip() or cards or state.run_id or state.job_admission_rejected else NO_RESPONSE_TEXT
-
-
-def _run_handoff(state: ConversationState) -> RunHandoff | None:
-    if state.run_id and state.run_message_id:
-        return RunHandoff(run_id=state.run_id, run_message_id=state.run_message_id)
-    return None
+    return text if text.strip() or cards else NO_RESPONSE_TEXT
 
 
 def _pending_interaction(state: ConversationState) -> InteractionRequestValue | None:
@@ -80,20 +73,15 @@ def build_result(state: ConversationState, cards: list[dict[str, Any]], message_
         sources=list(state.verified_sources or []),
         read_sources=list(state.read_sources or []),
         answer_meta=state.answer_meta or None,
-        answer_confidence_reason=state.answer_confidence_reason or None,
         routing_decision=state.routing_decision,
-        escalation_reason=state.escalation_reason or None,
         citations_removed=state.citations_removed or None,
         research_truncated=bool(state.research_truncated),
-        job_admission_rejected=bool(state.job_admission_rejected),
-        retry_after_seconds=state.retry_after_seconds if state.job_admission_rejected else None,
         skills_activated=skills_activated,
         skills_hidden=list(state.skills_hidden or []) if skills_activated else [],
         retrieval_ledger=list(state.retrieval_ledger or []),
         quote_stamps=[QuoteStamp.model_validate(stamp) for stamp in state.quote_stamps or []],
         lookup_found_nothing=bool(state.lookup_found_nothing),
-        run=_run_handoff(state),
-        confidence_pending=state.confidence_pending and _run_handoff(state) is None,
+        confidence_pending=state.confidence_pending,
         reasoning_effort=state.reasoning_effort,
         pending_interaction=pending,
     )
@@ -102,20 +90,7 @@ def build_result(state: ConversationState, cards: list[dict[str, Any]], message_
 def finished(result: TurnResult) -> RunFinishedBody:
     if result.pending_interaction is not None:
         return RunFinishedBody(outcome="awaiting_input", result=result)
-    if result.run is not None:
-        return RunFinishedBody(outcome="handed_off", result=result)
-    if result.job_admission_rejected:
-        return RunFinishedBody(outcome="refused", result=result)
     return RunFinishedBody(outcome="answered", result=result)
-
-
-def emitted_card_types(cards: object) -> frozenset[str]:
-    types: set[str] = set()
-    for card in cards or ():
-        card_type = card.get("type") if isinstance(card, dict) else getattr(card, "type", None)
-        if isinstance(card_type, str) and card_type:
-            types.add(card_type)
-    return frozenset(types)
 
 
 def _source_collections(sources: object) -> list[str]:
@@ -155,7 +130,6 @@ def post_answer_turn_facts(
     *,
     state: ConversationState,
     query_text: str,
-    cards: object,
     remembered_this_turn: tuple[str, ...] = (),
     noted_this_turn: tuple[TurnMemoryNote, ...] = (),
     registry_collections: tuple[str, ...] = (),
@@ -169,8 +143,6 @@ def post_answer_turn_facts(
         answer=answer_text(state),
         routing_decision=state.routing_decision,
         research_truncated=bool(state.research_truncated),
-        run_id=state.run_id,
-        emitted_card_types=emitted_card_types(cards),
         refused_calls=refused_calls(state.messages),
         remembered_this_turn=remembered_this_turn,
         noted_this_turn=noted_this_turn,

@@ -44,8 +44,6 @@ ERROR_EXTRACTION_FAILED = "extraction_failed"
 DecisionKind = Literal["decision", "constraint"]
 Outcome = Literal["accepted", "condition", "rejected", "unknown"]
 
-LEGACY_OUTCOME = {"auflage": "condition"}
-
 
 class _Wire(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -125,12 +123,6 @@ class DraftedDecision(_Wire):
             "unknown when the documents do not say."
         ),
     )
-
-    @field_validator("outcome", mode="before")
-    @classmethod
-    def _legacy_outcome(cls, value: Any) -> Any:
-        return LEGACY_OUTCOME.get(value, value) if isinstance(value, str) else value
-
     evidence: list[Evidence] = Field(description="Where the documents state it. At least one.")
 
     @field_validator("content", mode="before")

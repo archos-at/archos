@@ -39,8 +39,6 @@ class TurnFacts:
 
     routing_decision: str | None = None
     research_truncated: bool = False
-    run_id: str | None = None
-    emitted_card_types: frozenset[str] = frozenset()
     refused_calls: tuple[str, ...] = ()
     confidence: Any = field(default=None, repr=False)
 
@@ -93,7 +91,6 @@ class StageOutcome:
     status: StageStatus
     reason: str | None = None
     payload: dict[str, Any] | None = None
-    duration_ms: int = 0
 
     def __post_init__(self) -> None:
         if self.status in {"skipped", "failed", "disabled"} and not self.reason:
@@ -113,7 +110,6 @@ class StageSpec:
     payload_model: type[BaseModel] | None
     delivery: Literal["frame", "silent"]
     max_output_tokens: int | None
-    tags: frozenset[str] = field(default_factory=frozenset)
 
     def __post_init__(self) -> None:
         if not self.id:

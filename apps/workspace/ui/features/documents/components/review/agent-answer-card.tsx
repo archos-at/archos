@@ -193,7 +193,7 @@ export function AgentAnswerCard({
                 {t('review.piloti.empty')}
               </p>
             )}
-            {(ask.status === 'declined' || ask.status === 'handedOff' || ask.status === 'stopped') && (
+            {(ask.status === 'declined' || ask.status === 'stopped') && (
               <p className="text-muted-foreground text-xs leading-5" role="status" data-testid="agent-answer-card-ended">
                 {t(`review.piloti.${ask.status}`)}
               </p>

@@ -15,7 +15,6 @@ from agent.citations.markdown_code import inside
 from agent.citations.references import INLINE_CITATION_RE
 from agent.citations.references import MAX_CITATION_RANGE
 from agent.citations.references import without_reference_sections
-from agent.citations.registry import Passage
 from agent.citations.registry import SourceRegistry
 from agent.citations.report_layout import format_registry_reference
 from agent.common.quoted_lines import passage_labels
@@ -178,10 +177,6 @@ def render_sources(bound: dict[int, str], registry: SourceRegistry, *, german: b
     if not lines:
         return ""
     return ("## Quellen" if german else "## Sources") + "\n" + "\n".join(lines)
-
-
-def bound_passages(bound: dict[int, str], registry: SourceRegistry) -> dict[int, Passage]:
-    return {number: passage for number, passage_id in bound.items() if (passage := registry.passage(passage_id))}
 
 
 def reads_german(text: str) -> bool:

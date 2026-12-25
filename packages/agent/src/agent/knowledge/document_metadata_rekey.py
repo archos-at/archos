@@ -17,7 +17,7 @@ from agent.common.bff_http import BffMalformedResponseError
 from agent.common.bff_http import get_json
 from agent.knowledge.document_metadata_constants import RETAINED_TABLE_NAME
 from agent.knowledge.document_metadata_constants import TABLE_NAME
-from agent.knowledge.document_metadata_helpers import _exact_match
+from agent.knowledge.document_metadata_helpers import _match
 from agent.knowledge.document_metadata_schema import drop_name_primary_keys
 from agent.knowledge.document_metadata_schema import name_primary_keys
 
@@ -256,7 +256,7 @@ def _apply_values(conn, table: str, column: str, items: list[tuple[str, str | No
 
     written = 0
     for filename, document_id, value in items:
-        where, keyed = _exact_match(filename, document_id)
+        where, keyed = _match(filename, document_id)
         written += (
             conn.execute(
                 # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text

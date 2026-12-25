@@ -4,6 +4,7 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import fields
+from dataclasses import replace
 from typing import Any
 from typing import Literal
 
@@ -18,6 +19,7 @@ from public_sources.access.base import SearchHit
 from public_sources.access.base import SearchResult
 from public_sources.access.base import Strict
 from public_sources.access.base import Table
+from public_sources.access.base import if_changed_since
 from public_sources.access.base import placeholders
 from public_sources.access.base import render
 
@@ -125,12 +127,14 @@ class HttpEli(AccessType):
             )
         if operation != "expression":
             raise AccessError(f"{self.source.id}: http_eli serves the 'expression' operation, not {operation!r}")
+        condition = if_changed_since(args)
+        args = {name: value for name, value in args.items() if name != "etag"}
         if self.config.resolve == "direct":
-            fetched = await self._get(client, self.expression_uri(args))
+            fetched = await self._get(client, self.expression_uri(args), headers=condition)
             version = self.arguments(args).get(self.config.version_arg, "") if self.config.version_arg else ""
             return _with_version(fetched, version)
         file_url, version = await self._resolve_sparql(client, args)
-        return _with_version(await self._get(client, file_url), version)
+        return _with_version(await self._get(client, file_url, headers=condition), version)
 
     async def _resolve_sparql(self, client, args: Mapping[str, Any]) -> tuple[str, str]:
         sparql = self.config.sparql
@@ -171,14 +175,4 @@ def _first_binding(body: bytes, binding: str, version_binding: str, source_id: s
 
 
 def _with_version(fetched: Fetched, version: str) -> Fetched:
-    if not version:
-        return fetched
-    return Fetched(
-        url=fetched.url,
-        status=fetched.status,
-        content_type=fetched.content_type,
-        body=fetched.body,
-        etag=fetched.etag,
-        version=version,
-        extra=fetched.extra,
-    )
+    return replace(fetched, version=version) if version else fetched

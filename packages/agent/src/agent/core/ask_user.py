@@ -62,13 +62,6 @@ DECLINE_REPLIES = frozenset(
         "",
     }
 )
-"""Replies that mean "decide for me" rather than naming a choice.
-
-Kept literal and short: `skip` is the control word the rest of the product
-already teaches (``clarify.SKIP_COMMANDS``), and the German entries are
-here because this is a German-first product and "egal" is what people type.
-"""
-
 _TOOL_DESCRIPTION = """\
 Ask the person one to four questions as a card, wait, and continue this same turn with their answers. They \
 answer with one press or in their own words, can upload a file, or leave a question to you. It is how you ask \
@@ -164,13 +157,6 @@ ONE_CARD_AT_A_TIME = (
 ALREADY_ASKED = "You asked the person often enough this turn."
 
 
-def _headless() -> bool:
-    try:
-        return headless_turn_requested()
-    except Exception:  # noqa: BLE001 - outside the API tier there is no caller to read
-        return False
-
-
 ANSWERED = "The user answered:"
 
 DECLINED = "The user declined to choose."
@@ -232,7 +218,7 @@ def ask_refusal(questions: Sequence[Question], messages: Sequence[Any], call_id:
     rejection = _reject_arguments(questions)
     if rejection is not None:
         return rejection
-    if _headless():
+    if headless_turn_requested():
         return _HEADLESS
     turn = this_turn(messages)
     if _beside_another_ask(turn, call_id):

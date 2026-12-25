@@ -65,7 +65,6 @@ class FinalAnswer:
     unverified_quote_count: int = 0
     source_lookup_attempted: bool = False
     answer_meta: dict[str, Any] | None = None
-    skills_applied: tuple[str, ...] = ()
     cited: tuple[CitedSource, ...] = ()
     removed_citations: tuple[dict[str, Any], ...] = ()
     quote_stamps: tuple[dict[str, Any], ...] = ()

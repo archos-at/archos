@@ -1011,6 +1011,24 @@ describe('the Python agent’s read tools', () => {
       ])
       expect(recordsIn(answer)).toEqual({ reads: RECORDS.reads })
     })
+
+    it('attach the file they made for a client that has no working directory, and hand it to a turn as a record', async () => {
+      const file = { name: 'fehlt-1a2b3c4d.ids', mediaType: 'application/xml', text: '<ids/>' }
+      const data = { tool: 'ifc_measure', operation: 'shopping_list', file }
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'IDS file written: fehlt-1a2b3c4d.ids', data } })
+      const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: { header: 'dec', signature: 'dsig' } }
+      const input = { name: 'ifc-measure', input: { operation: 'shopping_list' } }
+
+      const asPerson = await callOperationTool(ctx(person), input)
+      const asTurn = await callOperationTool(ctx({ ...inProduct, projectId: PROJECT, signedTurn }), input)
+
+      expect(asPerson.content).toEqual([
+        { type: 'text', text: 'IDS file written: fehlt-1a2b3c4d.ids' },
+        { type: 'resource', resource: { uri: 'workspace://operation/ifc-measure/fehlt-1a2b3c4d.ids', mimeType: 'application/xml', text: '<ids/>' } },
+      ])
+      expect(asTurn.content).toEqual([{ type: 'text', text: 'IDS file written: fehlt-1a2b3c4d.ids' }])
+      expect(recordsIn(asTurn)).toEqual({ data })
+    })
   })
 
   it('are described to the in-product agent like to every agent, the files of the office included', () => {

@@ -55,7 +55,7 @@ def test_a_stamp_gives_each_point_its_documents_id_once(fresh_qdrant_store):
     assert (count.before, count.written, count.after, count.unmatched) == (3, 3, 0, 1)
     assert (again.before, again.written, again.after) == (0, 0, 0)
     assert _keys("alt.pdf") == [("doc_alt", None)] * 3
-    assert _keys("neu.pdf") == [("doc_new", "doc_new")]
+    assert _keys("neu.pdf") == [("doc_new", None)]
     assert _keys("geloescht.pdf") == [(None, None)], "a point no live document holds stays as it is"
 
 

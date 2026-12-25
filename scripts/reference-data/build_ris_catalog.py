@@ -14,9 +14,11 @@ import importlib.util  # noqa: E402
 
 import httpx  # noqa: E402
 import yaml  # noqa: E402
+from public_sources.client import SourceClient  # noqa: E402
 from public_sources.engines import RIS_IN_FORCE_UNTIL  # noqa: E402
-from ris_adapter.client import RisClient  # noqa: E402
+from ris_adapter.client import RIS_SOURCE_ID  # noqa: E402
 from ris_adapter.client import federal_state_param  # noqa: E402
+from ris_adapter.client import hits_titled  # noqa: E402
 
 
 def _standalone_module(module_name: str, module_path: Path):
@@ -74,24 +76,13 @@ def _pick_hit(entry_id: str, verify, hits):
     return selected[0]
 
 
-async def verify_entry(client: RisClient, entry) -> dict:
+async def verify_entry(client: SourceClient, entry) -> dict:
     verify = entry.verify
     if verify is None:
         raise ValueError(f"entry '{entry.id}' has no verify seed")
-    params: dict[str, str] = {"Titel": verify.title_query}
-    if entry.federal_state:
-        flag = federal_state_param(entry.federal_state)
-        if not flag:
-            raise ValueError(f"entry '{entry.id}' names an unknown Bundesland {entry.federal_state!r}")
-        params[flag] = "true"
-    hits = []
-    page = 1
-    while True:
-        result = await client.search(entry.application, params=params, page=page, page_size=50)
-        hits.extend(result.hits)
-        if len(hits) >= result.total or not result.hits:
-            break
-        page += 1
+    if entry.federal_state and not federal_state_param(entry.federal_state):
+        raise ValueError(f"entry '{entry.id}' names an unknown Bundesland {entry.federal_state!r}")
+    hits = await hits_titled(client, verify.title_query, entry.application, entry.federal_state)
     hit = _pick_hit(entry.id, verify, hits)
     kurztitel = hit.metadata.get("Kurztitel") or hit.title
     print(f"OK  {entry.id:22s} -> {hit.document_number}  {kurztitel}")
@@ -113,7 +104,7 @@ def _split_header(text: str) -> tuple[str, str]:
     return text, ""
 
 
-async def _process_registry(client: RisClient, registry_path: Path, *, dry_run: bool) -> int:
+async def _process_registry(client: SourceClient, registry_path: Path, *, dry_run: bool) -> int:
     text = registry_path.read_text(encoding="utf-8")
     header, body = _split_header(text)
     data = yaml.safe_load(body) or {}
@@ -140,13 +131,13 @@ async def _process_registry(client: RisClient, registry_path: Path, *, dry_run: 
     return verified_count
 
 
-def _client(proxy_from_env: bool) -> RisClient:
+def _client(proxy_from_env: bool) -> SourceClient:
     if not proxy_from_env:
-        return RisClient()
+        return SourceClient(RIS_SOURCE_ID)
     proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
     if not proxy:
         raise SystemExit("ERROR: --proxy-from-env, but HTTPS_PROXY is not set")
-    return RisClient(transport=httpx.AsyncHTTPTransport(proxy=proxy))
+    return SourceClient(RIS_SOURCE_ID, transport=httpx.AsyncHTTPTransport(proxy=proxy))
 
 
 async def _main(norms_root: Path, *, dry_run: bool, proxy_from_env: bool = False) -> None:

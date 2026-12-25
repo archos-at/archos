@@ -116,6 +116,3 @@ class Lookup(_Strict):
 
     def consolidated(self) -> frozenset[str]:
         return frozenset(c.id for c in self.collections if c.consolidated)
-
-    def case_law(self) -> tuple[str, ...]:
-        return tuple(c.id for c in self.collections if c.kind == "case_law")

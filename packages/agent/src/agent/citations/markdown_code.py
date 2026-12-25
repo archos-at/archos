@@ -5,7 +5,8 @@ from collections.abc import Sequence
 _FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
 
 
-_INLINE_CODE_RE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.DOTALL)
+_NEXT_BLOCK = r"\n[ \t]*(?:\n|[-*+][ \t]|\d+[.)][ \t]|#|\||>)"
+_INLINE_CODE_RE = re.compile(rf"(?<!`)(`+)(?!`)((?:(?!{_NEXT_BLOCK}).)+?)(?<!`)\1(?!`)", re.DOTALL)
 
 
 def code_spans(
@@ -64,6 +65,11 @@ def map_outside_code(
     if cursor < len(text):
         out.append(transform(text[cursor:]))
     return "".join(out)
+
+
+def sub_outside_code(pattern: re.Pattern[str], replacement: Callable[[re.Match[str]], str], text: str) -> str:
+    code = code_spans(text)
+    return pattern.sub(lambda match: match.group(0) if inside(match.start(), code) else replacement(match), text)
 
 
 def inside(offset: int, spans: Sequence[tuple[int, int]]) -> bool:

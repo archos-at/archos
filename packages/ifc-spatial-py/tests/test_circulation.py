@@ -209,7 +209,7 @@ def test_a_door_whose_rooms_cannot_be_resolved_is_reported_not_dropped() -> None
     assert [entry["globalId"] for entry in answer.value.unresolved] == ["2Haus0Raeume00Door0001"]
     assert "Körpergeometrie für" in answer.value.unresolved[0]["why"]
     assert not answer.value.unresolved[0]["why"].startswith("kein")
-    assert "unbestimmt" in answer.caveat
+    assert "„undetermined“" in answer.caveat
     egress = ci.egress_path(model, "2Haus0Raeume00Space001")
     assert not egress.decidable
 
@@ -221,8 +221,7 @@ def test_an_oversized_model_is_refused_before_any_offset_starts() -> None:
     assert not answer.decidable
     assert answer.missing.what == "IfcRelSpaceBoundary"
     assert str(model_module.DERIVED_BOUNDARY_MAX_PRODUCTS) in answer.missing.remedy
-    assert model.contact_seconds == 0.0
-    assert model.tree_seconds == 0.0
+    assert "tree" not in model.__dict__
 
 
 def test_a_truncated_contact_map_refuses_the_whole_graph(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -329,10 +329,6 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:identity'],
     why: "Whether a role is taken, which the unique index answers over every row; returns no held document's facts.",
   },
-  'lib/conversations/restricted-egress.ts#requirePlanDocumentsOpen': {
-    makes: ['internal:identity'],
-    why: "Whether a run's Unterlagen name a file in a restricted folder: every row by that name, held ones included, and only ever a refusal.",
-  },
   'lib/documents/repository/lookup-by-ref.ts#findDocumentAuthoredByRef': {
     makes: ['internal:identity'],
     why: "Idempotency of the agent's filing by its run reference, which a unique index answers over every row.",
@@ -348,10 +344,6 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/documents/shelf-upload.ts#destinationFor': {
     makes: ['internal:identity'],
     why: 'The document an upload names by id as the one it replaces, which its caller has already opened to write or found as the holder of a name; a held row of another person answers as taken (`assertMayReplaceHeld`).',
-  },
-  'lib/documents/shelf-upload.ts#placeUpload': {
-    makes: ['internal:identity'],
-    why: 'The document an earlier try of the same sending made, by an id that holds the person, the place and the bytes: only a repeat of their own upload finds it.',
   },
   'lib/documents/repository/lookup-by-ref.ts#findTakenDocumentNameKeys': {
     makes: ['internal:identity'],

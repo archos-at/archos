@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from agent.common.action_outcome import ActionOutcome
 from agent.common.version_ref import split_version
 
 from .revisions import MAX_CHAIN_CANDIDATES
@@ -139,22 +140,14 @@ def _stored_chunks(
 
 
 def _licensed(row: FileRow) -> bool:
-    from agent.common.licensed_text import licence_from_metadata
     from knowledge_layer.estate import document_licence
 
-    terms = licence_from_metadata(
-        {
-            "licence_class": row.licence_class,
-            "quote_max_chars": row.quote_max_chars,
-            "ai_processing_attested": row.ai_processing_attested,
-        }
-    ) or document_licence(row.collection, row.file_name, document_id=row.document_id)
+    terms = document_licence(row.collection, row.file_name, document_id=row.document_id)
     return terms is not None and terms.licensed
 
 
-async def compare_files(pair: ComparePair) -> str:
+async def compare_files(pair: ComparePair, outcome: ActionOutcome) -> str:
     from agent.common.tool_calls import FETCH_FAILED_MARKER
-    from agent.common.tool_facts import note_evidence
     from agent.knowledge.restricted_use import note_collections_read
     from agent.knowledge.revision_diff import diff_revisions
     from agent.knowledge.revision_diff import render_diff
@@ -198,7 +191,8 @@ async def compare_files(pair: ComparePair) -> str:
         older_facts=first.revision_facts,
         newer_facts=second.revision_facts,
     )
-    text = render_diff(
+    outcome.completed = True
+    return render_diff(
         diff,
         first.file_name,
         second.file_name,
@@ -206,4 +200,3 @@ async def compare_files(pair: ComparePair) -> str:
         tables=diff_tables(first_tables, second_tables),
         related=pair.related,
     )
-    return note_evidence(text)

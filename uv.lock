@@ -4366,19 +4366,11 @@ name = "ris-adapter"
 version = "1.0.0"
 source = { editable = "packages/ris-adapter" }
 dependencies = [
-    { name = "beautifulsoup4" },
-    { name = "httpx" },
     { name = "public-sources" },
-    { name = "pydantic" },
 ]
 
 [package.metadata]
-requires-dist = [
-    { name = "beautifulsoup4", specifier = ">=4.12.0" },
-    { name = "httpx", specifier = ">=0.24.0" },
-    { name = "public-sources", editable = "packages/public-sources" },
-    { name = "pydantic", specifier = ">=2.0.0" },
-]
+requires-dist = [{ name = "public-sources", editable = "packages/public-sources" }]
 
 [[package]]
 name = "roman-numerals"

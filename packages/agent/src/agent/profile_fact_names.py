@@ -9,9 +9,6 @@ from pathlib import Path
 from typing import Any
 from typing import Literal
 
-from agent.profile_names import normalize_profile_key
-from agent.profile_names import normalize_profile_value
-
 PROFILE_FACT_NAMES_PATH = Path(__file__).with_name("profile_fact_names.json")
 
 Scope = Literal["project", "procedure", "building", "zone"]
@@ -132,7 +129,7 @@ def fact_form(name: str) -> str:
 
 def fact_key_refusal(key: str) -> str | None:
     names = profile_fact_names()
-    name, *scopes = normalize_profile_key(key).split("@")
+    name, *scopes = key.split("@")
     fact = names.named(name)
     if name in names.site.register:
         return (
@@ -146,17 +143,9 @@ def fact_key_refusal(key: str) -> str | None:
     return f"the workspace reads {fact.name} as {names.form(fact)}{uses}, e.g. {fact.key}; '{key}' is not that"
 
 
-def _normalized(name: str, value: object) -> object:
-    if isinstance(value, list):
-        return [normalize_profile_value(name, item) if isinstance(item, str) else item for item in value]
-    return normalize_profile_value(name, value) if isinstance(value, str) else value
-
-
 def fact_value_refusal(key: str, value: object) -> str | None:
-    name = normalize_profile_key(key).split("@")[0]
-    fact = profile_fact_names().named(name)
-    given = _normalized(name, value)
-    if fact is None or fact.value.holds(given):
+    fact = profile_fact_names().named(key.split("@", maxsplit=1)[0])
+    if fact is None or fact.value.holds(value):
         return None
     return f"{fact.name} takes {fact.value.shown()}, not {json.dumps(value, ensure_ascii=False)}"
 

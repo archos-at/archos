@@ -1,11 +1,9 @@
-pub mod alike;
 mod cell;
 mod footprint;
 mod geometry;
 mod layout;
 mod pdf;
 mod render;
-pub mod rooms;
 mod stack;
 mod tables;
 mod text;
@@ -28,7 +26,6 @@ pub use footprint::Footprint;
 use footprint::Shrunk;
 pub use geometry::{Rect, SMALLEST_PART};
 pub use image::ImageError;
-pub use pdf::{Linework, Stroke};
 pub use render::Raster;
 pub use tint::{Colour, Tint, Tinted, extend as extend_tints, within as tints_within};
 
@@ -241,12 +238,6 @@ impl Pdf {
     pub fn page_reading_bytes(&self, number: u32) -> Result<u64, PageError> {
         let page = self.parsed.pages().get(index_of(number)?).ok_or(PageError::OutOfRange(number))?;
         Ok(guarded(number, || content_bytes(page))? + READING_OVERHEAD)
-    }
-
-    pub fn linework(&self, number: u32) -> Result<Linework, PageError> {
-        let parsed = self.parsed_again(number)?;
-        let (page, _) = source(&parsed, number)?;
-        guarded(number, || pdf::linework(page, &InterpreterCache::new()))
     }
 
     pub fn render(&self, number: u32, long_side: u32) -> Result<Raster, PageError> {

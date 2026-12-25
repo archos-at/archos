@@ -679,5 +679,5 @@ async def test_the_sheet_is_read_from_the_file_service_as_the_turns_office(store
 
     (asked,) = store.asked
     assert (asked.route, asked.path) == ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes")
-    assert asked.headers["x-organization-id"] == ORGANISATION
+    assert asked.organization == ORGANISATION
     assert store.off_contract == []

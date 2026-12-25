@@ -74,8 +74,7 @@ def workflow(monkeypatch):
 
         monkeypatch.setattr(cr, "answer_turn", answer_turn)
         monkeypatch.setattr(cr, "answer_streaming_enabled", lambda: streaming)
-        config = types.SimpleNamespace(confidence_check_in_series=False)
-        return cr._turn_runner(object(), config, {})("q")
+        return cr._turn_runner(object(), {})("q")
 
     seen["run"] = run
     return seen

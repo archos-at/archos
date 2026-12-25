@@ -15,12 +15,12 @@ use crate::outside::guard::spend;
 use crate::outside::index::{Collection, Index};
 use crate::outside::office_key::OfficeKeys;
 use crate::read::form::Forms;
-use crate::read::understanding::{Learned, Understander, calls};
+use crate::read::understanding::{Learned, Understander, Understanding, calls};
 use crate::storage::db::Db;
 use crate::storage::store::Store;
 use indexing::{cut, entry, indexed};
 use opening::{Opened, opened};
-use reading::read;
+use reading::{kept as kept_pages, read};
 use std::sync::Arc;
 use tracing::{info, warn};
 use trouble::{database_trouble, index_trouble};
@@ -177,9 +177,15 @@ async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {
         let Some(seen) = read.iter().map(|page| kept.iter().find(|known| known.page == page.number).cloned()).collect::<Option<Vec<_>>>() else {
             return Ok(None);
         };
-        let passages = cut(document, Arc::new(read), &seen).await?;
+        let read = Arc::new(read);
+        let passages = cut(document, Arc::clone(&read), &seen).await?;
         let learned = Learned { capture, ..learned.0.clone() }.naming(&passages);
         indexed(document, hands, &passages, None, Some(&learned)).await?;
+        if kept.len() != read.len() {
+            let understanding = Understanding { pages: seen, document: None, permit: None };
+            let pages = kept_pages(count, &read, &understanding, &understanding.words(&read));
+            hands.db.keep_pages(document.file, &pages).await.map_err(|error| database_trouble(document, &error))?;
+        }
         info!(document = %document.id.0, passages = passages.len(), "the file was cut and embedded again from its kept page reads");
         Ok(Some(Outcome::Searchable { pages: counted(count), passages: counted(passages.len()), screened, learned: Box::new(learned) }))
     };
@@ -188,6 +194,9 @@ async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {
         Ok(outcome) => outcome.map(|outcome| watched(hands, None, outcome)),
         Err(stopped) => Some(watched(hands, None, stopped)),
     };
+    if matches!(outcome, Some(Outcome::Searchable { .. })) {
+        recovered(hands, &needed).await;
+    }
     if let (Some(trace), Some(outcome)) = (trace, outcome.as_ref()) {
         trace.close(outcome.name());
     }
@@ -200,7 +209,8 @@ fn traced_read(document: &Document, hands: &Hands) -> Option<observe::Trace> {
 
 pub(crate) async fn probe(hands: &Hands) {
     for dependency in hands.breakers.probes_due() {
-        match hands.db.probe(dependency.waiting, dependency.own_key.as_ref()).await {
+        let except = hands.breakers.waiting_on_their_own_key(&dependency);
+        match hands.db.probe(dependency.waiting, dependency.own_key.as_ref(), &except).await {
             Ok(true) => info!(waiting = ?dependency.waiting, "one waiting document tries whether what it waits for answers again"),
             Ok(false) => {}
             Err(error) => warn!(%error, waiting = ?dependency.waiting, "no waiting document could be sent to try again"),
@@ -213,7 +223,8 @@ pub(super) async fn recovered<'a>(hands: &Hands, dependencies: impl IntoIterator
         if !hands.breakers.answered(dependency) {
             continue;
         }
-        match hands.db.woken(dependency.waiting, dependency.own_key.as_ref()).await {
+        let except = hands.breakers.waiting_on_their_own_key(dependency);
+        match hands.db.woken(dependency.waiting, dependency.own_key.as_ref(), &except).await {
             Ok(woken) => info!(waiting = ?dependency.waiting, woken, "what the documents waited for answers again, and they are read now"),
             Err(error) => warn!(%error, waiting = ?dependency.waiting, "the documents that waited are read when their own wait ends"),
         }

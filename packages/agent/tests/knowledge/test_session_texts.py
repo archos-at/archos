@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -12,7 +14,10 @@ from agent.common.version_ref import VersionSelector
 from agent.knowledge import session_texts
 from tests.file_service_fakes import install as install_file_service
 
-CONVERSATION = "7d3c1f0a-4b7e-4c58-9a51-0c2f6a1b9e11"
+CONVERSATION = "s_7d3c1f0a_4b7e_4c58_9a51_0c2f6a1b9e11"
+CHAT_HOMES = json.loads(
+    (Path(__file__).resolve().parents[4] / "apps/workspace/tests/fixtures/chat-homes.json").read_text(encoding="utf-8")
+)["homes"]
 
 
 @pytest.fixture
@@ -36,9 +41,9 @@ def test_a_fetched_text_is_stored_in_the_home_of_its_chat_and_declared_searchabl
     assert kept == "RIS_Gesetz_NOR1.txt"
     ((organization, document_id, declared),) = service.declarations
     assert organization == "org-1"
-    assert document_id == session_texts.document_id(f"s_{CONVERSATION}", "RIS_Gesetz_NOR1.txt")
+    assert document_id == session_texts.document_id(CONVERSATION, "RIS_Gesetz_NOR1.txt")
     assert (declared.scope, declared.name, declared.wanted) == (
-        f"s_{CONVERSATION}",
+        CONVERSATION,
         "RIS_Gesetz_NOR1.txt",
         "searchable",
     )
@@ -69,12 +74,12 @@ def test_outside_a_chat_of_an_organisation_nothing_is_kept(service, turn, conver
     assert service.files == {} and service.declarations == []
 
 
-def test_a_home_holds_only_what_the_service_takes_in_a_home():
-    assert session_texts.chat_home("s_abc/def ghi") == "chat.abc_def_ghi"
-    assert len(session_texts.chat_home("s_" + "x" * 400)) == 200
+@pytest.mark.parametrize(("conversation_id", "home"), CHAT_HOMES.items())
+def test_a_text_is_filed_in_the_home_a_deleted_chat_forgets(conversation_id, home):
+    assert session_texts.chat_home(conversation_id) == home
 
 
-SCOPE = f"s_{CONVERSATION}"
+SCOPE = CONVERSATION
 
 
 @pytest.fixture

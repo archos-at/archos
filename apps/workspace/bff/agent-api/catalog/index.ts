@@ -193,8 +193,6 @@ export const RENAMED_OPERATIONS: Readonly<Record<string, string | RenamedWithInp
   'task-review': 'task-run-review',
   'run-get': 'task-run-get',
   'run-cancel': 'task-run-cancel',
-  'run-document-add': 'task-run-document-add',
-  'run-write-now': 'task-run-write-now',
   'document-quarantine-release': 'document-quarantine-allow',
   'document-quarantine-release-request': 'document-quarantine-allow-request',
   'project-document-list': 'document-list',

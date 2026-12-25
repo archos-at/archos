@@ -52,10 +52,8 @@ from agent.observability.langfuse_trace_attributes import record_trace_metadata
 from agent.observability.turn_outcome import record_turn_facts
 from agent.project_context import RequestContext
 from agent.stages import schedule_post_answer_stages
-from agent.stages.confidence_check import ConfidenceStagePayload
 from agent.stages.confidence_check import DeferredCheck
 from agent.stages.confidence_check import confidence_slot
-from agent.stages.confidence_check import judge_answer
 from agent.stages.follow_ups import FOLLOW_UPS_STAGE_ID
 from agent.stages.memory_reflection import MEMORY_REFLECTION_STAGE_ID
 from agent.tools.canvas.policy import withhold_restricted_for_thread
@@ -110,7 +108,6 @@ logger = logging.getLogger(__name__)
 
 
 class ChatDeepResearcherConfig(FunctionBaseConfig, name="chat_deepresearcher_agent"):
-    verbose: bool = Field(default=False, description="Enable verbose logging")
     checkpoint_db: str = Field(
         default="./checkpoints.db",
         description="SQLite database path or Postgres DSN for persistent checkpoints.",
@@ -122,15 +119,6 @@ class ChatDeepResearcherConfig(FunctionBaseConfig, name="chat_deepresearcher_age
             "answer is returned a background task reviews the turn against the project's existing "
             "memory and records any durable finding the in-turn memory notes missed. Unset "
             "disables reflection entirely (no extra LLM call)."
-        ),
-    )
-    confidence_check_in_series: bool = Field(
-        default=False,
-        description=(
-            "Hold the answer check (ADR-0139) in series: the terminal frame waits for the judge and "
-            "carries the level, as before S9. Off (the default), the terminal frame says the level is "
-            "pending and the post-answer `confidence` stage delivers it. Golden runs that compare "
-            "against a run from before S9 set it on, so both sides wait for the same thing."
         ),
     )
     follow_ups_llm: LLMRef | None = Field(
@@ -198,9 +186,7 @@ def _turn_state(
         platform_lessons=context.platform_lessons,
         org_instructions=context.org_instructions,
         workspace_block=context.workspace,
-        tasks_allowed=context.tasks_allowed,
         licensed_text_allowed=context.licensed_text_allowed,
-        confined=context.confined,
     )
 
 
@@ -213,7 +199,6 @@ async def _finished(
     message_id: str,
     stage_llms: dict,
     deferred: DeferredCheck | None = None,
-    in_series: bool = False,
 ) -> RunFinishedBody:
     if inputs.focus_region is not None:
         record_turn_facts(focus_region_viewed=registries.regions_viewed > 0)
@@ -228,7 +213,6 @@ async def _finished(
         context.stage_facts,
         state=outcome.state,
         query_text=inputs.query_text,
-        cards=cards,
         remembered_this_turn=registries.memory_writes,
         noted_this_turn=registries.memory_notes,
         registry_collections=registries.source_collections,
@@ -238,10 +222,6 @@ async def _finished(
     )
     result = build_result(outcome.state, cards, message_id)
     if deferred is not None and not result.confidence_pending:
-        deferred = None
-    if deferred is not None and in_series:
-        graded = ConfidenceStagePayload.model_validate(await judge_answer(deferred))
-        result = result.model_copy(update={**dict(graded), "confidence_pending": False})
         deferred = None
     schedule_post_answer_stages(replace(facts, confidence=deferred) if deferred else facts, llms=stage_llms)
     return finished(result)
@@ -290,7 +270,6 @@ class _TurnRuntime:
     metadata: dict[str, Any]
     ledgers: TurnLedgers
     stage_llms: dict
-    confidence_in_series: bool = False
 
 
 @dataclass(frozen=True)
@@ -381,7 +360,6 @@ async def _answer(turn: _Turn, *, message_id: str, stream: bool) -> AsyncIterato
         message_id=message_id,
         stage_llms=runtime.stage_llms,
         deferred=handed_over[0] if handed_over else None,
-        in_series=runtime.confidence_in_series,
     )
 
 
@@ -424,7 +402,7 @@ def _setup_step(request: RequestContext | None, header_scope) -> StatusStep | No
     return turn_setup_step(shelves_in_scope(header_scope or ()), reads_open_work=reads_open_work)
 
 
-def _turn_runner(agent: AnsweringAgent, config: ChatDeepResearcherConfig, stage_llms: dict):
+def _turn_runner(agent: AnsweringAgent, stage_llms: dict):
     any_stage_llm = any(llm is not None for llm in stage_llms.values())
 
     async def _run(query: object) -> Annotated[AsyncGenerator[EventBody], Streaming(convert=fold_turn)]:
@@ -432,7 +410,8 @@ def _turn_runner(agent: AnsweringAgent, config: ChatDeepResearcherConfig, stage_
         thread_id = thread_id_for_turn(conversation_id)
         request = RequestContext.from_context()
         inputs = extract_turn_inputs(query)
-        logger.info("ChatDeepResearcherAgent: %s (data sources: %s)", inputs.query_text, inputs.data_sources)
+        asked, sources = len(inputs.query_text), inputs.data_sources
+        logger.info("ChatDeepResearcherAgent: a question of %d characters (data sources: %s)", asked, sources)
         await _bind_turn_decision(request, conversation_id, inputs.decision_focus)
         if inputs.reply_in_thread:
             withhold_restricted_for_thread()
@@ -458,9 +437,7 @@ def _turn_runner(agent: AnsweringAgent, config: ChatDeepResearcherConfig, stage_
                     header_scope,
                     conversation_id=conversation_id,
                     resolve_stages=any_stage_llm,
-                    runtime=_TurnRuntime(
-                        thread_id, identity, turn_metadata, ledgers, stage_llms, config.confidence_check_in_series
-                    ),
+                    runtime=_TurnRuntime(thread_id, identity, turn_metadata, ledgers, stage_llms),
                 )
                 async with contextlib.aclosing(setup) as items:
                     async for item in items:
@@ -495,5 +472,5 @@ async def chat_deepresearcher_agent(config: ChatDeepResearcherConfig, builder: B
     }
     agent = await _build_agent(config, builder)
     register_context_appender(agent.append_context_message)
-    run = _turn_runner(agent, config, stage_llms)
-    yield FunctionInfo.from_fn(run, description="Piloti: one answering agent, escalation to deep research.")
+    run = _turn_runner(agent, stage_llms)
+    yield FunctionInfo.from_fn(run, description="Piloti: one answering agent.")

@@ -50,8 +50,8 @@ VOCABULARIES: Vocabularies = (
     ),
     (
         "SOURCE_KINDS",
-        tuple(SOURCE_KINDS),
-        "The coarse source kinds: the keys of `SOURCE_KINDS` in `packages/agent/src/agent/common/source_kinds.py`.",
+        SOURCE_KINDS,
+        "The coarse source kinds: `SOURCE_KINDS` in `packages/agent/src/agent/common/source_kinds.py`.",
     ),
     (
         "SHELVES",
