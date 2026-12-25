@@ -216,6 +216,14 @@ class TestAsyncJobRunnerAgentFactory:
         assert provider.get(LLMRole.RESEARCHER) is shared_llm
         builder.get_llm.assert_awaited_once()
 
+    def test_a_config_no_registered_agent_has_is_refused(self):
+        from agent_host.jobs.agent_construction import _create_agent_instance
+
+        with pytest.raises(TypeError, match="SimpleNamespace"):
+            _create_agent_instance(
+                object, llm_provider=None, tools=[], fn_config=SimpleNamespace(), verbose=False, callbacks=[]
+            )
+
 
 class TestCitedSourceEmission:
     def _registry(self):

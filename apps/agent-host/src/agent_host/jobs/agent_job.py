@@ -271,7 +271,6 @@ async def _run(scope: JobScope, request: JobRequest, run: RunContext, *, agent_c
     agent = _create_agent_instance(
         agent_cls=agent_cls,
         llm_provider=models.provider,
-        llm=models.llm,
         tools=tools,
         fn_config=models.fn_config,
         verbose=verbose,
