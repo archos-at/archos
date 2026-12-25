@@ -9,6 +9,7 @@ import { parseRevisionLinkNames, type RawRevisionLinkFields, type RevisionBasis,
 const FETCH_TIMEOUT_MS = 5000
 const LISTING_TTL_MS = 15_000
 const LISTING_MIN_AGE_MS = 1_000
+const READING_UNAVAILABLE_HEADER = 'X-Reading-Unavailable'
 
 interface ListedDocument extends RawRevisionLinkFields {
   file_name?: unknown
@@ -70,7 +71,7 @@ async function listCollection(collectionName: string): Promise<CollectionLinks |
       headers: internalServiceHeaders(backendUrl),
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })
-    if (!response.ok) return null
+    if (!response.ok || response.headers.has(READING_UNAVAILABLE_HEADER)) return null
     const body: unknown = await response.json()
     return Array.isArray(body) ? linksOf(body as ListedDocument[]) : null
   } catch {

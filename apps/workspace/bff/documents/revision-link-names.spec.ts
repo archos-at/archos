@@ -105,6 +105,10 @@ describe('refreshRevisionLinkNames', () => {
     fetchMock.mockResolvedValueOnce(new Response('', { status: 503 }))
     await expect(refreshRevisionLinkNames('proj_unread')).resolves.toBe(false)
 
+    const withoutLinks = new Response(JSON.stringify([{ file_name: 'Plan.pdf', document_id: 'doc-1' }]), { headers: { 'x-reading-unavailable': '1' } })
+    fetchMock.mockResolvedValueOnce(withoutLinks)
+    await expect(refreshRevisionLinkNames('proj_unread')).resolves.toBe(false)
+
     fetchMock.mockRejectedValueOnce(new DOMException('The operation timed out.', 'TimeoutError'))
     await expect(refreshRevisionLinkNames('proj_unread')).resolves.toBe(false)
   })
