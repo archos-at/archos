@@ -146,7 +146,7 @@ export const projectDecisionOperations = [
     load: () => import('@/app/api/projects/[id]/decisions/folders/route'),
   },
   {
-    name: MOVE_FOLDER_OPERATION,
+    name: 'project-decision-folder-rename',
     domain: 'projects',
     summary: 'Rename a folder of the decision log, or put two together',
     description:

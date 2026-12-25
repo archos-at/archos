@@ -428,9 +428,9 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
     } = {}) =>
       inOrg(() =>
         db.execute(sql`
-          insert into project_decisions (organization_id, project_id, number, statement, status, internal, reason, decided_on, asked_user_id, confirmed_by, confirmed_at, created_by, by_agent)
+          insert into project_decisions (organization_id, project_id, number, statement, status, internal, reason, decided_on, asked_user_id, confirmed_by, confirmed_at, created_by, written_by, by_agent)
           select ${ORG}, ${projectId}::uuid, coalesce(max(number), 0) + 1, ${statement}, ${status}, ${internal}, ${reason}, ${on}::date, ${by},
-                 ${status === 'confirmed' ? by : null}, ${status === 'confirmed' ? sql`now()` : null}, ${by}, false
+                 ${status === 'confirmed' ? by : null}, ${status === 'confirmed' ? sql`now()` : null}, ${by}, ${by}, false
           from project_decisions where project_id = ${projectId}::uuid`)
       )
     const found = async (text: string, over: Partial<SearchReach> = {}) => (await providers.searchDecisions(session, { ...reach, ...over }, text, page)).hits
