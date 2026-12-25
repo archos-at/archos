@@ -69,7 +69,7 @@ export function IfcViewerCanvas({ bridge, onCubeView, levels = [], rooms = [], p
           </>
         ) : (
           <>
-            {props.walking ? null : <PlanAxes canvasRef={controller.canvasRef} axes={controller.axes} rendererRef={controller.rendererRef} bubblesOnly />}
+            {props.walking ? null : <PlanAxes canvasRef={controller.canvasRef} axes={controller.axes} raycastAt={controller.raycastAt} bubblesOnly />}
             {props.orthographic && !props.walking ? (
               <ElevationMarks canvasRef={controller.canvasRef} rendererRef={controller.rendererRef} levels={levels} axes={controller.axes} />
             ) : null}

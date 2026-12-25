@@ -157,6 +157,7 @@ vi.mock('@ifc-lite/renderer', () => ({
     clearSection2DOverlay(): void {
       caps.clears += 1
     }
+    setLineOverlay(): void {}
     getScene() {
       return {
         setColorOverrides: vi.fn(),
@@ -205,6 +206,9 @@ vi.mock('@ifc-lite/geometry', () => ({
         throw kernel.failWith
       }
       yield { type: 'batch', meshes: [{}, {}] }
+    }
+    parseGridAxes() {
+      return [{ tag: 'A', start: [5, 5, 0], end: [10, 5, 0] }]
     }
     dispose(): void {
       if (kernel.wedged) {
@@ -1007,6 +1011,22 @@ describe('what the pointer rests on', () => {
     fireEvent.pointerMove(container.querySelector('canvas')!, { pointerId: 1, clientX: 40, clientY: 30 })
     await waitFor(() => expect(onHover).toHaveBeenCalled())
     expect(raycastHidden.at(-1)).toEqual([22])
+  })
+})
+
+describe('the tags of the grid', () => {
+  it('fade only behind what is shown', async () => {
+    stubCanvasHost()
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      body: null,
+      arrayBuffer: async () => new TextEncoder().encode('IFCGRID(').buffer,
+    })))
+    await mountLoaded({ hiddenExpressIds: new Set([21]) })
+
+    await waitFor(() => expect(raycastHidden).toEqual([[21], [21]]))
   })
 })
 
