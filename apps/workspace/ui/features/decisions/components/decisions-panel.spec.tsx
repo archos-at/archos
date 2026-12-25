@@ -145,6 +145,13 @@ describe('folders', () => {
     expect(statements()[0]).toContain('Linoleum')
   })
 
+  it('shows the past in a folder that holds nothing else', () => {
+    log = [decision(1, 'Linoleum', { folder: 'Alt', standing: 'replaced' }), decision(2, 'Parkett', { folder: 'Boden' })]
+    nav.path = '/app/projects/p1/files/decisions/Alt'
+    open()
+    expect(screen.getByTestId('decision')).toHaveTextContent('Linoleum')
+  })
+
   it('searches across all folders and names the folder of each hit', async () => {
     const user = show()
     await user.type(screen.getByRole('textbox', { name: 'Search the decisions' }), 'e')
@@ -166,6 +173,8 @@ describe('folders', () => {
 })
 
 describe('answering', () => {
+  const besides = ({ id, number, statement, folder, appliesTo }: DecisionView): DecisionView['alongside'][number] => ({ decisionId: id, number, statement, folder, appliesTo })
+
   it('sends the yes for the words the person read, not for words that came in meanwhile', async () => {
     log = [waits(1, 'Kappung 1 %')]
     const user = show()
@@ -182,8 +191,7 @@ describe('answering', () => {
 
   it('shows what already holds and replaces it with the yes', async () => {
     const holds = decision(2, 'Attika 1,10 m')
-    const beside = { decisionId: holds.id, number: 2, statement: holds.statement, folder: null, appliesTo: null }
-    log = [waits(1, 'Attika 1,00 m', { alongside: [beside] }), holds]
+    log = [waits(1, 'Attika 1,00 m', { alongside: [besides(holds)] }), holds]
     write = () => answered(log[0])
     const user = show()
     await user.click(screen.getByTestId('decisions-waiting'))
@@ -191,6 +199,53 @@ describe('answering', () => {
     await user.click(screen.getByTestId('decision-answer-yes'))
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0].body.answers?.[0]).toEqual({ decisionId: log[0].id, revision: 1, answer: 'yes', replaces: [holds.id] })
+  })
+
+  it('keeps what the person chose to replace when they correct the wording', async () => {
+    const holds = decision(2, 'Attika 1,10 m')
+    log = [waits(1, 'Attika 1,00 m', { alongside: [besides(holds)] }), holds]
+    write = () => answered(log[0])
+    const user = show()
+    await user.click(screen.getByTestId('decisions-waiting'))
+    await user.click(screen.getByTestId('decision-answer-replace'))
+    await user.click(screen.getByTestId('decision-answer-wrong'))
+    expect(screen.getByTestId('decision-otherwise-holds')).toHaveTextContent(/It holds right away\. .*Attika 1,10 m/)
+    await user.type(screen.getByTestId('decision-statement-edit'), ' roh')
+    await user.click(screen.getByTestId('decision-otherwise-save'))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body.answers?.[0]).toEqual({ decisionId: log[0].id, revision: 1, answer: 'yes', replaces: [holds.id], statement: 'Attika 1,00 m roh' })
+  })
+
+  it('says that both hold once somebody else has to be asked', async () => {
+    const holds = decision(2, 'Attika 1,10 m')
+    log = [waits(1, 'Attika 1,00 m', { alongside: [besides(holds)] }), holds]
+    write = () => answered(log[0])
+    const user = show()
+    await user.click(screen.getByTestId('decisions-waiting'))
+    await user.click(screen.getByTestId('decision-answer-replace'))
+    await user.click(screen.getByTestId('decision-answer-wrong'))
+    await user.click(screen.getByTestId('decision-decider'))
+    await user.click(await screen.findByRole('option', { name: 'Ben' }))
+    expect(screen.getByTestId('decision-otherwise-holds')).toHaveTextContent(/Ben.*The earlier one goes on holding beside it\./)
+    await user.click(screen.getByTestId('decision-otherwise-save'))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body.answers?.[0]).toEqual({ decisionId: log[0].id, revision: 1, answer: 'someone_else', decidedByUserId: 'user_ben' })
+  })
+
+  it('lets go of an earlier one that was replaced meanwhile', async () => {
+    const holds = decision(2, 'Attika 1,10 m')
+    const asked = waits(1, 'Attika 1,00 m', { alongside: [besides(holds)] })
+    log = [asked, holds]
+    write = ({ body }) => (body.answers?.[0].replaces ? refuse(422, 'nothing-to-replace') : answered(asked))
+    const user = show()
+    await user.click(screen.getByTestId('decisions-waiting'))
+    await user.click(screen.getByTestId('decision-answer-replace'))
+    log = [{ ...asked, alongside: [] }, decision(2, 'Attika 1,10 m', { standing: 'replaced' })]
+    await user.click(screen.getByTestId('decision-answer-yes'))
+    await waitFor(() => expect(screen.queryByTestId('decision-already-holds')).toBeNull())
+    await user.click(screen.getByTestId('decision-answer-yes'))
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1].body.answers?.[0]).toEqual({ decisionId: asked.id, revision: 1, answer: 'yes' })
   })
 
   it('offers no replacing where the earlier one holds for more', async () => {
@@ -247,6 +302,24 @@ describe('correcting', () => {
     await user.click(screen.getByTestId('decision-correct-save'))
     await waitFor(() => expect(screen.getByTestId('decision-changes')).toHaveTextContent('Fliesen'))
     expect(screen.getByTestId('decision-correct-save')).toBeDisabled()
+  })
+
+  it('gives up the earlier one before it holds for a part only', async () => {
+    const earlier = decision(2, 'Geländer Glas')
+    log = [waits(1, 'Geländer Stahl', { replaces: [linkTo(earlier)], may: { correct: true, replace: true } }), earlier, decision(3, 'Tor', { appliesTo: 'Haus B' })]
+    write = ({ method }) => ok({ decision: { ...log[0], revision: method === 'PATCH' ? 3 : 2 } })
+    const user = show(log[0])
+    await choose(user, 'correct')
+    await user.click(screen.getByTestId('decision-changes'))
+    await user.click(await screen.findByRole('option', { name: 'nothing' }))
+    await user.click(screen.getByTestId('decision-part'))
+    await user.click(await screen.findByRole('option', { name: 'Haus B' }))
+    await user.click(screen.getByTestId('decision-correct-save'))
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent.map(({ body }) => body)).toEqual([
+      { revision: 1, replaces: [] },
+      { revision: 2, appliesTo: 'Haus B' },
+    ])
   })
 })
 
@@ -326,6 +399,7 @@ describe('attaching', () => {
     await waitFor(() => expect(screen.queryByTestId('decision-attach')).toBeNull())
     act(() => uploads.finish())
     expect(sent).toEqual([])
+    expect(toast.info).toHaveBeenCalledWith('The file is in the project files now. It is not attached.')
   })
 
   it('says how many fit before it uploads any', async () => {

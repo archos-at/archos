@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { Check, FileText, NotebookText, Upload } from 'lucide-react'
+import { toast } from 'sonner'
 import { Arrival } from '@/components/motion/height-arrival'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -62,7 +63,10 @@ export function AttachDialog({
   const { uploadFiles, isUploading, error, clearError } = useDocumentUpload({
     projectId,
     collectionName,
-    onStored: (stored) => !left.current && onPick(stored.map(({ documentId, fileName }) => ({ id: documentId, name: fileName, isPage: false }))),
+    onStored: (stored) => {
+      if (left.current) toast.info(t('attach.onlyUploaded', { count: stored.length }))
+      else onPick(stored.map(({ documentId, fileName }) => ({ id: documentId, name: fileName, isPage: false })))
+    },
   })
   const waits = busy || isUploading
   const wrong = refused ? t(`refused.${refused}`) : tooMany ? t('attach.tooMany', { count: MAX_ATTACHED_AT_ONCE }) : error
@@ -80,7 +84,7 @@ export function AttachDialog({
       <DialogContent className={cn('flex flex-col gap-3 sm:max-w-md', STANDS_STILL)} data-testid="decision-attach">
         <DialogTitle className="pr-10 text-base leading-snug">{t('attach.title')}</DialogTitle>
         <DialogDescription className="sr-only">{t('attach.search')}</DialogDescription>
-        <Command shouldFilter={false} loop label={t('attach.title')} className="h-auto rounded-control bg-transparent">
+        <Command shouldFilter={false} loop label={t('attach.title')} className="h-auto rounded-none bg-transparent">
           <CommandInput value={typed} onValueChange={setTyped} busy={found === null && !failed} placeholder={t('attach.search')} aria-label={t('attach.search')} data-testid="decision-attach-search" />
           <CommandList className="h-[min(20rem,45dvh)] max-h-none">
             {(found ?? []).map((document) => (

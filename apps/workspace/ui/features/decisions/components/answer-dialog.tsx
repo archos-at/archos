@@ -14,7 +14,7 @@ import type { DecisionAnswerRequest, DecisionView } from '@/lib/project-decision
 import { cn } from '@/lib/utils'
 import { useDecisionWrite, type DecisionWrite } from '../hooks/use-decision-write'
 import { useSeenDecision } from '../hooks/use-seen-decision'
-import { deciderFields, deciderMissing, UNSAID, type Decider } from '../lib/decider'
+import { deciderFields, deciderMissing, holdsWhen, UNSAID, type Decider } from '../lib/decider'
 import { useDecisionWords } from '../lib/use-decision-words'
 import { AlreadyHolds } from './already-holds'
 import { AttachedDocuments } from './attached-documents'
@@ -24,6 +24,8 @@ import { Statement } from './statement'
 
 type Answer = Omit<DecisionAnswerRequest, 'decisionId'>
 
+const stillBeside = ({ alongside }: DecisionView, chosen: string | null): DecisionView['alongside'][number] | null => alongside.find(({ decisionId }) => decisionId === chosen) ?? null
+
 /** One decision at a time, each with the person's own press. */
 export function AnswerDialog({
   open,
@@ -31,6 +33,7 @@ export function AnswerDialog({
   ids,
   decisions,
   names,
+  leads,
   readAgain,
   onClose,
 }: {
@@ -40,6 +43,7 @@ export function AnswerDialog({
   ids: readonly string[]
   decisions: readonly DecisionView[]
   names: readonly string[]
+  leads: boolean
   readAgain: () => Promise<void>
   onClose: () => void
 }): JSX.Element {
@@ -67,7 +71,7 @@ export function AnswerDialog({
     <Dialog open={open} onOpenChange={(stays) => !stays && onClose()}>
       <DialogContent fullScreenOnMobile className={cn('sm:max-w-xl phone:grid-rows-[1fr]', STANDS_STILL)} onOpenAutoFocus={(event) => event.preventDefault()} data-testid="decision-answer">
         {decision && !settled ? (
-          <Question key={decision.id} projectId={projectId} decision={decision} names={names} place={ids.length > 1 ? t('answer.place', { at: at + 1, count: ids.length }) : null} write={write} onAnswer={answer} onLater={ids.length > 1 ? next : null} />
+          <Question key={decision.id} projectId={projectId} decision={decision} names={names} leads={leads} place={ids.length > 1 ? t('answer.place', { at: at + 1, count: ids.length }) : null} write={write} onAnswer={answer} onLater={ids.length > 1 ? next : null} />
         ) : (
           <div className="flex flex-col gap-6">
             <DialogTitle>{t('answer.settled')}</DialogTitle>
@@ -86,6 +90,7 @@ function Question({
   projectId,
   decision: now,
   names,
+  leads,
   place,
   write: { busy, refused },
   onAnswer,
@@ -94,6 +99,7 @@ function Question({
   projectId: string
   decision: DecisionView
   names: readonly string[]
+  leads: boolean
   place: string | null
   write: DecisionWrite
   onAnswer: (answer: Answer) => Promise<void>
@@ -103,11 +109,12 @@ function Question({
   const words = useDecisionWords()
   const { seen: decision } = useSeenDecision(now, refused)
   const [wrong, setWrong] = useState(false)
-  const [instead, setInstead] = useState<string | null>(null)
+  const [chosen, choose] = useState<string | null>(null)
+  const instead = stillBeside(decision, chosen)?.decisionId ?? null
   const sentence = useRef<HTMLHeadingElement>(null)
   /** The sentence has the focus, never the answer: a held Enter key confirms nothing. */
   useEffect(() => sentence.current?.focus(), [])
-  if (wrong) return <Otherwise projectId={projectId} decision={now} names={names} busy={busy} refused={refused} onAnswer={onAnswer} />
+  if (wrong) return <Otherwise projectId={projectId} decision={now} names={names} leads={leads} chosen={chosen} busy={busy} refused={refused} onAnswer={onAnswer} />
   return (
     <div className="flex min-w-0 flex-col">
       <p className="text-muted-foreground h-5 text-sm tabular-nums">{place}</p>
@@ -125,7 +132,7 @@ function Question({
           {words.asked(decision).join(' ')} {!decision.waitsForMe && decision.askedName && t('answer.forOther', { name: decision.askedName })}
         </DialogDescription>
         <AttachedDocuments projectId={projectId} sources={decision.sources} elsewhere />
-        <AlreadyHolds decision={decision} replaced={instead} onReplace={setInstead} />
+        <AlreadyHolds decision={decision} replaced={instead} onReplace={choose} />
       </div>
       <Arrival>{refused && <FieldError className="pb-4">{t(`refused.${refused}`)}</FieldError>}</Arrival>
       <div className="flex flex-row-reverse flex-wrap items-center gap-2 phone:flex-col phone:items-stretch">
@@ -149,7 +156,25 @@ function Question({
   )
 }
 
-function Otherwise({ projectId, decision, names, busy, refused, onAnswer }: { projectId: string; decision: DecisionView; names: readonly string[]; busy: boolean; refused: string | null; onAnswer: (answer: Answer) => Promise<void> }): JSX.Element {
+function Otherwise({
+  projectId,
+  decision,
+  names,
+  leads,
+  chosen,
+  busy,
+  refused,
+  onAnswer,
+}: {
+  projectId: string
+  decision: DecisionView
+  names: readonly string[]
+  leads: boolean
+  chosen: string | null
+  busy: boolean
+  refused: string | null
+  onAnswer: (answer: Answer) => Promise<void>
+}): JSX.Element {
   const t = useTranslations(decisionsCopy)
   const people = useIssuePeople(projectId, true)
   const { seen, edits, edit, value } = useSeenDecision(decision, refused)
@@ -160,6 +185,8 @@ function Otherwise({ projectId, decision, names, busy, refused, onAnswer }: { pr
     ...(edits.decidedOn !== undefined && edits.decidedOn !== seen.decidedOn && { decidedOn: edits.decidedOn }),
   }
   const someoneElse = decider.kind !== 'unsaid'
+  const replaced = stillBeside(seen, chosen)
+  const holds = t(`record.${someoneElse ? holdsWhen(decider, leads) : 'holdsNow'}`, { name: decider.kind === 'member' ? decider.name : '' })
   const ready = statement.trim() !== '' && !deciderMissing(decider) && (someoneElse || Object.keys(words).length > 0)
   return (
     <form
@@ -167,7 +194,7 @@ function Otherwise({ projectId, decision, names, busy, refused, onAnswer }: { pr
       data-testid="decision-otherwise"
       onSubmit={(event) => {
         event.preventDefault()
-        if (ready && !busy) void onAnswer({ revision: seen.revision, ...(someoneElse ? { answer: 'someone_else', ...deciderFields(decider) } : { answer: 'yes' }), ...words })
+        if (ready && !busy) void onAnswer({ revision: seen.revision, ...(someoneElse ? { answer: 'someone_else', ...deciderFields(decider) } : { answer: 'yes', ...(replaced && { replaces: [replaced.decisionId] }) }), ...words })
       }}
     >
       <div className="flex flex-col">
@@ -180,6 +207,9 @@ function Otherwise({ projectId, decision, names, busy, refused, onAnswer }: { pr
         </div>
         <DeciderRow people={people} names={names} value={decider} onChange={setDecider} unsaidLabel={seen.decidedByName ?? undefined} />
         <DecidedOnRow value={value('decidedOn')} onChange={(decidedOn) => edit({ decidedOn })} />
+        <p className="text-muted-foreground border-t pt-3 text-sm" data-testid="decision-otherwise-holds">
+          {holds} {replaced && (someoneElse ? t('record.bothHold') : t('told.replaces', { statement: replaced.statement }))}
+        </p>
         <Arrival>{refused && <FieldError className="pt-3">{t(`refused.${refused}`)}</FieldError>}</Arrival>
       </div>
       <div className="mt-6 flex flex-row-reverse items-center justify-between gap-2 phone:flex-col phone:items-stretch">

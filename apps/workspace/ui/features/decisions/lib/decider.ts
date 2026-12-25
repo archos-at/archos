@@ -21,4 +21,10 @@ export function deciderFields(decider: Decider): DeciderFields {
   return name ? { decidedByName: name } : {}
 }
 
+/** Whose yes it takes, as a key under `record`. Whoever leads speaks for everybody without an account. */
+export function holdsWhen(decider: Decider, leads: boolean): 'holdsNow' | 'holdsOnceYes' | 'holdsOnceLead' {
+  if (decider.kind === 'member') return decider.you ? 'holdsNow' : 'holdsOnceYes'
+  return leads ? 'holdsNow' : 'holdsOnceLead'
+}
+
 export const deciderMissing = (decider: Decider): boolean => decider.kind === 'outside' && decider.name.trim() === ''

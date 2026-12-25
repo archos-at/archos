@@ -60,12 +60,14 @@ describe('scrubDeep', () => {
         $pathname: '/app/projects/p1/files/decisions/Streit%20mit%20Huber/12',
         $current_url: 'https://app.example/app/projects/p1/files/decisions/Fenster?waiting=me',
         $elements_chain: 'a:attr__href="/app/projects/p1/files/decisions/Fenster/3"nth-child="1"',
+        $referrer: "https://app.example/app/projects/p1/files/decisions/Umbau%20(Familie%20Huber)%20O'Brien/12#x",
         plain: '/app/projects/p1/files/decisions',
       })
     ).toEqual({
       $pathname: '/app/projects/p1/files/decisions',
       $current_url: 'https://app.example/app/projects/p1/files/decisions?waiting=me',
       $elements_chain: 'a:attr__href="/app/projects/p1/files/decisions"nth-child="1"',
+      $referrer: 'https://app.example/app/projects/p1/files/decisions#x',
       plain: '/app/projects/p1/files/decisions',
     })
   })

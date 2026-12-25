@@ -8,9 +8,9 @@ import { MAX_DECISION_REASON, type CorrectDecisionRequest, type DecisionView } f
 import { useDecisionWrite } from '../hooks/use-decision-write'
 import { useSeenDecision } from '../hooks/use-seen-decision'
 import { isFolderChoice } from '../lib/folders'
-import { inForce } from '../lib/log'
+import { coversAll, inForce } from '../lib/log'
 import { DecisionWindow } from './decision-window'
-import { ChangesRow, DecidedOnRow, PartRow, SentenceField, TextRow, FolderRow } from './form-rows'
+import { ChangesRow, DecidedOnRow, PartRow, SentenceField, TextRow, FolderChoiceRow } from './form-rows'
 
 const TEXTS = ['statement', 'folder', 'appliesTo', 'reason', 'decidedOn'] as const
 
@@ -61,14 +61,19 @@ export function CorrectDialog({
   )
   const corrected = Object.keys(corrections).length > 0
   const links = changes !== before
+  const earlier = decisions.find(({ id }) => id === before)
+  /** It gives up the earlier one before it holds for less than that one does. */
+  const outgrown = earlier !== undefined && corrections.appliesTo !== undefined && !coversAll({ appliesTo: corrections.appliesTo }, earlier)
   const others = seen.replaces.flatMap(({ decisionId }) => (decisionId && decisionId !== before ? [decisionId] : []))
 
   const write = async (): Promise<DecisionView> => {
-    const written = corrected ? await correctDecision(projectId, seen.id, { revision: seen.revision, ...corrections }) : seen
-    if (!links) return written
+    const reword = ({ revision }: DecisionView): Promise<DecisionView> => correctDecision(projectId, seen.id, { revision, ...corrections })
+    const relink = ({ revision }: DecisionView): Promise<DecisionView> => setReplacedDecisions(projectId, seen.id, { revision, replaces: [...others, ...(changes ? [changes] : [])] })
+    if (!corrected || !links) return corrected ? reword(seen) : relink(seen)
+    const [first, second] = outgrown ? [relink, reword] : [reword, relink]
+    const written = await first(seen)
     see(written)
-    const replaces = [...others, ...(changes ? [changes] : [])]
-    return setReplacedDecisions(projectId, seen.id, { revision: written.revision, replaces })
+    return second(written)
   }
   const save = async (): Promise<void> => {
     const saved = await run(write)
@@ -99,7 +104,7 @@ export function CorrectDialog({
         <p className="text-2xl leading-8 font-medium break-words">{seen.statement}</p>
       )}
       <div className="mt-8 flex flex-col">
-        {may.sort && <FolderRow names={folders} value={value('folder')} onChange={(folder) => edit({ folder })} />}
+        {may.sort && <FolderChoiceRow names={folders} value={value('folder')} onChange={(folder) => edit({ folder })} />}
         {may.replace && !question && <ChangesRow candidates={[...named, ...candidates]} value={changes} onChange={(to) => setRelinked({ to, from: linksOf(seen) })} />}
         {may.correct && <PartRow names={parts} value={value('appliesTo')} onChange={(appliesTo) => edit({ appliesTo })} />}
         {may.correct && !question && <DecidedOnRow value={value('decidedOn')} onChange={(decidedOn) => edit({ decidedOn })} />}

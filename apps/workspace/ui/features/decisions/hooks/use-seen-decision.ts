@@ -24,7 +24,7 @@ export function useSeenDecision(now: DecisionView, refused: string | null): Seen
     setEdits((was) => withoutNothing(Object.fromEntries((Object.keys(was) as (keyof Edits)[]).map((field) => [field, next[field] === seen[field] ? was[field] : undefined]))))
     setSeen(next)
   }
-  if (refused !== null && now.revision > seen.revision) see(now)
+  if (refused !== null && now !== seen && now.revision >= seen.revision) see(now)
   return {
     seen,
     edits,

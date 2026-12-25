@@ -166,6 +166,7 @@ export const decisions = {
     tooMany: 'You can attach at most {count} at once.',
     upload: 'Upload …',
     uploading: 'Uploading …',
+    onlyUploaded: '{count, plural, one {The file is in the project files now. It is not attached.} other {The files are in the project files now. They are not attached.}}',
     noAccess: 'A document you may not open',
     nameless: 'A document',
     pageChanged: 'last changed on {date}',

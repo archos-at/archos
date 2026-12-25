@@ -12,12 +12,12 @@ import { decideQuestion, recordDecision } from '@/lib/project-decisions/client'
 import { MAX_ATTACHED_AT_ONCE } from '@/lib/project-decisions/vocabulary'
 import { DECISION_REFUSAL, MAX_DECISION_REASON, type DecisionView } from '@/lib/project-decisions/wire'
 import { useDecisionWrite } from '../hooks/use-decision-write'
-import { deciderFields, deciderMissing, UNSAID, type Decider } from '../lib/decider'
+import { deciderFields, deciderMissing, holdsWhen, UNSAID, type Decider } from '../lib/decider'
 import { isFolderChoice } from '../lib/folders'
 import { coversAll, inForce, namesOutside } from '../lib/log'
 import { AttachDialog, DocumentGlyph, type Attachable } from './attach-dialog'
 import { DecisionWindow } from './decision-window'
-import { ChangesRow, DecidedOnRow, DeciderRow, FormRow, PartRow, SentenceField, TextRow, FolderRow } from './form-rows'
+import { ChangesRow, DecidedOnRow, DeciderRow, FormRow, PartRow, SentenceField, TextRow, FolderChoiceRow } from './form-rows'
 
 /** Something new, the answer to an open question, or the sentence that takes an earlier one's place. */
 export type Recording = { kind: 'new'; folder: string | null } | { kind: 'answer'; question: DecisionView } | { kind: 'change'; earlier: DecisionView }
@@ -127,12 +127,7 @@ export function RecordDialog({
     onClose()
   }
 
-  const willHold = (): string => {
-    const { decider } = draft
-    if (isQuestion) return t('record.staysOpen')
-    if (decider.kind === 'member' && !decider.you) return t('record.holdsOnceYes', { name: decider.name })
-    return decider.kind === 'member' || leads ? t('record.holdsNow') : t('record.holdsOnceLead')
-  }
+  const willHold = isQuestion ? t('record.staysOpen') : t(`record.${holdsWhen(draft.decider, leads)}`, { name: draft.decider.kind === 'member' ? draft.decider.name : '' })
   const decidedOnRow = <DecidedOnRow value={draft.decidedOn} onChange={(decidedOn) => set({ decidedOn })} />
   const about = question ? question.statement : recording.kind === 'change' ? t('record.insteadOf', { statement: recording.earlier.statement }) : null
   return (
@@ -153,7 +148,7 @@ export function RecordDialog({
       <div className="mt-8 flex flex-col">
         <DeciderRow people={people} names={namesOutside(decisions)} value={draft.decider} onChange={(decider) => set({ decider })} mayStayOpen={recording.kind === 'new'} />
         {draft.decider.kind === 'outside' && decidedOnRow}
-        {!answers && <FolderRow names={folders} value={draft.folder} onChange={(folder) => set({ folder, ...(recording.kind === 'new' && { changes: null }) })} />}
+        {!answers && <FolderChoiceRow names={folders} value={draft.folder} onChange={(folder) => set({ folder, ...(recording.kind === 'new' && { changes: null }) })} />}
         {!answers && !isQuestion && (
           <ChangesRow
             candidates={candidates}
@@ -195,7 +190,7 @@ export function RecordDialog({
           )}
         </div>
         <p className="text-muted-foreground pt-4 text-sm" data-testid="decision-will-hold">
-          {t(draft.internal ? 'record.fewRead' : 'record.allRead')} {willHold()} {recording.kind === 'change' && changes === null && t('record.bothHold')}
+          {t(draft.internal ? 'record.fewRead' : 'record.allRead')} {willHold} {recording.kind === 'change' && changes === null && t('record.bothHold')}
         </p>
       </div>
       <WhileOpen value={attaching || null}>

@@ -18,7 +18,7 @@ import { DECISIONS_WAITING_PARAM, type DecisionFolder, type DecisionList, type D
 import { useDecisions } from '../hooks/use-decisions'
 import { leadsTo, usePlace } from '../hooks/use-place'
 import { filterChoices, isFiltering, matchesFilters, NO_FILTERS } from '../lib/filters'
-import { emptyFolder, sizeOf } from '../lib/folders'
+import { emptyFolder, holdsOnlyPast, sizeOf } from '../lib/folders'
 import { refusalOf } from '../lib/refusals'
 import { countRead, readLog, namesOutside, waitingForReader } from '../lib/log'
 import { AnswerDialog } from './answer-dialog'
@@ -64,14 +64,14 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
 
   const linked = log.decisions.find((decision) => leadsTo(link, decision))
   const opened = linked?.id ?? null
-  const sections = readLog(log.decisions, { query, openedId: opened, fits: (decision) => matchesFilters(decision, filters), past: filters.standing.length > 0 })
-  const found = countRead(sections)
   const choices = filterChoices(log.decisions)
   const searching = query.trim() !== ''
   const across = searching || filtering
   const folders = log.folders.filter((one) => sizeOf(one) > 0)
   const lies = linked ? linked.folder : named
   const folder = across || lies === null ? null : (log.folders.find(({ name }) => name === lies) ?? (linked ? emptyFolder(lies) : null))
+  const sections = readLog(log.decisions, { query, openedId: opened, fits: (decision) => matchesFilters(decision, filters), past: filters.standing.length > 0 || (folder !== null && holdsOnlyPast(folder)) })
+  const found = countRead(sections)
   const read = across ? sections : sections.filter((section) => section.folder === (folder?.name ?? null))
   const names = log.folders.map(({ name }) => name)
   const leaveFolder = useCallback(() => openFolder(null), [openFolder])
@@ -193,7 +193,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
           const window = { open, projectId, readAgain: log.refresh, onClose: close }
           if (now.window === 'record') return <RecordDialog {...window} collectionName={collectionName} recording={now.recording} decisions={log.decisions} folders={names} parts={choices.part} leads={log.leads} onRecorded={written} />
           if (now.window === 'rename') return <RenameFolderDialog {...window} folder={now.folder} folders={log.folders} onRenamed={(name) => folder && openFolder(name)} />
-          if (now.window === 'answer') return <AnswerDialog {...window} ids={now.ids} decisions={log.decisions} names={namesOutside(log.decisions)} />
+          if (now.window === 'answer') return <AnswerDialog {...window} ids={now.ids} decisions={log.decisions} names={namesOutside(log.decisions)} leads={log.leads} />
           if (now.window === 'correct') return <CorrectDialog {...window} decision={asItStands(now.decision)} decisions={log.decisions} folders={names} parts={choices.part} onCorrected={written} />
           if (now.window === 'attach') return <AttachToDecision {...window} collectionName={collectionName} decision={asItStands(now.decision)} onAttached={written} />
           if (now.window === 'take-off') return <TakeOffDialog {...window} decision={asItStands(now.decision)} source={now.source} />

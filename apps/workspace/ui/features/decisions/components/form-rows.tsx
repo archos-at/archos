@@ -188,7 +188,7 @@ interface OneNameRowProps {
   onChange: (name: string | null) => void
 }
 
-export function FolderRow(props: OneNameRowProps): JSX.Element {
+export function FolderChoiceRow(props: OneNameRowProps): JSX.Element {
   const t = useTranslations(decisionsCopy)
   return (
     <>

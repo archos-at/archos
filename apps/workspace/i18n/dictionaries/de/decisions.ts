@@ -168,6 +168,7 @@ export const decisions: typeof en = {
     tooMany: 'Auf einmal lassen sich höchstens {count} anhängen.',
     upload: 'Hochladen …',
     uploading: 'Wird hochgeladen …',
+    onlyUploaded: '{count, plural, one {Die Datei liegt jetzt in der Projektablage. Angehängt ist sie nicht.} other {Die Dateien liegen jetzt in der Projektablage. Angehängt sind sie nicht.}}',
     noAccess: 'Ein Dokument, das Sie nicht öffnen dürfen',
     nameless: 'Ein Dokument',
     pageChanged: 'zuletzt geändert am {date}',

@@ -153,6 +153,13 @@ describe('session replay privacy options', () => {
       ...overrides,
     }) as CapturedNetworkRequest
 
+  test('leaves out what an office named itself, in the address of a page and in a link on it', () => {
+    const address = 'https://app.example/app/projects/p1/files/decisions/Umbau%20(Familie%20Huber)/12'
+    expect(maskReplayNetworkRequest(request({ name: address })).name).toBe('https://app.example/app/projects/p1/files/decisions')
+    expect(buildSessionRecordingOptions(1).maskAttributeFn?.('href', address)).toBe('https://app.example/app/projects/p1/files/decisions')
+    expect(buildSessionRecordingOptions(1).maskAttributeFn?.('class', 'flex')).toBe('flex')
+  })
+
   test('keeps timing, drops the query and the bodies of a successful request', () => {
     const masked = maskReplayNetworkRequest(request({ name: '/api/images/abc?sig=deadbeef', method: 'GET' }))
 
