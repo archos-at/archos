@@ -206,6 +206,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'transport proxy to the backend; each path it forwards (PROXY_ROUTES) stands in PROXIED_BACKEND_PATHS with its own reason',
   },
+  'POST /api/projects/[id]/decisions/suggestion': {
+    category: 'model-compute',
+    reason: 'a hint for the person typing a decision; an agent judges folder and contradiction itself, over what `nearTo` finds',
+  },
   '* /api/dictation': {
     category: 'model-compute',
     reason: 'speech-to-text for the person’s microphone; an agent sends text',

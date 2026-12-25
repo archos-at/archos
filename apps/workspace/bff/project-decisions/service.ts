@@ -394,8 +394,9 @@ async function takeBack(desk: Desk, row: StandingDecision): Promise<DecisionView
     const newerId = await endedFor(row.organizationId, row.id)
     if (newerId && !desk.writes) throw notYoursToCorrect()
     await change(desk, row, 'held_again', { status: 'confirmed' }, { endedFor: newerId })
-    await onDecisionAnswered(row, 'held_again', desk.session.userId)
-    return viewOf(desk, row.id)
+    const view = await viewOf(desk, row.id)
+    if (view.standing === 'confirmed') await onDecisionAnswered(row, 'held_again', desk.session.userId)
+    return view
   }
   await change(desk, row, 'taken_back', { status: 'unconfirmed', confirmedBy: null, confirmedAt: null })
   await onDecisionAnswered(row, 'taken_back', desk.session.userId)

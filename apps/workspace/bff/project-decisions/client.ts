@@ -5,6 +5,7 @@ import {
   decisionDetailSchema,
   decisionListSchema,
   decisionFoldersSchema,
+  decisionSuggestionSchema,
   decisionViewSchema,
   type AnswerDecisionsRequest,
   type AnsweredDecisions,
@@ -13,6 +14,7 @@ import {
   type DecisionDetail,
   type DecisionList,
   type DecisionFolders,
+  type DecisionSuggestion,
   type DecisionView,
   type ListDecisionsQuery,
   type RecordDecisionRequest,
@@ -76,6 +78,9 @@ export const sayStillHolds = (projectId: string, { id, revision }: Pick<Decision
 /** What already holds for the same matter as a sentence somebody is about to record. */
 export const holdingNear = (projectId: string, given: { nearTo: string; folder?: string }): Promise<DecisionView[]> =>
   readDecisions(projectId, given).then(({ decisions }) => decisions)
+
+export const suggestFor = (projectId: string, statement: string, signal?: AbortSignal): Promise<DecisionSuggestion> =>
+  request(run, `${decisionsPath(projectId)}/suggestion`, { ...sending('POST', { statement }), signal }, (value) => decisionSuggestionSchema.parse(value))
 
 export const readDecisionFolders = (projectId: string): Promise<DecisionFolders> =>
   request(run, `${decisionsPath(projectId)}/folders`, { method: 'GET' }, (value) => decisionFoldersSchema.parse(value))

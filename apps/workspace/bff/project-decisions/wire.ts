@@ -294,6 +294,10 @@ export const answeredDecisionsSchema = z.object({
 })
 export type AnsweredDecisions = z.infer<typeof answeredDecisionsSchema>
 
+export const suggestForDecisionSchema = z.object({ statement: sentence }).strict()
+export const decisionSuggestionSchema = z.object({ folder: z.string().nullable(), conflicts: z.array(z.string()) })
+export type DecisionSuggestion = z.infer<typeof decisionSuggestionSchema>
+
 const nameCounts = z.array(z.object({ name: z.string(), count: z.number() }))
 export const decisionFoldersSchema = z.object({
   folders: z.array(decisionFolderSchema),
