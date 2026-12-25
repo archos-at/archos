@@ -349,7 +349,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'project-person-delete': { step: 'project', phrase: 'projectPersonErase', card: 'operation_proposal', destructive: true },
   'project-person-update': { step: 'project', phrase: 'projectPeople', card: 'operation_proposal', destructive: true },
   'project-profile-get': { step: 'project', phrase: 'projectProfileRead', card: null },
-  'project-profile-patch': { step: 'project', phrase: 'projectUpdate', card: 'operation_proposal', destructive: true },
+  'project-profile-patch': { step: 'project', phrase: 'projectUpdate', card: 'operation_proposal' },
   'project-profile-replace': { step: 'project', phrase: 'projectUpdate', card: 'operation_proposal', destructive: true },
   'project-record-get': { step: 'project', phrase: 'projectRecordRead', card: null },
   'project-reindex': { step: 'documents', phrase: 'reindex', card: 'operation_proposal' },

@@ -336,7 +336,6 @@ export const projectsOperations = [
       'Applies JSON-patch style operations (`add`, `replace`, `remove`) under /facts, /goals, /unknowns or /assumptions: the safer way to edit one fact. ' +
       'Pass `conversationId` when the change came out of a conversation. Needs project:edit. Answers the updated profile; read project-get `view: profile` for paths.',
     method: 'POST',
-    destructive: true,
     path: '/api/projects/[id]/profile/patches',
     params: projectParams,
     body: patchProfileSchema,

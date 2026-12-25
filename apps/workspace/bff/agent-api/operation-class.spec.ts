@@ -132,7 +132,6 @@ describe('every operation and variant of the catalog', () => {
       'organization-instructions-set',
       'project-design-system-set',
       'project-person-update',
-      'project-profile-patch',
       'project-profile-replace',
       'project-summary-generate',
       'skill-update',

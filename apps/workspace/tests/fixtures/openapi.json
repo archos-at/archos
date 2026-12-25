@@ -5064,7 +5064,7 @@
         "x-mcp-annotations": {
           "title": "Change single profile entries",
           "readOnlyHint": false,
-          "destructiveHint": true,
+          "destructiveHint": false,
           "idempotentHint": false,
           "openWorldHint": false
         }

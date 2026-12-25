@@ -180,7 +180,7 @@ function classTools(): Record<ClassTool, MetaTool> {
   return { 'read-operation': tool('read-operation'), 'change-operation': tool('change-operation'), 'delete-operation': tool('delete-operation') }
 }
 
-/** Old name of the three tools: listed only for our own agent, else run when called. Drop after release 2026-W53. */
+/** Old name of the three tools: listed only for our own agent, else run when called. Drop after release 2027-W04. */
 export function callOperationTool(): MetaTool {
   return {
     title: 'Call an operation',
