@@ -17,7 +17,7 @@ import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { RUN_PROPOSAL_CAP } from './proposal-budget'
 import { RUN_FILE_LINK_SECONDS, linkRunFile } from './script-run-link'
 import { SCRIPT_RUN, codeRunnerUrl, offersScriptRun } from './script-run-offer'
-import { type MountedDesign, NO_DESIGN, RUN_DESIGN_ROOT, designForRun } from './script-run-design'
+import { type MountedDesign, NO_DESIGN, RUN_DESIGN_ROOT, bytesOf, designForRun } from './script-run-design'
 import { type MountedSkills, RUN_SKILLS_ROOT, skillsForRun } from './script-run-skills'
 
 export { SCRIPT_RUN, codeRunnerUrl, offersScriptRun }
@@ -145,12 +145,16 @@ function socketUrl(base: string): string {
   return `${trimmed.replace(/^http/, 'ws')}/run`
 }
 
-function valueOf(result: CallToolResult): unknown {
-  if (result.structuredContent !== undefined) return result.structuredContent
-  const text = result.content
+function textOf(result: CallToolResult): string | undefined {
+  return result.content
     ?.filter((part) => part.type === 'text')
     .map((part) => (part as { text: string }).text)
     .join('\n')
+}
+
+function valueOf(result: CallToolResult): unknown {
+  if (result.structuredContent !== undefined) return result.structuredContent
+  const text = textOf(result)
   if (text === undefined) return null
   try {
     return JSON.parse(text)
@@ -160,11 +164,7 @@ function valueOf(result: CallToolResult): unknown {
 }
 
 function refusalText(result: CallToolResult): string {
-  const text = result.content
-    ?.filter((part) => part.type === 'text')
-    .map((part) => (part as { text: string }).text)
-    .join('\n')
-  return text || 'The operation was refused.'
+  return textOf(result) || 'The operation was refused.'
 }
 
 const scriptCall = (name: string, args: unknown) => ({ name, input: isRecord(args) ? args : {} })
@@ -416,6 +416,13 @@ function designLines(design: MountedDesign): string[] {
   return []
 }
 
+const TOOL_NOT_HANDED_OVER = /\btools is not defined\b|\bThis run cannot call \\*"/
+
+function undeclaredLines({ value, stdout, stderr }: RunnerBody): string[] {
+  if (!TOOL_NOT_HANDED_OVER.test(JSON.stringify([value, stdout, stderr]))) return []
+  return ['A tool the script calls under a name it builds at run time was not handed to it: list its operation in `operations`, e.g. {"operations":["project-list"]}.']
+}
+
 const MOUNTED_ROOTS = [RUN_SKILLS_ROOT, RUN_DESIGN_ROOT]
 
 export async function scriptResult(
@@ -445,6 +452,7 @@ export async function scriptResult(
     printValue(body.value),
     ...(body.stdout ? [`stdout:\n${quoted(body.stdout)}`] : []),
     ...(body.stderr ? [`stderr:\n${quoted(body.stderr)}`] : []),
+    ...undeclaredLines(body),
     ...designLines(design),
     ...skillLines(mounted),
     ...(handed.length > 0 ? [`files: ${handed.map(fileLine).join('; ')}`] : []),
@@ -473,8 +481,22 @@ function declaredOperations(principal: AgentPrincipal, names: readonly string[])
 
 const TOOL_CALLED = /\btools\s*(?:\?\.|\.)\s*([a-z][a-z0-9_]*)/g
 
+const TOOL_BY_BUILT_NAME = /\btools\s*(?:\?\.)?\s*\[/
+
+const QUOTED_TOOL = /(["'`])([a-z][a-z0-9_]*)\1/g
+
+const toolNamesIn = (source: string, pattern: RegExp, group: number) =>
+  [...source.matchAll(pattern)].map((match) => match[group].replaceAll('_', '-'))
+
 export function operationsCalledIn(source: string): string[] {
-  return [...new Set([...source.matchAll(TOOL_CALLED)].map(([, tool]) => tool.replaceAll('_', '-')))]
+  return [...new Set(toolNamesIn(source, TOOL_CALLED, 1))]
+}
+
+function operationsQuotedIn(principal: AgentPrincipal, source: string): string[] {
+  if (!TOOL_BY_BUILT_NAME.test(source)) return []
+  return toolNamesIn(source, QUOTED_TOOL, 2).filter(
+    (name) => findCallableOperation(principal, name) || findVisibleBackendOperation(principal, name),
+  )
 }
 
 const RUN_STATUS: Readonly<Record<string, number>> = { ok: 200, timeout: 408 }
@@ -508,7 +530,10 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
     record(400)
     return problemFailure(declared, 400, 'VALIDATION_ERROR')
   }
-  for (const operation of operationsCalledIn(parsed.data.source)) declared.set(scriptToolName(operation), operation)
+  const { source } = parsed.data
+  for (const operation of [...operationsCalledIn(source), ...operationsQuotedIn(ctx.principal, source)]) {
+    declared.set(scriptToolName(operation), operation)
+  }
   const key = personKey(ctx.principal)
   const running = runningFor.get(key) ?? 0
   if (running >= RUNS_PER_PERSON) {
@@ -518,7 +543,7 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
   runningFor.set(key, running + 1)
   try {
     const design = await designForRun(ctx.principal, runInputBudget(parsed.data))
-    const mounted = await skillsForRun(ctx.principal, parsed.data.source, runInputBudget(parsed.data) - bytesOfWire(design.files))
+    const mounted = await skillsForRun(ctx.principal, parsed.data.source, runInputBudget(parsed.data) - bytesOf(design.files))
     const answer = answerer({ ...ctx, proposals: { left: RUN_PROPOSAL_CAP } }, declared, calls)
     const answered = await run(url, parsed.data, [...design.files, ...mounted.files], declared, answer, signal, calls)
     if (answered.status === 400) {
@@ -550,10 +575,6 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
     if (left > 0) runningFor.set(key, left)
     else runningFor.delete(key)
   }
-}
-
-function bytesOfWire(files: readonly { base64: string }[]): number {
-  return files.reduce((sum, { base64 }) => sum + Buffer.byteLength(base64, 'base64'), 0)
 }
 
 function runInputBudget(input: ScriptInput): number {

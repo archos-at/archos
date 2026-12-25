@@ -34,6 +34,8 @@ vi.mock('@/lib/conversations/restricted-use', async (importOriginal) =>
   (await import('@/test-utils/restricted-use')).openRestrictedUse(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
 )
 
+vi.mock('@/lib/conversations/working-directory', () => ({ discardConversationDrafts: vi.fn(async () => true) }))
+
 vi.mock('@/lib/conversations/repository', () => ({
   deleteConversationInOrg: vi.fn(async () => {
     conversation = null
@@ -124,8 +126,6 @@ vi.mock('@/lib/storage/admission', () => ({
   admitReplacementOrDiscard: vi.fn(),
 }))
 vi.mock('@/lib/documents/lifecycle', () => ({
-  nextVersionNumber: vi.fn().mockResolvedValue(2),
-  recordUploadedVersionOrDiscard: vi.fn().mockResolvedValue({ id: 'version_1' }),
 }))
 vi.mock('@/lib/documents/repository', () => ({
   findDocumentInOrg: vi.fn().mockResolvedValue(null),

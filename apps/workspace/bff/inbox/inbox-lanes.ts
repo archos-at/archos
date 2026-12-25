@@ -4,7 +4,7 @@ import { isCollaborationEnabled } from '@/lib/authz/feature-flags'
 import { getPlatformOrganizationId, hasPlatformPermission } from '@/lib/authz/platform'
 import type { InboxItemType } from '@/lib/db/schema/inbox'
 import { withTenant } from '@/lib/db/tenant-context'
-import { countInboxFilters, countInboxBadge } from './repository'
+import { countInboxFilters, countInboxBadge, countRequestsByWork, type RequestsByWork } from './repository'
 import { PLATFORM_INBOX_PERMISSION, platformInboxTypes, visibleInboxTypes } from './registry'
 import type { InboxBadgeCounts, InboxCounts } from './types'
 
@@ -62,7 +62,20 @@ export async function countFiltersAcross(
     ),
   )
   return counts.reduce(
-    (sum, value) => ({ requests: sum.requests + value.requests, news: sum.news + value.news, unread: sum.unread + value.unread }),
-    { requests: 0, news: 0, unread: 0 },
+    (sum, value) => ({ requests: sum.requests + value.requests, news: sum.news + value.news, unread: sum.unread + value.unread, later: sum.later + value.later }),
+    { requests: 0, news: 0, unread: 0, later: 0 },
   )
+}
+
+export async function countRequestsAcross(session: AuthorizedSession, projectId?: string): Promise<RequestsByWork> {
+  const counts = await Promise.all(
+    (await lanesFor(session)).map((lane) =>
+      inLane(session, lane, () => countRequestsByWork(lane.organizationId, session.userId, { types: lane.types, projectId })),
+    ),
+  )
+  return counts.reduce((sum, value) => ({
+    reviews: sum.reviews + value.reviews,
+    taskRuns: sum.taskRuns + value.taskRuns,
+    otherRequests: sum.otherRequests + value.otherRequests,
+  }))
 }

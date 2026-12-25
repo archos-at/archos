@@ -5,15 +5,16 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-form'
 import { FolderUp, Plus, X } from 'lucide-react'
 import { z } from 'zod'
+import { Arrival } from '@/components/motion/height-arrival'
 import { useAppForm } from '@/components/form'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { DialogFooter } from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { MonthInput } from '@/components/ui/month-input'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { AddressField, type AddressFieldProps, type AddressValue } from './address-field'
+import { OutcomeField, PeriodFields, startedOnOf, type AbschlussProblem } from './closed-project-fields'
+import { SegmentedChoice } from './segmented-choice'
 import { EMPTY_SITE_PLACE, SitePlaceFields, sitePlaceOf } from './site-place-fields'
 import { toFormData, type CreateProjectState } from './create-project-form-data'
 import { AGENT_SETUP } from '@/lib/projects/create-project-schema'
@@ -28,22 +29,20 @@ import {
   handOverDroppedFiles,
   newProjectDropKey,
 } from '@/features/documents/lib/dropped-file-handover'
-import { useLocale, useTranslations } from '@/i18n'
+import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import type { SiteCandidate } from '@/lib/site-resolution/wire'
 import { createSiteResolutionClient } from '@/lib/site-resolution/client'
 import { MAX_INTAKE_DESCRIPTION_LENGTH } from '@/lib/project-intake/types'
-import { currentMonth, isMonth, type Month } from '@/lib/projects/month'
+import { currentMonth } from '@/lib/projects/month'
 import {
-  closingBounds,
   closingProblem,
   defaultClosing,
   type ProjectOutcome,
 } from '@/lib/projects/project-status'
 import { isRedirectSignal } from '@/lib/utils/redirect-signal'
-
-type AbschlussProblem = ReturnType<typeof closingProblem>
 
 export interface CreateProjectFormProps {
   onCancel?: () => void
@@ -55,8 +54,6 @@ const SERVER_REASONS: Readonly<Record<string, Exclude<AbschlussProblem, null>>> 
   'abschluss-in-future': 'future',
   'abschluss-before-beginn': 'beforeStart',
 }
-
-const startedOnOf = (value: string): Month | null => (isMonth(value) ? value : null)
 
 interface DroppedFolder {
   name: string | null
@@ -100,11 +97,13 @@ export function CreateProjectForm({
     .min(1, t('form.nameRequired'))
     .max(255, t('form.nameTooLong'))
 
+  const initialSite = initial?.country ? sitePlaceOf({ country: initial.country, state: null }) : EMPTY_SITE_PLACE
+
   const form = useAppForm({
     defaultValues: {
       name: initial?.name ?? '',
       address: { text: initial?.address ?? '', place: null, site: null } as AddressValue,
-      site: initial?.country ? sitePlaceOf({ country: initial.country, state: null }) : EMPTY_SITE_PLACE,
+      site: initialSite,
       description: initial?.description ?? '',
       state: 'active' as CreateProjectState,
       outcome: '' as ProjectOutcome | '',
@@ -149,6 +148,16 @@ export function CreateProjectForm({
     },
     [dropKey]
   )
+  /** What a picked address filled into the country and state goes with it; the person's own choice stays. */
+  function followAddress(previous: SiteCandidate | null | undefined, next: SiteCandidate | null | undefined): void {
+    if (next) return form.setFieldValue('site', sitePlaceOf(next))
+    if (!previous) return
+    const filled = sitePlaceOf(previous)
+    const current = form.getFieldValue('site')
+    if (current.country === filled.country && current.federalState === filled.federalState) {
+      form.setFieldValue('site', initialSite)
+    }
+  }
   function forgetDrop(): void {
     discardDroppedFiles(dropKey)
     holding.current = false
@@ -216,8 +225,9 @@ export function CreateProjectForm({
             <AddressField
               value={address.state.value}
               onChange={(next) => {
+                const previous = form.getFieldValue('address').site
                 address.handleChange(next)
-                if (next.site) form.setFieldValue('site', sitePlaceOf(next.site))
+                followAddress(previous, next.site)
               }}
               disabled={isSubmitting}
               {...addressClients}
@@ -242,7 +252,7 @@ export function CreateProjectForm({
             {(field) => (
               <Field>
                 <FieldLabel id="create-project-state-label">{t('form.state.label')}</FieldLabel>
-                <Segmented
+                <SegmentedChoice
                   value={field.state.value}
                   onChange={(next) => field.handleChange(next === 'closed' ? 'closed' : 'active')}
                   labelledBy="create-project-state-label"
@@ -339,16 +349,18 @@ export function CreateProjectForm({
           </CollapsibleContent>
         </Collapsible>
 
-        {serverError && (
-          <Alert variant="destructive">
-            <AlertDescription>{serverError}</AlertDescription>
-          </Alert>
-        )}
+        <Arrival>
+          {serverError && (
+            <Alert variant="destructive">
+              <AlertDescription>{serverError}</AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
 
-        {/* On a phone `DialogContent` pins the footer to the bottom edge while
-            the fields scroll. Cancel and the action share one row (the action
-            takes the width) so the bar costs one button's height. */}
-        <DialogFooter className="mt-2 gap-2.5 max-sm:flex-row max-sm:items-center max-sm:[&>:last-child]:flex-1">
+        {/* The footer stays at the window's bottom edge while the fields scroll, so what a closed
+            project adds never pushes the action out of sight; on a phone `DialogContent` pins it.
+            There Cancel and the action share one row (the action takes the width). */}
+        <DialogFooter pinned className="mt-2 gap-2.5 max-sm:flex-row max-sm:items-center max-sm:[&>:last-child]:flex-1">
           {onCancel && (
             <Button
               type="button"
@@ -368,48 +380,6 @@ export function CreateProjectForm({
         </DialogFooter>
       </form>
     </div>
-  )
-}
-
-function Segmented({
-  value,
-  onChange,
-  options,
-  labelledBy,
-  disabled,
-  required,
-}: {
-  value: string
-  onChange: (value: string) => void
-  options: ReadonlyArray<{ value: string; label: string }>
-  labelledBy: string
-  disabled: boolean
-  required?: boolean
-}): JSX.Element {
-  return (
-    <ToggleGroup
-      type="single"
-      segmented
-      variant="outline"
-      value={value}
-      onValueChange={(next: string) => {
-        if (next) onChange(next)
-      }}
-      aria-labelledby={labelledBy}
-      aria-required={required}
-      disabled={disabled}
-      className="bg-muted gap-0.5 border-transparent p-[3px] shadow-none"
-    >
-      {options.map((option) => (
-        <ToggleGroupItem
-          key={option.value}
-          value={option.value}
-          className="h-[34px] border-0 px-4 shadow-none data-[state=off]:font-normal data-[state=on]:shadow-none"
-        >
-          {option.label}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
   )
 }
 
@@ -492,113 +462,6 @@ function FolderZone({
           </Button>
         </>
       )}
-    </div>
-  )
-}
-
-function OutcomeField({
-  value,
-  onChange,
-  disabled,
-}: {
-  value: ProjectOutcome | ''
-  onChange: (value: ProjectOutcome) => void
-  disabled: boolean
-}): JSX.Element {
-  const t = useTranslations(projectsCopy)
-  return (
-    <Field>
-      <FieldLabel id="create-project-outcome-label">
-        {t('lifecycle.closeDialog.outcome.label')}
-      </FieldLabel>
-      {/* Chosen, never preselected: a default would nudge the record. */}
-      <Segmented
-        value={value}
-        onChange={(next) => onChange(next === 'cancelled' ? 'cancelled' : 'completed')}
-        labelledBy="create-project-outcome-label"
-        required
-        disabled={disabled}
-        options={[
-          { value: 'completed', label: t('lifecycle.outcome.completed') },
-          { value: 'cancelled', label: t('lifecycle.outcome.cancelled') },
-        ]}
-      />
-      {value !== '' && (
-        <FieldDescription>{t(`lifecycle.closeDialog.outcome.${value}Hint`)}</FieldDescription>
-      )}
-    </Field>
-  )
-}
-
-interface PeriodFieldsProps {
-  startedOn: string
-  endedOn: string
-  thisMonth: Month
-  problem: AbschlussProblem
-  disabled: boolean
-  onStartedOn: (value: string) => void
-  onEndedOn: (value: string) => void
-}
-
-function PeriodFields({
-  startedOn,
-  endedOn,
-  thisMonth,
-  problem,
-  disabled,
-  onStartedOn,
-  onEndedOn,
-}: PeriodFieldsProps): JSX.Element {
-  const t = useTranslations(projectsCopy)
-  const { locale } = useLocale()
-  const bounds = closingBounds(startedOnOf(startedOn), thisMonth)
-  const placeholder = { month: t('projectRecord.month'), year: t('projectRecord.year') }
-  const problemCopy =
-    problem === 'beforeStart'
-      ? t('form.closed.endedOnBeforeStart')
-      : problem
-        ? t(`lifecycle.closeDialog.endedOn.${problem}`)
-        : null
-
-  return (
-    <div className="grid grid-cols-1 gap-[18px]">
-      <Field>
-        <FieldLabel htmlFor="create-project-started-on">
-          {t('form.closed.startedOn')}
-          <span className="text-muted-foreground font-normal">({t('form.closed.optional')})</span>
-        </FieldLabel>
-        <MonthInput
-          id="create-project-started-on"
-          value={startedOn}
-          onChange={onStartedOn}
-          locale={locale}
-          monthLabel={`${t('form.closed.startedOn')}, ${t('projectRecord.month')}`}
-          yearLabel={`${t('form.closed.startedOn')}, ${t('projectRecord.year')}`}
-          placeholder={placeholder}
-          clearLabel={t('form.closed.clearStartedOn')}
-          toYear={Number(thisMonth.slice(0, 4))}
-          disabled={disabled}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="create-project-ended-on">
-          {t('lifecycle.closeDialog.endedOn.label')}
-        </FieldLabel>
-        <MonthInput
-          id="create-project-ended-on"
-          value={endedOn}
-          onChange={onEndedOn}
-          locale={locale}
-          monthLabel={`${t('lifecycle.closeDialog.endedOn.label')}, ${t('projectRecord.month')}`}
-          yearLabel={`${t('lifecycle.closeDialog.endedOn.label')}, ${t('projectRecord.year')}`}
-          placeholder={placeholder}
-          fromYear={bounds.min ? Number(bounds.min.slice(0, 4)) : undefined}
-          toYear={Number(bounds.max.slice(0, 4))}
-          invalid={problem !== null}
-          disabled={disabled}
-        />
-        {problemCopy && <FieldError id="create-project-ended-on-error">{problemCopy}</FieldError>}
-      </Field>
     </div>
   )
 }

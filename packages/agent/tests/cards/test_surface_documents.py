@@ -124,10 +124,10 @@ class TestAggregateSurfaced:
         out = _aggregate_surfaced(hits, 12, mode="many", query="citation health screenshot")
         assert [d["file_name"] for d in out] == ["citationhealth.light.png"]
 
-    def test_mode_many_caps(self):
+    def test_mode_many_is_capped_at_the_stated_number_of_files(self):
         hits = [(_chunk(f"f{i}.pdf", 0.90 - i * 0.005), "project") for i in range(20)]
-        out = _aggregate_surfaced(hits, 12, mode="many")
-        assert 1 <= len(out) <= MAX_SURFACED_FILES
+        assert len(_aggregate_surfaced(hits, MAX_SURFACED_FILES, mode="many")) == MAX_SURFACED_FILES
+        assert len(_aggregate_surfaced(hits, 4, mode="many")) == 4
 
     def test_drops_weak_matches_below_quality_floor(self):
         hits = [
@@ -152,7 +152,7 @@ class TestPlatformCounts:
         retriever.retrieve = retrieve
         registry = SimpleNamespace(add=MagicMock())
 
-        async def fake_meta(_collections):
+        async def fake_meta(_collections, _scoped):
             return {name: {"summary": name, "tags": []} for name in names}
 
         monkeypatch.setattr("agent.knowledge.scoping.get_collection_scope_from_context", lambda: ["proj_test"])
@@ -265,6 +265,45 @@ class TestPlatformCounts:
         registry.add.assert_not_called()
         assert "narrower" in output
         assert "inventory" in output.lower()
+
+    async def test_a_search_that_did_not_answer_is_not_reported_as_no_match(self, monkeypatch):
+        retriever, registry = self._make_env(monkeypatch)
+
+        async def retrieve(query, collection_name, top_k, filters):
+            return SimpleNamespace(chunks=[], success=False, error_message="Retrieval failed: unreachable")
+
+        retriever.retrieve = retrieve
+
+        async with surface_documents(SurfaceDocumentsConfig(), MagicMock()) as info:
+            output = await info.single_fn(info.input_schema(query="Brandschutzkonzept"))
+
+        registry.add.assert_not_called()
+        assert "did not answer" in output
+        assert "No project or" not in output
+
+    async def test_a_named_office_file_the_search_did_not_return_stays_an_office_file(self, monkeypatch):
+        registry = SimpleNamespace(add=MagicMock())
+        monkeypatch.setattr("agent.knowledge.scoping.get_collection_scope_from_context", lambda: ["proj_a", "archiv_o"])
+        monkeypatch.setattr(
+            "agent.knowledge.factory.get_active_retriever",
+            lambda: SimpleNamespace(retrieve=_no_hits),
+        )
+        monkeypatch.setattr("agent.cards.registry.get_card_registry", lambda: registry)
+
+        async def listed(collection):
+            names = ["Bürostandard.dwg"] if collection == "archiv_o" else ["Schnitt.pdf"]
+            return [SimpleNamespace(file_name=name) for name in names]
+
+        monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", listed)
+
+        async with surface_documents(SurfaceDocumentsConfig(), MagicMock()) as info:
+            await info.single_fn(info.input_schema(filename="Bürostandard.dwg"))
+
+        assert [doc["source"] for doc in registry.add.call_args.args[0]["documents"]] == ["office"]
+
+
+async def _no_hits(query, collection_name, top_k, filters):
+    return SimpleNamespace(chunks=[])
 
 
 class TestBriefingNamesTheFolder:
@@ -399,7 +438,7 @@ class TestBrowseThroughWorkspaceSearch:
         retriever.retrieve = retrieve
         registry = SimpleNamespace(add=MagicMock())
 
-        async def fake_meta(_collections):
+        async def fake_meta(_collections, _scoped):
             return {}
 
         scoped = [
@@ -438,7 +477,7 @@ class TestBrowseThroughWorkspaceSearch:
             {"scope": "office_shelf"},
         ]
         body = calls[0][1]
-        assert (body["text"], body["kinds"], body["facets"]) == ("Grundriss", ["document"], False)
+        assert (body["query"], body["kinds"], body["facets"]) == ("Grundriss", ["document"], False)
         assert retriever.calls == []
 
         card = registry.add.call_args.args[0]

@@ -312,8 +312,6 @@ export const fileWorkHeading = (works: readonly FileWork[]): 'both' | 'files' | 
   return files && calculations ? 'both' : files ? 'files' : 'calculations'
 }
 
-export const hasFileWork = (steps: readonly StoredThinkingStep[]): boolean => steps.some(isFileRun)
-
 export const fileDisplayName = (file: string): string => file.slice(file.lastIndexOf('/') + 1)
 
 const localNumber = (value: number, locale: string): string =>

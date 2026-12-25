@@ -1,9 +1,10 @@
 import type { Translator } from '@/i18n'
 import type { ActionMount, StoredAction } from '@/lib/conversations/message-provenance'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import { bindAbbreviations, nameForPerson } from './document-names'
 import { draftFileName, draftLinkPath } from './draft-links'
 import { formatOfFile } from './file-format'
-import { operationWording, outcomeUnclear } from './workspace-operations'
+import { isConnectorStep, isKnownChange, operationPhrase, outcomeUnclear, pageOfStep } from './workspace-operations'
 
 export type WorkTone = 'ok' | 'running' | 'empty' | 'error' | 'interrupted' | 'incomplete'
 
@@ -21,10 +22,11 @@ export interface WorkFold {
   counts: StoredAction['counts']
 }
 
-const SHELF_KEYS: Record<string, string> = {
+export const SHELF_KEYS: Record<string, string> = {
   project: 'project',
   office: 'office',
   office_shelf: 'office',
+  personal: 'personal',
   base: 'base',
   web: 'web',
   session: 'session',
@@ -115,7 +117,7 @@ export const placeLabel = (t: Translator, place: ActionPlace): string => {
 
 const placedFolder = (t: Translator, place: ActionPlace, form: 'object' | 'in'): string =>
   t('thinking.work.place.folderIn', {
-    place: `${t(`thinking.work.place.article.${place.mount}.${form}`)} ${t(`thinking.work.place.crumb.${place.mount}`)}`,
+    place: `${t(`thinking.work.place.article.${place.mount}.${form}`)} ${t(`thinking.work.place.crumb.${place.mount}`)}`.trim(),
     folder: breadcrumb(place.folder),
   })
 
@@ -285,7 +287,8 @@ const verbAndObject = (
 ): { verb: string; object: string } => {
   const placed = placeVerbAndObject(t, action)
   if (placed) return placed
-  const { verb, target, pages } = action
+  const { verb, target } = action
+  const pages = isTextFileName(target) && !isClause(action.pages ?? '') ? undefined : action.pages
   const named = documentName(action)
   switch (verb) {
     case 'search':
@@ -306,9 +309,9 @@ const verbAndObject = (
     case 'web':
       return { verb: t(`thinking.work.verb.${verb}`), object: '' }
     case 'workspace': {
-      const wording = operationWording(action)
-      return wording
-        ? { verb: '', object: t(`thinking.work.operation.${wording.phrase}.doing`) }
+      const doing = operationPhrase(t, action, 'doing')
+      return doing
+        ? { verb: '', object: doing }
         : { verb: t('thinking.work.verb.workspace'), object: '' }
     }
     case 'measure':
@@ -363,7 +366,7 @@ export function workParts(
   const { running = false, fold, where, reading, measured } = options
   const folded = fold && fold.count > 1 ? fold : undefined
   const named = verbAndObject(t, action, where)
-  const object = folded ? foldedObject(t, action, folded.count) : named.object
+  const object = folded && !isConnectorStep(action) && !pageOfStep(action) ? foldedObject(t, action, folded.count) : named.object
   const verb = folded && !FOLD_KEEPS_VERB.has(sentenceKind(action)) ? '' : named.verb
   const asked = folded ? undefined : searchedFor(t, action)
   const detail = asked && sameWords(asked, object) ? undefined : asked
@@ -395,13 +398,12 @@ export function workParts(
 const failureNote = (t: Translator, action: StoredAction): string => {
   if (outcomeUnclear(action)) return t('thinking.work.failure.unclear')
   if (!action.failure) return t('thinking.work.failedNote')
+  if (action.failure === 'misfit' && isKnownChange(action)) return t('thinking.work.failure.misfitChange')
   return t(`thinking.work.failure.${action.failure === 'unclear' ? 'unreachable' : action.failure}`)
 }
 
-export const operationName = (t: Translator, action: StoredAction): string => {
-  const wording = operationWording(action)
-  return wording ? t(`thinking.work.operation.${wording.phrase}.name`) : t('thinking.work.someChange')
-}
+export const operationName = (t: Translator, action: StoredAction): string =>
+  operationPhrase(t, action, 'name') ?? t('thinking.work.someChange')
 
 const emptyResult = (t: Translator, action: StoredAction): string => {
   if (action.missing) return t('thinking.work.notFound')
@@ -425,8 +427,8 @@ const incomplete = (
 
 export function settledHead(t: Translator, action: StoredAction, name?: string): string {
   if (action.proposed) return t('thinking.work.proposedHead', { name: operationName(t, action) })
-  const wording = operationWording(action)
-  if (wording && !name) return t(`thinking.work.operation.${wording.phrase}.done`)
+  const done = operationPhrase(t, action, 'done')
+  if (done && !name) return done
   const parts = workParts(t, action)
   const searched = SEARCHED_FOR.has(action.verb) && !action.mount
   const object = name || (parts.verb && !searched ? parts.object : '')

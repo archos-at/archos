@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useMemo, useRef, useState } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { CommentPin } from '@/components/ui/comment-pin'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
@@ -26,6 +27,7 @@ import {
   onSameSheet,
   pointsOfResult,
   type Decision,
+  type LoosePoint,
   type Point,
   type PointPage,
 } from './points-of-result'
@@ -44,6 +46,7 @@ export function OpenPointsView({ app, input, result }: Pick<ViewProps, 'app' | '
 function Points({ app, input, first }: Pick<ViewProps, 'app' | 'input'> & { first: PointPage }) {
   const t = useTranslations(mcpAppsCopy)
   const [{ points, nextCursor }, setList] = useState(first)
+  const { loose, looseNotListed } = first
   const [reading, setReading] = useState(false)
   const [unread, setUnread] = useState(false)
   const [all, setAll] = useState(false)
@@ -58,7 +61,7 @@ function Points({ app, input, first }: Pick<ViewProps, 'app' | 'input'> & { firs
     try {
       const page = pointsOfResult(await callTool(app, TOOLS.list, next))
       if (!page) throw new Error('The next points could not be read')
-      setList((held) => ({ points: [...held.points, ...page.points], nextCursor: page.nextCursor }))
+      setList((held) => ({ ...held, points: [...held.points, ...page.points], nextCursor: page.nextCursor }))
     } catch {
       setUnread(true)
     } finally {
@@ -72,26 +75,31 @@ function Points({ app, input, first }: Pick<ViewProps, 'app' | 'input'> & { firs
     void tellAssistant(app, `The person decided on the list of open points: ${[...decided.current.values()].join(' ')}`)
   }
 
-  if (points.length === 0) return <Notice testId="open-points-none">{t('openPoints.none')}</Notice>
-  const current = points.find((point) => point.id === currentId) ?? points[0]
+  if (points.length + loose.length + looseNotListed === 0) return <Notice testId="open-points-none">{t('openPoints.none')}</Notice>
+  const current = points.find((point) => point.id === currentId) ?? points.at(0)
   const shown = all ? points : points.slice(0, FIRST_POINTS)
-  const oneSheet = points.every((point) => onSameSheet(point, current))
-  const waiting = points.filter((point) => !isClosed(point)).length
+  const shownLoose = all ? loose : loose.slice(0, FIRST_POINTS)
+  const oneSheet = points.every((point) => current && onSameSheet(point, current))
+  const waiting = [...points, ...loose].filter((point) => !isClosed(point)).length
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-page-title font-medium text-balance" aria-live="polite">
-        {nextCursor ? t('openPoints.title') : waiting === 0 ? t('openPoints.settled') : t('openPoints.waiting', { count: waiting })}
+        {nextCursor || looseNotListed > 0 ? t('openPoints.title') : waiting === 0 ? t('openPoints.settled') : t('openPoints.waiting', { count: waiting })}
       </h1>
-      <PointSheet key={`${current.documentId}|${current.page}`} app={app} points={points.filter((point) => onSameSheet(point, current))} current={current} onPick={(point) => setCurrentId(point.id)} />
-      <ul className="flex flex-col gap-1" data-testid="open-points-list">
-        {shown.map((point) => (
-          <PointRow key={point.id} app={app} point={point} current={point.id === current.id} saysPlace={!oneSheet} onPick={() => setCurrentId(point.id)} onChanged={settled} />
-        ))}
-      </ul>
+      {current && (
+        <>
+          <PointSheet key={`${current.documentId}|${current.page}`} app={app} points={points.filter((point) => onSameSheet(point, current))} current={current} onPick={(point) => setCurrentId(point.id)} />
+          <ul className="flex flex-col gap-1" data-testid="open-points-list">
+            {shown.map((point) => (
+              <PointRow key={point.id} app={app} point={point} current={point.id === current.id} saysPlace={!oneSheet} onPick={() => setCurrentId(point.id)} onChanged={settled} />
+            ))}
+          </ul>
+        </>
+      )}
       {unread && <Notice>{t('openPoints.unread')}</Notice>}
-      {shown.length < points.length ? (
+      {shown.length < points.length || shownLoose.length < loose.length ? (
         <Button variant="secondary" size="sm" className="self-start" data-testid="open-points-all" onClick={() => setAll(true)}>
-          {t('openPoints.all', { count: points.length })}
+          {t('openPoints.all', { count: points.length + loose.length })}
         </Button>
       ) : (
         next && (
@@ -100,7 +108,36 @@ function Points({ app, input, first }: Pick<ViewProps, 'app' | 'input'> & { firs
           </Button>
         )
       )}
+      {(loose.length > 0 || looseNotListed > 0) && (
+        <section className="flex flex-col gap-1">
+          <h2 className="text-muted-foreground px-3 text-xs font-medium">{t('openPoints.onNoDocument')}</h2>
+          <ul className="flex flex-col gap-1" data-testid="open-points-loose">
+            {shownLoose.map((point) => (
+              <LooseRow key={point.id} app={app} point={point} />
+            ))}
+          </ul>
+          {looseNotListed > 0 && <p className="text-muted-foreground px-3 text-xs">{t('openPoints.notListed', { count: looseNotListed })}</p>}
+        </section>
+      )}
     </div>
+  )
+}
+
+function LooseRow({ app, point }: { app: ViewProps['app']; point: LoosePoint }) {
+  const t = useTranslations(mcpAppsCopy)
+  const { url } = point
+  return (
+    <li className="rounded-surface flex flex-wrap items-start gap-x-4 gap-y-2 p-3" data-testid="open-point-loose" data-status={point.status}>
+      <span className={cn('flex min-w-0 flex-1 basis-64 flex-col gap-0.5', isClosed(point) && 'text-muted-foreground')}>
+        <span className="text-sm break-words text-pretty">{point.body}</span>
+        <Facts point={point} place={null} />
+      </span>
+      {url && (
+        <Button variant="secondary" size="sm" data-testid="open-point-loose-open" onClick={() => void app.openLink({ url })}>
+          {t('openPoints.open')}
+        </Button>
+      )}
+    </li>
   )
 }
 
@@ -138,7 +175,7 @@ function PointRow({ app, point, current, saysPlace, onPick, onChanged }: PointRo
           <span className={cn('flex min-w-0 flex-col gap-0.5', closed && 'text-muted-foreground')}>
             {point.title && <strong className="text-sm font-medium">{point.title}</strong>}
             <span className="text-sm break-words text-pretty">{point.body}</span>
-            <Facts point={point} saysPlace={saysPlace} />
+            <Facts point={point} place={saysPlace ? t('openPoints.place', { document: point.documentName, page: point.page }) : null} />
           </span>
         </button>
         {presses && !deciding && (
@@ -180,11 +217,11 @@ function PointRow({ app, point, current, saysPlace, onPick, onChanged }: PointRo
   )
 }
 
-function Facts({ point, saysPlace }: { point: Point; saysPlace: boolean }) {
+function Facts({ point, place }: { point: Pick<Point, 'status' | 'assigneeName' | 'dueOn'>; place: string | null }) {
   const t = useTranslations(mcpAppsCopy)
   const { locale } = useLocale()
   const late = isLate(point, localCalendarDay())
-  const facts = [t(`openPoints.status.${point.status}`), saysPlace && t('openPoints.place', { document: point.documentName, page: point.page }), point.assigneeName]
+  const facts = [t(`openPoints.status.${point.status}`), place, point.assigneeName]
   return (
     <span className="text-muted-foreground text-xs break-words">
       {facts.filter(Boolean).join(' · ')}
@@ -256,11 +293,13 @@ function DecisionNote({ app, point, decision, onDone }: DecisionNoteProps) {
           {t('openPoints.cancel')}
         </Button>
       </div>
-      {refused && (
-        <p role="alert" className="text-destructive text-sm">
-          {t(`openPoints.refused.${refused}`)}
-        </p>
-      )}
+      <Arrival>
+        {refused && (
+          <p role="alert" className="text-destructive text-sm">
+            {t(`openPoints.refused.${refused}`)}
+          </p>
+        )}
+      </Arrival>
     </div>
   )
 }

@@ -55,7 +55,7 @@ export function OlderRevisionPanel({
         </span>
         {review && (review.closedAt || review.dueOn) && (
           <span className="text-muted-foreground shrink-0 text-xs">
-            {review.closedAt ? t('review.head.closedOn', { day: day(review.closedAt.slice(0, 10)) }) : t('review.head.until', { day: day(review.dueOn as string) })}
+            {review.closedAt ? t('review.head.closedOn', { day: day(localCalendarDay(new Date(review.closedAt))) }) : t('review.head.until', { day: day(review.dueOn as string) })}
           </span>
         )}
       </div>
@@ -164,7 +164,7 @@ function People({ people }: { people: readonly ReviewPersonView[] }): JSX.Elemen
     if (person.response && person.respondedAt) {
       return t('review.revisions.older.response', {
         response: t(`review.response.words.${person.response}`),
-        day: formatShortDay(person.respondedAt.slice(0, 10), locale, today),
+        day: formatShortDay(localCalendarDay(new Date(person.respondedAt)), locale, today),
       })
     }
     if (person.role === 'drafts') return t('review.balls.does.drafts')

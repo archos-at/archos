@@ -9,6 +9,8 @@ export const createCredentialSchema = z.object({
   rotatedFrom: z.guid().nullable().optional(),
 })
 
+export type CreateCredentialInput = z.infer<typeof createCredentialSchema>
+
 export const providerModeSchema = z.object({
   mode: z.enum(['byok', 'platform']),
 })

@@ -1,7 +1,8 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { Check, Copy } from 'lucide-react'
+import { Copy } from 'lucide-react'
+import { ReceiptGlyph } from '@/components/motion/swap'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PRESSABLE } from '@/components/ui/press'
 import { useTransientFlag } from '@/hooks/use-transient-flag'
@@ -43,14 +44,9 @@ export function CopyableValue({ value, className, onCopied, children }: Copyable
         )}
       >
         <span>{children ?? value}</span>
-        {copied ? (
-          <Check className="pointer-coarse:mt-0 mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-        ) : (
-          <Copy
-            className="text-muted-foreground pointer-coarse:mt-0 mt-0.5 size-3.5 shrink-0"
-            aria-hidden="true"
-          />
-        )}
+        <ReceiptGlyph done={copied} checkClassName="size-3.5" className="pointer-coarse:mt-0 mt-0.5">
+          <Copy className="text-muted-foreground size-3.5" aria-hidden="true" />
+        </ReceiptGlyph>
       </button>
       <span className="sr-only" role="status" aria-live="polite">
         {copied ? t('copyableValue.copied') : ''}

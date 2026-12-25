@@ -203,6 +203,14 @@ export async function decidePlatformChangeRequest(
   }
 }
 
+async function alignCorpus({ indexRuns, unreleasedFiles }: Pick<PublishOutcome, 'indexRuns' | 'unreleasedFiles'>) {
+  const organizationId = await getPlatformOrganizationId()
+  return {
+    indexing: await enqueueIndexRuns(organizationId, indexRuns),
+    deindexFailed: await enqueueDeindex(organizationId, unreleasedFiles),
+  }
+}
+
 export interface PublishReceipt extends PublishOutcome {
   indexing: { enqueued: number; failed: number }
 }
@@ -219,11 +227,11 @@ export async function publishPlatformChangeRequest(
     throw new ConflictError(DISPUTED_NOT_PUBLISHED)
   }
   const outcome = await publishChangeRequest(requestId, body.channel, { by: person.userId, decisionSource })
-  const indexing = await enqueueIndexRuns(await getPlatformOrganizationId(), outcome.indexRuns)
+  const { indexing, deindexFailed } = await alignCorpus(outcome)
   await audit(person, {
     action: 'platform.knowledge.published',
     targetId: requestId,
-    metadata: { channel: body.channel, moved: outcome.moved, decisionSource, indexFailed: indexing.failed },
+    metadata: { channel: body.channel, moved: outcome.moved, decisionSource, indexFailed: indexing.failed, deindexed: outcome.unreleasedFiles.length, deindexFailed },
   })
   return { ...outcome, indexing }
 }
@@ -237,11 +245,11 @@ export async function rollbackPlatformChangeRequest(
   const decisionSource = requirePersonDecision('Rolling back a published change request')
   await requireRequest(requestId)
   const outcome = await rollbackChangeRequest(requestId, reason, { by: person.userId, decisionSource })
-  const deindexFailed = outcome.unreleasedFiles.length > 0 ? await enqueueDeindex(await getPlatformOrganizationId(), outcome.unreleasedFiles) : 0
+  const { indexing, deindexFailed } = await alignCorpus(outcome)
   await audit(person, {
     action: 'platform.knowledge.rolled_back',
     targetId: requestId,
-    metadata: { restored: outcome.restored, decisionSource, deindexed: outcome.unreleasedFiles.length, deindexFailed },
+    metadata: { restored: outcome.restored, decisionSource, deindexed: outcome.unreleasedFiles.length, deindexFailed, indexFailed: indexing.failed },
   })
   return outcome
 }

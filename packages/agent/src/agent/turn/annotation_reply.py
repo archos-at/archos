@@ -20,7 +20,7 @@ from agent.tools.canvas.policy import shared_write_refusal
 from agent.tools.canvas.target import is_uuid
 from agent.tools.workspace.client import WorkspaceError
 from agent.tools.workspace.client import ask_as_program
-from agent.turn.payload import thread_reply_requested
+from agent.turn.payload import reply_thread_of
 
 logger = logging.getLogger(__name__)
 
@@ -41,11 +41,10 @@ class ThreadReply:
 
     @classmethod
     def requested_by(cls, message: UserMessage) -> ThreadReply | None:
-        if not thread_reply_requested(message):
+        annotation_id = reply_thread_of(message)
+        if annotation_id is None:
             return None
-        region = message.focus_region
-        assert region is not None and region.annotation_id  # thread_reply_requested says so
-        return cls(annotation_id=region.annotation_id, document_id=message.focus_document_id or None)
+        return cls(annotation_id=annotation_id, document_id=message.focus_document_id or None)
 
     @property
     def answered(self) -> bool:
@@ -61,10 +60,6 @@ def bind_thread_reply(record: ThreadReply | None) -> contextvars.Token:
 
 def reset_thread_reply(token: contextvars.Token) -> None:
     _thread_reply.reset(token)
-
-
-def current_thread_reply() -> ThreadReply | None:
-    return _thread_reply.get()
 
 
 def note_thread_post(annotation_id: str | None) -> None:

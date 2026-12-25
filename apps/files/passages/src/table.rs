@@ -278,7 +278,7 @@ fn led(lead: &str, body: &Tinted) -> Tinted {
 
 pub(super) fn page_text(leaf: &Leaf<'_>, margins: &HashSet<(u32, usize)>) -> Tinted {
     let mut blocks: Vec<Tinted> = Vec::new();
-    if !leaf.text.is_empty() {
+    if !leaf.lines.is_empty() {
         blocks.push(leaf.tinted_text(margins));
     }
     for fragment in &leaf.captioned {

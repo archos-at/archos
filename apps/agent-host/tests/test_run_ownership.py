@@ -119,7 +119,7 @@ async def test_the_losing_copy_returns_without_running_the_agent(db_url, monkeyp
         ran.append(kwargs)
 
     monkeypatch.setattr(worker_mod, "run_agent_job", agent)
-    stored = payload_crypto.serialize_encrypted({"job_id": "job-1", "db_url": db_url, "input_text": "q"})
+    stored = payload_crypto.serialize({"job_id": "job-1", "db_url": db_url, "input_text": "q"})
 
     assert await worker_mod.run_stored_job(db_url, "job-1", stored, attempt=1) is False
     assert ran == []

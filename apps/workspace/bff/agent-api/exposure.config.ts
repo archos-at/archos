@@ -21,6 +21,7 @@ import {
 } from './exposure-presets'
 import { MAIL_EXPOSURE } from './exposure-mail'
 import { BASE_KNOWLEDGE_EXPOSURE } from './exposure-base-knowledge'
+import { CONNECTOR_EXPOSURE } from './exposure-connectors'
 import { PLATFORM_EXPOSURE } from './exposure/platform'
 import { PLATFORM_KNOWLEDGE_EXPOSURE } from './exposure/platform-knowledge'
 import { PLATFORM_SKILL_EXPOSURE } from './exposure/platform-skills'
@@ -125,6 +126,7 @@ export const EXPOSURE = {
   'document-reingest#cancel': OFFERED,
   'document-read#model': OFFERED,
   'document-update#move': OFFERED,
+  'document-update#arrange-page': OFFERED,
   'document-find#name-match': OFFERED,
   'document-get#preview': OFFERED,
   'document-reingest#reingest': OFFERED,
@@ -142,6 +144,9 @@ export const EXPOSURE = {
   'document-list#summary': OFFERED,
   'document-update#tags': OFFERED,
   'document-read#text': OFFERED,
+  'document-read#page': OFFERED,
+  'document-read#page-sources': OFFERED,
+  'document-get#page-rendition': OFFERED,
   'document-get#page-picture': {
     needs: NO_TURN,
     reason: 'a page for a program that shows it, such as the plan comparison in a person’s own assistant; our agent looks at a page with document-look, which counts its looks',
@@ -154,6 +159,16 @@ export const EXPOSURE = {
   },
   'document-update#unarchive': OFFERED,
   'document-upload#file': OFFERED,
+  'document-upload#page': {
+    agentWrites: 'direct',
+    reason:
+      'A new page is marked as written by the agent until a person edits it, and is deleted like any document; the route holds the agent to its filing confinement',
+  },
+  'document-upload#page-copy': {
+    agentWrites: 'direct',
+    reason:
+      'The copy of a page a person wrote stays theirs; of any other page its text is marked as written by the agent; the route holds the agent to its filing confinement',
+  },
   'document-read#visual': OFFERED,
   'organization-change#hold-place': OFFERED,
   'organization-get#holds': OFFERED,
@@ -167,6 +182,7 @@ export const EXPOSURE = {
       'a URL the caller PUTs a file to from its own disk, too large for base64: a turn has no disk to PUT from, and the URL is a credential a shared conversation must not carry',
   },
   'document-list#upload-batch': OFFERED,
+  'document-list#arriving': OFFERED,
   'document-upload-batch#open': OFFERED,
   'document-upload-batch#seal': OFFERED,
   'preference-change#saved-search-create': OFFERED,
@@ -209,6 +225,7 @@ export const EXPOSURE = {
 
   ...MAIL_EXPOSURE,
   ...BASE_KNOWLEDGE_EXPOSURE,
+  ...CONNECTOR_EXPOSURE,
 
   'issue-import#list': { agentWrites: 'direct', reason: CANVAS },
   'annotation-create': { agentWrites: 'direct', reason: CANVAS },
@@ -282,6 +299,11 @@ export const EXPOSURE = {
     agentWrites: 'direct',
     reason:
       'A draft is work in progress that only filing or approval makes current; the route lets the agent write only into a draft it made in the same conversation (agent_own), always over the ifMatch it read, and any other draft turns the call into a proposal, so the person decides once, on filing or review',
+  },
+  'document-version-change#edit-page': {
+    agentWrites: 'direct',
+    reason:
+      'What an agent writes in a page is a version of its own, screened like a person’s and indexed as written by the agent, never as a source for a normative value, and a person undoes it with one click, also later; a proposal would show the person a card instead of the page they are both writing in',
   },
   'document-version-change#discard': {
     agentWrites: 'direct',
@@ -362,6 +384,7 @@ export const EXPOSURE = {
   'people-list#assignee-candidates': OFFERED,
   'people-list#assignees': OFFERED,
   'assignment-change#remove': OFFERED,
+  'assignment-change#remind': OFFERED,
   'conversation-get#awaiting': OFFERED,
   'people-list#mention-candidates': OFFERED,
   'inbox-change#archive-all': withheld('ui-state', 'empties the person\'s inbox, open requests included; an agent doing it hides from them what waits on them'),
@@ -370,8 +393,11 @@ export const EXPOSURE = {
   'inbox-change#mark-unread': withheld('ui-state', 'what the person has seen; theirs to mark'),
   'inbox-change#restore': withheld('ui-state', 'the reverse of archive, which an agent cannot do; what the person put away is theirs to bring back'),
   'inbox-change#restore-all': withheld('ui-state', 'the undo of inbox-archive-all, which an agent cannot do'),
+  'inbox-change#snooze': withheld('ui-state', 'takes a request out of the person\'s sight until a later time; the same reason archive is withheld'),
+  'inbox-change#unsnooze': withheld('ui-state', 'the reverse of snooze, which an agent cannot do; what the person put off is theirs to bring back'),
   'inbox-get#list': OFFERED,
   'inbox-get#summary': OFFERED,
+  'inbox-get#waiting-on': OFFERED,
   'issue-get#unread-anchors': withheld('ui-state', 'the unread markers the document viewer draws; screen state'),
   'conversation-change#release-mention': OFFERED,
   'proposal-change#undo-change': DECISION,
@@ -410,11 +436,9 @@ export const EXPOSURE = {
   'task-get#one': OFFERED,
   'task-get#list': OFFERED,
   'task-change#run-cancel': OFFERED,
-  'task-change#run-add-document': OFFERED,
   'task-get#run': OFFERED,
   'task-change#run-review': OFFERED,
   'task-change#run': OFFERED,
-  'task-change#run-write-now': OFFERED,
   'task-change#update': OFFERED,
   'task-get#templates': OFFERED,
   'task-change#template-save': OFFERED,
@@ -478,6 +502,7 @@ export const EXPOSURE = {
   'design-system-get#import': OFFERED,
   'design-system-get#list': OFFERED,
   'design-system-get#preview': OFFERED,
+  'design-system-get#draft-preview': OFFERED,
   'design-system-get#resolved': OFFERED,
   'design-system-change#update': OFFERED,
   'design-system-change#use-for-project': OFFERED,

@@ -9,15 +9,13 @@ import ifcopenshell.guid
 import ifcopenshell.util.pset
 import pytest
 from ifc_spatial.briefing import briefing
-from ifc_spatial.envelope import MissingFact
-from ifc_spatial.envelope import declared
-from ifc_spatial.envelope import undecidable
 from ifc_spatial.ids_export import PROPERTY_TARGETS
 from ifc_spatial.ids_export import IdsExportError
-from ifc_spatial.ids_export import answers_as_ids
+from ifc_spatial.ids_export import IdsShoppingList
 from ifc_spatial.ids_export import blind_spots_as_ids
+from ifc_spatial.ids_export import ids_file
 from ifc_spatial.ids_export import to_xml
-from ifc_spatial.ids_export import write_ids
+from ifc_spatial.ids_export_specs import _openings_hosted_specification
 from ifc_spatial.ids_export_targets import WHY_NO_SPACE_BOUNDARY
 from ifc_spatial.model import SpatialModel
 from ifctester import ids as ifctester_ids
@@ -40,9 +38,16 @@ def spaceless() -> SpatialModel:
 
 
 def _written(document: Any, tmp_path: Path) -> Any:
-    facts = write_ids(document, directory=str(tmp_path))
-    assert facts["path"] is not None
-    return ifctester_ids.open(facts["path"], validate=True)
+    file = ids_file(document)["file"]
+    path = tmp_path / file["name"]
+    path.write_text(file["text"], encoding="utf-8")
+    return ifctester_ids.open(str(path), validate=True)
+
+
+def _shopping_list(*specifications: Any) -> IdsShoppingList:
+    document = ifctester_ids.Ids(title="Was diesem Modell fehlt")
+    document.specifications = list(specifications)
+    return IdsShoppingList(ids=document, exported=[], not_exportable=[], source="")
 
 
 def _run(document: Any, ifc_path: Path) -> list[Any]:
@@ -97,15 +102,8 @@ def test_existence_and_georeference_specifications_pass_where_the_fact_is_presen
 
 
 def test_openings_must_resolve_to_a_host_and_the_sample_house_already_does(tmp_path: Path) -> None:
-    answer = undecidable(
-        from_=[],
-        method="hostedIn(x)",
-        missing=MissingFact(
-            what="IfcRelVoidsElement + IfcRelFillsElement",
-            remedy="Öffnungen und Füllungen mitexportieren",
-        ),
-    )
-    document = _written(answers_as_ids([answer]), tmp_path)
+    specification = _openings_hosted_specification("Öffnungen und Füllungen mitexportieren", [])
+    document = _written(_shopping_list(specification), tmp_path)
     name = "Fenster und Türen einer Öffnung zugeordnet"
 
     assert _verdicts(document, SAMPLE_HOUSE)[name] is True
@@ -162,76 +160,30 @@ def test_the_property_table_is_the_ifc_templates_and_says_so_when_it_is_not() ->
         )
 
 
-def test_answers_map_by_the_shape_of_missing_what(tmp_path: Path) -> None:
-    answers = [
-        declared(3, from_=[], method="ignored"),
-        _gap("Pset_WindowCommon.SillHeight", "Brüstungshöhe im CAD pflegen."),
-        _gap("IfcSpace", "Räume im CAD als IfcSpace exportieren."),
-        _gap("IfcBuildingStorey.Elevation", "Höhenlagen im CAD setzen."),
-        _gap("IfcRelVoidsElement + IfcRelFillsElement", "Öffnungen mitexportieren."),
-        _gap("IfcGeometricRepresentationContext.TrueNorth", "Nordrichtung setzen."),
-        _gap("keine senkrechte Fläche an IfcWall „Nord“", "Wand mit Körpergeometrie exportieren."),
-    ]
-    shopping = answers_as_ids(answers)
+def test_the_file_is_a_named_text_and_the_facts_beside_it_do_not_repeat_it(house: SpatialModel) -> None:
+    facts = ids_file(blind_spots_as_ids(house))
+    file = facts.pop("file")
 
-    assert len(shopping.exported) + len(shopping.not_exportable) == len(answers) - 1
-    assert shopping.specifications == 4
-    refused = {entry.what for entry in shopping.not_exportable}
-    assert refused == {
-        "IfcGeometricRepresentationContext.TrueNorth",
-        "keine senkrechte Fläche an IfcWall „Nord“",
-    }
-    reason = next(e.why for e in shopping.not_exportable if e.what.endswith("TrueNorth"))
-    assert "IfcObjectDefinition" in reason
-
-    document = _written(shopping, tmp_path)
-    assert len(document.specifications) == 4
-
-
-def test_the_same_gap_asked_twice_is_one_specification(tmp_path: Path) -> None:
-    shopping = answers_as_ids(
-        [
-            _gap("IfcBuildingStorey.Elevation", "Höhenlagen setzen."),
-            _gap("IfcBuildingStorey.Elevation für IfcWall „Nord“", "Höhenlagen setzen."),
-        ]
-    )
-    assert len(shopping.exported) == 2
-    assert shopping.specifications == 1
-    _written(shopping, tmp_path)
-
-
-def test_write_returns_facts_about_the_file_and_never_the_file(house: SpatialModel, tmp_path: Path) -> None:
-    facts = write_ids(blind_spots_as_ids(house), directory=str(tmp_path))
-
-    assert Path(facts["path"]).exists()
-    assert facts["path"].endswith(".ids")
+    assert file["name"].startswith("fehlt-") and file["name"].endswith(".ids")
+    assert facts["bytes"] == len(file["text"].encode("utf-8"))
     assert facts["specifications"] == 10
-    assert facts["bytes"] > 0
     assert [entry["what"] for entry in facts["notExportable"]]
-    assert "<ids" not in repr(facts), "the document itself must not travel in the reply"
+    assert "<ids" not in repr(facts)
     assert "OIB-Richtlinie" in facts["note"]
 
 
-def test_two_runs_over_one_model_produce_one_file(house: SpatialModel, tmp_path: Path) -> None:
-    first = write_ids(blind_spots_as_ids(house), directory=str(tmp_path))
-    second = write_ids(blind_spots_as_ids(house), directory=str(tmp_path))
-    assert first["path"] == second["path"]
-    assert Path(first["path"]).read_text(encoding="utf-8") == Path(second["path"]).read_text(encoding="utf-8")
+def test_two_runs_over_one_model_produce_one_file(house: SpatialModel) -> None:
+    assert ids_file(blind_spots_as_ids(house))["file"] == ids_file(blind_spots_as_ids(house))["file"]
 
 
-def test_an_empty_shopping_list_is_a_result_and_not_a_file(tmp_path: Path) -> None:
-    empty = answers_as_ids([declared(1, from_=[], method="ignored")])
-    facts = write_ids(empty, directory=str(tmp_path))
+def test_an_empty_shopping_list_is_a_result_and_not_a_file() -> None:
+    empty = _shopping_list()
+    facts = ids_file(empty)
 
-    assert facts["path"] is None
+    assert facts["file"] is None
     assert facts["specifications"] == 0
-    assert list(tmp_path.iterdir()) == []
     with pytest.raises(IdsExportError):
         to_xml(empty)
-
-
-def _gap(what: str, remedy: str) -> Any:
-    return undecidable(from_=[], method="test", missing=MissingFact(what=what, remedy=remedy))
 
 
 def _exists(schema: str, ifc_class: str) -> bool:

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { IDLE, type AsyncState } from '../lib/async-request'
 import type { BimViewerElement } from '../lib/model-index'
 import { walkBimElements } from '../lib/walk-bim-elements'
@@ -35,11 +35,4 @@ export function useBimElements(
   }, [modelId, tick])
 
   return { ...state, reload: useCallback(() => setTick((value) => value + 1), []) }
-}
-
-export function useElementTypes(elements: readonly BimViewerElement[]): string[] {
-  return useMemo(
-    () => [...new Set(elements.map((element) => element.ifcType))].sort(),
-    [elements]
-  )
 }

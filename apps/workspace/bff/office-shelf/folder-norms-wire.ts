@@ -6,7 +6,6 @@ export const FOLDER_NORMS_PAGE = 100
 export const folderNormsParamsSchema = z.object({
   folderId: z.guid().describe('An office shelf folder id, from folder-list.'),
 })
-export type FolderNormsParams = z.infer<typeof folderNormsParamsSchema>
 
 export const listFolderNormsQuerySchema = z
   .object({

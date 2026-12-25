@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type MutableRefObject, type RefObject } from 'react'
 import { ArrowUp, Check, Plus, Sparkles } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -134,7 +135,7 @@ export function Composer({
   const drop = usePhotoDrop(photos)
 
   useEffect(() => {
-    if (autoFocus) ref.current?.focus()
+    if (autoFocus) ref.current?.focus({ preventScroll: true })
   }, [autoFocus])
 
   useEffect(() => {
@@ -145,7 +146,7 @@ export function Composer({
     const caret = pendingCaret.current
     if (caret === null) return
     pendingCaret.current = null
-    node.focus()
+    node.focus({ preventScroll: true })
     node.setSelectionRange(caret, caret)
   }, [body])
 
@@ -356,8 +357,9 @@ export function Composer({
   const field = (
     <div
       ref={fieldRef}
+      data-composer={bare ? undefined : ''}
       className={cn(
-        !bare && 'bg-input-background focus-within:border-foreground/40 rounded-bubble border px-2.5 py-1.5 transition-colors duration-quick ease-out',
+        !bare && 'scroll-my-3 bg-input-background focus-within:border-foreground/40 rounded-bubble border px-2.5 py-1.5 transition-colors duration-quick ease-out',
         !bare && drop.dragging && 'border-foreground/40'
       )}
     >
@@ -425,6 +427,7 @@ export function Composer({
           <PopoverAnchor asChild>{field}</PopoverAnchor>
         )}
         <PopoverContent
+          anchoredOnPhone
           side={pickerSide === 'above' ? 'top' : 'bottom'}
           align="start"
           sideOffset={4}
@@ -473,7 +476,9 @@ export function Composer({
         </p>
       )}
       {photos && <DraftPhotos photos={photos} testId={`${testId}-photos`} />}
-      {failed && <FieldError className="mt-1">{failed}</FieldError>}
+      <Arrival>
+        {failed && <FieldError className="mt-1">{failed}</FieldError>}
+      </Arrival>
     </div>
   )
 }

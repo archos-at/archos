@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ForbiddenError, NotFoundError, ServiceUnavailableError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { AnnotationPhotoRow } from '@/lib/db/schema/annotation-photos'
+import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import type { Document } from '@/lib/db/schema/documents'
 
 vi.mock('@/lib/files/client', async (original) => ({
@@ -38,6 +39,7 @@ import {
   annotationPhotoResponse,
   guestAnnotationPhotoResponse,
   removeAnnotationPhoto,
+  removeGuestAnnotationPhoto,
 } from './service'
 
 const ORG = 'org_1'
@@ -51,6 +53,9 @@ const FILE_ID = '7a0f2b1c-3d4e-4f5a-8b6c-9d0e1f2a3b4c'
 const THUMBNAIL_FILE_ID = '8b1a3c2d-4e5f-4a6b-9c7d-0e1f2a3b4c5d'
 const doc = { id: DOC_ID, organizationId: ORG, scope: 'project', projectId: PROJECT_ID, conversationId: null, ownerUserId: null } as Document
 const guest = { doc, guestId: LENA }
+
+const itemSharedWith = (sharedWith: string[]) =>
+  ({ status: 'open', kind: 'defect', shape: 'point', authorKind: 'person', createdBy: 'user_anna', sharedWith }) as DocumentAnnotationRow
 
 const form = (parts: Record<string, Uint8Array>): FormData => {
   const data = new FormData()
@@ -190,7 +195,7 @@ describe('reading a photo', () => {
   const bytesBack = (bytes: Uint8Array) => vi.mocked(files.bytes).mockResolvedValue(new Response(bytes as BodyInit))
 
   it('answers an office reader of the document with the bytes, typed and kept from sniffing', async () => {
-    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: row({ annotationId: 'ann_1', attachedAt: new Date() }), sharedWith: [] })
+    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: row({ annotationId: 'ann_1', attachedAt: new Date() }), item: itemSharedWith([]) })
     bytesBack(PHOTO_BYTES.jpeg)
 
     const response = await annotationPhotoResponse({ ...session, userId: 'user_miriam' }, DOC_ID, PHOTO_ID, 'full')
@@ -203,14 +208,14 @@ describe('reading a photo', () => {
   })
 
   it('refuses a guest the photo of an office-only annotation', async () => {
-    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: row({ annotationId: 'ann_1', attachedAt: new Date() }), sharedWith: [] })
+    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: row({ annotationId: 'ann_1', attachedAt: new Date() }), item: itemSharedWith([]) })
 
     await expect(guestAnnotationPhotoResponse(guest, PHOTO_ID, 'full')).rejects.toBeInstanceOf(NotFoundError)
     expect(files.bytes).not.toHaveBeenCalled()
   })
 
   it('answers 404 for a photo whose file the service no longer holds', async () => {
-    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: row({ annotationId: 'ann_1', attachedAt: new Date() }), sharedWith: [] })
+    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: row({ annotationId: 'ann_1', attachedAt: new Date() }), item: itemSharedWith([]) })
     vi.mocked(files.bytes).mockRejectedValue(new FilesRefusal('bytes', 404, { error: 'no_such_file', message: 'no such file' }))
 
     await expect(annotationPhotoResponse(session, DOC_ID, PHOTO_ID, 'full')).rejects.toBeInstanceOf(NotFoundError)
@@ -219,7 +224,7 @@ describe('reading a photo', () => {
   it('gives a guest the photo of an annotation shared with them, and its small copy where there is one', async () => {
     vi.mocked(findPhotoWithItem).mockResolvedValue({
       photo: row({ annotationId: 'ann_1', attachedAt: new Date(), thumbnailFileId: THUMBNAIL_FILE_ID, thumbnailContentType: 'image/webp', thumbnailBytes: 64 }),
-      sharedWith: [LENA],
+      item: itemSharedWith([LENA]),
     })
     bytesBack(PHOTO_BYTES.webp)
 
@@ -230,14 +235,14 @@ describe('reading a photo', () => {
   })
 
   it('refuses a guest who is not in the round, even for a shared photo', async () => {
-    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: row({ annotationId: 'ann_1', attachedAt: new Date() }), sharedWith: ['*'] })
+    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: row({ annotationId: 'ann_1', attachedAt: new Date() }), item: itemSharedWith(['*']) })
     vi.mocked(findReview).mockResolvedValue(round([]))
 
     await expect(guestAnnotationPhotoResponse(guest, PHOTO_ID, 'full')).rejects.toBeInstanceOf(NotFoundError)
   })
 
   it('keeps an unsent photo from everyone but who added it', async () => {
-    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: row(), sharedWith: null })
+    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: row(), item: null })
 
     await expect(annotationPhotoResponse({ ...session, userId: 'user_miriam' }, DOC_ID, PHOTO_ID, 'full')).rejects.toBeInstanceOf(NotFoundError)
   })
@@ -251,7 +256,7 @@ describe('reading a photo', () => {
 describe('removing a photo', () => {
   it('removes one’s own photo from the thread, its bytes too, and tells the room', async () => {
     const attached = row({ annotationId: 'ann_1', attachedAt: new Date(), thumbnailFileId: THUMBNAIL_FILE_ID, thumbnailContentType: 'image/jpeg', thumbnailBytes: 64 })
-    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: attached, sharedWith: [] })
+    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: attached, item: itemSharedWith([]) })
     vi.mocked(deleteOwnPhoto).mockResolvedValue(attached)
 
     await removeAnnotationPhoto(session, DOC_ID, PHOTO_ID)
@@ -262,9 +267,25 @@ describe('removing a photo', () => {
   })
 
   it('refuses to remove somebody else’s photo', async () => {
-    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: row({ addedBy: 'user_miriam' }), sharedWith: null })
+    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: row({ addedBy: 'user_miriam' }), item: null })
 
     await expect(removeAnnotationPhoto(session, DOC_ID, PHOTO_ID)).rejects.toBeInstanceOf(ForbiddenError)
     expect(deleteOwnPhoto).not.toHaveBeenCalled()
+  })
+
+  it('lets a guest take back their own photo while the round is open, and nobody else’s', async () => {
+    const theirs = row({ addedBy: LENA, annotationId: 'ann_1', attachedAt: new Date() })
+    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: theirs, item: itemSharedWith([LENA]) })
+    vi.mocked(deleteOwnPhoto).mockResolvedValue(theirs)
+
+    await expect(removeGuestAnnotationPhoto(guest, PHOTO_ID)).resolves.toEqual({ annotationId: 'ann_1' })
+    expect(deleteOwnPhoto).toHaveBeenCalledWith(ORG, DOC_ID, PHOTO_ID, LENA)
+
+    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: row({ annotationId: 'ann_1', attachedAt: new Date() }), item: itemSharedWith([LENA]) })
+    await expect(removeGuestAnnotationPhoto(guest, PHOTO_ID)).rejects.toBeInstanceOf(ForbiddenError)
+
+    vi.mocked(findReview).mockResolvedValueOnce(round([{ personId: LENA, external: true }], new Date()))
+    await expect(removeGuestAnnotationPhoto(guest, PHOTO_ID)).rejects.toBeInstanceOf(ForbiddenError)
+    expect(deleteOwnPhoto).toHaveBeenCalledTimes(1)
   })
 })

@@ -4,7 +4,6 @@ import io
 import uuid
 
 import pytest
-from agent_testing.file_service import TOKEN
 from agent_testing.file_service import StandIn
 from agent_testing.file_service import stand_in_file_service
 
@@ -59,8 +58,7 @@ def test_every_read_asks_the_bytes_route_of_a_part_as_the_office_with_the_intern
     (asked,) = service.asked
     assert asked.route == "GET /v1/files/{id}/bytes"
     assert asked.query == {}
-    assert asked.headers["x-internal-token"] == TOKEN
-    assert asked.headers["x-organization-id"] == OFFICE
+    assert asked.organization == OFFICE
     assert service.off_contract == []
 
 
@@ -139,7 +137,7 @@ def test_the_parts_of_one_office_give_another_office_no_byte(service):
 
     with pytest.raises(RemoteFileError):
         file.read(10)
-    assert [asked.headers["x-organization-id"] for asked in service.asked] == ["org_other"]
+    assert [asked.organization for asked in service.asked] == ["org_other"]
 
 
 def test_a_part_the_service_no_longer_holds_is_missing_not_a_passing_failure(service):

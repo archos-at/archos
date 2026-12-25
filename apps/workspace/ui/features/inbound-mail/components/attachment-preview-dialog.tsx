@@ -1,16 +1,16 @@
 'use client'
 
-import type { JSX, RefObject } from 'react'
+import { useState, type JSX, type RefObject } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { InsetStage } from '@/components/ui/inset-stage'
+import { LoadError } from '@/components/ui/load-error'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FileExtChip } from '@/features/documents'
-import { PdfDocumentView } from '@/features/knowledge/file-preview'
+import { PdfDocumentView, useFileThumbnailState } from '@/features/knowledge/file-preview'
 import { useTranslations } from '@/i18n'
-import { useAttachmentThumbnail } from './attachment-thumbnail'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 
 export interface PreviewItem {
@@ -103,12 +103,20 @@ function PreviewBody({ item }: { item: PreviewItem }): JSX.Element {
 }
 
 function PictureBody({ item }: { item: PreviewItem }): JSX.Element {
-  const source = useAttachmentThumbnail(item.url, item.contentType, 0)
+  const [attempt, setAttempt] = useState(0)
+  return <Picture key={attempt} item={item} onRetry={() => setAttempt((count) => count + 1)} />
+}
+
+function Picture({ item, onRetry }: { item: PreviewItem; onRetry: () => void }): JSX.Element {
+  const t = useTranslations(inboundMailCopy)
+  const { source, state } = useFileThumbnailState(item.url, item.contentType, 0)
   return (
     <InsetStage className="flex min-h-0 w-full flex-1 items-center justify-center overflow-auto overscroll-contain p-3">
       {source ? (
         // oxlint-disable-next-line nextjs/no-img-element -- a blob: URL drawn from bytes this tab fetched; the optimizer cannot fetch it
         <img src={source} alt="" className="h-auto max-h-full w-auto max-w-full object-contain" />
+      ) : state === 'failed' ? (
+        <LoadError title={t('preview.loadError')} onRetry={onRetry} className="w-fit" />
       ) : item.url ? (
         <Skeleton className="h-64 w-48" />
       ) : (

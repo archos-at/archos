@@ -1,6 +1,7 @@
 import 'server-only'
 import { bestEffortInBackground } from '@/lib/best-effort'
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
+import { withAssigneeNamed } from '@/lib/auth/me'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DbTransaction } from '@/lib/db/executor'
 import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
@@ -17,6 +18,7 @@ import {
 } from './repository'
 import { answerSetOnce } from './answer-annotation-repository'
 import { findingChanges, toMark } from './mark-values'
+import { NOT_DONE } from './not-done'
 import { keptReadingFor } from '@/lib/drawing-tape/kept-reading'
 import { hasPages } from '@/lib/documents/file-surface'
 import { isCollaborationEnabled, isDrawingMeasureEnabled, isReviewInvitesEnabled, isReviewMeetingsEnabled } from '@/lib/authz/feature-flags'
@@ -25,8 +27,6 @@ import { keepMentions, newlyMentioned, noLongerMentioned } from './mentions'
 import { ANNOTATION_LIFECYCLE, dismissesByUpdate } from './lifecycles'
 import { enqueueWake, wakeOutcomeOf, wakesEnabled, type EnqueuedWake } from './wake'
 import { delegationEventId } from './wake-ids'
-import { latestWakesFor } from './agent-work'
-import { wakeSpansFor } from './wake-attribution'
 import { auditDeletedWithMark, readTakeBack, settleTakenBack, type TakeBack } from './take-back'
 import {
   compareAnnotations,
@@ -52,15 +52,7 @@ import {
   resolveAssignee,
   requireWritableDocument,
 } from './annotation-access'
-import {
-  directoryNames,
-  toView,
-  linkedDocuments,
-  carryWayOf,
-  viewOf,
-  documentAnnotationViews,
-  withItsSitePhotos,
-} from './annotation-views'
+import { directoryNames, viewOf, documentAnnotationViews } from './annotation-views'
 import { announce, markEvent, traceMove } from './annotation-events'
 import { limitReached, conflict } from './annotation-errors'
 import {
@@ -81,7 +73,7 @@ import { attachOwnDraftPhotos, discardPhotoFiles, requireOwnDraftPhotos } from '
 import { forgetBlobs } from '@/lib/files/blobs'
 import { SET_ASIDE_REFUSALS, type NotRaisedView } from './set-aside-wire'
 import { insertMarkViews, placeMarkViews } from './view-place'
-import { placeMarkPassages } from './passage-place'
+import { goesWithThePage, placeMarkPassages } from './passage-place'
 import { snapshotFilesOf } from './viewpoint-repository'
 
 export async function listAnnotations(session: AuthorizedSession, documentId: string): Promise<AnnotationListResponse> {
@@ -140,7 +132,7 @@ async function placeMark(
   from?: { answerMessageId: string; versionId: string | null }
 ): Promise<{ annotation: AnnotationView }> {
   const { actor } = author
-  const parsed = createAnnotationRequestSchema.parse(input)
+  const parsed = withAssigneeNamed(createAnnotationRequestSchema.parse(input), session)
   const doc = await requireWritableDocument(session, documentId)
   const held = await holdBackSetAside(session, doc, [parsed])
   if (held.notRaised.length > 0) throw setAsideEarlier(held.notRaised)
@@ -150,6 +142,7 @@ async function placeMark(
   const mentions = await keepMentions(session, doc, parsed.body, parsed.mentions ?? [], { agent: false, sharedWith: parsed.sharedWith })
   const [view] = await placeMarkViews(session, doc, [parsed.viewpoint])
   const [quoted] = placeMarkPassages(doc, [parsed.passage])
+  const stampCurrentVersion = goesWithThePage(doc, quoted)
   const reading = await keptReadingFor(session, doc, parsed)
   const versionId = await versionNamed(session, doc, parsed.versionId)
   const mentioned = await spendMentions(session, newlyMentioned(mentions, [], session.userId), false)
@@ -160,7 +153,7 @@ async function placeMark(
     authorKind: actor.kind,
     createdBy: session.userId,
     ...(isAgentKind(actor.kind) && { acceptedBy: author.acceptedBy }),
-    ...(from && { checkedVersionId: from.versionId }),
+    ...(stampCurrentVersion ? { stampCurrentVersion } : from && { checkedVersionId: from.versionId }),
     marks: [
       {
         ...toMark({ ...parsed, mentions, reading }),
@@ -201,6 +194,7 @@ async function placeMark(
   if (!isProposal(author)) {
     traceSet(session, doc, setBy(author), [{ ...row, toldOtherwise: [row.assigneeUserId, ...mentioned] }])
   }
+  if (stampCurrentVersion) return { annotation: await viewOf(session, { ...doc, publishedVersionId: row.versionId }, row.id) }
   return (await carryWhenSuperseded(session, doc, row, actor)) ?? { annotation: await viewOf(session, doc, row.id) }
 }
 
@@ -241,10 +235,12 @@ async function placeMarks(
   const marks = held.kept
   if (marks.length === 0) return { annotations: [], notRaised: held.notRaised }
   const quoted = placeMarkPassages(doc, marks.map((mark) => mark.passage))
+  const stampCurrentVersion = quoted.some((anchored) => goesWithThePage(doc, anchored))
   const rows = await insertDocumentAnnotations({
     organizationId: session.organizationId,
     documentId: doc.id,
     versionId: doc.publishedVersionId ?? null,
+    stampCurrentVersion,
     authorKind: actor.kind,
     createdBy: session.userId,
     ...(isAgentKind(actor.kind) && { acceptedBy: author.acceptedBy }),
@@ -260,7 +256,8 @@ async function placeMarks(
     traceSet(session, doc, setBy(author), rows.map((row) => ({ ...row, toldOtherwise: [row.assigneeUserId] })))
   }
   const records = (await listDocumentAnnotations(session.organizationId, doc.id)).filter((record) => ids.includes(record.id))
-  const annotations = await documentAnnotationViews(session, doc, records, { writable: true })
+  const annotatedOn = stampCurrentVersion ? { ...doc, publishedVersionId: rows[0].versionId } : doc
+  const annotations = await documentAnnotationViews(session, annotatedOn, records, { writable: true })
   return { annotations: annotations.sort(compareAnnotations), notRaised: held.notRaised }
 }
 
@@ -269,19 +266,19 @@ export function transition(
   to: 'open' | 'resolved' | 'dismissed',
   record: Pick<AnnotationRecord, 'acceptedBy' | 'authorKind'>,
   userId: string,
-  now: Date
+  now: Date,
+  byFile = false
 ): NonNullable<AnnotationChanges['transition']> {
   const closed = { closedBy: userId, closedAt: now }
   const reopened = { closedBy: null, closedAt: null }
   const acceptance = record.acceptedBy ? {} : { acceptedBy: userId, acceptedAt: now }
-  if (!ANNOTATION_LIFECYCLE.canTransition(from, to) || (to === 'dismissed' && !dismissesByUpdate(from))) {
+  if (!ANNOTATION_LIFECYCLE.canTransition(from, to) || (to === 'dismissed' && !dismissesByUpdate(from, byFile))) {
     throw new ConflictError(`An Anmerkung cannot go from ${from} to ${to}.`)
   }
-  const undone = { doneBy: null, doneAt: null, doneHow: null, doneIn: null, sentAt: null }
   if (to === 'resolved') return { status: to, ...closed }
-  if (to === 'dismissed') return { status: to, ...closed, ...undone }
+  if (to === 'dismissed') return { status: to, ...closed, ...NOT_DONE }
   const accepts = from === 'proposed' || (from === 'dismissed' && isAgentKind(record.authorKind))
-  return { status: 'open', ...reopened, ...undone, ...(accepts ? acceptance : {}) }
+  return { status: 'open', ...reopened, ...NOT_DONE, ...(accepts ? acceptance : {}) }
 }
 
 const ANMERKUNG_FIELDS = ['kind', 'assigneeUserId', 'dueOn'] as const
@@ -293,7 +290,7 @@ export async function updateAnnotation(
   input: UpdateAnnotationRequest,
   actor: AnnotationActor = PERSON
 ): Promise<{ annotation: AnnotationView; wake?: WakeOutcome }> {
-  const parsed = updateAnnotationRequestSchema.parse(input)
+  const parsed = withAssigneeNamed(updateAnnotationRequestSchema.parse(input), session)
   const doc = await requireWritableDocument(session, documentId)
   const existing = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
   if (!existing) throw new NotFoundError()
@@ -335,7 +332,7 @@ export async function updateAnnotation(
     ...(parsed.done !== undefined && {
       done: parsed.done
         ? { doneBy: session.userId, doneAt: now, doneHow: parsed.done.how, doneIn: parsed.done.in ?? null, sentAt: null }
-        : { doneBy: null, doneAt: null, doneHow: null, doneIn: null, sentAt: null },
+        : NOT_DONE,
     }),
     ...(parsed.body !== undefined && { body: parsed.body }),
     ...(mentions !== undefined && { mentions }),
@@ -346,7 +343,7 @@ export async function updateAnnotation(
   }
   const moves = parsed.status !== undefined && parsed.status !== existing.status
   if (moves && parsed.status) {
-    const moved = transition(existing.status, parsed.status, existing, session.userId, now)
+    const moved = transition(existing.status, parsed.status, existing, session.userId, now, Boolean(actor.fromBcfFile) && !existing.finding)
     changes.transition = existing.setAsideReason ? { ...moved, setAsideReason: null, setAsideNote: null } : moved
   }
   const delegation = delegationOf(session, existing, { ...parsed, status: moves ? parsed.status : undefined }, actor, now)
@@ -481,17 +478,7 @@ export async function readAnnotation(
   annotationId: string
 ): Promise<AnnotationView> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
-  const record = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
-  if (!record) throw new NotFoundError()
-  const [writable, names, wakes, work, linked] = await Promise.all([
-    canWriteDocument(session, doc.id),
-    directoryNames(session.organizationId),
-    wakeSpansFor(session.organizationId, doc.id, [record]),
-    latestWakesFor(session.organizationId, doc.id, record.id),
-    linkedDocuments(session, [record]),
-  ])
-  const carryWay = writable ? await carryWayOf(session, doc, [record]) : null
-  return withItsSitePhotos(session, doc, toView(record, doc, session, writable, names, wakes, work, linked, carryWay))
+  return viewOf(session, doc, annotationId, await canWriteDocument(session, doc.id))
 }
 
 const CHANGEABLE = ['status', 'assigneeUserId', 'dueOn', 'kind', 'body'] as const

@@ -118,7 +118,7 @@ the annex or in the record of processing (Art. 30):
 
 The public processor page states standard contractual clauses for every
 third-country vendor as fact (`TRANSFER_TEXT` in
-`scripts/generate_subprocessor_pages.py`), while the annex says "basis to
+`scripts/generate/subprocessor_pages.py`), while the annex says "basis to
 confirm". Both become true once section 1 is done; until then counsel decides
 which wording stands.
 

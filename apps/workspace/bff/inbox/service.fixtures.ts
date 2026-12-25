@@ -71,6 +71,11 @@ export const ALL_TYPES = [
   'annotation.looks_done',
   'project.member_added',
   'project.role_changed',
+  'drawing_review.response_requested',
+  'drawing_review.responded',
+  'drawing_review.minutes_sent',
+  'document.review_decided',
+  'document.mentioned',
 ] as const satisfies readonly InboxItemType[]
 
 export const OPERATIONAL_TYPES = [
@@ -116,6 +121,11 @@ export const OPERATIONAL_TYPES = [
   'annotation.looks_done',
   'project.member_added',
   'project.role_changed',
+  'drawing_review.response_requested',
+  'drawing_review.responded',
+  'drawing_review.minutes_sent',
+  'document.review_decided',
+  'document.mentioned',
 ] as const satisfies readonly InboxItemType[]
 
 export const at = new Date('2026-07-29T10:00:00.000Z')
@@ -131,6 +141,9 @@ export function row(overrides: Partial<InboxItem> = {}): InboxItem {
     anchorId: null,
     actorUserId: 'user_2',
     groupKey: 'conversation.activity:conversation:conv_1',
+    matterKey: null,
+    askedBy: null,
+    askedAt: null,
     actionable: false,
     count: 1,
     payload: { subject: 'Brandschutz Halle 3', excerpt: 'Welche OIB-2 Anforderung gilt hier?' },
@@ -140,6 +153,7 @@ export function row(overrides: Partial<InboxItem> = {}): InboxItem {
     resolvedAt: null,
     archivedAt: null,
     inertAt: null,
+    snoozedUntil: null,
     ...overrides,
   }
 }

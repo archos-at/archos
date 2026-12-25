@@ -2,7 +2,7 @@
 
 import { File, FileText, Image as ImageIcon, type LucideIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { documentStatusFacts, type DocumentStatusVariant } from '@/lib/documents/document-status'
+import { documentStatusFacts } from '@/lib/documents/document-status'
 import {
   surfaceStateLabel,
   surfaceStateOf,
@@ -14,6 +14,7 @@ import type { Translator } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { InFlight } from '@/lib/documents/in-flight'
 import { cn } from '@/lib/utils'
+import { isPageFile, type ListedDocument } from '../document-kind'
 import { findableDetail, inFlightLabel, retryAtLine, waitsItsTurn } from '../lib/in-flight-wording'
 import { IngestionGlyph } from './ingestion-atoms'
 
@@ -32,12 +33,6 @@ export function fileTypeIcon(contentType: string | null | undefined, filename?: 
   return File
 }
 
-export type StatusVariant = DocumentStatusVariant
-
-export function documentStatusVariant(status: string | null | undefined): StatusVariant {
-  return surfaceStateVariant(surfaceStateOf(status))
-}
-
 export function isSettlingStatus(status: string | null | undefined): boolean {
   return documentStatusFacts(status)?.phase === 'in-flight'
 }
@@ -50,6 +45,11 @@ export function isFailedStatus(status: string | null | undefined): boolean {
   return documentStatusFacts(status)?.variant === 'destructive'
 }
 
+export function showsStatusBadge(file: ListedDocument & { status?: string | null }): boolean {
+  if (!file.status || isCitableStatus(file.status)) return false
+  return !isPageFile(file) || isFailedStatus(file.status) || isHeldStatus(file.status)
+}
+
 export function failedWithPreviousVersion(file: {
   status?: string | null
   versionCount?: number | null
@@ -58,7 +58,8 @@ export function failedWithPreviousVersion(file: {
 }
 
 export function isNeverIndexed(file: { status?: string | null }): boolean {
-  return isNeverIndexedStatus(file.status)
+  const facts = documentStatusFacts(file.status)
+  return facts !== null && facts.variant === 'secondary' && facts.phase === 'terminal'
 }
 
 export function isHeldStatus(status: string | null | undefined): boolean {
@@ -69,18 +70,14 @@ export function isCitable(file: { status?: string | null }): boolean {
   return isCitableStatus(file.status)
 }
 
-export function isNeverIndexedStatus(status: string | null | undefined): boolean {
-  const facts = documentStatusFacts(status)
-  return facts !== null && facts.variant === 'secondary' && facts.phase === 'terminal'
+/** A page is read by whoever opens it, so nobody waits for the agent to have read it first. */
+export function isReadyToAskAbout(file: ListedDocument & { status?: string | null }): boolean {
+  return isCitable(file) || (isPageFile(file) && !isHeldStatus(file.status))
 }
 
 function labelOfState(state: SurfaceState, status: string | null | undefined, t: Translator): string {
   if (state === 'unknown' && status) console.warn(`[document-status] Undeclared status "${status}", rendering as unknown`)
   return surfaceStateLabel(state, t)
-}
-
-export function documentStatusLabel(status: string | null | undefined, t: Translator): string {
-  return labelOfState(surfaceStateOf(status), status, t)
 }
 
 interface DocumentStatusBadgeProps {

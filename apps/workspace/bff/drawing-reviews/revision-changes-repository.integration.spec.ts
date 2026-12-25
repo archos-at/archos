@@ -8,6 +8,7 @@
 
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { AGENT_KIND } from '@/lib/agent-kind'
 import { MAX_CHANGES_PER_PAGE, type RevisionChangeKind } from '@/lib/db/schema/revision-changes'
 import type { ChangeValues } from './revision-changes-repository'
 
@@ -61,12 +62,34 @@ describe.skipIf(!url)('revision changes against live Postgres', () => {
     )
   const dropKept = () => inOrg(() => db.execute(sql`delete from revision_changes where comparison_id = ${ids.comparison}::uuid`))
 
-  const linkFirst = () =>
-    inOrg(() =>
-      db.execute(sql`
-        update revision_changes set annotation_id = ${ids.annotation}::uuid
-        where comparison_id = ${ids.comparison}::uuid and found_at = 0`)
-    )
+  const itemAt = async (foundAt: number, x: number) => {
+    const [item] = await marks.insertDocumentAnnotations({
+      organizationId: ORG,
+      documentId: ids.document,
+      versionId: null,
+      authorKind: AGENT_KIND,
+      createdBy: MIRIAM,
+      marks: [
+        {
+          page: 1,
+          shape: 'region',
+          x,
+          y: 0.5,
+          w: 0.02,
+          h: 0.02,
+          kind: 'change',
+          body: `Änderung bei ${x}`,
+          basis: null,
+          assigneeUserId: null,
+          dueOn: null,
+          change: { revision: 2, guard: null, area: null, before: null, after: null },
+          foundIn: ids.comparison,
+          foundAt,
+        },
+      ],
+    })
+    return item.id
+  }
 
   beforeAll(async () => {
     vi.stubEnv('APP_DATABASE_URL', url)
@@ -144,19 +167,37 @@ describe.skipIf(!url)('revision changes against live Postgres', () => {
     ])
   })
 
-  it('keeps a link on its change while the place holds that change, and drops it when another change took the place', async () => {
-    await save(change(0, 0.1))
-    await linkFirst()
-    await save(change(0, 0.1))
-    expect(await listed()).toEqual([[0, 0.1, ids.annotation]])
+  it('names the change item written for each change, and none once another change took its place', async () => {
+    await save(change(0, 0.1), change(1, 0.2))
+    const item = await itemAt(0, 0.1)
+    expect(await listed()).toEqual([
+      [0, 0.1, item],
+      [1, 0.2, null],
+    ])
 
     await save(change(0, 0.4))
     expect(await listed()).toEqual([[0, 0.4, null]])
+  })
 
-    await save(change(0, 0.4, 'changed'))
-    await linkFirst()
-    await save(change(0, 0.4, 'moved'))
-    expect(await listed()).toEqual([[0, 0.4, null]])
+  it('names the item a change was kept from, also once that item is gone, but no pin that lives on of its own', async () => {
+    const item = await itemAt(2, 0.7)
+    await save(change(2, 0.7))
+    await inOrg(() => db.execute(sql`update revision_changes set from_annotation_id = ${item}::uuid where comparison_id = ${ids.comparison}::uuid and found_at = 2`))
+    expect(await listed()).toEqual([[2, 0.7, item]])
+
+    await save(change(2, 0.9))
+    expect(await listed()).toEqual([
+      [2, 0.9, null],
+      [MAX_CHANGES_PER_PAGE + 2, 0.7, item],
+    ])
+
+    await inOrg(() => db.execute(sql`delete from document_annotations where id = ${item}::uuid`))
+    expect((await listed()).at(-1)).toEqual([MAX_CHANGES_PER_PAGE + 2, 0.7, item])
+
+    await dropKept()
+    await keptFrom(MAX_CHANGES_PER_PAGE, 'Tür 80 → 90 cm')
+    expect(await listed()).toEqual([[MAX_CHANGES_PER_PAGE, 0.7, null]])
+    await dropKept()
   })
 
   it('leaves a change kept from an Anmerkung past the engine’s places as it was, whatever the engine finds again', async () => {

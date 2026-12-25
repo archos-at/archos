@@ -11,7 +11,6 @@ export const MAX_ISSUER_CHARS = 200
 
 export { GATE_STATES, type GateState } from '../wire/vocab'
 
-export { SITE_UNKNOWN_REASONS } from '../wire/vocab'
 
 export const SITE_CERTAINTY = ['verified', 'unverified'] as const
 
@@ -151,6 +150,7 @@ export const knowledgeContextSchema = z
     packs: z.array(z.object({ packId: z.string(), seq: z.number().int().nonnegative() }).strict()).max(16),
     chains: z.record(z.string(), z.array(z.string()).max(16)),
     date: z.iso.date(),
+    timeZone: z.string().max(64).optional(),
     procedures: z.array(procedureContextSchema).max(4),
     uses: z.array(contextUseSchema).max(MAX_CONTEXT_USES),
     text: z.string().max(MAX_CONTEXT_TEXT_CHARS).nullable(),

@@ -3,11 +3,13 @@ import { create } from 'zustand'
 import { useChatStore } from '@/features/chat/store'
 import { sideOfThisPage } from '@/components/shell/org-sections'
 import { PHONE_ON_ITS_SIDE_QUERY } from '@/hooks/phone-on-its-side'
+import type { CopyItems } from '../hooks/use-copy-run'
 import type { CanvasQuestion } from '../lib/canvas-turn-client'
 import type { DocumentScope } from '../components/document-actions'
 import type { FileItem } from '../components/project-file-workspace'
 import type { RevisionLinks } from '@/lib/documents/revision-links'
 import type { MarkTally } from '@/lib/annotations/types'
+import type { PageShelfFacts } from '@/lib/pages/shelf-facts-wire'
 import type { PageRegion } from '@/shared/page-region'
 import type {
   DocumentLifecyclePermission,
@@ -93,6 +95,9 @@ export interface FilePreviewContext {
   detailsLead?: ReactNode
   onRenamed?: (fileId: string, displayName: string | null) => void
   onDeleted?: (fileId: string) => void
+  onMoved?: (fileId: string, folderId: string | null) => void
+  onArranged?: (fileId: string, facts: PageShelfFacts) => void
+  onCopy?: CopyItems
   onReingested?: (fileId: string, status: string) => void
   onTagsUpdated?: (fileId: string, tags: string[], topics?: string[]) => void
   onOpenDocument?: (fileId: string) => void
@@ -145,7 +150,8 @@ interface FilePreviewState {
   endHandoff: () => void
   setPeekWidth: (width: number) => void
   restorePeekWidth: () => number | null
-  patchFile: (patch: Partial<FileItem>) => void
+  /** Changes the held file only while it still is the one the change is about: answers come late. */
+  patchFile: (fileId: string, patch: Partial<FileItem>) => void
 }
 
 export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
@@ -172,7 +178,7 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
       keepsSubject: false,
       viewerTarget: null,
       peekWidth: mode === 'peek' ? peekWidthFor(file, get().peekWidth) : get().peekWidth,
-      context: { ...get().context, ...context },
+      context: context ?? {},
     }),
 
   reveal: (file, context) => {
@@ -250,9 +256,9 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
     return stored
   },
 
-  patchFile: (patch) => {
+  patchFile: (fileId, patch) => {
     const current = get().file
-    if (!current) return
+    if (current?.id !== fileId) return
     set({ file: { ...current, ...patch } })
   },
 }))

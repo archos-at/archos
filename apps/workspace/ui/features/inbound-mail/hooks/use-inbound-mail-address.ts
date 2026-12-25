@@ -19,17 +19,17 @@ export function useInboundMailAddress(
   projectId: string,
   enabled: boolean,
   client: InboundMailAddressClient = inboundMailAddressClient,
-  initial: InboundMailAddressView | null = null,
+  initial: AddressState = { kind: 'loading' },
 ): UseInboundMailAddress {
-  const [state, setState] = useState<AddressState>(initial ? { kind: 'ready', address: initial } : { kind: 'loading' })
-  const seeded = useRef(initial !== null)
+  const [state, setState] = useState<AddressState>(initial)
+  const seeded = useRef(initial.kind !== 'loading')
 
   const reload = useCallback(async () => {
     setState((current) => (current.kind === 'ready' ? current : { kind: 'loading' }))
     try {
       setState({ kind: 'ready', address: await client.get(projectId) })
     } catch {
-      setState({ kind: 'error' })
+      setState((current) => (current.kind === 'ready' ? current : { kind: 'error' }))
     }
   }, [client, projectId])
 

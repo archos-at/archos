@@ -1,13 +1,14 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { useMemo, useState } from 'react'
-import { usePathname } from 'next/navigation'
+import { useMemo, useState, useTransition } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
 import { Search } from 'lucide-react'
 import { RisoPrint } from '@/components/brand/riso-print'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Item } from '@/components/ui/item'
+import { LoadError } from '@/components/ui/load-error'
 import { SectionLabel } from '@/components/ui/section-label'
 import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
 import { SearchField } from '@/components/ui/search-field'
@@ -23,6 +24,7 @@ import { getProjectStatus } from './project-status'
 
 export interface ProjectOverviewProps {
   projects: OverviewProject[]
+  failed?: boolean
   viewerActivity?: Record<string, string>
   autoOpenCreate?: boolean
   officeCountry?: string | null
@@ -35,6 +37,7 @@ export const OVERVIEW_CARD_SLOTS = 6
 
 export function ProjectOverview({
   projects,
+  failed = false,
   viewerActivity = {},
   autoOpenCreate = false,
   officeCountry,
@@ -43,6 +46,8 @@ export function ProjectOverview({
 }: ProjectOverviewProps): JSX.Element {
   const t = useTranslations(projectsCopy)
   const currentId = projectIdFromPathname(usePathname() ?? '')
+  const router = useRouter()
+  const [reading, startReading] = useTransition()
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
   const shown = useMemo(
@@ -57,15 +62,15 @@ export function ProjectOverview({
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="project-overview">
       <div
-        className="flex shrink-0 flex-col gap-5 px-6 pt-2 pb-4 md:pt-6"
+        className="flex shrink-0 flex-col gap-5 px-4 pt-2 pb-4 sm:px-6 md:pt-6 phone:gap-3"
         data-testid="project-overview-top"
       >
         <header
-          className="flex flex-wrap items-center gap-x-4 gap-y-3"
+          className="flex flex-wrap items-center gap-x-2 gap-y-3 sm:gap-x-4"
           data-testid="project-overview-header"
         >
           <h1 className={cn('grow text-balance', PAGE_TITLE_CLASS)}>{t('portfolio.title')}</h1>
-          <div className="order-last shrink-0 sm:order-none">
+          <div className="shrink-0">
             <CreateProjectDialog defaultOpen={autoOpenCreate} initial={{ country: officeCountry }} />
           </div>
           {closeAction}
@@ -83,10 +88,12 @@ export function ProjectOverview({
       </div>
 
       <div
-        className="scroll-fade-y flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pt-1 pb-6"
+        className="scroll-fade-y flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-1 pb-6 sm:px-6"
         data-testid="project-overview-scroll"
       >
-        {projects.length === 0 ? (
+        {failed ? (
+          <LoadError title={t('list.loadError')} onRetry={() => startReading(() => router.refresh())} retrying={reading} />
+        ) : projects.length === 0 ? (
           <EmptyState
             art={<RisoPrint id="vignetten/abstecken/empty" />}
             title={t('list.empty.title')}
@@ -117,7 +124,7 @@ export function ProjectOverview({
             ) : (
               <>
                 <ul
-                  className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                  className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3"
                   data-testid="project-overview-grid"
                 >
                   {shown.slice(0, OVERVIEW_CARD_SLOTS).map((project) => (

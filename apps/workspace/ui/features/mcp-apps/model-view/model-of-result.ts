@@ -169,9 +169,9 @@ const DIMENSIONS = [
 ] as const
 
 /** What the model publishes about one element: its make-up, its measured quantities in their unit, then its common properties. */
-export function factsOfResult(result: Pick<CallToolResult, 'structuredContent' | 'isError'>): Fact[] {
+export function factsOfResult(result: Pick<CallToolResult, 'structuredContent' | 'isError'>): Fact[] | null {
   const parsed = resultSchema.safeParse(result.structuredContent)
-  if (!parsed.success || !parsed.data.element) return []
+  if (!parsed.success || !parsed.data.element) return null
   const { element, units } = parsed.data
   const unitOf = (name: string): string | null => {
     const dimension = DIMENSIONS.find(([ending]) => ending.test(name))?.[1]

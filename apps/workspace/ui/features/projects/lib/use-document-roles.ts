@@ -15,11 +15,12 @@ export interface ProjectDocumentOption {
 export interface DocumentRolesState {
   bindings: RoleBinding[] | null
   documents: ProjectDocumentOption[]
+  failed: boolean
 }
 
 type Listener = (state: DocumentRolesState) => void
 
-const EMPTY: DocumentRolesState = { bindings: null, documents: [] }
+const EMPTY: DocumentRolesState = { bindings: null, documents: [], failed: false }
 
 const states = new Map<string, DocumentRolesState>()
 const listeners = new Map<string, Set<Listener>>()
@@ -32,7 +33,7 @@ function publish(projectId: string, next: DocumentRolesState): void {
 
 async function load(projectId: string): Promise<void> {
   const [roles, listed] = await Promise.all([
-    listDocumentRoles(projectId).catch((): RoleBinding[] => []),
+    listDocumentRoles(projectId).catch(() => null),
     fetchListingPages<unknown>(`/api/documents?projectId=${encodeURIComponent(projectId)}`)
       .then(({ documents }) => documents)
       .catch(() => [] as unknown[]),
@@ -46,7 +47,8 @@ async function load(projectId: string): Promise<void> {
       typeof (row as Record<string, unknown>).filename === 'string'
   )
 
-  if (listeners.has(projectId)) publish(projectId, { bindings: roles, documents })
+  const bindings = roles ?? states.get(projectId)?.bindings ?? null
+  if (listeners.has(projectId)) publish(projectId, { bindings, documents, failed: bindings === null })
 }
 
 export function refreshDocumentRoles(
@@ -82,7 +84,7 @@ export function useDocumentRoles(projectId: string): DocumentRolesState & {
     listenerSet.add(listener)
     setState(states.get(projectId) ?? EMPTY)
 
-    if (!states.has(projectId)) void refreshDocumentRoles(projectId)
+    if (!states.has(projectId) || states.get(projectId)?.failed) void refreshDocumentRoles(projectId)
 
     return () => {
       listenerSet.delete(listener)

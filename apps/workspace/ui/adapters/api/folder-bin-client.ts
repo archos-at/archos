@@ -42,7 +42,8 @@ export class FolderBinRequestError extends ApiRequestError {
   constructor(
     message: string,
     status: number,
-    readonly reason: string | null
+    readonly reason: string | null,
+    readonly folderName: string | null = null
   ) {
     super(message, status)
   }
@@ -52,10 +53,11 @@ async function request<T>(url: string, init: RequestInit, schema: z.ZodType<T>):
   const response = await (init.method === 'GET' ? fetch(url, init) : changeDocuments(url, init))
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null)
-    const record = (body ?? {}) as { error?: unknown; details?: { reason?: unknown } }
+    const record = (body ?? {}) as { error?: unknown; details?: { reason?: unknown; folderName?: unknown } }
     const message = typeof record.error === 'string' ? record.error : `Request failed: ${response.status}`
     const reason = typeof record.details?.reason === 'string' ? record.details.reason : null
-    throw new FolderBinRequestError(message, response.status, reason)
+    const folderName = typeof record.details?.folderName === 'string' ? record.details.folderName : null
+    throw new FolderBinRequestError(message, response.status, reason, folderName)
   }
   return schema.parse(await response.json())
 }
@@ -75,10 +77,6 @@ export function restoreFolder(binPath: string, folderId: string): Promise<Restor
 
 export function purgeFolderNow(binPath: string, folderId: string): Promise<z.infer<typeof PurgeSchema>> {
   return request(`${binPath}/${encodeURIComponent(folderId)}`, { method: 'DELETE' }, PurgeSchema)
-}
-
-export async function getDeletedFolderContentPolicy(): Promise<DeletedFolderContentPolicy> {
-  return (await request('/api/organization/deleted-folder-content', { method: 'GET' }, PolicySchema)).policy
 }
 
 export async function saveDeletedFolderContentPolicy(policy: DeletedFolderContentPolicy): Promise<DeletedFolderContentPolicy> {

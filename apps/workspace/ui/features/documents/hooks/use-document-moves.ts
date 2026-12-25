@@ -6,10 +6,10 @@ import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } fr
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle, nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import type { FileItem, FolderItem } from '../file-types'
-import { refusalOf, throwUnlessOk, type ShelfRefusal } from '../lib/move-refusal'
+import { moveRefusalText, refusalOf, throwUnlessOk } from '../lib/move-refusal'
 import type { NameConflict } from '@/lib/documents/name-conflict-wire'
 import {
   moveConflictRow,
@@ -70,17 +70,6 @@ export function useDocumentMoves(
     [folders, t]
   )
 
-  const refusalMessage = useCallback(
-    (refusal: ShelfRefusal | null): string => {
-      if (refusal === 'ifcRestricted') return t('folders.access.ifcRefused')
-      if (refusal === 'readOnly') return t('folders.moveRefusedReadOnly')
-      if (refusal === 'movedSince') return t('folders.moveUndoMovedSince')
-      if (refusal === 'gone') return t('folders.moveRefusedGone')
-      return t('actions.moveError')
-    },
-    [t]
-  )
-
   const settleResolved = useCallback(
     (file: FileItem, folderId: string | null, choice: SentConflictChoice, filename: string) => {
       seen.current.delete(file.id)
@@ -101,7 +90,7 @@ export function useDocumentMoves(
         operation: 'move',
         folderName: folderLabel(folderId),
         rows: held.map(({ file, conflict }) => {
-          const name = documentDisplayName(file)
+          const name = documentTitle(file)
           return moveConflictRow({ id: file.id, name, path: documentPathIn(folders, file.folderId, name) }, conflict)
         }),
       })
@@ -121,7 +110,7 @@ export function useDocumentMoves(
       const file = seen.current.get(documentId) ?? files.find((candidate) => candidate.id === documentId)
       if (!file || (file.folderId ?? null) === folderId) return
       const previousFolderId = file.folderId ?? null
-      const name = documentDisplayName(file)
+      const name = documentTitle(file)
 
       moved(documentId, folderId)
       seen.current.set(documentId, { ...file, folderId })
@@ -147,8 +136,8 @@ export function useDocumentMoves(
           settleResolved(file, folderId, choice, filename)
           toast.success(
             choice === 'replace'
-              ? t('nameConflicts.movedAsRevision', { name, existing: conflict.existingName })
-              : t('actions.moved', { name: filename, folder: folderLabel(folderId) })
+              ? t('nameConflicts.movedAsRevision', { name, existing: nameWithoutMarkdownEnding(conflict.existingName) })
+              : t('actions.moved', { name: nameWithoutMarkdownEnding(filename), folder: folderLabel(folderId) })
           )
           return
         }
@@ -165,12 +154,12 @@ export function useDocumentMoves(
         seen.current.set(documentId, file)
         const refusal = refusalOf(error)
         if (refusal === 'movedSince') notifyDocumentsChanged()
-        toast.error(refusalMessage(refusal))
+        toast.error(moveRefusalText(refusal, t, { name, folder: folderLabel(folderId) }) ?? t('actions.moveError'))
       } finally {
         inFlight.current -= 1
       }
     },
-    [files, moved, folderLabel, refusalMessage, askConflicts, askAbout, settleResolved, t]
+    [files, moved, folderLabel, askConflicts, askAbout, settleResolved, t]
   )
   undo.current = (documentId, folderId, from) => dropInFolder(documentId, folderId, { undoes: { from } })
 

@@ -1,10 +1,11 @@
 const de = {
-  title: 'Datensicherheit',
+  title: 'Datensicherheit: KI und DSGVO im Architekturbüro',
   description:
-    'Wie {name} die Daten Ihres Büros schützt: Hosting in Wien, Zero Data Retention bei den Sprachmodellen, kein Training mit Ihren Daten, Zugriff nach Rollen.',
+    'Wie {name} die Daten Ihres Büros schützt: Hosting in Wien, Auftragsverarbeitung nach DSGVO, Zero Data Retention bei den Sprachmodellen, kein Training mit Ihren Daten.',
   hero: {
     title: 'Ihre Daten bleiben Ihre.',
     text: 'Pläne, Verträge und Bürowissen sind vertraulich. {name} ist so gebaut, dass Ihr Büro jederzeit die Kontrolle behält.',
+    drawing: 'Das Wissen eines Büros als geschlossene Insel aus Höhenlinien. Die Linien von außen ziehen daran vorbei.',
   },
   intro: {
     title: 'So schützen wir Ihre Daten.',
@@ -46,6 +47,10 @@ const de = {
       a: 'Workspace und Projektdaten liegen in Wien. Die Anmeldung und die Anfragen an die Sprachmodelle können auch außerhalb der EU verarbeitet werden. Anfragen an Sprachmodelle laufen mit Zero Data Retention, und kein Modell wird mit Ihren Daten trainiert. Welche Dienstleister beteiligt sind, regelt der Auftragsverarbeitungsvertrag mit Ihrem Büro.',
     },
     {
+      q: 'Was gilt, wenn wir Claude oder ChatGPT mit {name} verbinden?',
+      a: 'Dann liest Ihr eigener Assistent in {name} mit, mit den Rechten der Person, die ihn verbunden hat. Was er für eine Frage abruft, geht an seinen Anbieter und wird dort nach Ihrem Vertrag mit ihm verarbeitet. Unsere Zusage zu Zero Data Retention gilt für die Anfragen, die {name} selbst stellt. Verbunden wird nichts, solange niemand es einrichtet.',
+    },
+    {
       q: 'Können andere Büros unsere Unterlagen sehen?',
       a: 'Nein. Jedes Büro hat einen eigenen, abgetrennten Bereich. {name} sucht nur in Ihren Unterlagen.',
     },
@@ -55,7 +60,7 @@ const de = {
     },
     {
       q: 'Gibt es einen Auftragsverarbeitungsvertrag?',
-      a: 'Ja. Mit jedem Büro schließen wir einen Auftragsverarbeitungsvertrag ab. Darin ist geregelt, wie wir Ihre Daten verarbeiten und welche Dienstleister beteiligt sind.',
+      a: 'Ja. Mit jedem Büro schließen wir einen Auftragsverarbeitungsvertrag nach Art. 28 DSGVO ab. Darin ist geregelt, wie wir Ihre Daten verarbeiten und welche Dienstleister beteiligt sind.',
     },
     {
       q: 'Was passiert mit unseren Daten, wenn wir {name} nicht mehr nutzen?',
@@ -69,12 +74,13 @@ const de = {
 };
 
 const en: typeof de = {
-  title: 'Data security',
+  title: 'Data security: AI and GDPR in architecture firms',
   description:
-    'How {name} protects your office’s data: hosting in Vienna, Zero Data Retention with the language models, no training on your data, access by role.',
+    'How {name} protects your office’s data: hosting in Vienna, data processing under the GDPR, Zero Data Retention with the language models, no training on your data.',
   hero: {
     title: 'Your data stays yours.',
     text: 'Plans, contracts and office knowledge are confidential. {name} is built so that your office keeps control at all times.',
+    drawing: 'The knowledge of an office as a closed island of contour lines. The lines from outside pass around it.',
   },
   intro: {
     title: 'How we protect your data.',
@@ -116,6 +122,10 @@ const en: typeof de = {
       a: 'The workspace and your project data are hosted in Vienna. Sign-in and the requests to the language models may also be processed outside the EU. Requests to language models run with Zero Data Retention, and no model is trained on your data. The data processing agreement with your office names the service providers involved.',
     },
     {
+      q: 'What applies when we connect Claude or ChatGPT to {name}?',
+      a: 'Your own assistant then reads in {name}, with the permissions of the person who connected it. What it fetches for a question goes to its provider and is processed there under your contract with them. Our commitment to Zero Data Retention covers the requests that {name} makes itself. Nothing is connected until someone sets it up.',
+    },
+    {
       q: 'Can other offices see our documents?',
       a: 'No. Each office has its own separate area. {name} only searches your documents.',
     },
@@ -125,7 +135,7 @@ const en: typeof de = {
     },
     {
       q: 'Is there a data processing agreement?',
-      a: 'Yes. We conclude a data processing agreement with every office. It sets out how we process your data and which service providers are involved.',
+      a: 'Yes. We conclude a data processing agreement under Art. 28 GDPR with every office. It sets out how we process your data and which service providers are involved.',
     },
     {
       q: 'What happens to our data if we stop using {name}?',

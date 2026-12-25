@@ -11,6 +11,7 @@ import {
   motionQuickExit,
   useMotionToken,
 } from '@/components/motion'
+import { WhileOpen } from '@/components/ui/while-open'
 import { HeightArrival } from '@/components/motion/height-arrival'
 import { cn } from '@/lib/utils'
 import type { PluggableList } from 'unified'
@@ -25,8 +26,8 @@ import { PagePlaceDialog } from '@/features/knowledge/page-clip'
 import { useDecidedProposals } from '@/features/cards/decided-proposals'
 import {
   CALLOUT_SLOT_INDEX,
+  cardMarkersApart,
   hasPlacedCalloutMarker,
-  onceEachCardMarker,
   remarkCardMarkers,
   unplacedCardIndices,
 } from '@/features/cards/card-markers'
@@ -50,27 +51,28 @@ import { ViewerActionRow } from '../ViewerActionRow'
 import { turnMemoryItems } from '../../lib/turn-memory'
 import { usePersonalTurnNotes } from '../../stores/turn-notes-store'
 import { answerMetaToAnatomy, summaryDuplicatesBody } from '../../lib/answer-meta-cards'
+import { holdsDrawnDesign } from '@/features/design-systems/drawn-design'
 import { AnatomyBlock, AnatomyMasthead, mastheadShows } from '../AnswerAnatomy'
 
-import { AnswerActions } from '../AnswerActions'
 import { CardSlot, forgetArrivals } from '../CardSlotArrival'
+import { checkedNothing } from '@/lib/conversations/confidence-check'
 import { projectKeysIn } from '@/lib/text/answer-directives'
 import { type AnswerData } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import { AnswerProjectStrip } from '@/shared/components/MarkdownRenderer/project-binding'
-import { useProjectFacts } from '../../hooks/use-project-facts'
+import { useProjectFacts } from '@/hooks/use-project-facts'
 import { isNotRegulated, searchedSources } from '../../lib/answer-data'
 import { useAnswerPlaceLinks } from '../../hooks/use-answer-place-links'
 
 import { wireCitationNumbers, readSourceLabel } from './read-sources'
 
 import { answerRole, StreamingCaret } from './answer-role'
-import { LEDE_CLASS, SUMMARY_GAP, NO_DOCUMENTS, opensWithProse } from './answer-prose'
+import { LEDE_CLASS, SUMMARY_GAP, opensWithProse } from './answer-prose'
+import { useAnswerActions } from './use-answer-actions'
 
 export function useAgentResponseController({
   content,
   timestamp,
   answerDurationMs,
-  variant = 'default',
   cards,
   citations,
   conversationId,
@@ -93,7 +95,6 @@ export function useAgentResponseController({
   degradedReasons,
   skillsActivated,
   skillsHidden,
-  showReasoning = false,
   messageId,
   isStreaming = false,
   routingDecision,
@@ -112,7 +113,7 @@ export function useAgentResponseController({
   const projectFacts = useProjectFacts(storeProjectId, projectProfile)
   const setComposerPrefill = useChatStore((s) => s.setComposerPrefill)
   const answeredAt = useMemo(() => (timestamp === undefined ? undefined : new Date(timestamp)), [timestamp])
-  const { links: places, revisionPlace, revisionOpener, closeRevisionPlace } = useAnswerPlaceLinks({
+  const { links: places, revision, closeRevisionPlace } = useAnswerPlaceLinks({
     messageId: cardMessageId,
     answeredAt,
     cards,
@@ -211,7 +212,7 @@ export function useAgentResponseController({
     body,
     entries: sourceEntries,
     numbers: splitNumbers,
-  } = useMemo(() => splitAnswerBody(onceEachCardMarker(drawnContent)), [drawnContent])
+  } = useMemo(() => splitAnswerBody(cardMarkersApart(drawnContent)), [drawnContent])
   const citationNumbersKey = [...new Set([...splitNumbers, ...wireCitationNumbers(citations)])]
     .sort((a, b) => a - b)
     .join(',')
@@ -271,13 +272,14 @@ export function useAgentResponseController({
   const [unplacedDrawnLive, setUnplacedDrawnLive] = useState(false)
   if (live && unplacedIsFinal && !unplacedDrawnLive) setUnplacedDrawnLive(true)
   const drawUnplaced = unplacedIsFinal && (!cutShort || unplacedDrawnLive)
+  const drawnDesign = holdsDrawnDesign(cards)
   const anatomyBelow = useMemo(() => {
-    if (!anatomy) return []
+    if (!anatomy || drawnDesign) return []
     if (anatomy.callout && hasPlacedCalloutMarker(body)) {
       return anatomy.below.filter((card) => card.type !== 'callout')
     }
     return anatomy.below
-  }, [anatomy, body])
+  }, [anatomy, body, drawnDesign])
   const arrivalPrefix = messageId ?? fallbackId
   const renderCardSlot = useCallback(
     (index: number) => {
@@ -326,6 +328,7 @@ export function useAgentResponseController({
   const hasConfidence =
     ['low', 'medium', 'high'].includes(answerConfidence ?? '') ||
     confidenceCheck?.status === 'unavailable' ||
+    checkedNothing(confidenceCheck) ||
     Boolean(confidencePending)
   const hasFeedback = !readOnly && Boolean(messageId)
   const hasAnswerActions =
@@ -356,35 +359,18 @@ export function useAgentResponseController({
 
   const inert = live || failed
   const excerptSourceId = readOnly || inert || retracted ? undefined : messageId
-  const actionsContent = inert ? '' : content
-  const actionsBody = inert ? '' : body
-  const actionsDocuments = inert ? NO_DOCUMENTS : documents
-  const answerActions = useMemo(
-    () =>
-      hasAnswerActions ? (
-        <AnswerActions
-          content={actionsContent}
-          body={actionsBody}
-          documents={actionsDocuments}
-          cards={cards}
-          conversationId={conversationId}
-          messageId={messageId}
-          projectId={projectId}
-          pending={inert}
-        />
-      ) : null,
-    [
-      hasAnswerActions,
-      actionsContent,
-      actionsBody,
-      actionsDocuments,
-      cards,
-      conversationId,
-      messageId,
-      projectId,
-      inert,
-    ]
-  )
+  const answerActions = useAnswerActions({
+    offered: hasAnswerActions,
+    inert,
+    content,
+    body,
+    lead: effectiveSummary,
+    documents,
+    cards,
+    conversationId,
+    messageId,
+    projectId,
+  })
   const memoryChip = useMemo(() => <MemoryNotedChip items={memoryItems} />, [memoryItems])
   const proseRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
@@ -500,7 +486,7 @@ export function useAgentResponseController({
             context={anatomy.context}
             kind={answerMeta?.kind}
             caret={
-              writingSummary && <StreamingCaret idle={paced.idle} veil={variant !== 'inline'} />
+              writingSummary && <StreamingCaret idle={paced.idle} />
             }
           />
         </motion.div>
@@ -563,13 +549,17 @@ export function useAgentResponseController({
     ) : null
 
   const viewerActionRow = !readOnly && messageId ? <ViewerActionRow messageId={messageId} /> : null
-  const placeDialog = revisionPlace && (
-    <PagePlaceDialog
-      place={revisionPlace}
-      open
-      onOpenChange={(open) => (open ? undefined : closeRevisionPlace())}
-      returnFocusTo={revisionOpener}
-    />
+  const placeDialog = (
+    <WhileOpen value={revision}>
+      {({ place, opener }, stands) => (
+        <PagePlaceDialog
+          place={place}
+          open={stands}
+          onOpenChange={(open) => (open ? undefined : closeRevisionPlace())}
+          returnFocusTo={opener}
+        />
+      )}
+    </WhileOpen>
   )
 
   const retractionLine =
@@ -614,7 +604,6 @@ export function useAgentResponseController({
     degradedReasons,
     skillsActivated,
     skillsHidden,
-    showReasoning,
     messageId,
     routingDecision,
     stopped,
@@ -660,6 +649,5 @@ export function useAgentResponseController({
     hasFeedback,
     inert,
     excerptSourceId,
-    variant,
   }
 }

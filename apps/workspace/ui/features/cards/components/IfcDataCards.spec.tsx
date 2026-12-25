@@ -19,7 +19,7 @@ const MODELS = {
       elementCount: 120,
       errorMessage: null,
       summary: null,
-      updatedAt: '2026-02-11T09:00:00.000Z',
+      arrivedAt: '2026-02-11T09:00:00.000Z',
     },
     {
       id: 'model-v1',
@@ -31,7 +31,7 @@ const MODELS = {
       elementCount: 100,
       errorMessage: null,
       summary: null,
-      updatedAt: '2026-01-08T09:00:00.000Z',
+      arrivedAt: '2026-01-08T09:00:00.000Z',
     },
   ],
 }
@@ -156,6 +156,24 @@ describe('IfcScheduleCard', () => {
     expect(
       await screen.findByText('Rooms with no published area: 2 — not included in these totals.')
     ).toBeInTheDocument()
+  })
+
+  it('counts the rooms without an area on the storey it shows, not in the whole model', async () => {
+    const [ground] = SCHEDULE.schedule.storeys
+    const upper = { ...ground, storeyName: 'Obergeschoss', rooms: [], roomsWithoutArea: 0 }
+    stubFetch({
+      models: MODELS,
+      query: { schedule: { ...SCHEDULE.schedule, storeys: [{ ...ground, roomsWithoutArea: 1 }, upper] } },
+    })
+    const card = (storey: string) => (
+      <IfcScheduleCard title="Raumbuch" modelFile="haus-a_v2.ifc" storey={storey} note={null} projectId="p1" />
+    )
+    const { rerender } = render(card('Erdgeschoss'))
+    expect(await screen.findByText(/Rooms with no published area: 1/)).toBeInTheDocument()
+
+    rerender(card('Obergeschoss'))
+    expect(screen.getByRole('rowheader', { name: 'Obergeschoss' })).toBeInTheDocument()
+    expect(screen.queryByText(/with no published area/)).not.toBeInTheDocument()
   })
 
   it('says the model is missing rather than rendering an empty table', async () => {
@@ -349,6 +367,24 @@ describe('IfcDiffCard', () => {
     )
     await waitFor(() => expect(screen.getByText(/not available in this project/)).toBeInTheDocument())
     expect(queriedOps(fetchMock)).toEqual([])
+  })
+
+  it.each([
+    ['extracting', /is still reading this model/],
+    ['failed', /This model could not be read/],
+  ])('says where the base revision stands while it is %s', async (status, text) => {
+    const [revision, base] = MODELS.models
+    stubFetch({ models: { models: [revision, { ...base, status }] }, query: COMPARISON })
+    render(
+      <IfcDiffCard
+        title="Änderungen"
+        baseModelFile="haus-a.ifc"
+        modelFile="haus-a_v2.ifc"
+        note={null}
+        projectId="p1"
+      />
+    )
+    expect(await screen.findByText(text)).toBeInTheDocument()
   })
 
   it('refuses an ambiguous BASE revision instead of diffing against an arbitrary one', async () => {

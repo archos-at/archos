@@ -112,8 +112,7 @@ describe('a citation marker under a finger', () => {
 
     const sheet = await screen.findByRole('dialog')
     expect(sheet).toHaveAttribute('data-citation-sheet')
-    expect(within(sheet).getByRole('heading', { name: 'OIB-Richtlinie 2.1, Ausgabe Mai 2023' })).toBeInTheDocument()
-    expect(within(sheet).queryByText('Source 1')).toBeNull()
+    expect(within(sheet).getByRole('heading', { name: 'OIB-Richtlinie 2.1, Ausgabe Mai 2023 Source 1' })).toBeInTheDocument()
     expect(within(sheet).getByText('Garagen sind mechanisch zu entlüften.')).toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'Close' })).toBeInTheDocument()
     const open = await within(sheet).findByRole('button', { name: /Open at this passage/i })
@@ -158,7 +157,9 @@ describe('a citation marker under a finger', () => {
     const prose = screen.getByText(/Zwei Fluchtwege sind erforderlich/)
 
     fireEvent.click(prose, { clientX: 130, clientY: 60 })
-    expect(within(await screen.findByRole('dialog')).getByText('p. 5')).toBeInTheDocument()
+    const sheet = await screen.findByRole('dialog')
+    expect(within(sheet).getByText('p. 5')).toBeInTheDocument()
+    expect(within(sheet).getByRole('heading', { name: / Source 1$/ })).toBeInTheDocument()
   })
 
   test('declares its reach on the frame, and with it the 20px pill is a 44px target', async () => {
@@ -174,15 +175,15 @@ describe('a citation marker under a finger', () => {
     expect(within(await screen.findByRole('dialog')).getByText('p. 5')).toBeInTheDocument()
   })
 
-  test('in the Herleitung, where no nearest tap is spread, the bare number is itself a 44px target to a finger', () => {
+  test('in the Herleitung, where no nearest tap is spread, the number keeps its pill and catches a 44px target around it', () => {
     render(
       <CitationScope documents={buildCitationModel({ citations: [citation(18, 1)] })} anchorPrefix="answer-src-">
         <CitationMarkers numbers={[1]} />
       </CitationScope>
     )
     const marker = screen.getByRole('button', { name: /Source 1/i })
-    expect(marker.className).toContain('pointer-coarse:h-11')
-    expect(marker.className).toContain('pointer-coarse:min-w-11')
+    expect(marker).toHaveClass('touch-target', 'pointer-coarse:h-6')
+    expect(marker).not.toHaveClass('pointer-coarse:h-11')
   })
 
   test('a tap too far from any marker opens nothing', () => {

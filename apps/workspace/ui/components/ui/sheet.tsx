@@ -8,13 +8,20 @@ import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
+import { ClosingContent, WindowOpenProvider, useOpenWithin, useWindowOpen } from '@/components/ui/closing-content'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
-import { OVERLAY_MOTION, OVERLAY_EXIT, OVERLAY_REDUCED } from '@/components/ui/overlay-motion'
+import { OVERLAY_ENTER, OVERLAY_REDUCED, PANEL_EXIT } from '@/components/ui/overlay-motion'
 import { focusPanelUnderFinger } from '@/components/ui/overlay-focus'
 
-const Sheet = SheetPrimitive.Root
+const Sheet = (props: React.ComponentProps<typeof SheetPrimitive.Root>): JSX.Element => {
+  const open = useOpenWithin(props.open)
+  return (
+    <WindowOpenProvider open={open}>
+      <SheetPrimitive.Root {...props} open={open} />
+    </WindowOpenProvider>
+  )
+}
 const SheetTrigger = SheetPrimitive.Trigger
-const SheetClose = SheetPrimitive.Close
 const SheetPortal = SheetPrimitive.Portal
 
 const SheetOverlay = React.forwardRef<
@@ -25,7 +32,7 @@ const SheetOverlay = React.forwardRef<
     ref={ref}
     className={cn(
       'fixed inset-0 z-50 bg-overlay backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 '
-        + OVERLAY_MOTION,
+        + `${OVERLAY_ENTER} ${PANEL_EXIT} ${OVERLAY_REDUCED}`,
       className,
     )}
     {...props}
@@ -57,12 +64,14 @@ interface SheetContentProps extends React.ComponentPropsWithoutRef<typeof SheetP
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
   ({ className, children, side = 'right', closeLabel, style, onOpenAutoFocus, ...props }, ref) => {
     const t = useTranslations(commonCopy)
+    const open = useWindowOpen()
     return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay className={side === 'bottom' ? 'backdrop-blur-none' : undefined} />
       <SheetPrimitive.Content
         ref={ref}
         style={style}
+        inert={!open}
         onOpenAutoFocus={(event) => {
           onOpenAutoFocus?.(event)
           focusPanelUnderFinger(event)
@@ -70,13 +79,13 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
         className={cn(
           'fixed z-50 flex flex-col gap-4 overflow-y-auto bg-background p-6 shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out '
             + 'data-[state=open]:ease-entrance data-[state=open]:duration-deliberate '
-            + `${OVERLAY_EXIT} ${OVERLAY_REDUCED}`,
+            + `${PANEL_EXIT} ${OVERLAY_REDUCED}`,
           SIDE_CLASSES[side],
           className,
         )}
         {...props}
       >
-        {children}
+        <ClosingContent open={open}>{children}</ClosingContent>
         <SheetPrimitive.Close
           className={cn(
             'absolute right-4 top-4 inline-flex size-8 items-center justify-center rounded-control text-muted-foreground transition-colors duration-quick ease-out hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none touch-target',
@@ -122,7 +131,6 @@ SheetDescription.displayName = SheetPrimitive.Description.displayName
 
 export {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,

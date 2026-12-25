@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { type CacheStore, setCacheStore } from '@/lib/cache'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { DOOR_IDEMPOTENCY_TTL_MS, oncePerKey } from './door-idempotency'
+import { DOOR_IDEMPOTENCY_TTL_MS, NOT_KEPT, oncePerKey } from './door-idempotency'
 import type { OperationResult } from './dispatch'
 import type { AgentOperation } from './operation'
 
@@ -52,6 +52,20 @@ describe('oncePerKey', () => {
     const again = await oncePerKey(op, input, session, false, run)
     expect(run).toHaveBeenCalledTimes(1)
     expect(again).toEqual({ ...first, replayed: true })
+  })
+
+  it('keeps no secret for the repeat: only the first answer has it', async () => {
+    const entries = memory()
+    setCacheStore(entries)
+    const invite = { name: 'review-guest-invite', shownOnce: ['url'] } as unknown as AgentOperation
+    const run = vi.fn(async (): Promise<OperationResult> => ({ status: 201, ok: true, body: { id: 'l_1', url: 'https://x.test/g/token-1' } }))
+    const input = { body: {}, idempotencyKey: 'k-1' }
+
+    const first = await oncePerKey(invite, input, session, false, run)
+    const again = await oncePerKey(invite, input, session, false, run)
+
+    expect(first.body).toEqual({ id: 'l_1', url: 'https://x.test/g/token-1' })
+    expect(again.body).toEqual({ id: 'l_1', url: NOT_KEPT })
   })
 
   it('refuses the same key with other input (422), and runs nothing', async () => {
@@ -283,5 +297,17 @@ describe('oncePerKey', () => {
     const answer = await oncePerKey(op, { idempotencyKey: 'k' }, session, false, run)
     expect(answer).toMatchObject({ status: 503, body: { code: 'IDEMPOTENCY_UNAVAILABLE' } })
     expect(run).not.toHaveBeenCalled()
+  })
+
+  it('keeps what an outside service answered to the chat that asked, and does not send a call again whose end is unknown', async () => {
+    setCacheStore(memory())
+    const call = { name: 'connector-call', outsideAnswer: () => null } as unknown as AgentOperation
+    const input = { body: { tool: 'send' }, idempotencyKey: 'k-1' }
+    const run = vi.fn(async (): Promise<OperationResult> => ({ status: 502, ok: false, body: { error: 'no answer' } }))
+    await oncePerKey(call, input, session, false, run, 'chat:a')
+    expect(await oncePerKey(call, input, session, false, run, 'chat:a')).toMatchObject({ status: 502, replayed: true })
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(await oncePerKey(call, input, session, false, run, 'chat:b')).not.toHaveProperty('replayed')
+    expect(run).toHaveBeenCalledTimes(2)
   })
 })

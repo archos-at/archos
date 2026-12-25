@@ -19,9 +19,9 @@ export function EarlierMarks({
   if (!earlier && review.carried.length === 0) return null
   return (
     <div className="mt-2 flex flex-col gap-2" data-testid="annotations-summary-carry">
-      <EarlierBar review={review} agent={review.piloti} onCheckFixed={checkFixed} />
+      <EarlierBar review={review} onCheckFixed={checkFixed} />
       {review.carried.map((group) => (
-        <CarriedFrom key={group.from.id} review={review} agent={review.piloti} group={group} onCheckFixed={checkFixed} />
+        <CarriedFrom key={group.from.id} review={review} group={group} onCheckFixed={checkFixed} />
       ))}
     </div>
   )

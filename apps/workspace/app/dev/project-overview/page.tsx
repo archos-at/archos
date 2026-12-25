@@ -109,7 +109,7 @@ function ProjectOverviewPreview(): JSX.Element {
 
 export default function ProjectOverviewDevPage(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Suspense>
         <ProjectOverviewPreview />
       </Suspense>

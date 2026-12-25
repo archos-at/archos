@@ -11,6 +11,7 @@ import { SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'
 import type { FileItem } from '@/features/documents/file-types'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { useLayoutStore } from '@/features/layout/store'
+import { useOfferNewPageInFiles, useOfferNewPageInOwnFiles, useOfferNewPageInProject, type NewPage } from '@/hooks/use-new-page-offer'
 import { jumpTargets } from './shortcuts'
 import { CommandPalette } from './command-palette'
 
@@ -34,8 +35,8 @@ let asked: Array<{ query: string; body: SearchBody }> = []
 
 function palette(): ReactElement {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
-      <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization />
+    <I18nProvider initialLocale="de">
+      <CommandPalette open onOpenChange={() => {}} authRequired />
     </I18nProvider>
   )
 }
@@ -43,8 +44,8 @@ function palette(): ReactElement {
 function inProject(): ReactElement {
   pathname = `/app/projects/${PROJECT}/files`
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
-      <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization destinations={jumpTargets({ showAutomation: true, canAccessInbox: true })} projectId={PROJECT} />
+    <I18nProvider initialLocale="de">
+      <CommandPalette open onOpenChange={() => {}} authRequired destinations={jumpTargets({ showAutomation: true, canAccessInbox: true })} projectId={PROJECT} />
     </I18nProvider>
   )
 }
@@ -78,11 +79,11 @@ describe('CommandPalette: the workspace search', () => {
     )
   })
 
-  it('asks once typing pauses, for three hits of each kind without facet counts, across the office', async () => {
+  it('asks once typing pauses, for three hits of each kind without facet counts, across the office and the own shelf', async () => {
     render(palette())
     typeWithoutPause('Fluchtweg GK 4')
     await waitFor(() => expect(asked).toHaveLength(1))
-    expect(asked[0]).toEqual({ query: '', body: { text: 'Fluchtweg GK 4', limit: 3, facets: false, filters: { currentOnly: true } } })
+    expect(asked[0]).toEqual({ query: '?scope=office_and_own', body: { text: 'Fluchtweg GK 4', limit: 3, facets: false, filters: { currentOnly: true } } })
     await new Promise((resolve) => setTimeout(resolve, 250))
     expect(asked).toHaveLength(1)
   })
@@ -92,8 +93,19 @@ describe('CommandPalette: the workspace search', () => {
     expect(screen.getByTestId('palette-scope')).toHaveTextContent('im ganzen Büro, dieses Projekt bevorzugt')
     typeWithoutPause('EP-03')
     await waitFor(() => expect(asked).toHaveLength(1))
-    expect(asked[0].query).toBe('')
+    expect(asked[0].query).toBe('?scope=office_and_own')
     expect(asked[0].body.nearProjectId).toBe(PROJECT)
+  })
+
+  it('shows a page of the own shelf as lying there, beside what the office has', async () => {
+    const [first] = SEARCH_FIXTURE_RESPONSE.sections.document!.hits
+    const own = { ...first, id: '7c1a2c3b-1111-4a2b-8c3d-000000000009', shelf: 'personal' as const, projectId: null, projectName: null, folderName: null }
+    const document = { ...SEARCH_FIXTURE_RESPONSE.sections.document!, hits: [own, first] }
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: { document } })))
+    render(palette())
+    typeWithoutPause('Fluchtweg')
+    expect(await screen.findByTestId(`palette-search-hit-document-${own.id}`)).toHaveTextContent('Meine Ablage')
+    expect(screen.getByTestId(`palette-search-hit-document-${first.id}`)).not.toHaveTextContent('Meine Ablage')
   })
 
   it('narrows to one kind of thing: files, chats or projects', async () => {
@@ -357,6 +369,20 @@ describe('CommandPalette: the workspace search', () => {
     expect(push).toHaveBeenCalledWith('/app/profile')
   })
 
+  it('offers the connectors only where they are switched on', async () => {
+    const { rerender } = render(palette())
+    await userEvent.type(field(), 'Konnektoren')
+    expect(screen.queryByRole('option', { name: 'Meine Konnektoren' })).not.toBeInTheDocument()
+
+    rerender(
+      <I18nProvider initialLocale="de">
+        <CommandPalette open onOpenChange={() => {}} authRequired showConnectors />
+      </I18nProvider>,
+    )
+    await userEvent.click(await screen.findByRole('option', { name: 'Meine Konnektoren' }))
+    expect(push).toHaveBeenCalledWith('/app/profile/connectors')
+  })
+
   it('offers where to go next before anything is typed, and signs out only for who types it', async () => {
     render(inProject())
     expect(optionNames()).toEqual(['Chat', 'Automatisierung', 'Postfach', 'Neues Projekt', 'Alle Projekte'])
@@ -396,8 +422,8 @@ describe('CommandPalette: the workspace search', () => {
     ['profil', /^Profil/],
   ])('Enter on „%s“ opens what it most likely means: a page only when its name holds the typed words whole', async (typed, opens) => {
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
-        <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization destinations={jumpTargets({ canAccessOfficeShelf: true })} projectId={PROJECT} />
+      <I18nProvider initialLocale="de">
+        <CommandPalette open onOpenChange={() => {}} authRequired destinations={jumpTargets({ canAccessOfficeShelf: true })} projectId={PROJECT} />
       </I18nProvider>
     )
     await userEvent.type(field(), typed)
@@ -478,8 +504,8 @@ describe('CommandPalette: the workspace search', () => {
 
   it('goes to a page of the app by its name, once a word of it is typed', async () => {
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
-        <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization destinations={jumpTargets({ showAutomation: true, canAccessInbox: true })} projectId={PROJECT} />
+      <I18nProvider initialLocale="de">
+        <CommandPalette open onOpenChange={() => {}} authRequired destinations={jumpTargets({ showAutomation: true, canAccessInbox: true })} projectId={PROJECT} />
       </I18nProvider>
     )
     await userEvent.type(field(), 'Autom')
@@ -529,5 +555,111 @@ describe('CommandPalette: the workspace search', () => {
     await waitFor(() => expect(all).toHaveTextContent('Den einen Treffer mit Filtern öffnen'))
     await userEvent.click(all)
     expect(push).toHaveBeenCalledWith('/app/search?q=Fluchtweg&kind=conversation')
+  })
+})
+
+describe('CommandPalette: a new page', () => {
+  const onOpenChange = vi.fn()
+  const offer = (over: Partial<NewPage> = {}): NewPage => ({ creating: false, create: vi.fn(async () => true), ...over })
+
+  function Files({ page }: { page: NewPage | null }): null {
+    useOfferNewPageInFiles(page)
+    return null
+  }
+  function Project({ page }: { page: NewPage | null }): null {
+    useOfferNewPageInProject(page)
+    return null
+  }
+  function Own({ page }: { page: NewPage | null }): null {
+    useOfferNewPageInOwnFiles(page)
+    return null
+  }
+  const withPalette = (around: ReactElement | null): ReactElement => (
+    <I18nProvider initialLocale="de">
+      {around}
+      <CommandPalette open onOpenChange={onOpenChange} authRequired />
+    </I18nProvider>
+  )
+
+  beforeEach(() => {
+    onOpenChange.mockClear()
+    pathname = '/app/projects'
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
+  })
+
+  it('is made where the person is, and closes the palette once it is there', async () => {
+    const page = offer()
+    render(withPalette(<Files page={page} />))
+    const entry = screen.getByTestId('palette-new-page')
+    expect(entry).toHaveTextContent('Neue Seite')
+    expect(entry).toHaveAttribute('data-attr', 'palette-new-page')
+    await userEvent.click(entry)
+    expect(page.create).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+
+  it('stays open when none came of it, and shows that one is being made', async () => {
+    const refused = offer({ create: vi.fn(async () => false) })
+    const { rerender } = render(withPalette(<Files page={refused} />))
+    await userEvent.click(screen.getByTestId('palette-new-page'))
+    expect(refused.create).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    rerender(withPalette(<Files page={offer({ creating: true })} />))
+    expect(screen.getByTestId('palette-new-page')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByTestId('palette-new-page')).toHaveTextContent('Seite wird angelegt')
+  })
+
+  it('goes to the open folder rather than to the project around it, and nowhere where the folder may only be read', async () => {
+    const inFolder = offer()
+    const inProject = offer()
+    const { rerender } = render(withPalette(<><Project page={inProject} /><Files page={inFolder} /></>))
+    await userEvent.click(screen.getByTestId('palette-new-page'))
+    expect(inFolder.create).toHaveBeenCalledTimes(1)
+    expect(inProject.create).not.toHaveBeenCalled()
+
+    rerender(withPalette(<><Project page={inProject} /><Files page={null} /></>))
+    expect(screen.queryByTestId('palette-new-page')).not.toBeInTheDocument()
+
+    rerender(withPalette(<Project page={inProject} />))
+    await userEvent.click(screen.getByTestId('palette-new-page'))
+    expect(inProject.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes into the own files where no project is around, and into the project where one is', async () => {
+    const own = offer()
+    const inProject = offer()
+    const { rerender } = render(withPalette(<Own page={own} />))
+    await userEvent.click(screen.getByTestId('palette-new-page'))
+    expect(own.create).toHaveBeenCalledTimes(1)
+
+    rerender(withPalette(<><Own page={own} /><Project page={inProject} /></>))
+    await userEvent.click(screen.getByTestId('palette-new-page'))
+    expect(inProject.create).toHaveBeenCalledTimes(1)
+    expect(own.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes the words that were typed as its title', async () => {
+    const page = offer()
+    render(withPalette(<Files page={page} />))
+    expect(screen.queryByTestId('palette-new-page-named')).not.toBeInTheDocument()
+    await userEvent.type(field(), 'Attika Haus B')
+    await userEvent.click(await screen.findByTestId('palette-new-page-named'))
+    expect(page.create).toHaveBeenCalledWith({ title: 'Attika Haus B' })
+  })
+
+  it('is not offered outside of a place that takes one', () => {
+    render(withPalette(null))
+    expect(screen.queryByTestId('palette-new-page')).not.toBeInTheDocument()
+  })
+
+  it('is never what Enter does for a search that found nothing', async () => {
+    const page = offer()
+    render(withPalette(<Files page={page} />))
+    await userEvent.type(field(), 'Seite')
+    expect(await screen.findByTestId('palette-new-page')).toBeInTheDocument()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(push).toHaveBeenCalled())
+    expect(page.create).not.toHaveBeenCalled()
   })
 })

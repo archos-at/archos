@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type JSX } from
 import Link from 'next/link'
 import { Bell, BellOff } from 'lucide-react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { notificationsCopy } from '@/i18n/namespaces/notifications'
@@ -66,8 +67,8 @@ export function NotificationPrompt({ className }: { className?: string }): JSX.E
   return <NotificationPromptView push={push} dismissed={dismissed} onDismiss={dismiss} className={className} />
 }
 
-export function promptIsDue(push: Pick<UsePushNotificationsResult, 'phase' | 'thisDeviceOn'>, dismissed: boolean): boolean {
-  return push.phase === 'ready' && !push.thisDeviceOn && !dismissed
+export function promptIsDue(push: Pick<UsePushNotificationsResult, 'phase' | 'deviceList' | 'thisDeviceOn'>, dismissed: boolean): boolean {
+  return push.phase === 'ready' && push.deviceList === 'ready' && !push.thisDeviceOn && !dismissed
 }
 
 export function NotificationPromptView({
@@ -119,11 +120,13 @@ export function NotificationPromptView({
             {t('prompt.dismiss')}
           </Button>
         </div>
-        {push.error === 'enable' && (
-          <p role="alert" className="text-sm text-error">
-            {t('device.failed')}
-          </p>
-        )}
+        <Arrival>
+          {push.error === 'enable' && (
+            <p role="alert" className="text-sm text-error">
+              {t('device.failed')}
+            </p>
+          )}
+        </Arrival>
       </div>
     </section>
   )

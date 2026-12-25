@@ -1,8 +1,9 @@
 import { useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { useChatStore } from '@/features/chat/store'
+import { useChatStore, type ChatStoreWithHydration } from '@/features/chat/store'
 import type { Conversation } from '@/features/chat/types'
 import { hasFinishedRun } from '@/features/chat/lib/session-activity'
+import { waitsForYesOf } from '@/features/chat/turn-rows'
 import { conversationActivity, type ConversationActivity } from '@/lib/turns/conversation-activity'
 import { isHiddenJobConversation } from '@/features/chat/lib/project-scope'
 
@@ -66,6 +67,14 @@ const rowFor = (conversation: Conversation, activity: ConversationActivity | nul
   return row
 }
 
+const activityOf = (
+  conversation: Conversation,
+  { turns, unseenAnswers, currentUserId }: ChatStoreWithHydration
+): ConversationActivity | null => {
+  const activity = conversationActivity(turns, unseenAnswers, conversation.id)
+  return activity !== 'working' && waitsForYesOf(conversation.messages, currentUserId) ? 'waiting' : activity
+}
+
 export function useSessionRows(projectId?: string | null): SessionRow[] {
   const cache = useRef<RowCache>({ byConversation: new WeakMap(), byId: new Map() })
   return useChatStore(
@@ -81,7 +90,7 @@ export function useSessionRows(projectId?: string | null): SessionRow[] {
               !isHiddenJobConversation(c)
           )
           .sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt))
-          .map((c) => rowFor(c, conversationActivity(s.turns, s.unseenAnswers, c.id), cache.current))
+          .map((c) => rowFor(c, activityOf(c, s), cache.current))
       )
     })
   )

@@ -7,7 +7,7 @@ import { http, HttpResponse } from 'msw'
 import { render, screen, waitFor, within } from '@/test-utils'
 import { server } from '@/mocks/server'
 import { I18nProvider } from '@/i18n'
-import type { SearchBody } from '@/lib/search/search-wire'
+import type { SearchBody, SearchResponse } from '@/lib/search/search-wire'
 import { SEARCH_FIXTURE_RESPONSE, SEARCH_FIXTURE_SAVED } from '@/app/dev/_fixtures/search'
 import { searchFixtureAnswer } from '@/app/dev/_fixtures/search-answer'
 import { EMPTY_SEARCH_STATE, type SearchUrlState } from '../lib/search-url'
@@ -34,7 +34,7 @@ const PROJECT = '0b6f0c1e-3a55-4c0e-9a1d-7f2b5d0e1a01'
 
 function german(ui: ReactElement): ReturnType<typeof render> {
   return render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )
@@ -435,6 +435,31 @@ describe('SearchWorkspaceView', () => {
     expect(screen.getByTestId('search-status')).toHaveTextContent(/Treffer · eine Datei wird noch gelesen$/)
   })
 
+  it('shows the further filters together with the values above them, and without those when the search failed', () => {
+    const view = (props: { response: SearchResponse | null; loading: boolean; failed: boolean }): ReactElement => (
+      <SearchWorkspaceView
+        surface={{ kind: 'office' }}
+        state={{ ...EMPTY_SEARCH_STATE, text: 'Fluchtweg' }}
+        onStateChange={() => {}}
+        fieldValue="Fluchtweg"
+        onFieldChange={() => {}}
+        sections={{}}
+        onRetry={() => {}}
+        onLoadMore={() => {}}
+        {...props}
+      />
+    )
+    const further = () => screen.queryByRole('button', { name: 'Weitere Filter' })
+    const { unmount } = german(view({ response: null, loading: true, failed: false }))
+    expect(further()).toBeNull()
+    unmount()
+    const answered = german(view({ response: SEARCH_FIXTURE_RESPONSE, loading: false, failed: false }))
+    expect(further()).toBeInTheDocument()
+    answered.unmount()
+    german(view({ response: null, loading: false, failed: true }))
+    expect(further()).toBeInTheDocument()
+  })
+
   it('offers to clear the filters when they exclude everything, and keeps the words on a failed search', async () => {
     const onChange = vi.fn()
     const empty = { ...SEARCH_FIXTURE_RESPONSE, sections: { document: { hits: [], total: 0, totalIsLowerBound: false, nextCursor: null } } }
@@ -458,7 +483,7 @@ describe('SearchWorkspaceView', () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'x', filters: { currentOnly: true } }))
     const onRetry = vi.fn()
     rerender(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <SearchWorkspaceView
           surface={{ kind: 'office' }}
           state={EMPTY_SEARCH_STATE}
@@ -487,6 +512,7 @@ describe('SearchWorkspaceView', () => {
     await userEvent.click(permit)
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { currentOnly: true, documentTypes: ['submission_drawing'] } }))
     expect(screen.getByTestId('search-facet-documentType-submission_drawing')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('search-rail').compareDocumentPosition(screen.getByTestId('search-active-filters')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await userEvent.click(within(screen.getByTestId('search-active-filters')).getByRole('button', { name: /Einreichplan/ }))
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { currentOnly: true } }))
   })
@@ -530,6 +556,60 @@ describe('SearchWorkspaceView', () => {
     expect(screen.getByRole('menuitemcheckbox', { name: 'Ordner' })).toBeChecked()
     await userEvent.keyboard('{Escape}')
     expect(within(screen.getByTestId('search-register')).getByRole('button', { name: 'Nach Ordner sortieren' })).toBeInTheDocument()
+  })
+})
+
+describe('the chips of people and references', () => {
+  const chips = (state: Partial<SearchUrlState>, facets: SearchResponse['facets'], currentUserId?: string): string[] => {
+    german(
+      <SearchWorkspaceView
+        surface={{ kind: 'office' }}
+        state={{ ...EMPTY_SEARCH_STATE, ...state }}
+        onStateChange={() => {}}
+        fieldValue=""
+        onFieldChange={() => {}}
+        response={{ ...SEARCH_FIXTURE_RESPONSE, facets }}
+        sections={SECTIONS}
+        loading={false}
+        failed={false}
+        onRetry={() => {}}
+        onLoadMore={() => {}}
+        currentUserId={currentUserId}
+      />
+    )
+    return screen.getAllByRole('button', { name: /^Filter entfernen: / }).map((button) => button.getAttribute('aria-label')?.replace('Filter entfernen: ', '') ?? '')
+  }
+
+  it('name the colleague as the filter list does, oneself without a name, and never a raw id', () => {
+    const uploader = [{ value: 'user_max', label: 'Max Gruber', count: 3 }]
+    expect(chips({ filters: { currentOnly: true, uploadedBy: ['user_max', 'user_lena', 'user_gone'] } }, { uploader }, 'user_lena')).toEqual([
+      'Hochgeladen von: Max Gruber',
+      'Hochgeladen von: mir',
+      'Hochgeladen von: …',
+    ])
+  })
+
+  it('show a reference as the filter list writes it, and one typed by hand as it was typed', () => {
+    expect(chips({ filters: { currentOnly: true, cites: ['norm:önorm b 1600', 'EN 1992-1-1: 2015'] } }, {})).toEqual([
+      'Verweist auf: önorm b 1600',
+      'Verweist auf: EN 1992-1-1: 2015',
+    ])
+  })
+})
+
+describe('a search over several kinds', () => {
+  const FILES: SearchUrlState = { ...EMPTY_SEARCH_STATE, kinds: ['document', 'annotation', 'folder'] }
+
+  it('marks none of the kinds, names them in a chip, and goes back to all of them', async () => {
+    const onChange = vi.fn()
+    german(<Harness initial={FILES} onChange={onChange} />)
+    const strip = screen.getByTestId('search-kind')
+    for (const choice of within(strip).getAllByRole('radio')) expect(choice).not.toBeChecked()
+    expect(screen.getByText('Zeigen: Dokumente, Anmerkungen und Ordner')).toBeInTheDocument()
+
+    await userEvent.click(within(strip).getByRole('radio', { name: 'Alles' }))
+    expect(onChange).toHaveBeenLastCalledWith(EMPTY_SEARCH_STATE)
+    expect(within(strip).getByRole('radio', { name: 'Alles' })).toBeChecked()
   })
 })
 
@@ -584,6 +664,16 @@ describe('SearchWorkspace', () => {
       `/app/search?view=register&sort=plan_number&dir=asc&project=${PROJECT}&type=submission_drawing`,
       { scroll: false }
     )
+  })
+
+  it('opens a search saved on a shelf there, not across the office', async () => {
+    currentSearch = ''
+    const onShelf = { ...SEARCH_FIXTURE_SAVED[1], scope: { scope: 'office_shelf' as const }, query: { text: 'Statik', filters: { currentOnly: true } } }
+    server.use(http.get('*/api/search/saved', () => HttpResponse.json({ savedSearches: [onShelf], nextCursor: null })))
+    german(<SearchWorkspace surface={{ kind: 'office' }} />)
+    await userEvent.click(screen.getByTestId('saved-searches'))
+    await userEvent.click(await screen.findByTestId('saved-search-apply'))
+    expect(routerPush).toHaveBeenCalledWith('/app/office-shelf?q=Statik&mode=search')
   })
 })
 

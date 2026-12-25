@@ -3,7 +3,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { conversationFramesAvailable, decodeConversationFrame } from './conversation-frames'
+import { decodeConversationFrame, subscribeConversationFrames } from './conversation-frames'
 
 const EVENT = {
   v: 2,
@@ -65,7 +65,7 @@ describe('decodeConversationFrame', () => {
   })
 })
 
-describe('conversationFramesAvailable', () => {
+describe('subscribeConversationFrames', () => {
   const original = process.env.REDIS_URL
 
   afterEach(() => {
@@ -73,13 +73,8 @@ describe('conversationFramesAvailable', () => {
     else vi.stubEnv('REDIS_URL', original)
   })
 
-  it('is false with no shared cache tier, so the route can say so once', () => {
+  it('opens nothing with no shared cache tier, so the route can say so once', async () => {
     vi.stubEnv('REDIS_URL', undefined)
-    expect(conversationFramesAvailable()).toBe(false)
-  })
-
-  it('is true when one is configured', () => {
-    vi.stubEnv('REDIS_URL', 'redis://dragonfly:6379')
-    expect(conversationFramesAvailable()).toBe(true)
+    await expect(subscribeConversationFrames('conv_1', () => {})).resolves.toBeNull()
   })
 })

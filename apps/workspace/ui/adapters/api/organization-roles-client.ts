@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ApiRequestError } from './api-error'
+import { refusalOf } from './api-error'
 
 const OrganizationRoleSchema = z.object({
   slug: z.string(),
@@ -28,22 +28,11 @@ export interface CustomRoleFields {
   permissions: string[]
 }
 
-async function requestError(response: Response, fallback: string): Promise<ApiRequestError> {
-  const body: unknown = await response.json().catch(() => null)
-  const message = (body as { error?: { message?: unknown } } | null)?.error?.message
-  const reason = (body as { details?: { reason?: unknown } } | null)?.details?.reason
-  return new ApiRequestError(
-    typeof message === 'string' && message ? message : `${fallback}: ${response.status}`,
-    response.status,
-    typeof reason === 'string' ? reason : null
-  )
-}
-
 const roleUrl = (slug: string): string => `/api/organization/roles/${encodeURIComponent(slug)}`
 
 export async function listOrganizationRoles(signal?: AbortSignal): Promise<OrganizationRoles> {
   const response = await fetch('/api/organization/roles', { signal })
-  if (!response.ok) throw await requestError(response, 'Failed to load the roles')
+  if (!response.ok) throw await refusalOf(response, 'Failed to load the roles')
   return OrganizationRolesSchema.parse(await response.json())
 }
 
@@ -53,7 +42,7 @@ export async function createCustomRole(fields: CustomRoleFields): Promise<Organi
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(fields),
   })
-  if (!response.ok) throw await requestError(response, 'Failed to create the role')
+  if (!response.ok) throw await refusalOf(response, 'Failed to create the role')
   return RoleResponseSchema.parse(await response.json()).role
 }
 
@@ -63,11 +52,11 @@ export async function updateCustomRole(slug: string, fields: Partial<CustomRoleF
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(fields),
   })
-  if (!response.ok) throw await requestError(response, 'Failed to update the role')
+  if (!response.ok) throw await refusalOf(response, 'Failed to update the role')
   return RoleResponseSchema.parse(await response.json()).role
 }
 
 export async function deleteCustomRole(slug: string): Promise<void> {
   const response = await fetch(roleUrl(slug), { method: 'DELETE' })
-  if (!response.ok) throw await requestError(response, 'Failed to delete the role')
+  if (!response.ok) throw await refusalOf(response, 'Failed to delete the role')
 }

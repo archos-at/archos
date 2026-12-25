@@ -31,8 +31,6 @@ const SESSION = { userId: 'user-1', organizationId: 'org-1' } as AuthorizedSessi
 
 const week = (id: string, summary: string | null) => ({
   id,
-  kind: 'week' as const,
-  version: null,
   date: '2026-10-26',
   dateEnd: '2026-11-01',
   summary: summary ? { en: summary, de: `${summary} (de)` } : null,

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { FileArchive, Lock, Plus, Sparkles, Tags, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -224,12 +225,14 @@ export function PlatformSkillCatalog(): JSX.Element {
         emptyAction={canManage ? newButton : undefined}
         testId="platform-skill-catalog"
       >
-        {!canManage ? (
-          <Alert className="mb-2">
-            <Lock aria-hidden />
-            <AlertDescription>{t('skills.readOnly')}</AlertDescription>
-          </Alert>
-        ) : null}
+        <Arrival>
+          {!canManage ? (
+            <Alert className="mb-2">
+              <Lock aria-hidden />
+              <AlertDescription>{t('skills.readOnly')}</AlertDescription>
+            </Alert>
+          ) : null}
+        </Arrival>
         <ul className="flex flex-col divide-y" data-testid="platform-skill-list">
           {(skills ?? []).map((skill) => {
             const busy = pending.includes(skill.id)

@@ -29,7 +29,7 @@ export default function SharedThreadPreviewPage(): JSX.Element {
   }, [])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
         <main className="bg-background flex h-dvh flex-col" data-testid="shared-thread-preview">
           <FloatingThread ready={ready} canCollaborate composer={<InputArea isAuthenticated connectionMode="sse" canCollaborate />} />

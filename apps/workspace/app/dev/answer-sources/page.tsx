@@ -155,6 +155,15 @@ export default function AnswerSourcesPreview() {
       </Block>
 
       <Block
+        title="Every source, as the phone's sheet lists them"
+        note="Full-width rows on a phone, each keeping the tint of its family; a long title wraps instead of being cut."
+      >
+        <div data-testid="sources-as-list">
+          <AnswerSourcesRow documents={buildCitationModel({ citations: mixed })} layout="list" />
+        </div>
+      </Block>
+
+      <Block
         title="Written source list only — no structured wire"
         note="The answer's own ## Quellen section, with nothing from the citation wire. This is the case that produced raw filenames; it now resolves to the same title, tint and badge as the structured path."
       >

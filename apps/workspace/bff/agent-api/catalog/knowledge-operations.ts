@@ -6,7 +6,7 @@ import { foldersOperations } from './folders'
 import { knowledgeOperations } from './knowledge'
 import { knowledgeContextOperations } from './knowledge-context'
 import { MERGED_ROUTES } from './merged-routes'
-import { routeNamed } from './route-named'
+import { routesNamed } from './route-named'
 
 const ROUTES = [
   ...knowledgeOperations,
@@ -16,16 +16,6 @@ const ROUTES = [
   ...conversationsOperations,
   ...foldersOperations,
 ] as const
-
-type KnowledgeRouteName = (typeof ROUTES)[number]['name']
-
-const route = <const N extends KnowledgeRouteName>(name: N) => routeNamed(ROUTES, name)
-
-const KNOWLEDGE_GET = MERGED_ROUTES['knowledge-get']
-const BASE_KNOWLEDGE_GET = MERGED_ROUTES['base-knowledge-get']
-const BASE_KNOWLEDGE_CHANGE = MERGED_ROUTES['base-knowledge-change']
-const BASE_KNOWLEDGE_DECIDE = MERGED_ROUTES['base-knowledge-decide']
-const NORM_SORT = MERGED_ROUTES['norm-sort']
 
 export const knowledgeGet = mergeOperations({
   name: 'knowledge-get',
@@ -45,18 +35,7 @@ export const knowledgeGet = mergeOperations({
     'verified site with its municipality and competent authority, or candidates to ask the person about; its ' +
     '`addressId` goes to project-update `set: site`.',
   discriminator: 'view',
-  variants: {
-    corpus: route(KNOWLEDGE_GET.corpus),
-    'corpus-document': route(KNOWLEDGE_GET['corpus-document']),
-    coverage: route(KNOWLEDGE_GET.coverage),
-    'norm-register': route(KNOWLEDGE_GET['norm-register']),
-    'edition-as-of': route(KNOWLEDGE_GET['edition-as-of']),
-    works: route(KNOWLEDGE_GET.works),
-    'citation-style': route(KNOWLEDGE_GET['citation-style']),
-    'citation-format': route(KNOWLEDGE_GET['citation-format']),
-    site: route(KNOWLEDGE_GET.site),
-    address: route(KNOWLEDGE_GET.address),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['knowledge-get']),
 })
 
 export const baseKnowledgeGet = mergeOperations({
@@ -69,19 +48,13 @@ export const baseKnowledgeGet = mergeOperations({
     'its subfolders), `attention`, `kind` or `q`; `one` (the default) one entry (`entryId` from `list`) with ' +
     'its `values`, `status` (proposed until confirmed), `textUse`, `freshness` and `binding`; `folders` the ' +
     'base-knowledge root folder (`rootId`) and every folder below it, which are office shelf folders; ' +
-    '`project-norms` the files of a project (`id`, a project id) that read as norms the office shelf lacks, ' +
+    '`project-norms` the files of a project (`projectId`) that read as norms the office shelf lacks, ' +
     'and the references norms moved out left behind; `folder-norms` the files of an office shelf folder ' +
     '(`folderId` from folder-list `shelf: office_shelf`) that read as norms and wait for a decision. Keep ' +
     'entries up with base-knowledge-change; bring norms in with norm-sort.',
   discriminator: 'view',
   defaultValue: 'one',
-  variants: {
-    list: route(BASE_KNOWLEDGE_GET.list),
-    one: route(BASE_KNOWLEDGE_GET.one),
-    folders: route(BASE_KNOWLEDGE_GET.folders),
-    'project-norms': route(BASE_KNOWLEDGE_GET['project-norms']),
-    'folder-norms': route(BASE_KNOWLEDGE_GET['folder-norms']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['base-knowledge-get']),
 })
 
 export const baseKnowledgeChange = mergeOperations({
@@ -100,15 +73,7 @@ export const baseKnowledgeChange = mergeOperations({
     'entry, its licence and reports of wrong law are base-knowledge-decide; a new file or edition is uploaded with ' +
     'document-upload `as: base-knowledge` or `as: edition`.',
   discriminator: 'act',
-  variants: {
-    propose: route(BASE_KNOWLEDGE_CHANGE.propose),
-    update: route(BASE_KNOWLEDGE_CHANGE.update),
-    check: route(BASE_KNOWLEDGE_CHANGE.check),
-    unlist: route(BASE_KNOWLEDGE_CHANGE.unlist),
-    remove: route(BASE_KNOWLEDGE_CHANGE.remove),
-    bulk: route(BASE_KNOWLEDGE_CHANGE.bulk),
-    'folder-create': route(BASE_KNOWLEDGE_CHANGE['folder-create']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['base-knowledge-change']),
 })
 
 export const baseKnowledgeDecide = mergeOperations({
@@ -122,11 +87,7 @@ export const baseKnowledgeDecide = mergeOperations({
     'entitled to holds wrong law: the work or edition, the answer that showed it, and what is wrong in one sentence. ' +
     'It changes nothing an answer reads.',
   discriminator: 'act',
-  variants: {
-    confirm: route(BASE_KNOWLEDGE_DECIDE.confirm),
-    licence: route(BASE_KNOWLEDGE_DECIDE.licence),
-    report: route(BASE_KNOWLEDGE_DECIDE.report),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['base-knowledge-decide']),
 })
 
 export const normSort = mergeOperations({
@@ -137,17 +98,12 @@ export const normSort = mergeOperations({
     'Turns files that read as norms into base knowledge; every act needs org:office_shelf:manage. `act`: ' +
     '`recognize` reads the names of up to 50 office shelf documents (`documentIds` from document-list) and proposes ' +
     'each norm as an entry, a new edition of a confirmed work, or a duplicate, its text withheld until settled; ' +
-    '`place-project` moves the norms of a project (`id`, a project id; files from base-knowledge-get ' +
+    '`place-project` moves the norms of a project (`projectId`; files from base-knowledge-get ' +
     '`view: project-norms`) to the office shelf, each as an entry or edition leaving a reference, suggests them to ' +
     'the managers, or keeps them in the project. Settling recognised proposals and deciding an office shelf ' +
     'folder’s norms are the person’s decisions, values of their own.',
   discriminator: 'act',
-  variants: {
-    recognize: route(NORM_SORT.recognize),
-    settle: route(NORM_SORT.settle),
-    'place-project': route(NORM_SORT['place-project']),
-    'decide-folder': route(NORM_SORT['decide-folder']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['norm-sort']),
 })
 
 export const knowledgeMergedOperations = [knowledgeGet, baseKnowledgeGet, baseKnowledgeChange, baseKnowledgeDecide, normSort] as const

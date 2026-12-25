@@ -34,11 +34,9 @@ export function sectionAnchor(sectionKey: string): string {
   return `section-${sectionKey}`
 }
 
-export type TourPlacement = 'below' | 'beside' | 'above'
+export type TourPlacement = 'below' | 'beside'
 
-export type TourSide = 'bottom-left' | 'bottom-right' | 'right' | 'top'
-
-export const TOUR_PLACEMENT_ATTRIBUTE = 'data-tour-placement'
+export type TourSide = 'bottom-left' | 'bottom-right' | 'right'
 
 export interface TourFlags {
   canAccessOfficeShelf: boolean
@@ -64,7 +62,6 @@ export interface TourStop {
 
 export interface PlacedTourStop extends TourStop {
   side?: TourSide
-  shiftX?: number
   middleY?: number
 }
 
@@ -168,7 +165,6 @@ export interface AnchorBox {
   right: number
   top: number
   bottom: number
-  placement?: TourPlacement
 }
 
 export interface Viewport {
@@ -177,23 +173,11 @@ export interface Viewport {
 }
 
 export function cardSide(box: AnchorBox, viewport: Viewport, placement: TourPlacement): TourSide {
-  const resolved = box.placement ?? placement
-  if (resolved === 'above') return 'top'
-  if (resolved === 'beside') return 'right'
+  if (placement === 'beside') return 'right'
   return box.left + box.right > viewport.width ? 'bottom-right' : 'bottom-left'
 }
 
-const CARD_MAX_WIDTH_PX = 352
 const CARD_GUTTER_PX = 16
-
-export function cardShift(box: AnchorBox, viewport: Viewport): number {
-  const width = Math.min(CARD_MAX_WIDTH_PX, viewport.width - 2 * CARD_GUTTER_PX)
-  const left = (box.left + box.right) / 2 - width / 2
-  const min = CARD_GUTTER_PX
-  const max = viewport.width - CARD_GUTTER_PX - width
-  const clamped = Math.min(Math.max(left, min), Math.max(min, max))
-  return clamped - left
-}
 
 // nextstepjs 2.3.0 flips `right-top` / `right-bottom` the wrong way near an edge, so a centred
 // `right` card is moved back on screen by this much once its height is known.
@@ -229,13 +213,11 @@ export function placeStops(
     const box = locate(tourAnchorSelector(stop.anchor))
     if (!box) return []
     const side = cardSide(box, viewport, stop.placement ?? 'below')
-    const shiftX = side === 'top' ? cardShift(box, viewport) : 0
     return [
       {
         id,
         anchor: stop.anchor,
         side,
-        ...(shiftX !== 0 ? { shiftX } : {}),
         ...(side === 'right' ? { middleY: (box.top + box.bottom) / 2 } : {}),
       },
     ]

@@ -1,10 +1,14 @@
+import { isUuid } from '@/lib/ids'
 import { modernizeTurnEventKey } from './legacy-turn-event'
+import { isRecord } from '@/lib/agent-api/json-record'
+import { trimmedText } from './metadata-values'
 
 export interface RetrievalLedgerDoc {
   name: string
   title?: string
   detail?: string
   shelf?: string
+  connectorId?: string
   repeat?: boolean
 }
 
@@ -38,18 +42,12 @@ const MAX_TITLE_CHARS = 256
 const MAX_DETAIL_CHARS = 128
 const MAX_SHELF_CHARS = 64
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const cap = (value: unknown, max: number): string | undefined =>
-  typeof value === 'string' && value.trim().length > 0 ? value.trim().slice(0, max) : undefined
-
 const capList = (value: unknown, maxItems: number, maxChars: number): string[] | undefined => {
   if (!Array.isArray(value)) return undefined
   const items: string[] = []
   for (const raw of value) {
     if (items.length >= maxItems) break
-    const text = cap(raw, maxChars)
+    const text = trimmedText(raw, maxChars)
     if (text !== undefined) items.push(text)
   }
   return items.length > 0 ? items : undefined
@@ -62,15 +60,17 @@ const docKey = (name: string): string => name.trim().toLowerCase()
 
 function sanitizeDoc(input: unknown): RetrievalLedgerDoc | undefined {
   if (!isRecord(input)) return undefined
-  const name = cap(input.name, MAX_NAME_CHARS)
+  const name = trimmedText(input.name, MAX_NAME_CHARS)
   if (!name) return undefined
   const doc: RetrievalLedgerDoc = { name }
-  const title = cap(input.title, MAX_TITLE_CHARS)
+  const title = trimmedText(input.title, MAX_TITLE_CHARS)
   if (title !== undefined) doc.title = title
-  const detail = cap(input.detail, MAX_DETAIL_CHARS)
+  const detail = trimmedText(input.detail, MAX_DETAIL_CHARS)
   if (detail !== undefined) doc.detail = detail
-  const shelf = cap(input.shelf, MAX_SHELF_CHARS)
+  const shelf = trimmedText(input.shelf, MAX_SHELF_CHARS)
   if (shelf !== undefined) doc.shelf = shelf
+  const connectorId = trimmedText(input.connectorId ?? input.connector_id, MAX_NAME_CHARS)
+  if (connectorId && isUuid(connectorId)) doc.connectorId = connectorId
   if (typeof input.repeat === 'boolean') doc.repeat = input.repeat
   return doc
 }
@@ -90,7 +90,7 @@ function sanitizeEntry(input: unknown): RetrievalLedgerEntry | undefined {
   const names = new Set(docs.map((doc) => docKey(doc.name)))
   const entry: RetrievalLedgerEntry = {
     index,
-    key: modernizeTurnEventKey(cap(input.key, MAX_KEY_CHARS) ?? ''),
+    key: modernizeTurnEventKey(trimmedText(input.key, MAX_KEY_CHARS) ?? ''),
     tools: capList(input.tools, MAX_TOOLS, MAX_TOOL_CHARS) ?? [],
     corpora: capList(input.corpora, MAX_CORPORA, MAX_CORPUS_CHARS) ?? [],
     docs,
@@ -99,9 +99,9 @@ function sanitizeEntry(input: unknown): RetrievalLedgerEntry | undefined {
     hits: docs.length,
     documents: names.size,
   }
-  const query = cap(input.query, MAX_QUERY_CHARS)
+  const query = trimmedText(input.query, MAX_QUERY_CHARS)
   if (query !== undefined) entry.query = query
-  const reason = cap(input.reason, MAX_REASON_CHARS)
+  const reason = trimmedText(input.reason, MAX_REASON_CHARS)
   if (reason !== undefined) entry.reason = reason
   return entry
 }

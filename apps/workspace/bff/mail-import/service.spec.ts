@@ -318,12 +318,16 @@ describe('cancelMailImport', () => {
     })
   })
 
-  it('keeps the part files named on the row while the service has not forgotten them all', async () => {
+  it('answers the cancelled import and keeps its part files named on the row while the service has not forgotten them all', async () => {
     vi.mocked(repository.findMailImport).mockResolvedValueOnce(row({ partFileIds: [FIRST] }))
     vi.mocked(repository.updateMailImport).mockResolvedValueOnce(row({ status: 'cancelled', completedAt: new Date(), partFileIds: [FIRST] }))
     vi.mocked(files.forgetFile).mockRejectedValueOnce(new FilesRefusal('forget_file', 503, { error: 'unavailable', message: 'down' }))
-    await expect(cancelMailImport(session, PROJECT, IMPORT)).rejects.toThrow(/could not be forgotten/)
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const view = await cancelMailImport(session, PROJECT, IMPORT)
+    expect(view.status).toBe('cancelled')
     expect(repository.updateMailImport).toHaveBeenCalledTimes(1)
+    expect(logged).toHaveBeenCalledOnce()
+    logged.mockRestore()
   })
 
   it('leaves an ended import as it is', async () => {

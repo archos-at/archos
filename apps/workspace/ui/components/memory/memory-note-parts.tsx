@@ -2,6 +2,8 @@
 
 import type { ComponentProps, JSX, ReactNode } from 'react'
 import { Pin, type LucideIcon } from 'lucide-react'
+import { PresentChips } from '@/components/motion/presence-list'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Item, ItemActions, ItemContent, ItemList } from '@/components/ui/item'
@@ -29,7 +31,7 @@ export function MemoryNoteText({
 }): JSX.Element {
   return (
     <p className="flex items-start gap-1.5 text-sm leading-relaxed">
-      {pinned && <Pin className="text-muted-foreground mt-1 size-3 shrink-0" aria-label={pinnedLabel} />}
+      <PresentChips>{pinned && <Pin className="text-muted-foreground mt-1 size-3 shrink-0" aria-label={pinnedLabel} />}</PresentChips>
       <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </p>
   )
@@ -84,11 +86,13 @@ export function MemoryNoteEditor({
           autoFocus
         />
       </Field>
-      {error && (
-        <p id={errorId} role="alert" className="text-foreground text-xs font-medium">
-          {error}
-        </p>
-      )}
+      <Arrival>
+        {error && (
+          <p id={errorId} role="alert" className="text-foreground text-xs font-medium">
+            {error}
+          </p>
+        )}
+      </Arrival>
       <div className="flex gap-2">
         <Button size="sm" onClick={onSave} disabled={busy || value.trim().length === 0}>
           {saveLabel}

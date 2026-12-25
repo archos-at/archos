@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import { render } from '@testing-library/react'
+import { act, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { AppConfig } from '@/shared/context'
 import { identifyPosthog, registerPosthogContext, resetPosthog } from '@/lib/analytics/posthog'
+import { fetchUserPreferences, patchUserPreferences } from '@/lib/user-preferences/client'
 import { Providers } from './providers'
 
 const layoutState = {
@@ -11,6 +12,14 @@ const layoutState = {
   fetchDataSources: vi.fn(),
   availableDataSources: [] as Array<{ id: string }>,
   setEnabledDataSources: vi.fn(),
+}
+
+type ThemeListener = (state: { theme: string }, prev: { theme: string }) => void
+const themeListeners = new Set<ThemeListener>()
+const turnTheme = (theme: string): void => {
+  const prev = { theme: layoutState.theme }
+  layoutState.theme = theme
+  themeListeners.forEach((listener) => listener({ theme }, prev))
 }
 
 const chatState = {
@@ -58,7 +67,10 @@ vi.mock('@/features/layout', () => ({
     (selector: (state: typeof layoutState) => unknown) => selector(layoutState),
     {
       getState: () => layoutState,
-      subscribe: () => () => {},
+      subscribe: (listener: ThemeListener) => {
+        themeListeners.add(listener)
+        return () => themeListeners.delete(listener)
+      },
     }
   ),
 }))
@@ -82,12 +94,10 @@ const baseConfig: AppConfig = {
   fileUpload: {
     acceptedTypes: '.pdf',
     acceptedMimeTypes: ['application/pdf'],
-    maxTotalSizeMB: 100,
     maxFileSize: 100 * 1024 * 1024,
     maxIfcFileSize: 0,
     maxTotalSize: 100 * 1024 * 1024,
     maxFileCount: 10,
-    fileExpirationCheckIntervalHours: 0,
   },
 }
 
@@ -142,6 +152,70 @@ describe('Providers', () => {
       )
 
       expect(document.documentElement.classList.contains('dark')).toBe(false)
+    })
+
+    test('turns the page in one step, with no control easing its own colours behind it', () => {
+      const turning: boolean[] = []
+      const root = document.documentElement
+      const toggle = vi.spyOn(root.classList, 'toggle').mockImplementation((name) => {
+        turning.push(root.hasAttribute('data-theme-turning'))
+        root.classList.add(name)
+        return true
+      })
+
+      const { rerender } = render(<Providers config={baseConfig} locale="en">content</Providers>)
+      rerender(<Providers config={baseConfig} locale="en">content</Providers>)
+      toggle.mockRestore()
+
+      expect(turning).toEqual([true])
+      expect(root.hasAttribute('data-theme-turning')).toBe(false)
+    })
+
+    test('takes over the saved theme without saving it again', async () => {
+      layoutState.setTheme.mockImplementation(turnTheme)
+      vi.mocked(fetchUserPreferences).mockResolvedValueOnce({ theme: 'light' })
+
+      render(<Providers config={baseConfig} locale="en">content</Providers>)
+
+      await waitFor(() => expect(layoutState.theme).toBe('light'))
+      expect(patchUserPreferences).not.toHaveBeenCalled()
+    })
+
+    test('keeps and saves a theme chosen before the saved one has arrived', async () => {
+      layoutState.setTheme.mockImplementation(turnTheme)
+      let arrive = (_: { theme: 'light' }): void => {}
+      vi.mocked(fetchUserPreferences).mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)))
+      layoutState.theme = 'light'
+
+      render(<Providers config={baseConfig} locale="en">content</Providers>)
+      act(() => turnTheme('dark'))
+      await act(async () => arrive({ theme: 'light' }))
+
+      expect(layoutState.theme).toBe('dark')
+      expect(patchUserPreferences).toHaveBeenCalledExactlyOnceWith({ theme: 'dark' })
+    })
+  })
+
+  describe('the sources of the open chat, once the source list is there', () => {
+    afterEach(() => {
+      layoutState.availableDataSources = []
+      chatState.currentConversation = null
+    })
+
+    test.each([
+      ['its own selection', ['ris'], ['ris']],
+      ['every source, when it saved an empty one', [], ['ris', 'web_search']],
+    ])('are %s', (_which, saved, asked) => {
+      layoutState.availableDataSources = [{ id: 'ris' }, { id: 'web_search' }]
+      chatState.currentConversation = { id: 's_open', enabledDataSourceIds: saved }
+
+      render(
+        <Providers config={baseConfig} locale="en">
+          <div>content</div>
+        </Providers>
+      )
+
+      expect(layoutState.setEnabledDataSources).toHaveBeenCalledWith(asked)
     })
   })
 

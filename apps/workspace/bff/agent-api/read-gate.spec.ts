@@ -13,6 +13,10 @@ vi.mock('./backend-operations', async (importOriginal) => ({
   callBackendOperation: vi.fn(),
 }))
 vi.mock('./personal-shelf-read', () => ({ admitPersonalShelfRead: vi.fn(async () => true) }))
+vi.mock('@/lib/documents/personal-shelf-door', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/documents/personal-shelf-door')>()),
+  admitPersonalShelfForTurn: vi.fn(),
+}))
 vi.mock('./operation-proposals', () => ({ proposeOperation: vi.fn() }))
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordCapabilityMissing: vi.fn() }))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: vi.fn((_tenant: unknown, run: () => unknown) => run()) }))
@@ -44,6 +48,7 @@ import {
 } from './conversation-audience'
 import { callDecision, canSee } from './policy'
 import { callOperation } from './dispatch'
+import { admitPersonalShelfForTurn } from '@/lib/documents/personal-shelf-door'
 import { admitPersonalShelfRead } from './personal-shelf-read'
 import { runBackendOperation, runOperation } from './discovery'
 import { doorCall } from './testing/door-call'
@@ -52,7 +57,12 @@ import { proposeOperation } from './operation-proposals'
 import { KEY_TARGETS, placesOf } from './operation-targets'
 import type { AgentPrincipal } from './principal'
 import { NOT_ALLOWED } from './first-words'
-import { AUDIENCE_READS, LINK_BEARING_OPERATIONS, readGateFor, sharedConversationReadRefusal } from './read-gate'
+import { AUDIENCE_READS, readGateFor, sharedConversationReadRefusal } from './read-gate'
+
+const LINK_BEARING_OPERATIONS = new Set(['document-download', 'document-preview-get', 'document-thumbnail-get', 'bim-model-source-get'])
+
+const PROJECT = '3f2b8c1e-5d47-4a90-8b6e-2c1d9e7f0a34'
+const DOCUMENT = '8a1f0c2d-6b3e-4f57-9c80-1d2e3f4a5b6c'
 
 const visibleRoutes = (principal: AgentPrincipal) => AGENT_OPERATIONS.filter((op) => canSee(principal, op))
 
@@ -92,7 +102,6 @@ const reachOf = (ids: string[], solo: boolean) => ({
   projects: ids.map((id) => ({ id }) as Project),
   restrictedFolders: solo,
   version: audienceOf(solo).version,
-  ownProjectId: 'proj_1',
 })
 
 beforeEach(() => {
@@ -117,7 +126,7 @@ describe('in a shared conversation', () => {
 
   it.each(unlisted.map((op) => [op.name, op.tier === 'code', op.shelfSelector !== undefined] as const))('%s never reaches callOperation', async (name, codeOnly, onShelf) => {
     const caller = codeOnly ? { ...ctx(inProduct()), codeRun: true as const } : ctx(inProduct())
-    const result = await runOperation(caller, ...doorCall(name, { params: { id: 'proj_1' }, ...(onShelf ? { shelf: 'proj_1' } : {}) }))
+    const result = await runOperation(caller, ...doorCall(name, { params: { id: PROJECT }, ...(onShelf ? { shelf: PROJECT } : {}) }))
     expect(callOperation).not.toHaveBeenCalled()
     expect(recordWorkspaceHandOut).not.toHaveBeenCalled()
     expect(result.isError).toBe(true)
@@ -341,6 +350,16 @@ describe('in a conversation that is the requester’s alone', () => {
     expect(callOperation).not.toHaveBeenCalled()
   })
 
+  it('says which field takes an id where a file name stands, and that a well-formed id is nowhere', async () => {
+    vi.mocked(placesOf).mockResolvedValue([null])
+    const compare = (older: string) =>
+      runOperation(ctx(inProduct()), ...doorCall('document-revision-compare', { params: { id: 'plan.pdf' }, body: { older } }))
+
+    expect(text(await compare('older plan.pdf'))).toContain('takes an id (a UUID) for "older", not "older plan.pdf"')
+    expect(text(await compare(PROJECT))).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.unknown}`)
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
   it('runs nothing once the lock finds the audience changed', async () => {
     vi.mocked(recordWorkspaceHandOut).mockResolvedValue(false)
     const result = await runOperation(ctx(inProduct()), ...doorCall('inbox-summary-get', {}))
@@ -413,7 +432,9 @@ const READS_WITHOUT_PROJECT_CONTENT: Readonly<Record<string, string>> = {
   'organization-memory-list': 'the knowledge shared by every project, which every member reads',
   'design-system-list':
     'the office’s design systems (an id, a name, a revision); a project’s own system only where the person may view that project, and never its content',
-  'design-system-check': 'the compiler’s verdict on a proposed look, read against the office’s or the brand default’s files; no project’s content',
+  'design-system-check': 'the compiler’s verdict on a proposed look, read against the office’s or the brand default’s files; a stored document only where `fromDocuments[].documentId` names one, which the gate judges as any named document',
+  'design-system-draft-preview':
+    'a sample set in the proposed look, with invented content; a stored document only where `fromDocuments[].documentId` names one, which the gate judges as any named document',
   'design-system-import':
     'the files the request carries, read against the brand default; a stored document only where `files[].documentId` names one, which the gate judges as any named document',
   'design-system-resolve':
@@ -510,6 +531,62 @@ describe('outside a conversation', () => {
       const other = await runBackendOperation(ctx(headless()), op, { projectId: 'proj_b', document: 'OIB 2' })
       expect(text(other)).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.ownProjectOnly}`)
       expect(callBackendOperation).toHaveBeenCalledTimes(1)
+    })
+
+    describe('asked from outside by the person’s own client', () => {
+      const OFFICE = 'office_org_1'
+      const OWN = 'personal_org_1__user_1'
+      const outside = (shelves: string[], projectId: string | null = null): AgentPrincipal => ({ ...headless(projectId), shelvesFromOutside: shelves })
+      const lies = (collectionName: string, more: { personal?: true; conversationId?: string } = {}) =>
+        vi.mocked(placesOf).mockResolvedValue([
+          {
+            projectId: null,
+            conversationId: more.conversationId ?? null,
+            personal: more.personal === true,
+            document: { folderId: null, passedScreening: true, collectionName },
+          },
+        ])
+      const read = (principal: AgentPrincipal) => runOperation(ctx(principal), ...doorCall('document-get', { params: { id: DOCUMENT } }))
+
+      it.each([null, 'proj_1'])('reads a document on a shelf the call was signed for (project %s)', async (projectId) => {
+        lies(OFFICE)
+        expect((await read(outside([OFFICE], projectId))).isError).toBeUndefined()
+        expect(admitPersonalShelfForTurn).not.toHaveBeenCalled()
+      })
+
+      it('reads the person’s own document, and opens their shelf to this call, where it was signed for it', async () => {
+        lies(OWN, { personal: true })
+        const principal = outside([OFFICE, OWN])
+        expect((await read(principal)).isError).toBeUndefined()
+        expect(admitPersonalShelfForTurn).toHaveBeenCalledWith(principal.session)
+      })
+
+      it.each([
+        ['a shelf it was not signed for', () => lies(OWN, { personal: true }), [OFFICE]],
+        ['a conversation’s file, whatever it was signed for', () => lies(OFFICE, { conversationId: 'conv_9' }), [OFFICE]],
+      ] as const)('refuses a document on %s', async (_label, place, shelves) => {
+        place()
+        expect(text(await read(outside([...shelves])))).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.ownProjectOnly}`)
+        expect(admitPersonalShelfForTurn).not.toHaveBeenCalled()
+      })
+
+      it.each([
+        ['listed where the call was signed for it', [OFFICE, OWN], true],
+        ['not listed where it was not', [OFFICE], false],
+        ['not listed for the shelf of a colleague', [OFFICE, 'personal_org_1__user_ina'], false],
+      ] as const)('has the person’s own shelf %s', async (_label, shelves, listed) => {
+        vi.mocked(placesOf).mockResolvedValue([])
+        const answer = await runOperation(ctx(outside([...shelves])), ...doorCall('personal-shelf-folder-list', {}))
+        if (listed) expect(answer.isError).toBeUndefined()
+        else expect(text(answer)).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.ownProjectOnly}`)
+        expect(admitPersonalShelfForTurn).toHaveBeenCalledTimes(listed ? 1 : 0)
+      })
+
+      it('lists nothing else: without a project only a named document is read', async () => {
+        vi.mocked(placesOf).mockResolvedValue([])
+        expect(text(await runOperation(ctx(outside([OFFICE])), ...doorCall('project-list', {})))).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.ownProjectOnly}`)
+        expect(callOperation).not.toHaveBeenCalled()
+      })
     })
 
     it('refuses a read that spans projects, and every read when the turn names no project', async () => {

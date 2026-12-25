@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from public_sources.access.base import fold
 from public_sources.access.base import placeholders
+from public_sources.client import SourceRequestError
 
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import Provision
@@ -15,7 +16,6 @@ from agent.knowledge.law_lookup.as_of import in_force_on
 from agent.knowledge.law_lookup.as_of import not_ended_on
 from agent.knowledge.law_lookup.as_of import parse_day
 from agent.knowledge.law_lookup.as_of import today
-from agent.knowledge.law_lookup.client import SourceRequestError
 from agent.knowledge.law_lookup.named_law import runs_in
 from agent.knowledge.law_lookup.named_law import searched_titles
 from agent.knowledge.law_lookup.named_law import words_of as title_words
@@ -49,6 +49,10 @@ class Candidate:
     def fetchable(self) -> bool:
         return bool(self.url)
 
+    @property
+    def one_provision(self) -> bool:
+        return bool(self.provision) and not self.whole_current
+
     def read_in(self, fetched: list[str]) -> bool:
         return self.url in fetched or (self.fallback is not None and self.fallback.url in fetched)
 
@@ -57,11 +61,6 @@ class Candidate:
 class Search:
     law: LawSource
     client: object
-    catalog_path: str = ""
-
-
-def _terms(address: Address, query: str) -> str:
-    return " ".join(part for part in (query.strip(), address.law.strip()) if part)
 
 
 async def collect_candidates(search: Search, address: Address, trace: LookupTrace, as_of: str = "", query: str = ""):
@@ -73,6 +72,9 @@ async def collect_candidates(search: Search, address: Address, trace: LookupTrac
     if addressed is not None:
         trace.searched = f"the address you passed ({addressed.citation_url})"
         return [addressed]
+    matched = await matched_provisions(search, address, trace, query, today().isoformat())
+    if matched:
+        return matched
     listed = listed_candidates(address, search, query)
     if listed is not None:
         trace.searched = f"the documents {search.law.wording.source} lists, for {address.law or query!r}"
@@ -81,9 +83,9 @@ async def collect_candidates(search: Search, address: Address, trace: LookupTrac
     entry = next((candidate for candidate in catalog if candidate.fetchable), None)
     if entry is not None:
         trace.searched = f"the curated norm catalog for {address.law or query!r}"
-        dated = await addressed_versions(search, address, trace, today().isoformat(), entry, query)
+        dated = await addressed_versions(search, address, trace, today().isoformat(), entry)
         return dated or catalog[:MAX_CANDIDATES]
-    sections = await addressed_versions(search, address, trace, today().isoformat(), query=query)
+    sections = await addressed_versions(search, address, trace, today().isoformat())
     if sections:
         return sections
     named = await named_law_candidates(search, address, trace)
@@ -98,12 +100,7 @@ def candidate_from_address(address: Address, law: LawSource) -> Candidate | None
         return Candidate(title="", url=address.url, citation_url=address.url, origin="address")
     if not address.document_number:
         return None
-    try:
-        url = law.document_url(address.document_number)
-    except Exception:  # noqa: BLE001 — a number the record cannot place is no address
-        return None
-    if not url:
-        return None
+    url = law.document_url(address.document_number)
     return Candidate(title="", url=url, citation_url=url, document_number=address.document_number, origin="address")
 
 
@@ -167,7 +164,7 @@ def catalog_candidates(address: Address, search: Search) -> list[Candidate]:
     from agent.common.norm_registry import focus_entries
     from agent.common.norm_registry import load_registry
 
-    catalog = load_registry(search.catalog_path or None)
+    catalog = load_registry()
     if catalog is None or not address.law:
         return []
     found = named_entries(catalog.entries, address.law, search.law)
@@ -189,7 +186,7 @@ def _naming_score(entry, wanted: tuple[str, ...], law: LawSource) -> int:
 def territory_example(search: Search, territory: str, matched: list[str] | tuple[str, ...] = ()) -> str:
     from agent.common.norm_registry import load_registry
 
-    catalog = load_registry(search.catalog_path or None) if territory else None
+    catalog = load_registry() if territory else None
     if catalog is None:
         return ""
     own = [
@@ -274,7 +271,7 @@ def _not_in_force(hit, law: LawSource) -> Candidate:
 async def live_candidates(
     search: Search, address: Address, trace: LookupTrace, query: str = "", as_of: str = ""
 ) -> list[Candidate]:
-    if not search.law.lookup.search:
+    if not search.law.lookup.search or not (query.strip() or address.law):
         return []
     plan = search_plan(search, address, trace, query)
     hits = await _hits(search, _search_args(search.law, plan, as_of))
@@ -286,8 +283,53 @@ async def live_candidates(
 async def dated_candidates(
     search: Search, address: Address, trace: LookupTrace, as_of: str, query: str = ""
 ) -> list[Candidate]:
-    kept = await addressed_versions(search, address, trace, as_of, query=query)
+    addressed = candidate_from_address(address, search.law)
+    if addressed is not None:
+        named = await _law_at(search, address, trace, addressed)
+        if not named.title:
+            return [named]
+        address = replace(address, law=named.title, territory=named.territory or address.territory)
+    kept = await addressed_versions(search, address, trace, as_of)
+    kept = kept or await matched_provisions(search, address, trace, query, as_of)
     return kept or await live_candidates(search, address, trace, query, as_of)
+
+
+async def _law_at(search: Search, address: Address, trace: LookupTrace, addressed: Candidate) -> Candidate:
+    if address.link is not None:
+        (found,) = await linked_candidates(search, address, trace)
+        if found.title or not found.fetchable:
+            return found
+    source, sign = search.law.wording.source, search.law.section_sign
+    number = address.sections[0] if address.sections else "1"
+    return replace(
+        addressed,
+        url="",
+        unavailable=(
+            f"{source} finds the text of a past day by the name of the law, and this address names one document. Name "
+            f"the {sign} and the law instead, e.g. instrument='{sign} {number} <law>'"
+        ),
+    )
+
+
+async def matched_provisions(
+    search: Search, address: Address, trace: LookupTrace, query: str, as_of: str
+) -> list[Candidate]:
+    law, day = search.law, parse_day(as_of)
+    field = law.engine.provision_field
+    if not query.strip() or address.provisions or not (law.lookup.search and field and day):
+        return []
+    if trace.collection and trace.collection not in law.lookup.consolidated():
+        return []
+    for collection, territory in _statute_searches(law, address, trace.collection):
+        plan = {"collection": collection, "terms": query.strip(), "title": address.law, "territory": territory}
+        hits = await _hits(search, _search_args(law, plan, as_of))
+        held = [hit for hit in hits if hit.metadata.get(field) and in_force_on(hit.metadata, day, law.engine)]
+        if held:
+            trace.searched = f"{query.strip()!r} in the provisions of {law.wording.source}"
+            trace.collection = collection
+            matched = [candidate_from_hit(hit, law, whole_law=False) for hit in held]
+            return sorted(matched, key=lambda candidate: not section_in(candidate.provision, law.grammar)[0])
+    return []
 
 
 async def named_law_candidates(search: Search, address: Address, trace: LookupTrace) -> list[Candidate]:
@@ -306,7 +348,7 @@ async def named_law_candidates(search: Search, address: Address, trace: LookupTr
 
 async def _law_titled(search: Search, address: Address, trace: LookupTrace, title: str) -> list[Candidate]:
     law = search.law
-    for collection, territory in _named_searches(law, address, trace.collection):
+    for collection, territory in _statute_searches(law, address, trace.collection):
         plan = {"collection": collection, "terms": "", "title": title, "territory": territory}
         args = _search_args(law, plan, today().isoformat(), page_size=VERSIONS_PAGE_SIZE)
         hits = _closest_titles(await _hits(search, args), title, law)
@@ -317,7 +359,7 @@ async def _law_titled(search: Search, address: Address, trace: LookupTrace, titl
     return []
 
 
-def _named_searches(law: LawSource, address: Address, named: str) -> list[tuple[str, str]]:
+def _statute_searches(law: LawSource, address: Address, named: str) -> list[tuple[str, str]]:
     regional, national = law.lookup.statute(subdivision=True).id, law.lookup.statute(subdivision=False).id
     if named:
         return [(named, address.territory if named == regional else "")]
@@ -342,28 +384,35 @@ async def addressed_versions(
     trace: LookupTrace,
     day: str,
     entry: Candidate | None = None,
-    query: str = "",
 ) -> list[Candidate]:
     law = search.law
     if not (address.law and address.provisions and law.lookup.search):
         return []
-    collection = (
-        (entry.collection if entry else "")
-        or trace.collection
-        or law.lookup.statute(subdivision=bool(address.territory)).id
-    )
-    territory = address.territory or (entry.territory if entry else "")
+    if entry is not None and entry.collection:
+        searches = [(entry.collection, address.territory or entry.territory)]
+    else:
+        searches = _statute_searches(law, address, trace.collection)
     for title in [entry.title] if entry is not None else searched_titles(address, law):
         trace.titles.append(title)
+        kept, found = await _versions_searched(search, address, trace, day, title, searches)
+        if found:
+            return kept
+    return []
+
+
+async def _versions_searched(
+    search: Search, address: Address, trace: LookupTrace, day: str, title: str, searches: list[tuple[str, str]]
+) -> tuple[list[Candidate], int]:
+    found = 0
+    for collection, territory in searches:
         plan = {"collection": collection, "terms": "", "title": title, "territory": territory}
-        kept, found = await _versions_titled(search, address, trace, day, plan)
+        kept, seen = await _versions_titled(search, address, trace, day, plan)
+        found += seen
         if kept:
             trace.searched = f"the versions of {title!r}"
             trace.collection = collection
-            return kept
-        if found:
-            return []
-    return []
+            return kept, found
+    return [], found
 
 
 async def _versions_titled(search: Search, address: Address, trace: LookupTrace, day: str, plan: dict):
@@ -393,8 +442,14 @@ async def _versions(
         provision=provision.number if provision else "",
         provision_kind=provision.kind if provision else "",
     )
-    hits = await _hits(search, args)
+    hits = _of_the_named_law(await _hits(search, args), plan["title"], search.law)
     return versions_on(hits, day, trace, search.law, address), len(hits)
+
+
+def _of_the_named_law(hits: list, title: str, law: LawSource) -> list:
+    wanted = title_words(title, law)
+    exact = [hit for hit in hits if title_words(hit.title, law) == wanted]
+    return exact or hits
 
 
 async def picked_versions(
@@ -440,7 +495,7 @@ def _takes_provision(law: LawSource) -> bool:
         operation = law.access.operation(law.lookup.search)
     except Exception:  # noqa: BLE001 — an access type with no operations narrows nothing
         return False
-    templates = [template for param in operation.params for template in (param.name, param.value)]
+    templates = [template for param in getattr(operation, "params", ()) for template in (param.name, param.value)]
     return any(name == "provision" for template in templates for name, _arg in placeholders(template))
 
 

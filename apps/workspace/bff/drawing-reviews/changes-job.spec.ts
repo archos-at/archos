@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/documents/repository', () => ({ findDocumentInOrg: vi.fn() }))
 vi.mock('@/lib/documents/version-repository', () => ({
   latestRoundOf: vi.fn().mockResolvedValue(null),
@@ -36,7 +36,7 @@ import { announce } from '@/lib/annotations/annotation-events'
 import { carryOnArrival } from '@/lib/annotations/carry-on-arrival'
 import { tellNewRevision } from '@/lib/documents/revision-told'
 import { insertDocumentAnnotations, listDocumentAnnotations, type AnnotationRecord } from '@/lib/annotations/repository'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
@@ -98,7 +98,7 @@ const savedRow = (state: 'aligned' | 'failed') => ({ id: 'cmp-1', state }) as Re
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(SESSION)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(SESSION)
   vi.mocked(listPairComparisons).mockResolvedValue([])
   vi.mocked(writtenFindings).mockResolvedValue(new Set())
   vi.mocked(listDocumentAnnotations).mockResolvedValue([])
@@ -327,7 +327,7 @@ describe('a run for the points a person picked on one page', () => {
   })
 
   it('hands the page back for points when the run is skipped', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(null)
 
     await runRevisionChanges('org-1', payload, { last: false })
 
@@ -400,6 +400,26 @@ describe('the open Anmerkungen of the older Fassung', () => {
     expect(carryOnArrival).toHaveBeenCalledWith(SESSION, arrival, null)
   })
 
+  it('go on unchecked when the older Fassung has no file to compare with', async () => {
+    vi.mocked(findPreviousVersion).mockResolvedValue(null)
+
+    await compareRevisions('org-1', { ...payload, olderVersionId: null })
+
+    expect(vi.mocked(saveComparison).mock.calls[0][3]).toMatchObject({ reasons: [{ reason: 'older_missing' }] })
+    expect(carryOnArrival).toHaveBeenCalledWith(SESSION, { ...arrival, olderVersionId: null }, null)
+  })
+
+  it('go on unchecked when the comparison broke off, and only after its last try', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.mocked(revisionChangesOf).mockRejectedValue(new Error('the backend is down'))
+
+    await expect(runRevisionChanges('org-1', payload, { last: false })).rejects.toThrow('the backend is down')
+    expect(carryOnArrival).not.toHaveBeenCalled()
+
+    await runRevisionChanges('org-1', payload, { last: true })
+    expect(carryOnArrival).toHaveBeenCalledWith(SESSION, arrival, null)
+  })
+
   it('stay where they are on a run for the points a person picked', async () => {
     vi.mocked(revisionChangesOf).mockResolvedValue(compared([alignedPage([])]))
 
@@ -442,6 +462,15 @@ describe('telling people after the comparison', () => {
     vi.mocked(revisionChangesOf).mockResolvedValue({ ...compared([]), unreadable: true })
 
     await compareRevisions('org-1', payload)
+
+    expect(tellNewRevision).toHaveBeenCalledWith('org-1', 'doc-a', 'doc-a', tell, null)
+  })
+
+  it('tells without numbers when the comparison broke off', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.mocked(revisionChangesOf).mockRejectedValue(new Error('the backend is down'))
+
+    await runRevisionChanges('org-1', payload, { last: true })
 
     expect(tellNewRevision).toHaveBeenCalledWith('org-1', 'doc-a', 'doc-a', tell, null)
   })

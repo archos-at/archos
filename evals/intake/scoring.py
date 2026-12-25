@@ -201,7 +201,7 @@ _CLASS_CLAIM = re.compile(r"\b(?:Gebäudeklasse|GK)\s*(\d)\b", re.IGNORECASE)
 def parse_number(text: str) -> float:
     if "," in text:
         return float(text.replace(".", "").replace(",", "."))
-    if re.fullmatch(r"\d{1,3}(?:\.\d{3})+", text):
+    if re.fullmatch(r"[1-9]\d{0,2}(?:\.\d{3})+", text):
         return float(text.replace(".", ""))
     return float(text)
 

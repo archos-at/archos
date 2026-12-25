@@ -1,3 +1,4 @@
+// @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
 import { createElement, forwardRef, type AnchorHTMLAttributes, type ReactNode, type ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@/test-utils'
@@ -7,7 +8,7 @@ import { ProjectSectionFrame } from './project-section-frame'
 import { RailChatsSource, type RailChats } from './rail-chats'
 import { phoneBackTarget } from './phone-back'
 import { useShellOverlays } from './shell-overlays'
-import { PhonePlaceProvider } from './phone-floating-bar'
+import { PhoneProjectProvider } from './phone-floating-bar'
 
 const shell = vi.hoisted(() => ({ pathname: '/app/projects/p1/chat', phone: false }))
 
@@ -24,10 +25,6 @@ vi.mock('next/link', () => ({
   ),
 }))
 
-vi.mock('@/hooks/use-last-project-section', () => ({
-  useRecordProjectSection: () => {},
-  pruneProjectSections: () => {},
-}))
 
 vi.mock('./connection-band', () => ({
   ConnectionBand: ({ appearance = 'band' }: { appearance?: string }) =>
@@ -66,14 +63,13 @@ afterEach(() => {
 })
 
 describe('the app rail’s material', () => {
-  it('the section frame names the project in its crumb on a desktop and in its title on an unknown page, and offers a way back where one is', () => {
+  it('the section frame names the project in its crumb on a desktop and in its title on an unknown page', () => {
     const desktop = render(createElement(ProjectSectionFrame, { projectId: 'p1', projectName: 'Project One', pathname: '/app/projects/p1/settings/x'  } as ComponentProps<typeof ProjectSectionFrame>, createElement('div')))
     const crumb = desktop.container.querySelector('span[title="Project One"]') as HTMLElement
     expect(classesOf(crumb)).toContain('truncate')
     expect(crumb.textContent).toBe('Project One')
     expect(desktop.container.querySelector('.max-md\\:hidden')).not.toBeNull()
     expect(desktop.container.querySelector('[data-project-selector]')).toBeNull()
-    expect(classesOf(desktop.container.querySelector('[data-testid="page-header-back"]') as HTMLElement)).toContain('md:hidden')
     expect(desktop.container.querySelectorAll('[data-testid="shell-search"]')).toHaveLength(0)
     desktop.unmount()
 
@@ -84,18 +80,19 @@ describe('the app rail’s material', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null }))
     const phone = render(createElement(ProjectSectionFrame, { projectId: 'p1', projectName: 'Project One', pathname: '/app/projects/p1/settings/x'  } as ComponentProps<typeof ProjectSectionFrame>, createElement('div')))
     expect(phone.container.querySelector('span[title="Project One"]')).toBeNull()
-    expect(phone.container.querySelector('[data-testid="page-header-back"]')).not.toBeNull()
+    expect(phone.container.querySelector('[data-testid="page-header-back"]')).toBeNull()
+    expect(phone.container.querySelector('h1')?.closest('header')?.className).toContain('max-md:sr-only')
     expect(phone.container.querySelector('[data-project-selector]')).toBeNull()
     phone.unmount()
   })
 
-  it('on a phone, floats the menu over every page and names the place once: in the pill beside it, or the chat’s own header (the owner, 2026-11-26)', () => {
+  it('on a phone, floats the menu over every page and names the page and its project once: in the bar, or the chat’s own header (the owner, 2026-11-26)', () => {
     shell.phone = true
     shell.pathname = '/app/projects/p1/files'
-    const { container } = render(createElement(PhonePlaceProvider, { value: 'Project One' }, createElement(AppSidebar, BASE_PROPS)))
+    const { container } = render(createElement(PhoneProjectProvider, { value: 'Project One' }, createElement(AppSidebar, BASE_PROPS)))
     const bar = container.querySelector('[data-slot="phone-floating-bar"]') as HTMLElement
     expect(bar.querySelector('[data-testid="phone-menu-button"]')).not.toBeNull()
-    expect(bar.querySelector('[data-testid="phone-place"]')).toHaveTextContent('Project One')
+    expect(bar.querySelector('[data-testid="phone-place"]')).toHaveTextContent('DocumentsProject One')
     expect(bar.querySelectorAll('[data-testid="shell-search"]')).toHaveLength(1)
     expect(bar.querySelector('[data-testid="phone-back"]')).toBeNull()
 

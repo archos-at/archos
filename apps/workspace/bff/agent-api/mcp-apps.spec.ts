@@ -40,7 +40,7 @@ import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import { getProposal } from '@/lib/proposals/service'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { proposalResponseSchema } from '@/lib/proposals/types'
-import { APP_TOOLS, APP_VIEWS, FILE_DROP_URI, operationInputOf, PROPOSAL_CARD_URI, type AppTool, type AppView } from './catalog/app-views'
+import { APP_TOOLS, APP_VIEWS, FILE_DROP_URI, operationInputOf, PROPOSAL_CARD_URI, QUESTION_CARD_URI, type AppTool, type AppView } from './catalog/app-views'
 import { findOperation } from './catalog'
 import { callOperation } from './dispatch'
 import { isAppToolFor } from './exposure'
@@ -230,7 +230,7 @@ describe('the tool a view draws', () => {
     'document-revision-compare': { params, body: { older: ID, page: 1 } },
     'agent-ask-get': { params },
     'passage-check': { body: { quotes: [{ documentId: ID, page: 1, quote: 'mindestens 1,20 m' }] } },
-    'project-annotation-list': { params },
+    'project-annotation-list': { query: { projectId: ID } },
     'project-folder-list': { params },
     'bim-model-query': { params: { modelId: ID }, body: { op: 'schedule' } },
     'document-measure': { params, body: { page: 1, operation: 'rooms_detected' } },
@@ -314,6 +314,33 @@ describe('the tool that draws it', () => {
   })
 })
 
+describe('a question to the person', () => {
+  const ASK = { questions: [{ question: 'Für wen ist das?', header: 'Brandschutzanforderungen Stiegenhaus', options: [{ label: 'Bauherrin', recommended: true }, { label: 'Gemeinde', recommended: false }] }, { question: 'Was soll hinein?' }] }
+
+  it('is offered as a card to a host that draws MCP Apps, with a way out if it does not', async () => {
+    const listed = await tools(outside)
+    expect(getToolUiResourceUri(listed.find((tool) => tool.name === 'ask-person') as Listed)).toBe(QUESTION_CARD_URI)
+    const answer = await callTool(outside, 'ask-person', ASK)
+    expect(answer.isError).toBeFalsy()
+    expect(JSON.stringify(answer.content)).toContain('write the questions in your reply')
+  })
+
+  it('is not offered to a host that does not say it draws them, where the person would wait before nothing', async () => {
+    const listed = ((await rpc(outside, 'tools/list', {}, {})).result?.tools ?? []) as Listed[]
+    expect(listed.map((tool) => tool.name)).not.toContain('ask-person')
+  })
+
+  it('refuses a question with one option, and says what to do', async () => {
+    const answer = await callTool(outside, 'ask-person', { questions: [{ question: 'Rot?', options: [{ label: 'Rot' }] }] })
+    expect(answer.isError).toBe(true)
+    expect(JSON.stringify(answer.content)).toContain('name another, or give none')
+  })
+
+  it('is not offered to the office’s own agent, which has its own, nor on the platform door', async () => {
+    for (const who of [inProduct, platform]) expect((await tools(who)).map((tool) => tool.name)).not.toContain('ask-person')
+  })
+})
+
 describe('the card’s buttons, app-only tools', () => {
   it('are listed for the view, and a host keeps them from the model', async () => {
     const listed = await tools(outside)
@@ -325,7 +352,7 @@ describe('the card’s buttons, app-only tools', () => {
     }
     const shown = modelTools(listed).map((tool) => tool.name)
     for (const tool of APP_TOOLS) expect(shown).not.toContain(tool.name)
-    expect(shown).toEqual(['search-operations', 'describe-operation', 'call-operation', 'report-missing-operation', ...APP_VIEWS.flatMap((view) => view.drawsResultOf)])
+    expect(shown).toEqual(['search-operations', 'describe-operation', 'call-operation', 'report-missing-operation', 'ask-person', ...APP_VIEWS.flatMap((view) => view.drawsResultOf)])
   })
 
   it('are not names the model can find or run through the catalog', async () => {

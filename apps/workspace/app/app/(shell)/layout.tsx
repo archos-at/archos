@@ -7,12 +7,16 @@ import { ChatResumeRecorder } from '@/features/chat/components/chat-resume-recor
 import { WaitingTextField } from '@/features/chat/components/WaitingTextField'
 import { WhatsNewNoticeInShell } from '@/features/whats-new/components'
 import { RouteFocus } from '@/shared/components/route-focus'
+import { LoadingHandover } from '@/components/shell/loading-handover'
+import { PageArrivals } from '@/components/shell/page-arrivals'
 import { MainScrollMemory } from '@/components/shell/main-scroll-memory'
 import { LAST_PLACE_COOKIE } from '@/components/shell/landing'
 import { sideOfLastPlace } from '@/components/shell/shell-side'
 import { resolveShellChrome } from '@/lib/shell/chrome'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
+import { OwnPageOffer } from '@/features/documents/components/own-page-offer'
 import { RecentlyDeleted } from '@/features/projects/components/recently-deleted'
+import { OfficeLookProvider } from '@/features/design-systems/office-look'
 import { ShellNormDialog } from './shell-norm-dialog'
 import { PhoneMenuMark } from './phone-menu-mark'
 import { PersonInks } from '@/components/ui/person-inks'
@@ -30,9 +34,11 @@ export default async function AppShellLayout({
 
   return (
     <RailChatsProvider projectIds={projectIds}>
+    <OfficeLookProvider officeName={chrome.organizationName} rights={chrome.officeLook}>
     <ShellNormDialog>
     <AppShellChrome
       projects={chrome.projects}
+      projectsFailed={chrome.projectsFailed}
       projectActivity={chrome.projectActivity}
       openSetups={chrome.openSetups}
       projectOverviewAfter={<RecentlyDeleted canManageCompliance={chrome.navFlags.canManageCompliance} />}
@@ -43,13 +49,11 @@ export default async function AppShellLayout({
       authRequired={chrome.authRequired}
       organizations={chrome.organizations}
       canManageOrganization={chrome.navFlags.canManageOrganization}
-      canViewOrganization={chrome.navFlags.canViewOrganization}
       canManagePlatform={chrome.navFlags.canManagePlatform}
       canAccessOfficeShelf={chrome.navFlags.canAccessOfficeShelf}
       canAccessOfficeStandards={chrome.navFlags.canAccessOfficeStandards}
       canAccessInbox={chrome.navFlags.canAccessInbox}
       showAutomation={chrome.showAutomation}
-      showModels={chrome.showModels}
       inboundMail={chrome.inboundMail}
       tours={chrome.tours}
       lastSide={lastSide}
@@ -64,9 +68,11 @@ export default async function AppShellLayout({
       <main
         id="main-content"
         tabIndex={-1}
-        className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto max-md:pt-[var(--phone-main-top,0px)]"
+        className="page-slot bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto max-md:pt-[var(--phone-main-top,0px)]"
       >
         <RouteFocus />
+        <PageArrivals />
+        <LoadingHandover />
         <MainScrollMemory />
         {children}
       </main>
@@ -74,9 +80,11 @@ export default async function AppShellLayout({
       <WhatsNewNoticeInShell state={chrome.whatsNew} />
       <ChatResumeRecorder />
       <WaitingTextField />
+      <OwnPageOffer />
       <PersonInks inks={chrome.personInks} />
     </AppShellChrome>
     </ShellNormDialog>
+    </OfficeLookProvider>
     </RailChatsProvider>
   )
 }

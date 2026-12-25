@@ -34,29 +34,16 @@
  * `content-length` and the two envelope headers, with a `Content-Digest`
  * (RFC 9530) of the exact bytes (`requireInternalSignature` in
  * `apps/workspace/bff/internal-auth.ts`). So the Worker buffers the message:
- * the digest is known only after the last byte, and a fixed-length body is
- * what carries a real `Content-Length` (a stream body goes out chunked, and the
- * BFF refuses a request it cannot hold to an exact length). Workers Paid is a
- * launch prerequisite for CPU time, not memory: both plans give an isolate
- * 128 MB, but Free allows 10 ms of CPU per invocation and Paid 30 s by default
- * (up to 5 min) (developers.cloudflare.com/workers/platform/limits, read
- * 2026-10-27). Copying up to 25 MiB into an ArrayBuffer and hashing it with
- * SHA-256 runs well past 10 ms for a large mail; on Free the handler then
- * fails, which the verdict contract makes a temporary error, so the sender
- * retries for days and the mail never arrives. A small mail may fit in 10 ms.
- * Gate G5 measures the CPU of a 25 MiB mail (DECISION D19). There is no fallback
- * that drops the digest: a replay is then the same bytes, which the BFF
- * answers as a duplicate.
+ * the digest is known only after the last byte, and only a fixed-length body
+ * carries the `Content-Length` the BFF holds it to. Hashing a large mail needs
+ * more than the 10 ms of CPU the Workers Free plan allows, where it would be
+ * retried for days and never arrive; and the digest is never dropped, because
+ * replay detection rests on it.
  *
  * The signer is written by hand on WebCrypto, because the Worker has no
  * bundler. `contracts/inbound-mail-signature.json` pins it: the spec makes this
  * module produce every vector's request byte for byte, and the BFF's spec
  * verifies the same vectors with the library the BFF uses.
- *
- * The key is the one entry of the BFF's key map (`INBOUND_MAIL_SIGNING_KEYS`)
- * this Worker signs with, its secret base64 as in the map. Rotation adds the
- * successor to the map first, then moves this Worker to it (the BFF accepts
- * both meanwhile), then drops the old one (`docs/deployment/kubernetes.md` §3c).
  *
  * ## The verdict contract
  *
@@ -77,16 +64,6 @@
  * the wrong host (404) or the edge's own 413 all look like refusals by status,
  * and none of them is the sender's fault.
  *
- * ## The pause
- *
- * `PAUSED` ("true") makes every delivery to a project address a temporary
- * failure before anything is read or sent: the sending servers keep the mail
- * and retry. It is the first lever in an incident, and the state of the first
- * promote (`inboundMailPaused`). The BFF has the same switch
- * (`INBOUND_MAIL_PAUSED`), which answers 503; the Worker's takes effect
- * the moment Pulumi updates the binding, without waiting for a frontend
- * rollout.
- *
  * ## Runtime facts this relies on, as documented by Cloudflare
  *
  *   - `message.raw` is a `ReadableStream` of the whole message and
@@ -103,11 +80,9 @@
  * points. A 3xx is unmapped, so it throws.
  *
  * Dependency-free on purpose: `inbound-mail.ts` uploads this file verbatim as
- * the Worker's only module. It is still type-checked: `// @ts-check` above,
- * the handler typed as `ExportedHandler<Env>` from `@cloudflare/workers-types`,
- * and `tsconfig.worker.json` runs it through `bun check` in `bun run typecheck`. It
- * exports only the handler and plain strings and numbers: a module Worker's
- * named exports are read as entrypoints.
+ * the Worker's only module. It exports only the handler and plain strings and
+ * numbers, because a module Worker's named exports are read as entrypoints.
+ * `// @ts-check` above and `tsconfig.worker.json` type-check it.
  */
 
 /**
@@ -351,9 +326,7 @@ export const REQUEST_ID_HEADER = "x-request-id";
  * One line per delivery for Cloudflare's Workers Logs (`observability.logs` in
  * `inbound-mail.ts`, invocation logs off so no envelope address is stored):
  * what the Worker did, the BFF's status and its request id, nothing about the
- * message. Until 2026-11 the Worker logged nothing and observability was off,
- * so two days of every delivery thrown back at the senders left no trace at
- * Cloudflare; a refusal is now a line with the BFF's request id to follow.
+ * message.
  *
  * @param {"accepted" | "rejected" | "retry" | "unknown_address" | "paused"} outcome
  * @param {Response | null} response

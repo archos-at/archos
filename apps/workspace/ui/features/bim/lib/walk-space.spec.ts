@@ -26,6 +26,11 @@ function wall(x0: number, z0: number, x1: number, z1: number, ifcType = 'IfcWall
 const ground = floor(-10, -10, 10, 10, 0)
 const eastWall = wall(1, -10, 1, 10)
 
+/** The same mesh as the geometry kernel hands it over: its positions relative to an origin of its own. */
+function storedAround(origin: [number, number, number], mesh: SolidMesh): SolidMesh {
+  return { ...mesh, origin, positions: mesh.positions.map((value, index) => value - origin[index % 3]!) }
+}
+
 describe('WalkSpace.floorBelow', () => {
   it('finds the slab under the feet and not the ceiling above them', () => {
     const space = new WalkSpace([ground, floor(-10, -10, 10, 10, 3)])
@@ -36,6 +41,12 @@ describe('WalkSpace.floorBelow', () => {
     const space = new WalkSpace([ground, floor(0.5, -1, 1, 1, 0.17)])
     expect(space.floorBelow(0.7, 0, 0)).toBeCloseTo(0.17)
     expect(new WalkSpace([floor(-1, -1, 1, 1, -3)]).floorBelow(0, 0, 0)).toBeNull()
+  })
+
+  it('stands on a floor where its own origin puts it', () => {
+    const upstairs = storedAround([40, 3, -25], floor(30, -35, 50, -15, 3.125))
+    expect(new WalkSpace([upstairs]).floorBelow(41, -20, 3.2)).toBeCloseTo(3.125)
+    expect(new WalkSpace([upstairs]).floorBelow(1, 5, 0.1)).toBeNull()
   })
 })
 
@@ -50,6 +61,12 @@ describe('WalkSpace.slide', () => {
     const step = new WalkSpace([ground, eastWall]).slide(feet, 0.1, 0.1)
     expect(step.dx).toBeCloseTo(0)
     expect(step.dz).toBeCloseTo(0.1)
+  })
+
+  it('meets a wall where its own origin puts it, and only there', () => {
+    const farWall = storedAround([41, 1.5, -25], wall(41, -35, 41, -15))
+    expect(new WalkSpace([farWall]).slide({ x: 40.8, y: 0, z: -20 }, 0.1, 0)).toEqual({ dx: 0, dz: 0 })
+    expect(new WalkSpace([farWall]).slide({ x: -0.2, y: 0, z: 0 }, 0.1, 0)).toEqual({ dx: 0.1, dz: 0 })
   })
 
   it('walks through a door, a space and whatever is hidden', () => {

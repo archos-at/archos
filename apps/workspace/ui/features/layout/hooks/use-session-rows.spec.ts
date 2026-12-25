@@ -38,6 +38,22 @@ describe('useSessionRows', () => {
     expect(result.current.map((row) => row.id)).toEqual([standing.id, 'open', 'older'])
   })
 
+  test('a chat that waits for this person’s yes says so, until they decided', () => {
+    const waiting = (patch: Partial<Conversation['messages'][number]> = {}): Conversation => ({
+      ...conversation('waiting', new Date(2026, 8, 26)),
+      messages: [
+        { id: 'w-1', role: 'assistant', content: 'Files: Share file', timestamp: new Date(2026, 8, 26), messageType: 'prompt', promptId: 'p1', promptProposalId: 'prop-1', ...patch },
+      ],
+    })
+    const activityWith = (chat: Conversation) => {
+      useChatStore.setState({ conversations: [chat], unseenAnswers: { waiting: 'answered' } })
+      return renderHook(() => useSessionRows()).result.current[0]?.activity
+    }
+    expect(activityWith(waiting())).toBe('waiting')
+    expect(activityWith(waiting({ promptFor: 'u2' }))).toBe('answered')
+    expect(activityWith(waiting({ isPromptResponded: true }))).toBe('answered')
+  })
+
   test('the caller may name the project, over the store’s', () => {
     const { conversations } = useChatStore.getState()
     useChatStore.setState({

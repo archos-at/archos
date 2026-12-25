@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { projectMarksQuerySchema } from '@/lib/annotations/project-types'
+import { issueListQuerySchema } from '@/lib/annotations/project-types'
 import { createHoldSchema } from '@/lib/compliance/hold-wire'
 import { declareDocumentRoleSchema } from '@/lib/document-roles/role-wire'
 import {
@@ -301,16 +301,29 @@ export const foldersOperations = [
   {
     name: 'project-upload-list',
     domain: 'documents',
-    summary: 'List a project’s upload history',
+    summary: 'List a project’s uploads, newest first: which files, where to, by whom',
     description:
-      'Who brought how many files into the project when, and how each upload ended, one page at a time; ' +
-      'follow `nextCursor` (pass it as `cursor`) until it is null. Per-file detail is in ' +
-      'document-list `view: upload-batch`, which only the uploader may read.',
+      'Who brought which files into the project when, and how each upload ended, newest first. Each upload names its first ' +
+      '`files` with their document id and place; `moreFiles` counts the rest, which document-list `since` lists. `since` (a day, or days back ' +
+      'such as -7d) keeps what came from that day on. Follow `nextCursor` (pass it as `cursor`) until it is null. What the ' +
+      'screening kept back is in document-list `view: upload-batch`, which only the uploader may read.',
     method: 'GET',
     path: '/api/projects/[id]/uploads',
     params: projectParams,
     query: uploadHistoryQuerySchema,
     load: () => import('@/app/api/projects/[id]/uploads/route'),
+  },
+  {
+    name: 'upload-arriving-get',
+    domain: 'documents',
+    summary: 'Read which of the person’s uploads are still being read',
+    description:
+      'The person’s own uploads of the last two days that are not finished: `arriving`, each with how many files are `expected`, ' +
+      '`read`, `failed` and `held`, and whether files are still being sent. A finished one is an `upload.completed` item in the inbox.',
+    method: 'GET',
+    path: '/api/upload-batches',
+    spansProjects: 'always',
+    load: () => import('@/app/api/upload-batches/route'),
   },
   {
     name: 'upload-batch-open',
@@ -358,7 +371,8 @@ export const foldersOperations = [
     summary: 'List the quarantine queue',
     description:
       'Documents the content check held back that the person may allow or delete: org admins see the ' +
-      "organization's queue, project admins their projects' part, everyone else an empty `items` list.",
+      "organization's queue, project admins their projects' part, everyone else an empty `items` list. " +
+      '`more` says that held files are left which the list does not show.',
     method: 'GET',
     path: '/api/quarantine',
     spansProjects: 'always',
@@ -382,7 +396,8 @@ export const foldersOperations = [
     summary: 'Place a legal hold',
     description:
       'Preserves an entity (`entityType` project, document, conversation, organization, user or folder, ' +
-      'and its `entityId`) and blocks its purge, with a `reason`. Needs the compliance permission. ' +
+      'and its `entityId`) and blocks its purge, with a `reason`. An id the organization does not have is refused ' +
+      '(400), as it would hold nothing. Needs the compliance permission. ' +
       'Returns the hold. Lifting it is a separate, sensitive decision.',
     method: 'POST',
     path: '/api/holds',
@@ -419,17 +434,18 @@ export const foldersOperations = [
   {
     name: 'project-annotation-list',
     domain: 'review',
-    summary: 'List a project’s open points',
+    summary: 'List the issues of one project or of every project, such as what is open for me',
     description:
-      "The project's open items: the live annotations across every document the person may see, a " +
-      'page at a time. Filter with `status` (open, proposed, all-live), `assignee` (me or a user id), ' +
-      '`due` (overdue, soon) and `order`; follow `nextCursor` (pass it as `cursor`). ' +
-      'The first page also carries `issues`: the open points handed over from an answer, on no document.',
+      'Issues (open points, defects, annotations) on every document the person may see, each with its project, a page at a time. ' +
+      'Without `projectId` it covers every project the person may open and the office’s shared documents: what is open for the person is ' +
+      '`assignee: me`. Narrow with `status`, `due` and `since`; follow `nextCursor` (pass it as `cursor`). The first page also carries ' +
+      '`issues`, those handed over from an answer, on no document, and the `total`. It lists issues only: with `assignee: me`, ' +
+      '`alsoWaiting` counts the reviews, task runs and other requests that wait for the person: read them with inbox-get `filter: requests`.',
     method: 'GET',
-    path: '/api/projects/[id]/annotations',
-    params: projectParams,
-    query: projectMarksQuerySchema,
-    load: () => import('@/app/api/projects/[id]/annotations/route'),
+    path: '/api/issues',
+    query: issueListQuerySchema,
+    spansProjects: 'unlessScoped',
+    load: () => import('@/app/api/issues/route'),
   },
   {
     name: 'project-folder-access-get',
@@ -437,7 +453,7 @@ export const foldersOperations = [
     summary: 'Read who may open a project folder',
     description:
       'The folder’s access as it is now: `{ mode: "inherit" }`, or `{ mode: "custom", everyoneReads, people: [{ userId, level }] }`. ' +
-      'Needs manage rights on the project and write access on the folder, as a change would. Change it with project-folder-access-set. ' +
+      'Needs manage rights on the project and write access on the folder, as a change would. Change it with access-change `act: folder-access`. ' +
       'Folder ids come from folder-list.',
     method: 'GET',
     path: '/api/projects/[id]/folders/[folderId]/access',

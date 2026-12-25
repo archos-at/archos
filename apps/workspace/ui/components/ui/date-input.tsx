@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useLocale, useTranslations } from '@/i18n'
@@ -211,11 +212,13 @@ export function DateInput({ value, onChange, year = 'required', required = false
         }}
         {...rest}
       />
-      {complaint !== null && (
-        <FieldError id={errorId} data-testid={rest['data-testid'] && `${rest['data-testid']}-error`}>
-          {complaint}
-        </FieldError>
-      )}
+      <Arrival>
+        {complaint !== null && (
+          <FieldError id={errorId} data-testid={rest['data-testid'] && `${rest['data-testid']}-error`}>
+            {complaint}
+          </FieldError>
+        )}
+      </Arrival>
     </>
   )
 }

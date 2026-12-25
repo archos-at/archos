@@ -28,6 +28,7 @@ const SURFACE_DIRS = ['bff/agent-api', 'app/api/mcp']
 const DOMAIN_DATA: readonly { text: string; reason: string }[] = [
   { text: 'OIB-Richtlinie', reason: 'the published title of the OIB guidelines, a legal citation' },
   { text: 'ÖNORM', reason: 'the prefix of an Austrian standard’s designation (ÖNORM B 1600), a citation' },
+  { text: 'Archivo', reason: 'the name of a typeface that comes with the product' },
 ]
 
 const STORED_TAGS: ReadonlySet<string> = new Set([...DOCUMENT_TYPE_TAGS, ...DISCIPLINE_TAGS])

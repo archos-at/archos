@@ -1,5 +1,4 @@
 id: cloudflare
-kind: processor
 status: active
 order: 70
 name: Cloudflare, Inc.

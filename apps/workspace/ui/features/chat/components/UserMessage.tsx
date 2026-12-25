@@ -1,9 +1,10 @@
 'use client'
 
-import { type FC, type ReactNode, useState } from 'react'
-import { Copy, Check } from 'lucide-react'
+import { type FC, type ReactNode } from 'react'
+import { Copy } from 'lucide-react'
 import { toast } from 'sonner'
-import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
+import { ReceiptGlyph } from '@/components/motion/swap'
+import { useTransientFlag } from '@/hooks/use-transient-flag'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
 import { formatTime } from '@/shared/utils/format-time'
 import { useLocale, useTranslations } from '@/i18n'
@@ -13,7 +14,7 @@ import { MentionText } from '@/features/collaboration/components/MentionText'
 import { MessageAuthor } from './MessageAuthor'
 
 const COPY_BUTTON_CLASS = cn(
-  'absolute right-2 top-2 rounded-[6px] bg-muted p-1.5 text-muted-foreground',
+  'absolute right-2 top-2 pointer-coarse:right-1 pointer-coarse:top-0 rounded-[6px] bg-muted p-1.5 text-muted-foreground',
   'opacity-0 transition-[opacity,color,background-color,scale] [transition-duration:var(--motion-quick),var(--motion-quick),var(--motion-quick),var(--motion-snap)] ease-out group-hover:opacity-100 active:scale-[0.98] motion-reduce:active:scale-100',
   'focus-visible:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none',
   'inline-flex items-center justify-center pointer-coarse:size-11 pointer-coarse:bg-transparent pointer-coarse:p-0',
@@ -52,15 +53,13 @@ export const UserMessage: FC<UserMessageProps> = ({
   files,
 }) => {
   const t = useTranslations(chatCopy)
-  const swap = useIconSwapTransition()
-  const [copied, setCopied] = useState(false)
+  const [copied, raiseCopied] = useTransientFlag()
   const { locale } = useLocale()
 
   const handleCopyMessage = async () => {
     try {
       await navigator.clipboard.writeText(content)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1500)
+      raiseCopied()
     } catch {
       toast.error(t('copyMessage.failed'))
     }
@@ -93,42 +92,30 @@ export const UserMessage: FC<UserMessageProps> = ({
     </>
   )
 
+  const copyButton = (className: string): ReactNode => (
+    <button data-attr="chat-copy-message"
+      type="button"
+      onClick={() => void handleCopyMessage()}
+      aria-label={copied ? t('copyMessage.copied') : t('copyMessage.copy')}
+      className={className}
+    >
+      <ReceiptGlyph done={copied} checkClassName="size-4">
+        <Copy className="size-4" aria-hidden="true" />
+      </ReceiptGlyph>
+    </button>
+  )
+
   if (!author) {
     return (
       <div className="flex w-full flex-col items-end">
-        {/* Bubble — width 400, asymmetric corners, hairline border, trace shadow */}
         {/* Three corners are the token radius; the 4px top-right is the
             bubble's tail-side notch — the one deliberate value, and what makes
             an input bubble identifiable at a glance. */}
         <div className="group relative w-[400px] max-w-full rounded-bubble rounded-tr-[4px] bg-card px-[14px] py-[11px] text-sm leading-[1.55] text-default shadow-xs pointer-coarse:pr-14">
-          {/* No visible "Eingabe" tab: the bubble's side and notch already say
-              it on screen (Notion #38, topic 9). A screen reader has neither,
-              so it still hears whose turn this is. */}
+          {/* Tells a screen reader whose turn this is. */}
           <span className="sr-only">{t('roles.input')}</span>
           {body}
-          <button data-attr="chat-copy-message"
-            type="button"
-            onClick={() => void handleCopyMessage()}
-            aria-label={copied ? t('copyMessage.copied') : t('copyMessage.copy')}
-            className={COPY_BUTTON_CLASS}
-          >
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span
-                key={copied ? 'check' : 'copy'}
-                initial={{ opacity: 0, scale: 0.6 }}
-                animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-                exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
-                className="inline-flex"
-                aria-hidden="true"
-              >
-                {copied ? (
-                  <Check className="size-4" aria-hidden="true" />
-                ) : (
-                  <Copy className="size-4" aria-hidden="true" />
-                )}
-              </motion.span>
-            </AnimatePresence>
-          </button>
+          {copyButton(COPY_BUTTON_CLASS)}
         </div>
 
         {timestamp && (
@@ -174,29 +161,7 @@ export const UserMessage: FC<UserMessageProps> = ({
         )}
       >
         {body}
-        <button data-attr="chat-copy-message"
-          type="button"
-          onClick={() => void handleCopyMessage()}
-          aria-label={copied ? t('copyMessage.copied') : t('copyMessage.copy')}
-          className={start ? cn(COPY_BUTTON_CLASS, 'right-auto left-2') : COPY_BUTTON_CLASS}
-        >
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span
-              key={copied ? 'check' : 'copy'}
-              initial={{ opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-              exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
-              className="inline-flex"
-              aria-hidden="true"
-            >
-              {copied ? (
-                <Check className="size-4" aria-hidden="true" />
-              ) : (
-                <Copy className="size-4" aria-hidden="true" />
-              )}
-            </motion.span>
-          </AnimatePresence>
-        </button>
+        {copyButton(start ? cn(COPY_BUTTON_CLASS, 'right-auto left-2') : COPY_BUTTON_CLASS)}
       </div>
 
       {/* The header carries the time; a grouped follow-up has no header, so it

@@ -796,7 +796,7 @@ describe('filedForm (B8: a filed entry names no project address, its own include
     unreadable: false,
     unreadableReasons: [],
     ownText: `Bitte an ${own} und ${other} schicken.`,
-    quoted: [{ header: `Am Montag schrieb ${own}:`, text: `Kopie an ${other}` }],
+    quoted: [{ header: `Am Montag schrieb ${own}:`, text: `An: '${own}'\nKopie an *${other}*` }],
   }
   const mail = {
     participants: [

@@ -1,7 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
-
-import { useLocale, useTranslations } from '@/i18n'
+import { useTranslations } from '@/i18n'
 
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import type { ConsistencyFinding } from '@/lib/project-profile/intake-consistency'
@@ -38,8 +36,6 @@ export function useProjectIntakeWizardController(props: ProjectIntakeWizardProps
   initialStep = 0,
   } = props
   const t = useTranslations(projectsCopy)
-  const { locale } = useLocale()
-  const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const [conflict, setConflict] = useState(false)
   const [findings, setFindings] = useState<ConsistencyFinding[] | null>(null)
@@ -78,8 +74,7 @@ export function useProjectIntakeWizardController(props: ProjectIntakeWizardProps
     projectId,
     projectName,
     mode,
-    initialProfile,
-    initialProfileVersion,
+    base: draft.base,
     conflictCheckEnabled,
     STORAGE_KEY: draft.STORAGE_KEY,
     definition: draft.definition,
@@ -102,26 +97,14 @@ export function useProjectIntakeWizardController(props: ProjectIntakeWizardProps
     ...buildingControls,
     ...saveControls,
     error,
-    setError,
     conflict,
-    setConflict,
     findings,
-    setFindings,
     checking,
-    setChecking,
     conflictCheckEnabled,
-    definitionOverride,
-    initialProfile,
-    initialProfileVersion,
-    initialStep,
-    locale,
-    mode,
     progress,
     reviewSettling,
     markAdvance,
     projectId,
-    projectName,
-    router,
     salvageNotice,
     t,
   }

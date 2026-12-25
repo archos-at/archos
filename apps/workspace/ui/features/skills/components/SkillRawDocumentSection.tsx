@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState, type FC } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
@@ -90,7 +91,9 @@ export const SkillRawDocumentSection: FC<SkillRawDocumentSectionProps> = ({
             className="font-mono text-xs leading-relaxed"
             aria-invalid={!parsed.ok || undefined}
           />
-          {!parsed.ok && <FieldError>{status.message}</FieldError>}
+          <Arrival>
+            {!parsed.ok && <FieldError>{status.message}</FieldError>}
+          </Arrival>
         </Field>
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
           {parsed.ok && (

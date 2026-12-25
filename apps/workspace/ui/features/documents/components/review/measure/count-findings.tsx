@@ -19,9 +19,9 @@ import type { AnnotationBatchMark } from '@/lib/annotations/batch-wire'
 import type { AnnotationBatchResponse } from '@/lib/annotations/client'
 import type { NotRaisedView } from '@/lib/annotations/set-aside-wire'
 import { NotRaisedEarlier } from './not-raised-earlier'
+import { typing } from '@/components/ui/typing-target'
+import { isUndoKey } from '../../../hooks/use-undo-shortcut'
 import type { PersonKind } from '@/lib/annotations/types'
-import { undoAction } from '../../../lib/last-undo'
-
 
 const KIND_OF: Readonly<Record<FindingState, PersonKind>> = {
   deviation: 'defect',
@@ -121,6 +121,19 @@ export function CountFindings({
     setPhase({ at: 'undone' })
   }, [])
 
+  // The office's shortcut stands back while a dialog is open, and the review is one.
+  const held = phase.at === 'held'
+  useEffect(() => {
+    if (!held) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !isUndoKey(event) || typing(event.target)) return
+      event.preventDefault()
+      takeBack()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [held, takeBack])
+
   const mark = (finding: FindingState) => {
     const label = name.trim()
     chosen.current = {
@@ -133,7 +146,6 @@ export function CountFindings({
     }
     setPhase({ at: 'held', finding })
     if (timer.current === null) timer.current = setTimeout(commit, undoMs)
-    undoAction(t('review.measure.count.findings.undo'), takeBack)
   }
 
   if (total === 0) return null
@@ -184,7 +196,7 @@ export function CountFindings({
         </span>
       )}
       {phase.at === 'failed' && (
-        <span role="alert" className="text-destructive" data-testid="measure-count-findings-failed">
+        <span role="alert" className="arrives text-destructive" data-testid="measure-count-findings-failed">
           {t('review.measure.count.findings.failed')}
         </span>
       )}

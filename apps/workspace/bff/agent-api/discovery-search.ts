@@ -2,14 +2,20 @@ import 'server-only'
 
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
+import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { type SearchableOperation, nameCoverageOf, operationScorer, searchWordGroups, stemSearchWord } from '@/lib/text/operation-search'
-import { AGENT_OPERATIONS } from './catalog'
+import { LEGACY_AGENT_KIND } from '@/lib/legacy-agent-kind'
+import { type SearchableOperation, nameCoverageOf, objectsNoOperationKnows, operationScorers, saysNothingButANameOf, searchWordGroups, stemSearchWord } from '@/lib/text/operation-search'
+import { type BackendOperation, findBackendOperation } from './backend-operations'
+import { DOOR_OPERATIONS } from './catalog'
+import { type AskedLikeness, askedLikeness, phrasesOf } from './asked-likeness'
 import { describedForSearch } from './discovery-describe'
-import { routeDescription } from './discovery-input-schema'
+import { flatInputSchemaOf, flatVariantSchemaOf, routeDescription } from './discovery-input-schema'
 import { failure, said } from './discovery-results'
+import { choiceLine, inputLine } from './input-line'
 import { foundText } from './print'
 import {
+  type AgentOperation,
   type DoorOperation,
   type MergedOperation,
   type VariantRoutes,
@@ -18,6 +24,7 @@ import {
   descriptionOf,
   destructiveWhen,
   isCodeOperation,
+  isDestructiveVariant,
   isMerged,
   routesOf,
 } from './operation'
@@ -40,7 +47,14 @@ interface Hit {
   destructiveWhen?: string
   codeOnly?: true
   codeOnlyWhen?: string
-  score: number
+  value?: string
+  input: string
+}
+
+interface Ranked {
+  readonly name: string
+  readonly score: number
+  readonly hit: () => Hit
 }
 
 export interface SearchScope {
@@ -84,7 +98,10 @@ const MERGED_TEXTS = new WeakMap<MergedOperation, Map<string, SearchableOperatio
 
 function searchTextOf(principal: AgentPrincipal, op: SearchableOperation | MergedOperation, scope: SearchScope): SearchableOperation {
   if (!('variants' in op)) return op
-  const values = rankedValues(principal, op, scope)
+  return mergedTextOf(op, rankedValues(principal, op, scope))
+}
+
+function mergedTextOf(op: MergedOperation, values: readonly string[]): SearchableOperation {
   const texts = MERGED_TEXTS.get(op) ?? new Map<string, SearchableOperation>()
   MERGED_TEXTS.set(op, texts)
   const key = values.join(' ')
@@ -100,6 +117,26 @@ function mergedText(op: MergedOperation, values: readonly string[]): SearchableO
     summary: [op.summary, ...variants.map((routes) => routes.summary)].join('. '),
     description: [descriptionOf(op, values), ...variants.map(routeDescription)].join(' '),
   }
+}
+
+const WHOLE_TEXTS = new WeakMap<MergedOperation, SearchableOperation>()
+
+function wholeTextOf(op: MergedOperation): SearchableOperation {
+  const text = WHOLE_TEXTS.get(op) ?? mergedText(op, Object.keys(op.variants))
+  WHOLE_TEXTS.set(op, text)
+  return text
+}
+
+const TEXTS_WITH_PHRASES = new WeakMap<SearchableOperation | MergedOperation, SearchableOperation>()
+
+function textWithPhrasesOf(op: SearchableOperation | MergedOperation): SearchableOperation {
+  const known = TEXTS_WITH_PHRASES.get(op)
+  if (known) return known
+  const text = 'variants' in op ? wholeTextOf(op) : op
+  const values = 'variants' in op ? Object.keys(op.variants).map((value) => variantKey(op.name, value)) : [op.name]
+  const withPhrases = { name: text.name, summary: text.summary, description: [text.description, ...values.flatMap(phrasesOf)].join(' ') }
+  TEXTS_WITH_PHRASES.set(op, withPhrases)
+  return withPhrases
 }
 
 const VARIANT_TEXTS = new WeakMap<VariantRoutes, SearchableOperation>()
@@ -119,15 +156,31 @@ function variantTextsOf(principal: AgentPrincipal, op: MergedOperation, scope: S
 
 const BEST_VARIANT_WEIGHT = 0.25
 
-function scorerFor(ctx: McpCallContext, query: string, scope: SearchScope = NO_CODE): (op: SearchableOperation | MergedOperation) => number {
+interface Asked {
+  readonly query: string
+  readonly scorers: ReturnType<typeof operationScorers>
+  readonly likeness: AskedLikeness
+}
+
+function askedFor(query: string): Asked {
+  return { query, scorers: operationScorers(query), likeness: askedLikeness(isOperationName(query) ? '' : query) }
+}
+
+function scorerFor(ctx: McpCallContext, asked: Asked, scope: SearchScope): (op: SearchableOperation | MergedOperation) => number {
   const { catalog, backend } = searchable(ctx.principal)
   const textOf = (op: SearchableOperation | MergedOperation) => searchTextOf(ctx.principal, op, scope)
-  const score = operationScorer(query, [...catalog.map(textOf), ...backend])
-  return (op) => {
+  const score = asked.scorers([...catalog.map(textOf), ...backend])
+  const scoreOf = (op: SearchableOperation | MergedOperation) => {
     const whole = score(textOf(op))
     if (whole === 0) return 0
     const best = 'variants' in op ? Math.max(0, ...variantTextsOf(ctx.principal, op, scope).map(score)) : whole
     return whole + BEST_VARIANT_WEIGHT * best
+  }
+  const scores = new Map<SearchableOperation | MergedOperation, number>()
+  return (op) => {
+    const known = scores.get(op) ?? scoreOf(op)
+    scores.set(op, known)
+    return known
   }
 }
 
@@ -150,10 +203,24 @@ function ranksBy(principal: AgentPrincipal, op: DoorOperation, scope: SearchScop
   return asksFor(scope, op) || !isCodeOperation(op, isMerged(op) ? visibleVariants(principal, op) : undefined)
 }
 
-function catalogHit(principal: AgentPrincipal, op: DoorOperation, score: number, scope: SearchScope): Hit {
+function closestValue(principal: AgentPrincipal, op: DoorOperation, scope: SearchScope, asked: AskedLikeness): string | undefined {
+  if (!isMerged(op)) return undefined
+  const values = rankedValues(principal, op, scope)
+  const keys = values.map((value) => variantKey(op.name, value))
+  const closest = asked.closest(keys)
+  return closest === undefined ? undefined : values[keys.indexOf(closest)]
+}
+
+function shownInput(principal: AgentPrincipal, op: DoorOperation, value: string | undefined): string {
+  if (!isMerged(op)) return inputLine(flatInputSchemaOf(op))
+  return value === undefined || isDestructiveVariant(op.variants[value] as VariantRoutes) ? choiceLine(op.discriminator, visibleVariants(principal, op)) : inputLine(flatVariantSchemaOf(op, value))
+}
+
+function catalogHit(principal: AgentPrincipal, op: DoorOperation, scope: SearchScope, asked: AskedLikeness): Hit {
   const values = isMerged(op) ? visibleVariants(principal, op) : undefined
   const annotations = annotationsOf(op, values)
   const when = isMerged(op) && values ? destructiveWhen(op, values) : undefined
+  const value = closestValue(principal, op, scope, asked)
   return {
     name: op.name,
     summary: op.summary,
@@ -162,32 +229,77 @@ function catalogHit(principal: AgentPrincipal, op: DoorOperation, score: number,
     destructive: annotations.destructiveHint,
     ...(when ? { destructiveWhen: when } : {}),
     ...codeMarks(principal, op, scope),
-    score,
+    ...(value === undefined ? {} : { value }),
+    input: shownInput(principal, op, value),
   }
 }
 
-export function rank(ctx: McpCallContext, query: string, domain: string | undefined, code = false): Hit[] {
-  const scope: SearchScope = { code, query }
-  const score = scorerFor(ctx, query, scope)
-  const coverage = nameCoverageOf(query)
+function backendHit(op: BackendOperation): Hit {
+  return {
+    name: op.name,
+    summary: op.summary,
+    domain: op.domain,
+    readOnly: op.annotations.readOnlyHint,
+    destructive: op.annotations.destructiveHint,
+    input: inputLine(op.inputSchema as JsonSchemaNode),
+  }
+}
+
+const PHRASE_WEIGHT = 4
+const LIKE_ENOUGH_TO_LIST = 0.3
+const LIKE_ENOUGH_TO_FIT = 0.36
+const CLEAR_LEAD = 1.4
+
+interface Standing {
+  readonly asked: Asked
+  readonly of: (op: SearchableOperation | MergedOperation, values: readonly string[]) => number
+}
+
+function isOperationName(query: string): boolean {
+  const asked = query.trim().toLowerCase()
+  return DOOR_OPERATIONS.some((op) => namesOf(op).includes(asked)) || findBackendOperation(asked) !== undefined
+}
+
+function standingFor(ctx: McpCallContext, asked: Asked, scope: SearchScope): Standing {
+  const words = scorerFor(ctx, asked, scope)
+  const { catalog, backend } = searchable(ctx.principal)
+  const most = Math.max(...[...catalog, ...backend].map(words)) || 1
+  const { likeness } = asked
+  return {
+    asked,
+    of: (op, values) => {
+      const said = words(op)
+      return said === 0 && likeness.nearest(values) < LIKE_ENOUGH_TO_LIST ? 0 : said / most + PHRASE_WEIGHT * likeness.of(values)
+    },
+  }
+}
+
+function valuesOf(principal: AgentPrincipal, op: DoorOperation, scope: SearchScope): string[] {
+  return isMerged(op) ? rankedValues(principal, op, scope).map((value) => variantKey(op.name, value)) : [op.name]
+}
+
+function rank(ctx: McpCallContext, { asked, of: score }: Standing, domain: string | undefined, scope: SearchScope): Ranked[] {
+  const coverage = nameCoverageOf(scope.query)
   const offered = searchable(ctx.principal)
-  const catalog: Hit[] = offered.catalog
+  const catalog = offered.catalog
     .filter((op) => ranksBy(ctx.principal, op, scope))
     .filter((op) => !domain || inDomain(ctx.principal, op, domain, scope))
-    .map((op) => catalogHit(ctx.principal, op, score(op), scope))
-  const backend: Hit[] = offered.backend
-    .filter((op) => !domain || op.domain === domain)
-    .map((op) => ({
+    .map((op): Ranked => ({
       name: op.name,
-      summary: op.summary,
-      domain: op.domain,
-      readOnly: op.annotations.readOnlyHint,
-      destructive: op.annotations.destructiveHint,
-      score: score(op),
+      score: score(op, valuesOf(ctx.principal, op, scope)),
+      hit: () => catalogHit(ctx.principal, op, scope, asked.likeness),
     }))
+  const backend = offered.backend
+    .filter((op) => !domain || op.domain === domain)
+    .map((op): Ranked => ({ name: op.name, score: score(op, [op.name]), hit: () => backendHit(op) }))
   return [...catalog, ...backend]
-    .filter((hit) => hit.score > 0)
+    .filter((ranking) => ranking.score > 0)
     .sort((a, b) => b.score - a.score || coverage(b.name) - coverage(a.name))
+}
+
+export function ranked(ctx: McpCallContext, query: string, domain?: string): Ranked[] {
+  const scope: SearchScope = { code: false, query }
+  return rank(ctx, standingFor(ctx, askedFor(query), scope), domain, scope)
 }
 
 function searchInput(principal: AgentPrincipal) {
@@ -200,31 +312,65 @@ function searchInput(principal: AgentPrincipal) {
   })
 }
 
-export const SENSITIVE_MATCH_NOTE =
-  'An operation that changes who may do what, a credential or a security control matches this request, and it ' +
-  'is not offered to you: none of the operations listed does that. Tell the person to make that change in ' + PRODUCT_NAME + ' themselves.'
+const NEAR_THE_BEST = 0.8
 
-function sensitiveMatchOutranks(ctx: McpCallContext, query: string, domain: string | undefined, best: number): boolean {
-  const score = scorerFor(ctx, query)
-  return AGENT_OPERATIONS.some(
-    (op) =>
-      op.sensitivity !== undefined &&
-      isOnDoor(op.name, doorOfPrincipal(ctx.principal)) &&
-      (!domain || op.domain === domain) &&
-      !canSee(ctx.principal, op) &&
-      score(op) > 0 &&
-      score(op) >= best,
-  )
+interface PersonsMatch {
+  readonly summary: string
+  readonly outranks: boolean
 }
 
-export function nothingMatched(ctx: McpCallContext): string {
+export function personsMatchNote({ summary, outranks }: PersonsMatch): string {
+  const what = `“${summary.replace(/\.$/, '')}”`
+  const theirs = `who may do what, a credential or a security control is the person’s to change, in ${PRODUCT_NAME} themselves.`
+  return outranks
+    ? `What fits best is ${what}, and that is not offered to you: ${theirs} None of the operations listed does it.`
+    : `If something is to be changed here, ${what} is not offered to you: ${theirs}`
+}
+
+function personsValues(principal: AgentPrincipal, op: MergedOperation): string[] {
+  const isPersons = (route: AgentOperation) => route.sensitivity !== undefined && isOnDoor(route.name, doorOfPrincipal(principal)) && !canSee(principal, route)
+  return Object.keys(op.variants).filter((value) => routesOf(op.variants[value] as VariantRoutes).every(isPersons))
+}
+
+function personsMatch(ctx: McpCallContext, standing: Standing, domain: string | undefined, best: number, mayBeAnyWord: boolean): PersonsMatch | null {
+  const { principal } = ctx
+  const matches = DOOR_OPERATIONS.flatMap((op) => {
+    if (domain && op.domain !== domain) return []
+    if (!isMerged(op)) {
+      const persons = op.sensitivity !== undefined && isOnDoor(op.name, doorOfPrincipal(principal)) && !canSee(principal, op)
+      return persons ? [{ summary: op.summary, score: standing.of(op, [op.name]) }] : []
+    }
+    const values = personsValues(principal, op)
+    const keys = values.map((value) => variantKey(op.name, value))
+    if (values.length === 0 || (!mayBeAnyWord && standing.asked.likeness.nearest(keys) < LIKE_ENOUGH_TO_FIT)) return []
+    const closest = standing.asked.likeness.closest(keys)
+    const value = values[closest === undefined ? 0 : keys.indexOf(closest)] as string
+    const { summary } = op.variants[value] as VariantRoutes
+    return [{ summary, score: standing.of(mergedTextOf(op, values), keys) }]
+  })
+  const [first] = matches.filter(({ score }) => score > 0 && score >= NEAR_THE_BEST * best).sort((a, b) => b.score - a.score)
+  return first ? { summary: first.summary, outranks: first.score >= best } : null
+}
+
+const OWN_NAME = new RegExp(`\\b(?:${PRODUCT_NAME}|${LEGACY_AGENT_KIND})\\b`, 'gi')
+
+function objectsUnknown(ctx: McpCallContext, query: string): string[] {
+  const door = doorOfPrincipal(ctx.principal)
+  const offered = [...DOOR_OPERATIONS.filter((op) => namesOf(op).some((name) => isOnDoor(name, door))), ...visibleBackendOperations(ctx.principal)]
+  const asked = query.replaceAll(OWN_NAME, '')
+  return objectsNoOperationKnows(asked, offered.map(textWithPhrasesOf))
+}
+
+export function nothingMatched(ctx: McpCallContext, unknown: readonly string[] = []): string {
   const visible = new Set(visibleBackendOperations(ctx.principal).map((op) => op.name))
   for (const op of visibleOperations(ctx.principal)) visible.add(op.name)
   const readers = CONTENT_READERS.filter(({ name }) => visible.has(name)).map(({ name, what }) => `${name} (${what})`)
   const retry = 'try other words (the catalog is English), drop the domain filter, or call report-missing-operation.'
-  if (readers.length === 0) return `Nothing matched. Try ${retry.slice(4)}`
+  const nothing = unknown.length > 0 ? `No operation here knows ${unknown.map((word) => `“${word}”`).join(' or ')}.` : 'Nothing matched.'
+  if (readers.length === 0) return `${nothing} Try ${retry.slice(4)}`
   return (
-    "Nothing matched. The catalog lists actions, not what documents say: for a question about a document's or " +
+    `${nothing} ` +
+    "The catalog lists actions, not what documents say: for a question about a document's or " +
     `the law's content, call ${readers.join(', or ')}. Otherwise ${retry}`
   )
 }
@@ -235,16 +381,14 @@ const CONTENT_READERS = [
   { name: 'agent-ask', what: PRODUCT_NAME + ' answers it with sources' },
 ] as const
 
-export function clearMatch(hits: readonly Hit[], query: string): Hit | null {
+export function clearMatch(hits: readonly Ranked[], query: string): Ranked | null {
   const [first, second] = hits
   if (!first || query.trim() === '') return null
   const named = hits.find((hit) => hit.name === query.trim().toLowerCase())
   if (named) return named
-  if (!second) return first
-  if (first.score >= 2 * second.score) return first
-  const coverage = nameCoverageOf(query)
-  if (first.score >= second.score && coverage(first.name) > coverage(second.name)) return first
-  return null
+  const saysNothingBut = saysNothingButANameOf(query)
+  if (saysNothingBut(first.name) && !hits.some((hit) => hit !== first && saysNothingBut(hit.name))) return first
+  return !second || first.score >= CLEAR_LEAD * second.score ? first : null
 }
 
 const FILES_ASKED_FOR_ALONE: ReadonlySet<string> = new Set(['powerpoint', 'pptx', 'presentation', 'deck', 'slide', 'docx', 'xlsx'])
@@ -294,6 +438,11 @@ export function asksToEditADrawing(query: string): boolean {
   return names(EDIT_WORDS) && names(GEOMETRY_WORDS) && names(DRAWING_WORDS)
 }
 
+function shownOf({ hit }: Ranked): Omit<Hit, 'value'> {
+  const { value: _value, ...shown } = hit()
+  return shown
+}
+
 const ON_A_DRAWING = ['document-look', 'drawing-measure', 'annotation-create'] as const
 
 export const NO_DRAWING_EDIT_NOTE =
@@ -303,20 +452,23 @@ export const NO_DRAWING_EDIT_NOTE =
   'revision. Call report-missing-operation if the work needs editing the drawing itself.'
 
 function drawingEditMiss(ctx: McpCallContext, startedAt: number, domain: string | undefined): CallToolResult {
-  const found = rank(ctx, 'look measure drawing annotation', domain)
-  const pointed = ON_A_DRAWING.flatMap((name) => found.filter((hit) => hit.name === name)).map(({ score: _score, ...hit }) => hit)
+  const found = ranked(ctx, 'look measure drawing annotation', domain)
+  const pointed = ON_A_DRAWING.flatMap((name) => found.filter((ranking) => ranking.name === name)).map(shownOf)
   recordOperationCalled(ctx, { operation: 'search-operations', domain: domain ?? null, decision: 'run', status: 200, startedAt })
   const answer = { total: pointed.length, operations: pointed.map((hit) => ({ ...hit })), next: NO_DRAWING_EDIT_NOTE }
   return said(foundText(answer), answer)
 }
 
-export function hiddenCodeMatchNote(ctx: McpCallContext, query: string, domain: string | undefined, plain: readonly Hit[]): string | null {
+function hiddenCodeMatchNote(ctx: McpCallContext, asked: Asked, domain: string | undefined, plain: readonly Ranked[]): string | null {
+  const { query } = asked
   if (query.trim() === '') return null
+  const scope: SearchScope = { code: true, query }
   const shown = new Map(plain.map((hit) => [hit.name, hit.score]))
   const best = plain[0]?.score ?? 0
-  const hit = rank(ctx, query, domain, true).find(
-    (found) => (found.codeOnly || found.codeOnlyWhen) && found.score > (shown.get(found.name) ?? 0) && found.score >= best,
-  )
+  const hit = rank(ctx, standingFor(ctx, asked, scope), domain, scope)
+    .filter((found) => found.score > (shown.get(found.name) ?? 0) && found.score >= best)
+    .map((found) => found.hit())
+    .find((found) => found.codeOnly || found.codeOnlyWhen)
   if (!hit) return null
   const what = hit.codeOnlyWhen ? `${hit.name} (${hit.codeOnlyWhen})` : hit.name
   return `${what} matches better but runs only from code mode: search again with \`code: true\`, or name it in a ${SCRIPT_RUN} script.`
@@ -325,28 +477,43 @@ export function hiddenCodeMatchNote(ctx: McpCallContext, query: string, domain: 
 const SCRIPT_TOGETHER =
   `If the work takes another call as well, put them all in one ${SCRIPT_RUN} script instead (\`await tools.project_list({ … })\`, the name with _ for -).`
 
+const NOT_CLOSE =
+  'None of these is close to what was asked for. Read what each does before calling one; if none fits, try other words or call report-missing-operation.'
+
+function unknownNote(unknown: readonly string[]): string {
+  return `No operation here knows ${unknown.map((word) => `“${word}”`).join(' or ')}; the ones listed are only the nearest. If none fits, call report-missing-operation.`
+}
+
 export function searchOperations(ctx: McpCallContext, args: unknown): CallToolResult {
   const startedAt = Date.now()
   const parsed = searchInput(ctx.principal).safeParse(args)
   if (!parsed.success) return failure(`search-operations: ${parsed.error.issues.map((i) => i.message).join('; ')}`)
   const { query, domain, limit = DEFAULT_SEARCH_LIMIT, code = false } = parsed.data
   if (asksToEditADrawing(query)) return drawingEditMiss(ctx, startedAt, domain)
-  const hits = rank(ctx, query, domain, code)
-  const shown = hits.slice(0, limit).map(({ score: _score, ...hit }) => hit)
+  const scope: SearchScope = { code, query }
+  const listsAll = query.trim() === ''
+  const asked = askedFor(query)
+  const standing = standingFor(ctx, asked, scope)
+  const unknown = objectsUnknown(ctx, query)
+  const isClose = listsAll || isOperationName(query) || asked.likeness.nearest(searchableValues(ctx.principal, scope)) >= LIKE_ENOUGH_TO_FIT
+  const hits = unknown.length > 0 && !isClose ? [] : rank(ctx, standing, domain, scope)
+  const shown = hits.slice(0, limit).map(shownOf)
   recordOperationCalled(ctx, { operation: 'search-operations', domain: domain ?? null, decision: 'run', status: 200, startedAt })
-  const hidden = query.trim() !== '' && sensitiveMatchOutranks(ctx, query, domain, hits[0]?.score ?? 0)
-  const clear = hidden ? null : clearMatch(hits.slice(0, limit), query)
-  const match = clear ? describedForSearch(ctx, clear.name) : null
+  const persons = listsAll ? null : personsMatch(ctx, standing, domain, hits[0]?.score ?? 0, unknown.length === 0)
+  const clear = persons?.outranks || unknown.length > 0 ? null : clearMatch(hits.slice(0, limit), query)
+  const match = clear ? describedForSearch(ctx, clear.name, clear.hit().value) : null
   const alone =
     shown.length === 0
-      ? nothingMatched(ctx)
+      ? nothingMatched(ctx, unknown)
       : match
         ? 'Call call-operation with the clear match, or describe-operation for another.'
-        : 'Call call-operation with the name; call describe-operation first when you do not know its input.'
+        : 'Call call-operation with the name and the input shown; fields in brackets are optional, and describe-operation explains them.'
   const next = shown.length > 0 && offersScriptRun(ctx.principal) ? `${alone} ${SCRIPT_TOGETHER}` : alone
-  const codeNote = code ? null : hiddenCodeMatchNote(ctx, query, domain, hits)
+  const codeNote = code || unknown.length > 0 ? null : hiddenCodeMatchNote(ctx, asked, domain, hits)
   const notes = [
-    ...(hidden ? [SENSITIVE_MATCH_NOTE] : []),
+    ...(persons ? [personsMatchNote(persons)] : []),
+    ...(shown.length > 0 && !persons?.outranks && unknown.length > 0 ? [unknownNote(unknown)] : []),
+    ...(shown.length > 0 && !persons?.outranks && unknown.length === 0 && !isClose ? [NOT_CLOSE] : []),
     ...(codeNote ? [codeNote] : []),
     ...(asksToMakeAFile(query) ? [makingAFileHint(ctx.principal)] : []),
     next,

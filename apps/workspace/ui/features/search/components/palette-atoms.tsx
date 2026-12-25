@@ -91,15 +91,6 @@ export function PaletteLabel({ children, hint, hintTestId }: { children: ReactNo
   )
 }
 
-export function PaletteAside({ children, busy = false, testId }: { children: ReactNode; busy?: boolean; testId?: string }): JSX.Element {
-  return (
-    <span className="ml-auto flex min-w-0 max-w-[45%] items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite" data-testid={testId}>
-      {busy ? <Spinner className="size-3 shrink-0" /> : null}
-      <span className="truncate">{children}</span>
-    </span>
-  )
-}
-
 export function PaletteStatusLine({ children, busy = false, testId }: { children: ReactNode; busy?: boolean; testId?: string }): JSX.Element {
   return (
     <p className="flex items-center gap-1.5 px-3 py-2 text-xs text-muted-foreground" aria-live="polite" data-testid={testId}>

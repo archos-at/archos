@@ -8,13 +8,15 @@ import {
 } from '@/lib/documents/list-cursor'
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import { requireProjectAccess } from '@/lib/authz/projects'
+import type { DayInZone } from '@/lib/day-bound'
 import type { InboxItemType } from '@/lib/db/schema/inbox'
 import type { TaskRun, TaskRunStatus } from '@/lib/db/schema/task-model'
 import type { TaskKind } from '@/lib/db/schema/task-model'
 import { inboxGroupKey } from '@/lib/inbox/registry'
-import { emitInboxItems } from '@/lib/inbox/service'
+import { emitInboxItems, resolveInboxItemsOfMatter } from '@/lib/inbox/service'
+import { bestEffortInbox } from '@/lib/inbox/best-effort'
 import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
 import {
   replaceVersionContent,
@@ -36,13 +38,11 @@ import { isActiveTaskRunStatus } from './task-vocabulary'
 import type { ReviewTaskInput } from './types'
 
 export type TaskOutcomeStatus = 'success' | 'failure' | 'interrupted'
-export type { TaskOutcomeStatus as JobOutcomeStatus }
 
 export interface TaskOutcome {
   status: TaskOutcomeStatus
   error?: string | null
   report?: string | null
-  cards?: unknown[] | null
 }
 
 const OUTCOME_TO_STATUS: Record<TaskOutcomeStatus, TaskRunStatus> = {
@@ -101,9 +101,21 @@ async function afterClose(run: TaskRun, closed: TaskRun, outcome: TaskOutcome): 
   if (status !== 'succeeded' || !outcome.report || !FILES_ITS_RESULT[run.kind]) {
     return { run: closed, filed: null }
   }
+  if (closed.filingStatus === 'filed') return { run: closed, filed: await filedResultOf(closed) }
   const filing = await fileAsRequester(closed, outcome.report)
+  if (filing.status !== 'filed') {
+    const standing = await repository.findRunById(run.id)
+    if (standing?.filingStatus === 'filed') return { run: standing, filed: await filedResultOf(standing) }
+  }
   const withFiling = (await repository.updateRun(run.id, run.organizationId, filingPatch(filing))) ?? closed
   return { run: withFiling, filed: filing.filed }
+}
+
+async function filedResultOf(run: TaskRun): Promise<CompletedRun['filed']> {
+  const documentId = run.filedDocumentId
+  if (!documentId) return null
+  const document = await findDocumentInOrg(documentId, run.organizationId, internalRead('just-written'))
+  return { documentId, filename: document?.filename ?? `task-${run.id}` }
 }
 
 const FILES_ITS_RESULT: Record<TaskKind, boolean> = {
@@ -121,6 +133,8 @@ interface FilingResult {
   filed: { documentId: string; filename: string } | null
 }
 
+const isUnfiled = (run: TaskRun): boolean => run.filingStatus === 'refused' || run.filingStatus === 'failed'
+
 function filingPatch(filing: FilingResult) {
   return {
     filingStatus: filing.status,
@@ -132,16 +146,15 @@ function filingPatch(filing: FilingResult) {
 async function fileAsRequester(run: TaskRun, report: string): Promise<FilingResult> {
   if (!run.backendJobId) return { status: 'failed', detail: 'run has no backend job id', filed: null }
 
-  const session = await resolvePinnedRequesterSession({
-    userId: run.requesterUserId,
-    email: run.requesterEmail,
-    organizationId: run.organizationId,
-  })
-  if (!session) {
-    return { status: 'refused', detail: 'requester is no longer a member of the organization', filed: null }
-  }
-
   try {
+    const session = await resolvePinnedRequesterSessionStrict({
+      userId: run.requesterUserId,
+      email: run.requesterEmail,
+      organizationId: run.organizationId,
+    })
+    if (!session) {
+      return { status: 'refused', detail: 'requester is no longer a member of the organization', filed: null }
+    }
     const filed = await fileResultFor(run, session, report)
     return { status: 'filed', detail: null, filed }
   } catch (error) {
@@ -227,6 +240,16 @@ export async function recordRunOutcome(
 
   const type: InboxItemType = outcome.status === 'success' ? 'task_run.completed' : 'task_run.failed'
   const anchor = run.backendJobId ?? run.id
+  if (outcome.status === 'success' && run.definitionId) {
+    await bestEffortInbox(`settling failures of task ${run.definitionId}`, run.organizationId, () =>
+      resolveInboxItemsOfMatter({
+        organizationId: run.organizationId,
+        recipientUserId: run.requesterUserId,
+        types: ['task_run.failed'],
+        matterKey: `task:${run.definitionId}`,
+      }),
+    )
+  }
   const emitted = await emitInboxItems([
     {
       organizationId: run.organizationId,
@@ -248,6 +271,7 @@ export async function recordRunOutcome(
         taskId: run.id,
         filedDocumentId: completed.filed?.documentId ?? null,
         filedFilename: completed.filed?.filename ?? null,
+        variant: isUnfiled(completed.run) ? 'not_filed' : null,
       },
     },
   ])
@@ -257,7 +281,7 @@ export async function recordRunOutcome(
 export async function listTaskRuns(
   session: AuthorizedSession,
   projectId: string,
-  query: Pick<TaskRunListQuery, 'limit' | 'taskId' | 'kind' | 'status' | 'review'> & { cursor?: string },
+  query: Pick<TaskRunListQuery, 'limit' | 'taskId' | 'kind' | 'status' | 'review'> & { cursor?: string; since?: DayInZone | null },
 ): Promise<KeysetPage<TaskRun>> {
   await requireProjectAccess(session, projectId, 'project:view')
   const page = await repository.listRunPage(projectId, session.organizationId, {
@@ -267,6 +291,7 @@ export async function listTaskRuns(
     kind: query.kind,
     status: query.status,
     review: query.review,
+    since: query.since,
   })
   return { rows: await withoutUnreadableSubjects(session, projectId, page.rows), next: page.next }
 }
@@ -290,12 +315,13 @@ export async function toTaskRunViews(
 export async function listTaskRunViews(
   session: AuthorizedSession,
   projectId: string,
-  query: TaskRunListQuery,
+  { since, ...query }: Omit<TaskRunListQuery, 'since'> & { since: DayInZone | null },
 ): Promise<TaskRunPage> {
-  const page = await listTaskRuns(session, projectId, query)
+  const page = await listTaskRuns(session, projectId, { ...query, since })
   return {
     runs: await toTaskRunViews(session, projectId, page.rows),
     nextCursor: page.next ? encodeDocumentListCursor(page.next) : null,
+    ...(since ? { since: since.day } : {}),
   }
 }
 

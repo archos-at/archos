@@ -1,8 +1,9 @@
 'use client'
 
 import type { CSSProperties, JSX, ReactNode } from 'react'
-import { useState } from 'react'
-import { ChevronDown, ChevronRight, FileText } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { ChevronRight, FileText } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -40,6 +41,8 @@ export function FolderChoiceTree({ tree, excluded, proposed, heldIn, summary, on
   const t = useTranslations(intakeFilingStepCopy)
   const { locale } = useLocale()
   const [open, setOpen] = useState<Set<string>>(() => new Set())
+  const rowsRef = useRef<HTMLUListElement>(null)
+  useHeightGlide(rowsRef, open)
   const flip = (path: string): void =>
     setOpen((current) => {
       const next = new Set(current)
@@ -72,7 +75,7 @@ export function FolderChoiceTree({ tree, excluded, proposed, heldIn, summary, on
           })}
         </Meta>
       </div>
-      <ul data-testid="filing-tree">
+      <ul ref={rowsRef} data-testid="filing-tree">
         {rows.map((node) => {
           const state = folderState(excluded, node.path)
           const reason = proposed.get(node.path)
@@ -97,7 +100,10 @@ export function FolderChoiceTree({ tree, excluded, proposed, heldIn, summary, on
                   aria-label={t(isOpen ? 'tree.collapse' : 'tree.expand', { name: node.name })}
                   onClick={() => flip(node.path)}
                 >
-                  {isOpen ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
+                  <ChevronRight
+                    aria-hidden
+                    className={cn('transition-transform duration-quick ease-out motion-reduce:transition-none', isOpen && 'rotate-90')}
+                  />
                 </Button>
               )}
               <Checkbox

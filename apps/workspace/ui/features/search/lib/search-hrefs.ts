@@ -3,21 +3,26 @@ import { BACK_PARAM, reviewFilesHref, withBack, withReviewBack } from '@/feature
 import { PERSONAL_SHELF_PATH } from '@/components/shell/rail-mode'
 import { appReturnPath } from '@/lib/utils/same-origin-path'
 import { documentHref } from '@/features/uploads/lib/upload-summary'
+import { pageForReader } from '@/lib/documents/text-file-name'
 import type { SavedSearchView } from '@/lib/search/saved-search-client'
-import type {
-  AnnotationHit,
-  ConversationHit,
-  DocumentHit,
-  FolderHit,
-  ProjectHit,
-  SearchBody,
-  SearchHit,
-  SearchKind,
-  SearchScopeQuery,
-  SearchShelf,
+import type { SavedSearchDisplay } from '@/lib/search/saved-search-wire'
+import {
+  searchShelfOf,
+  type AnnotationHit,
+  type ConversationHit,
+  type DocumentHit,
+  type FolderHit,
+  type ProjectHit,
+  type SearchBody,
+  type SearchHit,
+  type SearchKind,
+  type SearchScopeQuery,
+  type SearchShelf,
 } from '@/lib/search/search-wire'
 import { SHELF_SEARCH_MODE, SHELF_SEARCH_MODE_PARAM } from '../hooks/use-shelf-search-mode'
+import { scopeKind } from './search-surface'
 import { EMPTY_SEARCH_STATE, fromSearchBody, withOlderRevisions, writeSearchParams } from './search-url'
+import { withSearchWithin } from './search-within'
 
 function shelfBase(shelf: SearchShelf, projectId: string | null): string {
   if (shelf === 'project' && projectId) return `/app/projects/${encodeURIComponent(projectId)}/files`
@@ -47,11 +52,11 @@ export function searchReturnPath(pathname: string, search: string): string {
 }
 
 export function documentHitHref(
-  hit: Pick<DocumentHit, 'id' | 'shelf' | 'projectId'> & Partial<Pick<DocumentHit, 'passage'>>,
+  hit: Pick<DocumentHit, 'id' | 'shelf' | 'projectId'> & Partial<Pick<DocumentHit, 'passage' | 'filename'>>,
   { back }: HitReturn = {}
 ): string {
   const href = documentHref({ scope: hit.shelf, projectId: hit.projectId }, hit.id) ?? `/app/office-shelf?doc=${encodeURIComponent(hit.id)}`
-  const at = hit.passage ? withDocumentLocus(href, { page: hit.passage.page, highlight: hit.passage.text }) : href
+  const at = hit.passage ? withDocumentLocus(href, { page: pageForReader(hit.filename, hit.passage.page) ?? null, highlight: hit.passage.text }) : href
   return withBack(at, back)
 }
 
@@ -112,19 +117,24 @@ export function withSearchOrigin(href: string, from: Pick<Location, 'pathname' |
   return withBack(href, origin)
 }
 
-export function searchHref(scope: SearchScopeQuery, body: SearchBody): string {
-  if (scope.scope === 'office_shelf') {
-    const params = writeSearchParams(fromSearchBody(body))
+export function searchHref(scope: SearchScopeQuery, body: SearchBody, display?: SavedSearchDisplay): string {
+  const kind = scopeKind(scope)
+  const projectId = kind === 'project' ? (scope.projectId ?? null) : null
+  if (kind === 'office_shelf' || kind === 'personal' || (projectId && scope.folderId)) {
+    const params = writeSearchParams(fromSearchBody(body, null, display))
     params.set(SHELF_SEARCH_MODE_PARAM, SHELF_SEARCH_MODE)
-    return `/app/office-shelf?${params.toString()}`
+    if (scope.folderId) {
+      params.set('folder', scope.folderId)
+      withSearchWithin(params, 'folder')
+    }
+    return `${shelfBase(searchShelfOf(kind), projectId)}?${params.toString()}`
   }
-  const projectId = scope.scope === 'project' ? (scope.projectId ?? null) : null
-  const query = writeSearchParams(fromSearchBody(body, projectId)).toString()
+  const query = writeSearchParams(fromSearchBody(body, projectId, display)).toString()
   return query ? `/app/search?${query}` : '/app/search'
 }
 
-export function savedSearchHref(item: Pick<SavedSearchView, 'scope' | 'query'>): string {
-  return searchHref(item.scope, item.query)
+export function savedSearchHref(item: Pick<SavedSearchView, 'scope' | 'query' | 'display'>): string {
+  return searchHref(item.scope, item.query, item.display)
 }
 
 export function hitHref(hit: SearchHit, from: HitReturn = {}): string {

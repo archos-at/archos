@@ -348,7 +348,7 @@ describe('FileListView — folders in the arrow-key chain', () => {
         selectedFileId={null}
         onSelectFile={onSelectFile}
         folderRows={FOLDERS.map((folder) => (
-          <FolderRow key={folder.id} folder={folder} itemCount={2} onOpen={onOpen} onRenameFolder={vi.fn()} onDeleteFolder={vi.fn()} />
+          <FolderRow key={folder.id} folder={folder} itemCount={2} onOpen={onOpen} onRenameFolder={vi.fn()} actions={null} editing={false} onEditingChange={vi.fn()} />
         ))}
       />
     )
@@ -393,5 +393,46 @@ describe('FileListView — folders in the arrow-key chain', () => {
     screen.getAllByTestId('file-list-row')[2].focus()
     await user.keyboard('{Home}')
     expect(folderRow('f-plans')).toHaveFocus()
+  })
+})
+
+describe('a page in the list', () => {
+  const page = (overrides: Partial<FileItem> = {}) => doc('Baubesprechung 12.md', { contentType: 'text/markdown', authoredBy: 'user', ...overrides })
+
+  it('goes by its title, with the page glyph and the word for it in place of the format and the size', () => {
+    renderList([page()])
+    expect(rowNames()).toEqual(['Baubesprechung 12'])
+    const row = screen.getByTestId('file-list-row')
+    expect(within(row).getByTestId('file-list-page')).toBeInTheDocument()
+    expect(within(row).getByTestId('file-list-meta')).toHaveTextContent(/^Page/)
+    expect(row).not.toHaveTextContent(/\bMD\b|\.md/)
+  })
+
+  it('goes by the title it was given later', () => {
+    renderList([page({ displayName: 'Jour fixe.md' })])
+    expect(rowNames()).toEqual(['Jour fixe'])
+  })
+
+  it('says which page it lies in, when it was last written in, and nothing of being filed or its size', () => {
+    renderList([
+      page({
+        status: 'stored',
+        createdAt: '2026-01-05T09:00:00Z',
+        editedAt: '2026-06-03T09:00:00Z',
+        fileSize: 2_000,
+        pageFacts: { parent: { id: 'p-1', title: 'Handbuch' }, icon: null, editedAt: '2026-06-03T09:00:00Z', editedBy: 'Anna Berger' },
+      }),
+    ])
+    const row = screen.getByTestId('file-list-row')
+    expect(within(row).getByTestId('file-list-in-page')).toHaveTextContent('In “Handbuch”')
+    expect(within(row).queryByText('Filed')).not.toBeInTheDocument()
+    expect(row).not.toHaveTextContent(/\d\s?kB/i)
+    expect(row.querySelector('time')).toHaveAttribute('datetime', '2026-06-03T09:00:00Z')
+  })
+
+  it('gives a Markdown file of the agent its title, and leaves it a file', () => {
+    renderList([page({ authoredBy: 'agent' })])
+    expect(rowNames()).toEqual(['Baubesprechung 12'])
+    expect(screen.queryByTestId('file-list-page')).not.toBeInTheDocument()
   })
 })

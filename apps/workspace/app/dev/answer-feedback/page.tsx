@@ -3,7 +3,8 @@
 import { Suspense, useState } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
 
-import { AnswerFeedback } from '@/features/chat/components/AnswerFeedback'
+import { AnswerFeedbackReasons, AnswerFeedbackThumbs } from '@/features/chat/components/AnswerFeedback'
+import { useAnswerFeedback } from '@/features/chat/hooks/use-answer-feedback'
 import { AnswerFeedbackHealth } from '@/features/platform/components/answer-feedback-health'
 import { FeedbackExportDialog } from '@/features/platform/components/feedback-export-dialog'
 import { QualityScopeBar, useQualityScopeOptions } from '@/features/platform/components/quality-scope-bar'
@@ -52,12 +53,13 @@ const TRACE = (id: string): string => `https://cloud.langfuse.com/project/piloti
 const FIXTURE = {
   windowDays: 30,
   answers: 1284,
+  ratedAnswers: 141,
+  coverage: 141 / 1284,
   totals: { up: 128, down: 19, voters: 31, downVoters: 4 },
   reasons: [
     { reason: 'inaccurate', count: 11 },
     { reason: 'wrong_source', count: 5 },
-    { reason: 'other', count: 2 },
-    { reason: null, count: 1 },
+    { reason: 'other', count: 3 },
   ],
   daily: DAILY_SHAPE.map(([n, up, down]) => ({ day: daysAgo(n), up, down })),
   organizations: [
@@ -389,6 +391,18 @@ const FOOTNOTE_STATES = [
   },
 ] as const
 
+function Footnote({ conversationId }: { conversationId: string }) {
+  const { state, setFeedback } = useAnswerFeedback('af-msg', conversationId, null)
+  return (
+    <div className="flex flex-col gap-2">
+      <AnswerFeedbackThumbs messageId="af-msg" state={state} setFeedback={setFeedback} />
+      {state?.verdict === 'down' && (
+        <AnswerFeedbackReasons messageId="af-msg" state={state} setFeedback={setFeedback} />
+      )}
+    </div>
+  )
+}
+
 function AnswerFeedbackPreview() {
   const params = useSearchParams()
   const [seed] = useState(() => seededState(params.get('variant')))
@@ -405,7 +419,7 @@ function AnswerFeedbackPreview() {
   const projectOf = (id: string): string => SCOPE_PROJECTS.find((project) => project.id === id)?.name ?? id
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main
         data-testid="answer-feedback-preview"
         className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-6 md:px-8 md:py-8"
@@ -451,7 +465,7 @@ function AnswerFeedbackPreview() {
                 <div className="bg-background rounded-lg border px-4 py-3">
                   <p className="text-foreground text-sm leading-relaxed">{state.answer}</p>
                   <div className="mt-2.5">
-                    <AnswerFeedback messageId="af-msg" conversationId={state.id} />
+                    <Footnote conversationId={state.id} />
                   </div>
                 </div>
                 <p className="text-muted-foreground text-xs">{state.caption}</p>

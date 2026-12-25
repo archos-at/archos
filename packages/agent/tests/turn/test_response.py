@@ -1,19 +1,24 @@
 import uuid
 
+import pytest
+from agent_testing.turn_decision import signed_decision
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
 
 from agent.common.canned_replies import NO_RESPONSE_TEXT
-from agent.common.wire_v2 import RunHandoff
+from agent.common.turn_decision import bind_turn_decision
+from agent.common.turn_decision import reset_turn_decision
 from agent.common.wire_v2 import card_key
 from agent.common.wire_v2 import stamp
 from agent.common.wire_v2 import to_frame
 from agent.core.models import ConversationState
 from agent.stages import TurnFacts
+from agent.turn.response import answer_a_tool_works_for
 from agent.turn.response import answer_message_id
 from agent.turn.response import build_result
 from agent.turn.response import finished
 from agent.turn.response import post_answer_turn_facts
+from agent.turn.response import turn_answer_message_id
 
 
 def _state(**fields) -> ConversationState:
@@ -41,11 +46,9 @@ class TestBuildResult:
         read = [{"document_id": "doc:base_corpus:oib-rl_2.pdf", "file_name": "oib-rl_2.pdf"}]
         result = _result(
             routing_decision="shallow",
-            answer_confidence_reason="weil",
             confidence_pending=True,
             verified_sources=[{"content": "[OIB] a.pdf", "number": 1, "file_name": "a.pdf"}],
             read_sources=read,
-            escalation_reason="zu breit",
             citations_removed={"count": 1, "reasons": ["no_passage"]},
             research_truncated=True,
             answer_meta={"kind": "ruling", "verdict": "40 m"},
@@ -61,20 +64,12 @@ class TestBuildResult:
         )
         assert result.routing_decision == "shallow"
         assert result.answer_confidence is None and result.confidence_pending is True
-        assert result.answer_confidence_reason == "weil"
         assert result.sources[0].file_name == "a.pdf"
         assert result.read_sources == read
-        assert result.escalation_reason == "zu breit"
         assert result.citations_removed.count == 1
         assert result.research_truncated is True
         assert result.answer_meta == {"kind": "ruling", "verdict": "40 m"}
         assert result.retrieval_ledger == ledger
-
-    def test_a_retry_hint_only_rides_with_its_rejection(self):
-        assert _result(retry_after_seconds=42).retry_after_seconds is None
-        result = _result(job_admission_rejected=True, retry_after_seconds=42)
-        assert result.job_admission_rejected is True
-        assert result.retry_after_seconds == 42
 
     def test_a_mute_list_only_rides_with_the_list_it_mutes(self):
         assert _result(skills_hidden=["voice"]).skills_hidden == []
@@ -82,16 +77,10 @@ class TestBuildResult:
         assert result.skills_activated == ["voice", "x"]
         assert result.skills_hidden == ["voice"]
 
-    def test_the_run_hand_off_is_both_ids_or_neither(self):
-        assert _result(run_id="run_1").run is None
-        assert _result(run_id="run_1", run_message_id="msg_9").run == RunHandoff(run_id="run_1", run_message_id="msg_9")
-
 
 class TestFinished:
-    def test_an_answer_a_hand_off_and_a_queue_refusal(self):
+    def test_a_result_with_nothing_left_open_is_an_answer(self):
         assert finished(_result()).outcome == "answered"
-        assert finished(_result(run_id="r", run_message_id="m")).outcome == "handed_off"
-        assert finished(_result(job_admission_rejected=True)).outcome == "refused"
 
     def test_a_question_left_open_ends_the_turn_awaiting_input_with_the_question_as_its_text(self):
         question = {"interaction_id": "i1", "input": "text", "text": "Welche Bauklasse?", "expires_at": 0}
@@ -117,7 +106,6 @@ class TestPostAnswerTurnFacts:
         kwargs = {
             "state": state,
             "query_text": "Wie hoch darf die Brüstung sein?",
-            "cards": None,
         }
         kwargs.update(overrides)
         return post_answer_turn_facts(TurnFacts(project_id="proj_1"), **kwargs)
@@ -134,14 +122,6 @@ class TestPostAnswerTurnFacts:
         finally:
             reset_cross_project_turn(token)
         assert self._facts(_state()).research_truncated is False
-
-    def test_emitted_card_types_cross(self):
-        facts = self._facts(_state(), cards=[{"type": "follow_ups"}, {"type": "checklist"}, {}, "junk"])
-        assert facts.emitted_card_types == frozenset({"follow_ups", "checklist"})
-
-    def test_a_handed_off_turn_is_never_pending_a_level(self):
-        result = build_result(_state(run_id="run_1", run_message_id="rm1", confidence_pending=True), [], "m1")
-        assert result.confidence_pending is False
 
     def test_an_open_scope_crosses_as_no_restriction(self):
         assert self._facts(_state(collection_scope=["base_corpus", "proj_1"])).restriction.restricted is False
@@ -179,7 +159,6 @@ class TestPostAnswerTurnFacts:
             TurnFacts(project_id="proj_1", memory_digest=digest),
             state=_state(collection_scope=["proj_1", restricted]),
             query_text="q",
-            cards=[],
             restricted_memory_writes=("Vertragsstrafe 0,1 %",),
         )
         assert [(note.content, note.collections) for note in facts.restriction.notes] == [
@@ -197,7 +176,6 @@ class TestPostAnswerTurnFacts:
             TurnFacts(project_id="proj_1", memory_digest=None),
             state=_state(collection_scope=["proj_1"]),
             query_text="q",
-            cards=[],
             earlier_restricted_notes=ShownNotes(
                 notes=(RestrictedNote("Gehalt Bauleiter 5.200 brutto.", (earlier_folder,)),),
                 overflowed=(overflowed,),
@@ -218,3 +196,26 @@ class TestPostAnswerTurnFacts:
             available_documents=[{"collection": restricted, "file_name": "prompt.pdf", "summary": "s"}],
         )
         assert [doc.name for doc in self._facts(state).restriction.documents] == ["prompt.pdf"]
+
+
+class TestTheAnswerAToolWorksFor:
+    @pytest.fixture
+    def decided(self):
+        tokens = []
+        yield lambda **said: tokens.append(bind_turn_decision(signed_decision(**said)))
+        for token in reversed(tokens):
+            reset_turn_decision(token)
+
+    def test_is_the_one_the_turn_was_decided_for(self, decided):
+        decided(answerMessageId="8a1f0c2d-6b3e-4f57-9c80-1d2e3f4a5b6c")
+        assert answer_a_tool_works_for("s_conv_1") == "8a1f0c2d-6b3e-4f57-9c80-1d2e3f4a5b6c"
+
+    @pytest.mark.parametrize(
+        "said", [{"answerMessageId": None}, {"conversationId": "s_conv_2", "answerMessageId": "a"}]
+    )
+    def test_is_the_turns_own_where_the_decision_names_none_for_this_chat(self, decided, said):
+        decided(**said)
+        assert answer_a_tool_works_for("s_conv_1") == turn_answer_message_id("s_conv_1")
+
+    def test_is_the_turns_own_without_a_decision(self):
+        assert answer_a_tool_works_for("s_conv_1") == turn_answer_message_id("s_conv_1")

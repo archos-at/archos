@@ -52,6 +52,29 @@ describe('UploadHistoryList', () => {
 describe('UploadHistory', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('opens with the first page the server read, and asks only for older ones', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ uploads: HISTORY.slice(2), nextCursor: null }))
+    vi.stubGlobal('fetch', fetchMock)
+    const first = { uploads: HISTORY.slice(0, 2), nextCursor: 'page-2' }
+    render(<UploadHistory projectId={FIXTURE_PROJECT_ID} currentUserId={FIXTURE_USER_ID} first={first} />)
+    expect(screen.getAllByTestId(/^upload-history-row-/)).toHaveLength(2)
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByTestId('upload-history-more'))
+    expect(await screen.findByTestId(`upload-history-row-${HISTORY[2].id}`)).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('says at once that the server could not read it, and reads it again when asked to', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ uploads: HISTORY, nextCursor: null }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<UploadHistory projectId={FIXTURE_PROJECT_ID} currentUserId={FIXTURE_USER_ID} first={null} />)
+    expect(screen.getByTestId('upload-history-error')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: commonCopy.messages.en.actions.retry }))
+    expect(await screen.findByTestId('upload-history')).toBeInTheDocument()
+  })
+
   it('loads the project’s uploads from its history endpoint', async () => {
     const fetchMock = vi.fn(async () => Response.json({ uploads: HISTORY, nextCursor: null }))
     vi.stubGlobal('fetch', fetchMock)

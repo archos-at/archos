@@ -149,26 +149,16 @@ describe('ShareDialog — visibility', () => {
     expect(screen.queryByRole('option', { name: /Everyone in the organization/ })).toBeNull()
   })
 
-  test('narrowing is confirmed first, and the confirmation shows who loses access', async () => {
+  test('narrowing is confirmed first, and the confirmation says who loses access', async () => {
     const user = userEvent.setup()
-    renderDialog({
-      state: sharingState({
-        visibility: 'project',
-        entries: [
-          entry(ME, 'Matthias Bigl', 'owner', 'creator'),
-          entry('u-klaus', 'Klaus Berger', 'collaborator', 'visibility-project'),
-        ],
-      }),
-    })
+    renderDialog({ state: sharingState({ visibility: 'project' }) })
 
     await user.click(screen.getByRole('combobox', { name: 'Who can see this' }))
     await user.click(screen.getByRole('option', { name: /Only you/ }))
 
     expect(setVisibility).not.toHaveBeenCalled()
 
-    const loss = await screen.findByTestId('visibility-loss-list')
-    expect(within(loss).getByText('Klaus Berger')).toBeInTheDocument()
-    expect(within(loss).getByText('Project member')).toBeInTheDocument()
+    expect(await screen.findByTestId('visibility-loss-note')).toHaveTextContent('Everyone in this project loses access to this conversation.')
 
     await user.click(screen.getByRole('button', { name: 'Only you' }))
     expect(setVisibility).toHaveBeenCalledWith('private')
@@ -259,24 +249,6 @@ describe('ShareDialog — per-person controls', () => {
     expect(await screen.findByTestId('confirm-failure')).toHaveTextContent(
       'This conversation must keep at least one owner. Make someone else an owner first.',
     )
-  })
-
-  test('visibility-derived rows get NO controls — there is no per-person deny', () => {
-    renderDialog({
-      state: sharingState({
-        visibility: 'project',
-        entries: [
-          entry(ME, 'Matthias Bigl', 'owner', 'creator'),
-          entry('u-klaus', 'Klaus Berger', 'collaborator', 'visibility-project'),
-        ],
-      }),
-    })
-
-    const rule = screen.getByTestId('access-derived')
-    expect(within(rule).getByText(/Klaus Berger/)).toBeInTheDocument()
-    expect(within(rule).getByText(/Project member/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Manage access: Klaus Berger' })).toBeNull()
-    expect(screen.getAllByTestId('access-row')).toHaveLength(1)
   })
 
   test('the reader’s own row has no remove button — leaving is its own action', () => {
@@ -411,7 +383,7 @@ describe('ShareDialog — invite', () => {
         entries: [
           entry(ME, 'Matthias Bigl', 'owner', 'creator'),
           entry('u-anna', 'Anna Weber', 'collaborator', 'grant', ME),
-          entry('u-klaus', 'Klaus Berger', 'collaborator', 'visibility-project'),
+          entry('u-klaus', 'Klaus Berger', 'collaborator', 'grant', ME),
         ],
       }),
     })
@@ -520,6 +492,28 @@ describe('ShareDialog — refusals', () => {
     expect(screen.getByTestId('share-failure')).toHaveTextContent('Only they can share it further.')
     expect(screen.queryByTestId('confirm-personal-shelf')).toBeNull()
   })
+
+  test.each([
+    ['connector-content', 'After that it no longer uses connectors.'],
+    ['personal-shelf-and-connector-content', 'After that it no longer reads your files or uses connectors.'],
+  ])('a chat refused with %s asks its creator, and shares only once they confirm', async (reason, asks) => {
+    const user = userEvent.setup()
+    renderDialog({ failure: { reason, message: null, confirmable: true } })
+
+    expect(screen.getByTestId('share-failure')).toHaveTextContent(asks)
+    await user.click(screen.getByTestId('confirm-personal-shelf'))
+    expect(confirmPersonalShelf).toHaveBeenCalledTimes(1)
+  })
+
+  test.each(['connector-content', 'personal-shelf-and-connector-content'])(
+    'a chat refused with %s offers a colleague no confirmation',
+    (reason) => {
+      renderDialog({ failure: { reason, message: null, confirmable: false } })
+
+      expect(screen.getByTestId('share-failure')).toHaveTextContent('Only they can share it further.')
+      expect(screen.queryByTestId('confirm-personal-shelf')).toBeNull()
+    },
+  )
 
   test('an unrecognised refusal still surfaces — a failed change never looks like it worked', () => {
     renderDialog({ failure: { reason: null, message: null } })

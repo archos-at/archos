@@ -20,8 +20,8 @@ export function useDocumentQuestionArrival(waiting: boolean): void {
     const token = searchParams?.toString() ?? ''
     if (consumed.current === token) return
     consumed.current = token
-    useChatStore.getState().setComposerPrefill(arrival.ask, undefined, arrival.subject)
-    void openSubjectFile(arrival.subject, null)
+    useChatStore.getState().setComposerPrefill(arrival.ask, undefined, arrival.subject ?? undefined)
+    if (arrival.subject) void openSubjectFile(arrival.subject, null)
     dropUrlParams(...ARRIVAL_PARAMS)
   }, [waiting, searchParams])
 }

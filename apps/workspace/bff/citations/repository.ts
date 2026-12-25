@@ -3,6 +3,7 @@ import { and, desc, ne, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { CITATION_BASELINE_KIND, CITATION_PRECISION_KIND, citationEvents, type CitationEvent, type CitationEventKind, type NewCitationEvent } from '@/lib/db/schema/citation-events'
 import { conversations } from '@/lib/db/schema/conversations'
+import { isUuid } from '@/lib/ids'
 
 export interface CitationScopeFilter {
   start: Date
@@ -10,8 +11,6 @@ export interface CitationScopeFilter {
   organizationIds: readonly string[]
   projectIds: readonly string[]
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const boundList = (values: readonly string[]): SQL =>
   sql.join(
@@ -32,7 +31,7 @@ export function citationScopeWhere(
     parts.push(sql`${table}.organization_id in (${boundList(filter.organizationIds)})`)
   }
   if (filter.projectIds.length > 0) {
-    const projectIds = filter.projectIds.filter((id) => UUID.test(id))
+    const projectIds = filter.projectIds.filter((id) => isUuid(id))
     parts.push(
       projectIds.length === 0
         ? sql`false`

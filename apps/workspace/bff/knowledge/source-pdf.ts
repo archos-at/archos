@@ -2,22 +2,17 @@ import 'server-only'
 import { getBackendUrl } from '@/lib/backend-url'
 import { internalServiceHeaders } from '@/lib/internal-auth'
 import { NotFoundError, UpstreamError } from '@/lib/api/errors'
-import { adminHeaders, KNOWLEDGE_STATUS_TIMEOUT_MS, requirePdfBasename } from './service'
+import { adminHeaders, askKnowledgeBackend, KNOWLEDGE_STATUS_TIMEOUT_MS, requirePdfBasename } from './service'
 
 const PDF_NOT_AVAILABLE = 'Source PDF not available'
 
 const OFFICE_CACHE = 'no-store'
 
 async function streamCorpusPdf(name: string, url: string, headers: Record<string, string>, cacheControl: string): Promise<Response> {
-  let res: Response
-  try {
-    res = await fetch(url, {
-      headers,
-      signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
-    })
-  } catch (error) {
-    throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
-  }
+  const res = await askKnowledgeBackend(url, {
+    headers,
+    signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
+  })
   if (res.status === 404) {
     throw new NotFoundError(PDF_NOT_AVAILABLE)
   }

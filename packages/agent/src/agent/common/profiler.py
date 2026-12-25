@@ -11,6 +11,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from dataclasses import field
 from threading import Lock
+from typing import TYPE_CHECKING
 from typing import Any
 
 from langchain_core.callbacks import BaseCallbackHandler
@@ -18,6 +19,9 @@ from langchain_core.callbacks import BaseCallbackHandler
 from agent.common import bff_http
 from agent.common.cache import cache_counters
 from agent.common.cache import count_cache_operations
+
+if TYPE_CHECKING:
+    from agent.common.cost_tracking import CostTracker
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +90,6 @@ class AgentProfiler(BaseCallbackHandler):
         self._lock = Lock()
         self._open: dict[str, _OpenSpan] = {}
         self._pending: list[SpanRecord] = []
-        self._spans_recorded = 0
         self._run_span: dict[Any, str] = {}
 
     def start_span(self, kind: SpanKind, name: str, *, metadata: dict[str, Any] | None = None) -> str:
@@ -130,7 +133,6 @@ class AgentProfiler(BaseCallbackHandler):
                 metadata=open_span.metadata,
             )
             self._pending.append(record)
-            self._spans_recorded += 1
             should_flush = len(self._pending) >= _FLUSH_BATCH_SIZE
         if should_flush:
             self.flush(wait=False)
@@ -183,10 +185,6 @@ class AgentProfiler(BaseCallbackHandler):
         if span_id is not None:
             self.end_span(span_id, status=status, error=error)
 
-    @property
-    def spans_recorded(self) -> int:
-        return self._spans_recorded
-
     def flush(self, *, wait: bool) -> Future[None] | None:
         with self._lock:
             batch, self._pending = self._pending, []
@@ -231,39 +229,8 @@ try:
     from langchain_core.tracers.context import register_configure_hook
 
     register_configure_hook(agent_profiler_var, inheritable=True)
-    _CONFIGURE_HOOK_INSTALLED = True
 except Exception:  # pragma: no cover - defensive against langchain-core API drift
     logger.exception("Could not install LangChain configure hook; agent profiling is DISABLED")
-    _CONFIGURE_HOOK_INSTALLED = False
-
-
-def profiled_node(name: str, fn: Any) -> Any:
-
-    async def _wrapped(*args: Any, **kwargs: Any) -> Any:
-        profiler = agent_profiler_var.get()
-        if profiler is None:
-            return await fn(*args, **kwargs)
-        span_id = profiler.start_span("node", name)
-        token = current_span_var.set(span_id)
-        try:
-            result = await fn(*args, **kwargs)
-        except asyncio.CancelledError, GeneratorExit:
-            profiler.end_span(span_id, status="cancelled")
-            raise
-        except Exception as exc:
-            profiler.end_span(span_id, status="error", error=str(exc))
-            raise
-        except BaseException as exc:  # KeyboardInterrupt, SystemExit
-            profiler.end_span(span_id, status="error", error=type(exc).__name__)
-            raise
-        else:
-            profiler.end_span(span_id, status="ok")
-            return result
-        finally:
-            current_span_var.reset(token)
-
-    _wrapped.__name__ = getattr(fn, "__name__", name)
-    return _wrapped
 
 
 @contextmanager
@@ -384,9 +351,9 @@ def _close_turn_span(
         logger.warning("Failed to flush profiler spans at end of turn", exc_info=True)
 
 
-async def flush_after_answer(*ledgers: Any, timeout_seconds: float | None = None) -> None:
+async def flush_after_answer(profiler: AgentProfiler | None, tracker: CostTracker | None) -> None:
     futures = []
-    for ledger in ledgers:
+    for ledger in (profiler, tracker):
         if ledger is None:
             continue
         try:
@@ -396,31 +363,23 @@ async def flush_after_answer(*ledgers: Any, timeout_seconds: float | None = None
             continue
         if future is not None:
             futures.append(future)
-    try:
-        from agent.observability.usage_rollup import record_usage_turn
+    if tracker is not None:
+        try:
+            from agent.observability.usage_rollup import record_usage_turn
 
-        profiler_like = next((entry for entry in ledgers if hasattr(entry, "turn_id")), None)
-        for ledger in ledgers:
-            if ledger is None or ledger is profiler_like:
-                continue
-            if not (hasattr(ledger, "turn_cost_usd") and hasattr(ledger, "events_recorded")):
-                continue
-            record_usage_turn(
-                tracker=ledger,
-                agent="chat",
-                turn_id=getattr(profiler_like, "turn_id", None) if profiler_like is not None else None,
-            )
-    except Exception:
-        logger.warning("Failed to record the turn usage rollup after the answer", exc_info=True)
+            record_usage_turn(tracker)
+        except Exception:
+            logger.warning("Failed to record the turn usage rollup after the answer", exc_info=True)
     if not futures:
         return
-    budget = _REQUEST_TIMEOUT_SECONDS if timeout_seconds is None else timeout_seconds
     try:
         await asyncio.wait_for(
             asyncio.gather(*(asyncio.wrap_future(future) for future in futures), return_exceptions=True),
-            timeout=budget,
+            timeout=_REQUEST_TIMEOUT_SECONDS,
         )
     except TimeoutError:
-        logger.warning("Ledger flush still pending after %.1fs; leaving it to the background worker", budget)
+        logger.warning(
+            "Ledger flush still pending after %.1fs; leaving it to the background worker", _REQUEST_TIMEOUT_SECONDS
+        )
     except Exception:
         logger.warning("Ledger flush after the answer failed", exc_info=True)

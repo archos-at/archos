@@ -1,0 +1,7 @@
+---
+# area: building-law
+# date: 2026-12-22
+fixes:
+  - >
+    Building class 1 now holds two dwellings or one business unit, as the OIB definitions say.
+    A small free-standing building with two offices, or with a dwelling and a shop, is class 2.

@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, notExists, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, notExists, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
@@ -76,32 +76,21 @@ export async function listRoomsOfPages(
   reader: DocumentReader
 ): Promise<StoredRoom[]> {
   if (pages.length === 0) return []
-  const db = getDb()
-  const rooms = await withTenant({ organizationId: version.organizationId }, () =>
-    db
-      .select({ room: documentRooms })
-      .from(documentRooms)
-      .innerJoin(documentRoomPages, eq(documentRoomPages.id, documentRooms.pageId))
-      .innerJoin(documents, eq(documents.id, documentRooms.documentId))
-      .where(
-        and(
-          eq(documentRooms.organizationId, version.organizationId),
-          eq(documentRooms.documentId, version.documentId),
-          inArray(
-            documentRooms.pageId,
-            pages.map((page) => page.id)
-          ),
-          eq(documentRooms.generation, documentRoomPages.roomsGeneration),
-          visible(version, reader)
-        )
-      )
-      .orderBy(asc(documentRooms.page), asc(documentRooms.position))
+  return listRooms(
+    version,
+    reader,
+    inArray(
+      documentRooms.pageId,
+      pages.map((page) => page.id)
+    )
   )
-  const corrections = await correctionsOfVersion(version, reader)
-  return rooms.map(({ room }) => ({ room, correction: corrections.get(room.id) ?? null }))
 }
 
-export async function listReadRoomsOfVersion(version: RoomVersion, reader: DocumentReader): Promise<StoredRoom[]> {
+export function listReadRoomsOfVersion(version: RoomVersion, reader: DocumentReader): Promise<StoredRoom[]> {
+  return listRooms(version, reader, and(eq(documentRooms.versionId, version.versionId), eq(documentRoomPages.state, 'read')))
+}
+
+async function listRooms(version: RoomVersion, reader: DocumentReader, among: SQL | undefined): Promise<StoredRoom[]> {
   const db = getDb()
   const rooms = await withTenant({ organizationId: version.organizationId }, () =>
     db
@@ -113,8 +102,7 @@ export async function listReadRoomsOfVersion(version: RoomVersion, reader: Docum
         and(
           eq(documentRooms.organizationId, version.organizationId),
           eq(documentRooms.documentId, version.documentId),
-          eq(documentRooms.versionId, version.versionId),
-          eq(documentRoomPages.state, 'read'),
+          among,
           eq(documentRooms.generation, documentRoomPages.roomsGeneration),
           visible(version, reader)
         )
@@ -138,31 +126,6 @@ async function correctionsOfVersion(version: RoomVersion, reader: DocumentReader
           eq(documentRoomCorrections.organizationId, version.organizationId),
           eq(documentRoomCorrections.documentId, version.documentId),
           eq(documentRoomCorrections.versionId, version.versionId),
-          isNull(documentRoomCorrections.revertedAt),
-          visible(version, reader)
-        )
-      )
-      .orderBy(documentRoomCorrections.roomId, desc(documentRoomCorrections.createdAt), desc(documentRoomCorrections.id))
-  )
-  return new Map(rows.map(({ row }) => [row.roomId, row]))
-}
-
-async function activeCorrections(
-  version: RoomVersion,
-  roomIds: readonly string[],
-  reader: DocumentReader
-): Promise<Map<string, DocumentRoomCorrectionRow>> {
-  if (roomIds.length === 0) return new Map()
-  const db = getDb()
-  const rows = await withTenant({ organizationId: version.organizationId }, () =>
-    db
-      .selectDistinctOn([documentRoomCorrections.roomId], { row: documentRoomCorrections })
-      .from(documentRoomCorrections)
-      .innerJoin(documents, eq(documents.id, documentRoomCorrections.documentId))
-      .where(
-        and(
-          eq(documentRoomCorrections.organizationId, version.organizationId),
-          inArray(documentRoomCorrections.roomId, [...roomIds]),
           isNull(documentRoomCorrections.revertedAt),
           visible(version, reader)
         )
@@ -197,7 +160,7 @@ export async function findStoredRoom(
       .limit(1)
   )
   if (!found) return null
-  const corrections = await activeCorrections(version, [found.room.id], reader)
+  const corrections = await correctionsOfVersion(version, reader)
   return { room: found.room, page: found.page, correction: corrections.get(found.room.id) ?? null }
 }
 

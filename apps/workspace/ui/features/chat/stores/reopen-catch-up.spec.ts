@@ -24,7 +24,6 @@ const client = vi.hoisted(() => ({
     return { messages: await this.listMessages(id) }
   }),
   createMessage: vi.fn().mockResolvedValue(undefined),
-  createMessages: vi.fn(),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: client }))
@@ -132,6 +131,24 @@ describe('a chat reopened with an older copy in this browser', () => {
     expect(open().messages.map((message) => message.id)).toEqual(['q1', 'a1', 'q2', 'a2'])
     expect(open().messages.at(-1)?.content).toBe('Die Tür zum Bad 0.05 ist 0,80 m breit.')
     expect(useChatStore.getState().conversations.find((c) => c.id === 's_plan')?.messages).toHaveLength(4)
+  })
+
+  it('takes the steps of a turn that ran on after the reader left, and keeps its own when it saw more', async () => {
+    const step = (id: string) => ({ id, userMessageId: 'q1', timestamp: ASKED_AT, isComplete: true, kind: 'tool' as const, tool: 'search' })
+    const [asked, answered] = firstTurnOnServer
+    const stored = (ids: string[]) => [{ ...asked!, metadata: { ...asked!.metadata, provenance: { thinkingSteps: ids.map(step) } } }, answered!]
+    const stepsShown = () => open().messages[0]!.thinkingSteps?.map(({ id }) => id)
+
+    serve(stored(['s1', 's2']))
+    useChatStore.getState().selectConversation('s_plan')
+    await vi.waitFor(() => expect(stepsShown()).toEqual(['s1', 's2']))
+
+    useChatStore.getState().selectConversation('s_other')
+    serve(stored(['s1']))
+    useChatStore.getState().selectConversation('s_plan')
+    await vi.waitFor(() => expect(fetchedFor('s_plan')).toBe(2))
+    await flush()
+    expect(stepsShown()).toEqual(['s1', 's2'])
   })
 
   it('opens at once from the copy, never as loading, and keeps the rows the reader is on', async () => {

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from agent.knowledge.law_lookup import sections as _sections
 from agent.knowledge.law_lookup.sections import PASSAGE_MAX_CHARS
-from agent.knowledge.law_lookup.sections import cut_on_subsection
 from agent.knowledge.law_lookup.source import law_source
 
 _LAW_SOURCE = law_source("at-ris")
@@ -14,6 +13,10 @@ def split_sections(text):
 
 def subsection_body(section, subsection):
     return _sections.subsection_body(section, subsection, _LAW_SOURCE.grammar)
+
+
+def cut_on_subsection(text):
+    return _sections.cut_on_subsection(text, _LAW_SOURCE.grammar)
 
 
 def headings_index(sections):
@@ -120,6 +123,15 @@ class TestAbsaetze:
         assert subsection == "1"
         assert "Nachweis des Eigentums" in body
         assert "Die Baupläne" not in body
+
+    def test_a_first_subsection_on_a_line_of_its_own_keeps_its_text(self):
+        section = split_sections("§ 81.\n(1)\nBei Gebäuden gilt die Höhe.\n(2)\nAnsonsten der Umriss.")[0]
+
+        body, subsection = subsection_body(section, "1")
+
+        assert subsection == "1"
+        assert "Bei Gebäuden gilt die Höhe." in body
+        assert "Ansonsten" not in body
 
     def test_a_subsection_the_section_does_not_have_returns_the_whole_section(self):
         body, subsection = subsection_body(split_sections(_LAW)[0], "9")

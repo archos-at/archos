@@ -1,10 +1,10 @@
 import 'server-only'
 import { z } from 'zod'
+import { latinize } from '@/lib/text/latinize'
 import type { KnowledgeContext } from './wire'
 
 const territorySchema = z.object({
   names: z.record(z.string(), z.string()),
-  choices: z.array(z.string()).default([]),
   aliases: z.record(z.string(), z.string()).default({}),
 })
 
@@ -26,8 +26,7 @@ export type JurisdictionResolution =
   | { ok: false; reason: 'unknown' | 'ambiguous' | 'unavailable'; candidates: Jurisdiction[]; message: string }
 
 function fold(value: string): string {
-  const lowered = value.trim().toLowerCase().replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue').replaceAll('ß', 'ss')
-  return lowered.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[\s-]+/g, '')
+  return latinize(value).toLowerCase().replace(/[\s-]+/g, '')
 }
 
 function spellings(released: readonly ReleasedJurisdiction[], context: KnowledgeContext): Map<string, Set<string>> {

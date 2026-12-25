@@ -3,7 +3,7 @@ import type { BackendOperation } from './backend-operations'
 import { corrected } from './call-repair'
 import type { Flat } from './flat-call'
 import { type Fault, faultsOf } from './input-faults'
-import { isObject } from './input-fields'
+import { isRecord } from './json-record'
 import { reasonsOf } from './input-reasons'
 import { notRun, sendLine } from './input-refusal'
 import type { AgentOperation } from './operation'
@@ -13,9 +13,9 @@ type Node = Record<string, unknown>
 
 function strict(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(strict)
-  if (!isObject(node)) return node
+  if (!isRecord(node)) return node
   const inner = Object.fromEntries(Object.entries(node).map(([key, value]) => [key, strict(value)]))
-  return isObject(node.properties) && node.additionalProperties === undefined ? { ...inner, additionalProperties: false } : inner
+  return isRecord(node.properties) && node.additionalProperties === undefined ? { ...inner, additionalProperties: false } : inner
 }
 
 const bodies = new Map<string, z.ZodType>()

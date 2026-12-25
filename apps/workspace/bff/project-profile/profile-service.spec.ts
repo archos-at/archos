@@ -205,6 +205,14 @@ describe('saveProjectProfile optimistic concurrency (If-Match)', () => {
     expect(syncProjectFacts).not.toHaveBeenCalled()
   })
 
+  it('a patch planned on an older version is refused before anything is written', async () => {
+    await expect(patchProjectProfile(session, 'proj-1', [], undefined, { expectedVersion: 4 })).rejects.toThrow(/modified since/i)
+    expect(updateProjectProfileIfVersion).not.toHaveBeenCalled()
+
+    await patchProjectProfile(session, 'proj-1', [], undefined, { expectedVersion: 5 })
+    expect(updateProjectProfileIfVersion).toHaveBeenCalledTimes(1)
+  })
+
   it('a patch drops the bindings of a building it removes inside the profile write, as a save does', async () => {
     await patchProjectProfile(session, 'proj-1', [])
 

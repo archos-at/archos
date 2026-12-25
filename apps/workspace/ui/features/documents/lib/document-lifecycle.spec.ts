@@ -17,7 +17,6 @@ import {
   lifecycleNeedsReader,
   lifecycleProgress,
   lifecycleRequestFor,
-  lifecycleMeaning,
   reviewOpRequiresComment,
   showsVersionStateBadge,
 } from './document-lifecycle'
@@ -47,6 +46,12 @@ describe('showsVersionStateBadge', () => {
     expect(
       documentBadgeState({ versionState: 'published', versionCount: 1, lifecycle: 'archived' }),
     ).toBe('archived')
+  })
+
+  it('says of a page only that it waits for a decision, for it saves and settles by itself', () => {
+    const page = { versionCount: 9, authoredBy: 'user', isPage: true } as const
+    const said = (['draft', 'published', 'in_review', 'changes_requested'] as const).filter((versionState) => showsVersionStateBadge({ ...page, versionState }))
+    expect(said).toEqual(['in_review', 'changes_requested'])
   })
 })
 
@@ -197,24 +202,6 @@ describe('lifecycleProgress — the track', () => {
 
   it('starts at nothing where there is no version yet', () => {
     expect(lifecycleProgress(null, 'active').reached).toBe(0)
-  })
-})
-
-describe('lifecycleMeaning — one place decides what a state means for answers', () => {
-  it('says a published version is the basis, whether or not another stands behind it', () => {
-    expect(lifecycleMeaning(version('published'), 'active', { live: false })).toBe('published')
-    expect(lifecycleMeaning(version('published'), 'active', { live: true })).toBe('published')
-  })
-
-  it('tells a pending version apart by whether a published one stands behind it', () => {
-    expect(lifecycleMeaning(version('in_review', 'user_anna'), 'active', { live: true })).toBe('inReviewLive')
-    expect(lifecycleMeaning(version('in_review'), 'active', { live: false })).toBe('inReviewAlone')
-    expect(lifecycleMeaning(version('draft'), 'active', { live: true })).toBe('draftLive')
-    expect(lifecycleMeaning(version('discarded'), 'active', { live: false })).toBe('discardedAlone')
-  })
-
-  it('lets the item win once it is archived, whatever the version says', () => {
-    expect(lifecycleMeaning(version('published'), 'archived', { live: true })).toBe('archived')
   })
 })
 

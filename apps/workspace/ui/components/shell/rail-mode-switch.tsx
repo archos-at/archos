@@ -1,15 +1,17 @@
 'use client'
 
-import type { JSX, MouseEvent } from 'react'
-import { useEffect, useState } from 'react'
+import type { JSX } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { LockKeyhole, Users } from 'lucide-react'
 
 import { FOCUS_RING } from '@/components/ui/focus-ring'
+import { KEEPS_DRAWER_OPEN } from '@/components/ui/sidebar-drawer'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { cn } from '@/lib/utils'
+import { isPlainClick } from '@/shared/utils/plain-click'
 import { useRailChats } from './rail-chats'
 import { readLastProjectId } from './recent-projects'
 import { PERSONAL_CHAT_PATH, type RailMode } from './rail-mode'
@@ -21,10 +23,6 @@ export function projectModeHref(projectId: string | null): string {
 
 const ICON = { personal: LockKeyhole, project: Users } as const
 
-function opensElsewhere(event: MouseEvent): boolean {
-  return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0
-}
-
 const THUMB = {
   personal: 'bg-primary',
   project: 'bg-sheet shadow-xs',
@@ -34,12 +32,15 @@ export function RailModeSwitch({
   mode,
   projectIds,
   collapsed,
+  inDrawer = false,
   navigate,
   tourAnchor,
 }: {
   mode: RailMode
   projectIds: readonly string[]
   collapsed: boolean
+  /** In the phone's drawer no pointer hovers before it taps, so the other side is warmed as the drawer opens. */
+  inDrawer?: boolean
   navigate?: (href: string) => void
   tourAnchor: string
 }): JSX.Element {
@@ -65,6 +66,10 @@ export function RailModeSwitch({
     railChats?.onWarmOtherSide?.()
     router.prefetch(sideHref(other))
   }
+  const warmOnceShown = useEffectEvent(warmOther)
+  useEffect(() => {
+    if (inDrawer) warmOnceShown()
+  }, [inDrawer])
   const item = (value: RailMode, label: string): JSX.Element => {
     const Icon = ICON[value]
     return (
@@ -74,12 +79,13 @@ export function RailModeSwitch({
         aria-label={label}
         aria-current={value === shown ? 'true' : undefined}
         onClick={(event) => {
-          if (opensElsewhere(event)) return
+          if (!isPlainClick(event)) return
           event.preventDefault()
           go(value)
         }}
         title={collapsed ? label : undefined}
         data-testid={`rail-mode-${value}`}
+        {...KEEPS_DRAWER_OPEN}
         className={cn(
 'text-muted-foreground hover:text-foreground relative z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-[4px] px-2 text-[13px] pointer-coarse:h-11',
           'transition-colors duration-quick ease-out motion-reduce:transition-none',

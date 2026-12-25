@@ -16,6 +16,7 @@ from agent.common.version_ref import VersionSelector
 from agent.common.version_ref import split_version
 
 from ..canvas import target as canvas_target
+from ..canvas.calls import Refused
 from ..canvas.calls import envelope
 from ..canvas.calls import list_marks
 from ..canvas.target import Target
@@ -30,7 +31,8 @@ NO_FILE = "I do not know which file this document is. Name it in `document` (the
 NOT_FOUND = (
     "Not found: '{name}' is neither a base-corpus document nor a file of this conversation. Name it exactly as the "
     "inventory or a hit's citation lists it, or ask which document is meant; do not guess. A project's file is "
-    "found only with that project: in its own conversation, or with its `projectId` from outside one."
+    "found only with that project: in its own conversation, or with its `projectId` from outside one. A file of the "
+    "person's own shelf is found only where no project is named."
 )
 
 
@@ -55,11 +57,6 @@ def stated_document(file_name: str, collection: str, document_id: UUID | None) -
 
 def _key(value: str | None) -> str:
     return unicodedata.normalize("NFC", value or "").strip().casefold()
-
-
-def _signed_or_none() -> SignedEnvelope | None:
-    header, signature = project_context.get_request_envelope_from_context()
-    return SignedEnvelope(header=header, signature=signature) if header and signature else None
 
 
 async def _is_base_corpus(name: str) -> bool:
@@ -115,7 +112,12 @@ async def _open(document: str) -> Resolved | str:
     if isinstance(target, Unresolved):
         return target.message
     read_by_bff = not target.file_name
-    file_name = await _file_name(target)
+    try:
+        file_name = await _file_name(target)
+    except Refused as refused:
+        if refused.code != "forbidden":
+            raise
+        return NOT_FOUND.format(name=document)
     if not file_name:
         return NO_FILE
     collection = await _collection(file_name, target.collection, target.document_id)
@@ -146,4 +148,4 @@ async def _resolved(document: str) -> Resolved | str:
         return await _open(named)
     if await _is_base_corpus(named):
         return Resolved(named)
-    return await _named(named, _signed_or_none())
+    return await _named(named, project_context.get_signed_envelope_from_context())

@@ -17,7 +17,7 @@ def _load(name: str, relative: str):
     return module
 
 
-push = _load("scripts.prompts_push", "scripts/prompts_push.py")
+push = _load("prompts_push", "scripts/langfuse-sync/prompts_push.py")
 
 
 SHA = "b" * 40
@@ -63,7 +63,7 @@ def committed(monkeypatch, tmp_path):
 
 
 def _run(monkeypatch, client, *argv):
-    monkeypatch.setattr(push, "build_client", lambda: client)
+    monkeypatch.setattr(push, "build_langfuse_client", lambda timeout: client)
     return push.main(list(argv))
 
 

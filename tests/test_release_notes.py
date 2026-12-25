@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import http.client
 import importlib.util
 import json
 import os
@@ -25,11 +26,11 @@ def _load(name: str, relative: str):
     return module
 
 
-rn = _load("scripts.release_notes", "scripts/release_notes.py")
-import release_notes_areas as areas  # noqa: E402
-import release_notes_build as build  # noqa: E402
-import release_notes_rules as rules  # noqa: E402
-import release_notes_translate as tr  # noqa: E402
+rn = _load("scripts.release_notes.cli", "scripts/release_notes/cli.py")
+import release_notes.translate as tr  # noqa: E402
+from release_notes import areas  # noqa: E402
+from release_notes import build  # noqa: E402
+from release_notes import rules  # noqa: E402
 
 require_note = _load("ci.require_release_note", "ci/require_release_note.py")
 
@@ -110,10 +111,6 @@ def test_an_empty_section_is_rejected():
 def test_a_section_that_is_not_a_list_is_rejected():
     problems = rules.lint_note("note.yaml", as_note({"features": GOOD}), SECTION_KEYS)
     assert any("must be a list" in problem for problem in problems)
-
-
-def test_a_prelude_is_allowed_as_prose():
-    assert rules.lint_note("note.yaml", as_note({"prelude": GOOD}), SECTION_KEYS) == []
 
 
 def test_german_prose_is_rejected():
@@ -280,8 +277,9 @@ def test_the_repos_own_summaries_pass():
     assert rules.lint_summaries(path.read_text(encoding="utf-8")) == []
 
 
-def test_a_summary_key_must_be_a_week_or_a_version():
+def test_a_summary_key_must_be_an_iso_week():
     assert rules.lint_summaries(yaml.safe_dump({"last week": GOOD}))
+    assert rules.lint_summaries(yaml.safe_dump({"1.2.0": GOOD}))
     assert rules.lint_summaries(yaml.safe_dump({"2026-W60": GOOD}))
 
 
@@ -298,8 +296,8 @@ def test_the_repos_own_notes_pass():
     assert not problems, f"{len(problems)} problem(s) in the committed notes:\n" + "\n".join(problems)
 
 
-def note(version: str, date: str | None, area: str = "documents", **sections) -> object:
-    return build.Note(filename=f"{version}-{date}.yaml", version=version, date=date, sections=dict(sections), area=area)
+def note(date: str, area: str = "documents", **sections) -> object:
+    return build.Note(filename=f"{date}.yaml", date=date, sections=dict(sections), area=area)
 
 
 CUSTOMER = [key for key, _ in build.customer_sections(SECTIONS)]
@@ -308,14 +306,13 @@ CUSTOMER = [key for key, _ in build.customer_sections(SECTIONS)]
 def test_untagged_notes_group_by_the_week_they_shipped():
     groups = build.group_notes(
         [
-            note("0.0.0", "2026-08-19", features=["A."]),
-            note("0.0.0", "2026-09-21", fixes=["B."]),
-            note("0.0.0", "2026-09-26", area="search", features=["C."]),
+            note("2026-08-19", features=["A."]),
+            note("2026-09-21", fixes=["B."]),
+            note("2026-09-26", area="search", features=["C."]),
         ],
         [key for key, _ in SECTIONS],
     )
     assert [g["id"] for g in groups] == ["2026-W39", "2026-W34"]
-    assert groups[0]["kind"] == "week"
     assert (groups[0]["date"], groups[0]["dateEnd"]) == ("2026-09-21", "2026-09-27")
     assert groups[0]["notes"] == [
         {"section": "features", "area": "search", "text": "C."},
@@ -334,8 +331,8 @@ def test_internal_notes_reach_neither_artifact(section):
     assert section not in CUSTOMER
     groups = build.group_notes(
         [
-            note("0.0.0", "2026-09-26", **{section: ["Kept in the repository only."]}),
-            note("0.0.0", "2026-08-19", **{section: ["Also internal."], "fixes": ["For customers."]}),
+            note("2026-09-26", **{section: ["Kept in the repository only."]}),
+            note("2026-08-19", **{section: ["Also internal."], "fixes": ["For customers."]}),
         ],
         CUSTOMER,
         {"2026-W34": "The week."},
@@ -362,6 +359,16 @@ def test_a_note_ships_in_the_week_its_date_line_names(tmp_path):
         ("releasenotes/notes/a-fedcba0987654321.yaml", "2026-08-19", "answers"),
         ("releasenotes/notes/b-1234567890abcdef.yaml", "2026-09-26", "search"),
     ]
+
+
+def test_a_day_that_does_not_exist_is_no_date(tmp_path):
+    raw = "---\n# area: answers\n# date: 2026-11-31\nfeatures:\n  - A feature.\n"
+    assert any("not a day" in problem for problem in rules.lint_note("note.yaml", raw, SECTION_KEYS))
+    notes = tmp_path / "releasenotes" / "notes"
+    notes.mkdir(parents=True)
+    (notes / "a-fedcba0987654321.yaml").write_text(raw)
+    with pytest.raises(ValueError, match="a-fedcba0987654321"):
+        build.load_notes(notes)
 
 
 def test_a_note_without_a_date_is_not_published_under_a_guess(tmp_path):
@@ -403,31 +410,14 @@ def test_a_new_note_starts_from_the_template_dated_today(tmp_path):
     assert "# area: choose one" in raw
 
 
-def test_a_tagged_release_groups_under_its_version():
-    groups = build.group_notes([note("2.1.0", "2026-08-19", features=["A."])], ["features"])
-    assert groups[0]["kind"] == "version"
-    assert groups[0]["version"] == "2.1.0"
-
-
-def test_reno_placeholders_are_not_treated_as_releases():
-    for placeholder in ("*working-copy*", "0.0.0", "2.1.0-3"):
-        assert not build._is_release_version(placeholder)
-    assert build._is_release_version("2.1.0")
-
-
 def test_folded_yaml_becomes_one_clean_sentence():
-    groups = build.group_notes([note("0.0.0", "2026-08-19", features=["A\n  sentence\n  over lines.\n"])], ["features"])
+    groups = build.group_notes([note("2026-08-19", features=["A\n  sentence\n  over lines.\n"])], ["features"])
     assert groups[0]["notes"][0]["text"] == "A sentence over lines."
-
-
-def test_a_prelude_becomes_the_release_summary():
-    notes = [build.Note(filename="n.yaml", version="0.0.0", date="2026-08-19", prelude="A summary of it all.")]
-    assert build.group_notes(notes, ["features"])[0]["summary"] == "A summary of it all."
 
 
 def test_a_finished_week_without_a_summary_is_reported_due():
     groups = build.group_notes(
-        [note("0.0.0", "2026-09-26", features=["A."]), note("0.0.0", "2026-10-01", features=["B."])],
+        [note("2026-09-26", features=["A."]), note("2026-10-01", features=["B."])],
         ["features"],
         {"2026-W39": "The week."},
     )
@@ -550,6 +540,23 @@ def test_an_empty_translation_is_not_published(monkeypatch):
         tr.translate(GOOD, "sk-test", attempts=2)
 
 
+@pytest.mark.parametrize("failure", [http.client.RemoteDisconnected("closed"), ConnectionResetError("reset"), None])
+def test_a_dropped_connection_or_a_null_answer_is_retried(monkeypatch, failure):
+    attempts = []
+
+    def fails(request, timeout=None):
+        attempts.append(1)
+        if failure:
+            raise failure
+        return FakeResponse(None)
+
+    monkeypatch.setattr(tr.urllib.request, "urlopen", fails)
+    monkeypatch.setattr(tr.time, "sleep", lambda _s: None)
+    with pytest.raises(RuntimeError):
+        tr.translate(GOOD, "sk-test", attempts=3)
+    assert len(attempts) == 3
+
+
 def test_translate_retries_then_gives_up(monkeypatch):
     attempts = []
 
@@ -584,7 +591,7 @@ def test_pruning_drops_translations_no_note_uses_any_more():
 
 def week_groups():
     return build.group_notes(
-        [note("0.0.0", "2026-08-19", features=[GOOD]), note("0.0.0", "2026-09-26", area="search", fixes=["B."])],
+        [note("2026-08-19", features=[GOOD]), note("2026-09-26", area="search", fixes=["B."])],
         CUSTOMER,
         {"2026-W34": "The week in short."},
     )
@@ -595,7 +602,7 @@ def test_the_public_artifact_holds_the_summaries_and_never_a_note():
     assert [release["id"] for release in data["releases"]] == ["2026-W34"]  # W39 has no summary
     assert data["releases"][0]["summary"] == {"en": "The week in short.", "de": "Die Woche kurz."}
     assert GOOD not in rn.dump_json(data)
-    assert set(data["releases"][0]) == {"id", "kind", "version", "date", "dateEnd", "summary"}
+    assert set(data["releases"][0]) == {"id", "date", "dateEnd", "summary"}
 
 
 def test_the_customer_artifact_holds_every_note_with_section_and_area():
@@ -624,7 +631,7 @@ def test_the_built_public_artifact_is_summaries_only(artifacts):
     data = artifacts["site"]
     assert data["releases"], "the public changelog lists no week"
     for release in data["releases"]:
-        assert set(release) == {"id", "kind", "version", "date", "dateEnd", "summary"}
+        assert set(release) == {"id", "date", "dateEnd", "summary"}
         assert release["summary"]["en"] and release["summary"]["de"]
 
 
@@ -633,7 +640,7 @@ def test_the_built_customer_artifact_is_well_formed(artifacts):
     assert data["sections"] == CUSTOMER
     assert data["areas"] == list(areas.AREAS)
     for release in data["releases"]:
-        assert release["kind"] in ("version", "week")
+        assert release["date"] < release["dateEnd"]
         for item in release["notes"]:
             assert item["section"] in CUSTOMER and item["area"] in areas.AREAS
             assert item["text"]["en"] and item["text"]["de"]
@@ -767,7 +774,7 @@ def test_a_pr_without_product_files_needs_no_note(pr_repo):
 
 
 def test_keeping_translations_adds_the_new_and_never_overwrites_a_correction(tmp_path):
-    translate = sys.modules["release_notes_translate"]
+    translate = sys.modules["release_notes.translate"]
     develop, ours = tmp_path / "de.json", tmp_path / "ours.json"
     translate.save_translations(develop, {translate.text_key("Old."): {"en": "Old.", "de": "Korrigiert."}})
     translate.save_translations(

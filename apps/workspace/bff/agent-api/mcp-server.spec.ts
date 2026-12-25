@@ -83,6 +83,7 @@ describe('search mode', () => {
       'describe-operation',
       'call-operation',
       'report-missing-operation',
+      'ask-person',
       ...APP_VIEWS.flatMap((view) => view.drawsResultOf),
       ...APP_TOOLS.map((tool) => tool.name),
     ])
@@ -118,6 +119,11 @@ describe('the office door’s instructions', () => {
     for (const line of lines) expect(MCP_INSTRUCTIONS).toContain(line)
     expect(lines.map((line) => line.slice(2, line.indexOf(':')))).toContain('documents')
     expect(`${CODE_MODE_FIRST}\n\n${MCP_INSTRUCTIONS}`.length).toBeLessThan(MAX_INSTRUCTION_CHARS)
+  })
+
+  it('say before anything about files that a Notion page moves over as a page', () => {
+    expect(MCP_INSTRUCTIONS).toMatch(/A Notion page moves over as a page, never a file: .*`as: page`/)
+    expect(MCP_INSTRUCTIONS.indexOf('Notion')).toBeLessThan(MCP_INSTRUCTIONS.indexOf('Word'))
   })
 
   it('name no domain of the platform door', () => {

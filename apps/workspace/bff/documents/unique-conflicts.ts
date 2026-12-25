@@ -2,11 +2,20 @@ import { ConflictError } from '@/lib/api/errors'
 import { isForeignKeyViolation, isUniqueViolation } from '@/lib/db/errors'
 
 export const LIVE_NAME_INDEX = 'uniq_documents_live_name_per_collection'
+export const DOCUMENT_ID_INDEX = 'documents_pkey'
 export const OPEN_VERSION_INDEX = 'uniq_document_versions_open_per_document'
 
 export class LiveFilenameTakenError extends ConflictError {
   constructor(readonly filename: string, options?: { cause?: unknown }) {
     super('A file with this name was just uploaded here', { reason: 'live_name_taken' })
+    if (options?.cause !== undefined) this.cause = options.cause
+  }
+}
+
+/** Two sendings of one upload ran at once, and the other wrote its document first. */
+export class UploadAlreadyMadeError extends ConflictError {
+  constructor(options?: { cause?: unknown }) {
+    super('This upload is already being recorded', { reason: 'upload_already_made' })
     if (options?.cause !== undefined) this.cause = options.cause
   }
 }
@@ -19,6 +28,7 @@ export class OpenVersionExistsError extends ConflictError {
 }
 
 export function mapDocumentInsertError(error: unknown, filename: string): unknown {
+  if (isUniqueViolation(error, DOCUMENT_ID_INDEX)) return new UploadAlreadyMadeError({ cause: error })
   return isUniqueViolation(error, LIVE_NAME_INDEX)
     ? new LiveFilenameTakenError(filename, { cause: error })
     : error
@@ -61,7 +71,7 @@ export async function retryRacedUpload<T>(attempt: () => Promise<T>): Promise<T>
     try {
       return await attempt()
     } catch (error) {
-      const raced = error instanceof LiveFilenameTakenError || error instanceof ReplacedDocumentGoneError
+      const raced = error instanceof LiveFilenameTakenError || error instanceof UploadAlreadyMadeError || error instanceof ReplacedDocumentGoneError
       if (!raced || tried >= RACED_UPLOAD_ATTEMPTS) throw error
     }
   }

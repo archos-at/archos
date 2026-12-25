@@ -28,7 +28,11 @@ const withServerDecisions = (local: ChatMessage, remote: ChatMessage): Partial<C
     ...(Object.keys(cards).some((key) => !local.cardInteractions?.[key]) && { cardInteractions: cards }),
     ...((Object.keys(stages) as (keyof typeof stages)[]).some((key) => !local.stages?.[key]) && { stages }),
     ...(remote.isPromptResponded &&
-      !local.isPromptResponded && { isPromptResponded: true, promptResponse: remote.promptResponse }),
+      !local.isPromptResponded && {
+        isPromptResponded: true,
+        promptResponse: remote.promptResponse,
+        promptRespondedAt: remote.promptRespondedAt,
+      }),
     ...(remote.sourceDeletedAt && !local.sourceDeletedAt && { sourceDeletedAt: remote.sourceDeletedAt }),
     ...(local.confidencePending && !remote.confidencePending && remote.confidenceCheck && landedConfidenceOf(remote)),
   }
@@ -49,6 +53,7 @@ const withServerFacts = (local: ChatMessage, remote: ChatMessage): ChatMessage =
   }
   if (remote.mentions && !local.mentions) patch.mentions = remote.mentions
   if (remote.addressees && !local.addressees) patch.addressees = remote.addressees
+  if ((remote.thinkingSteps?.length ?? 0) > (local.thinkingSteps?.length ?? 0)) patch.thinkingSteps = remote.thinkingSteps
   if (remote.runLedger && (!local.runLedger || remote.runLedger.updatedAt > local.runLedger.updatedAt)) {
     patch.runLedger = remote.runLedger
   }
@@ -59,8 +64,20 @@ const withServerFacts = (local: ChatMessage, remote: ChatMessage): ChatMessage =
 export const askedBeforeTurn = (remote: ChatMessage[], local: ChatMessage[], turnId: string): ChatMessage[] => {
   const question = local.find((message) => message.id === turnId)
   if (!question) return remote
-  const asked = messageTime(question)
+  const asked = messageTime(remote.find((message) => message.id === turnId) ?? question)
   return remote.filter((message) => message.id !== turnId && messageTime(message) < asked)
+}
+
+const placedBehindTheMessageBefore = (local: ChatMessage[], reconciled: ChatMessage[]): ChatMessage[] => {
+  const fromServer = new Map(reconciled.map((message) => [message.id, message]))
+  let before = -1
+  return local.flatMap((message) => {
+    const known = fromServer.get(message.id)
+    const time = known ? messageTime(known) : Math.max(messageTime(message), before + 1)
+    before = time
+    if (known) return []
+    return time === messageTime(message) ? message : { ...message, timestamp: new Date(time) }
+  })
 }
 
 export const mergeRemoteMessages = (
@@ -101,5 +118,7 @@ export const mergeRemoteMessages = (
 
   if (!changed) return { messages: local, added: false }
 
-  return { messages: [...reconciled, ...keptLocalOnly].sort(compareThreadOrder), added }
+  const kept = new Set(keptLocalOnly.map((message) => message.id))
+  const placed = placedBehindTheMessageBefore(local, reconciled).filter((message) => kept.has(message.id))
+  return { messages: [...reconciled, ...placed].sort(compareThreadOrder), added }
 }

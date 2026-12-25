@@ -78,9 +78,11 @@ def stack(monkeypatch):
 
 
 def _put(store, scope: str, *files: tuple[str, float], **payload) -> None:
-    from knowledge_layer.vector_store import ChunkRecord
+    from knowledge_layer_testing.chunk_writer import ChunkRecord
+    from knowledge_layer_testing.chunk_writer import upsert
 
-    store.upsert(
+    upsert(
+        store,
         scope,
         [
             ChunkRecord(str(uuid.uuid4()), "", _at(QUERY, cosine, f"{scope}/{name}"), {"file_name": name, **payload})

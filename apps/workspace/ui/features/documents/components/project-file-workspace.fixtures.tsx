@@ -1,5 +1,7 @@
 import { type ReactElement } from 'react'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import { FilePreviewHost } from './file-preview-host'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import type { DocumentWireRow } from '../lib/file-item'
@@ -23,10 +25,19 @@ export const existing: DocumentWireRow = {
   authoredBy: 'user' as const,
 }
 
+/** The workspace under the project's own head, which holds its tool row and the line that says where the reader stands. */
+export function inProjectFrame(workspace: ReactElement): ReactElement {
+  return (
+    <ProjectSectionFrame projectId="proj-1" projectName="Test" pathname="/app/projects/proj-1/files">
+      {workspace}
+    </ProjectSectionFrame>
+  )
+}
+
 export function renderWorkspace(ui: ReactElement) {
   return render(
     <>
-      {ui}
+      {inProjectFrame(ui)}
       <FilePreviewHost />
     </>,
   )
@@ -40,6 +51,11 @@ export function findFileButton(name: RegExp) {
     { name: (accessibleName) => name.test(accessibleName) && !/file actions/i.test(accessibleName) },
     { timeout: HANG_GUARD_MS },
   )
+}
+
+export async function openFileFilter() {
+  await userEvent.click(screen.getByTestId('files-more'))
+  await userEvent.click(await screen.findByTestId('files-filter-open'))
 }
 
 export function resetPreviewStore() {

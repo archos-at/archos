@@ -220,10 +220,10 @@ function SingleSheet({
         {!overlay && (
           <>
             <div className="pointer-events-none absolute inset-0" style={olderClip}>
-              <SheetTag side="left" label={t('compare.olderLabel')} name={shownName(sides.older.file)} tail={tails(sides).older} />
+              <SheetTag side="left" label={t('compare.olderLabel')} name={shownName(sides.older.file)} />
             </div>
             <div className="pointer-events-none absolute inset-0" style={newerClip}>
-              <SheetTag side="right" label={t('compare.newerLabel')} name={shownName(sides.newer.file)} tail={tails(sides).newer} />
+              <SheetTag side="right" label={t('compare.newerLabel')} name={shownName(sides.newer.file)} />
             </div>
           </>
         )}

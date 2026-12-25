@@ -9,15 +9,13 @@ import {
   ANSWER_MARKER_TAG,
   ANSWER_PLACE_TAG,
   ANSWER_PROJECT_TAG,
+  CALLOUT_TAG,
+  COLUMNS_TAG,
+  COLUMN_TAG,
+  UNTITLED_CARD_TAG,
 } from './directives'
 import {
   BLOCK_BODY_TAG,
-  COMPARE_LABEL_TAG,
-  COMPARE_ROW_TAG,
-  COMPARE_STACK_TAG,
-  COMPARE_TITLE_TAG,
-  COMPARE_VALUE_TAG,
-  COMPARE_VARIANT_TAG,
   FIGURE_LABEL_TAG,
   FIGURE_LIMIT_TAG,
   FIGURE_TAG,
@@ -39,11 +37,6 @@ import {
   AnswerEnergy,
   AnswerMarker,
   AnswerPlace,
-  CompareLabel,
-  CompareRow,
-  CompareStack,
-  CompareValue,
-  CompareVariant,
   Figure,
   Figures,
   NotFound,
@@ -55,6 +48,7 @@ import { MarkdownCode } from './code-renderer'
 import { MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 } from './heading-renderers'
 import { MarkdownLink } from './link-renderer'
 import { MarkdownListItem, MarkdownOrderedList, MarkdownTaskMark, MarkdownUnorderedList } from './list-renderers'
+import { Callout, Column, Columns, UntitledCard } from './page-elements'
 import { useMarkdownRenderState } from './render-state-context'
 import { MARKDOWN_SLOT_TAG, useMarkdownSlotRenderer } from './slot-context'
 import { MarkdownCaret, STREAMING_CARET_TAG } from './streaming-caret'
@@ -118,6 +112,10 @@ export const MARKDOWN_COMPONENTS = {
   [ANSWER_ENERGY_TAG]: AnswerEnergy,
   [ANSWER_PROJECT_TAG]: AnswerProject,
   [ANSWER_PLACE_TAG]: AnswerPlace,
+  [CALLOUT_TAG]: Callout,
+  [COLUMNS_TAG]: Columns,
+  [COLUMN_TAG]: Column,
+  [UNTITLED_CARD_TAG]: UntitledCard,
   [NOT_FOUND_TAG]: NotFound,
   [PANE_TAG]: Pane,
   [SUBSUMPTION_TAG]: Subsumption,
@@ -130,12 +128,6 @@ export const MARKDOWN_COMPONENTS = {
   [FIGURE_VALUE_TAG]: StepPart,
   [FIGURE_LABEL_TAG]: StepPart,
   [FIGURE_LIMIT_TAG]: StepPart,
-  [COMPARE_STACK_TAG]: CompareStack,
-  [COMPARE_VARIANT_TAG]: CompareVariant,
-  [COMPARE_TITLE_TAG]: StepPart,
-  [COMPARE_ROW_TAG]: CompareRow,
-  [COMPARE_LABEL_TAG]: CompareLabel,
-  [COMPARE_VALUE_TAG]: CompareValue,
   img: ({ src, alt }: React.ComponentPropsWithoutRef<'img'> & ExtraProps) =>
     typeof src === 'string' && isSameOriginPath(src) ? (
       // eslint-disable-next-line @next/next/no-img-element

@@ -67,26 +67,6 @@ def test_a_turn_is_one_ordered_sequence(path: Path) -> None:
     assert all(event["type"] == "CUSTOM" and event["name"] == "stage" for event in after)
 
 
-@pytest.mark.parametrize("path", TURNS, ids=[path.name for path in TURNS])
-def test_a_subagent_s_work_lies_between_its_start_and_its_end(path: Path) -> None:
-    open_runs: set[str] = set()
-    closed: set[str] = set()
-    for event in _lines(path):
-        run = event.get("subagent_run_id")
-        if event["type"] == "SUBAGENT_STARTED":
-            parent = event.get("parent_subagent_run_id")
-            assert run not in open_runs | closed, f"{run} started twice"
-            assert parent is None or parent in open_runs, f"{run}'s parent {parent} is not running"
-            open_runs.add(run)
-        elif event["type"] in {"SUBAGENT_FINISHED", "SUBAGENT_ERROR"}:
-            assert run in open_runs, f"{run} ended without running"
-            open_runs.discard(run)
-            closed.add(run)
-        elif run is not None:
-            assert run in open_runs, f"a step names {run}, which is not running"
-    assert not open_runs, f"never ended: {open_runs}"
-
-
 def test_a_rejection_is_out_of_band() -> None:
     for event in _lines(FIXTURES / "rejected.jsonl"):
         assert event["seq"] == 0
@@ -139,10 +119,10 @@ def test_a_card_key_is_its_content() -> None:
 
 
 def test_the_committed_schema_is_the_one_the_models_generate() -> None:
-    from scripts.generate_wire_schema import render
+    from scripts.generate.wire_schema import render
 
     assert SCHEMA.read_text(encoding="utf-8") == render(), (
-        "contracts/wire/v2.schema.json is stale: run `uv run python scripts/generate_wire_schema.py`, "
+        "contracts/wire/v2.schema.json is stale: run `uv run python scripts/generate/wire_schema.py`, "
         "then `npm run generate:wire` in apps/workspace, and commit both."
     )
 
@@ -187,9 +167,6 @@ def test_a_turn_still_ends_only_on_the_terminals_old_tabs_know() -> None:
         "STATE_SNAPSHOT",
         "STEP_STARTED",
         "STEP_FINISHED",
-        "SUBAGENT_STARTED",
-        "SUBAGENT_FINISHED",
-        "SUBAGENT_ERROR",
         "RUN_FINISHED",
         "RUN_ERROR",
         "CUSTOM",

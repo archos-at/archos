@@ -10,6 +10,7 @@ from public_sources.access.base import AccessError
 from public_sources.access.base import AccessType
 from public_sources.access.base import Fetched
 from public_sources.access.base import Strict
+from public_sources.access.base import if_changed_since
 
 
 class Document(Strict):
@@ -40,18 +41,4 @@ class WebDocument(AccessType):
         if operation != "document":
             raise AccessError(f"{self.source.id}: web_document serves the 'document' operation, not {operation!r}")
         document = self.document(str(args.get("id", "")))
-        etag = str(args.get("etag", ""))
-        headers = {"If-None-Match": etag} if etag else None
-        self.source.require_allowed(document.url)
-        response = await client.get(document.url, headers=headers)
-        if response.status_code == 304:
-            return Fetched(url=document.url, status=304, content_type="", body=b"", etag=etag)
-        if response.status_code >= 400:
-            raise AccessError(f"{self.source.id}: HTTP {response.status_code} for {document.url}")
-        return Fetched(
-            url=str(response.url),
-            status=response.status_code,
-            content_type=response.headers.get("content-type", ""),
-            body=response.content,
-            etag=response.headers.get("etag", ""),
-        )
+        return await self._get(client, document.url, headers=if_changed_since(args))

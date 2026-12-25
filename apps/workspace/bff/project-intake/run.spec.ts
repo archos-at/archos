@@ -45,6 +45,7 @@ const CONTEXT: RunContext = {
   memoryReflectionEnabled: true,
   orgInstructions: null,
   requester: null,
+  disabledSources: null,
 }
 
 const input = {
@@ -75,7 +76,6 @@ describe('submitIntakeRun', () => {
       skills: [],
       project_context: null,
       project_memory: null,
-      memory_reflection_enabled: false,
       data_sources: null,
       organization_id: 'org-1',
       user_id: 'anna',
@@ -96,6 +96,7 @@ describe('submitIntakeRun', () => {
       collectionScope: ['proj_main'],
       projectContext: null,
       projectMemory: null,
+      memoryReflectionEnabled: false,
       orgInstructions: null,
       conversationId: null,
     })

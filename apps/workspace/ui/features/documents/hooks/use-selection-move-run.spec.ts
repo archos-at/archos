@@ -14,12 +14,11 @@ vi.mock('@/lib/projects/document-move-runs/client', () => ({
 
 import { toast } from 'sonner'
 import {
-  fetchDocumentMoveRun,
   resolveDocumentMoveRun,
   startDocumentMoveRun,
   undoDocumentMoveRun,
 } from '@/lib/projects/document-move-runs/client'
-import { followMoveRun, useSelectionMoveRun } from './use-selection-move-run'
+import { useSelectionMoveRun } from './use-selection-move-run'
 
 const file = (id: string, folderId: string | null, filename = `${id}.pdf`): FileItem => ({
   id,
@@ -78,7 +77,11 @@ function harness(initial: FileItem[], ask?: AskNameConflicts) {
   })
   const onSettled = vi.fn()
   const hook = renderHook(() => useSelectionMoveRun({ files: rows, setFiles, folders: FOLDERS, moved, askConflicts: ask, onSettled }))
-  return { hook, rows: () => rows, onSettled }
+  const show = (next: FileItem[]) => {
+    rows = next
+    hook.rerender()
+  }
+  return { hook, rows: () => rows, moved, onSettled, show }
 }
 
 describe('useSelectionMoveRun', () => {
@@ -185,6 +188,30 @@ describe('useSelectionMoveRun', () => {
     ])
   })
 
+  it('moves a file to the top level that was cut in a folder no longer on screen', async () => {
+    vi.mocked(startDocumentMoveRun).mockResolvedValue(run({ folderId: null, moved: [{ kind: 'document', id: 'a' }] }))
+    const { hook, show } = harness([file('a', 'plans')])
+    show([file('b', null)])
+    await act(async () => {
+      await hook.result.current.moveItems(['document:a', 'document:b'], null)
+    })
+    expect(startDocumentMoveRun).toHaveBeenCalledWith([{ kind: 'document', id: 'a' }], null)
+    expect(toast.success).toHaveBeenCalled()
+  })
+
+  it('puts a file back into the folder it was cut in, and leaves one it never saw alone', async () => {
+    vi.mocked(startDocumentMoveRun).mockRejectedValue(new Error('offline'))
+    const { hook, moved, show } = harness([file('a', 'plans')])
+    show([])
+    await act(async () => {
+      await hook.result.current.moveItems(['document:a', 'document:unseen'], 'site')
+    })
+    expect(moved.mock.calls).toEqual([
+      ['a', 'site'],
+      ['a', 'plans'],
+    ])
+  })
+
   it('puts every file back when the run cannot start, and sends nothing for what is already there', async () => {
     vi.mocked(startDocumentMoveRun).mockRejectedValue(new Error('offline'))
     const { hook, rows } = harness([file('a', 'plans'), file('b', 'site')])
@@ -194,15 +221,5 @@ describe('useSelectionMoveRun', () => {
     expect(startDocumentMoveRun).toHaveBeenCalledWith([{ kind: 'document', id: 'a' }], 'site')
     expect(rows().map((row) => row.folderId)).toEqual(['plans', 'site'])
     expect(toast.error).toHaveBeenCalled()
-  })
-})
-
-describe('followMoveRun', () => {
-  it('reads the run until it stops working', async () => {
-    vi.mocked(fetchDocumentMoveRun).mockResolvedValueOnce(run({ status: 'moving' })).mockResolvedValueOnce(run({ status: 'moved' }))
-    const wait = vi.fn(async () => undefined)
-    const done = await followMoveRun(run({ status: 'moving' }), wait)
-    expect(done.status).toBe('moved')
-    expect(fetchDocumentMoveRun).toHaveBeenCalledTimes(2)
   })
 })

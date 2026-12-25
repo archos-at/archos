@@ -7,12 +7,13 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { pageForReader } from '@/lib/documents/text-file-name'
 import {
-  autoPreference,
   setViewerActionsAuto,
   showViewerAction,
   undoViewerAction,
   useViewerActionStore,
+  useViewerActionsAuto,
   viewerActionsOf,
   type ViewerActionEntry,
   type ViewerActionName,
@@ -30,7 +31,8 @@ type T = ReturnType<typeof useTranslations>
 
 export const describeViewerAction = (t: T, entry: ViewerActionEntry): string => {
   const { tool_call_name: name, args } = entry.call
-  const place = args.page ? t('viewerActions.place', { name: args.document_name, page: args.page }) : args.document_name
+  const page = pageForReader(args.document_name, args.page)
+  const place = page ? t('viewerActions.place', { name: args.document_name, page }) : args.document_name
   return t(`viewerActions.what.${name}`, {
     place,
     name: args.document_name,
@@ -101,7 +103,7 @@ const Row: FC<{ entry: ViewerActionEntry }> = ({ entry }) => {
 export const ViewerActionsSwitch: FC<{ className?: string }> = ({ className }) => {
   const t = useTranslations(chatCopy)
   const switchId = useId()
-  const auto = useViewerActionStore(autoPreference)
+  const auto = useViewerActionsAuto()
   return (
     <div className={className ?? 'flex items-center gap-2 text-[11px] text-muted-foreground'}>
       <Switch id={switchId} checked={auto} onCheckedChange={setViewerActionsAuto} aria-describedby={`${switchId}-hint`} />

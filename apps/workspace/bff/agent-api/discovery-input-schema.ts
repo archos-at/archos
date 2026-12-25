@@ -3,8 +3,10 @@ import 'server-only'
 import { z } from 'zod'
 import { type JsonSchemaNode, toJsonSchema } from '@/lib/api/zod-json-schema'
 import { IDEMPOTENCY_KEY_SCHEMA } from './door-idempotency'
+import { flatNamesOf } from './flat-input'
 import { flatSchema } from './flat-schema'
 import { IF_MATCH_MAX_LENGTH } from './input-faults'
+import { isRecord } from './json-record'
 import {
   type AgentOperation,
   type MergedOperation,
@@ -12,12 +14,13 @@ import {
   type OperationExample,
   type ShelfKind,
   type ShelfRoutes,
+  type ShelfSelector,
   type VariantRoutes,
   annotationsOf,
   isShelfRoutes,
   shelvesOf,
 } from './operation'
-import { SHELF_WORD, shelfChoices } from './shelf-word'
+import { SHELF_WORD, oldShelfOf, shelfChoices } from './shelf-word'
 
 const IF_MATCH_SCHEMA = {
   type: 'string',
@@ -126,6 +129,17 @@ function withoutShelfId(schema: JsonSchemaNode): JsonSchemaNode {
   return { ...rest, properties, ...(required.length > 0 ? { required } : {}) }
 }
 
+function withShelfNamed(example: OperationExample, where: ShelfSelector['in']): OperationExample & { shelf?: string } {
+  const shelf = oldShelfOf(example, where)
+  const slot = where === 'query' ? 'query' : 'body'
+  const sent = example[slot]
+  if (shelf === undefined || !isRecord(sent)) return example
+  const bare = (fields: Record<string, unknown>) => Object.fromEntries(Object.entries(fields).filter(([name]) => !(OLD_SHELF_FIELDS as readonly string[]).includes(name)))
+  const fields = where === 'fields' && isRecord(sent.fields) ? bare(sent.fields) : null
+  const { fields: _fields, ...others } = sent
+  return { shelf, ...example, [slot]: fields ? { ...others, ...(Object.keys(fields).length > 0 ? { fields } : {}) } : bare(sent) }
+}
+
 function variantExample(op: MergedOperation, value: string, example: OperationExample, onShelf: boolean): Record<string, unknown> {
   const { params, ...rest } = example
   const { id, ...others } = params ?? {}
@@ -154,23 +168,19 @@ export function variantSchemaOf(op: MergedOperation, value: string): JsonSchemaN
       ...(onShelf ? ['shelf'] : []),
       ...((base.required as string[] | undefined) ?? []),
     ]
-    const examples = (route.examples ?? []).map((example) => variantExample(op, value, example, onShelf))
+    const examples = (route.examples ?? []).map((example) => variantExample(op, value, route.shelfSelector ? withShelfNamed(example, route.shelfSelector.in) : example, onShelf))
     return { ...base, properties, required, ...(examples.length > 0 ? { examples: examples as unknown as JsonSchemaNode } : {}) }
   })
 }
 
 export function flatInputSchemaOf(op: AgentOperation): JsonSchemaNode {
-  return cachedSchema(`flat ${op.name}`, () => flatSchema(inputSchemaOf(op), op.flatNames))
+  return cachedSchema(`flat ${op.name}`, () => flatSchema(inputSchemaOf(op), flatNamesOf(op)))
 }
 
 export function flatVariantSchemaOf(op: MergedOperation, value: string): JsonSchemaNode {
   const routes = op.variants[value] as VariantRoutes
-  const { flatNames } = isShelfRoutes(routes) ? routes.project : routes
-  return cachedSchema(`flat ${op.name}#${value}`, () => flatSchema(variantSchemaOf(op, value), flatNames))
-}
-
-export function agentInputSchemaOf(op: AgentOperation): JsonSchemaNode {
-  return op.agentBody ? schemaOf({ ...op, body: op.agentBody }) : inputSchemaOf(op)
+  const names = flatNamesOf(isShelfRoutes(routes) ? routes.project : routes)
+  return cachedSchema(`flat ${op.name}#${value}`, () => flatSchema(variantSchemaOf(op, value), names))
 }
 
 const OLD_SHELF_FIELDS = ['scope', 'projectId'] as const

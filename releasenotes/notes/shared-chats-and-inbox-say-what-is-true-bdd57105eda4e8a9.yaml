@@ -1,0 +1,24 @@
+---
+# area: collaboration
+# date: 2026-12-25
+fixes:
+  - >
+    In a chat your whole project can open, your question no longer cuts off an answer that a colleague is still
+    waiting for. The message field now waits for everyone there, not only for people who were invited by name.
+  - >
+    When you move from one shared chat to another, the share button and the hint about an open question now belong to
+    the chat you see. For a moment, and after a failed request for good, they could still show the one before.
+  - >
+    A message that arrives while you are in another browser tab now counts as read once you come back to the chat.
+  - >
+    If the inbox behind the bell cannot be loaded, the bell now says so. Until now it told you that nobody was waiting
+    for you.
+  - >
+    If "Done" or an undo in the inbox cannot be saved, you are now told. Undoing something after you have opened
+    another list there no longer leaves the page loading.
+  - >
+    The bell's link to new updates now takes you to them. If the people you can pass a question on to cannot be
+    loaded, the menu says so and tries again the next time you open it.
+  - >
+    When the agent links to a run of a task that was skipped or could not start, the link now opens that run. It used
+    to end at "Not found".

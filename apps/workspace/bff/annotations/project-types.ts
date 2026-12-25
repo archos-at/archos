@@ -1,10 +1,15 @@
 import { z } from 'zod'
+import { ME } from '@/lib/auth/me'
+import { sinceSchema } from '@/lib/day-bound'
 import { ANNOTATION_EXPORT_FORMATS, type AnnotationExportFormat } from './export-request'
 import { projectIssueViewSchema } from '@/lib/project-issues/wire'
 import { annotationViewSchema } from './types'
 
 export const PROJECT_MARK_STATUSES = ['open', 'proposed', 'all-live'] as const
 export type ProjectMarkStatus = (typeof PROJECT_MARK_STATUSES)[number]
+
+export const LISTED_ISSUE_STATUSES = [...PROJECT_MARK_STATUSES, 'all'] as const
+export type ListedIssueStatus = (typeof LISTED_ISSUE_STATUSES)[number]
 
 export const PROJECT_MARK_DUE = ['overdue', 'soon'] as const
 export type ProjectMarkDue = (typeof PROJECT_MARK_DUE)[number]
@@ -21,35 +26,62 @@ const MAX_ASSIGNEE_ID = 200
 
 export const PROJECT_MARKS_CURSOR_MAX_LENGTH = 1200
 
-export const ASSIGNEE_ME = 'me'
-
 const filterShape = {
   status: z.enum(PROJECT_MARK_STATUSES).default('open'),
-  assignee: z.string().trim().min(1).max(MAX_ASSIGNEE_ID).optional(),
-  due: z.enum(PROJECT_MARK_DUE).optional(),
+  assignee: z.string().trim().min(1).max(MAX_ASSIGNEE_ID).optional().describe(`Whose issues: \`${ME}\` for the caller, or a user id.`),
+  due: z.enum(PROJECT_MARK_DUE).optional().describe(`\`overdue\`, or \`soon\`: due within ${DUE_SOON_DAYS} days.`),
   order: z.enum(PROJECT_MARK_ORDERS).default('document'),
 }
 
-export const projectMarksQuerySchema = z.object({
+export const issueListQuerySchema = z.object({
   ...filterShape,
+  projectId: z.guid().optional().describe('One project. Leave it out for every project the person may open and the office’s shared documents.'),
+  status: z
+    .enum(LISTED_ISSUE_STATUSES)
+    .default('open')
+    .describe('`open` is the default; `proposed` waits for a person to accept; `all-live` is both; `all` adds the resolved and dismissed ones.'),
+  order: z.enum(PROJECT_MARK_ORDERS).optional().describe('Default: `document` in one project, `due` across projects.'),
+  since: sinceSchema('issues created, changed or answered'),
   limit: z.coerce.number().int().min(1).max(MAX_PROJECT_MARKS_PAGE).default(PROJECT_MARKS_PAGE_SIZE),
   cursor: z.string().min(1).max(PROJECT_MARKS_CURSOR_MAX_LENGTH).optional(),
 })
-export type ProjectMarksQuery = z.output<typeof projectMarksQuerySchema>
+export type IssueListQuery = z.output<typeof issueListQuerySchema>
 
-export type ProjectMarksFilters = Partial<Pick<ProjectMarksQuery, 'status' | 'assignee' | 'due' | 'order'>>
+export type ProjectMarksFilters = Partial<{
+  status: ProjectMarkStatus
+  assignee: string
+  due: ProjectMarkDue
+  order: ProjectMarkOrder
+}>
+
+const ofProject = {
+  projectName: z.string().nullable().default(null),
+}
 
 export const projectMarkViewSchema = annotationViewSchema.extend({
   documentName: z.string(),
+  projectId: z.string().nullable().default(null),
+  ...ofProject,
 })
 export type ProjectMarkView = z.infer<typeof projectMarkViewSchema>
 
+const listedProjectIssueSchema = projectIssueViewSchema.extend(ofProject)
+export type ListedProjectIssue = z.infer<typeof listedProjectIssueSchema>
+
+const count = z.number().int().min(0)
+
+const alsoWaitingSchema = z.object({ reviews: count, taskRuns: count, otherRequests: count })
+export type AlsoWaiting = z.infer<typeof alsoWaitingSchema>
+
 export const projectMarksResponseSchema = z.object({
   marks: z.array(projectMarkViewSchema),
-  /** The open issues that stand on no document, all of them on the first page (ADR-0228). */
-  issues: z.array(projectIssueViewSchema).default([]),
+  issues: z.array(listedProjectIssueSchema).default([]),
   nextCursor: z.string().nullable(),
   restricted: z.boolean().optional(),
+  total: count.optional(),
+  issuesNotListed: count.optional(),
+  since: z.string().optional(),
+  alsoWaiting: alsoWaitingSchema.optional(),
 })
 export type ProjectMarksResponse = z.infer<typeof projectMarksResponseSchema>
 
@@ -61,7 +93,7 @@ export type ProjectProtocolQuery = z.output<typeof projectProtocolQuerySchema>
 
 export const PROJECT_PROTOCOL_MAX_MARKS = 1000
 
-const projectPath = (projectId: string) => `/api/projects/${encodeURIComponent(projectId)}/annotations`
+const ISSUES_PATH = '/api/issues'
 
 function filterParams(filters: ProjectMarksFilters): URLSearchParams {
   const query = new URLSearchParams()
@@ -82,10 +114,10 @@ export function projectMarksHref(
   filters: ProjectMarksFilters = {},
   page: { limit?: number; cursor?: string | null } = {}
 ): string {
-  const query = filterParams(filters)
+  const query = new URLSearchParams([['projectId', projectId], ...filterParams(filters)])
   if (page.limit !== undefined) query.set('limit', String(page.limit))
   if (page.cursor) query.set('cursor', page.cursor)
-  return withQuery(projectPath(projectId), query)
+  return withQuery(ISSUES_PATH, query)
 }
 
 export function projectProtocolHref(
@@ -95,5 +127,5 @@ export function projectProtocolHref(
 ): string {
   const query = filterParams(filters)
   query.set('format', format)
-  return withQuery(`${projectPath(projectId)}/export`, query)
+  return withQuery(`/api/projects/${encodeURIComponent(projectId)}/annotations/export`, query)
 }

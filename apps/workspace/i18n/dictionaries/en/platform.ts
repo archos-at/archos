@@ -69,6 +69,9 @@ export const platform = {
       work: 'Law, standard or directive',
       edition: 'Edition',
       manifestation: 'Text',
+      relation: 'Relation',
+      source: 'Source',
+      golden_case: 'Test case',
     },
     kinds: {
       technical_standard: 'Technical standard',
@@ -82,6 +85,11 @@ export const platform = {
       district: 'District',
       municipality: 'Municipality',
       city_district: 'City district',
+      ordinance: 'Ordinance',
+      administrative_regulation: 'Administrative regulation',
+      directive: 'Directive',
+      intergovernmental_agreement: 'Intergovernmental agreement',
+      model_code: 'Model code',
     },
     functions: {
       building_permit: 'Building permits',
@@ -139,6 +147,7 @@ export const platform = {
       check: 'Check each entry against its source, and mark it correct or not correct.',
       wrong: 'Some entries are not correct. Reject the request, so the proposer can correct them in a new one.',
       approve: 'Every entry is checked. Approve the request; it then goes to the preview.',
+      awaiting: 'Every entry is checked. An approval is still missing as: {roles}. After that it goes to the preview.',
       preview: 'Approved. Publish it to the preview first: offices do not see it yet.',
       stable: 'In the preview. Once it looks right, publish it: from then on, every office entitled to this country reads it.',
       published: 'Published. Offices entitled to this country read it. If something is wrong, roll it back.',
@@ -156,6 +165,8 @@ export const platform = {
       open: 'Entries still to check: {count}',
       alone: 'You wrote in this request: a second person approves it, or you approve it alone with a reason.',
       wrong: 'Entries not correct: {count}. A request with a wrong entry cannot be approved.',
+      otherRole: 'Approval still missing as: {roles}. You do not hold this role, so another person approves it.',
+      inRole: 'Approval still missing as: {roles}. You approve as: {role}.',
     },
     warnings: {
       country_states_no_coverage: 'The country states no coverage: a site in it stays at gate none, without binding editions, unless a region on its chain states one.',
@@ -199,6 +210,7 @@ export const platform = {
       rejected: 'Not correct',
     },
     failed: 'That did not work: {reason}',
+    noAnswer: 'No answer from the server. Check the state of the request before you try again.',
     cancel: 'Cancel',
     rollbackReason: 'Rolled back in the platform view',
     steps: {
@@ -213,6 +225,7 @@ export const platform = {
     },
     done: {
       approve: 'Approved.',
+      awaiting: 'Your approval is recorded. Still missing as: {roles}.',
       reject: 'Rejected.',
       preview: 'Published to the preview.',
       stable: 'Published. Entitled offices read it now.',
@@ -333,6 +346,7 @@ export const platform = {
       work: 'Work',
       newWork: 'A new work',
       pickWork: 'Pick a work',
+      worksError: 'The works of this country could not be loaded.',
       workTitle: 'Title of the work',
       designation: 'Designation (optional)',
       kind: 'What it is',
@@ -368,6 +382,7 @@ export const platform = {
     works: {
       addTitle: 'Add a document',
       addDescription: 'A document becomes the text of an edition, inside a change request that a reviewer approves. Drafts already open are listed here.',
+      readOnly: 'You can view this country’s works, but you do not have permission to add documents.',
       attach: 'Attach a text',
       title: 'Works and editions with a text',
       description: 'Each edition with the text offices read, or the request it is still in.',
@@ -416,9 +431,14 @@ export const platform = {
     },
     quality: {
       title: 'Quality',
-      description: 'Test questions with their expected answer, run on every release.',
+      description: 'Test questions with their expected answer, and how the answers did in the last run.',
       emptyTitle: 'No test questions yet',
       none: 'This country has no test questions and no run yet. Once test questions exist as records, their last result shows here.',
+      questions: '{count, plural, one {# test question} other {# test questions}} published.',
+      noRun: 'No run yet.',
+      finished: 'Last run on {date}: {passed} of {cases} passed.',
+      running: 'Run of {date}: {settled} of {cases} answered so far, {passed} of them passed.',
+      inPreview: 'It asked the questions of a change request in preview.',
     },
   },
   orgUsage: {
@@ -526,6 +546,8 @@ export const platform = {
       'Re-indexing {count, plural, one {# document} other {# documents}}. The status updates as each one finishes.',
     bulkReingestNothing: 'None of the selected documents are in the corpus any more',
     bulkReingestFailed: 'Re-indexing could not be started',
+    reingestSlow: 'Re-indexing is taking longer. This list no longer updates on its own.',
+    reingestCheckAgain: 'Keep checking',
     reingestConfirmTitle: 'Re-index {count, plural, one {# document} other {# documents}}?',
     reingestConfirmDescription:
       'Their sections are rebuilt from scratch, even if the file has not changed. Until a document is done, answers cannot use it.',
@@ -947,6 +969,7 @@ export const platform = {
       alwaysConfirm: 'Always deliver',
       categoryLabel: 'Category',
       noCategory: 'No category',
+      categoriesError: 'The categories could not be loaded.',
       metaError: 'The setting could not be saved.',
       staleTitle: 'Someone else saved this skill',
       staleDescription:
@@ -1787,7 +1810,7 @@ export const platform = {
         meaning:
           '{sources} distinct source(s) were cited across {turns} turn(s) and none of them is in the base corpus or the norm catalog. The most-cited is {subject}.',
         action:
-          'Work the “Sources to add” list below. {automatic} of them are RIS pointers that only need their legal rank confirmed; the rest are documents whose PDF you have to supply.',
+          'Work the “Sources to add” list below. {automatic} of them are cited from RIS, the rest are documents by name. Each is added to its country and checked by a reviewer.',
       },
       sources_unretrievable: {
         title: 'Sources the platform HAS are not reaching answers',
@@ -1847,8 +1870,8 @@ export const platform = {
       'Sources that answers keep citing but verification could not confirm, checked against what the platform holds. Most-cited first.',
     missingCited: '{turns} turn(s) · {organizations} org(s)',
     missingCaveat:
-      'Each button opens the manager that owns the add flow and copies the identifier to your clipboard. A PDF has to come from you, and a norm-catalog entry needs its legal rank and federal state confirmed before {productName} may quote it as binding.',
-    missingReadOnly: 'Adding sources needs permission to write platform knowledge, or to manage platform settings for the norm catalog.',
+      'Each button opens the countries and copies the identifier to your clipboard. Add the source there as a document of its country; a reviewer checks it before {productName} may quote it.',
+    missingReadOnly: 'Adding sources needs permission to write platform knowledge.',
     shownOfTotal: 'Showing {shown} of {total}.',
     missingInventoryUnknown:
       'The platform inventory could not be checked, so it is unknown whether these sources are already held. Adding is hidden until the check works again.',
@@ -1870,7 +1893,7 @@ export const platform = {
     },
     missingActions: {
       upload_to_base_knowledge: 'Add to base knowledge',
-      add_to_norm_catalog: 'Add to norm catalog',
+      add_to_norm_catalog: 'Add to base knowledge',
       investigate_retrieval: 'Check indexing',
       none: 'Outside the corpus',
       inventory_unknown: 'Inventory not available',

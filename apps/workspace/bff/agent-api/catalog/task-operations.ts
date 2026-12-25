@@ -1,48 +1,33 @@
 import { mergeOperations } from '../variants'
 import { MERGED_ROUTES } from './merged-routes'
-import { routeNamed } from './route-named'
+import { routesNamed } from './route-named'
 import { skillsOperations } from './skills'
 import { tasksOperations } from './tasks'
 
 const ROUTES = [...tasksOperations, ...skillsOperations] as const
-
-type TaskRouteName = (typeof ROUTES)[number]['name']
-
-const route = <const N extends TaskRouteName>(name: N) => routeNamed(ROUTES, name)
-
-const TASK_GET = MERGED_ROUTES['task-get']
-const TASK_CHANGE = MERGED_ROUTES['task-change']
-const SKILL_GET = MERGED_ROUTES['skill-get']
-const SKILL_CHANGE = MERGED_ROUTES['skill-change']
 
 export const taskGet = mergeOperations({
   name: 'task-get',
   domain: 'tasks',
   summary: 'Read a project’s tasks and task runs: the list, one task, its runs, one run with its report',
   description:
-    'Tasks are standing, one-off or manual prompts the agent runs in a project (`id`, a project ' +
-    'id); a run is one attempt, with a report a person accepts or rejects. `view`: `list` the tasks, newest first, ' +
+    'Tasks are standing, one-off or manual prompts the agent runs in a project (`projectId`); ' +
+    'a run is one attempt, with a report a person accepts or rejects. `view`: `list` the tasks, newest first, ' +
     'with schedule and next run; `one` (the default) one task (`taskId` from the list): prompt, skill, data ' +
-    'sources, schedule or due time, enabled; `runs` the project’s runs, newest first, filtered by task, kind, status ' +
-    'or review (`review: none` waits for one); `run` one run (`runId` from `runs`) with its ledger and ' +
+    'sources, schedule or due time, enabled; `runs` the project’s runs, newest first, filtered by task, kind, status, ' +
+    'the day they started (`since`) or review (`review: none` waits for one); `run` one run (`runId` from `runs`) with its ledger and ' +
     'report text and the document it filed; `templates` the task templates a new task can start from. Lists page by `nextCursor`, passed as `cursor`. Act with task-change.',
   discriminator: 'view',
   defaultValue: 'one',
-  variants: {
-    list: route(TASK_GET.list),
-    one: route(TASK_GET.one),
-    runs: route(TASK_GET.runs),
-    run: route(TASK_GET.run),
-    templates: route(TASK_GET.templates),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['task-get']),
 })
 
 export const taskChange = mergeOperations({
   name: 'task-change',
   domain: 'tasks',
-  summary: 'Hand work to a task, create, change, pause, delete or run a task; stop, feed, hurry or review a task run',
+  summary: 'Hand work to a task, create, change, pause, delete or run a task; stop or review a task run',
   description:
-    'Tasks of one project (`id`, a project id; `taskId` and `runId` from task-get), by `act`. ' +
+    'Tasks of one project (`projectId`; `taskId` and `runId` from task-get), by `act`. ' +
     'Any other work is `create`: a task with its own prompt and, if one fits, a skill from skill-get. Only `delete`, ' +
     '`template-delete` and `run-cancel` destroy anything: ask the person before those, not the others. Follow a run with task-get ' +
     '`view: runs`.',
@@ -55,28 +40,13 @@ export const taskChange = mergeOperations({
     delete: '`delete` deletes a task for good, its runs stay.',
     run: '`run` runs a task now.',
     'run-cancel': '`run-cancel` stops a running run.',
-    'run-add-document': '`run-add-document` gives a running run one more document to read.',
-    'run-write-now': '`run-write-now` makes a research run write its report now.',
     'run-review': '`run-review` accepts or rejects a finished run, a rejection’s reason going to the next run.',
     'template-save': '`template-save` saves a task as an office template: its prompt, skill, how many files it needs and cadence, none of its files.',
     'template-update': '`template-update` changes an office template’s name, description, category or prompt (`templateId` from `view: templates`).',
     'template-delete': '`template-delete` deletes an office template; the tasks made from it keep their prompt.',
   },
   discriminator: 'act',
-  variants: {
-    delegate: route(TASK_CHANGE.delegate),
-    create: route(TASK_CHANGE.create),
-    update: route(TASK_CHANGE.update),
-    delete: route(TASK_CHANGE.delete),
-    run: route(TASK_CHANGE.run),
-    'run-cancel': route(TASK_CHANGE['run-cancel']),
-    'run-add-document': route(TASK_CHANGE['run-add-document']),
-    'run-write-now': route(TASK_CHANGE['run-write-now']),
-    'run-review': route(TASK_CHANGE['run-review']),
-    'template-save': route(TASK_CHANGE['template-save']),
-    'template-update': route(TASK_CHANGE['template-update']),
-    'template-delete': route(TASK_CHANGE['template-delete']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['task-change']),
 })
 
 export const skillGet = mergeOperations({
@@ -94,14 +64,7 @@ export const skillGet = mergeOperations({
     'Write skills with skill-change.',
   discriminator: 'view',
   defaultValue: 'one',
-  variants: {
-    list: route(SKILL_GET.list),
-    invocable: route(SKILL_GET.invocable),
-    search: route(SKILL_GET.search),
-    one: route(SKILL_GET.one),
-    categories: route(SKILL_GET.categories),
-    review: route(SKILL_GET.review),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['skill-get']),
 })
 
 export const skillChange = mergeOperations({
@@ -117,15 +80,7 @@ export const skillChange = mergeOperations({
     '`category-create`, `category-update`, `category-delete`. The office’s skills need org:skills:manage, a ' +
     'project’s project:skills:manage.',
   discriminator: 'act',
-  variants: {
-    create: route(SKILL_CHANGE.create),
-    update: route(SKILL_CHANGE.update),
-    delete: route(SKILL_CHANGE.delete),
-    'category-create': route(SKILL_CHANGE['category-create']),
-    'category-update': route(SKILL_CHANGE['category-update']),
-    'category-delete': route(SKILL_CHANGE['category-delete']),
-    'curated-enable': route(SKILL_CHANGE['curated-enable']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['skill-change']),
 })
 
 export const taskMergedOperations = [taskGet, taskChange, skillGet, skillChange] as const

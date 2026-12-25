@@ -11,4 +11,4 @@ export function takenUpByAgent(annotation: AnnotationView, reply: AnnotationRepl
 }
 
 export const agentAskingIn = (review: DocumentReview, annotationId: string): boolean =>
-  review.piloti.asks.some((ask) => ask.replyInThread && ask.annotationId === annotationId && ask.status === 'thinking')
+  review.agent.asks.some((ask) => ask.replyInThread && ask.annotationId === annotationId && ask.status === 'thinking')

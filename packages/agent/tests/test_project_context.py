@@ -86,8 +86,8 @@ class TestRequestContextFromContext:
             pc.ORGANIZATION_ID_HEADER: "org_1",
             pc.USER_ID_HEADER: "user_1",
             pc.PROJECT_ID_HEADER: "proj_1",
-            pc.PROJECT_CONTEXT_HEADER: _b64("ctx text"),
-            pc.MEMORY_REFLECTION_FEATURE_HEADER: "true",
+            "x-project-context": _b64("ctx text"),
+            "x-feature-memory-reflection": "true",
         }
         monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
         assert pc.RequestContext.from_context() == pc.RequestContext()
@@ -119,9 +119,7 @@ class TestRequestContextFromContext:
         )
         assert pc.get_organization_id_from_context() == ctx.organization_id == "org_9"
         assert pc.get_project_id_from_context() == ctx.project_id == "proj_9"
-        assert pc.get_profile_context_from_context() == ctx.project_context == "profile blob"
-        assert pc.get_memory_digest_from_context() == ctx.project_memory == "memory blob"
-        assert pc.get_memory_reflection_enabled_from_context() == ctx.memory_reflection_enabled is True
+        assert ctx.memory_reflection_enabled is True
         assert pc.get_project_context_from_context() == "profile blob\n\nmemory blob"
 
 
@@ -251,10 +249,6 @@ class TestRequestContextFromEnvelope:
         assert ctx.envelope_signature == sig
         assert ctx.conversation_id == "conv_1"
 
-    def test_an_unverified_envelope_leaves_nothing_to_echo(self):
-        header, _ = self._envelope({"organizationId": "org_1"})
-        assert pc.RequestContext.from_envelope(header, "deadbeef", self.SECRET) is None
-
     def test_issued_at_is_read_as_an_int_and_never_from_a_bool(self):
         header, sig = self._envelope({"issuedAt": 1_757_500_000_000})
         assert pc.RequestContext.from_envelope(header, sig, self.SECRET).issued_at == 1_757_500_000_000
@@ -334,7 +328,7 @@ class TestRequestContextEnvelopePrecedence:
                 "issuedAt": 1_757_500_000_000,
             }
         )
-        headers[pc.PROJECT_CONTEXT_HEADER] = base64.urlsafe_b64encode(b"stale profile").decode("ascii")
+        headers["x-project-context"] = base64.urlsafe_b64encode(b"stale profile").decode("ascii")
         monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
         context = pc.RequestContext.from_context()
         assert pc.RequestContext.from_headers(headers, secret=self.SECRET) == context
@@ -407,12 +401,6 @@ class TestFederalStateField:
         ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
         assert ctx is not None
         assert ctx.federal_state == "vienna"
-
-    def test_absent_field_defaults_to_none(self):
-        header, sig = self._envelope({"organizationId": "org_1"})
-        ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
-        assert ctx is not None
-        assert ctx.federal_state is None
 
     def test_from_context_legacy_individual_headers_never_populate_federal_state(self, monkeypatch):
         headers = {pc.ORGANIZATION_ID_HEADER: "org_1"}

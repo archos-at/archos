@@ -128,5 +128,5 @@ export function ThreadMessages({
 }
 
 function ThreadNote({ children, testId }: { children: string; testId?: string }): JSX.Element {
-  return <p data-testid={testId} className="text-muted-foreground mx-auto max-w-xs py-2 text-center text-xs text-pretty">{children}</p>
+  return <p data-testid={testId} className="arrives text-muted-foreground mx-auto max-w-xs py-2 text-center text-xs text-pretty">{children}</p>
 }

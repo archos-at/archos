@@ -75,7 +75,7 @@ def model(monkeypatch):
         reading, "limited_async_http_client", lambda **kw: real(inner=httpx.MockTransport(handler), **kw)
     )
     cred = ResolvedCredential(api_key="sk-vlm", base_url="https://vlm.test/v1", model="vision-1", source="test")
-    monkeypatch.setattr(reading, "_vision_settings", lambda _org: cred)
+    monkeypatch.setattr(reading, "resolve_office_vlm_credential", lambda _org: cred)
     state["requests"] = requests
     return state
 
@@ -278,7 +278,7 @@ class TestAPageOfALicensedCopy:
         cred = ResolvedCredential(
             api_key="sk-vlm", base_url="https://openrouter.ai/api/v1", model="vision-1", source="test"
         )
-        monkeypatch.setattr(reading, "_vision_settings", lambda _org: cred)
+        monkeypatch.setattr(reading, "resolve_office_vlm_credential", lambda _org: cred)
         return terms
 
     async def _look(self):

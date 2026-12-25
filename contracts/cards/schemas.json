@@ -900,7 +900,7 @@
       "properties": {
         "glass_area": {
           "$ref": "#/$defs/DimensionCheck",
-          "description": "Lichteintrittsfl\u00e4che (m\u00b2) vs the \u226510% requirement"
+          "description": "Lichteintrittsfl\u00e4che (m\u00b2) vs the \u226512% requirement"
         },
         "note": {
           "anyOf": [
@@ -1027,7 +1027,7 @@
       "type": "object"
     },
     "DimensionCheck": {
-      "description": "One measured dimension drawn on a schematic and checked against a limit.\n\n`value` is the project's actual measurement (drawn to scale); `required` is\nthe OIB limit. If `value` is unknown, leave it null and set status\n'needs_input'.\n\n## Why a number here carries where it came from\n\nThis block used to be `label / value / required / unit / comparator /\nstatus` and nothing else, and that made the card the least honest surface in\nthe product. `ifc_measure` answers \u201egemessen: 2.47 m (\u00b15 mm) \u2014 aus der\nGeometrie berechnet, nicht deklariert\u201c, the assistant repeats that in the\nprose, and the card beside it drew **2.47 m \u2713** \u2014 indistinguishable from a\nfigure the architect had stated in their own file. The card is the part a\nreviewer screenshots into a submission, so the surface that dropped the\nqualifier was the surface most likely to be forwarded without it.\n\nThree fields close that, and all three are OPTIONAL: a card built from the\nBestimmung alone (a limit with no model behind it) has nothing to put in\nthem, and a null here means \"not stated\", never \"declared\".",
+      "description": "One measured dimension drawn on a schematic and checked against a limit.\n\n`value` is the project's actual measurement (drawn to scale); `required` is\nthe OIB limit. If `value` is unknown, leave it null and set status\n'needs_input'.\n\nSay where a measured `value` came from (`provenance`, and `tolerance` for a\ncomputed one); null means 'not stated', never 'declared'.",
       "properties": {
         "comparator": {
           "anyOf": [
@@ -1149,7 +1149,7 @@
       "type": "object"
     },
     "DimensionDiagramCard": {
-      "description": "A parametric accessibility/geometry schematic with dimension arrows.\n\nEmit for clearance questions (door width, ramp gradient, turning circle,\ncorridor width, threshold, a barrier-free lift cabin). The renderer picks a\nprebuilt template for `shape` and draws each dimension arrow where it is\nmeasured, coloured by status \u2014 preventing the Stocklichte-vs-Durchgangslichte\nmisread. `lift_cabin` took over the cabin half of the retired\n`elevator_requirement` card: Kabinenbreite, Kabinentiefe and lichte\nT\u00fcrbreite, drawn on a cabin plan.",
+      "description": "A parametric accessibility/geometry schematic with dimension arrows.\n\nEmit for clearance questions (door width, ramp gradient, turning circle,\ncorridor width, threshold, a barrier-free lift cabin). The renderer picks a\nprebuilt template for `shape` and draws each dimension arrow where it is\nmeasured, coloured by status \u2014 preventing the Stocklichte-vs-Durchgangslichte\nmisread. `lift_cabin` draws Kabinenbreite, Kabinentiefe and lichte T\u00fcrbreite\non a cabin plan.",
       "properties": {
         "dimensions": {
           "description": "The measured dimensions to annotate on the schematic",
@@ -2487,7 +2487,7 @@
       "type": "object"
     },
     "IfcHighlight": {
-      "description": "One set of model elements to call out, with a verdict.\n\nEXACTLY ONE of ``match`` or ``global_ids`` \u2014 never both, never neither.\n(Stated here because the rendered card catalogue lists a model's fields\nfrom ``model_fields`` and never sees a ``model_validator``: both selectors\ntherefore appear as plain optionals, and the worked example \u2014 one group of\neach kind \u2014 reads as permission to supply both. A highlight that does is\ndropped, taking its whole card with it.)\n\nPrefer ``match`` whenever the\nanswer is about a set rather than about elements you named. An id list has\nto travel through the model's context, so \"the 420 external walls\" arrived\nas whatever fitted and the card highlighted a fraction of the answer while\nthe legend claimed all of it. A filter is re-run in the browser: the whole\nset lights up, and it costs the model a filter it has already written.",
+      "description": "One set of model elements to call out, with a verdict.\n\nEXACTLY ONE of ``match`` or ``global_ids`` \u2014 never both, never neither.\nA highlight with both is dropped, taking its whole card with it.\n\nPrefer ``match`` whenever the answer is about a set rather than about\nelements you named: the filter is re-run in the browser, so the whole set\nlights up.",
       "properties": {
         "global_ids": {
           "anyOf": [
@@ -2544,7 +2544,7 @@
       "type": "object"
     },
     "IfcModelPickerCard": {
-      "description": "A clickable list of the project's IFC models \u2014 pick one to open in the viewer.\n\nEmit for \"zeig mir das Modell\" / \"welches Modell\" when the user wants to SEE\nor OPEN the building and the project may hold several models. The old answer\nto that was a prose bullet list of file names the user had to read and retype;\nthis card renders each model as a tile that opens the BIM viewer on click,\nclient-side, with no second turn.\n\nIt carries only WHICH view to offer \u2014 never a list of file names. The renderer\nreads the project's actual models from the live model list (the same source\nthe viewer resolves against), so the model here cannot name a file that does\nnot exist: there is nothing to invent. An empty project renders nothing and\nthe written answer stands on its own, which is the fail-open the prose gave.",
+      "description": "A clickable list of the project's IFC models \u2014 pick one to open in the viewer.\n\nEmit for \"zeig mir das Modell\" / \"welches Modell\" when the user wants to SEE\nor OPEN the building and the project may hold several models. Each model is\na tile that opens the BIM viewer on click.\n\nIt carries only WHICH view to offer \u2014 never a list of file names: the\nrenderer reads the project's models itself.",
       "properties": {
         "note": {
           "anyOf": [
@@ -3408,6 +3408,66 @@
       "title": "OperationProposalCard",
       "type": "object"
     },
+    "PageCard": {
+      "description": "A page of the workspace the agent made or changed in this answer.\n\nSystem-emitted by the operations that write a page, one card per page and answer:\na page that was made and then changed is ``made``. The page is already in its\nplace, so there is nothing to file and nothing to accept; the card opens it.\n\n``title`` and ``icon`` are what the page was called when the answer was written.\nIts name, place and preview are read when the card is seen, with the reader's\nown rights, so a page that was renamed, moved or deleted since shows as it is.",
+      "properties": {
+        "change": {
+          "description": "Whether the answer made the page or changed it",
+          "enum": [
+            "made",
+            "changed"
+          ],
+          "title": "Change",
+          "type": "string"
+        },
+        "document_id": {
+          "description": "The page's document id",
+          "minLength": 1,
+          "title": "Document Id",
+          "type": "string"
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Its emoji then",
+          "title": "Icon"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The page's title when the answer was written",
+          "title": "Title"
+        },
+        "type": {
+          "const": "page",
+          "default": "page",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_id",
+        "change"
+      ],
+      "title": "PageCard",
+      "type": "object"
+    },
     "ProjectProfilePatchCard": {
       "description": "Propose an update to the project brief (hard project facts) \u2014 applied only if the user accepts.",
       "properties": {
@@ -3774,7 +3834,7 @@
       "type": "object"
     },
     "SetbackPlanCard": {
-      "description": "A top-down site plan (schematic): parcel, footprint, setbacks, coverage and GFZ.\n\nEmit for Abstandsfl\u00e4chen/Bauwich questions ('does the building keep the\nrequired Abst\u00e4nde?') and for Bebauungsdichte/Bebauungsgrad/GFZ questions.\nDraws the parcel, the required-setback envelope, and the building\nfootprint, with a distance arrow per side coloured by status, and \u2014 where\n`coverage` or `density` is given \u2014 a readout of Bebauungsgrad (built area /\nparcel) and GFZ (BGF / parcel) against the Bebauungsplan's limits. The\nrenderer computes the ratios from the areas; the model supplies areas and\nlimits only. The readout took over the retired `density_check` card.",
+      "description": "A top-down site plan (schematic): parcel, footprint, setbacks, coverage and GFZ.\n\nEmit for Abstandsfl\u00e4chen/Bauwich questions ('does the building keep the\nrequired Abst\u00e4nde?') and for Bebauungsdichte/Bebauungsgrad/GFZ questions.\nDraws the parcel, the required-setback envelope, and the building\nfootprint, with a distance arrow per side coloured by status, and \u2014 where\n`coverage` or `density` is given \u2014 a readout of Bebauungsgrad (built area /\nparcel) and GFZ (BGF / parcel) against the Bebauungsplan's limits. The\nrenderer computes the ratios from the areas; the model supplies areas and\nlimits only.",
       "properties": {
         "building_depth_m": {
           "anyOf": [
@@ -4119,7 +4179,7 @@
         },
         "tread_depth": {
           "$ref": "#/$defs/DimensionCheck",
-          "description": "Auftritt (going) per step; typical limit >= 28 cm"
+          "description": "Auftritt (going) per step; typical limit >= 27 cm on a main stair"
         },
         "type": {
           "const": "stair_diagram",
@@ -4484,6 +4544,7 @@
       "look": "#/$defs/LookCard",
       "memory_proposal": "#/$defs/MemoryProposalCard",
       "operation_proposal": "#/$defs/OperationProposalCard",
+      "page": "#/$defs/PageCard",
       "project_profile_patch": "#/$defs/ProjectProfilePatchCard",
       "revision_compare": "#/$defs/RevisionCompareCard",
       "setback_plan": "#/$defs/SetbackPlanCard",
@@ -4538,6 +4599,9 @@
     },
     {
       "$ref": "#/$defs/DocumentDraftCard"
+    },
+    {
+      "$ref": "#/$defs/PageCard"
     },
     {
       "$ref": "#/$defs/TaskCreatedCard"

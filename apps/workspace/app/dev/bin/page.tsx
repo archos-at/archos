@@ -30,7 +30,8 @@ const LISTING: FolderBinListing = {
       documents: 1,
       folders: 1,
       canRestore: true,
-      document: { id: 'd-grundriss', name: 'Grundriss EG Index C.pdf' },
+      document: { id: 'd-grundriss', name: 'Grundriss EG Index C.pdf', isPage: false },
+      subpages: 0,
     },
     {
       folderId: 'f-vertraege',
@@ -44,6 +45,7 @@ const LISTING: FolderBinListing = {
       folders: 2,
       canRestore: true,
       document: null,
+      subpages: 0,
     },
     {
       folderId: 'f-alt',
@@ -57,6 +59,7 @@ const LISTING: FolderBinListing = {
       folders: 1,
       canRestore: true,
       document: null,
+      subpages: 0,
     },
     {
       folderId: 'f-honorare',
@@ -71,6 +74,7 @@ const LISTING: FolderBinListing = {
       canRestore: false,
       restoreBlocked: 'folder_read_only',
       document: null,
+      subpages: 0,
     },
     {
       folderId: 'f-statik',
@@ -84,13 +88,14 @@ const LISTING: FolderBinListing = {
       folders: 4,
       canRestore: false,
       document: null,
+      subpages: 0,
     },
   ],
 }
 
 const COUNTS = { documents: 14, folders: 3, memoryNotes: 0, answers: 0, conversations: 2, reports: 0, tracesErased: 0 }
 
-const state = { entries: LISTING.entries.map((entry) => ({ ...entry })), policy: 'unchanged' }
+const state = { entries: LISTING.entries.map((entry) => ({ ...entry })) }
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   const w = window as unknown as { __folderBinShim?: boolean }
@@ -121,11 +126,8 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
         return Response.json({ status: 'purged', counts: COUNTS })
       }
       if (url === '/api/organization/deleted-folder-content') {
-        if (init?.method === 'PUT') {
-          await pause()
-          state.policy = (JSON.parse(String(init.body)) as { policy: string }).policy
-        }
-        return Response.json({ policy: state.policy })
+        await pause()
+        return Response.json(JSON.parse(String(init?.body)))
       }
       return real(input, init)
     }
@@ -149,7 +151,7 @@ export default function BinDevPage(): JSX.Element {
       </div>
       <section className="flex flex-col gap-3 px-4 sm:px-6">
         <h2 className="text-sm font-semibold">Organisation → Sensible Daten → „Inhalte aus gelöschten Ordnern“</h2>
-        <DeletedFolderContentCard canEdit />
+        <DeletedFolderContentCard canEdit initial="unchanged" />
       </section>
       <section className="flex flex-col gap-2 px-4 sm:px-6">
         <h2 className="text-sm font-semibold">„Quelle gelöscht am …“ unter abgeleiteten Inhalten</h2>

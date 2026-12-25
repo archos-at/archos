@@ -1,4 +1,4 @@
-// @disk-inputs: migrations/0*.sql, tests/fixtures/base-knowledge.schema.json
+// @disk-inputs: migrations/**, migrations/0*.sql, tests/fixtures/base-knowledge.schema.json
 /**
  * @vitest-environment node
  *

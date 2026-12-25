@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 /**
  * @vitest-environment node
  */
@@ -138,15 +139,15 @@ describe('the other recorded outcomes', () => {
     expect(view.result).toBeUndefined()
   })
 
-  it('HITL then hand-off: the prompt opens and closes, the run is on the result', () => {
-    const events = wireEvents('turn-hitl-handoff.jsonl')
+  it('a question for the asker: the prompt opens and closes, then the answer ends the turn', () => {
+    const events = wireEvents('turn-hitl.jsonl')
     const asking = fold(events.slice(0, 4))
     expect(asking.interaction).toMatchObject({ interaction_id: 'ask_01J9Z6', input: 'choice' })
     expect(asking.steps.clarification).toMatchObject({ kind: 'clarification', detail: { max_turns: 3 } })
     expect(fold(events.slice(0, 6)).interaction).toBeUndefined()
     const view = fold(events)
-    expect(view.outcome).toBe('handed_off')
-    expect(view.result?.run?.run_id).toBeTruthy()
+    expect(view.outcome).toBe('answered')
+    expect(view.text).toBeTruthy()
   })
 
   it('retracted: the tool round’s text goes, the answer that follows stays', () => {
@@ -229,6 +230,15 @@ describe('cards and snapshots', () => {
     expect(view.sources).toHaveLength(1)
     expect(view.answerMeta).toBeUndefined()
     expect(view.cards[0]?.key).toBe('k1')
+  })
+
+  it('carries the connector a call used, from its start', () => {
+    const connector_id = '3c2b1a0f-9e8d-4c7b-a6f5-4e3d2c1b0a9f'
+    const call = { kind: 'action', id: 'action:c1', call_id: 'c1', verb: 'workspace', target: 'connector-call', connector_id }
+    const started = fold([body(1, { type: 'STEP_STARTED', step: { ...call, status: 'running' } })])
+    expect(started.steps['action:c1'].action).toMatchObject({ status: 'running', connectorId: connector_id })
+    const settled = foldTurnEvents(started, [body(2, { type: 'STEP_FINISHED', step: { ...call, status: 'ok', title: 'Google Drive', connector_tool: 'Search files' } })])
+    expect(settled?.steps['action:c1'].action).toMatchObject({ status: 'ok', connectorId: connector_id, title: 'Google Drive', connectorTool: 'Search files' })
   })
 
   it('replaces a step by id, newest wins, and keeps its place', () => {
@@ -367,14 +377,6 @@ describe('after a Stop pressed on this page', () => {
       const after = foldTurnEvent(stoppedOn('Die Höhe beträgt 3 m [1].\n\n[[ca'), answered())
       expect(after).toMatchObject({ text: 'Die Höhe beträgt 3 m [1].', stoppedLate: true })
       expect(after.cards).toEqual([])
-    })
-
-    it('leaves a turn that answered elsewhere (a commissioned run) to the projection', () => {
-      const view = stoppedOn('Die Höhe')
-      const run = { run_id: 'r1', run_message_id: 'm1' }
-      const after = foldTurnEvent(view, finished(4, { text: '', run }, 'handed_off'))
-      expect(after.stoppedLate).toBeUndefined()
-      expect(after.text).toBe(view.text)
     })
   })
 })

@@ -1,6 +1,7 @@
 import { isAgentKind } from '@/lib/agent-kind'
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
 import { isMeasureShape } from '@/lib/annotations/measure-shapes'
+import { holderOf } from '@/lib/drawing-reviews/holder'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { ReviewPersonView } from '@/lib/drawing-reviews/wire'
 import { isOfficeOnly } from './walk'
@@ -40,7 +41,7 @@ export type MinutesSource = Pick<
   | 'dueOn'
   | 'revisionNumber'
 > &
-  Partial<Pick<AnnotationView, 'title' | 'sharedWith' | 'sentAt' | 'doneHow' | 'change' | 'notedBy'>>
+  Partial<Pick<AnnotationView, 'title' | 'sharedWith' | 'sentAt' | 'doneHow' | 'change' | 'notedBy' | 'carryPlace' | 'sitePhotos'>>
 
 export interface MinutesRecord {
   annotationId: string
@@ -89,12 +90,10 @@ function statusOf(item: MinutesSource): MinutesStatus {
   return 'open'
 }
 
-const raiserOf = (item: MinutesSource): string | null =>
-  isAgentKind(item.authorKind) ? (item.acceptedBy ?? null) : item.createdBy
-
-function holderOf(item: MinutesSource): string | null {
-  if (item.status !== 'open') return null
-  return item.sentAt ? raiserOf(item) : item.assigneeUserId
+/** The revision that brought a correction: the one it was carried onto and closed on, else the one after its own. */
+function broughtByRevision(item: MinutesSource): number | null {
+  if (item.kind === 'change' || item.status !== 'resolved' || item.doneHow !== 'changed' || item.revisionNumber === null) return null
+  return item.carryPlace ? item.revisionNumber : item.revisionNumber + 1
 }
 
 const within = (at: string, from: string, to: string | null) => at >= from && (to === null || at <= to)
@@ -148,7 +147,7 @@ export function minutesOf(input: MinutesInput): MinutesContent {
   const revision = input.revisionNumber
   const byNumber = (a: MinutesSource, b: MinutesSource) => a.number - b.number
   const asked = input.annotations
-    .filter((item) => revision !== null && item.kind !== 'change' && item.revisionNumber === revision - 1 && item.status === 'resolved' && item.doneHow === 'changed')
+    .filter((item) => revision !== null && broughtByRevision(item) === revision)
     .sort(byNumber)
   const unasked = input.annotations.filter((item) => item.kind === 'change' && revision !== null && item.change?.revision === revision).sort(byNumber)
   const changes = [

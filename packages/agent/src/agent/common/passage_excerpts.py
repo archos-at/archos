@@ -22,8 +22,8 @@ def printing_excerpts(count: int | None) -> Iterator[None]:
 
 
 @contextmanager
-def places_only_unless_asked(when: bool) -> Iterator[None]:
-    with printing_excerpts(0 if when and _asked.get() is None else _asked.get()):
+def places_only(when: bool) -> Iterator[None]:
+    with printing_excerpts(0 if when else _asked.get()):
         yield
 
 

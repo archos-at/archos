@@ -15,6 +15,7 @@ export const PREVIEW_EXCLUDED: Record<string, 'needsModel' | 'needsDocuments'> =
   ifc_diff: 'needsModel',
   ifc_model_picker: 'needsModel',
   document_grid: 'needsDocuments',
+  page: 'needsDocuments',
 }
 
 const RAW_FIXTURES: CardInput[] = [
@@ -309,8 +310,8 @@ const RAW_FIXTURES: CardInput[] = [
     room_floor_area_m2: 22,
     glass_area: {
       label: 'Lichteintrittsfläche',
-      value: 2.6,
-      required: 2.2,
+      value: 2.8,
+      required: 2.64,
       unit: 'm²',
       comparator: '>=',
       status: 'pass',

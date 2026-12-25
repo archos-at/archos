@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, eq, inArray, isNull, notExists, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, notExists, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documents } from '@/lib/db/schema/documents'
 import { knowledgeRecords } from '@/lib/db/schema/knowledge-records'
@@ -19,7 +19,7 @@ export interface FolderFile {
 export async function listUndecidedFolderFiles(
   organizationId: string,
   reader: DocumentReader,
-  { folderId, limit }: { folderId: string; limit: number },
+  { folderId, limit, after }: { folderId: string; limit: number; after?: string },
 ): Promise<FolderFile[]> {
   const db = getDb()
   const rows = await withTenant({ organizationId }, () =>
@@ -38,6 +38,7 @@ export async function listUndecidedFolderFiles(
           sql`${projectFolders.path} <> ${STANDARDS_FOLDER_NAME}`,
           sql`${projectFolders.path} NOT LIKE ${`${STANDARDS_FOLDER_NAME}/%`}`,
           eq(documents.folderId, folderId),
+          after ? gt(documents.id, after) : undefined,
           notExists(db.select({ one: sql`1` }).from(knowledgeRecords).where(and(eq(knowledgeRecords.documentId, documents.id), isNull(knowledgeRecords.unlistedAt)))),
           notExists(db.select({ one: sql`1` }).from(officeShelfNormKeeps).where(eq(officeShelfNormKeeps.documentId, documents.id))),
           documentVisibleTo(reader),

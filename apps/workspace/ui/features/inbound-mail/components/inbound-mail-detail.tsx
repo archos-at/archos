@@ -14,10 +14,22 @@ import type { InboundMailDecision, InboundMailTextView, InboundMailView } from '
 import { cn } from '@/lib/utils'
 import { attachmentCase, notStagedSummary } from '../lib/attachment-case'
 import type { InboundMailClient } from '../lib/client'
-import { decisionOf, draftSummary, initialDraft, rebaseDraft, updateAttachment, updateMessage, type FolderOption, type MailDraft } from '../lib/draft'
+import {
+  decisionOf,
+  draftSummary,
+  initialDraft,
+  nameStillStopped,
+  rebaseDraft,
+  updateAttachment,
+  updateMessage,
+  withStoppedThread,
+  type FolderOption,
+  type MailDraft,
+  type ThreadNameStop,
+} from '../lib/draft'
 import { useDraftCopy } from '../hooks/use-draft-copy'
 import { attachmentOpenReason, FILING_STEPS, filingSteps, fileable, folderlessIds, openAttachmentIds, planLines, textNeedsDecision, type FilingStep } from '../lib/filing-plan'
-import { refusalNeedsReload, refusalOf, refusalTerms } from '../lib/refusal'
+import { refusalNeedsReload, refusalOf } from '../lib/refusal'
 import { guardImpersonation, impersonationWarningOf } from '../lib/impersonation'
 import { followOffered, mailClaimOf, senderDisplayName } from '../lib/sender'
 import { mailStillSettling, missingSuggestionReason } from '../lib/suggestion'
@@ -62,9 +74,11 @@ export interface InboundMailDetailProps {
   folders: readonly FolderOption[]
   client: InboundMailClient
   onChanged: () => void
-  /** The decision was accepted: the mail is the inbox's now, which moves on and reports where its parts land. */
-  onFiled: (sent: InboundMailView, decision: InboundMailDecision) => void
-  onHold?: (view: InboundMailView, decision: InboundMailDecision) => void
+  /** The mail is decided: the inbox holds the filing behind „Rückgängig“, sends it and reports where its parts land. */
+  onHold: (view: InboundMailView, decision: InboundMailDecision) => void
+  /** The filing of this mail is held or on its way, so nothing here decides about it. */
+  held?: boolean
+  nameStop?: ThreadNameStop
   back?: ReactNode
   actionsRef?: MutableRefObject<DetailActions | null>
   now?: number
@@ -81,8 +95,9 @@ export function InboundMailDetail({
   folders,
   client,
   onChanged,
-  onFiled,
   onHold,
+  held = false,
+  nameStop,
   back,
   actionsRef,
   now,
@@ -94,11 +109,9 @@ export function InboundMailDetail({
   const [state, setState] = useState<ViewState>(initial ? { kind: 'ready', view: initial } : { kind: 'loading' })
   const [text, setText] = useState<MailTextState>(initialText ? { kind: 'ready', text: initialText } : { kind: 'loading' })
   const [draft, setDraft] = useState<MailDraft | null>(null)
-  const [filing, setFiling] = useState(false)
   const [dismissing, setDismissing] = useState(false)
   const [restoring, setRestoring] = useState(false)
   const [decidedByOther, setDecidedByOther] = useState(decidedByOtherInitially)
-  const [threadNameStop, setThreadNameStop] = useState<string[] | null>(null)
   const [closedNoticeHidden, setClosedNoticeHidden] = useState(false)
   const [filingOpen, setFilingOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -111,13 +124,6 @@ export function InboundMailDetail({
   const [pickIds, setPickIds] = useState<string[]>([])
   const [reviewed, setReviewed] = useState(false)
   const openButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    setFilingOpen(false)
-    setMoreOpen(false)
-    setClaimConfirmOpen(false)
-    setDialogOpen(false)
-    setReviewed(false)
-  }, [mailId])
   const [preview, setPreview] = useState<string | null>(null)
   const previewTrigger = useRef<HTMLElement | null>(null)
   const alive = useRef(true)
@@ -125,8 +131,6 @@ export function InboundMailDetail({
     alive.current = true
     return () => void (alive.current = false)
   }, [])
-  const openMail = useRef(mailId)
-  openMail.current = mailId
   const article = useRef<HTMLElement>(null)
 
   const words = usePlanWords()
@@ -137,7 +141,7 @@ export function InboundMailDetail({
   const load = useCallback(async () => {
     try {
       const next = await client.get(projectId, mailId)
-      if (alive.current && openMail.current === mailId) setState({ kind: 'ready', view: next })
+      if (alive.current) setState({ kind: 'ready', view: next })
       return next
     } catch {
       if (alive.current) setState((current) => (current.kind === 'ready' ? current : { kind: 'error' }))
@@ -157,43 +161,42 @@ export function InboundMailDetail({
   }, [client, projectId, mailId, load])
 
   useEffect(() => {
-    setDecidedByOther(decidedByOtherInitially)
-    setThreadNameStop(null)
-    if (!initial || initial.id !== mailId) {
-      setState({ kind: 'loading' })
-      void load()
-    } else {
-      setState({ kind: 'ready', view: initial })
-    }
-    setText(initialText ? { kind: 'ready', text: initialText } : { kind: 'loading' })
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed on the mail, see above
-  }, [mailId, load])
+    if (!initial) void load()
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once: the mount is keyed on the mail
+  }, [])
 
   // Only a waiting mail has its text here: a handled one's lies in its Verlauf, and the route refuses it.
-  const viewStatus = view?.id === mailId ? view.status : null
+  const viewStatus = view?.status ?? null
   useEffect(() => {
     if (initialText || viewStatus !== 'waiting') return
     void loadText()
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once per mail and status, see above
-  }, [mailId, viewStatus, loadText])
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once per status, see above
+  }, [viewStatus, loadText])
+
+  const wasHeld = useRef(held)
+  useEffect(() => {
+    if (wasHeld.current && !held) void load()
+    wasHeld.current = held
+  }, [held, load])
 
   const draftBase = useRef<MailDraft | null>(null)
   useEffect(() => {
     if (!view) return
-    const fresh = initialDraft(view, folders, copy)
+    const proposed = initialDraft(view, folders, copy)
+    const fresh = nameStop ? withStoppedThread(proposed, nameStop, folders) : proposed
     const base = draftBase.current
     draftBase.current = fresh
     setDraft((current) => (current && base ? rebaseDraft(current, base, fresh) : fresh))
-  }, [view, folders, copy])
+  }, [view, folders, copy, nameStop])
+  useEffect(() => setReviewed(false), [nameStop])
 
   const messagePart = view?.parts.find((part) => part.kind === 'message')
   const messageDocumentId = messagePart?.state === 'filed' ? messagePart.documentId : null
   const offerFollow = !!view && followOffered(view) && !view.followedBy
 
   const anyFilingNow = !!view?.parts.some((part) => part.state === 'filing')
-  const settling = !!view && !anyFilingNow && !filing && mailStillSettling(view, now)
+  const settling = !!view && !held && (anyFilingNow || mailStillSettling(view, now))
   useSettlingReads({
-    mailId,
     settling,
     view,
     pollMs,
@@ -207,11 +210,11 @@ export function InboundMailDetail({
   const summary = view && draft ? draftSummary(view, draft) : null
 
   const missing = view ? missingSuggestionReason(view, now) : 'none'
+  const needed = view && draft ? filingSteps(view, draft, { missing, also: nameStop && nameStillStopped(draft, nameStop) ? ['text'] : [] }) : []
 
   const openFiling = (): void => {
     if (!view || !draft) return
     if (!reviewed) {
-      const needed = filingSteps(view, draft, { missing })
       setSteps(needed)
       setOpenIds(openAttachmentIds(view, draft, missing))
       setPickIds(folderlessIds(view, draft, missing))
@@ -250,40 +253,12 @@ export function InboundMailDetail({
     addStep('attachments')
   }
 
-  const file = async (): Promise<void> => {
-    if (!view || !draft || !summary || filing || dismissing || view.onlySenderReleases) return
-    if (summary.files === 0 && !summary.text) return dismiss()
+  const file = (): void => {
+    if (!view || !draft || !summary || held || dismissing || view.onlySenderReleases) return
+    if (summary.files === 0 && !summary.text) return void dismiss()
     if (summary.blockers.length > 0) return
-    const decision = decisionOf(view, draft)
-    if (onHold) {
-      setDialogOpen(false)
-      return onHold(view, decision)
-    }
-    setFiling(true)
-    try {
-      const result = await client.file(projectId, { mails: [decision] })
-      const sent = result.mails.find((mail) => mail.id === view.id)
-      if (!sent || !alive.current) return
-      setDialogOpen(false)
-      onFiled(sent, decision)
-    } catch (error) {
-      const code = refusalOf(error)
-      toast.error(t(`refusals.${code}`), mailToast())
-      if (code === 'name_stop' && decision.message?.thread.action === 'create') {
-        setThreadNameStop(refusalTerms(error))
-        addStep('text')
-      }
-      if (refusalNeedsReload(code)) {
-        const next = await load()
-        if (next && !next.parts.some((part) => part.state === 'waiting')) {
-          setDialogOpen(false)
-          setDecidedByOther(true)
-          onChanged()
-        }
-      }
-    } finally {
-      if (alive.current) setFiling(false)
-    }
+    setDialogOpen(false)
+    onHold(view, decisionOf(view, draft))
   }
 
   const restore = async (): Promise<void> => {
@@ -301,7 +276,7 @@ export function InboundMailDetail({
   }
 
   async function dismiss(): Promise<void> {
-    if (!view || dismissing || filing) return
+    if (!view || dismissing || held) return
     setDismissing(true)
     setDialogOpen(false)
     try {
@@ -342,12 +317,12 @@ export function InboundMailDetail({
   useMailToastLift(article, `${state.kind}:${view?.status}:${view?.parts.map((part) => part.state).join()}`)
 
   const impersonationNow = view ? impersonationWarningOf(view) !== null : false
-  const offersFiling = !!view && !!draft && view.status === 'waiting' && fileable(view) && (!impersonationNow || filingOpen)
+  const offersFiling = !!view && !!draft && !held && view.status === 'waiting' && fileable(view) && (!impersonationNow || filingOpen)
 
   if (actionsRef) {
     actionsRef.current = {
       file: () => {
-        if (offersFiling && !filing && !dismissing) openFiling()
+        if (offersFiling && !dismissing) openFiling()
       },
       dismiss: () => (view?.onlySenderReleases ? setClaimConfirmOpen(true) : void dismiss()),
       preview: () => {
@@ -370,7 +345,7 @@ export function InboundMailDetail({
 
   const notStaged = notStagedSummary(view.notStaged)
   const waitingParts = view.parts.filter((part) => part.state === 'waiting')
-  const anyFiling = anyFilingNow
+  const anyFiling = held || anyFilingNow
   const showBar = view.status === 'waiting' && waitingParts.length > 0 && !anyFiling && draft && summary
   const outcome = filingOutcome(view)
   const impersonation = impersonationWarningOf(view)
@@ -405,7 +380,7 @@ export function InboundMailDetail({
     if (!entry || !line || !row || readOnly || entry.part.state !== 'waiting') return null
     return words.phrase(line, reviewed ? null : attachmentOpenReason(entry, row, missing), entry.part)
   }
-  const questions = draft ? filingSteps(view, draft, { missing }).length - 1 : 0
+  const questions = needed.length - 1
   const deciding = !stopped && !readOnly && !!draft && view.status === 'waiting' && messagePart?.state === 'waiting'
   const direct = offersFiling && questions === 0 && !!summary && summary.blockers.length === 0 && impersonation === null
 
@@ -429,7 +404,7 @@ export function InboundMailDetail({
             warning={impersonation}
             own={claim === 'own'}
             report={
-              showBar && !dismissing && !filing
+              showBar && !dismissing
                 ? {
                     projectId,
                     mailId: view.id,
@@ -455,7 +430,7 @@ export function InboundMailDetail({
         {messagePart?.state === 'waiting' && <MessageFacts view={view} />}
 
         {/* The forged mail's way to filing is one deliberate press, never the page's default. */}
-        {impersonation && !readOnly && view.status === 'waiting' && waitingParts.length > 0 && (
+        {impersonation && !readOnly && view.status === 'waiting' && waitingParts.length > 0 && !held && (
           <div className="flex flex-col items-start gap-2" data-testid="impersonation-more">
             <Button
               type="button"
@@ -551,11 +526,10 @@ export function InboundMailDetail({
           offersFiling={offersFiling}
           questions={questions}
           impersonation={impersonation !== null}
-          reportOffered={impersonation !== null && !dismissing && !filing}
+          reportOffered={impersonation !== null && !dismissing}
           onOpenFiling={openFiling}
-          onFile={direct ? () => void file() : undefined}
+          onFile={direct ? file : undefined}
           onDismiss={() => void dismiss()}
-          filing={filing}
           dismissing={dismissing}
           yieldPrimary={yieldPrimary}
           openRef={openButton}
@@ -579,7 +553,7 @@ export function InboundMailDetail({
           missing={missing}
           openIds={openIds}
           pickIds={pickIds}
-          threadNameStop={threadNameStop}
+          threadNameStop={nameStop?.terms ?? null}
           onInclude={include}
           impersonation={impersonation !== null}
           contentUrlOf={(partId) => client.partContentUrl(projectId, view.id, partId) || null}
@@ -587,8 +561,7 @@ export function InboundMailDetail({
             previewTrigger.current = trigger
             setPreview(partId)
           }}
-          filing={filing}
-          onFile={() => void file()}
+          onFile={file}
           onDismiss={() => void dismiss()}
           returnFocusRef={openButton}
         />

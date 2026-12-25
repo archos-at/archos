@@ -78,6 +78,31 @@ test("a tool the run was not started with is refused without reaching the caller
   assert.equal(calls.length, 0);
 });
 
+test("all 50 calls may be sent off together", async () => {
+  let open = 0;
+  let most = 0;
+  const { body } = await runner.runWithTools(
+    {
+      tools: ["ifc_query"],
+      source: `import tools from "agent-tools";
+        export default async () => {
+          const answers = await Promise.allSettled(Array.from({ length: 50 }, (_, at) => tools.ifc_query({ at })));
+          return answers.map((answer) => answer.value ?? String(answer.reason));
+        };`,
+    },
+    async (call) => {
+      open += 1;
+      most = Math.max(most, open);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      open -= 1;
+      return call.args.at === 7 ? { ok: false, error: "refused" } : { ok: true, value: call.args.at };
+    },
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, Array.from({ length: 50 }, (_, at) => (at === 7 ? "Error: ifc_query: refused" : at)));
+  assert.ok(most > 1, "side by side");
+});
+
 test("a run calls tools at most 50 times", async () => {
   const { body, calls } = await runner.runWithTools(
     {

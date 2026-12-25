@@ -20,7 +20,6 @@ export const bim = {
     title: 'No IFC model yet',
     description:
       'Upload an .ifc file under Documents. {productName} reads its structure, makes the building queryable in chat, and shows it here in 3D.',
-    action: 'Go to files',
   },
   status: {
     pending: 'Queued',
@@ -50,6 +49,8 @@ export const bim = {
   health: {
     title: 'Model check',
     score: 'Model quality {score}/100',
+    scoreRule:
+      'Below {errorFreeMinimum} points at least one error is open. The more elements a finding affects, the more points it costs.',
     clean:
       'No findings in these checks. Of the elements checked, every one is placed, uniquely identified and named.',
     showElements: 'Show elements',
@@ -110,7 +111,6 @@ export const bim = {
     unnamed: '(unnamed)',
   },
   properties: {
-    none: 'Select an element to see its properties.',
     identity: 'Identity',
     globalId: 'GlobalId',
     ifcType: 'IFC type',
@@ -179,6 +179,7 @@ export const bim = {
     },
     confirmed: {
       by: 'Confirmed by {who} on {when}',
+      byUnknown: 'Confirmed on {when}',
       stale: 'Older revision',
       staleHint:
         'This confirmation was made against an earlier revision of the model. It stays on the record, but it does not apply to the current revision.',
@@ -229,8 +230,9 @@ export const bim = {
       '{beforePassed}/{beforeFailed}/{beforeUndecidable} → {afterPassed}/{afterFailed}/{afterUndecidable} met/not met/not decidable',
     trend: {
       broken: 'newly not met',
-      undecidable: 'no longer decidable (the value is gone from the model)',
+      undecidable: 'now not decidable',
       moved: 'still not met, different count',
+      gone: 'nothing left to check',
       decidable: 'now decidable and met',
       resolved: 'now met',
     },
@@ -317,6 +319,7 @@ export const bim = {
     revision: 'Revision {index}',
     latest: 'Current',
     compare: 'Compare with {previous}',
+    openErrors: '{count, plural, one {# open error} other {# open errors}}',
     noDelta: 'No comparable figures for this revision.',
     delta: {
       elements: 'Elements',
@@ -670,6 +673,8 @@ export const bim = {
       selectionCut: 'More elements were selected than an annotation holds; the first 500 are kept.',
       visibilityDropped:
         'Too many elements were hidden or isolated to keep; the annotation shows the whole model.',
+      boxDropped:
+        'The annotation does not keep the box; opened later, it shows the model around it as well.',
       noSnapshot: 'No picture could be taken of this view; the annotation is set without one.',
       loadFailed: 'The annotations could not be loaded.',
     },

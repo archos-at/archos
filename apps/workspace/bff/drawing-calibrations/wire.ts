@@ -60,8 +60,6 @@ export function regionRelation(region: CalibrationRegion, other: CalibrationRegi
 
 export const REGION_OVERLAPS = 'region-overlaps'
 
-export const WHOLE_PAGE_REGION: CalibrationRegion = { x: 0, y: 0, w: 1, h: 1 }
-
 export const pageSizeSchema = z
   .object({ widthPt: z.number().finite().gt(0).max(200_000), heightPt: z.number().finite().gt(0).max(200_000) })
   .strict()
@@ -110,7 +108,6 @@ export const setCalibrationRequestSchema = z
 export type SetCalibrationRequest = z.input<typeof setCalibrationRequestSchema>
 
 export const calibrationDocumentParamsSchema = z.object({ id: z.string().uuid() })
-export const calibrationParamsSchema = calibrationDocumentParamsSchema.extend({ calibrationId: z.string().uuid() })
 
 export interface PageCalibration {
   id: string

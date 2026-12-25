@@ -1,4 +1,5 @@
 import type { RenderFrameInfo } from '@ifc-lite/geometry/world-frame'
+import type { WorldBox } from '@/lib/annotations/view-frame'
 import type { BimViewerElement } from './model-index'
 import { stampAt, type RoomStamp } from './room-stamps'
 import { worldPoint } from './viewpoint'
@@ -46,16 +47,11 @@ export interface PlanRoomLabel {
   span: { min: { x: number; y: number }; max: { x: number; y: number } }
 }
 
-interface RoomBox {
-  min: { x: number; y: number; z: number }
-  max: { x: number; y: number; z: number }
-}
-
 /** A label for each room the cut passes through and the reader has not hidden, standing where its stamp stands on the Grundriss. */
 export function planRoomLabels(
   rooms: readonly RoomStamp[],
   elements: readonly BimViewerElement[],
-  boxOf: (expressId: number) => RoomBox | null | undefined,
+  boxOf: (expressId: number) => WorldBox | null | undefined,
   cutMetres: number,
   hidden: ReadonlySet<number> | null | undefined
 ): PlanRoomLabel[] {

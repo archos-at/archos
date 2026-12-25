@@ -8,7 +8,7 @@ const listed = vi.hoisted(() => vi.fn())
 const audited = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: async () => ({ name: 'Wohnhaus Lend' }) }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: audited }))
-vi.mock('./project-marks', async (original) => ({ ...(await original<typeof import('./project-marks')>()), listProjectAnnotations: listed }))
+vi.mock('./project-marks', async (original) => ({ ...(await original<typeof import('./project-marks')>()), listIssues: listed }))
 vi.mock('@/i18n/server', async () => {
   const { translatorFor } = await import('@/i18n/namespace')
   return { getLocale: async () => 'de', getTranslations: async (copy: Parameters<typeof translatorFor>[0]) => translatorFor(copy, 'de') }
@@ -29,6 +29,8 @@ const mark = (overrides: Partial<ProjectMarkView> = {}): ProjectMarkView => ({
   id: `${overrides.documentId ?? 'doc_a'}_${overrides.number ?? 1}`,
   documentId: 'doc_a',
   documentName: 'Grundriss EG.pdf',
+  projectId: 'proj_1',
+  projectName: 'Wohnhaus Lend',
   number: 1,
   page: 1,
   shape: 'point',

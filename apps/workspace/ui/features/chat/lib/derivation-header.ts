@@ -1,5 +1,7 @@
 import { checksCitationsOnly, type ConfidenceCheck } from '@/lib/conversations/confidence-check'
 
+export const JOIN = '\u00A0· '
+
 export type HeaderStatus =
   | 'live'
   | 'waiting'

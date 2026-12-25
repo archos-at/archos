@@ -56,12 +56,14 @@ export const RESOURCE_ICONS = {
   'site-plan': glyph('M3 5h18v14H3ZM12 5v14M15 9h3v4h-3ZM6 9h3v6H6Z'),
   'open-points': glyph('M9 7h11M9 12h11M9 17h11M4 7l1 1 2-2M4 12l1 1 2-2M4 17l1 1 2-2'),
   'model-view': glyph('M12 3l8 4.5v9L12 21l-8-4.5v-9ZM12 12l8-4.5M12 12v9M12 12L4 7.5'),
+  'question-card': glyph('M4 5h16v11H10l-4 4v-4H4ZM8 9h8M8 12h5'),
   'file-drop': glyph('M3 6h6l2 2h10v11H3ZM12 11v5M9.5 13.5L12 16l2.5-2.5'),
 } as const
 
 export const PROMPT_ICONS = {
   'project-briefing': glyph('M8 4h8v3H8ZM6 5.5V21h12V5.5M9 12h6M9 16h6'),
   'building-law-check': glyph('M12 4v16M7 20h10M5 8h14M5 8l-2.5 6a2.5 2.5 0 0 0 5 0ZM19 8l-2.5 6a2.5 2.5 0 0 0 5 0Z'),
+  'move-page-here': glyph('M13 4H6v16h12v-6M20 4l-9 9M11 8v5h5'),
   'my-day': glyph('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12l3 3 5-6'),
   'office-skill': glyph('M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7Z'),
 } as const

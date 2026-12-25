@@ -6,6 +6,8 @@ vars:
     apps/files is Rust and no cargo is on PATH. Install rustup (https://rustup.rs), then run: task files:install
     (cargo takes the pinned toolchain from apps/files/rust-toolchain.toml)
 
+# Every test command names --workspace and picks its test files: with `-p` cargo gives the crates
+# the features of that package alone, and compiled most of them again for the next command.
 tasks:
   files:toolchain:
     internal: true
@@ -25,6 +27,13 @@ tasks:
     desc: 'apps/files: files:install where cargo is installed, a notice where it is not (task setup runs this)'
     cmds:
       - 'if command -v cargo >/dev/null; then "{{.TASK_EXE}}" files:install; else echo "files:install skipped. {{.NO_RUST}}"; fi'
+
+  files:clean:own:
+    desc: 'apps/files: drop what our own crates compiled to, keep the dependencies'
+    deps: [files:toolchain]
+    dir: '{{.FILE_SERVICE}}'
+    cmds:
+      - cargo clean --locked -p memory -p passages -p reader -p screening -p service -p testing
 
   files:format:
     desc: 'apps/files: apply rustfmt'
@@ -56,8 +65,33 @@ tasks:
     deps: [files:toolchain]
     dir: '{{.FILE_SERVICE}}'
     cmds:
-      - cargo test --locked -p reader -p passages -p screening -p memory -- --show-output
-      - cargo test --locked -p service --lib --bins -- --skip against_stores
+      - task: files:test:memory
+      - task: files:test:code
+
+  files:test:memory:
+    desc: 'apps/files: how much memory and time a bulk read takes, measured against the pod''s budget (minutes of CPU: CI gives it a job of its own)'
+    deps: [files:toolchain]
+    dir: '{{.FILE_SERVICE}}'
+    cmds:
+      - cargo test --locked --workspace --test bulk --test resident_system --test throughput -- --show-output
+
+  files:test:allocators:
+    desc: 'apps/files: the same bulk read under jemalloc and mimalloc, which the service does not use: run it before changing its allocator'
+    deps: [files:toolchain]
+    dir: '{{.FILE_SERVICE}}'
+    cmds:
+      - cargo test --locked --workspace --test resident_jemalloc --test resident_mimalloc -- --show-output
+
+  files:test:code:
+    desc: 'apps/files: files:test without the measurements of files:test:memory'
+    deps: [files:toolchain]
+    dir: '{{.FILE_SERVICE}}'
+    cmds:
+      - >-
+        cargo test --locked --workspace --lib --bins
+        --test change_marks --test cut_version --test 'passage*'
+        --test limits --test peaks --test pictures --test words
+        -- --show-output --skip against_stores
 
   files:contract:
     desc: 'apps/files: rewrite what the routes and their types are written into (apps/files/openapi.json, the fixture both sides read), then the clients generated from it'
@@ -82,7 +116,7 @@ tasks:
   files:clients:
     desc: 'apps/files: generate the clients from apps/files/openapi.json: the agent''s pydantic models (datamodel-code-generator, [tool.datamodel-codegen] in pyproject.toml) and the BFF''s types and zod schemas (@hey-api/openapi-ts, apps/files/clients)'
     cmds:
-      - '{{.PY}} scripts/generate_files_contract.py'
+      - '{{.PY}} scripts/generate/files_contract.py'
 
   files:clients:typescript:
     desc: 'apps/files: generate the BFF''s types and zod schemas (apps/workspace/bff/files-contract/) from apps/files/openapi.json'
@@ -123,8 +157,8 @@ tasks:
       FILES_FLOW_DATABASE_URL: '{{.FILES_FLOW_DATABASE_URL | default "postgres://files:files_test@127.0.0.1:27432/files"}}'
       FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:27833"}}'
     cmds:
-      - cargo test --locked -p service --test 'flow*' {{.CLI_ARGS}}
-      - cargo test --locked -p service --lib against_stores {{.CLI_ARGS}}
+      - cargo test --locked --workspace --test 'flow*' {{.CLI_ARGS}}
+      - cargo test --locked --workspace --lib against_stores {{.CLI_ARGS}}
 
   files:test:contract:
     desc: 'apps/files: Schemathesis property-tests every operation of apps/files/openapi.json against the running binary on the test stores and fails on any answer the contract does not allow, a 5xx included (NEEDS task files:stores:up, uv)'

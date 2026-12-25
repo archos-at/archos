@@ -36,7 +36,6 @@ function Preview(): JSX.Element {
     user: USER,
     organizationName: ORGANIZATION,
     authRequired: false,
-    canViewOrganization: true,
     canManagePlatform: false,
     ...flags,
   }
@@ -49,7 +48,7 @@ function Preview(): JSX.Element {
     >
       {variant === 'project' ? (
         <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden md:flex-row">
-          <AppSidebar projectId="p-1" projects={PROJECTS} showModels={false} showAutomation={false} {...chrome} />
+          <AppSidebar projectId="p-1" projects={PROJECTS} showAutomation={false} {...chrome} />
           <main className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
             <EmptyState
               variant="bare"
@@ -62,7 +61,7 @@ function Preview(): JSX.Element {
         </div>
       ) : (
         <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden md:flex-row">
-          <AppSidebar projectId={null} pathname={TOUR_HOME} projects={PROJECTS} showModels={false} showAutomation={false} {...chrome} />
+          <AppSidebar projectId={null} pathname={TOUR_HOME} projects={PROJECTS} showAutomation={false} {...chrome} />
           <main className="bg-background relative flex min-h-0 flex-1 flex-col overflow-y-auto">
             <EmptyState
               variant="bare"

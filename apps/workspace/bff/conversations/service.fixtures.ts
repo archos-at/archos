@@ -51,6 +51,7 @@ export function stubConversation(
     startedByAgent: false,
     audienceVersion: 0,
     personalShelfUsedAt: null,
+    connectorsUsedAt: null,
     startedInPersonal: false,
     ...tenancy,
   })

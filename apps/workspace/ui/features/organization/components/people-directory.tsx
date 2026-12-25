@@ -33,9 +33,20 @@ export interface PeopleDirectoryProps {
   canInvite?: boolean
 }
 
-function RoleLabel({ slug }: { slug: string | null }): JSX.Element {
+function RoleLabels({ slugs }: { slugs: readonly string[] }): JSX.Element {
   const t = useTranslations(organizationCopy)
-  if (!slug) return <span className="text-muted-foreground">{t('access.people.noRole')}</span>
+  if (slugs.length === 0) return <span className="text-muted-foreground">{t('access.people.noRole')}</span>
+  return (
+    <div className="flex flex-col gap-1">
+      {slugs.map((slug) => (
+        <RoleLabel key={slug} slug={slug} />
+      ))}
+    </div>
+  )
+}
+
+function RoleLabel({ slug }: { slug: string }): JSX.Element {
+  const t = useTranslations(organizationCopy)
   const roleName = officeRoleName(slug, t)
   return (
     <div className="flex flex-col gap-0.5">
@@ -43,7 +54,7 @@ function RoleLabel({ slug }: { slug: string | null }): JSX.Element {
           name for it, because printing the same string twice reads as a
           rendering fault. */}
       <span>{roleName}</span>
-      {roleName !== slug ? <code className="text-muted-foreground font-mono text-xs">{slug}</code> : null}
+      {roleName.toLowerCase() !== slug.toLowerCase() ? <code className="text-muted-foreground font-mono text-xs">{slug}</code> : null}
     </div>
   )
 }
@@ -95,7 +106,7 @@ export function PeopleDirectory({
               </div>
               <p className="text-muted-foreground min-w-0 break-all text-sm">{member.email}</p>
               <div className="text-sm">
-                <RoleLabel slug={member.roleSlug} />
+                <RoleLabels slugs={member.roles} />
               </div>
             </Item>
           ))}
@@ -118,7 +129,7 @@ export function PeopleDirectory({
                 </TableCell>
                 <TableCell className="text-muted-foreground">{member.email}</TableCell>
                 <TableCell>
-                  <RoleLabel slug={member.roleSlug} />
+                  <RoleLabels slugs={member.roles} />
                 </TableCell>
                 <TableCell>
                   <StatusBadge status={member.status} />

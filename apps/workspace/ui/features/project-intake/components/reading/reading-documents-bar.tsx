@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Progress } from '@/components/ui/progress'
-import { useCoarsePointer } from '@/features/documents/hooks/use-coarse-pointer'
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 import { ProjectUppyUpload } from '@/features/documents/components/project-uppy-upload'
 import { useTranslations } from '@/i18n'
 import { intakeReadingStepCopy } from '@/i18n/namespaces/intake-reading-step'
@@ -24,13 +24,11 @@ export interface DocumentTools {
 }
 
 export interface AddDocumentsProps {
-  projectId: string
   uploading: boolean
   onFiles: (files: File[]) => void
 }
 
 export function AddDocuments({
-  projectId,
   uploading,
   onFiles,
   className,
@@ -45,7 +43,6 @@ export function AddDocuments({
     <>
       <span className="hidden">
         <ProjectUppyUpload
-          projectId={projectId}
           onUpload={onFiles}
           isUploading={uploading}
           allowFolders

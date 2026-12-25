@@ -20,9 +20,14 @@ class LocusUnit(_Strict):
     word: bool = True
 
 
+NUMBER = "{number}"
+
+
 class Locus(_Strict):
     units: tuple[LocusUnit, ...] = Field(min_length=1)
+    inserted_suffixes: tuple[str, ...] = ()
     subsection: tuple[str, ...] = Field(min_length=1)
+    subsection_mark: str = Field(default="({number})", max_length=24, pattern=r"^[^{}]*\{number\}[^{}]+$")
     item: tuple[str, ...] = ()
     letter: tuple[str, ...] = ()
     sentence: str = ""
@@ -42,8 +47,6 @@ class Collection(_Strict):
     kind: CollectionKind
     level: CollectionLevel = "national"
     consolidated: bool = False
-    plannable: bool = True
-    guide: str = Field(default="", max_length=400)
 
 
 class Territory(_Strict):
@@ -52,8 +55,6 @@ class Territory(_Strict):
     names: dict[str, str] = Field(default_factory=dict)
     choices: tuple[str, ...] = ()
     aliases: dict[str, str] = Field(default_factory=dict)
-    fact_keys: tuple[str, ...] = ()
-    fact_values: dict[str, str] = Field(default_factory=dict)
 
 
 class Wording(_Strict):
@@ -83,8 +84,6 @@ class Lookup(_Strict):
     locus: Locus
     collections: tuple[Collection, ...] = Field(min_length=1)
     territory: Territory | None = None
-    case_law_signals: tuple[str, ...] = ()
-    search_guidance: str = Field(default="", max_length=2000)
     unplaced_collection: str = ""
     wording: Wording
     namespace: str = ""
@@ -111,6 +110,3 @@ class Lookup(_Strict):
 
     def consolidated(self) -> frozenset[str]:
         return frozenset(c.id for c in self.collections if c.consolidated)
-
-    def case_law(self) -> tuple[str, ...]:
-        return tuple(c.id for c in self.collections if c.kind == "case_law")

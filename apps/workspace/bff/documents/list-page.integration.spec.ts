@@ -115,11 +115,26 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
     expect(seen).toHaveLength(CREATED_AT.length)
   })
 
+  it('lists the documents added since a day, which begins at midnight where the office is', async () => {
+    const added = async (day: string, timeZone: string) =>
+      (
+        await repo.listDocumentLevelPage({ kind: 'project', projectId }, ORG, {
+          reader: REVIEWER_READER,
+          level: { sort: 'added', dir: 'desc', limit: 20, since: { day, timeZone } },
+        })
+      ).rows.length
+    expect(await added('2026-02-01', 'Europe/Vienna')).toBe(6)
+    expect(await added('2026-02-02', 'Europe/Vienna')).toBe(4)
+    expect(await added('2026-03-02', 'Europe/Vienna')).toBe(0)
+    expect(await added('2026-03-02', 'Pacific/Kiritimati')).toBe(4)
+  })
+
   it('visits every Archiv document once, in order, three rows a page', async () => {
     const seen: string[] = []
-    let cursor: import('./list-cursor').DocumentListCursor | undefined
+    let cursor: import('./list-cursor').DocumentLevelCursor | undefined
     for (let guard = 0; guard < 10; guard++) {
-      const page = await inTenant(() => repo.listDocumentPage({ kind: 'office_shelf' }, ORG, { limit: 3, cursor, reader: REVIEWER_READER }))
+      const level = { sort: 'added', dir: 'desc', limit: 3, cursor } as const
+      const page = await inTenant(() => repo.listDocumentLevelPage({ kind: 'office_shelf' }, ORG, { level, reader: REVIEWER_READER }))
       seen.push(...page.rows.map((row) => row.id))
       if (!page.nextCursor) break
       cursor = page.nextCursor
@@ -253,6 +268,26 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
     expect(byName['plan-0.pdf'].authoredBy).toBe('user')
   })
 
+  it('finds the oldest plan of a series among more than a thousand that share a word', async () => {
+    const { findRevisionSeriesRows } = await import('./revision-candidates-repository')
+    await inTenant(() =>
+      db.execute(sql`
+        INSERT INTO documents
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, created_at)
+        SELECT ${ORG}, ${USER}, 'Seepark_' || n || '_Index_B.pdf', gen_random_uuid(), 'coll_listpage', 'completed', 'project',
+               ${projectId}::uuid, '2025-01-01 10:00:00+00'::timestamptz + n * interval '1 minute'
+        FROM generate_series(1, 1005) AS n
+      `),
+    )
+    try {
+      const rows = await findRevisionSeriesRows({ kind: 'project', projectId }, ORG, ['seepark'], { reader: REVIEWER_READER })
+      expect(rows).toHaveLength(1005)
+      expect(rows.at(-1)?.filename).toBe('Seepark_1_Index_B.pdf')
+    } finally {
+      await inTenant(() => db.execute(sql`DELETE FROM documents WHERE organization_id = ${ORG} AND filename LIKE 'Seepark%'`))
+    }
+  })
+
   it('finds a name with its separators typed as spaces and its umlauts spelled out, on the project and the office shelf', async () => {
     const NAMES = ['Floor_Plan_GF_Index_C.pdf', 'Protokoll-Statik.md', 'QA-deploycheck-2285.bcfzip', 'Übersicht Gebäude.pdf', 'Straßen.plan.dwg']
     await inTenant(async () => {
@@ -309,8 +344,11 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       { name: 'c.pdf', display: 'Plan 10.pdf', size: 5000, at: '2026-02-01 08:00:00.123456+00', status: 'completed' },
       { name: 'held.pdf', display: null, size: 1, at: '2026-01-15 08:00:00+00', status: 'quarantined' },
     ]
-    const ORDER_BY: Record<'added' | 'name' | 'size', string> = {
+    const ORDER_BY: Record<'added' | 'edited' | 'name' | 'size', string> = {
       added: 'created_at',
+      edited: `coalesce(
+        (SELECT max(created_at) FROM document_versions WHERE document_id = documents.id),
+        created_at)`,
       name: 'coalesce(display_name, filename) COLLATE "natural_name"',
       size: 'coalesce(file_size, -1)',
     }
@@ -346,7 +384,7 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       })
     })
 
-    async function expectedLevel(sort: 'added' | 'name' | 'size', dir: 'asc' | 'desc'): Promise<string[]> {
+    async function expectedLevel(sort: keyof typeof ORDER_BY, dir: 'asc' | 'desc'): Promise<string[]> {
       const rows = await inTenant(async () =>
         Array.from(
           await db.execute<{ id: string }>(sql`
@@ -381,6 +419,8 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
     it.each([
       ['added', 'desc'],
       ['added', 'asc'],
+      ['edited', 'desc'],
+      ['edited', 'asc'],
       ['name', 'asc'],
       ['name', 'desc'],
       ['size', 'desc'],
@@ -389,6 +429,39 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       const seen = await walk({ folderId, sort, dir })
       expect(seen).toEqual(await expectedLevel(sort, dir))
       expect(new Set(seen).size).toBe(LEVEL_ROWS.length)
+    })
+
+    it('puts what was worked on last on top: a page by its last edit, any other file by its newest version', async () => {
+      const one = async (statement: ReturnType<typeof sql>) => String(Array.from(await inTenant(() => db.execute<{ id: string }>(statement)))[0].id)
+      const worked = await one(sql`
+        INSERT INTO project_folders (organization_id, project_id, name, path) VALUES (${ORG}, ${projectId}::uuid, 'Zuletzt', 'Zuletzt') RETURNING id`)
+      const add = (name: string, type: string, createdAt: string) =>
+        one(sql`
+          INSERT INTO documents (organization_id, created_by, filename, file_id, content_type, authored_by, collection_name, status, scope, project_id, folder_id, created_at)
+          VALUES (${ORG}, ${USER}, ${name}, gen_random_uuid(), ${type}, 'user', 'coll_listpage', 'completed', 'project', ${projectId}::uuid, ${worked}::uuid, ${createdAt}::timestamptz)
+          RETURNING id`)
+      const written = (id: string, at: string) =>
+        inTenant(() => db.execute(sql`INSERT INTO pages (document_id, organization_id, edited_by, edited_at) VALUES (${id}::uuid, ${ORG}, ${USER}, ${at}::timestamptz)`))
+      const version = (id: string, number: number, at: string) =>
+        inTenant(() =>
+          db.execute(sql`
+            INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, created_at)
+            VALUES (${ORG}, ${id}::uuid, ${projectId}::uuid, ${number}, 'superseded', gen_random_uuid(), ${USER}, ${at}::timestamptz)`),
+        )
+
+      const oldPage = await add('Bemusterung.md', 'text/markdown', '2026-01-01 08:00:00+00')
+      const revised = await add('Grundriss.pdf', 'application/pdf', '2026-01-02 08:00:00+00')
+      const untouched = await add('Protokoll.pdf', 'application/pdf', '2026-05-01 08:00:00+00')
+      const samePage = await add('Vergabe.md', 'text/markdown', '2026-01-03 08:00:00+00')
+      await written(oldPage, '2026-06-02 08:00:00.000200+00')
+      await version(oldPage, 1, '2026-06-09 08:00:00+00')
+      await written(samePage, '2026-06-02 08:00:00.000100+00')
+      await version(revised, 1, '2026-01-02 08:00:00+00')
+      await version(revised, 2, '2026-06-01 08:00:00+00')
+
+      const newestFirst = [oldPage, samePage, revised, untouched]
+      expect(await walk({ folderId: worked, sort: 'edited', dir: 'desc' })).toEqual(newestFirst)
+      expect(await walk({ folderId: worked, sort: 'edited', dir: 'asc' })).toEqual([...newestFirst].reverse())
     })
 
     it('keeps the level to its folder, and the root to the root', async () => {

@@ -2,16 +2,18 @@
 
 import type { JSX, ReactNode } from 'react'
 import { Fragment, createContext, useContext } from 'react'
-import { Building2, FileText, Folder, MessageSquare, MessageSquareWarning } from 'lucide-react'
+import { Building2, FileText, Folder, MessageSquare, MessageSquareWarning, NotebookText } from 'lucide-react'
 
 import { LoadMore } from '@/components/ui/load-more'
 import { useLocale, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { ANNOTATION_KINDS, ANNOTATION_STATUSES } from '@/lib/annotations/types'
+import { passageForReader } from '@/lib/documents/passage-in-words'
 import { formatRelativeTime } from '@/lib/format'
 import { keepUnitsTogether } from '@/lib/text/keep-units'
 import { termSegments } from '@/lib/text/term-segments'
 import {
+  isPageHit,
   SEARCH_KINDS,
   type AnnotationHit,
   type ConversationHit,
@@ -170,10 +172,9 @@ function useWhere(): (shelf: SearchShelf, projectId: string | null, projectName:
   const wrap = !useCompactRow()
   return (shelf, projectId, projectName, folderName = null) => {
     const said =
-      shelf === 'personal' ||
-      (shelf === 'office_shelf' ? scope.scope === 'office_shelf' : scope.scope === 'project' && scope.projectId === projectId)
-    const mark = said ? null : shelf === 'office_shelf' ? (
-      <ShelfMark key="shelf" shelf="office_shelf" label={tWhere('officeShelf')} wrap={wrap} quiet={!wrap} />
+      shelf === 'project' ? scope.scope === 'project' && scope.projectId === projectId : scope.scope === shelf
+    const mark = said ? null : shelf !== 'project' ? (
+      <ShelfMark key="shelf" shelf={shelf} label={tWhere(shelf === 'personal' ? 'personalShelf' : 'officeShelf')} wrap={wrap} quiet={!wrap} />
     ) : projectName ? (
       <ShelfMark key="shelf" shelf="project" label={projectName} wrap={wrap} quiet={!wrap} />
     ) : null
@@ -198,10 +199,12 @@ function DocumentRow({ hit, text, active, id }: { hit: DocumentHit; text: string
   const shown = hit.passage !== null || title.some((segment) => segment.match)
   const matchedOn = text.trim() && !shown ? hit.matchedOn : []
   const compact = useCompactRow()
+  const passage = hit.passage && passageForReader(hit.filename, hit.passage)
   return (
     <ResultRow
       href={documentHitHref(hit, from)}
-      icon={FileText}
+      icon={isPageHit(hit) ? NotebookText : FileText}
+      ownIcon={hit.pageIcon}
       title={
         <>
           <MatchedText segments={title} />
@@ -228,10 +231,10 @@ function DocumentRow({ hit, text, active, id }: { hit: DocumentHit; text: string
       actions={menus ? <DocumentHitMenu hit={hit} /> : undefined}
     >
       {/* The palette shows a passage only where the name did not match: there it is why the row is here; under a name that matched it was a third line saying it twice. */}
-      {hit.passage && !(compact && title.some((segment) => segment.match)) ? (
+      {passage && !(compact && title.some((segment) => segment.match)) ? (
         <PassageQuote
-          segments={termSegments(hit.passage.text, text)}
-          page={hit.passage.page !== null ? t('passage.page', { page: hit.passage.page }) : undefined}
+          segments={termSegments(passage.text, text)}
+          page={passage.page !== null ? t('passage.page', { page: passage.page }) : undefined}
         />
       ) : matchedOn.length > 0 ? (
         <MatchHint label={t('matchedOn.label')} parts={matchedOn.map((reason) => t(`matchedOn.${reason}`))} />

@@ -15,6 +15,8 @@ export const PLAN_MEASURE_URI = 'ui://workspace/plan-measure'
 export const SITE_PLAN_URI = 'ui://workspace/site-plan'
 export const MODEL_VIEW_URI = 'ui://workspace/model-view'
 
+export const QUESTION_CARD_URI = 'ui://workspace/question-card'
+
 export interface AppView {
   readonly uri: string
   readonly name: string
@@ -112,6 +114,16 @@ export const APP_VIEWS = [
     toolNote:
       'draws the site with the parcel, its buildings, their setbacks and the buildable area, where the person opens a neighbour and tries another setback. ' +
       'Look the figures up and read with call-operation; call this tool once, for the parcel your answer is about.',
+  },
+  {
+    uri: QUESTION_CARD_URI,
+    name: 'question-card',
+    title: 'Question to the person',
+    description: 'Up to four questions, drawn from the ask-person input, which the person answers with one press or in their own words.',
+    file: 'question-card.html',
+    drawsResultOf: [],
+    needsPresses: true,
+    toolNote: 'shows the questions as a card.',
   },
 ] as const satisfies readonly AppView[]
 

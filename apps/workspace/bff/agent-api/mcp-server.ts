@@ -43,7 +43,7 @@ import { DoorEventBus, listeningAs } from './door/event-bus'
 import { withinOpenStreams } from './door/open-streams'
 import { inboxEvents } from './door/inbox-events'
 import { offersNativeSkills, officeSkills } from './door/skills'
-import { asksForMoreThanTasks, asksForTasks, jsonRpcError, serveTaskListen } from './door/task-listen'
+import { asksForTasks, jsonRpcError, serveTaskListen } from './door/task-listen'
 import { DOOR_CACHE_HINTS } from './door/cache-hints'
 import { CAPABILITY_LIST } from './door/capability-list'
 import { OFFICE_SERVER_NAME, PLATFORM_SERVER_NAME } from './server-name'
@@ -51,6 +51,7 @@ import { META_TOOL_ICONS, serverIcons } from './icons'
 import { forReader } from './reader'
 import { PRESSES_META_KEY } from './records-meta'
 import { reportingProgress } from './progress'
+import { ASK_PERSON_INSTRUCTION, registerAskPerson } from './ask-person'
 import { SCRIPT_RUN, SCRIPT_RUN_TOOL, type ScriptCall, offersScriptRun, progressOf, runScript } from './script-run'
 import { configuredAppOrigin } from '@/lib/app-origin'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -68,8 +69,9 @@ export const MCP_INSTRUCTIONS = [
   `${PRODUCT_NAME} is the workspace for architects: a planning office runs its projects and processes in it, and ${PRODUCT_NAME}, the agent, is a colleague in that office.`,
   'Through this server you act for the signed-in person, with exactly the rights they have.',
   `Read the resource ${GUIDE_URI} once: how the workspace fits together and how ids flow; ${CATALOG_URI} lists every operation you may run, ${GLOSSARY_URI} the office's German words.`,
-  'project-list with `nameContains` finds a project, search-operations what you need, call-operation runs it (describe-operation shows an input you do not know).',
-  "Skills (the office's procedures and the platform's ways of making PowerPoint, Word, Excel and PDF files) are MCP skills at skill://<name>/SKILL.md: load the one for the work. Without skills support, use skill-get `view: search`.",
+  'project-list with `nameContains` finds a project, search-operations everything else.',
+  'People write pages here, as in Notion. A Notion page moves over as a page, never a file: fetch it, then document-upload `as: page` with the fetched text as it came.',
+  "Skills (office procedures; PowerPoint, Word, Excel, PDF) are at skill://<name>/SKILL.md, or skill-get `view: search`: load the one for the work.",
   'Ask the person before a destructive operation. If nothing fits what they asked for, say so and call report-missing-operation.',
   IDEMPOTENCY_KEY_DESCRIPTION,
 ].join(' ') + `\n\n${CAPABILITY_LIST}`
@@ -248,7 +250,7 @@ export function buildMcpServer(
   const server = new McpServer(
     { name, title, version: '1.0.0', icons: serverIcons(websiteUrl), ...(websiteUrl ? { websiteUrl } : {}) },
     {
-      instructions: offersScriptRun(principal) ? `${CODE_MODE_FIRST}\n\n${instructions}` : instructions,
+      instructions: [offersScriptRun(principal) && CODE_MODE_FIRST, instructions, offersPresses(ctx) && ASK_PERSON_INSTRUCTION].filter(Boolean).join('\n\n'),
       capabilities,
       cacheHints: DOOR_CACHE_HINTS,
       extensions: [
@@ -261,6 +263,7 @@ export function buildMcpServer(
   registerMetaTools(server, ctx, era)
   registerDoorGuide(server, ctx)
   registerOnboardingGuide(server, ctx)
+  registerAskPerson(server, ctx)
   registerAppViews(server, ctx, (op) => registerOperationTool(server, ctx, op))
   if (era === 'modern' && offersTasks(principal)) registerTasks(server, ctx)
   return server
@@ -337,10 +340,10 @@ export function createAgentDoorHandler(
         const body: unknown = await request.clone().json().catch(() => null)
         const { authInfo } = options
         const door = authInfo.extra as unknown as AgentDoorRequest
-        const others = () => serveListen((r, o) => modern.fetch(r, o), request, authInfo)
-        return withinOpenStreams(door.principal.session, request.signal, () =>
-          asksForTasks(body) ? serveTaskListen(body, door, request.signal, onerror, asksForMoreThanTasks(body) ? others : undefined) : others(),
-        )
+        return withinOpenStreams(door.principal.session, request.signal, async () => {
+          const opened = await serveListen((r, o) => modern.fetch(r, o), request, authInfo)
+          return asksForTasks(body) ? serveTaskListen(body, door, request.signal, onerror, opened) : opened
+        })
       }
       if (!options.authInfo) return modern.fetch(request, options)
       const extra = { ...options.authInfo.extra, ...(await requestMetaOf(request)) }

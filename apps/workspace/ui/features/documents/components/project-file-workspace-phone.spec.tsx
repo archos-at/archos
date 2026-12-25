@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ReactNode } from 'react'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -54,8 +53,8 @@ vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
   PdfViewerDialog: () => null,
 }))
 
-vi.mock('../hooks/use-project-documents', () => ({
-  useProjectDocuments: vi.fn().mockImplementation(() => ({
+vi.mock('../hooks/use-document-upload', () => ({
+  useDocumentUpload: vi.fn().mockImplementation(() => ({
     uploadFiles: mockUploadFiles,
     retryFile: vi.fn(),
     isUploading: false,
@@ -65,26 +64,12 @@ vi.mock('../hooks/use-project-documents', () => ({
   })),
 }))
 
-vi.mock('@/components/shell/project-section-frame', () => ({
-  ProjectSectionActions: ({ children }: { children: ReactNode }) => children,
-  ProjectSectionTabActions: () => null,
-  useSectionTabActionsSlot: () => false,
-  ProjectSectionPlace: () => null,
-  useSectionPlaceSlot: () => false,
-  useSectionToolTier: () => null,
-  SectionLevelTools: () => null,
-  useSectionNewFolder: () => null,
-  useSectionPrimaryYields: () => false,
-  useInSectionToolRow: () => false,
-}))
-
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
     authRequired: true,
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -262,11 +247,32 @@ describe('ProjectFileWorkspace — on a phone', () => {
     await waitFor(() => expect(useFilePreviewStore.getState().file?.id).toBeDefined())
   })
 
-  it('lets a reader who may only read select (to download a ZIP), but offers no new folder', async () => {
+  it('ends the selection from the menu entry that began it, and leaves the focus on the menu', async () => {
+    const user = userEvent.setup()
+    renderWorkspace(phoneWorkspace())
+    const more = await screen.findByTestId('files-more')
+    const entries = (): string[] => Array.from(screen.getByRole('menu').querySelectorAll('[role^=menuitem]')).map((entry) => entry.textContent ?? '')
+    await user.click(more)
+    await screen.findByTestId('selection-start')
+    const before = entries()
+    await user.click(screen.getByTestId('selection-start'))
+
+    await user.click(more)
+    expect(await screen.findByTestId('selection-start')).toHaveTextContent('Done')
+    expect(entries().map((entry) => (entry === 'Done' ? 'Select' : entry))).toEqual(before)
+    await user.click(screen.getByTestId('selection-start'))
+    await waitFor(() => expect(screen.queryByTestId('selection-bar')).toBeNull())
+
+    await startPicking(user)
+    await user.click(screen.getByTestId('selection-done'))
+    expect(more).toHaveFocus()
+  })
+
+  it('lets a reader who may only read select (to download a ZIP), but add nothing', async () => {
     const user = userEvent.setup()
     renderWorkspace(phoneWorkspace({ initialRootAccess: 'read' }))
     await user.click(await screen.findByTestId('files-more'))
     expect(await screen.findByTestId('selection-start')).toBeInTheDocument()
-    expect(screen.queryByTestId('files-new-folder')).toBeNull()
+    expect(screen.queryByTestId('files-add')).toBeNull()
   })
 })

@@ -2,7 +2,6 @@ import * as React from 'react'
 
 import { Logo } from '@/components/brand/logo'
 import { SectionLabel } from '@/components/ui/section-label'
-import { cn } from '@/lib/utils'
 
 export interface StatusScreenProps {
   code?: string
@@ -11,17 +10,11 @@ export interface StatusScreenProps {
   actions?: React.ReactNode
   art?: React.ReactNode
   detail?: React.ReactNode
-  className?: string
 }
 
-export function StatusScreen({ code, title, description, actions, art, detail, className }: StatusScreenProps) {
+export function StatusScreen({ code, title, description, actions, art, detail }: StatusScreenProps) {
   return (
-    <div
-      className={cn(
-        'flex min-h-dvh flex-col items-center justify-center bg-background px-6 text-center',
-        className,
-      )}
-    >
+    <div className='flex min-h-dvh flex-col items-center justify-center bg-background px-6 text-center'>
       <Logo size="medium" className="mb-8" />
       {art && <div className="mb-8 flex w-full justify-center">{art}</div>}
       {code && <SectionLabel as="p">{code}</SectionLabel>}

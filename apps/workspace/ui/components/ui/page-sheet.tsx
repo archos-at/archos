@@ -36,10 +36,8 @@ interface PageSheetProps {
   title: string
   subtitle?: string
   closeLabel: string
-  headerActions?: React.ReactNode
   headerless?: boolean
   initialFocusRef?: React.RefObject<HTMLElement | null>
-  onExitComplete?: () => void
   bodyClassName?: string
   children: React.ReactNode
 }
@@ -50,10 +48,8 @@ export function PageSheet({
   title,
   subtitle,
   closeLabel,
-  headerActions,
   headerless = false,
   initialFocusRef,
-  onExitComplete,
   bodyClassName,
   children,
 }: PageSheetProps): JSX.Element {
@@ -80,7 +76,7 @@ export function PageSheet({
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <AnimatePresence onExitComplete={onExitComplete}>
+      <AnimatePresence>
         {open && (
           <DialogPrimitive.Portal forceMount>
             <DialogPrimitive.Overlay asChild forceMount>
@@ -153,10 +149,7 @@ export function PageSheet({
                         </DialogPrimitive.Description>
                       )}
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {headerActions}
-                      <PageSheetClose label={closeLabel} />
-                    </div>
+                    <PageSheetClose label={closeLabel} />
                   </header>
                 )}
                 <div className={cn('min-h-0 flex-1', bodyClassName)}>{children}</div>
@@ -173,20 +166,15 @@ function PageSheetGrabber({
   label,
   onPointerDown,
   pulledRef,
-  className,
 }: {
   label: string
   onPointerDown: (event: React.PointerEvent) => void
   pulledRef: React.RefObject<boolean>
-  className?: string
 }): JSX.Element {
   return (
     <div
       data-slot="page-sheet-grabber"
-      className={cn(
-        'flex shrink-0 cursor-grab touch-none justify-center py-2 select-none active:cursor-grabbing pointer-coarse:py-0',
-        className
-      )}
+      className="flex shrink-0 cursor-grab touch-none justify-center py-2 select-none active:cursor-grabbing pointer-coarse:py-0"
       onPointerDown={onPointerDown}
     >
       <DialogPrimitive.Close

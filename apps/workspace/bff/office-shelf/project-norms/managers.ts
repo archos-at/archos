@@ -1,21 +1,15 @@
 import 'server-only'
+import { userHoldsAnyProjectPermission } from '@/lib/authz/any-project-permission'
 import { filterUsersWhoMayWriteFolder } from '@/lib/authz/folder-access'
 import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
 import { rolesHoldPermission } from '@/lib/authz/org-role-permissions'
 import { ORG_PERMISSIONS } from '@/lib/authz/permissions'
-import { resolveSubjectMembership, userHoldsProjectPermission } from '@/lib/authz/project-membership'
+import { resolveSubjectMembership } from '@/lib/authz/project-membership'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 
 async function managesOfficeShelf(organizationId: string, userId: string): Promise<boolean> {
   const membership = await resolveSubjectMembership(organizationId, userId)
   return membership !== null && rolesHoldPermission(organizationId, membership.roles, ORG_PERMISSIONS.officeShelfManage)
-}
-
-async function writesProject(organizationId: string, projectId: string, userId: string): Promise<boolean> {
-  for (const permission of DOCUMENT_WRITE_PERMISSIONS) {
-    if (await userHoldsProjectPermission({ organizationId }, projectId, userId, permission)) return true
-  }
-  return false
 }
 
 export interface NormDeciders {
@@ -37,7 +31,9 @@ export async function normDecidersOf(
   )
   const managers = managing.filter((userId): userId is string => userId !== null)
   const writing = await Promise.all(
-    managers.map(async (userId) => ((await writesProject(organizationId, projectId, userId)) ? userId : null))
+    managers.map(async (userId) =>
+      (await userHoldsAnyProjectPermission({ organizationId }, projectId, userId, DOCUMENT_WRITE_PERMISSIONS)) ? userId : null
+    )
   )
   let deciders = writing.filter((userId): userId is string => userId !== null)
   for (const folderId of new Set(folderIds)) {

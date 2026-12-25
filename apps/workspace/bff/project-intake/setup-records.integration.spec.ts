@@ -1,3 +1,4 @@
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 /**
  * @vitest-environment node
  *
@@ -20,6 +21,7 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { publishedRequest } from '@/lib/base-knowledge/platform/testing/lifecycle'
 import { proposedRecordSchema } from '@/lib/base-knowledge/platform/wire'
+import { insertOfficeRuleset } from '@/lib/base-knowledge/store/testing/office-ruleset'
 import { rulesetValuesSchema, type RulesetValues } from '@/lib/base-knowledge/wire/ruleset'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { SHIPPED_SETUP_RECORDS } from '@/lib/base-knowledge/rulesets/shipped'
@@ -56,7 +58,6 @@ function syntheticCountry(): RulesetValues[] {
 
 describe.skipIf(!url)('the setup readers against Postgres', () => {
   let readSetupRecords: typeof import('./setup-records').readSetupRecords
-  let insertOfficeRuleset: typeof import('@/lib/base-knowledge/store/rulesets').insertOfficeRuleset
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let withPlatformAccess: typeof import('@/lib/db/tenant-context').withPlatformAccess
   let db: ReturnType<typeof import('@/lib/db').getDb>
@@ -68,7 +69,6 @@ describe.skipIf(!url)('the setup readers against Postgres', () => {
     withPlatformAccess = context.withPlatformAccess
     db = (await import('@/lib/db')).getDb()
     readSetupRecords = (await import('./setup-records')).readSetupRecords
-    insertOfficeRuleset = (await import('@/lib/base-knowledge/store/rulesets')).insertOfficeRuleset
     for (const [organizationId, home] of [
       [ORG, 'AT'],
       [EMPTY, 'AT'],

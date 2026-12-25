@@ -7,8 +7,8 @@ import unicodedata
 from agent import project_context
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
-from agent.common.bff_http import SignedEnvelope
 from agent.common.retrieval_status import SUBJECT_ABSENT
+from agent.common.retrieval_status import SUBJECT_EDITED
 from agent.common.retrieval_status import SUBJECT_EMPTY
 from agent.common.retrieval_status import SUBJECT_NOT_STORED
 from agent.common.retrieval_status import SUBJECT_REFUSED
@@ -18,6 +18,7 @@ from agent.common.wire_steps import StatusStep
 from agent.knowledge.restricted_use import current_restricted_use
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import FILED_DOCUMENT_KEY
+from agent.tools.documents.draft_store import FILED_HASH_KEY
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.documents.draft_store import DraftUsage
 from agent.tools.documents.draft_store import filing_record
@@ -48,8 +49,8 @@ def draft_path(display_name: str) -> str:
 
 
 async def _fetch(version_id: str, organization_id: str, conversation_id: str, user_id: str | None) -> dict | StatusStep:
-    header, signature = project_context.get_request_envelope_from_context()
-    if not (header and signature):
+    signed = project_context.get_signed_envelope_from_context()
+    if signed is None:
         logger.warning("Subject version %s not read: the turn carries no signed request context", version_id)
         return subject_document_step(loaded=False, version_id=version_id, reason=SUBJECT_REFUSED)
     try:
@@ -58,7 +59,7 @@ async def _fetch(version_id: str, organization_id: str, conversation_id: str, us
             version_id,
             organization_id,
             conversation_id,
-            SignedEnvelope(header=header, signature=signature),
+            signed,
             user_id,
             turn_answer_message_id(conversation_id),
         )
@@ -71,23 +72,24 @@ async def _fetch(version_id: str, organization_id: str, conversation_id: str, us
         return subject_document_step(loaded=False, version_id=version_id, reason=reason)
 
 
-def already_loaded(usage: DraftUsage, filing: dict[str, str]) -> bool | None:
-    if usage.content is None:
-        return False
-    stored = usage.filing.get(FILED_DOCUMENT_KEY)
-    return True if stored == filing[FILED_DOCUMENT_KEY] else None
+def _edited_by_the_agent(usage: DraftUsage) -> bool:
+    return usage.version != 1 and not usage.filed_unchanged
 
 
-async def _write(backend: DraftBackend, path: str, text: str, filing: dict[str, str]) -> bool:
+async def _write(backend: DraftBackend, path: str, text: str, filing: dict[str, str], usage: DraftUsage) -> bool:
     token = set_card_registry(None)
     try:
-        result = await backend.awrite(path, text)
+        result = (
+            await backend.awrite(path, text)
+            if usage.content is None
+            else await backend.aedit(path, usage.content, text)
+        )
     finally:
         reset_card_registry(token)
     if result.error:
         logger.warning("Subject document not written to %s: %s", path, result.error)
         return False
-    await backend.arecord_filing(path, filing)
+    await backend.arecord_filing(path, filing, draft_version=usage.version + 1)
     return True
 
 
@@ -132,14 +134,18 @@ async def _load_subject_document(
     path = draft_path(str(body.get("displayName") or body.get("filename") or ""))
     filing = filing_record(body)
     backend = await get_draft_backend(conversation_id)
-    standing = already_loaded(await backend.ausage(path), filing)
-    if standing is None:
-        logger.warning("Working-directory path %s belongs to another document; subject not read", path)
-        return subject_document_step(loaded=False, version_id=subject.version_id, reason=SUBJECT_NOT_STORED)
-    if standing:
-        logger.debug("Subject document %s already in the working directory at %s", subject.document_id, path)
-        return None
-    if not await _write(backend, path, text, filing):
+    usage = await backend.ausage(path)
+    if usage.content is not None:
+        if usage.filing.get(FILED_DOCUMENT_KEY) != filing[FILED_DOCUMENT_KEY]:
+            logger.warning("Working-directory path %s belongs to another document; subject not read", path)
+            return subject_document_step(loaded=False, version_id=subject.version_id, reason=SUBJECT_NOT_STORED)
+        if usage.filing.get(FILED_HASH_KEY, "") == filing[FILED_HASH_KEY]:
+            logger.debug("Subject document %s already in the working directory at %s", subject.document_id, path)
+            return None
+        if _edited_by_the_agent(usage):
+            logger.info("Subject document %s changed, but %s holds the agent's own edits", subject.document_id, path)
+            return subject_document_step(loaded=False, version_id=subject.version_id, reason=SUBJECT_EDITED)
+    if not await _write(backend, path, text, filing, usage):
         return subject_document_step(loaded=False, version_id=subject.version_id, reason=SUBJECT_NOT_STORED)
 
     logger.info("Subject document %s (%s) read into %s", subject.document_id, subject.state, path)

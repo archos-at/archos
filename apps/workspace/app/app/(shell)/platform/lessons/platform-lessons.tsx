@@ -4,6 +4,7 @@ import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'reac
 import { Bandage, CircleAlert, CircleCheck, History, Lock, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -24,54 +25,16 @@ import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
+import type { LessonOverview, LessonProvenance } from '@/lib/platform-lessons/service'
+import type { PlatformLessonView } from '@/lib/platform-lessons/types'
 import { cn } from '@/lib/utils'
 import { Quote } from '@/components/ui/quote'
 
-interface LessonDto {
-  id: string
-  content: string
-  category: 'inaccurate' | 'too_slow' | 'wrong_source' | 'other'
-  status: 'candidate' | 'active' | 'retired'
-  heldReason: string | null
-  reportCount: number
-  orgCount: number
-  lastReportedAt: string
-  retiredReason: string | null
-  rootCauseStatus: 'open' | 'addressed'
-  rootCauseNote: string | null
-}
+type LessonPatch = Partial<Pick<PlatformLessonView, 'status' | 'rootCauseStatus'>>
 
-interface OverviewDto {
-  lessons: LessonDto[]
-  counts: Record<string, number>
-}
+const STATUS_ORDER: PlatformLessonView['status'][] = ['candidate', 'active', 'retired']
 
-interface ProvenanceDto {
-  lesson: LessonDto
-  events: {
-    id: string
-    action: string
-    actor: string
-    actorEmail: string | null
-    detail: Record<string, string | number | boolean>
-    createdAt: string
-  }[]
-  reports: {
-    id: string
-    feedbackId: string
-    outcome: string
-    orgHash: string
-    canonicalSummary: string | null
-    reason: string | null
-    createdAt: string
-  }[]
-}
-
-type LessonPatch = Partial<Pick<LessonDto, 'status' | 'rootCauseStatus'>>
-
-const STATUS_ORDER: LessonDto['status'][] = ['candidate', 'active', 'retired']
-
-export function applyLessonUpdate(overview: OverviewDto, next: LessonDto): OverviewDto {
+export function applyLessonUpdate(overview: LessonOverview, next: PlatformLessonView): LessonOverview {
   const previous = overview.lessons.find((lesson) => lesson.id === next.id)
   if (!previous) return overview
   const counts = { ...overview.counts }
@@ -91,14 +54,15 @@ export const PlatformLessons: FC = () => {
   const tc = useTranslations(commonCopy)
   const { locale } = useLocale()
   const canManage = usePlatformCan(PLATFORM_PERMISSIONS.settingsManage)
-  const [overview, setOverview] = useState<OverviewDto | null>(null)
+  const [overview, setOverview] = useState<LessonOverview | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState(false)
   const [sweeping, setSweeping] = useState(false)
   const [busyLessonId, setBusyLessonId] = useState<string | null>(null)
-  const [retireTarget, setRetireTarget] = useState<LessonDto | null>(null)
-  const [provenance, setProvenance] = useState<ProvenanceDto | null>(null)
+  const [retireTarget, setRetireTarget] = useState<PlatformLessonView | null>(null)
+  const [provenance, setProvenance] = useState<LessonProvenance | null>(null)
   const [provenanceOpen, setProvenanceOpen] = useState(false)
+  const provenanceRequest = useRef(0)
   const [focusLessonId, setFocusLessonId] = useState<string | null>(null)
   const rowRefs = useRef(new Map<string, HTMLLIElement>())
   const loaded = useRef(false)
@@ -109,7 +73,7 @@ export const PlatformLessons: FC = () => {
     try {
       const res = await fetch('/api/platform/lessons')
       if (!res.ok) throw new Error(String(res.status))
-      setOverview((await res.json()) as OverviewDto)
+      setOverview((await res.json()) as LessonOverview)
       loaded.current = true
     } catch {
       if (loaded.current) toast.error(t('lessons.loadError'))
@@ -136,7 +100,7 @@ export const PlatformLessons: FC = () => {
   )
 
   const groups = useMemo(() => {
-    const byStatus = new Map<LessonDto['status'], LessonDto[]>()
+    const byStatus = new Map<PlatformLessonView['status'], PlatformLessonView[]>()
     for (const lesson of overview?.lessons ?? []) {
       const bucket = byStatus.get(lesson.status) ?? []
       bucket.push(lesson)
@@ -178,7 +142,7 @@ export const PlatformLessons: FC = () => {
   }, [t, load])
 
   const patchLesson = useCallback(
-    async (lesson: LessonDto, patch: LessonPatch): Promise<boolean> => {
+    async (lesson: PlatformLessonView, patch: LessonPatch): Promise<boolean> => {
       setBusyLessonId(lesson.id)
       try {
         const res = await fetch(`/api/platform/lessons/${lesson.id}`, {
@@ -187,7 +151,7 @@ export const PlatformLessons: FC = () => {
           body: JSON.stringify(patch),
         })
         if (!res.ok) throw new Error(String(res.status))
-        const body = (await res.json().catch(() => ({}))) as { lesson?: LessonDto }
+        const body = (await res.json().catch(() => ({}))) as { lesson?: PlatformLessonView }
         const next = body.lesson?.id === lesson.id ? body.lesson : { ...lesson, ...patch }
         setOverview((current) => (current ? applyLessonUpdate(current, next) : current))
         if (next.status !== lesson.status) setFocusLessonId(lesson.id)
@@ -204,13 +168,16 @@ export const PlatformLessons: FC = () => {
 
   const openProvenance = useCallback(
     async (lessonId: string) => {
+      const request = ++provenanceRequest.current
       setProvenance(null)
       setProvenanceOpen(true)
       try {
         const res = await fetch(`/api/platform/lessons/${lessonId}`)
         if (!res.ok) throw new Error(String(res.status))
-        setProvenance((await res.json()) as ProvenanceDto)
+        const trail = (await res.json()) as LessonProvenance
+        if (request === provenanceRequest.current) setProvenance(trail)
       } catch {
+        if (request !== provenanceRequest.current) return
         toast.error(t('lessons.provenanceError'))
         setProvenanceOpen(false)
       }
@@ -261,12 +228,14 @@ export const PlatformLessons: FC = () => {
         </AlertDescription>
       </Alert>
 
-      {!canManage ? (
-        <Alert className="mb-6">
-          <Lock aria-hidden />
-          <AlertDescription>{t('lessons.readOnly')}</AlertDescription>
-        </Alert>
-      ) : null}
+      <Arrival>
+        {!canManage ? (
+          <Alert className="mb-6">
+            <Lock aria-hidden />
+            <AlertDescription>{t('lessons.readOnly')}</AlertDescription>
+          </Alert>
+        ) : null}
+      </Arrival>
 
       <ConfirmDialog
         open={retireTarget !== null}

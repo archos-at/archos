@@ -80,10 +80,6 @@ def test_a_platform_skill_crosses_with_its_delivery_and_manifest(resolved: dict[
     assert resolved["buero-detailpruefung"].delivery is None
 
 
-def test_a_skill_that_names_agents_crosses_like_any_other(resolved: dict[str, Skill]) -> None:
-    assert "buero-detailpruefung" in resolved
-
-
 def test_the_served_rows_are_org_origin_whatever_the_payload_calls_them(
     resolved: dict[str, Skill],
 ) -> None:

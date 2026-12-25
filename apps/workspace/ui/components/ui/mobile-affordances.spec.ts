@@ -14,6 +14,7 @@ const VIEWPORT_SEPARATORS = [...VALUE_SEPARATORS, '-']
 const SCREEN_HEIGHTS = new Set(['h-screen', 'min-h-screen', 'max-h-screen'])
 const EXEMPT_TYPES = new Set(['file', 'range', 'checkbox', 'radio', 'hidden'])
 const BREAKPOINTS = new Set(['sm', 'md', 'lg', 'xl', '2xl'])
+const TEXT_FIELDS = ['input', 'textarea', 'CommandPrimitive.Input']
 const FLOOR_UTILITIES = new Set(['text-xs', 'text-sm'])
 
 const splitBy = (text: string, separators: readonly string[]): string[] =>
@@ -184,8 +185,8 @@ describe('no height is measured against the large viewport', () => {
 
 describe('no text field invites the iOS zoom', () => {
   it('gives every hand-written field a 16px floor where a soft keyboard is likely', () => {
-    const offenders = inspectSources(sourcesNaming(['<input', '<textarea']), (file) =>
-      elementsNamed(file, ['input', 'textarea'])
+    const offenders = inspectSources(sourcesNaming(TEXT_FIELDS.map((tag) => `<${tag}`)), (file) =>
+      elementsNamed(file, TEXT_FIELDS)
         .filter((element) => !exemptField(element))
         .map(classTokensOf)
         .filter((tokens) => !tokens.includes('pointer-coarse:text-base') && tokens.some((token) => isFloorText(utilityOf(token))))
@@ -195,8 +196,8 @@ describe('no text field invites the iOS zoom', () => {
   })
 
   it('never rebuilds the floor out of a viewport breakpoint', () => {
-    const offenders = inspectSources(sourcesNaming(['<input', '<textarea']), (file) =>
-      elementsNamed(file, ['input', 'textarea'])
+    const offenders = inspectSources(sourcesNaming(TEXT_FIELDS.map((tag) => `<${tag}`)), (file) =>
+      elementsNamed(file, TEXT_FIELDS)
         .filter((element) => !exemptField(element))
         .flatMap(classTokensOf)
         .filter(isBreakpointShrink),

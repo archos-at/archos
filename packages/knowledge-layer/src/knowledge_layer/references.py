@@ -169,12 +169,6 @@ def extract_references(
     return [reference.as_record() for reference in merged.values()]
 
 
-def drop_own_type(records: list[dict[str, object]], own_document_type: str | None) -> list[dict[str, object]]:
-    if not own_document_type:
-        return records
-    return [r for r in records if not (r.get("kind") == "document" and r.get("key") == own_document_type)]
-
-
 def reference_keys_for(text: str) -> list[tuple[str, str]]:
     text = " ".join((text or "").split())
     if not text:

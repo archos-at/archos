@@ -13,6 +13,7 @@ import {
   worstStatus,
 } from './kit'
 import { sketchRect } from './rough'
+import { resultDecimals, verdictFor, type StepResult } from '../lib/calculate'
 import { useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { DimensionCheckData, NormReferenceData, SetbackSideData } from '@/shared/cards/schemas'
@@ -44,12 +45,14 @@ function derivedRatio(
     return check.value != null ? check : { ...check, status: 'needs_input' }
   }
   const ratio = numerator / denominator
-  const value = Math.round((check.unit === '%' ? ratio * 100 : ratio) * 100) / 100
+  const exact = check.unit === '%' ? ratio * 100 : ratio
+  const result: StepResult = { value: exact, tolerance: null, unit: check.unit ?? '', undecidable: null }
+  const limit = check.required == null ? null : { comparator: check.comparator ?? '<=', value: check.required }
+  const precision = 10 ** resultDecimals(result, limit)
+  const value = Math.round(exact * precision) / precision
   const disagrees = check.value != null && Math.abs(check.value - value) > Math.max(RATIO_TOLERANCE, Math.abs(value) * RATIO_TOLERANCE)
   const label = disagrees && check.value != null ? `${check.label} (${stated(check.value)})` : check.label
-  if (check.required == null) return { ...check, label, value }
-  const pass = check.comparator === '>=' ? value >= check.required : value <= check.required
-  return { ...check, label, value, status: pass ? 'pass' : 'fail' }
+  return { ...check, label, value, status: verdictFor(result, limit) ?? check.status }
 }
 
 export function densityReadout({
@@ -286,29 +289,6 @@ const SetbackPlanDrawing: FC<{
         <SvgLabel x={px + PW / 2} y={streetY + 5} anchor="middle" size={8} weight={600}>
           {t('cards.schematics.setback.street')}
         </SvgLabel>
-
-        {/* north arrow */}
-        <g opacity={0.75}>
-          <line
-            x1={px + PW + 40}
-            y1={py + 26}
-            x2={px + PW + 40}
-            y2={py + 6}
-            stroke="var(--muted-foreground)"
-            strokeWidth={1}
-          />
-          <path
-            d={`M ${px + PW + 36.5} ${py + 12} L ${px + PW + 40} ${py + 5} L ${px + PW + 43.5} ${py + 12}`}
-            stroke="var(--muted-foreground)"
-            strokeWidth={1}
-            fill="none"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <SvgLabel x={px + PW + 40} y={py + 36} anchor="middle" size={9} weight={600}>
-            N
-          </SvgLabel>
-        </g>
       </SchematicCanvas>
 
       <DimChecksList checks={checks} />

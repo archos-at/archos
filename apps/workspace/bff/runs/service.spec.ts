@@ -35,8 +35,6 @@ vi.mock('@/lib/conversation-context', () => ({
   })),
 }))
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn(), resolveInboxItemsFor: vi.fn() }))
-vi.mock('@/lib/authz/folder-access-repository', () => ({ listProjectFolderTree: vi.fn() }))
-vi.mock('@/lib/documents/repository', () => ({ findProjectDocumentsByFilenames: vi.fn() }))
 vi.mock('@/lib/db/tenant-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/db/tenant-context')>()),
   withTenant: vi.fn(async (_scope: unknown, run: () => Promise<unknown>) => run()),
@@ -46,20 +44,9 @@ vi.mock('@/lib/db/tenant-context', async (importOriginal) => ({
 vi.mock('@/lib/jobs/backend-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/jobs/backend-client')>()),
   cancelBackendJob: vi.fn(),
-  addDocumentToBackendJob: vi.fn(),
 }))
 
-import {
-  BadRequestError,
-  ConflictError,
-  ConversationConfinedError,
-  NotFoundError,
-  UpstreamError,
-} from '@/lib/api/errors'
-import type { AccessFolder } from '@/lib/authz/folder-access'
-import { listProjectFolderTree } from '@/lib/authz/folder-access-repository'
-import { findProjectDocumentsByFilenames, type DocumentListRow } from '@/lib/documents/repository'
-import { internalRead } from '@/lib/documents/document-reader'
+import { BadRequestError, ConflictError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { requireResourceAccess } from '@/lib/sharing/access'
@@ -75,20 +62,13 @@ import type { Message } from '@/lib/db/schema/messages'
 import type { TaskRun } from '@/lib/db/schema/task-model'
 import { withSystemReader } from '@/lib/db/tenant-context'
 import { resolveConversationScope } from '@/lib/conversation-context'
-import {
-  addDocumentToBackendJob,
-  cancelBackendJob,
-  JobCancelError,
-  type JobControlCaller,
-} from '@/lib/jobs/backend-client'
+import { cancelBackendJob, JobCancelError, type JobControlCaller } from '@/lib/jobs/backend-client'
 import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
 import * as taskRepository from '@/lib/tasks/repository'
 import { emptyRunLedger, failRun, finishRun, openPhase } from './run-ledger'
 import {
-  addRunDocument,
   applyRunLedgerOp,
   cancelRun,
-  writeNowRun,
   createRunMessage,
   findRunMessageByBackendJobId,
   getRunView,
@@ -170,8 +150,6 @@ beforeEach(() => {
   vi.mocked(taskRepository.findRunById).mockResolvedValue(run)
   vi.mocked(taskRepository.findRunInProject).mockResolvedValue(run)
   vi.mocked(taskRepository.findRunByBackendJobId).mockResolvedValue(run)
-  vi.mocked(listProjectFolderTree).mockResolvedValue([])
-  vi.mocked(findProjectDocumentsByFilenames).mockResolvedValue([])
   vi.mocked(writeMessageContent).mockResolvedValue(message(null))
   vi.mocked(findMessageInConversation).mockResolvedValue(
     message({ [`run_ledger`]: emptyRunLedger(RUN, T0) }),
@@ -647,7 +625,6 @@ describe('run mutations in a closed project', () => {
     vi.mocked(requireProjectAccess).mockResolvedValue(outsider)
     vi.mocked(taskRepository.findRunInProject).mockResolvedValue({ ...run, requesterUserId: 'user_someone_else' } as TaskRun)
     await expect(cancelRun(session, 'project-1', RUN)).rejects.toBeInstanceOf(NotFoundError)
-    await expect(writeNowRun(session, 'project-1', RUN)).rejects.toBeInstanceOf(NotFoundError)
     expect(cancelBackendJob).not.toHaveBeenCalled()
 
     vi.mocked(taskRepository.findRunInProject).mockResolvedValue({ ...run, requesterUserId: session.userId } as TaskRun)
@@ -657,95 +634,5 @@ describe('run mutations in a closed project', () => {
   it('lets a member of the project cancel', async () => {
     vi.mocked(requireProjectAccess).mockResolvedValue({ ...MEMBER, closed: true })
     await expect(cancelRun(session, 'project-1', RUN)).resolves.toMatchObject({ runId: RUN })
-  })
-
-  it('refuses to hand a run a document, a member included', async () => {
-    vi.mocked(requireProjectAccess).mockResolvedValue({ ...MEMBER, closed: true })
-    await expect(
-      addRunDocument(session, 'project-1', RUN, { name: 'Plan.pdf', title: 'Plan', shelf: 'project' })
-    ).rejects.toMatchObject({ details: { reason: 'project-closed' } })
-    expect(addDocumentToBackendJob).not.toHaveBeenCalled()
-  })
-})
-
-describe('addRunDocument', () => {
-  const doc = { name: 'Einreichplan.pdf', title: 'Einreichplan', shelf: 'project' as const }
-
-  it('gates on project:view and the chat permissions, then hands the document to the backend job', async () => {
-    await expect(addRunDocument(session, 'project-1', RUN, doc)).resolves.toMatchObject({
-      runId: RUN,
-      taskId: 'def-1',
-      status: 'running',
-    })
-
-    expect(requireProjectAccess).toHaveBeenCalledWith(session, 'project-1', 'project:view')
-    expect(requireProjectAccess).toHaveBeenCalledWith(session, 'project-1', CHAT_PERMISSIONS)
-    expect(addDocumentToBackendJob).toHaveBeenCalledWith('job-9', doc, expect.anything())
-    expectSignedProject(vi.mocked(addDocumentToBackendJob).mock.calls[0][2])
-    expect(mergeMessageMetadata).not.toHaveBeenCalled()
-    expect(writeMessageContent).not.toHaveBeenCalled()
-  })
-
-  it('refuses a run that has already ended without asking the backend', async () => {
-    vi.mocked(taskRepository.findRunInProject).mockResolvedValue({ ...run, status: 'succeeded' } as TaskRun)
-
-    await expect(addRunDocument(session, 'project-1', RUN, doc)).rejects.toBeInstanceOf(ConflictError)
-    expect(addDocumentToBackendJob).not.toHaveBeenCalled()
-  })
-
-  describe('a document from a restricted folder (ADR-0087)', () => {
-    const PERSONAL = 'folder-personal'
-    const OPEN = 'folder-plaene'
-    const TREE: AccessFolder[] = [
-      { id: PERSONAL, parentId: null, accessMode: 'custom', everyoneReads: false },
-      { id: 'folder-unter-personal', parentId: PERSONAL, accessMode: 'inherit', everyoneReads: false },
-      { id: OPEN, parentId: null, accessMode: 'inherit', everyoneReads: false },
-    ]
-    const row = (filename: string, folderId: string | null) =>
-      ({ id: `doc-${filename}`, filename, folderId }) as DocumentListRow
-
-    beforeEach(() => {
-      vi.mocked(listProjectFolderTree).mockResolvedValue(TREE)
-    })
-
-    it.each([PERSONAL, 'folder-unter-personal'])(
-      'refuses one filed in %s, in the reader’s language, without asking the backend',
-      async (folderId) => {
-        vi.mocked(findProjectDocumentsByFilenames).mockResolvedValue([row('Abmahnung_Meier_2026.pdf', folderId)])
-        const error = await addRunDocument(
-          session,
-          'project-1',
-          RUN,
-          { name: 'Abmahnung_Meier_2026.pdf', title: 'Abmahnung Meier', shelf: 'project' },
-          'en'
-        ).catch((caught: unknown) => caught)
-
-        expect(error).toBeInstanceOf(ConversationConfinedError)
-        expect((error as ConversationConfinedError).action).toBe('planDocument')
-        expect((error as ConversationConfinedError).message).toContain('restricted access')
-        expect(findProjectDocumentsByFilenames).toHaveBeenCalledWith(
-          'project-1',
-          'org_1',
-          ['Abmahnung_Meier_2026.pdf'],
-          { includeArchived: true, reader: internalRead('identity') }
-        )
-        expect(addDocumentToBackendJob).not.toHaveBeenCalled()
-      }
-    )
-
-    it('hands over a document from an open folder, or the project root', async () => {
-      vi.mocked(findProjectDocumentsByFilenames).mockResolvedValue([row('Einreichplan.pdf', OPEN)])
-      await addRunDocument(session, 'project-1', RUN, doc)
-      vi.mocked(findProjectDocumentsByFilenames).mockResolvedValue([row('Einreichplan.pdf', null)])
-      await addRunDocument(session, 'project-1', RUN, doc)
-      expect(addDocumentToBackendJob).toHaveBeenCalledTimes(2)
-    })
-
-    it('never looks up an Archiv document: no project folder restricts the Archiv', async () => {
-      await addRunDocument(session, 'project-1', RUN, { name: 'Leitfaden.pdf', shelf: 'office_shelf' })
-      expect(listProjectFolderTree).not.toHaveBeenCalled()
-      expect(findProjectDocumentsByFilenames).not.toHaveBeenCalled()
-      expect(addDocumentToBackendJob).toHaveBeenCalled()
-    })
   })
 })

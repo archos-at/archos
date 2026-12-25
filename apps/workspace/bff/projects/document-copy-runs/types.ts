@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { NAME_CONFLICT_REASON, NAME_CONFLICT_RESOLUTIONS, type NameConflict } from '@/lib/documents/name-conflict-wire'
+import { nameConflictSchema, type NameConflict } from '@/lib/documents/name-conflict-wire'
 import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
 
 export const DOCUMENT_COPY_RUN_MAX = 1000
@@ -43,7 +43,10 @@ export const copyTargetListSchema = z.object({
   targets: z.array(
     z.discriminatedUnion('scope', [
       z.object({ scope: z.literal('project'), projectId: z.string(), name: z.string() }),
-      z.object({ scope: z.literal('office_shelf') }),
+      z.object({
+        scope: z.literal('office_shelf'),
+        takes: z.enum(['everything', 'pages']).describe('`pages`: the caller may copy pages there, and no other file or folder.'),
+      }),
       z.object({ scope: z.literal('personal') }),
     ])
   ),
@@ -117,18 +120,6 @@ export const resolveDocumentCopyRunSchema = z.object({
     .max(DOCUMENT_COPY_RUN_MAX),
 })
 export type ResolveDocumentCopyRun = z.infer<typeof resolveDocumentCopyRunSchema>
-
-export const documentCopyRunParamsSchema = z.object({ runId: z.guid() })
-
-const nameConflictSchema = z.object({
-  reason: z.literal(NAME_CONFLICT_REASON),
-  name: z.string(),
-  folderId: z.string().nullable(),
-  existingDocumentId: z.string(),
-  existingName: z.string(),
-  suggestedName: z.string(),
-  choices: z.array(z.enum(NAME_CONFLICT_RESOLUTIONS)).readonly().optional(),
-})
 
 const folderKind = z.literal('folder').optional()
 

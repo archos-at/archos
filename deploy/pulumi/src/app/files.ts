@@ -11,6 +11,7 @@ import { BACKFILL_POD, JOB_DEFAULTS, LIGHT_WORKER_RESOURCES, PORT, QDRANT } from
 import { FILES_RUNTIME_ROLE } from "../data/postgres";
 import { commonLabels } from "../platform/namespaces";
 import { scrapeAnnotations } from "../platform/scrape";
+import { withLangfuseKeysChecksum } from "../platform/langfuse";
 import { type RolloutProfile, gracefulShutdown, secretChecksumAnnotations, surgeRollout } from "../platform/rollout";
 import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
 import { hardenedContainerSecurityContext } from "../platform/security";
@@ -18,8 +19,7 @@ import { type AppSecrets, type AppWiring, BACKEND_URL, SECRET_NAME, backendQdran
 import { openrouterKeyEnv } from "./model-keys";
 import { posthogDeploymentEnv } from "./posthog-env";
 import { FILES_ADDRESS, filesUrl } from "./files-address";
-import { FILES_ALERT_RULES, filesAlertRules } from "./files-alerts";
-import { logicalName, objectName } from "../names";
+import { logicalName } from "../names";
 import { API_TIER, CHAT_TIER } from "./tier-names";
 
 type EnvVar = k8s.types.input.core.v1.EnvVar;
@@ -139,7 +139,7 @@ export function filesPodTemplate(
   const { port, uid } = FILES;
   const image = w.cfg.files.image;
   return {
-    metadata: { labels: pod.labels, annotations: { ...secretChecksumAnnotations(secrets.checksum), ...scrapeAnnotations(port, FILES_PROBES.metrics) } },
+    metadata: { labels: pod.labels, annotations: { ...secretChecksumAnnotations(withLangfuseKeysChecksum(w.cfg, secrets.checksum)), ...scrapeAnnotations(port, FILES_PROBES.metrics) } },
     spec: {
       enableServiceLinks: false,
       automountServiceAccountToken: false,
@@ -171,7 +171,6 @@ export interface Files {
   deployment: k8s.apps.v1.Deployment;
   service: k8s.core.v1.Service;
   pdb: k8s.policy.v1.PodDisruptionBudget;
-  alerts: k8s.core.v1.ConfigMap;
   migrate: k8s.batch.v1.Job;
   url: pulumi.Output<string>;
 }
@@ -245,13 +244,5 @@ export function installFiles(w: AppWiring, cfg: DeployConfig, secrets: AppSecret
   );
 
   const pdb = installPdb(name, w.namespace, w.provider, labels, [deployment]);
-  const alerts = new k8s.core.v1.ConfigMap(
-    FILES_ALERT_RULES,
-    {
-      metadata: { name: FILES_ALERT_RULES, namespace: w.namespace, labels: commonLabels("files-alerts") },
-      data: { "files.rules.yaml": filesAlertRules(objectName("namespace")) },
-    },
-    { provider: w.provider },
-  );
-  return { deployment, service, pdb, alerts, migrate, url: pulumi.output(filesUrl()) };
+  return { deployment, service, pdb, migrate, url: pulumi.output(filesUrl()) };
 }

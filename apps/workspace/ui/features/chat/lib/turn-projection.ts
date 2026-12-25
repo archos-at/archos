@@ -1,3 +1,4 @@
+import { sanitizeQuestions } from '@/lib/conversations/message-prompt'
 import { replaceEqualDeep } from '@tanstack/react-query'
 import { v4 as uuidv4 } from 'uuid'
 import type { StageId, TurnView } from '@/lib/turns/turn-fold'
@@ -10,7 +11,6 @@ import { isChatEffort } from '@/lib/reasoning-settings/catalog'
 import { sanitizeRetrievalLedger } from '@/lib/conversations/message-retrieval-ledger'
 import { sanitizeQuoteStamps } from '@/lib/conversations/message-quote-stamps'
 import { sanitizeConfidenceCheck } from '@/lib/conversations/confidence-check'
-import { emptyRunLedger, sanitizeRunTitle } from '@/lib/runs/run-ledger'
 import {
   sanitizeConfidenceStage,
   sanitizeFollowUpsStage,
@@ -18,6 +18,7 @@ import {
   type MessageStages,
 } from '@/lib/conversations/message-stages'
 import { landedConfidence, unavailableConfidence } from './confidence-stage'
+import { turnRowIndex } from './turn-row'
 
 const STAGES: { [K in StageId]: { key: keyof MessageStages; sanitize: (payload: unknown) => MessageStages[keyof MessageStages] | null } } = {
   follow_ups: { key: 'followUps', sanitize: sanitizeFollowUpsStage },
@@ -62,7 +63,6 @@ const resultFields = (view: TurnView): Partial<ChatMessage> => {
     answerConfidenceCappedReason: result.answer_confidence_capped_reason ?? undefined,
     answerConfidenceReason: result.answer_confidence_reason ?? undefined,
     routingDecision: result.routing_decision ?? undefined,
-    escalationReason: result.escalation_reason ?? undefined,
     citationsRemoved: result.citations_removed ?? undefined,
     readSources: nonEmpty(citationsFromWireList(result.read_sources)),
     researchTruncated: result.research_truncated ? true : undefined,
@@ -120,21 +120,6 @@ const answerOf = (
   return Object.keys(patch).length === 0 ? base : { ...base, ...patch }
 }
 
-const PROVISIONAL_UPDATED_AT = new Date(0).toISOString()
-
-export const provisionalRunMessage = (runId: string, messageId: string, question?: string): ChatMessage => {
-  const runTitle = sanitizeRunTitle(question)
-  return {
-    id: messageId,
-    role: 'assistant',
-    content: '',
-    timestamp: new Date(),
-    messageType: 'agent_response',
-    runLedger: { ...emptyRunLedger(runId), updatedAt: PROVISIONAL_UPDATED_AT },
-    ...(runTitle ? { runTitle } : {}),
-  }
-}
-
 const promptOf = (view: TurnView): ChatMessage | undefined => {
   const request = view.interaction
   if (!request) return undefined
@@ -148,7 +133,9 @@ const promptOf = (view: TurnView): ChatMessage | undefined => {
     promptParentId: view.turnId,
     promptInputType: request.input,
     promptOptions: nonEmpty(request.options),
+    promptQuestions: sanitizeQuestions(request.questions),
     promptPlaceholder: request.placeholder ?? undefined,
+    ...(request.proposal_id ? { promptProposalId: request.proposal_id } : {}),
     isPromptResponded: false,
   }
 }
@@ -203,7 +190,7 @@ export const projectTurn = (
   const edit = (): ChatMessage[] => (next === messages ? (next = [...messages]) : next)
   const projection: TurnProjection = { messages, stageWrites: [] }
 
-  const question = messages.findIndex((message) => message.id === view.turnId)
+  const question = turnRowIndex(messages, view)
   const stepsMoved = view.steps !== previous?.steps || view.stepOrder !== previous?.stepOrder
   if (question >= 0 && view.stepOrder.length > 0 && stepsMoved) {
     const steps = view.stepOrder.map((id) => view.steps[id]!)
@@ -213,22 +200,11 @@ export const projectTurn = (
   }
 
   const answerAt = view.messageId ? next.findIndex((message) => message.id === view.messageId) : -1
-  const answeredElsewhere = Boolean(view.result?.run || view.result?.job_admission_rejected)
-  const run = view.result?.run
-  if (run) {
-    const runAt = next.findIndex((message) => message.id === run.run_message_id)
-    if (runAt < 0) {
-      const asked = question >= 0 ? next[question]!.content : undefined
-      const provisional = provisionalRunMessage(run.run_id, run.run_message_id, asked)
-      if (answerAt >= 0) edit()[answerAt] = provisional
-      else edit().push(provisional)
-    } else if (answerAt >= 0) edit().splice(answerAt, 1)
-  } else if (answeredElsewhere && answerAt >= 0) edit().splice(answerAt, 1)
   const openQuestion = view.outcome === 'awaiting_input' ? openQuestionOf(view) : undefined
   if (openQuestion) {
     if (answerAt < 0) edit().push(openQuestion)
     else if (next[answerAt]!.messageType !== 'prompt') edit()[answerAt] = openQuestion
-  } else if (!answeredElsewhere && view.messageId && (answerAt >= 0 || hasSomethingToDraw(view))) {
+  } else if (view.messageId && (answerAt >= 0 || hasSomethingToDraw(view))) {
     const existing = answerAt >= 0 ? next[answerAt] : undefined
     let answer = answerOf(existing, view, previous, context)
     const index = answerAt >= 0 ? answerAt : next.length

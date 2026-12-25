@@ -80,11 +80,9 @@ def granted(organization_id: str) -> str | None:
     try:
         grant = _asked(*key, now)
     except bff_http.BffError as exc:
-        logger.warning(
-            "the BFF granted no file service grant for %s (%s); the call falls back to the retiring way",
-            organization_id,
-            type(exc).__name__,
-        )
+        logger.warning("the BFF granted no file service grant for %s (%s)", organization_id, type(exc).__name__)
+        if isinstance(exc, bff_http.BffUnreachableError):
+            return None
         grant = _Grant(None, now + GRANT_REFUSED_FOR_SECONDS)
     with _grants_lock:
         if len(_grants) >= GRANTS_HELD_AT_MOST:

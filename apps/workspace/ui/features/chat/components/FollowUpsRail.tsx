@@ -50,9 +50,6 @@ export const FollowUpsRail: FC<FollowUpsRailProps> = ({
       data-testid="follow-ups-rail"
       {...(animateIn ? {} : { initial: false as const })}
     >
-      {/* No `mt-5`: inside the message column the parent's `gap-4` is the air,
-          and a second margin would put the rail further from its answer than the
-          answer is from the question. */}
       <FollowUpChips items={items} actions={actions} />
     </FadeIn>
   )

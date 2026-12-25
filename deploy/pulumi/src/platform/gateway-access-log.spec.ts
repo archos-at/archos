@@ -11,8 +11,20 @@ describe("the edge access log", () => {
   });
 
   it("is the format the EnvoyProxy writes to stdout", () => {
-    expect(EDGE_TELEMETRY.accessLog?.settings).toEqual([
-      { format: { type: "JSON", json: EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY }, sinks: [{ type: "File", file: { path: "/dev/stdout" } }] },
+    const [everything] = EDGE_TELEMETRY.accessLog?.settings ?? [];
+    expect(everything?.format).toEqual({ type: "JSON", json: EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY });
+    expect(EDGE_TELEMETRY.accessLog?.settings?.map((setting) => setting.sinks)).toEqual([
+      [{ type: "File", file: { path: "/dev/stdout" } }],
+      [{ type: "File", file: { path: "/dev/stdout" } }],
     ]);
+  });
+
+  it("logs a guest link without its path, which is the token", () => {
+    const [everything, guest] = EDGE_TELEMETRY.accessLog?.settings ?? [];
+    const isGuestLink = "request.url_path.startsWith('/g/') || request.url_path.startsWith('/api/guest/enter/')";
+
+    expect(everything?.matches).toEqual([`!(${isGuestLink})`]);
+    expect(guest?.matches).toEqual([isGuestLink]);
+    expect(guest?.format).toEqual({ type: "JSON", json: { ...EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY, "x-envoy-origin-path": "[guest link]" } });
   });
 });

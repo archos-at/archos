@@ -413,7 +413,3 @@ def candidate_counts(
     if not tokens or not prefilter:
         return None
     return get_store().facet_counts(scope, "file_name", filters, *prefilter, *office)
-
-
-def healthy() -> bool:
-    return get_store().health()

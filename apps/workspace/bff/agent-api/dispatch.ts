@@ -260,7 +260,7 @@ export async function callOperation(
   const handler = routeModule[op.method]
   if (!handler) throw new Error(`${op.path} exports no ${op.method} handler`)
 
-  return oncePerKey(op, checked, session, annotationsOf(op).readOnlyHint, async () => {
+  const run = async () => {
     const response = await runAsActingSession(
       session,
       () => handler(request, { params: Promise.resolve(checked.params ?? {}) }),
@@ -269,5 +269,7 @@ export async function callOperation(
     )
     const body = await readResponseBody(response)
     return { status: response.status, ok: response.ok || isRedirectBody(body), body }
-  })
+  }
+  const within = op.outsideAnswer && origin.turn ? `chat:${origin.turn.conversationId}` : undefined
+  return oncePerKey(op, checked, session, annotationsOf(op).readOnlyHint, run, within)
 }

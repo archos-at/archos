@@ -8,7 +8,6 @@ from typing import Any
 from agent.common.estate_paths import estate_path
 from agent.common.page_region_words import percent
 from agent.common.page_region_words import where_on_the_page_en
-from agent.common.source_kinds import SHELF_QUALIFIERS
 from agent.common.source_kinds import parse_shelf
 from agent.observability.langfuse_trace_attributes import current_fallback_identity
 from agent.observability.langfuse_trace_attributes import record_trace_metadata
@@ -30,13 +29,6 @@ def record_static_prompt_metadata() -> None:
         return
     name, version = fallback
     record_trace_metadata(prompt_name=name, prompt_version=version)
-
-
-def shelf_label(shelf: str | None) -> str | None:
-    if not shelf:
-        return None
-    parsed = parse_shelf(shelf)
-    return SHELF_QUALIFIERS.get(parsed) if parsed is not None else None
 
 
 def focus_file_path(state: Any, tool_names: Sequence[str]) -> str | None:

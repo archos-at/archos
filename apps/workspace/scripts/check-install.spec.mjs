@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { installProblem } from './check-install.mjs'
+import { installProblem, runtimeProblem } from './check-install.mjs'
 
 describe('an install that is not this checkout\'s own', () => {
   let root
@@ -44,5 +44,15 @@ describe('an install that is not this checkout\'s own', () => {
     install('ts', '6.0.2')
 
     expect(installProblem(root)).toMatch(/behind bun\.lock \(mailauth, ts\)/)
+  })
+})
+
+describe('the Bun that runs the scripts', () => {
+  it('passes when it is the one setup-bun pins', () => {
+    expect(runtimeProblem('1.5.0', '1.5.0')).toBeNull()
+  })
+
+  it('names both versions and how to install the pinned one', () => {
+    expect(runtimeProblem('1.5.0', '1.4.5')).toMatch(/Bun 1\.4\.5 runs here.*pins 1\.5\.0.*npm i -g bun@1\.5\.0/)
   })
 })

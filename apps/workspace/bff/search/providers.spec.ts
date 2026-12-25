@@ -142,13 +142,14 @@ describe('conversationReachOf', () => {
 })
 
 describe('searchConversations', () => {
-  const row = (id: string, title: string, projectId: string | null = P1, extra: { createdBy?: string; personalShelfUsedAt?: Date | null } = {}) => ({
+  const row = (id: string, title: string, projectId: string | null = P1, extra: { createdBy?: string; personalShelfUsedAt?: Date | null; connectorsUsedAt?: Date | null } = {}) => ({
     id,
     projectId,
     title,
     updatedAt: new Date('2026-10-01T00:00:00Z'),
     createdBy: 'user_me',
     personalShelfUsedAt: null,
+    connectorsUsedAt: null,
     matchedMessage: null,
     ...extra,
   })
@@ -226,6 +227,15 @@ describe('searchConversations', () => {
     ])
     const found = await searchConversations(session, reach(), 'Fluchtweg', { limit: 10, offset: 0 })
     expect(found.hits[0]).toMatchObject({ title: 'Stiegenhaus', excerpt: 'Welche Türbreite gilt im Fluchtweg?' })
+  })
+
+  it('says there may be more once the candidates stopped at the cap', async () => {
+    vi.mocked(lockedConversationIds).mockResolvedValue(new Set())
+    vi.mocked(searchConversationRows).mockResolvedValue(Array.from({ length: 1000 }, (_, n) => row(`s_${n}`, 'Stiege')))
+
+    const found = await searchConversations(session, reach(), 'Stiege', { limit: 10, offset: 0 })
+
+    expect(found).toMatchObject({ total: 1000, totalIsLowerBound: true })
   })
 
   it('asks nothing for blank text', async () => {

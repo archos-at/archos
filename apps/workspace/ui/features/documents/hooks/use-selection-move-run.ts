@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } fr
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle, nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import {
   fetchDocumentMoveRun,
@@ -14,6 +14,7 @@ import {
   undoDocumentMoveRun,
 } from '@/lib/projects/document-move-runs/client'
 import { isMoveRunWorking, type DocumentMoveRunView, type MoveChoice } from '@/lib/projects/document-move-runs/types'
+import { followRun } from '@/lib/projects/follow-run'
 import type { FileItem, FolderItem } from '../file-types'
 import { documentPathIn } from '../lib/folder-path-label'
 import { moveConflictRow } from '../lib/name-conflict'
@@ -21,26 +22,7 @@ import { itemOf, type SelectionKey } from '../lib/selection-key'
 import { moveRefusalCopy } from '../lib/move-run-refusals'
 import type { AskNameConflicts } from './use-name-conflict-prompt'
 
-export const MOVE_RUN_POLL_MS = 1500
-const READ_FAILURES_TOLERATED = 5
-
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
-
-export async function followMoveRun(run: DocumentMoveRunView, wait: (ms: number) => Promise<void> = pause): Promise<DocumentMoveRunView> {
-  let current = run
-  let failures = 0
-  while (isMoveRunWorking(current)) {
-    await wait(MOVE_RUN_POLL_MS)
-    try {
-      current = await fetchDocumentMoveRun(current.id)
-      failures = 0
-    } catch (error) {
-      failures += 1
-      if (failures > READ_FAILURES_TOLERATED) throw error
-    }
-  }
-  return current
-}
+const followMoveRun = (run: DocumentMoveRunView) => followRun(run, { isWorking: isMoveRunWorking, read: fetchDocumentMoveRun })
 
 function isWithin(folders: readonly FolderItem[], target: string | null, folderId: string): boolean {
   for (let at = target; at !== null; at = folders.find((folder) => folder.id === at)?.parentId ?? null) {
@@ -65,8 +47,10 @@ export function useSelectionMoveRun({ files, setFiles, folders, moved, askConfli
   const working = useRef(0)
   const isWorking = useCallback(() => working.current > 0, [])
   const filesNow = useRef(files)
+  const seen = useRef(new Map<string, FileItem>())
   useEffect(() => {
     filesNow.current = files
+    for (const file of files) seen.current.set(file.id, file)
   }, [files])
 
   const folderLabel = useCallback(
@@ -84,7 +68,7 @@ export function useSelectionMoveRun({ files, setFiles, folders, moved, askConfli
               folderName: folderLabel(current.folderId),
               rows: current.conflicts.map(({ documentId, conflict }) => {
                 const file = known.get(documentId)
-                const name = file ? documentDisplayName(file) : conflict.name
+                const name = file ? documentTitle(file) : nameWithoutMarkdownEnding(conflict.name)
                 return moveConflictRow({ id: documentId, name, path: documentPathIn(folders, file?.folderId, name) }, conflict)
               }),
             })
@@ -156,25 +140,30 @@ export function useSelectionMoveRun({ files, setFiles, folders, moved, askConfli
 
   const moveItems = useCallback<MoveItems>(
     async (keys, folderId, folderName = folderLabel(folderId)) => {
-      const known = new Map(filesNow.current.map((file) => [file.id, file]))
+      const known = new Map(seen.current)
+      const alreadyThere = new Set(filesNow.current.filter((file) => (file.folderId ?? null) === folderId).map((file) => file.id))
       const items = keys.map(itemOf).filter((item) =>
         item.kind === 'folder'
           ? (folders.find((folder) => folder.id === item.id)?.parentId ?? null) !== folderId && !isWithin(folders, folderId, item.id)
-          : (known.get(item.id)?.folderId ?? null) !== folderId
+          : !alreadyThere.has(item.id)
       )
       if (items.length === 0) return 0
       const mixed = items.some((item) => item.kind === 'folder')
       const previous = new Map<string, string | null>()
       for (const item of items) {
-        if (item.kind !== 'document') continue
-        previous.set(item.id, known.get(item.id)?.folderId ?? null)
+        const file = item.kind === 'document' ? known.get(item.id) : undefined
+        if (!file) continue
+        previous.set(item.id, file.folderId ?? null)
         moved(item.id, folderId)
       }
       working.current += 1
       const toastId = toast.loading(t('selection.moving', { count: items.length }))
       try {
         const started = await followMoveRun(await startDocumentMoveRun(items, folderId))
-        for (const { documentId } of started.conflicts) moved(documentId, previous.get(documentId) ?? null)
+        for (const { documentId } of started.conflicts) {
+          const from = previous.get(documentId)
+          if (from !== undefined) moved(documentId, from)
+        }
         const run = await answerConflicts(started, known)
         settleFiles(run, previous)
         report(run, toastId, folderName, mixed)

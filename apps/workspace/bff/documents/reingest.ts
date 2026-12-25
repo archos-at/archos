@@ -13,8 +13,6 @@ import { reconcileDocumentStatuses } from './reconcile-status'
 import { markDocumentCancelled } from './repository/ingest-state'
 import type { CancelIngestResult } from './cancel-wire'
 
-export type { CancelIngestOutcome, CancelIngestResult } from './cancel-wire'
-
 export interface ReingestDocumentResult {
   id: string
   status: DocumentStatus

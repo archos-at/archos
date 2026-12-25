@@ -30,6 +30,7 @@ export const projects: typeof en.projects = {
       description: 'Weder Name noch Adresse oder Bauherr entspricht Ihrer Suche.',
       clear: 'Suche löschen',
     },
+    loadError: 'Ihre Projekte konnten nicht geladen werden.',
     empty: {
       title: 'Sie sind noch in keinem Projekt',
       description:
@@ -480,24 +481,30 @@ export const projects: typeof en.projects = {
         'Wir konnten das Projekt-Briefing nicht speichern. Bitte versuchen Sie es erneut.',
     },
     conflictReload: 'Aktualisieren',
+    conflictMerged: 'Der Steckbrief wurde inzwischen geändert. Die neuen Angaben sind übernommen, bitte vor dem Speichern prüfen.',
     draftSaved: 'Entwurf auf diesem Gerät gespeichert',
     salvage: {
       partial:
         'Teile des bestehenden Projekt-Briefings konnten nicht geladen werden und werden beim Speichern ersetzt.',
       full: 'Das bestehende Projekt-Briefing konnte nicht geladen werden. Ihre Eingaben ersetzen es beim Speichern.',
     },
-    eyebrowEdit: 'Projekt-Briefing bearbeiten',
-    eyebrowCreate: 'Projekt-Briefing',
-    titleFallback: 'Erzählen Sie {productName} von diesem Projekt',
-    subtitle:
-      'Etwa 2 Minuten. Mit diesem Briefing arbeitet {productName} auf Ihr Gebäude zugeschnitten und zeigt, welche OIB-Richtlinien gelten.',
+    moduleName: 'Modul {module}',
     moduleNav: 'Module',
     moduleNavAria: 'Wizard-Module',
+    basisStep: {
+      importantTitle: 'Für dieses Projekt besonders wichtig',
+      importantOne: 'Diese Unterlage ergibt sich aus Ihren Angaben.',
+      importantMany: 'Diese {count} Unterlagen ergeben sich aus Ihren Angaben.',
+      importantWithout: 'Ohne sie beantwortet {productName} Fragen dazu nur unter Vorbehalt.',
+      recommended: 'dringend empfohlen',
+      moreTitle: 'Weitere Unterlagen',
+      moreHint: 'Optional, und jederzeit später ergänzbar.',
+    },
     documentRole: {
+      loadFailed: 'Die Zuordnungen konnten nicht geladen werden.',
       takePhoto: 'Foto aufnehmen',
       loading: 'Zuordnungen werden geladen …',
       boundAria: 'Zugeordnet als {role}',
-      suggested: 'vorgeschlagen',
       unbindAria: '{name} nicht mehr als {role} führen',
       heldUntilSave: 'wird beim Speichern zugeordnet',
       discardAria: '{name} nicht als {role} führen',
@@ -565,9 +572,6 @@ export const projects: typeof en.projects = {
       remove: 'entfernen',
       add: 'Bauwerk hinzufügen',
     },
-    upload: {
-      hint: 'Dokument im Dateien-Tab ablegen',
-    },
     derived: {
       badge: 'aus dem Profil',
     },
@@ -620,12 +624,6 @@ export const projects: typeof en.projects = {
       judgeFailed:
         'Das Sprachmodell, das über den Leserkreis entscheidet, gab keine verwertbare Antwort. Deshalb ist die Notiz auf alle eingeschränkten Ordner des Chats beschränkt.',
     },
-    time: {
-      justNow: 'gerade eben',
-      minutesAgo: 'vor {count} Min.',
-      hoursAgo: 'vor {count} Std.',
-      daysAgo: 'vor {count} T.',
-    },
     errors: {
       requestFailed: 'Anfrage fehlgeschlagen ({status})',
       loadFailed: 'Das Projektgedächtnis konnte nicht geladen werden',
@@ -638,7 +636,7 @@ export const projects: typeof en.projects = {
     updated: 'Notiz aktualisiert.',
     deleted: 'Notiz entfernt.',
     heading: 'Projektgedächtnis',
-    description: 'Was {productName} über dieses Projekt gelernt hat — bearbeitbar.',
+    description: 'Was {productName} über dieses Projekt gelernt hat. Sie können es bearbeiten.',
     audience: 'Alle Mitglieder dieses Projekts sehen diese Notizen.',
     addMemory: 'Notiz hinzufügen',
     kindAria: 'Art der Notiz',

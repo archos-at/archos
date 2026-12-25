@@ -2,6 +2,7 @@
 
 import type { JSX } from 'react'
 
+import { PresentChips } from '@/components/motion/presence-list'
 import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { withoutToken } from '@/lib/search/query-syntax'
@@ -45,17 +46,19 @@ export function UnderstoodChips({
     <div className={cn('flex min-w-0 items-center gap-2', className)} data-testid="search-understood">
       <span className="shrink-0 text-xs text-muted-foreground">{t('understood.label')}</span>
       <ActiveFilters>
-        {parts.map((part, index) => {
-          const label = understoodLabel(t, part)
-          return (
-            <RemovableChip
-              key={`${index}:${part.kind}:${part.token}`}
-              label={label}
-              removeLabel={t('understood.remove', { token: part.token })}
-              onRemove={() => onText(withoutToken(text, part.token))}
-            />
-          )
-        })}
+        <PresentChips>
+          {parts.map((part, index) => {
+            const label = understoodLabel(t, part)
+            return (
+              <RemovableChip
+                key={`${part.kind}:${part.token}:${parts.slice(0, index).filter((earlier) => earlier.kind === part.kind && earlier.token === part.token).length}`}
+                label={label}
+                removeLabel={t('understood.remove', { token: part.token })}
+                onRemove={() => onText(withoutToken(text, part.token))}
+              />
+            )
+          })}
+        </PresentChips>
       </ActiveFilters>
     </div>
   )

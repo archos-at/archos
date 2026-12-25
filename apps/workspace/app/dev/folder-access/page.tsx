@@ -6,11 +6,12 @@ import { useEffect, useState } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
 
 import type { FolderAccessSetting } from '@/adapters/api/folder-access-client'
-import { FileBrowserPane, type FolderNavigation } from '@/features/documents/components/file-browser-pane'
+import type { FolderNavigation } from '@/features/documents/components/file-browser-pane'
 import { FolderAccessDialog } from '@/features/documents/components/folder-access-dialog'
 import type { FileItem, FolderItem } from '@/features/documents/components/project-file-workspace'
 import { useFileSearch } from '@/features/documents/hooks/use-file-search'
 import { SectionLabel } from '@/components/ui/section-label'
+import { ShelfPane } from '../file-browser/shelf'
 
 const MEMBERS = [
   { userId: 'u-claudia', name: 'Claudia Hofer', email: 'c.hofer@buero.example', role: 'project-admin' },
@@ -206,7 +207,7 @@ function PersonaSection({
         {PERSONAS[persona].title}
       </SectionLabel>
       <div className="flex flex-col overflow-hidden rounded-xl border">
-        <FileBrowserPane
+        <ShelfPane
           files={corpus.filter((item) => (item.folderId ?? null) === currentFolderId)}
           searchFiles={corpus}
           selectedFileId={null}

@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus } from 'lucide-react'
 
-import { Button, type ButtonProps } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -20,18 +20,12 @@ import { projectsCopy } from '@/i18n/namespaces/projects'
 
 interface CreateProjectDialogProps {
   defaultOpen?: boolean
-  label?: string
-  variant?: ButtonProps['variant']
-  size?: ButtonProps['size']
   addressClients?: CreateProjectFormProps['addressClients']
   initial?: CreateProjectFormProps['initial']
 }
 
 export function CreateProjectDialog({
   defaultOpen = false,
-  label,
-  variant = 'default',
-  size = 'default',
   addressClients,
   initial,
 }: CreateProjectDialogProps): JSX.Element {
@@ -52,14 +46,14 @@ export function CreateProjectDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button variant={variant} size={size}>
+        <Button>
           <Plus className="size-4" />
-          {label ?? t('dialog.newProject')}
+          {t('dialog.newProject')}
         </Button>
       </DialogTrigger>
       <DialogContent
         fullScreenOnMobile
-        className="sm:top-[84px] sm:max-h-[calc(100dvh-84px-1.5rem)] sm:max-w-[560px] sm:translate-y-0 sm:rounded-overlay sm:p-7"
+        className="sm:top-[84px] sm:max-h-[calc(100dvh-84px-1.5rem)] sm:max-w-[560px] sm:translate-y-0 sm:rounded-overlay sm:p-(--window-pad) sm:[--window-pad:1.75rem]"
         onOpenAutoFocus={(event) => {
           if (typeof window.matchMedia !== 'function' || !window.matchMedia('(pointer: coarse)').matches) return
           event.preventDefault()

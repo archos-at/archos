@@ -7,7 +7,7 @@ import {
   type QuarantineDecisions,
 } from '@/lib/upload-screening/decisions-wire'
 import { verdictSchema } from '@/lib/upload-screening/quarantine'
-import { ApiRequestError } from './api-error'
+import { refusalOf } from './api-error'
 
 const UploadScreeningResponseSchema = z.object({
   policy: uploadScreeningPolicySchema,
@@ -34,23 +34,15 @@ const QuarantineQueueItemSchema = z.object({
   verdict: QuarantineFieldSchema,
 })
 
-const QuarantineQueueSchema = z.object({ items: z.array(QuarantineQueueItemSchema) })
+const QuarantineQueueSchema = z.object({ items: z.array(QuarantineQueueItemSchema), more: z.boolean().default(false) })
 
 export type UploadScreeningState = z.infer<typeof UploadScreeningResponseSchema>
 export type QuarantineQueueItem = z.infer<typeof QuarantineQueueItemSchema>
-
-async function requestError(response: Response, fallback: string): Promise<ApiRequestError> {
-  const body: unknown = await response.json().catch(() => null)
-  const message = (body as { error?: { message?: unknown } } | null)?.error?.message
-  return new ApiRequestError(
-    typeof message === 'string' && message ? message : `${fallback}: ${response.status}`,
-    response.status
-  )
-}
+export type QuarantineQueueList = z.infer<typeof QuarantineQueueSchema>
 
 export async function getUploadScreening(signal?: AbortSignal): Promise<UploadScreeningState> {
   const response = await fetch('/api/organization/upload-screening', { signal })
-  if (!response.ok) throw await requestError(response, 'Failed to load the screening policy')
+  if (!response.ok) throw await refusalOf(response, 'Failed to load the screening policy')
   return UploadScreeningResponseSchema.parse(await response.json())
 }
 
@@ -62,14 +54,14 @@ export async function saveUploadScreening(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(policy),
   })
-  if (!response.ok) throw await requestError(response, 'Failed to save the screening policy')
+  if (!response.ok) throw await refusalOf(response, 'Failed to save the screening policy')
   return SavedUploadScreeningSchema.parse(await response.json())
 }
 
-export async function listQuarantineQueue(signal?: AbortSignal): Promise<QuarantineQueueItem[]> {
+export async function listQuarantineQueue(signal?: AbortSignal): Promise<QuarantineQueueList> {
   const response = await fetch('/api/quarantine', { signal })
-  if (!response.ok) throw await requestError(response, 'Failed to load the quarantine queue')
-  return QuarantineQueueSchema.parse(await response.json()).items
+  if (!response.ok) throw await refusalOf(response, 'Failed to load the quarantine queue')
+  return QuarantineQueueSchema.parse(await response.json())
 }
 
 const ReleaseSchema = z.object({ status: z.string() })
@@ -78,7 +70,7 @@ export async function releaseQuarantinedDocument(documentId: string): Promise<{ 
   const response = await changeDocuments(`/api/documents/${encodeURIComponent(documentId)}/quarantine/release`, {
     method: 'POST',
   })
-  if (!response.ok) throw await requestError(response, 'Failed to release the document')
+  if (!response.ok) throw await refusalOf(response, 'Failed to release the document')
   return ReleaseSchema.parse(await response.json())
 }
 
@@ -90,7 +82,7 @@ export async function getQuarantineReviewAccess(
   signal?: AbortSignal
 ): Promise<QuarantineReviewAccess> {
   const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}/quarantine`, { signal })
-  if (!response.ok) throw await requestError(response, 'Failed to read what may be done about the document')
+  if (!response.ok) throw await refusalOf(response, 'Failed to read what may be done about the document')
   return QuarantineReviewAccessSchema.parse(await response.json())
 }
 
@@ -100,7 +92,7 @@ export async function requestQuarantineRelease(documentId: string): Promise<{ no
   const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}/quarantine/request-release`, {
     method: 'POST',
   })
-  if (!response.ok) throw await requestError(response, 'Failed to ask for the release')
+  if (!response.ok) throw await refusalOf(response, 'Failed to ask for the release')
   return ReleaseRequestSchema.parse(await response.json())
 }
 
@@ -113,6 +105,6 @@ export async function decideQuarantinedDocuments(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ decision, documentIds }),
   })
-  if (!response.ok) throw await requestError(response, 'Failed to decide about the documents')
+  if (!response.ok) throw await refusalOf(response, 'Failed to decide about the documents')
   return quarantineDecisionResultSchema.parse(await response.json()).results
 }

@@ -3,8 +3,10 @@ import { Suspense } from 'react'
 import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { withPageSession } from '@/lib/auth/require-auth'
+import type { AuthorizedSession } from '@/lib/auth/types'
 import { isInboundMailEnabled } from '@/lib/authz/feature-flags'
 import { requireMailReviewer } from '@/lib/inbound-mail/access'
+import { getInboundMailAddress } from '@/lib/inbound-mail/address-service'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { getProjectUsage } from '@/lib/budgets/service'
 import { findProjectIntake } from '@/lib/project-intake/repository'
@@ -12,6 +14,7 @@ import { getIntakeView } from '@/lib/project-intake/service'
 import { getProjectActivity } from '@/lib/projects/activity'
 import { getProjectOverviewData } from '@/lib/projects/overview-query'
 import { projectOverviewReader } from '@/lib/projects/overview-reader'
+import { getProjectMemory } from '@/lib/projects/service'
 import { resolveProjectSettingsAccess } from '@/lib/projects/settings-access'
 import { getProjectRecord } from '@/lib/projects/project-record-service'
 import { getSimilarProjects } from '@/lib/references/service'
@@ -22,6 +25,7 @@ import { ProjectOverview } from '@/features/projects/components/overview/project
 import { questionRound } from '@/features/project-intake/lib/question-round'
 import { startsWithAQuestion } from '@/features/project-intake/lib/start'
 import { SimilarProjectsTile } from '@/features/projects/components/overview/similar-projects-tile'
+import { memoryGlanceOf } from '@/features/projects/lib/memory-glance'
 import { settingsSectionHref } from '@/features/projects/lib/settings-sections'
 import { getTranslations } from '@/i18n/server'
 import { navCopy } from '@/i18n/namespaces/nav'
@@ -40,7 +44,7 @@ export default async function ProjectOverviewPage({ params }: PageProps): Promis
     const { id } = await params
     await requireProjectAccess(session, id, 'project:view')
 
-    const [data, access, activity, projectRecord, intake, mailReviewer] = await Promise.all([
+    const [data, access, activity, projectRecord, intake, mailAddress, memory] = await Promise.all([
       projectOverviewReader(session, id).then((reader) =>
         getProjectOverviewData(id, session.organizationId, reader)
       ),
@@ -48,7 +52,11 @@ export default async function ProjectOverviewPage({ params }: PageProps): Promis
       getProjectActivity(session, id),
       getProjectRecord(session, id),
       findProjectIntake(session.organizationId, id),
-      isInboundMailEnabled(session) ? requireMailReviewer(session, id).then(() => true, () => false) : false,
+      isInboundMailEnabled(session) ? activeMailAddress(session, id) : null,
+      getProjectMemory(session, id).then(memoryGlanceOf, (error: unknown) => {
+        console.error('[projects] the memory could not be read for the overview:', error)
+        return null
+      }),
     ])
     if (!data) notFound()
 
@@ -61,6 +69,7 @@ export default async function ProjectOverviewPage({ params }: PageProps): Promis
         data={data}
         activity={activity}
         usage={usage}
+        memory={memory}
         projectRecord={projectRecord}
         setupOpen={setupOpen}
         setupProgress={
@@ -84,7 +93,7 @@ export default async function ProjectOverviewPage({ params }: PageProps): Promis
             <SimilarProjectsSlot projectId={id} />
           </Suspense>
         }
-        inboundMailAddress={mailReviewer ? <InboundMailAddressTile projectId={id} projectName={data.name} /> : undefined}
+        inboundMailAddress={mailAddress ? <InboundMailAddressTile projectId={id} projectName={data.name} address={mailAddress} /> : undefined}
         access={{
           manage: access.manage,
           changeStatus: access.changeStatus,
@@ -95,6 +104,16 @@ export default async function ProjectOverviewPage({ params }: PageProps): Promis
       />
     )
   })
+}
+
+async function activeMailAddress(session: AuthorizedSession, projectId: string): Promise<string | null> {
+  const reviews = await requireMailReviewer(session, projectId).then(() => true, () => false)
+  if (!reviews) return null
+  const view = await getInboundMailAddress(session, projectId).catch((error: unknown) => {
+    console.error('[inbound-mail] the address could not be read:', error)
+    return null
+  })
+  return view?.state === 'active' ? view.address : null
 }
 
 async function SimilarProjectsSlot({ projectId }: { projectId: string }): Promise<JSX.Element> {

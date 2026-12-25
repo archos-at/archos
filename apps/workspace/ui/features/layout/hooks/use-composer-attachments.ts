@@ -1,8 +1,10 @@
-import { useCallback, type ClipboardEvent } from 'react'
+import { useCallback, useEffect, type ClipboardEvent } from 'react'
 import { useChatStore } from '@/features/chat/store'
+import type { OpenQuestions } from '@/features/chat/agent-questions'
 import type { useFileUpload } from '@/features/documents'
 import { photoIntake, prepareSitePhotos } from '@/features/documents/lib/site-photo'
 import { useAppConfig } from '@/shared/context'
+import { filesMeant } from '@/shared/utils/clipboard-files'
 import { useTranslations } from '@/i18n'
 import { captureCopy } from '@/i18n/namespaces/capture'
 import { researchCopy } from '@/i18n/namespaces/research'
@@ -18,6 +20,8 @@ interface ComposerAttachmentsInput {
   cannotContribute: boolean
   isBusy: boolean
   isResponseMode: boolean
+  awaitsApproval: boolean
+  questions: OpenQuestions | null
   upload: ReturnType<typeof useFileUpload>
   setComposerNote: SetComposerNote
 }
@@ -27,10 +31,15 @@ export function useComposerAttachments({
   cannotContribute,
   isBusy,
   isResponseMode,
+  awaitsApproval,
+  questions,
   upload,
   setComposerNote,
 }: ComposerAttachmentsInput) {
   const { uploadFiles, sessionFiles, isUploading } = upload
+  const answersWithFile = questions?.asked.takesFile === true
+  const refusesFiles = isBusy && !answersWithFile
+  const addToAnswer = answersWithFile ? questions.addFiles : null
   const t = useTranslations(researchCopy)
   const { fileUpload: fileUploadConfig } = useAppConfig()
   const photos = photoIntake(fileUploadConfig)
@@ -42,7 +51,8 @@ export function useComposerAttachments({
 
   const handleFilesSelected = useCallback(
     async (selected: File[], source: AttachSource = 'picker') => {
-      if (selected.length === 0 || cannotContribute || isUploading || isBusy) return
+      if (selected.length === 0 || cannotContribute || refusesFiles) return
+      if (isUploading) return setComposerNote({ text: t('inputArea.dropRefusedUploading'), tone: 'info' })
 
       const { files, unconvertibleHeic } = await prepareSitePhotos(selected, {
         source,
@@ -58,6 +68,7 @@ export function useComposerAttachments({
       }
       if (files.length === 0) return
 
+      addToAnswer?.(files.map((file) => file.name))
       const sessionId = ensureSession()
       if (!sessionId) {
         console.error('Failed to create session for upload')
@@ -73,13 +84,26 @@ export function useComposerAttachments({
       uploadFiles,
       cannotContribute,
       isUploading,
-      isBusy,
+      refusesFiles,
+      addToAnswer,
       sessionFiles,
       photos.available,
       tCapture,
       setComposerNote,
+      t,
     ]
   )
+
+  const filesToAttach = useChatStore((state) => state.filesToAttach)
+  const attachFiles = useChatStore((state) => state.attachFiles)
+  const setFilesOnTheirWay = useChatStore((state) => state.setFilesOnTheirWay)
+  const canAttach = isAuthenticated && !cannotContribute && !isUploading && !refusesFiles
+  useEffect(() => {
+    if (filesToAttach.length === 0 || !canAttach) return
+    attachFiles([])
+    setFilesOnTheirWay(true)
+    void handleFilesSelected([...filesToAttach]).finally(() => setFilesOnTheirWay(false))
+  }, [filesToAttach, canAttach, attachFiles, setFilesOnTheirWay, handleFilesSelected])
 
   const attachDropped = useCallback(
     (files: File[]) => void handleFilesSelected(files),
@@ -88,7 +112,8 @@ export function useComposerAttachments({
   const dropRefusal = composerDropRefusal({
     canContribute: !cannotContribute,
     isStreaming,
-    awaitsAnswer: isResponseMode,
+    awaitsAnswer: isResponseMode && !answersWithFile,
+    awaitsApproval,
     isUploading,
     knowledgeLayerAvailable,
   })
@@ -97,7 +122,7 @@ export function useComposerAttachments({
 
   const handlePaste = useCallback(
     (e: ClipboardEvent<HTMLTextAreaElement>) => {
-      const files = Array.from(e.clipboardData?.files ?? [])
+      const files = filesMeant(e.clipboardData)
       if (files.length === 0) return
       e.preventDefault()
       void handleFilesSelected(files)

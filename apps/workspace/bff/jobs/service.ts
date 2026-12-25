@@ -16,10 +16,11 @@ import { findProjectInOrg } from '@/lib/projects/repository'
 import { parkedBecause, SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
 import type { PlanDocuments } from '@/lib/runs/plan-documents'
 import { RUN_REFUSED_BECAUSE } from '@/lib/tasks/run-refusals'
-import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
+import { isOrgFeatureEnabled, isOrgFeatureEnabledStrict } from '@/lib/workos/feature-flags'
 import { submitBackgroundRun } from './background-run'
 import { resolveRunContext } from './run-context'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
+import { lookupSubjectMembership } from '@/lib/authz/project-membership'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { JobOutput } from '@/lib/db/schema/jobs'
 import type { TaskDefinition, TaskRun, TaskRunTrigger } from '@/lib/db/schema/task-model'
@@ -30,7 +31,7 @@ import { newSchedule, patchedSchedule } from './task-schedule'
 import { JobSubmitError, JobSubmitSkippedError, type JobPriority } from './backend-client'
 import * as repository from '@/lib/tasks/repository'
 import { dropScheduledRun, syncScheduledRun } from '@/lib/scheduling/scheduled-runs'
-import { requireMaySeeSubject } from '@/lib/tasks/subject-access'
+import { requireMaySeeSubject, withoutUnreadableSubjects } from '@/lib/tasks/subject-access'
 import { decodeCursorParam, previousDecisionsBlock, toTaskRunViews } from '@/lib/tasks/service'
 import type { TaskListQuery, TaskPage, TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { encodeDocumentListCursor } from '@/lib/documents/list-cursor'
@@ -86,12 +87,13 @@ export async function listJobs(
     limit: query.limit,
     cursor: decodeCursorParam(query.cursor),
   })
+  const rows = await withoutUnreadableSubjects(session, projectId, page.rows)
   const [readable, templates] = await Promise.all([
-    readableBasis(sessionBasisReader(session, projectId), page.rows.map((row) => row.plan.grounding)),
-    templatesFor(session.organizationId, page.rows.map((row) => row.plan)),
+    readableBasis(sessionBasisReader(session, projectId), rows.map((row) => row.plan.grounding)),
+    templatesFor(session.organizationId, rows.map((row) => row.plan)),
   ])
   return {
-    tasks: page.rows.map((row) => toTaskView(row, readable, templates)),
+    tasks: rows.map((row) => toTaskView(row, readable, templates)),
     nextCursor: page.next ? encodeDocumentListCursor(page.next) : null,
   }
 }
@@ -165,6 +167,7 @@ export async function updateJob(
 
   const scheduleCron = patch.scheduleCron !== undefined ? patch.scheduleCron : existing.scheduleCron
   await requireDefinitionAccess(session, projectId, scheduleCron !== null)
+  await requireMaySeeSubject(session, projectId, existing, 'Task not found.')
   if (patch.pinned !== undefined) await requireProjectAccess(session, projectId, 'project:skills:manage')
   const schedule = await patchedSchedule(existing, patch, () => repository.ranWhenDelegated(jobId, session.organizationId))
 
@@ -223,6 +226,7 @@ export async function deleteJob(
   const existing = await repository.findDefinition(jobId, session.organizationId)
   if (!existing || existing.projectId !== projectId) throw new NotFoundError('Task not found.')
   await requireDefinitionAccess(session, projectId, existing.scheduleCron !== null)
+  await requireMaySeeSubject(session, projectId, existing, 'Task not found.')
 
   await repository.deleteDefinition(jobId, session.organizationId)
   await dropScheduledRun(existing)
@@ -240,6 +244,7 @@ export async function runJobNow(
 
   const definition = await repository.findDefinition(jobId, session.organizationId)
   if (!definition || definition.projectId !== projectId) throw new NotFoundError('Task not found.')
+  await requireMaySeeSubject(session, projectId, definition, 'Task not found.')
   if (!definition.enabled) throw new ConflictError('This task is disabled.')
   const pinned = body.mode === 'exact' ? await pinnedBasis(definition, body.fromRunId) : undefined
   const run = await fireJob(definition, 'manual', session.userId, pinned)
@@ -272,7 +277,6 @@ export interface AgentRunSpec {
   dataSources: string[] | null
   runId: string
   conversationId: string | null
-  clarifierResult?: string | null
   documents?: PlanDocuments | null
   priority?: JobPriority
 }
@@ -294,7 +298,7 @@ export async function submitAgentRun(spec: AgentRunSpec): Promise<SubmittedAgent
   const { organizationId, projectId, userId } = spec
   const subject = { organizationId, projectId, userId }
   const conversationId = spec.conversationId
-  const session = await resolvePinnedRequesterSession({ userId, email: spec.ownerEmail, organizationId })
+  const session = await resolvePinnedRequesterSessionStrict({ userId, email: spec.ownerEmail, organizationId })
   if (!session) throw new JobSubmitSkippedError(RUN_REFUSED_BECAUSE.requesterLeft, null)
   const context = await resolveRunContext(subject, spec.prompt, { kind: 'run', session, conversationId })
 
@@ -306,7 +310,6 @@ export async function submitAgentRun(spec: AgentRunSpec): Promise<SubmittedAgent
     output: spec.output,
     conversationId,
     runId: spec.runId,
-    clarifierResult: spec.clarifierResult,
     documents: spec.documents,
     dataSources: withAlwaysOnSources(spec.dataSources ?? null),
     priority: spec.priority ?? 'interactive',
@@ -474,6 +477,16 @@ export async function createTaskThread(definition: TaskDefinition): Promise<stri
     console.warn('[definitions] failed to create the thread for definition', definition.id, err)
     return null
   }
+}
+
+export async function requireFireableNow(definitionId: string, organizationId: string): Promise<void> {
+  const definition = await repository.findDefinition(definitionId, organizationId)
+  if (!definition) return
+  await Promise.all([
+    lookupSubjectMembership(organizationId, definition.requesterUserId),
+    isOrgFeatureEnabledStrict(FEATURE_FLAGS.skills, organizationId),
+    isOrgFeatureEnabledStrict(FEATURE_FLAGS.taskAutomation, organizationId),
+  ])
 }
 
 export async function fireScheduledJob(

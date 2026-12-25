@@ -1,3 +1,5 @@
+'use client'
+
 import type { CSSProperties, FC, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
@@ -5,11 +7,16 @@ import { PRESSABLE } from '@/components/ui/press'
 import { Spinner } from '@/components/ui/spinner'
 import { iconForTint, sourceSignalStyle } from '@/features/layout/components/SourceSignalChip'
 import type { SourceTint } from '@/lib/source-kinds'
+import type { HoverPopover } from '@/hooks/use-hover-popover'
+import { useTranslations } from '@/i18n'
+import { chatCopy } from '@/i18n/namespaces/chat'
+import { passageInWords } from '@/lib/documents/passage-in-words'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import type { CitationRef } from '../../lib/citations'
 import { AuthorityTag } from '../AuthorityTag'
 
 const chipButtonClasses = cn(
-  'inline-flex h-6 max-w-full shrink-0 cursor-pointer items-center gap-1 truncate whitespace-nowrap pointer-coarse:h-auto pointer-coarse:min-h-11 pointer-coarse:whitespace-normal pointer-coarse:py-1.5 pointer-coarse:text-left',
+  'inline-flex h-6 max-w-full shrink-0 cursor-pointer items-center gap-1 truncate whitespace-nowrap touch-target pointer-coarse:h-8 pointer-coarse:overflow-visible',
   'rounded-control border px-2.5 text-xs font-medium',
   '[&>svg]:size-3 [&>svg]:shrink-0 hover:brightness-95 dark:hover:brightness-125 aria-busy:cursor-progress',
   PRESSABLE,
@@ -79,18 +86,20 @@ export const CitationFace: FC<CitationFaceProps> = ({
   if (variant !== 'card') {
     return (
       <>
-        <CitationIndex index={index} />
         <LeadingIcon signal={signal} busy={busy} className="size-3 shrink-0" />
+        <CitationIndex index={index} />
         <AuthorityTag authority={authority} label={label} />
-        <span className="truncate pointer-coarse:line-clamp-2 pointer-coarse:whitespace-normal pointer-coarse:break-words">{label}</span>
+        <span className="truncate">{label}</span>
       </>
     )
   }
 
   const headline = citation?.document.title.trim() || label
-  const excerpt = citation?.locus?.snippet ?? citation?.document.snippet
+  const fileName = citation?.document.fileName
+  const passage = citation?.locus?.snippet ?? citation?.document.snippet
+  const excerpt = passage && passageInWords(fileName, passage)
   const locator =
-    citation?.locus?.citationKey || citation?.document.fileName || citation?.document.url
+    (isTextFileName(fileName) ? fileName : citation?.locus?.citationKey) || fileName || citation?.document.url
 
   const norm = (value: string | undefined): string =>
     (value ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
@@ -141,5 +150,33 @@ export const CitationFace: FC<CitationFaceProps> = ({
         )}
       </span>
     </>
+  )
+}
+
+type ChipFaceButtonProps = Omit<CitationFaceProps, 'variant'> & {
+  variant: CitationVariant
+  className?: string
+  peek: HoverPopover
+  onOpen?: () => void
+  resolving?: boolean
+}
+
+export const ChipFaceButton: FC<ChipFaceButtonProps> = ({ className, peek, onOpen, resolving, ...face }) => {
+  const t = useTranslations(chatCopy)
+  const name = t('sourcePreview.chipAria', { label: face.label })
+  return (
+    <button
+      data-attr={onOpen ? 'chat-open' : undefined}
+      type="button"
+      className={cn(faceClasses(face.variant), className)}
+      style={faceStyle(face.variant, face.signal)}
+      {...peek.triggerProps}
+      onClick={onOpen}
+      aria-busy={resolving || undefined}
+      aria-label={name}
+      title={onOpen && !face.citation ? name : undefined}
+    >
+      <CitationFace {...face} />
+    </button>
   )
 }

@@ -28,6 +28,7 @@ const entry = (overrides: Partial<FolderBinEntry> = {}): FolderBinEntry => ({
   folders: 2,
   canRestore: true,
   document: null,
+  subpages: 0,
   ...overrides,
 })
 
@@ -51,12 +52,12 @@ describe('the Papierkorb', () => {
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
       init?.method === 'DELETE'
         ? answer(200, { status: 'purged', counts: { documents: 14, folders: 2, memoryNotes: 0, answers: 0, conversations: 0, reports: 0, tracesErased: 0 } })
-        : answer(200, listing([]))
+        : answer(200, listing([entry()], { canPurge: true }))
     )
     vi.stubGlobal('fetch', fetchMock)
-    render(createElement(FolderBinPanel, { shelf: { kind: 'project', projectId: 'p1' }, initial: listing([entry()], { canPurge: true }) }))
+    render(createElement(FolderBinPanel, { shelf: { kind: 'project', projectId: 'p1' } }))
 
-    expect(screen.getByTestId('bin-restore-f-vertraege')).toBeDefined()
+    expect(await screen.findByTestId('bin-restore-f-vertraege')).toBeDefined()
     expect(screen.queryByTestId('bin-purge-f-vertraege')).toBeNull()
 
     const actions = screen.getByTestId('bin-actions-f-vertraege')
@@ -66,7 +67,7 @@ describe('the Papierkorb', () => {
     const purge = await screen.findByTestId('bin-purge-f-vertraege')
     expect(purge.className).toMatch(/destructive/)
     await userEvent.click(purge)
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
 
     await userEvent.click(await screen.findByTestId('bin-purge-confirm'))
     await waitFor(() =>

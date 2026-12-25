@@ -1,4 +1,4 @@
-import { inRegion, type CalibrationPoint, type CalibrationRegion } from './wire'
+import type { CalibrationPoint, CalibrationRegion } from './wire'
 
 export interface PageSizePt {
   readonly width: number
@@ -38,16 +38,6 @@ export function calibrationRatio(
 ): string | null {
   const scale = metresPerPoint(calibration.from, calibration.to, calibration.lengthM, page)
   return scale === null ? null : formatRatio(ratioDenominator(scale))
-}
-
-export function regionHolding(
-  regions: readonly CalibrationRegion[],
-  from: CalibrationPoint,
-  to: CalibrationPoint
-): CalibrationRegion | null {
-  const holding = regions.filter((region) => inRegion(from, region) && inRegion(to, region))
-  if (holding.length === 0) return null
-  return holding.reduce((smallest, region) => (region.w * region.h < smallest.w * smallest.h ? region : smallest))
 }
 
 export function regionBetween(a: CalibrationPoint, b: CalibrationPoint): CalibrationRegion | null {

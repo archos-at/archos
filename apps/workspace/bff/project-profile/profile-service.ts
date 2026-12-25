@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import { contextForPage } from '@/lib/base-knowledge/context/service'
 import { profileAsTheLawShows } from '@/lib/project-intake/derivation-view'
@@ -59,6 +60,11 @@ export async function getProjectProfile(
   return profile === state.profile ? state : { ...state, profile }
 }
 
+function requireVersion(current: ProjectProfileState, expected: number | undefined): void {
+  if (expected === undefined || current.profileVersion === expected) return
+  throw new ConflictError('Conflict: profile was modified since it was loaded')
+}
+
 export async function saveProjectProfile(
   session: AuthorizedSession,
   projectId: string,
@@ -68,9 +74,7 @@ export async function saveProjectProfile(
   await requireProjectAccess(session, projectId, PROFILE_WRITE)
   const current = await findProjectProfileInOrg(projectId, session.organizationId)
   if (!current) throw new NotFoundError()
-  if (expectedVersion !== undefined && current.profileVersion !== expectedVersion) {
-    throw new ConflictError('Conflict: profile was modified since it was loaded')
-  }
+  requireVersion(current, expectedVersion)
   const named = normalizeLegacyProfile(profile) as ProjectProfile
   if (addsRegisterEvidence(normalizeLegacyProfile(current.profile) as ProjectProfile, named))
     throw new BadRequestError(REGISTER_EVIDENCE_REFUSAL)
@@ -95,7 +99,7 @@ export async function patchProjectProfile(
   projectId: string,
   operations: ProjectProfilePatchOperation[],
   origin?: ProfilePatchOrigin,
-  options?: { registerEvidence?: true }
+  options?: { registerEvidence?: true; expectedVersion?: number }
 ): Promise<PatchedProjectProfile> {
   await requireProjectAccess(session, projectId, PROFILE_WRITE)
   if (origin) {
@@ -108,6 +112,7 @@ export async function patchProjectProfile(
   }
   const current = await findProjectProfileInOrg(projectId, session.organizationId)
   if (!current) throw new NotFoundError()
+  requireVersion(current, options?.expectedVersion)
 
   let normalized: ProjectProfilePatchOperation[]
   let profile: ProjectProfile
@@ -216,7 +221,7 @@ export async function checkProjectConsistency(
   await requireProjectAccess(session, projectId, PROFILE_WRITE)
 
   try {
-    const backendRes = await fetch(`${getBackendUrl()}/v1/consistency-check`, {
+    const backendRes = await agentHostFetch(`${getBackendUrl()}/v1/consistency-check`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -270,7 +275,7 @@ export async function generateProjectSummary(
 
   let backendRes: Response
   try {
-    backendRes = await fetch(`${getBackendUrl()}/v1/generate-summary`, {
+    backendRes = await agentHostFetch(`${getBackendUrl()}/v1/generate-summary`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

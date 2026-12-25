@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { v5 as uuidv5 } from 'uuid'
 import {
   getBudgetStatus,
   getOrgBudget,
@@ -45,6 +46,35 @@ export function exportWindow(cursor: Date, now: Date): { from: Date; to: Date } 
   const to = new Date(Math.min(lastClosed.getTime(), from.getTime() + MAX_HOURS_PER_RUN * HOUR_MS))
   return to.getTime() > from.getTime() ? { from, to } : null
 }
+
+const eventIdOf = (stream: AnalyticsExportStream, ...key: Array<string | boolean | null>): string =>
+  uuidv5(`usage-export:${stream}:${JSON.stringify(key)}`, uuidv5.URL)
+
+const usageHourId = (row: UsageHourRow): string =>
+  eventIdOf(
+    'posthog_usage_hourly',
+    row.organizationId,
+    row.hour.toISOString(),
+    row.model,
+    row.activity,
+    row.agentGroup,
+    row.userId,
+    row.projectId,
+    row.ownKey,
+  )
+
+const usageOutcomeId = (row: UsageOutcomeRow): string =>
+  eventIdOf(
+    'posthog_usage_by_outcome',
+    row.organizationId,
+    row.hour.toISOString(),
+    row.messageId,
+    row.jobId,
+    row.conversationId,
+    row.model,
+    row.activity,
+    row.agentGroup,
+  )
 
 const round = (value: number, digits: number): number => {
   const factor = 10 ** digits
@@ -170,6 +200,7 @@ function exportUsageByOutcome(batch: PosthogBatch, now: Date): Promise<UsageStre
       distinctId: null,
       organizationId: row.organizationId,
       timestamp: row.hour,
+      uuid: usageOutcomeId(row),
       properties: usageOutcomeProperties(row),
     }))
   })
@@ -187,6 +218,7 @@ function exportUsageHours(batch: PosthogBatch, now: Date): Promise<UsageStreamRe
       distinctId: null,
       organizationId: row.organizationId,
       timestamp: row.hour,
+      uuid: usageHourId(row),
       properties: usageHourProperties(row, units.get(row.organizationId) ?? 'credit'),
     }))
   })
@@ -260,6 +292,7 @@ async function exportBudgetSnapshots(batch: PosthogBatch, now: Date): Promise<Sn
         distinctId: null,
         organizationId,
         timestamp: now,
+        uuid: eventIdOf(stream, organizationId, hour.toISOString()),
         properties: await budgetSnapshot(organizationId),
       })
     }

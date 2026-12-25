@@ -6,8 +6,8 @@ from shapely.geometry import box
 
 from agent.common import decisions
 from agent.common.decisions import Decision
+from agent.drawings import page_rooms
 from agent.drawings import room_referee
-from agent.drawings import sheet_rooms
 from agent.drawings.page_rooms import room_labels
 from agent.drawings.room_referee import Dispute
 from agent.drawings.sheet_answers import NoNumber
@@ -33,7 +33,7 @@ def _hatch(count: int) -> list[Segment]:
 def test_a_page_too_dense_to_read_for_rooms_is_refused():
     sheet = _sheet(_hatch(41_000))
 
-    answer = sheet_rooms.detect_rooms(sheet, Request())
+    answer = page_rooms.read_rooms(sheet, Request())
 
     assert isinstance(answer, NoNumber) and answer.cause == "too_dense"
     assert "click inside one room" in answer.remedy

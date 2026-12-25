@@ -11,7 +11,7 @@ from agent.common.source_kinds import PERSONAL_SHELF_COLLECTION_PREFIX
 from agent.knowledge.base import SESSION_COLLECTION_PREFIX
 from agent.observability.langfuse_trace_attributes import add_trace_tag
 from agent.observability.retrieval_trace import emit_step_span
-from agent.turn.response import turn_answer_message_id
+from agent.turn.response import answer_a_tool_works_for
 
 from .client import CanvasRequestError
 from .client import post_canvas
@@ -76,17 +76,17 @@ UNREACHABLE = (
 
 
 def envelope() -> SignedEnvelope:
-    header, signature = project_context.get_request_envelope_from_context()
-    if not header or not signature:
+    signed = project_context.get_signed_envelope_from_context()
+    if signed is None:
         raise Refused(NO_ENVELOPE, "no_envelope")
-    return SignedEnvelope(header=header, signature=signature)
+    return signed
 
 
 def _with_answer(payload: dict[str, Any]) -> dict[str, Any]:
     conversation_id = project_context.get_conversation_id_from_context()
     if not conversation_id:
         return payload
-    return {**payload, "answerMessageId": turn_answer_message_id(conversation_id)}
+    return {**payload, "answerMessageId": answer_a_tool_works_for(conversation_id)}
 
 
 _ON_ONE_MARK = frozenset({"reply", "update", "delete"})

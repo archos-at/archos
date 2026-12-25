@@ -275,6 +275,43 @@ class TestPersonalNote:
         }
         assert result == "Recorded preference in personal memory; only this person can read it."
 
+    @pytest.mark.parametrize(
+        ("created", "said"),
+        [
+            (True, "Recorded preference in personal memory, replacing the earlier note; only this person can read it."),
+            (
+                False,
+                "Personal memory already held this preference; the note it corrects was removed. "
+                "Only this person can read it.",
+            ),
+        ],
+    )
+    async def test_a_correction_names_the_note_it_replaces(self, door, created, said):
+        door.answers = [ToolResult(text="ok", structured={"item": {"id": "n-1"}, "created": created})]
+        note = {
+            "kind": "preference",
+            "content": "Mit Vornamen ansprechen.",
+            "supersedesContent": "Mit Lord ansprechen.",
+        }
+
+        result = await _note("personal", note)
+
+        assert door.calls[0]["input"]["body"] == {"scope": "personal", **note}
+        assert result == said
+
+    @pytest.mark.parametrize(
+        ("answer", "said"),
+        [
+            (_refused(404, "NOT_FOUND"), presenting.PERSONAL_NOT_FOUND_RESULT.format(field="supersedesContent")),
+            (_refused(409, "CONFLICT"), presenting.PERSONAL_CURATED_RESULT),
+        ],
+    )
+    async def test_a_correction_the_door_refuses_says_why(self, door, answer, said):
+        door.answers = [answer]
+        note = {"kind": "preference", "content": "Mit Vornamen ansprechen.", "supersedesContent": "Mit Lord."}
+
+        assert await _note("personal", note) == said
+
     async def test_says_when_the_person_already_held_it(self, door):
         door.answers = [ToolResult(text="ok", structured={"item": {"id": "n-1"}, "created": False})]
 
@@ -320,7 +357,10 @@ class TestForget:
         [
             ({"removedId": "n-1", "refused": None}, presenting.PERSONAL_REMOVED_RESULT),
             ({"removedId": None, "refused": "curated"}, presenting.PERSONAL_CURATED_RESULT),
-            ({"removedId": None, "refused": "not_found"}, presenting.PERSONAL_NOT_FOUND_RESULT),
+            (
+                {"removedId": None, "refused": "not_found"},
+                presenting.PERSONAL_NOT_FOUND_RESULT.format(field="content"),
+            ),
         ],
     )
     async def test_says_what_became_of_the_quoted_note(self, door, answer, said):
@@ -337,6 +377,27 @@ class TestForget:
 
         forgot = await _call("personal-memory-change", {"content": "Maße in m."}, act="forget")
         assert forgot == presenting.UNAVAILABLE_RESULT
+
+
+class TestLength:
+    LONG = "Maße in Zentimetern. " * 29
+
+    async def test_a_note_as_long_as_the_door_takes_is_written_and_quoted_whole(self, door):
+        whole = self.LONG.strip()
+
+        await _note("project", {**_NOTE, "content": self.LONG})
+        await _note("personal", {"kind": "preference", "content": self.LONG})
+        await _call("personal-memory-change", {"content": self.LONG}, act="forget")
+
+        assert len(whole) == 608
+        assert [call["input"]["body"]["content"] for call in door.calls] == [whole] * 3
+
+    async def test_a_longer_one_is_refused_instead_of_cut(self, door):
+        endless = "Maße in Zentimetern. " * 100
+
+        assert await _note("project", {**_NOTE, "content": endless}) == presenting.TOO_LONG_RESULT
+        assert await _call("personal-memory-change", {"content": endless}, act="forget") == presenting.TOO_LONG_RESULT
+        assert door.calls == []
 
 
 async def test_no_judge_model_is_built_when_none_is_configured():

@@ -10,9 +10,6 @@ import { LOCALES, ROUTES, UNLISTED_ROUTES, isUnlisted } from '../i18n/paths';
 const SRC = join(import.meta.dir, '..');
 
 const OWN_FILES = new Set([
-  'views/FirmsView.astro',
-  'views/BuildingLawView.astro',
-  'views/RevisionsView.astro',
   'views/BlogBlocksView.astro',
   'i18n/pages/blog-blocks.ts',
   'i18n/paths.ts',

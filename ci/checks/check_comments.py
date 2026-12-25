@@ -6,18 +6,18 @@ from __future__ import annotations
 import argparse
 import ast
 import functools
-import json
 import re
 import sys
 from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[2] / "scripts")]
+import ratchet  # noqa: E402
 import tree_sitter_javascript  # noqa: E402
 import tree_sitter_typescript  # noqa: E402
 import yaml  # noqa: E402
 from check_file_size import comment_lines  # noqa: E402
-from release_notes_areas import AREA_LINE  # noqa: E402
-from release_notes_areas import DATE_LINE  # noqa: E402
+from release_notes.areas import AREA_LINE  # noqa: E402
+from release_notes.areas import DATE_LINE  # noqa: E402
 from repo_files import repo_files  # noqa: E402
 from tree_sitter import Language  # noqa: E402
 from tree_sitter import Node  # noqa: E402
@@ -247,27 +247,8 @@ def docstring_reads(path: str, source: str) -> list[str]:
     return [f"{path}:{line}: {DOC_READ}" for line in sorted(lines)]
 
 
-def check(current: dict[str, int], baseline: dict[str, int]) -> list[str]:
-    findings = []
-    for path, count in sorted(current.items()):
-        allowed = max(baseline.get(path, 0), FREE)
-        if count > allowed:
-            findings.append(f"{path}: {count} comment line(s), {allowed} allowed.")
-    for path, allowed in sorted(baseline.items()):
-        if path in current and current[path] < allowed and allowed > FREE:
-            findings.append(
-                f"{path}: down from {allowed} to {current.get(path, 0)}, so lower its entry (run --update)."
-            )
-    return findings
-
-
-def tightened(current: dict[str, int], baseline: dict[str, int]) -> dict[str, int]:
-    lowered = {path: min(allowed, current.get(path, 0)) for path, allowed in baseline.items()}
-    return {path: count for path, count in lowered.items() if count > FREE}
-
-
-def write_baseline(path: Path, counts: dict[str, int]) -> None:
-    path.write_text(json.dumps(dict(sorted(counts.items())), indent=2) + "\n", encoding="utf-8")
+def _too_many(key: str, count: int, allowed: int) -> str:
+    return f"{key}: {count} comment line(s), {allowed} allowed."
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -284,20 +265,19 @@ def main(argv: list[str] | None = None) -> int:
     else:
         current = measure(root, tracked_sources(root))
     if args.rebaseline:
-        write_baseline(root / BASELINE, {path: count for path, count in current.items() if count > FREE})
+        ratchet.write(root / BASELINE, {path: count for path, count in current.items() if count > FREE})
         print(f"Wrote {BASELINE}: {sum(current.values())} comment line(s).")
         return 0
-    baseline = json.loads((root / BASELINE).read_text(encoding="utf-8")) if (root / BASELINE).exists() else {}
+    baseline = ratchet.load(root / BASELINE)
     if args.update:
-        baseline = tightened(current, baseline)
-        write_baseline(root / BASELINE, baseline)
+        baseline = ratchet.tightened(current, baseline, FREE)
+        ratchet.write(root / BASELINE, baseline)
 
-    findings = check(current, baseline)
+    measured = {path: allowed for path, allowed in baseline.items() if path in current}
+    findings, slack = ratchet.compare(current, measured, _too_many, FREE)
     for path in current:
         if path.endswith(".py"):
             findings += docstring_reads(path, (root / path).read_text(encoding="utf-8", errors="replace"))
-    slack = [f for f in findings if "so lower its" in f]
-    findings = [f for f in findings if f not in slack]
     if findings:
         print(f"Comment check FAILED ({len(findings)} finding(s)):", file=sys.stderr)
         for finding in findings:
@@ -306,10 +286,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     over = sum(1 for count in current.values() if count > FREE)
     print(f"Comment check passed: {sum(current.values())} comment line(s); {over} file(s) over {FREE}, none grown.")
-    if slack:
-        print(
-            f"  {len(slack)} baseline entr{'y' if len(slack) == 1 else 'ies'} can be lowered: `task baselines:tighten`."
-        )
+    ratchet.report_slack(slack)
     return 0
 
 

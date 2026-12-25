@@ -9,6 +9,7 @@ vi.mock('@/lib/audit/service', () => ({ recordAuditEventOrThrow: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', () => ({ customFolderNames: vi.fn() }))
 vi.mock('@/lib/organizations/confidential-release', () => ({ confidentialReleaseForbidden: vi.fn() }))
 vi.mock('@/lib/agent-api/acting-session', () => ({ currentActingSession: vi.fn() }))
+vi.mock('./personal-use', () => ({ personalUse: vi.fn() }))
 vi.mock('./restricted-use', () => ({
   restrictingRecordOf: vi.fn(),
   unreadableSourcesOf: vi.fn(),
@@ -24,6 +25,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { customFolderNames } from '@/lib/authz/folder-access'
 import { confidentialReleaseForbidden } from '@/lib/organizations/confidential-release'
 import { currentActingSession } from '@/lib/agent-api/acting-session'
+import { personalUse } from './personal-use'
 import { restrictingRecordOf, unreadableSourcesOf } from './restricted-use'
 import { listProjectNames, listRestrictingSourceProjects } from './restricted-use-repository'
 import { filingReleaseOf, releaseConfidential } from './confidential-release'
@@ -40,6 +42,7 @@ const release = (confirmed: boolean) =>
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(confidentialReleaseForbidden).mockResolvedValue(false)
+  vi.mocked(personalUse).mockResolvedValue({ shelf: false, connectors: false })
   vi.mocked(unreadableSourcesOf).mockResolvedValue({ folders: new Set(), projects: new Set() })
   vi.mocked(listRestrictingSourceProjects).mockResolvedValue([OTHER])
   vi.mocked(restrictingRecordOf).mockResolvedValue({ projectId: HERE, folders: ['f_contracts'], ownerOf: new Map([['f_contracts', HERE]]) })
@@ -74,6 +77,16 @@ describe('releaseConfidential', () => {
     vi.mocked(confidentialReleaseForbidden).mockResolvedValue(true)
     await expect(release(true)).rejects.toBe(refused)
     expect(recordAuditEventOrThrow).not.toHaveBeenCalled()
+  })
+
+  it('asks for a chat that read from a connector too, whatever the office decided about its own folders', async () => {
+    vi.mocked(personalUse).mockResolvedValue({ shelf: false, connectors: true })
+    vi.mocked(restrictingRecordOf).mockResolvedValue({ projectId: HERE, folders: [], ownerOf: new Map() })
+    vi.mocked(listRestrictingSourceProjects).mockResolvedValue([])
+    vi.mocked(confidentialReleaseForbidden).mockResolvedValue(true)
+    const error = (await release(false).catch((caught: unknown) => caught)) as ConfidentialReleaseRequiredError
+    expect(error.sources).toEqual([{ kind: 'connector' }])
+    await expect(release(true)).resolves.toBeUndefined()
   })
 
   it('refuses a person who may no longer read every source, even confirmed', async () => {

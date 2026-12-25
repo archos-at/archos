@@ -34,6 +34,7 @@ describe.skipIf(!url)('personal shelf use against Postgres (migration 0265)', ()
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let use: typeof import('./personal-shelf-use')
+  let personalUse: typeof import('./personal-use').personalUse
   let record: typeof import('@/lib/conversation-context/record')
   let conversations: typeof import('@/lib/db/schema/conversations').conversations
   let answerContexts: typeof import('@/lib/db/schema/answer-contexts').answerContexts
@@ -44,6 +45,7 @@ describe.skipIf(!url)('personal shelf use against Postgres (migration 0265)', ()
     withTenant = (await import('@/lib/db/tenant-context')).withTenant
     db = (await import('@/lib/db')).getDb()
     use = await import('./personal-shelf-use')
+    personalUse = (await import('./personal-use')).personalUse
     record = await import('@/lib/conversation-context/record')
     conversations = (await import('@/lib/db/schema/conversations')).conversations
     answerContexts = (await import('@/lib/db/schema/answer-contexts')).answerContexts
@@ -87,7 +89,7 @@ describe.skipIf(!url)('personal shelf use against Postgres (migration 0265)', ()
 
     expect(admitted).toEqual([own])
     expect(await usedAt(conversationId)).not.toBeNull()
-    expect(await asOwner(() => use.personalShelfUsed(ORG, conversationId))).toBe(true)
+    expect(await asOwner(() => personalUse(ORG, conversationId))).toEqual({ shelf: true, connectors: false })
     const [row] = await asOwner(() =>
       db
         .select({ read: answerContexts.readPersonalShelf })

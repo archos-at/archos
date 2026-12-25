@@ -198,9 +198,6 @@ class BoundToolsMiddleware(AgentMiddleware):
         theirs = [tool for name, tool in present.items() if name not in ours]
         return request.override(tools=[*theirs, *(present.get(tool.name, tool) for tool in self._bound)])
 
-    def wrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]) -> ModelResponse:
-        return handler(self._with_bound(request))
-
     async def awrap_model_call(
         self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]
     ) -> ModelResponse:

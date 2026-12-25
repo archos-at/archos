@@ -233,18 +233,6 @@ export async function placementCollectionFor(
   return computeFolderAccess(folders, EVERY_FOLDER, projectCollection).collectionFor(folderId)
 }
 
-export async function currentRestrictedCollections(
-  organizationId: string,
-  projectId: string,
-  projectCollection: string
-): Promise<string[]> {
-  const folders = await loadCustomFolderTree(organizationId, projectId)
-  if (!folders) return []
-  return [
-    ...computeFolderAccess(folders, EVERY_FOLDER, projectCollection).clearedRestrictedCollections,
-  ]
-}
-
 export async function customFolderNames(organizationId: string, projectId: string): Promise<Map<string, string>> {
   const folders = await listCustomFolderNames(organizationId, projectId)
   return new Map(folders.map((folder) => [folder.id, folder.name]))

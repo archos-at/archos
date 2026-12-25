@@ -37,11 +37,6 @@ export function asksForTasks(body: unknown): boolean {
   return message?.method === 'subscriptions/listen' && Array.isArray(message.params?.notifications?.taskIds)
 }
 
-export function asksForMoreThanTasks(body: unknown): boolean {
-  const { taskIds: _tasks, ...others } = (body as { params?: { notifications?: Record<string, unknown> } } | null)?.params?.notifications ?? {}
-  return Object.values(others).some((asked) => (Array.isArray(asked) ? asked.length > 0 : Boolean(asked)))
-}
-
 export function jsonRpcError(id: string | number | null, code: number, message: string, data?: unknown, status = 200): Response {
   return Response.json({ jsonrpc: '2.0', id, error: { code, message, ...(data === undefined ? {} : { data }) } }, { status })
 }
@@ -60,15 +55,36 @@ async function readable(ctx: McpCallContext, taskId: string, waitSeconds: number
   }
 }
 
+interface AskedTasks {
+  readonly subscriptionId: string | number
+  readonly ctx: McpCallContext
+  readonly first: ReadonlyMap<string, DoorTask>
+}
+
+const requestIdOf = (body: unknown): string | number | null => (body as { id?: string | number } | null)?.id ?? null
+
 export async function serveTaskListen(
   body: unknown,
   door: { principal: AgentPrincipal },
   signal: AbortSignal,
   onerror: (error: Error) => void,
-  listenBeside?: () => Promise<Response>,
+  opened: Response,
 ): Promise<Response> {
+  const beside = await besideStreamOf(opened)
+  if (!beside) {
+    return opened.body?.locked ? jsonRpcError(requestIdOf(body), ProtocolErrorCode.InternalError, 'The subscriptions could not be opened; listen again.') : opened
+  }
+  const asked = await askedTasksOf(body, door, onerror)
+  if (asked instanceof Response) {
+    beside.cancel()
+    return asked
+  }
+  return streamTasks(asked, signal, onerror, beside)
+}
+
+async function askedTasksOf(body: unknown, door: { principal: AgentPrincipal }, onerror: (error: Error) => void): Promise<AskedTasks | Response> {
   const parsed = listenSchema.safeParse(body)
-  const id = (body as { id?: string | number } | null)?.id ?? null
+  const id = requestIdOf(body)
   if (!parsed.success) return jsonRpcError(id, ProtocolErrorCode.InvalidParams, `Invalid params: taskIds takes at most ${MAX_LISTENED_TASKS} task ids.`)
   const message: ListenMessage = parsed.data
   const meta = message.params._meta
@@ -95,22 +111,11 @@ export async function serveTaskListen(
     onerror(error instanceof Error ? error : new Error(String(error)))
     return jsonRpcError(message.id, ProtocolErrorCode.InternalError, 'The tasks could not be read; listen again.')
   }
-  const other = await listenBeside?.()
-  const beside = other ? await besideStreamOf(other) : null
-  if (other && !beside) {
-    return other.body?.locked ? jsonRpcError(message.id, ProtocolErrorCode.InternalError, 'The subscriptions could not be opened; listen again.') : other
-  }
-  return streamTasks(message.id, ctx, first, signal, onerror, beside)
+  return { subscriptionId: message.id, ctx, first }
 }
 
-function streamTasks(
-  subscriptionId: string | number,
-  ctx: McpCallContext,
-  first: Map<string, DoorTask>,
-  signal: AbortSignal,
-  onerror: (error: Error) => void,
-  beside: BesideStream | null,
-): Response {
+function streamTasks({ subscriptionId, ctx, first }: AskedTasks, signal: AbortSignal, onerror: (error: Error) => void, beside: BesideStream): Response {
+  const grantsResources = Object.keys(beside.granted).length > 0
   const encoder = new TextEncoder()
   const stamp = { [SUBSCRIPTION_ID_META_KEY]: subscriptionId }
   let controller!: ReadableStreamDefaultController<Uint8Array>
@@ -126,20 +131,20 @@ function streamTasks(
   }
   const send = (payload: object) => write(`event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', ...payload })}\n\n`)
   const notify = (task: object) => send({ method: 'notifications/tasks', params: { ...task, _meta: stamp } })
-  const close = (graceful: boolean) => {
+  const close = (closingFrame: string | null) => {
     if (closed) return
-    if (graceful) send({ id: subscriptionId, result: { resultType: 'complete', _meta: stamp } })
+    if (closingFrame !== null) write(closingFrame)
     closed = true
     if (keepAlive !== undefined) clearInterval(keepAlive)
     signal.removeEventListener('abort', onAbort)
-    beside?.cancel()
+    beside.cancel()
     try {
       controller.close()
     } catch {
       // already closed by the reader
     }
   }
-  const onAbort = () => close(false)
+  const onAbort = () => close(null)
 
   async function follow(taskId: string, start: DoorTask): Promise<boolean> {
     let last = start
@@ -160,42 +165,39 @@ function streamTasks(
 
   async function followed(taskId: string, start: DoorTask): Promise<boolean> {
     const ended = await follow(taskId, start)
-    if (!ended && beside) close(false)
+    if (!ended && grantsResources) close(null)
     return ended
   }
 
-  async function forward({ frames }: BesideStream): Promise<boolean> {
-    let ended = false
+  async function forwardUntilClosing({ frames }: BesideStream): Promise<string | null> {
+    let closingFrame: string | null = null
     for await (const frame of frames) {
       if (messageOf(frame)?.result === undefined) write(frame)
-      else ended = true
+      else closingFrame = frame
     }
-    return ended
+    return closingFrame
   }
 
   const body = new ReadableStream<Uint8Array>({
     start(streamController) {
       controller = streamController
-      send({ method: 'notifications/subscriptions/acknowledged', params: { notifications: { ...beside?.granted, taskIds: [...first.keys()] }, _meta: stamp } })
-      if (first.size === 0 && !beside) {
-        close(true)
-        return
-      }
+      send({ method: 'notifications/subscriptions/acknowledged', params: { notifications: { ...beside.granted, taskIds: [...first.keys()] }, _meta: stamp } })
       for (const read of first.values()) notify(read.task)
       keepAlive = setInterval(() => write(': keepalive\n\n'), TASK_LISTEN_KEEP_ALIVE_MS)
-      void Promise.all([...[...first.entries()].map(([taskId, read]) => followed(taskId, read)), ...(beside ? [forward(beside)] : [])]).then(
-        (ended) => close(ended.every(Boolean)),
+      const allFollowed = Promise.all([...first].map(([taskId, read]) => followed(taskId, read)))
+      void Promise.all([forwardUntilClosing(beside), allFollowed]).then(
+        ([closingFrame, ended]) => close(ended.every(Boolean) ? closingFrame : null),
         (error: unknown) => {
           onerror(error instanceof Error ? error : new Error(String(error)))
-          close(false)
+          close(null)
         },
       )
     },
     cancel() {
-      close(false)
+      close(null)
     },
   })
-  if (signal.aborted) close(false)
+  if (signal.aborted) close(null)
   else signal.addEventListener('abort', onAbort, { once: true })
   return new Response(body, {
     status: 200,

@@ -22,12 +22,12 @@ const conversationsClient = vi.hoisted(() => ({
   delete: vi.fn().mockResolvedValue(undefined),
   listMessages: vi.fn(),
   createMessage: vi.fn(),
-  createMessages: vi.fn(),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient }))
 
 import { useChatStore } from '../store'
+import { isConversationOnServer } from '../conversation-on-server'
 
 beforeEach(() => {
   conversationsClient.create.mockClear()
@@ -55,6 +55,29 @@ describe('a new chat’s temporary switch is a draft that rides along with the f
     expect(useChatStore.getState().currentConversation).toMatchObject({ id, temporary: true })
     expect(useChatStore.getState().composerTemporary).toBe(false)
     expect(conversationsClient.create).toHaveBeenCalledWith(id, undefined, null, null, true)
+  })
+
+  it('a question sent without a word typed creates the chat the same way', async () => {
+    useChatStore.setState({ composerSubject: { resourceType: 'document', resourceId: 'doc-1', title: 'Baubeschreibung' } })
+    useChatStore.getState().setComposerTemporary(true)
+
+    useChatStore.getState().addUserMessage('Welche Stellplätze braucht das Projekt?')
+
+    const { currentConversation, composerTemporary, conversations } = useChatStore.getState()
+    expect(currentConversation).toMatchObject({ temporary: true, subjectResourceType: 'document', subjectResourceId: 'doc-1' })
+    expect(currentConversation?.messages.map((message) => message.content)).toEqual(['Welche Stellplätze braucht das Projekt?'])
+    expect(conversations).toEqual([currentConversation])
+    expect(composerTemporary).toBe(false)
+    const id = currentConversation!.id
+    expect(isConversationOnServer(id)).toBe(false)
+    await useChatStore.getState()._ensureConversationExists()
+    expect(conversationsClient.create).toHaveBeenCalledWith(
+      id,
+      'Welche Stellplätze braucht das Projekt?',
+      null,
+      { resourceType: 'document', resourceId: 'doc-1' },
+      true
+    )
   })
 
   it('switched on and off again, the chat is created as an ordinary one', async () => {

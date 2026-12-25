@@ -6,18 +6,21 @@ import type { DocumentMoveRun } from '@/lib/db/schema/document-move-runs'
 import { documentShelf, shelfKey, type DocumentShelf } from '@/lib/documents/shelf'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
+import { areOfficePages } from '@/lib/office-shelf/office-pages'
 import { callDecisionSource } from '@/lib/agent-api/person-decision'
 import { requirePersonForAccessChange } from '@/lib/projects/folder-service'
+import type { RunPatch } from '@/lib/projects/run-store'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, requesterOf, type DocumentMoveRunPayload } from '@/lib/jobs-queue/types'
 import {
   failStalledDocumentMoveRun,
+  findBinCandidates,
   findDocumentMoveRun,
   findFolderCandidates,
-  findMoveCandidates,
   insertDocumentMoveRun,
   updateDocumentMoveRun,
-  type DocumentMoveRunPatch,
+  type BinCandidate,
+  type FolderCandidate,
 } from './repository'
 import {
   DOCUMENT_MOVE_RUN_LIFECYCLE,
@@ -51,13 +54,14 @@ export function documentMoveRunView(run: DocumentMoveRun): DocumentMoveRunView {
   }
 }
 
-async function shelfOfSelection(session: AuthorizedSession, shelves: readonly (DocumentShelf | null)[]): Promise<DocumentShelf> {
+async function shelfOfSelection(session: AuthorizedSession, docs: readonly BinCandidate[], folders: readonly FolderCandidate[]): Promise<DocumentShelf> {
+  const shelves = [...docs, ...folders].map(documentShelf)
   const [shelf] = shelves
   if (!shelf || shelves.some((other) => !other || shelfKey(other) !== shelfKey(shelf))) {
     throw new BadRequestError('The selected files and folders must all lie on one shelf.')
   }
   if (shelf.kind === 'personal' && shelf.userId !== session.userId) throw new NotFoundError()
-  await requireShelfWrite(session, shelf)
+  await requireShelfWrite(session, shelf, async () => folders.length === 0 && (await areOfficePages(docs)))
   return shelf
 }
 
@@ -67,7 +71,7 @@ async function enqueueRun(
   session: AuthorizedSession,
   run: DocumentMoveRun,
   kind: 'move_items' | 'return_moved_items',
-  revert: { from: DocumentMoveRunStatus; patch: DocumentMoveRunPatch }
+  revert: { from: DocumentMoveRunStatus; patch: RunPatch<DocumentMoveRun> }
 ): Promise<void> {
   const payload: DocumentMoveRunPayload = { runId: run.id, requester: requesterOf(session), ...(callDecisionSource() === 'agent' ? { byAgent: true } : {}) }
   try {
@@ -88,10 +92,10 @@ export async function startDocumentMoveRun(session: AuthorizedSession, input: St
   const target = input.folderId
   const documentIds = [...new Set(input.items.filter((item) => item.kind === 'document').map((item) => item.id))]
   const folderIds = [...new Set(input.items.filter((item) => item.kind === 'folder').map((item) => item.id))]
-  const docs = await findMoveCandidates(session.organizationId, session.userId, documentIds)
+  const docs = await findBinCandidates(session.organizationId, session.userId, documentIds)
   const folders = await findFolderCandidates(session.organizationId, folderIds)
   if (docs.length + folders.length === 0) throw new NotFoundError('None of the selected files or folders was found.')
-  const shelf = await shelfOfSelection(session, [...docs, ...folders].map(documentShelf))
+  const shelf = await shelfOfSelection(session, docs, folders)
   const targetPath = target ? (await findShelfFolder(shelf, session.organizationId, target))?.path : ''
   if (targetPath === undefined) throw new NotFoundError('Folder not found')
 

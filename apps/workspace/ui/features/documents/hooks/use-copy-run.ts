@@ -4,7 +4,7 @@ import { useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle, nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import {
   fetchDocumentCopyRun,
@@ -19,6 +19,7 @@ import {
   type CopyRefusal,
   type DocumentCopyRunView,
 } from '@/lib/projects/document-copy-runs/types'
+import { followRun } from '@/lib/projects/follow-run'
 import type { FileItem, FolderItem } from '../file-types'
 import { undoToast } from '../lib/last-undo'
 import { copyPlaceHref, type CopyPlace } from '../lib/copy-shelf'
@@ -27,28 +28,9 @@ import { moveConflictRow } from '../lib/name-conflict'
 import { documentIdsOf, folderIdsOf, type SelectionKey } from '../lib/selection-key'
 import type { AskNameConflicts } from './use-name-conflict-prompt'
 
-export const COPY_RUN_POLL_MS = 1500
-const READ_FAILURES_TOLERATED = 5
-
 type Translate = ReturnType<typeof useTranslations>
 
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
-
-export async function followCopyRun(run: DocumentCopyRunView, wait: (ms: number) => Promise<void> = pause): Promise<DocumentCopyRunView> {
-  let current = run
-  let failures = 0
-  while (isCopyRunWorking(current)) {
-    await wait(COPY_RUN_POLL_MS)
-    try {
-      current = await fetchDocumentCopyRun(current.id)
-      failures = 0
-    } catch (error) {
-      failures += 1
-      if (failures > READ_FAILURES_TOLERATED) throw error
-    }
-  }
-  return current
-}
+const followCopyRun = (run: DocumentCopyRunView) => followRun(run, { isWorking: isCopyRunWorking, read: fetchDocumentCopyRun })
 
 export function copyRefusalCopy(refused: readonly CopyRefusal[], t: Translate): string[] {
   const count = (reason: CopyRefusal['reason']) => refused.filter((refusal) => refusal.reason === reason).length
@@ -96,8 +78,6 @@ interface CopyRunOptions {
 
 export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunOptions) {
   const t = useTranslations(filesCopy)
-  const working = useRef(0)
-  const isWorking = useCallback(() => working.current > 0, [])
   const filesNow = useRef(files)
   filesNow.current = files
 
@@ -119,7 +99,7 @@ export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunO
               rows: current.conflicts.map(({ documentId, conflict }) => {
                 const file = known.get(documentId)
                 const folder = folderNamed.get(documentId)
-                const name = file ? documentDisplayName(file) : (folder?.name ?? conflict.name)
+                const name = file ? documentTitle(file) : (folder?.name ?? nameWithoutMarkdownEnding(conflict.name))
                 const at = file ? file.folderId : folder?.parentId
                 return moveConflictRow({ id: documentId, name, path: documentPathIn(folders, at, name) }, conflict)
               }),
@@ -137,14 +117,12 @@ export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunO
   )
 
   const settle = useCallback(() => {
-    working.current -= 1
     notifyDocumentsChanged()
     onSettled()
   }, [onSettled])
 
   const undo = useCallback(
     async (run: DocumentCopyRunView) => {
-      working.current += 1
       const toastId = toast.loading(t('copyRun.removing', { count: removableCopies(run) }))
       try {
         const done = await followCopyRun(await undoDocumentCopyRun(run.id))
@@ -165,7 +143,6 @@ export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunO
       const documentIds = documentIdsOf(keys)
       const folderIds = folderIdsOf(keys)
       if (keys.length === 0) return 0
-      working.current += 1
       const toastId = toast.loading(t(folderIds.length > 0 ? 'copyRun.copyingMixed' : 'copyRun.copying', { count: keys.length }))
       try {
         const started = await startDocumentCopyRun({ documentIds, folderIds }, folderId, place?.target)
@@ -196,5 +173,5 @@ export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunO
     [folderLabel, t, answerConflicts, undo, settle]
   )
 
-  return { copyItems, isWorking }
+  return { copyItems }
 }

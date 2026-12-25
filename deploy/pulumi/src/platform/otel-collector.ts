@@ -27,6 +27,7 @@ import { BFF_JOBS_SERVICE_NAME } from "../app/bff-jobs-env";
 import {
   CollectorFragment,
   HEALTH_PORT,
+  collectorContainer,
   OTLP_GRPC_PORT,
   OTLP_HTTP_PORT,
   OTLP_RECEIVER,
@@ -142,10 +143,7 @@ export function installOtelCollector(
             ...onNodeGroup(cfg.nodeGroups.app),
             containers: [
               {
-                name: "collector",
-                image: cfg.observability.collectorImage,
-                imagePullPolicy: "IfNotPresent",
-                args: ["--config=/etc/otelcol/collector.yaml"],
+                ...collectorContainer(cfg.observability.collectorImage),
                 ports: [
                   { containerPort: OTLP_GRPC_PORT, name: "otlp-grpc" },
                   { containerPort: OTLP_HTTP_PORT, name: "otlp-http" },
@@ -169,17 +167,6 @@ export function installOtelCollector(
                 resources: {
                   requests: { cpu: cpuRequest("100m"), memory: "128Mi" },
                   limits: { cpu: "500m", memory: "512Mi" },
-                },
-                readinessProbe: {
-                  httpGet: { path: "/", port: HEALTH_PORT },
-                  periodSeconds: 10,
-                  timeoutSeconds: 5,
-                },
-                livenessProbe: {
-                  httpGet: { path: "/", port: HEALTH_PORT },
-                  periodSeconds: 20,
-                  timeoutSeconds: 5,
-                  failureThreshold: 6,
                 },
               },
             ],

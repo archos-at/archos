@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
 from typing import Any
 from typing import Final
 
 from agent.common.cost_tracking import BudgetExceededError
+from agent.common.rate_limit_errors import exception_chain
 from agent.observability import posthog_client
 
 PROVIDER_CREDITS: Final = "provider_credits"
@@ -16,22 +16,13 @@ WORKFLOW_ERROR: Final = "workflow_error"
 _TIMEOUT_NAMES = frozenset({"TimeoutError", "APITimeoutError", "ReadTimeout", "TurnDeadlineExceeded"})
 
 
-def _chain(exc: BaseException) -> Iterator[BaseException]:
-    seen: set[int] = set()
-    current: BaseException | None = exc
-    while current is not None and id(current) not in seen:
-        seen.add(id(current))
-        yield current
-        current = current.__cause__ or current.__context__
-
-
 def _status_of(error: BaseException) -> object:
     return getattr(error, "status_code", None) or getattr(getattr(error, "response", None), "status_code", None)
 
 
 def reason_for(exc: BaseException) -> str:
     reasons: set[str] = set()
-    for error in _chain(exc):
+    for error in exception_chain(exc):
         status = _status_of(error)
         if status == 402:
             return PROVIDER_CREDITS

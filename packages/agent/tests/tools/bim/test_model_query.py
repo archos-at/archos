@@ -4,6 +4,7 @@ from typing import Any
 
 import pytest
 
+from agent import project_context
 from agent.tools.bim import model_query
 from agent.tools.bim.failures import NO_PROJECT_TEXT
 from agent.tools.bim.failures import QUERY_UNAVAILABLE_TEXT
@@ -72,7 +73,24 @@ class TestWhichModelIsQueried:
         call_input = await prepared(query_arguments({"op": "overview"}))
 
         assert call_input["params"] == {"modelId": HAUS_A}
-        assert listing.asked == [("bim-model-get", {"view": "list", "id": PROJECT})]
+        assert listing.asked == [("bim-model-get", {"view": "list", "projectId": PROJECT, "limit": 200})]
+
+    async def test_a_model_past_the_first_page_is_still_found(self, listing, monkeypatch) -> None:
+        async def read(name: str, call_input: dict[str, Any]) -> ToolResult:
+            if "cursor" not in call_input:
+                return ToolResult(text="", structured={"models": [header(HAUS_A, "Haus-A.ifc")], "nextCursor": "200"})
+            return ToolResult(text="", structured={"models": [header(HAUS_B, "Haus-B.ifc")]})
+
+        monkeypatch.setattr(workspace, "read_operation_result", read)
+
+        assert (await prepared(query_arguments({"op": "overview"}, "Haus-B")))["params"] == {"modelId": HAUS_B}
+
+    @pytest.mark.parametrize(("status", "says"), [("pending", "wird derzeit verarbeitet"), ("failed", "nicht gelesen")])
+    async def test_a_model_named_before_it_can_be_read_is_not_called_missing(self, listing, status, says) -> None:
+        listing[:] = [header(HAUS_A, "Alt-Haus.ifc"), header(HAUS_B, "Haus.ifc", status=status)]
+
+        assert says in await refused(query_arguments({"op": "overview"}, "Haus.ifc"))
+        assert says in await refused(query_arguments({"op": "compare", "baseModelId": "Haus.ifc"}, HAUS_A))
 
     async def test_an_id_the_project_lists_is_used_as_given(self, listing) -> None:
         listing.append(header(HAUS_B, "Haus-B.ifc"))
@@ -159,6 +177,29 @@ class TestWhichModelIsQueried:
         assert "verarbeitet" in text
         assert "returns this same result" in text
 
+    @pytest.mark.parametrize(
+        ("others", "sentence"),
+        [
+            ([], "konnte kein IFC-Modell gelesen werden"),
+            ([header(CASTLE, "Castle.ifc", shelf="office")], "could not be read"),
+        ],
+    )
+    async def test_a_model_that_could_not_be_read_is_never_called_still_processing(
+        self, listing, others, sentence
+    ) -> None:
+        listing[:] = [header(HAUS_A, "Haus-A.ifc", status="failed"), *others]
+
+        text = await refused(query_arguments({"op": "overview"}))
+
+        assert sentence in text
+        assert "verarbeitet" not in text
+        assert "being processed" not in text
+
+    async def test_one_failed_model_beside_one_still_being_read_is_worth_waiting_for(self, listing) -> None:
+        listing[:] = [header(HAUS_A, "Haus-A.ifc", status="failed"), header(HAUS_B, "Haus-B.ifc", status="extracting")]
+
+        assert "verarbeitet" in await refused(query_arguments({"op": "overview"}))
+
     async def test_the_office_shelf_is_not_read_unasked(self, listing) -> None:
         listing[:] = [header(CASTLE, "Castle.ifc", shelf="office")]
 
@@ -218,6 +259,15 @@ class TestTheOlderRevisionOfAComparison:
         text = await refused(query_arguments({"op": "compare", "baseModelId": "v2"}, HAUS_A))
 
         assert "Keine zweite Revision" in text
+
+    async def test_two_files_of_the_older_name_are_not_guessed_between(self, listing) -> None:
+        listing.append(header(CASTLE, "Haus-A-v1.ifc", shelf="office"))
+
+        text = await refused(query_arguments({"op": "compare", "baseModelId": "Haus-A-v1.ifc"}, HAUS_A))
+        assert HAUS_A_OLD in text and CASTLE in text
+
+        by_shelf = await prepared(query_arguments({"op": "compare", "baseModelId": "office:Haus-A-v1.ifc"}, HAUS_A))
+        assert by_shelf["body"]["baseModelId"] == CASTLE
 
     async def test_an_overview_never_looks_for_one(self) -> None:
         call_input = await prepared(query_arguments({"op": "overview"}, HAUS_A))
@@ -352,7 +402,7 @@ class TestThroughTheDoor:
     @pytest.fixture
     def sent(self, listing, monkeypatch) -> list[dict[str, Any]]:
         calls: list[dict[str, Any]] = []
-        monkeypatch.setattr(workspace, "_envelope", lambda: object())
+        monkeypatch.setattr(project_context, "get_request_envelope_from_context", lambda: ("c", "s"))
 
         def send(_step, arguments, _envelope, answer_message_id=None):
             calls.append(arguments)

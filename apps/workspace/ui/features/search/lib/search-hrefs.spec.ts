@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { readDocumentLocus } from '@/features/documents/lib/document-locus'
 import { readDocumentBack, readReviewParams } from '@/features/documents/lib/open-review'
 import type { SearchPassage } from '@/lib/search/search-wire'
-import { annotationHitHref, documentFolderHref, documentHitHref, documentLinkHref, documentReviewHitHref, folderHitHref, searchPageBack, searchReturnPath, withSearchOrigin } from './search-hrefs'
+import { savedScopeRunsOn } from './search-surface'
+import { annotationHitHref, documentFolderHref, documentHitHref, documentLinkHref, documentReviewHitHref, folderHitHref, savedSearchHref, searchPageBack, searchReturnPath, withSearchOrigin } from './search-hrefs'
 
 describe('documentReviewHitHref', () => {
   const SEARCH = '/app/search?q=Brandschutz'
@@ -39,6 +40,11 @@ describe('documentHitHref', () => {
     const href = documentHitHref({ id: 'd2', shelf: 'office_shelf', projectId: null, passage: { text: 'REI 90', page: null } })
     expect(href).toBe('/app/office-shelf?doc=d2&highlight=REI+90')
   })
+
+  it('carries the passage alone for a file without pages, whatever the index counted', () => {
+    const href = documentHitHref({ id: 'd2', shelf: 'office_shelf', projectId: null, filename: 'Bürostandards.md', passage: { text: 'REI 90', page: 2 } })
+    expect(href).toBe('/app/office-shelf?doc=d2&highlight=REI+90')
+  })
 })
 
 describe('documentLinkHref and documentFolderHref', () => {
@@ -57,6 +63,40 @@ describe('the other hits', () => {
   it('open where the workspace shows them', () => {
     expect(annotationHitHref({ id: 'a1', documentId: 'd1', projectId: 'p1' })).toBe('/app/projects/p1/files?doc=d1&review=1&mark=a1')
     expect(folderHitHref({ id: 'f1', shelf: 'office_shelf', projectId: null })).toBe('/app/office-shelf?folder=f1')
+  })
+})
+
+describe('where a saved search runs', () => {
+  const PROJECT = '0b6f0c1e-3a55-4c0e-9a1d-7f2b5d0e1a01'
+  const FOLDER = '5d1a2c3b-1111-4a2b-8c3d-000000000001'
+  const query = { text: 'Statik', filters: { currentOnly: true } }
+
+  it('opens the place it was saved in', () => {
+    const href = (scope: Parameters<typeof savedSearchHref>[0]['scope']): string => savedSearchHref({ scope, query })
+    expect(href({ scope: 'office_and_own' })).toBe('/app/search?q=Statik')
+    expect(href({ scope: 'project', projectId: PROJECT })).toBe(`/app/search?q=Statik&project=${PROJECT}`)
+    expect(href({ projectId: PROJECT })).toBe(`/app/search?q=Statik&project=${PROJECT}`)
+    expect(href({ scope: 'project', projectId: PROJECT, folderId: FOLDER })).toBe(`/app/projects/${PROJECT}/files?q=Statik&mode=search&folder=${FOLDER}&within=folder`)
+    expect(href({ scope: 'office_shelf' })).toBe('/app/office-shelf?q=Statik&mode=search')
+    expect(href({ scope: 'personal', folderId: FOLDER })).toBe(`/app/personal-shelf?q=Statik&mode=search&folder=${FOLDER}&within=folder`)
+  })
+
+  it('opens as the plan list it was saved as', () => {
+    expect(savedSearchHref({ scope: {}, query: { ...query, kinds: ['document'] }, display: { view: 'register', columns: ['title', 'folder'] } })).toBe(
+      '/app/search?q=Statik&view=register&cols=title%2Cfolder'
+    )
+  })
+
+  it('stays on the page that asks the same place, and leaves every other', () => {
+    expect(savedScopeRunsOn({ kind: 'office' }, {})).toBe(true)
+    expect(savedScopeRunsOn({ kind: 'office' }, { scope: 'project', projectId: PROJECT })).toBe(true)
+    expect(savedScopeRunsOn({ kind: 'office' }, { scope: 'project', projectId: PROJECT, folderId: FOLDER })).toBe(false)
+    expect(savedScopeRunsOn({ kind: 'office' }, { scope: 'office_shelf' })).toBe(false)
+    expect(savedScopeRunsOn({ kind: 'project', projectId: PROJECT, folderId: null }, { scope: 'project', projectId: PROJECT })).toBe(true)
+    expect(savedScopeRunsOn({ kind: 'project', projectId: FOLDER }, { scope: 'project', projectId: PROJECT })).toBe(false)
+    expect(savedScopeRunsOn({ kind: 'project', projectId: PROJECT }, { scope: 'office_and_own' })).toBe(false)
+    expect(savedScopeRunsOn({ kind: 'personal', folderId: FOLDER }, { scope: 'personal' })).toBe(false)
+    expect(savedScopeRunsOn({ kind: 'office_shelf', folderId: FOLDER }, { scope: 'office_shelf', folderId: FOLDER })).toBe(true)
   })
 })
 

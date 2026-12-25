@@ -14,7 +14,7 @@ import { searchCopy } from '@/i18n/namespaces/search'
 function SearchPageBody(): JSX.Element {
   const t = useTranslations(searchCopy)
   return (
-    <ShellContent width="tool">
+    <ShellContent width="page">
       <Suspense fallback={null}>
         <SearchBackLink className="touch-target mb-4" />
       </Suspense>
@@ -28,19 +28,17 @@ function SearchPageBody(): JSX.Element {
 
 export default function SearchShellPreview(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppShellChrome
         projects={[]}
         user={{ name: 'Lena Huber', email: 'lena.huber@example.at' }}
         organizationName="Musterarchitektur ZT GmbH"
         authRequired={false}
         canManageOrganization
-        canViewOrganization
         canManagePlatform={false}
         canAccessOfficeShelf
         canAccessInbox
         showAutomation={false}
-        showModels={false}
         tours={NO_TOURS}
         overlay={null}
       >

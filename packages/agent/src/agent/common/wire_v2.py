@@ -22,6 +22,9 @@ from agent.common.focus_passage import FocusPassage
 from agent.common.focus_region import FOCUS_REGION_ABOUT
 from agent.common.focus_region import POINTS_FIELD
 from agent.common.focus_region import FocusRegion
+from agent.common.reply_in_thread import REPLY_IN_THREAD_ABOUT
+from agent.common.reply_in_thread import REPLY_IN_THREAD_FIELD
+from agent.common.reply_in_thread import REPLY_IN_TRIGGER_THREAD_FIELD
 from agent.common.source_kinds import LEGACY_SHELF_VALUES
 from agent.common.wire_confidence import ConfidenceCheck
 from agent.common.wire_interaction import InteractionRequestValue
@@ -64,11 +67,6 @@ class CitationsRemoved(_Model):
     reasons: list[str]
 
 
-class RunHandoff(_Model):
-    run_id: str = Field(min_length=1)
-    run_message_id: str = Field(min_length=1)
-
-
 class QuoteStamp(_Model):
     text: str = Field(description="The wording between the quote marks, as the final text writes it.")
     status: Literal["verbatim", "not_found", "unchecked"]
@@ -91,10 +89,8 @@ class TurnResult(_Model):
     answer_confidence_reason: str | None = Field(default=None, max_length=300)
     answer_confidence_capped_reason: CappedReason | None = Field(default=None, json_schema_extra=_UNKNOWN_AS_NULL)
     routing_decision: Literal["meta", "shallow", "deep", "error"] | None = None
-    escalation_reason: str | None = None
     citations_removed: CitationsRemoved | None = None
     research_truncated: bool = False
-    job_admission_rejected: bool = False
     retry_after_seconds: int | None = Field(default=None, ge=0)
     skills_activated: list[str] = Field(default_factory=list)
     skills_hidden: list[str] = Field(default_factory=list)
@@ -103,7 +99,6 @@ class TurnResult(_Model):
     confidence_check: ConfidenceCheck | None = None
     answer_confidence_version: Literal[1, 2] | None = None
     lookup_found_nothing: bool = False
-    run: RunHandoff | None = None
     confidence_pending: bool = False
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = None
     pending_interaction: InteractionRequestValue | None = Field(default=None, description="Set on awaiting_input.")
@@ -146,57 +141,19 @@ class StateSnapshotBody(_Model):
     snapshot: AnswerSnapshot
 
 
-SubagentRunId = Annotated[str, Field(min_length=1, max_length=64)]
-
-
 class StepStartedBody(_Model):
     type: Literal["STEP_STARTED"] = "STEP_STARTED"
     step: Step
-    subagent_run_id: SubagentRunId | None = Field(
-        default=None,
-        description="The subagent invocation that took the step (AG-UI `subagentRunId`). Absent: the turn's own agent.",
-    )
 
 
 class StepFinishedBody(_Model):
     type: Literal["STEP_FINISHED"] = "STEP_FINISHED"
     step: Step
-    subagent_run_id: SubagentRunId | None = Field(
-        default=None,
-        description="The subagent invocation that took the step (AG-UI `subagentRunId`). Absent: the turn's own agent.",
-    )
-
-
-class SubagentStartedBody(_Model):
-    type: Literal["SUBAGENT_STARTED"] = "SUBAGENT_STARTED"
-    subagent_run_id: SubagentRunId
-    name: str = Field(min_length=1, max_length=64, description="Which subagent, e.g. 'planner-agent'; reusable.")
-    description: str | None = Field(
-        default=None, max_length=160, description="What this invocation is for, in the model's words, clipped."
-    )
-    parent_subagent_run_id: SubagentRunId | None = Field(
-        default=None, description="The subagent invocation that spawned this one; absent: the turn's own agent did."
-    )
-    parent_tool_call_id: str | None = Field(
-        default=None, max_length=128, description="The tool call that spawned it, when a subagent is a tool."
-    )
-
-
-class SubagentFinishedBody(_Model):
-    type: Literal["SUBAGENT_FINISHED"] = "SUBAGENT_FINISHED"
-    subagent_run_id: SubagentRunId
-
-
-class SubagentErrorBody(_Model):
-    type: Literal["SUBAGENT_ERROR"] = "SUBAGENT_ERROR"
-    subagent_run_id: SubagentRunId
-    message: str = Field(min_length=1, max_length=300, description="For a person to read; never the raw exception.")
-    code: str | None = Field(default=None, max_length=64, description="Machine-readable, e.g. the exception class.")
 
 
 class RunFinishedBody(_Model):
     type: Literal["RUN_FINISHED"] = "RUN_FINISHED"
-    outcome: Literal["answered", "refused", "handed_off", "cancelled", "awaiting_input"]
+    outcome: Literal["answered", "refused", "cancelled", "awaiting_input"]
     result: TurnResult
 
 
@@ -399,7 +356,8 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     POINTS_FIELD,
     FOCUS_ELEMENT_FIELD,
     FOCUS_PASSAGE_FIELD,
-    "user_message.reply_in_thread",
+    REPLY_IN_THREAD_FIELD,
+    REPLY_IN_TRIGGER_THREAD_FIELD,
     "user_message.trigger",
     "user_message.if_idle",
     "user_message.client_tools",
@@ -453,18 +411,6 @@ class StepStarted(Envelope, StepStartedBody):
 
 
 class StepFinished(Envelope, StepFinishedBody):
-    pass
-
-
-class SubagentStarted(Envelope, SubagentStartedBody):
-    pass
-
-
-class SubagentFinished(Envelope, SubagentFinishedBody):
-    pass
-
-
-class SubagentError(Envelope, SubagentErrorBody):
     pass
 
 
@@ -548,9 +494,6 @@ WireEvent = Annotated[
     | StateSnapshot
     | StepStarted
     | StepFinished
-    | SubagentStarted
-    | SubagentFinished
-    | SubagentError
     | RunFinished
     | RunError
     | CustomEvent,
@@ -565,9 +508,6 @@ EventBody = (
     | StateSnapshotBody
     | StepStartedBody
     | StepFinishedBody
-    | SubagentStartedBody
-    | SubagentFinishedBody
-    | SubagentErrorBody
     | RunFinishedBody
     | RunErrorBody
     | MastheadBody
@@ -592,9 +532,6 @@ _EVENT_OF_BODY: dict[type[BaseModel], type[Envelope]] = {
     StateSnapshotBody: StateSnapshot,
     StepStartedBody: StepStarted,
     StepFinishedBody: StepFinished,
-    SubagentStartedBody: SubagentStarted,
-    SubagentFinishedBody: SubagentFinished,
-    SubagentErrorBody: SubagentError,
     RunFinishedBody: RunFinished,
     RunErrorBody: RunError,
     MastheadBody: Masthead,
@@ -682,14 +619,7 @@ class UserMessage(_ClientBase):
     focus_region: FocusRegion | None = Field(default=None, description=FOCUS_REGION_ABOUT)
     focus_element: FocusElement | None = Field(default=None, description=FOCUS_ELEMENT_ABOUT)
     focus_passage: FocusPassage | None = Field(default=None, description=FOCUS_PASSAGE_ABOUT)
-    reply_in_thread: bool | None = Field(
-        default=None,
-        description=(
-            "Post the answer as the agent's reply in the thread of focus_region.annotation_id, readable by everyone "
-            "who can read the document. Ignored without an annotation_id. Sent only to a server whose hello "
-            "accepts 'user_message.reply_in_thread'."
-        ),
-    )
+    reply_in_thread: bool | None = Field(default=None, description=REPLY_IN_THREAD_ABOUT)
     trigger: TurnTrigger | None = Field(
         default=None,
         description=(

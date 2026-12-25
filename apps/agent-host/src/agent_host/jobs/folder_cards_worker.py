@@ -13,7 +13,7 @@ from agent.common.data_flow_register import assert_no_latent_vendor
 from agent.common.logging_utils import suppress_noisy_dependency_logs
 from agent.common.residency import assert_residency
 from agent.knowledge.folder_cards import workflow
-from agent.knowledge.leader_lock import require_direct_dsns
+from agent.knowledge.leader_lock import require_direct_dsn
 
 from . import lease_policy
 
@@ -66,7 +66,7 @@ async def _liveness(stop: asyncio.Event) -> None:
 def main() -> None:
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
     suppress_noisy_dependency_logs()
-    require_direct_dsns(listen=False)
+    require_direct_dsn()
     assert_no_latent_vendor()
     assert_residency()
     workflow.serve(knowledge_lifespan, also=after_read.workflows())

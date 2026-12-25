@@ -52,7 +52,7 @@ it('names the client', () => {
 def test_a_spec_that_reads_a_source_file_fails_and_names_the_fix(checker, repo, capsys):
     add(repo, "app/client.spec.ts", READS_SOURCE)
 
-    assert checker.main() == 1
+    assert checker.main([]) == 1
     err = capsys.readouterr().err
     assert "app/client.spec.ts: reads source text (bff/client.ts)" in err
     assert "Test behaviour: import the code, call it" in err
@@ -118,7 +118,7 @@ def test_a_listed_guard_must_parse_and_still_read(checker, repo, capsys):
     add(repo, "app/plain.spec.ts", "it('adds', () => expect(1 + 1).toBe(2))\n")
     allow(repo, "app/guard.spec.ts", "app/regex.spec.ts", "app/plain.spec.ts", "app/gone.spec.ts")
 
-    assert checker.main() == 1
+    assert checker.main([]) == 1
     err = capsys.readouterr().err
     assert "app/guard.spec.ts" not in err
     assert "app/regex.spec.ts: listed in ci/ast_guard_specs.txt but imports no parser" in err
@@ -129,4 +129,73 @@ def test_a_listed_guard_must_parse_and_still_read(checker, repo, capsys):
 def test_the_real_tree_passes(checker, monkeypatch, capsys):
     monkeypatch.chdir(ROOT)
 
-    assert checker.main() == 0, capsys.readouterr().err
+    assert checker.main([]) == 0, capsys.readouterr().err
+
+
+def test_a_named_support_file_judges_every_spec(checker, repo):
+    add(
+        repo,
+        "tests/test-utils/disk.ts",
+        "import { readFileSync } from 'node:fs'\nexport const text = (p: string) => readFileSync(p, 'utf8')\n",
+    )
+    add(repo, "app/uses.spec.ts", "import { text } from '../tests/test-utils/disk'\nit('x', () => text('bff/a.ts'))\n")
+    add(repo, "app/plain.spec.ts", "it('x', () => expect(1).toBe(1))\n")
+
+    assert checker.main(["app/plain.spec.ts"]) == 0
+    assert checker.main(["app/uses.spec.ts"]) == 1
+    assert checker.main(["app/plain.spec.ts", "tests/test-utils/disk.ts"]) == 1
+
+
+def test_a_named_spec_is_judged_with_the_readers_its_helpers_import(checker, repo):
+    add(
+        repo,
+        "tests/test-utils/disk.ts",
+        "import { readFileSync } from 'node:fs'\nexport const text = (p: string) => readFileSync(p, 'utf8')\n",
+    )
+    add(
+        repo,
+        "tests/test-utils/sources.ts",
+        "import { text } from './disk'\nexport const source = (p: string) => text(p)\n",
+    )
+    add(
+        repo,
+        "app/uses.spec.ts",
+        "import { source } from '../tests/test-utils/sources'\nit('x', () => source('bff/a.ts'))\n",
+    )
+
+    assert checker.support_of(repo, {"app/uses.spec.ts"}) == {
+        "tests/test-utils/disk.ts",
+        "tests/test-utils/sources.ts",
+    }
+    assert checker.main(["app/uses.spec.ts"]) == 1
+
+
+def test_a_file_that_is_no_spec_reads_no_spec(checker, repo, monkeypatch):
+    add(repo, "app/client.ts", "export const client = 1\n")
+    add(repo, "app/client.spec.ts", READS_SOURCE)
+    monkeypatch.setattr(checker, "tracked", lambda _root: pytest.fail("the tree was listed"))
+
+    assert checker.main(["app/client.ts"]) == 0
+
+
+def test_a_named_guard_is_held_to_its_row_and_a_row_without_a_file_fails_whatever_is_named(checker, repo, capsys):
+    add(repo, "app/plain.spec.ts", "it('adds', () => expect(1 + 1).toBe(2))\n")
+    add(repo, "app/client.ts", "export const client = 1\n")
+    allow(repo, "app/plain.spec.ts", "app/gone.spec.ts")
+
+    assert checker.main(["app/client.ts"]) == 1
+    assert capsys.readouterr().err.count("app/gone.spec.ts does not exist. Remove the line.") == 1
+
+    allow(repo, "app/plain.spec.ts")
+    assert checker.main(["app/client.ts"]) == 0
+    assert checker.main(["app/plain.spec.ts"]) == 1
+    assert "app/plain.spec.ts no longer reads source files. Remove the line." in capsys.readouterr().err
+
+
+def test_a_changed_allowlist_judges_every_spec(checker, repo):
+    add(repo, "app/client.spec.ts", READS_SOURCE)
+    add(repo, "app/plain.spec.ts", "it('adds', () => expect(1 + 1).toBe(2))\n")
+    allow(repo)
+
+    assert checker.main(["app/plain.spec.ts"]) == 0
+    assert checker.main(["app/plain.spec.ts", "ci/ast_guard_specs.txt"]) == 1

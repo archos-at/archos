@@ -53,6 +53,6 @@ reads only that day in `query_log`: a lambda (`arrayFirst`) or `person_id`
 in the view makes PostHog read every row.
 
 The three generated views come from [`configs/product-features.yaml`](../../configs/product-features.yaml)
-through `scripts/generate_feature_views.py` (`task generate`). Change the YAML, regenerate,
+through `scripts/generate/feature_views.py` (`task generate`). Change the YAML, regenerate,
 then paste each changed view with `view-update`. `tests/test_feature_map.py` fails a product
 event, catalogue row, app route or click label the YAML does not place.

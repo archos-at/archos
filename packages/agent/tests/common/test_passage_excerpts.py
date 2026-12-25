@@ -1,17 +1,20 @@
 from __future__ import annotations
 
+import pytest
+
 from agent.common.passage_excerpts import excerpts_of
-from agent.common.passage_excerpts import places_only_unless_asked
+from agent.common.passage_excerpts import places_only
 from agent.common.passage_excerpts import printing_excerpts
 
 
-def test_beside_an_answering_table_the_passages_are_listed_by_place_only():
-    with places_only_unless_asked(True):
+@pytest.mark.parametrize("asked", [None, 0, 3, 50])
+def test_places_only_carries_no_text_however_much_was_asked_for(asked: int | None):
+    with printing_excerpts(asked), places_only(True):
         assert excerpts_of(25) == 0
-    with places_only_unless_asked(False):
+
+
+def test_otherwise_the_asked_count_holds_and_all_carry_text_when_none_was_asked():
+    with places_only(False):
         assert excerpts_of(25) == 25
-
-
-def test_a_count_the_caller_asked_for_still_holds_beside_the_table():
-    with printing_excerpts(3), places_only_unless_asked(True):
+    with printing_excerpts(3), places_only(False):
         assert excerpts_of(25) == 3

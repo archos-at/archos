@@ -1,10 +1,13 @@
 'use client'
 
 import { memo, useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { useMediaQuery } from '@/hooks/use-media-query'
-import { ArrowDown, CheckCheck, ChevronDown, ChevronRight, Clock, CornerUpLeft, MousePointerClick, TriangleAlert } from 'lucide-react'
+import { ArrowDown, CheckCheck, ChevronRight, Clock, CornerUpLeft, MousePointerClick, TriangleAlert } from 'lucide-react'
 import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -13,10 +16,11 @@ import { formatShortDay, localCalendarDay } from '@/lib/format'
 import { isLive, isMeasurement, isOverdue, type AnnotationView } from '@/lib/annotations/types'
 import { closedSince } from '@/lib/review-meetings/minutes'
 import type { MeetingRecordView } from '@/lib/review-meetings/wire'
+import { isGuestId } from '@/lib/drawing-reviews/wire'
 import { cn } from '@/lib/utils'
 import type { BallKey, DocumentReview } from '../../hooks/use-document-review'
 import { ballCount, hasNoted, roleOf, type BallGroup, type BallPerson } from '../../lib/review-balls'
-import { typing } from '../../lib/typing-target'
+import { typing } from '@/components/ui/typing-target'
 import { BallRowContent, ballRowClassName } from './ball-row'
 import { ReviewPanelHead, SinceLastVisit } from './review-panel-head'
 import { ReviewPanelFoot, type ReviewMeetingActions } from './review-panel-foot'
@@ -30,6 +34,7 @@ import { keptMeasurements, MeasurementsGroup } from './measurements-group'
 import { measurementTotals } from './measurement-total'
 import { FindingFilterBar, NoSuchFindings } from './finding-filter-bar'
 import { CarriedFrom, EarlierBar, type CheckFixed } from './review-carry-groups'
+import { scrollTravel } from '@/components/motion/reduced-motion'
 
 export type OpenMark = (annotation: AnnotationView, byKeyboard?: boolean) => void
 
@@ -243,7 +248,9 @@ export function ReviewPanel({
           </div>
         ) : (
           <>
-            {!review.tape.available && <EarlierBar review={review} agent={review.piloti} onCheckFixed={onCheckFixed} />}
+            <Arrival>
+              {!review.tape.available && <EarlierBar review={review} onCheckFixed={onCheckFixed} />}
+            </Arrival>
             {empty && (review.findingFilter === 'all' ? <EmptyList review={review} /> : <NoSuchFindings />)}
             {empty && review.findingFilter === 'all' && review.round.loaded && !review.round.review && review.canAnnotate && (
               <p className="text-muted-foreground px-2 pt-4 text-center text-xs" data-testid="review-none-start">
@@ -287,7 +294,7 @@ export function ReviewPanel({
               />
             )}
             {review.carried.map((group) => (
-              <CarriedFrom key={group.from.id} review={review} agent={review.piloti} group={group} onCheckFixed={onCheckFixed} />
+              <CarriedFrom key={group.from.id} review={review} group={group} onCheckFixed={onCheckFixed} />
             ))}
             {balls.also.length > 0 && <AlsoInReview people={balls.also} />}
             {measurements.length > 0 && (
@@ -353,7 +360,7 @@ function FoldedMeta({ group, review }: { group: BallGroup; review: DocumentRevie
   }
   const member = current.people.find((person) => person.personId === group.person?.userId)
   if (member?.response && member.respondedAt) {
-    return t('review.response.given', { response: t(`review.response.words.${member.response}`), day: day(member.respondedAt.slice(0, 10)) })
+    return t('review.response.given', { response: t(`review.response.words.${member.response}`), day: day(localCalendarDay(new Date(member.respondedAt))) })
   }
   return null
 }
@@ -373,7 +380,7 @@ function ResponseRow({ group, review }: { group: BallGroup; review: DocumentRevi
           type="button"
           data-attr="review-response-row"
           data-testid="review-response-row"
-          onClick={() => document.getElementById(RESPONSE_BLOCK_ID)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
+          onClick={() => document.getElementById(RESPONSE_BLOCK_ID)?.scrollIntoView({ block: 'nearest', behavior: scrollTravel() })}
           className="text-muted-foreground hover:bg-hover flex h-10 w-full pointer-coarse:min-h-11 items-center gap-3.5 pr-3 pl-4 text-left text-xs shadow-[inset_0_1px_0_var(--border)] transition-colors duration-quick ease-out"
         >
           <CornerUpLeft className="size-3.5 shrink-0" aria-hidden />
@@ -429,43 +436,49 @@ function BallSection({
   const guarded = note ? group.marks.filter((annotation) => annotation.change?.guard && !hasNoted(annotation, review.me)) : []
   const listed = note ? group.marks.filter((annotation) => !guarded.includes(annotation)) : (lens?.inLens ?? group.marks)
   const shown = all ? listed : listed.slice(0, SHOWN)
+  const listRef = useRef<HTMLDivElement>(null)
+  useHeightGlide(listRef, all)
   const tm = useTranslations(reviewMeetingsCopy)
   const { locale } = useLocale()
   const minutes = group.key === 'closed' ? review.meeting.lastMinutes : null
   const title = minutes
     ? tm('closedSince', { day: formatShortDay(minutes.day, locale), count: closedSince(group.marks, minutes.day).length })
     : groupTitle(t, group)
-  const remindable = group.key.startsWith('person:') && review.canAnnotate
+  const remindable = group.key.startsWith('person:') && !isGuestId(group.person?.userId ?? '') && review.canAnnotate
   const onRemind = remindable ? (annotation: AnnotationView) => review.round.remind(annotation.id) : undefined
-  const meta = open ? null : <FoldedMeta group={group} review={review} />
   return (
-    <section aria-label={title} data-testid="review-group" data-group={group.key} className={open ? 'pt-4 pb-2' : 'pt-3 pb-1'}>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          data-attr="review-group-toggle"
-          data-testid="review-group-toggle"
-          aria-expanded={open}
-          onClick={onToggle}
-          className="text-muted-foreground hover:text-foreground flex min-h-5 min-w-0 flex-1 items-center gap-2 text-left text-xs font-medium transition-colors duration-quick ease-out focus-visible:underline pointer-coarse:min-h-11"
-        >
-          {who && (
-            <span aria-hidden className="contents">
-              <PersonAvatar person={who} size="xs" />
-            </span>
-          )}
-          <span className="min-w-0 flex-1 truncate">{title}</span>
-          {open ? <ChevronDown className="size-3.5 shrink-0" aria-hidden /> : <ChevronRight className="size-3.5 shrink-0" aria-hidden />}
-        </button>
-        {open && action}
-      </div>
-      {meta && (
-        <p className={cn('text-muted-foreground mt-0.5 truncate text-xs', who && 'pl-6.5')} data-testid="review-group-meta">
-          {meta}
-        </p>
-      )}
-      {open && (
-        <div className="bg-card mt-2 overflow-hidden rounded-surface border">
+    <Collapsible asChild open={open}>
+      <section
+        aria-label={title}
+        data-testid="review-group"
+        data-group={group.key}
+        className={open ? 'pt-4 pb-2' : 'pt-3 pb-1'}
+      >
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-attr="review-group-toggle"
+            data-testid="review-group-toggle"
+            aria-expanded={open}
+            onClick={onToggle}
+            className="text-muted-foreground hover:text-foreground flex min-h-5 min-w-0 flex-1 items-center gap-2 text-left text-xs font-medium transition-colors duration-quick ease-out focus-visible:underline pointer-coarse:min-h-11"
+          >
+            {who && (
+              <span aria-hidden className="contents">
+                <PersonAvatar person={who} size="xs" />
+              </span>
+            )}
+            <span className="min-w-0 flex-1 truncate">{title}</span>
+            <ChevronRight className={cn('size-3.5 shrink-0 transition-transform duration-quick ease-out motion-reduce:transition-none', open && 'rotate-90')} aria-hidden />
+          </button>
+          {open && action}
+        </div>
+        <Collapsible open={!open}>
+          <CollapsibleContent className={cn('text-muted-foreground mt-0.5 truncate text-xs', who && 'pl-6.5')} data-testid="review-group-meta">
+            <FoldedMeta group={group} review={review} />
+          </CollapsibleContent>
+        </Collapsible>
+        <CollapsibleContent ref={listRef} className="bg-card mt-2 overflow-hidden rounded-surface border">
           {note && listed.length >= GROUP_CHANGES_FROM ? (
             <ChangeGroups review={review} changes={listed} by={by} renderItems={(items) => <Pages marks={items} review={review} onOpen={onOpen} />} />
           ) : (
@@ -499,11 +512,17 @@ function BallSection({
               <ResponseRow group={group} review={review} />
             </ul>
           )}
-          {lens && <AlsoWaitingRow count={lens.also.length} open={alsoOpen} onToggle={() => setAlsoOpen(!alsoOpen)} />}
-          {lens && alsoOpen && <Pages marks={lens.also} review={review} onOpen={onOpen} onRemind={onRemind} />}
-        </div>
-      )}
-    </section>
+          {lens && (
+            <Collapsible open={alsoOpen}>
+              <AlsoWaitingRow count={lens.also.length} open={alsoOpen} onToggle={() => setAlsoOpen(!alsoOpen)} />
+              <CollapsibleContent>
+                <Pages marks={lens.also} review={review} onOpen={onOpen} onRemind={onRemind} />
+              </CollapsibleContent>
+            </Collapsible>
+          )}
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   )
 }
 

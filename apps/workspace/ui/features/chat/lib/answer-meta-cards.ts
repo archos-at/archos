@@ -7,12 +7,9 @@ import type {
 import type { NormReferenceData } from '@/shared/cards/schemas'
 
 export interface AnatomyVerdict {
-  type: 'verdict_header'
   verdict: string
   subject: string
   reference: NormReferenceData | null
-  confidence: 'low' | 'medium' | 'high' | null
-  confidence_reason: string | null
 }
 
 export interface AnatomyCallout {
@@ -51,7 +48,6 @@ export function answerMetaToAnatomy(meta: AnswerMeta | undefined): AnswerAnatomy
 
   const verdict: AnatomyVerdict | undefined = meta.verdict
     ? {
-        type: 'verdict_header',
         verdict: meta.verdict.value,
         subject: meta.verdict.subject,
         reference: meta.verdict.reference
@@ -62,8 +58,6 @@ export function answerMetaToAnatomy(meta: AnswerMeta | undefined): AnswerAnatomy
               excerpt: null,
             }
           : null,
-        confidence: null,
-        confidence_reason: null,
       }
     : undefined
 

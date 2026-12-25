@@ -17,13 +17,11 @@ export function ContentFindingChoice({
   value,
   onChange,
   appendTo,
-  disabled = false,
 }: {
   findings: readonly InboundMailContentFinding[]
   value: Choice
   onChange: (choice: Choice) => void
   appendTo: string | null
-  disabled?: boolean
 }): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   const id = useId()
@@ -43,7 +41,6 @@ export function ContentFindingChoice({
         value={value}
         onValueChange={(next) => onChange(next as Choice)}
         aria-label={t('findings.choiceLabel')}
-        disabled={disabled}
         className="gap-2 pl-5.5"
       >
         {CHOICES.map((choice) => (

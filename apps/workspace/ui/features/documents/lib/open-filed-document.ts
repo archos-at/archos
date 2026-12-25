@@ -1,8 +1,11 @@
 'use client'
 
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
+import type { InFlight } from '@/lib/documents/in-flight'
 import type { RevisionFacts } from '@/lib/documents/revision-facts'
 import type { RevisionLinks } from '@/lib/documents/revision-links'
+import { readQuarantineVerdict, type QuarantineVerdict } from '@/lib/upload-screening/quarantine'
+import type { FilePreviewMode } from '../stores/file-preview-store'
 import { fileItemFromStatus } from './document-question'
 import { openFilePeek } from './open-file-peek'
 
@@ -16,6 +19,8 @@ export interface DocumentStatusRow {
   status: string | null
   createdAt: string
   errorMessage: string | null
+  quarantine: QuarantineVerdict | null
+  inFlight: InFlight | null
   summary: string | null
   pageCount: number | null
   chunkCount: number | null
@@ -72,6 +77,8 @@ function statusRow(body: unknown): DocumentStatusRow | null {
     status: text('status'),
     createdAt: text('createdAt') ?? new Date().toISOString(),
     errorMessage: text('errorMessage'),
+    quarantine: readQuarantineVerdict(row.quarantine),
+    inFlight: record(row.inFlight) as InFlight | null,
     summary: text('summary'),
     pageCount: count('pageCount'),
     chunkCount: count('chunkCount'),
@@ -92,6 +99,7 @@ export interface DocumentPeekTarget {
   projectId?: string | null
   projectName?: string | null
   canCollaborate?: boolean
+  presentation?: FilePreviewMode
   stillWanted?: () => boolean
   /** False when the caller shows the document another way once it is read: the peek stays closed. */
   beforeOpen?: (row: DocumentStatusRow) => boolean
@@ -121,6 +129,7 @@ export async function openDocumentPeek(target: DocumentPeekTarget): Promise<bool
     projectId: target.projectId,
     projectName: target.projectName,
     canCollaborate: target.canCollaborate,
+    presentation: target.presentation,
     bindComposerSubject: false,
   })
   return true

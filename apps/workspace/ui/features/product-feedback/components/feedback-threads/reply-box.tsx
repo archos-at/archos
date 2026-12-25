@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import * as React from 'react'
 import { SendHorizontal } from 'lucide-react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { RichTextEditor, type RichTextImageRefusal } from '@/components/ui/rich-text-editor'
 import { Spinner } from '@/components/ui/spinner'
@@ -87,11 +88,13 @@ export function FeedbackReplyBox({
           </Button>
         }
       />
-      {note && (
-        <p role="alert" className="text-destructive px-1 text-xs">
-          {note}
-        </p>
-      )}
+      <Arrival>
+        {note && (
+          <p role="alert" className="text-destructive px-1 text-xs">
+            {note}
+          </p>
+        )}
+      </Arrival>
     </div>
   )
 }

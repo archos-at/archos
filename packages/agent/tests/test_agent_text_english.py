@@ -50,7 +50,7 @@ def _all_model_facing_texts() -> list[tuple[str, str]]:
     return texts
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def texts() -> list[tuple[str, str]]:
     return _all_model_facing_texts()
 

@@ -52,6 +52,7 @@ export function readFont(bytes) {
       family: name(TYPOGRAPHIC_FAMILY) ?? name(FAMILY),
       officeName: name(FAMILY),
       weight: data.getUint16(os2 + 4),
+      bold: (data.getUint16(os2 + 62) & 0x20) !== 0,
       italic: (data.getUint16(os2 + 62) & 1) === 1,
       panose,
     }

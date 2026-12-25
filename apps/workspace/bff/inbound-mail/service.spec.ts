@@ -100,6 +100,7 @@ import { fileInboundMailsBodySchema } from './inbound-mail-wire'
 import { FILE_PART_ID, FOLDER_ID, MAIL_ID, PERSON, PROJECT_ID, TEXT_PART_ID, filePart, heldMail, textPart } from './__fixtures__/review'
 import { auditDecisions } from './audit'
 import { mailIfMatch } from './decision'
+import { unreadableRead } from './read-client'
 import { MailChangedError, PartNotWaitingError } from './repository'
 import { candidatesFor } from './candidates'
 import { findFiledVias, findFollowDeciders, findThreadDocuments, listProjectMails, restoreMailParts } from './repository'
@@ -303,26 +304,25 @@ describe('what a mail asks of the person, on the wire', () => {
     ])
   })
 
-  it('reads who a forwarded mail came from off the masked quote, never as a trust label', async () => {
-    store.mail = heldMail({ subject: 'WG: Verhandlungsschrift' })
-    const read = {
-      readerVersion: 1,
-      bodySource: 'plain',
-      ownText: 'Zur Ablage.',
-      ownTextTruncated: false,
-      split: true,
-      signatureRemoved: false,
-      quoted: [{ header: '-----Ursprüngliche Nachricht-----', text: 'Von: MA 37 – Baupolizei <post@ma37.wien.gv.at>\nGesendet: Montag' }],
-      quotedTruncated: false,
-      calendar: [],
-      calendarTruncated: false,
-      encrypted: false,
-      unreadableReasons: [],
-      unreadable: false,
+  describe('who a forwarded mail came from', () => {
+    const forwardedFrom = async (overrides: Parameters<typeof heldMail>[0]) => {
+      store.mail = heldMail({ originalAuthorName: 'MA 37 – Baupolizei', originalAuthorAddress: 'post@ma37.wien.gv.at', ...overrides })
+      vi.mocked(readStagedObject).mockResolvedValueOnce(new TextEncoder().encode(JSON.stringify(unreadableRead('failed'))) as never)
+      return (await getInboundMailText(session, PROJECT_ID, MAIL_ID)).forwardedFrom
     }
-    vi.mocked(readStagedObject).mockResolvedValueOnce(new TextEncoder().encode(JSON.stringify(read)) as never)
-    const text = await getInboundMailText(session, PROJECT_ID, MAIL_ID)
-    expect(text.forwardedFrom).toEqual({ name: 'MA 37 – Baupolizei', address: 'post@ma37.wien.gv.at' })
+
+    it('is the author the Verlauf will name, masked like the text', async () => {
+      expect(await forwardedFrom({ subject: 'WG: Verhandlungsschrift' })).toEqual({ name: 'MA 37 – Baupolizei', address: 'post@ma37.wien.gv.at' })
+      expect(await forwardedFrom({ subject: 'WG: Rechnung', originalAuthorName: 'Huber AT611904300234573201' })).toMatchObject({ name: 'Huber [IBAN]' })
+    })
+
+    it('is nobody for a reply, whose quoted author sent the office nothing', async () => {
+      expect(await forwardedFrom({ subject: 'AW: Verhandlungsschrift' })).toBeNull()
+    })
+
+    it('is nobody when the forward names no author', async () => {
+      expect(await forwardedFrom({ subject: 'WG: Verhandlungsschrift', originalAuthorName: null, originalAuthorAddress: null })).toBeNull()
+    })
   })
 })
 
@@ -566,6 +566,15 @@ describe('where this sender’s earlier attachments went (sender memory)', () =>
       source: 'sender_memory',
     })
     expect(view.parts[0]?.suggestion).toBeNull()
+  })
+
+  it('shows the four newest folders, and pre-fills the dominant one even when it is none of them', async () => {
+    store.mail = unsigned()
+    const newer = ['Alt', 'Ablage', 'Fotos', 'Protokolle'].map((path, index) => ({ folderId: `0000000${index}-9e0f-4a1b-8c2d-3e4f5a6b7c8d`, path, count: index === 0 ? 2 : 1 }))
+    vi.mocked(findSenderFolders).mockResolvedValueOnce([...newer, { ...structure, count: 40 }])
+    const view = await getInboundMail(session, PROJECT_ID, MAIL_ID)
+    expect(view.senderFolders).toEqual(newer)
+    expect(view.parts[1]?.suggestion).toMatchObject({ folderId: FOLDER_ID, source: 'sender_memory' })
   })
 
   it('keeps the agent’s own suggestion where it gave one', async () => {

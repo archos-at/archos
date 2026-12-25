@@ -2,26 +2,13 @@ from __future__ import annotations
 
 from typing import Any  # noqa: F401
 
-from ifc_spatial.stairs_constants import _RISER_COUNT_NAMES  # noqa: F401
-from ifc_spatial.stairs_constants import BURIED_CLEARANCE  # noqa: F401
-from ifc_spatial.stairs_constants import BURIED_OVERLAP_FRACTION  # noqa: F401
-from ifc_spatial.stairs_constants import FLIGHT_STRAIGHTNESS  # noqa: F401
-from ifc_spatial.stairs_constants import FLIGHT_TURN_DEGREES  # noqa: F401
-from ifc_spatial.stairs_constants import HEADROOM_LATERAL  # noqa: F401
 from ifc_spatial.stairs_constants import HEADROOM_REACH  # noqa: F401
-from ifc_spatial.stairs_constants import HEADROOM_SAMPLE_SPACING  # noqa: F401
-from ifc_spatial.stairs_constants import HEADROOM_TRANSPARENT  # noqa: F401
-from ifc_spatial.stairs_constants import LANDING_AREA_FACTOR  # noqa: F401
-from ifc_spatial.stairs_constants import PLAUSIBLE_RISER  # noqa: F401
-from ifc_spatial.stairs_constants import RAMP_TYPES  # noqa: F401
-from ifc_spatial.stairs_constants import STAIR_TYPES  # noqa: F401
-from ifc_spatial.stairs_constants import TREAD_FLATNESS  # noqa: F401
-from ifc_spatial.stairs_constants import TREAD_NORMAL_DOT  # noqa: F401
 from ifc_spatial.stairs_geometry import stair_geometry  # noqa: F401
 from ifc_spatial.stairs_headroom import headroom  # noqa: F401
 from ifc_spatial.stairs_ramp import ramp_slope  # noqa: F401
 from ifc_spatial.stairs_reading import _flight_parts  # noqa: F401
 from ifc_spatial.stairs_reading import _read_body  # noqa: F401
+from ifc_spatial.stairs_reading import _riser_count
 from ifc_spatial.stairs_reading import _sources  # noqa: F401
 from ifc_spatial.stairs_treads import _measure_run  # noqa: F401
 from ifc_spatial.stairs_treads import _tread_surfaces  # noqa: F401
@@ -59,12 +46,7 @@ def steps_of(model: SpatialModel, global_id: str) -> Answer[dict[str, Any]]:
         )
 
     flights, landings, other = _flight_parts(subject)
-    risers_per_flight: dict[str, int | None] = {}
-    for flight in flights:
-        count = model.declared_property(flight, _RISER_COUNT_NAMES)
-        risers_per_flight[flight.GlobalId] = (
-            int(count) if isinstance(count, (int, float)) and not isinstance(count, bool) else None
-        )
+    risers_per_flight = {flight.GlobalId: _riser_count(model, flight) for flight in flights}
 
     value = {
         "flights": model.refs(flights),
@@ -116,20 +98,7 @@ def steps_of(model: SpatialModel, global_id: str) -> Answer[dict[str, Any]]:
 
 
 __all__ = [
-    "BURIED_CLEARANCE",
-    "BURIED_OVERLAP_FRACTION",
-    "FLIGHT_STRAIGHTNESS",
-    "FLIGHT_TURN_DEGREES",
-    "HEADROOM_LATERAL",
     "HEADROOM_REACH",
-    "HEADROOM_SAMPLE_SPACING",
-    "HEADROOM_TRANSPARENT",
-    "LANDING_AREA_FACTOR",
-    "PLAUSIBLE_RISER",
-    "RAMP_TYPES",
-    "STAIR_TYPES",
-    "TREAD_FLATNESS",
-    "TREAD_NORMAL_DOT",
     "headroom",
     "ramp_slope",
     "stair_geometry",

@@ -5,6 +5,7 @@ import { formatIntakeAnswer } from '@/lib/project-profile/intake-vocabulary'
 import { foundInKinds } from '@/lib/project-profile/intake-options'
 import { PROCEDURE_DATE_QUESTIONS, PROCEDURE_IDS } from '@/lib/project-profile/intake-stages/project-basis'
 import { siteCountry } from '@/lib/project-profile/site'
+import { truncateGraphemes } from '@/lib/text/graphemes'
 import type { ProjectIntakeDefinition, ProjectIntakeOption, ProjectIntakeQuestion, ProjectIntakeStage } from '@/lib/project-profile/intake-types'
 import type {
   ProjectFact,
@@ -16,6 +17,7 @@ import { buildingClassificationOf, classificationInputs, setupScopeOf, type Buil
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 import {
   INTAKE_NEED_TYPES,
+  MAX_DISPLAY_LENGTH,
   MAX_INTAKE_NEEDS,
   type IntakeMode,
   type IntakeNeedType,
@@ -301,7 +303,7 @@ function toNeed(
 
 function confirmedDisplay(question: ProjectIntakeQuestion, value: unknown): string {
   if (value === null || value === undefined) return ''
-  return formatIntakeAnswer(question, value as Parameters<typeof formatIntakeAnswer>[1])
+  return truncateGraphemes(formatIntakeAnswer(question, value as Parameters<typeof formatIntakeAnswer>[1]), MAX_DISPLAY_LENGTH, '…')
 }
 
 function needState(key: string, profile: ProjectProfile): NeedState {

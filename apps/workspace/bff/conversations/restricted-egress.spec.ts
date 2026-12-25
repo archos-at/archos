@@ -4,23 +4,20 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('./personal-shelf-use', () => ({ personalShelfUseOf: vi.fn(async () => null) }))
+vi.mock('./personal-use', () => ({ personalUseOf: vi.fn(async () => null) }))
 vi.mock('./restricted-use', () => ({ recordedRestrictedFolders: vi.fn(), recordedSourceProjects: vi.fn() }))
 vi.mock('@/lib/authz/folder-access-repository', () => ({ listProjectFolderTree: vi.fn() }))
-vi.mock('@/lib/documents/repository', () => ({ findProjectDocumentsByFilenames: vi.fn() }))
 
 import { ConversationConfinedError } from '@/lib/api/errors'
 import type { AccessFolder } from '@/lib/authz/folder-access'
 import { listProjectFolderTree } from '@/lib/authz/folder-access-repository'
-import { findProjectDocumentsByFilenames, type DocumentListRow } from '@/lib/documents/repository'
 import { recordedRestrictedFolders, recordedSourceProjects } from './restricted-use'
-import { personalShelfUseOf } from './personal-shelf-use'
+import { personalUseOf } from './personal-use'
 import { personalShelfCollectionName } from '@/lib/personal-shelf/collection'
 import {
   folderRestrictsReading,
   requireMayFileFrom,
   requireMayLeaveConversation,
-  requirePlanDocumentsOpen,
   type FilingRelease,
 } from './restricted-egress'
 
@@ -50,7 +47,7 @@ beforeEach(() => {
   vi.mocked(recordedRestrictedFolders).mockResolvedValue([])
   vi.mocked(recordedSourceProjects).mockResolvedValue([])
   vi.mocked(listProjectFolderTree).mockResolvedValue(TREE)
-  vi.mocked(personalShelfUseOf).mockResolvedValue(null)
+  vi.mocked(personalUseOf).mockResolvedValue(null)
 })
 
 async function refusal(promise: Promise<unknown>): Promise<ConversationConfinedError> {
@@ -64,7 +61,7 @@ async function refusal(promise: Promise<unknown>): Promise<ConversationConfinedE
 
 describe('a chat that read its owner’s shelf (ADR-0193, rule 4)', () => {
   beforeEach(() => {
-    vi.mocked(personalShelfUseOf).mockResolvedValue({ ownerId: 'user_owner' })
+    vi.mocked(personalUseOf).mockResolvedValue({ ownerId: 'user_owner', shelf: true, connectors: false })
   })
 
   it.each(['task', 'profilePatch', 'memory'] as const)('lets nothing leave it as %s', async (action) => {
@@ -91,9 +88,47 @@ describe('a chat that read its owner’s shelf (ADR-0193, rule 4)', () => {
   })
 })
 
+describe('a chat that read from a connector', () => {
+  const origin = { conversationId: CONV, locale: 'de' } as const
+  const ownShelf = {
+    organizationId: ORG,
+    projectId: null,
+    projectCollection: personalShelfCollectionName(ORG, 'user_owner'),
+    folderId: null,
+  }
+
+  beforeEach(() => {
+    vi.mocked(personalUseOf).mockResolvedValue({ ownerId: 'user_owner', shelf: false, connectors: true })
+  })
+
+  it.each(['task', 'profilePatch', 'memory'] as const)('lets nothing leave it as %s, and says why', async (action) => {
+    const error = await refusal(requireMayLeaveConversation(origin, ORG, action))
+    expect(error.details).toEqual({ action: 'connector' })
+    expect(error.message).toContain('Konnektor')
+  })
+
+  it('files into its owner’s own shelf, and into a project only once a person released it', async () => {
+    await expect(requireMayFileFrom(origin, ownShelf)).resolves.toBeUndefined()
+    expect((await refusal(requireMayFileFrom(origin, destination('open')))).details).toEqual({ action: 'connector' })
+
+    const lift = vi.fn(async () => undefined)
+    await requireMayFileFrom({ ...origin, release: { lift } }, destination('open'))
+    expect(lift).toHaveBeenCalledWith(CONV, 'de', destination('open'), expect.objectContaining({ action: 'connector' }))
+  })
+
+  it('stays shut for a project once it also read the owner’s shelf, released or not', async () => {
+    vi.mocked(personalUseOf).mockResolvedValue({ ownerId: 'user_owner', shelf: true, connectors: true })
+    const lift = vi.fn(async () => undefined)
+    expect((await refusal(requireMayFileFrom({ ...origin, release: { lift } }, destination('open')))).details).toEqual({
+      action: 'personalShelf',
+    })
+    expect(lift).not.toHaveBeenCalled()
+  })
+})
+
 describe('a chat the caller may not see, someone else’s personal one (0269)', () => {
   beforeEach(() => {
-    vi.mocked(personalShelfUseOf).mockResolvedValue({ ownerId: null })
+    vi.mocked(personalUseOf).mockResolvedValue({ ownerId: null, shelf: true, connectors: false })
   })
 
   it('lets nothing leave it and files it nowhere, not even into a personal shelf', async () => {
@@ -209,32 +244,6 @@ describe('folderRestrictsReading — whether a revision task may quote a draft',
   })
 })
 
-describe('requirePlanDocumentsOpen — a run’s Unterlagen', () => {
-  const row = (filename: string, folderId: string | null) =>
-    ({ id: `doc-${filename}`, filename, folderId }) as DocumentListRow
-
-  it('refuses a name any row of which sits below a folder not every member reads, a tombstone included', async () => {
-    for (const folderId of [VERTRAEGE, FEES, 'alt', 'unknown-folder']) {
-      vi.mocked(findProjectDocumentsByFilenames).mockResolvedValue([row('a.pdf', 'open'), row('a.pdf', folderId)])
-      const error = await refusal(requirePlanDocumentsOpen(ORG, PROJECT, [{ name: 'a.pdf' }], 'de'))
-      expect(error.details).toEqual({ action: 'planDocument' })
-    }
-  })
-
-  it('passes names that sit in open folders, at the root, or nowhere in the project', async () => {
-    vi.mocked(findProjectDocumentsByFilenames).mockResolvedValue([row('a.pdf', 'open'), row('b.pdf', null)])
-    await expect(
-      requirePlanDocumentsOpen(ORG, PROJECT, [{ name: 'a.pdf' }, { name: 'b.pdf' }, { name: 'c.pdf' }], 'de')
-    ).resolves.toBeUndefined()
-  })
-
-  it('asks for no document when no folder of the project has its own list', async () => {
-    vi.mocked(listProjectFolderTree).mockResolvedValue([{ id: 'open', parentId: null, accessMode: 'inherit', everyoneReads: false }])
-    await requirePlanDocumentsOpen(ORG, PROJECT, [{ name: 'a.pdf', shelf: 'project' }], 'de')
-    expect(findProjectDocumentsByFilenames).not.toHaveBeenCalled()
-  })
-})
-
 describe('a conversation that drew on another project (ADR-0094)', () => {
   const origin = { conversationId: CONV, locale: 'de' as const }
 
@@ -289,7 +298,7 @@ describe('a person releases what the sources would keep in (confidential release
   it('never releases without a person behind the call, nor content of someone’s own shelf', async () => {
     vi.mocked(recordedSourceProjects).mockResolvedValue(['project_other'])
     await refusal(requireMayFileFrom({ conversationId: CONV, locale: 'de' }, destination('open')))
-    vi.mocked(personalShelfUseOf).mockResolvedValue({ ownerId: 'user_me' })
+    vi.mocked(personalUseOf).mockResolvedValue({ ownerId: 'user_me', shelf: true, connectors: false })
     expect((await refusal(requireMayFileFrom(origin, destination('open')))).action).toBe('personalShelf')
     expect(lift).not.toHaveBeenCalled()
   })

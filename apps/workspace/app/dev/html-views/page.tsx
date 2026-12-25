@@ -108,7 +108,6 @@ function Column({ appearance, withComposer }: { appearance: HtmlViewAppearance; 
             source={{ src: `${FRAME}?fixture=mail` }}
             trust="foreign"
             layout="fill"
-            appearance={appearance}
           />
         </div>
       </Panel>
@@ -131,7 +130,7 @@ export default function HtmlViewsPreview() {
     if (new URLSearchParams(window.location.search).get('composer') === 'dark') setComposerIn('dark')
   }, [])
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="flex min-h-screen flex-wrap items-start" data-testid="html-views-preview">
         <Column appearance="light" withComposer={composerIn === 'light'} />
         <Column appearance="dark" withComposer={composerIn === 'dark'} />

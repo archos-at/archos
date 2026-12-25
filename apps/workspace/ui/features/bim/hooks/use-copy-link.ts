@@ -31,5 +31,5 @@ export function useCopyLink() {
     return () => clearTimeout(timer)
   }, [copyFailed])
 
-  return { copied, setCopied, copyFailed, setCopyFailed, copyLink }
+  return { copied, copyFailed, copyLink }
 }

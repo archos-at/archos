@@ -1,0 +1,12 @@
+---
+# area: general
+# date: 2026-12-22
+improvements:
+  - >
+    On a phone, the menu now stays open when you switch between Personal and
+    Project, so you can go straight on to a chat or the documents. Pages now
+    fade in when you move around the workspace instead of jumping into place.
+fixes:
+  - >
+    A menu or window you had just closed could flash up again for a moment
+    while the next page was opening. It now stays closed.

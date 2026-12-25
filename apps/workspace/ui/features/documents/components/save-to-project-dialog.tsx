@@ -3,6 +3,7 @@
 import type { FormEvent, JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, Folder, FolderPlus } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -264,11 +265,13 @@ export function SaveToProjectDialog({
             )}
           </div>
 
-          {error && (
-            <p className="text-destructive text-sm" role="alert" data-testid="save-to-project-error">
-              {error}
-            </p>
-          )}
+          <Arrival>
+            {error && (
+              <p className="text-destructive text-sm" role="alert" data-testid="save-to-project-error">
+                {error}
+              </p>
+            )}
+          </Arrival>
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={pending}>
@@ -467,7 +470,9 @@ function NewFolderRow({
           {t('saveTo.createFolder')}
         </BusyButton>
       </div>
-      {failure && <FieldError>{failure}</FieldError>}
+      <Arrival>
+        {failure && <FieldError>{failure}</FieldError>}
+      </Arrival>
     </div>
   )
 }

@@ -1,8 +1,15 @@
+import { NOTICE_MESSAGE_TYPES } from '@/lib/conversations/notice-message-types'
 import { isLiveStatus, runDisplayStatus } from '@/lib/runs/run-vocabulary'
-import type { ChatMessage } from '../types'
+import type { ChatMessage, Conversation } from '../types'
 
-export const hasNoUserChatMessages = (messages: ChatMessage[]): boolean =>
-  !messages.some((message) => message.messageType === 'user')
+const NOTICES: ReadonlySet<ChatMessage['messageType']> = new Set(NOTICE_MESSAGE_TYPES)
+
+export const isEmptyChat = ({
+  messages,
+  contentLocked,
+  startedByAgent,
+}: Pick<Conversation, 'messages' | 'contentLocked' | 'startedByAgent'>): boolean =>
+  !contentLocked && !startedByAgent && messages.every((message) => NOTICES.has(message.messageType))
 
 const isLiveRunMessage = (message: ChatMessage): boolean =>
   Boolean(message.runLedger && isLiveStatus(runDisplayStatus(message.runLedger)))

@@ -28,6 +28,15 @@ function subscribeToVerdict(messageId: string, listener: VerdictListener): () =>
   }
 }
 
+const newestPress = new Map<string, symbol>()
+/** What the last send of an answer's vote left the server holding. */
+interface Sent {
+  ok: boolean
+  held: AnswerFeedbackState | null
+}
+
+const lastSent = new Map<string, Promise<Sent>>()
+
 export const REASON_GRACE_MS = 20_000
 
 type Properties = Record<string, string | number | boolean | null>
@@ -88,6 +97,8 @@ function recordVote(
 
 export function __clearAnswerFeedbackCache(): void {
   conversationCache.clear()
+  newestPress.clear()
+  lastSent.clear()
   pendingDown.forEach((held) => clearTimeout(held.timer))
   pendingDown.clear()
 }
@@ -135,7 +146,8 @@ function updateCache(conversationId: string | null | undefined, messageId: strin
 
 export interface UseAnswerFeedbackResult {
   state: AnswerFeedbackState | null
-  setFeedback: (next: AnswerFeedbackState | null) => void
+  /** Resolves to whether the server kept it. */
+  setFeedback: (next: AnswerFeedbackState | null) => Promise<boolean>
 }
 
 export function useAnswerFeedback(
@@ -148,13 +160,14 @@ export function useAnswerFeedback(
   useEffect(() => {
     if (!conversationId) return
     let cancelled = false
+    const pressAtLoad = newestPress.get(messageId)
     let promise = conversationCache.get(conversationId)
     if (!promise) {
       promise = loadConversationFeedback(conversationId)
       conversationCache.set(conversationId, promise)
     }
     void promise.then((map) => {
-      if (cancelled) return
+      if (cancelled || newestPress.get(messageId) !== pressAtLoad) return
       const existing = map.get(messageId)
       if (existing) setState(existing)
     })
@@ -166,48 +179,55 @@ export function useAnswerFeedback(
   useEffect(() => subscribeToVerdict(messageId, setState), [messageId])
 
   const setFeedback = useCallback(
-    (next: AnswerFeedbackState | null): void => {
-      setState((previous) => {
-        void (async () => {
-          try {
-            const res = next
-              ? await fetch('/api/feedback/answers', {
-                  method: 'POST',
-                  credentials: 'same-origin',
-                  headers: { 'content-type': 'application/json' },
-                  body: JSON.stringify({
-                    messageId,
-                    verdict: next.verdict,
-                    reason: next.reason,
-                    comment: next.comment,
-                    expectedAnswer: next.expectedAnswer,
-                    conversationId: conversationId ?? null,
-                    projectId: projectId ?? null,
-                  }),
-                })
-              : await fetch(`/api/feedback/answers?messageId=${encodeURIComponent(messageId)}`, {
-                  method: 'DELETE',
-                  credentials: 'same-origin',
-                })
-            if (res.ok) {
-              updateCache(conversationId, messageId, next)
-              const body = (await res.json().catch(() => null)) as { traceId?: string | null } | null
-              recordVote(messageId, previous, next, {
-                conversation_id: conversationId ?? null,
-                trace_id: body?.traceId ?? null,
-                langfuse_trace_id: body?.traceId ?? null,
+    (next: AnswerFeedbackState | null): Promise<boolean> => {
+      const press = Symbol(messageId)
+      newestPress.set(messageId, press)
+      const isNewest = () => newestPress.get(messageId) === press
+      const send = async (previous: AnswerFeedbackState | null): Promise<Sent> => {
+        try {
+          const res = next
+            ? await fetch('/api/feedback/answers', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  messageId,
+                  verdict: next.verdict,
+                  reason: next.reason,
+                  comment: next.comment,
+                  expectedAnswer: next.expectedAnswer,
+                  conversationId: conversationId ?? null,
+                  projectId: projectId ?? null,
+                }),
               })
-            } else {
-              setState(previous) // revert the optimistic update
-            }
-          } catch {
+            : await fetch(`/api/feedback/answers?messageId=${encodeURIComponent(messageId)}`, {
+                method: 'DELETE',
+                credentials: 'same-origin',
+              })
+          if (res.ok) {
+            if (isNewest()) updateCache(conversationId, messageId, next)
+            const body = (await res.json().catch(() => null)) as { traceId?: string | null } | null
+            recordVote(messageId, previous, next, {
+              conversation_id: conversationId ?? null,
+              trace_id: body?.traceId ?? null,
+              langfuse_trace_id: body?.traceId ?? null,
+            })
+          } else if (isNewest()) {
             setState(previous)
           }
-        })()
-        return next // optimistic
-      })
+          return { ok: res.ok, held: res.ok ? next : previous }
+        } catch {
+          if (isNewest()) setState(previous)
+          return { ok: false, held: previous }
+        }
+      }
+      setState(next)
+      const before = lastSent.get(messageId)
+      const sent = before ? before.then(({ held }) => send(held)) : send(state)
+      lastSent.set(messageId, sent)
+      return sent.then(({ ok }) => ok)
     },
-    [messageId, conversationId, projectId],
+    [state, messageId, conversationId, projectId],
   )
 
   return { state, setFeedback }

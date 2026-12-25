@@ -112,5 +112,5 @@ export function usePdfQuoteSelection({
     return () => window.clearTimeout(timer)
   }, [copied])
 
-  return { readSelection, copyQuote }
+  return { copyQuote }
 }

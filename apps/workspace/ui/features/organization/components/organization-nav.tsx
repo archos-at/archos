@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import {
   Building2,
+  Cable,
   Cpu,
   FileDown,
   FileWarning,
@@ -18,11 +19,13 @@ import {
 import { useTranslations } from '@/i18n'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { SectionNav } from '@/components/shell/section-nav'
+import { OFFICE_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 
 export const ORGANIZATION_SECTIONS = [
   { key: 'overview', href: '/app/organization', icon: Building2 },
   { key: 'access', href: '/app/organization/access', icon: Users },
   { key: 'models', href: '/app/organization/models', icon: Cpu },
+  { key: 'connectors', href: OFFICE_CONNECTORS_PAGE, icon: Cable },
   { key: 'budgets', href: '/app/organization/budgets', icon: Gauge },
   { key: 'storage', href: '/app/organization/storage', icon: HardDrive },
   { key: 'screening', href: '/app/organization/screening', icon: ScanSearch },

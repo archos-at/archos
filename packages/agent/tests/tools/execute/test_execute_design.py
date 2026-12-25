@@ -6,6 +6,7 @@ from typing import Any
 
 import httpx
 import pytest
+from agent_testing.code_run import run_report
 from langgraph.store.memory import InMemoryStore
 
 from agent.common import bff_http
@@ -113,7 +114,7 @@ class TestEveryRunGetsTheDesignSystem:
         seen: list[dict] = []
         _runner(monkeypatch, _ok(), seen)
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         assert {path: body for path, body in _sent(seen[0]).items() if path.startswith("/workspace/design/")} == {
             f"/workspace/design/{path}": body for path, body in FOLDER.items()
@@ -128,7 +129,7 @@ class TestEveryRunGetsTheDesignSystem:
         monkeypatch.setattr(trace, "emit_step_span", lambda step, body_in, body_out, **_: spans.append(body_in))
         _runner(monkeypatch, _ok(), [])
 
-        await run.execute(RUNNER, "export default () => 1")
+        await run_report(RUNNER, "export default () => 1")
 
         assert spans[0]["design_system"] == {"scope": "platform", "name": "brand default", "revision": REVISION}
 
@@ -140,18 +141,18 @@ class TestCachedByRevision:
         seen: list[dict] = []
         _runner(monkeypatch, _ok(), seen)
 
-        await run.execute(RUNNER, "export default () => 1")
-        await run.execute(RUNNER, "export default () => 2")
+        await run_report(RUNNER, "export default () => 1")
+        await run_report(RUNNER, "export default () => 2")
 
         assert bff.calls[1]["headers"]["If-None-Match"] == f'"{REVISION}"'
         assert _sent(seen[1]) == _sent(seen[0])
 
     async def test_a_new_revision_replaces_the_folder(self, store, monkeypatch, bff) -> None:
         _runner(monkeypatch, _ok(), [])
-        await run.execute(RUNNER, "export default () => 1")
+        await run_report(RUNNER, "export default () => 1")
         bff.revision = "a" * 64
 
-        answer = await run.execute(RUNNER, "export default () => 2")
+        answer = await run_report(RUNNER, "export default () => 2")
 
         assert "(r aaaaaaaa)" in answer
 
@@ -185,7 +186,7 @@ class TestTheFolderIsReadOnly:
         changed = {"/workspace/design/README.md": b"mine", "/workspace/design/new.css": b"x"}
         _runner(monkeypatch, _ok(changed, deleted=["/workspace/design/fonts/Face-Regular.ttf"]), [])
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         assert store.search(draft_namespace(CONVERSATION)) == []
         assert "files written: none" in answer
@@ -198,7 +199,7 @@ class TestTheFolderIsReadOnly:
         seen: list[dict] = []
         _runner(monkeypatch, _ok(deleted=["/workspace/design/README.md"]), seen)
 
-        await run.execute(RUNNER, "export default () => 1")
+        await run_report(RUNNER, "export default () => 1")
 
         assert _sent(seen[0])["/workspace/design/README.md"] == FOLDER["README.md"]
         assert await backend.aread(f"{DRAFT_ROOT}design/README.md")
@@ -219,7 +220,7 @@ class TestARunGoesOnWithoutIt:
         seen: list[dict] = []
         _runner(monkeypatch, _ok(), seen)
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         assert seen[0]["files"] == []
         assert f"design system not in the run: {reason}" in answer
@@ -229,7 +230,7 @@ class TestARunGoesOnWithoutIt:
         monkeypatch.setattr(run, "_headers", lambda: (_ for _ in ()).throw(run._Refusal(run.NO_ENVELOPE, "x")))
         _runner(monkeypatch, _ok(), [])
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         assert bff.calls == []
         assert "design system not in the run: the run carries no signed request context" in answer
@@ -239,7 +240,7 @@ class TestARunGoesOnWithoutIt:
         seen: list[dict] = []
         _runner(monkeypatch, _ok(), seen)
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         assert seen[0]["files"] == []
         assert "design system not in the run: its " in answer

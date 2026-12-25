@@ -98,7 +98,7 @@ function CommandDialog({
         touchFocus="field"
         instant={instant}
         onCloseAutoFocus={() => {
-          if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+          if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
         }}
         className={cn('top-[30%] translate-y-0 gap-0 overflow-hidden rounded-overlay p-0', className)}
       >
@@ -147,7 +147,7 @@ const CommandInput = React.forwardRef<
       ref={ref}
       data-slot="command-input"
       className={cn(
-        'placeholder:text-muted-foreground flex h-10 w-full bg-transparent pointer-coarse:h-12 py-3 text-sm ring-0 focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50',
+        'placeholder:text-muted-foreground flex h-10 w-full bg-transparent pointer-coarse:h-12 py-3 text-sm ring-0 pointer-coarse:text-base focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50',
         className
       )}
       {...props}
@@ -195,19 +195,6 @@ const CommandGroup = React.forwardRef<
 ))
 CommandGroup.displayName = CommandPrimitive.Group.displayName
 
-const CommandSeparator = React.forwardRef<
-  React.ElementRef<typeof CommandPrimitive.Separator>,
-  React.ComponentPropsWithoutRef<typeof CommandPrimitive.Separator>
->(({ className, ...props }, ref) => (
-  <CommandPrimitive.Separator
-    ref={ref}
-    data-slot="command-separator"
-    className={cn('bg-border -mx-1 h-px', className)}
-    {...props}
-  />
-))
-CommandSeparator.displayName = CommandPrimitive.Separator.displayName
-
 const CommandItem = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Item>
@@ -246,6 +233,5 @@ export {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
   CommandShortcut,
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState, type JSX } from 'react'
 import { MapPin } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { StackedLabel } from '@/components/ui/stacked-label'
@@ -214,11 +215,13 @@ export function CanvasActivityCard({
             </Button>
           </div>
         )}
-        {batchError && (
-          <p className="card-caption text-destructive" role="alert">
-            {batchError}
-          </p>
-        )}
+        <Arrival>
+          {batchError && (
+            <p className="card-caption text-destructive" role="alert">
+              {batchError}
+            </p>
+          )}
+        </Arrival>
         <ConfirmDialog
           open={confirmDiscard.open}
           onOpenChange={(open) => setConfirmDiscard((previous) => ({ ...previous, open }))}
@@ -292,11 +295,13 @@ export function CanvasActivityCard({
           })}
         </ul>
 
-        {showError && (
-          <p className="card-caption text-destructive" role="alert">
-            {t('cards.canvasActivity.showError')}
-          </p>
-        )}
+        <Arrival>
+          {showError && (
+            <p className="card-caption text-destructive" role="alert">
+              {t('cards.canvasActivity.showError')}
+            </p>
+          )}
+        </Arrival>
       </div>
     </ProposalShell>
   )

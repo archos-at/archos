@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_PUSH_PREFERENCES } from '@/lib/inbox/push-categories'
+import { applyPushPreferencesPatch, DEFAULT_PUSH_PREFERENCES, inboxRuleOf, inboxRulePatch, PUSH_CATEGORIES } from '@/lib/inbox/push-categories'
 import type { PushClient } from '@/lib/push/client'
 import type { PushDeviceView } from '@/lib/push/types'
 
@@ -64,10 +64,7 @@ function fakeClient(overrides: Partial<PushClient> = {}): PushClient & { devices
       state.devices = state.devices.filter((entry) => entry.id !== id)
     }),
     getPreferences: vi.fn(async () => DEFAULT_PUSH_PREFERENCES),
-    updatePreferences: vi.fn(async (patch) => ({
-      showContent: patch.showContent ?? true,
-      categories: { ...DEFAULT_PUSH_PREFERENCES.categories, ...patch.categories },
-    })),
+    updatePreferences: vi.fn(async (patch) => applyPushPreferencesPatch(DEFAULT_PUSH_PREFERENCES, patch)),
     ...overrides,
   }
   return client
@@ -214,5 +211,48 @@ describe('refreshRegisteredDevice', () => {
     const other = fakeClient()
     await refreshRegisteredDevice(other)
     expect(other.registerDevice).not.toHaveBeenCalled()
+  })
+
+  it('says nothing about this device until the device list is read, and says so when that fails', async () => {
+    let fail: (reason: Error) => void = () => {}
+    const client = fakeClient({ listDevices: vi.fn(() => new Promise<PushDeviceView[]>((_, reject) => (fail = reject))) })
+    const { result } = renderHook(() => usePushNotifications(client))
+    await waitFor(() => expect(client.listDevices).toHaveBeenCalled())
+
+    expect(result.current.phase).toBe('ready')
+    expect(result.current.deviceList).toBe('loading')
+
+    await act(async () => fail(new Error('down')))
+    expect(result.current.deviceList).toBe('failed')
+  })
+
+  it('keeps the second of two quick rule changes while the first is still on its way', async () => {
+    const answers: Array<() => void> = []
+    let stored = DEFAULT_PUSH_PREFERENCES
+    const client = fakeClient({
+      updatePreferences: vi.fn((patch) => {
+        stored = applyPushPreferencesPatch(stored, patch)
+        const answer = stored
+        return new Promise<typeof answer>((resolve) => answers.push(() => resolve(answer)))
+      }),
+    })
+    const { result } = renderHook(() => usePushNotifications(client))
+    await waitFor(() => expect(result.current.preferencesKnown).toBe(true))
+    const [first, second] = PUSH_CATEGORIES
+
+    act(() => {
+      void result.current.updatePreferences(inboxRulePatch(first!, 'inbox'))
+    })
+    act(() => {
+      void result.current.updatePreferences(inboxRulePatch(second!, 'inbox'))
+    })
+    await waitFor(() => expect(answers).toHaveLength(1))
+    await act(async () => answers[0]!())
+
+    expect(inboxRuleOf(result.current.preferences, second!)).toBe('inbox')
+    await waitFor(() => expect(answers).toHaveLength(2))
+    await act(async () => answers[1]!())
+    expect(inboxRuleOf(result.current.preferences, first!)).toBe('inbox')
+    expect(inboxRuleOf(result.current.preferences, second!)).toBe('inbox')
   })
 })

@@ -9,13 +9,11 @@ import httpx
 import pytest
 
 from agent.common import provider_limiter as pl
-from agent.common.openrouter import openai_client
 
 ROOT = Path(__file__).resolve().parents[4]
 SCANNED = [
     ROOT / "packages" / "agent" / "src",
     ROOT / "packages" / "knowledge-layer",
-    ROOT / "packages" / "ris-adapter",
     ROOT / "packages" / "tavily-web-search",
     ROOT / "apps" / "agent-host" / "src",
     ROOT / "scripts",
@@ -29,9 +27,6 @@ CHAT_MODEL = re.compile(
 CHAT_MODEL_HOMES = {
     "packages/agent/src/agent/common/llm_factory.py": (
         "get_langchain_llm, the one place a chat model is taken from NAT"
-    ),
-    "evals/turn_census/render_fixture_permits.py": (
-        "runs outside NAT; its model goes through enforce_chat_request_contract, the slot seam"
     ),
     "evals/licensed_eval.py": (
         "an eval outside NAT; its model goes through enforce_chat_request_contract, the seam it measures"
@@ -56,7 +51,7 @@ MODEL_TRAFFIC = re.compile(
 RAW_HTTPX_HOMES = {
     "evals/oib-retrieval/src/oib_retrieval/record_vector.py": "records a cassette by hand, never inside a turn",
     "packages/agent/src/agent/common/openrouter.py": "the seam builds the clients that take the slot",
-    "scripts/release_notes_translate.py": "sends the release notes from a release script",
+    "scripts/release_notes/translate.py": "sends the release notes from a release script",
 }
 
 
@@ -106,7 +101,7 @@ def test_no_embedding_client_is_built_outside_the_limited_seam(path: Path):
     match = EMBEDDING_CLIENT.search(code)
     assert match is None, (
         f"{_rel(path)} builds an embedding client with {match.group(0)!r}. Build it through "
-        "knowledge_layer.embedding.make_embed_model (or openrouter.openai_client), whose HTTP "
+        "knowledge_layer.embedding.make_embed_model, whose HTTP "
         "transport takes a provider slot (ADR-0081). A client built by hand calls the provider ungated."
     )
 
@@ -189,28 +184,6 @@ async def test_the_embedding_clients_async_side_holds_a_slot_too(pool):
         await model.aget_query_embedding("Brüstungshöhe")
     assert seen == [1]
     assert pool() == 0
-
-
-def test_a_vision_or_rerank_client_from_the_seam_holds_a_slot(pool):
-    client = openai_client(
-        base_url="https://openrouter.ai/api/v1",
-        api_key="k",  # pragma: allowlist secret
-        policy=pl_policy(),
-        max_retries=0,
-    )
-    seen = _seen_while_serving(client._client, pool)
-    try:
-        client.chat.completions.create(model="vendor/vision", messages=[{"role": "user", "content": "x"}])
-    except Exception:  # noqa: BLE001 - the stub reply may not parse; the call was made either way
-        pass
-    assert seen == [1]
-    assert pool() == 0
-
-
-def pl_policy():
-    from agent.common.openrouter import PLATFORM_FIXED
-
-    return PLATFORM_FIXED
 
 
 async def test_a_chat_model_from_the_seam_holds_a_slot_for_every_call(pool, monkeypatch):

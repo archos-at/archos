@@ -1,7 +1,7 @@
+// @disk-inputs: tests/fixtures/files-changed.json
 /**
  * @vitest-environment node
  */
-// @disk-inputs: tests/fixtures/files-changed.json
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'

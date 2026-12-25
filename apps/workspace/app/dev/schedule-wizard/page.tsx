@@ -15,7 +15,7 @@ export default function ScheduleWizardPreview(): JSX.Element {
   if (process.env.NODE_ENV !== 'development') notFound()
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main
         data-testid="schedule-wizard-preview"
         className="bg-background text-foreground flex min-h-dvh flex-col p-6"

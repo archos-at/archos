@@ -16,7 +16,8 @@ const RULES: [RegExp, string][] = [
 
 export const bindWords = (text: string): string => RULES.reduce((out, [pattern, to]) => out.replace(pattern, to), text)
 
-const KEEP = new Set(['code', 'pre', 'table', 'ul', 'ol', 'a', 'button', 'svg', 'math'])
+const BOUND = new Set(['p', 'td'])
+const KEEP = new Set(['code', 'pre', 'ul', 'ol', 'a', 'button', 'svg', 'math'])
 
 const bindIn = (node: Element | Root, inProse: boolean): void => {
   for (const child of node.children as RootContent[]) {
@@ -28,7 +29,7 @@ const bindIn = (node: Element | Root, inProse: boolean): void => {
     if (KEEP.has(child.tagName)) continue
     const classes = child.properties?.className
     if (Array.isArray(classes) && classes.some((name) => String(name).startsWith('katex'))) continue
-    bindIn(child, inProse || child.tagName === 'p')
+    bindIn(child, inProse || BOUND.has(child.tagName))
   }
 }
 

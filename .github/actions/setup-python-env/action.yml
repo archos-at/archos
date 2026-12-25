@@ -22,15 +22,17 @@ runs:
         enable-cache: false
 
     - name: Restore the synced venv
+      id: venv
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .venv
-        key: venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ github.workspace }}-${{ hashFiles('uv.lock', 'pyproject.toml', '**/pyproject.toml') }}
+        key: venv-compiled-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ github.workspace }}-${{ hashFiles('uv.lock', 'pyproject.toml', '*/*/pyproject.toml') }}
 
     - name: Create venv and sync dev deps
       shell: bash
       env:
         PYTHON_VERSION: ${{ inputs.python-version }}
+        UV_COMPILE_BYTECODE: ${{ steps.venv.outputs.cache-hit != 'true' }}
       run: |
         [ -x .venv/bin/python ] || uv venv --python "$PYTHON_VERSION" .venv
         uv sync --group dev

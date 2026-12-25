@@ -7,6 +7,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { StageTrack, type StageTrackTone } from '@/components/ui/stage-track'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import { formatCount, formatDurationElapsed, formatDurationShort } from '@/lib/format'
 import type { RootSortRunStatus } from '@/lib/filing/root-sort-types'
 import type { WorkingRootSortStatus } from '../../lib/root-sort-phase'
@@ -112,11 +113,11 @@ export function RootSortProgress({
             {recent.map((item) => (
               <li
                 key={`${item.name}\u0000${item.folderPath}`}
-                aria-label={t('rootSort.progress.recentItem', { name: item.name, folder: item.folderPath })}
+                aria-label={t('rootSort.progress.recentItem', { name: nameWithoutMarkdownEnding(item.name), folder: item.folderPath })}
                 className="animate-in fade-in-0 slide-in-from-top-1 duration-base ease-entrance motion-reduce:animate-none flex min-w-0 items-center gap-2"
               >
                 <FileText className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
-                <span className="min-w-0 truncate">{item.name}</span>
+                <span className="min-w-0 truncate">{nameWithoutMarkdownEnding(item.name)}</span>
                 <ArrowRight className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
                 <span className="text-muted-foreground min-w-0 truncate">{item.folderPath}</span>
               </li>

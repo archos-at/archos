@@ -148,6 +148,20 @@ export function buildingIn(canvas: HTMLCanvasElement): Building | null {
     gl.disable(gl.BLEND)
   }
 
+  const pickingFrame = gl.createFramebuffer()
+  const pickingColour = gl.createRenderbuffer()
+  const pickingDepth = gl.createRenderbuffer()
+  /** The canvas blends its samples, which would mix two element numbers into a third; this buffer holds one per pixel. */
+  const intoPicking = (width: number, height: number) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, pickingFrame)
+    gl.bindRenderbuffer(gl.RENDERBUFFER, pickingColour)
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, width, height)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, pickingColour)
+    gl.bindRenderbuffer(gl.RENDERBUFFER, pickingDepth)
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, pickingDepth)
+  }
+
   return {
     add(part) {
       const array = gl.createVertexArray()
@@ -192,12 +206,14 @@ export function buildingIn(canvas: HTMLCanvasElement): Building | null {
     },
     at(x, y, look) {
       const { width, height } = canvas
+      if (width === 0 || height === 0) return null
       const scale = width / Math.max(1, canvas.clientWidth)
+      intoPicking(width, height)
       begin(width, height)
       pass(look, 3, width, height)
       const pixel = new Uint8Array(4)
       gl.readPixels(Math.round(x * scale), height - 1 - Math.round(y * scale), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
-      this.draw(look)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       const [low = 0, high = 0, part = 0] = pixel
       return drawn[part - 1]?.part.elements[low + high * 256] ?? null
     },

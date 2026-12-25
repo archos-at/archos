@@ -37,8 +37,6 @@ export default function UserMenuDevPage(): JSX.Element {
           user={{ name: 'Anna Berger', email: 'anna.berger@example.at' }}
           organizationName="Musterarchitektur ZT GmbH"
           authRequired
-          canManageOrganization
-          canViewOrganization
           canManagePlatform
         />
       </div>

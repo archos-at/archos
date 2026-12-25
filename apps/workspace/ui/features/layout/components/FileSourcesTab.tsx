@@ -2,12 +2,13 @@
 
 import { type FC, useCallback, useEffect, useRef, useState } from 'react'
 import { UploadCloud, X } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { AnimatePresence } from '@/components/motion'
 import { FileSourceCard, FileSourceCardSkeleton } from './FileSourceCard'
-import { DeleteFileConfirmationModal } from './DeleteFileConfirmationModal'
+import { DeleteConfirmationModal } from './DeleteConfirmationModal'
 import { useUploadDestination } from './UploadDestination'
 import { FilePreviewDialog } from '@/features/documents/components/file-preview-dialog'
 import { useFileUpload, FileUploadZone, UploadAnywayButton } from '@/features/documents'
@@ -24,10 +25,6 @@ import { useAppConfig } from '@/shared/context'
 import { useTranslations } from '@/i18n'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { quarantineVerdictOf } from '@/lib/upload-screening/quarantine'
-
-interface FileSourcesTabProps {
-  onDeleteFile?: (id: string) => void
-}
 
 const UploadErrorAlert: FC<{ message: string; onClose: () => void; className?: string }> = ({
   message,
@@ -55,7 +52,7 @@ const UploadErrorAlert: FC<{ message: string; onClose: () => void; className?: s
   )
 }
 
-export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
+export const FileSourcesTab: FC = () => {
   const t = useTranslations(researchCopy)
   const currentConversationId = useChatStore((state) => state.currentConversation?.id)
   const ensureSession = useChatStore((state) => state.ensureSession)
@@ -118,15 +115,16 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
   })
 
   const activeCollection = useDocumentsStore((state) => state.currentCollectionName)
-  const isLoadingFiles = useDocumentsStore((state) => state.isLoadingFiles)
+  const isLoadingChatFiles = useDocumentsStore((state) => state.isLoadingFiles)
+  const isLoadingFiles = isLoadingChatFiles && !isProjectTarget
   const loadedSessionId = useDocumentsStore((state) => state.loadedSessionId)
   const isThisSessionProcessing =
-    activeCollection === targetCollectionName && (isUploading || isPolling)
+    activeCollection === targetCollectionName && (isUploading || (isPolling && !isProjectTarget))
 
   const sessionId = targetCollectionName
   const hasLoadedForSession = loadedSessionId === sessionId
   const sessionExpectsFiles =
-    !!sessionId && !hasLoadedForSession && sessionHasKnownCollection(sessionId)
+    !isProjectTarget && !!sessionId && !hasLoadedForSession && sessionHasKnownCollection(sessionId)
   const isAwaitingFiles =
     isLoadingFiles || (isThisSessionProcessing && targetFiles.length === 0) || sessionExpectsFiles
 
@@ -193,10 +191,9 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
   const handleConfirmDelete = useCallback(async () => {
     if (fileIdToDelete) {
       await deleteFile(fileIdToDelete)
-      onDeleteFile?.(fileIdToDelete)
       setFileIdToDelete(null)
     }
-  }, [fileIdToDelete, deleteFile, onDeleteFile])
+  }, [fileIdToDelete, deleteFile])
 
   const handleModalOpenChange = useCallback((open: boolean) => {
     setIsDeleteModalOpen(open)
@@ -254,14 +251,15 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
 
     return (
       <div className="flex flex-1 flex-col gap-4">
-        {/* Show info banner when file upload is not available */}
         {uploadTargetControls}
 
-        {!knowledgeLayerAvailable && (
-          <Alert variant="info" className="mb-6">
-            <AlertDescription>{t('fileSourcesTab.setupBackend')}</AlertDescription>
-          </Alert>
-        )}
+        <Arrival>
+          {!knowledgeLayerAvailable && (
+            <Alert variant="info" className="mb-6">
+              <AlertDescription>{t('fileSourcesTab.setupBackend')}</AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
 
         {/* Crafted empty state when upload is available — the chat file surface
             is often the first place a user attaches a document, so it deserves
@@ -275,15 +273,10 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
           />
         )}
 
-        {/* Upload Error Display */}
         {uploadError && <UploadErrorAlert message={uploadError} onClose={clearError} />}
 
-        {/* File Upload Zone */}
         {knowledgeLayerAvailable && (
           <FileUploadZone
-            collectionName={targetCollectionName}
-            acceptedTypes={fileUploadConfig.acceptedTypes}
-            maxFileSize={fileUploadConfig.maxFileSize}
             onUpload={(files) => void handleUpload(files)}
             isUploading={uploadDisabled}
           />
@@ -294,7 +287,6 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto">
-      {/* Hidden file input */}
       <input
         ref={fileInputRef}
         type="file"
@@ -304,10 +296,8 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
         onChange={handleFileChange}
       />
 
-      {/* Upload Error Display */}
       {uploadError && <UploadErrorAlert message={uploadError} onClose={clearError} />}
 
-      {/* Header with count and add button */}
       {uploadTargetControls}
 
       <div className="mb-1 flex items-center justify-between">
@@ -348,19 +338,18 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
             quarantine={file.status === 'held' ? quarantineVerdictOf(file) : null}
             failedWhileReading={failedWhileReading(file)}
             replacesHeld={file.replacesHeld}
-            expirationIntervalHours={fileUploadConfig.fileExpirationCheckIntervalHours}
             onDelete={file.status === 'canceled' ? handleDismiss : isProjectTarget ? undefined : handleDeleteClick}
             onOpen={handleOpenPreview}
           />
         ))}
       </AnimatePresence>
 
-      {/* Delete Confirmation Modal */}
-      <DeleteFileConfirmationModal
+      <DeleteConfirmationModal
+        what="file"
         open={isDeleteModalOpen}
         onOpenChange={handleModalOpenChange}
         onConfirm={() => void handleConfirmDelete()}
-        fileName={targetFiles.find((f) => f.id === fileIdToDelete)?.fileName}
+        name={targetFiles.find((f) => f.id === fileIdToDelete)?.fileName}
       />
 
       {/* Read-only preview opened by tapping an available file row. */}
