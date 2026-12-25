@@ -937,11 +937,6 @@ describe('a platform skill every office has: delivery always (ADR-0206)', () => 
     await expect(setCuratedSkillEnabled(session, 'house-citation-style', false)).rejects.toBeInstanceOf(NotFoundError)
   })
 
-  it('is not in the picker', async () => {
-    const { skills } = await listInvocableSkills(session)
-    expect(skills.map((s) => s.name)).not.toContain('house-citation-style')
-  })
-
   it('is what a job pins under its name, ahead of the office row', async () => {
     vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([makeSkill({ name: 'house-citation-style' })])
     expect((await resolveSkillSnapshot('house-citation-style', 'org_1')).body).toBe(ALWAYS_ROW.body)

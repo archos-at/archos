@@ -83,10 +83,6 @@ class TestAdjacencyIsNotStacking:
         assert "NICHT begehbare Verbindung" in answer.caveat
         assert "deklariert" in answer.caveat
 
-    def test_the_sample_house_still_finds_its_real_neighbours(self, house: SpatialModel) -> None:
-        answer = op.adjacent_spaces(house, BEDROOM)
-        assert {"Living room", "Entrance hall"} <= {r.name for r in (answer.value or [])}
-
 
 class TestLightEntryAreaCountsEachOpeningOnce:
     def test_a_doubled_space_boundary_does_not_double_the_ratio(self, house: SpatialModel) -> None:

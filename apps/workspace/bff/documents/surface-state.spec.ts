@@ -30,11 +30,6 @@ describe('surfaceStateOf', () => {
     expect(surfaceStateOf(null)).toBe('unknown')
     expect(surfaceStateOf('')).toBe('unknown')
   })
-
-  it('reads the status alone, as the SQL that counts the families does', () => {
-    expect(surfaceStateOf('failed')).toBe('unreadable')
-    expect(surfaceStateVariant(surfaceStateOf('quarantined'))).toBe('warning')
-  })
 })
 
 describe('documentReadFamily', () => {

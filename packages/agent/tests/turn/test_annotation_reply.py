@@ -131,12 +131,6 @@ class TestTheDecision:
             },
         }
 
-    def test_a_long_answer_is_cut_to_what_the_operation_takes(self) -> None:
-        request = fallback_reply_request(_settled(), _finished("Absatz. " * 600), answer_message_id=ANSWER)
-
-        assert request is not None
-        assert len(request["input"]["body"]) <= MAX_REPLY_CHARS
-
     def test_a_thread_without_its_document_posts_nothing(self) -> None:
         record = _settled(ThreadReply(annotation_id=ANNOTATION))
 

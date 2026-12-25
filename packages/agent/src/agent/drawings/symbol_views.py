@@ -28,7 +28,7 @@ def _render(sheet: Sheet, boxes: Sequence[Box]):
     long_pt = max(sheet.width_pt, sheet.height_pt)
     wanted = SYMBOL_PX / max(float(np.median([longer_side(box) for box in boxes])), 1.0) * long_pt
     side = next((side for side in RENDER_SIDES if side >= wanted), RENDER_SIDES[-1])
-    image = sheet_reading.page_image(sheet, side).convert("RGB")
+    image = sheet_reading.page_image(sheet, side)
     return image, sheet_reading.factor_of(sheet, image)
 
 
@@ -98,7 +98,7 @@ def closeups_png(sheet: Sheet, boxes: Sequence[Box]) -> bytes:
 def page_png(sheet: Sheet, boxes: Sequence[Box]) -> bytes:
     from PIL import ImageDraw
 
-    image = sheet_reading.page_image(sheet, PAGE_PX).convert("RGB").copy()
+    image = sheet_reading.page_image(sheet, PAGE_PX).copy()
     factor = sheet_reading.factor_of(sheet, image)
     draw = ImageDraw.Draw(image)
     for box in boxes:

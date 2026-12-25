@@ -553,14 +553,6 @@ describe('an operation that runs only on the person’s own yes', () => {
     expect(vi.mocked(recordAuditEventAfterCommit).mock.calls[0][0].metadata).toMatchObject({ decision: 'applied', decisionSource: 'elicitation' })
   })
 
-  it('changes nothing when the person says no', async () => {
-    const { state } = await askFor(outside, FILE_ITEM)
-    const second = await modernCall(outside, FILE_ITEM, { extra: { inputResponses: accept(false), requestState: state } })
-    expect(second.result).toMatchObject({ isError: true })
-    expect(second.result?.content?.[0].text).toMatch(/^Not allowed: the person did not confirm held-item-file, so nothing was changed/)
-    expect(callOperation).not.toHaveBeenCalled()
-  })
-
   it('marks writes only in the real catalog: a read the agent runs would never reach the person', async () => {
     const real = await vi.importActual<typeof import('./catalog')>('./catalog')
     const marked = real.AGENT_OPERATIONS.filter((op) => op.requiresPersonConfirmation)

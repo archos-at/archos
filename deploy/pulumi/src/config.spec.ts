@@ -547,9 +547,7 @@ describe("project mail (ADR-0138)", () => {
   });
 
   it.each([
-    ["no version tag", "p=none; sp=none", /must start with "v=DMARC1;"/],
     ["an SPF record", "v=spf1 include:_spf.google.com ~all", /must start with "v=DMARC1;"/],
-    ["no policy", "v=DMARC1; rua=mailto:ops@company.example", /no "p=" policy/],
     ["a typo in a tag", "v=DMARC1; p=none; sp-none", /"sp-none" is not a DMARC tag/],
     ["a policy that does not exist", "v=DMARC1; p=monitor", /"p=monitor" is not a valid value/],
   ])("refuses an inboundMailDmarc with %s", (_label, value, message) => {

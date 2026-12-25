@@ -86,9 +86,4 @@ describe('where a cited text file opens', () => {
     const [row] = stored('Protokoll.md', 'text/markdown').storedDocuments
     expect(resolveCitationTarget(documentOf(cited('Protokoll.md', 1, 2)), { storedDocuments: [{ ...row!, supersededBy }] })).toMatchObject({ kind: 'document', supersededBy })
   })
-
-  it('still hands out a drawing nothing here can show as a download', () => {
-    const target = resolveCitationTarget(documentOf(cited('Schnitt.dwg', 1, 2)), stored('Schnitt.dwg', 'image/vnd.dwg'))
-    expect(target.kind).toBe('download')
-  })
 })

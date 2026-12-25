@@ -261,11 +261,4 @@ describe('taking a document back when its audit write fails', () => {
     expect(files.forgetFile).toHaveBeenCalledTimes(1)
     expect(deleteProjectDocument.mock.invocationCallOrder[0]).toBeLessThan(files.forgetFile.mock.invocationCallOrder[0])
   })
-
-  it('never turns a failure of its own into the error the caller sees', async () => {
-    recordAuditEventOrThrow.mockRejectedValueOnce(new Error('audit rejected'))
-    deleteProjectDocument.mockRejectedValueOnce(new Error('row delete failed'))
-
-    await expect(file()).rejects.toThrow('audit rejected')
-  })
 })

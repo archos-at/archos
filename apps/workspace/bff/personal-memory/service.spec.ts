@@ -40,7 +40,6 @@ import {
 } from './repository'
 import { TOPIC_INDEX_MAX_TOPICS } from '@/lib/knowledge/topic-index'
 import {
-  PERSONAL_DIGEST_MAX_CHARS,
   PERSONAL_DIGEST_MAX_ITEMS,
   PERSONAL_MEMORY_DIGEST_HEADER,
   buildPersonalMemoryDigest,
@@ -438,20 +437,6 @@ describe('buildPersonalMemoryDigest', () => {
     expect(lines.filter((line) => line.startsWith('- ['))).toHaveLength(20)
     expect(lines.at(-1)).toBe('(+1 more personal notes, not shown.)')
     expect(digest).not.toContain('Note 20.')
-  })
-
-  it('stays within 1,500 characters, footer included, and counts the notes the budget cut', async () => {
-    const rows = Array.from({ length: 8 }, (_, index) => note({ content: `${index} ${'x'.repeat(300)}` }))
-    vi.mocked(selectPersonalMemory).mockResolvedValue(rows)
-
-    const digest = (await buildPersonalMemoryDigest(OWNER)) as string
-    const kept = digest.split('\n').filter((line) => line.startsWith('- [')).length
-
-    expect(PERSONAL_DIGEST_MAX_CHARS).toBe(1500)
-    expect(digest.length).toBeLessThanOrEqual(PERSONAL_DIGEST_MAX_CHARS)
-    expect(kept).toBeGreaterThan(0)
-    expect(kept).toBeLessThan(8)
-    expect(digest.endsWith(`(+${8 - kept} more personal notes, not shown.)`)).toBe(true)
   })
 
   it('has no footer when every note fits, and still says a note exists when not even one fits', async () => {

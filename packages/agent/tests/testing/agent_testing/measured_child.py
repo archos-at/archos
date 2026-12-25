@@ -13,13 +13,15 @@ from typing import Any
 from coverage import Coverage
 from coverage import CoverageData
 
+from agent_testing.shared_results import worked_out_once
+
 Lines = dict[str, set[int]]
 
 _charging = threading.Lock()
 _measuring = threading.local()
 
 
-def _recording() -> Coverage | None:
+def recording_of_this_test() -> Coverage | None:
     testmon = sys.modules.get("testmon.testmon_core")
     stack = testmon.TestmonCollector.coverage_stack if testmon else []
     current = Coverage.current()
@@ -27,7 +29,10 @@ def _recording() -> Coverage | None:
 
 
 def _charge(lines: Lines) -> None:
-    recording = _recording()
+    for frame in getattr(_measuring, "frames", []):
+        for path, ran in lines.items():
+            frame.setdefault(path, set()).update(ran)
+    recording = recording_of_this_test()
     if recording is None or not lines:
         return
     with _charging:
@@ -57,7 +62,7 @@ def _child_lines(directory: Path) -> Lines:
 
 
 def run_python(args: list[str], *, check: bool, **options: Any) -> subprocess.CompletedProcess[str]:
-    recording = _recording()
+    recording = recording_of_this_test()
     if recording is None:
         return subprocess.run([sys.executable, *args], check=check, **options)
     with tempfile.TemporaryDirectory(prefix="measured-child-") as name:
@@ -73,30 +78,32 @@ def run_python(args: list[str], *, check: bool, **options: Any) -> subprocess.Co
             "the child ran unmeasured: coverage's .pth hook (COVERAGE_PROCESS_START) is not in this interpreter, "
             "so testmon would not tie this test to the code the child ran"
         )
-    for frame in getattr(_measuring, "frames", []):
-        for path, ran in lines.items():
-            frame.setdefault(path, set()).update(ran)
     _charge(lines)
     return done
 
 
+def _with_its_lines[R](work: Callable[[], R]) -> tuple[R, Lines]:
+    frames = _measuring.__dict__.setdefault("frames", [])
+    frames.append({})
+    try:
+        value = work()
+    finally:
+        lines = frames.pop()
+    return value, lines
+
+
 def measured_once[**P, R](function: Callable[P, R]) -> Callable[P, R]:
     results: dict[Any, tuple[R, Lines]] = {}
+    code = function.__code__
 
     @functools.wraps(function)
     def cached(*args: P.args, **kwargs: P.kwargs) -> R:
         key = (args, tuple(sorted(kwargs.items())))
-        if key in results:
-            value, lines = results[key]
-            _charge(lines)
-            return value
-        frames = _measuring.__dict__.setdefault("frames", [])
-        frames.append({})
-        try:
-            value = function(*args, **kwargs)
-        finally:
-            lines = frames.pop()
-        results[key] = (value, lines)
+        if key not in results:
+            name = f"{code.co_filename}:{code.co_firstlineno}{key}"
+            results[key] = worked_out_once(name, lambda: _with_its_lines(lambda: function(*args, **kwargs)))
+        value, lines = results[key]
+        _charge(lines)
         return value
 
     return cached
