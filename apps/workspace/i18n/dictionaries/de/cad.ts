@@ -528,7 +528,7 @@ export const cad: typeof en.cad = {
         label: 'Entfernen',
         windows: 'In den Windows-Einstellungen unter „Installierte Apps“ den Eintrag „{productName} in Archicad“ deinstallieren. Kam Tapir mit {productName}, geht es mit, und Ihre Anmeldung auf diesem Rechner wird gelöscht.',
         macos: 'Auf dem Mac hilft Ihre IT. Sind Sie dabei am Mac angemeldet, wird auch Ihre Anmeldung gelöscht.',
-        text: 'Archicad ist danach wieder, wie es vorher war. Ihre Archicad-Dateien und alles, was schon im Projekt liegt, bleiben.',
+        text: 'Archicad ist danach wieder, wie es vorher war. Ihre Archicad-Dateien und alles, was schon in Projekten in {productName} liegt, bleiben.',
       },
     },
     description:
@@ -592,9 +592,10 @@ export const cad: typeof en.cad = {
       mine: 'Ihr Rechner',
       neverSeen: 'Noch nie gesehen',
       projects: 'Zuletzt offen: {projects}',
+      program: 'Archicad {versions}',
       version: '{productName} in Archicad {version}',
       newest: 'keine neuere Version vorhanden',
-      ahead: 'eine Vorabversion, neuer als die zuletzt erschienene {version}',
+      ahead: 'eine Vorabversion, neuer als die zuletzt erschienene {version}; sie bleibt, bis eine neuere erscheint',
       othersMore: 'Meldet Tapir oder Archicad selbst ein Update?',
       others:
         'Die Version oben gilt nur für {productName} in Archicad. Tapir ist die kostenlose Erweiterung, über die {productName} mit Archicad spricht. Meldet Tapir eine neue Version, hat Tapir von sich aus bei GitHub nachgesehen, der Website, auf der Enzyme APD Tapir veröffentlicht. Lassen Sie dieses Update aus: {productName} bringt das Tapir mit, das es braucht, und Ihre IT kann diese Frage abstellen, wie es im {itText} steht. Bietet Archicad selbst ein Update an, kommt das von Graphisoft, dem Hersteller von Archicad, und Ihre IT entscheidet darüber wie bisher. {productName} läuft mit Archicad 25 bis 30.',

@@ -92,7 +92,7 @@ export const cadInstall: typeof en = {
     its: {
       title: 'Das macht Ihre IT',
       install: 'Die Datei auf jedem Rechner mit Archicad 25 bis 30 einmal installieren. Dafür braucht sie Administratorrechte, und Archicad muss geschlossen sein. Das dauert je Rechner wenige Minuten.',
-      tapir: 'Mitinstalliert wird „Tapir“, eine kostenlose Erweiterung für Archicad von der Firma Enzyme APD. Der Quelltext von Tapir ist öffentlich, und {productName} nutzt Tapir unverändert, um mit Archicad zu sprechen. An Enzyme APD geht nichts: Von sich aus fragt Tapir höchstens bei GitHub, der Website, auf der Enzyme APD Tapir veröffentlicht, nach einer neuen Version, ohne Angaben aus Ihren Modellen.',
+      tapir: 'Mitinstalliert wird „Tapir“, eine kostenlose Erweiterung für Archicad von der Firma Enzyme APD. Der Quelltext von Tapir ist öffentlich, und {productName} nutzt Tapir unverändert, um mit Archicad zu sprechen. An Enzyme APD geht nichts: Von sich aus fragt Tapir höchstens bei GitHub, der Website, auf der Enzyme APD Tapir veröffentlicht, nach einer neuen Version, ohne Angaben aus den Modellen des Büros.',
       start: 'Fertig. Beim nächsten Start von Archicad meldet sich jede Person einmal mit ihrem eigenen Zugang an.',
     },
     stop: {
@@ -118,7 +118,7 @@ export const cadInstall: typeof en = {
         windows: 'Die Windows-Datei ist noch nicht signiert. Wer sie selbst öffnet, sieht ein blaues Fenster: „Weitere Informationen“, dann „Trotzdem ausführen“. Auch der Virenschutz kann warnen.',
         macos: 'Die Mac-Datei ist noch nicht signiert. macOS kann sie zurückhalten.',
       },
-      checksum: '{system}: Diese Prüfsumme (SHA-256) muss der Befehl darunter zeigen, sonst ist es nicht unsere Datei:',
+      checksum: '{system}: Diese Prüfsumme (SHA-256) muss der Befehl darunter zeigen, sonst ist es nicht die Datei von {productName}:',
       after: 'Hat es geklappt?',
       result: {
         windows:
@@ -139,7 +139,7 @@ export const cadInstall: typeof en = {
         windows: 'Windows, abschalten, als Administrator (statt off auch notify möglich). Für Gruppenrichtlinie oder Intune liegt die Vorlage nach der Installation in {folder}',
         macos: 'Mac: per Konfigurationsprofil (etwa mit Jamf) für {domain}. Ein Beispielprofil liegt nach der Installation unter {folder} (darin steht „automatic“; zum Abschalten auf „off“ oder „notify“ ändern)',
       },
-      reports: 'Was ein Rechner meldet, damit wir Fehler finden und {productName} verbessern, je Rechner: Einstellung „Telemetry“: „on“ (Voreinstellung: wie es genutzt wird und was schiefging), „errors“ (nur was schiefging) oder „off“ (nichts außer dem, was die Verbindung braucht). Sie steht in derselben Vorlage und demselben Profil wie „Updates“.',
+      reports: 'Was ein Rechner meldet, damit {productName} Fehler findet und besser wird, je Rechner: Einstellung „Telemetry“: „on“ (Voreinstellung: wie es genutzt wird und was schiefging), „errors“ (nur was schiefging) oder „off“ (nichts außer dem, was die Verbindung braucht). Sie steht in derselben Vorlage und demselben Profil wie „Updates“.',
       downloads: 'Die Dateien kommen von {hosts}. Diese Adresse und die, auf die sie weiterleitet, müssen erreichbar sein, auch für neue Versionen.',
       remove: 'Entfernen ({system}), bei geschlossenem Archicad:',
       signIn: 'Nach dem Entfernen: Eine Anmeldung, die in einem Benutzerkonto zurückbleibt, gilt nicht mehr, sobald das Büro die Verbindung dieses Rechners beendet: {address}. Welche zurückbleibt:',
@@ -147,7 +147,7 @@ export const cadInstall: typeof en = {
         windows: 'Windows: Wer selbst unter „Installierte Apps“ entfernt oder den Befehl im eigenen Benutzerkonto ausführt, wird abgemeldet. Die Anmeldung jedes anderen Kontos bleibt unter Anmeldeinformationsverwaltung › Windows-Anmeldeinformationen › Generische Anmeldeinformationen: „cad-connector“.',
         macos: 'Mac: Wer beim Entfernen am Bildschirm angemeldet ist, wird abgemeldet. Die Anmeldung jedes anderen Kontos bleibt in der Schlüsselbundverwaltung, Eintrag „cad-connector“.',
       },
-      questions: 'Fragen an uns: {email}',
+      questions: 'Fragen an {productName}: {email}',
     },
   },
 }

@@ -155,6 +155,9 @@ function ComputerRow({ computer, onEnd }: { computer: OfficeComputerView; onEnd:
             t('office.computers.neverSeen')
           )}
         </p>
+        {computer.cadVersions.length > 0 && (
+          <p className="text-meta text-muted-foreground">{t('office.computers.program', { versions: computer.cadVersions.join(', ') })}</p>
+        )}
         {computer.version && (
           <p className="text-meta text-muted-foreground">
             {t('office.computers.version', { version: computer.version })}

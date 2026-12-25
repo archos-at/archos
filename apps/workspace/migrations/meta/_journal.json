@@ -2703,6 +2703,13 @@
       "when": 1797956280000,
       "tag": "0385_cad_office_computer_addon",
       "breakpoints": true
+    },
+    {
+      "idx": 386,
+      "version": "7",
+      "when": 1797956340000,
+      "tag": "0386_cad_office_computer_programs",
+      "breakpoints": true
     }
   ]
 }

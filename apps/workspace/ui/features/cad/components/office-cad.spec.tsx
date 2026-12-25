@@ -67,8 +67,16 @@ describe('the computers of the office', () => {
     const preview = { ...current, version: '1.0.3', previewAfter: '1.0.0' }
     draw(<OfficeComputersCard seesAll client={client({ computers: () => Promise.resolve({ computers: [preview], notConnected: [] }) })} />)
     const computer = await screen.findByTestId('office-computer')
-    expect(computer).toHaveTextContent('in Archicad 1.0.3 · eine Vorabversion, neuer als die zuletzt erschienene 1.0.0')
+    expect(computer).toHaveTextContent('in Archicad 1.0.3 · eine Vorabversion, neuer als die zuletzt erschienene 1.0.0; sie bleibt, bis eine neuere erscheint')
     expect(computer).not.toHaveTextContent('keine neuere Version vorhanden')
+  })
+
+  it('names the Archicad each computer reported, as the page says it does, and nothing where it reported none', async () => {
+    draw(<OfficeComputersCard seesAll client={client()} />)
+    const [current, older, third] = await screen.findAllByTestId('office-computer')
+    expect(current).toHaveTextContent('Archicad 30')
+    expect(older).toHaveTextContent('Archicad 27, 28')
+    expect(within(third).queryByText(/^Archicad \d/)).toBeNull()
   })
 
   it('says what else can call something out of date, and what to do about each', async () => {

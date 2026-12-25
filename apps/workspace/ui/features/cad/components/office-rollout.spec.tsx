@@ -10,7 +10,7 @@ import type { CadInstaller, OfficeFacts } from '@/lib/cad/setup-wire'
 import type { ModelSharingStanding } from '@/lib/organizations/organization-wire'
 import { createTranslator } from '@/i18n/translate'
 import type { ProviderKeeping } from '@/lib/model-config/provider-keeping'
-import { CONTACT_EMAIL } from '@/lib/brand'
+import { CONTACT_EMAIL, PRODUCT_NAME } from '@/lib/brand'
 import identity from '@/shared/brand/identity.json'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
@@ -123,7 +123,8 @@ describe('what the office sends its IT', () => {
       `die Verbindung dieses Rechners beendet: ${window.location.origin}/app/organization/cad#office-computers`,
       'Welche zurückbleibt:\n  Windows: Wer selbst unter „Installierte Apps“ entfernt oder den Befehl im eigenen Benutzerkonto ausführt, wird abgemeldet. Die Anmeldung jedes anderen Kontos bleibt unter Anmeldeinformationsverwaltung › Windows-Anmeldeinformationen › Generische Anmeldeinformationen: „cad-connector“.',
       `nur ausgehende ${window.location.protocol === 'http:' ? 'HTTP' : 'HTTPS'}-Verbindungen zu ${window.location.origin} auf (Port ${new URL(window.location.origin).port || (window.location.protocol === 'http:' ? '80' : '443')}). Mit Archicad spricht es nur auf demselben Rechner (127.0.0.1). Eingehend muss nichts freigegeben werden.`,
-      `Fragen an uns: ${CONTACT_EMAIL}`,
+      `Fragen an ${PRODUCT_NAME}: ${CONTACT_EMAIL}`,
+      `sonst ist es nicht die Datei von ${PRODUCT_NAME}:`,
     ])
       expect(text()).toContain(answer)
     expect(text()).toMatch(/Für den Mac gibt es .* noch nicht\./)
@@ -226,7 +227,7 @@ describe('what the office sends its IT', () => {
   it('names what else is installed, by whom it is made, that it runs as published, and that nothing goes to its maker', () => {
     card(WINDOWS)
     expect(all()).toMatch(/„Tapir“, eine kostenlose Erweiterung für Archicad von der Firma Enzyme APD\. Der Quelltext von Tapir ist öffentlich, und .* nutzt Tapir unverändert/)
-    expect(all()).toContain('An Enzyme APD geht nichts: Von sich aus fragt Tapir höchstens bei GitHub, der Website, auf der Enzyme APD Tapir veröffentlicht, nach einer neuen Version, ohne Angaben aus Ihren Modellen.')
+    expect(all()).toContain('An Enzyme APD geht nichts: Von sich aus fragt Tapir höchstens bei GitHub, der Website, auf der Enzyme APD Tapir veröffentlicht, nach einer neuen Version, ohne Angaben aus den Modellen des Büros.')
     expect(text()).toContain('An Enzyme APD geht nichts')
   })
 

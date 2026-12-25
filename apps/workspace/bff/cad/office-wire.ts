@@ -25,6 +25,7 @@ export interface OfficeComputerView {
   lastSeenAt: string | null
   live: boolean
   version: string | null
+  cadVersions: string[]
   newerVersion: string | null
   newerArrives: CadNewerArrives | null
   knownNewest: boolean

@@ -26,6 +26,7 @@ interface OfficeDevice extends Record<string, unknown> {
   version: string | null
   addon_version: string | null
   project_ids: string[]
+  cad_versions: string[]
 }
 
 interface OfficeDeviceUpdate extends Record<string, unknown> {
@@ -44,7 +45,7 @@ type Manager = Pick<AuthorizedSession, 'organizationId' | 'userId' | 'role' | 'p
 const officeDevices = (manager: Manager, deviceId?: string): Promise<OfficeDevice[]> =>
   withTenant({ organizationId: manager.organizationId, userId: manager.userId }, async () => [
     ...(await getDb().execute<OfficeDevice>(sql`
-      SELECT id, user_id, name, platform, model, connected_at, last_seen_at, version, addon_version, project_ids
+      SELECT id, user_id, name, platform, model, connected_at, last_seen_at, version, addon_version, project_ids, cad_versions
       FROM cad_office_devices(${canManageMembers(manager)})
       ${deviceId === undefined ? sql`` : sql`WHERE id = ${deviceId}`}
       ORDER BY last_seen_at DESC NULLS LAST, id`)),
@@ -98,6 +99,7 @@ export async function listOfficeComputers(session: AuthorizedSession, now = new 
       lastSeenAt: lastSeenAt?.toISOString() ?? null,
       live: lastSeenAt !== null && lastSeenAt > liveSince(now),
       version: runs,
+      cadVersions: device.cad_versions,
       ...standing,
       newerArrives: newerArrival(offer.release, choice, standing.newerVersion, updatesBy, now),
       updatesBy,

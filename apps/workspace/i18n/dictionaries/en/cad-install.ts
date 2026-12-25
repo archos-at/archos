@@ -90,7 +90,7 @@ export const cadInstall = {
     its: {
       title: 'What your IT does',
       install: 'Install the file once on every computer with Archicad 25 to 30. This takes administrator rights, and Archicad has to be closed. It takes a few minutes per computer.',
-      tapir: '“Tapir” is installed with it, a free extension for Archicad made by the company Enzyme APD. Tapir’s source code is public, and {productName} uses Tapir unchanged to talk to Archicad. Nothing goes to Enzyme APD: on its own, Tapir at most asks GitHub, the website where Enzyme APD publishes Tapir, whether there is a new version, without anything from your models.',
+      tapir: '“Tapir” is installed with it, a free extension for Archicad made by the company Enzyme APD. Tapir’s source code is public, and {productName} uses Tapir unchanged to talk to Archicad. Nothing goes to Enzyme APD: on its own, Tapir at most asks GitHub, the website where Enzyme APD publishes Tapir, whether there is a new version, without anything from the office’s models.',
       start: 'Done. The next time Archicad starts, each person signs in once with their own account.',
     },
     stop: {
@@ -116,7 +116,7 @@ export const cadInstall = {
         windows: 'The Windows file is not signed yet. Anyone who opens it themselves sees a blue window: “More info”, then “Run anyway”. The virus protection may warn too.',
         macos: 'The Mac file is not signed yet. macOS may hold it back.',
       },
-      checksum: '{system}: the command below must show this checksum (SHA-256), otherwise it is not our file:',
+      checksum: '{system}: the command below must show this checksum (SHA-256), otherwise it is not the file from {productName}:',
       after: 'Did it work?',
       result: {
         windows:
@@ -137,7 +137,7 @@ export const cadInstall = {
         windows: 'Windows, switching off, as administrator (notify instead of off also works). For Group Policy or Intune, the template is after the installation in {folder}',
         macos: 'Mac: with a configuration profile (for example with Jamf) for {domain}. An example profile is after the installation at {folder} (it says “automatic”; change it to “off” or “notify” to switch updates off)',
       },
-      reports: 'What a computer reports so that we find faults and improve {productName}, per computer: setting “Telemetry”: “on” (the default: how it is used and what went wrong), “errors” (only what went wrong) or “off” (nothing beyond what the connection needs). It is in the same template and profile as “Updates”.',
+      reports: 'What a computer reports so that {productName} finds faults and gets better, per computer: setting “Telemetry”: “on” (the default: how it is used and what went wrong), “errors” (only what went wrong) or “off” (nothing beyond what the connection needs). It is in the same template and profile as “Updates”.',
       downloads: 'The files come from {hosts}. This address, and the ones it redirects to, have to be reachable, for new versions too.',
       remove: 'Removing ({system}), with Archicad closed:',
       signIn: 'After removing it: a sign-in left behind in a user account stops working once the office ends the connection of this computer: {address}. Which one is left behind:',
@@ -145,7 +145,7 @@ export const cadInstall = {
         windows: 'Windows: whoever removes it themselves under “Installed apps”, or runs the command in their own user account, is signed out. The sign-in of every other account stays under Credential Manager › Windows Credentials › Generic Credentials: “cad-connector”.',
         macos: 'Mac: whoever is signed in at the screen during the removal is signed out. The sign-in of every other account stays in Keychain Access, entry “cad-connector”.',
       },
-      questions: 'Questions to us: {email}',
+      questions: 'Questions to {productName}: {email}',
     },
   },
 }

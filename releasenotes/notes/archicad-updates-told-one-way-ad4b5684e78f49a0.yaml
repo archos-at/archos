@@ -20,10 +20,12 @@ improvements:
     Each model has one switch, "Copy to the project", that is off until you turn it on.
   - >
     Wherever the office's Archicad page refers to the text for your IT, the words are a link that opens that text.
+  - >
+    The list of the office's computers names the Archicad version each one runs, beside the version of the add-on.
 fixes:
   - >
     A computer running a preview build is no longer called the newest version: the page says it runs ahead of the last
-    release.
+    release and keeps it until a newer one comes out.
   - >
     A change card no longer shows a success tick when one of its steps failed in Archicad, and it warns when a door
     would open onto the same room on both sides after the change.

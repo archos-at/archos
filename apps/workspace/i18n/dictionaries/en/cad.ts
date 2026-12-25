@@ -514,7 +514,7 @@ export const cad = {
         label: 'Removing',
         windows: 'In the Windows settings under “Installed apps”, uninstall “{productName} in Archicad”. If Tapir came with it, it goes with it, and your sign-in on this computer is deleted.',
         macos: 'On a Mac your IT can help. If you are signed in at the Mac meanwhile, your sign-in is deleted too.',
-        text: 'Archicad is then as it was before. Your Archicad files and everything already in the project stay.',
+        text: 'Archicad is then as it was before. Your Archicad files and everything already in projects in {productName} stay.',
       },
     },
     description:
@@ -575,9 +575,10 @@ export const cad = {
       mine: 'Your computer',
       neverSeen: 'Never seen yet',
       projects: 'Last open: {projects}',
+      program: 'Archicad {versions}',
       version: '{productName} in Archicad {version}',
       newest: 'no newer version available',
-      ahead: 'a preview build, newer than the last release {version}',
+      ahead: 'a preview build, newer than the last release {version}; it stays until a newer one comes out',
       othersMore: 'Tapir or Archicad itself offers an update?',
       others:
         'The version above is that of {productName} in Archicad only. Tapir is the free extension {productName} uses to talk to Archicad. When Tapir reports a new version, Tapir has looked on its own at GitHub, the website where Enzyme APD publishes Tapir. Leave that update out: {productName} brings the Tapir it needs, and your IT can stop the question, as the {itText} says. When Archicad itself offers an update, it comes from Graphisoft, the maker of Archicad, and your IT decides on it as before. {productName} runs with Archicad 25 to 30.',
