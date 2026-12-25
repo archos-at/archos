@@ -4344,6 +4344,10 @@
     "de": "Berechnungskarten in früheren Antworten zeigen ihr Ergebnis so an, wie es zum Zeitpunkt ihrer Erstellung angezeigt wurde. Eine Prüfung, die jetzt nur noch einen Hinweis gibt, zeigt im Prüfbuch keine frühere Bestätigung mehr an."
   },
   {
+    "en": "Calculation cards take their limits from the regulation text ARCHOS has just read and quote it. Where no passage was read, the card calculates without a verdict, and so do cards from earlier conversations.",
+    "de": "Berechnungskarten übernehmen ihre Grenzwerte aus dem Regelungstext, den ARCHOS gerade gelesen hat, und zitieren ihn. Wurde keine Textstelle gelesen, berechnet die Karte ohne Beurteilung – ebenso wie Karten aus früheren Gesprächen."
+  },
+  {
     "en": "Cancelling an upload now also stops the files still waiting for their turn. Cancelled files no longer count as uploaded in the message at the end.",
     "de": "Wenn Sie einen Upload abbrechen, werden nun auch die Dateien gestoppt, die noch warten. Abgebrochene Dateien zählen in der abschließenden Meldung nicht mehr als hochgeladen."
   },
@@ -10190,6 +10194,10 @@
   {
     "en": "The model check now gives a pass or a fail only where the edition its threshold comes from applies at your project's site. Elsewhere it shows the value it read as a note, says which edition applies there instead, and puts nothing on the list of properties to add in your CAD model or up for confirmation in the Prüfbuch.",
     "de": "Der Modellcheck liefert nur dort ein positives oder negatives Ergebnis, wo die Ausgabe, aus der der Grenzwert stammt, am Standort Ihres Projekts gilt. Andernorts zeigt er den ausgelesenen Wert als Hinweis an, nennt die dort stattdessen geltende Ausgabe und nimmt keine Eigenschaften in die Liste auf, die Sie Ihrem CAD-Modell hinzufügen oder im Prüfbuch bestätigen müssen."
+  },
+  {
+    "en": "The model check now lists what your model says about stairs, doors, rooms, fire resistance, U-values and sound insulation, and where a value is missing. ARCHOS judges these values on request and shows the passage it relied on for each.",
+    "de": "Der Model Check listet jetzt auf, welche Angaben Ihr Modell zu Treppen, Türen, Räumen, Feuerwiderstand, U-Werten und Schallschutz enthält und wo ein Wert fehlt. ARCHOS bewertet diese Werte auf Anfrage und zeigt für jeden Wert die herangezogene Textstelle."
   },
   {
     "en": "The model check places a project by the Land its address search found, as the project setup does: an Austrian project whose Land was never entered by hand no longer gets every OIB rule left open.",
