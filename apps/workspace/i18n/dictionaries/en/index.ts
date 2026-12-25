@@ -56,6 +56,7 @@ import { whatsNew } from './whats-new'
 import { mcpApps } from './mcp-apps'
 import { sheetReview } from './sheet-review'
 import { reviewMeetings } from './review-meetings'
+import { decisions } from './decisions'
 import { personalMemory } from './personal-memory'
 import { memoryNotes } from './memory-notes'
 import { memoryTopics } from './memory-topics'
@@ -120,6 +121,7 @@ export const en = {
   mcpApps,
   sheetReview,
   reviewMeetings,
+  decisions,
   personalMemory,
   memoryNotes,
   memoryTopics,

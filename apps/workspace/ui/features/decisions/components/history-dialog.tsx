@@ -1,0 +1,94 @@
+'use client'
+
+import { useEffect, useState, type JSX } from 'react'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Spinner } from '@/components/ui/spinner'
+import { useLocale, useTranslations } from '@/i18n'
+import { decisionsCopy } from '@/i18n/namespaces/decisions'
+import { formatCalendarDay } from '@/lib/format'
+import { readDecision } from '@/lib/project-decisions/client'
+import type { DecisionDetail, DecisionView } from '@/lib/project-decisions/wire'
+import { refusalOf } from '../lib/refusals'
+import { useDecisionWords } from '../lib/use-decision-words'
+import { STANDS_STILL } from './decision-window'
+
+/** What a person can make sense of. The rest of a change is said by its act. */
+const TOLD = ['statement', 'topic', 'reason', 'decidedOn', 'basis', 'decidedByUserId', 'decidedByName', 'teamStatement'] as const
+
+export function HistoryDialog({ open, projectId, decision, onClose }: { open: boolean; projectId: string; decision: DecisionView; onClose: () => void }): JSX.Element {
+  const t = useTranslations(decisionsCopy)
+  const { locale } = useLocale()
+  const words = useDecisionWords()
+  const [history, setHistory] = useState<DecisionDetail['history'] | null>(null)
+  const [refused, setRefused] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let current = true
+    readDecision(projectId, decision.id).then(
+      (detail) => current && setHistory(detail.history),
+      (error: unknown) => current && setRefused(refusalOf(error))
+    )
+    return () => {
+      current = false
+    }
+  }, [projectId, decision.id, attempt])
+
+  const told = (field: (typeof TOLD)[number], value: string): string => {
+    if (field === 'decidedOn') return formatCalendarDay(value, locale)
+    return field === 'basis' && (value === 'in_writing' || value === 'by_word') ? t(`fields.${value}`) : value
+  }
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className={STANDS_STILL} data-testid="decision-history">
+        <DialogHeader>
+          <DialogTitle>{t('history.title')}</DialogTitle>
+          <DialogDescription>{decision.statement}</DialogDescription>
+        </DialogHeader>
+        {history === null && refused === null && (
+          <div className="flex justify-center py-6" role="status" aria-label={t('loading')}>
+            <Spinner size="sm" />
+          </div>
+        )}
+        {history === null && refused !== null && (
+          <div className="flex flex-col items-start gap-3">
+            <p className="text-sm">{t(refused === 'gone' ? 'refused.gone' : 'history.failed')}</p>
+            {refused !== 'gone' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                data-attr="decision-history-retry"
+                onClick={() => {
+                  setRefused(null)
+                  setAttempt((was) => was + 1)
+                }}
+              >
+                {t('retry')}
+              </Button>
+            )}
+          </div>
+        )}
+        {history && (
+          <ol className="flex flex-col gap-4">
+            {history.map((event) => (
+              <li key={`${event.at}-${event.act}`} className="flex flex-col text-sm leading-5">
+                <span className="text-foreground">{t(event.byAgent ? 'acts.byAgent' : 'acts.by', { act: t(`acts.${event.act}`), name: event.byName ?? t('told.someone') })}</span>
+                <span className="text-muted-foreground">{words.day(event.at)}</span>
+                {TOLD.filter((field) => event.before[field]).map((field) => (
+                  <span key={field} className="text-muted-foreground break-words">
+                    {t('history.before', { field: t(`changed.${field}`), value: told(field, event.before[field] ?? '') })}
+                  </span>
+                ))}
+                {event.replacedBefore.map((link, index) => (
+                  <span key={link.decisionId ?? index} className="text-muted-foreground break-words">
+                    {link.statement === null ? t('told.replacesInternal') : t('history.before', { field: t('changed.replaces'), value: link.statement })}
+                  </span>
+                ))}
+              </li>
+            ))}
+          </ol>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
