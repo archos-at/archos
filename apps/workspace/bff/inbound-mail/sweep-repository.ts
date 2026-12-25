@@ -134,7 +134,7 @@ export async function expireMail(mailId: string, now: Date): Promise<number> {
     if (!mail) return 0
     const expired = await tx
       .update(inboundMailParts)
-      .set({ state: 'expired', endedAt: now, updatedAt: now })
+      .set({ state: 'expired', endedAt: now, lastFailure: null, updatedAt: now })
       .where(and(eq(inboundMailParts.mailId, mailId), eq(inboundMailParts.state, 'waiting')))
       .returning({ id: inboundMailParts.id })
     if (expired.length > 0) await tx.update(inboundMails).set({ updatedAt: now }).where(eq(inboundMails.id, mailId))
