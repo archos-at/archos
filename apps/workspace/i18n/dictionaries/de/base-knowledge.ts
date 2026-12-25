@@ -1,10 +1,6 @@
 export const baseKnowledge = {
   title: 'Normen & Richtlinien',
   subtitle: 'Normen, Kommentare und Weisungen, die Ihr Büro besitzt und auf die sich {productName} in Ihren Antworten stützt.',
-  adding: {
-    step: 'Neue Norm {position} von {count}',
-    confirmNext: 'Bestätigen und weiter',
-  },
   fromShelf: 'Aus Ordnern übernehmen',
   loadError: 'Die Normen & Richtlinien konnten nicht geladen werden.',
   entryLoadError: 'Diese Norm konnte nicht geladen werden. Sie wurde vielleicht entfernt, oder die Verbindung ist unterbrochen.',

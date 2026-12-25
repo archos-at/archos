@@ -1,10 +1,6 @@
 export const baseKnowledge = {
   title: 'Standards & guidelines',
   subtitle: 'Standards, commentaries and directives your office owns, which {productName} relies on in your answers.',
-  adding: {
-    step: 'New standard {position} of {count}',
-    confirmNext: 'Confirm and continue',
-  },
   fromShelf: 'Take from folders',
   loadError: 'The standards & guidelines could not be loaded.',
   entryLoadError: 'This standard could not be loaded. It may have been removed, or the connection dropped.',

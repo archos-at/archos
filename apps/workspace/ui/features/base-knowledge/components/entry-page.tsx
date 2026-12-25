@@ -45,14 +45,12 @@ import { EntryForm, type TerritoryChoice } from './entry-form'
 import { editionReplaced, standFromBinding } from '@/lib/base-knowledge/office/listing'
 
 interface EntryPageProps {
-  entry: BaseKnowledgeEntry | null
-  onClose?: () => void
+  entry: BaseKnowledgeEntry
   canManage: boolean
   rootId: string | null
   folders: readonly BaseKnowledgeFolder[]
   territories: readonly TerritoryChoice[]
   onChanged: (entry: BaseKnowledgeEntry | null) => void
-  adding?: { position: number; count: number }
 }
 
 type Run = (action: () => Promise<BaseKnowledgeEntry | null>, done?: string | null) => Promise<void>
@@ -351,8 +349,7 @@ function SheetBody({
   folders,
   territories,
   onChanged,
-  adding,
-}: Omit<EntryPageProps, 'entry' | 'onClose'> & { entry: BaseKnowledgeEntry }): JSX.Element {
+}: EntryPageProps): JSX.Element {
   const t = useTranslations(baseKnowledgeCopy)
   const router = useRouter()
   const [values, setValues] = useState<EntryValues>(entry.values)
@@ -448,7 +445,7 @@ function SheetBody({
             onClick={() => everyFieldReads(valuesSection.current) && void save()}
             data-testid="base-knowledge-save"
           >
-            {!proposed ? t('detail.save') : adding && adding.position < adding.count ? t('adding.confirmNext') : t('detail.confirm')}
+            {proposed ? t('detail.confirm') : t('detail.save')}
           </Button>
         </div>
       )}
@@ -549,8 +546,7 @@ export function EntryPage({
   onOpenEdition,
   onOpenFile,
   ...rest
-}: Omit<EntryPageProps, 'onClose'> & {
-  entry: BaseKnowledgeEntry
+}: EntryPageProps & {
   onBack: () => void
   onOpenEdition: (entryId: string) => void
   onOpenFile?: () => void
@@ -559,11 +555,6 @@ export function EntryPage({
   return (
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-4" data-testid="base-knowledge-entry-page">
       <BackControl label={t('detail.back')} onClick={onBack} className="self-start" testId="base-knowledge-back" />
-      {rest.adding && rest.adding.count > 1 && (
-        <p className="text-muted-foreground text-sm" data-testid="base-knowledge-adding">
-          {t('adding.step', rest.adding)}
-        </p>
-      )}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <h2 className="text-xl font-semibold">{entry.values.designation ?? entry.values.title}</h2>
