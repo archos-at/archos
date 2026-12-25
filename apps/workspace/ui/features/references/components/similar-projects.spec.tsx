@@ -12,7 +12,7 @@ const WOHNHAUS: SimilarProject = {
   name: 'Wohnhaus Mödling',
   period: { start: '2019-03-01', end: '2021-11-30' },
   federal_state: { value: 'Niederösterreich', confirmed: true },
-  oibEdition: { value: '2019', confirmed: false },
+  filedOn: { value: '2019-03-14', confirmed: false },
   alike: true,
   sharedTraits: [
     { value: 'Niederösterreich', confirmed: true },
@@ -45,7 +45,7 @@ const CONFIRMED: SimilarProject = {
   ...WOHNHAUS,
   id: 'proj-tulln',
   name: 'Bürogebäude Tulln',
-  oibEdition: { value: '2015', confirmed: true },
+  filedOn: { value: '2015-09-02', confirmed: true },
   sharedTraits: [{ value: 'Niederösterreich', confirmed: true }],
   decisions: [],
   permits: [],
@@ -73,14 +73,14 @@ describe('SimilarProjects', () => {
     expect(screen.getByText('2019–2021')).toBeInTheDocument()
   })
 
-  test('marks an edition read from the documents as unconfirmed, and leaves a confirmed one unmarked', () => {
+  test('marks a filing day read from the documents as unconfirmed, and leaves a confirmed one unmarked', () => {
     const { unmount } = render(<SimilarProjects projectId="current" page={page([{ ...WOHNHAUS, sharedTraits: [] }])} />)
     expect(screen.getByText(referencesCopy.messages.en.fields.unconfirmed)).toBeInTheDocument()
     unmount()
 
     render(<SimilarProjects projectId="current" page={page([CONFIRMED])} />)
     expect(screen.queryByText(referencesCopy.messages.en.fields.unconfirmed)).not.toBeInTheDocument()
-    expect(screen.getByText('OIB guidelines 2015')).toBeInTheDocument()
+    expect(screen.getByText('Sep 2, 2015')).toBeInTheDocument()
   })
 
   test('shows the decision with its origin and its source, and the permit with its requirement', () => {
@@ -98,16 +98,16 @@ describe('SimilarProjects', () => {
     expect(screen.queryByRole('link', { name: referencesCopy.messages.en.ask.action })).not.toBeInTheDocument()
   })
 
-  test('says what it compared, names the open facts and links to the brief that fills them', () => {
+  test('says what it compared, names the open facts the brief asks for and links to the brief that fills them', () => {
     render(<SimilarProjects projectId="current" page={page([WOHNHAUS])} />)
     expect(screen.getByText('Federal state: Niederösterreich')).toBeInTheDocument()
-    expect(screen.getByText('Building class: open')).toBeInTheDocument()
+    expect(screen.getByText(/^Still missing from the brief: Construction, Uses, Kind of work\./)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Add in the brief' })).toHaveAttribute('href', '/app/projects/current/intake')
   })
 
   test('names the open facts but offers no brief that the reader cannot edit, as of a closed project', () => {
     render(<SimilarProjects projectId="current" page={page([WOHNHAUS], 0, false)} />)
-    expect(screen.getByText(/3 facts are missing from the brief/)).toBeInTheDocument()
+    expect(screen.getByText(/^Still missing from the brief: Construction, Uses, Kind of work\./)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Add in the brief' })).not.toBeInTheDocument()
   })
 
@@ -133,6 +133,12 @@ describe('SimilarProjects', () => {
     render(<SimilarProjects projectId="current" page={page([UNRELATED])} />)
     expect(screen.getByText(referencesCopy.messages.en.noneAlike)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Halle Wels' })).toBeInTheDocument()
+  })
+
+  test('draws nothing it has no value for: no empty section, no zero', () => {
+    render(<SimilarProjects projectId="current" page={page([{ ...UNRELATED, federal_state: null, filedOn: null }])} />)
+    const others = screen.getByRole('region', { name: referencesCopy.messages.en.others.title })
+    expect(within(others).getByRole('listitem')).toHaveTextContent(/^Halle WelsPeriod[\d–]+Ask/)
   })
 
   test('counts what the project holds, not what the card shows, and asks the agent in a new chat of THIS project', () => {

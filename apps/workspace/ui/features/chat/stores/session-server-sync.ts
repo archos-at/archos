@@ -39,6 +39,7 @@ const mapped = (row: ListedConversation, known: Conversation | undefined, curren
     temporary: row.temporary === true,
     startedByAgent: row.startedByAgent === true,
     shared: row.shared === true,
+    attention: locked ? null : (row.attention ?? null),
     subjectResourceType: locked ? null : row.subjectResourceType === 'document' ? 'document' : (known?.subjectResourceType ?? null),
     subjectResourceId: locked ? null : (row.subjectResourceId ?? known?.subjectResourceId ?? null),
   }
@@ -97,6 +98,7 @@ export const createSessionServerSyncSlice: StateCreator<
   Pick<
     SessionsSlice,
     | 'loadServerConversations'
+    | 'expireServerSides'
     | 'hydrateConversationMessages'
     | '_lockConversation'
   >
@@ -239,6 +241,10 @@ export const createSessionServerSyncSlice: StateCreator<
     return loadSideOnce(projectId, place)
   },
 
+  expireServerSides: () => {
+    for (const load of sideLoads.values()) if (load.settled) load.at = 0
+  },
+
   hydrateConversationMessages: async (conversationId: string) => {
     const conversation = get().conversations.find((c) => c.id === conversationId)
     if (!conversation) return
@@ -267,7 +273,7 @@ export const createSessionServerSyncSlice: StateCreator<
       }
 
       const running = runningTurnIn(turns, conversationId)
-      const arrived = running ? askedBeforeTurn(messages, target.messages, running.turnId) : messages
+      const arrived = running ? askedBeforeTurn(messages, target.messages, running) : messages
       const merged = target.contentLocked ? messages : mergeRemoteMessages(target.messages, arrived, false).messages
       clearAwaitingServerMessages(conversationId)
       if (merged === target.messages && withheldFrom === target.withheldFrom) return

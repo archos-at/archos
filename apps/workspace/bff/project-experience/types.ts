@@ -22,7 +22,6 @@ export const experienceVocabularySchema = z.object({
   construction_method: experienceVocabularyEntrySchema,
   uses: experienceVocabularyEntrySchema,
   work_type: experienceVocabularyEntrySchema,
-  oib_edition: experienceVocabularyEntrySchema,
 })
 
 export const experienceRequestSchema = z.object({

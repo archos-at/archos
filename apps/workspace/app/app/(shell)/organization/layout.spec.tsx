@@ -6,7 +6,7 @@ const enabled = vi.hoisted(() => vi.fn())
 const mayManageModels = vi.hoisted(() => vi.fn())
 const nav = vi.hoisted(() => vi.fn((_: { sections: string[] }) => null))
 vi.mock('@/lib/auth/require-auth', () => ({ withPageSession: (page: (of: typeof session) => unknown) => page(session) }))
-vi.mock('@/lib/authz/feature-flags', () => ({ isConnectorsEnabled: () => false, isModelSettingsEnabled: enabled }))
+vi.mock('@/lib/authz/feature-flags', () => ({ isCadConnectorEnabled: () => false, isConnectorsEnabled: () => false, isModelSettingsEnabled: enabled }))
 vi.mock('@/lib/authz/organizations', () => ({
   canManageMembers: () => false,
   canManageModels: mayManageModels,

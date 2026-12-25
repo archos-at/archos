@@ -334,11 +334,6 @@ describe('applyRunLedgerOp', () => {
         recipientUserId: 'user_1',
         groupKey: expect.stringMatching(/^task_run\.waiting:/),
       },
-      {
-        organizationId: 'org_1',
-        recipientUserId: 'user_1',
-        groupKey: expect.stringMatching(/^job\.waiting:/),
-      },
     ])
   })
 

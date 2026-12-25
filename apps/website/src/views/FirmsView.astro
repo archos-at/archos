@@ -16,6 +16,7 @@ import copy from '../i18n/pages/firms';
 import { localePath, type Locale } from '../i18n/paths';
 import { t } from '../i18n/ui';
 import { withName } from '../lib/identity';
+import { postOfPage } from '../lib/page-posts';
 import { PILOT_OFFICES } from '../lib/pilot-offices';
 
 // Markup and structure only. Text comes from src/i18n/pages/firms.ts, in both locales.
@@ -28,8 +29,6 @@ const c = withName(copy[locale]);
 const nav = navigation(locale);
 const ui = t(locale);
 const security = { label: ui.navSecurity, href: localePath('security', locale), key: 'security' };
-// The blog post that asks the questions this page answers (they link to each other).
-const post = locale === 'de' ? '/blog/ki-im-architekturbuero/' : '/en/blog/ai-in-architecture-firms/';
 ---
 
 <BaseLayout locale={locale} title={c.title} description={c.description} faq={c.faq}>
@@ -55,7 +54,7 @@ const post = locale === 'de' ? '/blog/ki-im-architekturbuero/' : '/en/blog/ai-in
   <section class="ui-band">
     <div class="ui-container ui-section">
       <SectionIntro title={c.trust.title}>
-        <TextLink href={post} arrow>{c.trust.postLink}</TextLink>
+        <TextLink href={postOfPage('firms', locale)} arrow>{c.trust.postLink}</TextLink>
       </SectionIntro>
       <FeatureTiles class="page-gap" items={c.trust.items} columns={3} />
     </div>

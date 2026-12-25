@@ -186,11 +186,7 @@ async function notifyWaiting(run: TaskRun, before: RunLedger, after: RunLedger):
   const groupKey = inboxGroupKey('task_run.waiting', 'project', run.projectId, run.id)
   try {
     if (!isWaiting) {
-      const legacyGroupKey = `job.waiting${groupKey.slice('task_run.waiting'.length)}`
-      await resolveInboxItemsFor([
-        { organizationId: run.organizationId, recipientUserId: run.requesterUserId, groupKey },
-        { organizationId: run.organizationId, recipientUserId: run.requesterUserId, groupKey: legacyGroupKey },
-      ])
+      await resolveInboxItemsFor([{ organizationId: run.organizationId, recipientUserId: run.requesterUserId, groupKey }])
       return
     }
     await emitInboxItems([

@@ -60,7 +60,6 @@ class DocumentMetadataStore:
     _ensure_table_sync = schema_impl._ensure_table_sync
     _ensure_table_async = classmethod(schema_impl._ensure_table_async)
     _run_schema = schema_impl._run_schema
-    _rename_legacy_doc_classes = schema_impl._rename_legacy_doc_classes
     _create_retained_table = schema_impl._create_retained_table
     _create_table = schema_impl._create_table
     _add_column_if_missing = schema_impl._add_column_if_missing

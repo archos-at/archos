@@ -7,7 +7,7 @@ const de = {
   hero: {
     title: 'Der Workspace für Architekturbüros.',
     text: '{name} bringt KI in den Planungsprozess.\nFür Teams, die neue Standards setzen.',
-    alt: '{name}: Planänderungen seit Rev. C – drei Änderungen mit Quellen, daneben der Grundriss mit markierten Stellen',
+    alt: '{name}: Planänderungen seit Rev. C – drei Änderungen und ihre Quellen, daneben der Grundriss mit markierten Stellen',
   },
   workload: {
     title: 'Jede Planungsrunde erzeugt Arbeit.\n{name} reduziert sie.',
@@ -20,7 +20,7 @@ const de = {
       {
         title: 'Eine Frage. Das ganze Projekt als Kontext.',
         text: 'Belegt aus Fachwissen, Projekt und Büro.',
-        alt: '{name}-Herleitung: eine Frage zum Termin mit dem Küchenplaner, darunter zehn Quellen aus Fachwissen, Projektwissen und Bürobibliothek',
+        alt: '{name}-Herleitung: eine Frage zum Termin mit dem Küchenplaner, darunter die Antwort in drei Punkten und die vier Quellen aus Fachwissen, Projektwissen und Bürobibliothek, die sie belegen',
       },
       {
         title: 'Planstand und Anforderungen. Direkt abgeglichen.',
@@ -64,11 +64,12 @@ const de = {
   },
   assistants: {
     title: 'Auch in Claude\nund ChatGPT.',
-    text: '{name} ist der MCP-Server für Architekturbüros. Verbinden Sie den Assistenten, den Sie schon nutzen, und er arbeitet mit demselben Werkzeug wie Ihr Büro.',
-    link: 'So verbinden Sie ihn',
+    text: 'Verbinden Sie den Assistenten, den Sie schon nutzen. Dann arbeitet er mit allem, was Ihr Büro weiß.',
+    link: 'So arbeitet er mit Ihrem Büro',
   },
   built: {
     title: 'Gebaut für Architektur- & Planungsbüros. Für das ganze Projekt.',
+    links: { buildingLaw: 'Baurecht durchsuchen', revisions: 'Planstände vergleichen' },
     imageAlt: '{name} im Grundriss: Rückfrage von Tobias Kern, Aufgabe für Lena Hofer und eine Frage an {name} zum Fluchtweg, die Plan und Brandschutzkonzept liest',
     features: [
       {
@@ -162,7 +163,7 @@ const en: typeof de = {
       {
         title: 'One question. The whole project as context.',
         text: 'Backed by specialist knowledge, project and office.',
-        alt: '{name} shows how it reached the answer: a question about tomorrow’s meeting with the kitchen planner, and below it ten sources from specialist knowledge, project knowledge and office files',
+        alt: '{name} shows how it reached the answer: a question about tomorrow’s meeting with the kitchen planner, below it the answer in three points and the four sources from building law, project knowledge and the office library behind it',
       },
       {
         title: 'Plan revision and requirements. Checked against each other.',
@@ -206,11 +207,12 @@ const en: typeof de = {
   },
   assistants: {
     title: 'In Claude\nand ChatGPT, too.',
-    text: '{name} is the MCP server for architecture firms. Connect the assistant you already use, and it works with the same tools as your firm.',
-    link: 'How to connect it',
+    text: 'Connect the assistant you already use. It then works with everything your firm knows.',
+    link: 'How it works with your firm',
   },
   built: {
     title: 'Built for architecture and planning firms. For the whole project.',
+    links: { buildingLaw: 'Search building law', revisions: 'Compare plan revisions' },
     imageAlt: '{name} on the floor plan: a query from Tobias Kern, a task for Lena Hofer and a question to {name} about the escape route, which reads the plan and the fire safety concept',
     features: [
       {

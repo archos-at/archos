@@ -19,11 +19,12 @@ from agent.common.knowledge_context import trace_metadata as knowledge_trace_met
 from agent.common.knowledge_context import turn_knowledge_context
 from agent.common.profiler import flush_after_answer
 from agent.common.profiler import track_agent_profile
-from agent.common.retrieval_status import documents_loading_step
+from agent.common.retrieval_status import turn_setup_step
 from agent.common.turn_decision import MISSING_TRACE
 from agent.common.turn_decision import TurnDecision
 from agent.common.turn_decision import TurnFocus
 from agent.common.turn_decision import bind_turn_decision
+from agent.common.turn_decision import current_turn_decision
 from agent.common.turn_decision import fetch_turn_decision
 from agent.common.wire_steps import StatusStep
 from agent.common.wire_v2 import EventBody
@@ -170,10 +171,12 @@ def _turn_state(
         answer_excerpt=inputs.answer_excerpt,
         beside_file_name=inputs.beside_file_name,
         beside_document_id=inputs.beside_document_id,
+        answer_read_in=inputs.answer_read_in,
         project_context=context.project_context,
         project_memory=context.project_memory,
         office_memory=context.office_memory,
         recalled_memory=context.recalled_memory,
+        decision_log=context.decision_log,
         proposal_decisions=context.proposal_decisions,
         review_decisions=context.review_decisions,
         conversation_run=context.conversation_run,
@@ -202,6 +205,7 @@ async def _finished(
         record_turn_facts(focus_region_viewed=registries.regions_viewed > 0)
     if inputs.answer_excerpt:
         record_turn_facts(answer_excerpt_chars=len(inputs.answer_excerpt))
+    record_turn_facts(answer_read_in=inputs.answer_read_in)
     if outcome.refusal is not None:
         return refused(outcome.refusal, message_id=message_id)
     assert outcome.state is not None
@@ -237,7 +241,11 @@ async def _load_setup(
         spanned(
             "setup.project_context",
             load_turn_context(
-                request, conversation_id=thread_id, query_text=inputs.query_text, resolve_stages=resolve_stages
+                request,
+                conversation_id=thread_id,
+                query_text=inputs.query_text,
+                resolve_stages=resolve_stages,
+                asked_on_computer=inputs.asked_on_computer,
             ),
         ),
         load_inventory(without_restricted(scope)),
@@ -387,6 +395,12 @@ async def _decide_turn(
     )
 
 
+def _setup_step(request: RequestContext | None, header_scope) -> StatusStep | None:
+    decision = current_turn_decision()
+    reads_open_work = decision is not None and decision.reads_open_work(getattr(request, "project_id", None))
+    return turn_setup_step(shelves_in_scope(header_scope or ()), reads_open_work=reads_open_work)
+
+
 def _turn_runner(agent: AnsweringAgent, stage_llms: dict):
     any_stage_llm = any(llm is not None for llm in stage_llms.values())
 
@@ -402,7 +416,7 @@ def _turn_runner(agent: AnsweringAgent, stage_llms: dict):
             withhold_restricted_for_thread()
         bind_cross_project_turn(CrossProjectTurn())
         header_scope = get_scoped_collections_from_context()
-        if (loading := documents_loading_step(shelves_in_scope(header_scope or ()))) is not None:
+        if (loading := _setup_step(request, header_scope)) is not None:
             yield StepFinishedBody(step=loading)
         turn_metadata: dict[str, Any] = {}
         identity = turn_identity(request, conversation_id)

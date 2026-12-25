@@ -13,16 +13,3 @@ function decimalsOf(value: number): number {
 export function decimal(value: number, minDigits: number): string {
   return value.toFixed(Math.max(minDigits, decimalsOf(value))).replace('.', ',')
 }
-
-export function measure(
-  value: number,
-  satisfies: (candidate: number) => boolean,
-  digits = 2,
-  maxDigits = 5
-): string {
-  const truth = satisfies(value)
-  for (let d = digits; d < maxDigits; d += 1) {
-    if (satisfies(round(value, d)) === truth) return decimal(round(value, d), digits)
-  }
-  return decimal(round(value, maxDigits), digits)
-}

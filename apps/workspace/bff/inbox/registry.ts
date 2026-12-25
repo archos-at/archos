@@ -6,7 +6,7 @@ import { canonicalInboxType, isMarkAnchored } from './types'
 
 export { appendedGroupAnchor } from './inbound-mail-types'
 
-export type InboxTypeGate = 'collaboration' | 'operational' | 'platform'
+export type InboxTypeGate = 'collaboration' | 'decisions' | 'operational' | 'platform'
 
 export interface InboxTypeDefinition {
   readonly actionable: boolean
@@ -50,6 +50,12 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
     grouping: 'collapse',
     gate: 'collaboration',
     push: { category: 'activity', urgency: 'low' },
+  },
+  'cad.computer_outdated': {
+    actionable: false,
+    grouping: 'per-anchor',
+    gate: 'operational',
+    push: { category: 'office', urgency: 'normal' },
   },
   'storage.quota_warning': {
     actionable: false,
@@ -297,6 +303,18 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
     gate: 'operational',
     push: { category: 'requests', urgency: 'high' },
   },
+  'decision.confirm_requested': {
+    actionable: true,
+    grouping: 'collapse',
+    gate: 'decisions',
+    push: { category: 'requests', urgency: 'normal' },
+  },
+  'decision.answered': {
+    actionable: false,
+    grouping: 'per-anchor',
+    gate: 'decisions',
+    push: { category: 'results', urgency: 'low' },
+  },
   'root_sort.ready': {
     actionable: false,
     grouping: 'per-anchor',
@@ -337,12 +355,14 @@ export function inboxItemIsActionable(type: string): boolean {
   return inboxTypeDefinition(type).actionable
 }
 
-export function visibleInboxTypes(collaborationEnabled: boolean): InboxItemType[] {
-  return INBOX_ITEM_TYPES.filter((type) => {
-    const { gate } = INBOX_TYPE_DEFINITIONS[type]
-    if (gate === 'platform') return false
-    return collaborationEnabled || gate === 'operational'
-  })
+export function visibleInboxTypes(collaborationEnabled: boolean, decisionsEnabled: boolean): InboxItemType[] {
+  const open: Readonly<Record<InboxTypeGate, boolean>> = {
+    operational: true,
+    collaboration: collaborationEnabled,
+    decisions: decisionsEnabled,
+    platform: false,
+  }
+  return INBOX_ITEM_TYPES.filter((type) => open[INBOX_TYPE_DEFINITIONS[type].gate])
 }
 
 export function platformInboxTypes(): InboxItemType[] {
@@ -350,7 +370,7 @@ export function platformInboxTypes(): InboxItemType[] {
 }
 
 export function inboxIsReachable(collaborationEnabled: boolean): boolean {
-  return visibleInboxTypes(collaborationEnabled).length > 0
+  return visibleInboxTypes(collaborationEnabled, false).length > 0
 }
 
 export const MARKS_SET_GROUP_ANCHOR = 'set:'

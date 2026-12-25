@@ -45,6 +45,7 @@ SELECT
         tool = 'tavily_search', 'knowledge.web',
         tool = 'web_search', 'knowledge.web',
         tool = 'web_search_tool', 'knowledge.web',
+        tool = 'read_web_page', 'knowledge.web',
         tool = 'ops__personal_memory_create', 'memory.personal',
         tool = 'ops__personal_memory_forget', 'memory.personal',
         tool = 'ops__memory_note_create', 'memory.project',

@@ -298,9 +298,7 @@ class KnowledgeSearch:
     def _collections(self, base_collection: str) -> list:
         from knowledge_layer.browse import _session_collection
 
-        return search_scope.restrict_scope_to_turn(
-            search_scope.scoped_collections_for_site(self.config, _session_collection(), base_collection)
-        )
+        return search_scope.scoped_collections_for_site(self.config, _session_collection(), base_collection)
 
     async def _literal(self, outcome: ActionOutcome, args: SearchArgs, targets: list) -> str:
         from agent.common.action_rows import emit_literal_search
@@ -348,7 +346,7 @@ def path_scope(
         raise ValueError(str(refusal)) from refusal
     if parsed.path == "/":
         return shelf, folder, file_name
-    if parsed.mount is None or parsed.mount == "drafts":
+    if parsed.mount not in MOUNT_SHELVES:
         raise ValueError(
             f'"{path}" is no place knowledge_search reads: /project/, /office/, /personal/, /chat/, /law/oib/ '
             "or a folder in one."

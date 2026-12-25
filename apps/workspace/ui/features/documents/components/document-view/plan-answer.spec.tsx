@@ -1,12 +1,12 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { answersShownOn, forgetAnswerPick, pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
+import { answersShownOn, forgetAnswerPick, hoverAnswerPlace, leaveAnswerPlace, pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { useChatStore } from '@/features/chat/store'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
-import { render, screen } from '@/test-utils'
+import { fireEvent, render, screen } from '@/test-utils'
 import type { AnswerOnPlan } from '@/shared/cards/answer-places'
-import { letterTag } from '../../lib/plan-tag-layout'
+import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { AnswerPlacesLayer, citedFocus, planRevisionOf, REVISIONS_LOADING, usePlanAnswer, type PlanAnswerOptions } from './plan-answer'
 
 describe('citedFocus', () => {
@@ -15,6 +15,8 @@ describe('citedFocus', () => {
     expect(focus).toEqual({ page: 2, x: 0.3, y: 0.2, key: 'cited:k', box: [0.1, 0.1, 0.5, 0.3] })
   })
 })
+
+const SHEET = { width: 1000, height: 700 }
 
 const named = (id: string, documentId = 'doc-plan-answer', at = '2026-12-11T09:00:00Z') =>
   answerMessage(
@@ -33,6 +35,9 @@ const named = (id: string, documentId = 'doc-plan-answer', at = '2026-12-11T09:0
 function converse(...messages: ReturnType<typeof named>[]): void {
   act(() => useChatStore.setState({ currentConversation: { id: 'conv-1', messages } as never }))
 }
+
+const showOnScreen = (documentId: string, hidden = false) =>
+  act(() => useFilePreviewStore.setState({ file: { id: documentId } as never, mode: 'peek', hidden }))
 
 function mount(documentId: string, over: Partial<PlanAnswerOptions> = {}) {
   const look = vi.fn()
@@ -87,11 +92,48 @@ describe('the plan brings a new answer into view', () => {
     const doc = freshDocument()
     converse(named('m1', doc))
     act(() => pointAnswerPlace('m1', 'B', 'text', doc))
+    showOnScreen(doc)
     const { look } = mount(doc)
     expect(look.mock.calls.map(([focus]) => focus.key)).toEqual([expect.stringMatching(/^letter:/)])
 
     act(() => pointAnswerPlace('m1', 'A', 'text', 'another-document'))
     expect(look).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits with a pressed letter until the plan is on screen', () => {
+    const doc = freshDocument()
+    converse(named('m1', doc))
+    showOnScreen(doc, true)
+    act(() => pointAnswerPlace('m1', 'B', 'text', doc))
+    const { look } = mount(doc)
+    expect(look).not.toHaveBeenCalled()
+
+    showOnScreen(doc)
+    expect(look.mock.calls.map(([focus]) => focus.key)).toEqual([expect.stringMatching(/^letter:/)])
+  })
+
+  it('is let go by a tap on the drawing, also where the plan fills a phone as a dialog', () => {
+    const doc = freshDocument()
+    converse(named('m1', doc))
+    showOnScreen(doc)
+    mount(doc)
+    render(
+      <div role="dialog">
+        <div data-page="1">
+          <span data-testid="drawing" />
+          <button type="button" data-testid="on-the-drawing" />
+        </div>
+      </div>
+    )
+    const tap = (id: string) => {
+      fireEvent.pointerDown(screen.getByTestId(id))
+      fireEvent.click(screen.getByTestId(id))
+    }
+    act(() => pointAnswerPlace('m1', 'B', 'text', doc))
+    act(() => tap('on-the-drawing'))
+    expect(useAnswerOnPlan.getState().pointed?.letter).toBe('B')
+    act(() => tap('drawing'))
+    expect(useAnswerOnPlan.getState().pointed).toBeNull()
   })
 
   it('still fits a document opened after a letter was pressed on another one', () => {
@@ -181,16 +223,34 @@ describe('an answer’s letters on the plan', () => {
   }
   const letter = (name: string) => screen.getAllByTestId('plan-answer-letter').find((one) => one.dataset.letter === name) as HTMLElement
 
-  it('step off a stamp, a dimension or a pin on a short leader in the evidence ink', () => {
-    const tags = new Map([
-      [letterTag('A'), { slot: 6, dx: 18, dy: 18, end: { x: 18, y: 18 } }],
-      [letterTag('B'), { slot: 0, dx: 0, dy: 0, end: null }],
-    ])
-    render(<AnswerPlacesLayer page={1} answer={answer} tags={tags} />)
+  it('say what the answer says about their place, and light with their letter in the text', () => {
+    act(() =>
+      useChatStore.setState({
+        currentConversation: { id: 'conv-1', messages: [{ ...answerMessage('m1', []), content: 'Die Tür :place[A]{page=1 x=0.2 y=0.2} ist zu schmal.' }] } as never,
+      })
+    )
+    render(<AnswerPlacesLayer page={1} answer={answer} size={SHEET} />)
+    expect(letter('A')).toHaveAccessibleName('A: Die Tür ist zu schmal')
+    expect(letter('B')).toHaveAccessibleName('Place B, drawn on the page')
+    act(() => hoverAnswerPlace('m1', 'A'))
+    expect(letter('A')).toHaveAttribute('data-active')
+    act(() => leaveAnswerPlace('m1', 'B'))
+    expect(letter('A')).toHaveAttribute('data-active')
+    act(() => leaveAnswerPlace('m1', 'A'))
+    expect(letter('A')).not.toHaveAttribute('data-active')
+  })
 
-    expect(letter('A')).toHaveAttribute('data-led')
-    expect(letter('B')).not.toHaveAttribute('data-led')
-    expect(screen.getAllByTestId('plan-tag-leader')).toHaveLength(1)
-    expect(screen.getByTestId('plan-tag-dot').style.backgroundColor).toBe('var(--evidence-ink)')
+  it('stay open at a press until pressed again, also while another is looked at', () => {
+    render(<AnswerPlacesLayer page={1} answer={answer} size={SHEET} />)
+    const open = () => screen.getAllByTestId('plan-answer-letter').filter((one) => one.dataset.active).map((one) => one.dataset.letter)
+
+    fireEvent.click(letter('A'))
+    expect(useAnswerOnPlan.getState().pointed).toMatchObject({ letter: 'A', from: 'plan' })
+    act(() => hoverAnswerPlace('m1', 'B'))
+    expect(open()).toEqual(['A', 'B'])
+    act(() => leaveAnswerPlace('m1', 'B'))
+    expect(open()).toEqual(['A'])
+    fireEvent.click(letter('A'))
+    expect(open()).toEqual([])
   })
 })

@@ -17,6 +17,7 @@ import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
 const url = process.env.TEST_DATABASE_URL
 
 const CLIENT_SIDE: Readonly<Record<string, string>> = {
+  call_operation: 'the call by the operation\'s name, `tools.<name>` in a script-run',
   execute: 'script-run',
   present_draft: 'the files a script-run returns',
   presence: 'the sheet the answer points at',
@@ -29,6 +30,12 @@ const OWN_CHAT = new RegExp(`${PRODUCT_NAME}['’]s own chat`)
 const RETIRED_FOR_THE_DOOR = ['bim_model_query', 'annotation_create', 'conversation_draft_file', 'cross_project_search', 'cross_project_brief']
 
 const TOOLS: ReadonlySet<string> = new Set([...Object.keys(TOOL_STEP_KINDS), ...Object.keys(CLIENT_SIDE), ...RETIRED_FOR_THE_DOOR])
+
+const CALL_TOOL = /`(?:call_operation|(?:call|read|change|delete)-operation)`/g
+
+export function callToolsNamed(text: string): string[] {
+  return [...text.matchAll(CALL_TOOL)].map(([named]) => `${named}: ${PRODUCT_NAME}'s own chat and the door call operations with different tools, so name the operation`)
+}
 
 const TICKED = /`([a-z][a-z0-9]*(?:_[a-z0-9]+)*)`|\btools\.([a-z][a-z0-9]*(?:_[a-z0-9]+)*)\(/g
 
@@ -55,6 +62,12 @@ export function nestedInputsShown(text: string): string[] {
   return [...text.matchAll(NESTED_INPUT)].map(([shown]) => `${shown}: show the field at the top of \`input\`, as describe-operation does`)
 }
 
+const RETIRED_MEASURES = /(?<=[`"])(clearWidth|clearOpeningWidth)\b/g
+
+export function retiredMeasuresNamed(text: string): string[] {
+  return [...text.matchAll(RETIRED_MEASURES)].map(([name]) => `\`${name}\` is no measure: a door has openingWidth and passageWidth`)
+}
+
 const OWN = `${PRODUCT_NAME}'s own chat`
 
 describe('the tool names a skill may use', () => {
@@ -75,6 +88,13 @@ describe('the tool names a skill may use', () => {
   })
 })
 
+describe('the call tool a skill may not name', () => {
+  it('fails the door’s three tools and the chat’s one, and lets an operation stand', () => {
+    expect(callToolsNamed('through `call-operation`, `call_operation` or `delete-operation`')).toHaveLength(3)
+    expect(callToolsNamed('run `document-review-submit`, then `search-operations`')).toEqual([])
+  })
+})
+
 describe('the input a skill may show', () => {
   it('lets a flat call stand and fails a call in its three parts', () => {
     expect(nestedInputsShown('`bim-model-query` `{ modelId: <m>, op: "types" }`')).toEqual([])
@@ -92,7 +112,7 @@ describe.skipIf(!url)('the platform skills as the door serves them, against live
     vi.unstubAllEnvs()
   })
 
-  it('name no tool that is neither a door operation nor a client-side tool said to be the product’s own, and show every input flat', async () => {
+  it('name no tool the door does not serve and no retired measure, and show every input flat', async () => {
     const { withPlatformAccess } = await import('@/lib/db/tenant-context')
     const { getDb, closeDb } = await import('@/lib/db')
     const { platformSkillFiles, platformSkills } = await import('@/lib/db/schema/platform-skills')
@@ -108,7 +128,7 @@ describe.skipIf(!url)('the platform skills as the door serves them, against live
       expect(rows.length).toBeGreaterThan(0)
       const said = (row: (typeof rows)[number], problemsOf: (text: string) => string[]) =>
         problemsOf(Buffer.from(row.content).toString('utf8')).map((problem) => `${row.skill}/${row.path}: ${problem}`)
-      const found = rows.flatMap((row) => [...said(row, toolNamesNotServable), ...(row.path.endsWith('.md') ? said(row, nestedInputsShown) : [])])
+      const found = rows.flatMap((row) => [...said(row, toolNamesNotServable), ...said(row, callToolsNamed), ...said(row, retiredMeasuresNamed), ...(row.path.endsWith('.md') ? said(row, nestedInputsShown) : [])])
       expect(found).toEqual([])
     } finally {
       await closeDb()

@@ -124,6 +124,7 @@ const ToggleGroupItem = React.forwardRef<
       {isActive && (
         <motion.span
           layoutId={context.pillId}
+          layoutDependency={context.groupValue}
           aria-hidden
           data-slot="toggle-pill"
           data-pill-id={context.pillId}

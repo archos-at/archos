@@ -282,8 +282,15 @@ body {
   outline: none;
 }
 
-[data-focus-inset]:focus-visible {
+[data-focus-inset]:focus-visible,
+[role^='menuitem']:focus-visible {
   outline-offset: -2px;
+}
+
+/* An open menu or select moves the focus to the row under the pointer, and the browser calls that focus visible too.
+   The outline is the keyboard's: the row a pointer rests on has its fill. */
+:is([role^='menuitem'], [role='option']):hover:focus-visible {
+  outline: none;
 }
 
 /* Bottom edge of a scrollable list, made legibly intentional.
@@ -326,6 +333,9 @@ body {
 }
 
 @keyframes scroll-fade-settle {
+  from {
+    --scroll-fade-size: 24px;
+  }
   to {
     --scroll-fade-size: 0px;
   }
@@ -344,6 +354,8 @@ body {
     transparent 100%
   );
   @supports (animation-timeline: scroll(self block)) {
+    /* Whole while nothing scrolls: the timeline is inactive then, and only the animation fades. */
+    --scroll-fade-size: 0px;
     animation: scroll-fade-settle linear both;
     animation-timeline: scroll(self block);
     /* The last 40px of travel, not a percentage: a percentage makes the release
@@ -593,6 +605,37 @@ body {
   animation: arrive var(--motion-quick) var(--ease-out);
 }
 
+@keyframes count-lands {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+
+@keyframes pill-opens {
+  from {
+    clip-path: var(--pill-closed);
+  }
+}
+
+@utility animate-pill-opens {
+  animation: pill-opens var(--motion-base) var(--ease-entrance) backwards;
+}
+
+@keyframes count-ripples {
+  40% {
+    scale: 1.35;
+  }
+}
+
+@utility animate-count-ripples {
+  animation: count-ripples var(--motion-deliberate) var(--ease-out);
+}
+
+@utility animate-count-lands {
+  animation: count-lands var(--motion-base) var(--ease-entrance) backwards;
+}
+
 @utility bg-drafting-grid {
   background-image: radial-gradient(
     circle at 1px 1px,
@@ -830,6 +873,15 @@ body {
 
 @utility bg-info {
   background-color: var(--text-color-feedback-info);
+}
+
+/* „Sie sind dran“ as a small dot: between the ochre that fills and the ochre that is read, bright enough to be
+   seen as a colour at 6px and 3:1 on the rail. Ink is the other theme's paper, so on ink it is that theme's dot. */
+@utility bg-your-turn {
+  background-color: var(--your-turn);
+}
+@utility bg-your-turn-on-ink {
+  background-color: var(--your-turn-on-ink);
 }
 
 @utility bg-input-background {
@@ -1150,20 +1202,80 @@ body {
   }
 }
 
-@keyframes rail-peek {
-  from {
-    clip-path: inset(0 calc(100% - var(--sidebar-width-icon)) 0 0);
-  }
+/* The page a side change takes away, as it last stood (`PageSwipe`): nothing in it starts over. */
+[data-still],
+[data-still] * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* The rail folding and unfolding. Its width moves; what is drawn in it does not, because every icon stands at the
+   same place in the strip as in the open rail. What only the open rail has fades, the current row's sheet closes
+   around its icon, and what only the strip has arrives once the rail is closed. */
+@keyframes rail-fades {
   to {
-    clip-path: inset(0);
+    opacity: 0;
   }
 }
 
-/* The folded rail opening, over the page under the pointer or into its own room on a press: the whole rail is
-   laid out at once and uncovered from its strip, so nothing in it or beside it
-   is laid out twice. Callers add `motion-reduce:animate-none`. */
-@utility animate-rail-peek {
-  animation: rail-peek var(--motion-base) var(--ease-entrance);
+@keyframes rail-appears {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rail-sheet-closes {
+  to {
+    left: 4px;
+    right: calc(100% - 35px);
+  }
+}
+
+@keyframes rail-sheet-opens {
+  from {
+    left: 4px;
+    right: calc(100% - 35px);
+  }
+}
+
+[data-slot='sidebar'] {
+  &[data-glide='closing'] [data-rail-wide] {
+    animation: rail-fades calc(var(--motion-base) / 2) var(--ease-exit) forwards;
+  }
+
+  &[data-glide='closing'] [data-slot='rail-active-pill'] {
+    animation: rail-sheet-closes var(--motion-base) var(--ease-entrance) forwards;
+  }
+
+  &[data-glide='opening'] [data-rail-wide] {
+    animation: rail-appears var(--motion-base) var(--ease-exit);
+  }
+
+  &[data-glide='opening'] [data-slot='rail-active-pill'] {
+    animation: rail-sheet-opens var(--motion-base) var(--ease-entrance);
+  }
+
+  &[data-moved][data-collapsible='icon'] [data-rail-strip] {
+    animation: rail-appears calc(var(--motion-base) / 2) var(--ease-exit);
+  }
+}
+
+/* A folded sidebar before React has read that it is folded: the server's open drawing in the strip's width. The
+   icons already stand where the strip puts them; what stands beside them waits. */
+[data-sidebar-folded] [data-slot='sidebar'][data-unremembered] {
+  --sidebar-width: var(--sidebar-width-icon);
+
+  & [data-slot='sidebar-container'] {
+    overflow: hidden;
+  }
+
+  & [data-rail-wide] {
+    visibility: hidden;
+  }
+
+  & [data-slot='rail-active-pill'] {
+    inset-inline: 4px;
+  }
 }
 
 @keyframes progress-sweep {
@@ -1498,6 +1610,16 @@ body {
 
 .plan-evidence[data-unsure] {
   border-style: dashed;
+}
+
+.plan-evidence[data-small] {
+  border-width: 1.25px;
+  box-shadow: none;
+}
+
+.plan-evidence[data-small][data-unsure] {
+  border-style: solid;
+  background-color: color-mix(in oklch, var(--evidence-ink) 30%, transparent);
 }
 
 /* On a plan the region a source was read at is evidence too: its frame, its
@@ -1893,7 +2015,9 @@ body {
    the table's OWN container, not the viewport.
    A table stays a table: the reader compares down a column, which a row taken
    apart into label and value cannot show. Compact type and word-wise wrapping
-   make most of them fit; a wider one scrolls sideways under a pinned first
+   make most of them fit, and a word longer than its column breaks inside it,
+   hyphenated where the browser knows how, so one compound word never decides
+   the layout; a wider one scrolls sideways under a pinned first
    column, so a row never loses its name. Only sentences in several columns
    (`data-stack`) become a list, since nobody reads a sentence sideways.
    Unlayered on purpose: the cells carry Tailwind utilities, and only an
@@ -1901,7 +2025,7 @@ body {
    ============================================================================= */
 @container answer-table (max-width: 30rem) {
   table:not([data-stack]) {
-    --hold-columns-from: first-row;
+    --column-widths: by-content;
   }
   :has(> * > table:not([data-stack])) {
     --scroll-fade-start: 0px;
@@ -1929,6 +2053,9 @@ body {
   }
   table:not([data-stack], [data-columns="held"]) > tbody > tr > [data-width="value"] {
     white-space: nowrap;
+  }
+  table:not([data-stack]) > tbody > tr > :not([data-width="value"], [data-width="status"]) {
+    overflow-wrap: anywhere;
   }
 
   table:not([data-stack]) > tbody > tr {
@@ -1970,7 +2097,10 @@ body {
     pointer-events: none;
   }
 
+  /* The label column fits its longest label word (`useLabelFit`), up to
+     45% of the card, so a word breaks between letters only past that. */
   table[data-stack] {
+    --label: min(max(6rem, var(--label-fit, 0px)), 45cqi);
     display: block;
   }
   table[data-stack] > thead {
@@ -1986,19 +2116,26 @@ body {
     display: block;
   }
   table[data-stack] > tbody > tr {
-    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: 0.5rem;
     padding: 0.75rem 0.875rem;
   }
   table[data-stack] > tbody > tr > td {
     display: flow-root;
-    padding: 0.125rem 0 0.125rem 6.5rem;
+    flex: 0 0 100%;
+    min-width: 0;
+    padding: 0.125rem 0 0.125rem calc(var(--label) + 0.5rem);
     text-align: left;
+    overflow-wrap: break-word;
   }
   table[data-stack] > tbody > tr > td::before {
     content: attr(data-label);
     float: left;
-    width: 6rem;
-    margin-left: -6.5rem;
+    width: var(--label);
+    margin-left: calc(-1 * var(--label) - 0.5rem);
     color: var(--muted-foreground);
     font-size: 0.75rem;
     line-height: 1.25rem;
@@ -2013,21 +2150,43 @@ body {
     width: auto;
   }
   table[data-stack] > tbody > tr > :first-child {
+    flex: 0 1 auto;
+    order: -2;
     font-weight: 500;
   }
   table[data-stack] > tbody > tr > :is(:first-child, [data-cell])::before {
     display: none;
   }
   table[data-stack] > tbody > tr > [data-cell] {
-    position: absolute;
-    top: 0.25rem;
-    right: 0.25rem;
+    flex: none;
+    order: -1;
     width: auto;
     padding: 0;
   }
-  table[data-stack] > tbody > tr:has(> [data-cell] > *) > :first-child {
-    min-height: 2.25rem;
-    padding-right: 8rem;
+}
+
+/* The palette beside a drawing: a hand's width, where every column counts. One
+   that still does not fit becomes a list, so none is cut off (`useIsCut`). */
+@container answer-table (max-width: 18rem) {
+  table {
+    --when-cut: list;
+  }
+  table:not([data-stack]) > * > tr > * {
+    padding: 0.4375rem 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1.0625rem;
+  }
+  table:not([data-stack]) > tbody > tr > [data-width="text"] {
+    min-width: 3.75rem;
+  }
+  table:not([data-stack]) > tbody > tr > [data-width="status"] {
+    min-width: 5rem;
+  }
+  table:not([data-stack]) > tbody > tr > [data-width="sentence"] {
+    min-width: 9rem;
+  }
+  table:not([data-stack]) > tbody > tr > :first-child:not([data-width="value"]) {
+    min-width: 5rem;
   }
 }
 

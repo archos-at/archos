@@ -81,7 +81,7 @@ async def test_a_page_the_agent_made_is_a_card_with_its_name(server, registry) -
         "icon": "📋",
     }
     assert answer_card_adapter.validate_python(card).model_dump(exclude_none=True) == card
-    assert "as a card under your answer" in text
+    assert "as a card with your answer" in text
 
 
 async def test_the_call_reaches_the_workspace_as_the_model_sent_it(server, registry) -> None:
@@ -159,7 +159,7 @@ async def test_no_page_no_page_card(server, registry, answer) -> None:
     text = await workspace.run_call("document-upload", ADD)
 
     assert [card for card in registry.snapshot() if card["type"] == "page"] == []
-    assert "as a card under your answer" not in text
+    assert "as a card with your answer" not in text
 
 
 async def test_another_operation_that_answers_a_page_shows_no_card(server, registry) -> None:

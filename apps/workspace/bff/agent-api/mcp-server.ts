@@ -10,20 +10,21 @@ import {
   type ServerEventBus,
   WebStandardStreamableHTTPServerTransport,
   createMcpHandler,
-  fromJsonSchema,
   isLegacyRequest,
 } from '@modelcontextprotocol/server'
 import type {
   CallToolResult,
   InputRequiredResult,
   ServerContext,
-  StandardSchemaWithJSON,
   ToolAnnotations,
 } from '@modelcontextprotocol/server'
+import { recordingRefusals, refusedCall, refusedTool } from './argument-refusal'
 import { confirmThenRun, confirmationFor } from './confirmation'
 import type { OperationInput } from './dispatch'
 import {
   type MetaToolName,
+  type MetaTool,
+  callOperationMetaTool,
   callOperationTool,
   catalogCallOf,
   codeRunOf,
@@ -34,8 +35,10 @@ import {
   runOperation,
   runRoute,
   searchOperations,
+  takesOneCallTool,
 } from './discovery'
 import { type AgentOperation, annotationsOf } from './operation'
+import { CALL_TOOLS } from './operation-class'
 import { type AgentDoor, doorOfPrincipal } from './policy'
 import type { AgentPrincipal } from './principal'
 import { CATALOG_URI, GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersInboxResource, offersListening, readableUris, registerDoorGuide } from './door'
@@ -52,7 +55,9 @@ import { forReader } from './reader'
 import { PRESSES_META_KEY } from './records-meta'
 import { reportingProgress } from './progress'
 import { ASK_PERSON_INSTRUCTION, registerAskPerson } from './ask-person'
-import { SCRIPT_RUN, SCRIPT_RUN_TOOL, type ScriptCall, offersScriptRun, progressOf, runScript } from './script-run'
+import { SCRIPT_READ, SCRIPT_RUN, SCRIPT_RUN_TOOL, type ScriptCall, offersScriptRun, progressOf, runScript } from './script-run'
+import { namingOneTool } from './call-text'
+import { SCRIPT_READ_TOOL } from './script-read'
 import { configuredAppOrigin } from '@/lib/app-origin'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { offersRunTasks } from './run-tasks'
@@ -68,7 +73,7 @@ import { ONBOARDING_GUIDE_URI, offersOnboardingGuide, registerOnboardingGuide } 
 export const MCP_INSTRUCTIONS = [
   `${PRODUCT_NAME} is the workspace for architects: a planning office runs its projects and processes in it, and ${PRODUCT_NAME}, the agent, is a colleague in that office.`,
   'Through this server you act for the signed-in person, with exactly the rights they have.',
-  `Read the resource ${GUIDE_URI} once: how the workspace fits together and how ids flow; ${CATALOG_URI} lists every operation you may run, ${GLOSSARY_URI} the office's German words.`,
+  `Read the resource ${GUIDE_URI} once: how the workspace fits together and how ids flow; ${CATALOG_URI} lists your operations, ${GLOSSARY_URI} the office's German words.`,
   'project-list with `nameContains` finds a project, search-operations everything else.',
   'People write pages here, as in Notion. A Notion page moves over as a page, never a file: fetch it, then document-upload `as: page` with the fetched text as it came.',
   "Skills (office procedures; PowerPoint, Word, Excel, PDF) are at skill://<name>/SKILL.md, or skill-get `view: search`: load the one for the work.",
@@ -76,13 +81,13 @@ export const MCP_INSTRUCTIONS = [
   IDEMPOTENCY_KEY_DESCRIPTION,
 ].join(' ') + `\n\n${CAPABILITY_LIST}`
 
-export const CODE_MODE_FIRST = `More than one call? Load skill code-mode, write one ${SCRIPT_RUN} script.`
+export const CODE_MODE_FIRST = `More than one call? Load skill code-mode, use ${SCRIPT_READ} or ${SCRIPT_RUN}.`
 
 export const PLATFORM_MCP_INSTRUCTIONS = [
   `This is the ${PRODUCT_NAME} platform console: the platform operator runs ${PRODUCT_NAME} for every planning office here, and you act for a platform operator with exactly the platform permissions they hold.`,
   'Settings, prices, models and the base knowledge corpus here apply to every organization at once; nothing of an office\'s own workspace is here.',
   'Nor is anything an office wrote (conversations, product feedback, lessons), with one exception: a vote on an answer opens that turn, so the platform-answer-feedback operations read each rated question, answer, reason, note and trace link, across every office. Nothing else of a conversation is reachable.',
-  'Start with platform-overview-get for the organizations, then search-operations to find what you need and call-operation to run it (describe-operation shows an input you do not know).',
+  'Start with platform-overview-get for the organizations, then search-operations to find what you need and run it with the tool it names (describe-operation shows an input you do not know).',
   'Ask the person before every destructive operation: here one reaches every tenant. If nothing fits, say so and call report-missing-operation.',
   `To onboard a country's knowledge, read the resource ${ONBOARDING_GUIDE_URI} first.`,
   IDEMPOTENCY_KEY_DESCRIPTION,
@@ -96,16 +101,15 @@ const SERVER_IDENTITY: Readonly<Record<AgentDoor, { name: string; title: string;
 
 const ALWAYS_LOAD_META = { 'anthropic/alwaysLoad': true } as const
 
-type JsonSchemaInput = Parameters<typeof fromJsonSchema>[0]
-
-const operationSchemas = new Map<string, StandardSchemaWithJSON>()
 
 const isBackend = (op: AgentOperation | BackendOperation): op is BackendOperation => 'tool' in op
 
-function operationSchema(op: AgentOperation | BackendOperation): StandardSchemaWithJSON {
+const operationSchemas = new Map<string, object>()
+
+function operationSchema(op: AgentOperation | BackendOperation): object {
   let schema = operationSchemas.get(op.name)
   if (!schema) {
-    schema = fromJsonSchema((isBackend(op) ? op.inputSchema : inputSchemaOf(op)) as JsonSchemaInput)
+    schema = (isBackend(op) ? op.inputSchema : inputSchemaOf(op)) as object
     operationSchemas.set(op.name, schema)
   }
   return schema
@@ -125,31 +129,41 @@ type ToolAnswer = CallToolResult | InputRequiredResult | Promise<CallToolResult 
 
 function callOperationFor(ctx: McpCallContext, args: unknown, req: ServerContext, era: McpEra): ToolAnswer {
   const call = typeof args === 'object' && args !== null ? (args as { name?: unknown; input?: unknown }) : {}
-  const ask = era === 'modern' ? askCreateInputOf(call.name, call.input) : null
+  const ask = era === 'modern' && (ctx.only ?? 'change') === 'change' ? askCreateInputOf(call.name, call.input) : null
   if (ask) return runAskCreate(ctx, ask, req)
   const callCtx = { ...ctx, answersRunsAsTasks: era === 'modern' && declaresTasks(req) && offersRunTasks(ctx.principal) }
   const run = () => confirmThenRun(callCtx, req, catalogCallOf(ctx.principal, args), (runCtx) => callOperationTool(runCtx, args))
   return era === 'modern' ? reportingProgress(req, () => `${String(call.name)} is still running.`, run) : run()
 }
 
-function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra): void {
+/** The follow-up calls printed in an answer name a tool this connection lists. */
+function naming<T>(ctx: McpCallContext, run: () => T): T {
+  return takesOneCallTool(ctx.principal) ? namingOneTool(run) : run()
+}
+
+function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra, retiredCall: boolean): void {
   const handlers: Record<MetaToolName, (callCtx: McpCallContext, args: unknown, req: ServerContext) => ToolAnswer> = {
     'search-operations': searchOperations,
     'describe-operation': describeOperation,
     'call-operation': (callCtx, args, req) => callOperationFor(callCtx, args, req, era),
+    'read-operation': (callCtx, args, req) => callOperationFor({ ...callCtx, only: 'read' }, args, req, era),
+    'change-operation': (callCtx, args, req) => callOperationFor({ ...callCtx, only: 'change' }, args, req, era),
+    'delete-operation': (callCtx, args, req) => callOperationFor({ ...callCtx, only: 'delete' }, args, req, era),
     'report-missing-operation': reportMissingOperation,
   }
-  for (const [name, tool] of Object.entries(metaToolsFor(ctx.principal)) as [MetaToolName, ReturnType<typeof metaToolsFor>[MetaToolName]][]) {
+  const tools = metaToolsFor(ctx.principal)
+  if (retiredCall && !takesOneCallTool(ctx.principal)) tools['call-operation'] = callOperationMetaTool()
+  for (const [name, tool] of Object.entries(tools) as [MetaToolName, MetaTool][]) {
     server.registerTool(
       name,
       {
         title: tool.title,
         description: tool.description,
-        inputSchema: fromJsonSchema(tool.inputSchema as JsonSchemaInput),
+        inputSchema: recordingRefusals(ctx, tool.inputSchema, name === 'call-operation' ? refusedCall(ctx) : refusedTool(name)),
         icons: META_TOOL_ICONS[name],
         annotations: {
           readOnlyHint: tool.readOnly,
-          destructiveHint: name === 'call-operation',
+          destructiveHint: !tool.readOnly && CALL_TOOLS.has(name),
           idempotentHint: tool.readOnly,
           openWorldHint: false,
         },
@@ -157,7 +171,7 @@ function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra):
       },
       async (args: unknown, req: ServerContext) => {
         const callCtx = codeRunOf(ctx, req.mcpReq._meta)
-        return forReader(callCtx, await handlers[name](callCtx, args, req))
+        return naming(ctx, async () => forReader(callCtx, await handlers[name](callCtx, args, req)))
       },
     )
   }
@@ -166,24 +180,31 @@ function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra):
 
 function registerScriptRun(server: McpServer, ctx: McpCallContext, era: McpEra): void {
   if (!offersScriptRun(ctx.principal)) return
-  server.registerTool(
-    SCRIPT_RUN,
-    {
-      title: SCRIPT_RUN_TOOL.title,
-      description: SCRIPT_RUN_TOOL.description,
-      inputSchema: fromJsonSchema(SCRIPT_RUN_TOOL.inputSchema as JsonSchemaInput),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-      _meta: ALWAYS_LOAD_META,
-    },
-    async (args: unknown, req: ServerContext) => {
-      const calls: ScriptCall[] = []
-      const run = async (signal: AbortSignal) => forReader(codeRunOf(ctx, req.mcpReq._meta), await runScript(ctx, args, signal, calls))
-      const message = () => progressOf(calls)
-      if (era === 'legacy') return run(req.mcpReq.signal)
-      if (declaresTasks(req)) return runAsTask(ctx.principal, req, run, message)
-      return reportingProgress(req, message, () => run(req.mcpReq.signal))
-    },
-  )
+  const scripts = [
+    { name: SCRIPT_READ, tool: SCRIPT_READ_TOOL, readOnly: true, only: { only: 'read' as const } },
+    { name: SCRIPT_RUN, tool: SCRIPT_RUN_TOOL, readOnly: false, only: {} },
+  ]
+  for (const { name, tool, readOnly, only } of scripts) {
+    server.registerTool(
+      name,
+      {
+        title: tool.title,
+        description: tool.description,
+        inputSchema: recordingRefusals(ctx, SCRIPT_RUN_TOOL.inputSchema, refusedTool(name)),
+        annotations: { readOnlyHint: readOnly, destructiveHint: false, idempotentHint: readOnly, openWorldHint: false },
+        _meta: ALWAYS_LOAD_META,
+      },
+      async (args: unknown, req: ServerContext) => {
+        const calls: ScriptCall[] = []
+        const scriptCtx = { ...ctx, ...only }
+        const run = async (signal: AbortSignal) => forReader(codeRunOf(ctx, req.mcpReq._meta), await runScript(scriptCtx, args, signal, calls))
+        const message = () => progressOf(calls)
+        if (era === 'legacy') return run(req.mcpReq.signal)
+        if (declaresTasks(req)) return runAsTask(ctx.principal, req, run, message)
+        return reportingProgress(req, message, () => run(req.mcpReq.signal))
+      },
+    )
+  }
 }
 
 function sayingPresses<T extends { _meta?: Record<string, unknown> }>(ctx: McpCallContext, answer: T): T {
@@ -195,13 +216,13 @@ function registerOperationTool(server: McpServer, ctx: McpCallContext, op: Agent
   const config = {
     title: op.summary,
     description: view ? op.description + viewToolNoteOf(op.name) : op.description,
-    inputSchema: operationSchema(op),
+    inputSchema: recordingRefusals(ctx, operationSchema(op), refusedTool(op.name, op.domain)),
     annotations: listedAnnotations(isBackend(op) ? op.annotations : annotationsOf(op)),
     ...(view ? { _meta: view } : {}),
   }
   const handler = async (args: unknown, req: ServerContext) => {
     const input = (args ?? {}) as OperationInput
-    const answer = await confirmThenRun(ctx, req, { operation: op.name, input }, (runCtx) => (isBackend(op) ? runOperation(runCtx, op.name, input) : runRoute(runCtx, op, input)))
+    const answer = await naming(ctx, () => confirmThenRun(ctx, req, { operation: op.name, input }, (runCtx) => (isBackend(op) ? runOperation(runCtx, op.name, input) : runRoute(runCtx, op, input))))
     return view ? sayingPresses(ctx, answer) : forReader(ctx, answer)
   }
   if (view) registerAppTool(server, op.name, { ...config, _meta: view }, handler)
@@ -230,6 +251,7 @@ export function buildMcpServer(
   era: McpEra = 'legacy',
   clientCapabilities?: unknown,
   traceparent?: string,
+  retiredCall = false,
 ): McpServer {
   const { name, title, instructions } = SERVER_IDENTITY[doorOfPrincipal(principal)]
   const confirmation = era === 'modern' ? confirmationFor(principal) : null
@@ -260,7 +282,7 @@ export function buildMcpServer(
       ...(confirmation ? { requestState: { verify: confirmation.codec.verify } } : {}),
     },
   )
-  registerMetaTools(server, ctx, era)
+  registerMetaTools(server, ctx, era, retiredCall)
   registerDoorGuide(server, ctx)
   registerOnboardingGuide(server, ctx)
   registerAskPerson(server, ctx)
@@ -273,6 +295,7 @@ export interface AgentDoorRequest {
   principal: AgentPrincipal
   clientCapabilities?: unknown
   traceparent?: string
+  retiredCall?: boolean
 }
 
 function declaresExtension(capabilities: unknown, extension: string): boolean {
@@ -281,13 +304,20 @@ function declaresExtension(capabilities: unknown, extension: string): boolean {
   return typeof extensions === 'object' && extensions !== null && extension in extensions
 }
 
-async function requestMetaOf(request: Request): Promise<{ clientCapabilities?: unknown; traceparent?: string }> {
+/** `call-operation` is listed to nobody who has the three tools, so it exists only for a request that calls it. */
+function callsRetiredTool(body: unknown): boolean {
+  const messages = Array.isArray(body) ? body : [body]
+  return messages.some((message) => (message as { method?: unknown; params?: { name?: unknown } } | null)?.method === 'tools/call' && (message as { params?: { name?: unknown } }).params?.name === 'call-operation')
+}
+
+async function requestMetaOf(request: Request): Promise<Omit<AgentDoorRequest, 'principal'>> {
   try {
     const body = (await request.clone().json()) as { params?: { _meta?: Record<string, unknown> } }
     const meta = body?.params?._meta ?? {}
     const traceparent = meta[TRACEPARENT_META_KEY]
     return {
       clientCapabilities: meta[CLIENT_CAPABILITIES_META_KEY],
+      retiredCall: callsRetiredTool(body),
       ...(typeof traceparent === 'string' ? { traceparent } : {}),
     }
   } catch {
@@ -308,7 +338,8 @@ function acceptingJson(request: Request): Request {
 
 async function serveLegacyAsJson(request: Request, authInfo: AuthInfo | undefined, onerror: (error: Error) => void): Promise<Response> {
   const { principal } = authInfo?.extra as unknown as AgentDoorRequest
-  const server = buildMcpServer(principal, 'legacy')
+  const body: unknown = await request.clone().json().catch(() => null)
+  const server = buildMcpServer(principal, 'legacy', undefined, undefined, callsRetiredTool(body))
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
   transport.onerror = onerror
   await server.connect(transport)
@@ -326,8 +357,8 @@ export function createAgentDoorHandler(
 ) {
   const modern = createMcpHandler(
     (context) => {
-      const { principal, clientCapabilities, traceparent } = context.authInfo?.extra as unknown as AgentDoorRequest
-      return buildMcpServer(principal, 'modern', clientCapabilities, traceparent)
+      const { principal, clientCapabilities, traceparent, retiredCall } = context.authInfo?.extra as unknown as AgentDoorRequest
+      return buildMcpServer(principal, 'modern', clientCapabilities, traceparent, retiredCall)
     },
     { legacy: 'reject', responseMode: 'auto', onerror, bus },
   )

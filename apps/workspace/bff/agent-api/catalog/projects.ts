@@ -306,6 +306,7 @@ export const projectsOperations = [
       'Saves the entire profile from project-get `view: profile`, edited. It overwrites everything, so prefer project-update `set: profile-patch` for a single change. ' +
       'Needs project:edit. Pass `ifMatch`: the `profileVersion` you read, sent as the If-Match header; a 409 means someone saved meanwhile: read again.',
     method: 'PUT',
+    destructive: true,
     path: '/api/projects/[id]/profile',
     params: projectParams,
     body: ProjectProfileSchema,
@@ -343,7 +344,7 @@ export const projectsOperations = [
         params: { id: '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11' },
         body: {
           patch: [
-            { op: 'replace', path: '/facts/building_class', value: 'GK4' },
+            { op: 'add', path: '/facts/escape_level_m@bldg1', value: 25 },
             { op: 'remove', path: '/unknowns/0' },
           ],
         },
@@ -473,6 +474,7 @@ export const projectsOperations = [
       'Replaces one person’s entry with the body given, so send every field (name, function, company, startedOn, endedOn, userId), not only the changed one. ' +
       '`personId` is from project-get `view: record`.',
     method: 'PATCH',
+    destructive: true,
     path: '/api/projects/[id]/people/[personId]',
     params: personParams,
     body: projectPersonSchema,
@@ -519,6 +521,7 @@ export const projectsOperations = [
   },
   {
     name: 'project-cleanup-propose',
+    startsModel: true,
     domain: 'projects',
     summary: 'Have ' + PRODUCT_NAME + ' propose what to clear out',
     description:
@@ -559,6 +562,7 @@ export const projectsOperations = [
   },
   {
     name: 'project-consistency-check',
+    startsModel: true,
     domain: 'projects',
     summary: 'Check free-text answers for contradictions',
     description:
@@ -577,6 +581,7 @@ export const projectsOperations = [
     description:
       'Generates the profile summary with the backend model, replacing the earlier one. Needs project:edit. Answers the summary. Optional `locale` ("de" or "en").',
     method: 'POST',
+    destructive: true,
     path: '/api/projects/[id]/generate-summary',
     params: projectParams,
     body: generateSummaryRequestSchema,

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@/test-utils'
+import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
@@ -6,6 +6,7 @@ import { fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { lookCardSchema } from '@/shared/cards/generated'
 import { placeFileUrl } from '@/features/knowledge/lib/page-place'
 import { looksAtNothing } from '@/shared/cards/look'
+import { AnswerDataProvider } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import { LookCard, lookItemPlace } from './LookCard'
 import { AnswerCards } from './AnswerCards'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -56,7 +57,7 @@ describe('LookCard', () => {
     expect(reference).toHaveTextContent('Laufbreite 1,10 m')
   })
 
-  test('draws a place the answer names as a shown place under its circled letter, the mark the answer’s text uses', () => {
+  test('draws a place the answer names as a shown place under its lettered dot, the mark the answer’s text uses', () => {
     const [named] = parsed([
       { origin: 'answer', letter: 'A', page: 2, scope: 'point', point: [0.4, 0.5] },
     ])
@@ -66,8 +67,7 @@ describe('LookCard', () => {
     expect(item).toHaveTextContent('Shown on p. 2')
     const letter = within(item).getByTestId('answer-place')
     expect(letter).toHaveAttribute('data-letter', 'A')
-    expect(letter.className).toContain('rounded-full')
-    expect(letter.className).toContain('size-5')
+    expect(letter.querySelector('[data-slot="place-dot"]')).toHaveTextContent('A')
     expect(lookItemPlace(DOCUMENT, named).label).toBe('A')
     expect(screen.queryByRole('button', { name: 'Explanation' })).toBeNull()
   })
@@ -116,7 +116,7 @@ describe('LookCard', () => {
     expect(screen.getByTestId('look-explanation')).not.toHaveTextContent('oben rechts')
   })
 
-  test('a card that holds only counts shows nothing in the chat: no crop to show, its rings are on the plan', () => {
+  test('a card that holds only counts says them, with the places to check apart, and one without rings shows nothing', () => {
     const rings = [{ region: [0.1, 0.2, 0.01, 0.01] }, { region: [0.5, 0.6, 0.01, 0.01], unsure: true }]
     const counted = {
       ...lookCardSchema.parse({
@@ -127,11 +127,40 @@ describe('LookCard', () => {
       type: 'look' as const,
     }
     expect(counted.counts?.[0]?.rings.map((ring) => ring.unsure)).toEqual([false, true])
-    expect(looksAtNothing(counted)).toBe(true)
+    expect(looksAtNothing(counted)).toBe(false)
+    expect(looksAtNothing({ ...counted, counts: [] })).toBe(true)
     expect(looksAtNothing({ ...lookCardSchema.parse({ document: DOCUMENT, items: [ITEMS[0]!] }), type: 'look' })).toBe(false)
-    const { container } = render(<AnswerCards cards={[counted]} />)
-    expect(container).toBeEmptyDOMElement()
-    expect(screen.queryByTestId('look-card')).toBeNull()
+    render(<AnswerCards cards={[counted]} />)
+    expect(screen.getByTestId('look-card')).toHaveTextContent('1 × Steckdose, 1 to check')
+    expect(screen.queryByTestId('look-item')).toBeNull()
+  })
+
+  test('a count is pressed like a place: all of it, then each place to check in turn, then back', () => {
+    const rings = [0.1, 0.4, 0.7].map((x, index) => ({ region: [x, 0.2, 0.01, 0.01], unsure: index > 0 }))
+    const { items, counts } = lookCardSchema.parse({ document: DOCUMENT, items: [], counts: [{ page: 1, what: 'Steckdose', total: 1, unsure: 2, rings }] })
+    const open = vi.fn()
+    const close = vi.fn()
+    const at = (held: string | null) => (
+      <AnswerDataProvider value={{ places: { lit: null, has: () => true, held, open, close } }}>
+        <LookCard document={DOCUMENT} items={items} counts={counts} />
+      </AnswerDataProvider>
+    )
+    const { rerender } = render(at(null))
+    const key = () => open.mock.lastCall?.[0] as string
+    fireEvent.click(screen.getByTestId('answer-count'))
+    rerender(at(key()))
+    expect(screen.getByTestId('answer-count')).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(screen.getByTestId('answer-count-check'))
+    const first = key()
+    rerender(at(first))
+    expect(screen.getByTestId('answer-count-check')).toHaveTextContent('1 of 2 to check')
+    fireEvent.click(screen.getByTestId('answer-count-check'))
+    expect(key()).not.toBe(first)
+    rerender(at(key()))
+    expect(close).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('answer-count-check'))
+    expect(close).toHaveBeenCalledTimes(1)
   })
 
   test('an item that names its Fassung is drawn from that Fassung, not the current one', () => {

@@ -30,7 +30,7 @@ def turning_circle(model: SpatialModel, space_global_id: str, diameter: float | 
             method,
             "turningCircle",
             "einen Raum (IfcSpace)",
-            "für die freie Fläche vor einer Tür: clearApproach(); für ein lichtes Maß: clearOpeningWidth()",
+            "für die freie Fläche vor einer Tür: clearApproach(); für ein lichtes Maß: passageWidth bzw. openingWidth",
         )
 
     if diameter is not None:

@@ -6,9 +6,10 @@ import {
   ClipboardList,
   Bell,
   Folder,
+  ListTodo,
   MessageSquare,
-  LayoutDashboard,
   Search,
+  Settings,
   Zap,
 } from 'lucide-react'
 
@@ -16,6 +17,7 @@ export type ProjectSectionKey =
   | 'chat'
   | 'automation'
   | 'files'
+  | 'openPoints'
   | 'knowledge'
   | 'officeShelf'
   | 'baseKnowledge'
@@ -69,6 +71,15 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
     group: 'work',
   },
   {
+    key: 'openPoints',
+    segment: 'open-points',
+    icon: ListTodo,
+    i18nKey: 'open-points',
+    inRail: true,
+    shortcutKey: 'l',
+    group: 'work',
+  },
+  {
     key: 'knowledge',
     segment: 'knowledge',
     icon: BookOpenCheck,
@@ -86,6 +97,18 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
     inRail: true,
     shortcutKey: 'j',
     group: 'work',
+  },
+  {
+    key: 'inbox',
+    segment: null,
+    href: '/app/inbox',
+    icon: Bell,
+    i18nKey: 'inbox',
+    label: { namespace: 'collaboration', key: 'inbox.navLabel' },
+    gate: 'canAccessInbox',
+    inRail: true,
+    shortcutKey: 'i',
+    group: 'org',
   },
   {
     key: 'officeShelf',
@@ -121,18 +144,6 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
     group: 'org',
   },
   {
-    key: 'inbox',
-    segment: null,
-    href: '/app/inbox',
-    icon: Bell,
-    i18nKey: 'inbox',
-    label: { namespace: 'collaboration', key: 'inbox.navLabel' },
-    gate: 'canAccessInbox',
-    inRail: false,
-    shortcutKey: 'i',
-    group: 'org',
-  },
-  {
     key: 'intake',
     segment: 'intake',
     icon: ClipboardList,
@@ -144,7 +155,7 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
 export const PROJECT_SETTINGS_SECTION: ProjectSection = {
   key: 'settings',
   segment: 'settings',
-  icon: LayoutDashboard,
+  icon: Settings,
   i18nKey: 'settings',
   inRail: true,
   shortcutKey: 's',

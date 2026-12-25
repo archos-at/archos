@@ -1,4 +1,4 @@
-// @disk-inputs: bff/bim/rule-values.ts, bff/bim/rules.ts
+// @disk-inputs: bff/bim/door-passage.ts, bff/bim/occupied-space.ts, bff/bim/readings.ts, bff/bim/rule-values.ts
 /**
  * @vitest-environment node
  */
@@ -13,12 +13,8 @@ import {
   projectRuleInputs,
   readStoredRuleInputs,
 } from './rule-inputs'
-import { SETTLED_BASES } from './rule-basis.fixtures'
-import { runBimRules as runOnSite, type BimRuleFacts } from './rules'
+import { readBimSubjects } from './readings'
 import type { BimElement } from './types'
-
-const runBimRules = (elements: readonly BimElement[], facts: Omit<BimRuleFacts, 'bases'>) =>
-  runOnSite(elements, { bases: SETTLED_BASES, ...facts })
 
 function element(overrides: Partial<BimElement> & Pick<BimElement, 'ifcType'>): BimElement {
   return {
@@ -92,11 +88,11 @@ const MODEL: BimElement[] = [
   }),
 ]
 
-const FACTS = { buildingClass: 4 as const, mainUse: 'residential', storeys: STOREYS }
+const FACTS = { storeys: STOREYS }
 
 const KEY_READERS = ['dimensionProperty', 'numericProperty', 'property', 'quantity']
-const CATALOGUE = 'bff/bim/rules.ts'
-const SOURCES = [parseSource('bff/bim/rule-values.ts'), parseSource(CATALOGUE)]
+const READERS = ['bff/bim/readings.ts', 'bff/bim/door-passage.ts', 'bff/bim/occupied-space.ts']
+const SOURCES = [parseSource('bff/bim/rule-values.ts'), ...READERS.map((path) => parseSource(path))]
 
 interface KeyRead {
   file: string
@@ -122,13 +118,13 @@ const KEY_READS: KeyRead[] = SOURCES.flatMap((source) =>
 )
 
 describe('projected rule inputs', () => {
-  it('produces exactly the verdicts the full elements produce', () => {
+  it('produces exactly the readings the full elements produce', () => {
     const stored = readStoredRuleInputs(buildStoredRuleInputs(MODEL, false))
 
-    expect(runBimRules(stored!.elements, FACTS)).toEqual(runBimRules(MODEL, FACTS))
+    expect(readBimSubjects(stored!.elements, FACTS)).toEqual(readBimSubjects(MODEL, FACTS))
   })
 
-  it('keeps every key a rule reads, and keeps no key no rule reads', () => {
+  it('keeps every key a subject reads, and no other', () => {
     const read = new Set(KEY_READS.flatMap((call) => call.keys ?? []))
     const unkept = KEY_READS.flatMap((call) =>
       (call.keys ?? [])
@@ -139,13 +135,13 @@ describe('projected rule inputs', () => {
 
     expect(
       unkept,
-      'Add each key to RULE_INPUT_KEYS in bff/bim/rule-inputs.ts, or the projection drops it before the rule reads it.'
+      'Add each key to RULE_INPUT_KEYS in bff/bim/rule-inputs.ts, or the projection drops it before it is read.'
     ).toEqual([])
-    expect(unread, 'Remove each key from RULE_INPUT_KEYS in bff/bim/rule-inputs.ts: no rule reads it.').toEqual([])
+    expect(unread, 'Remove each key from RULE_INPUT_KEYS in bff/bim/rule-inputs.ts: nothing reads it.').toEqual([])
   })
 
-  it('passes every key list in rules.ts as a literal array, so the guard can read it', () => {
-    const computed = KEY_READS.filter((call) => call.file === CATALOGUE && call.keys === null).map(
+  it('passes every key list as a literal array, so the guard can read it', () => {
+    const computed = KEY_READS.filter((call) => READERS.includes(call.file) && call.keys === null).map(
       (call) => `${call.file}:${call.line}`
     )
 
@@ -164,11 +160,11 @@ describe('projected rule inputs', () => {
 
     expect(
       fields,
-      'Add the field to RULE_INPUT_FIELDS in bff/bim/rule-inputs.ts and carry it through projectRuleInputs, or the rule reads undefined once the projection runs.'
+      'Add the field to RULE_INPUT_FIELDS in bff/bim/rule-inputs.ts and carry it through projectRuleInputs, or the check reads undefined once the projection runs.'
     ).toEqual([])
   })
 
-  it('drops the payload the rules never read', () => {
+  it('drops the payload the check never reads', () => {
     const [compact] = projectRuleInputs([MODEL[0]]) as unknown as Array<Record<string, unknown>>
     const properties = compact.p as Record<string, Record<string, unknown>>
 

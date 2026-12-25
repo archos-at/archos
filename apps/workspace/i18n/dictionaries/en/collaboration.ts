@@ -244,6 +244,8 @@ export const collaboration = {
       nobody: 'Nobody is waiting for you',
       one: '{name} is waiting for you',
       many: '{count} are waiting for you',
+      oneWithMatters: '{name} is waiting for you with {matters} requests',
+      manyWithMatters: '{count} are waiting for you with {matters} requests',
       numbers: { 2: 'Two', 3: 'Three', 4: 'Four', 5: 'Five', 6: 'Six', 7: 'Seven', 8: 'Eight', 9: 'Nine', 10: 'Ten', 11: 'Eleven', 12: 'Twelve' },
     },
     askers: {
@@ -315,7 +317,6 @@ export const collaboration = {
       late: '{count} overdue',
       news: '{count, plural, one {# unread update} other {# unread updates}}',
       open: 'Open inbox',
-      back: 'Leave the inbox',
     },
     page: {
       nothingOpen: 'All seen. What comes in next opens here.',
@@ -421,6 +422,8 @@ export const collaboration = {
       asks: '{productName} is asking you',
       input: '{actor} asked for your input',
       inputNoActor: 'Your input was asked for',
+      confirmation: '{actor} asked you to confirm',
+      confirmationNoActor: 'Waiting for your answer',
       approval: '{actor} asked for your approval',
       review: '{actor} asks for your review',
       reviewNoActor: 'Asked for your review',
@@ -522,6 +525,10 @@ export const collaboration = {
             bodyNoExcerpt: 'Edition {related} is binding, under {via}.',
           },
         },
+      },
+      cadComputerOutdated: {
+        title: 'A computer still has the old version of {productName} in Archicad: {subject}',
+        body: 'It runs an older version. The new one is version {related}. What to do is in the list beside the computer. If the version waits for the office’s approval, whoever manages the office’s settings approves it. If your IT installs it, send them the ready text again: it always has the link to the newest file. This message comes once per computer and version.',
       },
       storageQuotaWarning: {
         title: 'Your organization is running out of storage',
@@ -947,6 +954,51 @@ export const collaboration = {
         titleNoActor: 'You were mentioned on the page “{subject}”',
         body: '{excerpt}',
         bodyNoExcerpt: 'Open the page to read the place.',
+      },
+      decisionConfirmRequested: {
+        title: 'Decisions in “{subject}” are waiting for your answer',
+        titleRedacted: 'Decisions in a project were waiting for your answer',
+        titleResolved: 'No decision in “{subject}” is waiting for you any more',
+        body: '{excerpt}',
+        bodyNoExcerpt: 'Until you answer, they do not hold.',
+        variants: {
+          reminder: {
+            title: '{actor} reminds you of a decision in “{subject}”',
+            titleNoActor: 'Reminder: a decision in “{subject}” is waiting for your answer',
+            bodyNoExcerpt: 'Until you answer, it does not hold.',
+          },
+          said_over: {
+            title: '{actor} says a decision in “{subject}” no longer holds',
+            titleNoActor: 'A decision in “{subject}” may no longer hold',
+            bodyNoExcerpt: 'Until you answer, it goes on holding.',
+          },
+          whether_over: {
+            title: 'You are asked whether a decision in “{subject}” still holds',
+            bodyNoExcerpt: 'Until you answer, it goes on holding.',
+          },
+          returned: {
+            title: '{actor} knows nothing of a decision you recorded in “{subject}”',
+            titleNoActor: 'The person asked knows nothing of a decision you recorded in “{subject}”',
+            bodyNoExcerpt: 'Until somebody confirms it, it does not hold.',
+          },
+          one: { title: 'A decision in “{subject}” is waiting for your answer', bodyNoExcerpt: 'Until you answer, it does not hold.' },
+          many: { title: '{waiting} decisions in “{subject}” are waiting for your answer' },
+        },
+      },
+      decisionAnswered: {
+        title: '{actor} answered your decision',
+        titleNoActor: 'Your decision was answered',
+        body: '{excerpt}',
+        variants: {
+          confirmed: { title: '{actor} confirmed what you recorded', titleNoActor: 'What you recorded was confirmed' },
+          passed_on: { title: '{actor} says somebody else decided this', titleNoActor: 'Somebody else decided this' },
+          denied: { title: '{actor} says this was not decided', titleNoActor: 'This was not decided' },
+          outdated: { title: '{actor} says this no longer holds', titleNoActor: 'This no longer holds' },
+          taken_back: { title: '{actor} took the confirmation back', titleNoActor: 'The confirmation was taken back' },
+          held_again: { title: '{actor} says this holds after all', titleNoActor: 'This holds after all' },
+          still_holds: { title: '{actor} says this still holds', titleNoActor: 'This still holds' },
+          replaces_another: { title: '{actor} says your decision replaces an earlier one', titleNoActor: 'Your decision replaces an earlier one' },
+        },
       },
       rootSortReady: {
         titleOne: 'The sort of “{subject}” is ready to review: 1 file',

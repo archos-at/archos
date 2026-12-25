@@ -1,0 +1,185 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CTABand from '../components/CTABand.astro';
+import FAQ from '../components/FAQ.astro';
+import Hero from '../components/Hero.astro';
+import ProgramTable from '../components/ProgramTable.astro';
+import ProgramWeave from '../components/ProgramWeave.astro';
+import SectionIntro from '../components/SectionIntro.astro';
+import { navigation } from '../i18n/nav';
+import copy from '../i18n/pages/comparison';
+import { localePath, type Locale } from '../i18n/paths';
+import { t } from '../i18n/ui';
+import { twinPath } from '../lib/comparison-data';
+import identity, { withName } from '../lib/identity';
+import { COMPARED_ON, evidenceOf, isComing, isOwn, OFFICE_TASKS, programName, programsFor, projectTasksCovered, PROGRAMS } from '../lib/office-programs';
+import { dataset } from '../lib/structured-data';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const c = withName(copy[locale]);
+const nav = navigation(locale);
+const firms = { label: t(locale).navFirms, href: localePath('firms', locale), key: 'firms' };
+const relOf = (own: boolean) => (own ? undefined : 'noopener');
+const rows = OFFICE_TASKS.map((task) => ({
+  name: c.tasks.names[task],
+  advice: c.tasks.advice[task],
+  programs: programsFor(task).map((program) => ({ name: programName(program), rel: relOf(isOwn(program)), ...evidenceOf(program, task, locale) })),
+  coming: PROGRAMS.filter((program) => isComing(program, task)).map(programName),
+}));
+const [next, others] = PROGRAMS.filter((program) => !isOwn(program)).map(projectTasksCovered).sort((a, b) => b - a);
+const counts = [
+  { value: projectTasksCovered(PROGRAMS.find(isOwn)!), text: c.together.counts.own, own: true },
+  { value: next, text: c.together.counts.next, own: false },
+  { value: others, text: c.together.counts.others, own: false },
+];
+const csv = twinPath(locale, 'csv');
+const markdown = twinPath(locale, 'md');
+const data = dataset(Astro.site ?? new URL(`https://${identity.domain}`), {
+  name: c.title,
+  description: `${c.table.caption} ${c.hero.text}`,
+  path: localePath('comparison', locale),
+  files: [{ path: csv, type: 'text/csv' }, { path: markdown, type: 'text/markdown' }],
+  language: locale,
+  published: new Date(COMPARED_ON),
+  measured: OFFICE_TASKS.map((task) => c.tasks.names[task]),
+  keywords: PROGRAMS.map(programName),
+});
+---
+
+<BaseLayout locale={locale} title={c.title} description={c.description} faq={c.faq} graph={[data]} markdown={markdown}>
+  <Hero title={c.hero.title} text={c.hero.text} />
+
+  <section class="ui-wide cmp-weave">
+    <ProgramWeave words={{ label: c.drawing.label, together: c.drawing.together, whole: c.drawing.whole, partly: c.drawing.partly, coming: c.drawing.coming, tasks: c.tasks.names }} />
+    <p class="small cmp-note">{c.drawing.note}</p>
+    <ProgramTable locale={locale} words={c.table} tasks={c.tasks.names} />
+    <p class="small cmp-note cmp-downloads">{c.table.downloads} <a class="ui-link" href={csv} download>CSV</a> <a class="ui-link" href={markdown} download>Markdown</a></p>
+  </section>
+
+  <section class="ui-container ui-section">
+    <SectionIntro layout="split" title={c.tasks.title} lead={c.tasks.lead} text={c.tasks.text} />
+    <ul class="cmp-tasks" role="list">
+      {rows.map((row) => (
+        <li>
+          <h3 class="heading-2">{row.name}</h3>
+          <div>
+            <p class="lead cmp-programs">
+              {row.programs.map((program) => (
+                <span><a class="ui-link" href={program.href} rel={program.rel}>{program.name}</a>{program.limited && <span class="cmp-partly"> {c.tasks.partly}</span>}</span>
+              ))}
+              {row.coming.map((name) => <span>{name} <span class="cmp-partly">{c.tasks.coming}</span></span>)}
+            </p>
+            <p class="body">{row.advice}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="ui-band">
+    <div class="ui-container ui-section">
+      <SectionIntro size="display" align="center" title={c.together.title} lead={c.together.lead} />
+      <ul class="cmp-counts" role="list">
+        {counts.map((count) => (
+          <li class:list={[count.own && 'cmp-own']}>
+            <p class="display-xl">{count.value}</p>
+            <p class="lead">{count.text}</p>
+          </li>
+        ))}
+      </ul>
+      <p class="body cmp-outlook">{c.together.outlook} <a class="ui-link" href={localePath('buildingModel', locale)}>{c.together.outlookLink}</a></p>
+    </div>
+  </section>
+
+  <section class="ui-container ui-section">
+    <div class="ui-rows">
+      <h2 class="heading-1">{c.data.title.split('\n').map((line, i) => (<>{i > 0 && <br />}{line}</>))}</h2>
+      <ul class="cmp-data" role="list">
+        <li>
+          <h3 class="heading-3">{c.data.own.key}</h3>
+          <p class="body">{c.data.own.text}</p>
+          <p class="small"><a class="ui-link" href={localePath('security', locale)}>{c.data.own.link}</a></p>
+        </li>
+        {c.data.items.map((item) => (
+          <li>
+            <h3 class="heading-3">{item.key}</h3>
+            <p class="body">{item.text}</p>
+            <p class="small cmp-sources">{item.sources.map((source) => <a class="ui-link" href={source.href} rel="noopener">{source.text}</a>)}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="ui-container page-section">
+    <h2 class="heading-2">{c.method.title}</h2>
+    <dl class="cmp-method small">
+      {c.method.items.map((item) => (
+        <div>
+          <dt>{item.key}</dt>
+          <dd>{item.text}</dd>
+        </div>
+      ))}
+    </dl>
+    <p class="small cmp-note"><a class="ui-link" href={`mailto:${identity.email}`}>{c.method.contact}</a></p>
+  </section>
+
+  <section class="ui-container page-section">
+    <FAQ title={c.faqTitle} items={c.faq} />
+  </section>
+
+  <section class="ui-container page-section">
+    <CTABand title={c.cta.title} text={c.cta.text} primary={nav.demo} secondary={firms} area="comparison_cta" />
+  </section>
+</BaseLayout>
+
+<style>
+  .cmp-weave { padding-top: var(--space-8); }
+  .cmp-note { margin: var(--space-6) 0 0; color: var(--ink-muted); }
+
+  .cmp-downloads { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+
+  .cmp-tasks { list-style: none; margin: var(--space-16) 0 0; padding: 0; }
+  .cmp-tasks li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-4) var(--space-8); padding: var(--space-8) 0; border-top: var(--stroke-hairline) solid var(--line-strong); }
+  .cmp-tasks :is(h3, p) { margin: 0; }
+  .cmp-tasks .body { margin-top: var(--space-3); max-width: var(--measure); color: var(--ink-muted); }
+  .cmp-programs { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-6); }
+  .cmp-partly { color: var(--ink-muted); font: var(--text-small); }
+
+  .cmp-counts { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-12); margin: var(--space-24) 0 0; padding: 0; }
+  .cmp-counts li { padding-top: var(--space-6); border-top: var(--stroke-hairline) solid var(--ink); }
+  .cmp-counts p { margin: 0; font-variant-numeric: tabular-nums; }
+  .cmp-counts .lead { margin-top: var(--space-3); }
+  .cmp-counts .cmp-own { border-color: var(--markup); color: var(--markup); }
+  .cmp-outlook { margin: var(--space-16) 0 0; }
+
+  .cmp-data { grid-column: 6 / span 7; list-style: none; margin: 0; padding: 0; }
+  .cmp-data li { padding: var(--space-8) 0; border-top: var(--stroke-hairline) solid var(--line-strong); }
+  .cmp-data li:first-child { padding-top: 0; border-top: 0; }
+  .cmp-data :is(h3, p) { margin: 0; }
+  .cmp-data .body { margin-top: var(--space-3); max-width: var(--measure); }
+  .cmp-data .small { margin-top: var(--space-3); color: var(--ink-muted); }
+  .cmp-sources { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-6); }
+
+  .cmp-method { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-8); margin: var(--space-12) 0 0; }
+  .cmp-method div { padding-top: var(--space-4); border-top: var(--stroke-strong) solid var(--ink); }
+  .cmp-method dt { color: var(--ink); }
+  .cmp-method dd { margin: var(--space-2) 0 0; color: var(--ink-muted); }
+
+  @media (max-width: 1023px) {
+    .cmp-data { grid-column: 1 / -1; }
+    .cmp-method { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 767px) {
+    .cmp-weave { padding-top: 0; }
+    .cmp-tasks { margin-top: var(--space-12); }
+    .cmp-tasks li { grid-template-columns: minmax(0, 1fr); }
+    .cmp-counts { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); margin-top: var(--space-12); }
+    .cmp-method { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

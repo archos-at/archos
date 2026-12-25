@@ -7,6 +7,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "stills": "node scripts/stills.mjs",
     "capture": "node scripts/capture.mjs",
     "check": "astro check && node ../../packages/brand/sync.mjs --check && node ../../packages/mail/sync.mjs --check && node ../../packages/brand/build-brand-assets.mjs --check && node ../../packages/brand/email-signatures.mjs --check && bun ../../ci/checks/check_brand_rules.mjs",
     "start": "node runtime/server.mjs",
@@ -18,10 +19,10 @@
   "dependencies": {
     "@astrojs/check": "^0.9.12",
     "@astrojs/mdx": "^8.2.0",
-    "@astrojs/node": "^11.2.0",
+    "@astrojs/node": "^11.2.1",
     "@astrojs/rss": "^4.0.20",
     "@astrojs/sitemap": "^3.7.8",
-    "astro": "^7.5.1",
+    "astro": "^7.5.2",
     "d3-array": "3.2.5",
     "github-slugger": "2.0.0",
     "micromark": "4.0.3",
@@ -35,7 +36,7 @@
     "@types/d3-array": "3.2.2",
     "axe-core": "4",
     "fontkit": "3.1.1",
-    "playwright": "1.66.0",
+    "playwright": "1.66.1",
     "sharp": "0.35.6"
   },
   "overrides": {

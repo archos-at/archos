@@ -1,0 +1,138 @@
+{
+  "asOf": "2026-12-25",
+  "tasks": ["law-at", "documents", "model-check", "plan-comparison", "writing", "rendering", "dwg", "law-de", "tendering"],
+  "programs": [
+    {
+      "id": "own",
+      "does": {
+        "law-at": { "page": "buildingLaw" },
+        "documents": { "page": "firms" },
+        "model-check": { "page": "home" },
+        "plan-comparison": { "page": "revisions" },
+        "writing": { "page": "firms" },
+        "rendering": { "page": "firms", "limited": true }
+      },
+      "coming": ["dwg"]
+    },
+    {
+      "id": "bauki",
+      "name": "BauKI",
+      "maker": "BauKI UG",
+      "does": {
+        "law-de": { "source": "https://bauki.eu/funktionen/baurecht-ki.html" },
+        "documents": { "source": "https://bauki.eu/funktionen/desktop-app.html" },
+        "dwg": { "source": "https://bauki.eu/funktionen/desktop-app.html" },
+        "rendering": { "source": "https://bauki.eu/funktionen/visualisierung.html" },
+        "tendering": { "source": "https://bauki.eu/" },
+        "writing": { "source": "https://bauki.eu/funktionen/desktop-app.html" }
+      }
+    },
+    {
+      "id": "reiner",
+      "name": "reiner.ai",
+      "maker": "AI Mapping GmbH",
+      "does": {
+        "law-de": { "source": "https://reiner.ai/" },
+        "documents": { "source": "https://reiner.ai/" },
+        "plan-comparison": { "source": "https://reiner.ai/agents" },
+        "tendering": { "source": "https://reiner.ai/" },
+        "writing": { "source": "https://reiner.ai/agents" }
+      }
+    },
+    {
+      "id": "weka",
+      "name": "WEKA Bau AI",
+      "maker": "WEKA Intelligence",
+      "does": {
+        "law-de": { "source": "https://shop.weka.de/bau-ai" },
+        "documents": { "source": "https://www.weka.de/bi/ai/", "limited": true },
+        "tendering": { "source": "https://www.weka.de/bi/ai/", "limited": true },
+        "writing": { "source": "https://www.weka.de/bi/ai/", "limited": true }
+      }
+    },
+    {
+      "id": "baurechtgpt",
+      "name": "BaurechtGPT",
+      "maker": "Forum Verlag Herkert",
+      "does": {
+        "law-de": { "source": "https://shop.forum-verlag.com/p/baurechtgpt/SW57613M" },
+        "writing": { "source": "https://shop.forum-verlag.com/p/baurechtgpt/SW57613M", "limited": true }
+      }
+    },
+    {
+      "id": "rudolf-mueller",
+      "name": "RM KI BauRecht",
+      "maker": "Rudolf Müller",
+      "does": {
+        "law-de": { "source": "https://architektur.rudolf-mueller.de/rm-ki-baurecht" }
+      }
+    },
+    {
+      "id": "genjus",
+      "name": "Genjus KI",
+      "maker": "MANZ",
+      "does": {
+        "law-at": { "source": "https://genjus.manz.at/faqs" },
+        "documents": { "source": "https://genjus.manz.at/faqs", "limited": true }
+      }
+    },
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT",
+      "maker": "OpenAI",
+      "does": {
+        "documents": { "source": "https://help.openai.com/en/articles/8555545-uploading-files-audio-and-videos-to-chatgpt" },
+        "rendering": { "source": "https://help.openai.com/en/articles/11084440-images-in-chatgpt", "limited": true },
+        "writing": { "source": "https://help.openai.com/en/articles/9260256-chatgpt-capabilities-overview" }
+      }
+    },
+    {
+      "id": "claude",
+      "name": "Claude",
+      "maker": "Anthropic",
+      "does": {
+        "documents": { "source": "https://support.claude.com/en/articles/8241126-upload-files-to-claude" },
+        "writing": { "source": "https://claude.com/product/overview" },
+        "rendering": { "source": "https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them", "limited": true }
+      }
+    },
+    {
+      "id": "copilot",
+      "name": "Microsoft Copilot",
+      "maker": "Microsoft",
+      "does": {
+        "documents": { "source": "https://learn.microsoft.com/en-us/copilot/plan/microsoft-365-copilot-privacy" },
+        "rendering": { "source": "https://support.microsoft.com/en-us/Microsoft-365-Copilot/get-started-with-create-in-the-microsoft-365-copilot-app", "limited": true },
+        "writing": { "source": "https://support.microsoft.com/en-us/microsoft-365-copilot/file-formats-supported-by-microsoft-365-copilot" }
+      }
+    },
+    {
+      "id": "gemini-notebook",
+      "name": "Gemini Notebook",
+      "maker": "Google",
+      "does": {
+        "documents": { "source": "https://support.google.com/gemininotebook/answer/16215270" },
+        "writing": { "source": "https://notebook.google/", "limited": true },
+        "rendering": { "source": "https://support.google.com/gemininotebook/answer/16212283", "limited": true }
+      }
+    },
+    {
+      "id": "veras",
+      "name": "Veras",
+      "maker": "Chaos",
+      "does": {
+        "rendering": { "source": "https://www.chaos.com/veras" }
+      }
+    },
+    {
+      "id": "solibri",
+      "name": "Solibri",
+      "maker": "Solibri",
+      "does": {
+        "dwg": { "source": "https://help.solibri.com/hc/en-us/articles/1500003935681-Supported-File-Formats", "limited": true },
+        "model-check": { "source": "https://www.solibri.com/our-offerings" },
+        "rendering": { "source": "https://help.solibri.com/hc/en-us/articles/1500004219122-3D-Settings", "limited": true }
+      }
+    }
+  ]
+}

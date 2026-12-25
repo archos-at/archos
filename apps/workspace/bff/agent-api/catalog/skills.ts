@@ -93,6 +93,7 @@ export const skillsOperations = [
       'Patch a skill’s fields; `categoryId: null` removes its category. Needs your own skill, ' +
       'org:skills:manage for the office’s or project:skills:manage for a project’s.',
     method: 'PATCH',
+    destructive: true,
     path: '/api/skills/[skillId]',
     params: skillParams,
     body: patchSkillSchema,
@@ -128,6 +129,7 @@ export const skillsOperations = [
   },
   {
     name: 'skill-review',
+    startsModel: true,
     domain: 'skills',
     summary: 'Have the reviewer critique a skill draft',
     description:

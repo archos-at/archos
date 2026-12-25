@@ -10,7 +10,9 @@ import type { Project } from '@/lib/db/schema/projects'
 import type { ListedDocument } from '@/lib/documents/document-listing'
 import { BACKEND_SEARCH_MAX_COLLECTIONS, fetchGroupedSemanticHits, hydrateProjectHits, planProjectSearch, projectsWithinCollectionCap, type GroupedSearchFilters, type ProjectSearchPlan, type SearchedDocument } from '@/lib/documents/semantic-search'
 import { similarityBoostOf } from './project-facts-mirror'
+import { factKey } from '@/lib/project-intake/fact-keys'
 import { withoutSettledSpellings } from '@/lib/project-intake/same-statement'
+import { PROCEDURE_IDS } from '@/lib/project-profile/intake-stages/project-basis'
 import { buildProjectPromptView } from '@/lib/project-profile/prompt-view'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { askedInProject, audienceReach, personReach, type AudienceReach } from './audience-reach'
@@ -119,12 +121,15 @@ function projectRefOf(project: Project): CrossProjectRef {
   }
 }
 
-export function oibEditionOf(profile: Project['profile'] | null): CrossProjectListed['oibEdition'] {
-  const fact = profile?.facts?.oib_edition?.value
-  if (typeof fact === 'string' && fact.trim()) return { value: fact.trim(), confirmed: true }
-  const suggestion = profile?.assumptions?.oib_edition
-  if (suggestion?.source === 'agent_suggested' && typeof suggestion.value === 'string' && suggestion.value.trim()) {
-    return { value: suggestion.value.trim(), confirmed: false }
+const FILED_ON = factKey('filed_on', { procedure: PROCEDURE_IDS[0] })
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+export function filedOnOf(profile: Project['profile'] | null): CrossProjectListed['filedOn'] {
+  const fact = profile?.facts?.[FILED_ON]?.value
+  if (typeof fact === 'string' && DAY.test(fact)) return { value: fact, confirmed: true }
+  const suggestion = profile?.assumptions?.[FILED_ON]
+  if (suggestion?.source === 'agent_suggested' && typeof suggestion.value === 'string' && DAY.test(suggestion.value)) {
+    return { value: suggestion.value, confirmed: false }
   }
   return null
 }
@@ -135,7 +140,7 @@ function listed(project: Project, currentProjectId: string | null): CrossProject
     collection: project.collectionName,
     address: projectAddressOf(project),
     period: projectPeriodOf(project),
-    oibEdition: oibEditionOf(project.profile),
+    filedOn: filedOnOf(project.profile),
     current: project.id === currentProjectId,
   }
 }
@@ -299,6 +304,7 @@ interface SearchedPage {
   found: FoundHit[]
   covered: number
   searched: Project[]
+  unread: Project[]
 }
 
 async function searchPage(
@@ -308,8 +314,12 @@ async function searchPage(
   reach: Pick<AudienceReach, 'restrictedFolders'>,
   current: Pick<Project, 'profile'> | null
 ): Promise<SearchedPage> {
+  const refused = new Set<string>()
   const planned = await inPool(page, SEARCH_CONCURRENCY, (project) =>
-    planProjectSearch(session, project.id).catch(() => null)
+    planProjectSearch(session, project.id).catch((error: unknown) => {
+      if (error instanceof NotFoundError) refused.add(project.id)
+      return null
+    })
   )
   if (page.length > 0 && planned.every((plan) => plan === null)) {
     throw new UpstreamError('No project of the page could be authorized for the search')
@@ -338,7 +348,13 @@ async function searchPage(
     })
     return foundHitsOf(plan.project, found, request, reach, async () => plan.access)
   })
-  return { found: perProject.flat(), covered, searched: page.slice(0, covered).filter((_, at) => planned[at] !== null) }
+  const reached = page.slice(0, covered)
+  return {
+    found: perProject.flat(),
+    covered,
+    searched: reached.filter((_, at) => planned[at] !== null),
+    unread: reached.filter((project, at) => planned[at] === null && !refused.has(project.id)),
+  }
 }
 
 function tagFiltersOf(request: CrossProjectSearchRequest): GroupedSearchFilters | undefined {
@@ -378,7 +394,9 @@ function asDecision(found: FoundDecision, byId: ReadonlyMap<string, Project>): C
     project: projectRefOf(project),
     collection: project.collectionName,
     kind: found.kind === 'constraint' ? 'constraint' : 'decision',
+    decisionId: found.decisionId,
     content: found.content,
+    reason: found.reason,
     origin,
     confirmed: origin === 'person',
     evidence: found.evidence,
@@ -419,7 +437,7 @@ export async function searchAcrossProjects(
     current ?? (caller.currentProjectId ? { id: caller.currentProjectId, profile: null } : null)
   )
   const page = scope.slice(request.offset, request.offset + CROSS_PROJECT_PAGE_PROJECTS)
-  const { found: documents, covered, searched } = await searchPage(caller.session, page, request, reach, current)
+  const { found: documents, covered, searched, unread } = await searchPage(caller.session, page, request, reach, current)
   const memoryScopes = decisionScopes(caller.session, searched, reach)
   const [decided, permitted] = await Promise.all([
     memoryScopes.then((scopes) => searchProjectDecisions(caller.session.organizationId, scopes, request.query)),
@@ -451,6 +469,7 @@ export async function searchAcrossProjects(
         ...kept.map((found) => found.hit.project.id),
         ...decisions.map(({ decision }) => decision.project.id),
         ...permits.map(({ permit }) => permit.project.id),
+        ...unread.map((project) => project.id),
       ],
       folderIds: [
         ...kept.map((found) => found.folderId).filter((folderId): folderId is string => folderId !== null),
@@ -467,8 +486,10 @@ export async function searchAcrossProjects(
     hits: kept.map((found) => found.hit),
     projectsInScope: scope.length,
     projectsSearched: searched.length,
+    projectsUnread: unread.map((project) => project.name),
     nextOffset: next < scope.length ? next : null,
     handOut: handOutNote([
+      ...unread.map((project) => ({ collection: project.collectionName, status: projectStatusOf(project), restricted: false })),
       ...decisions.map(({ decision }) => ({ ...decision, status: decision.project.status })),
       ...permits.map(({ permit }) => ({ ...permit, status: permit.project.status })),
       ...kept.map((found) => ({ ...found.hit, status: found.hit.project.status, restricted: found.folderId !== null })),

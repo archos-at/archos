@@ -70,7 +70,7 @@ env:
   FILES_AGENT_CHANGES_URL: the agent host in the cluster, told what reading learned
   DATABASE_URL: Langfuse's and the CMS's database in the cluster
   NAT_JOB_STORE_DB_URL: the jobs database in the cluster
-  LISTEN_DB_URL: direct Postgres DSN for LISTEN, in the cluster
+  LISTEN_DB_URL: the Secret key with the direct DSN of the jobs database, for one-off Jobs in the cluster
   LOCK_DB_URL: direct Postgres DSN for advisory locks, in the cluster
   PUBLIC_SOURCE_FETCHER_URL: the sandboxed public-source fetcher in the cluster (deploy/pulumi/src/app/public-source-fetcher.ts); it reaches only the hosts a record under configs/sources/ lists, each of which the scan holds to public-sources.yaml
   BACKGROUND_WORK_PG_HOST: Hatchet's Postgres in the cluster
@@ -123,6 +123,9 @@ env:
   SWEEP_URL: our own BFF's sweep route, for the worker CronJob
   PUBLIC_APP_URL: our own app's public address
   LANDING_URL: our own website's address
+  CAD_INSTALLER_WINDOWS_URL: our own download of the CAD add-on, on an address of ours; the browser fetches the file and sends nothing else
+  CAD_INSTALLER_MACOS_URL: our own download of the CAD add-on, on an address of ours; the browser fetches the file and sends nothing else
+  CAD_RELEASE_URL: the signed release of our own CAD connection, on an address of ours or our own repository's releases; the server fetches it and sends nothing of an office, and a computer fetches the connector it names the same way
   PUBLIC_SITE_URL: our own website's address
   WEBSITE_PUBLIC_URL: our own website's address
   WEBSITE_REVALIDATE_URL: our own website's revalidation route

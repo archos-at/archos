@@ -22,7 +22,7 @@ _TOOL_DESCRIPTION = (
     "  'distance' — between axes, centroids or boxes of two elements: an Achsabstand, not a clear "
     "dimension.\n"
     "  'clearance' — the smallest surface-to-surface gap between two elements (lichte Weite); the clear "
-    "width of one opening is 'measure' with clearWidth.\n"
+    "width of one door is 'measure' with passageWidth, of its structural opening openingWidth.\n"
     "  'storey_heights' — slab top to slab top per storey; the clear room height is measure clearHeight.\n"
     "  'overhang' — how far one element projects past another's facade plane.\n"
     "  'light_incidence' — the OIB 3 light prism over an opening's lower edge and the elements that reach "

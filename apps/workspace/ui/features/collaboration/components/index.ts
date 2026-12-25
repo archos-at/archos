@@ -1,4 +1,4 @@
 export { InboxBadge, type InboxBadgeProps } from './InboxBadge'
 export { InboxPendingBadge } from './InboxPendingBadge'
-export { InboxBell, type InboxBellProps } from './InboxBell'
+export { InboxGlance, type InboxGlanceProps, type InboxGlanceRow } from './InboxGlance'
 export { InboxWorkspace, type InboxWorkspaceProps } from './InboxWorkspace'

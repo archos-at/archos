@@ -43,6 +43,7 @@ from ..measuring_rows import dxf_row
 from ..measuring_rows import ifc_row
 from ..measuring_rows import look_row
 from ..measuring_rows import search_row
+from . import open_model_rows
 from .app_links import app_links_in
 from .cards import REVISION_COMPARE_OPERATION
 from .cards import OperationProposal
@@ -69,7 +70,13 @@ hold_for_steer(memory_notes.MEMORY_NOTE, TASK_DELEGATE_OPERATION)
 
 TASK_GOAL_MAX_CHARS = 500
 
-_PROPOSED_WITHOUT_CARD = " The card could not be shown in this run; the proposal waits in the person's inbox."
+_PROPOSED_WITHOUT_CARD = " The proposal could not be shown with this answer; it waits in the person's inbox."
+
+_PROPOSED_ON_CARD = (
+    " The person already sees this proposal with your answer and decides there. Do not prepare or check it again: "
+    "if nothing else was asked, finish now with one sentence that says what was left out and why, or what there is to "
+    "decide; with neither, only that the proposal is ready. No count in it: the numbers stand in the proposal."
+)
 
 
 class PresenterRefusal(Exception):
@@ -97,12 +104,12 @@ async def _as_asked(arguments: dict[str, Any]) -> dict[str, Any]:
 
 
 def put_on_its_card(
-    proposal: OperationProposal, given: dict[str, Any] | None, text: str, outcome: dict[str, Any]
+    proposal: OperationProposal, given: dict[str, Any] | None, text: str, outcome: dict[str, Any], *, on_card: str = ""
 ) -> str:
     note_proposed(proposal.summary, proposal.proposal_id)
     shown = emit_operation_proposal_card(proposal, given)
     outcome.update({"proposed": proposal.operation, "card": shown})
-    return text if shown else text + _PROPOSED_WITHOUT_CARD
+    return text + (on_card if shown else _PROPOSED_WITHOUT_CARD)
 
 
 def _show_proposal(result: ToolResult, arguments: dict[str, Any], text: str, outcome: dict[str, Any]) -> str:
@@ -116,7 +123,7 @@ def _show_proposal(result: ToolResult, arguments: dict[str, Any], text: str, out
         note_awaited(Awaited(proposal.proposal_id, proposal.operation, proposal.summary, given))
         outcome.update({"proposed": proposal.operation, "awaited": True})
         return text
-    return put_on_its_card(proposal, given, text, outcome)
+    return put_on_its_card(proposal, given, text, outcome, on_card=_PROPOSED_ON_CARD)
 
 
 def _record_read(
@@ -140,7 +147,11 @@ def _count_read(result: ToolResult, arguments: dict[str, Any], outcome: dict[str
     structured = result.structured
     if "proposed" in outcome or result.is_error or not isinstance(structured, dict) or structured.get("nextCursor"):
         return
-    if route_of(str(arguments.get("name") or "").strip(), arguments.get("input")) in PAGE_OPERATIONS:
+    route = route_of(str(arguments.get("name") or "").strip(), arguments.get("input"))
+    items = open_model_rows.counted(route, structured)
+    if items is not None:
+        outcome[door_records.COUNTS_KEY] = {"items": items}
+    if items is not None or route in PAGE_OPERATIONS:
         return
     lists = [value for value in structured.values() if isinstance(value, list)]
     if len(lists) == 1 and all(may_name(collection) for collection in noted_facts().collections):

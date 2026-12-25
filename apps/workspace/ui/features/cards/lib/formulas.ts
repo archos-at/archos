@@ -7,10 +7,9 @@ export type FormulaSpec = FormulaCardData['formula']
 export type FormulaName = FormulaSpec['name']
 type Rule<N extends FormulaName> = Extract<FormulaSpec, { name: N }>
 export type FormulaInputData = Rule<'stair_step_rule'>['riser']
-export type StairType = Rule<'stair_step_rule'>['stair_type']
 export type Component = Rule<'u_value'>['component']
-export type RouteStart = Rule<'escape_route_length'>['start']
-export type Measure = NonNullable<Rule<'u_value'>['measure']>
+type CitedLimit = NonNullable<Rule<'u_value'>['limit']>
+type DaylightLimit = NonNullable<Rule<'daylight_ratio'>['limit']>
 type HeatFlow = 'horizontal' | 'upward' | 'downward'
 
 export type FormulaValues = Record<string, number | null>
@@ -39,59 +38,29 @@ export interface InputSlot {
   editable: boolean
 }
 
-const EDITION = 'Ausgabe Mai 2023'
-const oib = (guideline: string, section: string): NormReferenceData => ({
-  document: `OIB-Richtlinie ${guideline}`,
-  section,
-  edition: EDITION,
-  excerpt: null,
-})
-
-export const STEP_RULE = { lower: 59, upper: 65 } as const
-
-export const STAIR_TABLE: Record<StairType, { riserMax: number; goingMin: number; row: string }> = {
-  main: { riserMax: 18, goingMin: 27, row: 'Haupttreppen, ausgenommen Wohnungstreppen' },
-  dwelling: { riserMax: 20, goingMin: 24, row: 'Wohnungstreppen' },
-  secondary: { riserMax: 21, goingMin: 21, row: 'Nebentreppen' },
+const HEAT_FLOW: Record<Component, HeatFlow> = {
+  external_wall: 'horizontal',
+  roof_or_ceiling_to_outside_air: 'upward',
+  floor_over_outside_air: 'downward',
 }
 
-export const U_MAX_NEW_BUILD: Record<Component, { value: number; row: number; heatFlow: HeatFlow }> = {
-  external_wall: { value: 0.35, row: 1, heatFlow: 'horizontal' },
-  roof_or_ceiling_to_outside_air: { value: 0.2, row: 18, heatFlow: 'upward' },
-  floor_over_outside_air: { value: 0.2, row: 22, heatFlow: 'downward' },
-}
-
-export const RENOVATION_FACTOR = 0.76
-
-export const uValueBound = (component: Component, measure: Measure | null | undefined): number | null => {
-  const row = U_MAX_NEW_BUILD[component]
-  if (measure == null || measure === 'major_renovation') return null
-  return measure === 'renovation' ? Number((row.value * RENOVATION_FACTOR).toFixed(6)) : row.value
-}
-
+/** ÖNORM EN ISO 6946, Table 7: part of how U is worked out, not a requirement. */
 export const SURFACE_RESISTANCE: Record<HeatFlow, { inside: number; outside: number }> = {
   horizontal: { inside: 0.13, outside: 0.04 },
   upward: { inside: 0.1, outside: 0.04 },
   downward: { inside: 0.17, outside: 0.04 },
 }
 
-export const ESCAPE_ROUTE_MAX = 40
-
-export const DAYLIGHT = {
-  base: 12,
-  raised: 15,
-  raisedFrom: 1.5,
-  perOverhangMetre: 2,
-  overhangFrom: 3,
-  perDepthMetre: 1,
-  depthFrom: 5,
-} as const
-
-export const FORMULA_SOURCES: Record<FormulaName, NormReferenceData> = {
+/** The standard a formula itself comes from; what its result is held to is cited beside each check. */
+export const FORMULA_SOURCES: Partial<Record<FormulaName, NormReferenceData>> = {
   u_value: { document: 'ÖNORM EN ISO 6946', section: null, edition: 'EN ISO 6946:2017', excerpt: null },
-  stair_step_rule: oib('4', 'Pkt. 3.2.1'),
-  escape_route_length: oib('2', 'Pkt. 5.1.1'),
-  daylight_ratio: oib('3', 'Pkt. 9.1'),
+}
+
+export function limitOf({ at_least, at_most, reduced_by_percent }: CitedLimit): CalculationLimitData | null {
+  const reduced = (value: number) => (reduced_by_percent == null ? value : Number((value * (1 - reduced_by_percent / 100)).toFixed(6)))
+  if (at_least != null && at_most != null) return { comparator: 'between', value: reduced(at_least), upper: reduced(at_most) }
+  if (at_most != null) return { comparator: '<=', value: reduced(at_most) }
+  return at_least == null ? null : { comparator: '>=', value: reduced(at_least) }
 }
 
 const EPSILON = 1e-9
@@ -201,10 +170,10 @@ export type TermKey =
 
 export interface FormulaWords {
   line(key: LineKey, group?: string | null): string
-  term(key: TermKey, params?: { group?: string | null; metres?: number }): string
+  term(key: TermKey, params?: { group?: string | null; metres?: number; from?: number }): string
 }
 
-export type CheckId = 'stepRule' | 'riserMax' | 'goingMin' | 'uMax' | 'uMaxRenovation' | 'routeMax' | 'daylightMin'
+export type CheckId = 'stepRule' | 'riserMax' | 'goingMin' | 'uMax' | 'routeMax' | 'daylightMin'
 
 export interface CheckSpec {
   id: CheckId
@@ -214,37 +183,24 @@ export interface CheckSpec {
   boundStep?: number
   reference: NormReferenceData
   dependsOn: string[]
-  unknownCase?: 'measure' | 'majorRenovation'
 }
-
-export type CaveatKey =
-  | 'uValueNewBuild'
-  | 'uValueRenovation'
-  | 'uValueMeasureUnknown'
-  | 'uValueMajorRenovation'
-  | 'uValueScope'
-  | 'routeFromRoom'
-  | 'routeFromDwelling'
-  | 'routeOnlyGuideline2'
-  | 'daylightRoomsOnly'
-  | 'daylightAngle'
-  | 'daylightOtherLaw'
-  | 'daylightWinterGarden'
 
 export interface CompiledFormula {
   steps: CalculationStepData[]
   display: StepDisplay[]
   checks: CheckSpec[]
-  caveats: Array<{ key: CaveatKey; params?: Record<string, string> }>
   tint: CheckId
   zeroInput?: InputLabel
+}
+
+function checksOf(cited: CitedLimit | null | undefined, check: Omit<CheckSpec, 'limit' | 'reference'>): CheckSpec[] {
+  const limit = cited ? limitOf(cited) : null
+  return cited && limit ? [{ ...check, limit, reference: cited.reference }] : []
 }
 
 const at = (values: FormulaValues, key: string): number | null => finite(values[key])
 
 function compileStair(formula: Rule<'stair_step_rule'>, values: FormulaValues, words: FormulaWords): CompiledFormula {
-  const row = STAIR_TABLE[formula.stair_type]
-  const table = oib('4', `Pkt. 3.2.1, Tabelle 3: ${row.row}`)
   return {
     steps: [
       {
@@ -259,32 +215,10 @@ function compileStair(formula: Rule<'stair_step_rule'>, values: FormulaValues, w
     ],
     display: [{ decimals: 2 }],
     checks: [
-      {
-        id: 'stepRule',
-        quantity: { kind: 'step', index: 0 },
-        unit: CM,
-        limit: { comparator: 'between', value: STEP_RULE.lower, upper: STEP_RULE.upper },
-        reference: oib('4', 'Pkt. 3.2.1'),
-        dependsOn: ['riser', 'going'],
-      },
-      {
-        id: 'riserMax',
-        quantity: { kind: 'input', key: 'riser' },
-        unit: CM,
-        limit: { comparator: '<=', value: row.riserMax },
-        reference: table,
-        dependsOn: ['riser'],
-      },
-      {
-        id: 'goingMin',
-        quantity: { kind: 'input', key: 'going' },
-        unit: CM,
-        limit: { comparator: '>=', value: row.goingMin },
-        reference: table,
-        dependsOn: ['going'],
-      },
+      ...checksOf(formula.step_measure_limit, { id: 'stepRule', quantity: { kind: 'step', index: 0 }, unit: CM, dependsOn: ['riser', 'going'] }),
+      ...checksOf(formula.riser_limit, { id: 'riserMax', quantity: { kind: 'input', key: 'riser' }, unit: CM, dependsOn: ['riser'] }),
+      ...checksOf(formula.going_limit, { id: 'goingMin', quantity: { kind: 'input', key: 'going' }, unit: CM, dependsOn: ['going'] }),
     ],
-    caveats: [],
     tint: 'stepRule',
   }
 }
@@ -295,7 +229,6 @@ function compileRoute(
   words: FormulaWords
 ): CompiledFormula {
   const keys = formula.segments.map((_, index) => `segments.${index}.length`)
-  const fromDwelling = formula.start === 'dwelling_entrance'
   return {
     steps: [
       {
@@ -310,103 +243,74 @@ function compileRoute(
       },
     ],
     display: [{ decimals: 2 }],
-    checks: [
-      {
-        id: 'routeMax',
-        quantity: { kind: 'step', index: 0 },
-        unit: M,
-        limit: { comparator: '<=', value: ESCAPE_ROUTE_MAX },
-        reference: oib('2', fromDwelling ? 'Pkt. 5.1.1 und 5.1.2' : 'Pkt. 5.1.1'),
-        dependsOn: keys,
-      },
-    ],
-    caveats: [{ key: fromDwelling ? 'routeFromDwelling' : 'routeFromRoom' }, { key: 'routeOnlyGuideline2' }],
+    checks: checksOf(formula.limit, { id: 'routeMax', quantity: { kind: 'step', index: 0 }, unit: M, dependsOn: keys }),
     tint: 'routeMax',
   }
 }
 
-export function requiredShareTerms(
-  overhang: number | null,
-  depth: number | null
-): { base: number | null; raised: boolean; overhangMetres: number | null; depthMetres: number | null } {
-  const raised = overhang != null && overhang > DAYLIGHT.raisedFrom + EPSILON
-  return {
-    base: overhang == null ? null : raised ? DAYLIGHT.raised : DAYLIGHT.base,
-    raised,
-    overhangMetres: overhang == null ? null : startedMetres(overhang, DAYLIGHT.overhangFrom),
-    depthMetres: depth == null ? null : startedMetres(depth, DAYLIGHT.depthFrom),
+const incrementMetres = (value: number | null, increment: DaylightLimit['per_depth']): number | null =>
+  increment == null ? 0 : value == null ? null : startedMetres(value, increment.beyond_m)
+
+/** The share the passage asks for in this room, and the step that adds it up where something raises it. */
+function requiredShare(limit: DaylightLimit, overhang: number | null, depth: number | null, words: FormulaWords) {
+  const { raised, per_overhang: perOverhang, per_depth: perDepth } = limit
+  const isRaised = raised != null && overhang != null && overhang > raised.beyond_overhang_m + EPSILON
+  const base = raised != null && overhang == null ? null : isRaised ? raised.percent : limit.base_percent
+  const operands: CalculationStepData['operands'] = [
+    { label: isRaised ? words.term('raisedShare', { from: raised.beyond_overhang_m }) : words.term('baseShare'), value: base, unit: PERCENT },
+  ]
+  const add = (key: TermKey, increment: DaylightLimit['per_depth'], metres: number | null) => {
+    if (increment == null || metres === 0) return
+    operands.push({
+      label: words.term(key, { from: increment.beyond_m, metres: metres ?? undefined }),
+      value: metres == null ? null : metres * increment.percent_per_metre,
+      unit: PERCENT,
+    })
   }
+  add('overhangIncrement', perOverhang, incrementMetres(overhang, perOverhang))
+  add('depthIncrement', perDepth, incrementMetres(depth, perDepth))
+  const step: CalculationStepData | null =
+    base == null || operands.length > 1 ? { label: words.line('requiredShare'), operation: 'sum', unit: PERCENT, operands } : null
+  return { base: base ?? limit.base_percent, step }
 }
 
 function compileDaylight(formula: Rule<'daylight_ratio'>, values: FormulaValues, words: FormulaWords): CompiledFormula {
-  const terms = requiredShareTerms(at(values, 'overhang_depth'), at(values, 'room_depth'))
-  const steps: CalculationStepData[] = [
-    {
-      label: words.line('daylightShare'),
-      operation: 'percent_ratio',
-      unit: PERCENT,
-      operands: [
-        { label: words.term('openingArea'), value: at(values, 'opening_area'), unit: M2 },
-        { label: words.term('floorArea'), value: at(values, 'floor_area'), unit: M2 },
-      ],
-    },
-  ]
-  const display: StepDisplay[] = [{ decimals: 2 }]
-
-  const known = terms.base != null && terms.depthMetres != null && terms.overhangMetres != null
-  const increments = (terms.overhangMetres ?? 0) + (terms.depthMetres ?? 0)
-  let boundStep: number | undefined
-  if (!known || increments > 0) {
-    const operands: CalculationStepData['operands'] = [
-      { label: words.term(terms.raised ? 'raisedShare' : 'baseShare'), value: terms.base, unit: PERCENT },
-    ]
-    if (terms.overhangMetres == null || terms.overhangMetres > 0) {
-      operands.push({
-        label: words.term('overhangIncrement', { metres: terms.overhangMetres ?? undefined }),
-        value: terms.overhangMetres == null ? null : terms.overhangMetres * DAYLIGHT.perOverhangMetre,
-        unit: PERCENT,
-      })
-    }
-    if (terms.depthMetres == null || terms.depthMetres > 0) {
-      operands.push({
-        label: words.term('depthIncrement', { metres: terms.depthMetres ?? undefined }),
-        value: terms.depthMetres == null ? null : terms.depthMetres * DAYLIGHT.perDepthMetre,
-        unit: PERCENT,
-      })
-    }
-    steps.unshift({ label: words.line('requiredShare'), operation: 'sum', unit: PERCENT, operands })
-    display.unshift({ decimals: 2 })
-    boundStep = 0
+  const { limit } = formula
+  const required = limit ? requiredShare(limit, at(values, 'overhang_depth'), at(values, 'room_depth'), words) : null
+  const share: CalculationStepData = {
+    label: words.line('daylightShare'),
+    operation: 'percent_ratio',
+    unit: PERCENT,
+    operands: [
+      { label: words.term('openingArea'), value: at(values, 'opening_area'), unit: M2 },
+      { label: words.term('floorArea'), value: at(values, 'floor_area'), unit: M2 },
+    ],
   }
-  const shareIndex = steps.length - 1
+  const steps = required?.step ? [required.step, share] : [share]
   return {
     steps,
-    display,
-    checks: [
-      {
-        id: 'daylightMin',
-        quantity: { kind: 'step', index: shareIndex },
-        unit: PERCENT,
-        limit: { comparator: '>=', value: terms.base ?? DAYLIGHT.base },
-        boundStep,
-        reference: oib('3', 'Pkt. 9.1.1, 9.1.3 und 9.1.4'),
-        dependsOn: ['opening_area', 'floor_area', 'room_depth', 'overhang_depth'],
-      },
-    ],
-    caveats: [
-      { key: 'daylightRoomsOnly' },
-      { key: 'daylightAngle' },
-      ...((terms.depthMetres ?? 0) > 0 ? [{ key: 'daylightOtherLaw' as const }] : []),
-      { key: 'daylightWinterGarden' },
-    ],
+    display: steps.map(() => ({ decimals: 2 })),
+    checks:
+      limit && required
+        ? [
+            {
+              id: 'daylightMin',
+              quantity: { kind: 'step', index: steps.length - 1 },
+              unit: PERCENT,
+              limit: { comparator: '>=', value: required.base },
+              boundStep: required.step ? 0 : undefined,
+              reference: limit.reference,
+              dependsOn: ['opening_area', 'floor_area', 'room_depth', 'overhang_depth'],
+            },
+          ]
+        : [],
     tint: 'daylightMin',
     zeroInput: 'floorArea',
   }
 }
 
 function compileUValue(formula: Rule<'u_value'>, values: FormulaValues, words: FormulaWords): CompiledFormula {
-  const row = U_MAX_NEW_BUILD[formula.component]
-  const surface = SURFACE_RESISTANCE[row.heatFlow]
+  const surface = SURFACE_RESISTANCE[HEAT_FLOW[formula.component]]
   const layerSteps: CalculationStepData[] = formula.layers.map((layer, index) => {
     const thickness = at(values, `layers.${index}.thickness`)
     return {
@@ -442,32 +346,11 @@ function compileUValue(formula: Rule<'u_value'>, values: FormulaValues, words: F
     ],
   }
   const keys = formula.layers.flatMap((_, index) => [`layers.${index}.thickness`, `layers.${index}.conductivity`])
-  const measure = formula.measure ?? null
-  const bound = uValueBound(formula.component, measure)
-  const section =
-    measure === 'renovation' ? `Pkt. 4.5 b) mit Pkt. 4.4.1, Zeile ${row.row}` : `Pkt. 4.4.1, Zeile ${row.row}`
-  const MEASURE_CAVEAT: Record<Measure, CaveatKey> = {
-    new_build: 'uValueNewBuild',
-    renovation: 'uValueRenovation',
-    major_renovation: 'uValueMajorRenovation',
-  }
-  const measureCaveat: CaveatKey = measure ? MEASURE_CAVEAT[measure] : 'uValueMeasureUnknown'
   return {
     steps: [...layerSteps, total, transmittance],
     display: [...layerSteps.map(() => ({ decimals: 4, fixed: true })), { decimals: 4, fixed: true }, { decimals: 3 }],
-    checks: [
-      {
-        id: measure === 'renovation' ? 'uMaxRenovation' : 'uMax',
-        quantity: { kind: 'step', index: formula.layers.length + 1 },
-        unit: U,
-        limit: { comparator: '<=', value: bound ?? row.value },
-        reference: oib('6', section),
-        dependsOn: keys,
-        ...(bound == null ? { unknownCase: measure === 'major_renovation' ? ('majorRenovation' as const) : ('measure' as const) } : {}),
-      },
-    ],
-    caveats: [{ key: measureCaveat, params: { row: String(row.row) } }, { key: 'uValueScope' }],
-    tint: measure === 'renovation' ? 'uMaxRenovation' : 'uMax',
+    checks: checksOf(formula.limit, { id: 'uMax', quantity: { kind: 'step', index: formula.layers.length + 1 }, unit: U, dependsOn: keys }),
+    tint: 'uMax',
     zeroInput: 'conductivity',
   }
 }
@@ -487,7 +370,7 @@ export function compileFormula(formula: FormulaSpec, values: FormulaValues, word
 
 export type SiteBinding = NonNullable<FormulaCardData['site_binding']>
 
-export type HoldReason = 'siteUnknown' | 'unsettled' | 'unavailable' | 'notBinding' | 'otherEdition'
+export type HoldReason = 'siteUnknown' | 'unsettled' | 'unavailable' | 'otherEdition'
 
 const COVERAGE_HOLD = {
   unsettled: 'unsettled',
@@ -501,16 +384,24 @@ export interface EditionHold {
   binding: string | null
 }
 
+const AFTER_DESIGNATION = /^(?:$|[\s:,;(–-])/
+
+const names = (written: string, designation: string): boolean =>
+  written.startsWith(designation) && AFTER_DESIGNATION.test(written.slice(designation.length))
+
+const sameEdition = (written: string, label: string): boolean =>
+  written === label || (written !== '' && (label.endsWith(` ${written}`) || written.endsWith(` ${label}`)))
+
 export function editionHold(reference: NormReferenceData, site: SiteBinding | null | undefined): EditionHold | null {
   const edition = reference.edition ?? ''
   const hold = (reason: HoldReason, binding: string | null = null): EditionHold => ({ reason, edition, binding })
   if (!site) return null
   if (site.coverage !== 'settled') return hold(COVERAGE_HOLD[site.coverage])
-  const binds = site.editions?.find((entry) => entry.designation === reference.document)
-  if (!binds) return hold(site.truncated ? 'siteUnknown' : 'notBinding')
+  const binds = site.editions?.find((entry) => names(reference.document, entry.designation))
+  if (!binds) return hold('siteUnknown')
   if (binds.scope_unsettled) return hold('unsettled')
   if (!binds.edition_label) return hold('siteUnknown')
-  return binds.edition_label === edition ? null : hold('otherEdition', binds.edition_label)
+  return sameEdition(edition, binds.edition_label) ? null : hold('otherEdition', binds.edition_label)
 }
 
 export interface LimitCheck {
@@ -546,13 +437,8 @@ export function judgeFormula(
     const quantity =
       spec.quantity.kind === 'step' ? results[spec.quantity.index] : inputResult(at(values, spec.quantity.key), spec.unit)
     const derived = spec.boundStep == null ? undefined : results[spec.boundStep]
-    const limit = spec.unknownCase
-      ? null
-      : derived === undefined
-        ? spec.limit
-        : derived.value == null
-          ? null
-          : { ...spec.limit, value: derived.value }
+    const limit =
+      derived === undefined ? spec.limit : derived.value == null ? null : { ...spec.limit, value: derived.value }
     if (limit == null) return { spec, quantity, limit, status: 'needs_input', decimals: 2, hold }
     const status = verdictFor(quantity, limit) ?? 'needs_input'
     return { spec, quantity, limit, status, decimals: resultDecimals(quantity, limit), hold }

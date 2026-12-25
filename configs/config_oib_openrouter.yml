@@ -133,6 +133,9 @@ functions:
     exclude_domains:
       - ris.bka.gv.at
 
+  read_web_page:
+    _type: tavily_web_page
+
   advanced_web_search_tool:
     _type: tavily_web_search
     max_results: 4

@@ -85,7 +85,7 @@ describe('backReaches', () => {
   const FILES = '/app/projects/p1/files'
 
   test('is true when the page one step back is the target', () => {
-    expect(backReaches(visits('/app/projects/p1/files/open-points', FILES), FILES, '/app/projects/p1/files/open-points')).toBe(true)
+    expect(backReaches(visits('/app/projects/p1/open-points', FILES), FILES, '/app/projects/p1/open-points')).toBe(true)
     expect(backReaches(visits('/app/projects', '/app/inbox', FILES), FILES, '/app/inbox')).toBe(true)
   })
 

@@ -19,6 +19,7 @@ export {
   runBackendOperation,
   runOperation,
   runRoute,
+  wrongToolRefusal,
 } from './discovery-call'
 export { FRICTION_CATEGORIES, type FrictionCategory, reportMissingOperation } from './discovery-missing-report'
-export { type MetaTool, type MetaToolName, metaToolsFor } from './discovery-meta-tools'
+export { type MetaTool, type MetaToolName, callOperationTool as callOperationMetaTool, metaToolsFor, takesOneCallTool } from './discovery-meta-tools'

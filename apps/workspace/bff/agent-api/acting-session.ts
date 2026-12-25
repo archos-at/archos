@@ -26,6 +26,8 @@ export interface ActingOrigin {
   readonly ownShelfReadable?: boolean
   readonly ownShelfApplier?: string
   readonly turn?: ActingTurn
+  /** Set where the caller takes a file answer only up to a size; throws for one it cannot take. */
+  readonly admitFile?: (name: string, bytes: number) => void
 }
 
 interface ActingCall extends ActingOrigin {
@@ -89,4 +91,10 @@ export function actingClientId(): string | undefined {
 export function actingDoor(): { door: CallDoor; sessionSource: SessionSource } | undefined {
   const call = acting.getStore()
   return call?.door && call.sessionSource ? { door: call.door, sessionSource: call.sessionSource } : undefined
+}
+
+/** Refuses a file its caller cannot take, before anything records that it was handed over. */
+export function admitHandOver(name: string, file: Response | Uint8Array): void {
+  const size = file instanceof Response ? file.headers.get('content-length') : file.byteLength
+  if (size !== null) acting.getStore()?.admitFile?.(name, Number(size))
 }

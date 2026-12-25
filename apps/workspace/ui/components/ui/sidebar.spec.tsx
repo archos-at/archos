@@ -1,6 +1,8 @@
-import { render, screen, fireEvent } from '@/test-utils'
+import { render, screen, fireEvent, waitFor } from '@/test-utils'
 import { describe, test, expect, beforeEach, vi } from 'vitest'
 import { Sidebar, SidebarProvider, SidebarRail } from './sidebar'
+import { SIDEBAR_FOLD_MS } from './sidebar-fold'
+import { SIDEBAR_BOOT_SCRIPT, SIDEBAR_WIDTH_MAX } from './sidebar-memory'
 
 const mobile = vi.hoisted(() => ({ value: false }))
 vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => mobile.value }))
@@ -259,20 +261,74 @@ describe('SidebarRail - keyboard', () => {
   })
 })
 
-describe('SidebarRail - unfolding', () => {
-  const unfolding = () => document.querySelector('[data-slot="sidebar"]')!.hasAttribute('data-unfolding')
+describe('the rail folds and unfolds as one movement', () => {
+  const sidebar = () => document.querySelector('[data-slot="sidebar"]')!
+  const drawnAsStrip = () => sidebar().getAttribute('data-collapsible') === 'icon'
+  const glide = () => sidebar().getAttribute('data-glide')
 
-  test('uncovers the rail on the press that opens it, and only then', () => {
+  test('a folding rail keeps its wide drawing until it has closed, an unfolding one has it at once', async () => {
     render(<Fixture />)
-    expect(unfolding()).toBe(false)
+    expect(glide()).toBeNull()
 
     fireEvent.click(rail())
     expect(sidebarState()).toBe('collapsed')
-    expect(unfolding()).toBe(false)
+    expect(glide()).toBe('closing')
+    expect(drawnAsStrip()).toBe(false)
+    await waitFor(() => expect(drawnAsStrip()).toBe(true))
+    await waitFor(() => expect(glide()).toBeNull())
 
     fireEvent.click(rail())
-    expect(sidebarState()).toBe('expanded')
-    expect(unfolding()).toBe(true)
+    expect(glide()).toBe('opening')
+    expect(drawnAsStrip()).toBe(false)
+    await waitFor(() => expect(glide()).toBeNull())
+  })
+
+  test('a rail left folded stands folded at once', () => {
+    window.localStorage.setItem(COLLAPSED_KEY, 'true')
+    render(<Fixture />)
+    expect(drawnAsStrip()).toBe(true)
+    expect(glide()).toBeNull()
+  })
+
+  test('the page beside it takes its width in one step and glides over with the rail’s edge', () => {
+    const animate = vi.fn()
+    const lefts = [272, 64]
+    render(
+      <div>
+        <Fixture />
+        <main />
+      </div>
+    )
+    const main = document.querySelector('main')!
+    main.animate = animate
+    document.elementFromPoint = () => null
+    vi.spyOn(main, 'getBoundingClientRect').mockImplementation(() => new DOMRect(lefts.shift(), 0, 800, 600))
+
+    fireEvent.click(rail())
+
+    expect(animate).toHaveBeenCalledExactlyOnceWith([{ translate: '208px 0' }, { translate: '0 0' }], expect.objectContaining({ duration: SIDEBAR_FOLD_MS }))
+  })
+})
+
+describe('the boot script settles the rail before the first paint', () => {
+  const boot = () => new Function(SIDEBAR_BOOT_SCRIPT)()
+  const page = document.documentElement
+  beforeEach(() => {
+    page.removeAttribute('data-sidebar-folded')
+    page.style.removeProperty('--sidebar-width-kept')
+  })
+
+  test.each([
+    [{}, false, ''],
+    [{ [COLLAPSED_KEY]: 'true' }, true, ''],
+    [{ [WIDTH_KEY]: '310' }, false, '310px'],
+    [{ [WIDTH_KEY]: '9000' }, false, `${SIDEBAR_WIDTH_MAX}px`],
+    [{ [WIDTH_KEY]: 'wide' }, false, ''],
+  ])('%o', (kept, folded, width) => {
+    for (const [key, value] of Object.entries(kept)) window.localStorage.setItem(key, value)
+    boot()
+    expect(page.hasAttribute('data-sidebar-folded')).toBe(folded)
+    expect(page.style.getPropertyValue('--sidebar-width-kept')).toBe(width)
   })
 })
 

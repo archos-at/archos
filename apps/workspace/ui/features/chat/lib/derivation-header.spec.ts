@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
+import type { FailedSteps } from './failed-steps'
 import {
   answerAsksBack,
   headerStatus,
@@ -16,7 +17,7 @@ const finding = (problem: Problem) => ({
   statement: 'Im Burgenland gilt die Ausgabe April 2019.',
   problem,
   reason: 'Keine Passage belegt das Datum.',
-  source: 'none',
+  source: problem === 'contradicted' ? '[1]' : 'none',
 })
 
 const judged = (level: 'low' | 'medium' | 'high', ...problems: Problem[]): ConfidenceCheck => ({
@@ -36,15 +37,20 @@ const settled: HeaderStatusInput = {
   worst: null,
 }
 
-const sinking: WorstFinding = { problem: 'contradicted', count: 2, sinks: true }
+const sinking: WorstFinding = { problem: 'contradicted', findings: [finding('contradicted'), finding('contradicted')], sinks: true }
 
 describe('worstFinding', () => {
-  it('names the contradictions, with their own count', () => {
+  it('names the contradictions, each with the source it was checked against', () => {
     expect(worstFinding(judged('low', 'unbacked', 'contradicted', 'unbacked'))).toEqual({
       problem: 'contradicted',
-      count: 1,
+      findings: [finding('contradicted')],
       sinks: true,
     })
+  })
+
+  it('names no contradiction held against nothing a reader could open', () => {
+    const check = judged('low', 'contradicted')
+    expect(worstFinding({ ...check, findings: check.findings.map((one) => ({ ...one, source: 'none' })) })).toBeNull()
   })
 
   it('never names an unbacked statement in the header, whatever the level', () => {
@@ -73,6 +79,16 @@ describe('headerStatus', () => {
     expect(headerStatus(settled)).toBe('done')
   })
 
+  it('is flagged, not done, when any step of the turn failed; a question back still says so', () => {
+    expect(headerStatus({ ...settled, someFailed: true })).toBe('flagged')
+    expect(headerStatus({ ...settled, someFailed: true, asksBack: true })).toBe('askedBack')
+  })
+
+  it('is flagged, not done, when every step of the turn failed', () => {
+    expect(headerStatus({ ...settled, nothingWorked: true })).toBe('flagged')
+    expect(headerStatus({ ...settled, nothingWorked: true, asksBack: true })).toBe('flagged')
+  })
+
   it('is askedBack for an answer that asks back', () => {
     expect(headerStatus({ ...settled, asksBack: true })).toBe('askedBack')
   })
@@ -97,15 +113,22 @@ describe('headerStatus', () => {
 })
 
 describe('headerWarning', () => {
-  const calls = { failed: 1, open: 2 }
+  const failedBy: FailedSteps = [{ verb: 'search', status: 'error' }]
+  const calls = { failedBy, open: 2 }
 
   it('puts a contradiction above a failed call and an open point', () => {
     expect(headerWarning('flagged', sinking, calls)).toEqual({ kind: 'contradicted', count: 2 })
   })
 
   it('keeps a failed call above an open point when the check found nothing', () => {
-    expect(headerWarning('done', null, calls)).toEqual({ kind: 'failed', count: 1 })
-    expect(headerWarning('done', null, { failed: 0, open: 2 })).toEqual({ kind: 'open', count: 2 })
+    expect(headerWarning('done', null, calls)).toEqual({ kind: 'failed', count: 1, failed: failedBy })
+    expect(headerWarning('done', null, { failedBy: [], open: 2 })).toEqual({ kind: 'open', count: 2 })
+  })
+
+  it('keeps a contradiction and a failed file beside a model change, and leaves out the calls', () => {
+    expect(headerWarning('done', null, calls, true)).toBeNull()
+    expect(headerWarning('flagged', sinking, calls, true)).toEqual({ kind: 'contradicted', count: 2 })
+    expect(headerWarning('done', null, { ...calls, files: 1 }, true)).toEqual({ kind: 'files', count: 1 })
   })
 
   it('carries the finding on an answer that asked back', () => {

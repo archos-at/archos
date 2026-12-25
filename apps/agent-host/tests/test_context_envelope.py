@@ -8,7 +8,10 @@ import os
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
+from agent_host.auth import AuthMiddleware
 from agent_host.context_envelope import ENVELOPE_EXEMPT_HTTP_PATH_PREFIXES
 from agent_host.context_envelope import ENVELOPE_EXEMPT_WEBSOCKET_PATH_PREFIXES
 from agent_host.context_envelope import RequestContextEnvelopeMiddleware
@@ -79,6 +82,91 @@ class TestDisabledWhenAuthNotRequired:
         await mw(scope, AsyncMock(), AsyncMock())
 
         assert calls == ["/v1/jobs/async/submit"]
+
+
+VERIFIED = {"type": "jwt", "sub": "user-1"}
+
+
+class _OneToken:
+    def can_handle(self, token: str) -> bool:
+        return True
+
+    async def validate(self, token: str) -> tuple[dict | None, str | None]:
+        return (dict(VERIFIED), None) if token == "good" else (None, "invalid_token")
+
+
+def _client(*, require_auth: bool) -> TestClient:
+    app = FastAPI()
+
+    @app.api_route("/{path:path}", methods=["GET", "POST"])
+    async def anything(path: str) -> dict[str, str]:
+        return {"path": path}
+
+    app.add_middleware(RequestContextEnvelopeMiddleware, require_auth=require_auth)
+    app.add_middleware(AuthMiddleware, validators=[_OneToken()])
+    return TestClient(app)
+
+
+def _envelope_as_text() -> dict[str, str]:
+    payload = {"projectCollectionName": "proj_alpha"}
+    return {name.decode(): value.decode() for name, value in _envelope_headers(payload)}
+
+
+UNPROVEN = [
+    {},
+    {"authorization": "Bearer forged"},
+    {"cookie": "idToken=forged"},
+    {"x-internal-token": "guess"},
+    {"x-request-context": "e30", "x-request-context-sig": "0" * 64},
+    {"x-admin-token": "anything"},
+]
+
+
+class TestProof:
+    @pytest.fixture(autouse=True)
+    def tokens(self, monkeypatch):
+        monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
+        monkeypatch.setenv("FILES_CALLBACK_TOKEN", "files-callback")
+
+    @pytest.mark.parametrize("headers", UNPROVEN)
+    @pytest.mark.parametrize(
+        "path", ["/v1/documents/job-1/status", "/v1/collections", "/v1/admin/oib/reingest", "/healthz", "/docs"]
+    )
+    def test_no_proof_is_refused(self, path, headers):
+        response = _client(require_auth=True).get(path, headers=headers)
+
+        assert response.status_code == 401
+        assert response.json()["error"] == "authentication_required"
+
+    @pytest.mark.parametrize(
+        "headers",
+        [
+            {"authorization": "Bearer good"},
+            {"cookie": "idToken=good"},
+            _envelope_as_text(),
+            {"x-internal-token": SECRET},
+        ],
+    )
+    def test_each_proof_passes(self, headers):
+        assert _client(require_auth=True).get("/v1/documents/job-1/status", headers=headers).status_code == 200
+
+    @pytest.mark.parametrize("path", ["/v1/documents/learned", "/v1/renditions/dxf"])
+    def test_the_file_service_token_passes_on_its_own_routes(self, path):
+        headers = {"x-internal-token": "files-callback"}
+
+        assert _client(require_auth=True).post(path, headers=headers).status_code == 200
+
+    def test_the_file_service_token_opens_nothing_else(self):
+        headers = {"x-internal-token": "files-callback"}
+
+        assert _client(require_auth=True).get("/v1/collections", headers=headers).status_code == 401
+
+    def test_health_stays_open(self):
+        assert _client(require_auth=True).get("/health").status_code == 200
+
+    @pytest.mark.parametrize("headers", UNPROVEN)
+    def test_nothing_is_refused_when_auth_is_not_required(self, headers):
+        assert _client(require_auth=False).get("/v1/collections", headers=headers).status_code == 200
 
 
 class TestExemptPaths:
@@ -152,16 +240,6 @@ class TestDenyByDefault:
 
 
 class TestExemptions:
-    @pytest.mark.asyncio
-    async def test_a_caller_without_a_verified_token_is_exempt(self, capture_asgi):
-        app, calls = capture_asgi
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True)
-        scope = _http_scope("/v1/jobs/async/submit", user={"type": "internal"})
-
-        await mw(scope, AsyncMock(), AsyncMock())
-
-        assert calls == ["/v1/jobs/async/submit"]
-
     @pytest.mark.asyncio
     async def test_valid_internal_token_call_exempt_even_with_jwt_type(self, monkeypatch, capture_asgi):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "internal-secret")

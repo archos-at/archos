@@ -1,4 +1,4 @@
-import type { ActingOrigin } from '@/lib/agent-api/acting-session'
+import { actingDecision, type ActingOrigin } from '@/lib/agent-api/acting-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 
 export interface OwnShelfRecord {
@@ -19,8 +19,10 @@ export function appliesOwnShelf(applied: AppliedProposal): boolean {
 
 export function applierOrigin(applied: AppliedProposal): ActingOrigin {
   if (!applied.proposalId) return {}
+  const decisionSource = actingDecision()?.decisionSource
   return {
     proposalId: applied.proposalId,
+    ...(decisionSource ? { decisionSource } : {}),
     ...(appliesOwnShelf(applied) ? { ownShelfApplier: applied.session.userId } : {}),
   }
 }

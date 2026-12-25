@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cad-simulator"
+version = "0.1.0"
+description = "Answers Archicad's JSON API for a small made-up apartment building, for tests and local runs."
+requires-python = ">=3.12,<3.15"
+license = "LicenseRef-Proprietary"
+dependencies = ["jsonschema>=4.25"]
+
+[project.scripts]
+cad-simulator = "cad_simulator.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cad_simulator"]

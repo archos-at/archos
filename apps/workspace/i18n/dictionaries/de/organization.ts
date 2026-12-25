@@ -10,7 +10,8 @@ export const organization: typeof en.organization = {
     label: 'Organisationsbereiche',
     overview: 'Übersicht',
     access: 'Personen & Zugriff',
-    models: 'Modelle',
+    cad: 'Archicad & Rechner',
+    models: 'Künstliche Intelligenz',
     connectors: 'Konnektoren',
     budgets: 'Nutzung & Budgets',
     storage: 'Speicher',
@@ -18,8 +19,8 @@ export const organization: typeof en.organization = {
     design: 'Erscheinungsbild',
     quarantine: 'Quarantäne',
     downloads: 'Download-Protokoll',
-    compliance: 'Compliance',
-    enterprise: 'Enterprise',
+    compliance: 'Änderungsprotokoll',
+    enterprise: 'Anmeldung & Anbindung',
   },
   sections: {
     overview: {
@@ -32,10 +33,14 @@ export const organization: typeof en.organization = {
       subtitle:
         'Wer in der Organisation ist, welche Rolle die Einzelnen haben und was diese Rolle erlaubt.',
     },
+    cad: {
+      title: 'Archicad & Rechner',
+      subtitle: 'Wie {productName} in Archicad ins Büro kommt, welche Rechner verbunden sind und was kopiert wird.',
+    },
     models: {
-      title: 'Modelle',
+      title: 'Künstliche Intelligenz',
       subtitle:
-        'Welches KI-Modell welche Arbeit macht und über wessen Anbieterschlüssel sie abgerechnet wird.',
+        'Welches KI-Modell welche Arbeit macht, und ob sie über {productName} bezahlt wird oder über ein eigenes Konto Ihres Büros beim KI-Anbieter.',
     },
     connectors: {
       title: 'Konnektoren',
@@ -66,21 +71,27 @@ export const organization: typeof en.organization = {
         'Wer welches Dokument heruntergeladen und wer eines in einem Ordner mit eigener Zugriffsliste geöffnet hat.',
     },
     compliance: {
-      title: 'Compliance',
+      title: 'Änderungsprotokoll',
       subtitle:
         'Wer was an Einstellungen, Budgets und Aufbewahrungssperren Ihres Büros geändert hat.',
     },
     enterprise: {
-      title: 'Enterprise',
+      title: 'Anmeldung & Anbindung',
       subtitle:
-        'Single Sign-on, Verzeichnisabgleich, Domains und Audit-Log-Streaming. Nur Administratoren können das ändern.',
+        'Anmeldung mit dem Bürokonto (Single Sign-on), Abgleich mit Ihrem Personenverzeichnis, eigene Domains und die Weitergabe des Änderungsprotokolls. Außerdem können Sie nicht gelesene Dateien erneut lesen lassen. Nur Administratoren können das ändern.',
+      subtitleWithoutConnections:
+        'Hier können Sie nicht gelesene Dateien erneut lesen lassen. Die Anmeldung mit dem Bürokonto, der Abgleich mit Ihrem Personenverzeichnis und eigene Domains lassen sich mit Ihrem Konto nicht einstellen.',
+      subtitleWithoutReingest:
+        'Anmeldung mit dem Bürokonto (Single Sign-on), Abgleich mit Ihrem Personenverzeichnis, eigene Domains und die Weitergabe des Änderungsprotokolls. Nur Administratoren können das ändern.',
+      subtitleNothingToSet:
+        'Die Anmeldung mit dem Bürokonto, der Abgleich mit Ihrem Personenverzeichnis und eigene Domains lassen sich mit Ihrem Konto nicht einstellen.',
     },
   },
   downloadLog: {
     purpose:
       'Dieses Protokoll dient der Sicherheit und der Nachvollziehbarkeit. Es ist keine Auswertung der Tätigkeit und wird nicht zur Beurteilung von Personen verwendet.',
     retention: 'Einträge werden {days} Tage aufbewahrt und danach automatisch gelöscht.',
-    readRecorded: 'Jedes Lesen dieser Seite wird im Audit-Log festgehalten: wer nachgesehen hat und mit welchen Filtern.',
+    readRecorded: 'Jedes Lesen dieser Seite wird im Änderungsprotokoll festgehalten: wer nachgesehen hat und mit welchen Filtern.',
     filters: {
       label: 'Download-Protokoll filtern',
       person: 'Person',
@@ -248,7 +259,7 @@ export const organization: typeof en.organization = {
       models_manage: { name: 'KI-Modelle verwalten', hint: 'Mit welchem Modell jeder Teil von {productName} arbeitet.' },
       budgets_manage: { name: 'Budgets verwalten', hint: 'Ausgabenlimits und Verbrauch der ganzen Organisation.' },
       compliance_manage: { name: 'Compliance verwalten', hint: 'Legal Holds und Löschungen.' },
-      audit_view: { name: 'Audit-Log ansehen', hint: 'Das Protokoll jeder privilegierten Änderung.' },
+      audit_view: { name: 'Änderungsprotokoll ansehen', hint: 'Das Protokoll jeder privilegierten Änderung.' },
       downloads_view: {
         name: 'Download-Protokoll ansehen',
         hint: 'Wer welches Dokument heruntergeladen hat. Das Lesen wird selbst protokolliert.',
@@ -299,7 +310,7 @@ export const organization: typeof en.organization = {
     title: 'Organisationseinstellungen',
     description: 'Gelten für alle in Ihrem Büro.',
     displayName: 'Anzeigename',
-    displayNameHint: 'Wird innerhalb von {productName} angezeigt. Leer lassen, um den WorkOS-Organisationsnamen zu verwenden.',
+    displayNameHint: 'Wird innerhalb von {productName} angezeigt. Leer lassen, um den Namen zu verwenden, unter dem Ihr Büro angelegt wurde.',
     displayNamePlaceholder: 'z. B. Acme Architektur GmbH',
     defaultLocale: 'Standardsprache für neue Mitglieder',
     defaultLocaleHint: 'Neue Mitglieder starten in dieser Sprache, bis sie ihre eigene wählen.',
@@ -336,7 +347,7 @@ export const organization: typeof en.organization = {
   },
   members: {
     title: 'Rolle ändern, entfernen, Einladung zurückziehen',
-    description: 'Dieser Bereich kommt vom Anmeldedienst WorkOS und ist nur auf Englisch verfügbar.',
+    description: 'Die Liste darunter gibt es nur auf Englisch. Zum Entfernen klicken Sie in der Zeile der Person ganz rechts auf „⋯“ und dann auf „Remove user“. Erst das rote „Remove“ im nächsten Fenster entfernt sie, sofort und endgültig. „Cancel“ bricht ab. Im selben Menü ändert „Edit role“ die Rolle, und bei einer offenen Einladung zieht „Revoke invitation“ sie zurück.',
   },
   invite: {
     title: 'Kolleginnen und Kollegen einladen',
@@ -350,7 +361,7 @@ export const organization: typeof en.organization = {
     roles: {
       member: 'Mitglied',
       admin: 'Administrator',
-      'org-auditor': 'Prüfung (nur Audit-Log)',
+      'org-auditor': 'Prüfung (nur Änderungsprotokoll)',
       'org-billing-admin': 'Budgets',
       'org-compliance-officer': 'Compliance',
       'org-knowledge-manager': 'Bürobibliothek',
@@ -378,8 +389,8 @@ export const organization: typeof en.organization = {
     directoryDescription: 'Mitglieder automatisch aus Ihrem Verzeichnis bereitstellen und entfernen.',
     domains: 'Domain-Verifizierung',
     domainsDescription: 'Verifizieren Sie Domains, die Ihrer Organisation gehören.',
-    auditLogs: 'Audit-Log-Streaming',
-    auditLogsDescription: 'Streamen Sie Audit-Ereignisse an Ihr SIEM oder Ihren Logging-Anbieter.',
+    auditLogs: 'Weitergabe des Änderungsprotokolls',
+    auditLogsDescription: 'Geben Sie die Einträge des Änderungsprotokolls laufend an Ihre Sicherheits- oder Protokollsoftware weiter.',
     reingestFailed: {
       title: 'Nicht gelesene Dateien erneut lesen',
       description:
@@ -399,8 +410,24 @@ export const organization: typeof en.organization = {
     title: 'Verwendete Modelle',
     description:
       'Eine Änderung gilt sofort für neue Chats. Jedes Speichern ergibt eine Version, zu der Sie zurückkehren können.',
+    groups: {
+      agent: {
+        label: 'Antworten im Chat',
+        description: 'Beantwortet Fragen, schlägt dafür in Unterlagen, Vorschriften und im Web nach und liest ein neues Projekt ein.',
+      },
+      small: {
+        label: 'Hilfsarbeiten',
+        description: 'Kurze Arbeiten rund um jede Antwort: Suche vorbereiten und ordnen, Antwort prüfen, Folgefragen, Zitate berichtigen, Notizen und Zusammenfassungen von Dokumenten.',
+      },
+      vision: {
+        label: 'Bilder und Pläne',
+        description: 'Liest Bilder und Zeichnungen wie Grundrisse, Schnitte und Ansichten: beschreiben, Text erkennen, genau hinsehen, Planstände vergleichen.',
+      },
+    },
     defaultModel: 'Plattform-Standard',
     defaultBadge: 'Standard',
+    maker: 'Von {company}, {country}',
+    makerWithoutCountry: 'Von {company}',
     overrideBadge: 'Override',
     discard: 'Änderungen verwerfen',
     unsavedChanges: 'Ungespeicherte Änderungen — als neue Version speichern oder verwerfen.',
@@ -449,9 +476,6 @@ export const organization: typeof en.organization = {
     zdrDisableDescription: 'Dann dürfen die Anbieter hinter OpenRouter die Fragen, hochgeladenen Dokumente, Zeichnungen und Antworten Ihres Büros speichern und je nach Anbieter zum Trainieren ihrer Modelle verwenden. Das gilt ab der nächsten Anfrage für alle in Ihrem Büro.',
     zdrDisableAcknowledge: 'Mir ist bewusst, dass Fragen, Dokumente, Zeichnungen und Antworten dieses Büros dann von KI-Anbietern gespeichert und zum Trainieren verwendet werden können.',
     zdrDisableConfirm: 'Speichern erlauben',
-    zdrOffTitle: 'KI-Anbieter dürfen speichern',
-    zdrOffBody: 'Die Anbieter hinter OpenRouter dürfen Fragen, Dokumente, Zeichnungen und Antworten Ihres Büros speichern und je nach Anbieter zum Trainieren verwenden. Oben lässt es sich jederzeit ohne Rückfrage wieder einschalten.',
-    zdrBlockedSummary: '{count, plural, one {# Funktion läuft} other {# Funktionen laufen}} mit dem gewählten Modell bei keinem Anbieter, der nichts speichert. Siehe die markierten Zeilen unten.',
     zdrBlockedNotZdr: '{model} ({source}) gibt es bei keinem Anbieter, der nichts speichert. Anfragen für diese Funktion werden abgelehnt, bis Sie hier ein anderes Modell wählen.',
     zdrBlockedCapability: '{model} ({source}) gibt es zwar bei Anbietern, die nichts speichern, aber keiner kann, was diese Funktion braucht. Anfragen dafür werden abgelehnt, bis Sie hier ein anderes Modell wählen.',
     zdrSource: {
@@ -459,7 +483,15 @@ export const organization: typeof en.organization = {
       platform: 'Plattform-Standard',
       workflow: 'Workflow-Konfiguration',
     },
-    zdrCoverageUnknown: 'Gerade lässt sich nicht prüfen, ob es jedes Modell unten bei einem Anbieter gibt, der nichts speichert. Geschützt sind Ihre Daten trotzdem: Gibt es keinen solchen, wird die Anfrage abgelehnt.',
+    keeping: {
+      met: 'Die KI-Anbieter behalten nichts von Ihrem Büro. Fragen, Dokumente und Antworten werden dort nicht gespeichert und nicht zum Trainieren verwendet, bei jedem Modell, das Ihr Büro nutzt.',
+      refused: 'Die KI-Anbieter behalten nichts von Ihrem Büro. Deshalb {count, plural, one {ist {models} gesperrt: Dieses Modell gibt} other {sind {models} gesperrt: Diese Modelle gibt}} es nur bei Anbietern, die Daten behalten können. Fragen dafür werden abgelehnt, bis Ihr Büro ein anderes Modell wählt.',
+      refusedUnnamed: 'Die KI-Anbieter behalten nichts von Ihrem Büro. Deshalb {count, plural, one {ist ein Modell Ihres Büros gesperrt: Dieses Modell gibt} other {sind # Modelle Ihres Büros gesperrt: Diese Modelle gibt}} es nur bei Anbietern, die Daten behalten können. Fragen dafür werden abgelehnt, bis Ihr Büro ein anderes Modell wählt.',
+      modelsUnchecked: 'Die KI-Anbieter behalten nichts von Ihrem Büro: Jede Frage geht nur an Anbieter, die nichts speichern. Ob es jedes Modell Ihres Büros bei einem solchen Anbieter gibt, lässt sich gerade nicht prüfen. Für ein Modell, das es dort nicht gibt, werden Fragen abgelehnt.',
+      keyUnchecked: 'Ob die KI-Anbieter etwas von Ihrem Büro behalten, lässt sich gerade nicht sicher sagen. Über {productName} geht jede Frage nur an Anbieter, die nichts speichern. Ob Ihr Büro stattdessen einen eigenen Zugang zu einem KI-Anbieter nutzt, lässt sich gerade nicht lesen; über einen eigenen Zugang entscheidet das der Anbieter.',
+      allowed: 'Die KI-Anbieter dürfen behalten, was Ihr Büro ihnen schickt: Fragen, Dokumente und Antworten dürfen sie speichern und je nach Anbieter zum Trainieren verwenden. So hat es Ihr Büro eingestellt.',
+      unenforceable: 'Ob die KI-Anbieter etwas von Ihrem Büro behalten, regelt Ihr Vertrag mit dem Anbieter: Ihr Büro verlangt, dass nichts gespeichert wird, nutzt aber einen eigenen Zugang direkt beim KI-Anbieter, und dort lässt sich das nicht durchsetzen. Die Fragen werden beantwortet.',
+    },
     zdrUnresolved: 'Das Standardmodell dieser Funktion ließ sich nicht ermitteln; ob es bei einem Anbieter läuft, der nichts speichert, ist unbekannt.',
     zdrListUnavailable: 'Die Liste der Anbieter, die nichts speichern, ließ sich nicht laden; deshalb kann gerade kein Modell angeboten werden. Bitte versuchen Sie es gleich noch einmal.',
     noZdrResults: 'Kein Modell bei einem Anbieter, der nichts speichert, passt zu Ihrer Suche.',
@@ -480,7 +512,7 @@ export const organization: typeof en.organization = {
   byok: {
     title: 'LLM-API-Schlüssel (BYOK)',
     description:
-      'Bringen Sie Ihren eigenen LLM-Provider-Schlüssel mit: Research-Traffic wird über Ihr Provider-Konto abgerechnet und der Schlüssel pro Organisation verschlüsselt in WorkOS Vault abgelegt. Schlüssel werden vor der Aktivierung live geprüft; Rotation und Widerruf werden auditiert.',
+      'Bringen Sie Ihren eigenen LLM-Provider-Schlüssel mit: Research-Traffic wird über Ihr Provider-Konto abgerechnet und der Schlüssel pro Organisation verschlüsselt in WorkOS Vault abgelegt. Schlüssel werden vor der Aktivierung live geprüft; Jeder Wechsel und Widerruf wird im Änderungsprotokoll festgehalten.',
     loading: 'Zugangsdaten werden geladen…',
     loadError: 'Die LLM-Zugangsdaten konnten nicht geladen werden.',
     noCredential: 'Kein Organisationsschlüssel verbunden — {productName} nutzt den Plattformschlüssel.',
@@ -563,7 +595,7 @@ export const organization: typeof en.organization = {
     unitCredits: 'Punkte',
     unitTokens: 'Tokens',
     ownKeyNote:
-      'Ihre Organisation arbeitet mit einem eigenen Anbieterschlüssel. Der Verbrauch wird in Tokens auf Ihrer eigenen Rechnung gezählt; {productName} berechnet dafür keine Punkte.',
+      'Ihre Organisation nutzt ein eigenes Konto beim KI-Anbieter. Der Verbrauch wird in Tokens auf Ihrer eigenen Rechnung gezählt; {productName} berechnet dafür keine Punkte.',
     overLimit: 'Budget ausgeschöpft — neue Anfragen werden blockiert',
     workTitle: 'Laufende Arbeit',
     ingestTitle: 'Einlesen von Unterlagen',
@@ -621,16 +653,16 @@ export const organization: typeof en.organization = {
     loadError: 'Die Verbrauchsdaten konnten nicht geladen werden.',
   },
   audit: {
-    title: 'Audit-Logs',
+    title: 'Protokoll der Änderungen',
     description:
-      'Änderungen an Budgets, Modellen, Einstellungen und Aufbewahrungssperren werden aufgezeichnet. Das Protokoll öffnet sich in einem neuen Tab und lässt sich dort exportieren.',
-    open: 'Audit-Logs ansehen',
-    error: 'Der Audit-Log-Viewer konnte nicht geöffnet werden.',
+      'Änderungen an Budgets, KI-Modellen, Einstellungen und Aufbewahrungssperren werden aufgezeichnet. Das Protokoll öffnet sich in einem neuen Tab und lässt sich dort exportieren.',
+    open: 'Protokoll ansehen',
+    error: 'Das Protokoll konnte nicht geöffnet werden.',
   },
   confidentialRelease: {
     title: 'Freigabe vertraulicher Inhalte',
     description:
-      'Ein Entwurf, der auf eingeschränkten Ordnern oder anderen Projekten beruht, lässt sich auch dort ablegen, wo nicht alle diese Quellen lesen dürfen: Wer ablegt, sieht die Quellen und bestätigt, dass der Entwurf nichts Vertrauliches enthält. Jede Freigabe steht im Audit-Log.',
+      'Ein Entwurf, der auf eingeschränkten Ordnern oder anderen Projekten beruht, lässt sich auch dort ablegen, wo nicht alle diese Quellen lesen dürfen: Wer ablegt, sieht die Quellen und bestätigt, dass der Entwurf nichts Vertrauliches enthält. Jede Freigabe steht im Änderungsprotokoll.',
     label: 'Freigabe vertraulicher Inhalte verbieten',
     hint: 'Eingeschaltet bleibt so ein Entwurf dort, wo seine Quellen es erlauben, und niemand kann ihn freigeben.',
     saved: 'Gespeichert.',

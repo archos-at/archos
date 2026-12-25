@@ -136,6 +136,7 @@ jobs:
             | grep -E '/[0-9]{4}_[^/]*\.sql$' | grep -v '\.down\.sql$' | sed 's|.*/|- `|; s|$|`|' || true)"
           notes="$(git diff --name-only --diff-filter=A origin/prod "$SHA" -- releasenotes/notes \
             | sed 's|.*/|- `|; s|$|`|' || true)"
+          waiting="$(gh pr list --app dependabot --base develop --json number,title --jq '.[] | "- #\(.number) \(.title)"' || true)"
           {
             echo "Promotes develop \`$SHA\` to prod. Merging deploys it (\`deploy-prod\`, behind the \`production\` reviewers)."
             echo
@@ -154,6 +155,10 @@ jobs:
             echo "## Release notes it brings"
             echo
             echo "${notes:-None.}"
+            echo
+            echo "## Dependency updates that did not merge themselves"
+            echo
+            echo "${waiting:-None.}"
             echo
             echo "Opened by the Promote to prod workflow (\`.github/workflows/promote.yml\`)."
           } > "$body"

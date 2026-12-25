@@ -251,6 +251,8 @@ export const collaboration: typeof en.collaboration = {
       nobody: 'Niemand wartet auf Sie',
       one: '{name} wartet auf Sie',
       many: '{count} warten auf Sie',
+      oneWithMatters: '{name} wartet mit {matters} Anfragen auf Sie',
+      manyWithMatters: '{count} warten mit {matters} Anfragen auf Sie',
       numbers: { 2: 'Zwei', 3: 'Drei', 4: 'Vier', 5: 'Fünf', 6: 'Sechs', 7: 'Sieben', 8: 'Acht', 9: 'Neun', 10: 'Zehn', 11: 'Elf', 12: 'Zwölf' },
     },
     askers: {
@@ -322,7 +324,6 @@ export const collaboration: typeof en.collaboration = {
       late: '{count} überfällig',
       news: '{count, plural, one {# ungelesene Neuigkeit} other {# ungelesene Neuigkeiten}}',
       open: 'Postfach öffnen',
-      back: 'Postfach verlassen',
     },
     page: {
       nothingOpen: 'Alles gesehen. Was als Nächstes hereinkommt, öffnet sich hier.',
@@ -428,6 +429,8 @@ export const collaboration: typeof en.collaboration = {
       asks: '{productName} fragt Sie',
       input: '{actor} bittet um Ihre Einschätzung',
       inputNoActor: 'Um Ihre Einschätzung gebeten',
+      confirmation: '{actor} bittet um Ihre Bestätigung',
+      confirmationNoActor: 'Wartet auf Ihre Antwort',
       approval: '{actor} bittet um Ihre Freigabe',
       review: '{actor} bittet um Ihre Prüfung',
       reviewNoActor: 'Um Ihre Prüfung gebeten',
@@ -529,6 +532,10 @@ export const collaboration: typeof en.collaboration = {
             bodyNoExcerpt: 'Verbindlich ist die Ausgabe {related}, laut {via}.',
           },
         },
+      },
+      cadComputerOutdated: {
+        title: 'Ein Rechner hat noch die alte Version von {productName} in Archicad: {subject}',
+        body: 'Dort läuft eine ältere Version. Neu ist Version {related}. Was zu tun ist, steht in der Liste beim Rechner. Wartet die Version auf die Freigabe des Büros, gibt sie frei, wer die Einstellungen des Büros verwaltet. Installiert Ihre IT sie, schicken Sie ihr den fertigen Text noch einmal: Er hat immer den Link zur neuesten Datei. Diese Nachricht kommt einmal je Rechner und Version.',
       },
       storageQuotaWarning: {
         title: 'Der Speicherplatz Ihrer Organisation wird knapp',
@@ -954,6 +961,57 @@ export const collaboration: typeof en.collaboration = {
         titleNoActor: 'Sie wurden auf der Seite „{subject}“ erwähnt',
         body: '{excerpt}',
         bodyNoExcerpt: 'Öffnen Sie die Seite, um die Stelle zu lesen.',
+      },
+      decisionConfirmRequested: {
+        title: 'In „{subject}“ warten Entscheidungen auf Ihre Antwort',
+        titleRedacted: 'In einem Projekt warteten Entscheidungen auf Ihre Antwort',
+        titleResolved: 'In „{subject}“ wartet keine Entscheidung mehr auf Ihre Antwort',
+        body: '{excerpt}',
+        bodyNoExcerpt: 'Solange Sie nicht antworten, gelten sie nicht.',
+        variants: {
+          reminder: {
+            title: '{actor} erinnert Sie an eine Entscheidung in „{subject}“',
+            titleNoActor: 'Erinnerung: In „{subject}“ wartet eine Entscheidung auf Ihre Antwort',
+            bodyNoExcerpt: 'Solange Sie nicht antworten, gilt sie nicht.',
+          },
+          said_over: {
+            title: '{actor} meint, eine Entscheidung in „{subject}“ gilt nicht mehr',
+            titleNoActor: 'Eine Entscheidung in „{subject}“ gilt vielleicht nicht mehr',
+            bodyNoExcerpt: 'Bis Sie antworten, gilt sie weiter.',
+          },
+          whether_over: {
+            title: 'Sie werden gefragt, ob eine Entscheidung in „{subject}“ noch gilt',
+            bodyNoExcerpt: 'Bis Sie antworten, gilt sie weiter.',
+          },
+          returned: {
+            title: '{actor} weiß nichts von einer Entscheidung, die Sie in „{subject}“ festgehalten haben',
+            titleNoActor: 'Von einer Entscheidung, die Sie in „{subject}“ festgehalten haben, weiß die gefragte Person nichts',
+            bodyNoExcerpt: 'Solange niemand sie bestätigt, gilt sie nicht.',
+          },
+          one: {
+            title: 'In „{subject}“ wartet eine Entscheidung auf Ihre Antwort',
+            bodyNoExcerpt: 'Solange Sie nicht antworten, gilt sie nicht.',
+          },
+          many: { title: 'In „{subject}“ warten {waiting} Entscheidungen auf Ihre Antwort' },
+        },
+      },
+      decisionAnswered: {
+        title: '{actor} hat auf Ihre Entscheidung geantwortet',
+        titleNoActor: 'Auf Ihre Entscheidung wurde geantwortet',
+        body: '{excerpt}',
+        variants: {
+          confirmed: { title: '{actor} hat bestätigt, was Sie festgehalten haben', titleNoActor: 'Bestätigt, was Sie festgehalten haben' },
+          passed_on: {
+            title: '{actor} sagt, jemand anderer hat das entschieden',
+            titleNoActor: 'Jemand anderer hat das entschieden',
+          },
+          denied: { title: '{actor} sagt, das wurde nicht entschieden', titleNoActor: 'Das wurde nicht entschieden' },
+          outdated: { title: '{actor} sagt, das gilt nicht mehr', titleNoActor: 'Das gilt nicht mehr' },
+          taken_back: { title: '{actor} hat die Bestätigung zurückgenommen', titleNoActor: 'Die Bestätigung wurde zurückgenommen' },
+          held_again: { title: '{actor} sagt, das gilt doch noch', titleNoActor: 'Das gilt doch noch' },
+          still_holds: { title: '{actor} sagt, das gilt weiter', titleNoActor: 'Das gilt weiter' },
+          replaces_another: { title: '{actor} sagt, Ihre Entscheidung ersetzt eine frühere', titleNoActor: 'Ihre Entscheidung ersetzt eine frühere' },
+        },
       },
       rootSortReady: {
         titleOne: 'Die Sortierung von „{subject}“ ist bereit zur Durchsicht: 1 Datei',

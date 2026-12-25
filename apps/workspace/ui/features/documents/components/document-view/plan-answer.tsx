@@ -1,22 +1,57 @@
 'use client'
 
 import { useEffect, useMemo, useRef, type JSX } from 'react'
-import { pointAnswerPlace, showAnswersOn, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
+import { hoverAnswerPlace, leaveAnswerPlace, letGoOfAnswerPlaceHere, pointAnswerPlace, returnFromAnswerPlace, showAnswersOn, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { useChatStore } from '@/features/chat/store'
-import { useTranslations } from '@/i18n'
-import { commonCopy } from '@/i18n/namespaces/common'
+import { BARE_SHEET, PlaceMarks, type PlaceMark, type SheetInk, type SheetSize, type SheetView } from '@/components/place-marks'
+import { typing } from '@/components/ui/typing-target'
 import { cn } from '@/lib/utils'
-import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox, type PlanRevision } from '@/shared/cards/answer-places'
+import { useTranslations, type Translator } from '@/i18n'
+import { commonCopy } from '@/i18n/namespaces/common'
+import { firstSpot, pointedAt, shownAnswer, WHOLE_PAGE, type AnswerOnPlan, type AnswerRing, type PlanBox, type PlanRevision } from '@/shared/cards/answer-places'
+import { placeWords } from '@/lib/text/place-words'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import type { PageRegion } from '@/shared/page-region'
+import { shownDocument } from '../../lib/open-subject-file'
+import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { useSheetRevisions } from '../../hooks/use-sheet-revisions'
-import { letterTag, type TagLayout } from '../../lib/plan-tag-layout'
-import { at, box } from '../../lib/review-overlay-geometry'
-import { ledAt, TagLeader } from '../review/review-page-layer/tag-leader'
+import { box } from '../../lib/review-overlay-geometry'
+import { CountedPlaces } from './counted-places'
 import type { PlanFocus, PlanMarks } from './use-plan-marks'
 
-const RING_PAD = 0.35
-const RING_MIN = 0.012
+const PRESSES_ITSELF = 'button, a, input, textarea, [role="button"], [role="dialog"]'
+const DRAGGED_PX = 4
+
+/** A click on the drawing itself, not on a mark, a control or the end of a drag. */
+function onBareSheet(run: () => void): () => void {
+  let down: { x: number; y: number } | null = null
+  const press = (event: PointerEvent): void => {
+    down = { x: event.clientX, y: event.clientY }
+  }
+  const click = (event: MouseEvent): void => {
+    if (!(event.target instanceof Element)) return
+    const sheet = event.target.closest('[data-page]')
+    const control = event.target.closest(PRESSES_ITSELF)
+    if (!sheet || (control && !control.contains(sheet))) return
+    if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) <= DRAGGED_PX) run()
+  }
+  document.addEventListener('pointerdown', press, true)
+  document.addEventListener('click', click)
+  return () => {
+    document.removeEventListener('pointerdown', press, true)
+    document.removeEventListener('click', click)
+  }
+}
+
+function onEscape(run: () => void): () => void {
+  const key = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || event.defaultPrevented || typing(event.target)) return
+    event.preventDefault()
+    run()
+  }
+  document.addEventListener('keydown', key)
+  return () => document.removeEventListener('keydown', key)
+}
 
 const jumped = new Set<string>()
 
@@ -114,88 +149,111 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
     const focus = answerFocus(current, `answer:${key}`)
     if (focus) look(focus, focus.key)
   }, [shownId, documentId, look])
+  const onScreen = useFilePreviewStore((state) => shownDocument(state) === documentId)
   useEffect(() => {
     const { answer: current } = latest.current
-    if (!pointed || pointed.from !== 'text' || current?.messageId !== pointed.messageId) return
+    if (!onScreen || !pointed || pointed.from !== 'text' || current?.messageId !== pointed.messageId) return
     if (pointed.documentId !== null && pointed.documentId !== documentId) return
-    const place = current.places.find((entry) => entry.letter === pointed.letter)
-    if (!place) return
-    const focus = fitOn(place.page, [place.box], `letter:${pointed.key}`)
+    const at = pointedAt(current, pointed.letter)
+    if (!at) return
+    const focus = { ...fitOn(at.page, [at.box], `letter:${pointed.key}`), alone: at.box !== WHOLE_PAGE, whole: at.box === WHOLE_PAGE }
     look(focus, focus.key)
-  }, [pointed, shownId, documentId, look])
+  }, [onScreen, pointed, shownId, documentId, look])
+  const left = useAnswerOnPlan((state) => state.left)
+  useEffect(() => {
+    const { answer: current } = latest.current
+    if (!left || current?.messageId !== left.messageId) return
+    const at = pointedAt(current, left.letter)
+    if (at) look({ page: at.page, y: at.box[1], back: left.stays ? 'stay' : 'home' }, `back:${left.key}`)
+  }, [left, look])
+  const held = pointed !== null && pointed.messageId === shownId
+  useEffect(() => {
+    if (!held) return
+    const stops = [onBareSheet(letGoOfAnswerPlaceHere), onEscape(returnFromAnswerPlace)]
+    return () => stops.forEach((stop) => stop())
+  }, [held])
   return answer
 }
+
+const NOTHING_SAID: ReadonlyMap<string, string> = new Map()
+
+const countedWords = (t: Translator, { unsure, what, position, of }: AnswerRing): string => {
+  if (unsure && of > 1) return t('markdown.uncertainPlace', { position, of })
+  if (unsure) return what ? t('markdown.uncertainOne', { what }) : t('markdown.uncertainOneUnnamed')
+  return what ? t('markdown.countedPlace', { what, position, of }) : t('markdown.countedPlaceUnnamed', { position, of })
+}
+
+export function useAnswerWords(answer: AnswerOnPlan | null): ReadonlyMap<string, string> {
+  const said = useChatStore((state) =>
+    answer ? state.currentConversation?.messages.find((message) => message.id === answer.messageId)?.content : undefined
+  )
+  const t = useTranslations(commonCopy)
+  const rings = answer?.rings
+  return useMemo(() => {
+    const named = said ? placeWords(said) : NOTHING_SAID
+    if (!rings?.length) return named
+    return new Map([...named, ...rings.map((ring) => [ring.key, countedWords(t, ring)] as const)])
+  }, [said, rings, t])
+}
+
+export const DOT_TAKES_THE_POINTER =
+  '[&>button]:pointer-events-none [&_[data-slot=place-marker]]:pointer-events-auto ' +
+  'pointer-coarse:[&_[data-slot=place-marker]]:after:absolute pointer-coarse:[&_[data-slot=place-marker]]:after:-inset-[22px]'
 
 export function AnswerPlacesLayer({
   page,
   answer,
-  tags = null,
+  size,
+  ink = BARE_SHEET,
+  ready = true,
+  view = null,
 }: {
   page: number
   answer: AnswerOnPlan | null
-  tags?: TagLayout | null
+  size: SheetSize
+  ink?: SheetInk
+  ready?: boolean
+  view?: SheetView | null
 }): JSX.Element | null {
   const t = useTranslations(commonCopy)
   const pointed = useAnswerOnPlan((state) => state.pointed)
+  const hovered = useAnswerOnPlan((state) => state.hovered)
+  const offView = useAnswerOnPlan((state) => state.offView)
+  const words = useAnswerWords(answer)
   if (!answer) return null
+  const { messageId } = answer
   const places = answer.places.filter((place) => place.page === page)
   const rings = answer.rings.filter((ring) => ring.page === page)
+  const held = pointed?.messageId === messageId ? pointed.letter : null
+  const lit = hovered?.messageId === messageId ? hovered.letter : held
   if (places.length === 0 && rings.length === 0) return null
+  const marks = places.map(({ letter, box: [x, y, w, h] }): PlaceMark => {
+    const said = words.get(letter)
+    return {
+      key: letter,
+      sign: letter,
+      words: said,
+      name: said ? `${letter}: ${said}` : t('markdown.placeLetter', { letter }),
+      box: { x, y, w, h },
+      active: lit === letter,
+      pressed: held === letter,
+      toldElsewhere: offView === letter && lit === letter,
+      preview: (on) => (on ? hoverAnswerPlace : leaveAnswerPlace)(messageId, letter),
+      press: () => (held === letter ? returnFromAnswerPlace() : pointAnswerPlace(messageId, letter, 'plan')),
+      data: { 'data-testid': 'plan-answer-letter', 'data-attr': 'plan-answer-letter', 'data-letter': letter },
+    }
+  })
   return (
     <div className="pointer-events-none absolute inset-0" data-testid={`plan-answer-${page}`}>
-      {rings.map((ring, index) => {
-        const [x, y, w, h] = ring.box
-        const padX = Math.max(w * RING_PAD, RING_MIN)
-        const padY = Math.max(h * RING_PAD, RING_MIN)
-        return (
-          <span
-            key={`ring-${index}`}
-            aria-hidden
-            data-testid="plan-answer-ring"
-            data-unsure={ring.unsure || undefined}
-            className="plan-evidence absolute z-20 rounded-full"
-            style={box(x - padX, y - padY, w + 2 * padX, h + 2 * padY)}
-          />
-        )
-      })}
-      {places.map((place) => {
-        const [x, y, w, h] = place.box
-        const lit = pointed?.messageId === answer.messageId && pointed.letter === place.letter
-        const [px, py] = place.point ?? [x, y]
-        const spot = tags?.get(letterTag(place.letter))
-        const end = spot?.end ?? null
-        return (
-          <span key={place.letter} className="contents">
-            {!place.point && (
-              <span
-                aria-hidden
-                data-testid="plan-answer-region"
-                className="plan-evidence absolute z-20 rounded-[3px]"
-                style={box(x, y, w, h)}
-              />
-            )}
-            {end && <TagLeader x={px} y={py} end={end} ink="var(--evidence-ink)" className="z-30" />}
-            <button
-              type="button"
-              data-testid="plan-answer-letter"
-              data-letter={place.letter}
-              data-led={end ? true : undefined}
-              data-attr="plan-answer-letter"
-              aria-pressed={lit}
-              aria-label={t('markdown.placeLetter', { letter: place.letter })}
-              title={t('markdown.placeLetter', { letter: place.letter })}
-              onClick={() => pointAnswerPlace(answer.messageId, place.letter, 'plan')}
-              className={cn(
-                'border-paper-ink pointer-events-auto absolute z-30 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 text-[11px] font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-ring/60 pointer-coarse:size-11',
-                lit ? 'bg-paper-ink text-paper-ink-foreground' : 'text-paper-ink bg-paper-ink-foreground'
-              )}
-              style={spot && end ? ledAt(px, py, spot) : at(px, py)}
-            >
-              {place.letter}
-            </button>
-          </span>
-        )
-      })}
+      <CountedPlaces answer={answer} rings={rings} words={words} size={size} ink={ink} ready={ready} view={view} held={held} lit={lit} />
+      {marks.length > 0 && size.width > 0 && (
+        <div className={cn('absolute inset-0 z-30', DOT_TAKES_THE_POINTER)}>
+          {places.map(({ letter, box: [x, y, w, h] }) => (
+            <span key={letter} aria-hidden data-testid="plan-answer-region" className="border-paper-ink rounded-control absolute border opacity-40" style={box(x, y, w, h)} />
+          ))}
+          <PlaceMarks marks={marks} size={size} ink={ink} ready={ready} view={view} />
+        </div>
+      )}
     </div>
   )
 }

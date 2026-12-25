@@ -123,7 +123,7 @@ describe('an agent HTML chart view follows the app theme live', () => {
         response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(html)
         return
       }
-      const file = normalize(join(VIEW_LIBRARIES, pathname.slice(VIEW_LIBRARIES_ROOT.length)))
+      const file = normalize(join(VIEW_LIBRARIES, pathname.slice(VIEW_LIBRARIES_ROOT.length).replace(/@[^/]+/, '')))
       if (!pathname.startsWith(`${VIEW_LIBRARIES_ROOT}/`) || !file.startsWith(`${VIEW_LIBRARIES}/`)) {
         response.writeHead(404).end()
         return

@@ -1,5 +1,8 @@
 import type { BimElement } from './types'
 
+/** An element whose body or place changed while none of its values did. */
+export const SHAPE_FIELD = 'shape'
+
 export interface BimFieldChange {
   field: string
   before: string | number | boolean | null

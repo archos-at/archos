@@ -172,24 +172,6 @@
   {
     "type": "dependency",
     "from": "ui/components/shell/sidebar-user-menu.tsx",
-    "to": "ui/features/layout/types.ts",
-    "unresolvedTo": "@/features/layout/types",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "components-import-features"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/components/shell/sidebar-user-menu.tsx",
     "to": "ui/features/onboarding/components/product-tour.tsx",
     "unresolvedTo": "@/features/onboarding/components/product-tour",
     "dependencyTypes": [
@@ -413,23 +395,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/cards/components/ifc-data-cards/ifc-compliance-card.tsx",
-    "to": "ui/features/bim/hooks/use-bim-model.ts",
-    "unresolvedTo": "@/features/bim/hooks/use-bim-model",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/cards/components/ifc-data-cards/ifc-diff-card.tsx",
     "to": "ui/features/bim/lib/model-index.ts",
     "unresolvedTo": "@/features/bim/lib/model-index",
@@ -587,23 +552,6 @@
     "from": "ui/features/cards/components/RevisionCompareCard.tsx",
     "to": "ui/features/documents/components/revision-compare/lib/tint.ts",
     "unresolvedTo": "@/features/documents/components/revision-compare/lib/tint",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/cards/components/RevisionCompareCard.tsx",
-    "to": "ui/features/knowledge/components/page-place-button.tsx",
-    "unresolvedTo": "@/features/knowledge/components/page-place-button",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -1182,23 +1130,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/components/source-preview/info-preview-chip.tsx",
-    "to": "ui/features/layout/components/SourceSignalChip.tsx",
-    "unresolvedTo": "@/features/layout/components/SourceSignalChip",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/chat/components/source-preview/citation-law-text-dialog.tsx",
     "to": "ui/features/knowledge/components/ris-document-dialog.tsx",
     "unresolvedTo": "@/features/knowledge/components/ris-document-dialog",
@@ -1217,6 +1148,23 @@
   {
     "type": "dependency",
     "from": "ui/features/chat/components/source-preview/citation-law-text-dialog.tsx",
+    "to": "ui/features/layout/components/SourceSignalChip.tsx",
+    "unresolvedTo": "@/features/layout/components/SourceSignalChip",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/chat/components/source-preview/info-preview-chip.tsx",
     "to": "ui/features/layout/components/SourceSignalChip.tsx",
     "unresolvedTo": "@/features/layout/components/SourceSignalChip",
     "dependencyTypes": [
@@ -4049,40 +3997,6 @@
     "from": "ui/features/projects/components/document-role-field.tsx",
     "to": "ui/features/documents/lib/upload-batch.ts",
     "unresolvedTo": "@/features/documents/lib/upload-batch",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/projects/components/overview/similar-projects-tile.tsx",
-    "to": "ui/features/references/components/reference-atoms.tsx",
-    "unresolvedTo": "@/features/references/components/reference-atoms",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/projects/components/overview/usage-tile.tsx",
-    "to": "ui/features/budgets/components/budget-meter.tsx",
-    "unresolvedTo": "@/features/budgets/components/budget-meter",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",

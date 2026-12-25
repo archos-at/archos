@@ -1,0 +1,97 @@
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+from cad_connector.wire import CallFailed
+
+if TYPE_CHECKING:
+    from cad_connector.instances import Instance
+    from cad_connector.visible_story import StoryView, View
+
+SAME_PLACE = 0.01
+
+
+@dataclass(frozen=True)
+class Sight:
+    view: "View"
+    zoom: Mapping[str, float] | None = None
+
+    def is_same(self, other: "Sight | None") -> bool:
+        if other is None or self.view.place != other.view.place:
+            return False
+        if self.zoom is None or other.zoom is None:
+            return True
+        return all(abs(self.zoom[side] - other.zoom[side]) <= SAME_PLACE for side in self.zoom)
+
+
+@dataclass
+class PersonsSight:
+    """What the person looked at and had selected before something was shown to them, until they move themselves."""
+
+    before: Sight | None = None
+    ours: Sight | None = None
+    chosen: tuple[str, ...] = ()
+
+    async def leave(self, story_view: "StoryView") -> None:
+        now = await _sight(story_view)
+        if now is not None and not (self.before and now.is_same(self.ours)):
+            self.before = now
+            self.chosen = await _whole_selection(story_view.instance)
+
+    async def arrive(self, story_view: "StoryView") -> None:
+        self.ours = await _sight(story_view)
+
+    def forget(self) -> None:
+        """The person stays wherever they are now: what was shown no longer stands, or they moved themselves."""
+        self.before = self.ours = None
+        self.chosen = ()
+
+    async def notice(self, story_view: "StoryView") -> None:
+        """Looked at before the program moves anything: a person anywhere else than it took them went there alone."""
+        if self.ours is None:
+            return
+        now = await _sight(story_view)
+        if now is None or not now.is_same(self.ours):
+            self.forget()
+
+    async def give_back(self, story_view: "StoryView") -> None:
+        before, ours = self.before, self.ours
+        self.before = self.ours = None
+        now = await _sight(story_view) if before and ours else None
+        if before is None or now is None or not now.is_same(ours) or now.is_same(before):
+            return
+        if now.view.place != before.view.place:
+            if not await story_view.reopen(before.view):
+                return
+            await self._choose_again(story_view.instance)
+        if before.zoom is not None:
+            await story_view.instance.archicad.call("navigator_set_zoom", {"zoomBox": dict(before.zoom)})
+
+    async def _choose_again(self, instance: "Instance") -> None:
+        count, _ = await instance.read_selection()
+        if self.chosen and not count:
+            await _change_selection(instance, "addElementsToSelection", self.chosen)
+
+
+async def _sight(story_view: "StoryView") -> Sight | None:
+    view = await story_view.look()
+    if view is None or view.is_model:
+        return view and Sight(view)
+    try:
+        answer = await story_view.instance.archicad.call("navigator_get_view2_d_transformations", {})
+    except CallFailed as error:
+        if error.code not in ("archicad", "refused", "invalid"):
+            raise
+        return Sight(view)
+    found: Any = next((one.get("zoom") for one in answer.get("transformations", ())), None)
+    return Sight(view, found)
+
+
+async def _whole_selection(instance: "Instance") -> tuple[str, ...]:
+    count, guids = await instance.read_selection()
+    return guids if count == len(guids) else ()
+
+
+async def _change_selection(instance: "Instance", how: str, guids: Collection[str]) -> None:
+    elements = [{"elementId": {"guid": one}} for one in guids]
+    await instance.archicad.call("elements_change_selection_of_elements", {how: elements})

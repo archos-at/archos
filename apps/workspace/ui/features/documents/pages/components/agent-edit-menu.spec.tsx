@@ -37,6 +37,7 @@ const settled: PageView = {
   siblings: [],
   children: [],
   links: [],
+  linksCut: false,
   linkedFrom: [],
 }
 const byAgent: PageView = { ...settled, markdown: AFTER, contentHash: 'hash-after', standing: 'agent_edit', draftVersionId: 'v-agent', agentEdit: AGENT_EDIT }

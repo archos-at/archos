@@ -6,17 +6,20 @@ from dataclasses import fields
 from agent.project_context import normalize_project_context
 
 NOTES_HEADER = "PROJECT_MEMORY v1"
+DECISION_LOG_HEADER = "DECISION_LOG v2"
 PROPOSALS_HEADER = "PROPOSAL_DECISIONS v1"
 REVIEWS_HEADER = "REVIEW_DECISIONS v1"
 FOLDERS_HEADER = "FOLDER_DESCRIPTIONS v1"
 OFFICE_FOLDERS_HEADER = "OFFICE_FOLDER_DESCRIPTIONS v1"
 
 NOTES_MAX_CHARS = 2400
+DECISION_LOG_MAX_CHARS = 2400
 DECISIONS_MAX_CHARS = 1200
 FOLDERS_MAX_CHARS = 2400
 
 _STARTS = {
     NOTES_HEADER: "notes",
+    DECISION_LOG_HEADER: "decision_log",
     PROPOSALS_HEADER: "proposal_decisions",
     REVIEWS_HEADER: "review_decisions",
     FOLDERS_HEADER: "folder_descriptions",
@@ -28,6 +31,7 @@ _STARTS = {
 class ContextParts:
     profile: str | None = None
     notes: str | None = None
+    decision_log: str | None = None
     proposal_decisions: str | None = None
     review_decisions: str | None = None
     folder_descriptions: str | None = None
@@ -36,6 +40,7 @@ class ContextParts:
     def memory(self) -> str | None:
         parts = (
             self.notes,
+            self.decision_log,
             self.proposal_decisions,
             self.review_decisions,
             self.folder_descriptions,
@@ -51,6 +56,7 @@ def bounded(parts: ContextParts) -> ContextParts:
     return ContextParts(
         profile=parts.profile,
         notes=normalize_project_context(parts.notes, max_chars=NOTES_MAX_CHARS),
+        decision_log=normalize_project_context(parts.decision_log, max_chars=DECISION_LOG_MAX_CHARS),
         proposal_decisions=normalize_project_context(parts.proposal_decisions, max_chars=DECISIONS_MAX_CHARS),
         review_decisions=normalize_project_context(parts.review_decisions, max_chars=DECISIONS_MAX_CHARS),
         folder_descriptions=normalize_project_context(parts.folder_descriptions, max_chars=FOLDERS_MAX_CHARS),

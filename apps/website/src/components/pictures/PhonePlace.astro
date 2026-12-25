@@ -1,0 +1,15 @@
+---
+import Mark from './Mark.astro';
+
+interface Props {
+  index: number;
+  words: string;
+  /** The point on the drawing, in the drawing's own pixels */
+  at: readonly [x: number, y: number];
+  side?: 'above' | 'right' | 'left';
+}
+
+const { index, words, at: [x, y], side = 'right' } = Astro.props;
+---
+
+<button type="button" class:list={['phone-place', `is-${side}`]} data-place={index} aria-pressed="false" style={{ '--x': x, '--y': y }}><Mark number={index + 1} label={words} /></button>

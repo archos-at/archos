@@ -127,7 +127,7 @@ export const pageViewSchema = z.object({
   siblings: z.array(pageRefSchema),
   children: z.array(pageRefSchema),
   links: z.array(pageRefSchema),
-  linksCut: z.boolean().optional().describe('The page links to more documents than links holds, so one missing there may still be open to the reader.'),
+  linksCut: z.boolean().describe('The page links to more documents than links holds, so one missing there may still be open to the reader.'),
   linkedFrom: z.array(pageRefSchema),
 })
 export type PageView = z.infer<typeof pageViewSchema>

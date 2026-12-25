@@ -66,7 +66,7 @@
       "type": "object"
     },
     "CalculationCard": {
-      "description": "Emit for the arithmetic behind a number \u2014 the Rechenweg a Ziviltechniker re-checks.\n\nWhenever the answer computes something (a GFZ, a Brandabschnitt's\nNetto-Grundfl\u00e4che, a Brandlast, a required parking count), this card is the\nderivation laid out line by line instead of a sentence the reader has to\nre-derive to trust. The four named rules are NOT a calculation: a U-value\nfrom its layers, the Schrittma\u00dfregel, an escape route's Gehwegl\u00e4nge and a\nLichteintrittsfl\u00e4che are a `formula`, which owns their bounds.\n\nYOU SUPPLY THE INPUTS, NEVER THE ANSWER. Give each operand its label, value\nand unit, name the operation, and give the limit if there is one. The card\nevaluates every step itself, carries the tolerance bands through, formats\nthe numbers in Austrian convention and decides pass/fail. There is no field\nfor a result, and that absence is the feature: a stated result that\ndisagreed with its own operands would be the worst artefact this product can\nproduce, because this is the part that gets screenshotted into a submission.\n\nSeveral steps chain by reference: a later operand can name an earlier step\n(`step: 1`) instead of carrying a value, so a two-stage derivation stays\nauditable rather than collapsing into one pre-computed figure.",
+      "description": "Emit for the arithmetic behind a number \u2014 the Rechenweg a Ziviltechniker re-checks.\n\nWhenever the answer computes something (a GFZ, a Brandabschnitt's\nNetto-Grundfl\u00e4che, a Brandlast, a required parking count), this card is the\nderivation laid out line by line instead of a sentence the reader has to\nre-derive to trust. The four named rules are NOT a calculation: a U-value\nfrom its layers, the Schrittma\u00dfregel, an escape route's Gehwegl\u00e4nge and a\nLichteintrittsfl\u00e4che are a `formula`, which compares them with the limits you cite.\n\nYOU SUPPLY THE INPUTS, NEVER THE ANSWER. Give each operand its label, value\nand unit, name the operation, and give the limit if there is one. The card\nevaluates every step itself, carries the tolerance bands through, formats\nthe numbers in Austrian convention and decides pass/fail. There is no field\nfor a result, and that absence is the feature: a stated result that\ndisagreed with its own operands would be the worst artefact this product can\nproduce, because this is the part that gets screenshotted into a submission.\n\nSeveral steps chain by reference: a later operand can name an earlier step\n(`step: 1`) instead of carrying a value, so a two-stage derivation stays\nauditable rather than collapsing into one pre-computed figure.",
       "properties": {
         "limit": {
           "anyOf": [
@@ -895,12 +895,67 @@
       "title": "CanvasRepliedItem",
       "type": "object"
     },
+    "CitedLimit": {
+      "description": "The limit that applies to THIS case, taken from a passage you read this turn.\n\nYou decide which row and which clause apply, from the project's facts. Leave the limit out when you\nhave not read the passage or cannot tell which case applies: the card then shows the number without\na verdict. Never write one from memory.",
+      "properties": {
+        "at_least": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lowest permitted value, in the quantity's unit",
+          "title": "At Least"
+        },
+        "at_most": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Highest permitted value, in the quantity's unit",
+          "title": "At Most"
+        },
+        "reduced_by_percent": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 100,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When the passage asks for a tabulated value to be undercut by a share: that share",
+          "title": "Reduced By Percent"
+        },
+        "reference": {
+          "$ref": "#/$defs/NormReference",
+          "description": "The passage you read this turn that states every figure here: document and edition as the passage names them, and in `excerpt` its own words, the figures included. Join two places with ' \u2026 '"
+        }
+      },
+      "required": [
+        "reference"
+      ],
+      "title": "CitedLimit",
+      "type": "object"
+    },
     "DaylightIncidenceCard": {
       "description": "A daylight (Belichtung) schematic: the 45\u00b0 free-light line vs obstructions.\n\nEmit for daylight/Belichtung questions (OIB 3). Draws a window section, the\n45\u00b0 free-light-incidence line from the window's lower edge, any obstruction,\nand a glass-area-vs-floor-area check. The renderer does the 45\u00b0 geometry \u2014\nthe model supplies distances/heights only.",
       "properties": {
         "glass_area": {
           "$ref": "#/$defs/DimensionCheck",
-          "description": "Lichteintrittsfl\u00e4che (m\u00b2) vs the \u226512% requirement"
+          "description": "Lichteintrittsfl\u00e4che (m\u00b2) vs the share the passage requires"
         },
         "note": {
           "anyOf": [
@@ -991,12 +1046,80 @@
       "title": "DaylightIncidenceCard",
       "type": "object"
     },
+    "DaylightLimit": {
+      "description": "The required Lichteintrittsfl\u00e4che as the passage you read this turn sets it, with what raises it.\n\nThe card derives the share for the room from these figures, also when the reader changes the room.\nLeave out what the passage does not say. Never write a figure from memory.",
+      "properties": {
+        "base_percent": {
+          "description": "The required share of the floor area in %",
+          "title": "Base Percent",
+          "type": "number"
+        },
+        "per_depth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShareIncrement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The increment for a deep room"
+        },
+        "per_overhang": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShareIncrement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The increment for a deep overhang"
+        },
+        "raised": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RaisedShare"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A higher share under an overhang"
+        },
+        "reference": {
+          "$ref": "#/$defs/NormReference",
+          "description": "The passage you read this turn that states every figure here: document and edition as the passage names them, and in `excerpt` its own words, the figures included. Join two places with ' \u2026 '"
+        }
+      },
+      "required": [
+        "base_percent",
+        "reference"
+      ],
+      "title": "DaylightLimit",
+      "type": "object"
+    },
     "DaylightRatioFormula": {
-      "description": "Lichteintrittsfl\u00e4che against the room's Bodenfl\u00e4che (OIB-RL 3 Pkt. 9.1.1, 9.1.3, 9.1.4).\n\nThe required share is 12 %, raised to 15 % by an overhang over 1,50 m, by\n2 % per started metre of overhang beyond 3,00 m, and by 1 % per started\nmetre of room depth beyond 5,00 m; the renderer derives it from the inputs.\nThe free light angle of 45\u00b0 (Pkt. 9.1.2) is a precondition the card states\nand does not check.",
+      "description": "Lichteintrittsfl\u00e4che against the room's Bodenfl\u00e4che, in %.\n\nThe free light angle is a precondition the card does not check: say so in the text.",
       "properties": {
         "floor_area": {
           "$ref": "#/$defs/FormulaInput",
           "description": "Bodenfl\u00e4che of the room in m\u00b2"
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DaylightLimit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The required share, with what raises it"
         },
         "name": {
           "const": "daylight_ratio",
@@ -1468,7 +1591,7 @@
       "type": "object"
     },
     "EgressDiagramCard": {
-      "description": "A schematic escape-route (Fluchtweg) path with the total length checked.\n\nEmit for escape-route-length questions ('is a Fluchtweg of 12 m + 26 m\npermitted?'). Draws the path segment-by-segment from the worst-case point to\nthe exit and checks the total against the OIB 2 limit (typically 40 m).",
+      "description": "A schematic escape-route (Fluchtweg) path with the total length checked.\n\nEmit for escape-route-length questions ('is a Fluchtweg of 12 m + 26 m\npermitted?'). Draws the path segment-by-segment from the worst-case point to\nthe exit and checks the total against the limit you looked up.",
       "properties": {
         "exit_label": {
           "anyOf": [
@@ -1516,7 +1639,7 @@
         },
         "total_length": {
           "$ref": "#/$defs/DimensionCheck",
-          "description": "Sum of segment lengths vs the OIB limit (e.g. <= 40 m)"
+          "description": "Sum of segment lengths vs the limit you looked up"
         },
         "type": {
           "const": "egress_diagram",
@@ -1569,8 +1692,20 @@
       "type": "object"
     },
     "EscapeRouteLengthFormula": {
-      "description": "The Gehwegl\u00e4nge, its legs added up, against 40 m (OIB-RL 2 Pkt. 5.1.1 and 5.1.2).",
+      "description": "The Gehwegl\u00e4nge, its legs added up. Start where the passage behind `limit` measures from.",
       "properties": {
+        "limit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CitedLimit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The permitted length in m"
+        },
         "name": {
           "const": "escape_route_length",
           "title": "Name",
@@ -1585,20 +1720,10 @@
           "minItems": 1,
           "title": "Segments",
           "type": "array"
-        },
-        "start": {
-          "description": "Where the route starts: 'room', the most remote point of the room (Pkt. 5.1.1); 'dwelling_entrance', the Wohnungseingangst\u00fcre, for a dwelling over at most two storeys whose route leads to a Treppenhaus or Au\u00dfentreppe (Pkt. 5.1.2, cases b and c)",
-          "enum": [
-            "room",
-            "dwelling_entrance"
-          ],
-          "title": "Start",
-          "type": "string"
         }
       },
       "required": [
         "name",
-        "start",
         "segments"
       ],
       "title": "EscapeRouteLengthFormula",
@@ -1841,7 +1966,7 @@
       "type": "object"
     },
     "FireAccessPlanCard": {
-      "description": "A fire-brigade access (Feuerwehrzufahrt) site plan schematic.\n\nEmit for fire-access questions (OIB 2 / TRVB). Top-down plan: access route\nfrom the road, the Aufstellfl\u00e4che beside the facade, and the reach distance\nfrom the Aufstellfl\u00e4che to the farthest necessary entrance (typically\n<=80 m). Numeric minimums vary by Land \u2014 always corpus-grounded per check.",
+      "description": "A fire-brigade access (Feuerwehrzufahrt) site plan schematic.\n\nEmit for fire-access questions (OIB 2 / TRVB). Top-down plan: access route\nfrom the road, the Aufstellfl\u00e4che beside the facade, and the reach distance\nfrom the Aufstellfl\u00e4che to the farthest necessary entrance. The\nminimums vary by Land: take each from a passage you read.",
       "properties": {
         "building_class": {
           "anyOf": [
@@ -1930,7 +2055,7 @@
         },
         "walk_distance_to_entrance": {
           "$ref": "#/$defs/DimensionCheck",
-          "description": "Reach to farthest entrance (m), e.g. <=80"
+          "description": "Reach to farthest entrance (m)"
         }
       },
       "required": [
@@ -1949,10 +2074,10 @@
       "type": "object"
     },
     "FormulaCard": {
-      "description": "Emit for a number worked out by one of four named rules, so the reader can ask \"what if\" on the card.\n\nThe rules: a U-value from its layers (u_value), the Schrittma\u00dfregel and the\nstair table (stair_step_rule), an escape route's Gehwegl\u00e4nge\n(escape_route_length), the Lichteintrittsfl\u00e4che against the Bodenfl\u00e4che\n(daylight_ratio). Anything else worked out is a `calculation`.\n\nYOU SUPPLY THE CASE AND THE INPUTS, NEVER A NUMBER OF YOUR OWN. Name the\ncase the rule asks for (`stair_type`, `component`, `start`) and fill each\ninput from the project's documents, the user's own figures or the norm,\nwith `source` saying where it is written. An input you do not have stays\nnull: the card says it cannot judge, and the reader can enter an\nassumption. The card computes, takes the bound from the Richtlinie's table\nfor that case, judges, and recomputes when the reader changes an input.\nThe title names the component (\u201eU-Wert Au\u00dfenwand AW 01\"), never a value.",
+      "description": "Emit for a number worked out by one of four named rules, so the reader can ask \"what if\" on the card.\n\nThe rules: a U-value from its layers (u_value), the Schrittma\u00df of a\nstair (stair_step_rule), an escape route's Gehwegl\u00e4nge\n(escape_route_length), the Lichteintrittsfl\u00e4che against the Bodenfl\u00e4che\n(daylight_ratio). Anything else worked out is a `calculation`.\n\nYOU SUPPLY THE INPUTS AND THE LIMITS, NEVER A RESULT OR A VERDICT. Fill each\ninput from the project's documents, the user's own figures or the norm,\nwith `source` saying where it is written. An input you do not have stays\nnull: the card says it cannot judge, and the reader can enter an\nassumption. Look the requirement up first and give each limit with the\npassage that states it; the card computes, compares, and recomputes when\nthe reader changes an input.\nThe title names the component (\u201eU-Wert Au\u00dfenwand AW 01\"), never a value.",
       "properties": {
         "formula": {
-          "description": "The rule, by `name`, with its case and its inputs",
+          "description": "The rule, by `name`, with its inputs and the limits you looked up",
           "discriminator": {
             "mapping": {
               "daylight_ratio": "#/$defs/DaylightRatioFormula",
@@ -2001,7 +2126,7 @@
             }
           ],
           "default": null,
-          "description": "Which editions bind at the turn's site, set where the card is validated and never by the model. Every turn stamps it, an unplaced site included. Absent outside a turn and on a card written before the stamp, which the card judges as it did when it was written"
+          "description": "Which editions bind at the turn's site, set where the card is validated and never by the model. Every turn stamps it, an unplaced site included. Absent outside a turn and on a card written before the stamp"
         },
         "title": {
           "description": "The component the rule is applied to, never a value: 'U-Wert Au\u00dfenwand AW 01', 'Stiege Haus B'",
@@ -2133,7 +2258,7 @@
       "type": "object"
     },
     "GuardrailCheckCard": {
-      "description": "An Absturzsicherung (guardrail) elevation with the interacting limits.\n\nEmit for guardrail/railing questions (OIB 4). Draws the railing to scale and\nchecks height (>=100 cm, >=110 cm where Absturzh\u00f6he > 12 m), max opening\n(<=12 cm cube), bottom gap, and shades the no-climb zone.",
+      "description": "An Absturzsicherung (guardrail) elevation with the interacting limits.\n\nEmit for guardrail/railing questions (OIB 4). Draws the railing to scale and\nchecks height, max opening and bottom gap against the limits you looked up\nfor its Absturzh\u00f6he, and shades the no-climb zone.",
       "properties": {
         "bottom_gap": {
           "anyOf": [
@@ -2178,7 +2303,7 @@
         },
         "max_opening": {
           "$ref": "#/$defs/DimensionCheck",
-          "description": "Largest opening (cm) vs the <=12 cm cube rule"
+          "description": "Largest opening (cm) vs the permitted cube"
         },
         "note": {
           "anyOf": [
@@ -2226,7 +2351,7 @@
       "type": "object"
     },
     "IfcComplianceCard": {
-      "description": "The Pr\u00fcfbuch: OIB requirements with their verdict against this model.\n\nCarries only WHICH requirements to show; the frontend runs the catalogue and\nrenders the counts, the thresholds and the failing elements itself. The\nmodel therefore cannot state that a building complies, because it never\nsupplies a verdict \u2014 the same reason the schedule card carries no areas.\n\nUse when the user asks whether the model meets a requirement, what is still\nopen, or what they have to add to the model. Prefer it over prose whenever\nthe answer is a list of requirements: the card stays correct after the model\nchanges, and a sentence does not.\n\nNEVER present this as proof of compliance (a Nachweis). The catalogue reads only published\nproperty values, it reads no geometry, and escape-route lengths, guardrail\nheights and fire-compartment sizes are not in it at all.",
+      "description": "The Pr\u00fcfbuch: the values the model publishes for a building-law check.\n\nCarries only WHICH subjects to show; the frontend reads the values and what\nis missing from the model itself. It shows no limit and no verdict: state\nthose in the text, each with the passage it rests on.\n\nUse beside an answer that judges the model, or when the user asks what they\nhave to add to it. The card stays correct after the model changes, and a\nsentence does not.\n\nNEVER present this as proof of compliance (a Nachweis). It reads only published\nproperty values and no geometry, and escape-route lengths, guardrail\nheights and fire-compartment sizes are not in it at all.",
       "properties": {
         "model_file": {
           "anyOf": [
@@ -2255,7 +2380,7 @@
           "title": "Note"
         },
         "rule_ids": {
-          "description": "Rule ids from bim-model-query op='compliance' (e.g. 'oib2-fire-resistance-load-bearing') to narrow the card to the requirements this answer is about. Empty shows all. Use ONLY ids the tool reported; the card says so when one does not resolve.",
+          "description": "Subject ids from bim-model-query op='compliance' (e.g. 'oib2-fire-resistance-load-bearing') to narrow the card to what this answer is about. Empty shows all. Use ONLY ids the tool reported; the card says so when one does not resolve.",
           "items": {
             "type": "string"
           },
@@ -3538,11 +3663,34 @@
           "type": "string"
         },
         "path": {
-          "description": "For a confirmed hard fact use \"/facts/<key>\" with op \"add\" (works for both new and changed values). For an uncertain inference use \"/assumptions/<key>\". Known fact keys and values: main_use: residential|office|lodging|assembly|healthcare|agriculture|manufacturing|storage|other; building_class: GK1|GK2|GK3|GK4|GK5; escape_level: <=7m|7-11m|11-22m|>22m; existing_or_new: existing|new_build|extension_and_conversion; land_designation: building_land|traffic_area|open_land|core|mixed; development_pattern: open|semi_detached|closed; safety_category: low|medium|high; existing_age: <10|10-30|30-50|>50; storeys_above_ground / storeys_below_ground / bed_count / unit_count: number; plot_boundary / building_line / protection_zone / deviating_development_plan: boolean; high_rise_details: free text",
+          "description": "For a confirmed hard fact use \"/facts/<key>\" with op \"add\" (works for both new and changed values). For an uncertain inference use \"/assumptions/<key>\". The key is a fact the workspace reads, written as it reads it; any other key is refused. Of the project, <name>: project_name, site_address, site_details, plot_register_number, zoning_original, development_plan_notes, parking_regulation, context_description, context_goals, context_conflicts, context_special_solutions: text; country: at|de|ch|other; federal_state: vienna|lower_austria|upper_austria|styria|carinthia|salzburg|tyrol|vorarlberg|burgenland|outside_austria; project_phase: basic_evaluation|preliminary_design|design|submission_planning|execution_planning|tendering|construction|completion_handover|existing_operation; work_type: [new_build|extension|conversion|refurbishment|change_of_use|demolition|external_works]; plot_area, max_building_height, development_density: number; zoning: residential|mixed|core|commercial|special|green_special|other; development_plan, building_lines, build_to_plot_boundary, commercial_facility, water_rights, demolition_concept: true|false; development_pattern: open|semi_detached|closed; hazard_zones: [flood_hq30|flood_hq100|torrent_yellow|torrent_red|landslide|contaminated_land|tree_stock|protected_area|none]; noise_situation: quiet|urban|road|rail|air|commercial; servicing: yes|partial|no; district_heating_status: available|connection_area|unavailable; funding: [housing_subsidy|refurbishment_subsidy|klimaaktiv|oegni_dgnb|leed_breeam|none]. Of a building, <name>@bldgN with N its number: building_type: building|small|other; construction_status: new_build|existing; existing_year_built, existing_storeys_above_ground, existing_storeys_below_ground, existing_gfa_above_ground, existing_escape_level_m, storeys_above_ground, storeys_below_ground, escape_level_m, gfa_above_ground, use_units: number; existing_use, construction_method_description, building_name: text; heritage_protection, structural_intervention, major_renovation, units_over_400, access_three_sides, public_access, workplace, elevator, fireplaces: true|false; existing_measures: [envelope_refurbishment|interior_conversion|storey_addition|extension|change_of_use|core_refurbishment|partial_demolition]; building_position: freestanding|attached|terraced; construction_method: [masonry_solid|reinforced_concrete|timber|steel]; conditioning: heated|heated_cooled|partly_conditioned|unconditioned; uses: [residential|office|retail|catering|lodging|assembly|education|healthcare|production|garage|agriculture|technical]; heat_supply: heat_pump|district_heating|biomass|solar_hybrid|gas; further_technology: [pv|ventilation|cooling|infiltration|none]; fire_safety_systems: [fire_alarm|sprinkler|smoke_extraction|pressurisation|none]. Of a use the building has, <name>@bldgN@<use>: (any use) zone_area: number; zone_position: above_ground|below_ground|both. (residential) dwelling_units: number; residential_form: conventional|assisted|care_home|student. (office) employees: number. (retail) sales_area: number; shopping_centre: true|false. (catering) serving_places: number. (lodging) guest_beds: number. (assembly) persons_max: number. (education) education_type: kindergarten|school|university|after_school_care; children_count: number. (healthcare) healthcare_type: practice|hospital|nursing_home. (production) hazardous_substances, fire_load: true|false. (garage) parking_spaces, garage_area: number; garage_position: underground|above_ground_enclosed|covered_open|open_air; ev_charge_points: true|false. (agriculture) livestock: true|false. (technical) technical_description: text. Of the procedure, <name>@p1: filed_on: YYYY-MM-DD; decided_on: YYYY-MM-DD|pending; works_started_on: YYYY-MM-DD|not_started. Derived by the workspace, so propose what it is derived from: building_class@bldgN (number) from building_type, storeys_above_ground, escape_level_m, gfa_above_ground, use_units, units_over_400, building_position, access_three_sides, uses.",
           "title": "Path",
           "type": "string"
         },
         "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null,
           "description": "The PLAIN value only (e.g. \"GK4\", 3, true) \u2014 never wrap it in an object; the app adds provenance metadata when the user accepts.",
           "title": "Value"
@@ -3577,6 +3725,26 @@
         "after"
       ],
       "title": "ProjectProfilePatchPreviewItem",
+      "type": "object"
+    },
+    "RaisedShare": {
+      "properties": {
+        "beyond_overhang_m": {
+          "description": "The overhang in m beyond which it applies",
+          "title": "Beyond Overhang M",
+          "type": "number"
+        },
+        "percent": {
+          "description": "The required share in %, in place of the base share",
+          "title": "Percent",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent",
+        "beyond_overhang_m"
+      ],
+      "title": "RaisedShare",
       "type": "object"
     },
     "RevisionCompareCard": {
@@ -4043,8 +4211,28 @@
       "title": "SetbackSide",
       "type": "object"
     },
+    "ShareIncrement": {
+      "properties": {
+        "beyond_m": {
+          "description": "The length in m from which the started metres count",
+          "title": "Beyond M",
+          "type": "number"
+        },
+        "percent_per_metre": {
+          "description": "Added per started metre, in % of the floor area",
+          "title": "Percent Per Metre",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent_per_metre",
+        "beyond_m"
+      ],
+      "title": "ShareIncrement",
+      "type": "object"
+    },
     "SiteBinding": {
-      "description": "Which editions bind at the turn's site, stamped by the server on every formula card (never the model's).\n\nThe card judges a bound only where the edition its values come from is the one that binds here and the\ncoverage is settled; everywhere else it shows the value against the bound as a hint, with the reason.",
+      "description": "Which editions bind at the turn's site, stamped by the server on every formula card (never the model's).\n\nThe card judges a limit only where the edition its passage comes from is the one that binds here and the\ncoverage is settled; everywhere else it shows the value against the bound as a hint, with the reason.",
       "properties": {
         "coverage": {
           "enum": [
@@ -4142,7 +4330,7 @@
       "type": "object"
     },
     "StairDiagramCard": {
-      "description": "A staircase drawn to scale (schematic section) with step-geometry checks.\n\nEmit for stair questions (e.g. 'does a flight of 17 steps with 18 cm\nSteigung, 27 cm Auftritt and 100 cm width fit?'). Draws the step profile to\nscale and checks riser/going/width and the comfort rule (2\u00d7Steigung +\nAuftritt \u2248 59\u201365 cm) against OIB 4.",
+      "description": "A staircase drawn to scale (schematic section) with step-geometry checks.\n\nEmit for stair questions (e.g. 'does a flight of 17 steps with 18 cm\nSteigung, 27 cm Auftritt and 100 cm width fit?'). Draws the step profile to\nscale and checks riser, going, width and the Schrittma\u00df (2\u00d7Steigung +\nAuftritt) against the limits you looked up for this kind of stair.",
       "properties": {
         "comfort_note": {
           "anyOf": [
@@ -4169,7 +4357,7 @@
         },
         "riser_height": {
           "$ref": "#/$defs/DimensionCheck",
-          "description": "Steigung (rise) per step; typical limit <= 18 cm"
+          "description": "Steigung (rise) per step; `required` from the passage"
         },
         "title": {
           "description": "Title, e.g. 'Treppenlauf \u2013 Steigungsverh\u00e4ltnis'",
@@ -4179,7 +4367,7 @@
         },
         "tread_depth": {
           "$ref": "#/$defs/DimensionCheck",
-          "description": "Auftritt (going) per step; typical limit >= 27 cm on a main stair"
+          "description": "Auftritt (going) per step; `required` from the passage"
         },
         "type": {
           "const": "stair_diagram",
@@ -4204,11 +4392,23 @@
       "type": "object"
     },
     "StairStepRuleFormula": {
-      "description": "2 \u00d7 Stufenh\u00f6he + Stufenauftritt = 62 \u00b1 3 cm, and Tabelle 3's row for the stair (OIB-RL 4 Pkt. 3.2.1).",
+      "description": "The Schrittma\u00df 2s + a of a stair, with its riser and its going.\n\nThe limits differ by the kind of stair (main stair, stair inside a dwelling, secondary stair):\ntake the row that fits this one.",
       "properties": {
         "going": {
           "$ref": "#/$defs/FormulaInput",
           "description": "Stufenauftritt a in cm"
+        },
+        "going_limit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CitedLimit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The permitted going in cm"
         },
         "name": {
           "const": "stair_step_rule",
@@ -4219,20 +4419,33 @@
           "$ref": "#/$defs/FormulaInput",
           "description": "Stufenh\u00f6he (Steigung) s in cm"
         },
-        "stair_type": {
-          "description": "The row of Tabelle 3: 'main' (Haupttreppe, not a Wohnungstreppe), 'dwelling' (Wohnungstreppe, inside one dwelling), 'secondary' (Nebentreppe)",
-          "enum": [
-            "main",
-            "dwelling",
-            "secondary"
+        "riser_limit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CitedLimit"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "title": "Stair Type",
-          "type": "string"
+          "default": null,
+          "description": "The permitted riser in cm"
+        },
+        "step_measure_limit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CitedLimit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The permitted 2s + a in cm"
         }
       },
       "required": [
         "name",
-        "stair_type",
         "riser",
         "going"
       ],
@@ -4440,7 +4653,7 @@
       "type": "object"
     },
     "UValueFormula": {
-      "description": "U = 1 / (R_si + \u03a3 d/\u03bb + R_se), for an opaque component of homogeneous layers (\u00d6NORM EN ISO 6946).\n\n`component` picks the row of OIB-RL 6 Pkt. 4.4.1 the card holds the U-value\nagainst, and with it the heat-flow direction for the surface resistances:\nan external wall (row 1, horizontal), a ceiling or roof slope against\noutside air (row 18, upward; a slope steeper than 60\u00b0 counts as a wall),\na ceiling over outside air such as a passage (row 22, downward). Only\ncomponents against outside air: elsewhere R_se is not the standard's 0,04.\nAir layers, inhomogeneous layers and the standard's corrections are out of\nscope.\n\n`measure` picks the requirement: a new build (Pkt. 4.4.1, the table), or a\nrenovation by single measures or the renewal of a component (Pkt. 4.5),\nwhich without a Sanierungskonzept is the table value less 24 %. A major\nrenovation (gr\u00f6\u00dfere Renovierung) is held to the energy figures of Pkt. 4.3,\nnot to a component's U-value, so the card computes U and does not judge it.\nUnknown: the card cannot judge, because the bound depends on it.",
+      "description": "U = 1 / (R_si + \u03a3 d/\u03bb + R_se), for an opaque component of homogeneous layers (\u00d6NORM EN ISO 6946).\n\n`component` sets the heat-flow direction for the surface resistances. Only components against\noutside air: elsewhere R_se is not the standard's 0,04. Air layers, inhomogeneous layers and the\nstandard's corrections are out of scope.\n\nWhich `limit` applies depends on the component and on whether it is a new build or a renovation\n(the project's facts construction_status@bldgN and major_renovation@bldgN, or the documents);\nsome renovations are held to energy figures and not to a component's U-value, so they have none.",
       "properties": {
         "component": {
           "description": "Which component: 'external_wall', 'roof_or_ceiling_to_outside_air' (a ceiling or roof slope, slopes over 60\u00b0 are walls), 'floor_over_outside_air' (a ceiling over a passage or parking deck)",
@@ -4462,23 +4675,17 @@
           "title": "Layers",
           "type": "array"
         },
-        "measure": {
+        "limit": {
           "anyOf": [
             {
-              "enum": [
-                "new_build",
-                "renovation",
-                "major_renovation"
-              ],
-              "type": "string"
+              "$ref": "#/$defs/CitedLimit"
             },
             {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "'new_build' (Pkt. 4.4.1), 'renovation' (single measures or a renewed component, Pkt. 4.5) or 'major_renovation' (a gr\u00f6\u00dfere Renovierung, held to the energy figures of Pkt. 4.3, which this card does not judge). Read it from the project context (existing_or_new); null when it is not known, and the card then says it cannot judge",
-          "title": "Measure"
+          "description": "The permitted U-value in W/(m\u00b2K)"
         },
         "name": {
           "const": "u_value",

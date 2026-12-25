@@ -37,6 +37,12 @@ export function isVolume(ifcType: string | undefined): boolean {
   return VOLUME_TYPES.has(upper(ifcType))
 }
 
+const SEE_THROUGH_ALPHA = 0.5
+
+export function isSeeThroughMassing({ ifcType, color }: Pick<MeshData, 'ifcType' | 'color'>): boolean {
+  return upper(ifcType) === 'IFCBUILDINGELEMENTPROXY' && color[3] < SEE_THROUGH_ALPHA
+}
+
 export function isDoorOrWindow(ifcType: string | undefined): boolean {
   const type = upper(ifcType)
   return type.includes('DOOR') || type.includes('WINDOW')
@@ -90,7 +96,7 @@ export function meshesAcross(
 ): MeshData[] {
   const across: MeshData[] = []
   for (const mesh of meshes) {
-    if (isVolume(mesh.ifcType)) continue
+    if (isVolume(mesh.ifcType) || isSeeThroughMassing(mesh)) continue
     if (visibility.hidden?.has(mesh.expressId)) continue
     if (visibility.isolated && !visibility.isolated.has(mesh.expressId)) continue
     const [min, max] = spanAlong(mesh, axis)

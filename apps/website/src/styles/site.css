@@ -32,6 +32,7 @@ video {
 
   .ui-header {
     view-transition-name: ui-header;
+    transition: background-color var(--duration-base) var(--ease-settle);
   }
 
   .ui-nav .ui-nav-link[aria-current="page"]::after {
@@ -439,14 +440,6 @@ button.ui-nav-link {
 /* Not found: the two ways on. */
 .not-found-actions {
   margin-top: var(--space-8);
-}
-
-/* Home: the "Gebaut für" image is a 3:1 strip on desktop; on a phone it is 4:3 so the plan reads. */
-@media (max-width: 767px) {
-  .home-built-image {
-    aspect-ratio: 4 / 3 !important;
-    object-position: 50% center !important;
-  }
 }
 
 /* The header's Login and its signed-in twin "App öffnen": one is shown, chosen before paint by

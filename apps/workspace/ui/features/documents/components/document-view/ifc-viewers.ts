@@ -5,6 +5,11 @@ export const ModelView = dynamic(
   { ssr: false }
 )
 
+export const EarlierModel = dynamic(
+  () => import('@/features/bim/model-view-well').then((module) => module.EarlierModel),
+  { ssr: false }
+)
+
 export const IfcFileFacts = dynamic(
   () => import('@/features/bim/components/ifc-file-facts').then((module) => module.IfcFileFacts),
   { ssr: false }

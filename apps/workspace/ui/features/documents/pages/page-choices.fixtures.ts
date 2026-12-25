@@ -13,6 +13,7 @@ export const pageHit = (digit: number, name: string, over: Partial<DocumentHit> 
     name: `${name}.md`,
     filename: `${name}.md`,
     contentType: 'text/markdown',
+    isPage: true,
     shelf: 'project',
     projectId: 'proj-1',
     projectName: 'Haus am Hang',

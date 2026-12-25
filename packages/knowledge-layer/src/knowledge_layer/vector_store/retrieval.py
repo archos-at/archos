@@ -11,12 +11,15 @@ from typing import Any
 import regex
 from qdrant_client import models
 
+from knowledge_layer.searched_text import TORN_GAP
+
 from .boost import parse_boost
 from .schema import BM25_FOLDED_STOPWORDS
 from .schema import TEXT_FIELD
 from .schema import TEXT_STEM_FIELD
 from .scope import ScopeRead
 from .scope import scope_filter
+from .search import GroupedHits
 from .search import Hit
 from .search import _alias as search_alias
 from .search import exact_term
@@ -77,9 +80,9 @@ def search_grouped(
     filters: dict[str, Any] | None = None,
     boost: Mapping[str, Any] | None = None,
     exact_terms: Sequence[str] = (),
-) -> list[tuple[str, list[Hit]]]:
+) -> GroupedHits:
     if not scopes:
-        return []
+        return GroupedHits()
     store = get_store(identity)
     store.check_identity(scopes[0])
     return grouped_search(
@@ -135,7 +138,9 @@ def _pieces(alternative: str) -> list[tuple[str, str]] | None:
     while index < len(alternative):
         rest = alternative[index:]
         separator = _SEPARATOR_CLASS.match(rest)
-        if separator:
+        if rest.startswith(TORN_GAP):
+            index += len(TORN_GAP)
+        elif separator:
             pieces.append(("sep", ""))
             index += separator.end()
         elif rest.startswith("\\b"):
@@ -325,12 +330,16 @@ def user_literal_tokens(pattern: str) -> list[list[str]] | None:
 
 def _text_prefilter(scope: str, pattern: str, *, user_regex: bool = False) -> list[models.Filter]:
     tokens = user_literal_tokens(pattern) if user_regex else literal_tokens(pattern)
-    if not tokens or not get_store().text_index_sound(scope):
+    store = get_store()
+    if not tokens or not store.text_index_sound(scope):
         return []
+    fields = (TEXT_FIELD, TEXT_STEM_FIELD) if store.has_index(scope, TEXT_STEM_FIELD) else (TEXT_FIELD,)
     return [
         models.Filter(
             should=[
-                models.FieldCondition(key=TEXT_FIELD, match=models.MatchText(text=" ".join(words))) for words in tokens
+                models.FieldCondition(key=field, match=models.MatchText(text=" ".join(words)))
+                for words in tokens
+                for field in fields
             ]
         )
     ]

@@ -1,6 +1,7 @@
 import 'server-only'
 import { corpusCountriesFor } from '@/lib/base-knowledge/context/corpus-countries'
 import { getCached } from '@/lib/cache'
+import { corpusDocumentId } from './corpus-files'
 import { getReleasedKnowledgeBaseStatus, type KnowledgeBaseStatus, type KnowledgeFile } from './service'
 import { streamReleasedKnowledgeBaseDocument } from './source-pdf'
 
@@ -25,6 +26,12 @@ export async function releasedCorpusFiles(organizationId: string): Promise<Relea
     const { files } = await getKnowledgeBaseStatusFor({ organizationId })
     return files.map(({ fileName, displayTitle, currentSha256 }) => ({ fileName, displayTitle, currentSha256 }))
   })
+}
+
+/** The base-knowledge file behind an id search hands out, for an office it is released to; null for a withdrawn or foreign one. */
+export async function releasedCorpusDocument(organizationId: string, documentId: string): Promise<ReleasedFile | null> {
+  const wanted = documentId.toLowerCase()
+  return (await releasedCorpusFiles(organizationId)).find((file) => corpusDocumentId(file.fileName) === wanted) ?? null
 }
 
 export async function streamKnowledgeBaseDocumentFor(reader: CorpusReader, fileName: string): Promise<Response> {

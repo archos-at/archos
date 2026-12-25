@@ -19,6 +19,7 @@ vi.mock('@/lib/projects/proposal-decisions', async (original) => ({
   ...(await original<typeof import('@/lib/projects/proposal-decisions')>()),
   buildProposalDecisionsBlock: vi.fn(),
 }))
+vi.mock('@/lib/project-decisions/prompt-block', () => ({ buildDecisionLogBlock: vi.fn(async () => 'Decision log') }))
 vi.mock('@/lib/documents/review-decisions', () => ({ buildReviewDecisionsBlock: vi.fn() }))
 vi.mock('@/lib/filing/folder-descriptions-block', () => ({
   buildFolderDescriptionBlocks: vi.fn(async () => ({ project: null, office: null })),
@@ -218,6 +219,7 @@ describe('POST /api/internal/turn-context', () => {
       standingProjectMemory: 'Standing digest',
       officeMemory: 'Office digest',
       recalledMemory: 'Recalled digest',
+      decisionLog: 'Decision log',
       proposalDecisions: 'Proposal decisions',
       reviewDecisions: 'Review decisions',
       conversationRun: 'CONVERSATION_RUN v1',

@@ -35,7 +35,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "OpenRouter, Inc.",
           "KI-Gateway für alle Sprachmodell-, Embedding-, Bildmodell- und Transkriptionsanfragen",
-          "Chat-Nachrichten; Dokumentinhalte, die eine Frage braucht (Passagen, bei Bedarf ganze Seiten); beim Einlesen jede Seite eines Dokuments; abgerufene Vorschriften; erzeugte Antworten; Audio von Diktaten und ihr Text, den ein schnelles Modell ausformuliert, mit dem maskierten Entwurf davor",
+          "Chat-Nachrichten; Dokumentinhalte, die eine Frage braucht (Passagen, bei Bedarf ganze Seiten); beim Einlesen jede Seite eines Dokuments; abgerufene Vorschriften; erzeugte Antworten; Audio von Diktaten und ihr Text, den ein schnelles Modell ausformuliert, mit dem maskierten Entwurf davor; aus einem in Archicad geöffneten Modell eine Übersicht und die Angaben, die eine Frage braucht (Bauteile, Räume, Eigenschaften, Maße, bei Bedarf Bilder der Ansicht)",
           "USA (Gateway); vorgelagerter Modellanbieter variiert — siehe Hinweis unten",
           "Standardvertragsklauseln (Art. 46 DSGVO); EU-US Data Privacy Framework, soweit der Anbieter zertifiziert ist",
           "Ja"
@@ -43,7 +43,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "Vorgelagerte KI-Modellanbieter (via OpenRouter, z. B. DeepSeek, OpenAI, Anthropic, Google, Meta, Mistral)",
           "Betrieb des von Ihrer Organisation gewählten KI-Modells",
-          "Gleiche Inhalte wie OpenRouter",
+          "Gleiche Inhalte wie OpenRouter, auch die Angaben aus einem in Archicad geöffneten Modell",
           "Abhängig vom gewählten Modell (auch außerhalb EU/EWR möglich)",
           "Standardvertragsklauseln (Art. 46 DSGVO); EU-US Data Privacy Framework, soweit der Anbieter zertifiziert ist",
           "Jeweils eines, je Organisation gewählt"
@@ -67,10 +67,10 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "PostHog, Inc.",
           "Produktanalyse, Sitzungsaufzeichnung, Fehlererfassung, Betriebsprotokolle (ab Warnstufe), Umfragen, Support",
-          "Nutzer-ID (WorkOS), Organisations-ID und -Name, Rolle, Sprache, Seitenaufrufe, Bedienereignisse, Geräte- und Browserangaben, Fehlerberichte und Betriebsprotokolle (ohne deren Text), maskierte Sitzungsaufzeichnungen, Umfrageantworten und Support-Nachrichten (Text maskiert durch die Inhaltsprüfung Ihrer Organisation); KI-Metadaten und Antwort-Bewertungen aus Langfuse. Keine E-Mail-Adresse, kein Name",
+          "Nutzer-ID (WorkOS), Organisations-ID und -Name, Rolle, Sprache, Seitenaufrufe, Bedienereignisse, Geräte- und Browserangaben, Angaben der Rechner mit Archicad (Betriebssystem, Versionen, Sprache von Archicad, Ausgang einer Installation, Dauer der Aufrufe), Fehlerberichte und Betriebsprotokolle (ohne deren Text), maskierte Sitzungsaufzeichnungen, Umfrageantworten und Support-Nachrichten (Text maskiert durch die Inhaltsprüfung Ihrer Organisation); KI-Metadaten und Antwort-Bewertungen aus Langfuse. Keine E-Mail-Adresse, kein Name",
           "EU (Frankfurt); Konzern mit Sitz in den USA",
           "Speicherung in der EU; Zugriff aus den USA auf Grundlage des EU-US Data Privacy Framework und von Standardvertragsklauseln",
-          "Ja (Produktanalyse, Fehlererfassung); Sitzungsaufzeichnung nur falls vom Betreiber aktiviert, dann für jede Sitzung oder einen eingestellten Anteil; abschaltbar in den Profil-Einstellungen"
+          "Ja (Produktanalyse, Fehlererfassung); Sitzungsaufzeichnung nur falls vom Betreiber aktiviert, dann für jede Sitzung oder einen eingestellten Anteil; abschaltbar in den Profil-Einstellungen; was Rechner mit Archicad melden, legt die IT des Büros fest"
         ],
         [
           "Slack Technologies, LLC",
@@ -83,7 +83,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "Tavily",
           "Websuche für Recherchefragen",
-          "Aus Ihren Fragen abgeleitete (KI-generierte) Suchanfragen",
+          "Aus Ihren Fragen abgeleitete (KI-generierte) Suchanfragen und die Adressen gefundener Seiten, die gelesen werden",
           "USA",
           "Standardvertragsklauseln (Art. 46 DSGVO); EU-US Data Privacy Framework, soweit der Anbieter zertifiziert ist",
           "Ja (für Web-Recherche)"
@@ -245,7 +245,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "OpenRouter, Inc.",
           "AI gateway for all language-model, embedding, vision-model and transcription requests",
-          "Chat messages; the document content a question needs (passages, and whole pages where needed); every page of a document when it is read in; retrieved regulations; generated answers; dictation audio and its transcript, which a fast model writes up with the masked draft before it",
+          "Chat messages; the document content a question needs (passages, and whole pages where needed); every page of a document when it is read in; retrieved regulations; generated answers; dictation audio and its transcript, which a fast model writes up with the masked draft before it; from a model open in Archicad an overview and the details a question needs (building elements, rooms, properties, dimensions, and pictures of the view where needed)",
           "USA (gateway); upstream model provider varies — see notice below",
           "Standard contractual clauses (Art. 46 GDPR); EU-US Data Privacy Framework where the provider is certified",
           "Yes"
@@ -253,7 +253,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "Upstream AI model providers (via OpenRouter, e.g. DeepSeek, OpenAI, Anthropic, Google, Meta, Mistral)",
           "Operating the AI model selected by your organization",
-          "Same content as OpenRouter receives",
+          "Same content as OpenRouter receives, including the details from a model open in Archicad",
           "Depends on selected model (may be outside EU/EEA)",
           "Standard contractual clauses (Art. 46 GDPR); EU-US Data Privacy Framework where the provider is certified",
           "One at a time, selected per organization"
@@ -277,10 +277,10 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "PostHog, Inc.",
           "Product analytics, session replay, error tracking, operational logs (warning level and above), surveys, support",
-          "User ID (WorkOS), organization ID and name, role, language, page views, interaction events, device and browser details, error reports and operational logs (without their text), masked session recordings, survey answers and support messages (text masked by your organization's content screening); AI metadata and answer ratings from Langfuse. No email address, no name",
+          "User ID (WorkOS), organization ID and name, role, language, page views, interaction events, device and browser details, details of computers with Archicad (operating system, versions, language of Archicad, how an installation ended, call durations), error reports and operational logs (without their text), masked session recordings, survey answers and support messages (text masked by your organization's content screening); AI metadata and answer ratings from Langfuse. No email address, no name",
           "EU (Frankfurt); group headquartered in the USA",
           "Stored in the EU; access from the USA under the EU-US Data Privacy Framework and standard contractual clauses",
-          "Yes (product analytics, error tracking); session replay only if the operator enabled it, then for every session or a configured share; can be switched off in profile settings"
+          "Yes (product analytics, error tracking); session replay only if the operator enabled it, then for every session or a configured share; can be switched off in profile settings; what computers with Archicad report is set by the office's IT"
         ],
         [
           "Slack Technologies, LLC",
@@ -293,7 +293,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "Tavily",
           "Web search for research questions",
-          "Search queries derived from your questions (AI-generated from your prompts)",
+          "Search queries derived from your questions (AI-generated from your prompts), and the addresses of found pages that are read",
           "USA",
           "Standard contractual clauses (Art. 46 GDPR); EU-US Data Privacy Framework where the provider is certified",
           "Yes (for web research)"
@@ -434,3 +434,9 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
     ]
   }
 }
+
+/** Where the application, its databases, its files and their backups run. */
+export const HOSTED_IN: Record<'de' | 'en', string> = {"de": "Österreich (Wien)", "en": "Austria (Vienna)"}
+
+/** The company every request passes on the platform's key, and the own key routed through it. */
+export const MODEL_GATEWAY: { company: string; seatCountryId: string; credentialProvider: string } = {"company": "OpenRouter, Inc.", "seatCountryId": "US", "credentialProvider": "openrouter"}

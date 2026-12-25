@@ -22,7 +22,7 @@ import { useInboxMark, type InboxMarkLoad } from '../hooks/use-inbox-mark'
 import { normNoticeOf } from '../lib/inbox-norm-notice'
 import { isOpenRequest } from '../lib/inbox-queue'
 import { leadOf } from '../lib/inbox-lead'
-import { inboxReason } from '../lib/inbox-reason'
+import { asksIfOver, inboxReason } from '../lib/inbox-reason'
 import { finishesAtSource } from '../hooks/use-inbox-moves'
 import { InboxDueBadge, type InboxEntryMoves } from './InboxEntry'
 import { InboxLaterMenu } from './InboxLaterMenu'
@@ -94,7 +94,7 @@ export function InboxOpened({
   const place = [item.projectName ?? t('inbox.page.personal'), item.subject !== item.projectName ? item.subject : null]
     .filter(Boolean)
     .join(', ')
-  const showBody = body !== null && !answerHere && !answerInReview && !normNotice && !canDecideReview && body !== headline && body !== said
+  const showBody = body !== null && !answerHere && !answerInReview && !normNotice && !canDecideReview && body !== headline && body !== said && body !== quoted
   const asksSomething = answerHere || answerInReview || canDecideReview || decidesProposal || normNotice !== null
 
   const send = async (text: string, how: ComposerSend) => {
@@ -181,7 +181,7 @@ export function InboxOpened({
           {possible.includes('postpone') && (
             <InboxLaterMenu align="start" open={laterOpen} onOpenChange={onLaterOpenChange} toldTo={asker} onLater={(until) => moves.postpone(item, until)}>
               <Button variant="secondary" data-testid="inbox-opened-later" data-attr="inbox-opened-later">
-                {t(asker ? 'inbox.move.sayWhen' : 'inbox.move.later')}
+                {t(asker && !asksIfOver(item) ? 'inbox.move.sayWhen' : 'inbox.move.later')}
               </Button>
             </InboxLaterMenu>
           )}

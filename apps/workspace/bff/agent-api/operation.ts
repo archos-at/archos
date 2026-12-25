@@ -2,7 +2,7 @@ import type { GeneratedContent } from './ai-generated-meta'
 import type { z } from 'zod'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import type { OperationInput } from './dispatch'
+import type { OperationInput, OperationResult } from './dispatch'
 import { isRecord } from './json-record'
 
 export type BodyEncoding = 'json' | 'multipart' | 'raw'
@@ -50,11 +50,22 @@ export interface AgentOperation {
   readonly shownOnce?: readonly string[]
   readonly bodyEncoding?: BodyEncoding
   readonly binaryResponse?: readonly string[]
+  /** What a script-run call leaves out means here, where it differs from a direct call. */
+  readonly scriptDefaults?: OperationExample
   readonly readOnly?: boolean
+  readonly startsModel?: true
   readonly destructive?: boolean
   readonly personDecides?: true
   readonly personDecidesWhen?: (input: OperationInput) => boolean
+  readonly preparesWrite?: (answer: unknown, input: OperationInput) => PreparedWrite | null
+  readonly proposedOnceAs?: (input: OperationInput) => string | undefined
+  readonly takesWithout?: true
+  readonly onlyAskerDecides?: true
+  readonly endsProposal?: (result: OperationResult) => ProposalEnd
+  readonly onDismissed?: (session: AuthorizedSession, input: OperationInput) => Promise<void>
+  readonly keepsAnswerOnProposal?: true
   readonly checkBeforeAsking?: (session: AuthorizedSession, input: OperationInput) => Promise<unknown>
+  readonly askedInWords?: (session: AuthorizedSession, input: OperationInput) => Promise<string | null>
   readonly idempotent?: boolean
   readonly ifMatchHeader?: true
   readonly examples?: readonly OperationExample[]
@@ -70,6 +81,7 @@ export interface AgentOperation {
   readonly tier?: OperationTier
   readonly shelfSelector?: ShelfSelector
   readonly flatNames?: FlatNames
+  readonly picturesIn?: (answer: unknown) => PicturedAnswer
   readonly outsideFields?: readonly string[]
   readonly outsideAnswer?: (body: unknown) => OutsideAnswer | null
 }
@@ -83,6 +95,19 @@ export interface OutsideAnswer {
   readonly text: string
   readonly failed: boolean
   readonly cut: boolean
+}
+
+export interface PicturedAnswer {
+  readonly pictures: readonly { readonly mimeType: string; readonly base64: string }[]
+  readonly rest: unknown
+}
+
+export type ProposalEnd = { as: 'done' } | { as: 'failed'; reason: string } | { as: 'waiting' }
+
+export interface PreparedWrite {
+  readonly operation: string
+  readonly input: OperationInput
+  readonly summary?: string
 }
 
 export type FlatNames = { readonly [place in `${'params' | 'query' | 'body'}.${string}`]?: string }
@@ -205,7 +230,7 @@ export function isCodeOperation(op: DoorOperation, values?: readonly string[]): 
   return shown.length > 0 && codeValuesOf(op, shown).length === shown.length
 }
 
-export const CODE_MODE_LINE = 'It runs only from code mode: name the operation in a script-run script and call it there, not with call-operation. search-operations with `code: true` lists it.'
+export const CODE_MODE_LINE = 'It runs only from code mode: name the operation in a script-run script and call it there, not directly. search-operations with `code: true` lists it.'
 
 export function isDestructiveVariant(routes: VariantRoutes): boolean {
   return routesOf(routes).some((route) => routeAnnotations(route).destructiveHint)

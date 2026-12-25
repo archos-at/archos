@@ -279,11 +279,15 @@ function ProjectMemoryNote({
               )}
               {kindLabels.kind(item.kind)}
               {' · '}
-              {confidenceLabel(item.confidence, t)}
-              {' · '}
+              {item.verification !== 'user_confirmed' && (
+                <>
+                  {confidenceLabel(item.confidence, t)}
+                  {' · '}
+                  {provenanceLabel(item.provenanceType, t)}
+                  {' · '}
+                </>
+              )}
               {verificationLabel(item.verification, t)}
-              {' · '}
-              {provenanceLabel(item.provenanceType, t)}
               {' · '}
               <TimeAgo date={item.updatedAt} locale={locale} short />
             </p>

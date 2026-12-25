@@ -14,8 +14,7 @@ QUERY_ABOUT: dict[str, tuple[str, str]] = {
     "aggregate": ("Mengen aus dem Modell", "groups"),
     "properties": ("Eigenschaften aus dem Modell", "properties"),
     "compare": ("Modellvergleich", "changes"),
-    "compliance": ("Prüfergebnis aus dem Modell", "rules"),
-    "compliance-diff": ("Prüfergebnis aus dem Modell", "rules"),
+    "compliance": ("Prüfwerte aus dem Modell", "subjects"),
     "profile": ("Projektdaten aus dem Modell", "facts"),
 }
 

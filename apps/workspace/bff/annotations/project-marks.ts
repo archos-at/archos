@@ -125,6 +125,7 @@ export async function listIssues(
   const filter = {
     assigneeUserId: query.assignee === undefined ? null : userIdOf(query.assignee, session),
     due: dueRangeOf(query.due, calendarDayIn(timeZone, now)),
+    anchor: query.anchor,
     since,
   }
   const selection = {
@@ -139,7 +140,7 @@ export async function listIssues(
     cursor
       ? null
       : Promise.all([
-          handedOverIssues(session, reach, { ...filter, statuses: statuses.handedOver }),
+          handedOverIssues(session, reach, { ...filter, statuses: query.anchor ? [] : statuses.handedOver }),
           countProjectAnnotations(organizationId, shelves, selection),
           filter.assigneeUserId === session.userId ? countRequestsAcross(session, projectId) : null,
           projectId

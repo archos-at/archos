@@ -1,12 +1,9 @@
 export const references = {
-  intro:
-    'The office’s closed projects most like this one that you may open: what they share, the decisions made there and the conditions the authority set. {productName} draws on the same projects as precedent in chat.',
+  intro: 'Closed projects of the office that resemble this one. {productName} draws on them in chat as precedents.',
   basis: {
     title: 'Compared by',
     fact: '{label}: {value}',
-    open: '{label}: open',
-    missing:
-      '{count, plural, one {# fact is} other {# facts are}} missing from the brief; adding {count, plural, one {it} other {them}} sharpens the comparison.',
+    missing: 'Still missing from the brief: {facts}.',
   },
   empty: {
     title: 'No closed projects in the office yet.',
@@ -25,16 +22,12 @@ export const references = {
   fields: {
     period: 'Period',
     bundesland: 'Federal state',
-    oibEdition: 'OIB edition',
-    oibEditionValue: 'OIB guidelines {edition}',
+    filedOn: 'Filed',
     sharedTraits: 'In common',
-    noSharedTraits: 'Nothing in common recorded.',
-    notRecorded: 'not recorded',
     unconfirmed: 'from the documents, unconfirmed',
   },
   decisions: {
     title: 'Decisions',
-    empty: 'No decisions recorded.',
     kind: {
       decision: 'Decision',
       constraint: 'Constraint',
@@ -49,7 +42,6 @@ export const references = {
   },
   permits: {
     title: 'Permits and conditions',
-    empty: 'No permit records.',
     kind: {
       approval: 'Permit',
       information_request: 'Request for information',

@@ -1,8 +1,8 @@
-import { render, screen } from '@/test-utils'
+import { fireEvent, render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 import { railActivePillId } from './app-sidebar'
-import { RailChatList, type RailChats } from './rail-chats'
+import { RailChatList, RECENT_CHATS_COLLAPSED_STORAGE_KEY, type RailChat, type RailChats } from './rail-chats'
 
 const chats = (over: Partial<RailChats> = {}): RailChats => ({
   items: [{ id: 'c1', title: 'Stellplatznachweis', href: '/app/projects/p1/chat?session=c1', current: false }],
@@ -130,5 +130,67 @@ describe('RailChatList — the open chat’s sheet', () => {
     const sections = [railActivePillId(false, 'personal'), railActivePillId(false, 'project'), railActivePillId(true, 'personal'), railActivePillId(true, 'project')]
     expect(pill.getAttribute('data-pill-id')).toBeTruthy()
     expect(sections).not.toContain(pill.getAttribute('data-pill-id'))
+  })
+})
+
+describe('RailChatList — quiet, and never moving under the hand', () => {
+  const row = (id: string, over: Partial<RailChat> = {}): RailChat => ({ id, title: `Chat ${id}`, href: `/app/personal/chat?session=${id}`, current: false, ...over })
+  const shown = () => screen.getAllByRole('listitem').map((item) => item.dataset.chatId)
+  const list = () => screen.getByTestId('rail-chats')
+
+  test('„All chats“ always follows the last chat, however few there are, and never scrolls away with them', () => {
+    render(<RailChatList chats={chats({ items: [row('a')] })} />)
+    const all = screen.getByRole('link', { name: 'All chats' })
+    expect(all).toHaveAttribute('href', '/app/projects/p1/chat')
+    expect(list().compareDocumentPosition(all)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  test('a chat that starts to wait goes to the top at once, but holds its place while the mouse is in the list', () => {
+    const before = chats({ items: [row('a'), row('b')] })
+    const after = chats({ items: [row('b', { activity: 'waiting' }), row('a')] })
+    const { rerender } = render(<RailChatList chats={before} />)
+
+    fireEvent.pointerEnter(list(), { pointerType: 'mouse' })
+    rerender(<RailChatList chats={after} />)
+    expect(shown()).toEqual(['a', 'b'])
+    expect(document.querySelector('[data-chat-id="b"] [data-slot="your-turn-dot"]')).toBeInTheDocument()
+
+    fireEvent.pointerLeave(list(), { pointerType: 'mouse' })
+    expect(shown()).toEqual(['b', 'a'])
+  })
+
+  test('a finger resting on the list holds nothing', () => {
+    const { rerender } = render(<RailChatList chats={chats({ items: [row('a'), row('b')] })} />)
+    fireEvent.pointerEnter(list(), { pointerType: 'touch' })
+    rerender(<RailChatList chats={chats({ items: [row('b'), row('a')] })} />)
+    expect(shown()).toEqual(['b', 'a'])
+  })
+
+  test('the ring stands still in the open chat, where the page already shows the answer being written', () => {
+    render(<RailChatList chats={chats({ items: [row('a', { activity: 'working', current: true }), row('b', { activity: 'working' })] })} />)
+    const ring = (id: string) => document.querySelector(`[data-chat-id="${id}"] [data-slot="chat-working-ring"]`)
+    expect(ring('a')).not.toHaveClass('animate-spin')
+    expect(ring('b')).toHaveClass('animate-spin', 'motion-reduce:animate-none')
+  })
+
+  test('a name says on hover what the list leaves out: all of it, its state and when it was last touched', async () => {
+    const title = 'Stellplatzverpflichtung nach der Wiener Bauordnung für die Tiefgarage'
+    const lastAt = new Date(Date.now() - 3 * 60 * 60_000).toISOString()
+    render(<RailChatList chats={chats({ items: [row('a', { title, activity: 'waiting', lastAt })] })} />)
+    await userEvent.setup().hover(screen.getByRole('link', { name: new RegExp(title) }))
+    const peek = await screen.findByRole('tooltip')
+    expect(peek).toHaveTextContent(title)
+    expect(peek).toHaveTextContent('Waiting for your answer')
+    expect(peek).toHaveTextContent(/3 hours ago/)
+  })
+
+  test('folded away, the heading still says how many wait, and nothing when none does', async () => {
+    window.localStorage.setItem(RECENT_CHATS_COLLAPSED_STORAGE_KEY, '1')
+    const heading = () => screen.getByTestId('rail-chats-toggle')
+    const { rerender } = render(<RailChatList chats={chats({ items: [row('a', { activity: 'waiting' }), row('b', { activity: 'failed' }), row('c', { activity: 'answered' })] })} />)
+    expect(await within(heading()).findByTestId('rail-chats-folded-news')).toHaveTextContent('2 chats are waiting for you')
+    rerender(<RailChatList chats={chats({ items: [row('c', { activity: 'answered' })] })} />)
+    expect(within(heading()).queryByTestId('rail-chats-folded-news')).toBeNull()
+    window.localStorage.removeItem(RECENT_CHATS_COLLAPSED_STORAGE_KEY)
   })
 })

@@ -180,18 +180,18 @@
     },
     "bim-check-change#confirm": {
       "en": [
-        "confirm an OIB rule for a model"
+        "confirm a point of the model check"
       ],
       "de": [
-        "OIB Regel bestätigen"
+        "Prüfpunkt am Modell bestätigen"
       ]
     },
     "bim-check-change#withdraw": {
       "en": [
-        "withdraw a confirmed OIB rule"
+        "withdraw a confirmed point of the model check"
       ],
       "de": [
-        "OIB Bestätigung zurückziehen"
+        "Bestätigung eines Prüfpunkts zurückziehen"
       ]
     },
     "bim-check-get#export": {
@@ -248,6 +248,102 @@
       ],
       "de": [
         "Geschoße und Räume im IFC-Modell abfragen"
+      ]
+    },
+    "cad-read": {
+      "en": [
+        "elements selected in Archicad now"
+      ],
+      "de": [
+        "Was ist in Archicad ausgewählt"
+      ]
+    },
+    "cad-change#preview": {
+      "en": [
+        "preview a change to the Archicad model"
+      ],
+      "de": [
+        "Änderung am Archicad-Modell vorbereiten"
+      ]
+    },
+    "cad-change#apply": {
+      "en": [
+        "apply the change in Archicad"
+      ],
+      "de": [
+        "Änderung in Archicad anwenden"
+      ]
+    },
+    "cad-change#revert": {
+      "en": [
+        "take back the applied change in Archicad"
+      ],
+      "de": [
+        "Änderung in Archicad zurücknehmen"
+      ]
+    },
+    "cad-change#withdraw": {
+      "en": [
+        "withdraw a preview in Archicad nobody applied"
+      ],
+      "de": [
+        "Vorschlag für Archicad zurückziehen"
+      ]
+    },
+    "cad-change#check": {
+      "en": [
+        "check the open Archicad model"
+      ],
+      "de": [
+        "offenes Archicad-Modell prüfen"
+      ]
+    },
+    "cad-change#show": {
+      "en": [
+        "highlight elements in Archicad"
+      ],
+      "de": [
+        "Bauteile in Archicad hervorheben"
+      ]
+    },
+    "cad-change#publish": {
+      "en": [
+        "file the open Archicad model as IFC"
+      ],
+      "de": [
+        "Archicad-Modell als IFC ablegen"
+      ]
+    },
+    "cad-change#link": {
+      "en": [
+        "link the Archicad model to this project"
+      ],
+      "de": [
+        "Archicad-Modell mit dem Projekt verknüpfen"
+      ]
+    },
+    "cad-change#copies-delete": {
+      "en": [
+        "delete the copies of this Archicad model from the project"
+      ],
+      "de": [
+        "die Kopien dieses Archicad-Modells aus dem Projekt löschen"
+      ]
+    },
+    "cad-change#unlink": {
+      "en": [
+        "unlink the Archicad model from this project"
+      ],
+      "de": [
+        "Archicad-Modell vom Projekt lösen"
+      ]
+    },
+    "cad-change#sharing": {
+      "en": [
+        "pause sharing the open Archicad model with the project"
+      ],
+      "de": [
+        "Teilen des Archicad-Modells mit dem Projekt anhalten"
       ]
     },
     "conversation-change#create": {
@@ -2191,6 +2287,56 @@
         "Eintrag im Gedächtnis des Büros anlegen"
       ]
     },
+    "memory-change#decision-answer": {
+      "en": [
+        "confirm a decision I am asked about"
+      ],
+      "de": [
+        "Entscheidung bestätigen"
+      ]
+    },
+    "memory-change#decision-attach": {
+      "en": [
+        "attach a file to a decision"
+      ],
+      "de": [
+        "Datei zu einer Entscheidung legen"
+      ]
+    },
+    "memory-change#decision-correct": {
+      "en": [
+        "correct the wording of a decision"
+      ],
+      "de": [
+        "Wortlaut einer Entscheidung berichtigen"
+      ]
+    },
+    "memory-change#decision-decide": {
+      "en": [
+        "decide an open question"
+      ],
+      "de": [
+        "offene Frage entscheiden"
+      ]
+    },
+    "memory-change#decision-record": {
+      "en": [
+        "record a decision for the project",
+        "record an open question to be decided"
+      ],
+      "de": [
+        "Entscheidung im Projekt festhalten",
+        "offene Frage zur Entscheidung eintragen"
+      ]
+    },
+    "memory-change#decision-replaces": {
+      "en": [
+        "this decision replaces an earlier decision"
+      ],
+      "de": [
+        "diese Entscheidung ersetzt eine frühere Entscheidung"
+      ]
+    },
     "memory-change#extract-experience": {
       "en": [
         "extract experience from a closing project"
@@ -2237,6 +2383,14 @@
       ],
       "de": [
         "Eintrag im Projektgedächtnis ändern"
+      ]
+    },
+    "memory-get#decision-folders": {
+      "en": [
+        "folders used for decisions"
+      ],
+      "de": [
+        "Ordner der Entscheidungen"
       ]
     },
     "memory-get#organization": {
@@ -2295,6 +2449,30 @@
         "erkannte Normen bestätigen oder verwerfen"
       ]
     },
+    "organization-change#cad-updates": {
+      "en": [
+        "let the office computers take a new Archicad connection only a week after it came out"
+      ],
+      "de": [
+        "neue Versionen der Archicad-Verbindung erst eine Woche nach Erscheinen auf die Rechner des Büros lassen"
+      ]
+    },
+    "organization-change#cad-reports": {
+      "en": [
+        "report only errors from the office computers with Archicad"
+      ],
+      "de": [
+        "von den Archicad-Rechnern des Büros nur Fehler melden lassen"
+      ]
+    },
+    "organization-change#computer-end": {
+      "en": [
+        "end the connection of a stolen office computer"
+      ],
+      "de": [
+        "die Verbindung eines gestohlenen Rechners des Büros beenden"
+      ]
+    },
     "organization-change#conventions-decide": {
       "en": [
         "confirm an office convention"
@@ -2309,6 +2487,38 @@
       ],
       "de": [
         "Aufbewahrungssperre setzen"
+      ]
+    },
+    "organization-get#cad-updates": {
+      "en": [
+        "when do the office computers take a new version of the Archicad connection"
+      ],
+      "de": [
+        "wann die Rechner des Büros eine neue Version der Archicad-Verbindung bekommen"
+      ]
+    },
+    "organization-get#cad-reports": {
+      "en": [
+        "what do the office computers with Archicad report"
+      ],
+      "de": [
+        "was die Rechner des Büros mit Archicad melden"
+      ]
+    },
+    "organization-get#computers": {
+      "en": [
+        "which computers of the office are connected"
+      ],
+      "de": [
+        "welche Rechner des Büros verbunden sind"
+      ]
+    },
+    "organization-get#model-copies": {
+      "en": [
+        "which Archicad models of the office leave copies"
+      ],
+      "de": [
+        "von welchen Archicad-Modellen des Büros Kopien liegen"
       ]
     },
     "organization-get#conventions": {
@@ -2600,6 +2810,24 @@
         "Eckdaten eines anderen Projekts"
       ]
     },
+    "project-get#decision": {
+      "en": [
+        "read one decision with its history"
+      ],
+      "de": [
+        "eine Entscheidung mit Verlauf und Quelle lesen"
+      ]
+    },
+    "project-get#decisions": {
+      "en": [
+        "what was decided in the project",
+        "list the decisions of the project"
+      ],
+      "de": [
+        "was wurde im Projekt entschieden",
+        "Entscheidungen des Projekts anzeigen"
+      ]
+    },
     "project-get#document-roles": {
       "en": [
         "document roles of the project"
@@ -2768,6 +2996,14 @@
       ],
       "de": [
         "Rechtsgrundlage bestätigen"
+      ]
+    },
+    "project-update#decision-folder": {
+      "en": [
+        "rename a folder of decisions"
+      ],
+      "de": [
+        "Ordner der Entscheidungen umbenennen"
       ]
     },
     "project-update#delete": {
@@ -3237,6 +3473,158 @@
       ],
       "de": [
         "in allen Unterlagen nach dem Brandschutzkonzept suchen"
+      ]
+    },
+    "mail-get#parties": {
+      "en": [
+        "parties of the project and their sender addresses"
+      ],
+      "de": [
+        "Parteien des Projekts"
+      ]
+    },
+    "inbound-mail-change#party-create": {
+      "en": [
+        "create a party for the project"
+      ],
+      "de": [
+        "Partei anlegen"
+      ]
+    },
+    "inbound-mail-change#party-update": {
+      "en": [
+        "rename a party or change its role"
+      ],
+      "de": [
+        "Partei umbenennen"
+      ]
+    },
+    "inbound-mail-change#party-delete": {
+      "en": [
+        "remove a party and its address rules"
+      ],
+      "de": [
+        "Partei entfernen"
+      ]
+    },
+    "inbound-mail-change#party-address-create": {
+      "en": [
+        "say which party a sender belongs to"
+      ],
+      "de": [
+        "Absender einer Partei zuordnen"
+      ]
+    },
+    "inbound-mail-change#party-address-delete": {
+      "en": [
+        "remove an address rule from a party"
+      ],
+      "de": [
+        "Adressregel einer Partei entfernen"
+      ]
+    },
+    "mail-topic-get#topics": {
+      "en": [
+        "topics the project email is sorted under"
+      ],
+      "de": [
+        "Themen der Projektmails"
+      ]
+    },
+    "mail-topic-get#topic": {
+      "en": [
+        "every mail under one topic"
+      ],
+      "de": [
+        "alle Mails zu einem Thema"
+      ]
+    },
+    "mail-topic-change#create": {
+      "en": [
+        "add an email topic"
+      ],
+      "de": [
+        "Thema anlegen"
+      ]
+    },
+    "mail-topic-change#update": {
+      "en": [
+        "rename a topic or change its tags"
+      ],
+      "de": [
+        "Mail-Thema umbenennen"
+      ]
+    },
+    "mail-topic-change#delete": {
+      "en": [
+        "delete an email topic"
+      ],
+      "de": [
+        "Thema löschen"
+      ]
+    },
+    "mail-topic-change#merge": {
+      "en": [
+        "merge two topics into one"
+      ],
+      "de": [
+        "zwei Mail-Themen zusammenführen"
+      ]
+    },
+    "mail-topic-change#split": {
+      "en": [
+        "split mails off into a new topic"
+      ],
+      "de": [
+        "Thema aufteilen"
+      ]
+    },
+    "mail-topic-change#thread-add": {
+      "en": [
+        "put the mail thread under a topic"
+      ],
+      "de": [
+        "Mailverlauf einem Thema zuordnen"
+      ]
+    },
+    "mail-topic-change#thread-detach": {
+      "en": [
+        "take the thread off a topic"
+      ],
+      "de": [
+        "Mailverlauf aus einem Thema nehmen"
+      ]
+    },
+    "mail-topic-change#mail-add": {
+      "en": [
+        "put this one email under a topic"
+      ],
+      "de": [
+        "diese einzelne E-Mail unter ein Thema stellen"
+      ]
+    },
+    "mail-topic-change#mail-detach": {
+      "en": [
+        "take one email off a topic"
+      ],
+      "de": [
+        "eine E-Mail aus dem Thema entfernen"
+      ]
+    },
+    "mail-topic-get#mail-text": {
+      "en": [
+        "the text of a topic mail to quote from"
+      ],
+      "de": [
+        "Text einer Themen-Mail zum Zitieren"
+      ]
+    },
+    "mail-topic-change#agreement-propose": {
+      "en": [
+        "propose this passage as the agreed state"
+      ],
+      "de": [
+        "diese Passage als vereinbarten Stand vorschlagen"
       ]
     },
     "preference-get#connectors": {

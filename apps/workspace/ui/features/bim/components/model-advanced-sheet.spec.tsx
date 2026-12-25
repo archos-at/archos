@@ -1,22 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { BimRuleResult } from '@/lib/bim/rules'
+import type { BimSubjectReadings } from '@/lib/bim/reading-types'
 import type { BimRoomSchedule } from '@/lib/bim/schedule'
 import { ModelAdvancedSheet, type ModelAdvancedSheetProps } from './model-advanced-sheet'
 import { model } from './model-view.fixtures'
 
-const RULE: BimRuleResult = {
+const RULE: BimSubjectReadings = {
   ruleId: 'oib2-fire-resistance-load-bearing',
-  richtlinie: 'OIB 2',
-  clause: '3',
-  titleDe: 'Tragende Bauteile — Feuerwiderstand',
-  thresholdDe: 'Feuerwiderstand nach Gebäudeklasse',
-  applicable: true,
-  passed: 0,
-  failed: 0,
-  undecidable: 1,
-  failures: [],
+  titleDe: 'Tragende Bauteile: Feuerwiderstand',
+  read: 0,
+  unread: 1,
+  readings: [],
   unknowns: [],
   truncated: false,
   missing: [],

@@ -22,7 +22,6 @@ from ..execute.runner_client import WORKSPACE as RUN_WORKSPACE
 from .cards import emit_draft_card
 from .draft_legacy import DRAFT_ROOT
 from .draft_legacy import LEGACY_DRAFT_ROOT
-from .draft_legacy import rename_legacy_draft_keys
 from .draft_values import BASE64
 from .draft_values import DERIVED_FROM_KEY
 from .draft_values import derived_from_value
@@ -537,7 +536,6 @@ async def _build_store(dsn: str) -> BaseStore:
     store = AsyncPostgresStore(get_checkpoint_pool(dsn))
     async with keyed_lock_async("langgraph-setup:store"):
         await store.setup()
-    await rename_legacy_draft_keys(store)
     logger.info("Chat working directory on Postgres store (shared checkpoint pool).")
     return store
 

@@ -95,16 +95,6 @@ def restrict_scope_to_shelf(entries, shelf: str | None):
     return [entry for entry in entries if _shelf_name(entry) == named]
 
 
-def restrict_scope_to_turn(entries):
-    from agent.common.focus_file import get_turn_shelves
-
-    allowed = get_turn_shelves()
-    if not allowed:
-        return entries
-    filtered = [entry for entry in entries if _shelf_name(entry) in allowed or _shelf_name(entry) is None]
-    return filtered if filtered else entries
-
-
 _NON_EVIDENCE_CHUNKING = "page"
 
 

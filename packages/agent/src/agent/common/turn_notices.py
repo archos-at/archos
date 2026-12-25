@@ -10,6 +10,9 @@ logger = logging.getLogger(__name__)
 INPUT_BUDGET_SLOT = "budget:input"
 
 
+TIME_BUDGET_SLOT = "budget"
+
+
 REFUSED_SOURCE_SLOT = "refused"
 
 
@@ -33,6 +36,12 @@ def emit_input_budget_exhausted(
 ) -> None:
     turn_status.emit_technical(
         INPUT_BUDGET_SLOT, truncated=True, limit=limit, spent=spent, rounds=rounds, tools=list(shape) if shape else None
+    )
+
+
+def emit_time_budget_exhausted(*, limit: int, spent: int, rounds: int, shape: list[str] | None = None) -> None:
+    turn_status.emit_technical(
+        TIME_BUDGET_SLOT, truncated=True, limit=limit, spent=spent, rounds=rounds, tools=list(shape) if shape else None
     )
 
 

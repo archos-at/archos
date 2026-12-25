@@ -1,0 +1,21 @@
+---
+# area: documents
+# date: 2026-12-25
+improvements:
+  - >
+    The overlay of two plan revisions shows what is unchanged in light grey,
+    so that only what is new or gone has a colour. The slider that faded the
+    newer revision in is gone; swiping does the same.
+  - >
+    Changes carry a numbered dot that avoids covering text and dimensions.
+    Pointing at one opens it to a label and outlines the place.
+  - >
+    A plan comparison in the chat numbers its changes, on both sheets and in
+    the list, with the same numbers as the full comparison.
+  - >
+    Places ARCHOS points at on a plan carry one solid dark dot everywhere.
+    An annotation always stays a drop whose tip points at its spot.
+fixes:
+  - >
+    The overlay of two plan revisions shows a door or window that was added or
+    removed in one colour, also inside a hatched wall.

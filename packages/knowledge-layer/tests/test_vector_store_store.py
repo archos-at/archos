@@ -173,22 +173,6 @@ def test_ne_keeps_points_without_the_field(store):
     assert store.count("base_corpus", {"chunking": {"$ne": "page"}}) == 2
 
 
-def test_a_point_still_carrying_the_old_punkt_keys_is_found_under_the_clause_names(store):
-    upsert(
-        store,
-        "base_corpus",
-        [
-            _record("alt", "a.pdf", punkt_id="3.5", punkt_depth=2, chunking="punkt"),
-            _record("neu", "a.pdf", clause_id="3.5", clause_depth=2, chunking="clause"),
-            _record("andere", "a.pdf", clause_id="4.1", clause_depth=1, chunking="clause"),
-        ],
-    )
-    assert store.count("base_corpus", {"clause_id": {"$eq": "3.5"}}) == 2
-    assert store.count("base_corpus", {"clause_depth": {"$in": [2]}}) == 2
-    assert store.count("base_corpus", {"chunking": "clause"}) == 3
-    assert store.count("base_corpus", {"chunking": {"$ne": "clause"}}) == 0
-
-
 def test_int_and_string_spellings_meet(store):
     upsert(store, "base_corpus", [_record("Punkt", "rl.pdf", clause_depth=1, page_label=4)])
     assert store.count("base_corpus", {"clause_depth": {"$in": ["1"]}}) == 1
@@ -543,7 +527,6 @@ def test_the_metadata_keys_the_chunkers_write_are_filterable(store):
                 "Punkt",
                 "rl2.pdf",
                 clause_path="5 Treppen > 5.1 Allgemein",
-                clause_parent_id="5",
                 page_end="7",
                 section_part=2,
                 table_part=1,
@@ -554,7 +537,6 @@ def test_the_metadata_keys_the_chunkers_write_are_filterable(store):
     )
     for filters in (
         {"clause_path": "5 Treppen > 5.1 Allgemein"},
-        {"clause_parent_id": "5"},
         {"page_end": 7},
         {"section_part": "2"},
         {"table_part": 1},

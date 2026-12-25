@@ -50,9 +50,10 @@ describe('the document a value is usually found in', () => {
   })
 })
 
-describe('the documents a need of a real profile is found in', () => {
+describe('the documents a need of a real profile is found in', async () => {
+  const cases = await parityCases()
   const needsOf = (placement: string) =>
-    parityCases()
+    cases
       .filter((parityCase) => parityCase.placement === placement)
       .flatMap(({ profile, mode }) =>
         computeNeeds(profile, projectIntakeDefinitionV1, { mode, dismissed: [], records: AUSTRIA_RELEASED })

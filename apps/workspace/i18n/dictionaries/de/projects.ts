@@ -58,10 +58,9 @@ export const projects: typeof en.projects = {
   projectRecord: {
     heading: 'Steckbrief',
     dialogDescription: 'Wo, wann und mit wem. Das bleibt, wenn das Projekt abgeschlossen ist.',
-    edit: 'Bearbeiten',
-    showAll: 'Alle ansehen',
     done: 'Fertig',
-    addressMissing: 'Adresse fehlt, sie wird im Briefing erfasst.',
+    address: 'Adresse',
+    addressMissing: 'Nicht erfasst',
     period: 'Zeitraum',
     since: 'seit {start}',
     until: 'bis {end}',
@@ -76,10 +75,7 @@ export const projects: typeof en.projects = {
     clear: 'Leeren',
     periodSaved: 'Beginn gespeichert.',
     people: 'Beteiligte',
-    peopleCount: '{count, plural, one {# Person} other {# Personen}}',
-    formerCount: '{count} ehemalig',
-    more: '{count, plural, one {# weitere Person} other {# weitere Personen}}',
-    noPeople: 'Noch niemand eingetragen.',
+    noPeople: 'Niemand eingetragen',
     peopleHint:
       'Die Mitglieder des Projekts stehen hier von selbst. Ergänzen Sie, wer ohne {productName}-Konto mitgearbeitet hat: externe Planer, Bauherr, frühere Mitarbeitende.',
     rosterUnknown: 'Die Mitglieder des Projekts ließen sich gerade nicht laden. Hier steht nur, was eingetragen ist.',
@@ -163,21 +159,13 @@ export const projects: typeof en.projects = {
     },
     card: {
       heading: 'Projektstatus',
-      track: 'Lebenszyklus des Projekts',
-      activeDescription: 'In Arbeit. Seine Mitglieder arbeiten darin, geplante Aufgaben laufen.',
-      pausedDescription:
-        'Wartet, etwa auf einen Bescheid oder eine Entscheidung der Bauherrschaft. Es bleibt bearbeitbar und nur für seine Mitglieder sichtbar; geplante Aufgaben laufen nicht, und es steht nicht mehr unter „Aktiv“.',
-      closedDescription:
-        'Schreibgeschützt und für das ganze Büro lesbar, als Referenz für künftige Projekte. Ordner mit eigener Zugriffsliste bleiben eingeschränkt. Wieder geöffnet ist es bearbeitbar und nur noch für seine Mitglieder sichtbar.',
-      closedFacts: '{outcome} · Abschluss {month}',
-      closedOn: 'In {productName} abgeschlossen am {date}',
-      pausedOn: 'Ruht seit {date}',
-      whichOne:
-        'Pausieren, wenn das Projekt wartet und weitergeht. Abschließen, wenn die Arbeit vorbei ist, ob gebaut oder nicht.',
+      pauseHint: 'Wenn das Projekt wartet und weitergeht.',
+      closeHint: 'Wenn die Arbeit vorbei ist, ob gebaut oder nicht.',
       pause: 'Pausieren',
       resume: 'Fortsetzen',
       close: 'Projekt abschließen',
       reopen: 'Projekt wieder öffnen',
+      delete: 'Projekt löschen',
     },
     closeDialog: {
       title: 'Projekt abschließen',
@@ -235,14 +223,12 @@ export const projects: typeof en.projects = {
         edit: 'Im Briefing ergänzen',
         suggested: 'Vorschlag aus den Unterlagen',
         accept: 'Übernehmen',
-        oibEdition: 'OIB-Richtlinien {edition}',
         labels: {
           federal_state: 'Bundesland',
           building_class: 'Gebäudeklasse',
           construction_method: 'Bauweise',
           uses: 'Nutzungen',
           work_type: 'Art des Vorhabens',
-          oibEdition: 'OIB-Ausgabe',
         },
       },
       extract: {

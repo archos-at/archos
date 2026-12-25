@@ -1,20 +1,33 @@
 import type { OperationName } from '../catalog'
 import { isRecord } from '../json-record'
+import { bimElement, bimModels } from './bim-layouts'
 import { callOfRoute } from './call'
+import { cadChange, cadCheck, cadRead, cadShow } from './cad'
+import { officeReports } from './cad-reports'
+import { cadReleases, officeUpdates } from './cad-updates'
 import { isEmpty, type Row } from './cell'
+import { connectedComputers, modelCopies, modelSharing } from './connected-models'
 import { connector, connectorDirectory, connectors, connectorsInChat, foundTools, memberConnectors } from './connector-layouts'
-import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
+import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, type Layout, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
+import { revisionCompare } from './revision-layouts'
 import { citedSources, wikiPage } from './wiki-page-layout'
 import { classification, overview, projectMembers, projectRecord, projects, recordedPeople } from './project-layouts'
 import { moreFollow, words } from './shape'
 import { type Column, recordsIn } from './table'
-import { INBOX_COLUMNS, MARK_COLUMNS, projectIssue, projectIssues, RUN_COLUMNS, TEMPLATE_COLUMNS, WAITING_ON_COLUMNS } from './work-layouts'
+import { decision, decisions, decisionFolders, INBOX_COLUMNS, MARK_COLUMNS, projectIssue, projectIssues, RUN_COLUMNS, TEMPLATE_COLUMNS, WAITING_ON_COLUMNS } from './work-layouts'
+
+const whyItCalls = (attention: unknown): string | null => {
+  if (at(attention, 'waits') === true) return 'waits for their answer'
+  const unread = at(attention, 'unread')
+  return unread === 'answered' ? 'unread answer' : unread === 'failed' ? 'answer failed' : null
+}
 
 const CONVERSATION_COLUMNS = [
   column('id'),
   column('title'),
   column('projectId'),
   column('readable by', 'visibility'),
+  column('calls the person', 'attention', (row) => whyItCalls(row.attention)),
   dayColumn('last changed', 'updatedAt'),
 ]
 
@@ -155,6 +168,86 @@ const SKILL_COLUMNS = [
   column('what for', 'description'),
 ]
 
+const roleOf = (role: unknown): unknown => at(role, 'key') ?? at(role, 'label')
+
+const PARTY_COLUMNS = [
+  column('id'),
+  column('name'),
+  column('role', 'role', (row) => roleOf(row.role)),
+  column('address rules', 'addresses', (row) => recordsIn(row.addresses).length || null),
+]
+
+const PARTY_RULE_COLUMNS = [column('ruleId', 'id'), column('address or domain', 'value'), column('kind'), column('party')]
+
+const PARTY_ROLE_COLUMNS = [column('role', ['key', 'label']), column('id')]
+
+const partyRulesAndRoles = (body: Row): Partial<Layout> => {
+  const rules = recordsIn(body.parties).flatMap((party) => recordsIn(party.addresses).map((rule) => ({ ...rule, party: party.name })))
+  const roles = recordsIn(body.roles)
+  return {
+    facts: body.canEdit === false ? ['The person may read the parties but not change them.'] : [],
+    sections: [
+      ...(rules.length > 0 ? [titled(rules, PARTY_RULE_COLUMNS, 'Address rules')] : []),
+      ...(roles.length > 0 ? [titled(roles, PARTY_ROLE_COLUMNS, 'Roles to pick')] : []),
+    ],
+  }
+}
+
+const TOPIC_COLUMNS = [
+  column('id'),
+  column('name'),
+  column('definition'),
+  column('tags', 'tags', ({ tags }) => (Array.isArray(tags) && tags.length > 0 ? tags.join(', ') : null)),
+]
+
+const TOPIC_MAIL_COLUMNS = [
+  column('entryId'),
+  column('threadId'),
+  dayColumn('sent', 'sentAt'),
+  column('from', 'sender'),
+  column('party', 'party', ({ party }) => at(party, 'name')),
+  column('thread', 'threadName'),
+  column('heading'),
+  column('there through', 'via'),
+]
+
+const topicsReadOnly = (body: Row): string[] => (body.canEdit === false ? ['The person may read the topics but not change them.'] : [])
+
+const AGREEMENT_COLUMNS = [
+  column('id'),
+  column('state', 'status'),
+  column('quote'),
+  column('mail sent', 'mail', ({ mail }) => String(at(mail, 'sentAt') ?? '').slice(0, 10) || null),
+  column('written by', 'mail', ({ mail }) => at(mail, 'sender')),
+  column('entryId', 'mail', ({ mail }) => at(mail, 'entryId')),
+  column('quoted by', 'marked', ({ marked }) => at(marked, 'name')),
+  column('confirmed by', 'confirmed', ({ confirmed }) => at(confirmed, 'name')),
+  column('revoked because', 'revoked', ({ revoked }) => at(revoked, 'reason')),
+]
+
+const agreementsOf = (body: Row): Partial<Layout> => {
+  const all = recordsIn(at(body.agreements, 'all'))
+  const current = at(at(body.agreements, 'current'), 'id')
+  return {
+    facts: [current ? `The agreed state is agreement ${String(current)}.` : 'Nothing is agreed on this topic yet.'],
+    sections: all.length > 0 ? [titled(all, AGREEMENT_COLUMNS, 'Agreed states and proposals')] : [],
+  }
+}
+
+const topicPage = (body: Row): Partial<Layout> => {
+  const agreed = agreementsOf(body)
+  return {
+    facts: [
+      ...(isRecord(body.topic) ? [`Topic: ${String(body.topic.name)} (id ${String(body.topic.id)}).`] : []),
+      ...(isRecord(body.topic) && body.topic.definition ? [String(body.topic.definition)] : []),
+      ...(body.truncated === true ? ['More mails than this page holds; the newest are shown.'] : []),
+      ...(agreed.facts ?? []),
+      ...topicsReadOnly(body),
+    ],
+    sections: agreed.sections,
+  }
+}
+
 const UPLOADED_FILE_COLUMNS = [column('id'), column('name'), column('folder'), dayColumn('added', 'uploadedAt'), column('by')]
 
 const outcomeOf = (label: string): Column => ({ label, keys: ['counts'], of: ({ counts }) => at(counts, label) || null })
@@ -294,12 +387,20 @@ const checkedQuotes: Chosen = (body) => {
 }
 
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
+  'bim-model-list': bimModels,
+  'bim-model-query': bimElement,
+  'document-revision-compare': revisionCompare,
   'project-get': projectRecord,
   'project-overview-get': overview,
   'project-member-list': projectMembers,
   'project-record-get': recordedPeople,
   'classification-evaluate': classification,
   'project-list': projects,
+  'cad-read': cadRead,
+  'cad-change-preview': cadChange,
+  'cad-change-withdraw': cadChange,
+  'cad-check': cadCheck,
+  'cad-show': cadShow,
   'conversation-list': list('conversations', 'conversations', CONVERSATION_COLUMNS),
   'inbox-list': list('items', 'inbox items', INBOX_COLUMNS, (body) => ({
     facts: [...onlyFrom(body, 'items that came or changed'), ...(factLine('In the whole inbox', [...counted({ pending: body.pending }), ...counted(body.counts)]).facts ?? [])],
@@ -325,10 +426,22 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'task-template-list': list('templates', 'task templates', TEMPLATE_COLUMNS),
   'project-annotation-list': projectIssues,
   'project-upload-list': uploads,
+  'project-decision-list': decisions,
+  'project-decision-get': decision,
+  'project-decision-folders': decisionFolders,
   'project-issue-get': projectIssue,
   'project-issue-chat-list': list('issues', 'issues', [column('messageId'), ...MARK_COLUMNS]),
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
+  'organization-model-sharing-get': modelSharing,
+  'organization-computers-get': connectedComputers,
+  'organization-cad-updates-get': officeUpdates,
+  'organization-cad-reports-get': officeReports,
+  'platform-cad-releases-get': cadReleases,
+  'organization-model-copies-get': modelCopies,
+  'project-parties-get': list('parties', 'parties', PARTY_COLUMNS, partyRulesAndRoles),
+  'project-topics-get': list('topics', 'topics', TOPIC_COLUMNS, (body) => ({ facts: topicsReadOnly(body) })),
+  'project-topic-get': list('mails', 'e-mails', TOPIC_MAIL_COLUMNS, topicPage),
   'connector-overview-get': connectors,
   'connector-get': connector,
   'connector-chat-get': connectorsInChat,

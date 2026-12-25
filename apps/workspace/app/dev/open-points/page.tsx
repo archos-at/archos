@@ -212,7 +212,7 @@ primeInboundMailWaiting(PROJECT, { count: 3, more: false })
 export default function OpenPointsPreview(): JSX.Element {
   return (
     <div className="bg-background h-dvh">
-      <ProjectSectionFrame projectId={PROJECT} projectName="Wohnhaus Lend" pathname={`/app/projects/${PROJECT}/files/open-points`} inboundMail>
+      <ProjectSectionFrame projectId={PROJECT} projectName="Wohnhaus Lend" pathname={`/app/projects/${PROJECT}/open-points`} inboundMail>
         <OpenPointsPanel
           projectId={PROJECT}
           currentUserId={ME}

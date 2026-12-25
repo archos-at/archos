@@ -14,11 +14,22 @@ const BUNDLE = 132
 const MARGIN = 6
 const MOST_SWING = 42
 const STEP = 20
+const SETUP_MS = 260
+const LATEST_START_MS = 700
+const CROSSING_MS = 2400
+const SLOWEST_LEG = 2.2
+
+export interface Pace {
+  delay: number
+  duration: number
+  legs: readonly (readonly [time: number, way: number])[]
+}
 
 export interface Strand {
   points: readonly (readonly [x: number, y: number])[]
   stoppedAt: number | null
   hintAt: readonly [x: number, y: number] | null
+  pace: Pace
 }
 
 function seeded(seed: number): () => number {
@@ -33,8 +44,33 @@ const settle = (x: number): number => {
   return t * t * (3 - 2 * t)
 }
 
+function paced(last: number, random: () => number): Pace {
+  const marks = [0, ...GATES.filter((gate) => gate < last), last]
+  const costs = marks.slice(1).map((x, i) => (x - marks[i]) * (1 + random() * (SLOWEST_LEG - 1)))
+  const total = costs.reduce((sum, cost) => sum + cost, 0)
+  let spent = 0
+  return {
+    delay: Math.round(SETUP_MS + random() * LATEST_START_MS),
+    duration: Math.round(((CROSSING_MS * last) / WIDTH) * (0.65 + random() * 0.7)),
+    legs: marks.map((x, i) => {
+      if (i > 0) spent += costs[i - 1]
+      return [spent / total, x / last] as const
+    }),
+  }
+}
+
+export function reachedAt({ delay, duration, legs }: Pace, way: number): number {
+  const next = Math.max(1, legs.findIndex(([, reached]) => reached >= way))
+  const [[fromTime, fromWay], [toTime, toWay]] = [legs[next - 1], legs[next]]
+  return Math.round(delay + duration * (fromTime + ((way - fromWay) / (toWay - fromWay)) * (toTime - fromTime)))
+}
+
+export const easing = ({ legs }: Pace): string =>
+  `linear(${legs.map(([time, way]) => `${way.toFixed(3)} ${(time * 100).toFixed(1)}%`).join(', ')})`
+
 export function strands(): Strand[] {
   const random = seeded(11)
+  const tempo = seeded(29)
   const arriving = STRANDS - STOPPED_AT.size
   let arrived = 0
   return Array.from({ length: STRANDS }, (_, i) => {
@@ -51,7 +87,7 @@ export function strands(): Strand[] {
     }
     const last = gate === null ? WIDTH : GATES[gate]
     const points = Array.from({ length: last / STEP + 1 }, (_, n) => [n * STEP, at(n * STEP)] as const)
-    return { points, stoppedAt: gate, hintAt: WITH_HINT.has(i) ? [GATES[HINT_GATE], at(GATES[HINT_GATE])] : null }
+    return { points, stoppedAt: gate, hintAt: WITH_HINT.has(i) ? [GATES[HINT_GATE], at(GATES[HINT_GATE])] : null, pace: paced(last, tempo) }
   })
 }
 

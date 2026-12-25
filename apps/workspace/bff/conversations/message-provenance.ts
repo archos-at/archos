@@ -6,6 +6,7 @@ import type { RetrievalLedger } from './message-retrieval-ledger'
 import { sanitizeRetrievalLedger } from './message-retrieval-ledger'
 import { sanitizeQuoteStamps, type QuoteStamp } from './message-quote-stamps'
 import { sanitizeMeasure, type StoredMeasure } from './message-measure'
+import { sanitizeOpenModel, type StoredOpenModel } from './message-open-model'
 import { sanitizeConfidenceCheck, type ConfidenceCheck } from './confidence-check'
 import { isChatEffort, type ChatEffort } from '@/lib/reasoning-settings/catalog'
 import { isRecord } from '@/lib/agent-api/json-record'
@@ -49,13 +50,13 @@ export interface StoredTodo {
 export const ACTION_STATUSES = ['running', 'ok', 'empty', 'error'] as const
 export type ActionStatus = (typeof ACTION_STATUSES)[number]
 
-export const ACTION_FAILURES = ['unavailable', 'unreachable', 'busy', 'unclear', 'misfit'] as const
+export const ACTION_FAILURES = ['unavailable', 'unreachable', 'busy', 'unclear', 'misfit', 'not_open', 'other_model', 'not_answering'] as const
 export type ActionFailure = (typeof ACTION_FAILURES)[number]
 
 export const ACTION_MODES = ['meaning', 'exact', 'regex'] as const
 export type ActionMode = (typeof ACTION_MODES)[number]
 
-export const ACTION_MOUNTS = ['project', 'office', 'personal', 'chat', 'law', 'estate'] as const
+export const ACTION_MOUNTS = ['project', 'office', 'personal', 'chat', 'law', 'decisions', 'estate'] as const
 export type ActionMount = (typeof ACTION_MOUNTS)[number]
 
 export interface StoredActionCounts {
@@ -85,6 +86,7 @@ export interface StoredAction {
   missing?: boolean
   proposed?: boolean
   failure?: ActionFailure
+  openModel?: StoredOpenModel
   counts?: StoredActionCounts
   measure?: StoredMeasure
   elapsedMs?: number
@@ -260,10 +262,6 @@ export const ANSWER_DEGRADED_REASONS = [
   'basis_unread',
 ] as const
 
-export const LEGACY_DEGRADED_REASON: Readonly<Record<string, AnswerDegradedReason>> = {
-  grundlage_unread: 'basis_unread',
-}
-
 const stringList = (value: unknown, maxItems: number, maxChars: number): string[] | undefined => {
   if (!Array.isArray(value)) return undefined
   const items = value
@@ -374,6 +372,8 @@ function sanitizeAction(input: unknown): StoredAction | null {
   if (input.proposed === true && action.status === 'ok') action.proposed = true
   const failure = action.status === 'error' ? oneOf(input.failure, ACTION_FAILURES) : undefined
   if (failure) action.failure = failure
+  const openModel = failure === 'other_model' ? sanitizeOpenModel(input.openModel) : undefined
+  if (openModel) action.openModel = openModel
   const counts = sanitizeActionCounts(input.counts)
   if (counts) action.counts = counts
   const measure = verb === 'measure' ? sanitizeMeasure(input.measure) : undefined
@@ -569,12 +569,7 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
     const reasons = [
       ...new Set(
         input.degradedReasons
-          .map((reason) =>
-            oneOf(
-              typeof reason === 'string' ? (LEGACY_DEGRADED_REASON[reason] ?? reason) : reason,
-              ANSWER_DEGRADED_REASONS
-            )
-          )
+          .map((reason) => oneOf(reason, ANSWER_DEGRADED_REASONS))
           .filter((reason): reason is AnswerDegradedReason => reason !== undefined)
       ),
     ]

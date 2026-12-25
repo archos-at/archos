@@ -4,7 +4,6 @@ from agent.knowledge.doc_class_vocabulary import DEFAULT_DOC_CLASS  # noqa: F401
 from agent.knowledge.doc_class_vocabulary import DOCUMENT_CLASS_LABELS  # noqa: F401
 from agent.knowledge.doc_class_vocabulary import DOCUMENT_CLASS_LANES  # noqa: F401
 from agent.knowledge.doc_class_vocabulary import DOCUMENT_CLASSES  # noqa: F401
-from agent.knowledge.doc_class_vocabulary import LEGACY_DOC_CLASSES  # noqa: F401
 from agent.knowledge.doc_class_vocabulary import QDRANT_DOC_CLASSES  # noqa: F401
 from agent.knowledge.doc_class_vocabulary import canonical_doc_class  # noqa: F401
 from agent.knowledge.doc_class_vocabulary import is_valid_doc_class  # noqa: F401

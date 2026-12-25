@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   hits: new Map<string, Array<Record<string, unknown>>>(),
   siblingRows: new Map<string, Array<Record<string, unknown>>>(),
   failing: new Set<string>(),
+  refused: new Set<string>(),
   cleared: new Map<string, string[]>(),
   recorded: [] as Array<{ projectIds: readonly string[]; folderIds: readonly string[] }>,
   recordedFor: [] as string[],
@@ -94,7 +95,11 @@ vi.mock('@/lib/documents/semantic-search', async (importOriginal) => {
     projectsWithinCollectionCap: actual.projectsWithinCollectionCap,
     planProjectSearch: vi.fn(async (_session: unknown, projectId: string) => {
       state.planned.push(projectId)
-      if (state.failing.has(projectId)) throw new Error('access withdrawn')
+      if (state.failing.has(projectId)) throw new Error('directory unreachable')
+      if (state.refused.has(projectId)) {
+        const { NotFoundError } = await import('@/lib/api/errors')
+        throw new NotFoundError()
+      }
       const found = projectOf(projectId)
       if (!found) throw new Error('not found')
       const restricted = [
@@ -188,6 +193,7 @@ beforeEach(() => {
   state.hits = new Map()
   state.siblingRows = new Map()
   state.failing = new Set()
+  state.refused = new Set()
   state.cleared = new Map()
   state.hydrated = []
   state.recorded = []
@@ -321,6 +327,19 @@ describe('searchAcrossProjects in one grouped query (ADR-0116)', () => {
     expect(state.permitScopes.map((scope) => scope.projectId)).toEqual([two.id, three.id])
   })
 
+  it('names the projects it could not read, and none it was refused', async () => {
+    const [one, two] = state.reachable
+    state.failing.add(one.id)
+    state.refused.add(two.id)
+
+    const result = await searchAcrossProjects(caller(), search({}))
+
+    expect(result.projectsUnread).toEqual([one.name])
+    expect(result.projectsSearched).toBe(1)
+    expect(state.recorded.at(-1)?.projectIds).toContain(one.id)
+    expect(state.recorded.at(-1)?.projectIds).not.toContain(two.id)
+  })
+
   it('reports a page no project of which could be authorized as an upstream error, not as searched and empty', async () => {
     for (const one of state.reachable) state.failing.add(one.id)
 
@@ -373,7 +392,7 @@ describe('searchAcrossProjects in one grouped query (ADR-0116)', () => {
   it('lifts projects like the current one by its fingerprint and the one set of similarity weights', async () => {
     const current = project(7, {
       profile: {
-        facts: { federal_state: { value: 'vienna', source: 'user_confirmed' }, construction_method: { value: ['timber'], source: 'user_confirmed' } },
+        facts: { federal_state: { value: 'vienna', source: 'user_confirmed' }, 'construction_method@bldg1': { value: ['timber'], source: 'user_confirmed' } },
         goals: {},
         unknowns: [],
         assumptions: {},
