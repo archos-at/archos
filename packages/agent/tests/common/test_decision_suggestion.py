@@ -11,7 +11,8 @@ KOSTEN = suggestion.Folder("Kosten", ("Zuschlag Baumeister an Huber Bau.",))
 def asked(monkeypatch):
     calls = {"folder": ("1", 0.95), "conflicts": {}, "states": [], "questions": [], "offices": set()}
 
-    async def decide(state, questions, *, slot, timeout, organization_id):
+    async def decide(state, questions, *, slot, timeout, organization_id, may_open_breaker):
+        assert may_open_breaker is False
         calls["states"].append(state)
         calls["questions"].append(questions)
         calls["offices"].add(organization_id)

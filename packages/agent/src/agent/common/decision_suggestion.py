@@ -64,6 +64,7 @@ async def _folder(statement: str, folders: Sequence[Folder], organization_id: st
         slot=SLOT_FOLDER,
         timeout=TIMEOUT_S,
         organization_id=organization_id,
+        may_open_breaker=False,
     )
     if decided is None:
         return None
@@ -79,6 +80,7 @@ async def _conflicts(statement: str, held: Sequence[Held], organization_id: str 
         slot=SLOT_CONFLICT,
         timeout=TIMEOUT_S,
         organization_id=organization_id,
+        may_open_breaker=False,
     )
     if decided is None:
         return []
