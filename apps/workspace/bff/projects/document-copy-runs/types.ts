@@ -121,8 +121,6 @@ export const resolveDocumentCopyRunSchema = z.object({
 })
 export type ResolveDocumentCopyRun = z.infer<typeof resolveDocumentCopyRunSchema>
 
-export const documentCopyRunParamsSchema = z.object({ runId: z.guid() })
-
 const nameConflictSchema = z.object({
   reason: z.literal(NAME_CONFLICT_REASON),
   name: z.string(),
