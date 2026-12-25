@@ -1166,6 +1166,24 @@ body {
   animation: rail-peek var(--motion-base) var(--ease-entrance);
 }
 
+/* A folded sidebar before React has read that it is folded: the server's open drawing in the strip's width. The
+   icons already stand where the strip puts them; what stands beside them waits. */
+[data-sidebar-folded] [data-slot='sidebar'][data-unremembered] {
+  --sidebar-width: var(--sidebar-width-icon);
+
+  & [data-slot='sidebar-container'] {
+    overflow: hidden;
+  }
+
+  & [data-rail-wide] {
+    visibility: hidden;
+  }
+
+  & [data-slot='rail-active-pill'] {
+    inset-inline: 4px;
+  }
+}
+
 @keyframes progress-sweep {
   0% {
     transform: translateX(-100%);

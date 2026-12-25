@@ -25,7 +25,8 @@ export function SidebarBrand({ iconRail }: { iconRail: boolean }) {
       aria-label={t('allProjects')}
       data-tour={TOUR_ANCHORS.projects}
       data-focus-inset=""
-      className="text-foreground rounded-control"
+      data-rail-wide=""
+      className="text-foreground rounded-control pointer-coarse:py-2.5"
     >
       <Logo size="small" />
     </Link>
@@ -34,8 +35,8 @@ export function SidebarBrand({ iconRail }: { iconRail: boolean }) {
   return (
     <div className={cn(BRAND_ROW, iconRail ? 'justify-center' : BRAND_INSET_RAIL)}>
       {!iconRail && home}
-      <div className={cn('flex items-center gap-0.5', !iconRail && 'ml-auto')}>
-        {!iconRail && <ShellSearchButton className="size-7" />}
+      <div data-rail-wide={iconRail ? undefined : ''} className={cn('flex items-center gap-0.5', !iconRail && 'ml-auto')}>
+        {!iconRail && <ShellSearchButton className="hover:bg-selected size-7 [&_svg]:size-4" />}
         {!isMobile && <RailFoldButton />}
       </div>
     </div>
@@ -55,12 +56,12 @@ export function RailFoldButton({ className }: { className?: string }) {
       aria-label={folded ? (peek ? t('pinSidebar') : t('expandSidebar')) : t('collapseSidebar')}
       aria-expanded={!folded}
       className={cn(
-        'text-muted-foreground hover:bg-selected hover:text-foreground flex shrink-0 items-center justify-center rounded-control transition-colors duration-quick ease-out motion-reduce:transition-none pointer-coarse:size-11',
-        folded && !peek ? 'size-9' : 'size-7',
+        'text-muted-foreground hover:bg-selected hover:text-foreground flex shrink-0 items-center justify-center rounded-control transition-colors duration-quick ease-out hover:duration-0 motion-reduce:transition-none pointer-coarse:size-11',
+        folded && !peek ? 'size-8' : 'size-7',
         className
       )}
     >
-      <PanelLeft className="size-[1.125rem]" aria-hidden />
+      <PanelLeft className="size-4" aria-hidden />
     </button>
   )
 }

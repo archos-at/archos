@@ -15,9 +15,10 @@ import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { useRecordLastPlace } from './last-place'
 import { useRailSide, type RailSide } from './rail-side'
-import { onSideChat, sideOffRoute, sideOfPath } from './shell-side'
+import { onSideChat } from './shell-side'
 import { OpenSetupsProvider, type OpenSetups } from './setup-progress'
 import { useKeyboardUp } from './use-keyboard-up'
+import { useStandingSide } from './use-standing-side'
 import { ProjectOverviewWindow } from './project-overview-window'
 import { shellAccount } from './shell-account'
 import type { OverviewProject } from '@/lib/projects/overview-project'
@@ -65,21 +66,18 @@ export function AppShellChrome({
   const settleSide = useRailSide((state) => state.settle)
   React.useEffect(() => settleSide(), [pathname, settleSide])
 
-  const routeSide = sideOfPath(pathname)
-  const [remembered, setRemembered] = React.useState<RailSide | null>(null)
-  const routeMode = routeSide?.mode
-  const routeProjectId = routeSide?.projectId ?? null
-  React.useEffect(() => {
-    if (routeMode) setRemembered({ mode: routeMode, projectId: routeProjectId })
-  }, [routeMode, routeProjectId])
   const projectIds = React.useMemo(() => chrome.projects.map((project) => project.id), [chrome.projects])
-  const side = routeSide ?? sideOffRoute(remembered, chrome.lastSide, projectIds)
-  const projectId = side.projectId
+  const { side, onSide } = useStandingSide(pathname, chrome.lastSide, projectIds)
+  const { mode, projectId } = side
+  const stand = useRailSide((state) => state.stand)
+  React.useEffect(() => {
+    stand({ mode, projectId })
+    return () => stand(null)
+  }, [stand, mode, projectId])
 
   useVisualViewport()
   const account = shellAccount(chrome)
 
-  const onSide = routeSide !== null
   const keyboardUp = useKeyboardUp()
   const phonePage = onSideChat(pathname, projectId, onSide) ? 'chat' : 'page'
   const t = useTranslations(navCopy)

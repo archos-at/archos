@@ -3,7 +3,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Check, ChevronDown, ChevronsUpDown, LayoutGrid, Plus, Settings } from 'lucide-react'
+import { Check, ChevronDown, LayoutGrid, Plus, Settings } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -19,6 +19,9 @@ import { readRecentProjectIds } from './recent-projects'
 import { NEW_PROJECT_PATH, PROJECT_OVERVIEW_PATH } from './landing'
 import { openOverviewFor } from './project-overview-entry'
 import { switchProjectHref } from './project-switch-target'
+import { moveTo, useRailSide } from './rail-side'
+import { RAIL_THUMB, RAIL_TRACK_TILE } from './rail-track'
+import { useShellOverlays } from './shell-overlays'
 
 export type { ProjectSwitcherProject } from './project-list'
 
@@ -26,18 +29,22 @@ export interface ProjectSwitcherProps {
   projects: ProjectSwitcherProject[]
   activeProjectId?: string
   collapsed?: boolean
+  /** On a page of the office, beside the project's rail: choosing the shown project goes back to it. */
+  away?: boolean
+  navigate?: (href: string) => void
 }
 
-const TRIGGER_CLASS = 'h-10 w-full justify-between gap-1 pr-1.5 pl-3 text-left pointer-coarse:h-11'
-
-const TILE_CLASS = 'size-9 min-w-0 p-0 pointer-coarse:size-11'
+const TRIGGER =
+  'text-foreground hover:bg-selected active:bg-pressed data-[state=open]:bg-selected flex h-8 w-full min-w-0 items-center gap-1 rounded-control px-3 text-left text-[13px] font-medium transition-colors duration-quick ease-out hover:duration-0 motion-reduce:transition-none pointer-coarse:h-11'
 
 const projectSettingsHref = (projectId: string): string => `/app/projects/${projectId}/settings`
 
-export function ProjectSwitcher({ projects, activeProjectId, collapsed }: ProjectSwitcherProps) {
+export function ProjectSwitcher({ projects, activeProjectId, collapsed, away = false, navigate }: ProjectSwitcherProps) {
   const router = useRouter()
   const t = useTranslations(navCopy)
   const tProjects = useTranslations(projectsCopy)
+  const begin = useRailSide((state) => state.begin)
+  const closeDrawer = useShellOverlays((state) => state.setMenuOpen)
   const active = projects.find((p) => p.id === activeProjectId)
   const [open, setOpen] = React.useState(false)
   const [cursor, setCursor] = React.useState('')
@@ -90,8 +97,11 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed }: Projec
 
   const choose = (projectId: string): void => {
     setOpen(false)
-    if (projectId !== activeProjectId)
-      router.push(switchProjectHref(window.location.pathname, window.location.search, projectId))
+    if (projectId === activeProjectId && !away) return
+    const href = switchProjectHref(window.location.pathname, window.location.search, projectId)
+    closeDrawer(false)
+    begin(moveTo({ mode: 'project', projectId }, href))
+    ;(navigate ?? router.push)(href)
   }
   const go = (href: string): void => {
     setOpen(false)
@@ -170,12 +180,12 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed }: Projec
 
   const trigger = (
     <PopoverTrigger asChild>
-      <Button
+      <button
         type="button"
-        variant="secondary"
         data-project-selector=""
+        data-focus-inset=""
         aria-label={triggerLabel}
-        className={collapsed ? TILE_CLASS : TRIGGER_CLASS}
+        className={collapsed ? cn(RAIL_TRACK_TILE, RAIL_THUMB) : TRIGGER}
       >
         {collapsed ? (
           <span
@@ -186,15 +196,13 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed }: Projec
           />
         ) : (
           <>
-            <MiddleTruncate
-              text={name}
-              tail={12}
-              className="min-w-0 flex-1 text-[13px] font-medium"
-            />
-            <ChevronsUpDown className="text-muted-foreground size-3.5" aria-hidden />
+            <span data-rail-wide="" className="flex min-w-0">
+              <MiddleTruncate text={name} tail={10} />
+            </span>
+            <ChevronDown data-rail-wide="" className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
           </>
         )}
-      </Button>
+      </button>
     </PopoverTrigger>
   )
 
@@ -211,7 +219,7 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed }: Projec
       <PopoverContent
         align="start"
         side={collapsed ? 'right' : 'bottom'}
-        sideOffset={collapsed ? 22 : 6}
+        sideOffset={collapsed ? 22 : 4}
         className="rounded-surface w-80 max-w-[calc(100vw-2rem)] p-1 motion-reduce:animate-none"
         aria-label={t('projectSwitcher.switchHeading')}
         data-testid="project-switcher-menu"

@@ -8,24 +8,23 @@ import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { cn } from '@/lib/utils'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import {
+  clampWidth,
+  readSidebarMemory,
+  rememberFolded,
+  rememberWidth,
+  SIDEBAR_WIDTH,
+  SIDEBAR_WIDTH_MAX,
+  SIDEBAR_WIDTH_MIN,
+} from '@/components/ui/sidebar-memory'
 import { useSidebarPeek } from '@/components/ui/sidebar-peek'
 import { SidebarDrawerPanel, type SidebarDrawer } from '@/components/ui/sidebar-drawer'
 
-const SIDEBAR_STORAGE_KEY = 'sidebar.collapsed'
-const SIDEBAR_WIDTH_STORAGE_KEY = 'sidebar.width'
-
-const SIDEBAR_WIDTH = 272
-const SIDEBAR_WIDTH_MIN = 200
-const SIDEBAR_WIDTH_MAX = 420
 const SIDEBAR_WIDTH_ICON = 64
 const SIDEBAR_COLLAPSE_AT = 160
 const SIDEBAR_DRAG_SLOP = 4
 const SIDEBAR_KEY_STEP = 16
 const SIDEBAR_KEY_STEP_COARSE = 64
-
-function clampWidth(value: number): number {
-  return Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, Math.round(value)))
-}
 
 type SidebarStyle = React.CSSProperties & {
   '--sidebar-width'?: string
@@ -43,6 +42,8 @@ type SidebarContextValue = {
   setPeek: (peek: boolean) => void
   width: number
   setWidth: (width: number) => void
+  /** Until this browser's choice is read, the server's open drawing stands. */
+  remembered: boolean
 }
 
 const SidebarContext = React.createContext<SidebarContextValue | null>(null)
@@ -55,33 +56,6 @@ function useSidebar(): SidebarContextValue {
   return context
 }
 
-function persistCollapsed(open: boolean): void {
-  try {
-    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(!open))
-  } catch {
-    // Storage unavailable (privacy mode) — fail soft.
-  }
-}
-
-function persistWidth(width: number): void {
-  try {
-    window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(width))
-  } catch {
-    // Storage unavailable (privacy mode) — fail soft; the rail keeps the width
-  }
-}
-
-function readStoredWidth(): number | null {
-  try {
-    const stored = window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY)
-    if (stored === null || stored.trim() === '') return null
-    const parsed = Number(stored)
-    return Number.isFinite(parsed) ? clampWidth(parsed) : null
-  } catch {
-    return null
-  }
-}
-
 function SidebarProvider({
   className,
   style,
@@ -91,22 +65,15 @@ function SidebarProvider({
   const isMobile = useIsMobile()
   const [open, _setOpen] = React.useState(true)
   const [width, _setWidth] = React.useState(SIDEBAR_WIDTH)
+  const [remembered, setRemembered] = React.useState(false)
   const [peeking, setPeek] = React.useState(false)
   const peek = peeking && !open && !isMobile
 
-  React.useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(SIDEBAR_STORAGE_KEY)
-      if (stored === null) return
-      _setOpen(stored !== 'true')
-    } catch {
-      // Storage unavailable — keep the sidebar open.
-    }
-  }, [])
-
-  React.useEffect(() => {
-    const stored = readStoredWidth()
-    if (stored !== null) _setWidth(stored)
+  React.useLayoutEffect(() => {
+    const memory = readSidebarMemory()
+    _setOpen(memory.open)
+    _setWidth(memory.width)
+    setRemembered(true)
   }, [])
 
   const setWidth = React.useCallback((value: number) => {
@@ -117,7 +84,7 @@ function SidebarProvider({
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === 'function' ? value(open) : value
       _setOpen(openState)
-      persistCollapsed(openState)
+      rememberFolded(!openState)
     },
     [open],
   )
@@ -139,12 +106,13 @@ function SidebarProvider({
       setPeek,
       width,
       setWidth,
+      remembered,
     }),
-    [state, open, setOpen, isMobile, toggleSidebar, peek, width, setWidth],
+    [state, open, setOpen, isMobile, toggleSidebar, peek, width, setWidth, remembered],
   )
 
   const wrapperStyle: SidebarStyle = {
-    '--sidebar-width': `${width}px`,
+    '--sidebar-width': remembered ? `${width}px` : `var(--sidebar-width-kept, ${width}px)`,
     '--sidebar-width-icon': `${SIDEBAR_WIDTH_ICON}px`,
     ...style,
   }
@@ -177,7 +145,7 @@ function Sidebar({
   peekOnHover?: boolean
   drawer?: SidebarDrawer
 }): React.JSX.Element | null {
-  const { state, peek, setPeek } = useSidebar()
+  const { state, peek, setPeek, remembered } = useSidebar()
   const peekHandlers = useSidebarPeek(peekOnHover && state === 'collapsed', peek, setPeek)
   const [shown, setShown] = React.useState({ state, peek })
   const [unfolding, setUnfolding] = React.useState(false)
@@ -198,6 +166,7 @@ function Sidebar({
       data-gap={state === 'collapsed' ? 'icon' : ''}
       data-peek={peek || undefined}
       data-unfolding={unfolding || undefined}
+      data-unremembered={remembered ? undefined : ''}
       data-side="left"
       data-slot="sidebar"
     >
@@ -293,7 +262,7 @@ function SidebarRail({
       setResizing(false)
       if (!drag?.moved) return
       suppressClickRef.current = true
-      persistWidth(drag.width)
+      rememberWidth(drag.width)
     }
 
     window.addEventListener('pointermove', handleMove)
@@ -365,7 +334,7 @@ function SidebarRail({
           ? SIDEBAR_WIDTH_MAX
           : clampWidth(width + (event.key === grows ? step : -step))
     setWidth(next)
-    persistWidth(next)
+    rememberWidth(next)
   }
 
   return (
