@@ -279,6 +279,21 @@ class TestEverySkillIsAFolder:
         assert sorted(folders["house-rules"]) == ["SKILL.md", "assets/logo.png", "scripts/area.js"]
         assert folders["house-rules"]["assets/logo.png"] == b"\x89PNG\x00\x01"
 
+    def test_grep_finds_wording_of_a_skill_that_was_not_read_yet(self, monkeypatch) -> None:
+        door = _Door(monkeypatch, _FILES)
+        runtime = SkillRuntime((_platform_skill().model_copy(update={"body": ""}),))
+        backend = runtime.mounted()
+        found = backend.grep("Siehe scripts/area.js", path="/skills/").matches or []
+        assert [m["path"] for m in found] == ["/skills/house-rules/SKILL.md"]
+        assert [call[1]["file"] for call in door.calls] == ["SKILL.md"]  # type: ignore[index]
+        assert runtime.activated == ()
+
+    def test_grep_says_which_skill_it_could_not_search(self, monkeypatch) -> None:
+        _Door(monkeypatch, _FILES, status=500)
+        skill = _platform_skill().model_copy(update={"body": ""})
+        result = SkillsBackend((skill,)).grep("Siehe")
+        assert "house-rules" in (result.error or "")
+
     @pytest.mark.parametrize(
         ("status", "says"),
         [(404, "no longer exists"), (500, "could not be fetched")],
