@@ -14,7 +14,7 @@ import { useAuth } from '@/adapters/auth/use-auth'
 import { usePlatformCan } from '@/features/platform/platform-access'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { ApprovalBadges } from './approval-badges'
-import { REVIEWED_AFTER_APPROVAL, ReleaseBar, refusal, stageOf } from './change-request-release'
+import { REVIEWED_AFTER_APPROVAL, ReleaseBar, claimCounts, refusal, stageOf } from './change-request-release'
 import { ManifestationText } from './change-request-text'
 import { SectionCard } from '@/features/platform/components/section-card'
 import { useLocale, useTranslations } from '@/i18n'
@@ -221,9 +221,9 @@ export function ChangeRequestReview({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-      })
-      if (!response.ok) {
-        toast.error(t('countryKnowledge.failed', { reason: await refusal(response) }))
+      }).catch(() => null)
+      if (!response?.ok) {
+        toast.error(response ? t('countryKnowledge.failed', { reason: await refusal(response) }) : t('countryKnowledge.noAnswer'))
         return false
       }
       if (done) toast.success(done)
@@ -237,10 +237,7 @@ export function ChangeRequestReview({
 
   if (!view) return <SectionCard loading={!failed} error={failed} onRetry={() => void load()} />
 
-  const claims = view.revisions.flatMap((revision) => revision.claims)
-  const checked = claims.filter((claim) => claim.decision === 'accepted').length
-  const wrong = claims.filter((claim) => claim.decision === 'rejected' || claim.decision === 'edited').length
-  const open = claims.length - checked - wrong
+  const { total, checked, wrong, open } = claimCounts(view)
   const stage = stageOf(view, open, wrong)
   const secondReviewDue = view.secondReview?.state === 'due' && REVIEWED_AFTER_APPROVAL.includes(view.status)
   const disputed = view.secondReview?.state === 'disputed'
@@ -290,7 +287,7 @@ export function ChangeRequestReview({
             ? t('countryKnowledge.secondReviewNext.due')
             : disputed
               ? t('countryKnowledge.secondReviewNext.disputed')
-              : t(`countryKnowledge.next.${stage.say}`)}
+              : t(`countryKnowledge.next.${stage.say}`, { roles: view.awaiting.map((role) => t(`countryKnowledge.roles.${role}`)).join(', ') })}
         </p>
         {secondReviewDue && dueRoles.length > 0 ? (
           <p className="text-muted-foreground text-xs" data-testid="second-review-roles">
@@ -299,9 +296,9 @@ export function ChangeRequestReview({
         ) : null}
         {view.status === 'submitted' || secondReviewDue ? (
           <>
-            <Progress value={claims.length ? (checked / claims.length) * 100 : 0} aria-label={t('countryKnowledge.progressLabel')} />
+            <Progress value={total ? (checked / total) * 100 : 0} aria-label={t('countryKnowledge.progressLabel')} />
             <p className="text-muted-foreground text-xs tabular-nums">
-              {t('countryKnowledge.progress', { checked, total: claims.length })}
+              {t('countryKnowledge.progress', { checked, total })}
               {wrong > 0 ? ` · ${t('countryKnowledge.wrongCount', { count: wrong })}` : ''}
             </p>
           </>

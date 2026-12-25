@@ -508,6 +508,7 @@ export interface ChangeRequestView extends Omit<ChangeRequestSummary, 'revisionC
   sourcesUnchecked: boolean
   warnings: import('./validate').ReleaseWarning[]
   secondReviewRoles: SecondReviewRoleView[]
+  awaiting: ApprovalRole[]
   approvals: { approver: string; role: string; decisionSource: string; decidedAt: string; overrideReason: string | null }[]
   releases: {
     seq: number

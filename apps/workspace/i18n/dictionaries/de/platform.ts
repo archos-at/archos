@@ -141,6 +141,7 @@ export const platform: typeof en.platform = {
       check: 'Vergleichen Sie jeden Eintrag mit seiner Quelle und markieren Sie ihn als richtig oder nicht richtig.',
       wrong: 'Einige Einträge stimmen nicht. Lehnen Sie den Antrag ab, damit sie in einem neuen Antrag korrigiert werden.',
       approve: 'Alle Einträge sind geprüft. Geben Sie den Antrag frei; danach kommt er in die Vorschau.',
+      awaiting: 'Alle Einträge sind geprüft. Eine Freigabe fehlt noch als: {roles}. Danach kommt er in die Vorschau.',
       preview: 'Freigegeben. Veröffentlichen Sie ihn zuerst in die Vorschau: Die Büros sehen ihn noch nicht.',
       stable: 'In der Vorschau. Wenn alles passt, veröffentlichen Sie ihn: Ab dann lesen ihn alle für dieses Land berechtigten Büros.',
       published: 'Veröffentlicht. Die für dieses Land berechtigten Büros lesen ihn. Stimmt etwas nicht, nehmen Sie ihn zurück.',
@@ -158,6 +159,8 @@ export const platform: typeof en.platform = {
       open: 'Noch zu prüfen: {count}',
       alone: 'Sie haben in diesem Antrag geschrieben: eine zweite Person gibt ihn frei, oder Sie geben ihn mit Grund ohne Zweitprüfung frei.',
       wrong: 'Nicht richtig: {count}. Ein Antrag mit falschem Eintrag kann nicht freigegeben werden.',
+      otherRole: 'Freigabe fehlt noch als: {roles}. Diese Rolle haben Sie nicht, daher gibt eine andere Person frei.',
+      inRole: 'Freigabe fehlt noch als: {roles}. Sie geben frei als: {role}.',
     },
     warnings: {
       country_states_no_coverage:
@@ -203,6 +206,7 @@ export const platform: typeof en.platform = {
       rejected: 'Nicht richtig',
     },
     failed: 'Das hat nicht geklappt: {reason}',
+    noAnswer: 'Der Server hat nicht geantwortet. Prüfen Sie den Stand des Antrags, bevor Sie es noch einmal versuchen.',
     cancel: 'Abbrechen',
     rollbackReason: 'In der Plattformansicht zurückgenommen',
     steps: {
@@ -217,6 +221,7 @@ export const platform: typeof en.platform = {
     },
     done: {
       approve: 'Freigegeben.',
+      awaiting: 'Ihre Freigabe ist vermerkt. Sie fehlt noch als: {roles}.',
       reject: 'Abgelehnt.',
       preview: 'In der Vorschau veröffentlicht.',
       stable: 'Veröffentlicht. Berechtigte Büros lesen ihn ab jetzt.',

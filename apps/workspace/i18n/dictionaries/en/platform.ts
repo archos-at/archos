@@ -139,6 +139,7 @@ export const platform = {
       check: 'Check each entry against its source, and mark it correct or not correct.',
       wrong: 'Some entries are not correct. Reject the request, so the proposer can correct them in a new one.',
       approve: 'Every entry is checked. Approve the request; it then goes to the preview.',
+      awaiting: 'Every entry is checked. An approval is still missing as: {roles}. After that it goes to the preview.',
       preview: 'Approved. Publish it to the preview first: offices do not see it yet.',
       stable: 'In the preview. Once it looks right, publish it: from then on, every office entitled to this country reads it.',
       published: 'Published. Offices entitled to this country read it. If something is wrong, roll it back.',
@@ -156,6 +157,8 @@ export const platform = {
       open: 'Entries still to check: {count}',
       alone: 'You wrote in this request: a second person approves it, or you approve it alone with a reason.',
       wrong: 'Entries not correct: {count}. A request with a wrong entry cannot be approved.',
+      otherRole: 'Approval still missing as: {roles}. You do not hold this role, so another person approves it.',
+      inRole: 'Approval still missing as: {roles}. You approve as: {role}.',
     },
     warnings: {
       country_states_no_coverage: 'The country states no coverage: a site in it stays at gate none, without binding editions, unless a region on its chain states one.',
@@ -199,6 +202,7 @@ export const platform = {
       rejected: 'Not correct',
     },
     failed: 'That did not work: {reason}',
+    noAnswer: 'No answer from the server. Check the state of the request before you try again.',
     cancel: 'Cancel',
     rollbackReason: 'Rolled back in the platform view',
     steps: {
@@ -213,6 +217,7 @@ export const platform = {
     },
     done: {
       approve: 'Approved.',
+      awaiting: 'Your approval is recorded. Still missing as: {roles}.',
       reject: 'Rejected.',
       preview: 'Published to the preview.',
       stable: 'Published. Entitled offices read it now.',

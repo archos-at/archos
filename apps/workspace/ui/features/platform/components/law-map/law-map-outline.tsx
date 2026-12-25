@@ -10,6 +10,7 @@ import { AddLine, Branch, Opening, OutlineRow, SourceQuote, Unfold, useDate } fr
 import { ConfirmBar, type ConfirmContext } from './law-map-confirm'
 import { AddActForm, AddEditionForm } from './law-map-add-forms'
 import { namer, RecordBody } from './law-map-record'
+import { hostOf } from '../change-request-format'
 import type { SourceStatusView } from '@/lib/base-knowledge/platform/source-service'
 
 const designationOf = (map: LawMap, workId: string): string => map.topics.find((topic) => topic.workId === workId)?.designation ?? workId
@@ -115,14 +116,6 @@ function BatchRow({ o, unit, name }: { o: Outline; unit: ReviewUnit; name: (id: 
       </Unfold>
     </Openable>
   )
-}
-
-const hostOf = (url: string): string => {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return url
-  }
 }
 
 function Openable({ o, id, row, children }: { o: Outline; id: string; row: (open: boolean, onClick: () => void) => ReactNode; children: ReactNode }): JSX.Element {

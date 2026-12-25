@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { PlatformAccessProvider } from '@/features/platform/platform-access'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
@@ -34,6 +35,7 @@ const REQUEST = {
   submittedAt: '2026-11-10T00:00:00Z',
   publishedAt: null,
   approvals: [],
+  awaiting: ['domain_expert'],
   releases: [],
   revisions: [
     {
@@ -49,7 +51,7 @@ const REQUEST = {
 
 const fetchMock = vi.fn()
 
-function serve(overviewStatus = 200, request: typeof REQUEST & { captures?: unknown[] } = REQUEST) {
+function serve(overviewStatus = 200, request: typeof REQUEST & { captures?: unknown[] } = REQUEST, decided: unknown = { status: 'approved', awaiting: [] }) {
   let decision: string | null = null
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     if (url === '/api/platform/knowledge') {
@@ -62,7 +64,7 @@ function serve(overviewStatus = 200, request: typeof REQUEST & { captures?: unkn
       decision = JSON.parse(String(init.body)).decisions[0].decision
       return Response.json({ recorded: 1 })
     }
-    if (init?.method === 'POST') return Response.json({ status: 'approved' })
+    if (init?.method === 'POST') return Response.json(decided)
     const [revision] = request.revisions
     return Response.json({ ...request, revisions: [{ ...revision, claims: revision.claims.map((claim) => ({ ...claim, decision })) }] })
   })
@@ -72,6 +74,8 @@ beforeEach(() => {
   viewer.id = 'reviewer'
   window.history.replaceState(null, '', '?section=review')
   fetchMock.mockReset()
+  vi.mocked(toast.success).mockClear()
+  vi.mocked(toast.error).mockClear()
   vi.stubGlobal('fetch', fetchMock)
 })
 
@@ -178,7 +182,7 @@ describe('CountryKnowledge', () => {
   test('keeps approval closed until every entry is correct, then asks before approving', async () => {
     serve()
     const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview]))
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAsDomainExpert]))
     await user.click(await screen.findByRole('button', { name: 'Review' }))
     expect(await screen.findByRole('button', { name: 'Approve' })).toBeDisabled()
     expect(screen.getByText('Entries still to check: 1')).toBeInTheDocument()
@@ -307,7 +311,7 @@ describe('CountryKnowledge', () => {
     viewer.id = 'u'
     serve()
     const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAlone]))
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAsDomainExpert, PLATFORM_PERMISSIONS.knowledgeApproveAlone]))
     await user.click(await screen.findByRole('button', { name: 'Review' }))
     await user.click(await screen.findByRole('button', { name: 'Approve without a second review' }))
     const dialog = await screen.findByRole('dialog', { name: 'Approve without a second review?' })
@@ -394,7 +398,7 @@ describe('CountryKnowledge', () => {
     viewer.id = 'u'
     serve(200, { ...REQUEST, sourcesUnchecked: true } as typeof REQUEST)
     const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAlone]))
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAsDomainExpert, PLATFORM_PERMISSIONS.knowledgeApproveAlone]))
     await user.click(await screen.findByRole('button', { name: 'Review' }))
     await user.click(await screen.findByRole('button', { name: 'All correct' }))
     await screen.findByText(/another person approves it/)
@@ -406,7 +410,7 @@ describe('CountryKnowledge', () => {
     const warnings = [{ code: 'country_states_no_coverage', recordId: 'AT', detail: 'the country states no coverage' }]
     serve(200, { ...REQUEST, warnings } as typeof REQUEST)
     const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview]))
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAsDomainExpert]))
     await user.click(await screen.findByRole('button', { name: 'Review' }))
     await user.click(await screen.findByRole('button', { name: 'All correct' }))
     expect(await screen.findByTestId('change-request-warning-country_states_no_coverage')).toHaveTextContent(
@@ -417,11 +421,74 @@ describe('CountryKnowledge', () => {
 
   test('offers no approval alone once the request is approved as domain expert', async () => {
     viewer.id = 'u'
-    serve(200, { ...REQUEST, approvals: [{ approver: 'u', role: 'domain_expert', decisionSource: 'app', decidedAt: '2026-11-10T00:00:00Z', overrideReason: 'x'.repeat(25) }] } as typeof REQUEST)
+    serve(200, { ...REQUEST, awaiting: ['counsel'], approvals: [{ approver: 'u', role: 'domain_expert', decisionSource: 'app', decidedAt: '2026-11-10T00:00:00Z', overrideReason: 'x'.repeat(25) }] } as typeof REQUEST)
     const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAlone]))
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAsDomainExpert, PLATFORM_PERMISSIONS.knowledgeApproveAlone]))
     await user.click(await screen.findByRole('button', { name: 'Review' }))
     await screen.findByTestId('change-request-next')
     expect(screen.queryByRole('button', { name: 'Approve without a second review' })).not.toBeInTheDocument()
+  })
+
+  const EXPERT_APPROVED = { approver: 'expert', role: 'domain_expert', decisionSource: 'app', decidedAt: '2026-11-10T00:00:00Z', overrideReason: null }
+  const openChecked = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: 'Review' }))
+    await user.click(await screen.findByRole('button', { name: 'All correct' }))
+  }
+  const approve = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: 'Approve' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Approve this change request?' })).getByRole('button', { name: 'Approve' }))
+  }
+
+  test('approves in the role that is still missing and the reviewer holds', async () => {
+    serve(200, { ...REQUEST, awaiting: ['privacy_reviewer'], approvals: [EXPERT_APPROVED] } as typeof REQUEST)
+    const user = userEvent.setup()
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAsPrivacyReviewer]))
+    await openChecked(user)
+    expect(await screen.findByText('Approval still missing as: privacy reviewer. You approve as: privacy reviewer.')).toBeInTheDocument()
+    expect(screen.getByTestId('change-request-next')).toHaveTextContent('An approval is still missing as: privacy reviewer.')
+    await approve(user)
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/platform/knowledge/change-requests/cr-1/decision',
+        expect.objectContaining({ body: JSON.stringify({ decision: 'approve', role: 'privacy_reviewer' }) }),
+      ),
+    )
+  })
+
+  test('says which approval is still missing instead of calling the request approved', async () => {
+    serve(200, { ...REQUEST, awaiting: ['counsel', 'domain_expert'] } as typeof REQUEST, { status: 'submitted', awaiting: ['counsel'] })
+    const user = userEvent.setup()
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAsDomainExpert]))
+    await openChecked(user)
+    await approve(user)
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Your approval is recorded. Still missing as: counsel.'))
+    expect(toast.success).not.toHaveBeenCalledWith('Approved.')
+  })
+
+  test('offers no approval to a reviewer who does not hold the missing role, and names it', async () => {
+    serve(200, { ...REQUEST, awaiting: ['counsel'], approvals: [EXPERT_APPROVED] } as typeof REQUEST)
+    const user = userEvent.setup()
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAsDomainExpert]))
+    await openChecked(user)
+    expect(await screen.findByText(/Approval still missing as: counsel\. You do not hold this role/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled()
+  })
+
+  test('says so when the connection is lost while marking an entry or approving', async () => {
+    serve()
+    const user = userEvent.setup()
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAsDomainExpert]))
+    await openChecked(user)
+    const served = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') throw new TypeError('Failed to fetch')
+      return served(url, init)
+    })
+    await approve(user)
+    const lost = 'No answer from the server. Check the state of the request before you try again.'
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    await user.click(screen.getByRole('button', { name: 'Not correct' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(toast.error).mock.calls).toEqual([[lost], [lost]])
   })
 })
