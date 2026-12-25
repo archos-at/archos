@@ -383,10 +383,10 @@ describe(':place in an answer about a plan', () => {
     expect(chip.className).not.toContain('after:-inset')
   })
 
-  it('tells the plan which letter the mouse rests on, and lights the one the plan points at', () => {
+  it('tells the plan which letter the mouse rests on, and turns the one looked at light', () => {
     const hover = vi.fn()
     render(
-      <AnswerDataProvider value={{ places: { lit: null, hovered: 'B', has: () => true, hover, open: vi.fn() } }}>
+      <AnswerDataProvider value={{ places: { lit: null, shown: 'B', has: () => true, hover, open: vi.fn() } }}>
         <MarkdownRenderer content={':place[A]{page=1 x=0.1 y=0.2} :place[B]{page=1 x=0.4 y=0.2}'} />
       </AnswerDataProvider>
     )

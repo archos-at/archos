@@ -1,14 +1,11 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import type { AnswerOnPlan } from '@/shared/cards/answer-places'
 import { drawnPins } from '../lib/drawn-pins'
 import { pinStacks } from '../lib/pin-stacks'
 import {
-  LETTER_PX,
-  LETTER_TOUCH_PX,
+  bodyOf,
   layOutPlanTags,
-  letterTag,
   PIN_PX,
   WIDE_PIN_PX,
   type Share,
@@ -17,7 +14,6 @@ import {
 } from '../lib/plan-tag-layout'
 import { focusDots } from '../lib/review-balls'
 import type { DocumentReview } from './use-document-review'
-import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 
 const SETTLE_MS = 160
 const TEXT_LAYER = '[data-testid="pdf-text-layer"]'
@@ -50,18 +46,8 @@ const sameShares = (a: readonly Share[], b: readonly Share[]): boolean =>
 
 export function tagsToLay(
   review: TagReview,
-  { page, answer, size, coarse }: { page: number; answer: AnswerOnPlan | null; size: Size; coarse: boolean }
+  { page, size }: { page: number; size: Size }
 ): TagToLay[] {
-  const letterPx = coarse ? LETTER_TOUCH_PX : LETTER_PX
-  const letters = (answer?.places ?? [])
-    .filter((place) => place.page === page)
-    .map((place): TagToLay => ({
-      id: letterTag(place.letter),
-      kind: 'letter',
-      point: place.point ? { x: place.point[0], y: place.point[1] } : { x: place.box[0], y: place.box[1] },
-      w: letterPx,
-      h: letterPx,
-    }))
   const { annotations, documentId, selectedId, hoveredId, focus, findingFilter, listed, older } = review
   const { pins, ghosts } = drawnPins(annotations, { page, documentId, selectedId, focus, findingFilter, older, focused: true })
   const dotted = focusDots(focus) ? new Set(listed.map((annotation) => annotation.id)) : null
@@ -74,10 +60,7 @@ export function tagsToLay(
       .filter((annotation) => dotted === null || dotted.has(annotation.id) || annotation.id === selectedId)
       .map((annotation) => ({ lead: annotation, w: annotation.number >= 100 ? WIDE_PIN_PX : PIN_PX, h: PIN_PX })),
   ].sort((a, b) => a.lead.number - b.lead.number)
-  return [
-    ...letters,
-    ...leads.map(({ lead, w, h }): TagToLay => ({ id: lead.id, kind: 'pin', point: { x: lead.x, y: lead.y }, w, h })),
-  ]
+  return leads.map(({ lead, w, h }): TagToLay => ({ id: lead.id, point: { x: lead.x, y: lead.y }, w, h }))
 }
 
 function usePageBoxes(anchor: RefObject<HTMLElement | null>): { size: Size; text: readonly Share[]; labels: readonly Share[] } {
@@ -143,27 +126,24 @@ function usePageBoxes(anchor: RefObject<HTMLElement | null>): { size: Size; text
   return { size, text, labels }
 }
 
-/** Where the plan's pins and an answer's letters stand on one page, clear of its text, its change labels and each other; a place kept at rest stays while it is free. */
+/** Where the plan's pins stand on one page, clear of its text, its change labels and each other; a place kept at rest stays while it is free. `taken` is what they, the text and the labels cover. */
 export function usePlanTags({
   page,
   review,
-  answer,
 }: {
   page: number
   review: TagReview
-  answer: AnswerOnPlan | null
-}): { anchor: RefObject<HTMLSpanElement | null>; tags: TagLayout | null } {
+}): { anchor: RefObject<HTMLSpanElement | null>; tags: TagLayout | null; size: Size; taken: readonly Share[] } {
   const anchor = useRef<HTMLSpanElement | null>(null)
-  const coarse = useCoarsePointer()
   const { size, text, labels } = usePageBoxes(anchor)
   const { annotations, documentId, selectedId, hoveredId, focus, findingFilter, listed, older } = review
   const tags = useMemo(
     () =>
       tagsToLay(
         { annotations, documentId, selectedId, hoveredId, focus, findingFilter, listed, older },
-        { page, answer, size, coarse }
+        { page, size }
       ),
-    [annotations, documentId, selectedId, hoveredId, focus, findingFilter, listed, older, page, answer, size, coarse]
+    [annotations, documentId, selectedId, hoveredId, focus, findingFilter, listed, older, page, size]
   )
   const [layout, setLayout] = useState<TagLayout | null>(null)
   const settled = useRef<{ field: string; layout: TagLayout } | null>(null)
@@ -179,5 +159,15 @@ export function usePlanTags({
     }, SETTLE_MS)
     return () => window.clearTimeout(rest)
   }, [tags, text, labels, width, height])
-  return { anchor, tags: layout }
+  const taken = useMemo(() => {
+    if (!layout || width <= 0 || height <= 0) return [...text, ...labels]
+    const pins = tags.flatMap((tag): Share[] => {
+      const spot = layout.get(tag.id)
+      if (!spot) return []
+      const body = bodyOf(tag, { x: tag.point.x * width, y: tag.point.y * height }, spot)
+      return [{ x: body.x / width, y: body.y / height, w: body.w / width, h: body.h / height }]
+    })
+    return [...text, ...labels, ...pins]
+  }, [layout, tags, text, labels, width, height])
+  return { anchor, tags: layout, size, taken }
 }

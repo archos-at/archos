@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-25
+improvements:
+  - >
+    When an answer names places on a plan, pointing at a letter in the text
+    opens its dot on the plan with what ARCHOS says there, and pointing at
+    the dot lights up the letter. A click on the letter zooms to the place.

@@ -51,7 +51,7 @@ export function useAnswerPlaceLinks({
   const pointed = useAnswerOnPlan((state) =>
     state.pointed?.from === 'plan' && state.pointed.messageId === messageId ? state.pointed : null
   )
-  const hovered = useAnswerOnPlan((state) => (state.hovered && state.hovered.messageId === messageId ? state.hovered.letter : null))
+  const shown = useAnswerOnPlan((state) => [state.hovered, state.pointed].find((place) => place?.messageId === messageId)?.letter ?? null)
   const links = useMemo(() => {
     if (!settled) return undefined
     const open = (id: string, at: Date) => (letter: string, opener: HTMLElement) => {
@@ -65,11 +65,11 @@ export function useAnswerPlaceLinks({
     }
     return {
       lit: pointed ? { letter: pointed.letter, key: pointed.key } : null,
-      hovered,
+      shown,
       has: (letter: string) => letters.has(letter),
       hover: messageId ? (letter: string, over: boolean) => (over ? hoverAnswerPlace : leaveAnswerPlace)(messageId, letter) : undefined,
       open: messageId && answeredAt ? open(messageId, answeredAt) : undefined,
     }
-  }, [settled, messageId, answeredAt, letters, pointed, hovered, projectId, t])
+  }, [settled, messageId, answeredAt, letters, pointed, shown, projectId, t])
   return { links, revision, closeRevisionPlace }
 }

@@ -1,12 +1,11 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { answersShownOn, forgetAnswerPick, pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
+import { answersShownOn, forgetAnswerPick, hoverAnswerPlace, leaveAnswerPlace, pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { useChatStore } from '@/features/chat/store'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
-import { render, screen } from '@/test-utils'
+import { fireEvent, render, screen } from '@/test-utils'
 import type { AnswerOnPlan } from '@/shared/cards/answer-places'
-import { letterTag } from '../../lib/plan-tag-layout'
 import { AnswerPlacesLayer, citedFocus, planRevisionOf, REVISIONS_LOADING, usePlanAnswer, type PlanAnswerOptions } from './plan-answer'
 
 describe('citedFocus', () => {
@@ -15,6 +14,8 @@ describe('citedFocus', () => {
     expect(focus).toEqual({ page: 2, x: 0.3, y: 0.2, key: 'cited:k', box: [0.1, 0.1, 0.5, 0.3] })
   })
 })
+
+const SHEET = { width: 1000, height: 700 }
 
 const named = (id: string, documentId = 'doc-plan-answer', at = '2026-12-11T09:00:00Z') =>
   answerMessage(
@@ -172,7 +173,7 @@ describe('the Fassung on screen', () => {
 
 describe('an answer’s letters on the plan', () => {
   const answer: AnswerOnPlan = {
-    messageId: 'm1', words: new Map(),
+    messageId: 'm1',
     rings: [],
     places: [
       { documentId: 'doc', letter: 'A', page: 1, box: [0.2, 0.2, 0.1, 0.1], point: null },
@@ -181,16 +182,34 @@ describe('an answer’s letters on the plan', () => {
   }
   const letter = (name: string) => screen.getAllByTestId('plan-answer-letter').find((one) => one.dataset.letter === name) as HTMLElement
 
-  it('step off a stamp, a dimension or a pin on a short leader in the evidence ink', () => {
-    const tags = new Map([
-      [letterTag('A'), { slot: 6, dx: 18, dy: 18, end: { x: 18, y: 18 } }],
-      [letterTag('B'), { slot: 0, dx: 0, dy: 0, end: null }],
-    ])
-    render(<AnswerPlacesLayer page={1} answer={answer} tags={tags} />)
+  it('say what the answer says about their place, and light with their letter in the text', () => {
+    act(() =>
+      useChatStore.setState({
+        currentConversation: { id: 'conv-1', messages: [{ ...answerMessage('m1', []), content: 'Die Tür :place[A]{page=1 x=0.2 y=0.2} ist zu schmal.' }] } as never,
+      })
+    )
+    render(<AnswerPlacesLayer page={1} answer={answer} size={SHEET} />)
+    expect(letter('A')).toHaveAccessibleName('A: Die Tür ist zu schmal')
+    expect(letter('B')).toHaveAccessibleName('Place B, drawn on the page')
+    act(() => hoverAnswerPlace('m1', 'A'))
+    expect(letter('A')).toHaveAttribute('data-active')
+    act(() => leaveAnswerPlace('m1', 'B'))
+    expect(letter('A')).toHaveAttribute('data-active')
+    act(() => leaveAnswerPlace('m1', 'A'))
+    expect(letter('A')).not.toHaveAttribute('data-active')
+  })
 
-    expect(letter('A')).toHaveAttribute('data-led')
-    expect(letter('B')).not.toHaveAttribute('data-led')
-    expect(screen.getAllByTestId('plan-tag-leader')).toHaveLength(1)
-    expect(screen.getByTestId('plan-tag-dot').style.backgroundColor).toBe('var(--evidence-ink)')
+  it('stay open at a press until pressed again, and give way to the one looked at', () => {
+    render(<AnswerPlacesLayer page={1} answer={answer} size={SHEET} />)
+    const open = () => screen.getAllByTestId('plan-answer-letter').filter((one) => one.dataset.active).map((one) => one.dataset.letter)
+
+    fireEvent.click(letter('A'))
+    expect(useAnswerOnPlan.getState().pointed).toMatchObject({ letter: 'A', from: 'plan' })
+    act(() => hoverAnswerPlace('m1', 'B'))
+    expect(open()).toEqual(['B'])
+    act(() => leaveAnswerPlace('m1', 'B'))
+    expect(open()).toEqual(['A'])
+    fireEvent.click(letter('A'))
+    expect(open()).toEqual([])
   })
 })

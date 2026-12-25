@@ -76,10 +76,12 @@ export const LookCard: FC<LookCardProps> = ({ document, items }) => {
                 thumbnailMaxHeight={THUMBNAIL_MAX_HEIGHT}
                 className="w-full"
               >
-                <span className="card-caption flex flex-col gap-0.5 px-0.5">
-                  <span className="text-muted-foreground">{addressLine(t, item)}</span>
-                  {reference && item.label && <span className="text-foreground">{item.label}</span>}
-                  {letter && <PlaceLetterMark letter={letter} className="mx-0 self-start" />}
+                <span className="card-caption flex items-start gap-1.5 px-0.5">
+                  {letter && <PlaceLetterMark letter={letter} className="mx-0" />}
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-muted-foreground">{addressLine(t, item)}</span>
+                    {reference && item.label && <span className="text-foreground">{item.label}</span>}
+                  </span>
                 </span>
               </PagePlaceButton>
             </li>

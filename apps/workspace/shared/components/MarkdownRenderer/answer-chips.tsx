@@ -45,7 +45,7 @@ export const EnergyClassChip: FC<{ rating: string }> = ({ rating }) => {
   )
 }
 
-const LETTER_CHIP = 'mx-0.5 inline-flex shrink-0 rounded-full align-[-3px] no-underline'
+const LETTER_CHIP = 'mx-0.5 inline-flex shrink-0 rounded-full align-[1px] no-underline'
 
 export const PlaceLetterMark: FC<{ letter: string; className?: string }> = ({ letter, className }) => {
   const t = useTranslations(commonCopy)
@@ -74,7 +74,7 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
   if (places && !places.has(letter)) return <>{letter}</>
   const open = places?.open
   if (!open) return <PlaceLetterMark letter={letter} />
-  const { hover } = places
+  const { hover, shown } = places
   return (
     <button
       ref={chip}
@@ -95,7 +95,14 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
       }}
       className={cn(LETTER_CHIP, 'cursor-pointer', PRESSABLE_SMALL, FOCUS_RING)}
     >
-      <PlaceDot mark={letter} active={Boolean(lit) || places.hovered === letter} className="pointer-coarse:size-[1.625rem]" />
+      <PlaceDot
+        mark={letter}
+        active={shown === letter}
+        className={cn(
+          'pointer-coarse:size-[1.625rem] transition-colors duration-snap ease-out motion-reduce:transition-none',
+          shown === letter && 'bg-background text-foreground ring-foreground outline-transparent ring-[1.5px] ring-inset'
+        )}
+      />
     </button>
   )
 }

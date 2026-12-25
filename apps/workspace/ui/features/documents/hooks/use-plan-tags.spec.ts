@@ -1,19 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { AnswerOnPlan } from '@/shared/cards/answer-places'
 import { mark } from '../components/document-view/document-view-marks.fixtures'
 import { sharesOf, tagsToLay } from './use-plan-tags'
 
 const SIZE = { width: 1000, height: 800 }
-
-const ANSWER: AnswerOnPlan = {
-  messageId: 'msg-1', words: new Map(),
-  rings: [],
-  places: [
-    { documentId: 'doc-1', letter: 'A', page: 1, box: [0.6, 0.5, 0, 0], point: [0.6, 0.5] },
-    { documentId: 'doc-1', letter: 'B', page: 1, box: [0.2, 0.3, 0.1, 0.1], point: null },
-    { documentId: 'doc-1', letter: 'C', page: 2, box: [0.5, 0.5, 0, 0], point: [0.5, 0.5] },
-  ],
-}
 
 const PINS = [
   mark({ id: 'a1', number: 3, x: 0.5, y: 0.5 }),
@@ -37,18 +26,8 @@ const review = (over: Partial<Parameters<typeof tagsToLay>[0]> = {}): Parameters
 const ids = (tags: ReturnType<typeof tagsToLay>) => tags.map((tag) => tag.id)
 
 describe('what the plan lays out on a page', () => {
-  it('takes the answer’s letters of this page, at their point or their region’s corner, a finger wide on touch', () => {
-    const tags = tagsToLay(review({ annotations: [] }), { page: 1, answer: ANSWER, size: SIZE, coarse: false })
-    expect(tags).toEqual([
-      { id: 'letter:A', kind: 'letter', point: { x: 0.6, y: 0.5 }, w: 24, h: 24 },
-      { id: 'letter:B', kind: 'letter', point: { x: 0.2, y: 0.3 }, w: 24, h: 24 },
-    ])
-    const touch = tagsToLay(review({ annotations: [] }), { page: 1, answer: ANSWER, size: SIZE, coarse: true })
-    expect(touch.map((tag) => tag.w)).toEqual([44, 44])
-  })
-
   it('takes the pins as drawn, a stack as one under its lowest number, in the order of their numbers', () => {
-    const tags = tagsToLay(review(), { page: 1, answer: null, size: SIZE, coarse: false })
+    const tags = tagsToLay(review(), { page: 1, size: SIZE })
     expect(tags.map(({ id, w, h }) => ({ id, w, h }))).toEqual([
       { id: 'a2', w: 30, h: 30 },
       { id: 'a3', w: 24, h: 24 },
@@ -57,15 +36,13 @@ describe('what the plan lays out on a page', () => {
   })
 
   it('keeps the open pin out of any stack', () => {
-    expect(ids(tagsToLay(review({ selectedId: 'a1' }), { page: 1, answer: null, size: SIZE, coarse: false }))).toEqual(['a2', 'a3', 'a1', 'a4'])
+    expect(ids(tagsToLay(review({ selectedId: 'a1' }), { page: 1, size: SIZE }))).toEqual(['a2', 'a3', 'a1', 'a4'])
   })
 
   it('leaves out the pins the Details list folds to dots, but not the open one', () => {
     const tags = tagsToLay(review({ selectedId: 'a1', focus: 'person:user_jakob', listed: [PINS[2]!] }), {
       page: 1,
-      answer: null,
       size: SIZE,
-      coarse: false,
     })
     expect(ids(tags)).toEqual(['a3', 'a1'])
   })
