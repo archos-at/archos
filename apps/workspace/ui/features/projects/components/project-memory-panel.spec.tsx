@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { render, screen } from '@/test-utils'
 import { makeMemoryItem } from '@/test-utils/db-fixtures'
 import { ProjectMemoryPanel } from './project-memory-panel'
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const wire = (overrides: Parameters<typeof makeMemoryItem>[0] & { restrictedFolderNames?: string[] }) => ({
   ...makeMemoryItem(overrides),
@@ -103,6 +104,28 @@ describe('ProjectMemoryPanel', () => {
     expect(
       await screen.findByText('Not saved: a note others read may not hold a phone number. Leave it out and save again.')
     ).toBeInTheDocument()
+  })
+
+  test('a failed edit keeps the editor and what was typed, and does not say it was saved', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === 'PATCH'
+          ? Response.json({ error: 'no' }, { status: 500 })
+          : Response.json({ topics: [], items: [wire({ id: 'open', content: 'Flachdach begrünt.' })] })
+      )
+    )
+    render(<ProjectMemoryPanel projectId="p1" />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const editor = screen.getByRole('textbox', { name: 'Edit' })
+    await userEvent.clear(editor)
+    await userEvent.type(editor, 'Gründach, extensiv.')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(screen.getByRole('textbox', { name: 'Edit' })).toHaveValue('Gründach, extensiv.')
+    expect(toast.success).not.toHaveBeenCalled()
   })
 
   test('a new note is filed under the open topic picked for it', async () => {

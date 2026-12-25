@@ -108,7 +108,7 @@ export function ClosingDebrief({ projectId, profile, canWriteMemory }: ClosingDe
     async (item: DebriefItem) => {
       setBusy(item.id)
       try {
-        const { item: saved } = await updateProjectMemoryItem(projectId, item.id, { verification: 'user_confirmed' })
+        const { item: saved } = await updateProjectMemoryItem(projectId, { id: item.id }, { verification: 'user_confirmed' })
         setItems((current) => current?.map((entry) => (entry.id === saved.id ? saved : entry)) ?? null)
       } catch {
         toast.error(t('lifecycle.debrief.errors.save'))
@@ -123,7 +123,7 @@ export function ClosingDebrief({ projectId, profile, canWriteMemory }: ClosingDe
     async (item: DebriefItem) => {
       setBusy(item.id)
       try {
-        await updateProjectMemoryItem(projectId, item.id, { status: 'dismissed' })
+        await updateProjectMemoryItem(projectId, { id: item.id }, { status: 'dismissed' })
         setItems((current) => current?.filter((entry) => entry.id !== item.id) ?? null)
       } catch {
         toast.error(t('lifecycle.debrief.errors.save'))

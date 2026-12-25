@@ -623,12 +623,6 @@ export const projects: typeof en.projects = {
       judgeFailed:
         'Das Sprachmodell, das über den Leserkreis entscheidet, gab keine verwertbare Antwort. Deshalb ist die Notiz auf alle eingeschränkten Ordner des Chats beschränkt.',
     },
-    time: {
-      justNow: 'gerade eben',
-      minutesAgo: 'vor {count} Min.',
-      hoursAgo: 'vor {count} Std.',
-      daysAgo: 'vor {count} T.',
-    },
     errors: {
       requestFailed: 'Anfrage fehlgeschlagen ({status})',
       loadFailed: 'Das Projektgedächtnis konnte nicht geladen werden',

@@ -610,12 +610,6 @@ export const projects = {
       judgeFailed:
         'The language model that decides who may read this note gave no usable answer, so the note is restricted to every restricted folder of the chat.',
     },
-    time: {
-      justNow: 'just now',
-      minutesAgo: '{count}m ago',
-      hoursAgo: '{count}h ago',
-      daysAgo: '{count}d ago',
-    },
     errors: {
       requestFailed: 'Request failed ({status})',
       loadFailed: 'Failed to load project memory',
