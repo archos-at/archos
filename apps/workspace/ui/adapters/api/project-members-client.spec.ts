@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { listProjectMembers } from './project-members-client'
+import { listPeopleWithAccess } from './project-members-client'
 
 const fetchMock = vi.fn()
 
@@ -20,26 +20,27 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const member = (userId: string, role: string | null) => ({
+const member = (userId: string, role: string | null, officeAccess = false) => ({
   userId,
   name: `Person ${userId}`,
   email: null,
   profilePictureUrl: null,
   role,
+  officeAccess,
 })
 
-describe('listProjectMembers', () => {
-  it('reads every page of the roster, following the cursor', async () => {
+describe('listPeopleWithAccess', () => {
+  it('names who has a role or an office role that opens every project, over every page', async () => {
     fetchMock
       .mockResolvedValueOnce(Response.json({ members: [member('u-1', 'owner')], nextCursor: 'c-2' }))
-      .mockResolvedValueOnce(Response.json({ members: [member('u-2', null)], nextCursor: null }))
+      .mockResolvedValueOnce(Response.json({ members: [member('u-2', null, true), member('u-3', null)], nextCursor: null }))
 
-    const roster = await listProjectMembers('p-1')
+    const roster = await listPeopleWithAccess('p-1')
 
     expect(roster.map((entry) => entry.userId)).toEqual(['u-1', 'u-2'])
     expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
-      '/api/projects/p-1/members?limit=200',
-      '/api/projects/p-1/members?limit=200&cursor=c-2',
+      '/api/projects/p-1/members?scope=organization&limit=200',
+      '/api/projects/p-1/members?scope=organization&limit=200&cursor=c-2',
     ])
   })
 })
