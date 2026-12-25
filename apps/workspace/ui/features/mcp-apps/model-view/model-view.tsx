@@ -177,14 +177,14 @@ function Group({ group, areaUnit, picked, onPick }: { group: ElementGroup; areaU
 function Picked({ app, answer, element }: { app: HostApp; answer: ModelAnswer; element: NamedElement }) {
   const t = useTranslations(mcpAppsCopy)
   const words = useModelWords(answer.areaUnit)
-  const [facts, setFacts] = useState<Fact[] | null>(null)
+  const [facts, setFacts] = useState<Fact[] | 'reading' | null>('reading')
   const { modelId, file } = answer
   const { globalId, name, storey, type, area, standing } = element
   const says = element.says ?? (area === null ? null : words.area(area))
   useEffect(() => {
     let current = true
     void callTool(app, 'model-view-element', { modelId, op: 'element', globalId })
-      .then(factsOfResult, () => [])
+      .then(factsOfResult, () => null)
       .then((read) => current && setFacts(read))
     return () => {
       current = false
@@ -198,8 +198,10 @@ function Picked({ app, answer, element }: { app: HostApp; answer: ModelAnswer; e
         <p className="text-muted-foreground text-xs">{[known, storey].filter(Boolean).join(', ')}</p>
       </header>
       {says && <p className={cn('text-sm text-pretty', standing === 'fail' && 'text-error')}>{says}</p>}
-      {facts === null ? (
+      {facts === 'reading' ? (
         <span aria-hidden className="bg-pressed rounded-inline h-4 w-2/3 animate-skeleton-shimmer motion-reduce:animate-none" />
+      ) : facts === null ? (
+        <Notice testId="model-facts-unread">{t('modelView.factsUnread')}</Notice>
       ) : facts.length === 0 ? (
         <Notice>{t('modelView.noFacts')}</Notice>
       ) : (

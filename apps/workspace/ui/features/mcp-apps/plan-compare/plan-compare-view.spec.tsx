@@ -64,6 +64,14 @@ describe('PlanCompareView', () => {
     await waitFor(() => expect(calls.filter(([, args]) => args.longSide === 4000)).toHaveLength(2))
   })
 
+  it('counts the places the comparison does not mark, and says that they are not listed', () => {
+    const facts = { places: 40, unmarked: 28, shifted: false, anchors: 9, markups: 0 }
+    const many = answerOf({ ...compared(Array.from({ length: 12 }, (_, at) => `Wall ${at}`)).structuredContent, facts })
+    render(<PlanCompareView app={specApp(() => picture).app} input={INPUT} result={many} hostContext={undefined} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('40 changes')
+    expect(screen.getByTestId('plan-compare-unmarked')).toHaveTextContent('28 smaller places are not marked')
+  })
+
   it('keeps a change as an open point on the newer sheet, in the person’s words, and asks about it', async () => {
     const { app, calls, told, asked } = specApp((name) => (name === 'plan-compare-point' ? answerOf({ annotation: { id: 'a-1' } }) : picture))
     render(<PlanCompareView app={app} input={INPUT} result={compared(['New wall'])} hostContext={undefined} />)

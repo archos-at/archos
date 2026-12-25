@@ -64,6 +64,7 @@ export function BuildingStage({ app, modelId, file, hostContext, marked, picked,
   const camera = useRef<Camera | null>(null)
   const flight = useRef(0)
   const [parts, setParts] = useState<ShapePart[]>([])
+  const [cutShort, setCutShort] = useState(false)
   const first = parts[0]
   const storeys = useMemo(() => first?.storeys ?? [], [first])
   const cut = useMemo(() => cutOf(storeys, storey), [storeys, storey])
@@ -123,7 +124,9 @@ export function BuildingStage({ app, modelId, file, hostContext, marked, picked,
         }
       } catch (error) {
         console.error('[mcp-app] the building could not be read', error)
-        if (current && read === 0) onUndrawn()
+        if (!current) return
+        if (read === 0) onUndrawn()
+        else setCutShort(true)
       }
     })()
     return () => {
@@ -131,6 +134,7 @@ export function BuildingStage({ app, modelId, file, hostContext, marked, picked,
       cancelAnimationFrame(flight.current)
       building.current = null
       setParts([])
+      setCutShort(false)
     }
   }, [app, modelId, onUndrawn])
 
@@ -271,7 +275,16 @@ export function BuildingStage({ app, modelId, file, hostContext, marked, picked,
         </Button>
         <EnlargeButton app={app} hostContext={hostContext} />
       </div>
-      {leftOut > 0 && <p className="text-muted-foreground absolute bottom-4 left-3 text-xs">{t('modelView.leftOut', { count: leftOut })}</p>}
+      {(cutShort || leftOut > 0) && (
+        <div className="absolute bottom-4 left-3 flex max-w-[55%] flex-col gap-0.5 text-xs">
+          {cutShort && (
+            <p role="status" className="text-warning font-medium text-pretty" data-testid="model-cut-short">
+              {t('modelView.cutShort')}
+            </p>
+          )}
+          {leftOut > 0 && <p className="text-muted-foreground">{t('modelView.leftOut', { count: leftOut })}</p>}
+        </div>
+      )}
     </div>
   )
 }

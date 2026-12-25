@@ -76,7 +76,7 @@ function Comparison({ app, first, pair, hostContext }: Pick<ViewProps, 'app' | '
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="text-page-title min-w-0 font-medium text-balance">{compared.changes.length === 0 ? t('planCompare.unchanged') : t('planCompare.title', { count: compared.changes.length })}</h1>
+        <h1 className="text-page-title min-w-0 font-medium text-balance">{compared.changes.length === 0 ? t('planCompare.unchanged') : t('planCompare.title', { count: compared.changes.length + compared.unmarked })}</h1>
         <div className="flex items-center">
           <Button variant="ghost" size="icon" data-testid="plan-compare-previous" disabled={turning || page === 1} onClick={() => void turnTo(page - 1)} aria-label={t('planCompare.previousPage')}>
             <ChevronLeft aria-hidden />
@@ -155,7 +155,7 @@ interface ChangesProps {
 function Changes({ app, documentId, page, compared, sheets, picked, onPick }: ChangesProps) {
   const t = useTranslations(mcpAppsCopy)
   const [all, setAll] = useState(false)
-  const { changes, minor, summary } = compared
+  const { changes, minor, unmarked, summary } = compared
   if (changes.length === 0) return <Notice testId="plan-compare-summary">{summary.join(' ')}</Notice>
   const rows = all ? changes : changes.slice(0, FIRST_CHANGES)
   return (
@@ -194,6 +194,7 @@ function Changes({ app, documentId, page, compared, sheets, picked, onPick }: Ch
         </Button>
       )}
       {minor.length > 0 && <Notice testId="plan-compare-minor">{t('planCompare.minor', { count: minor.length })}</Notice>}
+      {unmarked > 0 && <Notice testId="plan-compare-unmarked">{t('planCompare.unmarked', { count: unmarked })}</Notice>}
     </div>
   )
 }
