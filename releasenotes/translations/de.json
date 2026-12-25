@@ -664,6 +664,10 @@
     "de": "Ein Datum in einer Projektnotiz, etwa eine Einreichfrist, wird nicht mehr für eine Telefonnummer gehalten und verworfen."
   },
   {
+    "en": "A decision and its exception now name each other: say that both hold, and each page shows the other one.",
+    "de": "Eine Entscheidung und ihre Ausnahme verweisen jetzt aufeinander: Wenn Sie angeben, dass beide gelten, wird auf jeder Seite die jeweils andere angezeigt."
+  },
+  {
     "en": "A deck, Word or Excel file that an outside assistant makes through ARCHOS now uses the office's design with its fonts, comes back without the design files it was given, and opens cleanly in Word, PowerPoint and Excel Online.",
     "de": "Eine Präsentation sowie Word- oder Excel-Datei, die eine externe Assistenz über ARCHOS erstellt, verwendet jetzt das Bürodesign samt Schriftarten, kommt ohne die mitgegebenen Designdateien zurück und lässt sich problemlos in Word, PowerPoint und Excel Online öffnen."
   },
@@ -5950,6 +5954,10 @@
   {
     "en": "If you join a chat later and may not open every source it used, you now see it up to the question that led to such a source, instead of nothing.",
     "de": "Wenn Sie später zu einem Chat dazukommen und möglicherweise nicht jede darin verwendete Quelle öffnen können, sehen Sie jetzt den Chatverlauf bis zu der Frage, die zu einer solchen Quelle geführt hat, statt gar nichts."
+  },
+  {
+    "en": "If you learn that a decision no longer holds, you can now tell the person who confirmed it. It goes on holding until they answer.",
+    "de": "Wenn Sie erfahren, dass eine Entscheidung nicht mehr gilt, können Sie jetzt die Person informieren, die sie bestätigt hat. Sie bleibt gültig, bis diese antwortet."
   },
   {
     "en": "If you leave a page while a picture is still uploading, you are told that it is not on the page and where the file lies. Closing the tab asks first.",
