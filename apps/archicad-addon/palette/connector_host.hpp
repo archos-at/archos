@@ -2,6 +2,7 @@
 
 #include "connector_session.hpp"
 #include "installation.hpp"
+#include "machine_telemetry.hpp"
 #include "platform.hpp"
 
 #include <memory>
@@ -20,6 +21,7 @@ public:
     bool ask (const Question& question) override;
     void runLater (std::int64_t delayMs, std::function<void ()> task) override;
     std::int64_t nowMs () override;
+    std::string machineTelemetry () override;
 
 private:
     const Installation& installation;

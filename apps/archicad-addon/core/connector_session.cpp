@@ -15,6 +15,7 @@ void ConnectorSession::start ()
     if (phase == Phase::Running) {
         return;
     }
+    ownTelemetry = OptionalText (host.machineTelemetry ());
     if (!host.connectorInstalled ()) {
         giveUp (texts.connectorMissing, "connector_missing");
         return;
@@ -144,6 +145,9 @@ std::string ConnectorSession::status () const
         shown.state = ConnectorState::AskingThePerson;
     }
     shown.openProject = openProject;
+    if (!shown.telemetry.present) {
+        shown.telemetry = ownTelemetry;
+    }
     return statusLine (shown);
 }
 

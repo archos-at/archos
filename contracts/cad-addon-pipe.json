@@ -16,7 +16,7 @@
   },
   "bridge": {
     "about": "The object the palette gives the page, on whatever origin is loaded: so it holds no credential and every function is harmless there. `window.CadHost`, each function returning a promise.",
-    "getStatus": "the last `status` line, as a JSON string, its `telemetry` as the connector read it from the machine policy (contracts/cad-machine-policy.json) and absent while no connector has spoken, with `openProject`: the name of the project open in this very Archicad, empty for one never saved; while Archicad itself asks the person whether to connect, its `state` is `asking`, a state the add-on gives and the connector never sends",
+    "getStatus": "the last `status` line, as a JSON string, its `telemetry` as the machine policy (contracts/cad-machine-policy.json) sets it: as the connector read it once it has spoken, before that and while no connector answers as the add-on read it itself, with `openProject`: the name of the project open in this very Archicad, empty for one never saved; while Archicad itself asks the person whether to connect, its `state` is `asking`, a state the add-on gives and the connector never sends",
     "connect": "takes the one-time code; Archicad itself asks the person before the connection is kept",
     "openInBrowser": "takes a path under the workspace's own origin and opens it in the system browser"
   },

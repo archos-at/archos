@@ -1,6 +1,7 @@
 #include "connector_messages.hpp"
 
 #include "json_object.hpp"
+#include "machine_policy.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -63,8 +64,7 @@ std::string member (const char* key, const OptionalText& value)
 OptionalText readTelemetry (const JsonObject& object)
 {
     const OptionalText said = readText (object, "telemetry");
-    const bool known = said.text == "on" || said.text == "errors" || said.text == "off";
-    return known ? said : OptionalText ();
+    return isTelemetry (said.text) ? said : OptionalText ();
 }
 
 ConnectorMessage readStatus (const JsonObject& object)

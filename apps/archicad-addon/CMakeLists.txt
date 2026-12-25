@@ -21,6 +21,11 @@ set_property (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS addon.json ${IDE
 file (READ addon.json addonJson)
 file (READ ${IDENTITY} identityJson)
 string (JSON PRODUCT_NAME GET "${identityJson}" name)
+string (JSON PRODUCT_DOMAIN GET "${identityJson}" domain)
+string (REPLACE "." ";" domainParts ${PRODUCT_DOMAIN})
+list (REVERSE domainParts)
+list (JOIN domainParts "." PACKAGE_ID)
+string (APPEND PACKAGE_ID ".workspace-panel")
 string (JSON ADDON_VERSION GET "${addonJson}" version)
 string (JSON DEFAULT_WORKSPACE_URL GET "${addonJson}" defaultWorkspaceUrl)
 string (JSON GERMAN_EDITIONS GET "${addonJson}" germanEditions)
@@ -53,6 +58,7 @@ add_library (core STATIC
     core/greeting.cpp
     core/json_object.cpp
     core/line_reader.cpp
+    core/machine_policy.cpp
     core/page_watch.cpp
     core/pages.cpp
     core/project_watch.cpp
@@ -63,24 +69,26 @@ add_library (core STATIC
 target_include_directories (core PUBLIC core ${CMAKE_CURRENT_BINARY_DIR}/contract)
 target_include_directories (core SYSTEM PRIVATE ${rapidjson_SOURCE_DIR}/include)
 target_compile_options (core PRIVATE ${STRICT_WARNINGS})
-target_compile_definitions (core PRIVATE "PRODUCT_NAME=\"${PRODUCT_NAME}\"" "GERMAN_EDITIONS=\"${GERMAN_EDITIONS}\"")
+target_compile_definitions (core PRIVATE "PRODUCT_NAME=\"${PRODUCT_NAME}\"" "PACKAGE_ID=\"${PACKAGE_ID}\"" "GERMAN_EDITIONS=\"${GERMAN_EDITIONS}\"")
 
 if (WIN32)
     add_library (platform STATIC
         platform/windows/child_process.cpp
+        platform/windows/machine_telemetry.cpp
         platform/windows/main_thread.cpp
         platform/windows/pointer_shape.cpp
         platform/windows/system.cpp
         platform/windows/wide_text.cpp
     )
     target_include_directories (platform PUBLIC platform)
-    target_link_libraries (platform PUBLIC core PRIVATE shell32 user32)
+    target_link_libraries (platform PUBLIC core PRIVATE advapi32 shell32 user32)
     target_compile_definitions (platform PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
     target_compile_options (platform PRIVATE ${STRICT_WARNINGS})
 else ()
     find_package (Threads REQUIRED)
     add_library (platform STATIC
         platform/posix/child_process.cpp
+        platform/posix/machine_telemetry.cpp
         platform/posix/module_folder.cpp
         platform/posix/pointer_shape.cpp
         platform/posix/process_group.cpp
