@@ -168,7 +168,7 @@ export const bim: typeof en.bim = {
     unreadOne: 'Bei einem Bauteil fehlt der Wert im Modell.',
     noElements: 'Keine betroffenen Bauteile in diesem Modell.',
     showInModel: 'im Modell zeigen',
-    moreValues: 'Weitere Werte: {count}',
+    moreValues: 'Weitere Werte dazwischen: {count}',
     truncated: 'Nicht alle Werte und Bauteile sind hier aufgelistet.',
     confirmed: {
       by: 'Bestätigt von {who} am {when}',

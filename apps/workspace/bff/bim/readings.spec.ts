@@ -73,11 +73,12 @@ describe('the subjects', () => {
     expect(renderBimReadings([subject])).toContain('  - 2 × Lichte Durchgangsbreite 0,90 m [Erdgeschoss, Obergeschoss]')
   })
 
-  it('keep every count when the rows are capped', () => {
+  it('keep every value and count when the elements are capped', () => {
     const many = Array.from({ length: 60 }, (_, index) => door({ ClearWidth: 0.7 + index / 100 }, `D${index}`))
     const subject = readSubject(DOOR, [...many, ...Array.from({ length: 30 }, (_, index) => door({}, `N${index}`))])
     expect(subject).toMatchObject({ read: 60, unread: 30, truncated: true })
-    expect(subject.readings.length).toBeLessThan(60)
+    expect(subject.readings).toHaveLength(60)
+    expect(subject.unknowns).toHaveLength(25)
     expect(subject.missing).toEqual([{ path: 'Qto_DoorBaseQuantities.ClearWidth', elements: 30 }])
   })
 })
@@ -187,10 +188,30 @@ describe('doors', () => {
   })
 })
 
+describe('a long list', () => {
+  const windows = Array.from({ length: 60 }, (_, index) =>
+    element({ globalId: `w${index}`, ifcType: 'IfcWindow', properties: { Pset_WindowCommon: { ThermalTransmittance: 0.7 + index * 0.03 } } })
+  )
+
+  it('keeps every value, and its text shows both ends and how many lie between', () => {
+    const subject = readSubject('oib6-u-value-window', windows)
+    expect(subject.readings).toHaveLength(60)
+    const text = renderBimReadings([subject])
+    expect(text).toContain('U = 0,70 W/m²K')
+    expect(text).toContain('U = 2,47 W/m²K')
+    expect(text).toContain('… 36 weitere Werte dazwischen')
+  })
+})
+
 describe('room heights', () => {
   it('prefer the clear height, and say that a gross height is only an upper bound', () => {
     expect(said(readSubject(ROOM, [room({ Height: 2.9, FinishCeilingHeight: 2.4 })]))).toEqual(['Lichte Raumhöhe 2,40 m'])
     expect(said(readSubject(ROOM, [room({ Height: 2.65 })]))).toEqual(['Nur Brutto-Raumhöhe 2,65 m, die lichte Raumhöhe ist kleiner'])
+    expect(readSubject(ROOM, [room({ Height: 2.65 })])).toMatchObject({
+      read: 1,
+      unread: 0,
+      missing: [{ path: 'Qto_SpaceBaseQuantities.FinishCeilingHeight', elements: 1 }],
+    })
   })
 
   it('believe a PredefinedType only where it says something', () => {

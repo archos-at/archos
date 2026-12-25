@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
-import { hasElements, hasGaps, storeysOf, type BimMissingTotal } from '@/lib/bim/reading-summary'
+import { bothEnds, hasElements, hasGaps, storeysOf, type BimMissingTotal } from '@/lib/bim/reading-summary'
 import type { BimReadingGroup, BimUnreadElement } from '@/lib/bim/reading-types'
 import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
 import { ShowLink } from './show-in-program'
@@ -211,7 +211,8 @@ function ReadingList({
   const t = useTranslations(bimCopy)
   const [all, setAll] = useState(false)
   if (readings.length === 0) return null
-  const shown = all ? readings : readings.slice(0, VISIBLE_ROWS)
+  const { low, high } = bothEnds(readings, VISIBLE_ROWS)
+  const shown = all ? readings : [...low, ...high]
   return (
     <>
       <ul className="space-y-1">

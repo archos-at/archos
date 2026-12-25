@@ -5,8 +5,10 @@ export interface BimReadingFacts {
   lengthScale?: number | null
 }
 
-/** What the model says about one element: a value to compare, or the property that would have to be there. */
-export type Reading = { reading: string; order: number } | { reading: string; missing: string }
+/** What the model says about one element: a value to compare, the property that would have to be there, or both where the value is only a bound. */
+export type Reading =
+  | { reading: string; order: number; missing?: string }
+  | { reading: string; order?: undefined; missing: string }
 
 export interface BimSubject {
   id: string

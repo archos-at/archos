@@ -1,4 +1,4 @@
-import type { BimSubjectReadings } from './reading-types'
+import type { BimReadingGroup, BimSubjectReadings } from './reading-types'
 
 export interface BimReadingSummary {
   subjects: number
@@ -49,4 +49,11 @@ export function storeysOf(group: BimReadingGroup): string {
   const names = [...new Set(group.elements.flatMap(({ storeyName }) => (storeyName ? [storeyName] : [])))]
   const shown = names.slice(0, VISIBLE_STOREYS).join(', ')
   return names.length > VISIBLE_STOREYS ? `${shown} …` : shown
+}
+
+/** Both ends of a sorted list: whether a requirement is a minimum or a maximum, the values that could miss it stay in view. */
+export function bothEnds<T>(sorted: readonly T[], shown: number): { low: T[]; between: number; high: T[] } {
+  if (sorted.length <= shown) return { low: [...sorted], between: 0, high: [] }
+  const low = Math.ceil(shown / 2)
+  return { low: sorted.slice(0, low), between: sorted.length - shown, high: sorted.slice(sorted.length - (shown - low)) }
 }

@@ -274,18 +274,22 @@ describe('the binding edition at the site', () => {
     expect(checks().getByText(/ist nicht bekannt\. Darum keine Beurteilung\./)).toBeInTheDocument()
   })
 
-  it('says the rule set does not bind where the site names no edition of its work', () => {
-    mount(uValue(siteWhere('settled', { 'OIB-Richtlinie 2': 'Ausgabe Mai 2023' })))
-    expect(
-      checks().getByText(
-        'Werte aus Ausgabe Mai 2023; am Standort ist dieses Regelwerk nicht verbindlich. Darum keine Beurteilung.'
-      )
-    ).toBeInTheDocument()
+  it.each([false, true])('says not known where the stamp names no such work, cut or not (%s)', (truncated) => {
+    mount(uValue({ ...siteWhere('settled', { 'OIB-Richtlinie 2': 'Ausgabe Mai 2023' }), truncated }))
+    expect(checks().getByText(/ist nicht bekannt\. Darum keine Beurteilung\./)).toBeInTheDocument()
   })
 
-  it('says not known, not “does not bind”, where the work is missing from a stamp that was cut', () => {
-    mount(uValue({ ...siteWhere('settled', { 'OIB-Richtlinie 2': 'Ausgabe Mai 2023' }), truncated: true }))
-    expect(checks().getByText(/ist nicht bekannt\. Darum keine Beurteilung\./)).toBeInTheDocument()
+  it.each([
+    ['OIB-Richtlinie 6: Energieeinsparung und Wärmeschutz', 'Ausgabe Mai 2023'],
+    ['OIB-Richtlinie 6', 'Mai 2023'],
+  ])('recognises the work and the edition as the answer writes them: %s, %s', (document, edition) => {
+    mount(
+      fixtureCard('u-value-external-wall', (card) => {
+        const { limit } = card.formula as { limit: { reference: Record<string, unknown> } }
+        Object.assign(limit.reference, { document, edition })
+      })
+    )
+    expect(checks().getByText('erfüllt')).toBeInTheDocument()
   })
 
   it('shows a binding edition whose own scope is open as not yet reviewed, not as not binding', () => {

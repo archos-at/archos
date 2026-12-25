@@ -127,6 +127,9 @@ def _missing_row(entry: dict[str, Any]) -> str:
     return f"- missing: {entry.get('path')} {where} (for: {', '.join(entry.get('rules') or [])})"
 
 
+_VALUES_AT_EACH_END = 10
+
+
 def _subject_rows(subject: dict[str, Any], ctx: _RenderContext) -> list[str]:
     def named(element: dict[str, Any]) -> str:
         return f"{element.get('name') or element.get('globalId')}{ctx.link(element.get('globalId'))}"
@@ -141,7 +144,16 @@ def _subject_rows(subject: dict[str, Any], ctx: _RenderContext) -> list[str]:
     if not readings:
         return []
     head = f"- {subject.get('ruleId')}: {subject.get('titleDe')}"
-    return [head, *listed(readings, 15, "values", value, indent="  ")]
+    if len(readings) <= 2 * _VALUES_AT_EACH_END:
+        return [head, *(line for group in readings for line in value(group))]
+    low, high = readings[:_VALUES_AT_EACH_END], readings[-_VALUES_AT_EACH_END:]
+    between = f"  … {len(readings) - len(low) - len(high)} more values in between"
+    return [
+        head,
+        *(line for group in low for line in value(group)),
+        between,
+        *(line for group in high for line in value(group)),
+    ]
 
 
 def _render_compliance(result: dict[str, Any], ctx: _RenderContext) -> _Lines:

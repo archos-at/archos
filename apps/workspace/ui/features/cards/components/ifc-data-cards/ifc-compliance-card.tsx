@@ -9,7 +9,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { canonicalBimRuleId } from '@/lib/bim/legacy-rule-ids'
-import { hasElements, hasGaps, storeysOf } from '@/lib/bim/reading-summary'
+import { bothEnds, hasElements, hasGaps, storeysOf } from '@/lib/bim/reading-summary'
 import { ModelOpenLink } from '../model-open-link'
 import { selectCompliance, useModelQuery } from '@/features/bim/chat-card-queries'
 import { useResolvedModel } from '../../hooks/use-resolved-model'
@@ -116,7 +116,7 @@ export function IfcComplianceCard({
                 <li key={rule.ruleId} className="space-y-0.5">
                   <p className="font-medium">{rule.titleDe}</p>
                   {!hasElements(rule) && <p className="text-xs text-muted-foreground">{t('compliance.noElements')}</p>}
-                  {rule.readings.slice(0, VISIBLE_VALUES).map((group) => (
+                  {[bothEnds(rule.readings, VISIBLE_VALUES)].flatMap(({ low, high }) => [...low, ...high]).map((group) => (
                     <p key={group.reading} className="text-xs text-muted-foreground tabular-nums">
                       {[group.reading, t('compliance.elements', { count: group.total }), storeysOf(group)].filter(Boolean).join(' · ')}
                     </p>

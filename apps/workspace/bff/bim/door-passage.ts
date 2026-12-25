@@ -65,5 +65,5 @@ export function readDoorPassage(element: BimElement, lengthScale: number | null 
   }
 
   const bound = overall !== null && share !== null ? overall * share : nominal
-  return { reading: `Nur Nennbreite ${metres(bound)}, die lichte Durchgangsbreite ist kleiner`, order: bound }
+  return { reading: `Nur Nennbreite ${metres(bound)}, die lichte Durchgangsbreite ist kleiner`, order: bound, missing: MISSING }
 }

@@ -535,7 +535,6 @@ export const chat: typeof en.chat = {
       hold: {
         label: 'Hinweis',
         otherEdition: 'Werte aus {edition}; am Standort gilt {binding}. Darum keine Beurteilung.',
-        notBinding: 'Werte aus {edition}; am Standort ist dieses Regelwerk nicht verbindlich. Darum keine Beurteilung.',
         unsettled:
           'Werte aus {edition}; welche Ausgabe am Standort gilt, ist noch nicht geprüft. Darum keine Beurteilung.',
         siteUnknown: 'Werte aus {edition}; welche Ausgabe am Standort gilt, ist nicht bekannt. Darum keine Beurteilung.',
@@ -1581,9 +1580,9 @@ export const chat: typeof en.chat = {
         computerEnd: { doing: 'Beendet die Verbindung des Rechners', done: 'Verbindung des Rechners beendet', name: 'Verbindung des Rechners beenden' },
         openModelUnlink: { doing: 'Hebt die Zuordnung zum Projekt auf', done: 'Zuordnung zum Projekt aufgehoben', name: 'Zuordnung des Modells zum Projekt aufheben' },
         viewpointRead: { doing: 'Sieht die Ansicht einer Anmerkung im Modell an', done: 'Ansicht angesehen', name: 'Ansicht ansehen' },
-        bimCheckConfirm: { doing: 'Bestätigt eine OIB-Regel', done: 'OIB-Regel bestätigt', name: 'OIB-Regel bestätigen' },
-        bimCheckWithdraw: { doing: 'Zieht eine bestätigte OIB-Regel zurück', done: 'OIB-Regel zurückgezogen', name: 'OIB-Regel zurückziehen' },
-        bimChecksRead: { doing: 'Liest die Prüfvermerke zu den OIB-Regeln', done: 'Prüfvermerke gelesen', name: 'Prüfvermerke lesen' },
+        bimCheckConfirm: { doing: 'Bestätigt einen Prüfpunkt am Modell', done: 'Prüfpunkt bestätigt', name: 'Prüfpunkt bestätigen' },
+        bimCheckWithdraw: { doing: 'Zieht einen bestätigten Prüfpunkt zurück', done: 'Bestätigung zurückgezogen', name: 'Bestätigten Prüfpunkt zurückziehen' },
+        bimChecksRead: { doing: 'Liest die Werte der Modellprüfung', done: 'Werte der Modellprüfung gelesen', name: 'Werte der Modellprüfung lesen' },
         draftFiled: { doing: 'Legt den Entwurf im Projekt ab', done: 'Entwurf im Projekt abgelegt', name: 'Entwurf im Projekt ablegen' },
         draftRead: { doing: 'Liest einen Entwurf', done: 'Entwurf gelesen', name: 'Entwurf lesen' },
         draftDelete: { doing: 'Löscht einen Entwurf aus dem Chat', done: 'Entwurf gelöscht', name: 'Entwurf löschen' },

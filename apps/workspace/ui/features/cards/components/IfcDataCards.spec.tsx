@@ -125,12 +125,6 @@ function stubFetch(routes: {
   return fetchMock
 }
 
-function queriedBodies(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown>[] {
-  return fetchMock.mock.calls
-    .filter(([url]) => String(url).includes('/query'))
-    .map(([, init]) => JSON.parse(String((init as RequestInit).body)) as Record<string, unknown>)
-}
-
 function queriedOps(fetchMock: ReturnType<typeof vi.fn>): string[] {
   return fetchMock.mock.calls
     .filter(([url]) => String(url).includes('/query'))

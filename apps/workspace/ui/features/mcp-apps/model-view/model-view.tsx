@@ -13,7 +13,7 @@ import { Notice, Unreadable, Waiting, type HostApp, type ViewProps } from '../ho
 import { cssOf, MARK_INKS } from './building-inks'
 import { BuildingStage } from './building-stage'
 import { useModelWords } from './model-words'
-import { factsOfResult, modelOfResult, plainType, type ElementGroup, type Fact, type ModelAnswer, type NamedElement, type Standing } from './model-of-result'
+import { factsOfResult, modelOfResult, plainType, type ElementGroup, type Fact, type ModelAnswer, type NamedElement } from './model-of-result'
 
 export function ModelView({ app, result, hostContext }: ViewProps) {
   const answer = useMemo(() => (result ? modelOfResult(result) : null), [result])
@@ -177,7 +177,7 @@ function Picked({ app, answer, element }: { app: HostApp; answer: ModelAnswer; e
   const words = useModelWords(answer.areaUnit)
   const [facts, setFacts] = useState<Fact[] | 'reading' | null>('reading')
   const { modelId, file } = answer
-  const { globalId, name, storey, type, area, standing } = element
+  const { globalId, name, storey, type, area } = element
   const says = element.says ?? (area === null ? null : words.area(area))
   useEffect(() => {
     let current = true

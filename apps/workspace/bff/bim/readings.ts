@@ -18,9 +18,9 @@ import { ratedSoundReduction } from './sound-reduction'
 import { classifyStorey, STOREY_LABEL } from './storey-position'
 import type { BimElement } from './types'
 
-const VISIBLE_GROUPS = 40
 const VISIBLE_ELEMENTS = 25
 
+const CLEAR_HEIGHT = 'Qto_SpaceBaseQuantities.FinishCeilingHeight'
 const NO_EXTERNAL_FLAG = 'nicht angegeben, ob das Bauteil außen liegt'
 
 function readStairFlight(element: BimElement, facts: BimReadingFacts): Reading {
@@ -37,8 +37,8 @@ function readRoomHeight(element: BimElement, facts: BimReadingFacts): Reading {
   const clear = toMetres(quantity(element, ['FinishCeilingHeight', 'ClearHeight']) ?? dimensionProperty(element, ['FinishCeilingHeight', 'ClearHeight']), facts.lengthScale)
   if (clear !== null) return { reading: `Lichte Raumhöhe ${decimal(round(clear, 3), 2)} m`, order: clear }
   const gross = toMetres(quantity(element, ['Height']) ?? dimensionProperty(element, ['Height']), facts.lengthScale)
-  if (gross === null) return { reading: 'Keine Raumhöhe im Modell veröffentlicht', missing: 'Qto_SpaceBaseQuantities.FinishCeilingHeight' }
-  return { reading: `Nur Brutto-Raumhöhe ${decimal(round(gross, 3), 2)} m, die lichte Raumhöhe ist kleiner`, order: gross }
+  if (gross === null) return { reading: 'Keine Raumhöhe im Modell veröffentlicht', missing: CLEAR_HEIGHT }
+  return { reading: `Nur Brutto-Raumhöhe ${decimal(round(gross, 3), 2)} m, die lichte Raumhöhe ist kleiner`, order: gross, missing: CLEAR_HEIGHT }
 }
 
 function readFireRating(element: BimElement, facts: BimReadingFacts): Reading {
@@ -121,9 +121,9 @@ function readSubject(subject: BimSubject, elements: readonly BimElement[], facts
     const { globalId, name, storeyName } = element
     const found: BimReadElement = { globalId, name, storeyName }
     const reading = subject.read(element, facts)
-    if ('missing' in reading) {
+    if (reading.missing !== undefined) missing.set(reading.missing, (missing.get(reading.missing) ?? 0) + 1)
+    if (reading.order === undefined) {
       unread += 1
-      missing.set(reading.missing, (missing.get(reading.missing) ?? 0) + 1)
       if (unknowns.length < VISIBLE_ELEMENTS) unknowns.push({ ...found, reading: reading.reading })
       continue
     }
@@ -133,8 +133,9 @@ function readSubject(subject: BimSubject, elements: readonly BimElement[], facts
     if (group.elements.length < VISIBLE_ELEMENTS) group.elements.push(found)
     groups.set(reading.reading, group)
   }
-  const sorted = [...groups.values()].sort((a, b) => a.order - b.order || a.reading.localeCompare(b.reading))
-  const readings = sorted.slice(0, VISIBLE_GROUPS).map(({ order: _order, ...group }) => group)
+  const readings = [...groups.values()]
+    .sort((a, b) => a.order - b.order || a.reading.localeCompare(b.reading))
+    .map(({ order: _order, ...group }) => group)
   return {
     ruleId: subject.id,
     titleDe: subject.titleDe,
@@ -142,7 +143,7 @@ function readSubject(subject: BimSubject, elements: readonly BimElement[], facts
     unread,
     readings,
     unknowns,
-    truncated: sorted.length > readings.length || readings.some((group) => group.total > group.elements.length) || unread > unknowns.length,
+    truncated: readings.some((group) => group.total > group.elements.length) || unread > unknowns.length,
     missing: [...missing]
       .map(([path, count]): BimMissingProperty => ({ path, elements: count }))
       .sort((a, b) => b.elements - a.elements || a.path.localeCompare(b.path)),

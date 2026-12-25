@@ -370,7 +370,7 @@ export function compileFormula(formula: FormulaSpec, values: FormulaValues, word
 
 export type SiteBinding = NonNullable<FormulaCardData['site_binding']>
 
-export type HoldReason = 'siteUnknown' | 'unsettled' | 'unavailable' | 'notBinding' | 'otherEdition'
+export type HoldReason = 'siteUnknown' | 'unsettled' | 'unavailable' | 'otherEdition'
 
 const COVERAGE_HOLD = {
   unsettled: 'unsettled',
@@ -384,16 +384,24 @@ export interface EditionHold {
   binding: string | null
 }
 
+const AFTER_DESIGNATION = /^(?:$|[\s:,;(–-])/
+
+const names = (written: string, designation: string): boolean =>
+  written.startsWith(designation) && AFTER_DESIGNATION.test(written.slice(designation.length))
+
+const sameEdition = (written: string, label: string): boolean =>
+  written === label || (written !== '' && (label.endsWith(` ${written}`) || written.endsWith(` ${label}`)))
+
 export function editionHold(reference: NormReferenceData, site: SiteBinding | null | undefined): EditionHold | null {
   const edition = reference.edition ?? ''
   const hold = (reason: HoldReason, binding: string | null = null): EditionHold => ({ reason, edition, binding })
   if (!site) return null
   if (site.coverage !== 'settled') return hold(COVERAGE_HOLD[site.coverage])
-  const binds = site.editions?.find((entry) => entry.designation === reference.document)
-  if (!binds) return hold(site.truncated ? 'siteUnknown' : 'notBinding')
+  const binds = site.editions?.find((entry) => names(reference.document, entry.designation))
+  if (!binds) return hold('siteUnknown')
   if (binds.scope_unsettled) return hold('unsettled')
   if (!binds.edition_label) return hold('siteUnknown')
-  return binds.edition_label === edition ? null : hold('otherEdition', binds.edition_label)
+  return sameEdition(edition, binds.edition_label) ? null : hold('otherEdition', binds.edition_label)
 }
 
 export interface LimitCheck {

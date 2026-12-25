@@ -165,7 +165,7 @@ export const bim = {
     unreadOne: 'The value is missing on one element.',
     noElements: 'No affected elements in this model.',
     showInModel: 'show in model',
-    moreValues: 'More values: {count}',
+    moreValues: 'More values in between: {count}',
     truncated: 'Not every value and element is listed here.',
     confirmed: {
       by: 'Confirmed by {who} on {when}',

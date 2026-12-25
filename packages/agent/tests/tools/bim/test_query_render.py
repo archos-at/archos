@@ -305,6 +305,15 @@ class TestComplianceOperation:
         )
         assert "missing: Pset_WallCommon.FireRating on 34 elements" in rendered
 
+    def test_a_long_list_of_values_shows_both_ends_and_counts_the_rest(self):
+        readings = [{"reading": f"U = 0,{n} W/m²K", "total": 1, "elements": []} for n in range(10, 70)]
+        subject = {"ruleId": "window", "titleDe": "Fenster", "readings": readings}
+        rendered = _render(
+            {"resolved": True, "op": "compliance", "model": {"filename": "a.ifc"}, "compliance": [subject]}
+        )
+        assert "U = 0,10 W" in rendered and "U = 0,69 W" in rendered
+        assert "… 40 more values in between" in rendered
+
     def test_a_value_carries_its_subject_id_its_elements_and_their_links(self):
         rendered = _render(
             {
