@@ -689,8 +689,6 @@
   "bff/cross-project/decisions-repository.integration.spec.ts": 12,
   "bff/cross-project/fingerprint.spec.ts": 71,
   "bff/cross-project/project-facts-mirror.spec.ts": 47,
-  "bff/cross-project/reference-brief.fixture.spec.ts": 391,
-  "bff/cross-project/reference-brief.spec.ts": 46,
   "bff/cross-project/service-decisions-permits.spec.ts": 429,
   "bff/cross-project/service-filters.spec.ts": 496,
   "bff/cross-project/service-grouped-search.spec.ts": 355,

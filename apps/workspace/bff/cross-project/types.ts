@@ -220,7 +220,7 @@ export const crossProjectListResponseSchema = z.object({
 export type CrossProjectListResponse = z.infer<typeof crossProjectListResponseSchema>
 
 export const crossProjectBriefRequestSchema = z.object({
-  projectId: z.guid().describe('The project to read: an id from project-list `list: other-projects`, a hit or the reference projects.'),
+  projectId: z.guid().describe('The project to read: an id from project-list `list: other-projects` or a hit.'),
 })
 export type CrossProjectBriefRequest = z.infer<typeof crossProjectBriefRequestSchema>
 
