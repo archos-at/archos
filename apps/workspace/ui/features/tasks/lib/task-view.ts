@@ -1,14 +1,11 @@
 import type { TaskRunView } from '@/lib/tasks/task-wire'
-import type { TaskRunStatus } from '@/lib/tasks/task-vocabulary'
+import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import { isBrokenRunStatus, runThreadHref } from '@/lib/tasks/run-display'
 
 export type { TaskRunView } from '@/lib/tasks/task-wire'
 
-const ACTIVE_STATUSES: ReadonlySet<TaskRunStatus> = new Set(['queued', 'running'])
-
-
 export function isActiveTask(task: TaskRunView): boolean {
-  return ACTIVE_STATUSES.has(task.status)
+  return isActiveTaskRunStatus(task.status)
 }
 
 export const taskThreadHref = runThreadHref

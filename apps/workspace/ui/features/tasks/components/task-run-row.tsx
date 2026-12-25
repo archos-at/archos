@@ -1,13 +1,13 @@
 'use client'
 
 import type { JSX } from 'react'
-import { CircleDashed, XCircle } from 'lucide-react'
-import { Spinner } from '@/components/ui/spinner'
+import { CircleDashed } from 'lucide-react'
 import { useLocale, useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { OFFICE_TIME_ZONE, formatAbsoluteTime, formatRelativeTime } from '@/lib/format'
 import { useHydrated } from '@/hooks/use-hydrated'
-import { isActiveTask, type TaskRunView } from '../lib/task-view'
+import type { TaskRunView } from '../lib/task-view'
+import { RunState } from './run-state'
 
 const ABSOLUTE_AFTER_MS = 24 * 60 * 60 * 1000
 
@@ -45,34 +45,12 @@ export function TaskRunRow({ task, onSelect }: { task: TaskRunView; onSelect: (t
 
 function RowState({ task }: { task: TaskRunView }): JSX.Element | null {
   const t = useTranslations(tasksCopy)
-  if (task.status === 'failed' || task.status === 'error') {
-    return (
-      <span className="text-meta text-error inline-flex shrink-0 items-center gap-1" data-testid="task-row-state">
-        <XCircle className="size-3.5" aria-hidden />
-        {t(`status.${task.status}`)}
-      </span>
-    )
-  }
-  if (isActiveTask(task)) {
-    return (
-      <span className="text-meta text-muted-foreground inline-flex shrink-0 items-center gap-1" data-testid="task-row-state">
-        <Spinner size="sm" aria-hidden />
-        {t(`status.${task.status}`)}
-      </span>
-    )
-  }
-  if (task.status === 'succeeded' && task.review === null) {
-    return (
-      <span className="text-meta text-muted-foreground inline-flex shrink-0 items-center gap-1" data-testid="task-row-state">
-        <CircleDashed className="size-3.5" aria-hidden />
-        {t('card.unreviewed')}
-      </span>
-    )
-  }
-  if (task.status === 'succeeded') return null
+  if (task.status !== 'succeeded') return <RunState status={task.status} testId="task-row-state" className="shrink-0" />
+  if (task.review !== null) return null
   return (
-    <span className="text-meta text-muted-foreground shrink-0" data-testid="task-row-state">
-      {t(`status.${task.status}`)}
+    <span className="text-meta text-muted-foreground inline-flex shrink-0 items-center gap-1" data-testid="task-row-state">
+      <CircleDashed className="size-3.5" aria-hidden />
+      {t('card.unreviewed')}
     </span>
   )
 }
