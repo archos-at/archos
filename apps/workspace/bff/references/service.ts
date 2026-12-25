@@ -1,5 +1,5 @@
 import 'server-only'
-import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { isAuthzRefusal, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { can } from '@/lib/authz/decide'
 import { requireProjectAccess } from '@/lib/authz/projects'
@@ -84,10 +84,6 @@ function permitsOf(records: readonly ListedPermitRecord[]): ReferencePermit[] {
   }))
 }
 
-function isDenial(error: unknown): boolean {
-  return error instanceof NotFoundError || error instanceof ForbiddenError
-}
-
 interface Current {
   facts: SimilarityFacts
   confirmed: SimilarityFacts
@@ -114,7 +110,7 @@ async function referenceOf(
       listPermitRecordsForPerson(session, project.id),
     ])
   } catch (error) {
-    if (isDenial(error)) return null
+    if (isAuthzRefusal(error)) return null
     throw error
   }
   const decisions = decisionsOf(memory)
