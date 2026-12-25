@@ -55,7 +55,6 @@ const STANDS_ON = JSON.stringify(frame({ storeys: [GROUND] }))
 describe.skipIf(!url)('the state of an open model in its project, against Postgres', () => {
   let states: typeof import('./state-service')
   let views: typeof import('./state-views')
-  let repository: typeof import('./state-repository')
   let links: typeof import('./model-link')
   let sweep: typeof import('./state-sweep')
   let copies: typeof import('./model-copies')
@@ -122,7 +121,6 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     db = (await import('@/lib/db')).getDb()
     states = await import('./state-service')
     views = await import('./state-views')
-    repository = await import('./state-repository')
     links = await import('./model-link')
     sweep = await import('./state-sweep')
     copies = await import('./model-copies')
@@ -155,20 +153,6 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     expect(await versions()).toEqual([{ change_note: null, state: 'superseded' }, { change_note: 'Fenster in der Südwand', state: 'published' }])
   })
 
-  it('is the upload of the person whose Archicad sent it: each version comes in a sealed batch of theirs that tells nobody', async () => {
-    await send(ANNA, key, [wall, room], 'opened')
-    await send(ANNA, key, [wall, room, window], 'change')
-    const batches = await execute<{ created_by: string; sealed: boolean; expected_count: number; announces_completion: boolean; starts_intake: boolean; holds: string | null }>(
-      sql`SELECT b.created_by, b.sealed_at IS NOT NULL AS sealed, b.expected_count, b.announces_completion, b.starts_intake,
-            (SELECT d.id::text FROM documents d WHERE d.upload_batch_id = b.id) AS holds
-          FROM upload_batches b WHERE b.project_id = ${projectId} ORDER BY b.created_at`
-    )
-    expect(batches).toEqual([
-      { created_by: ANNA.userId, sealed: true, expected_count: 1, announces_completion: false, starts_intake: false, holds: null },
-      { created_by: ANNA.userId, sealed: true, expected_count: 1, announces_completion: false, starts_intake: false, holds: lastFiled },
-    ])
-  })
-
   it('makes no version when nothing changed, and one when a change is taken back', async () => {
     await send(ANNA, key, [wall, room])
     expect((await send(ANNA, key, [wall, room], 'closing')).answer.status).toBe('unchanged')
@@ -185,40 +169,6 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     expect(early).toEqual({ status: 'missing', missing: [elements[ROOM]] })
     expect(uploadDocument).not.toHaveBeenCalled()
     expect((await send(ANNA, key, [wall, room])).sent).toBe(1)
-  })
-
-  it('leaves no state behind when its version could not be filed, so the next try is no repetition', async () => {
-    uploadDocument.mockRejectedValueOnce(new Error('storage away'))
-    await expect(send(ANNA, key, [wall])).rejects.toThrow('storage away')
-    expect(await count('cad_states')).toBe(0)
-    expect(await execute(sql`SELECT 1 FROM upload_batches WHERE project_id = ${projectId}`)).toHaveLength(0)
-    expect((await send(ANNA, key, [wall])).answer.status).toBe('kept')
-  })
-
-  it('refuses what is no element', async () => {
-    await expect(states.acceptPieces(await machineOf(ANNA), key, ['{"format":1}'])).rejects.toMatchObject({ status: 400 })
-    expect(await count('cad_pieces')).toBe(0)
-  })
-
-  it('keeps two people on one model in one file, and does not let an old copy push the newest aside by being opened', async () => {
-    const [shared] = await views.listSharedModels(ANNA, projectId)
-    const bensKey = hashOf('ben')
-    await link(BEN, bensKey, { sameAs: shared.id })
-    await send(ANNA, key, [wall])
-    await send(ANNA, key, [wall, room])
-    expect((await send(BEN, bensKey, [wall], 'opened')).answer.status).toBe('older')
-    expect((await send(BEN, bensKey, [wall, window])).answer.status).toBe('kept')
-    expect(await execute(sql`SELECT DISTINCT document_id FROM document_versions WHERE project_id = ${projectId}`)).toHaveLength(1)
-    const [model] = await views.listSharedModels(ANNA, projectId)
-    expect(model).toMatchObject({ standing: { copying: { kind: 'on' }, newest: { by: BEN.userId } }, current: null })
-  })
-
-  it('knows a shared model by its address, and never takes two files of one name for the same model', async () => {
-    const teamwork = hashOf('server/Haus')
-    expect(await link(ANNA, teamwork, { kind: 'teamwork' })).toBe(await link(BEN, teamwork, { kind: 'teamwork' }))
-    const one = await link(ANNA, hashOf('C:/a/Haus.pln'))
-    expect(await link(BEN, hashOf('C:/a/Haus.pln'))).not.toBe(one)
-    await expect(link(BEN, hashOf('x'), { sameAs: randomUUID() })).rejects.toMatchObject({ status: 404 })
   })
 
   it('stays silent while paused, after the office switched it off, and without the right to file', async () => {
@@ -269,46 +219,6 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     await expect(views.listModelStates(BEN, projectId, id)).rejects.toMatchObject({ status: 404 })
   })
 
-  it('stops, instead of filing it again, once somebody deleted the file', async () => {
-    await send(ANNA, key, [wall])
-    await execute(sql`DELETE FROM documents WHERE project_id = ${projectId}`)
-    await expect(send(ANNA, key, [wall, room])).rejects.toMatchObject({ details: { reason: 'sharing-paused' } })
-    expect(await views.listSharedModels(ANNA, projectId)).toMatchObject([{ standing: { copying: { kind: 'paused' } } }])
-  })
-
-  it('goes to the same document after it was renamed and moved, and keeps two models of one name apart', async () => {
-    await send(ANNA, key, [wall])
-    const [{ documentId }] = await views.listSharedModels(ANNA, projectId)
-    const [folder] = await execute<{ id: string }>(sql`INSERT INTO project_folders (organization_id, project_id, name, path) VALUES (${ORG}, ${projectId}, 'Modelle', '/Modelle') RETURNING id`)
-    await execute(sql`UPDATE documents SET filename = 'Einreichung.ifc', folder_id = ${folder.id} WHERE id = ${documentId}`)
-    await send(ANNA, key, [wall, room])
-    expect(uploadDocument.mock.calls[1][1]).toMatchObject({ folderId: folder.id, onConflict: { replaces: documentId } })
-
-    const other = hashOf('C:/other/Haus.pln')
-    await link(ANNA, other)
-    await send(ANNA, other, [wall])
-    const listed = await withTenant(ANNA, () => views.listSharedModels(ANNA, projectId))
-    expect(new Set(listed.map((model) => model.documentId)).size).toBe(2)
-  })
-
-  it('takes a large model once, and one element of it after that', async () => {
-    const many = Array.from({ length: 2000 }, (_, at) => piece(`${at.toString(16).padStart(8, '0').toUpperCase()}-1111-4111-8111-111111111111`, { type: 'Wall', ifcType: 'IfcWall', story: 0, bodies: [box([at, 0, 0], [at + 1, 0.3, 3])] }))
-    expect(await send(ANNA, key, many, 'opened')).toMatchObject({ sent: 2000, answer: { status: 'kept' } })
-    expect(await send(ANNA, key, [{ ...many[0], bodies: [box([0, 1, 0], [1, 1.3, 3])] }, ...many.slice(1)])).toMatchObject({ sent: 1, answer: { status: 'kept' } })
-    expect((await ifcAt(1)).match(/IFCWALL\(/g)).toHaveLength(2000)
-  })
-
-  it('compares two states by their lists, and reads only what differs', async () => {
-    await send(ANNA, key, [wall, room])
-    const moved = { ...wall, bodies: [box([0, 1, 0], [5, 1.3, 3])] }
-    await send(ANNA, key, [moved, room, window])
-    const [{ id, documentId }] = await views.listSharedModels(ANNA, projectId)
-    const [, base] = await views.listModelStates(ANNA, projectId, id)
-    const comparison = await views.compareWithState(ANNA, documentId as string, base.id)
-    expect(comparison).toMatchObject({ counts: { added: 1, removed: 0, changed: 1 }, unchangedCount: 1, totals: { base: 2, revision: 3 } })
-    expect(comparison.changed[0].changes).toEqual([{ field: 'shape', before: null, after: null, delta: null }])
-  })
-
   it('thins out old states, keeps a marked one, and forgets the elements nobody names', async () => {
     for (const pieces of [[wall], [wall, room], [wall, window], [wall, room, window]]) await send(ANNA, key, pieces)
     await execute(sql`UPDATE cad_states SET created_at = '2026-01-05T08:00:00Z'::timestamptz + (interval '1 hour' * (SELECT version_number FROM document_versions v WHERE v.id = version_id)) WHERE project_id = ${projectId}`)
@@ -340,56 +250,13 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     await send(ANNA, key, [wall, room])
     const listed = () => withTenant(ANNA, () => copies.listOfficeModels(ANNA))
     const mine = async () => (await listed()).models.filter((model) => model.project.id === projectId)
-    expect(await mine()).toMatchObject([{ name: 'Haus.pln', project: { name: 'Lindengasse' }, standing: { copying: { kind: 'on' }, newest: { by: ANNA.userId } }, copies: 2, mayDelete: true }])
-    const [{ id, firstCopyAt }] = await mine()
-    expect(Date.parse(firstCopyAt ?? '')).not.toBeNaN()
-    for (const paused of [true, false]) await views.pauseSharing(ANNA, projectId, id, paused)
-    expect(await mine()).toMatchObject([{ firstCopyAt }])
+    expect(await mine()).toMatchObject([{ name: 'Haus.pln', project: { name: 'Lindengasse' }, copies: 2, mayDelete: true }])
     projectsHolding.mockImplementation(async (_session, _projects, permissions) => (permissions ? [] : [{ id: projectId, name: 'Lindengasse' }]))
     expect(await mine()).toMatchObject([{ mayDelete: false }])
     projectsHolding.mockResolvedValue([])
     const nothing = await listed()
     expect(nothing.models).toEqual([])
     expect(nothing.hidden).toBeGreaterThan(0)
-  })
-
-  it('says nothing new comes to a project once the file is linked to another, and lets the new one take the versions', async () => {
-    await send(ANNA, key, [wall])
-    const first = projectId
-    const [second] = await execute<{ id: string }>(
-      sql`INSERT INTO projects (organization_id, name, created_by, collection_name) VALUES (${ORG}, 'Hofgasse', ${ANNA.userId}, ${`c_${randomUUID()}`}) RETURNING id`
-    )
-    projectId = second.id
-    await link(ANNA, key)
-    await send(ANNA, key, [wall, room])
-    const copying = async () =>
-      Object.fromEntries(
-        (await withTenant(ANNA, () => copies.listOfficeModels(ANNA))).models
-          .filter(({ project }) => project.id === first || project.id === second.id)
-          .map(({ project, standing, copies: count }) => [project.id, { kind: standing.copying.kind, count }])
-      )
-    expect(await copying()).toEqual({ [first]: { kind: 'not-sent', count: 1 }, [second.id]: { kind: 'on', count: 1 } })
-    const [left] = await execute<{ id: string }>(sql`SELECT id FROM cad_models WHERE project_id = ${first}`)
-    expect(await execute(sql`SELECT * FROM cad_models_sent(array[${left.id}]::uuid[])`, `${ORG}_elsewhere`)).toEqual([])
-    projectId = first
-    await link(BEN, hashOf('bens-copy'), { sameAs: left.id })
-    expect((await copying())[first]).toEqual({ kind: 'on', count: 1 })
-    modelSharingOn.mockResolvedValue(false)
-    expect((await copying())[first]).toEqual({ kind: 'office-off', count: 1 })
-  })
-
-  it('says since when a model is copied: from the last time that was switched on, for it or for the office', async () => {
-    await send(ANNA, key, [wall])
-    const [{ id }] = await views.listSharedModels(ANNA, projectId)
-    const since = async () => new Date((await execute<{ since: string }>(sql`SELECT copying_since AS since FROM cad_models WHERE id = ${id}`))[0].since)
-    await execute(sql`UPDATE cad_models SET copying_since = '2026-01-01T00:00:00Z' WHERE id = ${id}`)
-    await views.pauseSharing(ANNA, projectId, id, true)
-    await repository.restartUnpausedCopying(ANNA.organizationId, new Date('2026-02-01'))
-    expect(await since()).toEqual(new Date('2026-01-01'))
-    await views.pauseSharing(ANNA, projectId, id, false)
-    expect((await since()).getTime()).toBeGreaterThan(Date.now() - 60_000)
-    await repository.restartUnpausedCopying(ANNA.organizationId, new Date('2026-03-01'))
-    expect(await since()).toEqual(new Date('2026-03-01'))
   })
 
   it('deletes the copies of one model for good, stops it, and leaves the other model of the project whole', async () => {

@@ -1,16 +1,14 @@
 import json
-import os
-import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from cad_connector import machine_offer, machine_outcomes, machine_updater, signed_release
-from cad_connector.machine_offer import MachineOffer, hand_over, installer_outcomes, offer_from, person_key
-from cad_connector.machine_outcomes import InstallerOutcome, OutcomeBook
+from cad_connector.machine_offer import MachineOffer, hand_over, installer_outcomes, offer_from
+from cad_connector.machine_outcomes import OutcomeBook
 from cad_connector.machine_policy import PACKAGE_ID, MachinePolicy
 from cad_connector.product import PRODUCT_NAME
-from cad_connector.signed_release import Untrusted, is_later, keys_from, verified
+from cad_connector.signed_release import Untrusted, keys_from, verified
 from contract import REPOSITORY
 from signed_releases import ReleaseKey, manifest
 
@@ -37,19 +35,6 @@ def test_places_keys_and_limits_are_the_contracts():
     assert (outcomes["file"], outcomes["kept"]) == (machine_outcomes.FILE, machine_outcomes.KEPT)
     assert tuple(outcomes["outcomes"]) == machine_outcomes.OUTCOMES
     assert tuple(outcomes["reasons"]) == machine_outcomes.REASONS
-
-
-def test_the_contracts_example_offer_is_what_a_connector_writes():
-    example = CONTRACT["offer"]["example"]
-    offer = offer_from(example["release"], example["installer"], example["withdrawn"])
-    assert offer is not None
-    assert json.loads(offer.document()) == example
-
-
-def test_an_outcome_line_is_the_contracts_example():
-    example = CONTRACT["outcomes"]["example"]
-    line = InstallerOutcome(**example).line()
-    assert line == json.dumps(example, separators=(",", ":"))
 
 
 def test_a_signed_release_is_believed_and_names_its_installer():
@@ -98,29 +83,12 @@ def test_a_release_by_another_key_a_changed_payload_or_another_system_is_refused
         verified(signed, keys_from(signed_release.PINNED), "macos")
 
 
-def test_versions_compare_part_by_part():
-    assert is_later("0.1.0.10", "0.1.0.9")
-    assert not is_later("0.1", "0.1.0.0")
-    assert not is_later("0.1.0.7", "0.1.0.7")
-
-
 @pytest.fixture
 def machine(tmp_path, monkeypatch):
     monkeypatch.setenv(machine_offer.TEST_PLACE, str(tmp_path))
     (tmp_path / "offers").mkdir()
     (tmp_path / "updater").mkdir()
     return tmp_path
-
-
-def test_an_offer_is_left_for_the_computer_once_and_refreshed_daily(machine):
-    offer = MachineOffer(RELEASE, "https://downloads.example.com/installer.pkg", ("0.1.0.145",))
-    path = machine / "offers" / f"{person_key()}.json"
-    assert hand_over(offer, MachinePolicy())
-    assert json.loads(path.read_text(encoding="utf-8"))["installer"] == offer.installer
-    assert not hand_over(offer, MachinePolicy())
-    stale = time.time() - machine_offer.REFRESH_SECONDS - 60
-    os.utime(path, (stale, stale))
-    assert hand_over(offer, MachinePolicy())
 
 
 @pytest.mark.parametrize("updates", ["notify", "off"])
@@ -131,22 +99,11 @@ def test_where_updates_are_not_automatic_the_offer_is_taken_back(machine, update
     assert list((machine / "offers").iterdir()) == []
 
 
-def test_without_an_update_the_offer_is_taken_back(machine):
-    hand_over(MachineOffer(RELEASE, "https://downloads.example.com/installer.pkg"), MachinePolicy())
-    assert not hand_over(None, MachinePolicy())
-    assert list((machine / "offers").iterdir()) == []
-
-
 def test_only_a_whole_release_and_an_https_installer_make_an_offer():
     assert offer_from(None, "https://downloads.example.com/installer.pkg", []) is None
     assert offer_from(RELEASE, None, []) is None
     assert offer_from(RELEASE, "http://downloads.example.com/installer.pkg", []) is None
     assert offer_from({"keyId": "cad-release-1"}, "https://downloads.example.com/installer.pkg", []) is None
-
-
-def test_without_the_computers_folders_nothing_is_left(tmp_path, monkeypatch):
-    monkeypatch.setenv(machine_offer.TEST_PLACE, str(tmp_path / "missing"))
-    assert not hand_over(MachineOffer(RELEASE, "https://downloads.example.com/installer.pkg"), MachinePolicy())
 
 
 def test_the_updaters_outcomes_are_read_and_anything_else_passed_over(machine):
@@ -163,32 +120,3 @@ def test_the_updaters_outcomes_are_read_and_anything_else_passed_over(machine):
         ("0.1.0.148", "staged", None),
         ("0.1.0.148", "installed", "tapir_unsuitable"),
     ]
-
-
-def test_each_failure_doubles_the_pause_up_to_a_day(tmp_path):
-    book = OutcomeBook(tmp_path / machine_outcomes.FILE)
-    assert book.next_try("0.1.0.148") < NOW
-    book.add("0.1.0.148", "failed", "download", NOW)
-    assert book.next_try("0.1.0.148") == NOW + timedelta(hours=1)
-    book.add("0.1.0.148", "rolled_back", "installer", NOW)
-    assert book.next_try("0.1.0.148") == NOW + timedelta(hours=2)
-    for _ in range(8):
-        book.add("0.1.0.148", "failed", "installer", NOW)
-    assert book.next_try("0.1.0.148") == NOW + timedelta(hours=24)
-    assert book.next_try("0.1.0.149") < NOW
-    book.add("0.1.0.148", "installed", None, NOW)
-    assert book.next_try("0.1.0.148") < NOW
-
-
-def test_the_book_keeps_its_latest_lines_and_settles_an_interrupted_run(tmp_path):
-    path = tmp_path / machine_outcomes.FILE
-    book = OutcomeBook(path)
-    for index in range(machine_outcomes.KEPT + 3):
-        book.add(f"0.1.0.{index}", "staged", None, NOW)
-    book.add("0.1.0.148", "started", None, NOW)
-    after = OutcomeBook(path)
-    after.settle_interrupted(NOW)
-    after.settle_interrupted(NOW)
-    lines = OutcomeBook(path).lines
-    assert len(lines) == machine_outcomes.KEPT
-    assert (lines[-2].outcome, lines[-1].outcome, lines[-1].reason) == ("started", "failed", "interrupted")

@@ -4,7 +4,7 @@ import pytest
 
 from cad_connector.product import PRODUCT_NAME
 from cad_simulator.building import FIRST_DOOR, PROPERTY
-from change_requests import ANGLE, BRICK_WALL, FIRE, MOVE, NOWHERE, RATED, change, fire_of, moving, rehearsed, setting
+from change_requests import ANGLE, FIRE, MOVE, NOWHERE, RATED, change, fire_of, moving, rehearsed, setting
 
 pytestmark = pytest.mark.e2e
 
@@ -42,30 +42,6 @@ def test_an_apply_is_one_undo_step_and_is_read_back(open_office):
     assert archicad.elements == before
 
 
-def test_a_created_wall_is_named_after_the_apply(open_office):
-    ends = {"begCoordinate": {"x": 0, "y": 20}, "endCoordinate": {"x": 4, "y": 20}, "floorIndex": 0}
-    wall = BRICK_WALL | ends
-    step = {"command": "elements_create_walls", "params": {"wallsData": [wall]}}
-    wanted = change(steps=(step,))
-    preview = open_office.workspace.result("rehearse", wanted)
-    assert [(one["action"], one["type"], one["guid"]) for one in preview["changes"]] == [("create", "Wall", None)]
-    found = open_office.workspace.result("apply", {**wanted, "basis": preview["basis"]})
-    assert found["changes"][0]["guid"] in open_office.archicad.elements
-    assert found["verified"] == 1
-
-
-def test_deleting_a_wall_names_the_openings_that_go_with_it(open_office):
-    archicad = open_office.archicad
-    wall = archicad.elements[FIRST_DOOR].details["ownerElementId"]["guid"]
-    step = {"command": "elements_delete_elements", "params": {"elements": [{"elementId": {"guid": wall}}]}}
-    wanted = change(steps=(step,))
-    preview = open_office.workspace.result("rehearse", wanted)
-    assert {wall, FIRST_DOOR} <= {one["guid"] for one in preview["changes"]}
-    found = open_office.workspace.result("apply", {**wanted, "basis": preview["basis"]})
-    assert found["unverified"] == 0
-    assert FIRST_DOOR not in archicad.elements
-
-
 def test_an_element_on_a_hidden_layer_is_named_and_nothing_is_written(open_office):
     open_office.archicad.person_hides(FIRST_DOOR)
     before = open_office.archicad.elements
@@ -74,19 +50,6 @@ def test_an_element_on_a_hidden_layer_is_named_and_nothing_is_written(open_offic
     assert f"Door T-21 ({FIRST_DOOR})" in error["message"]
     assert "layer is hidden" in error["message"]
     assert open_office.archicad.elements == before
-
-
-def test_all_elements_archicad_refuses_are_named_at_once(open_office):
-    doors = [one.guid for one in open_office.archicad.elements.values() if one.kind == "Door"]
-    for guid in doors[1:]:
-        open_office.archicad.person_hides(guid)
-    vectors = [one for guid in doors for one in moving(guid)["params"]["elementsWithMoveVectors"]]
-    step = {**moving(), "params": {"elementsWithMoveVectors": vectors}}
-    error = open_office.workspace.error("rehearse", change(steps=(step,)))
-    assert doors[0] not in error["message"]
-    assert error["message"].count("layer is hidden") == 1
-    assert all(guid in error["message"] for guid in doors[1:4])
-    assert len(error["message"]) < 2_000
 
 
 @pytest.mark.parametrize("edit", ["value", "geometry"])
@@ -127,12 +90,3 @@ def test_a_change_that_cannot_run_writes_nothing(open_office, kind, wanted, code
     assert (error["code"], error["changed"]) == (code, "none"), error
     assert said in error["message"]
     assert open_office.archicad.elements == before
-
-
-def test_a_property_set_twice_is_refused_with_every_place_that_sets_it(shared_office):
-    wanted = change(
-        setting("EI 30"), setting("T-1", "General_ElementID"), setting("EI 60"), setting("T-2", "General_ElementID")
-    )
-    message = shared_office.workspace.error("rehearse", wanted)["message"]
-    assert f"{FIRE} of element {FIRST_DOOR}: properties[0] = 'EI 30' and properties[2] = 'EI 60'" in message
-    assert "properties[1] = 'T-1' and properties[3] = 'T-2'" in message

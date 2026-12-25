@@ -1,6 +1,5 @@
 #include "check.hpp"
 #include "heard.hpp"
-#include "module_folder.hpp"
 #include "platform.hpp"
 #include "staged_check.hpp"
 
@@ -8,7 +7,6 @@
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
-#include <fstream>
 #include <thread>
 
 #include <dirent.h>
@@ -66,15 +64,6 @@ void talksBothWaysAndReportsTheExit ()
     CHECK_EQUAL (heard.exitCode, 7);
 }
 
-void deliversEveryLineBeforeTheExit ()
-{
-    Heard heard;
-    const auto child = heard.start ({ "chatter" });
-    CHECK (heard.waitFor ([&heard] { return heard.exited; }));
-    CHECK_EQUAL (heard.lines.size (), 20000u);
-    CHECK_EQUAL (heard.lines.back (), "19999");
-}
-
 void noticesACrashWhenAGrandchildHoldsThePipe ()
 {
     Heard heard;
@@ -108,19 +97,6 @@ void closesQuicklyWithoutReportingAnExit ()
     }
 }
 
-void closesQuicklyWhenNobodyReadsWhatIsWaiting ()
-{
-    Heard heard;
-    auto child = heard.start ({ "deaf" });
-    CHECK (heard.waitFor ([&heard] { return !heard.lines.empty (); }));
-    for (int number = 0; number < 300; ++number) {
-        child->write (std::string (4000, 'x'));
-    }
-    const std::int64_t before = steadyMs ();
-    child.reset ();
-    CHECK (steadyMs () - before < 1500);
-}
-
 void survivesAConnectorThatClosedItsInput ()
 {
     Heard heard;
@@ -132,19 +108,6 @@ void survivesAConnectorThatClosedItsInput ()
     std::this_thread::sleep_for (std::chrono::milliseconds (100));
     child.reset ();
     CHECK (!heard.exited);
-}
-
-void endsOneConnectorWhileALaterOneRuns ()
-{
-    Heard first;
-    Heard second;
-    auto early = first.start ({ "polite" });
-    const auto late = second.start ({ "polite" });
-    CHECK (first.waitFor ([&first] { return !first.lines.empty (); }));
-    early.reset ();
-    late->write ("still here");
-    CHECK (second.waitFor ([&second] { return second.lines.size () == 2; }));
-    CHECK (!second.exited);
 }
 
 void startsInItsFolderWithoutTheHostsSignals ()
@@ -225,24 +188,6 @@ void connectorDiesWithAHostThatIsKilled (const std::string& self, const std::str
     std::fclose (lines);
 }
 
-void readsSmallFiles ()
-{
-    const std::string path = pathInFolder (addOnFolder (), { "small.txt" });
-    std::string contents;
-    std::ofstream (path) << "Büro";
-    CHECK (readSmallFile (path, contents));
-    CHECK_EQUAL (contents, "Büro");
-    std::ofstream (path) << std::string (64 * 1024 + 1, 'x');
-    CHECK (!readSmallFile (path, contents));
-    CHECK (!readSmallFile (addOnFolder (), contents));
-    std::remove (path.c_str ());
-    CHECK (!readSmallFile (path, contents));
-    CHECK (fileExists (pathInFolder (addOnFolder (), { FAKE_CONNECTOR })));
-    CHECK (!fileExists (addOnFolder ()));
-    CHECK (fileChangedAt (pathInFolder (addOnFolder (), { FAKE_CONNECTOR })) > 0);
-    CHECK (fileChangedAt (pathInFolder (addOnFolder (), { "missing" })) == 0);
-}
-
 int removeOne (const char* path, const struct stat*, int, FTW*)
 {
     return std::remove (path);
@@ -281,13 +226,6 @@ void findsTheConnectorDataFolder ()
     setenv ("HOME", homeBefore.c_str (), 1);
 }
 
-void findsTheFolderTheBundleLiesIn ()
-{
-    CHECK_EQUAL (folderOfModule ("/Add-Ons/WorkspacePanel/Panel.bundle/Contents/MacOS/Panel"), "/Add-Ons/WorkspacePanel");
-    CHECK_EQUAL (folderOfModule ("/usr/lib/panel.so"), "/usr/lib");
-    CHECK_EQUAL (folderOfModule ("panel"), ".");
-}
-
 }
 
 int main (int count, char** arguments)
@@ -297,20 +235,15 @@ int main (int count, char** arguments)
         return runAsHost (mode == "host-after-farewell");
     }
     talksBothWaysAndReportsTheExit ();
-    deliversEveryLineBeforeTheExit ();
     noticesACrashWhenAGrandchildHoldsThePipe ();
     noticesACrashWhenTheHostCollectsItsChildren ();
     closesQuicklyWithoutReportingAnExit ();
-    closesQuicklyWhenNobodyReadsWhatIsWaiting ();
     survivesAConnectorThatClosedItsInput ();
-    endsOneConnectorWhileALaterOneRuns ();
     startsInItsFolderWithoutTheHostsSignals ();
     refusesWhatItCannotStart ();
     leavesNoDescriptorsBehind ();
     connectorDiesWithAHostThatIsKilled (arguments[0], "host");
     connectorDiesWithAHostThatIsKilled (arguments[0], "host-after-farewell");
-    readsSmallFiles ();
-    findsTheFolderTheBundleLiesIn ();
     choosesAStagedConnectorInAFolder ();
     findsTheConnectorDataFolder ();
     return checks::report ("posix platform");

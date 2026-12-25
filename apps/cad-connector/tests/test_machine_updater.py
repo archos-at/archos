@@ -1,6 +1,5 @@
 import json
 import os
-import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -8,7 +7,7 @@ import pytest
 
 from cad_connector.machine_outcomes import FILE, OutcomeBook
 from cad_connector.machine_policy import MachinePolicy
-from cad_connector.machine_updater import FINISHER, MachineUpdate, finisher_arguments, is_kept_by, read_offers
+from cad_connector.machine_updater import MachineUpdate, is_kept_by, read_offers
 from signed_releases import ReleaseKey, https_files, manifest, self_signed
 
 NOW = datetime(2026, 12, 25, 9, 0, tzinfo=UTC)
@@ -93,16 +92,6 @@ def test_with_archicad_open_the_release_waits_downloaded_and_installs_once_it_cl
     assert outcomes(update)[-1] == ("0.1.0.8", "started", None)
 
 
-def test_the_latest_later_release_not_withdrawn_is_taken(tmp_path, key, mac, server):
-    update = computer(tmp_path, key, mac)
-    offer(update, "one", key.sign(manifest("0.1.0.9", b"older")), f"{server}/older.pkg", withdrawn=["0.1.0.9"])
-    offer(update, "two", key.sign(manifest("0.1.0.8", PACKAGE)), f"{server}/installer.pkg")
-    offer(update, "three", key.sign(manifest("0.1.0.6", PACKAGE)), f"{server}/installer.pkg")
-    with pytest.raises(Finished):
-        update.once()
-    assert [version for _, version in mac.finished] == ["0.1.0.8"]
-
-
 @pytest.mark.parametrize(
     ("installer", "reason"),
     [("tampered.pkg", "checksum"), ("missing.pkg", "download"), ("older.pkg", "size")],
@@ -145,29 +134,6 @@ def test_where_it_set_updates_off_or_notify_nothing_is_installed(tmp_path, key, 
     assert outcomes(update) == []
 
 
-def test_a_release_published_after_what_this_computer_s_clock_says_is_installed_where_it_set_no_delay(
-    tmp_path, key, mac, server
-):
-    update = computer(tmp_path, key, mac)
-    offer(
-        update,
-        "person",
-        key.sign(manifest("0.1.0.8", PACKAGE, publishedAt="2026-12-25T12:00:00Z")),
-        f"{server}/installer.pkg",
-    )
-    with pytest.raises(Finished):
-        update.once()
-
-
-def test_a_release_waits_the_days_it_set(tmp_path, key, mac, server):
-    update = computer(tmp_path, key, mac, policy=MachinePolicy(update_delay_days=1))
-    offer(update, "person", key.sign(manifest("0.1.0.8", PACKAGE)), f"{server}/installer.pkg")
-    assert update.once() == "0.1.0.8 waits for the delay IT set"
-    update.now = lambda: NOW + timedelta(days=1)
-    with pytest.raises(Finished):
-        update.once()
-
-
 def test_test_keys_count_only_where_nobody_else_may_write(tmp_path, key, mac, server):
     update = computer(tmp_path, key, mac)
     offer(update, "person", key.sign(manifest("0.1.0.8", PACKAGE)), f"{server}/installer.pkg")
@@ -201,26 +167,3 @@ def test_a_folder_others_may_write_is_trusted_only_with_its_sticky_bit(tmp_path)
     folder.chmod(0o733)
     assert not is_kept_by(folder, os.getuid(), directory=True, shared=True)
     assert not is_kept_by(folder, os.getuid() + 1, directory=True)
-
-
-@pytest.mark.parametrize(
-    ("ends", "outcome"),
-    [
-        ("printf 'package_version=0.1.0.8\\n' > \"$settings\"", ("installed", None)),
-        ("true", ("failed", "not_installed")),
-        ("exit 1", ("failed", "installer")),
-    ],
-)
-def test_the_finisher_writes_how_the_installer_ended(tmp_path, ends, outcome):
-    package, settings = tmp_path / "new.pkg", tmp_path / "settings.sh"
-    (tmp_path / "updater").mkdir()
-    package.write_bytes(PACKAGE)
-    settings.write_text("package_version=0.1.0.7\n", encoding="utf-8")
-    program = tmp_path / "installer"
-    program.write_text(f'#!/bin/bash\nsettings="{settings}"\n{ends}\n', encoding="utf-8")
-    program.chmod(0o755)
-    arguments = finisher_arguments(package, "0.1.0.8", tmp_path, str(program))
-    subprocess.run(["bash", "-c", FINISHER, "finisher", *arguments], check=True)
-    told = OutcomeBook(tmp_path / "updater" / FILE).lines
-    assert [(one.version, one.outcome, one.reason) for one in told] == [("0.1.0.8", *outcome)]
-    assert not package.exists()

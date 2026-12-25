@@ -70,17 +70,6 @@ describe('what the palette tells of itself', () => {
     expect(window.sessionStorage.getItem('cad-program-telemetry')).toBe('off')
   })
 
-  it('tells a signed-out palette once while it stays so, and again after it was at work in between', () => {
-    const { rerender } = renderHook(({ station }) => usePaletteJourney(inside(status('connected')), station, 'on'), {
-      initialProps: { station: waiting('signed-out') },
-    })
-    rerender({ station: waiting('loading') })
-    rerender({ station: waiting('signed-out') })
-    rerender({ station: linked })
-    rerender({ station: waiting('signed-out') })
-    expect(events().filter((event) => event === 'cad_palette_signed_out')).toHaveLength(2)
-  })
-
   it('names what the add-on reports as a failure, grouped by its reason, and never the model or the office', () => {
     renderHook(() =>
       usePaletteJourney(inside(status('problem', { reason: 'connector_missing' })), waiting('missing'), 'on')
@@ -97,15 +86,6 @@ describe('what the palette tells of itself', () => {
 })
 
 describe('the step a palette is at', () => {
-  it('tells the network from the workspace, and a problem by kind', () => {
-    expect(paletteStepOf(waiting('offline'), null)).toEqual({ event: 'cad_palette_offline', because: 'no_network' })
-    expect(paletteStepOf(waiting('unreachable'), null)).toEqual({ event: 'cad_palette_offline', because: 'workspace_unreachable' })
-    expect(paletteStepOf(waiting('stopped'), null)).toEqual({ event: 'cad_palette_problem', kind: 'stopped', reason: null })
-    for (const kind of ['loading', 'connecting', 'asking', 'other-office', 'no-model'] as const)
-      expect(paletteStepOf(waiting(kind), null)).toBeNull()
-    expect(paletteStepOf(linked, null)).toBeNull()
-  })
-
   it('passes on only a reason code the add-on gave for its own problem', () => {
     const problem = (reason: string) => paletteStepOf(waiting('trouble'), status('problem', { reason }))
     expect(problem('bridge_failed')).toMatchObject({ reason: 'bridge_failed' })

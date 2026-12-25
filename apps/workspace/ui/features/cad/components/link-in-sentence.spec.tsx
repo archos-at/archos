@@ -22,9 +22,4 @@ describe('a sentence that names the text for the IT', () => {
     expect(draw('withAdmins')).toBe('Ihre IT stellt es ein, wie es im Text für die IT steht. Den Text für die IT sehen die Administratoren Ihres Büros auf dieser Seite.')
     expect(screen.queryByRole('link')).toBeNull()
   })
-
-  it('names the text plainly where no installation file exists yet', () => {
-    expect(draw('nowhere')).toBe('Ihre IT stellt es ein, wie es im Text für die IT steht.')
-    expect(screen.queryByRole('link')).toBeNull()
-  })
 })

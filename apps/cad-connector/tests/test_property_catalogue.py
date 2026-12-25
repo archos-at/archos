@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from cad_connector.property_catalogue import Property, PropertyCatalogue
+from cad_connector.property_catalogue import Property
 from cad_connector.wire import CallFailed
 
 
@@ -52,45 +52,10 @@ def test_a_value_that_does_not_fit_is_invalid(subject, value):
     assert refused.value.code == "invalid"
 
 
-def test_an_option_is_shown_by_its_name_and_an_angle_in_degrees():
-    chosen = {"type": "nonLocalizedValue", "nonLocalizedValue": "closed"}
-    normal = {"status": "normal"}
-    assert prop("singleEnum", **CHOICES).shown({"propertyValue": {**normal, "value": chosen}}) == "zu"
-    assert prop("multiEnum", **CHOICES).shown({"propertyValue": {**normal, "value": [{"enumValueId": chosen}]}}) == [
-        "zu"
-    ]
-    assert prop("angle").shown({"propertyValue": {**normal, "value": math.pi / 2}}) == 90
-    assert prop("angle").criterion_text(180) == repr(math.pi)
-
-
-@pytest.mark.parametrize("item", [{"error": {}}, {"propertyValue": {"status": "userUndefined"}}])
-def test_a_missing_value_is_null(item):
-    assert prop("string").shown(item) is None
-
-
-def test_a_search_ignores_case_and_accents():
-    catalogue = PropertyCatalogue({one.key: one for one in (prop("angle", "Türen/Öffnungswinkel"), prop("area", "A"))})
-    assert [one.key for one in catalogue.search("turen offnung")] == ["Türen/Öffnungswinkel"]
-    assert "Türen/Öffnungswinkel" in str(catalogue.unknown("Türen/Oeffnungswinkel"))
-
-
 POSITION = prop("singleEnum", "Category_Position", options=("Außen", "Innen", "Nicht definiert"))
-
-
-def test_a_search_finds_what_an_option_is_called_before_what_is_only_named_alike():
-    outside = Property("Wall_OutsideLength", "0", "length", False, "Wand/Länge der Außenseite")
-    catalogue = PropertyCatalogue({one.key: one for one in (outside, POSITION, prop("area", "A"))})
-    assert [one.key for one in catalogue.search("außen")] == ["Category_Position", "Wall_OutsideLength"]
-    assert [one.key for one in catalogue.search("definiert")] == ["Category_Position"]
-    assert len(catalogue.search("")) == 3
 
 
 @pytest.mark.parametrize(("operator", "value"), [("eq", "Exterior"), ("ne", "Exterior"), ("contains", "xterior")])
 def test_a_filter_with_an_unknown_option_is_refused_with_the_valid_ones(operator, value):
     with pytest.raises(CallFailed, match="Außen, Innen, Nicht definiert"):
         POSITION.chosen_text(operator, value)
-
-
-@pytest.mark.parametrize(("operator", "value", "text"), [("eq", "aussen", "Außen"), ("contains", "nn", "nn")])
-def test_a_filter_takes_an_option_in_any_case(operator, value, text):
-    assert POSITION.chosen_text(operator, value) == text

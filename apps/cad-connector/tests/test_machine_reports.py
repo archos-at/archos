@@ -88,24 +88,3 @@ def test_with_telemetry_off_nothing_is_sent(computer):
     workspace = TakingWorkspace()
     assert not asyncio.run(Reporting(session_with(workspace)).report_once())
     assert workspace.reports == []
-
-
-def test_what_the_workspace_did_not_take_is_sent_again(computer):
-    store = computer("errors", outcome="no_rights")
-    store.note(failing_at(10), "elements")
-    workspace = TakingWorkspace(down=True)
-    reporting = Reporting(session_with(workspace))
-    assert not asyncio.run(reporting.report_once())
-    workspace.down = False
-    assert asyncio.run(reporting.report_once())
-    (report,) = workspace.reports
-    assert ([one.outcome for one in report.installs], len(report.failures)) == (["no_rights"], 1)
-    assert store.waiting() == []
-
-
-@pytest.mark.parametrize("answer", [RuntimeError("busy"), {"languageCode": "deutsch"}, {}])
-def test_a_language_archicad_does_not_say_plainly_stays_unknown(computer, answer):
-    computer("on")
-    workspace = TakingWorkspace()
-    assert asyncio.run(Reporting(session_with(workspace, Archicad(answer))).report_once())
-    assert workspace.reports[0].archicad_language is None

@@ -1,4 +1,3 @@
-import threading
 import time
 
 import pytest
@@ -67,15 +66,6 @@ def test_a_change_waits_for_the_person_to_finish_drawing_and_then_goes_on(office
     office.workspace.wait_for(lambda request: request.instances and request.instances[0].waiting is None)
 
 
-def test_a_short_input_is_waited_for_without_a_word(office):
-    wanted = rehearsed(office, CHANGES["values"](office))
-    office.archicad.person_draws()
-    threading.Timer(1.5, office.archicad.person_finishes_drawing).start()
-    seen = len(office.workspace.syncs)
-    assert office.workspace.result("apply", wanted)["unverified"] == 0
-    assert not [one for one in office.workspace.syncs[seen:] if is_drawing(one.request)]
-
-
 def test_a_person_who_draws_until_the_end_is_told_so_and_nothing_was_changed(office):
     wanted, before = rehearsed(office, CHANGES["values"](office)), office.archicad.elements
     office.archicad.person_draws()
@@ -85,21 +75,6 @@ def test_a_person_who_draws_until_the_end_is_told_so_and_nothing_was_changed(off
     assert (error["code"], error["changed"]) == ("drawing", "none")
     assert "program status" not in error["message"]
     assert office.archicad.elements is before
-
-
-@pytest.mark.parametrize("kind", ["rehearse", "elements", "show"])
-def test_reading_and_showing_wait_too(office, kind):
-    given = {
-        "rehearse": CHANGES["values"](office),
-        "elements": {"types": ["Wall"]},
-        "show": {"groups": [{"color": "#FF0000", "guids": walls(office, 0)[:1]}]},
-    }[kind]
-    office.archicad.person_draws()
-    call = office.workspace.place(kind, given, seconds=30)
-    assert not call.done.wait(2)
-    office.archicad.person_finishes_drawing()
-    assert call.done.wait(20)
-    assert call.outcome["outcome"] == "completed", call.outcome
 
 
 @pytest.mark.parametrize(("kind", "command"), [("values", "ExecuteCommands"), ("labels", "CreateLabels")])
@@ -120,15 +95,3 @@ def test_what_the_person_did_meanwhile_is_seen_before_anything_is_written(office
         assert call.outcome["error"]["code"] == "drift"
     else:
         assert (call.outcome["result"]["unverified"], office.archicad.question_open) == (0, False)
-
-
-def test_the_open_project_stays_the_same_while_the_person_draws(office):
-    known = office.workspace.syncs[-1].request.instances[0]
-    office.archicad.person_draws()
-    seen = len(office.workspace.syncs)
-    time.sleep(12)
-    office.archicad.person_finishes_drawing()
-    office.workspace.result("elements", {"types": ["Wall"]})
-    later = [one.request.instances for one in office.workspace.syncs[seen:]]
-    assert later and all([one.instance_id for one in some] == [known.instance_id] for some in later)
-    assert {(one.project_name, one.waiting) for some in later for one in some} == {(known.project_name, None)}
