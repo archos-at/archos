@@ -84,9 +84,7 @@ def proposed_work(turn: Sequence[Any]) -> dict[str, Any] | None:
     return {"proposed": proposed[:WORK_ITEMS_MAX]} if proposed else None
 
 
-def derive_answer_kind(meta: AnswerMeta | None, *, handed_off: bool, proposed: bool, retrieved: bool) -> AnswerKind:
-    if handed_off:
-        return "handoff"
+def derive_answer_kind(meta: AnswerMeta | None, *, proposed: bool, retrieved: bool) -> AnswerKind:
     if proposed:
         return "work"
     if meta is not None and meta.verdict is not None:

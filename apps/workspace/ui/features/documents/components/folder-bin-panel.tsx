@@ -33,17 +33,14 @@ import { FolderBinToolbar, binShelfCopyKey, restorableIds } from './folder-bin-t
 
 export interface FolderBinPanelProps {
   shelf: DocumentShelf
-  initial?: FolderBinListing | null
-  inDialog?: boolean
 }
 
-export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPanelProps): JSX.Element {
+export function FolderBinPanel({ shelf }: FolderBinPanelProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
   const binPath = binPathOf(shelf)
-  const [listing, setListing] = useState<FolderBinListing | null>(initial ?? null)
-  const [loadFailed, setLoadFailed] = useState(initial === null)
-  const frame = inDialog ? BIN_IN_DIALOG : BIN_PAGE
+  const [listing, setListing] = useState<FolderBinListing | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [purging, setPurging] = useState<FolderBinEntry | null>(null)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
@@ -60,10 +57,9 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
       setLoadFailed(true)
     }
   }, [binPath])
-  const loadsItself = initial === undefined
   useEffect(() => {
-    if (loadsItself) void reload()
-  }, [loadsItself, reload])
+    void reload()
+  }, [reload])
   const runs = useBinEntryRuns(shelf, reload)
   const pick = (folderId: string, on: boolean): void =>
     setPicked((now) => {
@@ -141,7 +137,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
 
   if (!listing && !loadFailed) {
     return (
-      <div className={frame} data-testid="folder-bin-loading">
+      <div className={BIN_FRAME} data-testid="folder-bin-loading">
         <Spinner size="sm" className="self-center" />
       </div>
     )
@@ -149,7 +145,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
 
   if (loadFailed || !listing) {
     return (
-      <div className={frame}>
+      <div className={BIN_FRAME}>
         <EmptyState
           variant="bare"
           icon={AlertTriangle}
@@ -167,7 +163,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
   }
 
   return (
-    <div className={frame} data-testid="folder-bin">
+    <div className={BIN_FRAME} data-testid="folder-bin">
       {listing.entries.length > 0 && (
         <FolderBinToolbar
           listing={listing}
@@ -264,7 +260,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
                   {/* Where the press would be, the reason it is not, in one muted line: a hole in the press column was a question. */}
                   {!entry.canRestore && entry.restoreBlocked && (
                     <span className="text-muted-foreground text-meta max-sm:hidden whitespace-nowrap" data-testid={`bin-blocked-${entry.folderId}`}>
-                      {t(inDialog ? `bin.restoreBlockedShort.${entry.restoreBlocked}` : `bin.restoreBlocked.${entry.restoreBlocked}`)}
+                      {t(`bin.restoreBlockedShort.${entry.restoreBlocked}`)}
                     </span>
                   )}
                   {/* Every row offers the same action, so at rest it is a ghost glyph and the labelled press comes
@@ -347,5 +343,4 @@ function binMetaLine(
   return { text: `${lead}${CLAUSE_JOIN}${fate}`, lead, fate, phone }
 }
 
-const BIN_PAGE = 'flex listing-container flex-col gap-6 px-4 pb-4 md:px-8' // starts under the tabs, as every tab
-const BIN_IN_DIALOG = 'flex flex-col gap-6'
+const BIN_FRAME = 'flex flex-col gap-6'

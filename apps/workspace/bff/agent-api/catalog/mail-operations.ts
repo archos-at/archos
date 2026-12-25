@@ -1,15 +1,7 @@
 import { mergeOperations } from '../variants'
 import { mailOperations } from './mail'
 import { MERGED_ROUTES } from './merged-routes'
-import { routeNamed } from './route-named'
-
-type MailRouteName = (typeof mailOperations)[number]['name']
-
-const route = <const N extends MailRouteName>(name: N) => routeNamed(mailOperations, name)
-
-const MAIL_GET = MERGED_ROUTES['mail-get']
-const INBOUND_MAIL_CHANGE = MERGED_ROUTES['inbound-mail-change']
-const MAIL_THREAD_CHANGE = MERGED_ROUTES['mail-thread-change']
+import { routesNamed } from './route-named'
 
 export const mailGet = mergeOperations({
   name: 'mail-get',
@@ -28,19 +20,7 @@ export const mailGet = mergeOperations({
     'File or dismiss held email and run the address with inbound-mail-change; move a filed email or import an ' +
     'archive with mail-thread-change.',
   discriminator: 'view',
-  variants: {
-    address: route(MAIL_GET.address),
-    held: route(MAIL_GET.held),
-    'held-one': route(MAIL_GET['held-one']),
-    'held-text': route(MAIL_GET['held-text']),
-    'held-part': route(MAIL_GET['held-part']),
-    'held-original': route(MAIL_GET['held-original']),
-    threads: route(MAIL_GET.threads),
-    thread: route(MAIL_GET.thread),
-    'thread-original': route(MAIL_GET['thread-original']),
-    imports: route(MAIL_GET.imports),
-    import: route(MAIL_GET.import),
-  },
+  variants: routesNamed(mailOperations, MERGED_ROUTES['mail-get']),
 })
 
 export const inboundMailChange = mergeOperations({
@@ -58,16 +38,7 @@ export const inboundMailChange = mergeOperations({
     '`address-delete` switches it off, so mail to it bounces; both end every thread follow in the project. Read ' +
     'what waits with mail-get.',
   discriminator: 'act',
-  variants: {
-    file: route(INBOUND_MAIL_CHANGE.file),
-    dismiss: route(INBOUND_MAIL_CHANGE.dismiss),
-    restore: route(INBOUND_MAIL_CHANGE.restore),
-    report: route(INBOUND_MAIL_CHANGE.report),
-    'address-create': route(INBOUND_MAIL_CHANGE['address-create']),
-    'address-forwards': route(INBOUND_MAIL_CHANGE['address-forwards']),
-    'address-rotate': route(INBOUND_MAIL_CHANGE['address-rotate']),
-    'address-delete': route(INBOUND_MAIL_CHANGE['address-delete']),
-  },
+  variants: routesNamed(mailOperations, MERGED_ROUTES['inbound-mail-change']),
 })
 
 export const mailThreadChange = mergeOperations({
@@ -82,14 +53,7 @@ export const mailThreadChange = mergeOperations({
     'Ending a thread follow, and starting an archive import, sending its parts and finishing it, are values of their ' +
     'own, each described with its value.',
   discriminator: 'act',
-  variants: {
-    detach: route(MAIL_THREAD_CHANGE.detach),
-    unfollow: route(MAIL_THREAD_CHANGE.unfollow),
-    'import-start': route(MAIL_THREAD_CHANGE['import-start']),
-    'import-part': route(MAIL_THREAD_CHANGE['import-part']),
-    'import-complete': route(MAIL_THREAD_CHANGE['import-complete']),
-    'import-cancel': route(MAIL_THREAD_CHANGE['import-cancel']),
-  },
+  variants: routesNamed(mailOperations, MERGED_ROUTES['mail-thread-change']),
 })
 
 export const mailMergedOperations = [mailGet, inboundMailChange, mailThreadChange] as const

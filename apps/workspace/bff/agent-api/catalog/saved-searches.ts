@@ -71,7 +71,6 @@ export const savedSearchOperations = [
     method: 'DELETE',
     path: '/api/search/saved/[id]',
     params: savedSearchParamsSchema,
-    destructive: true,
     load: () => import('@/app/api/search/saved/[id]/route'),
   },
 ] as const satisfies readonly AgentOperation[]

@@ -18,7 +18,6 @@ import { REVIEWED_AFTER_APPROVAL, ReleaseBar, claimCounts, refusal, stageOf } fr
 import { ManifestationText } from './change-request-text'
 import { SectionCard } from '@/features/platform/components/section-card'
 import { useLocale, useTranslations } from '@/i18n'
-import type { Translator } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import type { CaptureView, ChangeRequestView, RevisionView } from '@/lib/base-knowledge/platform/wire'
 import {
@@ -27,37 +26,12 @@ import {
   recordName,
   showValue,
   type ShownValue,
-  type Wording,
 } from './change-request-format'
+import { wordingFor } from './change-request-wording'
 
 const BASE = '/api/platform/knowledge/change-requests'
 
 type Verdict = 'accepted' | 'rejected'
-
-const KIND_WORDS = new Set([
-  'technical_standard',
-  'guideline',
-  'commentary',
-  'authority_directive',
-  'statute',
-  'union',
-  'country',
-  'state',
-  'district',
-  'municipality',
-  'city_district',
-])
-const FUNCTION_WORDS = new Set(['building_permit', 'heritage', 'fire'])
-const LICENCE_WORDS = new Set(['public_open', 'public_restricted', 'licensed'])
-
-function wordingFor(t: Translator, locale: string): Wording {
-  return {
-    locale,
-    kindWord: (kind) => (KIND_WORDS.has(kind) ? t(`countryKnowledge.kinds.${kind}`) : null),
-    functionWord: (code) => (FUNCTION_WORDS.has(code) ? t(`countryKnowledge.functions.${code}`) : null),
-    licenceWord: (licence) => (LICENCE_WORDS.has(licence) ? t(`countryKnowledge.licences.${licence}`) : null),
-  }
-}
 
 function Value({ shown }: { shown: ShownValue }): JSX.Element {
   if (shown.kind === 'empty') return <span className="text-muted-foreground">–</span>

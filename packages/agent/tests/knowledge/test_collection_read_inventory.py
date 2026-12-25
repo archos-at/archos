@@ -11,8 +11,6 @@ from nat.cli.type_registry import GlobalTypeRegistry
 _ROOT = Path(__file__).resolve().parents[4]
 
 UNDECLARED: dict[str, tuple[str, str]] = {
-    "emit_card": ("no_collection_content", "pushes a card the model composed from what it already read"),
-    "describe_card": ("no_collection_content", "returns a card type's schema"),
     "data_source_registry": ("no_collection_content", "configuration only"),
     "law_lookup": (
         "external",

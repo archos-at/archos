@@ -5,7 +5,6 @@ testpaths = [
     "packages/agent/tests",
     "packages/knowledge-layer/tests",
     "packages/public-sources/tests",
-    "packages/ris-adapter/tests",
     "packages/tavily-web-search/tests",
 ]
 addopts = "--import-mode=importlib -m 'not live and not code_runner'"
@@ -18,7 +17,6 @@ pythonpath = [
     "packages/agent/src",
     "packages/knowledge-layer/src",
     "packages/public-sources/src",
-    "packages/ris-adapter/src",
     "packages/tavily-web-search/src",
     "apps/agent-host/src",
     "evals/oib-retrieval/src",
@@ -29,6 +27,7 @@ pythonpath = [
 ]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
+env = ["D:OPENBLAS_NUM_THREADS=1"]
 markers = [
   "live: needs a real model behind OPENROUTER_API_KEY; deselected unless -m live",
   "code_runner: starts the real code runner; deselected unless -m code_runner",
@@ -175,7 +174,6 @@ dev = [
     "fakeredis[lua]>=2.40.0",
     "agent",
     "tavily-web-search",
-    "ris-adapter",
     "public-sources",
     "knowledge-layer[all]",
     "agent-host",
@@ -232,7 +230,6 @@ members = [
     "packages/agent",
     "packages/knowledge-layer",
     "packages/public-sources",
-    "packages/ris-adapter",
     "packages/tavily-web-search",
     "apps/agent-host",
 ]
@@ -240,7 +237,6 @@ members = [
 [tool.uv.sources]
 agent = { workspace = true }
 tavily-web-search = { workspace = true }
-ris-adapter = { workspace = true }
 public-sources = { workspace = true }
 knowledge-layer = { workspace = true }
 agent-host = { workspace = true }

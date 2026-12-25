@@ -19,6 +19,7 @@ STEMS = Path("ci/german_stems.json")
 BASELINE = Path("ci/english_names_baseline_py.json")
 SHARED = (STEMS.as_posix(), BASELINE.as_posix(), "ci/checks/check_english_names.py")
 WORDS = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+")
+SPELLED_LIKE_A_NAME = re.compile(r"[^\W\d]\w*")
 
 
 @functools.cache
@@ -31,17 +32,25 @@ def german_words(identifier: str, stems: re.Pattern[str]) -> list[str]:
     return [word for word in words if stems.search(word)]
 
 
+@functools.lru_cache(maxsize=2**17)
+def _is_german(name: str, stems: re.Pattern[str]) -> bool:
+    return bool(german_words(name, stems))
+
+
 def german_identifiers(source: str, stems: re.Pattern[str]) -> int:
+    if not any(_is_german(word, stems) for word in set(SPELLED_LIKE_A_NAME.findall(source))):
+        return 0
     try:
         tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
     except (tokenize.TokenError, SyntaxError):
         return 0
     names = [token.string for token in tokens if token.type == tokenize.NAME and not keyword.iskeyword(token.string)]
-    return sum(bool(german_words(name, stems)) for name in names)
+    return sum(_is_german(name, stems) for name in names)
 
 
 def count(root: Path, paths: list[str]) -> dict[str, int]:
     stems = german(root)
+    _is_german.cache_clear()
     counted = {
         path: german_identifiers((root / path).read_text(encoding="utf-8", errors="replace"), stems) for path in paths
     }

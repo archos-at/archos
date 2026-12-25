@@ -9,7 +9,7 @@ import { DESKTOP_W, base, card, t } from './reasoning-flow.fixtures'
 
 const graph = () => {
   const layout = planFan(DESKTOP_W, 2)
-  return { layout, built: buildGraph({ ...base, answerConfidence: 'high', escalationReason: 'Zu breit' }, t, layout, [card('a'), card('b')]) }
+  return { layout, built: buildGraph({ ...base, escalationReason: 'Zu breit' }, t, layout, [card('a'), card('b')]) }
 }
 
 describe('the Herleitung lays itself out before the first paint', () => {

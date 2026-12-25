@@ -8,6 +8,7 @@ export function pushFixture(overrides: Partial<UsePushNotificationsResult> = {})
     phase: 'ready',
     thisDeviceOn: false,
     devices: [],
+    deviceList: 'ready',
     thisDeviceId: null,
     preferences: DEFAULT_PUSH_PREFERENCES,
     preferencesKnown: true,

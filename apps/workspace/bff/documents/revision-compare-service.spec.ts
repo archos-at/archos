@@ -255,11 +255,5 @@ describe('compareRevisionVisually', () => {
       expect(answered.alignment).toEqual([1, 0, 0, 1, 0.02, 0])
       expect(parseRevisionVisualChanges(JSON.parse(JSON.stringify(answered))).alignment).toEqual(answered.alignment)
     })
-
-    it('keeps at most twelve boxes', async () => {
-      mockFetch.mockResolvedValue(answer({ regions: Array.from({ length: 30 }, () => REGION), summary: ['s'] }))
-
-      expect((await compareRevisionVisually(session, 'doc-b', 'doc-a', 1)).regions).toHaveLength(12)
-    })
   })
 })

@@ -145,7 +145,7 @@ function Preview(): JSX.Element {
 
 export default function PlatformSkillsDevPage(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Preview />
     </I18nProvider>
   )

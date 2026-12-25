@@ -80,7 +80,7 @@ export default function DocumentRolesPreviewPage() {
   if (process.env.NODE_ENV === 'production') notFound()
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="mx-auto flex max-w-3xl flex-col gap-10 p-8">
         <section className="flex flex-col gap-3">
           <h1 className="text-lg font-semibold">Im Assistenten: Bebauungsplan</h1>

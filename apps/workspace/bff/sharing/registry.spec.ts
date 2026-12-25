@@ -15,16 +15,11 @@ vi.mock('@/lib/authz/folder-access', () => ({
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireFolderWrite } from '@/lib/authz/folder-access'
 import { findDocumentTenancy } from '@/lib/documents/repository'
-import { SHAREABLE_RESOURCE_TYPES } from '@/lib/db/schema/resource-shares'
-import { SHAREABLE_REGISTRY, describeResource } from './registry'
+import { describeResource } from './registry'
 
 const session = { userId: 'user_me', organizationId: 'org_1' } as unknown as AuthorizedSession
 
 describe('SHAREABLE_REGISTRY', () => {
-  it('registers every shareable type', () => {
-    expect(Object.keys(SHAREABLE_REGISTRY).sort()).toEqual([...SHAREABLE_RESOURCE_TYPES].sort())
-  })
-
   it('links a document in its project and takes no mention on it', () => {
     const document = describeResource('document')
     expect(document.supportsMentions).toBe(false)

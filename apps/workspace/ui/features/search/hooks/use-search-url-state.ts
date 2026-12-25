@@ -19,13 +19,20 @@ export function useSearchUrlState(): SearchUrlStateHandle {
   const router = useRouter()
   const pathname = usePathname() ?? ''
   const searchParams = useSearchParams()
-  const query = searchParams?.toString() ?? ''
+  const address = searchParams?.toString() ?? ''
+  const [{ seen, asked }, setRequests] = useState<{ seen: string; asked: string[] }>({ seen: address, asked: [] })
+  if (seen !== address) {
+    const arrived = asked.indexOf(address)
+    setRequests({ seen: address, asked: arrived === -1 ? [] : asked.slice(arrived + 1) })
+  }
+  const query = asked.at(-1) ?? address
   const state = useMemo(() => parseSearchParams(new URLSearchParams(query)), [query])
 
   const setState = useCallback(
     (next: SearchUrlState, options?: { history?: 'push' | 'replace' }) => {
       const params = writeSearchParams(next, new URLSearchParams(query)).toString()
       if (params === query) return
+      setRequests((requests) => ({ ...requests, asked: [...requests.asked, params] }))
       const href = params ? `${pathname}?${params}` : pathname
       if (options?.history === 'replace') router.replace(href, { scroll: false })
       else router.push(href, { scroll: false })

@@ -17,12 +17,9 @@ from agent.common.run_ledger import RUN_PHASES
 from agent.common.run_ledger import RUN_STATUS_MOVES
 from agent.common.run_ledger import RUN_STATUSES
 from agent.common.run_ledger import TERMINAL_RUN_STATUSES
-from agent.common.run_ledger import RunError
-from agent.common.run_ledger import RunLedger
 from agent.common.run_ledger import RunLedgerDoc
 from agent.common.run_ledger import RunPhase
 from agent.common.run_ledger import RunPhaseEntry
-from agent.common.run_ledger import RunResult
 from agent.common.run_ledger import RunStatus
 from agent.common.run_ledger import RunStep
 from agent.common.run_ledger import next_run_status
@@ -43,92 +40,29 @@ def _validator(schema: dict[str, Any], name: str) -> Draft202012Validator:
     return Draft202012Validator({**schema["$defs"][name], "$defs": schema["$defs"]})
 
 
-def _ledger() -> RunLedger:
-    return RunLedger(
-        runId="6f1a0f7e-2b1f-4a4e-9a4e-2f0f1a6d9c31",
-        status="done",
-        phases=[
-            RunPhaseEntry(
-                phase="researching",
-                startedAt="2026-09-16T08:00:00.000Z",
-                endedAt="2026-09-16T08:05:00.000Z",
-            ),
-            RunPhaseEntry(phase="filed", startedAt="2026-09-16T08:05:00.000Z"),
-        ],
-        steps=[
-            RunStep(
-                id="batch-1",
-                phase="researching",
-                intent="OIB-2 auf Fluchtwegbreiten prüfen",
-                startedAt="2026-09-16T08:01:00.000Z",
-                docs=[
-                    RunLedgerDoc(
-                        name="oib-richtlinie-2.pdf",
-                        title="OIB-Richtlinie 2 Brandschutz",
-                        shelf="baurecht",
-                        loci=["Punkt 2.3.1", "S. 12"],
-                        repeat=False,
-                    )
-                ],
-                openPoints=["Stiegenhausbreite im Bestand ungeklärt"],
-            )
-        ],
-        result=RunResult(fileId="doc-1", filedAt="2026-09-16T08:06:00.000Z"),
-        startedAt="2026-09-16T08:00:00.000Z",
-        updatedAt="2026-09-16T08:06:00.000Z",
-        finishedAt="2026-09-16T08:06:00.000Z",
-    )
-
-
 class TestTheWire:
-    def test_a_built_ledger_validates(self, schema: dict[str, Any]) -> None:
-        _validator(schema, "runLedger").validate(to_wire(_ledger()))
-
-    def test_a_fresh_ledger_validates(self, schema: dict[str, Any]) -> None:
-        fresh = RunLedger(
-            runId="run-1",
-            status="created",
-            startedAt="2026-09-16T08:00:00.000Z",
-            updatedAt="2026-09-16T08:00:00.000Z",
-        )
-        _validator(schema, "runLedger").validate(to_wire(fresh))
-
-    def test_a_failed_ledger_validates(self, schema: dict[str, Any]) -> None:
-        failed = RunLedger(
-            runId="run-1",
-            status="failed",
-            phases=[
-                RunPhaseEntry(
-                    phase="planning",
-                    startedAt="2026-09-16T08:00:00.000Z",
-                    endedAt="2026-09-16T08:01:00.000Z",
-                )
-            ],
-            error=RunError(reason="Der Anbieter hat abgebrochen.", completedBefore=["planning"]),
-            startedAt="2026-09-16T08:00:00.000Z",
-            updatedAt="2026-09-16T08:02:00.000Z",
-            finishedAt="2026-09-16T08:02:00.000Z",
-        )
-        _validator(schema, "runLedger").validate(to_wire(failed))
-
     def test_an_optional_is_absent_and_never_null(self) -> None:
-        payload = to_wire(
-            RunLedger(
-                runId="run-1",
-                status="running",
-                startedAt="2026-09-16T08:00:00.000Z",
-                updatedAt="2026-09-16T08:00:00.000Z",
-            )
-        )
-        assert "result" not in payload and "error" not in payload and "finishedAt" not in payload
+        payload = to_wire(RunLedgerDoc(name="oib-richtlinie-2.pdf"))
+        assert "title" not in payload and "shelf" not in payload and "repeat" not in payload
 
     def test_the_append_op_validates(self, schema: dict[str, Any]) -> None:
-        body = {
-            "op": "append",
-            "steps": [to_wire(_ledger().steps[0])],
-            "phases": [to_wire(_ledger().phases[0])],
-            "status": "running",
-        }
+        doc = RunLedgerDoc(
+            name="oib-richtlinie-2.pdf",
+            title="OIB-Richtlinie 2 Brandschutz",
+            shelf="baurecht",
+            loci=["Punkt 2.3.1", "S. 12"],
+            repeat=False,
+        )
+        step = RunStep(
+            id="batch-1",
+            phase="researching",
+            intent="OIB-2 auf Fluchtwegbreiten prüfen",
+            startedAt="2026-09-16T08:01:00.000Z",
+            docs=[doc],
+            openPoints=["Stiegenhausbreite im Bestand ungeklärt"],
+        )
+        phase = RunPhaseEntry(phase="filed", startedAt="2026-09-16T08:05:00.000Z")
+        body = {"op": "append", "steps": [to_wire(step)], "phases": [to_wire(phase)], "status": "running"}
         _validator(schema, "runLedgerRequest").validate(body)
 
 

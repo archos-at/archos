@@ -16,7 +16,7 @@ const DOCUMENTS_ONLY = { ...SEARCH_FIXTURE_RESPONSE, sections: { document: SEARC
 const answered = (words: string): PaletteSearch => ({ answered: words, response: DOCUMENTS_ONLY, loading: false, failed: false })
 
 const german = (ui: ReactElement): ReactElement => (
-  <I18nProvider initialLocale="de" fixedLocale>
+  <I18nProvider initialLocale="de">
     {ui}
   </I18nProvider>
 )

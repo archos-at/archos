@@ -15,6 +15,7 @@ import {
   type SearchSort,
 } from '@/lib/search/search-wire'
 import { effectiveSort, normalizeRegisterColumns } from './search-sort'
+import { isUuid } from '@/lib/ids'
 
 export type SortDirection = 'asc' | 'desc'
 
@@ -107,7 +108,6 @@ export const NUMERIC_FACT_KEYS: ReadonlySet<DossierFactKey> = new Set<DossierFac
 ])
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const EXTENSION = /^[a-z0-9]{1,8}$/
 const SHORT_TEXT_MAX = 120
 
@@ -133,7 +133,7 @@ function list<T extends string>(params: URLSearchParams, name: string, accept: (
 }
 
 function uuid(value: string | null): string | undefined {
-  return value !== null && UUID.test(value) ? value : undefined
+  return value !== null && isUuid(value) ? value : undefined
 }
 
 function day(value: string | null): string | undefined {

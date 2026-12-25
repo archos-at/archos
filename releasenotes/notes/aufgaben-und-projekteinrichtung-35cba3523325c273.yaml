@@ -1,0 +1,19 @@
+---
+# area: general
+# date: 2026-12-25
+fixes:
+  - >
+    Pressing Enter while naming a task no longer saves it before you have seen the schedule and the review. A one-off
+    task needs a date, and "Save and run" after a refused schedule no longer makes a later plain save run the task.
+  - >
+    A one-off task and the list of next runs show their times in the task's time zone, and name it where it differs
+    from yours. A guideline search that fails is no longer shown as nothing found.
+  - >
+    In the project setup the upload button no longer disappears once earlier files have been read, cancelling the
+    upload dialog keeps your folder choice, and files are sent even when the folder list could not be loaded.
+  - >
+    Uploading several files into one field of a project stays busy until the last one is filed, and checks names
+    against that project's own list.
+  - >
+    Adding a colleague whose function could not be saved now says that the access was granted. Emptying the address
+    or description says that the stored entry was kept, and an old loading error disappears once loading works.

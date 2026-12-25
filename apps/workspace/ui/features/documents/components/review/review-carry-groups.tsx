@@ -14,7 +14,6 @@ import type { AnnotationView, CarryTargetView } from '@/lib/annotations/types'
 import type { RevisionRef } from '@/lib/documents/revision-links'
 import { formatShortDay } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import type { CanvasAskState } from '../../hooks/use-canvas-ask'
 import type { CarriedGroup, DocumentReview } from '../../hooks/use-document-review'
 import { compareFromReviewHref } from '../../lib/revision-links'
 import { markWordKey } from '../../lib/mark-word'
@@ -25,18 +24,17 @@ export type CheckFixed = (marks: readonly AnnotationView[], from: RevisionRef | 
 
 function CheckFixedButton({
   review,
-  agent,
   marks,
   from,
   onCheckFixed,
 }: {
   review: DocumentReview
-  agent: CanvasAskState
   marks: readonly AnnotationView[]
   from: RevisionRef | null
   onCheckFixed: CheckFixed
 }): JSX.Element {
   const t = useTranslations(filesCopy)
+  const { agent } = review
   const target = from?.id ?? review.documentId
   const running = agent.asks.some((ask) => ask.status === 'thinking' && ask.checkFixed?.documentId === target)
   return (
@@ -87,7 +85,7 @@ function CarryLine({ title, actions }: { title: ReactNode; actions: ReactNode })
   )
 }
 
-export function EarlierBar({ review, agent, onCheckFixed }: { review: DocumentReview; agent: CanvasAskState; onCheckFixed?: CheckFixed }): JSX.Element | null {
+export function EarlierBar({ review, onCheckFixed }: { review: DocumentReview; onCheckFixed?: CheckFixed }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { busy, failed, carry } = useCarrying(review)
   const marks = review.annotations.filter((annotation) => !annotation.onCurrentRevision && annotation.carryTarget)
@@ -104,7 +102,7 @@ export function EarlierBar({ review, agent, onCheckFixed }: { review: DocumentRe
         actions={
           <>
             <CarryAllButton busy={busy} testId="review-carry-all-earlier" onCarry={() => void carry(marks)} />
-            {onCheckFixed && <CheckFixedButton review={review} agent={agent} marks={marks} from={null} onCheckFixed={onCheckFixed} />}
+            {onCheckFixed && <CheckFixedButton review={review} marks={marks} from={null} onCheckFixed={onCheckFixed} />}
           </>
         }
       />
@@ -130,12 +128,10 @@ function AgentVerdict({ annotation, viewerId }: { annotation: AnnotationView; vi
 
 export function CarriedFrom({
   review,
-  agent,
   group,
   onCheckFixed,
 }: {
   review: DocumentReview
-  agent: CanvasAskState
   group: CarriedGroup
   onCheckFixed?: CheckFixed
 }): JSX.Element {
@@ -182,7 +178,7 @@ export function CarriedFrom({
               unfolded && (
                 <>
                   {carryable.length > 0 && <CarryAllButton busy={busy} testId="review-carry-all-from" onCarry={() => void carry(carryable)} />}
-                  {onCheckFixed && carryable.length > 0 && <CheckFixedButton review={review} agent={agent} marks={carryable} from={group.from} onCheckFixed={onCheckFixed} />}
+                  {onCheckFixed && carryable.length > 0 && <CheckFixedButton review={review} marks={carryable} from={group.from} onCheckFixed={onCheckFixed} />}
                 </>
               )
             }

@@ -150,9 +150,9 @@ tasks:
       - bash scripts/local-stack/local-stack.sh sample
 
   local:check:
-    desc: 'Prove a running local stack in 90 s: a browser signs in, a document is read (a PDF, and found by its text, once `local:files` has built the real file service), a chat is answered, and every page of the sample project opens with the usual flags and again with all of them on'
+    desc: 'Prove a running local stack in 90 s: a browser signs in, a document is read (a PDF, and found by its text, once `local:files` has built the real file service), a chat is answered, and every page of the sample project opens with the usual flags and again with all of them on. `-- usual` or `-- all` does the half of these flags'
     cmds:
-      - bash scripts/local-stack/local-stack.sh check
+      - bash scripts/local-stack/local-stack.sh check {{.CLI_ARGS}}
 
   local:flags:
     desc: 'The feature flags of the local office, or a change to them: `-- all`, `-- default`, `-- none`, `-- +skills,-web-search`. In a browser they hold from the next sign-in, or within five minutes'

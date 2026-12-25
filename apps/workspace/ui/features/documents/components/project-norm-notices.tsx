@@ -16,7 +16,8 @@ import {
 } from '@/components/ui/suggestion-panel'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { fetchProjectNorms, placeProjectNorms, type NormsFetch } from '@/lib/office-shelf/project-norms/client'
+import type { JsonFetch } from '@/lib/api/json-client'
+import { fetchProjectNorms, placeProjectNorms } from '@/lib/office-shelf/project-norms/client'
 import type { NormOffer, OfficeShelfReferenceView, ProjectNormsResponse } from '@/lib/office-shelf/project-norms/wire'
 import { baseKnowledgeHref } from '@/lib/base-knowledge/entry-link'
 import type { NormPlacing } from '../lib/project-norm-placing'
@@ -26,7 +27,7 @@ export interface ProjectNormNoticesProps {
   projectId: string
   folderId: string | null
   revision?: string
-  run?: NormsFetch
+  run?: JsonFetch
   awaiting?: ReadonlySet<string>
   onAwaited?: (documentIds: readonly string[]) => void
 }
@@ -119,7 +120,7 @@ function NormOfferPanel({
   offers: readonly NormOffer[]
   canManageOfficeShelf: boolean
   blocked: string | null
-  run?: NormsFetch
+  run?: JsonFetch
   onAsk: () => void
   onPlaced: () => Promise<void>
 }): JSX.Element {

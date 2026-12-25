@@ -85,7 +85,7 @@ export const selectHasRecoverableConnectionError = (state: ChatStore): boolean =
 
 if (typeof window !== 'undefined') {
   const initialState = useChatStore.getState()
-  logStoreHydration(true, initialState.conversations?.length ?? 0, initialState.currentUserId)
+  logStoreHydration(initialState.conversations?.length ?? 0, initialState.currentUserId)
 
   window.addEventListener('storage', (event) => {
     if (event.key === chatIndexKey(CHAT_STORE_NAME)) {

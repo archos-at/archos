@@ -1,8 +1,8 @@
-import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import type { PageRegion } from '@/shared/page-region'
-import { maxCanvasPixels, rasterFor, type Box } from './pdf-raster'
+import type { Box } from './pdf-raster'
 import { draftPictureUrl, placeBox, placeClip, placeFileUrl, placePreviewUrl, type PagePlace } from './page-place'
 import { documentParameters, loadPdfjs } from './pdfjs-runtime'
+import { renderCrop } from './render-crop'
 
 export interface PlaceFit {
   width: number
@@ -129,20 +129,7 @@ export async function drawPlace(options: {
     const { crop, mark } = clipFor(base, place, clip)
     const aspect = crop.width / crop.height
     const width = fittedWidth(fit, aspect)
-    const scale = width / crop.width
-    const raster = rasterFor({
-      width,
-      height: crop.height * scale,
-      dpr: typeof window === 'undefined' ? 1 : window.devicePixelRatio,
-      maxPixels: maxCanvasPixels(isCoarsePointer()),
-    })
-    const pixels = scale * raster.ratio
-    const viewport = page.getViewport({ scale: pixels, offsetX: -crop.x * pixels, offsetY: -crop.y * pixels })
-    canvas.width = raster.width
-    canvas.height = raster.height
-    const render = page.render({ canvas, viewport })
-    signal.addEventListener('abort', () => render.cancel(), { once: true })
-    await render.promise
+    await renderCrop({ page, canvas, crop, width, signal })
     return signal.aborted ? UNAVAILABLE : { status: 'drawn', width, aspect, mark }
   } catch {
     return UNAVAILABLE

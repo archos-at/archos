@@ -68,7 +68,7 @@ describe('a chat started before the source list has loaded', () => {
     const early = { ...restricted, id: 's_early', enabledDataSourceIds: [] }
     useChatStore.setState({ conversations: [early, restricted] })
 
-    expect(sendMetadataOf('s_early').dataSourcesForMessage).toEqual(ALL)
+    expect(sendMetadataOf('s_early').dataSourcesOnWire).toEqual(ALL)
     useChatStore.getState().selectConversation('s_early')
 
     expect(picked()).toEqual(ALL)

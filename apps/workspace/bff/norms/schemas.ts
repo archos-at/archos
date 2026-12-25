@@ -52,8 +52,6 @@ export const normRegistryEnvelopeSchema = z.object({
 })
 export type NormRegistryEnvelope = z.infer<typeof normRegistryEnvelopeSchema>
 
-export const putNormRegistryBodySchema = normRegistryEnvelopeSchema
-export type PutNormRegistryBody = z.infer<typeof putNormRegistryBodySchema>
 
 export const verifyNormRequestSchema = z.object({
   title_query: z.string().min(1),

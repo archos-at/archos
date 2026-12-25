@@ -62,7 +62,7 @@ const TOO_SIMPLE: readonly WrongCall[] = [
   healed('a single tag for a list', 'document-update', { act: 'tags', id: DOC, tags: 'fire' }, { act: 'tags', id: DOC, tags: ['fire'] }, ['"tags"']),
   healed('a name as the only entry of a list', 'document-find', { mode: 'name', shelf: PROJECT, name: 'plan.pdf' }, { mode: 'name', shelf: PROJECT, names: ['plan.pdf'] }),
   healed('a choice in capitals', 'issue-change', { act: 'update', id: DOC, annotationId: ISSUE, status: 'Resolved', note: 'Done.' }, { act: 'update', id: DOC, annotationId: ISSUE, status: 'resolved', note: 'Done.' }, ['"status"']),
-  healed('a flag as text', 'memory-change', { act: 'create', scope: 'project', projectId: PROJECT, kind: 'decision', content: 'Timber.', pinned: 'true' }, { act: 'create', scope: 'project', projectId: PROJECT, kind: 'decision', content: 'Timber.', pinned: true }),
+  healed('a flag as text', 'issue-comment-change', { act: 'add', id: DOC, annotationId: ISSUE, body: 'Seen.', addressesAgent: 'true' }, { act: 'add', id: DOC, annotationId: ISSUE, body: 'Seen.', addressesAgent: true }),
   healed('an empty optional id', 'proposal-get', { view: 'list', projectId: '' }, { view: 'list' }),
   healed('a limit past the most', 'conversation-get', { view: 'messages', id: CHAT, limit: 100_000 }, { view: 'messages', id: CHAT, limit: 200 }),
 ]

@@ -41,25 +41,12 @@ export interface AnswerDocumentInput {
   findings?: unknown
   confidence?: AnswerConfidence | null
   timeZone?: string
-  diagramPlaceholder?: string
 }
 
-export interface AnswerSectionsInput extends AnswerDocumentInput {
-  // The printed notice only; the machine-readable marking is on every export (Art. 50(2) AI Act; the Commission's Art. 50 guidelines, 2026-11-05, points 90-91, exempt only standard editing).
-  agentAuthored?: boolean
-}
+const createdFact = (createdAt: Date, t: Translator, locale: Locale, timeZone: string = OFFICE_TIME_ZONE): DocBlock =>
+  labelled(t('createdAt'), new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone }).format(createdAt))
 
-export const aiNoticeText = (t: Translator): { title: string; body: string } => ({
-  title: t('aiNotice.title'),
-  body: t('aiNotice.body'),
-})
-
-export const createdFact = (createdAt: Date, t: Translator, locale: Locale, timeZone: string = OFFICE_TIME_ZONE): DocumentFact => ({
-  label: t('createdAt'),
-  value: new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone }).format(createdAt),
-})
-
-export const referenceParagraph = (entry: ReferenceEntry): DocBlock => {
+const referenceParagraph = (entry: ReferenceEntry): DocBlock => {
   const runs: DocRun[] = [
     { text: entry.number !== undefined ? `[${entry.number}] ` : '– ', bold: true },
     { text: entry.label },
@@ -94,24 +81,11 @@ const confidenceBlocks = (confidence: AnswerConfidence, t: Translator): DocBlock
   return blocks
 }
 
-export interface DocumentFact {
-  label: string
-  value: string
-  mono?: boolean
-}
-
-export interface AnswerSections {
-  title: string
-  facts: DocumentFact[]
-  notice: { title: string; body: string } | null
-  body: DocBlock[]
-}
-
-export function buildAnswerSections(
-  input: AnswerSectionsInput,
+export function buildAnswerDocument(
+  input: AnswerDocumentInput,
   t: Translator,
   locale: Locale
-): AnswerSections {
+): DocBlock[] {
   const { body, references } = answerReferences(
     input.answer ?? '',
     { citations: input.citations, answeredAt: input.createdAt, styles: input.citationStyles },
@@ -119,14 +93,6 @@ export function buildAnswerSections(
   )
 
   const title = input.conversationTitle?.trim() || t('documentTitle')
-
-  const notice = input.agentAuthored ? aiNoticeText(t) : null
-
-  const projectName = input.projectName?.trim()
-  const facts: DocumentFact[] = [
-    ...(projectName ? [{ label: t('project'), value: projectName }] : []),
-    ...(input.createdAt ? [createdFact(input.createdAt, t, locale, input.timeZone)] : []),
-  ]
 
   const question = input.question?.trim()
   const questionSection: (DocBlock | null)[] = question
@@ -136,7 +102,7 @@ export function buildAnswerSections(
       ]
     : []
 
-  const prose = markdownToBlocks(body, t, { diagramPlaceholder: input.diagramPlaceholder })
+  const prose = markdownToBlocks(body, t)
   const answerSection: (DocBlock | null)[] =
     prose.length > 0 ? [{ kind: 'heading', level: 2, text: t('answer') }, ...prose] : []
 
@@ -145,7 +111,7 @@ export function buildAnswerSections(
   const legalBasis = legalBasisBlocks(body, references, t, input.quoteStamps)
 
   const findings = findingsBlocks(input.findings, t)
-  const cards = cardsBlocks(input.cards, t, { diagramPlaceholder: input.diagramPlaceholder })
+  const cards = cardsBlocks(input.cards, t)
   const cardSection: DocBlock[] =
     cards.length > 0 ? [{ kind: 'heading', level: 2, text: t('findings') }, ...cards] : []
 
@@ -154,31 +120,17 @@ export function buildAnswerSections(
       ? [{ kind: 'heading', level: 2, text: t('sources') }, ...references.map(referenceParagraph)]
       : []
 
-  return {
-    title,
-    facts,
-    notice,
-    body: compact([
-      ...questionSection,
-      ...answerSection,
-      ...confidence,
-      ...legalBasis,
-      ...findings,
-      ...cardSection,
-      ...sourceSection,
-    ]),
-  }
-}
-
-export function buildAnswerDocument(
-  input: AnswerDocumentInput,
-  t: Translator,
-  locale: Locale
-): DocBlock[] {
-  const { title, facts, body } = buildAnswerSections(input, t, locale)
+  const projectName = input.projectName?.trim()
   return compact([
     { kind: 'heading', level: 1, text: title },
-    ...facts.map((fact) => labelled(fact.label, fact.value)),
-    ...body,
+    projectName ? labelled(t('project'), projectName) : null,
+    input.createdAt ? createdFact(input.createdAt, t, locale, input.timeZone) : null,
+    ...questionSection,
+    ...answerSection,
+    ...confidence,
+    ...legalBasis,
+    ...findings,
+    ...cardSection,
+    ...sourceSection,
   ])
 }

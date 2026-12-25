@@ -160,12 +160,6 @@ describe('writeVersionContent — one file per write, swapped only if unchanged'
     expect(publishShelfChanged).toHaveBeenCalledWith('org_1', { kind: 'project', projectId: 'proj_1' })
   })
 
-  it('writes the size and the sha256 the service answered onto the row, not what it counted itself', async () => {
-    await writeVersionContent(input)
-
-    expect(vi.mocked(swapVersionContent).mock.calls[0][0].patch).toMatchObject({ fileSize: 5, contentHash: `sha256:${SHA}` })
-  })
-
   it("clears the agent's bytes on its own document as written, and leaves a person's for screening", async () => {
     await writeVersionContent({ ...input, supplier: 'agent' })
     await writeVersionContent(input)

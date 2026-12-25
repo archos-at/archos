@@ -25,7 +25,6 @@ const SHADOWED_PRIMITIVES = new Set([
   'DropdownMenuContent',
   'DropdownMenuSubContent',
   'ContextMenuContent',
-  'ContextMenuSubContent',
   'SelectContent',
   'DialogContent',
 ])

@@ -296,14 +296,15 @@ def drafting_turn():
     from langgraph.store.memory import InMemoryStore
 
     from agent.tools.documents.draft_store import DraftBackend
-    from agent.tools.documents.tools import draft_tools
+    from agent.tools.documents.tools import chat_filesystem
 
     async def _build(case):
         backend = DraftBackend(store=InMemoryStore(), conversation_id="turn-shapes-live")
         for path, content in case.seed.items():
             await backend.awrite(path, content)
             await backend.apresent(path)
-        agent = _build_agent([*draft_tools(backend), _present(backend)], filing=_filing(backend))
+        files = chat_filesystem(backend, evict_tokens=20_000).tools
+        agent = _build_agent([*files, _present(backend)], filing=_filing(backend))
         return agent, CardRegistry()
 
     return _build

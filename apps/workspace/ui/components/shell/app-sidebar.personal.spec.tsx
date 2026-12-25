@@ -26,7 +26,6 @@ vi.mock('next/link', () => ({
 }))
 const motion = vi.hoisted(() => ({ reduced: false }))
 vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => motion.reduced }))
-vi.mock('@/hooks/use-last-project-section', () => ({ useRecordProjectSection: () => {}, pruneProjectSections: () => {} }))
 vi.mock('./project-switcher', () => ({ ProjectSwitcher: () => <div data-testid="project-switcher" /> }))
 vi.mock('./connection-band', () => ({ ConnectionBand: () => <div /> }))
 vi.mock('./sidebar-user-menu', () => ({ SidebarUserMenu: () => <div /> }))

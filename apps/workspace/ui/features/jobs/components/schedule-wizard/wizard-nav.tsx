@@ -56,20 +56,25 @@ export function WizardNav({
       </Button>
       {last ? (
         <div key="submit" className="flex items-center gap-2 max-sm:flex-col-reverse max-sm:items-stretch">
+          {blockedReason && (
+            <span className="text-meta text-muted-foreground min-w-0 text-right" data-testid="wizard-next-reason">
+              {blockedReason}
+            </span>
+          )}
           {/* Secondary, and never the busy one: exactly one control shows the
               spinner so a reader is never asked which of two buttons is the
               one that is working. Both are disabled while it saves. */}
           <Button
             type="submit"
             variant="secondary"
-            disabled={!canSubmit || isSubmitting}
+            disabled={blocked || !canSubmit || isSubmitting}
             onClick={onRunAfterSave}
             data-testid="wizard-save-and-run"
           >
             <Play className="size-4" aria-hidden />
             {editing ? t('builder.saveAndRun') : t('builder.createAndRun')}
           </Button>
-          <Button type="submit" disabled={!canSubmit || isSubmitting} aria-busy={isSubmitting} data-attr="job-save">
+          <Button type="submit" disabled={blocked || !canSubmit || isSubmitting} aria-busy={isSubmitting} data-attr="job-save">
             {/* Both labels stay mounted so the button width does not jump when
                 "Speichern" becomes "Wird gespeichert…". */}
             <span className="inline-grid justify-items-start">

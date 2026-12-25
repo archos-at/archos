@@ -41,7 +41,7 @@ const edition: InboxItemView = {
 
 const actions = (item: InboxItemView) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <InboxNormActions item={item} notice={normNoticeOf(item)!} />
     </I18nProvider>,
   )

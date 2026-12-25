@@ -57,7 +57,9 @@ import { proposeOperation } from './operation-proposals'
 import { KEY_TARGETS, placesOf } from './operation-targets'
 import type { AgentPrincipal } from './principal'
 import { NOT_ALLOWED } from './first-words'
-import { AUDIENCE_READS, LINK_BEARING_OPERATIONS, readGateFor, sharedConversationReadRefusal } from './read-gate'
+import { AUDIENCE_READS, readGateFor, sharedConversationReadRefusal } from './read-gate'
+
+const LINK_BEARING_OPERATIONS = new Set(['document-download', 'document-preview-get', 'document-thumbnail-get', 'bim-model-source-get'])
 
 const PROJECT = '3f2b8c1e-5d47-4a90-8b6e-2c1d9e7f0a34'
 const DOCUMENT = '8a1f0c2d-6b3e-4f57-9c80-1d2e3f4a5b6c'
@@ -540,7 +542,8 @@ describe('outside a conversation', () => {
           {
             projectId: null,
             conversationId: more.conversationId ?? null,
-            document: { folderId: null, passedScreening: true, personal: more.personal === true, collectionName },
+            personal: more.personal === true,
+            document: { folderId: null, passedScreening: true, collectionName },
           },
         ])
       const read = (principal: AgentPrincipal) => runOperation(ctx(principal), ...doorCall('document-get', { params: { id: DOCUMENT } }))

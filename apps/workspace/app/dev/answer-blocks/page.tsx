@@ -201,7 +201,7 @@ export default function AnswerBlocksPreviewPage() {
     notFound()
   }
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Suspense>
         <Blocks />
       </Suspense>

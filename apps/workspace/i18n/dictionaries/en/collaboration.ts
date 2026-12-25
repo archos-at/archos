@@ -604,6 +604,9 @@ export const collaboration = {
       taskRunCompleted: {
         title: '{productName} finished “{subject}”',
         body: 'Open it to see the result.',
+        variants: {
+          not_filed: { body: 'The result could not be filed as a document. Open the task’s thread to read it.' },
+        },
       },
       mailImportCompleted: {
         title: '“{subject}” has been imported',

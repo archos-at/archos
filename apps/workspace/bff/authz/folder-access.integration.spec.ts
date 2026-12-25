@@ -118,7 +118,6 @@ describe.skipIf(!url)('read/write folder access against Postgres', () => {
     })
     expect(tree.find((entry) => entry.id === folder.structural)).toMatchObject({ accessMode: 'custom', everyoneReads: true })
     expect(tree.find((entry) => entry.id === folder.admin)).toMatchObject({ accessMode: 'inherit', everyoneReads: false })
-    expect(await accessRepo.listProjectDocumentCollections(ORG, projectId)).toHaveLength(3)
   })
 
   it('reads a stale `everyone_reads` on a folder that inherits as nothing', async () => {

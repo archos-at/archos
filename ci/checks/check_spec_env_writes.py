@@ -24,6 +24,8 @@ WRITE = re.compile(
 
 
 def writes(source: str) -> list[int]:
+    if "process" not in source:
+        return []
     code, _ = scan(source)
     return sorted({code.count("\n", 0, match.start()) + 1 for match in WRITE.finditer(code)})
 

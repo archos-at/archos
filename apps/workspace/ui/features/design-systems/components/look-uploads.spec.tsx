@@ -49,7 +49,7 @@ function keptOffice(edit: (design: DesignJson) => void = () => undefined, onPut:
 
 async function open(): Promise<void> {
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <OfficeLookProvider officeName="Büro Berger" rights={{ canManage: true, designsInChat: true, holder: 'o:u' }}>
         <DesignSystemEditor canManage designsInChat />
       </OfficeLookProvider>

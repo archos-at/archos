@@ -14,7 +14,6 @@ export interface TopicFoldersProps<T extends { id: string; topic: string | null 
   topics: { name: string; count: number }[]
   renderItem: (item: T) => ReactNode
   renderTopicActions?: (topic: string | null) => ReactNode
-  defaultOpen?: boolean
 }
 
 interface FolderGroup<T> {
@@ -54,7 +53,6 @@ export function TopicFolders<T extends { id: string; topic: string | null }>({
   topics,
   renderItem,
   renderTopicActions,
-  defaultOpen = true,
 }: TopicFoldersProps<T>): JSX.Element {
   const t = useTranslations(memoryTopicsCopy)
   if (items.every((item) => item.topic === null)) {
@@ -69,7 +67,7 @@ export function TopicFolders<T extends { id: string; topic: string | null }>({
   return (
     <div className="space-y-4" data-testid="topic-folders">
       {groupByTopic(items, topics).map((group) => (
-        <Collapsible key={group.topic ?? ''} defaultOpen={defaultOpen} data-testid="topic-folder">
+        <Collapsible key={group.topic ?? ''} defaultOpen data-testid="topic-folder">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="min-w-0">
               <CollapsibleTrigger className="group/folder hover:bg-hover focus-visible:ring-ring flex min-w-0 items-center gap-2 rounded-md py-1 pr-2 text-left text-sm font-medium focus-visible:ring-2">

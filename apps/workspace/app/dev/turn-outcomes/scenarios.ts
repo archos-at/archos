@@ -13,7 +13,6 @@ export type ScenarioId =
   | 'stop_before_steps'
   | 'stop_during_steps'
   | 'hitl_choice'
-  | 'hitl_plan'
   | 'proposal_accept'
 
 export interface Scenario {
@@ -242,60 +241,6 @@ const choiceAnswer = (() => {
   ]
 })()
 
-const PLAN = {
-  title: 'Fluchtwege im Bestand und im Zubau',
-  sections: [
-    'Gebäudeklasse und Fluchtniveau',
-    'Gehweglängen je Geschoß',
-    'Zweiter Fluchtweg',
-    'Abweichungen nach Wiener Bauordnung',
-    'Empfehlungen',
-  ],
-  genre: 'inspection_report',
-  depth: 'expert_report',
-}
-const PLAN_TEXT =
-  `**Research Plan Preview**\n\n**Title:** ${PLAN.title}\n\n**Sections:**\n` +
-  PLAN.sections.map((section, index) => `  ${index + 1}. ${section}`).join('\n') +
-  '\n\n```plan_json\n' +
-  JSON.stringify(PLAN) +
-  '\n```\n\n---\n' +
-  'Reply **approve** to proceed, **shallow** for a quick answer instead, **cancel** to dismiss, or provide feedback to revise the plan.'
-
-const plan = [
-  { at: 0, body: { type: 'RUN_STARTED', message_id: ANSWER_ID } },
-  ...steps(),
-  {
-    at: 1750,
-    body: {
-      type: 'CUSTOM',
-      name: 'interaction_request',
-      value: {
-        interaction_id: 'ask-plan',
-        input: 'text',
-        text: PLAN_TEXT,
-        placeholder: null,
-        expires_at: 4_102_444_800_000,
-      },
-    },
-  },
-]
-const planAnswer = (() => {
-  const text = prose(ANSWER, 600)
-  return [
-    {
-      at: 0,
-      body: {
-        type: 'CUSTOM',
-        name: 'interaction_resolved',
-        value: { interaction_id: 'ask-plan', outcome: 'answered' },
-      },
-    },
-    ...text,
-    finished(end(text) + 200, 'answered', { text: ANSWER }),
-  ]
-})()
-
 const PROPOSAL_CARD = {
   type: 'file_operation_proposal',
   title: 'Zwei Ordner unter „Einreichung“ anlegen',
@@ -397,15 +342,6 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
     question: 'Prüfe die Fluchtwege.',
     script: choice,
     afterAnswer: choiceAnswer,
-  },
-  hitl_plan: {
-    id: 'hitl_plan',
-    label: 'Plan approval, answered',
-    note: 'Approve the plan: the controls fade, the card takes its one-line record („Plan freigegeben · 5 Abschnitte“) in the same slot, and the answer streams below.',
-    question: 'Erstelle einen Prüfbericht zu den Fluchtwegen.',
-    project: true,
-    script: plan,
-    afterAnswer: planAnswer,
   },
   proposal_accept: {
     id: 'proposal_accept',

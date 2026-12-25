@@ -129,6 +129,12 @@ describe('minutesOf', () => {
     expect(row(30)).toMatchObject({ kind: 'note', status: 'closed' })
   })
 
+  it('puts an item that looks fixed on a site photo back with who raised it', () => {
+    const photo = { documentId: 'photo_1', name: 'IMG.jpg', verdict: 'fixed', checkedAt: ROUND_START, takenAt: ROUND_START, dismissed: false } as const
+    const fixed = minutesOf(input({ annotations: [source(5, { sitePhotos: [photo] })] }))
+    expect(fixed.items[0]?.actionBy).toBe('Miriam Hofer')
+  })
+
   it('dates a response by the office day, not the UTC day', () => {
     const base = input()
     const late = person('guest_jakob', 'Jakob Huber', 'responds', { response: 'comments_proceed', respondedAt: '2026-12-01T23:30:00.000Z' })

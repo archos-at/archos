@@ -11,6 +11,7 @@ import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { formatAbsoluteTime } from '@/lib/format'
 
 import { nextOccurrences } from '../../lib/occurrences'
+import { browserTimezone } from '../../lib/schedule'
 
 const PREVIEW_COUNT = 3
 
@@ -64,6 +65,7 @@ export function UpcomingRuns({
       <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
         <CalendarClock className="size-3.5 shrink-0" aria-hidden />
         {t('builder.upcomingLabel')}
+        {timezone !== browserTimezone() && ` · ${timezone}`}
       </p>
       <div ref={bodyRef}>
         {upcoming === null ? (
@@ -78,7 +80,7 @@ export function UpcomingRuns({
           <ul className="mt-1.5 flex h-16 flex-col justify-center gap-0.5">
             {upcoming.map((at) => (
               <li key={at.toISOString()} className="text-foreground text-sm tabular-nums">
-                {formatAbsoluteTime(at.toISOString(), locale)}
+                {formatAbsoluteTime(at.toISOString(), locale, timezone)}
               </li>
             ))}
           </ul>

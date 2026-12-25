@@ -1,4 +1,4 @@
-import type { DataSourceFromAPI } from '@/adapters/api'
+import type { DataSourceFromAPI } from '@/adapters/api/data-sources-client'
 
 
 export type ThemeMode = 'light' | 'dark' | 'system'
@@ -24,7 +24,7 @@ export interface LayoutActions {
   setEnabledDataSources: (ids: string[]) => void
   setTheme: (theme: ThemeMode) => void
   setShowTechnicalReasoning: (on: boolean) => void
-  fetchDataSources: (authToken?: string) => Promise<void>
+  fetchDataSources: () => Promise<void>
 }
 
 export type LayoutStore = LayoutState & LayoutActions

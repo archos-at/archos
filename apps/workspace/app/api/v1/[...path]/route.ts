@@ -1,3 +1,4 @@
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { NextResponse } from 'next/server'
 import { tenantSlotRoute } from '@/lib/db/tenant-context'
 import { resolveConversationScope } from '@/lib/conversation-context'
@@ -76,7 +77,7 @@ export const GET = tenantSlotRoute(async function GET(
       ? { Authorization: `Bearer ${session.accessToken}` }
       : {}
 
-    const response = await fetch(buildProxyUrl('/v1', path, searchParams), {
+    const response = await agentHostFetch(buildProxyUrl('/v1', path, searchParams), {
       method: 'GET',
       headers: {
         ...authHeaders,

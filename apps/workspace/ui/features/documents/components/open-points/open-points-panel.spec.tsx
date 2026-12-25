@@ -15,7 +15,7 @@ import { render, screen, within } from '@/test-utils'
 import { captureDownloads } from '@/test-utils/downloads'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import type { ProjectMarksResponse, ProjectMarkView } from '@/lib/annotations/project-types'
-import { SectionActionsInline } from '@/components/shell/project-section-frame'
+import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import { OpenPointsPanel } from './open-points-panel'
 import { TOOL_ROW_SEARCH_CLASS } from '../file-search-bar'
 
@@ -94,9 +94,9 @@ afterEach(() => {
 
 const show = (initial: ProjectMarksResponse | null = PAGE) =>
   render(
-    <SectionActionsInline>
+    <ProjectSectionFrame projectId="proj_1" projectName="Lend" pathname="/app/projects/proj_1/files/open-points">
       <OpenPointsPanel projectId="proj_1" currentUserId="user_anna" initial={initial} />
-    </SectionActionsInline>
+    </ProjectSectionFrame>
   )
 
 const backOf = (href: string | null) => new URL(href ?? '', 'https://example.test').searchParams.get('back')
@@ -325,9 +325,9 @@ describe('filing the project’s Protokoll', () => {
   }
   const showFiling = () =>
     render(
-      <SectionActionsInline>
+      <ProjectSectionFrame projectId="proj_1" projectName="Lend" pathname="/app/projects/proj_1/files/open-points">
         <OpenPointsPanel projectId="proj_1" currentUserId="user_anna" initial={PAGE} filing={{ projectName: 'Lend' }} />
-      </SectionActionsInline>
+      </ProjectSectionFrame>
     )
 
   it('files the Protokoll the filters show into the project root, through the upload, named after the project and the day', async () => {

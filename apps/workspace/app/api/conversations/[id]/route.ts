@@ -1,12 +1,12 @@
 import { NotFoundError } from '@/lib/api/errors'
-import { apiRoute, parseJsonBody } from '@/lib/api/handler'
+import { apiRoute, parseJsonBody, parseQuery } from '@/lib/api/handler'
 import {
   deleteConversation,
   getConversation,
   updateConversationEngagement,
   updateConversationTitle,
 } from '@/lib/conversations/service'
-import { updateConversationSchema } from '@/lib/conversations/conversation-wire'
+import { deleteConversationQuerySchema, updateConversationSchema } from '@/lib/conversations/conversation-wire'
 import { setConversationTemporary } from '@/lib/conversations/temporary'
 
 type Params = { id: string }
@@ -33,9 +33,10 @@ export const PATCH = apiRoute<Params>(
 )
 
 export const DELETE = apiRoute<Params>(
-  async ({ session, params }) => {
+  async ({ session, params, request }) => {
+    const { onlyIfEmpty } = parseQuery(request, deleteConversationQuerySchema)
     try {
-      await deleteConversation(session, params.id)
+      await deleteConversation(session, params.id, { onlyIfEmpty: onlyIfEmpty === 'true' })
     } catch (error) {
       if (!(error instanceof NotFoundError)) throw error
     }

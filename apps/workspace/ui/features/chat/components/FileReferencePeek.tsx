@@ -94,14 +94,6 @@ export const FileReferencePeek: FC<{
         </p>
       )}
 
-      {/* The chip's own click already opens the document; this is the control
-          for a reader who reached the panel by keyboard or by pinning it, and
-          it does exactly the same thing rather than a lesser version of it —
-          including the half of it the label has to carry: opening a document
-          the agent can read also points the next question at it, and a document
-          it cannot read only opens. The line above has just said which of the
-          two this file is, so the button agrees with it rather than restating
-          it. */}
       <button data-attr="chat-open"
         type="button"
         onClick={onOpen}

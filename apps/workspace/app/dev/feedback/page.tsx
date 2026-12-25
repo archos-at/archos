@@ -59,7 +59,7 @@ export default function FeedbackDevPage(): JSX.Element {
 function LocalePinned(): JSX.Element {
   const lang = useSearchParams().get('lang') === 'en' ? 'en' : 'de'
   return (
-    <I18nProvider initialLocale={lang} fixedLocale>
+    <I18nProvider initialLocale={lang}>
       <div className="bg-background min-h-dvh">
         <Preview />
       </div>

@@ -7,7 +7,6 @@ import { isCollaborationEnabled, isOfficeStandardsEnabled } from './feature-flag
 
 export interface NavFlags {
   canManageOrganization: boolean
-  canViewOrganization: boolean
   canManagePlatform: boolean
   canAccessOfficeShelf: boolean
   canAccessOfficeStandards: boolean
@@ -20,7 +19,6 @@ export async function getNavFlags(session: UserSession | null): Promise<NavFlags
   if (!session) {
     return {
       canManageOrganization: false,
-      canViewOrganization: false,
       canManagePlatform: false,
       canAccessOfficeShelf: false,
       canAccessOfficeStandards: false,
@@ -32,7 +30,6 @@ export async function getNavFlags(session: UserSession | null): Promise<NavFlags
   const collaboration = isCollaborationEnabled(session)
   return {
     canManageOrganization: isOrgAdmin(session),
-    canViewOrganization: true,
     canManagePlatform: await isPlatformStaff(session),
     canAccessOfficeShelf: Boolean(session.organizationId),
     canAccessOfficeStandards: Boolean(session.organizationId) && isOfficeStandardsEnabled(session),

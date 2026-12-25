@@ -4,7 +4,6 @@ import type { ComponentProps, JSX, ReactNode } from 'react'
 import { Popover, PopoverContent } from '@ui-sdk/react/popover'
 import { Toggle } from '@ui-sdk/react/toggle'
 import * as Parts from '@ui-sdk/react/toolbar'
-import { FIELD_FOCUS_RING } from '@/components/ui/focus-ring'
 import { cn } from '@/lib/utils'
 
 type Styled<Props> = Omit<Props, 'className'> & { className?: string }
@@ -34,19 +33,6 @@ export function ToolbarToggle({ className, ...props }: Styled<ComponentProps<typ
 
 export function ToolbarSeparator({ className, ...props }: Styled<ComponentProps<typeof Parts.ToolbarSeparator>>): JSX.Element {
   return <Parts.ToolbarSeparator className={cn('bg-border contrast-more:bg-foreground/40 mx-0.5 h-4 w-px shrink-0', className)} {...props} />
-}
-
-export function ToolbarInput({ className, ...props }: Styled<ComponentProps<typeof Parts.ToolbarInput>>): JSX.Element {
-  return (
-    <Parts.ToolbarInput
-      className={cn(
-        'border-input bg-input-background text-foreground placeholder:text-muted-foreground h-7 min-w-0 rounded-[5px] border px-2 text-xs pointer-coarse:h-11 pointer-coarse:text-base',
-        FIELD_FOCUS_RING,
-        className
-      )}
-      {...props}
-    />
-  )
 }
 
 type PopoverAnchor = ComponentProps<typeof PopoverContent>['anchor']

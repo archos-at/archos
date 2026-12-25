@@ -1,22 +1,10 @@
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test } from 'vitest'
 import { useChatStore } from '../store'
 import type { CitedDocument } from '../lib/citations'
 import { AnswerSourcesRow } from './AnswerSourcesRow'
-import type { SourcePreviewChipProps } from './SourcePreview'
-
-vi.mock('./SourcePreview', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./SourcePreview')>()
-  return {
-    ...actual,
-    SourcePreviewChip: (props: SourcePreviewChipProps) => (
-      <span data-signal={props.citation.document.tint}>
-        <actual.SourcePreviewChip {...props} />
-      </span>
-    ),
-  }
-})
+import { CurrentProjectProvider } from '@/features/projects/lib/current-project'
 
 const oibDoc: CitedDocument = {
   id: 'doc-oib',
@@ -29,60 +17,6 @@ const oibDoc: CitedDocument = {
   loci: [{ key: 'l1', page: 12, number: 1, isCited: true }],
 }
 
-const risDoc: CitedDocument = {
-  id: 'doc-ris',
-  title: 'Wiener Bauordnung',
-  kind: 'building_law',
-  lane: 'building_law_ris',
-  tint: 'law',
-  loci: [{ key: 'l1', page: 3, number: 2, isCited: true }],
-}
-
-const signalOf = (container: HTMLElement, title: string): string | null => {
-  const chips = Array.from(container.querySelectorAll('[data-signal]'))
-  const match = chips.find((chip) => chip.textContent?.includes(title))
-  return match?.getAttribute('data-signal') ?? null
-}
-
-describe('AnswerSourcesRow past the cap', () => {
-  const unnumbered = (n: number): CitedDocument => ({
-    id: `doc-${n}`,
-    title: `Unterlage ${n}`,
-    fileName: `unterlage-${n}.pdf`,
-    kind: 'project',
-    tint: 'project',
-    loci: [{ key: 'l1', page: 1, isCited: true }],
-  })
-
-  test('the sources past the cap fold behind a count and unfold on demand', async () => {
-    const docs = Array.from({ length: 11 }, (_, i) => unnumbered(i + 1))
-    render(<AnswerSourcesRow documents={docs} anchorPrefix="test-" />)
-    expect(screen.queryByText('Unterlage 11')).not.toBeInTheDocument()
-    const more = screen.getByTestId('answer-sources-more')
-    expect(more.textContent).toContain('3')
-    const { default: userEvent } = await import('@testing-library/user-event')
-    await userEvent.setup().click(more)
-    expect(screen.getByText('Unterlage 11')).toBeInTheDocument()
-  })
-})
-
-describe('AnswerSourcesRow lane tints', () => {
-
-  test('every chip keeps its tint and what it says beside other chromatic accents', () => {
-    const { container } = render(
-      <AnswerSourcesRow documents={[oibDoc, risDoc]} anchorPrefix="test-" />
-    )
-
-    expect(signalOf(container, 'OIB-Richtlinie 2')).toBe('oib')
-    expect(signalOf(container, 'Wiener Bauordnung')).toBe('law')
-    expect(container.textContent).toContain('OIB-Richtlinie 2')
-    expect(container.textContent).toContain('Wiener Bauordnung')
-    expect(container.textContent).toContain('OIB')
-    expect(container.querySelector('#test-1')).not.toBeNull()
-    expect(container.querySelector('#test-2')).not.toBeNull()
-  })
-})
-
 describe('AnswerSourcesRow in a closed project (ADR-0090)', () => {
   const projectDoc: CitedDocument = {
     id: 'doc-plan',
@@ -94,10 +28,9 @@ describe('AnswerSourcesRow in a closed project (ADR-0090)', () => {
   }
 
   test("names the project and that it is closed beside each of its files, and only its files", async () => {
-    const { CurrentProjectProvider } = await import('@/features/projects/lib/current-project')
     render(
       <CurrentProjectProvider
-        value={{ id: 'p1', name: 'Seestadt D12', status: 'closed', closedAt: null, readsBecauseClosed: false }}
+        value={{ id: 'p1', name: 'Seestadt D12', status: 'closed', closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'closed' as const, pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }}
       >
         <AnswerSourcesRow documents={[projectDoc, oibDoc]} anchorPrefix="test-" />
       </CurrentProjectProvider>
@@ -106,9 +39,8 @@ describe('AnswerSourcesRow in a closed project (ADR-0090)', () => {
   })
 
   test('says nothing of the kind in an active project', async () => {
-    const { CurrentProjectProvider } = await import('@/features/projects/lib/current-project')
     render(
-      <CurrentProjectProvider value={{ id: 'p1', name: 'Seestadt D12', status: 'active', closedAt: null, readsBecauseClosed: false }}>
+      <CurrentProjectProvider value={{ id: 'p1', name: 'Seestadt D12', status: 'active', closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'active' as const, pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }}>
         <AnswerSourcesRow documents={[projectDoc]} anchorPrefix="test-" />
       </CurrentProjectProvider>
     )
@@ -116,11 +48,10 @@ describe('AnswerSourcesRow in a closed project (ADR-0090)', () => {
   })
 
   test('judges a file from another project by that project’s status, not the chat’s (ADR-0094)', async () => {
-    const { CurrentProjectProvider } = await import('@/features/projects/lib/current-project')
     const fromClosed: CitedDocument = { ...projectDoc, id: 'doc-ref', project: { id: 'p9', name: 'Wohnbau Graz', status: 'closed' } }
     const fromRunning: CitedDocument = { ...projectDoc, id: 'doc-run', project: { id: 'p8', name: 'Schule Linz', status: 'active' } }
     render(
-      <CurrentProjectProvider value={{ id: 'p1', name: 'Seestadt D12', status: 'closed', closedAt: null, readsBecauseClosed: false }}>
+      <CurrentProjectProvider value={{ id: 'p1', name: 'Seestadt D12', status: 'closed', closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'closed' as const, pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }}>
         <AnswerSourcesRow documents={[fromClosed, fromRunning]} anchorPrefix="test-" />
       </CurrentProjectProvider>
     )
@@ -139,12 +70,11 @@ describe('AnswerSourcesRow precedents from another project (ADR-0094)', () => {
     snippet: 'Die Traufe ist hinterlüftet ausgeführt.',
     loci: [{ key: 'l1', page: 3, number: 1, isCited: true }],
   }
-  const current = { id: 'p1', name: 'Seestadt D12', status: 'active' as const, closedAt: null, readsBecauseClosed: false }
+  const current = { id: 'p1', name: 'Seestadt D12', status: 'active' as const, closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'active' as const, pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }
 
   afterEach(() => useChatStore.setState({ projectId: null }))
 
   test('is labelled a precedent, with its project, that project’s status and the Land the agent stated', async () => {
-    const { CurrentProjectProvider } = await import('@/features/projects/lib/current-project')
     const user = userEvent.setup()
     const precedent: CitedDocument = {
       ...traufe,
@@ -169,7 +99,6 @@ describe('AnswerSourcesRow precedents from another project (ADR-0094)', () => {
   })
 
   test('a file of the chat’s own project stays Project knowledge, with no precedent line', async () => {
-    const { CurrentProjectProvider } = await import('@/features/projects/lib/current-project')
     const user = userEvent.setup()
     const own: CitedDocument = { ...traufe, project: { id: 'p1', name: 'Seestadt D12', status: 'active' } }
     useChatStore.setState({ projectId: 'p1' })

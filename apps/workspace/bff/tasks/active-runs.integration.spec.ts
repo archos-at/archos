@@ -9,9 +9,7 @@
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  *
- * It used to filter the newest `RUN_LIST_LIMIT` runs, so a project with more
- * recent finished runs than that hid an older run still running. Proven here:
- * a run older than a full page of newer ones is counted, finished runs are not,
+ * Proven here: a run older than a full page of newer ones is counted, finished runs are not,
  * and another project's and another organization's runs are not.
  */
 
@@ -24,6 +22,8 @@ const ORG = `org_runs_${STAMP}`
 const OTHER_ORG = `${ORG}_other`
 const USER = `user_runs_${STAMP}`
 const url = process.env.TEST_DATABASE_URL
+
+const SUCCEEDED_RUNS = 100
 
 describe.skipIf(!url)('countActiveRunsInProject against Postgres', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
@@ -64,7 +64,7 @@ describe.skipIf(!url)('countActiveRunsInProject against Postgres', () => {
     ids.other = await project(ORG, 'other')
     ids.foreign = await project(OTHER_ORG, 'foreign')
     await runs(ORG, ids.project, 'running', 1, 600)
-    await runs(ORG, ids.project, 'succeeded', repo.RUN_LIST_LIMIT, 10)
+    await runs(ORG, ids.project, 'succeeded', SUCCEEDED_RUNS, 10)
     await runs(ORG, ids.project, 'queued', 2, 1)
     await runs(ORG, ids.other, 'running', 3, 1)
     await runs(OTHER_ORG, ids.foreign, 'running', 4, 1)
@@ -80,8 +80,6 @@ describe.skipIf(!url)('countActiveRunsInProject against Postgres', () => {
 
   it('counts every queued or running run of the project, the one behind a full page of newer runs included', async () => {
     expect(await inOrg(ORG, () => repo.countActiveRunsInProject(ids.project, ORG))).toBe(3)
-    const page = await inOrg(ORG, () => repo.listRunsInProject(ids.project, ORG))
-    expect(page.filter((run) => run.status === 'queued' || run.status === 'running')).toHaveLength(2)
   })
 
   it('pages a filtered run list by cursor, through rows that share one created_at, without a gap or a repeat', async () => {
@@ -91,10 +89,10 @@ describe.skipIf(!url)('countActiveRunsInProject against Postgres', () => {
 
     expect(first.next).not.toBeNull()
     expect(second.next).toBeNull()
-    expect(new Set(seen).size).toBe(repo.RUN_LIST_LIMIT)
+    expect(new Set(seen).size).toBe(SUCCEEDED_RUNS)
     expect([...first.rows, ...second.rows].every((run) => run.status === 'succeeded')).toBe(true)
     const unreviewed = await inOrg(ORG, () => repo.listRunPage(ids.project, ORG, { limit: 200, cursor: null, review: 'none' }))
-    expect(unreviewed.rows).toHaveLength(repo.RUN_LIST_LIMIT + 3)
+    expect(unreviewed.rows).toHaveLength(SUCCEEDED_RUNS + 3)
   })
 
   it('keeps the runs started since a day, read in the office’s time zone', async () => {

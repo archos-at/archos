@@ -85,7 +85,8 @@ export interface DocumentLifecyclePosition {
   failed: boolean
   pending: DocumentLifecycleGesture | null
   reviewers: readonly ReviewerOption[]
-  act: (gesture: DocumentLifecycleGesture, options?: ActOptions) => Promise<void>
+  /** False when it did not go through, so what the person typed for it can be kept. */
+  act: (gesture: DocumentLifecycleGesture, options?: ActOptions) => Promise<boolean>
   restore: (versionId: string) => Promise<void>
 }
 
@@ -171,9 +172,9 @@ export function useDocumentLifecycle({
   const act = useCallback(
     async (gesture: DocumentLifecycleGesture, options: ActOptions = {}) => {
       const { comment, reviewerUserIds, orderMessage, dueAt, consent } = options
-      if (!listing) return
+      if (!listing) return false
       const version = newestVersion(listing.versions)
-      if (!version) return
+      if (!version) return false
       const previous = listing
       const { action, delegateRevision } = lifecycleRequestFor(gesture)
 
@@ -206,6 +207,7 @@ export function useDocumentLifecycle({
         }
         void openPageRefreshed(documentId)
         await showOutcome(expected)
+        return true
       } catch (error) {
         if (currentId.current === documentId) setListing(previous)
         const reason = error instanceof DocumentLifecycleError ? refusalReason(error) : null
@@ -238,6 +240,7 @@ export function useDocumentLifecycle({
         } else {
           toast.error(t('lifecycle.errors.actionFailed'))
         }
+        return false
       } finally {
         setPending(null)
       }

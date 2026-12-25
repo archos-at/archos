@@ -4,7 +4,7 @@ import { useMemo, type ReactNode } from 'react'
 import { AnswerActions, type AnswerActionsProps } from '../AnswerActions'
 import { NO_DOCUMENTS } from './answer-prose'
 
-interface AnswerInTheRow extends Omit<AnswerActionsProps, 'className' | 'pending'> {
+interface AnswerInTheRow extends Omit<AnswerActionsProps, 'pending'> {
   offered: boolean
   /** Still being written, or failed: the row keeps its place and holds nothing to act on. */
   inert: boolean

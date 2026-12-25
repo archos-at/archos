@@ -79,7 +79,6 @@ export default function ProjectSetupSheetPreview(): JSX.Element {
               user={{ name: 'Anna Berger', email: 'anna.berger@example.at' }}
               organizationName="Musterarchitektur ZT GmbH"
               authRequired={false}
-              canViewOrganization
               canAccessInbox
             />
           </div>

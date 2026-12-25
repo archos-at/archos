@@ -1,3 +1,4 @@
+import { BUILDING_ID_IN_ANSWER_KEY } from '@/lib/project-profile/intake-building-keys'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
 
 export function withoutBuildingAnswers(
@@ -6,7 +7,7 @@ export function withoutBuildingAnswers(
 ): Record<string, ProjectPrimitiveValue> {
   const next: Record<string, ProjectPrimitiveValue> = {}
   for (const [key, value] of Object.entries(answers)) {
-    if (!key.includes(`@${buildingId}`)) next[key] = value
+    if (BUILDING_ID_IN_ANSWER_KEY.exec(key)?.[1] !== buildingId) next[key] = value
   }
   return next
 }

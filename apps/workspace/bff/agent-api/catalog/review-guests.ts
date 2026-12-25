@@ -2,10 +2,7 @@ import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { guestLinkListQuerySchema, inviteGuestRequestSchema } from '@/lib/guest-review/wire'
 import type { AgentOperation } from '../operation'
-
-const documentParams = z.object({
-  id: z.string().describe('The document id, from a project document listing or workspace-search.'),
-})
+import { documentParams } from './document-params'
 
 export const reviewGuestOperations = [
   {
@@ -19,7 +16,6 @@ export const reviewGuestOperations = [
     path: '/api/documents/[id]/review/guests',
     params: documentParams,
     query: guestLinkListQuerySchema,
-    readOnly: true,
     load: () => import('@/app/api/documents/[id]/review/guests/route'),
   },
   {
@@ -34,8 +30,8 @@ export const reviewGuestOperations = [
     path: '/api/documents/[id]/review/guests',
     params: documentParams,
     body: inviteGuestRequestSchema,
-    idempotent: false,
     sensitivity: 'access',
+    shownOnce: ['url'],
     feature: FEATURE_FLAGS.reviewInvites,
     load: () => import('@/app/api/documents/[id]/review/guests/route'),
   },
@@ -49,7 +45,6 @@ export const reviewGuestOperations = [
     method: 'DELETE',
     path: '/api/documents/[id]/review/guests/[linkId]',
     params: documentParams.extend({ linkId: z.string() }),
-    destructive: true,
     sensitivity: 'access',
     load: () => import('@/app/api/documents/[id]/review/guests/[linkId]/route'),
   },

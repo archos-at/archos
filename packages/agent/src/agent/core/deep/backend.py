@@ -11,7 +11,10 @@ from deepagents.backends.protocol import GrepResult
 from deepagents.backends.protocol import LsResult
 from deepagents.backends.protocol import ReadResult
 from deepagents.backends.protocol import WriteResult
+from deepagents.backends.utils import InvalidGlobPatternError
+from deepagents.backends.utils import _glob_search_files
 from deepagents.backends.utils import create_file_data
+from deepagents.backends.utils import grep_matches_from_files
 from deepagents.backends.utils import slice_read_response
 from langgraph.store.base import BaseStore
 
@@ -106,6 +109,22 @@ class ContextFiles(_Refused):
         if text is None:
             return ReadResult(error=f"File '{CONTEXT_ROOT.rstrip('/')}{file_path}' not found")
         return slice_read_response(create_file_data(text), offset, limit)
+
+    def grep(
+        self, pattern: str, path: str | None = None, glob: str | None = None, *, max_count: int | None = None
+    ) -> GrepResult:
+        return grep_matches_from_files(self._as_files(), pattern, path or "/", glob, max_count=max_count)
+
+    def glob(self, pattern: str, path: str | None = None) -> GlobResult:
+        try:
+            found = _glob_search_files(self._as_files(), pattern, path or "/")
+        except InvalidGlobPatternError as exc:
+            return GlobResult(error=str(exc))
+        names = [] if found == "No files found" else sorted(found.split("\n"))
+        return GlobResult(matches=[{"path": name, "is_dir": False, "size": len(self._files[name])} for name in names])
+
+    def _as_files(self) -> dict[str, Any]:
+        return {name: create_file_data(text) for name, text in self._files.items()}
 
 
 def _drafts(context: ChatTurnContext | None) -> BackendProtocol:

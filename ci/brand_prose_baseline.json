@@ -235,7 +235,6 @@
   "packages/knowledge-layer/pyproject.toml": 2,
   "packages/knowledge-layer/src/knowledge_layer/browse/revisions.py": 1,
   "packages/knowledge-layer/src/knowledge_layer/register.py": 1,
-  "packages/ris-adapter/pyproject.toml": 1,
   "packages/tavily-web-search/pyproject.toml": 1,
   "taskfiles/backend.yml": 1,
   "tests/fixtures/answer_check/stored_answers_2026-10.json": 1,

@@ -353,6 +353,7 @@ export const platformKnowledgeOperations = [
     method: 'GET',
     path: '/api/platform/knowledge/releases/[countryId]',
     params: releaseExportParamsSchema,
+    binaryResponse: ['application/gzip'],
     load: () => import('@/app/api/platform/knowledge/releases/[countryId]/route'),
   },
   {

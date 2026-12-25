@@ -29,7 +29,13 @@ function subscribeToVerdict(messageId: string, listener: VerdictListener): () =>
 }
 
 const newestPress = new Map<string, symbol>()
-const lastSent = new Map<string, Promise<boolean>>()
+/** What the last send of an answer's vote left the server holding. */
+interface Sent {
+  ok: boolean
+  held: AnswerFeedbackState | null
+}
+
+const lastSent = new Map<string, Promise<Sent>>()
 
 export const REASON_GRACE_MS = 20_000
 
@@ -174,11 +180,10 @@ export function useAnswerFeedback(
 
   const setFeedback = useCallback(
     (next: AnswerFeedbackState | null): Promise<boolean> => {
-      const previous = state
       const press = Symbol(messageId)
       newestPress.set(messageId, press)
       const isNewest = () => newestPress.get(messageId) === press
-      const send = async (): Promise<boolean> => {
+      const send = async (previous: AnswerFeedbackState | null): Promise<Sent> => {
         try {
           const res = next
             ? await fetch('/api/feedback/answers', {
@@ -210,17 +215,17 @@ export function useAnswerFeedback(
           } else if (isNewest()) {
             setState(previous)
           }
-          return res.ok
+          return { ok: res.ok, held: res.ok ? next : previous }
         } catch {
           if (isNewest()) setState(previous)
-          return false
+          return { ok: false, held: previous }
         }
       }
       setState(next)
       const before = lastSent.get(messageId)
-      const saved = before ? before.then(send) : send()
-      lastSent.set(messageId, saved)
-      return saved
+      const sent = before ? before.then(({ held }) => send(held)) : send(state)
+      lastSent.set(messageId, sent)
+      return sent.then(({ ok }) => ok)
     },
     [state, messageId, conversationId, projectId],
   )

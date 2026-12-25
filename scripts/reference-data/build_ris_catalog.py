@@ -10,9 +10,9 @@ import httpx
 import yaml
 from public_sources.client import SourceClient
 from public_sources.engines import RIS_IN_FORCE_UNTIL
-from ris_adapter.client import RIS_SOURCE_ID
-from ris_adapter.client import federal_state_param
-from ris_adapter.client import hits_titled
+from public_sources.law_lookups import RIS_SOURCE_ID
+from public_sources.law_lookups import federal_state_param
+from public_sources.law_lookups import hits_titled
 
 from agent.common import norm_registry as _nr
 

@@ -247,13 +247,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
     if (!host) return
     let drawn: { region: Box; pageWidth: number } | null = null
     const drop = (): void => {
-      for (const child of Array.from(host.children)) {
-        if (child instanceof HTMLCanvasElement) {
-          child.width = 0
-          child.height = 0
-        }
-      }
-      host.replaceChildren()
+      showOnly(host, null)
       drawn = null
     }
     if (!near || targetWidth <= 0 || !base) {
@@ -292,10 +286,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
       }
       if (drawn && detailCovers({ drawn: drawn.region, drawnWidth: drawn.pageWidth, pageWidth: targetWidth, visible })) return
       task?.cancel()
-      if (pending) {
-        pending.width = 0
-        pending.height = 0
-      }
+      if (pending) release(pending)
       const { region, raster } = plan
       const canvas = document.createElement('canvas')
       pending = canvas
@@ -343,8 +334,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
         })
         .catch(() => {
           if (pending === canvas) pending = null
-          canvas.width = 0
-          canvas.height = 0
+          release(canvas)
         })
     }
 
@@ -353,10 +343,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
       cancelled = true
       unsubscribe()
       task?.cancel()
-      if (pending) {
-        pending.width = 0
-        pending.height = 0
-      }
+      if (pending) release(pending)
     }
   }, [doc, pageNumber, near, targetWidth, base, frameRef, viewSignal, moving])
 

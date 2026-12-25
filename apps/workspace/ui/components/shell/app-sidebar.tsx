@@ -24,7 +24,6 @@ import {
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { navCopy } from '@/i18n/namespaces/nav'
-import { pruneProjectSections, useRecordProjectSection } from '@/hooks/use-last-project-section'
 import { InboundMailWaitingBadge } from './inbound-mail-waiting-badge'
 import { useInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
 import { InboxBell, InboxPendingBadge } from '@/features/collaboration/components'
@@ -76,7 +75,6 @@ export interface AppSidebarProps extends ShellAccount {
   projects: ProjectSwitcherProject[]
   canAccessOfficeShelf?: boolean
   canAccessOfficeStandards?: boolean
-  showModels?: boolean
   showAutomation?: boolean
   canAccessInbox: boolean
   inboundMailEnabled?: boolean
@@ -127,7 +125,6 @@ function AppSidebarFrame(props: AppSidebarProps) {
     organizationName = null,
     canAccessOfficeShelf = false,
     canAccessOfficeStandards = false,
-    showModels = false,
     showAutomation = false,
     canAccessInbox,
     inboundMailEnabled = false,
@@ -167,11 +164,8 @@ function AppSidebarFrame(props: AppSidebarProps) {
   }, [paletteOpen, setMenuOpen])
 
   const projectIds = React.useMemo(() => projects.map((project) => project.id), [projects])
-  React.useEffect(() => {
-    pruneProjectSections(projectIds)
-  }, [projectIds])
 
-  const groups: RailGroupModel[] = railGroups({ showAutomation, showModels, canAccessOfficeShelf, canAccessOfficeStandards, canAccessInbox }).map(
+  const groups: RailGroupModel[] = railGroups({ showAutomation, canAccessOfficeShelf, canAccessOfficeStandards, canAccessInbox }).map(
     (group) => ({
       key: group.group,
       label: group.group === 'org' && organizationName ? organizationName : t(`sectionGroups.${group.group}`),
@@ -189,8 +183,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
     })
   )
 
-  const org = groups.find((g) => g.key === 'org')
-  const orgGroup = org && { ...org, items: org.items.filter((item) => iconRail || item.key !== 'search') }
+  const orgGroup = groups.find((g) => g.key === 'org')
   const projectItems: RailItemModel[] =
     mode === 'personal'
       ? personalRailItems(railPath, t, chatOpen, iconRail)
@@ -228,7 +221,6 @@ function AppSidebarFrame(props: AppSidebarProps) {
       />
 
       <Sidebar
-        collapsible="icon"
         peekOnHover
         drawer={{ open: menuOpen, onOpenChange: setMenuOpen, label: t('phoneMenu.title'), page: pathname }}
         data-scope={mode}
@@ -288,10 +280,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
           </nav>
           {/* An unfinished setup waits here, one click from where it was left (KAN-82). */}
           {mode === 'project' && !iconRail && <SetupRailEntry projectId={sideProjectId} />}
-          {/* The project's last chats, as a list of their own under the sections (owner decision 2026-11-11,
-              as a chat app lists its recent chats): headed „Letzte Chats“, scrolling between the sections
-              and the office's doorways, which both stay put. The icon rail has no room for a title: there
-              „Chat“ is its glyph, and the chat's toolbar names its door. */}
+          {/* The icon rail has no room for the list's title: there the chat's toolbar names its door. */}
           {railChats && !iconRail && <RailChatList chats={railChats} />}
             </motion.div>
           </AnimatePresence>
@@ -304,10 +293,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
             iconRail && 'items-center overflow-hidden'
           )}
         >
-          {/* The office at the foot, the project at the top: two owners at
-              the band's two ends, so neither reads as the other's and the
-              band is held at both. Stacked under the project's sections the
-              two heads fought and the lower 60% of the band stood empty. */}
+          {/* The office at the foot, the project at the top, so neither reads as the other’s. */}
           {orgGroup && (
             <nav aria-label={orgGroup.label} className={cn('mb-5', iconRail ? 'w-9' : 'w-full')}>
               <SidebarGroup className="p-0">
@@ -390,7 +376,6 @@ function PhoneInboxRow({ pathname, label, pillId }: { pathname: string; label: s
 }
 
 function ProjectRecorder({ projectId }: { projectId: string }): null {
-  useRecordProjectSection(projectId)
   useRecordRecentProject(projectId)
   return null
 }

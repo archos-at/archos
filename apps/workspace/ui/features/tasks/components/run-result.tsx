@@ -23,7 +23,7 @@ import { HiddenBasis } from './hidden-basis'
 import { useTaskRun, type RunReport } from '../hooks/use-task-run'
 import { runProblem } from '../lib/run-problem'
 import { versionsAsOf } from '../lib/grounding-diff'
-import { isActiveTask, taskResultTarget, taskThreadHref, type TaskRunView } from '../lib/task-view'
+import { filedDocumentHref, isActiveTask, taskThreadHref, type TaskRunView } from '../lib/task-view'
 import { RunState } from './run-state'
 
 interface RunResultProps {
@@ -46,7 +46,7 @@ export function RunResult({ projectId, run, label, onShowLatest }: RunResultProp
     revision,
   })
   const when = formatAbsoluteTime(run.createdAt, locale)
-  const target = taskResultTarget(projectId, run)
+  const documentHref = filedDocumentHref(projectId, run)
   const threadHref = taskThreadHref(projectId, run)
   const hasRead = Boolean(run.grounding && run.grounding.documents.length + run.grounding.guidelines.length + (run.grounding.hiddenDocuments ?? 0) > 0)
 
@@ -77,11 +77,11 @@ export function RunResult({ projectId, run, label, onShowLatest }: RunResultProp
             </HeightArrival>
           )}
         </AnimatePresence>
-        {(target?.kind === 'document' || threadHref) && (
+        {(documentHref || threadHref) && (
           <div className="flex flex-wrap gap-2" data-testid="run-result-actions">
-            {target?.kind === 'document' && (
+            {documentHref && (
               <Button asChild size="sm" variant="secondary" data-testid="run-result-open">
-                <Link href={target.href}>
+                <Link href={documentHref}>
                   <FileText aria-hidden />
                   {t('result.openReport')}
                 </Link>

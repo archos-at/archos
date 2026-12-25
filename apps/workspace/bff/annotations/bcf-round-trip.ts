@@ -1,7 +1,7 @@
 import type { BcfComment, BcfTopic, BcfTopicRead, BcfViewpoint, BcfViewpointRead } from '@/lib/bcf/model'
 import type { AnnotationViewpointRow } from '@/lib/db/schema/annotation-viewpoints'
 import type { DocumentAnnotationReplyRow } from '@/lib/db/schema/document-annotations'
-import type { DirectoryPerson } from '@/lib/sharing/directory'
+import type { DirectoryPerson } from '@/lib/sharing/types'
 import { isAgentKind } from '@/lib/agent-kind'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { statusOf, TOPIC_STATUS_OF, TOPIC_TYPE_OF, titleOf, topicKey } from './bcf-map'

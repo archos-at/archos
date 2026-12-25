@@ -297,5 +297,3 @@ export const baseKnowledgeOperations = [
     load: () => import('@/app/api/projects/[id]/classification-evaluations/route'),
   },
 ] as const satisfies readonly AgentOperation[]
-
-export type BaseKnowledgeOperationName = (typeof baseKnowledgeOperations)[number]['name']

@@ -12,11 +12,7 @@ function showsVerdictMasthead(
   kind: AnswerKind | undefined,
   verdict: AnatomyVerdict | undefined
 ): boolean {
-  return (
-    Boolean(verdict) &&
-    verdict?.type === 'verdict_header' &&
-    (kind === 'ruling' || kind === undefined)
-  )
+  return Boolean(verdict) && (kind === 'ruling' || kind === undefined)
 }
 
 export const AnatomyMasthead: FC<{
@@ -32,7 +28,7 @@ export const AnatomyMasthead: FC<{
   const showTopic = !showVerdict && Boolean(topic)
   return (
     <header className="border-border/70 flex flex-col gap-3 border-b pb-4">
-      {showVerdict && verdict && verdict.type === 'verdict_header' && (
+      {showVerdict && verdict && (
         <VerdictHeaderCard
           verdict={verdict.verdict}
           subject={verdict.subject}
@@ -74,10 +70,7 @@ export const AnatomyBlock: FC<{ card: AnatomyShape }> = ({ card }) => {
     )
   }
   if (card.type === 'key_takeaways') {
-    return <KeyTakeawaysCard title={card.title} items={card.items ?? []} />
+    return <KeyTakeawaysCard title={card.title} items={card.items} />
   }
-  if (card.type === 'work_report') {
-    return <WorkReportCard done={card.done} proposed={card.proposed} blocked={card.blocked} next={card.next} />
-  }
-  return null
+  return <WorkReportCard done={card.done} proposed={card.proposed} blocked={card.blocked} next={card.next} />
 }

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import type { ProjectOverviewData } from '../../types'
-import type { ProjectUsageView } from '../settings/usage-settings'
+import type { ProjectUsage } from '@/lib/budgets/project-usage'
 import { memoryGlanceOf } from '../../lib/memory-glance'
 import { ProjectOverview } from './project-overview'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -51,13 +51,13 @@ const DATA: ProjectOverviewData = {
   ],
 }
 
-const USAGE: ProjectUsageView = {
+const USAGE: ProjectUsage = {
   unit: 'credit',
   day: { amount: 4, events: 2 },
   month: { amount: 120, events: 40 },
   perModel: [],
   projectLimit: null,
-  orgLimit: { dailyLimit: null, monthlyLimit: 1000 },
+  orgLimit: { unit: 'credit', dailyLimit: null, monthlyLimit: 1000 },
   blockedScope: null,
 }
 

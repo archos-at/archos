@@ -245,7 +245,7 @@ describe('BudgetUsageCard — setting limits', () => {
   test('shows a German reader the stored amounts the way they are typed, ready to save again', async () => {
     const calls = stubOffice({ dailyLimit: 12.125, monthlyLimit: 1.5 })
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <BudgetUsageCard isAdmin />
       </I18nProvider>
     )

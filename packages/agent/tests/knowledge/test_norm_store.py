@@ -69,7 +69,7 @@ def test_a_seed_entry_the_store_does_not_hold_is_named_at_boot(store, caplog):
 
     assert store.seed_from_yaml_if_empty() is False
 
-    assert "bo-wien" in caplog.text and "/api/platform/norms" in caplog.text
+    assert "bo-wien" in caplog.text and "platform change request" in caplog.text
 
 
 def test_a_store_that_holds_every_seed_entry_boots_quietly(store, caplog):

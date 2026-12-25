@@ -117,20 +117,8 @@ def _chat_file_tools(out: dict[str, dict[str, Any]]) -> None:
     from langgraph.store.memory import InMemoryStore
 
     from agent.core.deep.backend import chat_backend
-    from agent.skills.backend import SkillsBackend
-    from agent.tools.documents.draft_store import DraftBackend
     from agent.tools.documents.tools import chat_filesystem
-    from agent.tools.documents.tools import draft_tools
 
-    drafts = DraftBackend(store=InMemoryStore(), conversation_id="snapshot")
-    skills = SkillsBackend({})
-    for label, with_drafts, with_skills in (
-        ("drafts+skills", True, True),
-        ("drafts", True, False),
-        ("skills", False, True),
-    ):
-        own = drafts if with_drafts else None
-        out.update(_tool_entries(f"chat.files.{label}", draft_tools(own, skills=skills if with_skills else None)))
     own_files = chat_filesystem(chat_backend(InMemoryStore()), evict_tokens=20_000)
     out.update(_tool_entries("chat.files.own", list(own_files.tools)))
 
@@ -164,16 +152,12 @@ def _prompt_texts(out: dict[str, dict[str, Any]]) -> None:
     from agent.cards.catalog import CHAT_ONLY_CARD_TYPES
     from agent.cards.catalog import SYSTEM_CARD_TYPES
     from agent.cards.catalog import _card_type_of
-    from agent.cards.catalog import card_index_entries
     from agent.cards.catalog import describe_card_catalog
     from agent.cards.catalog import render_card_catalog
     from agent.cards.catalog import render_card_details
     from agent.cards.catalog import render_card_index
     from agent.cards.models import AnswerCard
     from agent.cards.prompt import build_card_generation_prompt
-
-    def rows(entries: list[tuple[str, str]]) -> str:
-        return "\n".join(f"{card_type}: {line}" for card_type, line in entries)
 
     out["prompt:card_generation"] = _entry(build_card_generation_prompt())
     out["prompt:card_index"] = _entry(render_card_index())
@@ -182,8 +166,6 @@ def _prompt_texts(out: dict[str, dict[str, Any]]) -> None:
     out["prompt:card_catalog[post_hoc]"] = _entry(
         render_card_catalog(include_model_backed=False, exclude=CHAT_ONLY_CARD_TYPES)
     )
-    out["prompt:card_index_entries"] = _entry(rows(card_index_entries()))
-    out["prompt:card_index_entries[exclude_chat_only]"] = _entry(rows(card_index_entries(exclude=CHAT_ONLY_CARD_TYPES)))
     out["card_catalog:describe_card_catalog"] = _entry(None, describe_card_catalog())
     for card_cls in AnswerCard.__args__:
         card_type = _card_type_of(card_cls)

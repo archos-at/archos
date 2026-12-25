@@ -20,15 +20,17 @@ export function isPlace(path: string): boolean {
 
 const PROJECT_ID = /^[\w-]{1,64}$/
 
-export function landingPath(lastPlace: string | undefined): string {
+/** `reachable`, when the caller knows it, keeps a deleted or withdrawn project from being opened. */
+export function landingPath(lastPlace: string | undefined, reachable?: readonly string[]): string {
   if (!lastPlace) return FIRST_PLACE
   const decoded = safeDecode(lastPlace)
   if (!decoded || !isPlace(decoded)) return FIRST_PLACE
   const projectId = projectIdFromPathname(decoded)
-  return projectId && PROJECT_ID.test(projectId) ? `/app/projects/${projectId}/chat?new=1` : FIRST_PLACE
+  const opens = projectId && PROJECT_ID.test(projectId) && (reachable?.includes(projectId) ?? true)
+  return opens ? `/app/projects/${projectId}/chat?new=1` : FIRST_PLACE
 }
 
-function safeDecode(value: string): string | null {
+export function safeDecode(value: string): string | null {
   try {
     return decodeURIComponent(value)
   } catch {

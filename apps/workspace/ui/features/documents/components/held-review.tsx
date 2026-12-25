@@ -1,18 +1,15 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
+import { useState } from 'react'
 import { ShieldOff, Trash2 } from 'lucide-react'
-import { ApiRequestError } from '@/adapters/api/api-error'
-import { getQuarantineReviewAccess, releaseQuarantinedDocument, type QuarantineReviewAccess } from '@/adapters/api/upload-screening-client'
-import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+import { useHeldDecision } from '../hooks/use-held-decision'
 import { RequestReviewButton } from './request-review-button'
 import { DeleteDocumentDialog, type DocumentActions, type DocumentScope } from './document-actions'
 
@@ -30,33 +27,17 @@ export function HeldReview({
   const t = useTranslations(filesCopy)
   const tOrg = useTranslations(organizationCopy)
   const tc = useTranslations(commonCopy)
-  const [access, setAccess] = useState<QuarantineReviewAccess | null>(null)
   const [releaseOpen, setReleaseOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const { access, retry, release } = useHeldDecision({ documentId, name: actions.name, decidedText: t('preview.heldDecided'), onReleased })
 
-  useEffect(() => {
-    const controller = new AbortController()
-    getQuarantineReviewAccess(documentId, controller.signal)
-      .then(setAccess)
-      .catch(() => {
-        if (!controller.signal.aborted) setAccess({ canReview: false, canAskForReview: false })
-      })
-    return () => controller.abort()
-  }, [documentId])
-
-  const release = async (): Promise<void> => {
-    try {
-      const { status } = await releaseQuarantinedDocument(documentId)
-      notifyDocumentsChanged()
-      toast.success(tOrg('quarantine.released', { name: actions.name }))
-      onReleased(status)
-    } catch (error) {
-      const decided = error instanceof ApiRequestError && (error.status === 409 || error.status === 404)
-      if (decided) notifyDocumentsChanged()
-      toast.error(decided ? t('preview.heldDecided') : tOrg('quarantine.releaseError'))
-    }
+  if (access === 'failed') {
+    return (
+      <Button type="button" variant="secondary" size="sm" onClick={retry} data-testid="preview-held-retry">
+        {tc('actions.retry')}
+      </Button>
+    )
   }
-
   if (access?.canAskForReview) {
     return <RequestReviewButton documentId={documentId} name={actions.name} testId="preview-held-request-review" />
   }

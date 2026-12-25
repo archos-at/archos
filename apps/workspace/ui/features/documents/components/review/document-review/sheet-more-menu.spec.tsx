@@ -2,16 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { render, screen } from '@/test-utils'
-import type { CanvasAskState } from '../../../hooks/use-canvas-ask'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import type { SheetScreen } from '../sheet/use-sheet-screen'
 import { SheetMoreMenu } from './sheet-more-menu'
 
 const reviewOf = (asks: unknown[] = []) => {
   const ask = vi.fn()
-  const review = { tape: { available: true }, rooms: { available: true } } as unknown as DocumentReview
-  const agent = { asks, busy: false, ask } as unknown as CanvasAskState
-  return { review, agent, ask }
+  const review = { tape: { available: true }, rooms: { available: true }, agent: { asks, busy: false, ask } } as unknown as DocumentReview
+  return { review, ask }
 }
 
 const sheetOf = (over: Partial<SheetScreen> = {}) =>
@@ -25,9 +23,9 @@ const sheetOf = (over: Partial<SheetScreen> = {}) =>
   }) as unknown as SheetScreen
 
 const open = async (props: Partial<Parameters<typeof SheetMoreMenu>[0]> = {}) => {
-  const { review, agent, ask } = reviewOf()
+  const { review, ask } = reviewOf()
   const sheet = sheetOf()
-  render(<SheetMoreMenu review={review} agent={agent} sheet={sheet} agentOffered exportMenu={null} popoutHref={null} popout={vi.fn()} copyText={vi.fn()} {...props} />)
+  render(<SheetMoreMenu review={review} sheet={sheet} agentOffered exportMenu={null} popoutHref={null} popout={vi.fn()} copyText={vi.fn()} {...props} />)
   await userEvent.click(screen.getByTestId('review-more'))
   return { review, ask, sheet }
 }
@@ -39,7 +37,7 @@ describe('the ⋯ of a drawing', () => {
     expect(ask).toHaveBeenCalledWith(expect.objectContaining({ region: null, effort: 'medium' }))
 
     const asked = reviewOf([{ region: null, replyInThread: false }])
-    render(<SheetMoreMenu review={asked.review} agent={asked.agent} sheet={sheetOf()} agentOffered exportMenu={null} popoutHref={null} popout={vi.fn()} copyText={vi.fn()} />)
+    render(<SheetMoreMenu review={asked.review} sheet={sheetOf()} agentOffered exportMenu={null} popoutHref={null} popout={vi.fn()} copyText={vi.fn()} />)
     await userEvent.click(screen.getAllByTestId('review-more')[1] as HTMLElement)
     expect(await screen.findByTestId('review-more-menu')).not.toHaveTextContent(`Have ${PRODUCT_NAME} check`)
   })

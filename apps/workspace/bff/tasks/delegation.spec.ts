@@ -227,6 +227,18 @@ describe('delegateTask', () => {
     expect(insertedDefinition.requesterUserId).toBe('user_author')
   })
 
+  it('fences a draft that holds a code block of its own with a longer fence', async () => {
+    await delegateTask(session, {
+      projectId: PROJECT,
+      kind: 'revision',
+      goal: 'Kürzen',
+      subject: { documentId: 'doc-3', versionId: 'ver-1', comment: 'Kürzen' },
+      sourceText: '# Befund\n\n```\nA\n```',
+    })
+
+    expect(insertedDefinition.plan.prompt).toContain('````markdown\n# Befund\n\n```\nA\n```\n````')
+  })
+
   describe('a document longer than one run can carry', () => {
     const revise = (sourceText: string) =>
       delegateTask(session, {

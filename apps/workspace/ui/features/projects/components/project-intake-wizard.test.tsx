@@ -8,7 +8,7 @@ import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definiti
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }))
 
 const pushMock = vi.fn()
@@ -419,6 +419,73 @@ describe('ProjectIntakeWizard — optimistic concurrency (If-Match)', () => {
     await user.click(screen.getByRole('button', { name: /refresh/i }))
     expect(refreshMock).toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByText(/changed elsewhere/i)).not.toBeInTheDocument())
+  })
+})
+
+describe('ProjectIntakeWizard — a brief changed or unreachable never costs answers', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  it('keeps the stored draft when the definition cannot be loaded', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: false, status: 500 })))
+    seedReviewDraft({ A2_land: 'vienna' })
+    const stored = localStorage.getItem(`intake-draft-v3-${PROJECT_ID}`)
+    renderWizard(false)
+
+    await screen.findByRole('button', { name: /try again|retry/i })
+    await new Promise((resolve) => setTimeout(resolve, 700))
+
+    expect(localStorage.getItem(`intake-draft-v3-${PROJECT_ID}`)).toBe(stored)
+  })
+
+  const briefWith = (land: string, address: string) => ({
+    facts: Object.fromEntries(
+      [
+        ['country', 'at'],
+        ['federal_state', land],
+        ['site_address', address],
+      ].map(([key, value]) => [
+        key,
+        {
+          value,
+          confidence: 'confirmed' as const,
+          source: 'onboarding' as const,
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ])
+    ),
+    goals: {},
+    unknowns: [],
+    assumptions: {},
+  })
+
+  it('takes a colleague’s change over before it can be saved on top of', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    seedReviewDraft({ A2_adr: 'Wien 1', A2_land: 'tyrol' }, Date.parse('2026-02-01T00:00:00.000Z'))
+    const wizard = (land: string, version: number) => (
+      <ProjectIntakeWizard
+        projectId={PROJECT_ID}
+        projectName="Test"
+        mode="edit"
+        initialProfile={briefWith(land, 'Wien 1')}
+        initialProfileVersion={version}
+      />
+    )
+    const view = render(wizard('tyrol', 1))
+    await screen.findByRole('button', { name: /save/i })
+
+    view.rerender(wizard('vienna', 2))
+    await waitFor(() => expect(toast.info).toHaveBeenCalled())
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    await waitFor(() => expect(putProfileCalls(stub)).toHaveLength(1))
+    const body = putProfileCalls(stub)[0].body as { facts: Record<string, { value: unknown }> }
+    expect(body.facts.federal_state.value).toBe('vienna')
   })
 })
 

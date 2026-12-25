@@ -1,18 +1,11 @@
 /**
  * How the WebSocket proxy in `server.js` reports a spliced socket going away.
  *
- * `backendProxy.ws()` splices the browser socket to the aiq-agent socket. Once
- * the 101 is written, a socket error on either side is almost always one peer
- * leaving: the tab closed, a phone radio dropped, uvicorn's keepalive gave up
- * (close code 1011), a pod rolled. Node reports those as `write EPIPE` or
- * `read ECONNRESET`, and at ERROR each one filed a GitHub issue (#588, #775,
- * #784) for an outcome the chat client already recovers from by reconnecting
- * and sending `attach{turn_id, after_seq}` for every open turn.
- *
- * So after the upgrade those codes log at WARN with the side and the age of
- * the connection, and the first close logs at INFO naming the side that closed,
- * which is what tells "the browser left" from "the backend hung up". Anything
- * else stays ERROR.
+ * After the 101, a socket error with one of the codes of a peer leaving (tab
+ * closed, radio dropped, keepalive gave up, pod rolled) logs at WARN with the
+ * side and the age of the connection, because the chat client recovers by
+ * reconnecting. The first close logs at INFO naming the side that closed.
+ * Anything else stays ERROR.
  *
  * http-proxy also routes an upstream socket error through the `ws()` callback
  * (`onOutgoingError` in `passes/ws-incoming.js`), the same callback that

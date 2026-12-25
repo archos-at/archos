@@ -79,8 +79,6 @@ export function WhatsNewNotice({
       open={open}
       title={t('notice.title')}
       eyebrow={weekTitle(state.summary, locale)}
-      closeLabel={t('notice.close')}
-      closeButton={false}
       onClose={close}
       actions={
         <>

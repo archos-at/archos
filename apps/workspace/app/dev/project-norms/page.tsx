@@ -9,7 +9,7 @@ import { NormDialog } from '@/features/base-knowledge/components/norm-dialog'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ProjectNormNotices } from '@/features/documents/components/project-norm-notices'
 import { InboxNormSuggestionDecision, type InboxNormDecisionClient } from '@/features/collaboration/components/InboxNormSuggestionDecision'
-import type { NormsFetch } from '@/lib/office-shelf/project-norms/client'
+import type { JsonFetch } from '@/lib/api/json-client'
 import type { PlaceProjectNormsBody, ProjectNormsResponse } from '@/lib/office-shelf/project-norms/wire'
 import type { ProposalResponse } from '@/lib/proposals/types'
 
@@ -41,7 +41,7 @@ function norms(canManageOfficeShelf: boolean): ProjectNormsResponse {
 
 const NOBODY_DECIDES = { managers: ['Bernd Huber', 'Clara Novak'] }
 
-function fakeNorms(canManageOfficeShelf: boolean, deciders = true): NormsFetch {
+function fakeNorms(canManageOfficeShelf: boolean, deciders = true): JsonFetch {
   let listed = norms(canManageOfficeShelf)
   return async (_path, init) => {
     if (init?.method === 'POST') {
@@ -63,7 +63,7 @@ function fakeNorms(canManageOfficeShelf: boolean, deciders = true): NormsFetch {
 const UPLOADED: ReadonlySet<string> = new Set(['n1', 'n2'])
 
 function AfterUpload({ canManageOfficeShelf, deciders = true }: { canManageOfficeShelf: boolean; deciders?: boolean }): JSX.Element {
-  const [run, setRun] = useState<NormsFetch | null>(null)
+  const [run, setRun] = useState<JsonFetch | null>(null)
   return (
     <div className="grid gap-2">
       <Button type="button" variant="secondary" className="justify-self-start" onClick={() => setRun(() => fakeNorms(canManageOfficeShelf, deciders))}>
@@ -95,7 +95,7 @@ const decisions: InboxNormDecisionClient = {
 
 export default function ProjectNormsPreview(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <TooltipProvider>
         <NormDialogProvider dialog={NormDialog}>
           <main className="mx-auto grid max-w-3xl gap-8 p-4 md:p-8">

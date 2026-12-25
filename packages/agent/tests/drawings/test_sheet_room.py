@@ -193,3 +193,21 @@ def test_a_line_weight_outline_leaves_its_piers_out_and_judges_the_area_with_the
     (piers,) = answer.judgements
     assert (piers.kind, piers.count) == ("piers", 1) and piers.otherwise == pytest.approx(12.0, abs=1e-3)
     assert not any("counted in" in note for note in answer.notes)
+
+
+@pytest.mark.parametrize(
+    ("printed", "value"),
+    [
+        ("12,00 m2", 12.0),
+        ("Halle 1.234,56 m²", 1234.56),
+        ("1'234.56 m²", 1234.56),
+        ("F: 1 234,56 m²", 1234.56),
+        ("1\u202f234,56 m²", 1234.56),
+        ("ca.25,50 m²", 25.5),
+        ("23.456 m²", 23.456),
+        ("Büro 1 105,23 m²", None),
+        ("1.250 m²", None),
+    ],
+)
+def test_a_printed_area_is_read_with_its_thousands_or_not_at_all(printed, value):
+    assert sheet_room._printed_value(printed)[0] == value

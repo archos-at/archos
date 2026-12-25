@@ -176,7 +176,7 @@ const SourceColumnFlowNode: FC<{ data: SourceColumnData }> = ({ data }) => {
   return (
     <div
       className="phone:-mt-2 max-w-full"
-      style={{ width: data.colW !== undefined ? `${data.colW}px` : 'var(--source-w)' }}
+      style={{ width: `${data.colW}px` }}
     >
       {stack}
     </div>
@@ -351,9 +351,7 @@ const FindingsFlowNode: FC<{ data: FindingsData }> = ({ data }) => (
       <p className="border-base text-muted-foreground mt-1.5 border-t pt-1.5 text-xs leading-relaxed">
         {data.truncation.before}
         {data.truncation.step && (
-          <span className={data.truncation.mono ? 'font-mono' : undefined}>
-            {data.truncation.step}
-          </span>
+          <span>{data.truncation.step}</span>
         )}
         {data.truncation.after}
       </p>

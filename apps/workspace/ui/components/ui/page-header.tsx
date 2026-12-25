@@ -15,7 +15,6 @@ export interface PageHeaderProps extends Omit<React.HTMLAttributes<HTMLElement>,
   actionInline?: boolean
   titleClassName?: string
   titleTooltip?: string
-  titleAside?: React.ReactNode
   /** Under `[data-titled-above]`, whether a phone still shows this title: by default only one that says more than the page's name. */
   titleOnPhone?: boolean
 }
@@ -42,7 +41,6 @@ export function PageHeader({
   actionInline = false,
   titleClassName,
   titleTooltip,
-  titleAside,
   titleOnPhone = Boolean(crumb || titleStart),
   className,
   ...props
@@ -51,7 +49,6 @@ export function PageHeader({
   const heading = (
     <h1 className={cn('min-w-0 flex-1 text-balance', PAGE_TITLE_CLASS, titleClassName, !titleOnPhone && TITLED_ABOVE)} title={titleTooltip}>
       {title}
-      {titleAside && <span className="ml-2 whitespace-nowrap align-baseline font-normal">{titleAside}</span>}
     </h1>
   )
   return (

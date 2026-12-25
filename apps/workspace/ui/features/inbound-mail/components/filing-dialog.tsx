@@ -1,5 +1,6 @@
 'use client'
 
+import { typing } from '@/components/ui/typing-target'
 import type { JSX, KeyboardEvent, RefObject } from 'react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ChevronDown, FileText, Folder, FolderPlus, Info, Lock, Mail, Mails, ShieldAlert, ShieldQuestion } from 'lucide-react'
@@ -73,8 +74,6 @@ export interface FilingDialogProps {
   onDismiss: () => void
   returnFocusRef?: RefObject<HTMLElement | null>
 }
-
-const TYPING = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
 
 export function FilingDialog({
   open,
@@ -184,7 +183,7 @@ export function FilingDialog({
     if (event.key !== 'e' || !last || !shortcuts || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return
     const target = event.target
     if (!(target instanceof HTMLElement) || !event.currentTarget.contains(target)) return
-    if (target.isContentEditable || TYPING.has(target.tagName)) return
+    if (typing(target)) return
     event.preventDefault()
     file()
   }

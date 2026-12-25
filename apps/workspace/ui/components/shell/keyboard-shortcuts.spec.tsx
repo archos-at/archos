@@ -46,7 +46,7 @@ describe('KeyboardShortcuts', () => {
 
   test('⌘K opens the search with where to go next, and keeps what is rarely wanted for who types it', async () => {
     pathname = '/app/projects/p1/chat'
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     pressCmdK()
 
@@ -60,7 +60,7 @@ describe('KeyboardShortcuts', () => {
   })
 
   test('the cheatsheet’s list takes the focus, so the arrow keys scroll it', async () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
     fireEvent.keyDown(window, { key: '?', shiftKey: true })
     const list = await screen.findByRole('region', { name: 'Keyboard shortcuts' })
     expect(list).toHaveAttribute('tabindex', '0')
@@ -68,7 +68,7 @@ describe('KeyboardShortcuts', () => {
   })
 
   test('the cheatsheet documents every jump the handler actually binds', async () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization canAccessOfficeShelf />)
+    render(<KeyboardShortcuts authRequired canAccessOfficeShelf />)
 
     fireEvent.keyDown(window, { key: '?', shiftKey: true })
 
@@ -86,7 +86,7 @@ describe('KeyboardShortcuts', () => {
   })
 
   test('a gated-off shortcut group row disappears with its feature', async () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     fireEvent.keyDown(window, { key: '?', shiftKey: true })
 
@@ -95,7 +95,7 @@ describe('KeyboardShortcuts', () => {
   })
 
   test('g then p opens the project overview where you are, at once', async () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'p' })
@@ -107,7 +107,7 @@ describe('KeyboardShortcuts', () => {
 
   test('g then a section key jumps within the project the user is in', async () => {
     pathname = '/app/projects/p1/chat'
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'f' })
@@ -117,7 +117,7 @@ describe('KeyboardShortcuts', () => {
 
   test('cross-project doorways jump from anywhere, and stay gated', async () => {
     pathname = '/app/profile'
-    const { unmount } = render(<KeyboardShortcuts authRequired canViewOrganization canAccessOfficeShelf />)
+    const { unmount } = render(<KeyboardShortcuts authRequired canAccessOfficeShelf />)
 
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'a' })
@@ -125,7 +125,7 @@ describe('KeyboardShortcuts', () => {
 
     unmount()
     push.mockClear()
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'a' })
@@ -133,7 +133,7 @@ describe('KeyboardShortcuts', () => {
   })
 
   test('a lone modifier keypress does not spend the armed leader', async () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'Shift', shiftKey: true })
@@ -144,7 +144,7 @@ describe('KeyboardShortcuts', () => {
   })
 
   test('Escape cancels a pending leader sequence', () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'Escape' })
@@ -155,7 +155,7 @@ describe('KeyboardShortcuts', () => {
   })
 
   test('an unbound second key disarms the leader instead of navigating', () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'z' })
@@ -170,7 +170,7 @@ describe('KeyboardShortcuts', () => {
     render(
       <>
         <input aria-label="Field" />
-        <KeyboardShortcuts authRequired canViewOrganization />
+        <KeyboardShortcuts authRequired />
       </>,
     )
 
@@ -188,7 +188,7 @@ describe('KeyboardShortcuts', () => {
     window.localStorage.setItem(SHORTCUTS_PREFERENCE_KEY, 'false')
     const addListener = vi.spyOn(window, 'addEventListener')
 
-    const { container } = render(<KeyboardShortcuts authRequired canViewOrganization />)
+    const { container } = render(<KeyboardShortcuts authRequired />)
 
     expect(addListener.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(0)
     expect(container).toBeEmptyDOMElement()
@@ -209,7 +209,7 @@ describe('KeyboardShortcuts', () => {
     render(
       <>
         <ShellSearchButton />
-        <KeyboardShortcuts authRequired canViewOrganization />
+        <KeyboardShortcuts authRequired />
       </>,
     )
 
@@ -229,7 +229,7 @@ describe('KeyboardShortcuts', () => {
 
   test('with shortcuts off the keys are inert, but the search button still opens the palette', async () => {
     window.localStorage.setItem(SHORTCUTS_PREFERENCE_KEY, 'false')
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     pressCmdK()
     expect(screen.queryByPlaceholderText('Find files, chats and projects …')).toBeNull()
@@ -242,7 +242,7 @@ describe('KeyboardShortcuts', () => {
     const addListener = vi.spyOn(window, 'addEventListener')
     const removeListener = vi.spyOn(window, 'removeEventListener')
 
-    const { unmount } = render(<KeyboardShortcuts authRequired canViewOrganization />)
+    const { unmount } = render(<KeyboardShortcuts authRequired />)
     const added = addListener.mock.calls.filter(([type]) => type === 'keydown')
     expect(added).toHaveLength(1)
 

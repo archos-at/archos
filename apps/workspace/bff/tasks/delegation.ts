@@ -4,16 +4,15 @@ import { ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/err
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import type { JobOutput } from '@/lib/db/schema/jobs'
 import type { NewTaskDefinition, TaskDefinition, TaskRun } from '@/lib/db/schema/task-model'
 import type { DelegatableTaskKind, TaskPlan } from '@/lib/db/schema/task-model'
-import { DELEGATABLE_TASK_KINDS } from '@/lib/db/schema/task-model'
 import { createTaskThread, submitAgentRun } from '@/lib/jobs/service'
 import { JobSubmitError, JobSubmitSkippedError } from '@/lib/jobs/backend-client'
 import { minIntervalMinutesFromEnv, nextOccurrence, validateCron } from '@/lib/jobs/schedule'
 import { syncScheduledRun } from '@/lib/scheduling/scheduled-runs'
 import { AGENT_RUN_INPUT_MAX_CHARS, emptySkillSnapshot } from '@/lib/jobs/types'
 import { formatCount } from '@/lib/format'
+import { fencedBlock } from '@/lib/text/code-fence'
 import { officeTimeZone } from '@/lib/organizations/time-zone'
 import {
   AGENT_REFUSAL_LOCALE,
@@ -84,10 +83,6 @@ const TASK_ENGINES: Record<DelegatableTaskKind, TaskEngine> = {
       ].join('\n'),
     title: (goal) => `Überarbeitung: ${goal}`,
   },
-}
-
-export function isDelegatableTaskKind(value: string): value is DelegatableTaskKind {
-  return (DELEGATABLE_TASK_KINDS as readonly string[]).includes(value)
 }
 
 export interface DelegateTaskCadence {
@@ -238,21 +233,9 @@ async function dispatchRun(
   run: TaskRun,
   originConversationId: string | null,
 ): Promise<TaskRun> {
-  return submitQueuedRun(run, {
-    thread: () => (originConversationId ? Promise.resolve(originConversationId) : createTaskThread(definition)),
-    output: 'chat',
-  })
-}
-
-interface DispatchTarget {
-  thread: () => Promise<string | null>
-  output: JobOutput
-}
-
-async function submitQueuedRun(run: TaskRun, target: DispatchTarget): Promise<TaskRun> {
   let submitted: Awaited<ReturnType<typeof submitAgentRun>>
   try {
-    const conversation = await target.thread()
+    const conversation = originConversationId || (await createTaskThread(definition))
     submitted = await submitAgentRun({
       organizationId: run.organizationId,
       projectId: run.projectId,
@@ -261,7 +244,7 @@ async function submitQueuedRun(run: TaskRun, target: DispatchTarget): Promise<Ta
       title: run.title,
       prompt: run.plan.prompt,
       skillSnapshot: run.skillSnapshot.name ? run.skillSnapshot : null,
-      output: target.output,
+      output: 'chat',
       dataSources: run.plan.dataSources,
       runId: run.id,
       conversationId: conversation,
@@ -307,7 +290,7 @@ interface QuotedSource {
 function quoteSource(kind: DelegatableTaskKind, instruction: string, text: string | null | undefined): QuotedSource {
   const body = (text ?? '').trim()
   if (!body) return { block: '', refusal: kind === 'revision' ? NOTHING_TO_REVISE : null }
-  const block = ['Die bisherige Fassung, wörtlich:', '', '```markdown', body, '```'].join('\n')
+  const block = ['Die bisherige Fassung, wörtlich:', '', fencedBlock(body, 'markdown')].join('\n')
   const room = AGENT_RUN_INPUT_MAX_CHARS - instruction.length - PROMPT_SEPARATOR.length
   if (block.length <= room) return { block, refusal: null }
   const budget = Math.max(0, room - (block.length - body.length))

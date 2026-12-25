@@ -176,7 +176,7 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
             <SheetTitle>{t('more')}</SheetTitle>
             <SheetDescription>{t('moreHint')}</SheetDescription>
           </SheetHeader>
-          <InterviewSection needs={round.more} canDecide={canDecide} busy={busy} onDecide={onDecide} bare />
+          <InterviewSection needs={round.more} canDecide={canDecide} busy={busy} onDecide={onDecide} />
         </SheetContent>
       </Sheet>
     </div>

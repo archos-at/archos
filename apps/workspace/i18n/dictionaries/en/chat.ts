@@ -237,7 +237,6 @@ export const chat = {
     pages: 'pp. {pages}',
     precedentProject: '{name} · {status}',
     projectStatus: { active: 'active', paused: 'paused', closed: 'closed' },
-    more: '+{count} more',
     showAll: 'Show all {count} sources',
     sheetDescription: 'Every source this answer cites.',
     count: '{count, plural, one {# source} other {# sources}}',
@@ -250,6 +249,7 @@ export const chat = {
     copyCitationAria: 'Copy citation for {label}',
     copyFailed: 'The citation could not be copied.',
     citeAll: 'Cite',
+    copiedAsPlainList: 'The {format} export failed. A plain source list was copied instead.',
     citeAsLabel: 'Copy all sources as',
     formats: {
       quotes: { label: 'Quoted passages', hint: 'The cited sentences, as a list' },
@@ -422,6 +422,7 @@ export const chat = {
     renameAria: 'Rename session — click to edit the title',
     renameTitled: 'Rename “{title}”',
     renameInputAria: 'Session title',
+    renameFailed: 'The new title was not saved.',
   },
   cards: {
     askAbout: {
@@ -1123,9 +1124,6 @@ export const chat = {
     },
     plan: {
       points: 'Sections',
-      addPoint: 'Add a section',
-      addPlaceholder: 'Add another section …',
-      removePoint: 'Remove section: {point}',
       genre: 'Kind of report',
       genres: {
         inspection_report: 'Compliance review',
@@ -1140,29 +1138,13 @@ export const chat = {
         label: 'Documents',
         basis: 'Read in full:',
         excluded: 'Excluded:',
-        none: 'No documents named — the research reads what it finds.',
-        choose: 'Choose documents',
-        removeRead: 'No longer read in full: {name}',
-        removeExcluded: 'No longer excluded: {name}',
       },
-      frame: 'Sources',
-      frameNote: 'The sources selected in the composer. Change them there before approving.',
     },
     needsInput: '{productName} needs your input',
     receivedInput: '{productName} received your input',
     awaitingOther: '{productName} is waiting for {name}',
     awaitingSomeone: '{productName} is waiting for another participant',
-    approvePlan: 'Approve plan',
-    startResearch: 'Start research',
-    answerShallow: 'Answer briefly instead',
-    answerShallowAria: 'Answer the question briefly, without deep research',
-    cancelResearch: 'Cancel',
-    cancelResearchAria: 'Cancel the research',
-    selectOption: 'Select option: {option}',
     yourResponse: 'Your response:',
-    approvalInstructionThreeWay:
-      'Start the research, have your question answered briefly instead, or cancel.',
-    durationHint: 'Research takes a few minutes and costs more than a short answer.',
     planPreviewHeading: 'Research plan',
     planTitleLabel: 'Title:',
     planSectionsLabel: 'Sections:',
@@ -2196,11 +2178,16 @@ export const chat = {
     showDetails: 'Show details',
     hideDetails: 'Hide details',
     retry: 'Try again',
-    reference: 'Support reference',
-    referenceCopyAria: 'Copy reference {id}',
-    referenceCopied: 'Reference copied',
   },
   errorRegistry: {
+    answerTimedOut: {
+      title: 'Answer took too long',
+      message: 'The answer took too long and was stopped. Please ask again, perhaps more narrowly.',
+    },
+    providerBusy: {
+      title: 'AI provider at capacity',
+      message: 'The AI provider is at capacity for the moment, so there is no answer. Please ask again in a minute.',
+    },
     connectionLost: {
       title: 'Connection lost',
       message: 'Lost connection to the server. Please check your network.',

@@ -11,13 +11,8 @@ export interface InventoryDocument {
   source: 'project' | 'office'
 }
 
-const listing = async (url: string): Promise<DocumentWireRow[]> => {
-  try {
-    return (await fetchListingPages<DocumentWireRow>(url)).documents
-  } catch {
-    return []
-  }
-}
+const listing = async (url: string): Promise<DocumentWireRow[]> =>
+  (await fetchListingPages<DocumentWireRow>(url)).documents
 
 const toInventory = (rows: DocumentWireRow[], source: InventoryDocument['source']): InventoryDocument[] =>
   rows.map((row) => {
@@ -25,7 +20,8 @@ const toInventory = (rows: DocumentWireRow[], source: InventoryDocument['source'
     return { name: file.filename, file, source }
   })
 
-export function useProjectInventory(projectId: string | null, enabled: boolean): {
+/** `onFailed` is told when the project's listing could not be read; the next time it is enabled reads again. */
+export function useProjectInventory(projectId: string | null, enabled: boolean, onFailed?: () => void): {
   documents: InventoryDocument[] | null
 } {
   const [loaded, setLoaded] = useState<{ projectId: string; documents: InventoryDocument[] } | null>(
@@ -38,14 +34,20 @@ export function useProjectInventory(projectId: string | null, enabled: boolean):
     let cancelled = false
     void Promise.all([
       listing(`/api/documents?projectId=${encodeURIComponent(projectId)}`),
-      listing('/api/documents?scope=office_shelf&includeStandards=true'),
-    ]).then(([project, officeShelf]) => {
-      if (cancelled) return
-      setLoaded({
-        projectId,
-        documents: [...toInventory(project, 'project'), ...toInventory(officeShelf, 'office')],
-      })
-    })
+      // An office shelf that is gated off answers 403: the project's own documents still open.
+      listing('/api/documents?scope=office_shelf&includeStandards=true').catch(() => []),
+    ]).then(
+      ([project, officeShelf]) => {
+        if (cancelled) return
+        setLoaded({
+          projectId,
+          documents: [...toInventory(project, 'project'), ...toInventory(officeShelf, 'office')],
+        })
+      },
+      () => {
+        if (!cancelled) onFailed?.()
+      }
+    )
     return () => {
       cancelled = true
     }

@@ -128,7 +128,7 @@ export default function ClosingDebriefDevPage(): JSX.Element {
   }, [])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="mx-auto max-w-3xl p-4 sm:p-8" data-testid="closing-debrief-preview">
         <ProjectLifecycleCard
           key={variant}

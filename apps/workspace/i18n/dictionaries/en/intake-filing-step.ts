@@ -22,7 +22,6 @@ export const intakeFilingStep = {
     addMore: 'Choose more folders',
     dropOverlay: 'Drop the folder here',
     unsupportedOverlay: 'This file type is not supported',
-    sent: 'The selection is on its way. Check in the dialog where each file goes.',
   },
   tree: {
     label: 'Folders of the selection',

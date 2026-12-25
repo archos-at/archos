@@ -15,7 +15,6 @@ import {
   onMarkSettledByPerson,
   onMarksSentDone,
   onMarksSet,
-  markAuthor,
   type MarkRef,
   type MarksSetBy,
   type SetMark,
@@ -24,6 +23,7 @@ import {
 import { enforceMentionBounds } from '@/lib/mentions/service'
 import type { MarkMention } from './types'
 import { isAgentKind } from '@/lib/agent-kind'
+import { raiserOf } from '@/lib/drawing-reviews/holder'
 import type { AnnotationActor } from './annotation-access'
 
 export function traceSettled(session: AuthorizedSession, annotationId: string, closed: boolean): void {
@@ -136,7 +136,7 @@ export function traceAssigned(
 
 export function traceCarried(session: AuthorizedSession, sourceId: string, target: Document, carried: DocumentAnnotationRow, actor: AnnotationActor): void {
   traceSettled(session, sourceId, true)
-  const confirms = carried.sentAt ? markAuthor(carried) : null
+  const confirms = carried.sentAt ? raiserOf(carried) : null
   if (!confirms) {
     if (carried.assigneeUserId) traceAssigned(session, target, carried, null, actor)
     return

@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { takeLastUndo } from '../lib/last-undo'
-import { typingInto } from './use-selection-gestures'
+import { typing } from '@/components/ui/typing-target'
 
 export function isUndoKey(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>): boolean {
   return (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'z'
@@ -11,7 +11,7 @@ export function isUndoKey(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKe
 export function useUndoShortcut(): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || !isUndoKey(event) || typingInto(event.target)) return
+      if (event.defaultPrevented || !isUndoKey(event) || typing(event.target)) return
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
       const undo = takeLastUndo()
       if (!undo) return

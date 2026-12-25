@@ -180,7 +180,7 @@ describe('useFileUpload — an attachment removed while it is on its way', () =>
 
   it('shows the file again when it could not be deleted', async () => {
     vi.mocked(fetch).mockImplementation(async (input) =>
-      String(input).endsWith('/doc-1') ? Response.json({ error: { message: 'Legal hold' } }, { status: 409 }) : Response.json({})
+      String(input).endsWith('/doc-1') ? Response.json({ error: 'Legal hold' }, { status: 409 }) : Response.json({})
     )
     await removeOnceSent({ documentId: 'doc-1', status: 'pending' })
     expect(rows()).toMatchObject([{ serverFileId: 'doc-1', status: 'ingesting' }])

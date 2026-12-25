@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX, MouseEvent } from 'react'
+import type { JSX } from 'react'
 import { useEffect, useEffectEvent, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -11,6 +11,7 @@ import { KEEPS_DRAWER_OPEN } from '@/components/ui/sidebar-drawer'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { cn } from '@/lib/utils'
+import { isPlainClick } from '@/shared/utils/plain-click'
 import { useRailChats } from './rail-chats'
 import { readLastProjectId } from './recent-projects'
 import { PERSONAL_CHAT_PATH, type RailMode } from './rail-mode'
@@ -21,10 +22,6 @@ export function projectModeHref(projectId: string | null): string {
 }
 
 const ICON = { personal: LockKeyhole, project: Users } as const
-
-function opensElsewhere(event: MouseEvent): boolean {
-  return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0
-}
 
 const THUMB = {
   personal: 'bg-primary',
@@ -82,7 +79,7 @@ export function RailModeSwitch({
         aria-label={label}
         aria-current={value === shown ? 'true' : undefined}
         onClick={(event) => {
-          if (opensElsewhere(event)) return
+          if (!isPlainClick(event)) return
           event.preventDefault()
           go(value)
         }}

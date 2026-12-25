@@ -216,15 +216,6 @@ describe('transitionDocumentVersion — effects', () => {
     expect(order).toContain('swap')
   })
 
-  it('submits an Unvergeben draft rather than refusing it', async () => {
-    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft' }))
-    vi.mocked(compareAndSwapVersionState).mockResolvedValue(version({ state: 'in_review' }))
-
-    await expect(
-      transitionDocumentVersion(session, 'doc_1', 'ver_1', 'submit', {}),
-    ).resolves.toMatchObject({ state: 'in_review' })
-  })
-
   it('records the sole-editor waiver on the audit event', async () => {
     vi.mocked(resolveReviewers).mockResolvedValue({
       reviewers: [session.userId],

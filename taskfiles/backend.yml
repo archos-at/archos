@@ -13,14 +13,14 @@ vars:
     tests/test_generate_selection.py
   # A file's tests share one worker, so what they set up together is set up once.
   BY_FILE: --dist loadfile --no-loadscope-reorder
-  PY_PACKAGES: packages/knowledge-layer packages/public-sources packages/ris-adapter packages/tavily-web-search
+  PY_PACKAGES: packages/knowledge-layer packages/public-sources packages/tavily-web-search
   TESTMON_TRACE: COVERAGE_CORE=ctrace
   TESTMON_ENV: '{{.TESTMON_TRACE}} TESTMON_DATAFILE=.testmondata-'
   TESTMON_PATHS:
     map:
       core: tests/ packages/agent/tests/ evals/
       api: apps/agent-host/tests/
-      sources: packages/knowledge-layer packages/public-sources packages/ris-adapter packages/tavily-web-search --dist loadfile
+      sources: packages/knowledge-layer packages/public-sources packages/tavily-web-search --dist loadfile
 
 tasks:
   be:lint:
@@ -54,7 +54,7 @@ tasks:
       - '{{.PY}} -X faulthandler -m pytest -q -p no:cacheprovider {{.XDIST}} {{.TESTS}}'
 
   be:test:sources:
-    desc: The Python packages' suites (packages/knowledge-layer, public-sources, ris-adapter, tavily-web-search)
+    desc: The Python packages' suites (packages/knowledge-layer, public-sources, tavily-web-search)
     cmds:
       - '"{{.PY}}" -X faulthandler -m pytest {{.PY_PACKAGES}} -q {{.XDIST}} --dist loadfile'
 

@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
 import { act, fireEvent, render, screen } from '@/test-utils'
 import { ActionMenu, type ActionMenuEntry } from './action-menu'
 
@@ -64,5 +65,38 @@ describe('ActionMenu nested in another context menu', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('ActionMenu entries that move the focus themselves', () => {
+  it.each(['context', 'dropdown'] as const)('leave it where they put it in a %s menu', async (mode) => {
+    function Fixture() {
+      const panel = useRef<HTMLInputElement>(null)
+      return (
+        <>
+          <input aria-label="Properties" ref={panel} />
+          <ActionMenu
+            mode={mode}
+            trigger={<button type="button">Model</button>}
+            entries={[
+              { type: 'item', id: 'properties', label: 'Show properties', movesFocus: true, onSelect: () => requestAnimationFrame(() => panel.current?.focus()) },
+            ]}
+          >
+            <button type="button">Model</button>
+          </ActionMenu>
+        </>
+      )
+    }
+    const user = userEvent.setup()
+    render(<Fixture />)
+    const model = screen.getByRole('button', { name: 'Model' })
+    model.focus()
+    if (mode === 'context') fireEvent.contextMenu(model)
+    else await user.click(model)
+
+    await user.click(await screen.findByRole('menuitem', { name: 'Show properties' }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+    expect(screen.getByRole('textbox', { name: 'Properties' })).toHaveFocus()
   })
 })

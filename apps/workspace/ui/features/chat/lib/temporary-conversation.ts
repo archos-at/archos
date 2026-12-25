@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { createActor, fromPromise, type Actor } from 'xstate'
 import { useChatStore } from '../store'
 import { isConversationOnServer } from '../conversation-on-server'
+import { conversationById } from './conversation-records'
 import { lastCreateReport, onCreateReport } from './temporary-created'
 import {
   temporarySwitchMachine,
@@ -24,12 +25,7 @@ const OFF: TemporarySwitchView = { pressed: false, pending: false, statement: nu
 const DRAFT_ON: TemporarySwitchView = { pressed: true, pending: false, statement: 'temporary', sendBlocked: false }
 
 function storedTemporary(conversationId: string): boolean {
-  const { currentConversation, conversations } = useChatStore.getState()
-  const conversation =
-    currentConversation?.id === conversationId
-      ? currentConversation
-      : conversations.find((candidate) => candidate.id === conversationId)
-  return conversation?.temporary === true
+  return conversationById(useChatStore.getState(), conversationId)?.temporary === true
 }
 
 function applyTemporary(conversationId: string, temporary: boolean): void {
@@ -131,10 +127,6 @@ export function useTemporarySwitch(conversationId: string | null | undefined): T
   }, [actor, stored])
   if (snapshot) return viewOf(snapshot)
   return stored ? DRAFT_ON : OFF
-}
-
-export function useConversationTemporary(conversationId: string | null | undefined): boolean {
-  return useTemporarySwitch(conversationId).statement === 'temporary'
 }
 
 export function resetTemporarySettling(): void {

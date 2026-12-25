@@ -5,6 +5,7 @@ import { withOptionalTenant, withPlatformAccess } from '@/lib/db/tenant-context'
 import { escapeLikePattern } from '@/lib/text/like-pattern'
 import { agentProfilerSpans, type AgentProfilerSpan, type NewAgentProfilerSpan } from '@/lib/db/schema/agent-profiler'
 import { conversations } from '@/lib/db/schema/conversations'
+import { isUuid } from '@/lib/ids'
 
 const PROFILER_ACCESS_REASON =
   'platform profiler: a deliberately cross-organization operations directory'
@@ -43,8 +44,6 @@ export interface ProfiledConversationFilter {
   projectIds: readonly string[]
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 function scopeConditions(filter: ProfiledConversationFilter): SQL[] {
   const conditions: SQL[] = [
     eq(agentProfilerSpans.kind, 'turn'),
@@ -61,7 +60,7 @@ function scopeConditions(filter: ProfiledConversationFilter): SQL[] {
     )
   }
   if (filter.projectIds.length > 0) {
-    const projectIds = filter.projectIds.filter((id) => UUID.test(id))
+    const projectIds = filter.projectIds.filter((id) => isUuid(id))
     conditions.push(
       projectIds.length > 0 ? inArray(conversations.projectId, projectIds) : sql`false`
     )

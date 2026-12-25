@@ -37,7 +37,7 @@ export function reviewItemsFor(
 ): ReviewItem[] {
   const items: ReviewItem[] = []
   for (const q of questions) {
-    if (q.type === 'info_placeholder' || q.type === 'upload' || q.type === 'document_role') continue
+    if (q.type === 'info_placeholder' || q.type === 'document_role') continue
     if (!q.writesTo) continue
     if (!evaluateIntakeCondition(q, answers, instanceId)) continue
     const key = keyOf(q)

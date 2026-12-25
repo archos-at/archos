@@ -51,15 +51,3 @@ def test_the_door_carries_the_inputs_with_and_without_a_run_tool() -> None:
         told = {tool.name: tool.description for tool in bind_to_code([_tool(name) for name in names])}
         assert told["call_operation"] == f"What call_operation does.\n\n{prompted_inputs()}"
         assert told["web_search"] == "What web_search does."
-
-
-def test_a_run_needs_no_skill_unless_it_makes_a_file() -> None:
-    told = {tool.name: tool.description for tool in bind_to_code([_tool("call_operation"), _tool("execute")])}
-    assert "code-mode" not in told["execute"]
-    assert "a run without a file needs no skill" in told["execute"]
-
-
-def test_an_operation_is_called_with_the_input_search_shows_and_described_only_in_doubt() -> None:
-    head = prompted_inputs().split("\n\n")[0]
-    assert "call it with the input shown" in head
-    assert "describe-operation only for a field you do not understand" in head

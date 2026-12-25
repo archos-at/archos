@@ -96,6 +96,14 @@ describe('file-preview-store', () => {
     expect(useFilePreviewStore.getState().context).toEqual({ scope: 'personal', shelf: null })
   })
 
+  it('opens a file with nothing left of the place the one before was opened from', () => {
+    useFilePreviewStore.getState().open(FILE, 'peek', { scope: 'officeShelf', shelf: 'office_shelf', canManage: false })
+    useFilePreviewStore.getState().close()
+    useFilePreviewStore.getState().open({ ...FILE, id: 'doc-2' }, 'peek', { projectId: 'p1', scope: 'files' })
+
+    expect(useFilePreviewStore.getState().context).toEqual({ projectId: 'p1', scope: 'files' })
+  })
+
   it('keeps the place the agent pointed at when a parked file is shown', () => {
     const target = { fileId: 'doc-1', page: 2, passage: null, regions: null, key: 'k1' }
     useFilePreviewStore.getState().open(FILE, 'peek')

@@ -3,7 +3,6 @@
 import type { CSSProperties, JSX } from 'react'
 import { useEffect, useRef } from 'react'
 import { isCoarsePointer } from '@/components/ui/overlay-focus'
-import { cn } from '@/lib/utils'
 import { detailCovers, detailPlan, devicePixelRatioOf, maxCanvasPixels, visiblePart, type Box } from '@/features/knowledge/lib/pdf-raster'
 import type { PageSize, PageSource } from './types'
 import { pageRaster } from './lib/page-source'
@@ -19,7 +18,6 @@ export interface PageCanvasProps {
   scale: number
   ink?: Rgb
   label: string
-  className?: string
   style?: CSSProperties
 }
 
@@ -32,7 +30,6 @@ export function PageCanvas({
   scale,
   ink,
   label,
-  className,
   style,
 }: PageCanvasProps): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -178,7 +175,7 @@ export function PageCanvas({
       role="img"
       aria-label={label}
       data-testid="compare-page"
-      className={cn('block max-w-none', className)}
+      className="block max-w-none"
       style={{ width: size.width * scale, height: size.height * scale, ...style }}
     />
     {/* Over the page's own box: its parent is positioned at the page's corner in every view. */}

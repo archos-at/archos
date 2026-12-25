@@ -24,7 +24,6 @@ import { turnStateFor, withoutUnseenAnswer } from '../lib/turn-selectors'
 import { createConversationMetadataSlice } from './conversation-metadata'
 
 
-export { patchConversationMessageById } from '../lib/conversation-updates'
 
 export type SessionsSlice = {
   currentUserId: string | null
@@ -50,7 +49,7 @@ export type SessionsSlice = {
   startNewSessionDraft: () => void
   ensureSession: () => string | undefined
   selectConversation: (conversationId: string) => void
-  deleteConversation: (conversationId: string) => Promise<void>
+  deleteConversation: (conversationId: string, options?: { onlyIfEmpty?: boolean }) => Promise<void>
   deleteAllConversations: (side: { projectId: string | null }) => Promise<OwnConversationsDeleted>
   updateConversationTitle: (conversationId: string, title: string) => void
   markConversationShared: (conversationId: string, shared: boolean) => void
@@ -167,9 +166,9 @@ export const createSessionsSlice: StateCreator<
     return wasOpen
   },
 
-  deleteConversation: async (conversationId: string) => {
+  deleteConversation: async (conversationId: string, options?: { onlyIfEmpty?: boolean }) => {
     const conversationsClient = await getConversationsClient()
-    await conversationsClient.delete(conversationId)
+    await conversationsClient.delete(conversationId, options)
     const deleted = get().conversations.find((c) => c.id === conversationId)
     if (deleted) cancelLiveRuns([deleted], get().projectId)
     forgetErasedConversations(set, get, [conversationId], 'deleteConversation')

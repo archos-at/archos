@@ -11,6 +11,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import type { DocumentReview as ReviewState, ReviewTool } from '../../../hooks/use-document-review'
 import { toolOffered } from '../../../lib/offered-tools'
+import { useGuestAccess } from '../guests/guest-access'
 
 type PaletteEntry = 'annotate' | 'measure' | 'chat'
 
@@ -43,7 +44,9 @@ export function ReviewTools({
   onAim?: () => void
 }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const offered = TOOLS.filter(({ entry }) => offeredFor(entry, review))
+  const guest = useGuestAccess()
+  // A guest's room posts nowhere, so what they would type there reaches nobody.
+  const offered = TOOLS.filter(({ entry }) => offeredFor(entry, review) && !(entry === 'chat' && guest))
   return (
     <div role="group" aria-label={t('review.toolsLabel')} data-testid="review-tools" data-variant={variant} className="flex items-center gap-0.5">
       {offered.map(({ entry, key, icon: Icon, group }, index) => {
