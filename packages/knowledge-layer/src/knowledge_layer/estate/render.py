@@ -91,6 +91,12 @@ def _empty_message(file: EstateFile) -> str:
     )
 
 
+def _no_such_pages(file: EstateFile, text: stored_pages.PageText, wanted: Sequence[int]) -> str:
+    if text.page_count and max(wanted) > text.page_count:
+        return f"{file.path} has {text.page_count} page(s); page(s) {pages_label(wanted)} do not exist."
+    return f"Page(s) {pages_label(wanted)} of {file.path} hold no text."
+
+
 def _rebuilt_line(text: stored_pages.PageText) -> str:
     if not text.rebuilt:
         return ""
@@ -145,6 +151,15 @@ def _read_trailer(
     elif not text.rebuilt and len(numbers) == 1 and len(wanted) == 1 and file.paged:
         lines.append("pages= reads further; clause= reads one clause.")
     return "\n".join(lines)
+
+
+def _window_trailer(text: stored_pages.PageText, wanted: Sequence[int] | None, next_line: int | None) -> str:
+    part = pages_label(sorted(text.by_number)) if wanted and len(text.by_number) < text.page_count else ""
+    if next_line is not None:
+        return f'Next: pages="{part}", offset={next_line}.' if part else f"Next: offset={next_line}."
+    if part:
+        return f"That is page(s) {part} of {text.page_count}. Read without `pages` for all of it."
+    return "That is the whole file."
 
 
 def _older_revision_notice(file: EstateFile) -> str:

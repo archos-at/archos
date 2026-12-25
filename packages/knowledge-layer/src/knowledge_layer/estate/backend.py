@@ -53,6 +53,7 @@ from .render import _chunk_hit
 from .render import _directory_message
 from .render import _empty_message
 from .render import _model_message
+from .render import _no_such_pages
 from .render import _older_revision_notice
 from .render import _page_hit
 from .render import _pages_field
@@ -63,6 +64,7 @@ from .render import _render
 from .render import _settle_listing
 from .render import _settle_read
 from .render import _store_down
+from .render import _window_trailer
 
 if TYPE_CHECKING:
     from .listing import Listing
@@ -270,8 +272,10 @@ class EstateBackend(BackendProtocol):
             return ToolOutput(_store_down(file), status="error")
         if text is None or (not text.pages and not (wanted and text.page_count)):
             return ToolOutput(_empty_message(file), status="empty")
+        if wanted and not any(number in text.by_number for number in wanted):
+            return ToolOutput(_no_such_pages(file, text, wanted), status="empty")
         if not file.paged:
-            return self._render_window(file, text, offset, limit, note)
+            return self._render_window(file, text, wanted, offset, limit, note)
         mapped_note = ""
         if wanted is None and (offset > 0 or limit != DEFAULT_LINE_LIMIT):
             wanted = pages_for_lines(text.pages, offset, limit)
@@ -310,14 +314,6 @@ class EstateBackend(BackendProtocol):
                 break
             served.append(page)
             used += len(page.text)
-        if not served:
-            beyond = text.page_count and max(wanted) > text.page_count
-            message = (
-                f"{file.path} has {text.page_count} page(s); page(s) {pages_label(wanted)} do not exist."
-                if beyond
-                else f"Page(s) {pages_label(wanted)} of {file.path} hold no text."
-            )
-            return ToolOutput(message, status="empty")
         version = SourceVersion.of(text.served)
         hits = tuple(_page_hit(file, page, budget=MAX_READ_CHARS, version=version) for page in served)
         preamble = _read_preamble(file, text, served)
@@ -327,7 +323,13 @@ class EstateBackend(BackendProtocol):
         return _render(hits, preamble=preamble, notices=notices, trailer=trailer, tool=READ_FILE_TOOL)
 
     def _render_window(
-        self, file: EstateFile, text: stored_pages.PageText, offset: int, limit: int, note: str
+        self,
+        file: EstateFile,
+        text: stored_pages.PageText,
+        wanted: list[int] | None,
+        offset: int,
+        limit: int,
+        note: str,
     ) -> ToolOutput:
         lines = "\n\n".join(page.text for page in text.pages if page.text).split("\n")
         start = max(0, offset)
@@ -340,7 +342,7 @@ class EstateBackend(BackendProtocol):
         )
         hit = _page_hit(file, page, budget=MAX_READ_CHARS, paged=False, version=SourceVersion.of(text.served))
         preamble = f"{one_line(file.path)}, lines {start + 1}-{end} of {len(lines)}."
-        trailer = f"Next: offset={end}." if end < len(lines) else "That is the whole file."
+        trailer = _window_trailer(text, wanted, end if end < len(lines) else None)
         notices = [line for line in (note, version_line(file.row.file_name, text.served), _rebuilt_line(text)) if line]
         return _render((hit,), preamble=preamble, notices=notices, trailer=trailer, tool=READ_FILE_TOOL)
 

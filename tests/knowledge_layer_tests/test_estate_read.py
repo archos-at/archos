@@ -154,6 +154,21 @@ class TestTheBlocks:
         assert [(hit.page, hit.body, hit.citation_key) for hit in result.hits] == [(None, "b", "Notiz.txt")]
         assert "lines 2-2 of 3" in result.text and "Next: offset=2." in result.text
 
+    async def test_a_page_a_text_file_does_not_have_is_said_and_one_it_has_is_not_the_whole_file(self) -> None:
+        backend = _backend(page_reader=_page_reader({"Notiz.txt": {1: "a", 2: "b\nc"}}))
+
+        beyond = await backend.read_file("/project/Notiz.txt", pages="3")
+        assert beyond.status == "empty"
+        assert beyond.text == "/project/Notiz.txt has 2 page(s); page(s) 3 do not exist."
+
+        second = await backend.read_file("/project/Notiz.txt", pages="2")
+        assert [hit.body for hit in second.hits] == ["b\nc"]
+        assert "whole file." not in second.text and "That is page(s) 2 of 2." in second.text
+        assert 'Next: pages="2", offset=1.' in (await backend.read_file("/project/Notiz.txt", pages="2", limit=1)).text
+
+        for whole in ({}, {"pages": "1-2"}):
+            assert "That is the whole file." in (await backend.read_file("/project/Notiz.txt", **whole)).text
+
     async def test_a_rebuilt_document_says_so(self) -> None:
         backend = _backend(page_reader=_page_reader({"Brandschutzkonzept.pdf": PAGES}, origin="chunks"))
         result = await backend.read_file("/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md", pages="1")
