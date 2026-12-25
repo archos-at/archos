@@ -79,7 +79,6 @@ export const sayStillHolds = (projectId: string, { id, revision }: Pick<Decision
 export const holdingNear = (projectId: string, given: { nearTo: string; folder?: string }): Promise<DecisionView[]> =>
   readDecisions(projectId, given).then(({ decisions }) => decisions)
 
-/** A folder and what may no longer hold beside a sentence somebody is typing: a hint, empty where no model answers. */
 export const suggestFor = (projectId: string, statement: string, signal?: AbortSignal): Promise<DecisionSuggestion> =>
   request(run, `${decisionsPath(projectId)}/suggestion`, { ...sending('POST', { statement }), signal }, (value) => decisionSuggestionSchema.parse(value))
 

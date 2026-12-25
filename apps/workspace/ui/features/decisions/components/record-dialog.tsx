@@ -123,8 +123,8 @@ export function RecordDialog({
   const typed = useDeferredValue(statement)
   const holding = useMemo(() => decisions.filter(({ standing }) => standing === 'confirmed'), [decisions])
   const folderToAskAbout = recording.kind === 'new' && recording.after ? null : draft.folder
-  /** What the person marks as internal is not read by a model, and after an ended one its folder is known. */
-  const hint = useDecisionSuggestion(projectId, recording.kind === 'new' && !recording.after && !isQuestion && !draft.internal ? statement : '')
+  const aModelMayRead = recording.kind === 'new' && !recording.after && !isQuestion && !draft.internal
+  const hint = useDecisionSuggestion(projectId, aModelMayRead ? statement : '')
   const matters = useCallback(
     (said: { statement: string; appliesTo: string | null; folder: string | null }): SameMatter[] => {
       const contradicted = hint.conflicts.flatMap((id) => holding.find((one) => one.id === id) ?? []).filter((one) => coversAll(said, one))
