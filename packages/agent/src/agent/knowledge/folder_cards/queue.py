@@ -165,7 +165,9 @@ def mark(
         f"INSERT INTO {QUEUE_TABLE} "
         "(collection, folder_path, organization_id, depth, dirty_since, marked_at, attempts) "
         "VALUES (:collection, :folder_path, :organization_id, :depth, :now, :now, 0) "
-        "ON CONFLICT (collection, folder_path) DO UPDATE SET marked_at = excluded.marked_at, "
+        "ON CONFLICT (collection, folder_path) DO UPDATE SET "
+        f"marked_at = CASE WHEN excluded.marked_at > {QUEUE_TABLE}.marked_at "
+        f"THEN excluded.marked_at ELSE {QUEUE_TABLE}.marked_at END, "
         f"organization_id = COALESCE(excluded.organization_id, {QUEUE_TABLE}.organization_id)",
         rows,
         url,

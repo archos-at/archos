@@ -53,6 +53,7 @@ class RunReport:
 @dataclass
 class _Collection:
     organization_id: str
+    loaded_at: float
     rows: list[Any]
     cards: dict[str, dict[str, Any]]
     descriptions: dict[str, str] = field(default_factory=dict)
@@ -81,9 +82,10 @@ def collection_rows(collection: str) -> list[Any]:
 
 
 def _load(collection: str, organization_id: str) -> _Collection:
+    loaded_at = time.time()
     queue.remember_collection(collection, organization_id)
     cards, descriptions, owned = client.read_collection(organization_id, collection)
-    return _Collection(organization_id, collection_rows(collection), cards, descriptions, owned)
+    return _Collection(organization_id, loaded_at, collection_rows(collection), cards, descriptions, owned)
 
 
 def _publish_point(collection: str, card: dict[str, Any]) -> None:
@@ -125,7 +127,7 @@ def _drop_point(collection: str, folder_path: str) -> None:
 def _mark_parent(folder: queue.Due, context: _Collection) -> None:
     parent = queue.parent_of(folder.folder_path)
     if parent:
-        queue.mark(folder.collection, [parent], context.organization_id, with_ancestors=False)
+        queue.mark(folder.collection, [parent], context.organization_id, with_ancestors=False, now=context.loaded_at)
 
 
 def _restamp(folder: queue.Due, context: _Collection, existing: dict[str, Any], status: str) -> None:
@@ -304,7 +306,6 @@ def _give_up(folder: queue.Due, context: _Collection) -> None:
 
 
 async def _settle(folder: queue.Due, context: _Collection, llm: Any, report: RunReport, final: bool) -> Outcome:
-    started = time.time()
     try:
         outcome = await _build(folder, context, llm, report)
     except Exception as error:  # noqa: BLE001
@@ -313,7 +314,7 @@ async def _settle(folder: queue.Due, context: _Collection, llm: Any, report: Run
         if final:
             await asyncio.to_thread(_give_up, folder, context)
         return "failed"
-    await asyncio.to_thread(queue.finish, folder.collection, folder.folder_path, started)
+    await asyncio.to_thread(queue.finish, folder.collection, folder.folder_path, context.loaded_at)
     return outcome
 
 

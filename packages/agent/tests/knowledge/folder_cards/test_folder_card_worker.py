@@ -255,6 +255,19 @@ class TestBuildCollection:
         assert [prompt.split("\n")[1] for prompt in model.calls].count("Gutachten/Behörde") == 1
         assert "Gutachten/Behörde" in _paths()
 
+    async def test_a_document_filed_after_the_run_read_the_collection_keeps_its_folder_dirty(self, project):
+        def reply(prompt):
+            if prompt.split("\n")[1] == "Gutachten/Behörde":
+                _file("Lageplan.pdf", "Gutachten")
+            return _abstracts(prompt)
+
+        model = FakeModel(reply)
+
+        await _run(model)
+
+        assert "Lageplan.pdf" not in model.calls[-1]
+        assert _paths() == ["Gutachten"]
+
 
 class TestAFailedFolder:
     @staticmethod
