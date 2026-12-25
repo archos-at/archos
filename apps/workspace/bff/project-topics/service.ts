@@ -8,7 +8,7 @@ import type { ProjectTopicRow } from '@/lib/db/schema/project-topics'
 import { requireInboundMailEnabled } from '@/lib/inbound-mail/access'
 import { findVisibleThread } from '@/lib/mail-thread/repository'
 import { loadPartyBook, partyLabelView } from '@/lib/project-parties/party-book'
-import { lendsParty, partyOfSender } from '@/lib/project-parties/resolve'
+import { filedWriterAddress, partyOfSender } from '@/lib/project-parties/resolve'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import type {
   ProjectTopicCreateBody,
@@ -251,15 +251,14 @@ type PartyBook = Awaited<ReturnType<typeof loadPartyBook>>
 type MailFields = Omit<TopicMailRow, 'viaThread'>
 
 export function mailParts(row: MailFields, book: PartyBook): Omit<TopicMailView, 'via'> {
-  const writer = row.authorAddress ?? row.senderAddress
-  const resolved = partyOfSender(lendsParty(row.senderTrust) ? writer : null, book)
+  const resolved = partyOfSender(filedWriterAddress(row), book)
   return {
     entryId: row.entryId,
     threadId: row.threadId,
     documentId: row.documentId,
     threadName: row.threadName,
     heading: row.heading,
-    sender: row.authorName ?? row.senderName ?? writer,
+    sender: row.authorName ?? row.senderName ?? row.authorAddress ?? row.senderAddress,
     party: resolved.kind === 'party' ? partyLabelView(resolved.party) : null,
     sentAt: row.sentAt.toISOString(),
   }

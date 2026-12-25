@@ -6,7 +6,7 @@ import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { ProjectPartyAddressRow, ProjectPartyRow } from '@/lib/db/schema/project-parties'
 import { roleOf } from './party-book'
-import { PARTY_ROLE_KEYS, type PartyAddressKind } from './party-vocabulary'
+import { PARTY_ROLE_KEYS, PROJECT_PARTIES_LIMIT, PROJECT_PARTY_ADDRESSES_LIMIT, type PartyAddressKind } from './party-vocabulary'
 import type {
   PartyAddressCreateBody,
   PartyAddressResultView,
@@ -23,13 +23,11 @@ import {
   findPartyRole,
   insertParty,
   insertPartyAddress,
-  insertPartyRole,
   insertPartyWithAddress,
   loadPartyRows,
   updateParty,
   type PartyRows,
   type NewPartyRole,
-  type RoleColumns,
 } from './repository'
 import { normalizedAddress, ruleDomainOf } from './resolve'
 
@@ -63,16 +61,13 @@ export async function getProjectParties(session: AuthorizedSession, projectId: s
   }
 }
 
-async function roleColumns(session: AuthorizedSession, input: PartyRoleInput): Promise<RoleColumns> {
+async function newPartyRole(session: AuthorizedSession, input: PartyRoleInput): Promise<NewPartyRole> {
   if ('key' in input) return { roleKey: input.key, roleId: null }
-  if ('id' in input) {
-    if (!(await findPartyRole(session.organizationId, input.id))) {
-      throw new BadRequestError('Unknown role', { reason: 'unknown-role' })
-    }
-    return { roleKey: null, roleId: input.id }
+  if ('label' in input) return { roleLabel: input.label }
+  if (!(await findPartyRole(session.organizationId, input.id))) {
+    throw new BadRequestError('Unknown role', { reason: 'unknown-role' })
   }
-  const role = await insertPartyRole(session.organizationId, session.userId, input.label)
-  return { roleKey: null, roleId: role.id }
+  return { roleKey: null, roleId: input.id }
 }
 
 type PartyAuditAction =
@@ -103,15 +98,18 @@ async function audit(
 const addressTaken = () => new ConflictError('This sender already belongs to a party', { reason: 'address-taken' })
 const nameTaken = () => new ConflictError('A party of this name exists in the project', { reason: 'party-name-taken' })
 
-function refuseTakenName(rows: PartyRows, name: string): void {
+function refuseNewParty(rows: PartyRows, name: string): void {
+  if (rows.parties.length >= PROJECT_PARTIES_LIMIT) {
+    throw new ConflictError(`A project holds at most ${PROJECT_PARTIES_LIMIT} parties`, { reason: 'too-many-parties' })
+  }
   const wanted = name.trim().toLowerCase()
   if (rows.parties.some((party) => party.name.toLowerCase() === wanted)) throw nameTaken()
 }
 
 async function createParty(session: AuthorizedSession, projectId: string, body: ProjectPartyCreateBody, request?: Request): Promise<ProjectPartyRow> {
-  refuseTakenName(await loadPartyRows(session.organizationId, projectId), body.name)
-  const row = await insertParty(session.organizationId, projectId, session.userId, { name: body.name, ...(await roleColumns(session, body.role)) })
-  if (!row) throw nameTaken()
+  refuseNewParty(await loadPartyRows(session.organizationId, projectId), body.name)
+  const row = await insertParty(session.organizationId, projectId, session.userId, { name: body.name, role: await newPartyRole(session, body.role) })
+  if (row === 'name-taken') throw nameTaken()
   await audit(session, projectId, 'project.party.added', { partyId: row.id }, request)
   return row
 }
@@ -142,10 +140,10 @@ export async function changeProjectParty(
   request?: Request,
 ): Promise<ProjectPartyView> {
   await requireProjectAccess(session, projectId, PARTY_WRITE_PERMISSIONS)
-  const role = body.role ? await roleColumns(session, body.role) : {}
-  const row = await updateParty(session.organizationId, projectId, partyId, { ...(body.name ? { name: body.name } : {}), ...role })
+  const role = body.role ? await newPartyRole(session, body.role) : undefined
+  const row = await updateParty(session.organizationId, projectId, session.userId, partyId, { name: body.name, role })
   if (row === 'name-taken') throw nameTaken()
-  if (!row) throw new NotFoundError('Party not found')
+  if (row === 'missing') throw new NotFoundError('Party not found')
   await audit(session, projectId, 'project.party.changed', { partyId }, request)
   return viewOf(session, projectId, partyId)
 }
@@ -169,6 +167,9 @@ export async function addPartyAddress(
   if (!value) throw new BadRequestError('A public mail domain names no party', { reason: 'public-mail-domain' })
   const rows = await loadPartyRows(session.organizationId, projectId)
   if (rows.rules.some((rule) => rule.kind === body.scope && rule.value === value)) throw addressTaken()
+  if (rows.rules.length >= PROJECT_PARTY_ADDRESSES_LIMIT) {
+    throw new ConflictError(`A project holds at most ${PROJECT_PARTY_ADDRESSES_LIMIT} address rules`, { reason: 'too-many-address-rules' })
+  }
   const chosen = body.party
   const rule = 'id' in chosen ? await addRule(session, projectId, rows, chosen.id, body.scope, value) : await addPartyWithRule(session, projectId, rows, chosen, body.scope, value, request)
   await audit(session, projectId, 'project.party.address_added', { partyId: rule.partyId, ruleId: rule.id, kind: rule.kind }, request)
@@ -191,8 +192,8 @@ async function addPartyWithRule(
   value: string,
   request?: Request,
 ): Promise<ProjectPartyAddressRow> {
-  refuseTakenName(rows, party.name)
-  const role: NewPartyRole = 'label' in party.role ? { roleLabel: party.role.label } : await roleColumns(session, party.role)
+  refuseNewParty(rows, party.name)
+  const role = await newPartyRole(session, party.role)
   const written = await insertPartyWithAddress(session.organizationId, projectId, session.userId, { name: party.name, role }, { kind, value })
   if (written === 'name-taken') throw nameTaken()
   if (written === 'address-taken') throw addressTaken()

@@ -15,19 +15,14 @@ vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn(async () =>
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(async () => undefined) }))
 vi.mock('./repository', () => ({
   loadPartyRows: vi.fn(async () => ({ parties: state.parties, rules: state.rules, roles: state.roles })),
-  insertParty: vi.fn(async (_org: string, projectId: string, _user: string, values: Record<string, unknown>) => {
-    const row = { id: `party-${state.parties.length + 1}`, projectId, ...values }
+  insertParty: vi.fn(async (_org: string, projectId: string, _user: string, { name, role }: { name: string; role: Record<string, unknown> }) => {
+    const row = { id: `party-${state.parties.length + 1}`, projectId, name, ...role }
     state.parties.push(row)
     return row
   }),
   insertPartyAddress: vi.fn(async (_org: string, _project: string, _user: string, values: Record<string, unknown>) => {
     const row = { id: `rule-${state.rules.length + 1}`, ...values }
     state.rules.push(row)
-    return row
-  }),
-  insertPartyRole: vi.fn(async (_org: string, _user: string, label: string) => {
-    const row = { id: 'role-licht', label }
-    state.roles.push(row)
     return row
   }),
   insertPartyWithAddress: vi.fn(async (_org: string, projectId: string, _user: string, values: Record<string, unknown>, rule: Record<string, unknown>) => {
@@ -51,8 +46,9 @@ import { BadRequestError, ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { insertPartyAddress, insertPartyRole, insertPartyWithAddress } from './repository'
-import { addPartyAddress, getProjectParties } from './service'
+import { insertParty, insertPartyAddress, insertPartyWithAddress, updateParty } from './repository'
+import { PROJECT_PARTIES_LIMIT, PROJECT_PARTY_ADDRESSES_LIMIT } from './party-vocabulary'
+import { addPartyAddress, addProjectParty, changeProjectParty, getProjectParties } from './service'
 
 const SESSION = { organizationId: 'org-1', userId: 'user-1', email: 'pl@hartmann.example' } as AuthorizedSession
 const PROJECT = 'project-1'
@@ -121,11 +117,37 @@ describe('addPartyAddress („Wer ist das?“)', () => {
     await expect(
       addPartyAddress(SESSION, PROJECT, { address: 'k@keller-zwei.example', scope: 'address', party: { name: 'ib keller', role: { label: 'Lichtplanung' } } }),
     ).rejects.toBeInstanceOf(ConflictError)
-    expect(insertPartyRole).not.toHaveBeenCalled()
+    expect(insertPartyWithAddress).not.toHaveBeenCalled()
   })
 
   it('refuses a party of another project', async () => {
     await expect(addPartyAddress(SESSION, PROJECT, { address: 'a@b.example', scope: 'address', party: { id: 'elsewhere' } })).rejects.toBeInstanceOf(NotFoundError)
+  })
+})
+
+describe('what a project’s parties can hold', () => {
+  it('refuses a party and a rule past what every read returns, before anything is written', async () => {
+    state.parties = Array.from({ length: PROJECT_PARTIES_LIMIT }, (_, at) => ({ id: `p-${at}`, name: `Partei ${at}`, roleKey: 'client', roleId: null }))
+    const neu = { name: 'Neu GmbH', role: { key: 'client' as const } }
+    await expect(addProjectParty(SESSION, PROJECT, neu)).rejects.toMatchObject({ details: { reason: 'too-many-parties' } })
+    await expect(addPartyAddress(SESSION, PROJECT, { address: 'a@neu.example', scope: 'address', party: neu })).rejects.toBeInstanceOf(ConflictError)
+    state.rules = Array.from({ length: PROJECT_PARTY_ADDRESSES_LIMIT }, (_, at) => ({ id: `r-${at}`, partyId: 'p-1', kind: 'address', value: `a${at}@b.example` }))
+    await expect(addPartyAddress(SESSION, PROJECT, { address: 'a@neu.example', scope: 'address', party: { id: 'p-1' } })).rejects.toMatchObject({
+      details: { reason: 'too-many-address-rules' },
+    })
+    expect(insertParty).not.toHaveBeenCalled()
+    expect(insertPartyWithAddress).not.toHaveBeenCalled()
+    expect(insertPartyAddress).not.toHaveBeenCalled()
+  })
+})
+
+describe('changeProjectParty', () => {
+  it('hands a role named on the spot to the write that changes the party', async () => {
+    vi.mocked(updateParty).mockResolvedValueOnce('name-taken')
+    await expect(changeProjectParty(SESSION, PROJECT, 'statik', { name: 'Licht & Raum', role: { label: 'Lichtplanung' } })).rejects.toBeInstanceOf(ConflictError)
+    expect(updateParty).toHaveBeenCalledWith('org-1', PROJECT, 'user-1', 'statik', { name: 'Licht & Raum', role: { roleLabel: 'Lichtplanung' } })
+    vi.mocked(updateParty).mockResolvedValueOnce('missing')
+    await expect(changeProjectParty(SESSION, PROJECT, 'statik', { name: 'X' })).rejects.toBeInstanceOf(NotFoundError)
   })
 })
 

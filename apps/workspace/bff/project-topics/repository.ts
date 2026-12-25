@@ -2,6 +2,7 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { isUniqueViolation } from '@/lib/db/errors'
+import type { SenderTrust } from '@/lib/inbound-mail/inbound-mail-vocabulary'
 import { withTenant } from '@/lib/db/tenant-context'
 import { documents } from '@/lib/db/schema/documents'
 import { mailThreadEntries, mailThreads } from '@/lib/db/schema/mail-thread'
@@ -211,7 +212,7 @@ export interface TopicMailRow {
   senderAddress: string | null
   authorName: string | null
   authorAddress: string | null
-  senderTrust: string
+  senderTrust: SenderTrust
   sentAt: Date
   viaThread: boolean
 }

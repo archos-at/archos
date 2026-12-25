@@ -113,7 +113,7 @@ vi.mock('./repository', () => ({
   unlinkEntry: vi.fn(async () => true),
   findEntryThread: vi.fn(async (_org: string, _project: string, entryId: string) => state.entryThreads.get(entryId) ?? null),
   findTopicMails: vi.fn(async () =>
-    Array.from({ length: 3 }, (_, index) => ({
+    Array.from({ length: 4 }, (_, index) => ({
       entryId: `entry-${index}`,
       threadId: 'thread-statik',
       documentId: 'doc-statik',
@@ -122,7 +122,7 @@ vi.mock('./repository', () => ({
       senderName: null,
       senderAddress: 't.keller@ib-keller.example',
       authorName: null,
-      authorAddress: null,
+      authorAddress: index === 3 ? 'a.schulz@lra-musterkreis.example' : null,
       senderTrust: index === 2 ? 'external_unverified' : 'external_verified',
       sentAt: new Date(Date.UTC(2026, 9, 14 - index)),
       viaThread: index !== 1,
@@ -233,12 +233,13 @@ describe('project topics', () => {
   it('shows the topic’s mails oldest first, each saying whether its thread carries it', async () => {
     const page = await getProjectTopic(SESSION, PROJECT, 'traeger')
     expect(page.mails.map((mail) => [mail.entryId, mail.via])).toEqual([
+      ['entry-3', 'thread'],
       ['entry-2', 'thread'],
       ['entry-1', 'mail'],
       ['entry-0', 'thread'],
     ])
-    expect(page.mails[0]?.sender).toBe('t.keller@ib-keller.example')
-    expect(page.mails.map((mail) => mail.party?.name ?? null)).toEqual([null, 'IB Keller', 'IB Keller'])
+    expect(page.mails.map((mail) => mail.sender).slice(0, 2)).toEqual(['a.schulz@lra-musterkreis.example', 't.keller@ib-keller.example'])
+    expect(page.mails.map((mail) => mail.party?.name ?? null)).toEqual([null, null, 'IB Keller', 'IB Keller'])
     expect(page.truncated).toBe(false)
     await expect(getProjectTopic(SESSION, PROJECT, 'gone')).rejects.toBeInstanceOf(NotFoundError)
   })

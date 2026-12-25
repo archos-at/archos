@@ -23,6 +23,13 @@ describe.skipIf(!url)('project parties against Postgres', () => {
 
   const inTenant = <T>(run: () => Promise<T>, organizationId = ORG): Promise<T> => withTenant({ organizationId, userId: USER }, run)
 
+  const added = async (name: string, role: import('./repository').NewPartyRole) => {
+    const party = await repo.insertParty(ORG, projectId, USER, { name, role })
+    if (party === 'name-taken') throw new Error(`${name} is taken`)
+    return party
+  }
+  const roleLabels = async (): Promise<string[]> => (await repo.loadPartyRows(ORG, projectId)).roles.map((role) => role.label)
+
   beforeAll(async () => {
     vi.stubEnv('APP_DATABASE_URL', url)
     withTenant = (await import('@/lib/db/tenant-context')).withTenant
@@ -43,26 +50,25 @@ describe.skipIf(!url)('project parties against Postgres', () => {
   })
 
   it('keeps a party and its rules inside the tenant', async () => {
-    const party = await repo.insertParty(ORG, projectId, USER, { name: 'IB Keller', roleKey: 'structural', roleId: null })
-    expect(party).not.toBeNull()
-    await repo.insertPartyAddress(ORG, projectId, USER, { partyId: party!.id, kind: 'address', value: 't.keller@ib-keller.example' })
+    const party = await added('IB Keller', { roleKey: 'structural', roleId: null })
+    await repo.insertPartyAddress(ORG, projectId, USER, { partyId: party.id, kind: 'address', value: 't.keller@ib-keller.example' })
 
     const rows = await repo.loadPartyRows(ORG, projectId)
     expect(rows.parties.map((row) => row.name)).toEqual(['IB Keller'])
     expect(rows.rules.map((rule) => rule.value)).toEqual(['t.keller@ib-keller.example'])
 
-    const seenByOther = await inTenant(() => db.execute(sql`SELECT id FROM project_parties WHERE id = ${party!.id}::uuid`), OTHER_ORG)
+    const seenByOther = await inTenant(() => db.execute(sql`SELECT id FROM project_parties WHERE id = ${party.id}::uuid`), OTHER_ORG)
     expect(Array.from(seenByOther)).toHaveLength(0)
     expect((await repo.loadPartyRows(OTHER_ORG, projectId)).rules).toHaveLength(0)
-    await expect(repo.insertParty(OTHER_ORG, projectId, USER, { name: 'Fremd', roleKey: 'client', roleId: null })).rejects.toThrow()
+    await expect(repo.insertParty(OTHER_ORG, projectId, USER, { name: 'Fremd', role: { roleKey: 'client', roleId: null } })).rejects.toThrow()
   })
 
   it('gives one sender to one party, and one name to one party, whatever the case', async () => {
-    const other = await repo.insertParty(ORG, projectId, USER, { name: 'Prüfamt', roleKey: 'checking_engineer', roleId: null })
-    const again = await repo.insertPartyAddress(ORG, projectId, USER, { partyId: other!.id, kind: 'address', value: 't.keller@ib-keller.example' })
+    const other = await added('Prüfamt', { roleKey: 'checking_engineer', roleId: null })
+    const again = await repo.insertPartyAddress(ORG, projectId, USER, { partyId: other.id, kind: 'address', value: 't.keller@ib-keller.example' })
     expect(again).toBeNull()
-    expect(await repo.insertParty(ORG, projectId, USER, { name: 'ib keller', roleKey: 'structural', roleId: null })).toBeNull()
-    expect(await repo.updateParty(ORG, projectId, other!.id, { name: 'IB KELLER' })).toBe('name-taken')
+    expect(await repo.insertParty(ORG, projectId, USER, { name: 'ib keller', role: { roleKey: 'structural', roleId: null } })).toBe('name-taken')
+    expect(await repo.updateParty(ORG, projectId, USER, other.id, { name: 'IB KELLER' })).toBe('name-taken')
   })
 
   it('writes a new party with its rule or not at all', async () => {
@@ -82,22 +88,28 @@ describe.skipIf(!url)('project parties against Postgres', () => {
     expect(rows.roles.find((role) => role.label === 'Akustik')?.id).toBe((written as { party: { roleId: string } }).party.roleId)
   })
 
+  it('keeps no role named with a party or a change that is refused', async () => {
+    const berger = (await repo.loadPartyRows(ORG, projectId)).parties.find((party) => party.name === 'Akustik Berger')!
+    expect(await repo.insertParty(ORG, projectId, USER, { name: 'ib keller', role: { roleLabel: 'Vermessung' } })).toBe('name-taken')
+    expect(await repo.updateParty(ORG, projectId, USER, berger.id, { name: 'IB Keller', role: { roleLabel: 'Vermessung' } })).toBe('name-taken')
+    expect(await repo.updateParty(ORG, projectId, USER, projectId, { role: { roleLabel: 'Vermessung' } })).toBe('missing')
+    expect(await roleLabels()).not.toContain('Vermessung')
+    expect(await repo.updateParty(ORG, projectId, USER, berger.id, { role: { roleLabel: 'akustik' } })).toMatchObject({ name: 'Akustik Berger', roleId: berger.roleId })
+  })
+
   it('refuses a party with two roles or none, and a rule not lowered', async () => {
-    const role = await repo.insertPartyRole(ORG, USER, 'Lichtplanung')
-    expect((await repo.insertPartyRole(ORG, USER, 'lichtplanung')).id).toBe(role.id)
-    await expect(repo.insertParty(ORG, projectId, USER, { name: 'Zwei', roleKey: 'client', roleId: role.id } as never)).rejects.toThrow()
-    await expect(repo.insertParty(ORG, projectId, USER, { name: 'Keine', roleKey: null, roleId: null } as never)).rejects.toThrow()
-    const licht = await repo.insertParty(ORG, projectId, USER, { name: 'Licht & Raum', roleKey: null, roleId: role.id })
+    const licht = await added('Licht & Raum', { roleLabel: 'Lichtplanung' })
+    await expect(repo.insertParty(ORG, projectId, USER, { name: 'Zwei', role: { roleKey: 'client', roleId: licht.roleId } as never })).rejects.toThrow()
+    await expect(repo.insertParty(ORG, projectId, USER, { name: 'Keine', role: { roleKey: null, roleId: null } as never })).rejects.toThrow()
     await expect(
-      repo.insertPartyAddress(ORG, projectId, USER, { partyId: licht!.id, kind: 'domain', value: 'Licht-Raum.example' }),
+      repo.insertPartyAddress(ORG, projectId, USER, { partyId: licht.id, kind: 'domain', value: 'Licht-Raum.example' }),
     ).rejects.toThrow()
   })
 
   it('lists the office roles this project uses first, beside parties with a default role', async () => {
-    const used = await repo.insertPartyRole(ORG, USER, 'Zivilschutz')
-    await repo.insertPartyRole(ORG, USER, 'Aufzug')
-    await repo.insertParty(ORG, projectId, USER, { name: 'ZS Planung', roleKey: null, roleId: used.id })
-    const labels = (await repo.loadPartyRows(ORG, projectId)).roles.map((role) => role.label)
+    await inTenant(() => db.execute(sql`INSERT INTO party_roles (organization_id, label, created_by) VALUES (${ORG}, 'Aufzug', ${USER})`))
+    await added('ZS Planung', { roleLabel: 'Zivilschutz' })
+    const labels = await roleLabels()
     expect(labels.slice(0, 3).sort()).toEqual(['Akustik', 'Lichtplanung', 'Zivilschutz'])
     expect(labels.indexOf('Aufzug')).toBeGreaterThan(labels.indexOf('Zivilschutz'))
   })
