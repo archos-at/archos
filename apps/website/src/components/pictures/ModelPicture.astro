@@ -51,10 +51,3 @@ const STOREYS = [
     </div>
   </div>
 </MovingPicture>
-
-<script>
-  import { mountPicture } from '../../scripts/pictures/player';
-  import { directModel } from '../../scripts/pictures/model';
-
-  document.querySelectorAll<HTMLElement>('[data-picture="model"]').forEach((root) => mountPicture(root, directModel));
-</script>

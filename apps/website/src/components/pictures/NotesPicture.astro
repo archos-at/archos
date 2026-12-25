@@ -92,10 +92,3 @@ const threads = [
     </div>
   </template>
 </MovingPicture>
-
-<script>
-  import { mountPicture } from '../../scripts/pictures/player';
-  import { directNotes } from '../../scripts/pictures/notes';
-
-  document.querySelectorAll<HTMLElement>('[data-picture="notes"]').forEach((root) => mountPicture(root, directNotes));
-</script>

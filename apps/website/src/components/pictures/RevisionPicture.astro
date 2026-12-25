@@ -87,10 +87,3 @@ const person = notes.people.jonathan;
     <Cursor />
   </div>
 </MovingPicture>
-
-<script>
-  import { mountPicture } from '../../scripts/pictures/player';
-  import { directRevision } from '../../scripts/pictures/revision';
-
-  document.querySelectorAll<HTMLElement>('[data-picture="revision"]').forEach((root) => mountPicture(root, directRevision));
-</script>
