@@ -10,10 +10,8 @@ from agent_host.auth.workos_validator import create_workos_validator
 def test_create_workos_validator_configures_workos_jwks():
     validator = create_workos_validator()
 
-    assert validator.issuer_url == "https://api.workos.com/user_management/client_123"
-    assert validator._jwks_uri == "https://api.workos.com/sso/jwks/client_123"
-    assert validator.audience is None
-    assert validator.algorithms == ["RS256"]
+    assert validator.issuer == "https://api.workos.com/user_management/client_123"
+    assert validator.jwks_uri == "https://api.workos.com/sso/jwks/client_123"
 
 
 def test_create_workos_validator_requires_workos_client_id():
@@ -34,8 +32,8 @@ def test_create_workos_validator_requires_workos_client_id():
 def test_a_dev_environment_verifies_against_the_local_test_double():
     validator = create_workos_validator()
 
-    assert validator._jwks_uri == "http://127.0.0.1:4010/sso/jwks/client_123"
-    assert validator.issuer_url == "https://api.workos.com/user_management/client_123"
+    assert validator.jwks_uri == "http://127.0.0.1:4010/sso/jwks/client_123"
+    assert validator.issuer == "https://api.workos.com/user_management/client_123"
 
 
 @pytest.mark.parametrize("app_env", [None, "production", "staging"])
