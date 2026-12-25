@@ -37,6 +37,21 @@ const share = (at: number, start: number, length: number): number => (length > 0
 
 const middle = (box: DOMRect): { x: number; y: number } => ({ x: box.left + box.width / 2, y: box.top + box.height / 2 })
 
+const shareOf = (frame: HTMLElement, at: { x: number; y: number }): { x: number; y: number } => {
+  const paper = paperOf(frame).getBoundingClientRect()
+  return { x: share(at.x, paper.left, paper.width), y: share(at.y, paper.top, paper.height) }
+}
+
+const lookingAt = (frame: HTMLElement): { x: number; y: number } => shareOf(frame, middle(frame.getBoundingClientRect()))
+
+const framesIn = (stage: HTMLElement | null): HTMLElement[] => [...(stage?.querySelectorAll<HTMLElement>(`[${FRAME_ATTRIBUTE}]`) ?? [])]
+
+const scrollOnto = ({ frame, clientX, clientY, shareX, shareY }: Anchor): void => {
+  const paper = paperOf(frame).getBoundingClientRect()
+  frame.scrollLeft += paper.left + shareX * paper.width - clientX
+  frame.scrollTop += paper.top + shareY * paper.height - clientY
+}
+
 const onControl = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest('button, a, input, [role="slider"]') !== null
 
@@ -45,11 +60,13 @@ const overflows = (frame: HTMLElement): boolean =>
 
 export function useStageGestures(
   stageRef: RefObject<HTMLElement | null>,
-  options: { enabled: boolean; zoom: number; scale: number; still: boolean; onZoom: (zoom: number) => void },
-): { glideTo: (zoom: number, focus?: string) => void } {
-  const { enabled, zoom, scale, still, onZoom } = options
+  options: { enabled: boolean; view: string; zoom: number; scale: number; still: boolean; onZoom: (zoom: number) => void; onPaper: () => void },
+): { glideTo: (zoom: number, focus?: string) => void; keep: (focus: string) => void } {
+  const { enabled, view, zoom, scale, still, onZoom, onPaper } = options
   const zoomRef = useRef(zoom)
   const onZoomRef = useRef(onZoom)
+  const onPaperRef = useRef(onPaper)
+  const looking = useRef({ x: 0.5, y: 0.5 })
   const anchor = useRef<Anchor | null>(null)
   const glide = useRef<number | null>(null)
   const stopGlide = useCallback((): void => {
@@ -61,16 +78,32 @@ export function useStageGestures(
   useLayoutEffect(() => {
     zoomRef.current = zoom
     onZoomRef.current = onZoom
-  }, [zoom, onZoom])
+    onPaperRef.current = onPaper
+  }, [zoom, onZoom, onPaper])
 
   useLayoutEffect(() => {
     const pending = anchor.current
-    if (!pending) return
     anchor.current = null
-    const paper = paperOf(pending.frame).getBoundingClientRect()
-    pending.frame.scrollLeft += paper.left + pending.shareX * paper.width - pending.clientX
-    pending.frame.scrollTop += paper.top + pending.shareY * paper.height - pending.clientY
-  }, [scale])
+    if (pending?.frame.isConnected) {
+      scrollOnto(pending)
+      looking.current = lookingAt(pending.frame)
+      return
+    }
+    for (const frame of framesIn(stageRef.current)) {
+      const centre = middle(frame.getBoundingClientRect())
+      scrollOnto({ frame, clientX: centre.x, clientY: centre.y, shareX: looking.current.x, shareY: looking.current.y })
+    }
+  }, [scale, view, stageRef])
+
+  const keep = useCallback(
+    (focus: string): void => {
+      const held = stageRef.current?.querySelector<HTMLElement>(focus)
+      const frame = frameOf(held ?? null)
+      if (!held || !frame) return
+      looking.current = shareOf(frame, middle(held.getBoundingClientRect()))
+    },
+    [stageRef],
+  )
 
   const zoomTo = useCallback((target: number, at: { x: number; y: number }, frame: HTMLElement | null): void => {
     stopGlide()
@@ -137,6 +170,17 @@ export function useStageGestures(
       zoomTo(zoomRef.current * Math.exp(-delta * WHEEL_SENSITIVITY), { x: event.clientX, y: event.clientY }, frameOf(event.target))
     }
 
+    const onScroll = (event: Event): void => {
+      const frame = frameOf(event.target)
+      if (frame) looking.current = lookingAt(frame)
+    }
+
+    let pressed = { x: 0, y: 0 }
+    const onClick = (event: MouseEvent): void => {
+      if (onControl(event.target) || Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 4) return
+      onPaperRef.current()
+    }
+
     const touches = new Map<number, { x: number; y: number }>()
     let pinch: { distance: number; zoom: number } | null = null
     let pan: Pan | null = null
@@ -149,6 +193,7 @@ export function useStageGestures(
 
     const onPointerDown = (event: PointerEvent): void => {
       stopGlide()
+      pressed = { x: event.clientX, y: event.clientY }
       if (event.pointerType === 'touch') {
         touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
         if (touches.size === 2) pinch = { distance: spread().distance, zoom: zoomRef.current }
@@ -192,12 +237,16 @@ export function useStageGestures(
     }
 
     node.addEventListener('wheel', onWheel, { passive: false })
+    node.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    node.addEventListener('click', onClick)
     node.addEventListener('pointerdown', onPointerDown)
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerEnd)
     window.addEventListener('pointercancel', onPointerEnd)
     return () => {
       node.removeEventListener('wheel', onWheel)
+      node.removeEventListener('scroll', onScroll, { capture: true })
+      node.removeEventListener('click', onClick)
       node.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', onPointerEnd)
@@ -205,5 +254,5 @@ export function useStageGestures(
     }
   }, [stageRef, enabled, zoomTo, stopGlide])
 
-  return { glideTo }
+  return { glideTo, keep }
 }

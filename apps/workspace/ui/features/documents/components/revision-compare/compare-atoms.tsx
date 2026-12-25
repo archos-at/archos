@@ -25,8 +25,8 @@ export function SheetTag({ side, label, name }: { side: 'left' | 'right'; label:
     <span
       data-testid={`sheet-tag-${side}`}
       className={cn(
-        'pointer-events-none absolute top-2 z-[5] flex max-w-[calc(50%-0.75rem)] min-w-0 items-center gap-1.5 overflow-hidden rounded-control bg-[var(--compare-paper-ink)] px-1.5 py-0.5 text-xs text-[var(--compare-paper)] shadow-sm',
-        side === 'left' ? 'left-2' : 'right-2',
+        'pointer-events-none absolute top-3 z-[5] flex max-w-[calc(50%-0.75rem)] min-w-0 items-center gap-1.5 overflow-hidden rounded-control bg-[var(--compare-paper-ink)] px-1.5 py-0.5 text-xs text-[var(--compare-paper)] shadow-sm',
+        side === 'left' ? 'left-3' : 'right-3',
       )}
     >
       <span className="shrink-0 font-medium">{label}</span>

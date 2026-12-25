@@ -1,6 +1,6 @@
 'use client'
 
-import type { CSSProperties, JSX, KeyboardEvent, MouseEvent } from 'react'
+import type { CSSProperties, JSX, KeyboardEvent } from 'react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   Dialog,
@@ -254,8 +254,11 @@ export function RevisionCompare({
       : fitScale({ width: area.width - FRAME_PADDING * 2, height: area.height - FRAME_PADDING * 2 }, stage, drawnZoom)
 
   const gliding = useRef(false)
-  const { glideTo } = useStageGestures(areaRef, {
+  const held =
+    plan.shown !== null ? findingSelector(plan.shown) : activeRegion.pinned !== null ? regionSelector(activeRegion.pinned) : undefined
+  const { glideTo, keep } = useStageGestures(areaRef, {
     enabled: !blocked,
+    view: mode,
     zoom: drawnZoom,
     scale,
     still: reducedMotion,
@@ -264,11 +267,22 @@ export function RevisionCompare({
       if (!gliding.current) setZoom(next)
       if (next === zoom) gliding.current = false
     },
+    onPaper: () => {
+      activeRegion.pin(null)
+      plan.show(null)
+      setShownMark(null)
+    },
   })
   const zoomBy = (next: number): void => {
     gliding.current = true
     setZoom(next)
-    glideTo(next, activeRegion.pinned === null ? undefined : regionSelector(activeRegion.pinned))
+    glideTo(next, held)
+  }
+  const changeView = (next: CompareMode): void => {
+    if (held && next !== mode) keep(held)
+    const pinned = onPage.find(({ number }) => number === activeRegion.pinned)
+    if (pinned && next === 'swipe') setDivider(middleOf(pinned.region))
+    chooseMode(next)
   }
 
   const goToPage = useCallback((next: number) => setPage(clampPage(next, span.count)), [span.count])
@@ -281,7 +295,10 @@ export function RevisionCompare({
     plan.show(null)
     setShownMark(null)
     activeRegion.pin(number)
-    if (entry) goToPage(entry.region.page)
+    if (entry) {
+      goToPage(entry.region.page)
+      setDivider(middleOf(entry.region))
+    }
     reveal.current = regionSelector(number)
     setRevealRequest((request) => request + 1)
   }
@@ -291,7 +308,7 @@ export function RevisionCompare({
     setShownMark(null)
     plan.show(key)
     goToPage(page)
-    reveal.current = `:is([data-testid="compare-finding-place"], [data-testid="compare-opening-place"])[data-finding="${key}"]`
+    reveal.current = findingSelector(key)
     setRevealRequest((request) => request + 1)
   }
   const showMark = (mark: RecheckedMark): void => {
@@ -338,24 +355,15 @@ export function RevisionCompare({
 
   /** Until someone tabs, a shortcut must not put the keyboard's ring on whatever was clicked last. */
   const byPointer = useRef(true)
-  const pressedAt = useRef({ x: 0, y: 0 })
-  const letGo = (event: MouseEvent<HTMLElement>): void => {
-    const dragged = Math.hypot(event.clientX - pressedAt.current.x, event.clientY - pressedAt.current.y) > 4
-    if (dragged || (event.target instanceof Element && event.target.closest('button, [role="slider"]'))) return
-    activeRegion.pin(null)
-    plan.show(null)
-    setShownMark(null)
-  }
-
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
     if (event.key === 'Tab') byPointer.current = false
     if (keyBelongsToTarget(event.key, event.target)) return
     const action = compareKeyAction(event)
-    if (!action) return
+    if (!action || (changesOpen && action.type !== 'changes')) return
     event.preventDefault()
     if (action.type === 'mode') {
       if (byPointer.current) contentRef.current?.focus({ preventScroll: true })
-      chooseMode(action.mode)
+      changeView(action.mode)
     }
     else if (action.type === 'changes') toggleChanges()
     else if (action.type === 'edge') goToPage(action.edge === 'first' ? 1 : span.count)
@@ -477,7 +485,7 @@ export function RevisionCompare({
           </p>
           {wide && !finalNotice && (
             <div className="ml-auto flex shrink-0 items-center gap-3" data-testid="compare-toolbar">
-              <ModeSwitch mode={mode} onMode={chooseMode} />
+              <ModeSwitch mode={mode} onMode={changeView} />
               {!blocked && markButton}
             </div>
           )}
@@ -492,7 +500,7 @@ export function RevisionCompare({
           >
             {!wide && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="flex items-center gap-2 max-sm:w-full">
-                <ModeSwitch mode={mode} onMode={chooseMode} />
+                <ModeSwitch mode={mode} onMode={changeView} />
               </div>
               {phone && <div className="flex items-center gap-x-3 max-sm:w-full max-sm:justify-between">{sheetControls}</div>}
               {!wide && !phone && !blocked && <div className="ml-auto">{changesButton}</div>}
@@ -513,7 +521,7 @@ export function RevisionCompare({
             className="flex min-h-0 min-w-0 flex-1 flex-col phone:pb-[env(safe-area-inset-bottom)]"
             data-testid="compare-area"
           >
-            <div ref={areaRef} className="min-h-0 flex-1" onPointerDown={(event) => (pressedAt.current = { x: event.clientX, y: event.clientY })} onClick={letGo}>
+            <div ref={areaRef} className="min-h-0 flex-1">
               {blocked ? (
                 <StageNotice
                   older={olderState.status}
@@ -644,6 +652,11 @@ export function RevisionCompare({
 }
 
 const regionSelector = (number: number): string => `[data-testid="compare-region"][data-region="${number}"]`
+
+const middleOf = ({ x, w }: CompareRegion): number => Math.round((x + w / 2) * 100)
+
+const findingSelector = (key: string): string =>
+  `:is([data-testid="compare-finding-place"], [data-testid="compare-opening-place"])[data-finding="${key}"]`
 
 function markErrorKey(status: number | null): 'compare.markNotRead' | 'compare.markUnavailable' | 'compare.markFailed' {
   if (status === 409) return 'compare.markNotRead'
