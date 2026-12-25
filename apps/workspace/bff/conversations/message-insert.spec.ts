@@ -40,6 +40,7 @@ describe('the time a message is stored with', () => {
 
   it('is never later than now, whatever the sender says', () => {
     expect(storedAt({ createdAt: at(3) })).toBe(at(0))
+    expect(storedAt({ createdAt: at(8 * 60) })).toBe(at(0))
     expect(storedAt({ createdAt: at(5), sentAt: at(0) })).toBe(at(0))
   })
 
