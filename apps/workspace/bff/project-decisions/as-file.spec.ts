@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { parse } from 'yaml'
 import { decisionAsFile } from './as-file'
 import type { DecisionView } from './wire'
 
@@ -51,10 +52,13 @@ describe('a decision as a file', () => {
         'status: holds',
         'folder: "Fenster"',
         'applies_to: the whole project',
-        'decided_by: "Bauherrin" (no document shows it)',
+        'decided_by: "Bauherrin"',
+        'proof: no document shows it',
         'decided_on: 2026-10-12',
-        'confirmed_by: "Lena" on 2026-10-14',
-        'recorded_by: "Timo" on 2026-10-12',
+        'confirmed_by: "Lena"',
+        'confirmed_on: 2026-10-14',
+        'recorded_by: "Timo"',
+        'recorded_on: 2026-10-12',
         'id: 7c1d6f0e-4b52-4c1e-9a0b-3f5e2d8a1c44',
         '---',
         '',
@@ -84,9 +88,9 @@ describe('a decision as a file', () => {
     )
     for (const line of [
       'status: replaced, no longer holds',
-      'applies_to: "Haus B", where it goes before one for the whole project',
-      'asked_by: "Karim" on 2026-10-01',
-      'internal: read only by "Karim", "Timo"',
+      'applies_to: "Haus B"\ngoes_before: one for the whole project',
+      'asked_by: "Karim"\nasked_on: 2026-10-01',
+      'internal: true\nread_only_by: ["Karim", "Timo"]',
       '## Why\n> Passt zur Fassade.\n> Und ist lagernd.',
       '- file "Farbkarte.pdf" (id d1), attached on 2026-10-15, changed since',
       '- a document this reader may not open',
@@ -101,7 +105,14 @@ describe('a decision as a file', () => {
     const nowHolds = [{ decisionId: 'z', number: 30, statement: 'Fenster in Lärche', confirmed: true, holds: true }]
     expect(decisionAsFile(view({ standing: 'replaced', nowHolds }))).toContain('## What holds in its place now\n- No. 30 "Fenster in Lärche"')
     const returned = decisionAsFile(view({ standing: 'unconfirmed', askedName: 'Lena', createdByName: 'Timo', returnedAt: '2026-10-15T09:00:00.000Z' }))
-    expect(returned).toContain('waits_for: "Timo", because "Lena" cannot say whether it was decided so')
+    expect(returned).toContain('waits_for: "Timo"\ncannot_say_whether_it_was_decided: "Lena"')
+  })
+
+  it('has a head any YAML reader takes', () => {
+    const file = decisionAsFile(
+      view({ standing: 'unconfirmed', appliesTo: 'Haus B: "links"', byAgent: true, askedName: 'Lena', returnedAt: '2026-10-15T09:00:00.000Z', readByNames: ['Karim, Dr.', 'Timo'], questionByName: 'Karim', questionAt: '2026-10-01T09:00:00.000Z' })
+    )
+    expect(parse(file.split('---')[1]!)).toMatchObject({ number: 12, applies_to: 'Haus B: "links"', internal: true, read_only_by: ['Karim, Dr.', 'Timo'], decided_by: 'Bauherrin', worded_by: 'the agent' })
   })
 
   it('lets nothing somebody wrote stand as a line of the file', () => {

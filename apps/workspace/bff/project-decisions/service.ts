@@ -8,7 +8,7 @@ import type { ProjectDecisionRow } from '@/lib/db/schema/project-decisions'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { inPool } from '@/lib/utils/in-pool'
 import { confirmingOf, type NamedDecider } from './confirming'
-import { actorOf, deskOf, mayOf, type Desk } from './desk'
+import { actorOf, deskOf, mayOf, movedOn, type Desk } from './desk'
 import { onConfirmationAsked, onDecisionAnswered, onReturned, keepAskedOf } from './notices'
 import { viewIfReadable, viewOf, viewsOf } from './reading'
 import {
@@ -48,7 +48,6 @@ const byAgent = (): boolean => callDecisionSource() === 'agent'
 /** A card the agent worded and a person pressed is still the agent's sentence, though the person's word. */
 const wordedByAgent = (): boolean => byAgent() || actingProposalId() !== undefined
 
-const movedOn = () => new ConflictError('Somebody changed this decision a moment ago. Read it again.', { reason: DECISION_REFUSAL.moved })
 
 const wordsAlone = { documentId: null, documentName: null, documentKind: null, contentHash: null } as const
 

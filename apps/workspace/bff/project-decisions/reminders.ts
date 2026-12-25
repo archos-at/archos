@@ -2,7 +2,7 @@ import 'server-only'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
-import { deskOf, waitsForAnother } from './desk'
+import { deskOf, movedOn, waitedFor, waitsForAnother } from './desk'
 import { keepAskedOf, onReminded, promisesAcross, promisesIn } from './notices'
 import { findDecision } from './repository'
 import { DECISION_REFUSAL } from './vocabulary'
@@ -31,6 +31,8 @@ export async function remindOfDecision(session: AuthorizedSession, decisionId: s
     throw new ConflictError('The person asked already named the day they get to it.', { reason: DECISION_REFUSAL.answerPromised })
   }
   if (!(await markReminded(row, calendarDayIn(OFFICE_TIME_ZONE, new Date()), OFFICE_TIME_ZONE))) {
+    const now = await findDecision(desk.scope, decisionId, desk.reader)
+    if (!now || waitedFor(now) !== waitedFor(row)) throw movedOn()
     throw new ConflictError('They were already reminded of this today.', { reason: DECISION_REFUSAL.remindedToday })
   }
   await onReminded(row, session.userId, note)
