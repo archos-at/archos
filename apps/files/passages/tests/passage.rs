@@ -927,12 +927,15 @@ fn report_under(header: impl Fn(u32) -> String) -> Vec<Page> {
 
 #[test]
 fn a_bold_running_header_opens_no_section_and_hides_none() {
-    let headers: [fn(u32) -> String; 5] = [
+    let headers: [fn(u32) -> String; 8] = [
         |page| format!("{page} Brandschutzkonzept Hubergasse"),
         |page| format!("Brandschutzkonzept Hubergasse Nr. 12 vom 4. Mai 2024 {page}"),
         |page| format!("Seite: {page}"),
         |page| if page % 2 == 0 { "Büro Muster ZT GmbH".to_owned() } else { "Brandschutzkonzept Hubergasse".to_owned() },
         |page| if page > 4 { format!("Brandschutzkonzept {}", page - 1) } else { format!("Brandschutzkonzept {page}") },
+        |page| format!("{} Brandschutzkonzept Hubergasse", if page > 6 { page - 1 } else { page }),
+        |page| format!("{} Brandschutzkonzept Hubergasse", page - page / 3),
+        |page| format!("{} Brandschutzkonzept Hubergasse", 2 - page % 2),
     ];
     let expected: Vec<String> = (1..=8).flat_map(|page| [format!("{page}.1"), format!("{page}.2")]).collect();
     for header in headers {

@@ -1,6 +1,6 @@
 use super::leaf::{Leaf, matches};
 use lazy_regex::{Lazy, Regex, lazy_regex};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 const REPEATED_ON: usize = 3;
 const COUNT: &str = "#";
@@ -98,21 +98,24 @@ impl PageCounts {
     }
 
     fn rising(found: impl Iterator<Item = (u32, Counted)>, pages: usize) -> Self {
-        let mut offsets: HashMap<String, HashMap<i64, HashSet<u32>>> = HashMap::new();
+        let mut offsets: HashMap<String, BTreeMap<u32, HashSet<i64>>> = HashMap::new();
         for (page, Counted { offset, around }) in found {
-            offsets.entry(numberless(&around)).or_default().entry(offset).or_default().insert(page);
+            offsets.entry(numberless(&around)).or_default().entry(page).or_default().insert(offset);
         }
-        offsets.retain(|_, seen| {
-            seen.retain(|_, on| on.len() >= REPEATED_ON);
-            is_usual(seen.values().flatten().collect::<HashSet<_>>().len(), pages)
-        });
-        Self(offsets.into_iter().map(|(around, seen)| (around, seen.into_keys().collect())).collect())
+        let kept = |seen: &BTreeMap<u32, HashSet<i64>>| -> Option<HashSet<i64>> {
+            let steps: Vec<HashSet<i64>> = seen.values().zip(seen.values().skip(1)).map(|(before, after)| before & after).collect();
+            let steady = steps.iter().filter(|step| !step.is_empty()).count();
+            (is_usual(seen.len(), pages) && steady * 2 >= steps.len()).then(|| steps.into_iter().flatten().collect())
+        };
+        Self(offsets.into_iter().filter_map(|(around, seen)| Some((around, kept(&seen)?))).collect())
     }
 
     fn strike(&self, page: u32, text: &str, edge: bool) -> String {
-        let lone = edge.then_some(&LONE_COUNT);
-        let known = |found: &Counted| self.0.get(&numberless(&found.around)).is_some_and(|offsets| offsets.contains(&found.offset));
-        let found = lone.into_iter().chain([&LEADING_COUNT, &TRAILING_COUNT]).filter_map(|pattern| counted(pattern, page, text)).find(known);
-        found.map_or_else(|| text.to_owned(), |found| found.around)
+        let counts = |found: &Counted, short_stretch: bool| {
+            self.0.get(&numberless(&found.around)).is_some_and(|offsets| short_stretch || offsets.contains(&found.offset))
+        };
+        let lone = counted(&LONE_COUNT, page, text).filter(|found| edge && counts(found, false));
+        let beside = || [&LEADING_COUNT, &TRAILING_COUNT].into_iter().filter_map(|pattern| counted(pattern, page, text)).find(|found| counts(found, edge));
+        lone.or_else(beside).map_or_else(|| text.to_owned(), |found| found.around)
     }
 }
