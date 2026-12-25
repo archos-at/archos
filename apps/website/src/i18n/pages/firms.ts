@@ -70,7 +70,11 @@ const de = {
     },
     {
       q: 'Welche Unterlagen kann {name} lesen?',
-      a: 'PDF, Word, Excel und PowerPoint, DXF-Zeichnungen sowie IFC-Modelle, einzeln, als Ordner oder als ZIP-Archiv.',
+      a: 'PDF, Word, Excel und PowerPoint, DXF-Zeichnungen sowie IFC-Modelle, einzeln, als Ordner oder als ZIP-Archiv. Auch ein Outlook-Archiv lässt sich importieren, sobald es für Ihr Büro freigeschaltet ist.',
+    },
+    {
+      q: 'Kann {name} in Plänen und Modellen messen?',
+      a: 'Ja. Auf einem PDF-Plan findet {name} Maßstab und Räume und misst Abstände und Flächen. Diese Messung schalten wir je Büro frei. Im IFC-Modell misst es Bauteile und Raumhöhen, im DXF-Lageplan die Abstände zur Grundgrenze. Was Sie einreichen, prüfen Sie nach.',
     },
     {
       q: 'Wird mit unseren Daten ein KI-Modell trainiert?',
@@ -159,7 +163,11 @@ const en: typeof de = {
     },
     {
       q: 'Which documents can {name} read?',
-      a: 'PDF, Word, Excel and PowerPoint files, DXF drawings and IFC models, one by one, as folders or as ZIP archives.',
+      a: 'PDF, Word, Excel and PowerPoint files, DXF drawings and IFC models, one by one, as folders or as ZIP archives. An Outlook archive can be imported, too, once it is switched on for your firm.',
+    },
+    {
+      q: 'Can {name} measure in plans and models?',
+      a: 'Yes. On a PDF plan, {name} finds the scale and the rooms and measures distances and areas. We switch this on for each firm. In an IFC model it measures elements and room heights, in a DXF site plan the distances to the boundary. What you submit, you check yourself.',
     },
     {
       q: 'Is an AI model trained on our data?',
