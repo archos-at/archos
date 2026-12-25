@@ -41511,7 +41511,7 @@
       "get": {
         "operationId": "organization-download-log-list",
         "summary": "Read the download log",
-        "description": "Who took which document out, newest first, filtered by user, document, kind and day range (UTC, YYYY-MM-DD), paged by cursor (pass the cursor of the previous page). Needs org:downloads:view. Every read is recorded in the audit trail. Rows in folders the caller may not read come without document and folder names. User ids come from people-list `of: organization`.",
+        "description": "Who took which document out, newest first, filtered by user, document, kind and day range (YYYY-MM-DD, days where the office is), paged by cursor (pass the cursor of the previous page). Needs org:downloads:view. Every read is recorded in the audit trail. Rows in folders the caller may not read come without document and folder names. User ids come from people-list `of: organization`.",
         "tags": [
           "organization"
         ],
@@ -41558,7 +41558,8 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
             }
           },
           {
@@ -41567,7 +41568,8 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
             }
           },
           {
