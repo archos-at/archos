@@ -45,7 +45,6 @@ export interface ProjectIntakeQuestion {
   role?: DocumentRole
   group?: string
   core?: boolean
-  kernset?: boolean
   placeholder?: string
   options?: ProjectIntakeOption[]
   conditions?: ProjectIntakeCondition[]
@@ -66,7 +65,6 @@ export interface ProjectIntakeStage {
   title: string
   description?: string
   scope: ProjectIntakeScope
-  repeatable?: boolean
   questions: ProjectIntakeQuestion[]
   zoneCommon?: ProjectIntakeQuestion[]
   zoneDefinitions?: Record<string, ProjectIntakeZoneDefinition>
