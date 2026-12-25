@@ -50,6 +50,7 @@ def german_identifiers(source: str, stems: re.Pattern[str]) -> int:
 
 def count(root: Path, paths: list[str]) -> dict[str, int]:
     stems = german(root)
+    _is_german.cache_clear()
     counted = {
         path: german_identifiers((root / path).read_text(encoding="utf-8", errors="replace"), stems) for path in paths
     }

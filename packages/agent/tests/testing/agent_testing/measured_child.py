@@ -21,7 +21,7 @@ _charging = threading.Lock()
 _measuring = threading.local()
 
 
-def _recording() -> Coverage | None:
+def recording_of_this_test() -> Coverage | None:
     testmon = sys.modules.get("testmon.testmon_core")
     stack = testmon.TestmonCollector.coverage_stack if testmon else []
     current = Coverage.current()
@@ -32,7 +32,7 @@ def _charge(lines: Lines) -> None:
     for frame in getattr(_measuring, "frames", []):
         for path, ran in lines.items():
             frame.setdefault(path, set()).update(ran)
-    recording = _recording()
+    recording = recording_of_this_test()
     if recording is None or not lines:
         return
     with _charging:
@@ -62,7 +62,7 @@ def _child_lines(directory: Path) -> Lines:
 
 
 def run_python(args: list[str], *, check: bool, **options: Any) -> subprocess.CompletedProcess[str]:
-    recording = _recording()
+    recording = recording_of_this_test()
     if recording is None:
         return subprocess.run([sys.executable, *args], check=check, **options)
     with tempfile.TemporaryDirectory(prefix="measured-child-") as name:

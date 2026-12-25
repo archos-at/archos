@@ -34,5 +34,7 @@ def worked_out_once[R](name: str, work: Callable[[], R]) -> R:
         if place.exists():
             return pickle.loads(place.read_bytes())
         result = work()
-        place.write_bytes(pickle.dumps(result))
+        unfinished = place.with_suffix(".part")
+        unfinished.write_bytes(pickle.dumps(result))
+        unfinished.replace(place)
         return result

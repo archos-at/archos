@@ -51,6 +51,19 @@ def test_a_failure_is_not_handed_on():
     assert worked_out_once("tools", Work("built")) == "built"
 
 
+def test_a_result_cut_off_while_it_is_written_is_worked_out_again(shelf: Path, monkeypatch: pytest.MonkeyPatch):
+    def disk_full(path: Path, content: bytes) -> int:
+        with path.open("wb") as file:
+            file.write(content[:3])
+        raise OSError("no space left")
+
+    with monkeypatch.context() as full, pytest.raises(OSError):
+        full.setattr(Path, "write_bytes", disk_full)
+        worked_out_once("tools", Work("built"))
+
+    assert worked_out_once("tools", Work("built")) == "built"
+
+
 def test_another_run_starts_with_an_empty_shelf(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     for run in ("one", "two"):
         (tmp_path / run).mkdir()
