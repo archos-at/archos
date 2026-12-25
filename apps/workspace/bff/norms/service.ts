@@ -1,16 +1,10 @@
 import 'server-only'
 import { getBackendUrl } from '@/lib/backend-proxy'
-import {
-  BadRequestError,
-  ConflictError,
-  UpstreamError,
-} from '@/lib/api/errors'
-import type { UserSession } from '@/lib/auth/types'
+import { BadRequestError, UpstreamError } from '@/lib/api/errors'
 import {
   normRegistryEnvelopeSchema,
   verifyNormResponseSchema,
   type NormRegistryEnvelope,
-  type PutNormRegistryBody,
   type VerifyNormRequest,
   type VerifyNormResponse,
 } from './schemas'
@@ -57,16 +51,6 @@ export async function getNormRegistry(): Promise<NormRegistryEnvelope> {
     throw new UpstreamError('Norm registry backend returned an unexpected shape')
   }
   return parsed.data
-}
-
-export async function putNormRegistry(
-  _session: UserSession | null,
-  _body: PutNormRegistryBody,
-  _request?: Request,
-): Promise<{ version: number }> {
-  throw new ConflictError(
-    'Norms now change through a platform change request (create one, propose the records, submit it for review); the registry takes no edits.',
-  )
 }
 
 export async function verifyNormPointer(payload: VerifyNormRequest): Promise<VerifyNormResponse> {

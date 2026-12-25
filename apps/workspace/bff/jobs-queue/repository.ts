@@ -60,15 +60,6 @@ export async function insertJobIfAbsent(
   return rows.length > 0
 }
 
-export async function deleteQueuedJob(jobId: string): Promise<boolean> {
-  const db = getDb()
-  const rows = await db
-    .delete(bffJobQueue)
-    .where(and(eq(bffJobQueue.jobId, jobId), eq(bffJobQueue.status, 'queued')))
-    .returning({ jobId: bffJobQueue.jobId })
-  return rows.length > 0
-}
-
 export async function findOpenJobId(query: {
   kind: string
   organizationId: string
@@ -88,21 +79,6 @@ export async function findOpenJobId(query: {
     .orderBy(asc(bffJobQueue.createdAt))
     .limit(1)
   return row?.jobId ?? null
-}
-
-export async function findDeadJob(query: {
-  kind: string
-  organizationId: string
-  matching: Record<string, unknown>
-}): Promise<{ jobId: string; lastError: string | null } | null> {
-  const db = getDb()
-  const [row] = await db
-    .select({ jobId: bffJobQueue.jobId, lastError: bffJobQueue.lastError })
-    .from(bffJobQueue)
-    .where(and(matchingJobs(query), eq(bffJobQueue.status, 'dead')))
-    .orderBy(desc(bffJobQueue.createdAt))
-    .limit(1)
-  return row ?? null
 }
 
 function matchingJobs(query: { kind: string; organizationId: string; matching: Record<string, unknown> }) {

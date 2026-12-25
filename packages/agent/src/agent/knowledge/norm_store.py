@@ -218,7 +218,7 @@ def _warn_of_unused_entries(stored: NormsFile, seed: NormsFile, seed_file: Path)
     if unused:
         logger.warning(
             "%s lists norms the store does not hold, and the store is what is read: %s. Add them through "
-            "/api/platform/norms, or delete the norm_registry row of a database you created to seed it again",
+            "a platform change request, or delete the norm_registry row of a database you created to seed it again",
             seed_file,
             ", ".join(unused),
         )

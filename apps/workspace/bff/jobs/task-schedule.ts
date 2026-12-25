@@ -1,3 +1,4 @@
+import { BadRequestError } from '@/lib/api/errors'
 import type { DefinitionTrigger, TaskDefinition } from '@/lib/db/schema/task-model'
 import { minIntervalMinutesFromEnv, nextOccurrence, validateCron, validateDueAt } from './schedule'
 import type { PatchJobInput } from './types'
@@ -45,6 +46,9 @@ function sameMinute(a: Date | null, b: Date | null): boolean {
 
 function patchedFields(existing: StoredSchedule, patch: SchedulePatch): ScheduleFields {
   const scheduleCron = patch.scheduleCron !== undefined ? patch.scheduleCron : existing.scheduleCron
+  if (scheduleCron && patch.dueAt) {
+    throw new BadRequestError('A task runs on a schedule or once at a due time, not both.')
+  }
   const asked = patch.dueAt !== undefined ? patch.dueAt : existing.dueAt
   const dueAt = sameMinute(asked, existing.dueAt) ? existing.dueAt : asked
   return {

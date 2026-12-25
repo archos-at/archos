@@ -413,6 +413,15 @@ describe('updateJob', () => {
     })
   })
 
+  it('refuses a due time for a recurring task rather than answering it as saved', async () => {
+    vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow({ trigger: 'schedule', scheduleCron: '0 8 * * 1' }))
+
+    await expect(updateJob(session, PROJECT, DEFINITION, { dueAt: new Date(Date.now() + 86_400_000) })).rejects.toThrow(
+      'not both'
+    )
+    expect(repository.updateDefinition).not.toHaveBeenCalled()
+  })
+
   it('keeps a one-shot due date through an unrelated patch', async () => {
     const dueAt = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000)
     vi.mocked(repository.findDefinition).mockResolvedValue(

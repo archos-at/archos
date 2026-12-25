@@ -39,7 +39,6 @@ vi.mock('@/lib/connectors/turn-facts', () => ({ connectorsForTurn: vi.fn(async (
 vi.mock('@/lib/db', () => ({ getDb: vi.fn(() => ({})) }))
 vi.mock('@/lib/inbox/repository', () => ({ EVERY_INBOX_TYPE: 'every-type', countInboxBadge: vi.fn(async () => ({ pending: 3, unread: 0 })) }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
-vi.mock('@/lib/tasks/repository', () => ({ listRunsInProject: vi.fn(async () => []) }))
 vi.mock('@/lib/proposals/repository', () => ({ listConversationProposals: vi.fn(async () => []) }))
 vi.mock('@/lib/base-knowledge/office/service', () => ({ baseKnowledgeForTurn: vi.fn(async () => null) }))
 vi.mock('@/lib/base-knowledge/office/access', () => ({ officeStandardsEnabled: vi.fn(async () => false) }))
@@ -83,7 +82,6 @@ import { connectorsForTurn } from '@/lib/connectors/turn-facts'
 import { countInboxBadge } from '@/lib/inbox/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { listConversationProposals } from '@/lib/proposals/repository'
-import { listRunsInProject } from '@/lib/tasks/repository'
 import type { ProposedChangeRow } from '@/lib/proposals/repository'
 import { ForbiddenError, NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import {
@@ -144,7 +142,6 @@ beforeEach(() => {
   vi.mocked(isSoloAudience).mockReturnValue(true)
   vi.mocked(readConversationAudience).mockResolvedValue({} as never)
   vi.mocked(countInboxBadge).mockResolvedValue({ pending: 3, unread: 0 })
-  vi.mocked(listRunsInProject).mockResolvedValue([])
   vi.mocked(listConversationProposals).mockResolvedValue([])
   vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-editor', closed: false, readsBecauseClosed: false })
   vi.mocked(findProjectInOrg).mockResolvedValue(null)

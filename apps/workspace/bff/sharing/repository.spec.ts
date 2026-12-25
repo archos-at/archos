@@ -53,10 +53,8 @@ describe('findGrantForSubject — the deliberate non-org-scoped read', () => {
 
     captured.length = 0
     await repository.listGrantsForResource('org_1', 'conversation', 'conv_1')
-    await repository.listResourceIdsSharedWith('org_1', 'user_me', 'conversation')
-    await repository.listGrantsForResources('org_1', 'conversation', ['conv_1'])
 
-    expect(captured).toHaveLength(3)
+    expect(captured).toHaveLength(1)
     for (const query of captured) {
       expect(query.sql).toContain('"resource_shares"."organization_id" = $1')
       expect(query.params[0]).toBe('org_1')

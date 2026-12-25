@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   normEntrySchema,
-  putNormRegistryBodySchema,
+  normRegistryEnvelopeSchema,
 } from './schemas'
 
 const validEntry = {
@@ -56,7 +56,7 @@ describe('backend null contract (regression: Register konnte nicht geladen werde
         ],
       },
     }
-    const parsed = putNormRegistryBodySchema.parse(envelope)
+    const parsed = normRegistryEnvelopeSchema.parse(envelope)
     expect(parsed.registry.entries).toHaveLength(2)
     expect(parsed.registry.states.outside_austria).toBeNull()
   })
