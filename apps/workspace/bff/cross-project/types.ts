@@ -168,6 +168,7 @@ export const crossProjectSearchResponseSchema = z.object({
   hits: z.array(crossProjectHitSchema),
   projectsInScope: z.number().int(),
   projectsSearched: z.number().int(),
+  projectsUnread: z.array(z.string()).describe('Names of projects the caller may open that could not be read this time.'),
   nextOffset: z.number().int().nullable(),
   handOut: crossProjectHandOutSchema,
 })

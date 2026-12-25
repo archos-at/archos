@@ -282,6 +282,13 @@ class TestTheSearchAnswer:
         assert "Keine passenden Dokumente, Entscheidungen oder Bescheide" in result
         assert turn.admitted == set()
 
+    async def test_it_names_the_projects_that_could_not_be_read(self, door, turn) -> None:
+        door.answers({**SEARCH_BODY, "projectsUnread": ["Schule Nord", "Kita Süd"]})
+
+        result = await _lookup("search", query="x")
+
+        assert "Could not be read, so nothing from them is here: Schule Nord, Kita Süd." in result
+
     async def test_decisions_and_permits_come_before_passages_each_one_source(self, door, turn, schema) -> None:
         body = {**CLOSED_ONLY, "decisions": [_decision("Stiegenhaus in Stahlbeton.")], "permits": [_permit()]}
         _validator(schema, "CrossProjectSearchResponse").validate(body)

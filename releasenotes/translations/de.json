@@ -10912,6 +10912,10 @@
     "de": "Wenn eine Suche oder eine Dateiliste nicht auf einen Teil Ihrer Dokumente zugreifen kann, nennt {productName} jetzt das Regal, das es nicht lesen konnte. Bisher antwortete es, als wäre dort nichts."
   },
   {
+    "en": "When a search over your other projects cannot read one of them, ARCHOS now names it instead of only counting how many were searched.",
+    "de": "Kann eine Suche über Ihre anderen Projekte eines davon nicht lesen, nennt ARCHOS es nun beim Namen, statt nur zu zählen, wie viele durchsucht wurden."
+  },
+  {
     "en": "When a search shows an Erläuterung, the Punkt of the guideline it explains now stands just before it, also when the search had more passages of that guideline than it shows.",
     "de": "Wenn eine Suche eine Erläuterung anzeigt, steht der Punkt der Richtlinie, auf den sie sich bezieht, nun direkt davor – auch wenn die Suche mehr Passagen dieser Richtlinie gefunden hat, als angezeigt werden."
   },
