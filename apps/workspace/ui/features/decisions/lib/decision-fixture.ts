@@ -59,4 +59,4 @@ export const waitingFixture = (number: number, statement: string, said: Said = {
     may: { answer: true, correct: true, replace: true, ...said.may },
   })
 
-export const linkTo = ({ id, number, statement }: DecisionView, confirmed = true): DecisionView['replaces'][number] => ({ decisionId: id, number, statement, confirmed })
+export const linkTo = ({ id, number, statement }: DecisionView, confirmed = true): DecisionView['replaces'][number] => ({ decisionId: id, number, statement, confirmed, holds: confirmed })

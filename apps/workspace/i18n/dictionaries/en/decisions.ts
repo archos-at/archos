@@ -201,6 +201,7 @@ export const decisions = {
     later: 'Later',
     forOther: 'You answer for {name}.',
     otherwise: 'How was it really? Change what is not right.',
+    holdsOn: '{count, plural, one {Still holds: {statements}.} other {Still hold: {statements}.}}',
     noLonger: '{count, plural, one {Noted: this no longer holds.} other {Noted: # no longer hold.}}',
     instead: 'What holds now?',
     outdated: 'No longer holds',

@@ -203,6 +203,7 @@ export const decisions: typeof en = {
     later: 'Später',
     forOther: 'Sie antworten für {name}.',
     otherwise: 'Wie war es wirklich? Ändern Sie, was nicht stimmt.',
+    holdsOn: '{count, plural, one {Gilt weiter: {statements}.} other {Gelten weiter: {statements}.}}',
     noLonger: '{count, plural, one {Vermerkt: Das gilt nicht mehr.} other {Vermerkt: # gelten nicht mehr.}}',
     instead: 'Was gilt jetzt?',
     outdated: 'Gilt nicht mehr',

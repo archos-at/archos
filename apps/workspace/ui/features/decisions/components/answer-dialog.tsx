@@ -63,11 +63,12 @@ export function AnswerDialog({
   onClose: () => void
 }): JSX.Element {
   const t = useTranslations(decisionsCopy)
+  const words = useDecisionWords()
   const [at, setAt] = useState(0)
   const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set())
   const shown = useRef(false)
   const confirmed = useRef<DecisionView[]>([])
-  const outdated = useRef<DecisionView[]>([])
+  const outdated = useRef<{ over: DecisionView; holdOn: DecisionView['replaces'] }[]>([])
   const write = useDecisionWrite(readAgain)
   const id = ids[at]
   const decision = decisions.find((one) => one.id === id)
@@ -75,8 +76,14 @@ export function AnswerDialog({
     const count = confirmed.current.length
     const [only] = confirmed.current
     if (count > 0) toast.success(t('answer.confirmed', { count }), count === 1 ? { action: { label: t('answer.takeBack'), onClick: () => onTakeBack(only) } } : undefined)
-    const [over] = outdated.current
-    if (over) toast.success(t('answer.noLonger', { count: outdated.current.length }), outdated.current.length === 1 && onInstead ? { action: { label: t('answer.instead'), onClick: () => onInstead(over) } } : undefined)
+    const [first] = outdated.current
+    if (first) {
+      const holdOn = outdated.current.flatMap((one) => one.holdOn.flatMap(({ statement }) => (statement === null ? [] : [t('quoted', { statement })])))
+      toast.success(t('answer.noLonger', { count: outdated.current.length }), {
+        ...(holdOn.length > 0 && { description: t('answer.holdsOn', { count: holdOn.length, statements: words.listed(holdOn) }) }),
+        ...(outdated.current.length === 1 && onInstead && { action: { label: t('answer.instead'), onClick: () => onInstead(first.over) } }),
+      })
+    }
     onClose()
   }
   const next = (): void => {
@@ -93,7 +100,7 @@ export function AnswerDialog({
       onOutOfSight(decision)
     }
     confirmed.current.push(...done.answered.flatMap((one) => (one.decision?.may.takeBack ? [one.decision] : [])))
-    outdated.current.push(...done.answered.flatMap((one) => (one.decision?.standing === 'outdated' ? [one.decision] : [])))
+    outdated.current.push(...done.answered.flatMap((one) => (one.decision?.standing === 'outdated' ? [{ over: one.decision, holdOn: decision.replaces.filter(({ holds }) => holds) }] : [])))
     setAnswered((was) => new Set(was).add(decision.id))
     next()
     void readAgain()
@@ -163,8 +170,8 @@ function Question({
   }, [shown])
   const [asked, setAsked] = useState<Answer | null>(start === 'yes' ? { revision: decision.revision, answer: 'yes', ...stillReplacing(decision) } : null)
   const beside = (given: Answer): ReturnType<typeof sameMatter> =>
-    given.answer === 'yes' && !given.replaces?.length && decision.may.replace && decision.replaces.every(({ confirmed }) => !confirmed) ? sameMatter(decisions, { ...decision, statement: given.statement ?? decision.statement }) : []
-  const settle = (given: Answer): Promise<void> | void => (beside(given).length > 0 ? setAsked(given) : onAnswer(given))
+    !given.replaces?.length && decision.may.replace && decision.replaces.every(({ confirmed }) => !confirmed) ? sameMatter(decisions, { ...decision, statement: given.statement ?? decision.statement }) : []
+  const settle = (given: Answer, confirms: boolean): Promise<void> | void => (confirms && beside(given).length > 0 ? setAsked(given) : onAnswer(given))
   const pick = async (replaced: string | null): Promise<void> => {
     if (asked) await onAnswer({ ...asked, ...(replaced && { replaces: [replaced] }) })
     setAsked(null)
@@ -203,7 +210,7 @@ function Question({
         </div>
         <Arrival>{refused && <FieldError className="pb-4">{t(`refused.${refused}`)}</FieldError>}</Arrival>
         <div className="flex flex-row-reverse flex-wrap items-center gap-2 phone:flex-col phone:items-stretch">
-          <BusyButton busy={busy} busyLabel={t('saving')} onClick={() => void settle({ revision: decision.revision, answer: 'yes', ...stillReplacing(decision), ...(instead && { replaces: [instead] }) })} className="phone:h-12 phone:text-base" data-attr="decision-answer-yes" data-testid="decision-answer-yes">
+          <BusyButton busy={busy} busyLabel={t('saving')} onClick={() => void settle({ revision: decision.revision, answer: 'yes', ...stillReplacing(decision), ...(instead && { replaces: [instead] }) }, true)} className="phone:h-12 phone:text-base" data-attr="decision-answer-yes" data-testid="decision-answer-yes">
             {t('answer.yes')}
           </BusyButton>
           <div className="flex flex-1 items-center justify-between gap-2 phone:justify-around">
@@ -241,7 +248,7 @@ function Otherwise({
   chosen: string | null
   busy: boolean
   refused: string | null
-  onAnswer: (answer: Answer) => Promise<void> | void
+  onAnswer: (answer: Answer, confirms: boolean) => Promise<void> | void
 }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   const people = useIssuePeople(projectId, true)
@@ -255,7 +262,9 @@ function Otherwise({
   }
   const someoneElse = decider.kind !== 'unsaid'
   const replaced = stillBeside(seen, chosen)
-  const holds = t(`record.${someoneElse ? holdsWhen(decider, leads) : 'holdsNow'}`, { name: decider.kind === 'member' ? decider.name : '' })
+  const when = someoneElse ? holdsWhen(decider, leads) : 'holdsNow'
+  const confirms = when === 'holdsNow'
+  const holds = t(`record.${when}`, { name: decider.kind === 'member' ? decider.name : '' })
   const me = people.people.find(({ you }) => you)
   const asked = decider.kind === 'member' ? (decider.you ? YOU : decider.name) : leads ? YOU : LEAD
   const readers = seen.internal && someoneElse && !deciderMissing(decider) ? readersAfter(seen, asked, me?.name) : []
@@ -268,7 +277,7 @@ function Otherwise({
       data-testid="decision-otherwise"
       onSubmit={(event) => {
         event.preventDefault()
-        if (ready && !busy) void onAnswer({ revision: seen.revision, ...(someoneElse ? { answer: 'someone_else', ...deciderFields(decider) } : { answer: 'yes', ...(replaced && { replaces: [replaced.decisionId] }) }), ...words })
+        if (ready && !busy) void onAnswer({ revision: seen.revision, ...(someoneElse ? { answer: 'someone_else', ...deciderFields(decider) } : { answer: 'yes' }), ...(confirms && { ...stillReplacing(seen), ...(replaced && { replaces: [replaced.decisionId] }) }), ...words }, confirms)
       }}
     >
       <div className="flex flex-col">
@@ -282,7 +291,7 @@ function Otherwise({
         <DeciderRow people={people} names={names} value={decider} onChange={setDecider} unsaidLabel={seen.decidedByName ?? undefined} />
         <DecidedOnRow value={value('decidedOn')} onChange={(decidedOn) => edit({ decidedOn })} />
         <p className="text-muted-foreground border-t pt-3 text-sm" data-testid="decision-otherwise-holds">
-          {[holds, ...said.replaces(seen), ...(replaced ? [someoneElse ? t('record.bothHold') : t('told.replaces', { statement: replaced.statement })] : []), ...thenRead].join(' ')}
+          {[holds, ...said.replaces(seen), ...(replaced ? [!confirms ? t('record.bothHold') : t('told.replaces', { statement: replaced.statement })] : []), ...thenRead].join(' ')}
         </p>
         <Arrival>{refused && <FieldError className="pt-3">{t(`refused.${refused}`)}</FieldError>}</Arrival>
       </div>
@@ -291,10 +300,10 @@ function Otherwise({
           {t('answer.save')}
         </BusyButton>
         <div className="flex items-center phone:flex-col phone:items-stretch">
-          <Button type="button" variant="ghost" className="sm:-ml-5" disabled={busy} onClick={() => void onAnswer({ revision: seen.revision, answer: 'no' })} data-attr="decision-answer-no" data-testid="decision-answer-no">
+          <Button type="button" variant="ghost" className="sm:-ml-5" disabled={busy} onClick={() => void onAnswer({ revision: seen.revision, answer: 'no' }, false)} data-attr="decision-answer-no" data-testid="decision-answer-no">
             {t('answer.nobody')}
           </Button>
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => void onAnswer({ revision: seen.revision, answer: 'outdated' })} data-attr="decision-answer-outdated" data-testid="decision-answer-outdated">
+          <Button type="button" variant="ghost" disabled={busy} onClick={() => void onAnswer({ revision: seen.revision, answer: 'outdated' }, false)} data-attr="decision-answer-outdated" data-testid="decision-answer-outdated">
             {t('answer.outdated')}
           </Button>
         </div>

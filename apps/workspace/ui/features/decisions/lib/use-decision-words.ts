@@ -57,7 +57,7 @@ export function useDecisionWords(): DecisionWords {
       return decision.remindedAt ? t('told.unconfirmedReminded', { date: day(decision.remindedAt) }) : t('told.unconfirmed')
     }
     const replaces = (decision: DecisionView): string[] =>
-      decision.replaces.map(({ statement }) => (statement === null ? t('told.replacesInternal') : t('told.replaces', { statement })))
+      decision.replaces.filter(({ confirmed }) => confirmed).map(({ statement }) => (statement === null ? t('told.replacesInternal') : t('told.replaces', { statement })))
     const told = (decision: DecisionView): string[] => {
       const reason = decision.reason ? [decision.reason] : []
       if (decision.standing === 'open') return [decision.byAgent ? recorded(decision) : t('told.asked', { name: decision.createdByName ?? someone, date: day(decision.createdAt) }), ...reason]
