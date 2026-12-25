@@ -6,6 +6,7 @@ import { motionTravel } from '@/components/motion'
 import { cn } from '@/lib/utils'
 
 const WORDS_MAX = 384
+const PART_OF_A_PIXEL = 1
 const SETTLES_S = 0.15
 const AFTER_THE_GLIDE = `${(motionTravel.duration ?? 0) + SETTLES_S}s`
 const NUMBERED_NAME = /(\p{L}) (\d)/gu
@@ -53,7 +54,7 @@ export function PlaceMarker({
     if (!node || !label || !onMeasure) return
     const { maxWidth } = node.style
     node.style.maxWidth = `${WORDS_MAX}px`
-    onMeasure(label, node.offsetWidth)
+    onMeasure(label, node.offsetWidth + PART_OF_A_PIXEL)
     node.style.maxWidth = maxWidth
   }, [label, onMeasure])
   const [glidedTo] = useState(arrives === 'after-the-glide')

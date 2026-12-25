@@ -104,7 +104,10 @@ export function CountedPlaces({ answer, rings, words, size, ink, ready, view, he
           if (further) pointAnswerPlace(messageId, further, 'text')
         })
       }
-      else returnFromAnswerPlace()
+      else {
+        returnFromAnswerPlace()
+        tapsOnWhatLeft(event, () => {})
+      }
     },
     data: { 'data-testid': 'plan-answer-counted', 'data-attr': 'plan-answer-counted', 'data-letter': open.key },
   } : null
