@@ -13,7 +13,7 @@ import { STANDS_STILL } from './decision-window'
 import { Statement } from './statement'
 
 /** A new decision and a slip of the pen look the same from outside, so the person says which it is. */
-export function WhatChangedDialog({ open, decision, onDecidedAnew, onPutRight, onOver, onClose }: { open: boolean; decision: DecisionView; onDecidedAnew: () => void; onPutRight: () => void; onOver: () => void; onClose: () => void }): JSX.Element {
+export function WhatChangedDialog({ open, decision, mayRecord, onDecidedAnew, onPutRight, onOver, onClose }: { open: boolean; decision: DecisionView; mayRecord: boolean; onDecidedAnew: () => void; onPutRight: () => void; onOver: () => void; onClose: () => void }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   const choices = [
     { id: 'anew', title: t('changing.anew'), told: t('changing.anewTold'), choose: onDecidedAnew },
@@ -40,6 +40,12 @@ export function WhatChangedDialog({ open, decision, onDecidedAnew, onPutRight, o
             </button>
           ))}
         </div>
+        {!decision.may.outdate && mayRecord && decision.standing === 'confirmed' && (
+          <p className="text-muted-foreground px-4 py-1 text-sm" data-testid="decision-changing-over-not-mine">
+            <span className="text-foreground block text-[15px] font-medium">{t('changing.over')}</span>
+            {decision.confirmedByName ? t('changing.overBy', { name: decision.confirmedByName }) : t('changing.overByLead')}
+          </p>
+        )}
         {!decision.may.correct && (
           <p className="text-muted-foreground text-sm" data-testid="decision-changing-not-mine">
             {decision.confirmedByName ? t('changing.slipOf', { name: decision.confirmedByName }) : t('refused.not-yours-to-correct')}

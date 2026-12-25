@@ -54,6 +54,7 @@ const foldersIn = (decisions: readonly DecisionView[]): DecisionList['folders'] 
   })
 const ok = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200 })
 const refuse = (status: number, reason: string): Response => new Response(JSON.stringify({ error: 'x', code: 'CONFLICT', details: { reason } }), { status })
+const besides = ({ id, number, statement, folder, appliesTo }: DecisionView): DecisionView['alongside'][number] => ({ decisionId: id, number, statement, folder, appliesTo })
 const list = (): DecisionList => ({ decisions: log, nextCursor: null, folders: foldersIn(log), mayRecord: true, leads })
 const answered = (after: DecisionView): Response => ok({ answered: [{ decisionId: after.id, decision: after, refused: null }] })
 
@@ -214,7 +215,6 @@ describe('folders', () => {
 })
 
 describe('answering', () => {
-  const besides = ({ id, number, statement, folder, appliesTo }: DecisionView): DecisionView['alongside'][number] => ({ decisionId: id, number, statement, folder, appliesTo })
 
   it('sends the yes for the words the person read, not for words that came in meanwhile', async () => {
     log = [waits(1, 'Kappung 1 %')]
@@ -242,7 +242,7 @@ describe('answering', () => {
     expect(sent[0].body.answers?.[0]).toEqual({ decisionId: log[0].id, revision: 1, answer: 'yes', replaces: [holds.id] })
   })
 
-  it('asks about what the card lists from the same folder, unless it is only the folder that is the same', async () => {
+  it('asks about everything the card lists, also where only the folder is the same', async () => {
     const beech = decision(1, 'Alle Türen im Kindergarten in Buche massiv', { folder: 'Türen' })
     const bar = decision(2, 'Panikstange am Ausgang', { folder: 'Türen' })
     const white = waits(3, 'Innentüren weiß lackiert statt furniert.', { folder: 'Türen', decidedOn: '2026-11-01', alongside: [besides(beech), besides(bar)] })
@@ -258,6 +258,8 @@ describe('answering', () => {
     await user.click(screen.getByTestId('decision-which-both'))
     expect(await screen.findByRole('heading', { name: handles.statement })).toBeInTheDocument()
     await user.click(screen.getByTestId('decision-answer-yes'))
+    expect(screen.getByTestId('decision-which-holds')).toHaveTextContent('Panikstange')
+    await user.click(screen.getByTestId('decision-which-both'))
     await waitFor(() => expect(sent).toHaveLength(2))
   })
 
@@ -462,12 +464,13 @@ describe('answering', () => {
     const user = show()
     await user.click(screen.getByTestId('decisions-waiting'))
     await user.click(screen.getByTestId('decision-answer-yes'))
+    await user.click(screen.getByTestId('decision-which-both'))
     await user.click(await screen.findByTestId('decision-answer-later'))
     const end = await screen.findByTestId('decision-after-answers')
     expect(end).toHaveTextContent('1 answered')
     expect(end).toHaveTextContent('1 still waits.')
     const folder = await within(end).findByTestId('decision-after-folder')
-    expect(within(folder).getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual(['Gaskessel bleibt.No longer holds', 'Wärmepumpe aus dem Mühlbachnew'])
+    expect(within(folder).getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual(['Gaskessel bleibt.End', 'Wärmepumpe aus dem Mühlbachnew'])
     await user.click(within(folder).getByTestId('decision-after-end'))
     expect(screen.getByTestId('decision-end')).toHaveTextContent('Gaskessel bleibt.')
     expect(toast.success).not.toHaveBeenCalled()
@@ -583,6 +586,7 @@ it('records one sentence in the opened folder, with nothing else to fill in', as
   await user.click(screen.getByRole('button', { name: /Open.*Dach/ }))
   await user.click(screen.getByTestId('decision-new'))
   await user.type(screen.getByTestId('decision-statement'), 'Rinne außen{Enter}')
+  await user.click(await screen.findByTestId('decision-which-both'))
   await waitFor(() => expect(sent).toHaveLength(1))
   expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Rinne außen', decidedByUserId: 'me', folder: 'Dach' })
 })
@@ -630,6 +634,21 @@ it('ends one that holds without a new sentence, names what took its place, and t
   expect(toast.success).toHaveBeenCalledWith('“Gaskessel bleibt.” no longer holds.', { action: { label: 'Take back', onClick: expect.any(Function) } })
 })
 
+it('tells whoever cannot end one who can, instead of leaving the choice out', async () => {
+  log = [decision(1, 'Besucher gehen hinten hinein.', { confirmedByName: 'Julian Thaler', may: { sort: true } })]
+  const user = show(log[0])
+  await press(user, 'change')
+  expect(screen.queryByTestId('decision-changing-over')).toBeNull()
+  expect(screen.getByTestId('decision-changing-over-not-mine')).toHaveTextContent('It no longer holdsJulian Thaler or the project lead can note that. Until then it goes on holding.')
+})
+
+it('names on one that holds what waits beside it', () => {
+  const rubber = decision(1, 'Kautschuk in allen Gängen.', { folder: 'Böden' })
+  log = [rubber, waits(2, 'Gehbereich in Terrazzo.', { folder: 'Böden', alongside: [besides(rubber)] })]
+  show(rubber)
+  expect(screen.getByTestId('decision-around')).toHaveTextContent('Not confirmed yet beside itGehbereich in Terrazzo.')
+})
+
 it('says on one that was ended what holds instead, and then asks for no new sentence', () => {
   const pump = decision(2, 'Wärmepumpe')
   const oil = decision(3, 'Ölkessel', { standing: 'replaced' })
@@ -638,6 +657,7 @@ it('says on one that was ended what holds instead, and then asks for no new sent
   expect(screen.getByTestId('decision-around')).toHaveTextContent('Replaces')
   expect(screen.getByTestId('decision-around')).toHaveTextContent('Wärmepumpe')
   expect(screen.queryByTestId('decision-page-instead')).toBeNull()
+  expect(screen.getByTestId('decision-page-holdsAgain')).toHaveTextContent('It holds after all')
 })
 
 it('shows with a filter how many of these no longer hold', async () => {

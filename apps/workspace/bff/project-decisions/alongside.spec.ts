@@ -2,8 +2,8 @@ import { expect, it } from 'vitest'
 import { holdingAlongside, MOST_ALONGSIDE, type Holding } from './alongside'
 
 const holds = (number: number, statement: string, folder: string | null = null): Holding => ({ id: `h${number}`, number, statement, folder, appliesTo: null })
-const near = (statement: string, holding: readonly Holding[], { folder = null, replaces = [], folderAlone }: { folder?: string | null; replaces?: string[]; folderAlone?: boolean } = {}) =>
-  holdingAlongside([{ id: 'w', statement, folder, replaces }], holding, { folderAlone }).get('w')!.map(({ id }) => id)
+const near = (statement: string, holding: readonly Holding[], { folder = null, replaces = [] }: { folder?: string | null; replaces?: string[] } = {}) =>
+  holdingAlongside([{ id: 'w', statement, folder, replaces }], holding).get('w')!.map(({ id }) => id)
 
 it('names what holds in nearly the same words, the nearest first, and the rest of the folder only where nothing else is near', () => {
   const holding = [holds(1, 'Attika Haus A und B 1,10 m', 'Dach'), holds(2, 'Flachdach extensiv begrünt', 'Dach'), holds(3, 'Attikahöhe Haus B: 1,10 m'), holds(4, 'Türen in Eiche', 'Innenausbau')]
@@ -13,11 +13,11 @@ it('names what holds in nearly the same words, the nearest first, and the rest o
   expect(near('Attika Haus B 1,00 m', holding)).toEqual(['h1', 'h3'])
 })
 
-it('can leave out what only lies in the same folder, and still names there what shares a word', () => {
+it('names what only lies in the same folder until something there shares a word', () => {
   const doors = [holds(1, 'Alle Türen im Kindergarten in Buche massiv', 'Türen'), holds(2, 'Panikstange am Ausgang', 'Türen')]
   expect(near('Innentüren weiß lackiert statt furniert.', doors)).toEqual([])
-  expect(near('Innentüren weiß lackiert statt furniert.', doors, { folder: 'Türen', folderAlone: false })).toEqual(['h1'])
-  expect(near('Beschläge aus Edelstahl', doors, { folder: 'Türen', folderAlone: false })).toEqual([])
+  expect(near('Innentüren weiß lackiert statt furniert.', doors, { folder: 'Türen' })).toEqual(['h1'])
+  expect(near('Beschläge aus Edelstahl', doors, { folder: 'Türen' })).toEqual(['h2', 'h1'])
 })
 
 it('leaves out what it takes the place of, and what it has nothing to do with', () => {

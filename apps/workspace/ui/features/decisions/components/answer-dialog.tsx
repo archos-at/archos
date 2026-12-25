@@ -192,14 +192,14 @@ function Question({
     if (shown.current) sentence.current?.focus()
   }, [shown])
   const [asked, setAsked] = useState<Answer | null>(start === 'yes' ? { revision: decision.revision, answer: 'yes', ...stillReplacing(decision) } : null)
-  const beside = (given: Answer, reach?: Parameters<typeof sameMatter>[2]): ReturnType<typeof sameMatter> =>
-    !given.replaces?.length && decision.may.replace && decision.replaces.every(({ confirmed }) => !confirmed) ? sameMatter(decisions, { ...decision, statement: given.statement ?? decision.statement }, reach) : []
+  const beside = (given: Answer): ReturnType<typeof sameMatter> =>
+    !given.replaces?.length && decision.may.replace && decision.replaces.every(({ confirmed }) => !confirmed) ? sameMatter(decisions, { ...decision, statement: given.statement ?? decision.statement }) : []
   const settle = (given: Answer, confirms: boolean): Promise<void> | void => (confirms && beside(given).length > 0 ? setAsked(given) : onAnswer(given))
   const pick = async (replaced: string | null): Promise<void> => {
     if (asked) await onAnswer({ ...asked, ...(replaced && { replaces: [replaced] }) })
     setAsked(null)
   }
-  const which = asked && <WhichHolds statement={asked.statement ?? decision.statement} already={beside(asked, { folderAlone: true })} busy={busy} onPick={(replaced) => void pick(replaced?.id ?? null)} onBack={() => (start === 'yes' ? onLeave() : setAsked(null))} />
+  const which = asked && <WhichHolds statement={asked.statement ?? decision.statement} already={beside(asked)} busy={busy} onPick={(replaced) => void pick(replaced?.id ?? null)} onBack={() => (start === 'yes' ? onLeave() : setAsked(null))} />
   if (wrong) {
     return (
       <>
