@@ -85,14 +85,20 @@ describe('at the edge of the view', () => {
   const view = { left: 100, top: 100, width: 300, height: 200 }
 
   it('stands at the nearest edge and points at the place', () => {
-    const right = edgeAt(view, { x: 690, y: 150 }, { step: 0, opens: 'left' })
+    const right = edgeAt(view, { x: 690, y: 150 }, { step: 0, inward: 0, opens: 'left' })
     expect(right).toMatchObject({ y: 150, towards: 0 })
     expect(right.x).toBeLessThan(400)
-    expect(edgeAt(view, { x: 150, y: 690 }, { step: 0, opens: 'right' })).toMatchObject({ x: 150, towards: 90, grows: 'up' })
+    expect(edgeAt(view, { x: 150, y: 690 }, { step: 0, inward: 0, opens: 'right' })).toMatchObject({ x: 150, towards: 90, grows: 'up' })
+  })
+
+  it('steps inwards where the edge itself is taken all along', () => {
+    const taken: InkUnder = ({ y }, half) => (y - half < 130 ? 1 : 0)
+    const { y } = edgeAt(view, { x: 180, y: 0 }, edgeChoice(view, { x: 180, y: 0 }, 250, taken))
+    expect(y - 13).toBeGreaterThanOrEqual(130)
   })
 
   it('points straight up over its own words', () => {
-    expect(edgeAt(view, { x: 600, y: 0 }, { step: -4, opens: 'right' }).towards).toBe(-90)
+    expect(edgeAt(view, { x: 600, y: 0 }, { step: -4, inward: 0, opens: 'right' }).towards).toBe(-90)
   })
 
   it('slides along the edge until its words clear what is drawn', () => {
@@ -102,7 +108,7 @@ describe('at the edge of the view', () => {
     const { x } = edgeAt(view, { x: 180, y: 0 }, choice)
     const [left, end] = choice.opens === 'right' ? [x - 13, x + 87] : [x - 87, x + 13]
     expect(left >= name.to || end <= name.from).toBe(true)
-    expect(edgeChoice(view, { x: 180, y: 0 }, 100, bare)).toEqual({ step: 0, opens: 'right' })
+    expect(edgeChoice(view, { x: 180, y: 0 }, 100, bare)).toEqual({ step: 0, inward: 0, opens: 'right' })
     expect(edgeChoice(view, { x: 180, y: 0 }, 100, bare, choice)).toEqual(choice)
   })
 })

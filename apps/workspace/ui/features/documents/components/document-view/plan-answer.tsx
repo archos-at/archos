@@ -202,6 +202,7 @@ export function AnswerPlacesLayer({
   const t = useTranslations(commonCopy)
   const pointed = useAnswerOnPlan((state) => state.pointed)
   const hovered = useAnswerOnPlan((state) => state.hovered)
+  const offView = useAnswerOnPlan((state) => state.offView)
   const words = useAnswerWords(answer)
   if (!answer) return null
   const { messageId } = answer
@@ -220,6 +221,7 @@ export function AnswerPlacesLayer({
       box: { x, y, w, h },
       active: lit === letter,
       pressed: held === letter,
+      toldElsewhere: offView === letter && lit === letter,
       preview: (on) => (on ? hoverAnswerPlace : leaveAnswerPlace)(messageId, letter),
       press: () => (held === letter ? returnFromAnswerPlace() : pointAnswerPlace(messageId, letter, 'plan')),
       data: { 'data-testid': 'plan-answer-letter', 'data-attr': 'plan-answer-letter', 'data-letter': letter },

@@ -5,7 +5,7 @@ import type { PixelBox, SheetSize, SheetView } from '@/components/place-marks'
 
 export const INSET = 8
 /** The page and zoom bar floats over the foot of the stage. */
-export const BAR = 60
+export const BAR = 72
 
 export const scrollerOf = (node: HTMLElement): HTMLElement | null => {
   for (let parent = node.parentElement; parent; parent = parent.parentElement) {

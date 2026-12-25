@@ -2,7 +2,7 @@
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { edgeAt, edgeChoice, PlaceMarker, roomFor, useSettled, type EdgeChoice } from '@/components/place-marks'
-import { pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
+import { pointAnswerPlace, tellOffView, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import type { AnswerOnPlan } from '@/shared/cards/answer-places'
 import { drawnWordsOn, useOffView, type OffView, type PlaceOnPage } from '../../hooks/use-off-view'
 import { useAnswerWords } from './plan-answer'
@@ -18,6 +18,11 @@ export function PlaceOffView({ answer }: { answer: AnswerOnPlan }): JSX.Element 
   const lit = hovered?.messageId === messageId ? hovered.letter : held
   const place = places.find((entry) => entry.letter === lit) ?? null
   const off = useOffView(anchor, place)
+  const told = off ? lit : null
+  useLayoutEffect(() => {
+    tellOffView(told)
+    return () => tellOffView(null)
+  }, [told])
   const words = useAnswerWords(answer)
   return (
     <span ref={anchor} className="pointer-events-none absolute inset-0 z-[9] overflow-hidden" data-testid="place-off-view">

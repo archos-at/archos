@@ -18,6 +18,7 @@ export interface PlaceMark {
   quiet?: boolean
   active: boolean
   pressed?: boolean
+  toldElsewhere?: boolean
   preview?: (on: boolean) => void
   press?: () => void
   data?: Record<`data-${string}`, string | number>
@@ -54,7 +55,7 @@ export function PlaceMarks({ marks, size, ink, ready = true, view = null, repeat
     setWidths((known) => (known.get(words) === width ? known : new Map(known).set(words, width)))
   }, [])
   const shape = JSON.stringify(marks.map(({ key, box: { x, y, w, h }, words }) => [key, x, y, w, h, words ?? '']))
-  const stood = useRef({ shape: '', dots: new Map<number, readonly MarkPlacement[]>() })
+  const stood = useRef({ shape: '', last: NO_DOTS, dots: new Map<number, readonly MarkPlacement[]>() })
   const laid = useSettled(useMemo(() => ({ view, width: size.width }), [view, size.width]))
   const { width } = laid
   const height = width * (size.height / size.width)
@@ -67,17 +68,17 @@ export function PlaceMarks({ marks, size, ink, ready = true, view = null, repeat
       sheet,
       (at, half) => ink(at, half, width),
       places.map(([, , , , , words]) => widths.get(words) ?? 0),
-      (stood.current.shape === shape && stood.current.dots.get(Math.round(width))) || NO_DOTS,
+      stood.current.shape === shape ? (stood.current.dots.get(Math.round(width)) ?? stood.current.last) : NO_DOTS,
       settledView,
     )
   }, [shape, width, height, ink, widths, settledView])
   useLayoutEffect(() => {
     if (!ready || marks.some(({ words }) => words && !widths.has(words))) return
-    if (stood.current.shape !== shape) stood.current = { shape, dots: new Map() }
+    if (stood.current.shape !== shape) stood.current = { shape, last: NO_DOTS, dots: new Map() }
+    stood.current.last = dots
     stood.current.dots.set(Math.round(width), dots)
   }, [shape, dots, width, ready, marks, widths])
   const spots = marks.map((mark, index) => spotOf(boxOn(mark.box, size), dots[index].spot))
-  const away = view ? marks.findIndex((mark, index) => mark.active && !seen(view, spots[index])) : -1
   const held = marks.some((mark) => mark.pressed && !mark.active)
   return (
     <>
@@ -107,7 +108,7 @@ export function PlaceMarks({ marks, size, ink, ready = true, view = null, repeat
             room={room}
             glides={width === size.width}
             onMeasure={measured}
-            style={{ left: x - box.left - FRAME_WIDTH, top: y - box.top - FRAME_WIDTH, opacity: index === away ? 0 : undefined }}
+            style={{ left: x - box.left - FRAME_WIDTH, top: y - box.top - FRAME_WIDTH, opacity: mark.toldElsewhere ? 0 : undefined }}
           />
         )
         if (!mark.press) {

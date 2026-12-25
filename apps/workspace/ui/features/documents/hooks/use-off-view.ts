@@ -17,7 +17,17 @@ const TEXT = '[data-testid="pdf-text-layer"] span:not(.markedContent)'
 
 const pageOf = (stage: HTMLElement, page: number): HTMLElement | null => stage.querySelector<HTMLElement>(`[data-page="${page}"]`)
 
-function offView(stage: HTMLElement, { page, letter, box: [x, y, w, h] }: PlaceOnPage): OffView | null {
+const gliding = (stage: HTMLElement, { page }: PlaceOnPage): boolean => {
+  const sheet = pageOf(stage, page)
+  const running = stage.getAnimations?.({ subtree: true }) ?? []
+  return running.some(({ effect }) => effect instanceof KeyframeEffect && effect.target?.contains(sheet))
+}
+
+const dotOf = (stage: HTMLElement, { page, letter }: PlaceOnPage): HTMLElement | null =>
+  pageOf(stage, page)?.querySelector<HTMLElement>(`[data-testid="plan-answer-letter"][data-letter="${letter}"] [data-slot="place-marker"]`) ?? null
+
+function offView(stage: HTMLElement, place: PlaceOnPage): OffView | null {
+  const { page, box: [x, y, w, h] } = place
   const sheet = pageOf(stage, page)
   const scroller = sheet && scrollerOf(sheet)
   if (!sheet || !scroller) return null
@@ -34,7 +44,7 @@ function offView(stage: HTMLElement, { page, letter, box: [x, y, w, h] }: PlaceO
       ? { left: rail.left - frame.left - INSET, top: rail.top - frame.top - INSET, width: rail.width + 2 * INSET, height: rail.height + 2 * INSET }
       : null,
   }
-  const dot = sheet.querySelector<HTMLElement>(`[data-testid="plan-answer-letter"][data-letter="${letter}"] [data-slot="place-marker"]`)
+  const dot = dotOf(stage, place)
   const at = layoutOffset(dot ?? sheet, scroller)
   const within = dot ? { x: 0, y: 0 } : { x: (x + w / 2) * sheet.offsetWidth, y: (y + h / 2) * sheet.offsetHeight }
   const spot = { x: left + at.left + within.x - scroller.scrollLeft, y: top + at.top + within.y - scroller.scrollTop }
@@ -55,7 +65,9 @@ export function useOffView(anchor: RefObject<HTMLElement | null>, place: PlaceOn
     let frame = 0
     const read = (): void => {
       frame = 0
-      const next = offView(stage, place)
+      const travelling = gliding(stage, place)
+      if (travelling) soon()
+      const next = travelling ? null : offView(stage, place)
       setOff((current) => (same(current, next) ? current : next))
     }
     const soon = (): void => {
@@ -63,12 +75,18 @@ export function useOffView(anchor: RefObject<HTMLElement | null>, place: PlaceOn
     }
     read()
     stage.addEventListener('scroll', soon, { passive: true, capture: true })
+    stage.addEventListener('transitionend', soon)
+    const moved = new MutationObserver(soon)
+    const dot = dotOf(stage, place)
+    if (dot) moved.observe(dot, { attributes: true, attributeFilter: ['style'] })
     const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(soon)
     resize?.observe(stage)
     const sheet = pageOf(stage, place.page)
     if (sheet) resize?.observe(sheet)
     return () => {
       stage.removeEventListener('scroll', soon, { capture: true })
+      stage.removeEventListener('transitionend', soon)
+      moved.disconnect()
       resize?.disconnect()
       if (frame !== 0) cancelAnimationFrame(frame)
     }

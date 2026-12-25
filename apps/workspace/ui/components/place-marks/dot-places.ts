@@ -169,10 +169,12 @@ export function roomFor({ x, y }: Point, opens: PillSide, view: SheetView): numb
 const EDGE = PILL_HALF + 8
 const EDGE_STEP = 24
 const EDGE_STEPS = [0, ...Array.from({ length: 16 }, (_, index) => [index + 1, -index - 1]).flat()]
+const EDGE_WAYS = [0, 1, 2, 3].flatMap((inward) => (['right', 'left'] as const).map((opens) => ({ inward, opens })))
 const FARTHER_ALONG = 0.02
 
 export interface EdgeChoice {
   step: number
+  inward: number
   opens: PillSide
 }
 
@@ -183,27 +185,29 @@ export interface EdgePlacement extends Point {
 
 const within = (value: number, from: number, to: number): number => Math.max(from, Math.min(value, to))
 
-export function edgeAt(whole: SheetView, spot: Point, { step, opens }: EdgeChoice): EdgePlacement {
+export function edgeAt(whole: SheetView, spot: Point, { step, inward, opens }: EdgeChoice): EdgePlacement {
   const [top, bottom] = [whole.top + EDGE, whole.top + whole.height - EDGE]
   const nearest = within(spot.y, top, bottom)
   const beside = nearest === spot.y
-  const y = beside ? within(nearest + step * EDGE_STEP, top, bottom) : nearest
+  const inwards = inward * EDGE_STEP
+  const y = beside ? within(nearest + step * EDGE_STEP, top, bottom) : within(nearest + (nearest === top ? inwards : -inwards), top, bottom)
   const view = clearAt(whole, y)
   const [left, right] = [view.left + EDGE, view.left + view.width - EDGE]
-  const x = within(within(spot.x, left, right) + (beside ? 0 : step * EDGE_STEP), left, right)
+  const along = within(spot.x, left, right)
+  const x = within(along + (beside ? (along === left ? inwards : -inwards) : step * EDGE_STEP), left, right)
   return { x, y, towards: tipTowards({ x, y }, spot, opens), grows: y > whole.top + whole.height / 2 ? 'up' : 'down' }
 }
 
 export function edgeChoice(whole: SheetView, spot: Point, words: number, inkUnder: InkUnder, before: EdgeChoice | null = null): EdgeChoice {
   const candidates = EDGE_STEPS.flatMap((step) =>
-    (['right', 'left'] as const).map((opens) => {
-      const { x, y, grows } = edgeAt(whole, spot, { step, opens })
+    EDGE_WAYS.map(({ inward, opens }) => {
+      const { x, y, grows } = edgeAt(whole, spot, { step, inward, opens })
       const view = clearAt(whole, y)
       const pill = pillBox({ x, y }, Math.max(words, PILL_HALF * 2), opens, roomFor({ x, y }, opens, view), grows)
       const inwards = opens === (x > view.left + view.width / 2 ? 'left' : 'right')
-      const cost = pillCost(pill, NOWHERE, view, inkUnder) + linesCost(pill.lines) + (Math.abs(step) + (inwards ? 0 : 1)) * FARTHER_ALONG +
-        (before && (before.step !== step || before.opens !== opens) ? MOVING : 0)
-      return { choice: { step, opens }, cost }
+      const cost = pillCost(pill, NOWHERE, view, inkUnder) + linesCost(pill.lines) + (Math.abs(step) + inward * 3 + (inwards ? 0 : 1)) * FARTHER_ALONG +
+        (before && (before.step !== step || before.inward !== inward || before.opens !== opens) ? MOVING : 0)
+      return { choice: { step, inward, opens }, cost }
     })
   )
   return candidates.reduce((best, candidate) => (candidate.cost < best.cost ? candidate : best)).choice

@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 
 const WORDS_MAX = 384
+const NUMBERED_NAME = /(\p{L}) (\d)/gu
 
 const closedOverDot = (toRight: boolean, grows: 'up' | 'down'): string => {
   const rest = 'calc(100% - 22px)'
@@ -71,7 +72,7 @@ export function PlaceMarker({
           )}
           style={{ clipPath: open ? 'inset(0 round 13px)' : closedOverDot(toRight, grows), maxWidth: Math.min(room ?? WORDS_MAX, WORDS_MAX) }}
         >
-          <span className="line-clamp-3 text-balance">{label}</span>
+          <span className="line-clamp-3 text-balance">{label.replace(NUMBERED_NAME, '$1\u00a0$2')}</span>
         </span>
       )}
       <span

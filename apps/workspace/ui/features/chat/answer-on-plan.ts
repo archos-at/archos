@@ -20,10 +20,11 @@ interface AnswerOnPlanState {
   /** The place the pointer or the focus rests on, in the text or on the plan. */
   hovered: HoveredPlace | null
   left: (AnswerPointer & { stays: boolean }) | null
+  offView: string | null
   shownOn: Readonly<Record<string, PlanRevision | null>>
 }
 
-export const useAnswerOnPlan = create<AnswerOnPlanState>(() => ({ picked: null, pointed: null, hovered: null, left: null, shownOn: {} }))
+export const useAnswerOnPlan = create<AnswerOnPlanState>(() => ({ picked: null, pointed: null, hovered: null, left: null, offView: null, shownOn: {} }))
 
 let issued = 0
 
@@ -49,6 +50,8 @@ const letGo = (stays: boolean): void =>
 export const letGoOfAnswerPlaceHere = (): void => letGo(true)
 
 export const returnFromAnswerPlace = (): void => letGo(false)
+
+export const tellOffView = (letter: string | null): void => useAnswerOnPlan.setState({ offView: letter })
 
 export const hoverAnswerPlace = (messageId: string, letter: string): void =>
   useAnswerOnPlan.setState({ hovered: { messageId, letter } })
