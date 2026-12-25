@@ -4344,6 +4344,10 @@
     "de": "Berechnungskarten in früheren Antworten zeigen ihr Ergebnis so an, wie es zum Zeitpunkt ihrer Erstellung angezeigt wurde. Eine Prüfung, die jetzt nur noch einen Hinweis gibt, zeigt im Prüfbuch keine frühere Bestätigung mehr an."
   },
   {
+    "en": "Calculation cards take their limits from the regulation text ARCHOS has just read and quote it. Where no passage was read, the card calculates without a verdict, and so do cards from earlier conversations.",
+    "de": "Berechnungskarten übernehmen ihre Grenzwerte aus dem Regelungstext, den ARCHOS gerade gelesen hat, und zitieren ihn. Wurde keine Textstelle gelesen, berechnet die Karte ohne Beurteilung – ebenso wie Karten aus früheren Gesprächen."
+  },
+  {
     "en": "Cancelling an upload now also stops the files still waiting for their turn. Cancelled files no longer count as uploaded in the message at the end.",
     "de": "Wenn Sie einen Upload abbrechen, werden nun auch die Dateien gestoppt, die noch warten. Abgebrochene Dateien zählen in der abschließenden Meldung nicht mehr als hochgeladen."
   },
@@ -10192,6 +10196,10 @@
     "de": "Der Modellcheck liefert nur dort ein positives oder negatives Ergebnis, wo die Ausgabe, aus der der Grenzwert stammt, am Standort Ihres Projekts gilt. Andernorts zeigt er den ausgelesenen Wert als Hinweis an, nennt die dort stattdessen geltende Ausgabe und nimmt keine Eigenschaften in die Liste auf, die Sie Ihrem CAD-Modell hinzufügen oder im Prüfbuch bestätigen müssen."
   },
   {
+    "en": "The model check now lists what your model says about stairs, doors, rooms, fire resistance, U-values and sound insulation, and where a value is missing. ARCHOS judges these values on request and shows the passage it relied on for each.",
+    "de": "Der Model Check listet jetzt auf, welche Angaben Ihr Modell zu Treppen, Türen, Räumen, Feuerwiderstand, U-Werten und Schallschutz enthält und wo ein Wert fehlt. ARCHOS bewertet diese Werte auf Anfrage und zeigt für jeden Wert die herangezogene Textstelle."
+  },
+  {
     "en": "The model check places a project by the Land its address search found, as the project setup does: an Austrian project whose Land was never entered by hand no longer gets every OIB rule left open.",
     "de": "Die Modellprüfung ordnet ein Projekt – wie die Projekteinstellung – dem Bundesland zu, das die Adresssuche ermittelt hat: Bei einem österreichischen Projekt, dessen Bundesland nie manuell eingetragen wurde, werden nicht mehr alle OIB-Richtlinien als offen angezeigt."
   },
@@ -10434,6 +10442,10 @@
   {
     "en": "The product image at the top of the home page and of \"comparing plan revisions\" shows the ARCHOS name, and on the comparison page it is no longer cut off at the edges. \"Searching building law\" now shows a building-law question.",
     "de": "Das Produktbild oben auf der Startseite und bei „Planrevisionen vergleichen“ zeigt den Namen ARCHOS; auf der Vergleichsseite ist er nicht mehr an den Rändern abgeschnitten. „Baurecht durchsuchen“ zeigt jetzt eine Baurechtsfrage."
+  },
+  {
+    "en": "The product pictures on the website now move, look like the app and answer when you click a change, a source or a place on the plan. You can even leave a note of your own on a floor plan.",
+    "de": "Die Produktbilder auf der Website bewegen sich jetzt, sehen aus wie die App und reagieren, wenn Sie auf eine Änderung, eine Quelle oder einen Ort im Plan klicken. Sie können sogar eine eigene Notiz auf einem Grundriss hinterlassen."
   },
   {
     "en": "The project brief no longer loses answers when it fails to load, when a colleague saved in the meantime or when you remove a building, and a note that could not be saved stays in the editor.",
