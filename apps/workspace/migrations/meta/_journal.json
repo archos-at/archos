@@ -2647,6 +2647,13 @@
       "when": 1797991200000,
       "tag": "0377_topic_agreements",
       "breakpoints": true
+    },
+    {
+      "idx": 378,
+      "version": "7",
+      "when": 1797994800000,
+      "tag": "0378_skills_say_what_the_door_does",
+      "breakpoints": true
     }
   ]
 }

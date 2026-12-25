@@ -78,6 +78,11 @@ describe('how an agent learns to write a page', () => {
     expect(schema.split(JSON.stringify(PAGE_BLOCK_SYNTAX).slice(1, -1))).toHaveLength(2)
   })
 
+  it('reads where it uploads that a page of another tool moves over as a page, not as a file', () => {
+    const described = describeOperation({ principal } as Parameters<typeof describeOperation>[0], { name: 'document-upload' })
+    expect((described.structuredContent as { description: string }).description).toContain('a Notion page, notes and minutes are pages, not Word files')
+  })
+
   it('is told what to send when a change is put another way', () => {
     expect(refusalOf({})).toContain('Send `edits`, `insert` or `wholeText`')
     expect(refusalOf({ append: 'x' })).toContain('has no field "append"; it takes id*, edits, insert, wholeText')
