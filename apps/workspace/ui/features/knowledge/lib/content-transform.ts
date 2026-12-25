@@ -20,6 +20,17 @@ export const isNegligible = (transform: StackTransform): boolean =>
 export const transformCss = (transform: StackTransform): string =>
   `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`
 
+/** How large the sheet is seen while it moves; what keeps its size on it, such as a place's dot, scales back by this. */
+const SHEET_SCALE = '--sheet-scale'
+
+function place(node: HTMLElement, transform: StackTransform | null): void {
+  node.style.transform = transform ? transformCss(transform) : ''
+  if (transform) node.style.setProperty(SHEET_SCALE, String(transform.scale))
+  else node.style.removeProperty(SHEET_SCALE)
+}
+
+const eased = (timing: string): string => `transform ${timing}, ${SHEET_SCALE} ${timing}`
+
 export class ContentTransform {
   private node: HTMLElement | null = null
   private settling: { timer: number; done: () => void } | null = null
@@ -49,7 +60,7 @@ export class ContentTransform {
     node.style.transformOrigin = '0 0'
     node.style.willChange = 'transform'
     node.style.transition = 'none'
-    node.style.transform = transformCss(transform)
+    place(node, transform)
   }
 
   clear(): void {
@@ -57,7 +68,7 @@ export class ContentTransform {
     this.finish()
     this.live = false
     if (!node) return
-    node.style.transform = ''
+    place(node, null)
     node.style.transition = ''
     node.style.willChange = ''
   }
@@ -72,19 +83,17 @@ export class ContentTransform {
     node.style.transformOrigin = '0 0'
     node.style.willChange = 'transform'
     node.style.transition = 'none'
-    node.style.transform = transformCss(from)
+    place(node, from)
     void node.offsetWidth
-    node.style.transition = options.travel
-      ? 'transform var(--motion-travel) var(--ease-move)'
-      : 'transform var(--motion-base) var(--ease-entrance)'
-    node.style.transform = transformCss(IDENTITY)
+    node.style.transition = eased(options.travel ? 'var(--motion-travel) var(--ease-move)' : 'var(--motion-base) var(--ease-entrance)')
+    place(node, IDENTITY)
     const done = (): void => {
       node.removeEventListener('transitionend', onEnd)
       if (!this.settling) return
       window.clearTimeout(this.settling.timer)
       this.settling = null
       node.style.transition = ''
-      node.style.transform = ''
+      place(node, null)
       node.style.willChange = ''
       this.rest()
     }

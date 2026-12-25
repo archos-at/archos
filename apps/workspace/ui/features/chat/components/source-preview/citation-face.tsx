@@ -25,7 +25,7 @@ const chipButtonClasses = cn(
 
 export type CitationVariant = 'chip' | 'card'
 
-export type CitationDetail = 'full' | 'name-only'
+export type CitationDetail = 'full' | 'name-only' | 'title'
 
 const cardButtonClasses = cn(
   'flex w-full cursor-pointer gap-3 rounded-surface border bg-card p-3 text-left hover:bg-sheet-hover',
@@ -106,7 +106,7 @@ export const CitationFace: FC<CitationFaceProps> = ({
   const restates = (candidate: string, of: string | undefined): boolean =>
     !!candidate && norm(of).includes(norm(candidate))
   const full = detail === 'full'
-  const showExcerpt = !!excerpt && !restates(excerpt, headline) && !restates(excerpt, locator)
+  const showExcerpt = detail !== 'title' && !!excerpt && !restates(excerpt, headline) && !restates(excerpt, locator)
   const showLocator = full && !!locator && !restates(locator, headline)
 
   return (

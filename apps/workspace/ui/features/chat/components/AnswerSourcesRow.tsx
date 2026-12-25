@@ -23,6 +23,7 @@ import { isPrecedent } from '../lib/precedent'
 import { SourcePreviewChip } from './SourcePreview'
 import { useCitationScope } from './CitationScope'
 import { useCurrentProject } from '@/features/projects/lib/current-project'
+import { useSourceCardsShown } from '../source-light'
 import { useAnswerFooter } from './agent-response/footer-context'
 
 interface AnswerSourcesRowProps {
@@ -107,6 +108,7 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
   const entrance = arrivesLive
     ? 'animate-in fade-in-0 duration-base ease-entrance motion-reduce:animate-none'
     : undefined
+  const cardsShown = useSourceCardsShown(anchorPrefix)
   const documents = answerDocuments(allDocuments)
   if (documents.length === 0) {
     const isSubstantive = routingDecision !== 'meta' && routingDecision !== 'error'
@@ -129,6 +131,8 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
       </div>
     )
   }
+
+  if (layout === 'strip' && cardsShown) return null
 
   const chips = documents.map((doc) => {
         const numbers = citationNumbers(doc)

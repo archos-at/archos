@@ -31,7 +31,7 @@ export function PlaceMarker({
   }, [label, onMeasure])
   const toRight = opens === 'right'
   return (
-    <span aria-hidden data-slot="place-marker" data-open={open || undefined} className={cn('absolute size-0 drop-shadow-sm', glides && 'duration-base transition-[left,top] ease-entrance motion-reduce:transition-none')} style={style}>
+    <span aria-hidden data-slot="place-marker" data-open={open || undefined} className={cn('absolute size-0 [scale:calc(1/var(--sheet-scale))] drop-shadow-sm', glides && 'duration-base transition-[left,top] ease-entrance motion-reduce:transition-none')} style={style}>
       {label && (
         <span
           ref={words}

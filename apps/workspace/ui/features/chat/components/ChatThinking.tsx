@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { motion, AnimatePresence, motionInstant, motionMove, motionQuick, motionQuickExit } from '@/components/motion'
-import { HeightArrival } from '@/components/motion/height-arrival'
+import { HeightArrival, HeightExpand } from '@/components/motion/height-arrival'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
@@ -45,6 +45,8 @@ import { hasActions } from '../lib/work-list'
 import { isConnectorStep } from '../lib/workspace-operations'
 import { answerSourceAnchorPrefix } from '../lib/citations'
 import { CitationScope } from './CitationScope'
+import { SourceTray } from './SourceTray'
+import { useShowsSourceCards } from '../source-light'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import {
   JOIN,
@@ -180,6 +182,9 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 
   const overview = useMemo(() => derivationOverview(steps, sourceCards), [steps, sourceCards])
   const citedCount = overview.cited
+  const singleLine = overview.single !== null && overview.single !== undefined
+  const hasTray = !phone && (isThinking || !singleLine) && (isThinking ? sourceCount > 0 : citedCount > 0)
+  useShowsSourceCards(anchorPrefix, hasTray)
 
   const liveActivity = liveLine(steps, t, userQuestion || null)
   const restoring = useConnectionRestoring(useChatStore((s) => s.currentConversation?.id)) && isThinking
@@ -343,7 +348,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
       ref={panelRef}
       className={cn(
         '@container w-full rounded-surface transition-colors duration-quick ease-out motion-reduce:transition-none',
-        open ? 'bg-desk' : 'bg-transparent'
+        open || hasTray ? 'bg-desk' : 'bg-transparent'
       )}
     >
       <Collapsible open={open || opening} onOpenChange={handleOpenChange}>
@@ -480,6 +485,16 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
             </span>
           </button>
         </CollapsibleTrigger>
+
+        <AnimatePresence initial={false}>
+          {hasTray && (
+            <HeightArrival key="sources">
+              <HeightExpand open={!open}>
+                <SourceTray documents={sourceCards} anchorPrefix={anchorPrefix} live={isThinking} onShowAll={() => handleOpenChange(true)} />
+              </HeightExpand>
+            </HeightArrival>
+          )}
+        </AnimatePresence>
 
         {/* No height animation on opening: the graph inside is still mounting. */}
         <AnimatePresence initial={false} custom={reducedMotion}>

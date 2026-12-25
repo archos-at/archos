@@ -226,6 +226,11 @@ export const chat = {
       dropped: '{count, plural, one {# finding dropped:} other {# findings dropped:}}',
     },
   },
+  sourceTray: {
+    moreRead: '{count, plural, other {# more read}}',
+    more: '{count, plural, one {# more source cited} other {# more sources cited}}',
+    unused: '{count, plural, other {# read, not cited}}',
+  },
   answerSources: {
     label: 'Sources',
     ariaLabel: 'Sources this answer is backed by',

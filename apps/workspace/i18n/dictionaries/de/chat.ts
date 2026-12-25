@@ -230,6 +230,11 @@ export const chat: typeof en.chat = {
       dropped: '{count, plural, one {# Befund entfallen:} other {# Befunde entfallen:}}',
     },
   },
+  sourceTray: {
+    moreRead: '{count, plural, other {# weitere gelesen}}',
+    more: '{count, plural, one {# weitere zitierte Quelle} other {# weitere zitierte Quellen}}',
+    unused: '{count, plural, other {# gelesen, nicht zitiert}}',
+  },
   answerSources: {
     label: 'Belegt durch',
     ariaLabel: 'Quellen, auf die sich diese Antwort stützt',
