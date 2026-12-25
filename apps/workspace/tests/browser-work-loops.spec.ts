@@ -8,6 +8,7 @@ import path from 'node:path'
 import ts from 'typescript-api'
 import { describe, expect, it } from 'vitest'
 import { textNames } from '@/test-utils/source-ast'
+import { asWrittenAndAsRead } from '@/test-utils/source-text'
 
 const UI_ROOT = path.resolve(__dirname, '..')
 const REPO_ROOT = path.resolve(UI_ROOT, '../..')
@@ -104,7 +105,7 @@ function current(): Record<string, number> {
   for (const file of sourceFiles()) {
     const text = readFileSync(path.join(UI_ROOT, file), 'utf8')
     if (!isBrowserPath(file) && !text.includes('use client')) continue
-    if (!mayPool(text)) continue
+    if (!mayPool(asWrittenAndAsRead(text))) continue
     const source = sourceOf(file, text)
     if (!isBrowserPath(file) && !isUseClient(source)) continue
     const count = countIn(source)

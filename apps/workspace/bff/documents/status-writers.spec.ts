@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import ts from 'typescript-api'
 import { describe, expect, it } from 'vitest'
+import { asWrittenAndAsRead } from '@/test-utils/source-text'
 
 const STATUS_WRITERS: Record<string, string> = {
   'bff/documents/repository/reconcile.ts#applyFilesState':
@@ -105,7 +106,7 @@ describe('who may set documents.status', () => {
   const files = ROOTS.flatMap((root) => sourceFiles(join(process.cwd(), root))).map((file) => {
     const path = relative(process.cwd(), file).replace(/\\/g, '/')
     const source = readFileSync(file, 'utf8')
-    return { path, source, ...(mayWrite(source) ? scan(source, path) : { writers: [], namesOutcomeWriter: false }) }
+    return { path, source, ...(mayWrite(asWrittenAndAsRead(source)) ? scan(source, path) : { writers: [], namesOutcomeWriter: false }) }
   })
 
   it('is the listed functions and no other', () => {

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import ts from 'typescript-api'
+import { asWrittenAndAsRead } from './source-text'
 import { listedOnce, srcEntries, srcPath } from './source-tree'
 
 export { ts }
@@ -39,7 +40,7 @@ export const productionSources = listedOnce((root, under) =>
 const texts = new Map<string, string>()
 
 function textOf(path: string): string {
-  const text = texts.get(path) ?? readFileSync(path, 'utf8')
+  const text = texts.get(path) ?? asWrittenAndAsRead(readFileSync(path, 'utf8'))
   texts.set(path, text)
   return text
 }

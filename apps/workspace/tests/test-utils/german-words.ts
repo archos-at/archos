@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { asWrittenAndAsRead } from './source-text'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
@@ -23,7 +24,7 @@ export function germanIdentifierWords(identifier: string): string[] {
 }
 
 export function mayHoldAGermanIdentifier(source: string): boolean {
-  return STEM_IN_ANY_CONTEXT.test(source.toLowerCase())
+  return STEM_IN_ANY_CONTEXT.test(asWrittenAndAsRead(source).toLowerCase())
 }
 
 export function germanProseWords(text: string): string[] {

@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import ts from 'typescript-api'
 import { describe, expect, it } from 'vitest'
+import { asWrittenAndAsRead } from '@/test-utils/source-text'
 import { SOURCE_DIRS, srcKey, srcPath } from '@/test-utils/source-tree'
 
 const PREDICATE = 'documentVisibleTo'
@@ -718,7 +719,7 @@ function documentsReads(source: string, path: string): DocumentsRead[] {
   return [...byKey.values()]
 }
 
-const MAY_READ_A_TABLE = /@\/lib\/db\/schema|\bsql\b|\.query\b|\bwith\s*:/
+const MAY_READ_A_TABLE = /@\/lib\/db\/schema|\bsql\b|\.query\b|\bwith\s*(?::|\/[*/])/
 const MAY_MAKE_A_READER = /internalRead|REVIEWER_READER|(['"])(?:internal|reviewer)\1/
 
 function elevatedReaders(source: string, path: string): Array<{ key: string; makes: string }> {
@@ -749,7 +750,7 @@ function elevatedReaders(source: string, path: string): Array<{ key: string; mak
 
 describe('every read of documents states its reader (ADR-0086)', () => {
   const files = sourceFiles().map((file) => ({ path: srcKey(file), source: readFileSync(file, 'utf8') }))
-  const reads = files.filter(({ source }) => MAY_READ_A_TABLE.test(source)).flatMap(({ path, source }) => documentsReads(source, path))
+  const reads = files.filter(({ source }) => MAY_READ_A_TABLE.test(asWrittenAndAsRead(source))).flatMap(({ path, source }) => documentsReads(source, path))
   const documentReads = reads.filter((read) => read.table === 'documents')
   const factReads = reads.filter((read) => read.table !== 'documents')
 
@@ -798,7 +799,7 @@ describe('every read of documents states its reader (ADR-0086)', () => {
   it('makes a reader that sees held rows only where ELEVATED_READERS says why', () => {
     const made = new Map<string, Set<string>>()
     for (const { path, source } of files) {
-      if (path === 'lib/documents/document-reader.ts' || !MAY_MAKE_A_READER.test(source)) continue
+      if (path === 'lib/documents/document-reader.ts' || !MAY_MAKE_A_READER.test(asWrittenAndAsRead(source))) continue
       for (const { key, makes } of elevatedReaders(source, path)) made.set(key, new Set([...(made.get(key) ?? []), makes]))
     }
     const actual = Object.fromEntries([...made].map(([key, kinds]) => [key, [...kinds].sort().join(',')]).sort())
