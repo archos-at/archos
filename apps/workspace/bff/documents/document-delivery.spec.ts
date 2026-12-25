@@ -159,6 +159,18 @@ describe('getDocumentDownload', () => {
   })
 })
 
+describe('getDocumentTextPreview for a file that is no text', () => {
+  it.each([
+    ['plan.pdf', 'application/pdf', 'passage-read {"document":"doc-1",'],
+    ['foto.png', 'image/png', 'document-read {"how":"visual","id":"doc-1"}'],
+    ['haus.ifc', 'application/x-step', 'document-read {"how":"model","id":"doc-1"}'],
+  ])('names what reads %s, with its own id', async (filename, contentType, call) => {
+    holds(stored({ filename, contentType }))
+
+    await expect(getDocumentTextPreview(session, 'doc-1')).rejects.toMatchObject({ status: 415, message: expect.stringContaining(call) })
+  })
+})
+
 describe('getDocumentPreview', () => {
   it('links to a PDF as it is, shown in the browser', async () => {
     await expect(getDocumentPreview(session, 'doc-1')).resolves.toEqual({

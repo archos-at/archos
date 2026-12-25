@@ -41,7 +41,7 @@ export function foundText({ total, operations, match, next }: Found): string {
   ].join('\n\n')
 }
 
-const DESCRIBED_IN_HEAD: ReadonlySet<string> = new Set(['name', 'variant', 'domain', 'summary', 'description', 'annotations', 'variants', 'discriminator', 'inputSchema', 'answer', 'next', 'destructiveWhen', 'field', 'layered', 'tier'])
+const DESCRIBED_IN_HEAD: ReadonlySet<string> = new Set(['name', 'variant', 'domain', 'summary', 'description', 'annotations', 'variants', 'discriminator', 'inputSchema', 'answer', 'scriptAnswer', 'next', 'destructiveWhen', 'field', 'layered', 'tier'])
 
 function effectLine({ annotations, destructiveWhen, domain }: Row): string {
   const hints = isRecord(annotations) ? annotations : {}
@@ -64,6 +64,7 @@ function describedBody(op: Row): string {
     ...(rest.length > 0 ? [rest.join('\n')] : []),
     schema,
     `Answer: ${String(op.answer)}`,
+    ...(typeof op.scriptAnswer === 'string' ? [`A script-run call resolves to:\n${op.scriptAnswer}`] : []),
     ...(typeof op.next === 'string' ? [op.next] : []),
   ].join('\n\n')
 }
