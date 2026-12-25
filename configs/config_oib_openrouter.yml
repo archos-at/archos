@@ -183,12 +183,6 @@ functions:
     _type: files_browse
     knowledge_search: knowledge_search
 
-  emit_card:
-    _type: emit_card
-
-  describe_card:
-    _type: describe_card
-
   surface_documents:
     _type: surface_documents
 

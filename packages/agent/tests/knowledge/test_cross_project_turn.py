@@ -69,6 +69,7 @@ class TestTheTurnLearnsIt:
             federal_state=None,
             envelope_header=None,
             envelope_signature=None,
+            signed_envelope=None,
         )
 
         await turn_context._load_turn_context(request, conversation_id="c1", query_text="q", resolve_stages=False)

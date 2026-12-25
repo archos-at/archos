@@ -12,7 +12,7 @@ from agent.knowledge.ifc_spatial_client import open_model
 from agent.knowledge.ifc_spatial_client import resolve_model_source
 from agent.project_context import get_organization_id_from_context
 from agent.project_context import get_project_id_from_context
-from agent.project_context import get_request_envelope_from_context
+from agent.project_context import get_signed_envelope_from_context
 from agent.tools.bim.failures import MEASURE_FAILURES
 from agent.tools.bim.failures import NO_ENVELOPE_TEXT
 from agent.tools.bim.failures import NO_ORG_TEXT
@@ -334,11 +334,10 @@ async def _measure(
     if not project_id:
         _trace(arguments.operation, "", outcome="no_project")
         return NO_PROJECT_TEXT
-    header, signature = get_request_envelope_from_context()
-    if not (header and signature):
+    envelope = get_signed_envelope_from_context()
+    if envelope is None:
         _trace(arguments.operation, "", outcome="no_envelope")
         return NO_ENVELOPE_TEXT
-    envelope = SignedEnvelope(header=header, signature=signature)
     built = _engine_call(arguments, default_limit)
     if isinstance(built, str):
         _trace(arguments.operation, "", outcome="rejected")

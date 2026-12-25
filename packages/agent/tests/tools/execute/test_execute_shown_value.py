@@ -5,6 +5,7 @@ import re
 from typing import Any
 
 import pytest
+from agent_testing.code_run import run_report
 from langgraph.store.memory import InMemoryStore
 
 from agent.tools.documents import draft_store
@@ -219,7 +220,7 @@ async def test_a_run_a_refusal_ended_still_hands_back_what_the_other_calls_answe
         for name, call in (("law_lookup", found), ("ifc_query", refused))
     }
 
-    report = await run.execute("http://code-runner:8080", "export default () => 3", tools=tools)
+    report = await run_report("http://code-runner:8080", "export default () => 3", tools=tools)
 
     assert seen["ifc_query"] == {"ok": False, "error": "the tool failed: engine down"}
     assert "tools called: 2 (ifc_query, law_lookup, 1 refused)" in report

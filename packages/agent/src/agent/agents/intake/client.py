@@ -141,8 +141,8 @@ def _refusal_text(exc: IntakeRequestError) -> str:
 
 
 async def _send(op: str, observed: dict[str, Any], send: Callable[[SignedEnvelope], dict[str, Any]]) -> IntakeReply:
-    header, signature = project_context.get_request_envelope_from_context()
-    if not header or not signature:
+    signed = project_context.get_signed_envelope_from_context()
+    if signed is None:
         emit_step_span(f"project_intake.{op}", observed, {"outcome": "refused", "reason": "no_envelope"})
         return IntakeReply(
             ok=False,
@@ -153,7 +153,7 @@ async def _send(op: str, observed: dict[str, Any], send: Callable[[SignedEnvelop
             reason="no_envelope",
         )
     try:
-        body = await asyncio.to_thread(send, SignedEnvelope(header=header, signature=signature))
+        body = await asyncio.to_thread(send, signed)
     except IntakeRequestError as exc:
         logger.warning("Project intake %s refused: %s (%s)", op, exc, exc.reason)
         emit_step_span(

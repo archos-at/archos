@@ -4,6 +4,7 @@ from typing import Any
 
 import pytest
 
+from agent import project_context
 from agent.tools.bim import model_query
 from agent.tools.bim.failures import NO_PROJECT_TEXT
 from agent.tools.bim.failures import QUERY_UNAVAILABLE_TEXT
@@ -401,7 +402,7 @@ class TestThroughTheDoor:
     @pytest.fixture
     def sent(self, listing, monkeypatch) -> list[dict[str, Any]]:
         calls: list[dict[str, Any]] = []
-        monkeypatch.setattr(workspace, "_envelope", lambda: object())
+        monkeypatch.setattr(project_context, "get_request_envelope_from_context", lambda: ("c", "s"))
 
         def send(_step, arguments, _envelope, answer_message_id=None):
             calls.append(arguments)

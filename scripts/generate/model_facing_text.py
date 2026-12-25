@@ -117,20 +117,8 @@ def _chat_file_tools(out: dict[str, dict[str, Any]]) -> None:
     from langgraph.store.memory import InMemoryStore
 
     from agent.core.deep.backend import chat_backend
-    from agent.skills.backend import SkillsBackend
-    from agent.tools.documents.draft_store import DraftBackend
     from agent.tools.documents.tools import chat_filesystem
-    from agent.tools.documents.tools import draft_tools
 
-    drafts = DraftBackend(store=InMemoryStore(), conversation_id="snapshot")
-    skills = SkillsBackend({})
-    for label, with_drafts, with_skills in (
-        ("drafts+skills", True, True),
-        ("drafts", True, False),
-        ("skills", False, True),
-    ):
-        own = drafts if with_drafts else None
-        out.update(_tool_entries(f"chat.files.{label}", draft_tools(own, skills=skills if with_skills else None)))
     own_files = chat_filesystem(chat_backend(InMemoryStore()), evict_tokens=20_000)
     out.update(_tool_entries("chat.files.own", list(own_files.tools)))
 
