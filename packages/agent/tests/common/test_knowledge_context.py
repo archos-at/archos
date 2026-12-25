@@ -187,7 +187,7 @@ def test_a_withheld_legal_database_says_why_and_never_that_it_is_switched_off(ga
     notice = disabled_source_notice("ris_lookup_tool", {"ris"})
     assert notice is not None and reason in notice
     assert "switched off" not in notice
-    assert "below high" in notice
+    assert "confidence" not in notice
 
 
 def test_a_legal_database_withheld_before_the_site_is_set_names_the_provider_of_the_workspace(ris_registered):

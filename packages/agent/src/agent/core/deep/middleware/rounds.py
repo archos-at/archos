@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable
 from collections.abc import Callable
@@ -9,6 +10,7 @@ from typing import NotRequired
 
 from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.middleware import AgentState
+from langchain.agents.middleware import ExtendedModelResponse
 from langchain.agents.middleware import ModelRequest
 from langchain.agents.middleware import ModelResponse
 from langchain.agents.middleware.types import OmitFromInput
@@ -17,8 +19,10 @@ from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
 from langchain_core.messages import ToolMessage
 from langgraph.runtime import Runtime
+from langgraph.types import Command
 
 from agent.common import content_to_text
+from agent.common import turn_clock
 from agent.common.cost_tracking import cost_tracker_var
 from agent.common.retrieval_rounds import assistant_checkpoint
 from agent.common.retrieval_status import emit_retrieval
@@ -28,6 +32,7 @@ from agent.common.tool_calls import is_retrieval_round
 from agent.common.tool_calls import is_skill_read
 from agent.common.tool_calls import tool_basename
 from agent.common.turn_notices import emit_input_budget_exhausted
+from agent.common.turn_notices import emit_time_budget_exhausted
 from agent.core.answer_pipeline import this_turn
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.stack import BuildContext
@@ -37,14 +42,26 @@ logger = logging.getLogger(__name__)
 DEFAULT_MAX_INPUT_TOKENS_PER_TURN = 600_000
 
 CUTOFF_INPUT_TOKENS = "input_tokens"
+CUTOFF_TIME = "time"
 
 SKILL_READ_SHAPE = "read_skill"
 
-SYNTHESIS_ANCHOR = (
-    "The research budget for this turn is spent; answer now from what you have and say what you could not check. "
+_USUAL_FORM = (
     "Answer in the usual form: cite each passage you rely on by its [S…] id inline, and write no sources list. "
     "No further tool calls."
 )
+
+SYNTHESIS_ANCHOR = (
+    "The research budget for this turn is spent; answer now from what you have and say what you could not check. "
+    f"{_USUAL_FORM}"
+)
+
+TIME_ANCHOR = (
+    "The time for this turn is nearly over; answer now from what you have. Say that you ran short of time and "
+    f"what you could not check or finish. {_USUAL_FORM}"
+)
+
+_ANCHORS = {CUTOFF_INPUT_TOKENS: SYNTHESIS_ANCHOR, CUTOFF_TIME: TIME_ANCHOR}
 
 NO_TOOL_CALLS = "none"
 
@@ -118,34 +135,69 @@ class RoundBudgetMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
         self.max_input_tokens = max_input_tokens
 
     async def abefore_model(self, state: RoundState, runtime: Runtime[ChatTurnContext]) -> dict[str, Any] | None:
-        if state.get("synthesis") or self.max_input_tokens <= 0:
+        if state.get("synthesis"):
             return None
+        clock = turn_clock.current()
+        out_of_time = clock is not None and clock.wrap_up_due()
         spent = turn_input_tokens()
-        if spent < self.max_input_tokens:
+        out_of_tokens = 0 < self.max_input_tokens <= spent
+        if not out_of_time and not out_of_tokens:
             return None
+        return self._cut_short(state, CUTOFF_TIME if out_of_time else CUTOFF_INPUT_TOKENS)
+
+    def _cut_short(self, state: RoundState, cutoff: str) -> dict[str, Any]:
         rounds = state.get("rounds", 0)
         shape = tool_call_shape(this_turn(state["messages"]))
+        spent = turn_input_tokens()
         logger.warning(
-            "Forcing synthesis: input spent %d of %d, rounds=%d shape=%s",
+            "Forcing synthesis: out of %s, input %d of %d, rounds=%d shape=%s",
+            cutoff,
             spent,
             self.max_input_tokens,
             rounds,
             ">".join(shape) or "-",
         )
-        emit_input_budget_exhausted(limit=self.max_input_tokens, spent=spent, rounds=rounds, shape=shape)
+        clock = turn_clock.current()
+        if cutoff == CUTOFF_TIME and clock is not None:
+            emit_time_budget_exhausted(
+                limit=round(clock.seconds), spent=round(clock.spent()), rounds=rounds, shape=shape
+            )
+        else:
+            emit_input_budget_exhausted(limit=self.max_input_tokens, spent=spent, rounds=rounds, shape=shape)
         if rounds > 0:
             emit_synthesis()
-        return {"synthesis": CUTOFF_INPUT_TOKENS, "research_truncated": True}
+        return {"synthesis": cutoff, "research_truncated": True}
 
     async def awrap_model_call(
         self,
         request: ModelRequest,
         handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
-    ) -> ModelResponse:
-        if not request.state.get("synthesis"):
+    ) -> ModelResponse | ExtendedModelResponse:
+        cutoff = request.state.get("synthesis")
+        if cutoff:
+            return await self._answer_now(request, handler, cutoff)
+        clock = turn_clock.current()
+        if clock is None:
             return await handler(request)
+        budget = asyncio.timeout(clock.left_for_lookups())
+        try:
+            async with budget:
+                return await handler(request)
+        except TimeoutError:
+            if not budget.expired():
+                raise
+        update = self._cut_short(request.state, CUTOFF_TIME)
+        response = await self._answer_now(request, handler, CUTOFF_TIME)
+        return ExtendedModelResponse(model_response=response, command=Command(update=update))
+
+    async def _answer_now(
+        self,
+        request: ModelRequest,
+        handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
+        cutoff: str,
+    ) -> ModelResponse:
         anchored = request.override(
-            messages=[*request.messages, HumanMessage(content=SYNTHESIS_ANCHOR)], tool_choice=NO_TOOL_CALLS
+            messages=[*request.messages, HumanMessage(content=_ANCHORS[cutoff])], tool_choice=NO_TOOL_CALLS
         )
         try:
             response = await handler(anchored)

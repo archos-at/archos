@@ -28,6 +28,7 @@ from agent.common.question_language import trace_metadata as question_language_m
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import parse_shelf
 from agent.common.source_kinds import shelf_qualifier
+from agent.common.turn_clock import time_line
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.head import head_messages
 from agent.core.deep.stack import BuildContext
@@ -239,6 +240,7 @@ def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str
     )
     sections = (
         head,
+        time_line(),
         _focus(turn, tool_names),
         attached_files_paragraph(turn.focus_file_name),
         focus_region_block(turn, tool_names),

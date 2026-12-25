@@ -2,7 +2,6 @@ import asyncio
 import functools
 import logging
 import os
-import re
 from typing import Annotated
 from typing import Any
 
@@ -13,6 +12,11 @@ from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
 from nat.plugin_api import register_function
+from tavily_web_search.page import tavily_web_page  # noqa: F401 - registered by this package's one entry point
+from tavily_web_search.records import cut
+from tavily_web_search.records import inert
+from tavily_web_search.records import record
+from tavily_web_search.records import screened
 
 logger = logging.getLogger(__name__)
 
@@ -103,44 +107,6 @@ class TavilyWebSearchToolConfig(FunctionBaseConfig, name="tavily_web_search"):
             "Drop results from these domains. Empty (default) applies no restriction. "
             "This is a hard filter: matching domains are removed from the results."
         ),
-    )
-
-
-def _screened(results: list) -> tuple[list, str, bool]:
-    try:
-        from agent.common.web_sources import preamble
-        from agent.common.web_sources import screen
-    except ImportError:
-        return results, "", False
-    from agent.common.web_sources import score_withheld
-
-    kept, withheld = screen(doc for doc in results if isinstance(doc, dict))
-    score_withheld(len(withheld))
-    return kept, preamble(withheld), bool(withheld)
-
-
-_RECORD_TAG_RE = re.compile(r"<(/?(?:Document|title|source_note|Answer)\b)", re.IGNORECASE)
-
-
-def _inert(text: str) -> str:
-    return _RECORD_TAG_RE.sub(r"&lt;\1", text)
-
-
-def _address(url: str) -> str:
-    try:
-        from agent.common.url_safety import strip_signed_query
-    except ImportError:
-        return url.replace('"', "%22")
-    return strip_signed_query(url).replace('"', "%22")
-
-
-def _record(doc: dict, content: str) -> str:
-    note = doc.get("source_note")
-    note_block = f"<source_note>\n{_inert(str(note))}\n</source_note>\n" if note else ""
-    return (
-        f'<Document href="{_address(str(doc.get("url") or ""))}">\n'
-        f"<title>\n{_inert(str(doc.get('title')))}\n</title>\n"
-        f"{note_block}{_inert(content)}\n</Document>"
     )
 
 
@@ -257,11 +223,6 @@ async def tavily_web_search(tool_config: TavilyWebSearchToolConfig, builder: Bui
         if len(question) > 400:
             question = question[:397] + "..."
 
-        def _truncate_content(content: str) -> str:
-            if tool_config.max_content_length and len(content) > tool_config.max_content_length:
-                return content[: tool_config.max_content_length - 3] + "..."
-            return content
-
         for attempt in range(tool_config.max_retries):
             try:
                 search_docs = await client.ainvoke({"query": question})
@@ -280,7 +241,7 @@ async def tavily_web_search(tool_config: TavilyWebSearchToolConfig, builder: Bui
                 results = search_docs.get("results", [])
                 if not isinstance(results, list):
                     raise ValueError(f"Tavily API returned unexpected results format: {type(results)}")
-                results, header, withheld = _screened(results)
+                results, header, withheld = screened(results)
 
                 outcome.hits = len(results)
                 try:
@@ -297,10 +258,10 @@ async def tavily_web_search(tool_config: TavilyWebSearchToolConfig, builder: Bui
 
                 answer_text = header  # no provider summary when it was written from a withheld hit too
                 if search_docs.get("answer") and not withheld:
-                    answer_text += f"<Answer>\n{_inert(str(search_docs['answer']))}\n</Answer>\n\n---\n\n"
+                    answer_text += f"<Answer>\n{inert(str(search_docs['answer']))}\n</Answer>\n\n---\n\n"
 
                 web_search_results = "\n\n---\n\n".join(
-                    _record(doc, _truncate_content(doc.get("content") or "")) for doc in results
+                    record(doc, cut(doc.get("content") or "", tool_config.max_content_length)) for doc in results
                 )
                 combined = answer_text + web_search_results
                 return combined if combined else "Search returned no results"

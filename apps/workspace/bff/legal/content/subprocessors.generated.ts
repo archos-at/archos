@@ -83,7 +83,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "Tavily",
           "Websuche für Recherchefragen",
-          "Aus Ihren Fragen abgeleitete (KI-generierte) Suchanfragen",
+          "Aus Ihren Fragen abgeleitete (KI-generierte) Suchanfragen und die Adressen gefundener Seiten, die gelesen werden",
           "USA",
           "Standardvertragsklauseln (Art. 46 DSGVO); EU-US Data Privacy Framework, soweit der Anbieter zertifiziert ist",
           "Ja (für Web-Recherche)"
@@ -293,7 +293,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "Tavily",
           "Web search for research questions",
-          "Search queries derived from your questions (AI-generated from your prompts)",
+          "Search queries derived from your questions (AI-generated from your prompts), and the addresses of found pages that are read",
           "USA",
           "Standard contractual clauses (Art. 46 GDPR); EU-US Data Privacy Framework where the provider is certified",
           "Yes (for web research)"

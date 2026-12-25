@@ -49,8 +49,7 @@ def withheld_notice_for_country(country: str, label: str) -> str | None:
         reason, who = f"no building law of {country} is released for this office", RELEASED_BY
     return (
         f"Not executed: {label} was not consulted because {reason}.{f' {who}' if who else ''} Answer with what "
-        "you already have, say in one sentence which source could not be read and why, and keep confidence "
-        "below high."
+        "you already have, say in one sentence which source could not be read and why."
     )
 
 
