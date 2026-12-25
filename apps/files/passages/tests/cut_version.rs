@@ -1,4 +1,4 @@
-use passages::{CUT_VERSION, Drawn, Label, Passage, Source, cut_named, drawings};
+use passages::{CUT_VERSION, Caption, Drawn, HEADER_SINCE_CUT, Heading, Home, Label, Pages, Passage, Place, Region, Source, cut_named, drawings};
 use reader::{Block, Colour, Ink, Line, Page, Pdf, Rect, Table, TextBlock, Tint};
 use serde_json::{Value, json};
 use std::error::Error;
@@ -112,6 +112,52 @@ fn what_is_cut_moves_only_with_the_version_a_stored_cut_is_compared_by() -> Resu
     Err(format!(
         "the reader or the cutter cuts documents otherwise than cut {CUT_VERSION}, and every document already read keeps its old passages until CUT_VERSION \
          (passages/src/lib.rs) is raised. Raise it, move {} to the new number and put {} in its place",
+        kept.display(),
+        written.display()
+    )
+    .into())
+}
+
+fn headers() -> String {
+    let heading = |ids: &[&str]| Heading {
+        id: "2.1".to_owned(),
+        ids: ids.iter().map(|id| (*id).to_owned()).collect(),
+        title: "Wände".to_owned(),
+        path: "2 Brandschutz › 2.1 Wände".to_owned(),
+        depth: 2,
+    };
+    let (pages, long) = (Pages { first: 2, last: 3 }, Heading { title: "Ein langer Titel ".repeat(200), ..heading(&["2.1"]) });
+    let region = Region { kind: "floor_plan".to_owned(), scale: Some("1:100".to_owned()), data: "{}".to_owned(), index: 0, of: 1 };
+    let places = [
+        Place::Page { page: 1 },
+        Place::OutsideClauses { page: 1 },
+        Place::Clause { pages, heading: heading(&["2.1"]) },
+        Place::Clause { pages, heading: heading(&["2.1", "2.2"]) },
+        Place::Clause { pages, heading: long },
+        Place::Section { pages, order: 1, part: 0, heading: Some(heading(&["2.1"])) },
+        Place::Section { pages, order: 1, part: 0, heading: None },
+        Place::CaptionedTable { pages, caption: Caption { id: "T1".to_owned(), title: "Räume".to_owned() }, part: 0 },
+        Place::Table { page: 1, index: 0, part: None, home: None },
+        Place::Table { page: 1, index: 0, part: None, home: Some(Home { section: None, heading: heading(&["2.1"]) }) },
+        Place::Drawing { page: 4, region },
+    ];
+    let texts = places.into_iter().zip([None, Some("plan")].into_iter().cycle());
+    let texts = texts.map(|(place, class)| Passage { text: "Der Absatz.".to_owned(), page: 1, place, changes: None }.embedded("Plan.pdf", class));
+    texts.collect::<Vec<_>>().join("\n\n") + "\n"
+}
+
+#[test]
+fn a_header_moves_only_with_the_cut_stored_vectors_are_kept_from() -> Result<(), Box<dyn Error>> {
+    let kept = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/headers/{HEADER_SINCE_CUT}.txt"));
+    let now = headers();
+    if std::fs::read_to_string(&kept).unwrap_or_default() == now {
+        return Ok(());
+    }
+    let written = Path::new(env!("CARGO_TARGET_TMPDIR")).join("headers.txt");
+    std::fs::write(&written, now)?;
+    Err(format!(
+        "a passage is embedded under another header than since cut {HEADER_SINCE_CUT}, and a document cut again keeps the vectors made with the old one. \
+         Raise CUT_VERSION, set HEADER_SINCE_CUT (passages/src/lib.rs) to it, move {} to that number and put {} in its place",
         kept.display(),
         written.display()
     )

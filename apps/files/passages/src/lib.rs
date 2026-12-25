@@ -20,6 +20,8 @@ const PATH_SEPARATOR: &str = " › ";
 
 pub const CUT_VERSION: u16 = 11;
 
+pub const HEADER_SINCE_CUT: u16 = 6;
+
 pub const MAX_PASSAGE_PAGES: u32 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
