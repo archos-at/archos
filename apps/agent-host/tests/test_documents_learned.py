@@ -309,6 +309,24 @@ async def test_only_a_file_that_came_without_a_mail_clears_what_the_mail_said(ro
     assert stored()[document["id"]].mail_origin is None
 
 
+async def test_a_photo_keeps_when_and_where_it_was_taken_until_another_file_replaces_it(rows):
+    photo = by_state(fixture())["searchable"][0]
+    place = {"latitude": 48.208367, "longitude": 16.366667}
+    taken = {"captured_at": "2026-08-27T10:15:30+02:00", "position": place, "camera": "Canon EOS R6"}
+    passages(photo["id"], "Eine Baustelle mit Kran.")
+
+    await push({"documents": [{**photo, "learned": {**photo["learned"], "capture": taken}}]})
+    assert stored()[photo["id"]].capture == {
+        "captured_at": "2026-08-27T10:15:30+02:00",
+        **place,
+        "camera": "Canon EOS R6",
+    }
+    scan = {**photo["learned"], "capture": None}
+    await push({"documents": [{**photo, "learned": scan, "revision": photo["revision"] + 1}]})
+
+    assert stored()[photo["id"]].capture is None
+
+
 async def test_a_forgotten_document_loses_its_row_and_a_late_push_does_not_bring_it_back(rows):
     states = by_state(fixture())
     searchable, forgotten = states["searchable"][0], states["forgotten"][0]

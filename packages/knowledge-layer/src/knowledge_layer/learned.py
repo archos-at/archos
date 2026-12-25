@@ -4,6 +4,7 @@ import logging
 from enum import StrEnum
 from typing import Any
 
+from agent.common.files_contract import Capture
 from agent.common.files_contract import Coverage
 from agent.common.files_contract import Document
 from agent.common.files_contract import DocumentFacts
@@ -98,6 +99,7 @@ def _write(document: DocumentSearchable) -> bool:
     from agent.knowledge.factory import adopt_document_id
     from agent.knowledge.factory import register_summary
     from agent.knowledge.factory import set_document_added_at
+    from agent.knowledge.factory import set_document_capture
     from agent.knowledge.factory import set_document_folder_path
     from agent.knowledge.factory import set_document_page_count
     from agent.knowledge.factory import set_document_provenance
@@ -126,6 +128,7 @@ def _write(document: DocumentSearchable) -> bool:
         raise NotWritten(f"the row of document {document.id} in {scope} was not written")
     sheet = normalise_revision_facts(learned.sheet.model_dump()) if learned and learned.sheet else None
     set_document_revision_facts(scope, name, sheet, **key)
+    set_document_capture(scope, name, _capture(learned.capture if learned is not None else None), **key)
     dossier = _dossier(understood)
     set_document_reading(
         scope,
@@ -165,6 +168,14 @@ def _write_mail_facts(document: Document) -> None:
         return
     set_document_mail_thread(document.scope, document.name, thread.model_dump() if thread else None, **key)
     set_document_mail_origin(document.scope, document.name, origin.model_dump() if origin else None, **key)
+
+
+def _capture(photo: Capture | None) -> dict[str, Any] | None:
+    if photo is None:
+        return None
+    position = photo.position.model_dump() if photo.position is not None else {}
+    told = {"captured_at": photo.captured_at, **position, "camera": photo.camera}
+    return {fact: value for fact, value in told.items() if value is not None} or None
 
 
 def _is_corpus(scope: str) -> bool:
