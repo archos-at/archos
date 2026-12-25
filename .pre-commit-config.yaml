@@ -118,7 +118,7 @@ repos:
         entry: bash scripts/checkout.sh run bash -c 'python ci/checks/check_data_flow_register.py "$@" && python scripts/generate/subprocessor_pages.py' --
         require_serial: true
         language: system
-        files: ^(pyproject\.toml$|apps/|packages/|deploy/|configs/|docs/compliance/dpa-subprocessor-annex\.md$|ci/checks/check_data_flow_register\.py$|ci/checks/repo_files\.py$|scripts/generate/subprocessor_pages\.py$)
+        files: ^(pyproject\.toml$|apps/|packages/|deploy/|configs/|docs/compliance/dpa-subprocessor-annex\.md$|ci/checks/(check_data_flow_register|declared_dependencies)\.py$|ci/checks/repo_files\.py$|scripts/generate/subprocessor_pages\.py$)
 
       - id: hidden-unicode
         priority: 20

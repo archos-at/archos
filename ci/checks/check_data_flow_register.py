@@ -11,7 +11,6 @@ import os
 import re
 import subprocess
 import sys
-import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass
 from dataclasses import field
@@ -19,6 +18,8 @@ from pathlib import Path
 from pathlib import PurePosixPath
 
 import yaml
+from declared_dependencies import SOURCE as DEPENDENCIES_SOURCE
+from declared_dependencies import scan_packages as scan_manifests
 from repo_files import named_files
 from repo_files import removed_lines
 from repo_files import repo_files
@@ -26,7 +27,7 @@ from repo_files import repo_files
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REGISTER_DIR = REPO_ROOT / "configs" / "subprocessors"
 ENTRYPOINT = "apps/agent-host/entrypoint.py"
-SHARED = ("ci/checks/check_data_flow_register.py", "packages/brand/identity.json", ENTRYPOINT)
+SHARED = ("ci/checks/check_data_flow_register.py", DEPENDENCIES_SOURCE, "packages/brand/identity.json", ENTRYPOINT)
 
 STATUSES = frozenset({"active", "conditional", "latent"})
 TRANSFERS = frozenset({"eea", "eu_storage_us_access", "third_country"})
@@ -123,7 +124,9 @@ ENV_ONLY_SOURCES = (
     "deploy/.env.example",
     "deploy/compose/docker-compose.yaml",
 )
-SUFFIXES = frozenset({".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".astro", ".py", ".hog", ".yml", ".yaml", ".json"})
+SUFFIXES = frozenset(
+    {".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".astro", ".py", ".rs", ".hog", ".yml", ".yaml", ".json"}
+)
 SKIPPED_PARTS = (
     ".spec.",
     ".test.",
@@ -144,7 +147,10 @@ SKIPPED_PARTS = (
     "/migrations/",
     "apps/website/src/content/",
     "/payload-types.ts",
+    "/tests.rs",
+    "/against_stores.rs",
 )
+RUST_TEST_MODULE = re.compile(r"^#\[cfg\(test\)\]\nmod \w+ \{.*", re.M | re.S)
 
 
 @dataclass
@@ -334,7 +340,8 @@ def _files(roots: tuple[str, ...], repo_root: Path) -> list[Path]:
 
 @functools.cache
 def _text(path: Path) -> str:
-    return path.read_text(encoding="utf-8", errors="ignore")
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    return RUST_TEST_MODULE.sub("", text) if path.suffix == ".rs" else text
 
 
 def _skipped(path: Path, repo_root: Path) -> bool:
@@ -422,33 +429,8 @@ def scan_destinations(repo_root: Path = REPO_ROOT) -> set[str]:
     return found
 
 
-PY_MANIFESTS = (
-    "pyproject.toml",
-    "apps/agent-host/pyproject.toml",
-    "packages/agent/pyproject.toml",
-    "packages/knowledge-layer/pyproject.toml",
-    "packages/public-sources/pyproject.toml",
-    "packages/ris-adapter/pyproject.toml",
-    "packages/tavily-web-search/pyproject.toml",
-    "packages/ifc-spatial-py/pyproject.toml",
-)
-JS_MANIFESTS = ("apps/workspace/package.json", "apps/cms/package.json", "apps/website/package.json")
-
-
 def scan_packages(repo_root: Path = REPO_ROOT) -> dict[str, set[str]]:
-    found: dict[str, set[str]] = {}
-    for manifest in PY_MANIFESTS:
-        path = repo_root / manifest
-        if path.is_file():
-            for spec in tomllib.loads(path.read_text(encoding="utf-8")).get("project", {}).get("dependencies", []):
-                name = re.split(r"[<>=\[;~! ]", spec, maxsplit=1)[0].lower().replace("_", "-")
-                found.setdefault(f"py:{name}", set()).add(manifest)
-    for manifest in JS_MANIFESTS:
-        path = repo_root / manifest
-        if path.is_file():
-            for name in json.loads(path.read_text(encoding="utf-8")).get("dependencies", {}):
-                found.setdefault(f"js:{name}", set()).add(manifest)
-    return found
+    return scan_manifests(repo_root, PRUNED_DIRS)
 
 
 def registered_packages(register: Register) -> set[str]:

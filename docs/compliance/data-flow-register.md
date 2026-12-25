@@ -37,7 +37,7 @@ and that no file names:
 | A default model id (`DICTATION_MODEL = "elevenlabs/…"`, `model_name: ${DEFAULT_MODEL:-openai/…}`) | a row's `model_vendors`, or `not-flows.yaml` |
 | A `.hog` file under `deploy/posthog/` | a row's `hog_files` |
 | A destination id in `deploy/posthog/README.md`, whole or cut short (`01a15d7e…`) | a row's `posthog_destinations` (a short id is claimed by a full one it starts), or `not-flows.yaml` |
-| A direct runtime dependency (the `pyproject.toml` of the agent, its packages and `ifc-spatial-py`; the `package.json` of the workspace, the CMS and the website): an SDK reaches its vendor's default host with no URL in our code | a row's `sdks` (`py:<name>` or `js:<name>`), or `not-flows.yaml`'s `packages`, grouped under the reason it opens no flow of its own |
+| A direct runtime dependency (every `pyproject.toml`, `package.json` and `Cargo.toml` under `apps/` and `packages/`, and the root `pyproject.toml`): an SDK reaches its vendor's default host with no URL in our code | a row's `sdks` (`py:<name>`, `js:<name>` or `rs:<name>`), or `not-flows.yaml`'s `packages`, grouped under the reason it opens no flow of its own |
 | A latent row's `activation_config` pattern in a config under `configs/` | nothing: the vendor must become `active` first |
 
 Every row must name at least one thing the scan finds (`hosts`, `env`,

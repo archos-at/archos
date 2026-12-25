@@ -319,3 +319,31 @@ def test_a_register_or_shared_input_takes_every_verdict_again(monkeypatch, path:
 
     assert check.main([path]) == 0
     assert judged == [None if whole else [path]]
+
+
+def test_a_host_in_the_file_service_is_a_flow_and_one_in_its_test_module_is_not(tmp_path: Path) -> None:
+    code = tmp_path / "apps" / "files" / "service" / "src"
+    code.mkdir(parents=True)
+    (code / "provider.rs").write_text(
+        'const URL: &str = "https://api.new-vendor.com";\n'
+        '#[cfg(test)]\nmod tests {\n    const OTHER: &str = "https://only-a-test.io";\n}\n'
+    )
+    (code / "against_stores.rs").write_text('const URL: &str = "https://only-a-suite.io";\n')
+
+    errors = check.flow_errors(check.Register(), tmp_path)
+
+    assert [error.split()[1] for error in errors if error.startswith("host ")] == ["api.new-vendor.com"]
+
+
+def test_every_packages_own_dependencies_are_read_from_its_manifest(tmp_path: Path) -> None:
+    for relative, text in (
+        ("apps/new-runner/package.json", '{"dependencies": {"new-sdk": "1"}}'),
+        ("packages/new/pyproject.toml", '[project]\ndependencies = ["new-client>=1"]\n'),
+        ("apps/engine/Cargo.toml", '[workspace.dependencies]\nnew-crate = "1"\nown = { path = "own" }\n'),
+        ("apps/engine/own/Cargo.toml", "[dependencies]\nnew-crate.workspace = true\n"),
+    ):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    assert sorted(check.scan_packages(tmp_path)) == ["js:new-sdk", "py:new-client", "rs:new-crate"]
