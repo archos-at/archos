@@ -13,7 +13,6 @@ export interface DnsConfig {
   ttl: number;
   zoneBaseline: boolean;
   dmarc?: string;
-  apexRedirectTo?: string;
   formerHosts: string[];
   formerZoneId: string;
   formerZoneBaseline?: { zoneName: string; dmarc?: string };
@@ -30,7 +29,6 @@ export function loadDns(
   const dnsZoneId = cfg.get("dnsZoneId") ?? "";
   const dnsZoneName = (cfg.get("dnsZoneName") ?? "").replace(/\.$/, "");
   const cloudflareApiToken = cfg.getSecret("cloudflareApiToken");
-  const dnsApexRedirectTo = cfg.get("dnsApexRedirectTo");
   const dnsZoneBaseline = bool(cfg, "dnsZoneBaseline", false);
   const dnsHosts = managedHosts(hosts);
   const { webDomain } = hosts;
@@ -95,31 +93,11 @@ export function loadDns(
           "at the zone that actually contains these hosts.",
       );
     }
-    if (dnsApexRedirectTo !== undefined && webDomain === dnsZoneName) {
-      throw new Error(
-        `grid-oib:dnsApexRedirectTo is set while this stack already serves the apex ` +
-          `("${webDomain}"). Both would write the same record. Unset dnsApexRedirectTo — the ` +
-          "redirect exists only for the window before a stack owns the apex.",
-      );
-    }
-    if (dnsApexRedirectTo !== undefined && !dnsZoneBaseline) {
-      throw new Error(
-        "grid-oib:dnsApexRedirectTo requires grid-oib:dnsZoneBaseline. The apex, www and _dmarc " +
-          "are zone-level records with at most one owning stack; the baseline flag is what " +
-          "declares this stack to be it.",
-      );
-    }
-    if (dnsApexRedirectTo !== undefined && !/^https?:\/\//.test(dnsApexRedirectTo)) {
-      throw new Error(
-        `grid-oib:dnsApexRedirectTo must be an absolute URL (got "${dnsApexRedirectTo}"). ` +
-          "Cloudflare sends it to the browser as a Location header verbatim.",
-      );
-    }
     if (webDomain === dnsZoneName && !dnsZoneBaseline) {
       throw new Error(
         `grid-oib:dnsZoneBaseline must be true on the stack that serves the apex ` +
           `("${webDomain}"). The apex, www and _dmarc have one owner, and the apex's server is it — ` +
-          "set it here and remove dnsZoneBaseline and dnsApexRedirectTo from the stack that held them.",
+          "set it here and remove dnsZoneBaseline from the stack that held it.",
       );
     }
   }
@@ -133,7 +111,6 @@ export function loadDns(
     ttl: num(cfg, "dnsTtl", 600),
     zoneBaseline: dnsZoneBaseline,
     dmarc: cfg.get("dnsDmarc"),
-    apexRedirectTo: dnsApexRedirectTo,
     formerHosts,
     formerZoneId: formerZoneId !== "" ? formerZoneId : dnsZoneId,
     formerZoneBaseline:
