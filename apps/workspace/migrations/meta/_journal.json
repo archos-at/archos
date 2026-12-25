@@ -2598,6 +2598,13 @@
       "when": 1797966000000,
       "tag": "0370_drop_unread_restrictions",
       "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1797969600000,
+      "tag": "0371_upload_activity_and_told_reviewers",
+      "breakpoints": true
     }
   ]
 }

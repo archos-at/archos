@@ -674,7 +674,13 @@ describe('„Einordnen“', () => {
   it('asks about a new thread’s name the name check stopped, naming the term, and files it once released', async () => {
     const fixture = DETAIL_VARIANTS['new-thread']
     const onHold = vi.fn<InboundMailDetailProps['onHold']>()
-    const nameStop = { thread: { action: 'create' as const, folderId: TRAGWERK.id, newFolderPath: null, name: 'Honorarnote Statik' }, terms: ['Honorar'] }
+    const thread = { action: 'create' as const, folderId: TRAGWERK.id, newFolderPath: null, name: 'Honorarnote Statik' }
+    const messageId = fixture.view.parts.find((part) => part.kind === 'message')!.id
+    const nameStop = {
+      decision: { mailId: fixture.view.id, ifMatch: fixture.view.updatedAt, parts: [], message: { partId: messageId, text: 'full' as const, thread } },
+      thread: ['Honorar'],
+      attachments: new Map<string, string[]>(),
+    }
     render(
       <InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={fixture.view} initialText={fixture.text} folders={FOLDERS} client={fixtureClient({ detail: fixture })} onChanged={vi.fn()} onHold={onHold} nameStop={nameStop} now={FIXTURE_NOW} pollMs={1} />
     )
@@ -686,7 +692,7 @@ describe('„Einordnen“', () => {
     await userEvent.click(within(dialog()).getByTestId('thread-release-name'))
     await toOverview()
     await userEvent.click(within(dialog()).getByTestId('decision-file'))
-    expect(onHold.mock.calls[0][1].message?.thread).toEqual({ ...nameStop.thread, screeningRelease: 'name' })
+    expect(onHold.mock.calls[0][1].message?.thread).toEqual({ ...thread, screeningRelease: 'name' })
   })
 
   it('asks for no text of a filed mail, whose text lies in its Verlauf, and shows no load error', async () => {

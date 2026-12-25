@@ -359,6 +359,16 @@ export async function listOwnOpenBatches(organizationId: string, createdBy: stri
   )
 }
 
+export async function markUploadBatchActive(organizationId: string, batchId: string, at: Date): Promise<void> {
+  const db = getDb()
+  await withTenant({ organizationId }, () =>
+    db
+      .update(uploadBatches)
+      .set({ lastActivityAt: at })
+      .where(and(eq(uploadBatches.id, batchId), eq(uploadBatches.organizationId, organizationId)))
+  )
+}
+
 export async function latestBatchDocumentAt(organizationId: string, batchId: string): Promise<Date | null> {
   const db = getDb()
   const [row] = await withTenant({ organizationId }, () =>

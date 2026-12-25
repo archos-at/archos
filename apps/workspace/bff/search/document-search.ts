@@ -4,7 +4,7 @@ import { BadRequestError, UnprocessableError, UpstreamError } from '@/lib/api/er
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { newestRevisions } from '@/lib/documents/shown-revision-links'
 import { documentReadFamily } from '@/lib/documents/document-status'
-import { BACKEND_SEARCH_MAX_COLLECTIONS, fetchGroupedSemanticHits, type BackendSearchHit, type GroupedSearchFilters } from '@/lib/documents/semantic-search'
+import { BACKEND_SEARCH_MAX_COLLECTIONS, fetchGroupedSemanticSearch, type BackendSearchHit, type GroupedSearchFilters } from '@/lib/documents/semantic-search'
 import { wikiPagesAmong } from '@/lib/pages/wiki-pages'
 import { loadOrganizationDirectory, resolvePeople } from '@/lib/sharing/directory'
 import {
@@ -218,11 +218,11 @@ async function contentHits(
   const named = collections.slice(0, BACKEND_SEARCH_MAX_COLLECTIONS)
   const started = performance.now()
   try {
-    const hits = await fetchGroupedSemanticHits(reach.organizationId, named, text, CONTENT_FILES_PER_COLLECTION, PASSAGE_CHARS, {
+    const { hits, passageLimitReached } = await fetchGroupedSemanticSearch(reach.organizationId, named, text, CONTENT_FILES_PER_COLLECTION, PASSAGE_CHARS, {
       ...(filters ? { filters } : {}),
       purpose: 'workspace_search',
     })
-    return { hits, partial: named.length < collections.length, filesCut: reachesFileLimit(hits), ms: performance.now() - started }
+    return { hits, partial: named.length < collections.length, filesCut: passageLimitReached || reachesFileLimit(hits), ms: performance.now() - started }
   } catch (error) {
     if (error instanceof UpstreamError) return { hits: null, partial: true, filesCut: false, ms: performance.now() - started }
     throw error
