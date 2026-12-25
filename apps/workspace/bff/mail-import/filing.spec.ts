@@ -75,7 +75,8 @@ import {
   type FilingContext,
 } from './filing'
 import { markInflight } from './repository'
-import { appendArchiveEntry, type ArchiveAttachmentOutcome } from '@/lib/mail-thread/archive'
+import { appendArchiveEntry } from '@/lib/mail-thread/archive'
+import type { ArchiveAttachmentOutcome } from '@/lib/mail-thread/archive-entry'
 import { openUploadBatch, recordJobUploadExclusions, sealJobUploadBatch } from '@/lib/upload-batches/service'
 import { importBatchId, type ImportBatch } from './upload-batch'
 

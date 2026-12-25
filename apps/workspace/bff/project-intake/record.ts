@@ -126,7 +126,7 @@ export interface RecordPlan {
   opened: OpenedNeed[]
 }
 
-function withClassesDerived(
+export function withClassesDerived(
   before: ProjectProfile,
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,

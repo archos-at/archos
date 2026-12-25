@@ -42,12 +42,7 @@ const entry: NormEntry = {
 
 const registry: NormsFile = {
   version: 1,
-  corpus_collection: 'base_corpus',
-  language: '',
   states: {},
-  corpus_note: '',
-  doctrine: '',
-  parcel_tags: [],
   entries: [entry],
 }
 

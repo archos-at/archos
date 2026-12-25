@@ -1,13 +1,6 @@
 import { z } from 'zod'
 import { locales } from '@/i18n/config'
-import { memoryTopicField } from '@/lib/memory-topics/wire'
 import { DELETED_FOLDER_CONTENT_POLICIES } from '@/lib/authz/folder-access-rule'
-import {
-  PROJECT_MEMORY_CONFIDENCES,
-  PROJECT_MEMORY_KINDS,
-  PROJECT_MEMORY_STATUSES,
-  PROJECT_MEMORY_VERIFICATIONS,
-} from '@/lib/projects/memory-vocabulary'
 import { ACCESS_LOG_MAX_LIMIT, DOWNLOAD_LOG_KINDS } from '@/lib/download-log/kinds'
 import { AGENT_GROUP_IDS, MODEL_ID_PATTERN } from '@/lib/model-config/agent-groups'
 import { ORG_INSTRUCTIONS_MAX_CHARS } from '@/lib/org-instructions/constants'
@@ -73,26 +66,6 @@ export const orgInstructionsSchema = z.object({
       `Instructions are at most ${ORG_INSTRUCTIONS_MAX_CHARS} characters.`,
     ),
 })
-
-export const createOrgMemorySchema = z.object({
-  kind: z.enum(PROJECT_MEMORY_KINDS),
-  content: z.string().trim().min(1).max(2000),
-  confidence: z.enum(PROJECT_MEMORY_CONFIDENCES).optional(),
-  pinned: z.boolean().optional(),
-  topic: memoryTopicField.optional(),
-})
-
-export const patchOrgMemorySchema = z
-  .object({
-    kind: z.enum(PROJECT_MEMORY_KINDS).optional(),
-    content: z.string().trim().min(1).max(2000).optional(),
-    status: z.enum(PROJECT_MEMORY_STATUSES).optional(),
-    confidence: z.enum(PROJECT_MEMORY_CONFIDENCES).optional(),
-    verification: z.enum(PROJECT_MEMORY_VERIFICATIONS).optional(),
-    pinned: z.boolean().optional(),
-    topic: memoryTopicField.optional(),
-  })
-  .refine((value) => Object.keys(value).length > 0, { message: 'Empty patch' })
 
 export const modelSearchQuerySchema = z.object({
   group: z.string().default(''),

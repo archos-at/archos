@@ -1172,7 +1172,6 @@
   "bff/pdf/theme.spec.ts": 12,
   "bff/pdf/xmp-metadata.spec.tsx": 214,
   "bff/permits/live-access.spec.ts": 10,
-  "bff/permits/permit-document.spec.ts": 111,
   "bff/permits/repository.integration.spec.ts": 14,
   "bff/permits/service.spec.ts": 21,
   "bff/person-inks/known.spec.ts": 293,

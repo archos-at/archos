@@ -353,9 +353,14 @@ export async function applyIntakeDecisions(
       : { ...decision, key: normalizeProfileKey(decision.key) }
   )
   await requireProfileWriter(session, projectId)
-  const row = await requireIntake(session.organizationId, projectId)
+  const [row, lawWithheld, records] = await Promise.all([
+    requireIntake(session.organizationId, projectId),
+    lawWithheldAt(session.organizationId, projectId),
+    readSetupRecords(session.organizationId),
+  ])
   const plan = await writeProfile(session, projectId, (profile) => {
-    const planned = planDecisions(profile, decisions, { userId: session.userId, now: new Date().toISOString() })
+    const context = { userId: session.userId, now: new Date().toISOString(), definition, lawWithheld, records }
+    const planned = planDecisions(profile, decisions, context)
     return { value: planned, before: profile, after: planned.profile, keys: planned.changedKeys }
   })
   const updated = plan.dismissed.length > 0 ? await addIntakeDismissed(session.organizationId, projectId, plan.dismissed) : null

@@ -9,11 +9,14 @@ import { BadRequestError, ConflictError, ForbiddenError } from '@/lib/api/errors
 import { residencyCell } from '@/lib/residency/cell'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { requirePlatformPermission } from '@/lib/authz/platform'
+import { rolesOfMembership } from '@/lib/authz/project-membership'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import type { AuthorizedSession, UserSession } from '@/lib/auth/types'
 import { isLocale, type Locale } from '@/i18n/config'
+import type { HomeCountry } from './home-country'
+import { stateHomeCountry } from './home-country-row'
 
 export interface OrganizationOverview {
   id: string
@@ -84,7 +87,7 @@ export interface OrganizationMember {
 }
 
 export interface OrganizationMemberWithRole extends OrganizationMember {
-  roleSlug: string | null
+  roles: string[]
   status: string
 }
 
@@ -92,8 +95,8 @@ export async function listOrganizationMembers(
   organizationId: string
 ): Promise<OrganizationMember[]> {
   const workos = getWorkOS()
-  const users = await workos.userManagement.listUsers({ organizationId, limit: PAGE_LIMIT })
-  return users.data
+  const users = await workos.userManagement.listUsers({ organizationId }).then((page) => page.autoPagination())
+  return users
     .map((user) => ({
       id: user.id,
       email: user.email,
@@ -106,32 +109,25 @@ export async function listOrganizationMembersWithRoles(
   organizationId: string
 ): Promise<OrganizationMemberWithRole[]> {
   const workos = getWorkOS()
-  const memberships = await workos.userManagement.listOrganizationMemberships({
-    organizationId,
-    limit: PAGE_LIMIT,
-  })
+  const memberships = await workos.userManagement
+    .listOrganizationMemberships({ organizationId })
+    .then((page) => page.autoPagination())
 
   const identities = new Map<string, { email: string; name: string | null }>()
   try {
-    const users = await workos.userManagement.listUsers({ organizationId, limit: PAGE_LIMIT })
-    for (const user of users.data) {
-      identities.set(user.id, {
-        email: user.email,
-        name: [user.firstName, user.lastName].filter(Boolean).join(' ') || null,
-      })
-    }
+    for (const user of await listOrganizationMembers(organizationId)) identities.set(user.id, user)
   } catch {
     // Non-fatal: the roster is still useful without display names.
   }
 
-  return memberships.data
+  return memberships
     .map((membership) => {
       const identity = identities.get(membership.userId)
       return {
         id: membership.userId,
         email: identity?.email ?? membership.userId,
         name: identity?.name ?? null,
-        roleSlug: membership.role?.slug ?? null,
+        roles: rolesOfMembership(membership),
         status: String(membership.status),
       }
     })
@@ -252,22 +248,9 @@ async function writeOrgSettings(
   organizationId: string,
   patch: OrgSettingsPatch
 ): Promise<OrgSettings> {
-  const current = await getOrgSettings(organizationId)
-  const next: OrgSettings = {
-    displayName: patch.displayName !== undefined ? patch.displayName : current.displayName,
-    defaultLocale: patch.defaultLocale !== undefined ? patch.defaultLocale : current.defaultLocale,
-    homeCountry: current.homeCountry,
-    settings: patch.settings ? { ...current.settings, ...patch.settings } : current.settings,
-  }
-
-  await upsertOrganization({
-    organizationId,
-    displayName: next.displayName,
-    defaultLocale: next.defaultLocale,
-    settings: next.settings,
-  })
-
-  return next
+  const row = await upsertOrganization({ ...patch, organizationId })
+  if (patch.displayName !== undefined) await invalidateCached(orgNameCacheKey(organizationId))
+  return toSettings(row)
 }
 
 const WEB_SEARCH_CACHE_TTL_MS = 30_000
@@ -348,10 +331,11 @@ export async function setOrgWebSearchEnabled(
 
 export async function saveOrgSettings(
   session: AuthorizedSession,
-  patch: OrgSettingsPatch,
+  { homeCountry, ...patch }: OrgSettingsPatch & { homeCountry?: HomeCountry },
   request: Request
 ): Promise<OrgSettings> {
   const before = await getOrgSettings(session.organizationId)
+  if (homeCountry) await stateHomeCountry(session.organizationId, homeCountry)
   const settings = await updateOrgSettings(session.organizationId, patch)
   await recordAuditEvent({
     organizationId: session.organizationId,
@@ -359,20 +343,18 @@ export async function saveOrgSettings(
     action: 'org.settings.updated',
     targetType: 'organization',
     targetId: session.organizationId,
-    metadata: { fields: changedSettingsFields(before, settings).join(',') },
+    metadata: { fields: changedSettingsFields(before, { ...patch, homeCountry }).join(',') },
     request,
   })
   return settings
 }
 
-export function changedSettingsFields(before: OrgSettings, after: OrgSettings): string[] {
-  const fields: string[] = []
-  if (before.displayName !== after.displayName) fields.push('displayName')
-  if (before.defaultLocale !== after.defaultLocale) fields.push('defaultLocale')
-  if (before.homeCountry !== after.homeCountry) fields.push('homeCountry')
-  const keys = new Set([...Object.keys(before.settings), ...Object.keys(after.settings)])
-  for (const key of [...keys].sort()) {
-    if (JSON.stringify(before.settings[key]) !== JSON.stringify(after.settings[key])) fields.push(`settings.${key}`)
+function changedSettingsFields(before: OrgSettings, { settings = {}, ...patch }: Partial<OrgSettings>): string[] {
+  const fields: string[] = (['displayName', 'defaultLocale', 'homeCountry'] as const).filter(
+    (field) => patch[field] !== undefined && patch[field] !== before[field]
+  )
+  for (const key of Object.keys(settings).sort()) {
+    if (JSON.stringify(before.settings[key]) !== JSON.stringify(settings[key])) fields.push(`settings.${key}`)
   }
   return fields
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProjectProfile } from '@/lib/project-profile/patch-engine'
+import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import type { ProjectProfile } from '@/lib/project-profile/types'
 import { planDecisions } from './decisions'
 import { contradictingAlternatives, fullerStatement, sameStatement, withoutSettledSpellings } from './same-statement'
@@ -77,7 +78,7 @@ describe('a profile written before the rule', () => {
   it('says who confirmed a value and keeps the file it was read from', () => {
     const file = { kind: 'document' as const, fileName: 'Baubeschreibung.pdf', page: 3, quote: 'Lacknergasse 12' }
     const read = { ...profile, assumptions: { site_address: { ...profile.assumptions.site_address, alternatives: [], evidence: [file] } } }
-    const { profile: next } = planDecisions(read, [{ key: 'site_address', action: 'confirm' }], { userId: 'user_mia', now: NOW })
+    const { profile: next } = planDecisions(read, [{ key: 'site_address', action: 'confirm' }], { userId: 'user_mia', now: NOW, definition: projectIntakeDefinitionV1, records: [] })
     expect(next.facts.site_address.evidence).toEqual([{ kind: 'person', userId: 'user_mia', at: NOW }, file])
   })
 })

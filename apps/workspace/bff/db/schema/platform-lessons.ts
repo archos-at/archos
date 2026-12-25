@@ -59,8 +59,6 @@ export const platformLessons = pgTable(
     embedding: real('embedding').array(),
     embeddingModel: text('embedding_model'),
     embeddedAt: timestamp('embedded_at', { withTimezone: true }),
-    helpfulVotes: integer('helpful_votes').notNull().default(0),
-    harmfulVotes: integer('harmful_votes').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

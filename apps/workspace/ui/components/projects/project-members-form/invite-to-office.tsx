@@ -6,7 +6,7 @@ import { sendInvitation } from '@/adapters/api/invitations-client'
 import { Arrival } from '@/components/motion/height-arrival'
 import { BusyButton } from '@/components/ui/busy-button'
 import { FieldError } from '@/components/ui/field'
-import { useLocale, useTranslations } from '@/i18n'
+import { useTranslations } from '@/i18n'
 import { membersCopy } from '@/i18n/namespaces/members'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import type { InvitationRefusal } from '@/lib/organizations/invitation-wire'
@@ -14,13 +14,12 @@ import type { InvitationRefusal } from '@/lib/organizations/invitation-wire'
 export function InviteToOffice({ email }: { email: string }): JSX.Element {
   const t = useTranslations(membersCopy)
   const tOffice = useTranslations(organizationCopy)
-  const { locale } = useLocale()
   const [state, setState] = useState<'offered' | 'sending' | 'sent' | InvitationRefusal | 'failed'>('offered')
 
   const send = async (): Promise<void> => {
     setState('sending')
     try {
-      await sendInvitation({ email, locale })
+      await sendInvitation({ email })
       setState('sent')
     } catch (error) {
       setState(invitationRefusalOf(error))

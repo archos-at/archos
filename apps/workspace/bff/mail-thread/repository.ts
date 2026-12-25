@@ -23,7 +23,6 @@ export interface ThreadRow {
   entryCount: number
   lastEntryAt: Date | null
   participantDomains: string[]
-  continuesThreadId: string | null
   createdAtText: string
 }
 
@@ -50,7 +49,6 @@ const threadColumns = {
   entryCount: mailThreads.entryCount,
   lastEntryAt: mailThreads.lastEntryAt,
   participantDomains: mailThreads.participantDomains,
-  continuesThreadId: mailThreads.continuesThreadId,
   createdAtText: sql<string>`to_char(${mailThreads.createdAt} AT TIME ZONE 'UTC', ${CURSOR_TIMESTAMP_FORMAT})`,
 }
 
@@ -63,7 +61,6 @@ type ThreadColumns = {
   entryCount: number
   lastEntryAt: Date | string | null
   participantDomains: string[]
-  continuesThreadId: string | null
   createdAtText: string
 }
 
@@ -75,7 +72,6 @@ const toThreadRow = (row: ThreadColumns): ThreadRow => ({
   entryCount: row.entryCount,
   lastEntryAt: row.lastEntryAt ? new Date(row.lastEntryAt) : null,
   participantDomains: row.participantDomains,
-  continuesThreadId: row.continuesThreadId,
   createdAtText: String(row.createdAtText),
 })
 

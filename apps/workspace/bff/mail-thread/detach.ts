@@ -20,15 +20,14 @@ import { gatePolicy } from '@/lib/upload-screening/service'
 import { memberReader } from '@/lib/documents/document-reader'
 import {
   ensureTargetFolder,
-  readableWithThread,
   RENDER_LEASE_MS,
   renderEntriesOf,
-  sectionLineOf,
   threadDocumentFilename,
   threadTitleOf,
   uploadThreadVersion,
   type ThreadVersionResult,
 } from './append'
+import { readableWithThread, sectionLineOf } from './attachment-rows'
 import { mailThreadIngestFacts } from './ingest-facts'
 import { clampSentAt, domainOf } from './mail-threading'
 import type {
@@ -252,7 +251,6 @@ async function moveEntry(
   const sourceRendition = renderMailThread({
     title: threadTitleOf(source.document.filename),
     locale: source.thread.locale,
-    continues: null,
     entries: remaining,
   })
   const targetFilename =
@@ -260,7 +258,6 @@ async function moveEntry(
   const targetRendition = renderMailThread({
     title: threadTitleOf(targetFilename),
     locale: targetLocale,
-    continues: null,
     entries: targetEntries,
   })
   if (targetRendition.bytes > MAIL_THREAD_MAX_RENDERED_BYTES) {

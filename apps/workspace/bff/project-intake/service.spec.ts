@@ -946,6 +946,76 @@ describe('applyIntakeDecisions', () => {
     expect(op('/unknowns')).toEqual({ op: 'replace', path: '/unknowns', value: ['filed_on@p1'] })
   })
 
+  describe('the building class derived from what is answered', () => {
+    const confirmed = (value: string | number) => ({ value, confidence: 'confirmed' as const, source: 'user_confirmed' as const, updatedAt: NOW })
+    const derived = (value: number) =>
+      suggested(value, { evidence: [{ kind: 'derivation' as const, rule: 'building_class', citation: '§ 2', inputs: [] }] })
+    const byStoreys = (storeys: number, extra: Partial<ProjectProfile> = {}): ProjectProfile => ({
+      ...emptyProfile(),
+      facts: { federal_state: confirmed('vienna') },
+      assumptions: { 'storeys_above_ground@bldg1': suggested(storeys), 'building_class@bldg1': derived(3) },
+      ...extra,
+    })
+
+    beforeEach(() => {
+      vi.mocked(deriveBuildingClass).mockImplementation((_classification, { storeys_above_ground: storeys }) => ({
+        value: typeof storeys === 'number' ? (storeys > 3 ? 4 : 3) : null, hochhaus: false, applicable: true, missing: [],
+      }))
+    })
+
+    it('follows an answer, and goes with the last value it was derived from', async () => {
+      useProfile(byStoreys(3))
+
+      await applyIntakeDecisions(SESSION, PROJECT, [{ key: 'storeys_above_ground@bldg1', action: 'answer', value: 4 }])
+      expect(op('/assumptions/building_class@bldg1')?.value).toMatchObject({ value: 4, source: 'agent_suggested' })
+
+      await applyIntakeDecisions(SESSION, PROJECT, [{ key: 'storeys_above_ground@bldg1', action: 'dismiss' }])
+      expect(op('/assumptions/building_class@bldg1', 1)).toEqual({ op: 'remove', path: '/assumptions/building_class@bldg1' })
+    })
+
+    it('is not confirmed once the answers give none, and is taken off the review', async () => {
+      useProfile({ ...byStoreys(3), assumptions: { 'building_class@bldg1': derived(3) } })
+
+      const { results } = await applyIntakeDecisions(SESSION, PROJECT, [{ key: 'building_class@bldg1', action: 'confirm' }])
+
+      expect(results).toEqual([{ key: 'building_class@bldg1', ok: false, reason: 'nothing-to-confirm' }])
+      expect(written()).toEqual([{ op: 'remove', path: '/assumptions/building_class@bldg1' }])
+    })
+
+    it('is confirmed as it follows from the answers now, not as it was once stored', async () => {
+      useProfile(byStoreys(4))
+
+      await applyIntakeDecisions(SESSION, PROJECT, [
+        { key: 'storeys_above_ground@bldg1', action: 'confirm' },
+        { key: 'building_class@bldg1', action: 'confirm' },
+      ])
+
+      expect(op('/facts/building_class@bldg1')?.value).toMatchObject({ value: 4, source: 'user_confirmed' })
+    })
+
+    it('stands beside a class a person confirmed once an answer moves it, and only then', async () => {
+      useProfile(byStoreys(4, { facts: { federal_state: confirmed('vienna'), 'building_class@bldg1': confirmed(3) }, assumptions: { 'storeys_above_ground@bldg1': suggested(4) } }))
+
+      await applyIntakeDecisions(SESSION, PROJECT, [{ key: 'storeys_above_ground@bldg1', action: 'confirm' }])
+      expect(op('/facts/building_class@bldg1')).toBeUndefined()
+
+      await applyIntakeDecisions(SESSION, PROJECT, [{ key: 'storeys_above_ground@bldg1', action: 'answer', value: 3 }])
+      expect(op('/facts/building_class@bldg1', 1)).toBeUndefined()
+
+      useProfile(byStoreys(3, { facts: { federal_state: confirmed('vienna'), 'building_class@bldg1': confirmed(3) }, assumptions: {} }))
+      await applyIntakeDecisions(SESSION, PROJECT, [{ key: 'storeys_above_ground@bldg1', action: 'answer', value: 4 }])
+      expect(op('/facts/building_class@bldg1', 2)?.value).toMatchObject({ value: 3, alternatives: [{ value: 4 }] })
+    })
+
+    it('stays away once a person dismissed it, until an answer moves it', async () => {
+      useProfile(byStoreys(3))
+
+      await applyIntakeDecisions(SESSION, PROJECT, [{ key: 'building_class@bldg1', action: 'dismiss' }])
+
+      expect(op('/assumptions/building_class@bldg1')).toEqual({ op: 'remove', path: '/assumptions/building_class@bldg1' })
+    })
+  })
+
   it('refuses a filing day that is not a calendar day', async () => {
     useProfile(emptyProfile())
     const { results } = await applyIntakeDecisions(SESSION, PROJECT, [{ key: 'filed_on@p1', action: 'answer', value: '14.11.2024' }])

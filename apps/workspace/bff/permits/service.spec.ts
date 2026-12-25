@@ -47,7 +47,6 @@ const body = (overrides: Partial<StorePermitRecordRequest> = {}): StorePermitRec
   organizationId: ORG,
   documentId: DOC,
   collection: 'proj_1',
-  fileName: 'ignored-name.pdf',
   model: 'summary-model',
   record: {
     kind: 'approval',
@@ -75,20 +74,7 @@ describe('storePermitRecord', () => {
     expect(await storePermitRecord(body())).toEqual({ stored: false, requirements: 0 })
     expect(replacePermitRecord).not.toHaveBeenCalled()
     expect(deletePermitRecord).not.toHaveBeenCalled()
-    expect(findPermitDocument).toHaveBeenCalledWith(ORG, { collectionName: 'proj_1', documentId: DOC, fileName: 'ignored-name.pdf' })
-  })
-
-  it('finds the document by collection and file name when the body carries no id, and stores under the row’s id', async () => {
-    expect(await storePermitRecord(body({ documentId: undefined }))).toEqual({ stored: true, requirements: 2 })
-
-    expect(findPermitDocument).toHaveBeenCalledWith(ORG, { collectionName: 'proj_1', documentId: undefined, fileName: 'ignored-name.pdf' })
-    expect(replacePermitRecord).toHaveBeenCalledWith(expect.objectContaining({ documentId: DOC, fileName: 'Bescheid.pdf' }))
-  })
-
-  it('deletes by the row’s id when a null record names the document by file name', async () => {
-    await storePermitRecord(body({ documentId: undefined, record: null }))
-
-    expect(deletePermitRecord).toHaveBeenCalledWith(ORG, DOC)
+    expect(findPermitDocument).toHaveBeenCalledWith(ORG, 'proj_1', DOC)
   })
 
   it('deletes the document’s record for a null record, and embeds nothing', async () => {

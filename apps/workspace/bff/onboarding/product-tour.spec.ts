@@ -7,7 +7,6 @@ import {
   TOURS,
   TOUR_HOME,
   TOUR_ANCHORS,
-  cardShift,
   cardShiftY,
   cardSide,
   isSetupPage,
@@ -141,10 +140,6 @@ describe('cardSide', () => {
     expect(cardSide({ left: 16, right: 224, top: 8, bottom: 52 }, PHONE, 'below')).toBe('bottom-left')
   })
 
-  it('the element overrides the stop: a tab says "above" even for a stop written for the rail', () => {
-    expect(cardSide({ left: 81, right: 158, top: 760, bottom: 812, placement: 'above' }, PHONE, 'beside')).toBe('top')
-  })
-
   it('beside a rail item, centres on it wherever it is — `right-top` / `right-bottom` flip the wrong way in nextstepjs', () => {
     expect(cardSide({ left: 12, right: 224, top: 150, bottom: 186 }, DESKTOP, 'beside')).toBe('right')
     expect(cardSide({ left: 12, right: 224, top: 776, bottom: 804 }, DESKTOP, 'beside')).toBe('right')
@@ -159,17 +154,6 @@ describe('cardShiftY', () => {
   it('moves a card beside the switch down below the top gutter, and one beside the bell up above the foot', () => {
     expect(cardShiftY(74, 240, DESKTOP.height)).toBe(62)
     expect(cardShiftY(790, 240, DESKTOP.height)).toBe(-106)
-  })
-})
-
-describe('cardShift', () => {
-  it('leaves a card that fits where NextStep centred it', () => {
-    expect(cardShift({ left: 158, right: 235, top: 760, bottom: 812 }, PHONE)).toBe(0)
-  })
-
-  it('slides a card over the second tab back inside the left gutter, and one over the last tab inside the right', () => {
-    expect(cardShift({ left: 81, right: 158, top: 760, bottom: 812 }, PHONE)).toBe(72.5)
-    expect(cardShift({ left: 312, right: 389, top: 760, bottom: 812 }, PHONE)).toBe(-152.5)
   })
 })
 

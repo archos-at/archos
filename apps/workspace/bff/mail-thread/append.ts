@@ -64,14 +64,6 @@ import {
   type WritableThread,
 } from './write-repository'
 
-export {
-  attachmentRowsOf,
-  readableWithThread,
-  readRestrictionsAt,
-  sectionLineOf,
-  type AttachmentFact,
-} from './attachment-rows'
-
 export const RENDER_LEASE_MS = 5 * 60 * 1000
 
 export const RENDER_LEASE_RETRY_MS = 15 * 1000
@@ -480,7 +472,6 @@ async function appendTo(request: AppendRequest, target: AppendTarget): Promise<A
   const rendition = renderMailThread({
     title: threadTitleOf(filename),
     locale,
-    continues: null,
     entries,
   })
   if (rendition.bytes > MAIL_THREAD_MAX_RENDERED_BYTES) return { kind: 'failed', failure: 'size' }

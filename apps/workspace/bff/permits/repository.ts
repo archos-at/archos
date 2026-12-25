@@ -2,14 +2,13 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import { CROSS_PROJECT_MAX_PERMIT_REQUIREMENTS, CROSS_PROJECT_MAX_PERMITS } from '@/lib/cross-project/types'
 import { getDb } from '@/lib/db'
-import { documentVisibleTo, internalRead, SCREENED_ONLY, underLiveNameIndex } from '@/lib/documents/visibility'
+import { documentVisibleTo, internalRead, SCREENED_ONLY } from '@/lib/documents/visibility'
 import { documents } from '@/lib/db/schema/documents'
 import { permitRecords, permitRequirements, type PermitRecordKind, type PermitRequirementKind } from '@/lib/db/schema/permit-records'
 import { projects } from '@/lib/db/schema/projects'
 import { contentTokens, jaccardSimilarity, normalizeContentGerman } from '@/lib/knowledge/consolidation'
 import { cosineSimilaritySql, embedNote, type EmbeddedNote } from '@/lib/knowledge/embeddings'
 import { fuseHybridRelevance } from '@/lib/knowledge/recall-scoring'
-import { AmbiguousDocumentNameError } from '../documents/ambiguous-name'
 import type { LiveFolderAccess } from './live-access'
 
 export const PERMIT_MAX_RECORDS = CROSS_PROJECT_MAX_PERMITS
@@ -85,14 +84,12 @@ export interface PermitDocument {
   fileName: string
 }
 
-export interface PermitDocumentRef {
-  collectionName: string
-  documentId?: string
-  fileName: string
-}
-
-export async function findPermitDocument(organizationId: string, ref: PermitDocumentRef): Promise<PermitDocument | null> {
-  const rows = await getDb()
+export async function findPermitDocument(
+  organizationId: string,
+  collectionName: string,
+  documentId: string
+): Promise<PermitDocument | null> {
+  const [row] = await getDb()
     .select({
       documentId: documents.id,
       projectId: documents.projectId,
@@ -104,21 +101,13 @@ export async function findPermitDocument(organizationId: string, ref: PermitDocu
     .where(
       and(
         eq(documents.organizationId, organizationId),
-        eq(documents.collectionName, ref.collectionName),
-        ref.documentId
-          ? eq(documents.id, ref.documentId)
-          : and(
-              eq(documents.filename, ref.fileName),
-              eq(documents.lifecycle, 'active'),
-              underLiveNameIndex()
-            ),
+        eq(documents.collectionName, collectionName),
+        eq(documents.id, documentId),
         sql`NOT EXISTS (SELECT 1 FROM project_folders f WHERE f.id = ${documents.folderId} AND f.deleted_at IS NOT NULL)`,
         documentVisibleTo(internalRead('ingest'))
       )
     )
-    .limit(ref.documentId ? 1 : 2)
-  if (rows.length > 1) throw new AmbiguousDocumentNameError()
-  const [row] = rows
+    .limit(1)
   if (!row?.projectId) return null
   return { ...row, projectId: row.projectId }
 }

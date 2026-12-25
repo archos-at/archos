@@ -29,7 +29,6 @@ import {
   listLiveLessons,
   listSemanticLessonCandidates,
   listUnprocessedDownvotes,
-  recomputeLessonVoteCounters,
   recordSkippedReport,
   reopenSkippedReport,
   retireQuietAddressedLessons,
@@ -108,7 +107,7 @@ async function backfillLessonEmbeddings(): Promise<void> {
   )
   if (!embedded) return
   for (let index = 0; index < missing.length; index++) {
-    await setLessonEmbedding(missing[index].id, embedded[index].vector, embedded[index].fingerprint)
+    await setLessonEmbedding(missing[index], embedded[index].vector, embedded[index].fingerprint)
   }
 }
 
@@ -124,10 +123,6 @@ async function sweep(limit: number): Promise<SweepResult> {
   const result: SweepResult = { processed: 0, created: 0, linked: 0, skipped: 0, deferred: 0 }
 
   await expireStaleCandidates(CANDIDATE_MAX_AGE_DAYS, MAX_HELD_CANDIDATES, SYSTEM_ACTOR)
-
-  await recomputeLessonVoteCounters().catch((error: unknown) => {
-    console.warn('[PlatformLessons] Vote counter refresh failed (non-fatal):', error)
-  })
 
   await flagIneffectiveActiveLessons(LESSON_RECURRENCE_FLAG_THRESHOLD, SYSTEM_ACTOR).catch(
     (error: unknown) => {
@@ -286,29 +281,23 @@ export async function reopenReportForRedistillation(feedbackId: string): Promise
 }
 
 
-export async function runScheduledLessonSweep(): Promise<SweepResult> {
+async function sweepOnce(reason: string): Promise<SweepResult> {
   if (sweepInFlight) await sweepInFlight.catch(() => undefined)
   try {
-    sweepInFlight = withPlatformAccess('platform lessons: scheduled sweep', () =>
-      sweep(MANUAL_SWEEP_LIMIT)
-    )
+    sweepInFlight = withPlatformAccess(reason, () => sweep(MANUAL_SWEEP_LIMIT))
     return await sweepInFlight
   } finally {
     sweepInFlight = null
   }
 }
 
+export async function runScheduledLessonSweep(): Promise<SweepResult> {
+  return sweepOnce('platform lessons: scheduled sweep')
+}
+
 export async function runLessonSweep(session: UserSession | null): Promise<SweepResult> {
   await requirePlatformPermission(session, PLATFORM_PERMISSIONS.settingsManage)
-  if (sweepInFlight) await sweepInFlight.catch(() => undefined)
-  try {
-    sweepInFlight = withPlatformAccess('platform lessons: manual sweep', () =>
-      sweep(MANUAL_SWEEP_LIMIT)
-    )
-    return await sweepInFlight
-  } finally {
-    sweepInFlight = null
-  }
+  return sweepOnce('platform lessons: manual sweep')
 }
 
 export interface PlatformLessonsInjection {
@@ -422,7 +411,7 @@ export async function updateLesson(
     if (input.content !== undefined && input.content !== existing.content) {
       row = await updateLessonWithEvent(
         lessonId,
-        { content: input.content },
+        { content: input.content, embedding: null, embeddingModel: null, embeddedAt: null },
         { action: 'edited', actor, actorEmail, detail: { previousContent: existing.content } }
       )
     }
