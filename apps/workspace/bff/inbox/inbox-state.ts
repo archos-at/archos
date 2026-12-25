@@ -51,6 +51,7 @@ export const INBOX_SETTLED_BY: Partial<Record<InboxItemType, InboxSettledBy>> = 
   'annotation.assigned_to_you': 'completion',
   'document.review_requested': 'decision',
   'drawing_review.response_requested': 'answer',
+  'decision.confirm_requested': 'decision',
   'document.quarantined': 'decision',
   'document.release_requested': 'decision',
   'agent.proposal_waiting': 'decision',

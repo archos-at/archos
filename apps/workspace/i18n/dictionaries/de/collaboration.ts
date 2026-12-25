@@ -427,6 +427,8 @@ export const collaboration: typeof en.collaboration = {
       asks: '{productName} fragt Sie',
       input: '{actor} bittet um Ihre Einschätzung',
       inputNoActor: 'Um Ihre Einschätzung gebeten',
+      confirmation: '{actor} bittet um Ihre Bestätigung',
+      confirmationNoActor: 'Wartet auf Ihre Bestätigung',
       approval: '{actor} bittet um Ihre Freigabe',
       review: '{actor} bittet um Ihre Prüfung',
       reviewNoActor: 'Um Ihre Prüfung gebeten',
@@ -953,6 +955,26 @@ export const collaboration: typeof en.collaboration = {
         titleNoActor: 'Sie wurden auf der Seite „{subject}“ erwähnt',
         body: '{excerpt}',
         bodyNoExcerpt: 'Öffnen Sie die Seite, um die Stelle zu lesen.',
+      },
+      decisionConfirmRequested: {
+        title: 'In „{subject}“ warten Entscheidungen auf Ihre Bestätigung',
+        titleRedacted: 'In einem Projekt warteten Entscheidungen auf Ihre Bestätigung',
+        titleResolved: 'In „{subject}“ wartet keine Entscheidung mehr auf Ihre Bestätigung',
+        body: 'Zuletzt: {excerpt}',
+        bodyNoExcerpt: 'Bis dahin gelten sie nicht.',
+      },
+      decisionAnswered: {
+        title: '{actor} hat auf Ihre Entscheidung geantwortet',
+        titleNoActor: 'Auf Ihre Entscheidung wurde geantwortet',
+        body: '{excerpt}',
+        variants: {
+          confirmed: { title: '{actor} hat bestätigt, was Sie festgehalten haben', titleNoActor: 'Bestätigt, was Sie festgehalten haben' },
+          passed_on: {
+            title: '{actor} sagt, jemand anderer hat das entschieden',
+            titleNoActor: 'Jemand anderer hat das entschieden',
+          },
+          denied: { title: '{actor} sagt, das wurde nicht entschieden', titleNoActor: 'Das wurde nicht entschieden' },
+        },
       },
       rootSortReady: {
         titleOne: 'Die Sortierung von „{subject}“ ist bereit zur Durchsicht: 1 Datei',

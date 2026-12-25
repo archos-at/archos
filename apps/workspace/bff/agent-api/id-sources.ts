@@ -11,6 +11,7 @@ const SOURCES: Readonly<Record<string, string>> = {
   captureId: 'platform-knowledge-citation-capture',
   conversationId: 'conversation-get `view: list`',
   countryId: 'knowledge-get `view: coverage`',
+  decisionId: 'decision-get `view: list`',
   documentId: DOCUMENTS,
   documentIds: DOCUMENTS,
   entityId: 'the list of what is held: project-list, document-list, conversation-get `view: list` or people-list `of: organization`',

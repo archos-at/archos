@@ -53,5 +53,7 @@ export const INBOX_ITEM_TYPES = [
   'drawing_review.minutes_sent',
   'document.review_decided',
   'document.mentioned',
+  'decision.confirm_requested',
+  'decision.answered',
 ] as const
 export type InboxItemType = (typeof INBOX_ITEM_TYPES)[number]

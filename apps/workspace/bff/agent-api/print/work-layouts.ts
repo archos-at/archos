@@ -117,3 +117,41 @@ export const projectIssue: Chosen = (body) => {
     ],
   }
 }
+
+const NOT_HOLDING: Readonly<Record<string, string>> = { unconfirmed: 'not confirmed, does not hold yet', not_decided: 'not decided after all' }
+
+const replacing = (links: unknown): string =>
+  recordsIn(links)
+    .map((link) => `${link.number === null ? 'an internal decision' : `no. ${String(link.number)}`}${link.onlyFor ? ` for ${String(link.onlyFor)}` : ''}`)
+    .join(', ')
+
+const DECISION_COLUMNS = [
+  column('no.', 'number'),
+  column('decision', 'statement'),
+  column('standing', 'standing', (row) => NOT_HOLDING[String(row.standing)] ?? (row.standing === 'confirmed' ? 'holds' : row.standing)),
+  column('topic'),
+  column('decided by', 'decidedByName'),
+  column('on', 'decidedOn'),
+  column('waits for', 'askedName'),
+  column('reason'),
+  column('replaces', 'replaces', (row) => replacing(row.replaces)),
+  column('replaced by', 'replacedBy', (row) => replacing(row.replacedBy)),
+  column('revision'),
+  column('id'),
+]
+
+export const decisions: Chosen = (body) =>
+  Array.isArray(body.decisions)
+    ? {
+        noun: 'decisions',
+        rows: recordsIn(body.decisions),
+        columns: DECISION_COLUMNS,
+        more: moreFollow(body),
+        notes: recordsIn(body.hints).map(
+          (hint) =>
+            `An internal decision${hint.topic ? ` on ${String(hint.topic)}` : ''} exists that the person may not read${
+              hint.teamStatement ? `. For them it reads: ${String(hint.teamStatement)}` : ''
+            }. Ask ${String(hint.askName ?? 'the project lead')}.`
+        ),
+      }
+    : null

@@ -420,6 +420,8 @@ export const collaboration = {
       asks: '{productName} is asking you',
       input: '{actor} asked for your input',
       inputNoActor: 'Your input was asked for',
+      confirmation: '{actor} asked you to confirm',
+      confirmationNoActor: 'Waiting for you to confirm',
       approval: '{actor} asked for your approval',
       review: '{actor} asks for your review',
       reviewNoActor: 'Asked for your review',
@@ -946,6 +948,23 @@ export const collaboration = {
         titleNoActor: 'You were mentioned on the page “{subject}”',
         body: '{excerpt}',
         bodyNoExcerpt: 'Open the page to read the place.',
+      },
+      decisionConfirmRequested: {
+        title: 'Decisions in “{subject}” are waiting for you to confirm them',
+        titleRedacted: 'Decisions in a project were waiting for you to confirm them',
+        titleResolved: 'No decision in “{subject}” is waiting for you any more',
+        body: 'The latest: {excerpt}',
+        bodyNoExcerpt: 'Until then they do not hold.',
+      },
+      decisionAnswered: {
+        title: '{actor} answered your decision',
+        titleNoActor: 'Your decision was answered',
+        body: '{excerpt}',
+        variants: {
+          confirmed: { title: '{actor} confirmed what you recorded', titleNoActor: 'What you recorded was confirmed' },
+          passed_on: { title: '{actor} says somebody else decided this', titleNoActor: 'Somebody else decided this' },
+          denied: { title: '{actor} says this was not decided', titleNoActor: 'This was not decided' },
+        },
       },
       rootSortReady: {
         titleOne: 'The sort of “{subject}” is ready to review: 1 file',

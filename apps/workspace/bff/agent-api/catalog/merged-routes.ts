@@ -230,6 +230,17 @@ export const MERGED_ROUTES = {
     'document-roles': 'document-role-list',
     brief: 'cross-project-brief',
   },
+  'decision-get': {
+    list: 'project-decision-list',
+    one: 'project-decision-get',
+  },
+  'decision-change': {
+    record: 'project-decision-record',
+    correct: 'project-decision-correct',
+    decide: 'project-decision-decide',
+    replaces: 'project-decision-replaces-set',
+    answer: 'project-decision-answer',
+  },
   'project-update': {
     name: 'project-rename',
     status: 'project-status-set',

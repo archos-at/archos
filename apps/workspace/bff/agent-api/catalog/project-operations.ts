@@ -4,6 +4,7 @@ import { crossProjectOperations } from './cross-project'
 import { foldersOperations } from './folders'
 import { knowledgeContextOperations } from './knowledge-context'
 import { MERGED_ROUTES } from './merged-routes'
+import { projectDecisionOperations } from './project-decisions'
 import { projectIntakeReadingOperations } from './project-intake-reading'
 import { projectsOperations } from './projects'
 import { routesNamed } from './route-named'
@@ -11,6 +12,7 @@ import { routesNamed } from './route-named'
 const ROUTES = [
   ...projectsOperations,
   ...projectIntakeReadingOperations,
+  ...projectDecisionOperations,
   ...crossProjectOperations,
   ...foldersOperations,
   ...knowledgeContextOperations,
@@ -107,4 +109,30 @@ export const projectIntakeChange = mergeOperations({
   variants: routesNamed(ROUTES, MERGED_ROUTES['project-intake-change']),
 })
 
-export const projectMergedOperations = [projectList, projectGet, projectUpdate, projectCheck, projectIntakeChange] as const
+export const decisionGet = mergeOperations({
+  name: 'decision-get',
+  domain: 'projects',
+  summary: 'Read a project’s decisions: what holds, what waits to be confirmed, what is open, and its history',
+  description:
+    'The decision log of a project (`id`, from project-list), the place to answer what was decided, by whom, when and why. `view`: `list` ' +
+    '(the default) every decision with its `standing`: `confirmed` holds, `unconfirmed` waits for one person and does not hold yet, `open` is ' +
+    'a question nobody decided, `replaced` and `not_decided` are history; `one` a decision with its sources and everything done to it (`decisionId`). ' +
+    'Record and change them with decision-change.',
+  discriminator: 'view',
+  defaultValue: 'list',
+  variants: routesNamed(ROUTES, MERGED_ROUTES['decision-get']),
+})
+
+export const decisionChange = mergeOperations({
+  name: 'decision-change',
+  domain: 'projects',
+  summary: 'Record a decision or an open question, correct, decide or replace one, or give the person’s answer to one',
+  description:
+    'Writes a project’s decision log (`id`, from project-list). `act`: `record` puts in what was decided or what is still open; `decide` settles an open question; ' +
+    '`replaces` says which earlier decisions one takes the place of; `correct` fixes a slip or the topic; `answer` confirms, passes on or denies ' +
+    'what waits for the person. What somebody has to do about it is an issue, not a decision: see issue-change.',
+  discriminator: 'act',
+  variants: routesNamed(ROUTES, MERGED_ROUTES['decision-change']),
+})
+
+export const projectMergedOperations = [projectList, projectGet, projectUpdate, projectCheck, projectIntakeChange, decisionGet, decisionChange] as const

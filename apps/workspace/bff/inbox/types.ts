@@ -197,6 +197,8 @@ export const INBOX_TYPE_PRESENTATION: Record<InboxItemType, InboxTypePresentatio
   'drawing_review.minutes_sent': { icon: 'layers', i18nKey: 'drawingReviewMinutesSent', tone: 'info' },
   'document.review_decided': { icon: 'check-circle', i18nKey: 'documentReviewDecided', tone: 'info' },
   'document.mentioned': { icon: 'at-sign', i18nKey: 'documentMentioned', tone: 'request' },
+  'decision.confirm_requested': { icon: 'check-circle', i18nKey: 'decisionConfirmRequested', tone: 'request' },
+  'decision.answered': { icon: 'check-circle', i18nKey: 'decisionAnswered', tone: 'info' },
   'annotation.looks_done': { icon: 'check-circle', i18nKey: 'annotationLooksDone', tone: 'info', anchor: 'mark' },
   'project.member_added': { icon: 'user-plus', i18nKey: 'projectMemberAdded', tone: 'info' },
   'project.role_changed': { icon: 'user-plus', i18nKey: 'projectRoleChanged', tone: 'info' },
