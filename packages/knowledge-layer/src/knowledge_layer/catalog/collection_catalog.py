@@ -229,13 +229,9 @@ class CollectionCatalog:
         return files_from_payloads(collection_name, (record.payload for record in records))
 
     def list_files(self, collection_name: str) -> list[FileInfo]:
-        try:
-            result = list(self._indexed_files(collection_name).values())
-            logger.info(f"Listed {len(result)} files in {collection_name}")
-            return result
-        except Exception as e:
-            logger.error(f"Failed to list files in {collection_name}: {e}")
-            return []
+        result = list(self._indexed_files(collection_name).values())
+        logger.info(f"Listed {len(result)} files in {collection_name}")
+        return result
 
     def get_file_status(self, file_id: str, collection_name: str) -> FileInfo | None:
         return next((f for f in self.list_files(collection_name) if f.file_id == file_id), None)

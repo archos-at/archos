@@ -101,6 +101,17 @@ class TestTwoDocumentsThatShareAName:
         assert listed["doc-eg"].file_id != listed["doc-og"].file_id
         assert {info.file_name for info in listed.values()} == {PLAN}
 
+    def test_a_listing_the_store_could_not_read_is_no_empty_collection(self, two_plans, monkeypatch):
+        from knowledge_layer.vector_store import store as store_module
+
+        def down(*_args, **_kwargs):
+            raise ConnectionError("vector store down")
+
+        monkeypatch.setattr(store_module.QdrantStore, "scroll", down)
+
+        with pytest.raises(ConnectionError):
+            two_plans.list_files(SCOPE)
+
     def test_deleting_by_a_listed_id_deletes_that_document_only(self, two_plans):
         (listed,) = [info for info in two_plans.list_files(SCOPE) if info.document_id == "doc-og"]
 
