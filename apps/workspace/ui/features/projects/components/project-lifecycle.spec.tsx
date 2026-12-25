@@ -37,6 +37,7 @@ const project = (overrides: Partial<CurrentProject> = {}): CurrentProject => ({
   closedAt: '2026-10-06T10:00:00Z',
   readsBecauseClosed: false,
   lifecycle: CLOSED,
+  canChangeStatus: false,
   ...overrides,
 })
 

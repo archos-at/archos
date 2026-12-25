@@ -22,7 +22,7 @@ describe('DocumentView', () => {
   })
 
   it("names a closed project's file as such, under its name (ADR-0090)", () => {
-    const closed = { id: 'proj-1', name: 'Seestadt D12', status: 'closed' as const, closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'closed', pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }
+    const closed = { id: 'proj-1', name: 'Seestadt D12', status: 'closed' as const, closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'closed' as const, pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }
     const { unmount } = render(
       <CurrentProjectProvider value={closed}>
         <DocumentView placement="page" file={mockFile} projectId="proj-1" />
@@ -43,7 +43,7 @@ describe('DocumentView', () => {
 
   it("does not mark an Archiv file previewed inside a closed project", () => {
     render(
-      <CurrentProjectProvider value={{ id: 'proj-1', name: 'Seestadt D12', status: 'closed', closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'closed', pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }}>
+      <CurrentProjectProvider value={{ id: 'proj-1', name: 'Seestadt D12', status: 'closed', closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'closed' as const, pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }}>
         <DocumentView placement="page" file={mockFile} scope="officeShelf" />
       </CurrentProjectProvider>
     )
