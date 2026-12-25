@@ -46,13 +46,19 @@ export const EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY: Record<string, string> = {
   route_name: "%ROUTE_NAME%",
 };
 
+const GUEST_LINK = "request.url_path.startsWith('/g/') || request.url_path.startsWith('/api/guest/enter/')";
+
+const stdoutLog = (json: Record<string, string>, matches: string) => ({
+  format: { type: "JSON" as const, json },
+  matches: [matches],
+  sinks: [{ type: "File" as const, file: { path: "/dev/stdout" } }],
+});
+
 export const EDGE_TELEMETRY: NonNullable<IEnvoyProxySpec["telemetry"]> = {
   accessLog: {
     settings: [
-      {
-        format: { type: "JSON", json: EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY },
-        sinks: [{ type: "File", file: { path: "/dev/stdout" } }],
-      },
+      stdoutLog(EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY, `!(${GUEST_LINK})`),
+      stdoutLog({ ...EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY, "x-envoy-origin-path": "[guest link]" }, GUEST_LINK),
     ],
   },
 };
