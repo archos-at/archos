@@ -35,7 +35,7 @@ interface RevisionCompareCardProps {
   eager?: boolean
 }
 
-const THUMBNAIL_MAX_HEIGHT = 300
+const THUMBNAIL_MAX_HEIGHT = 272
 
 const MARK_COLOR = rgbCss(MARK_INK)
 
@@ -113,17 +113,18 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
   }
 
   return (
-    <Card data-testid="revision-compare-card" className="bg-card border-base gap-0 overflow-hidden border p-0 shadow-none">
+    <Card data-testid="revision-compare-card" data-shows-beside="" className="bg-card border-base gap-0 overflow-hidden border p-0 shadow-none">
       <HeightExpand open={!(isOnItsWay ? hasLeft : onPlan)} testId="revision-compare-picture">
         <button
           ref={picture}
           type="button"
           data-testid="revision-compare-show"
           data-attr="revision-compare-show"
+          data-focus-inset=""
           aria-label={t('cards.revisionCompare.open', { side: newer, page })}
           tabIndex={onPlan ? -1 : undefined}
           onClick={() => show(null)}
-          className={cn('bg-desk duration-quick border-base flex w-full justify-center border-b p-4 transition-colors ease-out motion-reduce:transition-none', !isInTheAir && 'hover:bg-hover', FOCUS_RING_INSET)}
+          className={cn('duration-quick border-base flex w-full justify-center border-b p-3 transition-colors ease-out motion-reduce:transition-none', !isInTheAir && 'hover:bg-hover', FOCUS_RING_INSET)}
         >
           <PageRegionThumbnail
             place={sidePlace(newerId, newer, page)}
@@ -152,6 +153,7 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
               <button
                 type="button"
                 data-attr="revision-compare-change"
+                data-focus-inset=""
                 data-lit={hovered === number || undefined}
                 aria-pressed={onPlan && pressed === number}
                 onPointerMove={() => hovered !== number && !isInTheAir && hoverChange(key, number, true)}
@@ -189,17 +191,13 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
           type="button"
           data-testid="revision-compare-open"
           data-attr="revision-compare-open"
+          data-focus-inset=""
           aria-label={t('cards.revisionCompare.openCompareLabel', { title })}
           onClick={openCompare}
           className={cn(ROW, 'border-base text-muted-foreground hover:text-foreground hover:bg-hover items-center gap-1 border-t pointer-coarse:min-h-11', FOCUS_RING_INSET)}
         >
-          {t('cards.revisionCompare.openCompare')}
+          {minor > 0 ? t('cards.revisionCompare.openAllInCompare', { count: listed.length + minor }) : t('cards.revisionCompare.openCompare')}
           <ChevronRight aria-hidden className="size-3.5" />
-          {minor > 0 && (
-            <span className="ml-auto text-xs" data-testid="revision-compare-minor">
-              {t('cards.revisionCompare.minor', { count: minor })}
-            </span>
-          )}
         </button>
       )}
     </Card>

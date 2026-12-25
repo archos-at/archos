@@ -12,7 +12,8 @@ interface ReadSource {
   lane: string
   laneLabel: string
   file: SampleSource
-  number?: number
+  /** One per passage, as an answer numbers what it cites. */
+  numbers?: readonly number[]
 }
 
 const law = { signal: 'law', lane: 'building_law_oib', laneLabel: 'OIB-Richtlinie' } as const
@@ -20,13 +21,13 @@ const project = { signal: 'project', lane: 'project', laneLabel: 'Projektwissen'
 const office = { signal: 'office', lane: 'office', laneLabel: 'Bürobibliothek' } as const
 
 const READ: readonly ReadSource[] = [
-  { ...law, file: SAMPLE_SOURCES.hygiene, number: 1 },
-  { ...project, file: SAMPLE_SOURCES.minutes, number: 2 },
+  { ...law, file: SAMPLE_SOURCES.hygiene, numbers: [1] },
+  { ...project, file: SAMPLE_SOURCES.minutes, numbers: [3, 6] },
   { ...project, file: SAMPLE_SOURCES.fireSafety },
-  { ...project, file: SAMPLE_SOURCES.permit, number: 3 },
-  { ...project, file: SAMPLE_SOURCES.programme, number: 4 },
+  { ...project, file: SAMPLE_SOURCES.permit, numbers: [2] },
+  { ...project, file: SAMPLE_SOURCES.programme, numbers: [5] },
   { ...office, file: SAMPLE_SOURCES.schedule },
-  { ...office, file: SAMPLE_SOURCES.reference, number: 5 },
+  { ...office, file: SAMPLE_SOURCES.reference, numbers: [4] },
   { ...project, file: SAMPLE_SOURCES.mail },
 ]
 
@@ -73,24 +74,25 @@ export const stepsAfter = (count: number, isComplete: boolean): StoredThinkingSt
   ...(count > 0 ? [readingStep(count, isComplete)] : []),
 ]
 
-const CITATIONS: CitationSource[] = READ.flatMap(({ number, signal, lane, laneLabel, file }) =>
-  number === undefined
-    ? []
-    : file.passages.map((passage) => ({
-        id: `ws-s-${number}-${passage.page}`,
-        content: `[KB] ${file.fileName}, p.${passage.page}`,
-        citationKey: `${file.fileName}, p.${passage.page}`,
-        fileName: file.fileName,
-        origin: 'kb' as const,
-        timestamp: ANSWERED_AT,
-        kind: signal === 'law' ? ('building_law' as const) : signal,
-        lane,
-        laneLabel,
-        page: passage.page,
-        number,
-        snippet: passage.words.join(' '),
-        isCited: true,
-      })),
+const CITATIONS: CitationSource[] = READ.flatMap(({ numbers, signal, lane, laneLabel, file }) =>
+  (numbers ?? []).map((number, index) => {
+    const passage = file.passages[index]
+    return {
+      id: `ws-s-${number}-${passage.page}`,
+      content: `[KB] ${file.fileName}, p.${passage.page}`,
+      citationKey: `${file.fileName}, p.${passage.page}`,
+      fileName: file.fileName,
+      origin: 'kb' as const,
+      timestamp: ANSWERED_AT,
+      kind: signal === 'law' ? ('building_law' as const) : signal,
+      lane,
+      laneLabel,
+      page: passage.page,
+      number,
+      snippet: passage.words.join(' '),
+      isCited: true,
+    }
+  }),
 )
 
 export const SOURCED_QUESTION: ChatMessage = {
@@ -103,9 +105,9 @@ export const SOURCED_QUESTION: ChatMessage = {
 
 export const SOURCED_ANSWER = `Drei Punkte sind offen:
 
-- **Abluft:** Sie muss über Dach geführt werden [1], die Baubewilligung verlangt dafür einen eigenen Schacht [3]. Lage und Querschnitt fehlen noch.
-- **Ausgabe:** Im letzten Jour fixe blieb offen, ob sie an der Süd- oder an der Ostseite liegt [2]. Beim Schulbau hat sich die Trennung von Ausgabe und Rückgabe bewährt [5].
-- **Sitzplätze:** Das Raumprogramm nennt 80 Plätze [4], im Protokoll stehen 60 [2].`
+- **Abluft:** Sie muss über Dach geführt werden [1], die Baubewilligung verlangt dafür einen eigenen Schacht [2]. Lage und Querschnitt fehlen noch.
+- **Ausgabe:** Im letzten Jour fixe blieb offen, ob sie an der Süd- oder an der Ostseite liegt [3]. Beim Schulbau hat sich die Trennung von Ausgabe und Rückgabe bewährt [4].
+- **Sitzplätze:** Das Raumprogramm nennt 80 Plätze [5], im Protokoll stehen 60 [6].`
 
 export const sourcedAnswer = (content: string, settled: boolean): ChatMessage => ({
   id: 'ws-sa',

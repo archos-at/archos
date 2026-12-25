@@ -57,7 +57,7 @@ const COMPARED: ChatMessage[] = [
     role: 'assistant',
     messageType: 'agent_response',
     timestamp: new Date('2026-12-08T09:20:30+01:00'),
-    content: 'Vier Stellen im Grundriss sind anders. Am meisten bewegt sich in **Top 13**: Das Zimmer gewinnt 3,35 m², die Wohnküche verliert sie.',
+    content: 'Vier Änderungen im Grundriss zählen, eine fünfte ist nur klein. Am meisten bewegt sich in **Top 13**: Das Zimmer gewinnt 3,35 m², die Wohnküche verliert sie.',
     cards: [COMPARED_PLAN_CARD],
   },
 ]

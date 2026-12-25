@@ -18,10 +18,8 @@ export function revealOnShelf(card: HTMLElement | null): void {
   const shelf = card?.closest<HTMLElement>('[data-card-shelf]')
   if (!card || !shelf || shelf.scrollWidth <= shelf.clientWidth) return
   const [at, room] = [card.getBoundingClientRect(), shelf.getBoundingClientRect()]
-  const before = at.left - room.left - EDGE_PX
-  const beyond = at.right - room.right + EDGE_PX
-  if (before < 0) shelf.scrollBy({ left: before, behavior: scrollBehavior() })
-  else if (beyond > 0) shelf.scrollBy({ left: beyond, behavior: scrollBehavior() })
+  if (at.left < room.left) shelf.scrollBy({ left: at.left - room.left - EDGE_PX, behavior: scrollBehavior() })
+  else if (at.right > room.right) shelf.scrollBy({ left: at.right - room.right + EDGE_PX, behavior: scrollBehavior() })
 }
 
 /** One row of cards of a fixed size. A narrower chat covers the end of the row instead of rearranging it; the rest is a swipe or a press away. */

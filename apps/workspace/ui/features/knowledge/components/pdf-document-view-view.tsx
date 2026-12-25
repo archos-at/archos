@@ -27,7 +27,7 @@ import type { PdfDocumentViewController } from './use-pdf-document-view-controll
 const FOOT_CLEAR_PX = 16
 
 export function PdfDocumentViewView({ controller }: { controller: PdfDocumentViewController }) {
-  const { activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, onPaint, openSearch, page, namedPages, pageOverlay, pages, passageMissing, passagePage, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, stageOverlay, onStageMenu, coveredFootPx, title, toolbarLead, toolbarNote, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
+  const { isInPlace, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, onPaint, openSearch, page, namedPages, pageOverlay, pages, passageMissing, passagePage, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, stageOverlay, onStageMenu, coveredFootPx, title, toolbarLead, toolbarNote, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
   if (loadState === 'failed' && onLoadError) return null
   if (loadState === 'failed' || loadState === 'locked' || loadState === 'wrong-password') {
     return (
@@ -105,7 +105,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
                 at the width the first page will take and the ISO 216 proportion
                 most documents here have, so the document arrives INTO it. */}
             {!doc && (
-              <div className="my-auto flex flex-col items-center">
+              <div className="animate-in fade-in-0 fill-mode-backwards my-auto flex flex-col items-center delay-700 motion-reduce:animate-none">
                 <PageSheet
                   data-testid="pdf-page-placeholder"
                   className="flex w-full justify-center pt-16"
@@ -126,7 +126,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
                 zoomed past the frame, the stack is as wide as its widest page and
                 scrolls sideways from its left edge instead of being clipped on
                 both. */}
-            <div ref={setContentNode} className="relative mx-auto my-auto flex w-fit min-w-full shrink-0 flex-col items-center gap-3">
+            <div ref={setContentNode} className={cn('relative mx-auto my-auto flex w-fit min-w-full shrink-0 flex-col items-center gap-3', isInPlace ? 'duration-base transition-opacity ease-out motion-reduce:transition-none' : 'opacity-0')}>
               {quote && (quoteFormat || onFindSimilar) && (
                 <QuoteBar
                   selection={quote}

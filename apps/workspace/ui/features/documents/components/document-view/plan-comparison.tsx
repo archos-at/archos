@@ -38,7 +38,9 @@ const LEAST_VIEW = 0.5
 const CUT_OUT_MARGIN = 0.004
 const ARRIVAL_STEP_MS = 90
 /** How long the whole sheet stands with its changes before it goes to the one that was pressed to open it. */
-const OVERVIEW_MS = 700
+const OVERVIEW_MS = 80
+/** By then the sheet is on its way to the change, and a sheet on its way keeps its words folded. */
+const SET_OUT_MS = 640
 
 const viewOf = ({ x, y, w, h }: CompareRegion): [number, number, number, number] => {
   const around = (from: number, length: number): [number, number] => {
@@ -91,6 +93,17 @@ export function usePlanComparison(
     return () => window.clearTimeout(timer)
   }, [pointed, shown, look, isOnItsWay])
   return comparison
+}
+
+/** False from the flight of the sheet until it has set out for its change, so the words of that change open once, where it comes to rest. */
+function useRestsAfterLanding(hasLanded: boolean): boolean {
+  const [rests, setRests] = useState(hasLanded)
+  useEffect(() => {
+    if (!hasLanded) return setRests(false)
+    const timer = window.setTimeout(() => setRests(true), SET_OUT_MS)
+    return () => window.clearTimeout(timer)
+  }, [hasLanded])
+  return rests
 }
 
 function ChangedInk({ source, page, region, width, height, scale, order, shown, onDrawn }: {
@@ -212,6 +225,7 @@ function ComparisonOnPage({ comparison, newer, inert, isNamedElsewhere, loadSour
   const scale = newerSize && width > 0 ? width / newerSize.width : 0
   const { ink, read } = useInkUnder(newerSource ?? NO_SOURCE, page, newerSize?.width ?? 0, key, newerSource !== null)
   const unreadable = now.status === 'failed' || now.status === 'not-comparable'
+  const isAtRest = useRestsAfterLanding(hasLanded)
   const { pressed, hovered } = useLookedAtChange(key)
   const opened = pressed ?? hovered
   const marks: PlaceMark[] = changes.map(({ number, region }) => ({
@@ -221,7 +235,7 @@ function ComparisonOnPage({ comparison, newer, inert, isNamedElsewhere, loadSour
     name: t('compare.changeTag', { number, label: region.label }),
     box: region,
     quiet: isMinor(region),
-    active: opened === number,
+    active: isAtRest && opened === number,
     outlined: hovered === number,
     pressed: pressed === number,
     preview: (on: boolean) => hoverChange(key, number, on),

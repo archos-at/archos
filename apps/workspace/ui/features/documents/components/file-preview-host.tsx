@@ -225,6 +225,17 @@ export function FilePreviewHost({
     else el.removeAttribute('inert')
   }, [parked])
 
+  useEffect(() => {
+    if (!peeking) return
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented || typing(event.target)) return
+      if (!(event.target instanceof Element) || !event.target.closest('[data-shows-beside]')) return
+      dismissPeek(hide)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [peeking, hide])
+
   const refreshStatus = useCallback(async () => {
     const id = fileId
     if (!id) return

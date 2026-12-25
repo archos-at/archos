@@ -1,6 +1,6 @@
 'use client'
 
-import { type FC, type ReactNode, memo, useId, useMemo, useRef, useState, useTransition } from 'react'
+import { type FC, type ReactNode, memo, useEffect, useId, useMemo, useRef, useState, useTransition } from 'react'
 import { ShimmerText } from '@/components/ui/shimmer-text'
 import { cn } from '@/lib/utils'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
@@ -10,7 +10,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { motion, AnimatePresence, motionInstant, motionMove, motionQuick, motionQuickExit } from '@/components/motion'
+import { motion, AnimatePresence, motionDeliberateMove, motionInstant, motionMove, motionQuick, motionQuickExit } from '@/components/motion'
 import { HeightArrival, HeightExpand } from '@/components/motion/height-arrival'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useMediaQuery } from '@/hooks/use-media-query'
@@ -306,6 +306,12 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     exit: { opacity: 0, transition: leave },
   }
   const glide = reducedMotion ? motionInstant : motionMove
+  const wasLive = useRef(shimmer)
+  useEffect(() => {
+    wasLive.current = shimmer
+  }, [shimmer])
+  /** The live words give way to a much shorter line: what follows them stands beside it at once instead of crossing the gap. */
+  const lineGlide = wasLive.current && !shimmer ? motionInstant : glide
   const roll: RollMotion = {
     initial: { opacity: 0, y: ROLL_OFFSET },
     animate: { opacity: 1, y: 0, transition: enter },
@@ -384,7 +390,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
               </AnimatePresence>
               {/* `popLayout` so the slot is never blank. Keyed by the words: a new
                   count rolls only its digits. */}
-              <WidthGlide glideKey={labelKey} transition={glide} className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-y-clip">
+              <WidthGlide glideKey={labelKey} transition={lineGlide} className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-y-clip">
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.span
                     key={labelKey}
@@ -438,7 +444,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
             {/* No box: a part that comes, goes or rolls stands left of the ones that stay. */}
             <span className="contents" aria-hidden="true">
               {/* Shown by the panel's width (a container query), not the viewport's. */}
-              <WidthGlide glideKey={shimmer ? summaryLabel : ''} transition={glide} className="relative hidden shrink-0 overflow-y-clip empty:hidden @md:block">
+              <WidthGlide glideKey={shimmer ? summaryLabel : ''} transition={lineGlide} className="relative hidden shrink-0 overflow-y-clip empty:hidden @md:block">
                 <AnimatePresence mode="popLayout" initial={false}>
                   {shimmer && (
                     <motion.span
@@ -485,7 +491,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 
         <AnimatePresence initial={false}>
           {readsSources && (
-            <HeightArrival key="sources">
+            <HeightArrival key="sources" departure={motionDeliberateMove}>
               <HeightExpand open={!open}>
                 <SourceTray documents={sourceCards} anchorPrefix={anchorPrefix} />
               </HeightExpand>
