@@ -498,7 +498,7 @@ fn retry_after(said: &str, now: SystemTime) -> Option<Duration> {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Watch {
     step: Step,
     requested_model: String,
