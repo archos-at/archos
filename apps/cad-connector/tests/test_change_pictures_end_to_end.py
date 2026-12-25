@@ -1,0 +1,80 @@
+import pytest
+
+from cad_simulator import batch, writing
+from cad_simulator.attributes import COMPOSITES
+from cad_simulator.building import FIRST_DOOR
+from change_requests import FIRE, change, setting
+
+pytestmark = pytest.mark.e2e
+COMPOSITE, NUMBER = "Construction_CompositeName", "Türen/Türnummer"
+AW25, AW38 = COMPOSITES[1], COMPOSITES[2]
+
+
+@pytest.fixture
+def open_office(shared_office):
+    archicad = shared_office.archicad
+    elements, steps = archicad.elements, list(archicad.undo_steps)
+    yield shared_office
+    archicad.elements, archicad.undo_steps = elements, steps
+
+
+def of_kind(office, kind: str, story: int = 0) -> list:
+    return [one for one in office.archicad.elements.values() if (one.kind, one.story) == (kind, story)]
+
+
+def outer_walls(office, story: int = 0) -> list:
+    return [one for one in of_kind(office, "Wall", story) if one.details["begThickness"] > 0.2]
+
+
+def shapes(answer: dict, role: str) -> dict:
+    return {one["guid"]: one for one in answer["plan"]["shapes"] if one["role"] == role}
+
+
+def rebuilt(*walls, name: str = AW38) -> dict:
+    return change(*(setting(name, COMPOSITE, one.guid) for one in walls))
+
+
+def applied(office, wanted: dict) -> dict:
+    return office.workspace.result("apply", {**wanted, "basis": office.workspace.result("rehearse", wanted)["basis"]})
+
+
+def test_writing_over_a_formula_is_said_and_can_be_taken_back(open_office):
+    calculated = f"0.{open_office.archicad.elements[FIRST_DOOR].element_id}"
+    written = applied(open_office, change(setting("T2.01", NUMBER)))["changes"][0]
+    assert (written["before"], written["beforeStatus"]) == (calculated, "calculated")
+    assert (written["after"], written["afterStatus"]) == ("T2.01", "own")
+    back = change({"guid": FIRST_DOOR, "property": NUMBER, "useDefault": True})
+    preview = open_office.workspace.result("rehearse", back)["changes"][0]
+    assert [preview[one] for one in ("before", "beforeStatus", "after", "afterStatus")] == [
+        "T2.01",
+        "own",
+        None,
+        "calculated",
+    ]
+    found = applied(open_office, back)
+    assert (found["changes"][0]["after"], found["confirmedElements"]) == (calculated, 1)
+    assert open_office.workspace.result("rehearse", back)["unchanged"] == 1
+
+
+def test_the_elements_that_did_not_take_a_value_are_counted_and_named(open_office, monkeypatch):
+    doors = of_kind(open_office, "Door")
+
+    def all_but_the_last(archicad, given):
+        writing.set_property_values(archicad, {"elementPropertyValues": given["elementPropertyValues"][:-1]})
+        return {"executionResults": [writing.SUCCESS] * len(given["elementPropertyValues"])}
+
+    monkeypatch.setitem(batch.BATCHABLE, "SetPropertyValuesOfElements", all_but_the_last)
+    found = applied(open_office, change(*(setting("EI 90", FIRE, one.guid) for one in doors)))
+    assert (found["elements"], found["confirmedElements"]) == (len(doors), len(doors) - 1)
+    missed = found["notConfirmed"][0]
+    assert (missed["elementId"], missed["after"]) == (doors[-1].element_id, "EI 90")
+    assert missed["found"] == missed["before"] != "EI 90"
+
+
+def test_a_step_that_changed_nothing_is_not_confirmed_by_the_element_still_being_there(open_office, monkeypatch):
+    wall = outer_walls(open_office)[0]
+    untouched = lambda archicad, given: {"executionResults": [writing.SUCCESS]}  # noqa: E731
+    monkeypatch.setitem(batch.BATCHABLE, "ModifyWalls", untouched)
+    found = applied(open_office, rebuilt(wall, name=AW25))
+    assert (found["elements"], found["confirmedElements"], found["verified"]) == (1, 0, 0)
+    assert [(one["guid"], one["after"], one["found"]) for one in found["notConfirmed"]] == [(wall.guid, AW25, None)]

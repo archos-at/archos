@@ -3,10 +3,7 @@ import { ApiRequestError } from './api-error'
 
 export type { BimComparison }
 
-export interface CompareBimModelInput {
-  baseModelId: string
-  limit: number
-}
+export type CompareBimModelInput = { limit: number } & ({ baseModelId: string } | { baseStateId: string })
 
 export const compareBimModel = async (
   modelId: string,

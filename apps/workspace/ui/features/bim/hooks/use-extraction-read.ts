@@ -2,10 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getJson, IDLE, isRefusal, type AsyncState } from '../lib/async-request'
-import type { BimModelHeaderView } from '../lib/model-header'
-
-export const isBeingExtracted = (model: BimModelHeaderView): boolean =>
-  model.status === 'pending' || model.status === 'extracting'
 
 const inFlight = new Map<string, Promise<unknown>>()
 

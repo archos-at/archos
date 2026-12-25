@@ -1,0 +1,26 @@
+#pragma once
+
+#include <string>
+
+namespace workspace_panel {
+
+class PageWatch {
+public:
+    explicit PageWatch (const std::string& origin);
+
+    void opening ();
+    void addressChanged (const std::string& address);
+    bool failedForGood (const std::string& address, bool aborted);
+    bool finishedWithoutPage ();
+    bool needsReload () const { return state == State::Failed; }
+
+private:
+    enum class State { Opening, Arrived, Open, Failed };
+
+    std::string origin;
+    std::string current;
+    State state = State::Opening;
+    bool sawFailure = false;
+};
+
+}

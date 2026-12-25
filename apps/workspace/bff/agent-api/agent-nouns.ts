@@ -5,6 +5,7 @@ export const AGENT_NOUNS = [
   'assignment',
   'base-knowledge',
   'bim',
+  'cad',
   'control',
   'conversation',
   'cross-project',

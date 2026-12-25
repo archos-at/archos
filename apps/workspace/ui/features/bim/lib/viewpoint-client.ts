@@ -37,3 +37,8 @@ export function addSnapshot(
     parseView
   )
 }
+
+/** What a mark is about: the elements picked when it was set, and the one its pin stands on. */
+export const markElements = ({ components, pin }: Pick<ViewpointView, 'components' | 'pin'>): string[] => [
+  ...new Set([...components.selection, ...(pin?.globalId ? [pin.globalId] : [])]),
+]

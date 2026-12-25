@@ -3,6 +3,7 @@ import { knowledgeContextSchema } from '@/lib/base-knowledge/context/wire'
 
 export const turnContextRequestSchema = z.object({
   query: z.string().trim().max(2000).optional(),
+  askedOnComputer: z.guid().optional().describe('The asker’s connected computer whose CAD program the question was typed in.'),
 }).strict()
 
 export const TURN_CONTEXT_PARTS = [

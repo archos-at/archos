@@ -7,4 +7,7 @@ export const THREAD_GUTTER =
 
 export const CHAT_COLUMN = '@container/chat'
 
+export const THREAD_SCROLL =
+  'flex flex-1 flex-col overflow-y-auto overscroll-contain [scrollbar-gutter:stable] @min-[40rem]/chat:scrollbar-hide'
+
 export const CHAT_COLUMN_FULL_HEIGHT = '@container-size/chat'

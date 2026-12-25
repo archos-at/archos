@@ -1,0 +1,13 @@
+---
+# area: administration
+# date: 2026-12-22
+features:
+  - >
+    The organisation settings have a new section, "Archicad & Rechner": whoever manages the office's people sees every connected computer there and ends the connection of a lost one at once.
+    It also says in plain words what is copied from Archicad models to the projects, since when, and deletes all copies of a model.
+fixes:
+  - >
+    A copy button now visibly says that it copied, or asks you to copy by hand when the browser does not allow it.
+operators:
+  - >
+    Removing somebody from an organization now ends their connected computers too: at the computer's next contact, or with the hourly sweep "cad-device-sweep".

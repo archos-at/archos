@@ -270,3 +270,24 @@ def test_fetch_answers_none_when_the_bff_cannot_decide(monkeypatch):
             is None
         )
     assert turn_decision.fetch_turn_decision(None, conversation_id="c", answer_message_id=None) is None
+
+
+@pytest.mark.parametrize(
+    ("workspace_read", "project_id", "reads"),
+    [("all", "p1", True), ("all", None, False), ("document+projectFacts", "p1", False), ("none", "p1", False)],
+)
+def test_a_turn_reads_the_projects_open_work_only_where_the_bff_loads_it(workspace_read, project_id, reads):
+    decision = signed_decision(may={"workspaceRead": workspace_read})
+
+    assert decision.reads_open_work(project_id) is reads
+
+
+def test_the_turn_s_open_work_read_counts_as_reading_the_project(monkeypatch):
+    from agent.common import turn_decision as module
+    from agent.core import retrieval_attempts
+
+    monkeypatch.setattr(module, "current_turn_decision", lambda: signed_decision(may={"workspaceRead": "all"}))
+    monkeypatch.setattr("agent.project_context.get_project_id_from_context", lambda: "p1")
+    assert retrieval_attempts.project_read([]) is True
+    monkeypatch.setattr("agent.project_context.get_project_id_from_context", lambda: None)
+    assert retrieval_attempts.project_read([]) is False

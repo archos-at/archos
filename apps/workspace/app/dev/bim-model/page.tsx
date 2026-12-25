@@ -52,6 +52,8 @@ function BimModelPreview(): JSX.Element {
                 elementCount: 171,
                 errorMessage: null,
                 summary: null,
+        extractedAt: null,
+        newerVersion: null,
         arrivedAt: '2026-02-03T10:00:00.000Z',
               },
             ]}

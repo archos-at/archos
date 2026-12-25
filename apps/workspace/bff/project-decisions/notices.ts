@@ -17,11 +17,14 @@ const excerptOf = ({ statement, internal }: Pick<ProjectDecisionRow, 'statement'
   internal ? null : excerptAround(statement, null, length)
 const inOneLine = (parts: readonly (string | null | undefined)[]): string | null => parts.filter(Boolean).join(' · ') || null
 
-const factsOf = ({ waiting, newest }: WaitingDecisions) => ({
-  waiting,
-  variant: waiting === 1 ? 'one' : 'many',
-  excerpt: inOneLine(newest.map((one) => excerptOf(one, waiting === 1 ? EXCERPT_LENGTH : ONE_OF_SEVERAL_LENGTH))),
-})
+const withNote = (decision: Pick<ProjectDecisionRow, 'statement' | 'internal'>, note: string | null | undefined): string | null =>
+  decision.internal ? null : inOneLine([note && `"${note}"`, excerptOf(decision)])
+
+const factsOf = ({ waiting, newest }: WaitingDecisions) => {
+  const [only] = waiting === 1 ? newest : []
+  if (only?.asksIfOver) return { waiting, variant: 'whether_over', excerpt: withNote(only, only.overNote) }
+  return { waiting, variant: only ? 'one' : 'many', excerpt: inOneLine(newest.map((one) => excerptOf(one, only ? EXCERPT_LENGTH : ONE_OF_SEVERAL_LENGTH))) }
+}
 
 /** One entry per project however many decisions wait there: whoever has nine to confirm opens one list. */
 export const onConfirmationAsked = (decision: NoticedDecision, actorUserId: string): Promise<void> =>
@@ -85,7 +88,7 @@ export const onReminded = (decision: NoticedDecision, actorUserId: string, note?
 export const onReturned = (decision: NoticedDecision, actorUserId: string): Promise<void> => askAgain(decision, decision.writtenBy, actorUserId, 'returned', excerptOf(decision))
 
 export const onSaidOver = (decision: NoticedDecision, askedUserId: string, actorUserId: string, note?: string): Promise<void> =>
-  askAgain(decision, askedUserId, actorUserId, 'said_over', decision.internal ? null : inOneLine([note && `"${note}"`, excerptOf(decision)]))
+  askAgain(decision, askedUserId, actorUserId, 'said_over', withNote(decision, note))
 
 export const onDecisionAnswered = (decision: NoticedDecision, outcome: 'confirmed' | 'passed_on' | 'denied' | 'outdated' | 'taken_back' | 'held_again' | 'still_holds' | 'replaces_another', actorUserId: string): Promise<void> =>
   bestEffortInbox(`answer to decision ${decision.id}`, decision.organizationId, async () => {

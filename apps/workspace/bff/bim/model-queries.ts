@@ -8,7 +8,7 @@ import { bimModels } from '@/lib/db/schema/bim'
 import { documents } from '@/lib/db/schema/documents'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { withCurrentHealthScore } from './health-score'
-import type { BimModelStatus, BimModelSummary } from './types'
+import type { BimModelStatus, BimModelSummary, BimNewerVersion } from './types'
 
 export interface BimModelHeader {
   id: string
@@ -25,6 +25,8 @@ export interface BimModelHeader {
   /** When the file shown came in: reading it again changes `updatedAt`, a new version changes this. */
   arrivedAt: Date
   updatedAt: Date
+  extractedAt: Date | null
+  newerVersion: BimNewerVersion | null
 }
 
 const arrivedAt = sql`coalesce(
@@ -48,6 +50,8 @@ const MODEL_COLUMNS = {
   searchKeysIndexed: bimModels.searchKeysIndexed,
   arrivedAt,
   updatedAt: bimModels.updatedAt,
+  extractedAt: bimModels.extractedAt,
+  newerVersion: bimModels.newerVersion,
 } as const
 
 function modelHeader(row: BimModelHeader): BimModelHeader {

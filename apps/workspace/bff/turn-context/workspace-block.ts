@@ -1,14 +1,22 @@
 import type { ProposedChangeKind, ProposedChangeStatus } from '@/lib/proposals/types'
 import type { WorkspaceRead } from '@/lib/conversation-context/types'
+import { cadStandingLines } from './cad-standing'
+import type { CadStanding } from '@/lib/cad/turn-standing'
+import { overviewLines } from './open-model-overview'
+import type { CadModelNames } from '@/lib/cad/wire'
 import { oneLine, quotedWord } from '@/lib/agent-api/print/cell'
 import { isRecord } from '@/lib/agent-api/json-record'
 import { excerptAround } from '@/lib/text/excerpt'
 
 export const WORKSPACE_BLOCK_HEADER = 'WORKSPACE v1'
 
+export const MODEL_CHANGES_HEADER =
+  "changes to the asker's Archicad model prepared in this conversation, as they stand now (newest first; this is what happened, whatever was said earlier):"
+
 export const MAX_WORKSPACE_PROPOSALS = 8
 
 export const MAX_PROPOSAL_LINE_CHARS = 200
+export const MAX_MODEL_CHANGE_CHARS = 600
 
 export const MAX_WORKSPACE_CONNECTORS = 20
 
@@ -40,6 +48,24 @@ export interface WorkspaceFacts {
   proposals: WorkspaceProposalFact[]
   proposalsTruncated: boolean
   officeConventions?: readonly string[] | null
+  openModels?: readonly OpenModelFact[] | null
+  /** What is filed of the project's model, where it is known not to be open. */
+  filedModels?: readonly FiledModelFact[] | null
+  modelChanges?: readonly string[] | null
+  cadStanding?: CadStanding | null
+}
+
+export interface FiledModelFact {
+  name: string
+  at: string
+  by: string | null
+}
+
+export interface OpenModelFact {
+  name: string
+  linked: boolean
+  selected: number
+  overview?: CadModelNames | null
 }
 
 const STATUS_WORDS: Record<ProposedChangeStatus, string> = {
@@ -66,6 +92,23 @@ function audienceLine(conversation: WorkspaceFacts['conversation']): string {
     none: 'no workspace read runs here (who reads it could not be decided); writes are still proposed',
   }[conversation.workspaceRead]
   return `conversation: ${conversation.id} · ${audience}`
+}
+
+function openModelLine({ name, linked, selected }: OpenModelFact): string {
+  const named = `"${excerptAround(name, null, MAX_PROPOSAL_LINE_CHARS)}"`
+  if (!linked) return `open in the asker's Archicad: ${named}, linked to no project (cad-change \`act: link\` makes it this one's when the asker says so)`
+  const chosen = selected === 0 ? 'nothing selected' : `${selected} element(s) selected, which "this" and "here" mean (cad-read, \`selected: true\`)`
+  return `open in the asker's Archicad: ${named}, this project's model as it stands now, read with cad-read and changed through cad-change \`act: preview\`, which writes nothing and puts the change on a card for the asker · ${chosen}`
+}
+
+function filedModelLine(models: readonly FiledModelFact[]): string {
+  const states = models.map(
+    ({ name, at, by }) => `"${excerptAround(name, null, MAX_PROPOSAL_LINE_CHARS)}", state of ${at}${by ? ` by ${excerptAround(by, null, MAX_PROPOSAL_LINE_CHARS)}` : ''}`
+  )
+  return (
+    `this project's model is not open in the asker's Archicad; filed in the project: ${states.join(' · ')}. ` +
+    'bim-model-query reads a filed state, which may be older than the model is now. A change to the model needs it open in Archicad.'
+  )
 }
 
 function connectorsLine(connectors: readonly WorkspaceConnectorFact[]): string {
@@ -104,6 +147,16 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
       )
     }
   }
+  if (facts.cadStanding) lines.push(...cadStandingLines(facts.cadStanding))
+  const openModels = facts.openModels ?? []
+  for (const model of openModels) lines.push(openModelLine(model), ...(model.overview ? overviewLines(model.overview) : []))
+  if (!openModels.some(({ linked }) => linked) && facts.filedModels?.length) lines.push(filedModelLine(facts.filedModels))
+  if (facts.modelChanges && facts.modelChanges.length > 0) {
+    lines.push(
+      MODEL_CHANGES_HEADER,
+      ...facts.modelChanges.map((fact) => `- ${excerptAround(fact, null, MAX_MODEL_CHANGE_CHARS)}`)
+    )
+  }
   if (facts.officeConventions && facts.officeConventions.length > 0) lines.push(...facts.officeConventions)
   return lines.join('\n')
 }
@@ -123,6 +176,13 @@ export function proposalSummaryOf(kind: ProposedChangeKind, payload: unknown): s
     return `${operation} ${count} file(s)`
   }
   return kind
+}
+
+/** The model change a proposal is there to apply. */
+export function appliedModelChangeOf(kind: ProposedChangeKind, payload: unknown): string | null {
+  if (kind !== 'operation' || !isRecord(payload) || payload.operation !== 'cad-change-apply') return null
+  const params = isRecord(payload.input) ? payload.input.params : null
+  return isRecord(params) && typeof params.changeId === 'string' ? params.changeId : null
 }
 
 export function proposalOutcomeOf(results: unknown): string | null {
