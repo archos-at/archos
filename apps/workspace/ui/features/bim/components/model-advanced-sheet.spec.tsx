@@ -113,7 +113,7 @@ describe('ModelAdvancedSheet — rooms', () => {
 
 describe('ModelAdvancedSheet — revisions of one name in several folders', () => {
   const revision = (number: number) =>
-    model({ id: `m-${number}`, documentId: `doc-${number}`, filename: 'Modell.ifc', updatedAt: `2026-0${number}-01T00:00:00.000Z` })
+    model({ id: `m-${number}`, documentId: `doc-${number}`, filename: 'Modell.ifc', arrivedAt: `2026-0${number}-01T00:00:00.000Z` })
   const models = [revision(3), revision(2), revision(1)]
   const compared = () =>
     fetchMock.mock.calls

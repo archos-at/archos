@@ -171,6 +171,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
   'lib/projects/folder-derived-repository.ts#listReportsDerivedFrom|documentVersions':
     "The agent's own reports drawn from a purged folder (see SEES_EVERY_ROW): none of them is an upload.",
 
+  'lib/bim/model-queries.ts#<module>|documentVersions':
+    'When the current file of a listed model came in: a column of the model queries, which join `documents` behind the predicate. A date.',
   'lib/bim/element-queries.ts#elementScope|bimModels':
     "The tenant half of every element query's WHERE, on a model id `getAccessibleModel` or `runBimQuery` already read.",
   'lib/bim/element-queries.ts#listBimElements|bimElements': 'Elements of a model read through its reader (`getAccessibleModel`, `resolveInternalModel`).',
