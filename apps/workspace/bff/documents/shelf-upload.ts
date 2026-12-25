@@ -9,7 +9,7 @@ import { auditScreeningOverride, type NameGateResult } from '@/lib/upload-screen
 import { assertMayReplaceHeld } from '@/lib/upload-screening/quarantine-reviewers'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { declareDocuments } from '@/lib/files/declaration'
-import { deliveredAs } from './index-in-name'
+import { deliveryOf } from './index-in-name'
 import { leftToTheSweep } from './stale-pending'
 import { admitDocument, copyFile, forgetFile, storeFile, type StoredFile } from '@/lib/storage/admission'
 import { publishShelfChanged } from './shelf-live'
@@ -57,6 +57,7 @@ export interface StoredSource {
   size: number
   fileId: string
   writtenBy?: DocumentSubmitActor
+  copyOf?: { metadata: unknown }
 }
 
 export type UploadSource = File | StoredSource
@@ -292,7 +293,7 @@ async function writeRow(
     uploadBatchId: input.uploadBatchId,
     metadata: {
       ...(input.metadata && { ...input.metadata, ingestContentHash: stored.contentHash }),
-      ...deliveredAs(input.file.name, stored.contentHash),
+      ...deliveryOf(input.file, stored.contentHash),
     },
   }
   if (placed.superseded) {

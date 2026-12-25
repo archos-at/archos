@@ -106,7 +106,7 @@ async function copyDocument(
       await assertMoveKeepsOutOfStandards(session, item.id, folderId)
     }
     const { filename, displayName } = storedUnder(item.name)
-    const file = { name: filename, type: source.contentType ?? UNKNOWN_CONTENT_TYPE }
+    const file = { name: filename, type: source.contentType ?? UNKNOWN_CONTENT_TYPE, copyOf: { metadata: source.metadata } }
     const result = await withNewestBytes(source, (bytes) => storeCopy(session, run, folderId, { ...file, ...bytes }, item.choice ?? 'refuse'))
     if (result.skipped || result.unchanged) return { skipped: true }
     const replaced = item.replaces !== undefined && result.documentId === item.replaces

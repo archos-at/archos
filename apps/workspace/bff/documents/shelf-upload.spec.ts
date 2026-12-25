@@ -1001,4 +1001,17 @@ describe('uploadToShelf — the name a content arrived under', () => {
 
     expect(vi.mocked(replaceDocumentFile).mock.calls[0][2].metadata).toMatchObject({ delivered: { name: 'plan_index_b.pdf', contentHash: HASH } })
   })
+
+  it('records for a copy what its source recorded, and nothing where the source recorded nothing', async () => {
+    const delivered = { name: 'Plan_Index_B.pdf', contentHash: HASH }
+    const copy = { name: 'Plan_Index_C.pdf', type: 'application/pdf', size: 8, fileId: '00000000-0000-4000-8000-0000000000e1' }
+    const shelf = { kind: 'project', projectId: 'proj-2' } as const
+
+    await uploadToShelf(session, shelf, { file: { ...copy, copyOf: { metadata: { delivered } } }, folderId: null, onConflict: 'refuse' })
+    await uploadToShelf(session, shelf, { file: { ...copy, copyOf: { metadata: null } }, folderId: null, onConflict: 'refuse' })
+
+    const [carried, none] = vi.mocked(insertDocument).mock.calls.map(([row]) => row.metadata)
+    expect(carried).toMatchObject({ delivered })
+    expect(none).not.toHaveProperty('delivered')
+  })
 })

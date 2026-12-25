@@ -22,6 +22,12 @@ export interface ReadDocument {
 /** A replaced document keeps its old name, so the name a content came in under is recorded with the content. */
 export const deliveredAs = (name: string, contentHash: string) => ({ delivered: { name, contentHash } })
 
+export function deliveryOf(file: { name: string; copyOf?: { metadata: unknown } }, contentHash: string) {
+  if (!file.copyOf) return deliveredAs(file.name, contentHash)
+  const delivered = (file.copyOf.metadata as { delivered?: unknown } | null | undefined)?.delivered
+  return delivered ? { delivered } : {}
+}
+
 function deliveredName({ metadata, contentHash }: ReadDocument): string | null {
   const delivered = (metadata as { delivered?: { name?: unknown; contentHash?: unknown } } | null | undefined)?.delivered
   return typeof delivered?.name === 'string' && contentHash && delivered.contentHash === contentHash ? delivered.name : null

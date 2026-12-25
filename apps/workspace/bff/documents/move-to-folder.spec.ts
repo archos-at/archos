@@ -633,7 +633,7 @@ describe('moveDocumentToFolder into a folder that holds the name', () => {
 
     expect(vi.mocked(uploadToShelf).mock.calls[0]?.slice(1)).toEqual([
       { kind: 'project', projectId: 'proj-1' },
-      { file: expect.objectContaining({ name: 'fluchtwegplan.pdf', fileId: 'file-newest', size: 5, writtenBy: 'human' }), folderId: 'folder-1', onConflict: { replaces: 'doc-there' } },
+      { file: expect.objectContaining({ name: 'fluchtwegplan.pdf', fileId: 'file-newest', size: 5, writtenBy: 'human', copyOf: expect.anything() }), folderId: 'folder-1', onConflict: { replaces: 'doc-there' } },
       request,
     ])
     expect(moveDocumentToBin).toHaveBeenCalledWith(SESSION, 'doc-1', request, { leaveSubpages: { replacedBy: 'doc-there' } })
