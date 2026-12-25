@@ -7,7 +7,7 @@ import { projectDecisionSources, type ProjectDecisionSourceRow } from '@/lib/db/
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { withTenant } from '@/lib/db/tenant-context'
 import { documentVisibleTo, memberReader } from '@/lib/documents/visibility'
-import type { DecisionScope } from './repository'
+import type { DecisionScope } from './reach'
 
 /** Oldest first; those taken off only for the history. */
 export async function listDecisionSources(

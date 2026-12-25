@@ -151,9 +151,9 @@ export const memoryChange = mergeOperations({
       'with who decided it and when, and it holds once that person stands behind it. Read the log with project-get `view: decisions`. What somebody ' +
       'has to do about a decision is an issue: issue-change.',
     'decision-decide': '`decision-decide` settles an open question.',
-    'decision-replaces': '`decision-replaces` says which earlier decisions one takes the place of.',
+    'decision-replaces': '`decision-replaces` says which earlier decisions one takes the place of, or which hold `beside` it.',
     'decision-correct': '`decision-correct` fixes a slip or the topic.',
-    'decision-answer': '`decision-answer` confirms, passes on or denies what waits for the person.',
+    'decision-answer': '`decision-answer` confirms, passes on or denies what waits for the person, or says that one which holds is over.',
     'decision-attach': '`decision-attach` lays files or pages of the project with it or takes them off.',
   },
   discriminator: 'act',

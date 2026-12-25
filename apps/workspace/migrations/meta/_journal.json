@@ -2654,6 +2654,13 @@
       "when": 1797994800000,
       "tag": "0378_project_decisions",
       "breakpoints": true
+    },
+    {
+      "idx": 379,
+      "version": "7",
+      "when": 1797998400000,
+      "tag": "0379_project_decision_beside",
+      "breakpoints": true
     }
   ]
 }

@@ -93,8 +93,9 @@ const changesTo = (decision: DecisionView, change: Change): string[] =>
     return [`${name} ${before ? `from ${quoted(before)} ` : ''}to ${after === null ? 'nothing' : quoted(after)}`]
   })
 
-const heldBeside = ({ alongside }: DecisionView, taken: readonly DecisionView[]): string => {
-  const beside = alongside.filter(({ decisionId }) => !taken.some(({ id }) => id === decisionId))
+const namedBeside = (names: readonly string[]): string => (names.length === 0 ? '' : ` It holds beside ${names.join(', ')}: from then on each names the other.`)
+const heldBeside = ({ alongside }: DecisionView, settled: readonly DecisionView[]): string => {
+  const beside = alongside.filter(({ decisionId }) => !settled.some(({ id }) => id === decisionId))
   return beside.length === 0 ? '' : ` Already confirmed and still holding beside it: ${beside.map(calledWithPart).join(', ')}.`
 }
 
@@ -119,6 +120,12 @@ function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, { 
   if (answer.answer === 'unsure') {
     return `${called(decision)}${factsOf(decision, nameOf)}: you cannot say whether that was decided. ${decision.createdByName ?? 'Whoever wrote it down'} is asked where it comes from. Until it is confirmed it does not hold.`
   }
+  if (answer.answer === 'says_over') {
+    return `${called(decision)}${factsOf(decision, nameOf)}: you say that it is over${answer.note ? `, because ${quoted(answer.note)}` : ''}. ${decision.confirmedByName ?? 'Whoever leads the project'} is asked, and it goes on holding until they end it.`
+  }
+  if (answer.answer === 'still_holds') {
+    return `${called(decision)}${factsOf(decision, nameOf)}: it still holds, though ${decision.saidOver?.byName ?? 'somebody'} said that it is over${decision.saidOver?.note ? `, because ${quoted(decision.saidOver.note)}` : ''}. Nobody is asked about it any more.`
+  }
   if (answer.answer === 'outdated' && decision.standing === 'confirmed') {
     const newer = earlier.get(answer.replacedBy ?? '')
     const instead = newer ? ` ${calledWithPart(newer)} takes its place.` : ' Nothing recorded takes its place.'
@@ -137,12 +144,15 @@ function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, { 
     return `${called(decision)}${factsOf(decision, nameOf)}: your yes was a mistake. It no longer holds, and waits to be confirmed.${again}`
   }
   const added = (answer.replaces ?? []).flatMap((id) => earlier.get(id) ?? []).filter(({ id }) => !decision.replaces.some((link) => link.decisionId === id))
+  const stays = (answer.beside ?? []).flatMap((id) => earlier.get(id) ?? [])
+  const beside = [...decision.beside.filter(({ decisionId }) => ![...stays, ...added].some(({ id }) => id === decisionId)).map(linkedIn(earlier)), ...stays.map(calledWithPart)]
   const taking = [...decision.replaces.filter((link) => stillReplaced(decision, link, earlier)).map(linkedIn(earlier)), ...added.map(calledWithPart)]
   const changes = changesTo(decision, answer)
   const says = [
     besideIt(decision),
     taking.length > 0 && ` From then on it takes the place of ${taking.join(', ')}.`,
-    heldBeside(decision, added),
+    namedBeside(beside),
+    heldBeside(decision, [...added, ...stays]),
     lyingWithStored(decision),
   ]
   const change = changes.length > 0 && ` It changes the ${changes.join(', the ')}.`
@@ -176,7 +186,7 @@ async function answers(session: AuthorizedSession, projectId: string, body: unkn
     requireMayAnswer(decisions[index], answer)
   }
   const [added, nameOf, confirming] = await Promise.all([
-    decisionsAsked(session, projectId, [...new Set(given.flatMap((one) => [...(one.replaces ?? []), ...(one.replacedBy ? [one.replacedBy] : [])]))].map((decisionId) => ({ decisionId }))),
+    decisionsAsked(session, projectId, [...new Set(given.flatMap((one) => [...(one.replaces ?? []), ...(one.beside ?? []), ...(one.replacedBy ? [one.replacedBy] : [])]))].map((decisionId) => ({ decisionId }))),
     namesFor(session),
     Promise.all(given.map(async (one) => (one.answer === 'someone_else' ? await confirmingWith(session, projectId, one) : null))),
   ])
@@ -210,20 +220,25 @@ async function attachment(session: AuthorizedSession, projectId: string, decisio
 }
 
 async function replacement(session: AuthorizedSession, projectId: string, decisionId: string, body: unknown): Promise<string> {
-  const { revision, replaces } = setReplacedSchema.parse(body)
+  const { revision, replaces, beside } = setReplacedSchema.parse(body)
   const [decision] = await decisionsAsked(session, projectId, [{ decisionId, revision }])
-  const [next, before] = await Promise.all([
-    decisionsAsked(session, projectId, replaces.map((id) => ({ decisionId: id }))),
-    decisionsNamed(session, projectId, replacedIds(decision)),
-  ])
-  const until = decision.replaces.map(linkedIn(byId(before))).join(', ') || 'nothing'
-  return `- ${calledWithPart(decision)} takes the place of ${next.map(calledWithPart).join(', ') || 'nothing'}. Until now it took the place of ${until}.`
+  const asked = async (ids: readonly string[] = []) => (await decisionsAsked(session, projectId, ids.map((id) => ({ decisionId: id })))).map(calledWithPart).join(', ') || 'nothing'
+  const [next, stays, before] = await Promise.all([asked(replaces), asked(beside), decisionsNamed(session, projectId, replacedIds(decision))])
+  const until = (links: readonly LinkedDecision[]) => links.map(linkedIn(byId(before))).join(', ') || 'nothing'
+  return [
+    `- ${calledWithPart(decision)}`,
+    replaces && ` takes the place of ${next}. Until now it took the place of ${until(decision.replaces)}.`,
+    beside && `${replaces ? ' It' : ''} holds beside ${stays}, and each names the other. Until now it was said to hold beside ${until(decision.beside)}.`,
+  ]
+    .filter(Boolean)
+    .join('')
 }
 
 async function newRecord(session: AuthorizedSession, projectId: string, body: unknown): Promise<string> {
-  const { statement, open, replaces = [], internal, documentIds = [], source, ...given } = recordDecisionSchema.parse(body)
-  const [earlier, nameOf, [saidIn], attached, confirming] = await Promise.all([
+  const { statement, open, replaces = [], beside = [], internal, documentIds = [], source, ...given } = recordDecisionSchema.parse(body)
+  const [earlier, stays, nameOf, [saidIn], attached, confirming] = await Promise.all([
     decisionsAsked(session, projectId, replaces.map((decisionId) => ({ decisionId }))),
+    decisionsAsked(session, projectId, beside.map((decisionId) => ({ decisionId }))),
     namesFor(session),
     documentNames(session, projectId, source?.documentId ? [source.documentId] : []),
     documentNames(session, projectId, documentIds),
@@ -236,7 +251,7 @@ async function newRecord(session: AuthorizedSession, projectId: string, body: un
     ...(source ? [{ label: source.label ?? null, quote: source.quote ?? null, documentName: saidIn ?? null }] : []),
     ...attached.map((documentName) => ({ label: null, quote: null, documentName })),
   ])
-  return `- ${what}.${holds}${besideIt(given)}${taking}${lying}${given.decidedByName && !saidIn && attached.length === 0 ? WITHOUT_PROOF : ''}${internal ? STAYS_INTERNAL : ''}`
+  return `- ${what}.${holds}${besideIt(given)}${taking}${namedBeside(stays.map(calledWithPart))}${lying}${given.decidedByName && !saidIn && attached.length === 0 ? WITHOUT_PROOF : ''}${internal ? STAYS_INTERNAL : ''}`
 }
 
 async function decided(session: AuthorizedSession, projectId: string, decisionId: string, body: unknown): Promise<string> {

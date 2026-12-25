@@ -10,6 +10,7 @@ import { decisionAsFile } from './as-file'
 import { deskOf, everybodysDesk, mayOf, nameOf, onDay, waitedFor, waitsForAnother, type Desk, type Directory } from './desk'
 import { linkedDecisions, replacementsAround, type LinkedRow } from './linked-repository'
 import { promisesIn } from './notices'
+import { besideOf } from './pairs-repository'
 import { findDecision, listDecisionEvents, listDecisionFolders, listDecisionRows, listHolding, type StandingDecision } from './repository'
 import { peopleNamed, seenSources, sourceView, type SourceReader } from './sources'
 import { listDecisionSources } from './sources-repository'
@@ -31,7 +32,13 @@ const sourceReaderOf = ({ reader, writes }: Desk, directory: Directory): SourceR
 
 export async function viewsOf(desk: Desk, rows: readonly StandingDecision[], directory: Directory, { alongside = true }: { alongside?: boolean } = {}): Promise<DecisionView[]> {
   const ids = rows.map((row) => row.id)
-  const [{ links, now, linked }, sources] = await Promise.all([replacementsAround(desk.scope, ids, desk.reader), listDecisionSources(desk.scope, ids)])
+  const [{ links, now, linked }, sources, pairs] = await Promise.all([replacementsAround(desk.scope, ids, desk.reader), listDecisionSources(desk.scope, ids), besideOf(desk.scope, ids)])
+  const besides = await linkedDecisions(desk.scope, [...new Set(pairs.map(({ besideId }) => besideId))], desk.reader)
+  const heldBeside = (row: StandingDecision): LinkedDecision[] => {
+    if (row.standing !== 'confirmed' && row.standing !== 'unconfirmed') return []
+    const others = pairs.filter(({ decisionId, besideId }) => decisionId === row.id && !links.some((link) => link.decisionId === row.id && link.replacesId === besideId))
+    return others.map(({ besideId }) => linkTo(besides, besideId)).filter(({ decisionId, holds }) => decisionId !== null && holds)
+  }
   const waiting = rows.filter((row) => row.status === 'unconfirmed')
   const [seen, promises, holding] = await Promise.all([
     seenSources(desk.session, desk.scope, sources, desk.reader.userId),
@@ -72,6 +79,7 @@ export async function viewsOf(desk: Desk, rows: readonly StandingDecision[], dir
     replaces: links.filter((link) => link.decisionId === row.id).map((link) => linkTo(linked, link.replacesId)),
     replacedBy: links.filter((link) => link.replacesId === row.id).map((link) => linkTo(linked, link.decisionId)),
     nowHolds: now.filter((link) => link.replacesId === row.id).map((link) => linkTo(linked, link.decisionId)),
+    beside: heldBeside(row),
     sources: sources.filter((source) => source.decisionId === row.id).map((source) => sourceView(source, seen.get(source.id)!, row, reader)),
     revision: row.revision,
     createdByName: nameOf(directory, row.writtenBy),
@@ -84,6 +92,10 @@ export async function viewsOf(desk: Desk, rows: readonly StandingDecision[], dir
     remindedAt: reminding(row).remindedAt,
     returnedAt: row.returnedAt?.toISOString() ?? null,
     promisedFor: reminding(row).promisedFor,
+    saidOver:
+      row.standing === 'confirmed' && row.overSaidAt !== null
+        ? { byName: nameOf(directory, row.overSaidBy), askedName: nameOf(directory, row.overAskedUserId), at: row.overSaidAt.toISOString(), note: row.overNote }
+        : null,
     may: { ...mayOf(row, desk), remind: reminding(row).remind },
     waitsForMe: desk.reader.userId !== null && waitedFor(row) === desk.reader.userId,
   }))
@@ -137,7 +149,7 @@ function eventView(
   directory: Directory,
   sources: readonly { row: ProjectDecisionSourceRow; name: string | null }[]
 ): DecisionDetail['history'][number] {
-  const { fields = {}, replaces = [] } = event.before ?? {}
+  const { fields = {}, replaces = [], beside = [], note = null } = event.before ?? {}
   const named = (at: (row: ProjectDecisionSourceRow) => number | null) =>
     event.act === 'attachments_set' ? sources.filter(({ row }) => row.documentName !== null && at(row) === event.revision).map(({ name }) => name) : []
   return {
@@ -148,6 +160,8 @@ function eventView(
     at: event.createdAt.toISOString(),
     before: Object.fromEntries(Object.entries(fields).map(([field, value]) => [field, /(UserId|confirmedBy)$/.test(field) ? nameOf(directory, value) : value])),
     replacedBefore: replaces.map((id) => linkTo(linked, id)),
+    besideBefore: beside.map((id) => linkTo(linked, id)).filter(({ decisionId }) => decisionId !== null),
+    note,
     attached: named((row) => row.addedRevision),
     takenOff: named((row) => row.removedRevision),
   }
@@ -162,11 +176,11 @@ export async function readDecision(session: AuthorizedSession, projectId: string
     listDecisionSources(desk.scope, [decisionId], 'ever'),
     loadOrganizationDirectory(session.organizationId),
   ])
-  const replacedOnce = [...new Set(events.flatMap((event) => event.before?.replaces ?? []))]
+  const linkedOnce = [...new Set(events.flatMap((event) => [...(event.before?.replaces ?? []), ...(event.before?.beside ?? [])]))]
   const [[decision], seen, linked] = await Promise.all([
     viewsOf(desk, [row], directory),
     seenSources(session, desk.scope, everAttached),
-    linkedDecisions(desk.scope, replacedOnce, desk.reader),
+    linkedDecisions(desk.scope, linkedOnce, desk.reader),
   ])
   const reader = sourceReaderOf(desk, directory)
   const sources = everAttached.map((source) => ({ row: source, name: sourceView(source, seen.get(source.id)!, row, reader).documentName }))
