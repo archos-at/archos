@@ -107,7 +107,7 @@ export function DecisionSentence({
     }))
   return (
     <Collapsible ref={place} className="scroll-mt-4 scroll-mb-24 md:scroll-mb-6" open={opened} onOpenChange={onOpenChange} data-testid="decision" data-decision={decision.id}>
-      <CollapsibleTrigger className={cn('flex w-full items-baseline justify-between gap-6 rounded-control py-1.5 text-left pointer-coarse:py-2', FOCUS_RING)} data-attr="decision-open">
+      <CollapsibleTrigger className={cn('flex w-full items-baseline justify-between gap-6 rounded-control py-1.5 text-left pointer-coarse:py-2', FOCUS_RING)} data-attr="decision-read">
         <Words decision={decision} />
         {dated && <span className="text-muted-foreground shrink-0 text-sm tabular-nums">{words.calendarDay(dayOf(decision))}</span>}
       </CollapsibleTrigger>
