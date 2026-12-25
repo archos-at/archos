@@ -36,11 +36,6 @@ def harness_tests() -> set[str]:
     return set(yaml.safe_load(HARNESS_TASK.read_text(encoding="utf-8"))["vars"]["HARNESS_TESTS"].split())
 
 
-def tier_patterns() -> dict[str, list[str]]:
-    filters = yaml.safe_load(FILTERS.read_text(encoding="utf-8"))
-    return {tier: filters[tier] for tier in TIERS}
-
-
 def python_tokens(source: str) -> list[str]:
     tokens: list[str] = []
     try:

@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a reproducible AI-Q defect.
+description: Report a reproducible defect.
 title: "[Bug]: "
 body:
   - type: markdown
@@ -28,9 +28,9 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Include AI-Q version or commit, Python version, OS, deployment mode, and relevant package versions.
+      description: Include the version or commit, Python version, OS, deployment mode, and relevant package versions.
       placeholder: |
-        AI-Q commit:
+        Commit:
         Python:
         OS:
         Deployment:

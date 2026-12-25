@@ -107,27 +107,8 @@ UI_INPUTS = (
     "ci/*.json",
 )
 
-_SOURCE_DIRS = ("app", "bff", "ui", "i18n", "shared", "types", "config")
-_SPEC_INCLUDE = (
-    *(f"{root}/**/*.{kind}.{ext}" for root in _SOURCE_DIRS for kind in ("spec", "test") for ext in ("ts", "tsx")),
-    "*.spec.ts",
-    "*.spec.tsx",
-    "*.test.ts",
-    "*.test.tsx",
-    "tests/**/*.spec.ts",
-    "tests/**/*.spec.tsx",
-    "tests/**/*.test.ts",
-    "tests/**/*.test.tsx",
-    "purger/**/*.spec.mjs",
-    "observability/**/*.spec.mjs",
-    "workers/**/*.spec.mjs",
-    "scripts/**/*.spec.mjs",
-    "config/**/*.spec.mjs",
-    "eslint-rules/**/*.spec.mjs",
-)
-UI_SPECS = _SPEC_INCLUDE + tuple(glob.replace("/**/", "/") for glob in _SPEC_INCLUDE)
+UI_SPECS = ("*.spec.ts", "*.spec.tsx", "*.test.ts", "*.test.tsx", "*.spec.mjs")
 
-# declares them in a `// @disk-inputs:` line (globs relative to apps/workspace),
 READS_DISK = re.compile(
     r"""from ['"](?:node:)?fs(?:/promises)?['"]|require\(['"](?:node:)?fs|readdirSync|readFileSync|globSync"""
 )

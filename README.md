@@ -13,7 +13,7 @@ task setup                              # 1. every dependency, the agent skills 
 task local:up                           # 2. the whole app; open the address it prints and pick a person
 task local:sample                       # 3. a project with plans, a model, a chat and open work to look at
 task local:check                        # 4. prove it: sign-in, files, every page with flags off and on, an answer
-task verify                             # 5. the merge gate, the same tasks CI runs
+task verify                             # 5. the merge gate; CI adds browser, package and security suites
 ```
 
 `task local:up` needs PostgreSQL 16 server binaries and Redis, no Docker and no

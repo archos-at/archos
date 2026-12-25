@@ -40,8 +40,6 @@ backend:
   - 'contracts/housekeeping-routes.json'
   # The eval harnesses and their tests: `be:test:ci` runs `evals/` beside
   # `tests/`, so a harness-only change must still run the backend suite.
-  # It used to arrive here via the `retrieval` filter; that filter is gone
-  # (see below) and this line is what replaces it.
   - 'evals/**'
   # The recorded wire v2 turns and their schema: the contract fixtures
   # packages/agent/tests/common/test_wire_v2.py holds the producer to.
@@ -89,6 +87,7 @@ backend:
   # Read by packages/agent/tests/testing/agent_testing/door_catalog.py, a test helper.
   - 'apps/workspace/tests/fixtures/workspace/catalog.json'
   # Read as source by this tier's tests (ci/checks/check_ci_filter_reads.py --fix writes it):
+  - '.claude/hooks/session-start.sh'
   - '.github/filters.yml'
   - '.github/workflows/ci.yml'
   - '.github/workflows/security.yml'
@@ -248,16 +247,6 @@ backend:
 # runs on every pull request. These lines used to send every change that
 # carried a release note, which is most of them, through the whole 14-minute
 # backend lane for those ten seconds.
-# There was a `retrieval:` family here, feeding the `retrieval-eval` job. Both
-# are gone: the gate measured the real OIB Richtlinien, and those became
-# operator-provided and gitignored (data/oib/README.md), so no CI checkout can
-# hold a corpus to measure. The paths it watched
-# (packages/knowledge-layer, common/german_text.py, common/legal_terms.py,
-# evals/oib-retrieval) are all inside `backend:` — the last of
-# them only since the `evals/**` line above, added here so
-# removing the filter did not leave the harness watched by nothing. So nothing
-# lost a filter; only the job went. See ci.yml's `ci-ok` comment and ADR-0058's
-# "Update (2026-09-09)".
 workspace:
   # The Node version every job of this tier runs on (setup-node reads it).
   - '.node-version'
@@ -284,24 +273,7 @@ workspace:
   - 'apps/files/openapi.json'
   - 'apps/files/clients/**'
   - 'taskfiles/files.yml'
-  # The card schema is generated from the card models and the JSON schema into the Zod module
-  # the UI validates with, and `task workspace:cards:check` is the only gate
-  # that sees the Zod half (repo-lint has no node_modules). Without
-  # these lines a models-only PR skips this job and ships a stale
-  # `generated.ts`, which type-checks.
-  - 'packages/agent/src/agent/cards/models.py'
-  - 'packages/agent/src/agent/cards/card_model.py'
-  - 'packages/agent/src/agent/cards/proposal_cards.py'
-  - 'packages/agent/src/agent/cards/schematic_cards.py'
-  - 'packages/agent/src/agent/cards/calculation_card.py'
-  - 'packages/agent/src/agent/cards/formula_card.py'
-  - 'packages/agent/src/agent/cards/workspace_cards.py'
-  - 'packages/agent/src/agent/cards/file_operation_card.py'
-  - 'packages/agent/src/agent/cards/canvas_activity_card.py'
-  - 'packages/agent/src/agent/cards/look_card.py'
-  - 'packages/agent/src/agent/cards/revision_compare_card.py'
-  - 'packages/agent/src/agent/cards/ifc_cards.py'
-  - 'packages/agent/src/agent/cards/surface_card.py'
+  # The card-schemas hook fails a card model change that leaves this file behind.
   - 'contracts/cards/schemas.json'
   # The same wire v2 recordings, read by the UI's store and socket specs
   # (apps/workspace/tests/test-utils/wire-v2-fixtures.ts).
@@ -380,18 +352,15 @@ infra:
   # The Node version every job of this tier runs on (setup-node reads it).
   - '.node-version'
   - 'deploy/**'
-  # Parsed by image-dockerfiles.spec.ts and index-online-index-adoption.spec.ts.
+  # Parsed by image-dockerfiles.spec.ts.
   - 'apps/website/Dockerfile'
   - 'apps/website/runtime/server.mjs'
   - 'apps/workspace/migrations/**'
-  - 'apps/workspace/tests/test-utils/sql-statements.ts'
   # deploy/pulumi/src/platform/inbound-mail-worker.spec.ts reads the public site's
   # help and privacy paths the Worker's refusal links to.
   - 'contracts/public-site.json'
   # deploy/pulumi/src/app/housekeeping.spec.ts holds the CronJobs to the housekeeping routes.
   - 'contracts/housekeeping-routes.json'
-  # deploy/pulumi/src/data/qdrant-alerts.spec.ts reads the runbook it links.
-  - 'docs/deployment/qdrant-runbook.md'
   # deploy/pulumi/src/app/image-dockerfiles.spec.ts holds the converter image to every brand face.
   - 'packages/document-design/default/design.json'
   - 'packages/document-design/default/fonts/**'
@@ -404,12 +373,8 @@ infra:
   - 'apps/workspace/deploy/Dockerfile'
   - 'apps/workspace/scripts/build-jobs-bundle.ts'
   # End of the files this tier's tests read.
-# The two standalone IFC packages (ADR-0045). Their own family rather than a
-# line in `backend:` or `workspace:`, because they are outside BOTH workspaces —
-# own bun.lock, own uv.lock, own toolchains — so nothing the backend or
-# workspace jobs install can run them, and a `packages/`-only PR has no reason to
-# pay for a Next.js build. The `packages` job is ~4 minutes, essentially all of
-# it packages/ifc-spatial-py, which is why it is filtered at all.
+# Packages and runners whose suites neither the backend nor the workspace jobs
+# install. Their own family, so a change to one does not build the Next.js app.
 packages:
   # packages/brand has no suite of its own and is checked by the site and
   # workspace tiers (ADR-0145).
@@ -417,8 +382,6 @@ packages:
   # The file design system's compiler, run against the code runner's libraries
   # and Typst (task pkg:test:document-design).
   - 'packages/document-design/**'
-  # The guide for it, beside it.
-  - 'packages/*.md'
   - 'ci/hatchet_engine.sh'
   - 'apps/code-runner/**'
   - 'apps/browser-renderer/**'

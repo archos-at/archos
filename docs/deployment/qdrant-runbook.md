@@ -149,67 +149,28 @@ replicas of one shard are compared (see [Resync replicas](#resync-replicas-after
 
 **Metrics.** Each peer serves `/metrics` on port 6336 without the key and
 nothing else on that port; on 6333 the same path answers 401 without one. The
-OTel collector scrapes every peer there (job `qdrant`, label `peer`) and
-re-exposes the series on `otel-collector:8889/metrics`. No metrics backend
-runs yet, so read them by hand:
+OTel collector scrapes every peer there (job `qdrant`, label `peer`), sends the
+series to PostHog and re-exposes them on `otel-collector:8889/metrics`:
 
 ```bash
 kubectl -n grid port-forward svc/otel-collector 8889:8889 &
 curl -s localhost:8889/metrics | grep -E '^(up|collection_dead_replicas|collection_active_replicas_min|cluster_pending_operations_total|quota_exceeded)\{' | sed 's/{.*peer="\([^"]*\)".*}/ \1/'
 ```
 
-**Alerts.** The rules are in the ConfigMap `qdrant-alert-rules`
-(`qdrant.rules.yaml`, rendered by `deploy/pulumi/src/data/qdrant-alerts.ts`
-against the stack's memory limit). **They are inert: nothing stores the
-metrics and nothing evaluates the rules, on staging or anywhere else.** The
-collector only re-exposes the scrape on `otel-collector:8889/metrics`; no
-series is kept and no one is paged when a peer goes down. Each rule's `check`
-annotation is the by-hand command meanwhile.
+**Alerts.** Production's are the Qdrant rows of the PostHog alert
+[`platform-health.sql`](../../deploy/posthog/alerts/platform-health.sql):
 
-**Connecting alerting is a precondition for prod**, not a follow-up: every
-office's retrieval runs on this cluster, and QdrantPeerDown is the only signal
-of an outage before users notice. Staging runs without it, knowingly. Do not
-build a metrics stack in this repository; connect one that exists:
+| The alert says | Go to |
+|---|---|
+| peer down | [Replace a failed peer](#replace-a-failed-peer) |
+| dead shard replicas, or down to one active replica | [Replace a failed peer](#replace-a-failed-peer) |
+| shard with no active replica | [Restore one shard](#restore-one-shard-every-replica-dead) |
+| consensus stopped | [Replace a failed peer](#replace-a-failed-peer) |
+| over a quota and refusing writes | [Quotas](#quotas) |
 
-- the provider's metrics stack (the cluster ships one that cannot be removed,
-  which is why `installMetricsServer` is off): have it scrape
-  `otel-collector.grid.svc.cluster.local:8889` (path `/metrics`) and load
-  `qdrant.rules.yaml` from the `qdrant-alert-rules` ConfigMap as a rule group;
-- or a `vmalert` (or Prometheus) beside it, with
-  `-rule=/rules/qdrant.rules.yaml` from that ConfigMap mounted at `/rules`, its
-  datasource a VictoriaMetrics/Prometheus that scrapes the same endpoint, and
-  a notifier (Alertmanager) that reaches a person.
-
-Either way the scraper's pod needs a NetworkPolicy allow to the collector's
-port 8889 if it runs outside `grid`, and QdrantDiskHigh additionally needs the
-kubelet's volume stats (`kubelet_volume_stats_*`), which the collector does
-not scrape. Prove it works before prod depends on it: stop one peer on the
-scratch stack (`kubectl -n grid delete pod qdrant-2`) and see QdrantPeerDown
-reach a person.
-
-| Alert | Fires when | Go to |
-|---|---|---|
-| QdrantPeerDown | a peer has not answered a scrape for 2 min | [Replace a failed peer](#replace-a-failed-peer) |
-| QdrantDeadReplicas | a peer reports dead shard replicas for 5 min | [Replace a failed peer](#replace-a-failed-peer) |
-| QdrantShardWithoutActiveReplica | some shard has no active replica | [Restore one shard](#restore-one-shard-every-replica-dead) |
-| QdrantShardUnderReplicated | some shard has fewer than 2 active replicas for 15 min | [Replace a failed peer](#replace-a-failed-peer) |
-| QdrantPendingRaftOperations | uncommitted consensus operations for 10 min | [Replace a failed peer](#replace-a-failed-peer) |
-| QdrantConsensusStopped | a peer's consensus thread stopped | [Replace a failed peer](#replace-a-failed-peer) |
-| QdrantMemoryHigh | resident memory above 80% of the limit for 10 min | [OOM crash loop](#oom-crash-loop) |
-| QdrantQuotaExceeded | a peer refuses writes (507) over a quota | [Quotas](#quotas) |
-| QdrantDiskHigh | a data PVC above 70% for 15 min (needs the kubelet's volume stats, which the collector does not scrape) | [Quotas](#quotas) |
-| QdrantSearchLatencyHigh | p99 search on a peer above 500 ms for 10 min | [OOM crash loop](#oom-crash-loop) |
-| QdrantMmapsNearLimit | memory maps above 80% of `vm.max_map_count` | [OOM crash loop](#oom-crash-loop) |
-| QdrantRecoveryMode | a peer runs in recovery mode | [OOM crash loop](#oom-crash-loop) |
-| QdrantSnapshotsStale | no snapshot on any peer for 26 h | [Restore from snapshots](#restore-from-snapshots) |
-
-Drilled: the collector's export of three peers (482 series), and a Prometheus
-3.5 loading the rendered file (`promtool check rules`: 13 rules) that took
-QdrantPeerDown for `qdrant-2` to pending 46 s and firing 156 s after the peer
-stopped, and cleared it about 60 s after it returned. A peer that is down
-while nothing writes leaves `collection_dead_replicas` at 0: a replica is
-marked Dead only when a write fails on it. **QdrantPeerDown is the alert that
-sees an outage first.**
+A peer that is down while nothing writes leaves `collection_dead_replicas` at 0:
+a replica is marked Dead only when a write fails on it, so **peer down is the
+row that sees an outage first**.
 
 ## Dashboard
 
@@ -807,11 +768,8 @@ Every deployment has moved its vectors out of Chroma: production on
 staging as well. The one-time machinery (the exporter, the importer, the
 one-shot Kubernetes Job and its stack flag, the Compose switch that held the
 base-corpus sync back during an import, and the deploy's vector-store floor)
-was then removed. A stack that still sets the flag fails the plan with the
-keys to `pulumi config rm`, like the other retired vector keys
-(`RETIRED_VECTOR_KEYS` in `deploy/pulumi/src/config/qdrant.ts`). An
-installation still on Chroma would take the procedure and the code from the
-history, at the parent of the commit that removed them.
+was then removed. An installation still on Chroma would take the procedure and
+the code from the history, at the parent of the commit that removed them.
 
 There is no way back to Chroma. A revert of ADR-0115 would bring back a store
 that misses every write Qdrant has taken since the move. A backend image from

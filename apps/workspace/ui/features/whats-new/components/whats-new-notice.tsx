@@ -78,7 +78,7 @@ export function WhatsNewNotice({
     <NoticeCard
       open={open}
       title={t('notice.title')}
-      eyebrow={weekTitle({ ...state.summary, kind: 'week', version: null, summary: null, notes: [] }, locale, '')}
+      eyebrow={weekTitle(state.summary, locale)}
       onClose={close}
       actions={
         <>

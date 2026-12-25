@@ -1,24 +1,5 @@
 'use strict'
 
-const path = require('node:path')
-
-function loadPlaywright() {
-  const candidates = [
-    process.env.PLAYWRIGHT_MODULE,
-    'playwright',
-    '/opt/node-tools/node_modules/playwright',
-    path.join(__dirname, '../../apps/workspace/node_modules/playwright-core'),
-  ].filter(Boolean)
-  for (const candidate of candidates) {
-    try {
-      return require(candidate)
-    } catch {
-      // next candidate
-    }
-  }
-  throw new Error(`no Playwright found (tried ${candidates.join(', ')}); set PLAYWRIGHT_MODULE`)
-}
-
 const base = process.env.LOCAL_STACK_UI_ORIGIN
 const cookies = { anna: process.env.LOCAL_STACK_COOKIE_ANNA, bert: process.env.LOCAL_STACK_COOKIE_BERT }
 if (!base || !cookies.anna || !cookies.bert) {
@@ -51,7 +32,7 @@ const count = (result) => {
 }
 
 async function main() {
-  const { chromium } = loadPlaywright()
+  const { chromium } = require('./playwright.cjs')
   const browser = await chromium.launch({ executablePath: process.env.AGENT_BROWSER_EXECUTABLE_PATH || undefined })
   const text = `Lokale Probe ${new Date().toISOString()}: Maße bitte in Zentimetern.`
   try {

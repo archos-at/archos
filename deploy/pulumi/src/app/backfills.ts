@@ -210,7 +210,7 @@ export function installBackfills(
             annotations: { "deploy/app-images": `${backendImage(cfg)} ${frontendImage(cfg)}`, "deploy/backfills": digest },
           },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             imagePullSecrets: w.imagePullSecrets,
             restartPolicy: "Never",
             ...onNodeGroup(cfg.nodeGroups.app),

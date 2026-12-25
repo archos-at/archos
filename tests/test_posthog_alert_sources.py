@@ -159,3 +159,15 @@ def test_the_file_service_rows_read_meters_the_service_exports() -> None:
     assert read <= exported, (
         f"{sorted(read - exported)} are read by platform-health.sql but exported by no meter of {METERS.name}"
     )
+
+
+def test_a_fault_only_qdrant_or_the_message_queue_can_see_is_alerted() -> None:
+    code = _code((ALERTS / "platform-health.sql").read_text())
+    for metric in (
+        "quota_exceeded",
+        "collection_dead_replicas",
+        "collection_active_replicas_min",
+        "cluster_working_state",
+        "rabbitmq_queue_messages_ready",
+    ):
+        assert f"FROM s WHERE metric = '{metric}'" in code, f"no alert rule reads {metric}"

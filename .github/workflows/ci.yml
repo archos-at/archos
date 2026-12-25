@@ -365,8 +365,6 @@ jobs:
         if: ${{ vars.CI_RUNNER }}
         run: QDRANT_HTTP_PORT=6333 bash scripts/qdrant-test-server.sh --start
       - uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.14"
       - uses: ./.github/actions/setup-task
       - name: The workspace's packages, for the tests that run its code
         if: matrix.shard == 1
@@ -434,8 +432,6 @@ jobs:
         if: ${{ vars.CI_RUNNER }}
         run: QDRANT_HTTP_PORT=6333 bash scripts/qdrant-test-server.sh --start
       - uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.14"
       - uses: ./.github/actions/setup-task
       - name: agent_host plugin suite
         if: matrix.suite == 'agent_host'
@@ -477,8 +473,6 @@ jobs:
         if: ${{ vars.CI_RUNNER }}
         run: QDRANT_HTTP_PORT=6333 bash scripts/qdrant-test-server.sh --start
       - uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.14"
       - uses: ./.github/actions/setup-task
       - name: The workspace's packages, for the tests that run its code
         if: matrix.suite == 'core' && (matrix.shard || 1) == 1
@@ -614,12 +608,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
-      - name: Chromium's system libraries, which the image's own Chrome already brought
-        if: ${{ !vars.CI_RUNNER }}
-        run: >-
-          command -v google-chrome
-          || npx --yes playwright@1.63.0 install-deps chromium
-          || echo "::warning::playwright install-deps failed; workspace:e2e fails if Chromium cannot start"
       - run: task workspace:e2e
 
   chat-path:
@@ -671,8 +659,6 @@ jobs:
         if: steps.file-service.outputs.cache-hit != 'true'
         run: bash ci/beside.sh start file-service bash scripts/local-stack/local-stack.sh files
       - uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.14"
       - uses: ./.github/actions/setup-workspace
       - name: The file service is built
         if: steps.file-service.outputs.cache-hit != 'true'
@@ -718,12 +704,6 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      - name: Chromium's system libraries, which the image's own Chrome already brought
-        if: ${{ !vars.CI_RUNNER }}
-        run: >-
-          command -v google-chrome
-          || npx --yes playwright@1.63.0 install-deps chromium
-          || echo "::warning::playwright install-deps failed; website:verify fails if Chromium cannot start"
       - run: task website:verify
 
   cms:
@@ -1013,8 +993,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.14"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version

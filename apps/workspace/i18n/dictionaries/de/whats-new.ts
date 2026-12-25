@@ -9,7 +9,6 @@ export const whatsNew: typeof en.whatsNew = {
   filterLabel: 'Änderungen anzeigen in',
   allAreas: 'Alle Bereiche',
   weekOf: 'Woche vom {range}',
-  unreleased: 'In Kürze',
   noteCount: '{count, plural, one {# Änderung} other {# Änderungen}}',
   fixesSummary: '{count, plural, one {# Fehlerbehebung} other {# Fehlerbehebungen}}',
   newer: 'Neueste Wochen',
