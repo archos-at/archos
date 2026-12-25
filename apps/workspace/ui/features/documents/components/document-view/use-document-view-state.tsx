@@ -509,7 +509,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const actions = useDocumentActions({ document: file, scope, onReingested, onDeleted: handleDeleted })
   const pageHref = documentPageHref({ scope, projectId, folderId: file.folderId, documentId: file.id })
   const protocolFiling =
-    projectId && scope !== 'officeShelf' && closedProjectName === null && review.canAnnotate
+    projectId && scope !== 'officeShelf' && closedProjectName === null && discussion.canAnnotate
       ? { target: { projectId, folderId: file.folderId ?? null }, documentName: actions.name }
       : null
 
