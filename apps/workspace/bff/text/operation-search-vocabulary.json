@@ -185,6 +185,7 @@
     "verwerf": ["dismiss", "discard"],
     "verworfen": ["dismiss"],
     "absender": ["sender"],
+    "partei": ["party"],
     "adresse": ["address"],
     "anforder": ["request", "submit"],
     "frage": ["question"],

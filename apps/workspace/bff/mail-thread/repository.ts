@@ -11,6 +11,7 @@ import { documentDisplayName } from '@/lib/documents/display-name'
 import { CURSOR_TIMESTAMP_FORMAT } from '@/lib/documents/list-cursor'
 import { documentVisibleTo, SCREENED_ONLY } from '@/lib/documents/visibility'
 import type { ThreadMatch } from './mail-threading'
+import type { MailThreadLocale } from './mail-thread-vocabulary'
 import { VERIFIED_SENDER_TRUSTS } from '@/lib/inbound-mail/inbound-mail-vocabulary'
 import type { MailThreadAttachmentDisposition, MailThreadAttachmentNotFiledReason } from './mail-thread-wire'
 import { MAIL_THREAD_MAX_ENTRIES, MAIL_THREAD_WAITING_REASONS, type MailThreadWaitingReason } from './mail-thread-vocabulary'
@@ -23,6 +24,7 @@ export interface ThreadRow {
   entryCount: number
   lastEntryAt: Date | null
   participantDomains: string[]
+  locale: MailThreadLocale
   createdAtText: string
 }
 
@@ -49,6 +51,7 @@ const threadColumns = {
   entryCount: mailThreads.entryCount,
   lastEntryAt: mailThreads.lastEntryAt,
   participantDomains: mailThreads.participantDomains,
+  locale: mailThreads.locale,
   createdAtText: sql<string>`to_char(${mailThreads.createdAt} AT TIME ZONE 'UTC', ${CURSOR_TIMESTAMP_FORMAT})`,
 }
 
@@ -61,6 +64,7 @@ type ThreadColumns = {
   entryCount: number
   lastEntryAt: Date | string | null
   participantDomains: string[]
+  locale: MailThreadLocale
   createdAtText: string
 }
 
@@ -72,6 +76,7 @@ const toThreadRow = (row: ThreadColumns): ThreadRow => ({
   entryCount: row.entryCount,
   lastEntryAt: row.lastEntryAt ? new Date(row.lastEntryAt) : null,
   participantDomains: row.participantDomains,
+  locale: row.locale,
   createdAtText: String(row.createdAtText),
 })
 

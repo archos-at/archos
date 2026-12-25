@@ -97,6 +97,7 @@ export const LIST_VARIANTS: Record<string, ListFixture> = {
   loading: { items: [], load: 'loading' },
   error: { items: [], load: 'error' },
   one: { items: [summaryOf(v('member-verified'))], received: 1 },
+  party: { items: [summaryOf(v('party-unknown')), summaryOf(v('party-known'))], open: v('party-unknown').id },
   many: { items: allMails.map((view) => summaryOf(view)), open: v('member-verified').id },
   'thread-group': { items: [...groupMails.map((view) => summaryOf(view)), summaryOf(v('mixed-attachments')), summaryOf(v('name-stop'))] },
   'unverified-group': { items: [summaryOf(v('member-verified')), summaryOf(expiringMail), ...quietMails.map((view) => summaryOf(view))] },

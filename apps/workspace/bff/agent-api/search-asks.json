@@ -3391,6 +3391,54 @@
         "in allen Unterlagen nach dem Brandschutzkonzept suchen"
       ]
     },
+    "mail-get#parties": {
+      "en": [
+        "parties of the project and their sender addresses"
+      ],
+      "de": [
+        "Parteien des Projekts"
+      ]
+    },
+    "inbound-mail-change#party-create": {
+      "en": [
+        "create a party for the project"
+      ],
+      "de": [
+        "Partei anlegen"
+      ]
+    },
+    "inbound-mail-change#party-update": {
+      "en": [
+        "rename a party or change its role"
+      ],
+      "de": [
+        "Partei umbenennen"
+      ]
+    },
+    "inbound-mail-change#party-delete": {
+      "en": [
+        "remove a party and its address rules"
+      ],
+      "de": [
+        "Partei entfernen"
+      ]
+    },
+    "inbound-mail-change#party-address-create": {
+      "en": [
+        "say which party a sender belongs to"
+      ],
+      "de": [
+        "Absender einer Partei zuordnen"
+      ]
+    },
+    "inbound-mail-change#party-address-delete": {
+      "en": [
+        "remove an address rule from a party"
+      ],
+      "de": [
+        "Adressregel einer Partei entfernen"
+      ]
+    },
     "preference-get#connectors": {
       "en": [
         "which outside services have I connected"

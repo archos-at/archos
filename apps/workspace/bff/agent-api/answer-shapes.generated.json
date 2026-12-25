@@ -4416,8 +4416,9 @@
     "  projectClosed: boolean; projectId: string; rawScan: \"clean\" | \"failed\" | \"infected\" | \"pending\";",
     "  receivedAt: string; riskLevel: \"caution\" | \"impersonation\" | \"none\"; sender: InboundMailSenderView {…} | null;",
     "  senderClass: \"external\" | \"office_member\" | \"unverified_writer\" | \"verified_writer\" | null;",
-    "  senderFolders: InboundMailSenderFolderView {…}[]; sentAt: string | null; status: \"handled\" | \"waiting\";",
-    "  subject: string | null; threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
+    "  senderFolders: InboundMailSenderFolderView {…}[]; senderParty: SenderParty {…} | SenderParty2 {…} | null;",
+    "  sentAt: string | null; status: \"handled\" | \"waiting\"; subject: string | null;",
+    "  threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
     "  waitReason: \"automatic\" | \"no_write_rights\" | \"not_filed\" | \"outside_office\" | \"paused\" | \"replay\" | null | (2 more values);",
     "}",
     "NotStaged = {",
@@ -4478,6 +4479,20 @@
     "  threadId: string;",
     "}"
   ],
+  "inbound-mail-dismiss#PartyLabelView": [
+    "PartyLabelView = { id: string; name: string; role: { id: string; label: string } | Role {…} }"
+  ],
+  "inbound-mail-dismiss#Role": [
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "inbound-mail-dismiss#SenderParty": [
+    "SenderParty = { address: string; kind: \"unknown\"; ruleDomain: string | null }"
+  ],
+  "inbound-mail-dismiss#SenderParty2": [
+    "SenderParty2 = { kind: \"party\"; party: PartyLabelView {…}; via: \"address\" | \"domain\" | \"project_domain\" }"
+  ],
   "inbound-mail-file": [
     "{ filingJobId: string | null; mails: InboundMailView[] }",
     "InboundMailView = {",
@@ -4485,32 +4500,21 @@
     "  ifMatch: string; impersonation: \"member_name\" | \"rejected_signature\" | null;",
     "  incompleteReason: \"folder_missing\" | \"needs_person\" | \"no_thread\" | \"not_waiting\" | \"project_closed\" | \"scanning\" | null | (1 more values);",
     "  needsSenderAcknowledgement: boolean; notStaged: NotStaged[]; onlySenderReleases: boolean;",
-    "  originalHeld: boolean; ownClaimedMail: boolean; participants: MailParticipant[]; parts: InboundMailPartView[];",
-    "  projectClosed: boolean; projectId: string; rawScan: \"clean\" | \"failed\" | \"infected\" | \"pending\";",
-    "  receivedAt: string; riskLevel: \"caution\" | \"impersonation\" | \"none\"; sender: InboundMailSenderView {…} | null;",
+    "  originalHeld: boolean; ownClaimedMail: boolean; participants: MailParticipant[];",
+    "  parts: InboundMailPartView {…}[]; projectClosed: boolean; projectId: string;",
+    "  rawScan: \"clean\" | \"failed\" | \"infected\" | \"pending\"; receivedAt: string;",
+    "  riskLevel: \"caution\" | \"impersonation\" | \"none\"; sender: InboundMailSenderView {…} | null;",
     "  senderClass: \"external\" | \"office_member\" | \"unverified_writer\" | \"verified_writer\" | null;",
-    "  senderFolders: InboundMailSenderFolderView {…}[]; sentAt: string | null; status: \"handled\" | \"waiting\";",
-    "  subject: string | null; threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
+    "  senderFolders: InboundMailSenderFolderView {…}[]; senderParty: SenderParty {…} | SenderParty2 {…} | null;",
+    "  sentAt: string | null; status: \"handled\" | \"waiting\"; subject: string | null;",
+    "  threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
     "  waitReason: \"automatic\" | \"no_write_rights\" | \"not_filed\" | \"outside_office\" | \"paused\" | \"replay\" | null | (2 more values);",
     "}",
     "NotStaged = {",
     "  filename: string;",
     "  reason: \"archive\" | \"calendar\" | \"embedded\" | \"empty\" | \"encrypted\" | \"limit\" | (3 more values);",
     "}",
-    "MailParticipant = { address: string; name: string | null; role: \"cc\" | \"from\" | \"reply_to\" | \"to\" }",
-    "InboundMailPartView = {",
-    "  id: string; contentFindings: (\"at_svnr\" | \"credit_card\" | \"de_svnr\" | \"de_tax_id\" | \"iban\" | \"term\")[];",
-    "  contentType: string; documentId: string | null; duplicateOf: InboundMailDocumentRefView {…} | null;",
-    "  filedAs: InboundMailFiledAsView {…} | null; filename: string | null; kind: \"attachment\" | \"message\";",
-    "  lastFailure: \"access\" | \"digest_mismatch\" | \"name_taken\" | \"project_closed\" | \"quota\" | \"scan_not_clean\" | null | (7 more values);",
-    "  nameStopTerms: string[]; offered: boolean; position: number; preselected: boolean;",
-    "  restorableUntil: string | null; revisionCandidate: InboundMailRevisionCandidateView {…} | null;",
-    "  revisionCandidateHidden: boolean;",
-    "  riskFlags: (\"duplicate_of\" | \"encrypted\" | \"forwarded_inner\" | \"macro\" | \"name_stop\" | \"type_mismatch\" | (3 more values))[];",
-    "  scan: \"clean\" | \"failed\" | \"infected\" | \"not_applicable\" | \"pending\"; scannedAt: string | null;",
-    "  sizeBytes: number; state: \"dismissed\" | \"expired\" | \"filed\" | \"filing\" | \"waiting\";",
-    "  suggestion: InboundMailPartSuggestionView {…} | null;",
-    "}"
+    "MailParticipant = { address: string; name: string | null; role: \"cc\" | \"from\" | \"reply_to\" | \"to\" }"
   ],
   "inbound-mail-file#InboundMailDocumentRefView": [
     "InboundMailDocumentRefView = { documentId: string; folderPath: string | null; name: string }"
@@ -4523,6 +4527,21 @@
     "  documentType: \"Ansicht\" | \"Bebauungsplan\" | \"Bescheid\" | \"Detail\" | \"Flächenwidmungsplan\" | \"Foto\" | null | (7 more values);",
     "  folderId: string | null; folderPath: string; newFolder: boolean; reason: string;",
     "  source?: \"model\" | \"sender_memory\";",
+    "}"
+  ],
+  "inbound-mail-file#InboundMailPartView": [
+    "InboundMailPartView = {",
+    "  id: string; contentFindings: (\"at_svnr\" | \"credit_card\" | \"de_svnr\" | \"de_tax_id\" | \"iban\" | \"term\")[];",
+    "  contentType: string; documentId: string | null; duplicateOf: InboundMailDocumentRefView {…} | null;",
+    "  filedAs: InboundMailFiledAsView {…} | null; filename: string | null; kind: \"attachment\" | \"message\";",
+    "  lastFailure: \"access\" | \"digest_mismatch\" | \"name_taken\" | \"project_closed\" | \"quota\" | \"scan_not_clean\" | null | (7 more values);",
+    "  nameStopTerms: string[]; offered: boolean; position: number; preselected: boolean;",
+    "  restorableUntil: string | null; revisionCandidate: InboundMailRevisionCandidateView {…} | null;",
+    "  revisionCandidateHidden: boolean;",
+    "  riskFlags: (\"duplicate_of\" | \"encrypted\" | \"forwarded_inner\" | \"macro\" | \"name_stop\" | \"type_mismatch\" | (3 more values))[];",
+    "  scan: \"clean\" | \"failed\" | \"infected\" | \"not_applicable\" | \"pending\"; scannedAt: string | null;",
+    "  sizeBytes: number; state: \"dismissed\" | \"expired\" | \"filed\" | \"filing\" | \"waiting\";",
+    "  suggestion: InboundMailPartSuggestionView {…} | null;",
     "}"
   ],
   "inbound-mail-file#InboundMailRevisionCandidateView": [
@@ -4551,6 +4570,20 @@
     "  threadId: string;",
     "}"
   ],
+  "inbound-mail-file#PartyLabelView": [
+    "PartyLabelView = { id: string; name: string; role: { id: string; label: string } | Role {…} }"
+  ],
+  "inbound-mail-file#Role": [
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "inbound-mail-file#SenderParty": [
+    "SenderParty = { address: string; kind: \"unknown\"; ruleDomain: string | null }"
+  ],
+  "inbound-mail-file#SenderParty2": [
+    "SenderParty2 = { kind: \"party\"; party: PartyLabelView {…}; via: \"address\" | \"domain\" | \"project_domain\" }"
+  ],
   "inbound-mail-get": [
     "{",
     "  id: string; automatic: boolean; expiresAt: string; followedBy: string | null; hiddenThreadCandidates: number;",
@@ -4561,8 +4594,9 @@
     "  projectClosed: boolean; projectId: string; rawScan: \"clean\" | \"failed\" | \"infected\" | \"pending\";",
     "  receivedAt: string; riskLevel: \"caution\" | \"impersonation\" | \"none\"; sender: InboundMailSenderView {…} | null;",
     "  senderClass: \"external\" | \"office_member\" | \"unverified_writer\" | \"verified_writer\" | null;",
-    "  senderFolders: InboundMailSenderFolderView {…}[]; sentAt: string | null; status: \"handled\" | \"waiting\";",
-    "  subject: string | null; threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
+    "  senderFolders: InboundMailSenderFolderView {…}[]; senderParty: SenderParty {…} | SenderParty2 {…} | null;",
+    "  sentAt: string | null; status: \"handled\" | \"waiting\"; subject: string | null;",
+    "  threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
     "  waitReason: \"automatic\" | \"no_write_rights\" | \"not_filed\" | \"outside_office\" | \"paused\" | \"replay\" | null | (2 more values);",
     "}",
     "NotStaged = {",
@@ -4623,6 +4657,20 @@
     "  threadId: string;",
     "}"
   ],
+  "inbound-mail-get#PartyLabelView": [
+    "PartyLabelView = { id: string; name: string; role: { id: string; label: string } | Role {…} }"
+  ],
+  "inbound-mail-get#Role": [
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "inbound-mail-get#SenderParty": [
+    "SenderParty = { address: string; kind: \"unknown\"; ruleDomain: string | null }"
+  ],
+  "inbound-mail-get#SenderParty2": [
+    "SenderParty2 = { kind: \"party\"; party: PartyLabelView {…}; via: \"address\" | \"domain\" | \"project_domain\" }"
+  ],
   "inbound-mail-list": [
     "{ items: InboundMailSummaryView[]; nextCursor: string | null; threadGroups: InboundMailThreadGroupView[] }",
     "InboundMailSummaryView = {",
@@ -4665,8 +4713,9 @@
     "  projectClosed: boolean; projectId: string; rawScan: \"clean\" | \"failed\" | \"infected\" | \"pending\";",
     "  receivedAt: string; riskLevel: \"caution\" | \"impersonation\" | \"none\"; sender: InboundMailSenderView {…} | null;",
     "  senderClass: \"external\" | \"office_member\" | \"unverified_writer\" | \"verified_writer\" | null;",
-    "  senderFolders: InboundMailSenderFolderView {…}[]; sentAt: string | null; status: \"handled\" | \"waiting\";",
-    "  subject: string | null; threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
+    "  senderFolders: InboundMailSenderFolderView {…}[]; senderParty: SenderParty {…} | SenderParty2 {…} | null;",
+    "  sentAt: string | null; status: \"handled\" | \"waiting\"; subject: string | null;",
+    "  threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
     "  waitReason: \"automatic\" | \"no_write_rights\" | \"not_filed\" | \"outside_office\" | \"paused\" | \"replay\" | null | (2 more values);",
     "}",
     "NotStaged = {",
@@ -4727,6 +4776,20 @@
     "  threadId: string;",
     "}"
   ],
+  "inbound-mail-report#PartyLabelView": [
+    "PartyLabelView = { id: string; name: string; role: { id: string; label: string } | Role {…} }"
+  ],
+  "inbound-mail-report#Role": [
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "inbound-mail-report#SenderParty": [
+    "SenderParty = { address: string; kind: \"unknown\"; ruleDomain: string | null }"
+  ],
+  "inbound-mail-report#SenderParty2": [
+    "SenderParty2 = { kind: \"party\"; party: PartyLabelView {…}; via: \"address\" | \"domain\" | \"project_domain\" }"
+  ],
   "inbound-mail-restore": [
     "{",
     "  id: string; automatic: boolean; expiresAt: string; followedBy: string | null; hiddenThreadCandidates: number;",
@@ -4737,8 +4800,9 @@
     "  projectClosed: boolean; projectId: string; rawScan: \"clean\" | \"failed\" | \"infected\" | \"pending\";",
     "  receivedAt: string; riskLevel: \"caution\" | \"impersonation\" | \"none\"; sender: InboundMailSenderView {…} | null;",
     "  senderClass: \"external\" | \"office_member\" | \"unverified_writer\" | \"verified_writer\" | null;",
-    "  senderFolders: InboundMailSenderFolderView {…}[]; sentAt: string | null; status: \"handled\" | \"waiting\";",
-    "  subject: string | null; threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
+    "  senderFolders: InboundMailSenderFolderView {…}[]; senderParty: SenderParty {…} | SenderParty2 {…} | null;",
+    "  sentAt: string | null; status: \"handled\" | \"waiting\"; subject: string | null;",
+    "  threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
     "  waitReason: \"automatic\" | \"no_write_rights\" | \"not_filed\" | \"outside_office\" | \"paused\" | \"replay\" | null | (2 more values);",
     "}",
     "NotStaged = {",
@@ -4798,6 +4862,20 @@
     "  preselected: boolean; strength: \"reference\" | \"reference_subject_changed\" | \"subject\" | \"thread_index\";",
     "  threadId: string;",
     "}"
+  ],
+  "inbound-mail-restore#PartyLabelView": [
+    "PartyLabelView = { id: string; name: string; role: { id: string; label: string } | Role {…} }"
+  ],
+  "inbound-mail-restore#Role": [
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "inbound-mail-restore#SenderParty": [
+    "SenderParty = { address: string; kind: \"unknown\"; ruleDomain: string | null }"
+  ],
+  "inbound-mail-restore#SenderParty2": [
+    "SenderParty2 = { kind: \"party\"; party: PartyLabelView {…}; via: \"address\" | \"domain\" | \"project_domain\" }"
   ],
   "inbound-mail-text-get": [
     "{",
@@ -5013,21 +5091,27 @@
   ],
   "mail-thread-get": [
     "{",
-    "  id: string; documentId: string; entries: MailThreadEntryView[]; entryCount: number; followed: boolean;",
-    "  follows: MailThreadFollowView[]; lastEntryAt: string | null; managesFollows: boolean; name: string;",
-    "  participantDomains: string[]; waitingCount: number | null;",
+    "  id: string; counterpart: PartyLabelView | null; documentId: string; entries: MailThreadEntryView[];",
+    "  entryCount: number; followed: boolean; follows: MailThreadFollowView[]; lastEntryAt: string | null;",
+    "  managesFollows: boolean; name: string; participantDomains: string[]; partyName: string | null;",
+    "  waitingCount: number | null;",
     "  waitingReasons: (\"attachment_left\" | \"before_follow\" | \"needs_check\" | \"sender_not_verified\")[];",
     "}",
+    "PartyLabelView = { id: string; name: string; role: { id: string; label: string } | Role }",
     "MailThreadEntryView = {",
     "  id: string; attachments: MailThreadAttachmentView[]; filedAt: string; filedBy: string;",
     "  filedVia: \"agent\" | \"agent_proposal\" | \"app\" | \"archive_import\" | \"follow\" | \"sender\";",
     "  firstVersion: { id: string; number: number } | null; forwardedBy: ForwardedBy | null; heading: string;",
-    "  original: Original | null; receivedAt: string; senderDomain: string | null; senderName: string | null;",
+    "  original: Original | null; party: PartyLabelView | null; receivedAt: string; senderDomain: string | null;",
+    "  senderName: string | null;",
     "  senderTrust: \"external_unverified\" | \"external_verified\" | \"member_unverified\" | \"member_verified\" | \"not_checked\";",
     "  sentAt: string; signerDomain: string | null; source: \"archive\" | \"inbound\";",
     "}",
     "MailThreadFollowView = {",
     "  id: string; createdAt: string; dailyCap: number; expiresAt: string; renewedAt: string | null; userId: string;",
+    "}",
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
     "}",
     "MailThreadAttachmentView = {",
     "  disposition: \"already_present\" | \"filed\" | \"not_filed\"; documentId?: string; documentVersionId?: string;",
@@ -8434,6 +8518,46 @@
   ],
   "project-overview-get#Input": [
     "Input = { key: string; suggested: boolean; value: string[] | boolean | number | string | null }"
+  ],
+  "project-parties-get": [
+    "{ canEdit: boolean; parties: ProjectPartyView[]; roles: ({ id: string; label: string } | Role)[] }",
+    "ProjectPartyView = {",
+    "  id: string; addresses: PartyAddressView[]; name: string; role: { id: string; label: string } | Role;",
+    "}",
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}",
+    "PartyAddressView = { id: string; kind: \"address\" | \"domain\"; value: string }"
+  ],
+  "project-party-address-create": [
+    "{ party: ProjectPartyView; rule: PartyAddressView }",
+    "ProjectPartyView = {",
+    "  id: string; addresses: PartyAddressView[]; name: string; role: { id: string; label: string } | Role;",
+    "}",
+    "PartyAddressView = { id: string; kind: \"address\" | \"domain\"; value: string }",
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "project-party-address-delete": [
+    "{ result: null }"
+  ],
+  "project-party-create": [
+    "{ id: string; addresses: PartyAddressView[]; name: string; role: { id: string; label: string } | Role }",
+    "PartyAddressView = { id: string; kind: \"address\" | \"domain\"; value: string }",
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "project-party-delete": [
+    "{ result: null }"
+  ],
+  "project-party-update": [
+    "{ id: string; addresses: PartyAddressView[]; name: string; role: { id: string; label: string } | Role }",
+    "PartyAddressView = { id: string; kind: \"address\" | \"domain\"; value: string }",
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
   ],
   "project-period-set": [
     "{ startedOn: string | null }"

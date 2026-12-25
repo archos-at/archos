@@ -38,4 +38,10 @@ export const MAIL_EXPOSURE = {
   'mail-get#thread': OFFERED,
   'mail-get#threads': OFFERED,
   'mail-thread-change#unfollow': OFFERED,
+  'mail-get#parties': OFFERED,
+  'inbound-mail-change#party-address-create': OFFERED,
+  'inbound-mail-change#party-address-delete': OFFERED,
+  'inbound-mail-change#party-create': OFFERED,
+  'inbound-mail-change#party-delete': OFFERED,
+  'inbound-mail-change#party-update': OFFERED,
 } as const satisfies Record<string, Exposure>
