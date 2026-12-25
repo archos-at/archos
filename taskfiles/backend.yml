@@ -4,7 +4,7 @@ vars:
   HARNESS_TESTS: >-
     tests/test_ci_workflows.py tests/test_github_api.py tests/test_passed_tiers.py tests/test_last_green.py
     tests/test_image_inputs.py tests/test_pinned_images.py tests/test_plan_summary.py
-    tests/test_release_notes.py tests/test_pr_closing_keywords.py tests/test_bun_version_pin.py
+    tests/test_release_notes.py tests/test_pr_closing_keywords.py tests/test_bun_version_pin.py tests/test_tsrs_pin.py
     tests/test_pr_selection.py tests/test_ci_filter_coverage.py packages/agent/tests/test_product_framing.py
     tests/test_repo_layout.py tests/test_ci_filter_reads.py tests/test_lead_time.py
     tests/test_check_brand_prose.py tests/test_migration_contract.py tests/test_dependabot_merge.py
