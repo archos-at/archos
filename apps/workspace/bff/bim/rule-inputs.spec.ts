@@ -1,4 +1,4 @@
-// @disk-inputs: bff/bim/rule-values.ts, bff/bim/rules.ts
+// @disk-inputs: bff/bim/door-passage.ts, bff/bim/rule-values.ts, bff/bim/rules.ts
 /**
  * @vitest-environment node
  */
@@ -96,7 +96,8 @@ const FACTS = { buildingClass: 4 as const, mainUse: 'residential', storeys: STOR
 
 const KEY_READERS = ['dimensionProperty', 'numericProperty', 'property', 'quantity']
 const CATALOGUE = 'bff/bim/rules.ts'
-const SOURCES = [parseSource('bff/bim/rule-values.ts'), parseSource(CATALOGUE)]
+const JUDGES = [CATALOGUE, 'bff/bim/door-passage.ts']
+const SOURCES = [parseSource('bff/bim/rule-values.ts'), ...JUDGES.map((path) => parseSource(path))]
 
 interface KeyRead {
   file: string
@@ -145,7 +146,7 @@ describe('projected rule inputs', () => {
   })
 
   it('passes every key list in rules.ts as a literal array, so the guard can read it', () => {
-    const computed = KEY_READS.filter((call) => call.file === CATALOGUE && call.keys === null).map(
+    const computed = KEY_READS.filter((call) => JUDGES.includes(call.file) && call.keys === null).map(
       (call) => `${call.file}:${call.line}`
     )
 

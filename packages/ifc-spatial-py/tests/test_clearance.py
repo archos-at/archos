@@ -166,7 +166,7 @@ def test_asking_for_the_clearance_of_one_element_to_itself_is_refused(house: Spa
     answer = cl.clear_width(house, NORTH_WALL, NORTH_WALL)
     assert answer.decidable is False
     assert "zweimal dasselbe Bauteil" in answer.missing.what
-    assert "clearOpeningWidth()" in answer.missing.remedy
+    assert "openingWidth bzw. passageWidth" in answer.missing.remedy
 
 
 def test_an_element_without_a_body_is_a_finding_and_not_an_exception() -> None:
@@ -182,7 +182,7 @@ def test_an_unknown_global_id_raises_rather_than_answering(house: SpatialModel) 
     with pytest.raises(UnknownElementError):
         cl.clear_width(house, NORTH_WALL, "3nOtAnIdInThisModel00")
     with pytest.raises(UnknownElementError):
-        cl.clear_opening_width(house, "3nOtAnIdInThisModel00")
+        cl.opening_width(house, "3nOtAnIdInThisModel00")
     with pytest.raises(UnknownElementError):
         cl.oriented_extent(house, "3nOtAnIdInThisModel00")
 
@@ -270,7 +270,7 @@ def test_the_clear_opening_matches_the_type_name_to_the_millimetre(
     element = house.file.by_guid(global_id)
     assert element.ObjectType == type_name  # the oracle is in the file, not here
 
-    answer = cl.clear_opening_width(house, global_id)
+    answer = cl.opening_width(house, global_id)
     assert answer.decidable and answer.unit == "m"
     assert answer.value["width"] == pytest.approx(width, abs=1e-6)
     assert answer.value["height"] == pytest.approx(height, abs=1e-6)
@@ -279,15 +279,15 @@ def test_the_clear_opening_matches_the_type_name_to_the_millimetre(
 
 
 def test_the_window_is_followed_through_fills_voids_to_its_own_opening(house: SpatialModel) -> None:
-    answer = cl.clear_opening_width(house, WINDOW)
+    answer = cl.opening_width(house, WINDOW)
     opening = house.file.by_guid(WINDOW).FillsVoids[0].RelatingOpeningElement
     assert answer.value["measuredOn"] == opening.GlobalId
     assert answer.from_ == [WINDOW, opening.GlobalId]
 
 
 def test_the_opening_can_be_asked_directly_and_answers_the_same(house: SpatialModel) -> None:
-    through_door = cl.clear_opening_width(house, INTERNAL_DOOR).value
-    direct = cl.clear_opening_width(house, INTERNAL_DOOR_OPENING).value
+    through_door = cl.opening_width(house, INTERNAL_DOOR).value
+    direct = cl.opening_width(house, INTERNAL_DOOR_OPENING).value
     assert direct["width"] == pytest.approx(through_door["width"], abs=1e-12)
     assert direct["height"] == pytest.approx(through_door["height"], abs=1e-12)
     assert direct["measuredOn"] == INTERNAL_DOOR_OPENING
@@ -311,7 +311,7 @@ def test_the_element_body_is_wider_than_the_opening_it_sits_in(house: SpatialMod
 def test_a_door_with_no_opening_chain_falls_back_and_calls_it_an_upper_bound(
     hand_built: SpatialModel,
 ) -> None:
-    answer = cl.clear_opening_width(hand_built, UNCHAINED_DOOR)
+    answer = cl.opening_width(hand_built, UNCHAINED_DOOR)
     assert answer.decidable
     assert answer.value["width"] == pytest.approx(0.9, abs=1e-9)
     assert answer.value["height"] == pytest.approx(2.0, abs=1e-9)
@@ -323,7 +323,7 @@ def test_a_door_with_no_opening_chain_falls_back_and_calls_it_an_upper_bound(
 
 def test_the_caveat_says_shell_construction_and_never_says_met(house: SpatialModel) -> None:
     answers = [
-        cl.clear_opening_width(house, INTERNAL_DOOR),
+        cl.opening_width(house, INTERNAL_DOOR),
         cl.clear_width(house, BEDROOM, LIVING_ROOM),
         cl.oriented_extent(house, NORTH_WALL),
     ]
@@ -337,9 +337,9 @@ def test_the_caveat_says_shell_construction_and_never_says_met(house: SpatialMod
     assert "DURCHGANGSBREITE" in opening.caveat
 
 
-def test_clear_opening_width_aimed_at_a_wall_says_which_operator_wanted(house: SpatialModel) -> None:
+def test_opening_width_aimed_at_a_wall_says_which_operator_wanted(house: SpatialModel) -> None:
     with pytest.raises(WrongKindError) as raised:
-        cl.clear_opening_width(house, NORTH_WALL)
+        cl.opening_width(house, NORTH_WALL)
     assert "IfcWall" in str(raised.value)
     assert "hosts()" in str(raised.value)
 
@@ -441,7 +441,7 @@ def test_a_footprint_with_no_area_has_no_oriented_box() -> None:
 
 def test_the_answers_carry_the_envelope_the_rest_of_the_library_does(house: SpatialModel) -> None:
     for answer, method, sources in (
-        (cl.clear_width(house, ROOF, PARTITION), f"clearWidth({ROOF}, {PARTITION})", [ROOF, PARTITION]),
+        (cl.clear_width(house, ROOF, PARTITION), f"clearance({ROOF}, {PARTITION})", [ROOF, PARTITION]),
         (cl.oriented_extent(house, CHAIR), f"orientedExtent({CHAIR})", [CHAIR]),
     ):
         assert answer.method == method  # the method reads back like the call
