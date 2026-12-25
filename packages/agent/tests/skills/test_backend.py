@@ -28,7 +28,7 @@ RICH = Skill(
 
 class TestTheDocument:
     def test_our_parser_reads_back_what_we_serve(self) -> None:
-        parsed = parse_skill_md(skill_document(RICH), expected_dir_name="fire-safety", origin="org")
+        parsed = parse_skill_md(skill_document(RICH), origin="org")
         assert parsed.model_dump() == RICH.model_dump()
 
     def test_the_middleware_lists_what_the_skill_says(self) -> None:
