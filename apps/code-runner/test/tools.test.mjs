@@ -322,3 +322,43 @@ test("files past what a run takes are refused in the script", async () => {
   assert.equal(body.status, "ok", body.stderr);
   assert.match(body.value, /document_get: A run reads at most/);
 });
+
+const MiB = 1024 * 1024;
+
+test("a file at the cap is read whole, and one above it is refused", async () => {
+  const { body } = await runner.runWithTools(
+    {
+      tools: ["document_get"],
+      source: `import { tools } from "agent-tools";
+        import { readFile } from "node:fs/promises";
+        export default async () => (await readFile((await tools.document_get({})).files[0].path)).byteLength;`,
+    },
+    answeredFiles([{ name: "plan.pdf", mimeType: "application/pdf", bytes: Buffer.alloc(30 * MiB, 7) }]),
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.equal(body.value, 30 * MiB);
+
+  const above = await runner.runWithTools(
+    {
+      tools: ["document_get"],
+      source: `import { tools } from "agent-tools";
+        export default async () => tools.document_get({}).catch((error) => error.message);`,
+    },
+    answeredFiles([{ name: "plan.pdf", mimeType: "application/pdf", bytes: Buffer.alloc(30 * MiB + 1, 7) }]),
+  );
+  assert.match(above.body.value, /document_get: A run reads at most/);
+});
+
+test("names that still collide after numbering do not overwrite each other", async () => {
+  const { body } = await runner.runWithTools(
+    {
+      tools: ["document_get"],
+      source: `import { tools } from "agent-tools";
+        import { readFile } from "node:fs/promises";
+        export default async () => Promise.all((await tools.document_get({})).files.map(async (file) => String.fromCharCode(...(await readFile(file.path)))));`,
+    },
+    answeredFiles(["a", "3-a", "a"].map((name, at) => ({ name, mimeType: "text/plain", bytes: Buffer.from(String(at)) }))),
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, ["0", "1", "2"]);
+});

@@ -23,7 +23,7 @@ async function keptFiles(body, folder, keep) {
   const placed = [];
   for (const { name, mimeType, size } of files) {
     let kept = fileName(name);
-    if (taken.has(kept)) kept = `${placed.length + 1}-${kept}`;
+    for (let n = 2; taken.has(kept); n += 1) kept = `${n}-${fileName(name)}`;
     taken.add(kept);
     const path = `${folder}/${kept}`;
     await keep(path, bytes.slice(at, at + size));

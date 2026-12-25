@@ -24,6 +24,7 @@ const CLOSE_GRACE_MS = 2_000;
 const DELIVERY_LIMIT_MS = 30_000;
 const MAX_TOOL_RESULT_BYTES = 16 * MiB;
 const MAX_TOOL_FILE_BYTES = 50 * MiB;
+const MAX_TOOL_ONE_FILE_BYTES = 30 * MiB;
 const FILE_FRAME_HEADER = 6;
 const FILES_ANSWER_TYPE = "application/x-tool-files";
 
@@ -223,7 +224,7 @@ function socketCaller(ws, maxResultBytes) {
   const filesOf = (id, metas) => {
     const chunks = arriving.get(id) ?? [];
     const files = metas.map((meta, index) => ({ meta, bytes: Buffer.concat(chunks[index] ?? []) }));
-    return files.every(({ meta, bytes }) => bytes.length === meta?.size) ? files : null;
+    return files.every(({ meta, bytes }) => bytes.length === meta?.size && bytes.length <= MAX_TOOL_ONE_FILE_BYTES) ? files : null;
   };
   ws.on("message", (data, isBinary) => {
     if (isBinary) return takeFrame(data);
@@ -241,7 +242,9 @@ function socketCaller(ws, maxResultBytes) {
     const files = message.ok === true && Array.isArray(message.files) ? filesOf(message.id, message.files) : undefined;
     arriving.delete(message.id);
     if (message.ok !== true) return resolve({ ok: false, error: String(message.error ?? "the tool failed") });
-    if (files === null) return resolve({ ok: false, error: `A run reads at most ${MAX_TOOL_FILE_BYTES} bytes of files, over all its calls.` });
+    if (files === null) {
+      return resolve({ ok: false, error: `A run reads at most ${MAX_TOOL_ONE_FILE_BYTES} bytes a file and ${MAX_TOOL_FILE_BYTES} of files over all its calls.` });
+    }
     resolve({ ok: true, value: message.value ?? null, ...(files ? { files } : {}) });
   });
   ws.on("close", () => {
@@ -261,7 +264,7 @@ function socketCaller(ws, maxResultBytes) {
       const id = next;
       return new Promise((resolve) => {
         pending.set(id, resolve);
-        ws.send(JSON.stringify({ type: "tool_call", id, name, args }));
+        ws.send(JSON.stringify({ type: "tool_call", id, name, args, takesFiles: true }));
       });
     },
     settle() {

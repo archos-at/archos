@@ -14,6 +14,7 @@ export const LIMITS = Object.freeze({
   maxToolArgsBytes: 1 * MiB,
   maxToolResultBytes: 16 * MiB,
   maxToolFileBytes: 50 * MiB,
+  maxToolOneFileBytes: 30 * MiB,
 });
 
 export const WORKSPACE_ROOT = "/workspace";
