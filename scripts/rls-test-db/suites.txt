@@ -114,6 +114,7 @@ run          bff/inbound-mail/review-first.e2e.spec.ts
 run          bff/mail-thread/append.integration.spec.ts
 run          bff/mail-thread/follow.integration.spec.ts
 run          bff/mail-thread/archive.integration.spec.ts
+run          bff/project-parties/repository.integration.spec.ts
 run          bff/base-knowledge/store/repository.integration.spec.ts
 run          bff/base-knowledge/store/office-editions.integration.spec.ts
 run          bff/office-shelf/project-norms/repository.integration.spec.ts

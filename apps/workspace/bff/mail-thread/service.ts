@@ -7,6 +7,9 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import type { MailThreadFollowRow } from '@/lib/db/schema/mail-thread'
 import { decodeDocumentListCursor, encodeDocumentListCursor } from '@/lib/documents/list-cursor'
 import { managesProject, requireInboundMailEnabled } from '@/lib/inbound-mail/access'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
+import { loadPartyBook, partyLabelView } from '@/lib/project-parties/party-book'
+import { counterpartOfThread, filedSenderAddress, filedWriterAddress, partyOfSender, threadPartyName, type PartyBook, type ThreadMail } from '@/lib/project-parties/resolve'
 import { followView } from './follows'
 import type {
   MailThreadAttachmentView,
@@ -66,7 +69,21 @@ export function attachmentViews(attachments: readonly EntryAttachment[], hiddenF
   })
 }
 
-function entryView(row: EntryRow, attachments: MailThreadAttachmentView[]): MailThreadEntryView {
+function threadMailOf({ entry }: EntryRow): ThreadMail {
+  return {
+    senderAddress: filedSenderAddress(entry),
+    fromOffice: entry.senderTrust === 'member_verified' && !entry.authorAddress && !entry.authorName,
+    recipients: entry.participants.filter((participant) => participant.role === 'to' || participant.role === 'cc').map((participant) => participant.address),
+    sentAt: new Date(entry.sentAt),
+  }
+}
+
+function entryPartyOf(entry: EntryRow['entry'], book: PartyBook): MailThreadEntryView['party'] {
+  const resolved = partyOfSender(filedWriterAddress(entry), book)
+  return resolved.kind === 'party' ? partyLabelView(resolved.party) : null
+}
+
+function entryView(row: EntryRow, attachments: MailThreadAttachmentView[], book: PartyBook): MailThreadEntryView {
   const { entry } = row
   return {
     id: entry.id,
@@ -80,6 +97,7 @@ function entryView(row: EntryRow, attachments: MailThreadAttachmentView[]): Mail
     sentAt: new Date(entry.sentAt).toISOString(),
     receivedAt: new Date(entry.receivedAt).toISOString(),
     firstVersion: row.firstVersion,
+    party: entryPartyOf(entry, book),
     original: entry.originalFileId ? { scanStatus: entry.originalScanStatus ?? 'pending' } : null,
     attachments,
     filedBy: entry.filedBy,
@@ -122,16 +140,22 @@ export async function getMailThread(session: AuthorizedSession, projectId: strin
   const hidden = await requireThreadReader(session, projectId)
   const thread = await findVisibleThread(projectId, threadId, hidden)
   if (!thread) throw new NotFoundError('Mail thread not found')
-  const [entries, follows, mayFile, managesFollows] = await Promise.all([
+  const [entries, follows, mayFile, managesFollows, book, timeZone] = await Promise.all([
     findThreadEntries(thread.id),
     findActiveFollows([thread.id]),
     projectMayWriteDocuments(session, projectId),
     managesProject(session, projectId),
+    loadPartyBook(session.organizationId, projectId),
+    officeTimeZone(session.organizationId),
   ])
   const attachments = await entryAttachments(entries.map((row) => row.entry))
   const hiddenSet = new Set(hidden)
+  const mails = entries.map(threadMailOf)
+  const counterpart = counterpartOfThread(mails, book)
   return {
     ...summaryView(thread, follows, session.userId),
+    counterpart: counterpart ? partyLabelView(counterpart) : null,
+    partyName: threadPartyName({ mails, matter: thread.name, locale: thread.locale, timeZone }, book),
     participantDomains: thread.participantDomains,
     entries: entries.map((row) =>
       entryView(
@@ -140,6 +164,7 @@ export async function getMailThread(session: AuthorizedSession, projectId: strin
           attachments.filter((attachment) => attachment.entryId === row.entry.id),
           hiddenSet,
         ),
+        book,
       ),
     ),
     follows: follows.map(followView),

@@ -289,6 +289,10 @@ features:
       - event: inbound_mail_address_copied
       - event: inbound_mail_address_contact_saved
     clicks: [address-copy, address-create, address-save-contact, address-manage, inbound-mail-address-open]
+  - id: mail.parties
+    capability: Project mail
+    label: Wer ist das? (Parteien)
+    clicks: [mail-sender-party-ask, mail-sender-party-pick, mail-sender-party-create]
   - id: mail.archive_import
     capability: Project mail
     label: Mail-Archiv importieren

@@ -503,7 +503,12 @@
         "address-create": "inbound-mail-address-create",
         "address-forwards": "inbound-mail-address-forwards-set",
         "address-rotate": "inbound-mail-address-rotate",
-        "address-delete": "inbound-mail-address-delete"
+        "address-delete": "inbound-mail-address-delete",
+        "party-create": "project-party-create",
+        "party-update": "project-party-update",
+        "party-delete": "project-party-delete",
+        "party-address-create": "project-party-address-create",
+        "party-address-delete": "project-party-address-delete"
       }
     },
     "inbox-change": {
@@ -623,7 +628,8 @@
         "thread": "mail-thread-get",
         "thread-original": "mail-thread-entry-original-get",
         "imports": "mail-import-list",
-        "import": "mail-import-get"
+        "import": "mail-import-get",
+        "parties": "project-parties-get"
       }
     },
     "mail-thread-change": {
@@ -2046,6 +2052,48 @@
       "query": [
         "userId"
       ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-parties-get": {
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-party-address-create": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-party-address-delete": {
+      "params": [
+        "ruleId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-party-create": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-party-delete": {
+      "params": [
+        "partyId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-party-update": {
+      "params": [
+        "partyId"
+      ],
+      "body": true,
       "renamed": {
         "projectId": "params.id"
       }
@@ -4567,6 +4615,7 @@
     "project-memory-list",
     "project-norm-list",
     "project-overview-get",
+    "project-parties-get",
     "project-profile-get",
     "project-record-get",
     "project-root-sort-get",

@@ -2626,6 +2626,13 @@
       "when": 1797980400000,
       "tag": "0374_annotations_are_issues",
       "breakpoints": true
+    },
+    {
+      "idx": 375,
+      "version": "7",
+      "when": 1797984000000,
+      "tag": "0375_project_parties",
+      "breakpoints": true
     }
   ]
 }

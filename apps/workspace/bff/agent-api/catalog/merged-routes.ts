@@ -1,4 +1,5 @@
 import { type VariantOfRoute, variantKey } from '../variants'
+import { MAIL_ROUTES } from './mail-routes'
 import { PREFERENCE_ROUTES } from './preference-routes'
 import { SENSITIVE_ROUTES } from './sensitive-routes'
 import { TASK_ROUTES } from './task-routes'
@@ -405,37 +406,6 @@ export const MERGED_ROUTES = {
     source: 'bim-model-source-get',
     shape: 'bim-model-shape-get',
   },
-  'mail-get': {
-    address: 'inbound-mail-address-get',
-    held: 'inbound-mail-list',
-    'held-one': 'inbound-mail-get',
-    'held-text': 'inbound-mail-text-get',
-    'held-part': 'inbound-mail-part-content-get',
-    'held-original': 'inbound-mail-original-get',
-    threads: 'mail-thread-list',
-    thread: 'mail-thread-get',
-    'thread-original': 'mail-thread-entry-original-get',
-    imports: 'mail-import-list',
-    import: 'mail-import-get',
-  },
-  'inbound-mail-change': {
-    file: 'inbound-mail-file',
-    dismiss: 'inbound-mail-dismiss',
-    restore: 'inbound-mail-restore',
-    report: 'inbound-mail-report',
-    'address-create': 'inbound-mail-address-create',
-    'address-forwards': 'inbound-mail-address-forwards-set',
-    'address-rotate': 'inbound-mail-address-rotate',
-    'address-delete': 'inbound-mail-address-delete',
-  },
-  'mail-thread-change': {
-    detach: 'mail-thread-entry-detach',
-    unfollow: 'mail-thread-unfollow',
-    'import-start': 'mail-import-start',
-    'import-part': 'mail-import-part-upload',
-    'import-complete': 'mail-import-complete',
-    'import-cancel': 'mail-import-cancel',
-  },
   'knowledge-get': {
     corpus: 'knowledge-base-get',
     'corpus-document': 'knowledge-document-get',
@@ -525,6 +495,7 @@ export const MERGED_ROUTES = {
     delete: 'design-system-delete',
     'use-for-project': 'project-design-system-set',
   },
+  ...MAIL_ROUTES,
   ...PREFERENCE_ROUTES,
   ...SENSITIVE_ROUTES,
 } as const satisfies Readonly<Record<string, Readonly<Record<string, string | ShelfRouteNames>>>>

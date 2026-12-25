@@ -5963,6 +5963,20 @@
     "mail-import-get"
    ]
   },
+  "mail-get#parties": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-parties-get"
+   ]
+  },
   "inbound-mail-change#file": {
    "kind": "variant",
    "domain": "mail",
@@ -6073,6 +6087,76 @@
    "reason": null,
    "routes": [
     "inbound-mail-address-delete"
+   ]
+  },
+  "inbound-mail-change#party-create": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-party-create"
+   ]
+  },
+  "inbound-mail-change#party-update": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-party-update"
+   ]
+  },
+  "inbound-mail-change#party-delete": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-party-delete"
+   ]
+  },
+  "inbound-mail-change#party-address-create": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-party-address-create"
+   ]
+  },
+  "inbound-mail-change#party-address-delete": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-party-address-delete"
    ]
   },
   "mail-thread-change#detach": {

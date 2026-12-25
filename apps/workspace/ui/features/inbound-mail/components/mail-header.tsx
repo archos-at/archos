@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { expiryShownInline } from '../lib/evidence'
 import { mailClaimOf, senderDisplayName } from '../lib/sender'
 import { FactLine, QuietPanel } from './inbound-mail-atoms'
+import { SenderPartyLine, type SenderPartyClient } from './sender-party'
 import { SenderFlagLines, SenderTrustLine, SenderTrustTechnical, SenderWaitLine } from './sender-trust'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 
@@ -25,9 +26,12 @@ export interface MailHeaderProps {
   forwarded: InboundMailTextView['forwardedFrom']
   originalUrl: string
   now?: number
+  mayAskParty?: boolean
+  onSenderParty?: () => void
+  partyClient?: SenderPartyClient
 }
 
-export function MailHeader({ view, forwarded, originalUrl, now }: MailHeaderProps): JSX.Element {
+export function MailHeader({ view, forwarded, originalUrl, now, mayAskParty = false, onSenderParty, partyClient }: MailHeaderProps): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   const { locale } = useLocale()
   const [downloading, setDownloading] = useState(false)
@@ -69,6 +73,17 @@ export function MailHeader({ view, forwarded, originalUrl, now }: MailHeaderProp
           {view.sender && (
             <span className="text-foreground min-w-0 text-sm [overflow-wrap:anywhere]" data-testid="mail-header-from">
               {senderDisplayName(view.sender)} <span className="text-muted-foreground">{view.sender.address}</span>
+            </span>
+          )}
+          {view.senderParty && (
+            <span className="text-xs">
+              <SenderPartyLine
+                projectId={view.projectId}
+                senderParty={view.senderParty}
+                mayAsk={mayAskParty && view.status === 'waiting' && !view.projectClosed}
+                onAnswered={() => onSenderParty?.()}
+                client={partyClient}
+              />
             </span>
           )}
           {/* Its clauses apart by the one separator: a dot 4px from each neighbour, as every meta line of the surface. */}
