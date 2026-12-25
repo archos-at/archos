@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from functools import partial
 from typing import Any
 from uuid import UUID
@@ -94,21 +95,26 @@ def _replaced_by(older: AvailableDocument, newer: AvailableDocument) -> bool:
     return older.superseded_by == newer.file_name
 
 
+async def _written(write: Callable[..., bool], *args: Any) -> None:
+    if not await asyncio.to_thread(write, *args):
+        raise HTTPException(status_code=503, detail="The decision on this revision could not be written")
+
+
 async def _lift_revision(
     collection_name: str, newer: AvailableDocument, older: AvailableDocument, *, reopen: bool
 ) -> dict[str, Any]:
     superseded_by, change_summary, change_basis = older.superseded_by, newer.change_summary, newer.change_basis
     if _replaced_by(older, newer):
-        lift = partial(set_document_superseded_by, document_id=older.document_id)
-        await asyncio.to_thread(lift, collection_name, older.file_name, None)
-        superseded_by = None
         if newer.change_basis == older.file_name:
             forget = partial(set_document_change_summary, document_id=newer.document_id)
-            await asyncio.to_thread(forget, collection_name, newer.file_name, None, None)
+            await _written(forget, collection_name, newer.file_name, None, None)
             change_summary = change_basis = None
+        lift = partial(set_document_superseded_by, document_id=older.document_id)
+        await _written(lift, collection_name, older.file_name, None)
+        superseded_by = None
     decide = reopen_document_revision_suggestion if reopen else dismiss_document_revision_suggestion
     settle = partial(decide, document_id=newer.document_id, older_id=older.document_id)
-    await asyncio.to_thread(settle, collection_name, newer.file_name, older.file_name)
+    await _written(settle, collection_name, newer.file_name, older.file_name)
     return {"superseded_by": superseded_by, "change_summary": change_summary, "change_basis": change_basis}
 
 
@@ -157,9 +163,8 @@ async def _linked_revision_response(
 ) -> dict[str, Any]:
     linked = {"superseded_by": newer.file_name, "superseded_by_id": newer.document_id}
     change = await _request_change_summary(older, newer, organization_id)
-    if change:
-        summarize = partial(set_document_change_summary, document_id=newer.document_id)
-        await asyncio.to_thread(summarize, collection_name, newer.file_name, change, older.file_name)
+    summarize = partial(set_document_change_summary, document_id=newer.document_id)
+    if change and await asyncio.to_thread(summarize, collection_name, newer.file_name, change, older.file_name):
         return {**linked, "change_summary": change, "change_basis": older.file_name}
     return {**linked, "change_summary": newer.change_summary, "change_basis": newer.change_basis}
 

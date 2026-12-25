@@ -115,6 +115,19 @@ def _docs(store) -> dict[str, AvailableDocument]:
     return {doc.file_name: doc for doc in store.get_all(COLLECTION)}
 
 
+def _refuse_updates_of(store, column: str) -> None:
+    with store._sync_engine.begin() as conn:
+        conn.exec_driver_sql(
+            f"CREATE TRIGGER refuse BEFORE UPDATE OF {column} ON document_metadata "
+            "BEGIN SELECT RAISE(ABORT, 'refused'); END"
+        )
+
+
+def _allow_updates(store) -> None:
+    with store._sync_engine.begin() as conn:
+        conn.exec_driver_sql("DROP TRIGGER refuse")
+
+
 LINK = {"newer": NEWER, "older": OLDER, "linked": True}
 UNLINK = {"newer": NEWER, "older": OLDER, "linked": False}
 
@@ -210,6 +223,14 @@ class TestLinking:
         assert res.json()["change_summary"] == "- Alt, gegenüber dem Upload davor"
         assert res.json()["change_basis"] == NEWER
 
+    async def test_a_change_line_that_was_not_stored_is_not_answered(self, app, store):
+        _refuse_updates_of(store, "change_summary")
+
+        res = await _put(app, LINK)
+
+        assert res.json()["superseded_by"] == NEWER
+        assert (res.json()["change_summary"], res.json()["change_basis"]) == (None, None)
+
     async def test_an_unreadable_answer_is_no_change_line(self, app, store):
         res = await _put(app, LINK, _gateway("   "))
         assert res.json()["change_summary"] is None
@@ -289,6 +310,21 @@ class TestLinking:
 
 
 class TestRefusing:
+    @pytest.mark.parametrize("column", ["superseded_by", "change_summary", "revision_suggestion"])
+    async def test_a_lift_that_was_not_written_is_an_error_and_can_be_repeated(self, app, store, column):
+        store.set_superseded_by(COLLECTION, OLDER, NEWER)
+        store.set_change_summary(COLLECTION, NEWER, "- Lift neu", OLDER)
+        _refuse_updates_of(store, column)
+
+        failed = await _put(app, UNLINK)
+        _allow_updates(store)
+        again = await _put(app, UNLINK)
+
+        assert (failed.status_code, again.status_code) == (503, 200)
+        docs = _docs(store)
+        assert docs[OLDER].superseded_by is None
+        assert docs[NEWER].change_summary is None
+
     async def test_it_lifts_a_link_and_drops_the_change_line_written_against_it(self, app, store):
         store.set_superseded_by(COLLECTION, OLDER, NEWER)
         store.set_change_summary(COLLECTION, NEWER, "- Lift neu", OLDER)
