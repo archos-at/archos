@@ -94,14 +94,11 @@ const isActionable = (locus: CitationLocus | undefined): locus is CitationLocus 
   locus != null &&
   ((typeof locus.page === 'number' && Number.isFinite(locus.page)) || !!locus.snippet?.trim())
 
-const openAt = (doc: CitedDocument, locus?: CitationLocus): CitationLocus | undefined => {
+export const openAtLocus = (doc: CitedDocument, locus?: CitationLocus): CitationLocus | undefined => {
   const asked = locus ?? citedLoci(doc)[0] ?? doc.loci[0]
   if (isActionable(asked)) return asked
   return citedLoci(doc).find(isActionable) ?? doc.loci.find(isActionable) ?? asked
 }
-
-export const openAtLocus = (doc: CitedDocument, locus?: CitationLocus): CitationLocus | undefined =>
-  openAt(doc, locus)
 
 const storedByName = (
   rows: readonly StoredDocumentRef[],
@@ -128,7 +125,7 @@ export const resolveCitationTarget = (
     baseCorpusFiles?: string[]
   }
 ): CitationTarget => {
-  const locus = openAt(doc, options?.locus)
+  const locus = openAtLocus(doc, options?.locus)
   const snippet = options?.locus?.snippet ?? locus?.snippet ?? doc.snippet
   if (isHttpUrl(doc.url)) return addressTarget(doc, doc.url!, snippet)
 

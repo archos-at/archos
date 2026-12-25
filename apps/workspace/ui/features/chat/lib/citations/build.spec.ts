@@ -4,14 +4,8 @@ import type { ReportSourceEntry } from '@/features/layout/lib/report-citations'
 import type { TraceLaneCard } from '@/lib/conversations/message-provenance'
 import type { CitationSource } from '../../types'
 import { buildCitationModel } from './build'
-import {
-  answerDocuments,
-  bibliographyRows,
-  referencesByNumber,
-  splitAnswerBody,
-  unusedDocuments,
-} from './views'
-import { CitationAccumulator, citationNumbers, citedPages, isCited } from './model'
+import { answerDocuments, referencesByNumber, splitAnswerBody } from './views'
+import { CitationAccumulator, citationNumbers, citedPages, isCited, type CitedDocument } from './model'
 
 const OIB_FILE = 'oib-rl_2.1_ausgabe_mai_2023.pdf'
 const OIB_TITLE = 'OIB-Richtlinie 2.1, Ausgabe Mai 2023'
@@ -38,6 +32,13 @@ const writtenEntry = (number: number, page: number): ReportSourceEntry => ({
   markdown: `${OIB_FILE}, p.${page}`,
   sourceKind: 'kb',
 })
+
+const unread = (docs: CitedDocument[]): CitedDocument[] => docs.filter((doc) => doc.loci.length > 0 && !isCited(doc))
+
+const writtenPlaces = (docs: CitedDocument[]) =>
+  [...referencesByNumber(docs)]
+    .sort(([a], [b]) => a - b)
+    .map(([number, ref]) => ({ number, locus: ref.locus! }))
 
 describe('buildCitationModel', () => {
   it('folds one document cited at four pages into ONE document with four loci', () => {
@@ -78,7 +79,7 @@ describe('buildCitationModel', () => {
     expect(byNumber.get(1)?.locus?.page).toBe(12)
     expect(byNumber.get(2)?.locus?.page).toBe(5)
     expect(byNumber.get(3)?.locus?.page).toBe(5)
-    expect(bibliographyRows(docs).map((row) => [row.number, row.locus.page])).toEqual([
+    expect(writtenPlaces(docs).map((row) => [row.number, row.locus.page])).toEqual([
       [1, 12],
       [2, 5],
       [3, 5],
@@ -105,7 +106,7 @@ describe('buildCitationModel', () => {
 
     expect(docs).toHaveLength(1)
     expect(docs[0]!.loci).toHaveLength(3)
-    expect(bibliographyRows(docs).map((row) => [row.number, row.locus.clause, row.locus.page])).toEqual([
+    expect(writtenPlaces(docs).map((row) => [row.number, row.locus.clause, row.locus.page])).toEqual([
       [1, '11.2.2', 11],
       [3, '11.2.3', 11],
       [4, '11.2.4', 11],
@@ -142,7 +143,7 @@ describe('buildCitationModel', () => {
       entries: [writtenEntry(1, 5), writtenEntry(2, 12)],
     })
     expect(answerDocuments(docs)).toHaveLength(1)
-    expect(bibliographyRows(docs).map((row) => row.number)).toEqual([1, 2])
+    expect(writtenPlaces(docs).map((row) => row.number)).toEqual([1, 2])
   })
 
   it('gives a written entry with no structured match the same identity as one with', () => {
@@ -261,7 +262,7 @@ describe('buildCitationModel', () => {
 
     expect(docs).toHaveLength(2)
     expect(answerDocuments(docs).map((doc) => doc.fileName)).toEqual([OIB_FILE])
-    expect(unusedDocuments(docs).map((doc) => doc.fileName)).toEqual([
+    expect(unread(docs).map((doc) => doc.fileName)).toEqual([
       'oib-rl_4_ausgabe_mai_2023.pdf',
     ])
     const cited = answerDocuments(docs)[0]!
@@ -282,7 +283,7 @@ describe('buildCitationModel', () => {
     ]
     const docs = buildCitationModel({ citations: [], traceLanes: lanes })
 
-    expect(unusedDocuments(docs).map((doc) => doc.shelf)).toEqual(['project'])
+    expect(unread(docs).map((doc) => doc.shelf)).toEqual(['project'])
   })
 
   it('is order-independent — a late citation_use only raises a locus', () => {

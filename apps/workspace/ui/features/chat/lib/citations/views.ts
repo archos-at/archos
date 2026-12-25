@@ -2,7 +2,6 @@ import { KIND_TO_SIGNAL, modernizeLane, type Shelf, type SourceSignal } from '@/
 import { splitReportSources, type ReportSourceEntry } from '@/features/layout/lib/report-citations'
 import {
   citationNumbers,
-  citedLoci,
   isCited,
   locusNumbers,
   type CitationLocus,
@@ -39,34 +38,6 @@ export const answerDocuments = (docs: CitedDocument[]): CitedDocument[] => {
   const claimed = docs.filter((doc) => isCited(doc) || doc.loci.length === 0)
   return claimed.length > 0 ? claimed : docs
 }
-
-export const unusedDocuments = (docs: CitedDocument[]): CitedDocument[] =>
-  docs.filter((doc) => doc.loci.length > 0 && !isCited(doc))
-
-export interface BibliographyRow {
-  number: number
-  document: CitedDocument
-  locus: CitationLocus
-}
-
-export const bibliographyRows = (docs: CitedDocument[]): BibliographyRow[] => {
-  const rows: BibliographyRow[] = []
-  for (const doc of docs) {
-    for (const locus of citedLoci(doc)) {
-      for (const number of locusNumbers(locus)) rows.push({ number, document: doc, locus })
-    }
-  }
-  return rows.sort((a, b) => a.number - b.number)
-}
-
-export const anchoredNumbers = (docs: CitedDocument[]): Set<number> => {
-  const numbers = new Set<number>()
-  for (const doc of docs) for (const n of citationNumbers(doc)) numbers.add(n)
-  return numbers
-}
-
-export const totalHits = (docs: CitedDocument[]): number =>
-  docs.reduce((sum, doc) => sum + doc.loci.length, 0)
 
 export interface AnswerBodySplit {
   body: string
