@@ -39,6 +39,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let context: typeof import('@/lib/db/tenant-context')
   let repo: typeof import('./repository')
+  let awaited: typeof import('./waiting-repository')
   let tables: typeof import('@/lib/db/schema/project-decisions')
   let projectId = ''
   let otherProjectId = ''
@@ -69,6 +70,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
     db = (await import('@/lib/db')).getDb()
     context = await import('@/lib/db/tenant-context')
     repo = await import('./repository')
+    awaited = await import('./waiting-repository')
     tables = await import('@/lib/db/schema/project-decisions')
     const [one, other] = await Promise.all(
       ['one', 'other'].map((name) =>
@@ -207,10 +209,10 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
   })
 
   it('counts what waits for one person', async () => {
-    const before = (await repo.waitingDecisionsOf(scope(), ENGINEER)).waiting
+    const before = (await awaited.waitingDecisionsOf(scope(), ENGINEER)).waiting
     await record('Stütze 30/30', { ...waiting, askedUserId: ENGINEER })
-    expect(await repo.waitingDecisionsOf(scope(), ENGINEER)).toMatchObject({ waiting: before + 1, newest: { statement: 'Stütze 30/30' } })
-    expect(await repo.waitingDecisionsOf(scope(), 'nobody')).toEqual({ waiting: 0, newest: null })
+    expect(await awaited.waitingDecisionsOf(scope(), ENGINEER)).toMatchObject({ waiting: before + 1, newest: { statement: 'Stütze 30/30' } })
+    expect(await awaited.waitingDecisionsOf(scope(), 'nobody')).toEqual({ waiting: 0, newest: null })
   })
 
   it('refuses a confirmation nobody gave, one by the agent, and any change to the history', async () => {

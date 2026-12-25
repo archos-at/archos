@@ -182,7 +182,7 @@ export const answerDecisionsSchema = z
               .enum(DECISION_ANSWERS)
               .describe('`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. Not for a changed mind: that is a new decision.'),
             statement: sentence.optional().describe('With `yes`: the wording as it was decided, where it differs.'),
-            replaces: replaces.optional().describe('With `yes`: earlier decisions it takes the place of as well, beside those it names already. Both happen, or neither.'),
+            replaces: replaces.optional().describe('With `yes`: earlier decisions it takes the place of as well, beside those it names already. Both happen, or neither. Given, even empty, what it names that holds no longer falls away; left out, such a one refuses the yes with 409 replaced-no-longer-holds.'),
             ...decider,
           })
           .strict()
@@ -212,6 +212,7 @@ export const listDecisionsQuerySchema = z.object({
     .max(200)
     .optional()
     .describe('Only those that hold every one of these words, in the sentence, question, reason, folder or a decider without an account. Part of a word is enough: `window` finds `windowsill`.'),
+  forEverybody: z.enum(['true']).optional().describe('Only what everybody in the project may read, whoever asks: no internal decision, and no document from a restricted folder. For an answer that others see too.'),
   waitingForMe: z.enum(['true']).optional().describe('Only what the person has to confirm.'),
   nearTo: sentence.optional().describe('At most three that hold already for the same matter as this sentence, nearest first. Ask before recording: two values for one thing would both hold. With `folder`, the one it would lie in; every other field is left out.'),
   asFiles: z.enum(['true']).optional().describe('Each one also as the Markdown it reads as, in `file`. Written for this answer and stored nowhere.'),

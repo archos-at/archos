@@ -6,7 +6,8 @@ import { inboxGroupKey } from '@/lib/inbox/registry'
 import { emitInboxItems, resolveInboxItemsFor, rewriteInboxPayloadsAnchoredOn } from '@/lib/inbox/service'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { excerptAround } from '@/lib/text/excerpt'
-import { waitingDecisionsOf, type DecisionScope, type WaitingDecisions } from './repository'
+import type { DecisionScope } from './repository'
+import { waitingDecisionsOf, type WaitingDecisions } from './waiting-repository'
 
 export type NoticedDecision = Pick<ProjectDecisionRow, 'id' | 'organizationId' | 'projectId' | 'statement' | 'askedUserId' | 'writtenBy' | 'internal'>
 

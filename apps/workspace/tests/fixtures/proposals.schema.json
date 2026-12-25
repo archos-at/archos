@@ -1969,6 +1969,18 @@
                       }
                     ]
                   },
+                  "createdByName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "questionByName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "askedName": {
                     "type": [
                       "string",
@@ -2168,6 +2180,8 @@
                   "withoutProof",
                   "internal",
                   "readByNames",
+                  "createdByName",
+                  "questionByName",
                   "askedName",
                   "replaces",
                   "alongside",
@@ -3692,6 +3706,18 @@
                           }
                         ]
                       },
+                      "createdByName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "questionByName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "askedName": {
                         "type": [
                           "string",
@@ -3891,6 +3917,8 @@
                       "withoutProof",
                       "internal",
                       "readByNames",
+                      "createdByName",
+                      "questionByName",
                       "askedName",
                       "replaces",
                       "alongside",

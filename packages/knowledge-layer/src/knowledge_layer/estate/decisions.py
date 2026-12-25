@@ -44,7 +44,12 @@ NAME_IT = (
 NO_PROJECT = f"{ROOT} holds what a project decided, and this call names no project."
 UNREAD = f"{ROOT} could not be read just now. This is not a no: say it could not be read, or try again."
 
-_LEADING_NUMBER = re.compile(r"^(\d{1,9})(?=\D|$)")
+_LEADING_NUMBER = re.compile(r"^(\d{1,9})(?=-|\.md$|$)", re.IGNORECASE)
+
+
+OTHERS_READ_ALONG = (
+    "Other people read this conversation too, so an internal decision, if there is one, is not shown here."
+)
 
 
 class DecisionsUnread(RuntimeError): ...
@@ -86,7 +91,17 @@ def _decision_file(row: dict[str, Any]) -> DecisionFile | None:
     )
 
 
-async def decision_files() -> list[DecisionFile] | None:
+@dataclass(frozen=True)
+class DecisionLog:
+    files: tuple[DecisionFile, ...] = ()
+    refusal: str = ""
+    note: str = ""
+
+    def noted(self, text: str) -> str:
+        return "\n".join(part for part in (text, self.note) if part)
+
+
+async def decision_files() -> DecisionLog:
     from agent.common.merged_routes import merged_call
     from agent.project_context import get_project_id_from_context
     from agent.tools.workspace.client import WorkspaceError
@@ -94,23 +109,27 @@ async def decision_files() -> list[DecisionFile] | None:
 
     project_id = get_project_id_from_context()
     if not project_id:
-        return None
+        return DecisionLog(refusal=NO_PROJECT)
     files: list[DecisionFile] = []
-    cursor: str | None = None
+    given = {"projectId": project_id, "asFiles": "true", "limit": DECISIONS_PER_CALL}
+    note = ""
     while True:
-        given = {"projectId": project_id, "asFiles": "true", "limit": DECISIONS_PER_CALL}
-        operation = merged_call("project-decision-list", given | ({"cursor": cursor} if cursor else {}))
+        operation = merged_call("project-decision-list", given)
         try:
             answer = await read_operation_result(*operation)
         except WorkspaceError as error:
             raise DecisionsUnread(UNREAD) from error
+        if answer is not None and answer.is_error and not answer.failed_on_server and "forEverybody" not in given:
+            given, note = given | {"forEverybody": "true"}, OTHERS_READ_ALONG
+            continue
         listed = answer.structured if answer is not None and not answer.is_error else None
         if not isinstance(listed, dict) or not isinstance(listed.get("decisions"), list):
             raise DecisionsUnread(UNREAD)
         files += [file for row in listed["decisions"] if (file := _decision_file(row)) is not None]
-        cursor = listed.get("nextCursor")
-        if not cursor:
-            return sorted(files, key=lambda file: (_RANK[file.standing], -file.number))
+        if not listed.get("nextCursor"):
+            ranked = sorted(files, key=lambda file: (_RANK[file.standing], -file.number))
+            return DecisionLog(files=tuple(ranked), note=note)
+        given = given | {"cursor": listed["nextCursor"]}
 
 
 def _tally(files: Sequence[DecisionFile]) -> str:
@@ -181,6 +200,13 @@ def read(files: Sequence[DecisionFile], parsed: EstatePath) -> tuple[ToolOutput,
     return ToolOutput(f"{moved}{one_line(file.path)}\n\n{file.text}\n\n{NAME_IT.format(number=file.number)}"), file
 
 
+def missing_folder(files: Sequence[DecisionFile], path: str | None) -> str:
+    folders = parse_estate_path(path, directory=True).folders
+    return (
+        "" if not folders or _below(files, path) else f'No folder "{one_line(folders[-1])}". `ls("{ROOT}")` lists them.'
+    )
+
+
 def _below(files: Sequence[DecisionFile], path: str | None) -> list[DecisionFile]:
     parsed = parse_estate_path(path, directory=True)
     if not parsed.folders:
@@ -210,6 +236,8 @@ def matching(files: Sequence[DecisionFile], pattern: str, path: str | None) -> l
 
 
 def globbed(files: Sequence[DecisionFile], pattern: str, path: str | None) -> tuple[str, int]:
+    if missing := missing_folder(files, path):
+        return missing, 0
     found = matching(files, pattern, path)
     if not found:
         return f'No decision matches "{pattern}" ({len(_below(files, path))} looked at). `grep` finds wording.', 0
@@ -251,6 +279,8 @@ def search(files: Sequence[DecisionFile], looked: Looked) -> tuple[list[Found], 
 
 def grepped(files: Sequence[DecisionFile], looked: Looked) -> tuple[str, int]:
     query, output_mode, context, max_count = looked.query, looked.output_mode, looked.context, looked.max_count
+    if missing := missing_folder(files, looked.path):
+        return missing, 0
     found, searched = search(files, looked)
     if not found:
         return f'No match for "{query.pattern}" in {_count(searched, "decision")}.', 0

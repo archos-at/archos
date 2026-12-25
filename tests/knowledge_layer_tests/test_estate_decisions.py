@@ -49,7 +49,7 @@ def asked(monkeypatch):
         calls.append((name, given))
         first = "cursor" not in given
         page = {"decisions": ROWS[:3] if first else ROWS[3:], "nextCursor": "3" if first else None}
-        return SimpleNamespace(is_error=False, structured=page)
+        return SimpleNamespace(is_error=False, failed_on_server=False, structured=page)
 
     monkeypatch.setattr(project_context, "get_project_id_from_context", lambda: "project-a")
     monkeypatch.setattr(register, "read_operation_result", answer)
@@ -57,8 +57,8 @@ def asked(monkeypatch):
 
 
 async def test_every_page_is_read_as_the_person_asking_and_what_was_not_decided_is_left_out(asked) -> None:
-    files = await decisions.decision_files()
-    assert [file.number for file in files] == [4, 2, 3, 5, 1]
+    log = await decisions.decision_files()
+    assert [file.number for file in log.files] == [4, 2, 3, 5, 1]
     assert [name for name, _ in asked] == ["project-get", "project-get"]
     assert asked[0][1] == {"view": "decisions", "projectId": "project-a", "asFiles": "true", "limit": 200}
     assert asked[1][1]["cursor"] == "3"
@@ -157,7 +157,7 @@ async def _unread():
 
 
 async def _no_project():
-    return None
+    return decisions.DecisionLog(refusal=decisions.NO_PROJECT)
 
 
 async def test_a_failed_read_is_said_and_never_reads_as_nothing_decided() -> None:
@@ -187,7 +187,9 @@ async def test_an_answer_that_is_no_list_is_a_failure(asked, monkeypatch, failur
     async def answer(_name, _given):
         if failure == "unreachable":
             raise WorkspaceError("down")
-        return SimpleNamespace(is_error=failure == "refused", structured=json.loads('{"code": "forbidden"}'))
+        return SimpleNamespace(
+            is_error=failure == "refused", failed_on_server=False, structured=json.loads('{"code": "forbidden"}')
+        )
 
     monkeypatch.setattr(register, "read_operation_result", answer)
     with pytest.raises(DecisionsUnread):
@@ -211,3 +213,30 @@ async def test_the_tool_lists_them_like_any_folder(asked, monkeypatch, given, sa
     builder = SimpleNamespace(get_function_config=lambda _ref: SimpleNamespace())
     async with tool.files_browse(tool.FilesBrowseConfig(), builder) as browse:
         assert said in str(await browse.single_fn(tool.FilesBrowseInput(**given)))
+
+
+async def test_where_others_read_along_it_asks_for_what_everybody_may_read_and_says_so(asked, monkeypatch) -> None:
+    calls: list = []
+
+    async def answer(_name, given):
+        calls.append(given.get("forEverybody"))
+        if "forEverybody" not in given:
+            return SimpleNamespace(is_error=True, failed_on_server=False, structured=None)
+        page = {
+            "decisions": [ROWS[0]] if "cursor" in given else [ROWS[3]],
+            "nextCursor": None if "cursor" in given else "1",
+        }
+        return SimpleNamespace(is_error=False, failed_on_server=False, structured=page)
+
+    monkeypatch.setattr(register, "read_operation_result", answer)
+    listed = (await _backend().ls("/decisions/")).text
+    assert "2 decisions" in listed and listed.endswith(decisions.OTHERS_READ_ALONG)
+    assert calls == [None, "true", "true"]
+    assert decisions.OTHERS_READ_ALONG in (await _backend().read_file("/decisions/99-x.md")).text
+
+
+@pytest.mark.parametrize("folder", ["4. OG", "Keller", "4OG"])
+async def test_a_folder_that_is_not_there_is_never_taken_for_the_decision_of_its_number(asked, folder) -> None:
+    path = f"/decisions/{folder}/"
+    for text in ((await _backend().glob("*.md", path)).text, (await _backend().grep("Kosten", path=path)).text):
+        assert f'No folder "{folder}"' in text and "gruendach" not in text
