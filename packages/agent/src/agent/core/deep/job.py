@@ -49,8 +49,6 @@ class DeepChatJob:
         self,
         llm_provider: LLMProvider,
         tools: Sequence[BaseTool],
-        verbose: bool = False,  # noqa: FBT001, FBT002 - the job worker's construction convention
-        callbacks: list[Any] | None = None,
         research_config: Any = None,
     ) -> None:
         graph, bound, backend = compose_deep_chat(
