@@ -207,7 +207,8 @@ class ProjectIntakeAgent:
             ended, messages = await self._loop(model, session, first_message(_instruction(state), reply.body))
         if not session.finished and not session.stale:
             read = len(current_documents_read())
-            await finish_intake(session, fallback_summary(ended, session, read, _last_words(messages)))
+            summary = session.summary or fallback_summary(ended, session, read, _last_words(messages))
+            await finish_intake(session, summary)
             ended = ended if ended != "model" else "model_without_finish"
         return ended, session.summary or fallback_summary(ended, session, len(current_documents_read()))
 
