@@ -9,7 +9,6 @@ import { runningTurnIn } from '@/features/chat/stores/messages-store'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import { documentThread } from '@/lib/annotations/client'
-import { regionAround } from '@/lib/annotations/region'
 import {
   CanvasTurnError,
   createCanvasTurnClient,
@@ -92,16 +91,6 @@ export interface UseCanvasAskOptions {
   createClient?: (options: CanvasTurnClientOptions) => CanvasTurnClient
   resolveThread?: (documentId: string, title: string) => Promise<string>
 }
-
-export { conversationHref as canvasConversationHref } from '../lib/conversation-href'
-
-export const askRegionOf = (place: {
-  page: number
-  x: number
-  y: number
-  w?: number | null
-  h?: number | null
-}): CanvasAskRegion => regionAround(place)
 
 export const stepsOf = (view: TurnView | null): StoredThinkingStep[] =>
   view ? view.stepOrder.flatMap((id) => (view.steps[id] ? [view.steps[id]] : [])) : []
