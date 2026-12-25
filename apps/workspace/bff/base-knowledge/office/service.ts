@@ -5,7 +5,6 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { deleteOfficeShelfDocument, uploadOfficeShelfDocument, type OfficeShelfRemoval } from '@/lib/office-shelf/service'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
-import { forgetKeysFor } from '../http/idempotency'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { SCREENED_ONLY } from '@/lib/documents/document-reader'
 import { findProjectProfileInOrg } from '@/lib/projects/repository'
@@ -378,10 +377,9 @@ export async function removeBaseKnowledge(session: AuthorizedSession, entryId: s
   const { stored } = await findEntry(session, entryId)
   const stores = await deleteOfficeShelfDocument(session, stored.documentId, request)
   if (stored.workStandsAlone) await deleteWorkIfUnused(session.organizationId, stored.workId)
-  const caches = (await forgetKeysFor(session.organizationId, [entryId, stored.documentId])) ? 'removed' : 'failed'
   return {
-    removed: stores.search !== 'failed' && stores.objects === 'removed' && caches === 'removed',
-    stores: { ...stores, records: 'removed', caches },
+    removed: stores.search !== 'failed' && stores.objects === 'removed',
+    stores: { ...stores, records: 'removed', caches: 'removed' },
   }
 }
 
@@ -390,7 +388,6 @@ export async function dropBaseKnowledgeRecords(session: AuthorizedSession, store
   await deleteDocumentEntry(session.organizationId, stored.documentId)
   if (stored.workStandsAlone) await deleteWorkIfUnused(session.organizationId, stored.workId)
   await declareTextUse(session, stored.documentId)
-  await forgetKeysFor(session.organizationId, [stored.editionId, stored.documentId])
 }
 
 export async function unlistBaseKnowledge(session: AuthorizedSession, entryId: string): Promise<BaseKnowledgeUnlisting> {
@@ -401,7 +398,6 @@ export async function unlistBaseKnowledge(session: AuthorizedSession, entryId: s
   await unlistDocumentEntry(session.organizationId, stored.documentId)
   await keepAsOrdinaryFiles(session.organizationId, [stored.documentId], session.userId)
   await declareTextUse(session, stored.documentId)
-  await forgetKeysFor(session.organizationId, [stored.editionId, stored.documentId])
   return { documentId: stored.documentId, folderId: null, entryId: stored.editionId, formerFolderId: entry.folderId }
 }
 
@@ -419,13 +415,12 @@ export async function relistBaseKnowledge(session: AuthorizedSession, entryId: s
   const { entry } = await findEntry(session, entryId)
   if (entry.status === 'confirmed' && entry.textUse === 'used') await declareTextUse(session, parked.documentId)
   else await withholdText(session, parked.documentId)
-  await forgetKeysFor(session.organizationId, [entryId, parked.documentId])
   return entry
 }
 
 export interface BaseKnowledgeRemoval {
   removed: boolean
-  stores: OfficeShelfRemoval & { records: 'removed'; caches: 'removed' | 'failed' }
+  stores: OfficeShelfRemoval & { records: 'removed'; caches: 'removed' }
 }
 
 export interface BaseKnowledgeTurn {

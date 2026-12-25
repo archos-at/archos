@@ -57,12 +57,11 @@ interface EntryPageProps {
 
 type Run = (action: () => Promise<BaseKnowledgeEntry | null>, done?: string | null) => Promise<void>
 
-function leftBehind(receipt: BaseKnowledgeRemovalReceipt): ('search' | 'objects' | 'caches')[] {
-  const { search, objects, caches } = receipt.stores
+function leftBehind(receipt: BaseKnowledgeRemovalReceipt): ('search' | 'objects')[] {
+  const { search, objects } = receipt.stores
   return [
     ...(search === 'failed' ? (['search'] as const) : []),
     ...(objects !== 'removed' ? (['objects'] as const) : []),
-    ...(caches !== 'removed' ? (['caches'] as const) : []),
   ]
 }
 

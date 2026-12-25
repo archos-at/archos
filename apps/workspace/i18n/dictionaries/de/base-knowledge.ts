@@ -172,7 +172,7 @@ export const baseKnowledge = {
     removeBody: 'Die Norm und ihre Datei werden aus der Bürobibliothek entfernt. {productName} zitiert sie danach nicht mehr. Wollen Sie nur eine neuere Ausgabe hinterlegen, laden Sie diese stattdessen dazu.',
     removed: 'Norm entfernt.',
     removeIncomplete: 'Die Norm ist entfernt und wird nicht mehr zitiert. Nicht sofort gelöscht: {stores}.',
-    store: { search: 'Suchindex', objects: 'Datei', caches: 'Zwischenspeicher' },
+    store: { search: 'Suchindex', objects: 'Datei' },
     cancel: 'Abbrechen',
   },
   field: {

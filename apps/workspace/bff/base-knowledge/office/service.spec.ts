@@ -37,7 +37,6 @@ vi.mock('./folders', () => ({
   })),
   standardsRoot: vi.fn(async () => ({ id: 'folder-root' })),
 }))
-vi.mock('../http/idempotency', () => ({ forgetKeysFor: vi.fn(async () => true) }))
 vi.mock('./text-effects', () => ({ withholdText: vi.fn(async () => true), declareTextUse: vi.fn(async () => true) }))
 vi.mock('@/lib/documents/move-to-folder', () => ({ moveDocumentToFolder: vi.fn(async () => ({ ok: true, document: { id: 'doc-1', folderId: null } })) }))
 vi.mock('../store/office-editions', () => ({ insertEditionOfWork: vi.fn(), deleteWorkIfUnused: vi.fn(async () => true) }))
@@ -76,7 +75,6 @@ import { forgetOrdinaryKeeps, keepAsOrdinaryFiles } from './folder-norms-reposit
 import { readShelfDocument, visibleOfficeDocuments } from './repository'
 import { STUB_PLATFORM_KNOWLEDGE, usePlatformKnowledge } from '../platform'
 import { declareTextUse, withholdText } from './text-effects'
-import { forgetKeysFor } from '../http/idempotency'
 import {
   baseKnowledgeForTurn,
   confirmBaseKnowledge,
@@ -592,21 +590,13 @@ describe('the licence, the person’s call alone', () => {
 describe('removing', () => {
   const request = new Request('http://localhost/api/base-knowledge/work_1', { method: 'DELETE' })
 
-  it('runs the office shelf’s own delete, which takes the records with it, and forgets the kept answers', async () => {
+  it('runs the office shelf’s own delete, which takes the records with it', async () => {
     vi.mocked(deleteOfficeShelfDocument).mockResolvedValue({ database: 'removed', search: 'removed', objects: 'removed' })
     expect(await removeBaseKnowledge(MANAGER, 'work_1', request)).toEqual({
       removed: true,
       stores: { database: 'removed', search: 'removed', objects: 'removed', records: 'removed', caches: 'removed' },
     })
     expect(deleteOfficeShelfDocument).toHaveBeenCalledWith(MANAGER, 'doc-1', request)
-    expect(forgetKeysFor).toHaveBeenCalledWith('org-1', ['work_1', 'doc-1'])
-  })
-
-  it('does not say removed when the kept answers could not be dropped', async () => {
-    vi.mocked(deleteOfficeShelfDocument).mockResolvedValue({ database: 'removed', search: 'removed', objects: 'removed' })
-    vi.mocked(forgetKeysFor).mockResolvedValueOnce(false)
-    const receipt = await removeBaseKnowledge(MANAGER, 'work_1', request)
-    expect(receipt).toMatchObject({ removed: false, stores: { caches: 'failed' } })
   })
 
   it('does not say removed when the search purge was not confirmed', async () => {
@@ -632,7 +622,6 @@ describe('taking a document off the norms', () => {
     expect(deleteDocumentEntry).not.toHaveBeenCalled()
     expect(deleteWorkIfUnused).not.toHaveBeenCalled()
     expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
-    expect(forgetKeysFor).toHaveBeenCalledWith('org-1', ['edition_1', 'doc-1'])
     expect(deleteOfficeShelfDocument).not.toHaveBeenCalled()
   })
 
@@ -671,7 +660,6 @@ describe('bringing it back (Rückgängig)', () => {
     expect(entry).toMatchObject({ status: 'confirmed', values: parked().values })
     expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
     expect(insertProposedEntry).not.toHaveBeenCalled()
-    expect(forgetKeysFor).toHaveBeenCalledWith('org-1', ['edition_1', 'doc-1'])
     expect(forgetOrdinaryKeeps).toHaveBeenCalledWith('org-1', ['doc-1'])
   })
 

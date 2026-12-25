@@ -172,7 +172,7 @@ export const baseKnowledge = {
     removeBody: 'The standard and its file are removed from Office library. {productName} no longer quotes it. To add a newer edition, upload that instead.',
     removed: 'Standard removed.',
     removeIncomplete: 'The standard is removed and no longer quoted. Not cleared right away: {stores}.',
-    store: { search: 'search index', objects: 'file', caches: 'cache' },
+    store: { search: 'search index', objects: 'file' },
     cancel: 'Cancel',
   },
   field: {
