@@ -83,8 +83,9 @@ class UpdaterSteps:
         until, started = time.monotonic() + minutes * 60, None
         while not done() and time.monotonic() < until:
             if started is None or time.monotonic() - started >= NUDGE_SECONDS:
-                if started is not None:
-                    print(f"note: launchd had not run the updater for '{what}' in {NUDGE_SECONDS} s:\n{self.launchd()}")
+                state = self.launchd()
+                if started is not None and "state = running" not in state:
+                    print(f"note: launchd had not started the updater for '{what}' in {NUDGE_SECONDS} s:\n{state}")
                 subprocess.run(["sudo", "launchctl", "kickstart", self.label], check=False)
                 started = time.monotonic()
             time.sleep(3)
