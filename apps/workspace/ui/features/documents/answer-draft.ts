@@ -3,7 +3,7 @@ import type { AnswerDraftSource } from '@/lib/annotations/answer-annotation-clie
 import type { AnswerAnnotationDraftView, AnswerPlace } from '@/lib/annotations/answer-annotation-wire'
 import { placeOnPassage, type Passage } from '@/lib/annotations/passage-wire'
 import { openDocumentPeek } from './lib/open-filed-document'
-import { isDocumentShown } from './lib/open-subject-file'
+import { isDocumentShown, presentationForAnswerPlace } from './lib/open-subject-file'
 
 export interface HeldAnswerDraft {
   documentId: string
@@ -62,7 +62,7 @@ const givenUp = (opening: Opening): boolean => opening.stillWanted !== undefined
 
 async function openFor(documentId: string, opening: Opening, open: typeof openDocumentPeek): Promise<{ opened: boolean; keep: boolean }> {
   const { projectId, stillWanted } = opening
-  const opened = isDocumentShown(documentId) || (await open({ documentId, projectId, source: projectId ? 'project' : 'session', stillWanted }))
+  const opened = isDocumentShown(documentId) || (await open({ documentId, projectId, source: projectId ? 'project' : 'session', stillWanted, presentation: presentationForAnswerPlace() }))
   return { opened, keep: opened && !givenUp(opening) }
 }
 

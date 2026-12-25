@@ -1,6 +1,7 @@
 import type { CompareAlignment, PageSize, PageSource, RenderHandle } from '../types'
 import { alignmentMatrix, commonStage, IDENTITY, type Matrix } from './pages'
 import { pageRaster, regionRaster } from './page-source'
+import type { LayInks } from './picture-inks'
 import { NEWER_INK, OLDER_INK, openingInks, overlayInks, PAPER, rgbCss } from './tint'
 
 interface Sheet {
@@ -43,7 +44,13 @@ const release = (canvas: HTMLCanvasElement): void => {
 }
 
 /** Both revisions as one drawing, read pixel by pixel: blending two tinted sheets could never tell shared ink from changed ink. */
-export function overlaySource(older: Sheet | null, newer: Sheet | null, alignment: CompareAlignment | null | undefined, lone: readonly LoneOpening[] = []): PageSource {
+export function overlaySource(
+  older: Sheet | null,
+  newer: Sheet | null,
+  alignment: CompareAlignment | null | undefined,
+  lone: readonly LoneOpening[] = [],
+  inks: LayInks = overlayInks,
+): PageSource {
   const both = commonStage([older, newer].filter((sheet): sheet is Sheet => sheet !== null).map(({ size }) => size)) ?? { width: 0, height: 0 }
   return {
     pageCount: Math.max(older?.source.pageCount ?? 0, newer?.source.pageCount ?? 0),
@@ -93,7 +100,7 @@ export function overlaySource(older: Sheet | null, newer: Sheet | null, alignmen
       const promise = Promise.all([layDown(older, onNewer ?? IDENTITY), layDown(newer, IDENTITY)]).then(([before, after]) => {
         if (cancelled || !before || !after) return
         const drawn = lone.length > 0 ? after.data.slice() : null
-        overlayInks(before.data, after.data)
+        inks(before.data, after.data, raster)
         const sheet = newer ?? older
         if (drawn && sheet) {
           const across = (share: number) => ((share * sheet.size.width * scale - view.x) * raster.width) / view.width

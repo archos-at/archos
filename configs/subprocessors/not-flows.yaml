@@ -70,6 +70,24 @@ hosts:
   www.dabonline.de: a German architecture journal, linked where the website's page on AI in architecture cites it; the page loads nothing from it
   www.onetonline.org: the US occupation database, linked where the website's page on AI in architecture cites it; the page loads nothing from it
   www.riba.org: the British institute of architects, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  architektur.rudolf-mueller.de: a page of the vendor Rudolf Müller, linked where the website's comparison page cites it; the page loads nothing from it
+  bauki.eu: a page of the vendor BauKI UG, linked where the website's comparison page cites it; the page loads nothing from it
+  genjus.manz.at: a page of the vendor MANZ, linked where the website's comparison page cites it; the page loads nothing from it
+  help.openai.com: a page of the vendor OpenAI, linked where the website's comparison page cites it; the page loads nothing from it
+  learn.microsoft.com: a page of the vendor Microsoft, linked where the website's comparison page cites it; the page loads nothing from it
+  notebook.google: a page of the vendor Google, linked where the website's comparison page cites it; the page loads nothing from it
+  privacy.claude.com: a page of the vendor Anthropic, linked where the website's comparison page cites it; the page loads nothing from it
+  reiner.ai: a page of the vendor AI Mapping GmbH, linked where the website's comparison page cites it; the page loads nothing from it
+  shop.forum-verlag.com: a page of the vendor Forum Verlag Herkert, linked where the website's comparison page cites it; the page loads nothing from it
+  support.claude.com: a page of the vendor Anthropic, linked where the website's comparison page cites it; the page loads nothing from it
+  support.google.com: a page of the vendor Google, linked where the website's comparison page cites it; the page loads nothing from it
+  www.chaos.com: a page of the vendor Chaos, linked where the website's comparison page cites it; the page loads nothing from it
+  www.solibri.com: a page of the vendor Solibri, linked where the website's comparison page cites it; the page loads nothing from it
+  www.weka.de: a page of the vendor WEKA, linked where the website's comparison page cites it; the page loads nothing from it
+  claude.com: a page of the vendor Anthropic, linked where the website's comparison page cites it; the page loads nothing from it
+  help.solibri.com: a page of the vendor Solibri, linked where the website's comparison page cites it; the page loads nothing from it
+  shop.weka.de: a page of the vendor WEKA, linked where the website's comparison page cites it; the page loads nothing from it
+  support.microsoft.com: a page of the vendor Microsoft, linked where the website's comparison page cites it; the page loads nothing from it
   api.indexnow.org: an operator's script (apps/website/scripts/submit-to-search.mjs) sends it the public addresses of our own website; no product data
   eur-lex.europa.eu: a citation in the EU knowledge pack (configs/knowledge-packs/eu.json), a source a reviewer opens; nothing fetches it
   a1.net: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted

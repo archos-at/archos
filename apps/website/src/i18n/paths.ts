@@ -10,6 +10,7 @@ export const ROUTES = {
   buildingLaw: { de: '/baurecht/', en: '/en/building-law/' },
   glossary: { de: '/glossar/', en: '/en/glossary/' },
   architectureAi: { de: '/ki-in-der-architektur/', en: '/en/ai-in-architecture/' },
+  comparison: { de: '/vergleich/', en: '/en/comparisons/' },
   revisions: { de: '/planstaende-vergleichen/', en: '/en/comparing-plan-revisions/' },
   buildingModel: { de: '/ki-im-bim-modell/', en: '/en/ai-in-the-bim-model/' },
   assistants: { de: '/claude-und-chatgpt-im-architekturbuero/', en: '/en/claude-and-chatgpt-for-architecture-firms/' },

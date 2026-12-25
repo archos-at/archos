@@ -192,7 +192,7 @@ export function AnswerEnergy({ node, children }: NodeProps) {
 
 export function AnswerPlace({ node, children }: NodeProps) {
   const letter = prop(node, 'dataLetter')
-  return letter ? <PlaceLetterChip letter={letter} /> : <>{children}</>
+  return letter ? <PlaceLetterChip letter={letter} name={prop(node, 'dataName')} /> : <>{children}</>
 }
 
 export function AnswerBlockquote({ node, children }: React.ComponentPropsWithoutRef<'blockquote'> & ExtraProps) {

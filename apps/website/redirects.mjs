@@ -27,7 +27,7 @@
 /** Pages of this site that old addresses land on, per locale. */
 const FIRMS = { de: '/ki-fuer-architekturbueros/', en: '/en/ai-for-architecture-firms/' }
 const BUILDING_LAW = { de: '/baurecht/', en: '/en/building-law/' }
-const ARCHITECTURE_AI = { de: '/ki-in-der-architektur/', en: '/en/ai-in-architecture/' }
+const COMPARISON = { de: '/vergleich/', en: '/en/comparisons/' }
 const HOME = { de: '/', en: '/en/' }
 const term = (slug) => ({ de: `/glossar/${slug}/`, en: `/en/glossary/${slug}/` })
 const CHANGELOG = { de: '/changelog/', en: '/en/changelog/' }
@@ -52,18 +52,18 @@ const SECTIONS = [
   {
     de: 'vergleich',
     en: 'comparisons',
-    hub: ARCHITECTURE_AI,
+    hub: null,
     slugs: {
-      chatgpt: ARCHITECTURE_AI,
-      'microsoft-copilot': ARCHITECTURE_AI,
-      notebooklm: ARCHITECTURE_AI,
-      perplexity: ARCHITECTURE_AI,
+      chatgpt: COMPARISON,
+      'microsoft-copilot': COMPARISON,
+      notebooklm: COMPARISON,
+      perplexity: COMPARISON,
       'ris-und-google': term('ris'),
-      'reiner-ai': ARCHITECTURE_AI,
-      'weka-bau-ai': ARCHITECTURE_AI,
-      bauki: ARCHITECTURE_AI,
-      k24ai: ARCHITECTURE_AI,
-      baurechtgpt: ARCHITECTURE_AI,
+      'reiner-ai': COMPARISON,
+      'weka-bau-ai': COMPARISON,
+      bauki: COMPARISON,
+      k24ai: COMPARISON,
+      baurechtgpt: COMPARISON,
     },
   },
   {
