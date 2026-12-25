@@ -1,4 +1,4 @@
-import { type FC, useCallback, useId } from 'react'
+import { type FC, type ReactElement, useCallback, useId } from 'react'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import { isDrawnCard } from '@/shared/cards/drawn-cards'
 import { cardKey } from '../card-decision'
@@ -55,302 +55,250 @@ interface AnswerCardViewProps extends AnswerCardItemProps {
   leafId?: string
 }
 
-export const AnswerCardView: FC<AnswerCardViewProps> = ({
-  card,
-  index,
-  projectId,
-  messageId,
-  decisionsMustPersist,
-  leafId,
-}) => {
+function cardContent({ card, index, projectId, messageId, decisionsMustPersist, leafId }: AnswerCardViewProps): ReactElement | null {
   const key = leafId === undefined ? cardKey(card, index) : `${cardKey(card, index)}.${leafId}`
 
   if (isDrawnCard(card)) {
-    return (
-      <FadeIn distance={6}>
-        <DrawnCard card={card} />
-      </FadeIn>
-    )
+    return <DrawnCard card={card} />
   }
 
   if (card.type === 'project_profile_patch') {
     return (
-      <FadeIn distance={6}>
-        <ProjectProfilePatchCard
-          title={card.title || ''}
-          rationale={card.rationale || ''}
-          patch={card.patch || []}
-          projectId={projectId}
-          proposalId={card.proposal_id}
-          messageId={messageId}
-          cardKey={key}
-          decisionsMustPersist={decisionsMustPersist}
-        />
-      </FadeIn>
+      <ProjectProfilePatchCard
+        title={card.title || ''}
+        rationale={card.rationale || ''}
+        patch={card.patch || []}
+        projectId={projectId}
+        proposalId={card.proposal_id}
+        messageId={messageId}
+        cardKey={key}
+        decisionsMustPersist={decisionsMustPersist}
+      />
     )
   }
 
   if (card.type === 'document_grid') {
     return (
-      <FadeIn distance={6}>
-        <DocumentAnswerCard
-          title={card.title}
-          query={card.query}
-          documents={(card.documents ?? []) as SurfacedDocument[]}
-          search={card.search ?? null}
-          projectId={projectId}
-        />
-      </FadeIn>
+      <DocumentAnswerCard
+        title={card.title}
+        documents={(card.documents ?? []) as SurfacedDocument[]}
+        search={card.search ?? null}
+        projectId={projectId}
+      />
     )
   }
 
   if (card.type === 'document_draft' && card.view) {
-    return (
-      <FadeIn distance={6}>
-        <ViewDraftCard title={card.title} path={card.path} version={card.version} removed={card.removed} />
-      </FadeIn>
-    )
+    return <ViewDraftCard title={card.title} path={card.path} version={card.version} removed={card.removed} />
   }
 
   if (card.type === 'document_draft' && !isMarkdownDraft(card.path, card.media_type)) {
     return (
-      <FadeIn distance={6}>
-        <FileDraftCard
-          title={card.title}
-          path={card.path}
-          bytes={card.bytes}
-          version={card.version}
-          documentId={card.document_id}
-          versionId={card.version_id}
-          versionState={card.version_state}
-          filedDraftVersion={card.filed_draft_version}
-          derivedFromDocumentId={card.derived_from_document_id}
-          derivedFromName={card.derived_from_name}
-          removed={card.removed}
-          messageId={messageId}
-          cardKey={key}
-          decisionsMustPersist={decisionsMustPersist}
-        />
-      </FadeIn>
+      <FileDraftCard
+        title={card.title}
+        path={card.path}
+        bytes={card.bytes}
+        version={card.version}
+        documentId={card.document_id}
+        versionId={card.version_id}
+        versionState={card.version_state}
+        filedDraftVersion={card.filed_draft_version}
+        derivedFromDocumentId={card.derived_from_document_id}
+        derivedFromName={card.derived_from_name}
+        removed={card.removed}
+        messageId={messageId}
+        cardKey={key}
+        decisionsMustPersist={decisionsMustPersist}
+      />
     )
   }
 
   if (card.type === 'document_draft') {
     return (
-      <FadeIn distance={6}>
-        <DocumentDraftCard
-          title={card.title}
-          path={card.path}
-          bytes={card.bytes}
-          version={card.version}
-          documentId={card.document_id}
-          versionId={card.version_id}
-          versionState={card.version_state}
-          filedDraftVersion={card.filed_draft_version}
-          removed={card.removed}
-          messageId={messageId}
-          cardKey={key}
-          decisionsMustPersist={decisionsMustPersist}
-        />
-      </FadeIn>
+      <DocumentDraftCard
+        title={card.title}
+        path={card.path}
+        bytes={card.bytes}
+        version={card.version}
+        documentId={card.document_id}
+        versionId={card.version_id}
+        versionState={card.version_state}
+        filedDraftVersion={card.filed_draft_version}
+        removed={card.removed}
+        messageId={messageId}
+        cardKey={key}
+        decisionsMustPersist={decisionsMustPersist}
+      />
     )
   }
 
   if (card.type === 'page') {
-    return (
-      <FadeIn distance={6}>
-        <PageCard said={card} />
-      </FadeIn>
-    )
+    return <PageCard said={card} />
   }
 
   if (card.type === 'task_created') {
     return (
-      <FadeIn distance={6}>
-        <TaskCreatedCard
-          taskId={card.task_id}
-          kind={card.kind}
-          title={card.title}
-          goal={card.goal}
-          dueAt={card.due_at}
-          conversationId={card.conversation_id}
-        />
-      </FadeIn>
+      <TaskCreatedCard
+        taskId={card.task_id}
+        kind={card.kind}
+        title={card.title}
+        goal={card.goal}
+        dueAt={card.due_at}
+      />
     )
   }
 
   if (card.type === 'ifc_viewer') {
     return (
-      <FadeIn distance={6}>
-        <IfcViewerCard
-          title={card.title}
-          modelFile={card.model_file ?? null}
-          storey={card.storey ?? null}
-          note={card.note ?? null}
-          highlights={cardHighlightSpecs(card.highlights ?? [])}
-          projectId={projectId ?? null}
-        />
-      </FadeIn>
+      <IfcViewerCard
+        title={card.title}
+        modelFile={card.model_file ?? null}
+        storey={card.storey ?? null}
+        note={card.note ?? null}
+        highlights={cardHighlightSpecs(card.highlights ?? [])}
+        projectId={projectId ?? null}
+      />
     )
   }
 
   if (card.type === 'ifc_schedule') {
     return (
-      <FadeIn distance={6}>
-        <IfcScheduleCard
-          title={card.title}
-          modelFile={card.model_file ?? null}
-          storey={card.storey ?? null}
-          note={card.note ?? null}
-          projectId={projectId ?? null}
-        />
-      </FadeIn>
+      <IfcScheduleCard
+        title={card.title}
+        modelFile={card.model_file ?? null}
+        storey={card.storey ?? null}
+        note={card.note ?? null}
+        projectId={projectId ?? null}
+      />
     )
   }
 
   if (card.type === 'ifc_element') {
     return (
-      <FadeIn distance={6}>
-        <IfcElementCard
-          title={card.title}
-          globalId={card.global_id}
-          modelFile={card.model_file ?? null}
-          note={card.note ?? null}
-          projectId={projectId ?? null}
-        />
-      </FadeIn>
+      <IfcElementCard
+        title={card.title}
+        globalId={card.global_id}
+        modelFile={card.model_file ?? null}
+        note={card.note ?? null}
+        projectId={projectId ?? null}
+      />
     )
   }
 
   if (card.type === 'ifc_diff') {
     return (
-      <FadeIn distance={6}>
-        <IfcDiffCard
-          title={card.title}
-          baseModelFile={card.base_model_file}
-          modelFile={card.model_file ?? null}
-          note={card.note ?? null}
-          projectId={projectId ?? null}
-        />
-      </FadeIn>
+      <IfcDiffCard
+        title={card.title}
+        baseModelFile={card.base_model_file}
+        modelFile={card.model_file ?? null}
+        note={card.note ?? null}
+        projectId={projectId ?? null}
+      />
     )
   }
 
   if (card.type === 'ifc_compliance') {
     return (
-      <FadeIn distance={6}>
-        <IfcComplianceCard
-          title={card.title}
-          modelFile={card.model_file ?? null}
-          ruleIds={card.rule_ids ?? []}
-          note={card.note ?? null}
-          projectId={projectId ?? null}
-        />
-      </FadeIn>
+      <IfcComplianceCard
+        title={card.title}
+        modelFile={card.model_file ?? null}
+        ruleIds={card.rule_ids ?? []}
+        note={card.note ?? null}
+        projectId={projectId ?? null}
+      />
     )
   }
 
   if (card.type === 'ifc_model_picker') {
     return (
-      <FadeIn distance={6}>
-        <IfcModelPickerCard
-          title={card.title}
-          note={card.note ?? null}
-          projectId={projectId ?? null}
-        />
-      </FadeIn>
+      <IfcModelPickerCard
+        title={card.title}
+        note={card.note ?? null}
+        projectId={projectId ?? null}
+      />
     )
   }
 
   if (card.type === 'file_operation_proposal') {
     return (
-      <FadeIn distance={6}>
-        <FileOperationProposalCard
-          title={card.title}
-          operation={card.operation}
-          operations={card.operations}
-          note={card.note}
-          proposalId={card.proposal_id}
-          messageId={messageId}
-          cardKey={key}
-          decisionsMustPersist={decisionsMustPersist}
-        />
-      </FadeIn>
+      <FileOperationProposalCard
+        title={card.title}
+        operation={card.operation}
+        operations={card.operations}
+        note={card.note}
+        proposalId={card.proposal_id}
+        messageId={messageId}
+        cardKey={key}
+        decisionsMustPersist={decisionsMustPersist}
+      />
     )
   }
 
   if (card.type === 'operation_proposal') {
     return (
-      <FadeIn distance={6}>
-        <OperationProposalReceipt
-          proposalId={card.proposal_id}
-          title={card.title}
-          operation={card.operation}
-          input={card.input ?? {}}
-        />
-      </FadeIn>
+      <OperationProposalReceipt
+        proposalId={card.proposal_id}
+        title={card.title}
+        operation={card.operation}
+        input={card.input ?? {}}
+      />
     )
   }
 
   if (card.type === 'look') {
-    return (
-      <FadeIn distance={6}>
-        <LookCard document={card.document} items={card.items} />
-      </FadeIn>
-    )
+    return <LookCard document={card.document} items={card.items} />
   }
 
   if (card.type === 'revision_compare') {
     return (
-      <FadeIn distance={6}>
-        <RevisionCompareCard
-          olderId={card.older_id}
-          newerId={card.newer_id}
-          olderName={card.older_name}
-          newerName={card.newer_name}
-          page={card.page}
-          alignment={card.alignment}
-          changes={card.changes}
-          summary={card.summary}
-        />
-      </FadeIn>
+      <RevisionCompareCard
+        olderId={card.older_id}
+        newerId={card.newer_id}
+        olderName={card.older_name}
+        newerName={card.newer_name}
+        page={card.page}
+        alignment={card.alignment}
+        changes={card.changes}
+        summary={card.summary}
+      />
     )
   }
 
   if (card.type === 'canvas_activity') {
     return (
-      <FadeIn distance={6}>
-        <CanvasActivityCard
-          document={card.document}
-          items={card.items}
-          messageId={messageId}
-          cardKey={key}
-          decisionsMustPersist={decisionsMustPersist}
-        />
-      </FadeIn>
+      <CanvasActivityCard
+        document={card.document}
+        items={card.items}
+        messageId={messageId}
+        cardKey={key}
+        decisionsMustPersist={decisionsMustPersist}
+      />
     )
   }
 
   if (card.type === 'memory_proposal') {
     return (
-      <FadeIn distance={6}>
-        <MemoryProposalCard
-          title={card.title}
-          content={card.content}
-          kind={card.kind}
-          confidence={card.confidence}
-          topic={card.topic}
-          supersedes={card.supersedes}
-          proposalId={card.proposal_id}
-          messageId={messageId}
-          cardKey={key}
-          decisionsMustPersist={decisionsMustPersist}
-        />
-      </FadeIn>
+      <MemoryProposalCard
+        title={card.title}
+        content={card.content}
+        kind={card.kind}
+        confidence={card.confidence}
+        topic={card.topic}
+        supersedes={card.supersedes}
+        proposalId={card.proposal_id}
+        messageId={messageId}
+        cardKey={key}
+        decisionsMustPersist={decisionsMustPersist}
+      />
     )
   }
 
   return null
+}
+
+export const AnswerCardView: FC<AnswerCardViewProps> = (props) => {
+  const content = cardContent(props)
+  return content && <FadeIn distance={6}>{content}</FadeIn>
 }
 
 export const AnswerCardItem: FC<AnswerCardItemProps> = ({ card, index, projectId, messageId, decisionsMustPersist }) => {
