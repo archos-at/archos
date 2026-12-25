@@ -331,7 +331,7 @@ def sources_dir(path: str | os.PathLike[str] | None = None) -> Path:
     default = Path(DEFAULT_SOURCES_DIR)
     if default.is_dir():
         return default
-    return Path(__file__).resolve().parents[3] / DEFAULT_SOURCES_DIR
+    return Path(__file__).resolve().parents[4] / DEFAULT_SOURCES_DIR
 
 
 def load_sources(path: str | os.PathLike[str] | None = None) -> dict[str, Source]:
