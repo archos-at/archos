@@ -2812,7 +2812,6 @@
   "ui/hooks/use-session-url.side-switch.spec.ts": 133,
   "ui/hooks/use-session-url.spec.ts": 95,
   "ui/hooks/use-visual-viewport.spec.ts": 110,
-  "utils/sanitize-filename.spec.ts": 8,
   "workers/app-database.spec.mjs": 195,
   "workers/database-unavailable.spec.mjs": 592,
   "workers/failure-streak.spec.mjs": 12,

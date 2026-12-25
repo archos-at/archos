@@ -32,7 +32,7 @@ const MAY_WRITE_A_JOB_OUTCOME: Record<string, string> = {
     "`applyFilesStates`: the push, a declaration's answer and every reconcile arrive here, and it runs what follows a settled document.",
 }
 
-const ROOTS = ['app', 'bff', 'ui', 'shared', 'utils', 'workers', 'purger']
+const ROOTS = ['app', 'bff', 'ui', 'shared', 'workers', 'purger']
 const SOURCE = /\.(tsx?|m?js)$/
 const SPEC = /\.(spec|test)\.[a-z]+$/
 const RAW_STATUS_UPDATE = /\bupdate\s+(?:(?:"?public"?\.)?"?documents"?|\$\{documents\})\s(?:(?!\bwhere\b)[^;`])*\bset\b(?:(?!\bwhere\b)[^;`])*\bstatus"?\s*=/i
