@@ -33,7 +33,7 @@ FLAGS = glob.GLOBSTAR | glob.DOTGLOB
 
 TIER_TASKS: dict[str, tuple[str, ...]] = {
     "backend": ("be:verify:fast",),
-    "workspace": ("workspace:lint", "workspace:types"),
+    "workspace": ("workspace:lint", "workspace:types", "workspace:blast-radius"),
     "site": ("verify:website:fast",),
     "cms": ("verify:cms",),
     "infra": ("infra:types", "infra:test"),

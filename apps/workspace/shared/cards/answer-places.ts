@@ -19,9 +19,14 @@ export interface AnswerPlace {
 export type LetteredPlace = AnswerPlace & { letter: string }
 
 export interface AnswerRing {
+  key: string
+  count: string
   page: number
   box: PlanBox
   unsure: boolean
+  what: string | null
+  position: number
+  of: number
 }
 
 export interface AnswerPlaces {
@@ -37,6 +42,7 @@ export interface AnswerScope {
 }
 
 const POINT_SIDE = 0.02
+export const WHOLE_PAGE: PlanBox = [0, 0, 1, 1]
 
 type Entry = Record<string, unknown>
 
@@ -73,6 +79,28 @@ export function readsOn(revisionId: unknown, answeredAt: Date, revision: PlanRev
   return answeredAt >= revision.from && (revision.until === null || answeredAt < revision.until)
 }
 
+const atLeast = (value: unknown, least: number): number => (typeof value === 'number' && Number.isFinite(value) ? Math.max(value, least) : least)
+
+function ringsOf(count: Entry, key: string): AnswerRing[] {
+  const { page } = count
+  if (typeof page !== 'number') return []
+  const what = typeof count.what === 'string' && count.what ? count.what : null
+  const drawn = entries(count.rings).flatMap((ring) => {
+    const box = boxOf(ring.region)
+    return box ? [{ box, unsure: ring.unsure === true }] : []
+  })
+  const unsureDrawn = drawn.filter((ring) => ring.unsure).length
+  const of = { sure: atLeast(count.total, drawn.length - unsureDrawn), unsure: unsureDrawn }
+  const seen = { sure: 0, unsure: 0 }
+  return drawn.map(({ box, unsure }, index) => {
+    const kind = unsure ? 'unsure' : 'sure'
+    seen[kind] += 1
+    return { key: `${key}:${index}`, count: key, page, box, unsure, what, position: seen[kind], of: of[kind] }
+  })
+}
+
+const countKey = (documentId: string, index: number): string => `count:${documentId}:${index}`
+
 const looksOn = (cards: unknown, documentId: string): Entry[] =>
   entries(cards).filter((card) => card.type === 'look' && isEntry(card.document) && card.document.id === documentId)
 
@@ -100,12 +128,8 @@ export function answerPlacesOf(cards: unknown, { documentId, answeredAt, revisio
       if (letter === null) framed.push(place)
       else if (!lettered.some((known) => known.letter === letter)) lettered.push({ ...place, letter })
     }
-    for (const count of entries(card.counts)) {
-      if (typeof count.page !== 'number' || !readsOn(count.revision_id, answeredAt, revision)) continue
-      for (const ring of entries(count.rings)) {
-        const box = boxOf(ring.region)
-        if (box) rings.push({ page: count.page, box, unsure: ring.unsure === true })
-      }
+    for (const [index, count] of entries(card.counts).entries()) {
+      if (readsOn(count.revision_id, answeredAt, revision)) rings.push(...ringsOf(count, countKey(documentId, index)))
     }
   }
   return { lettered, framed, rings }
@@ -134,6 +158,56 @@ export function answerLetters(cards: unknown): ReadonlyMap<string, AnswerLetter>
     }
   }
   return letters
+}
+
+export interface AnswerCount {
+  what: string | null
+  total: number
+  every: AnswerLetter
+  toCheck: AnswerLetter[]
+}
+
+const around = (boxes: readonly PlanBox[]): PlanBox => {
+  const left = Math.min(...boxes.map(([x]) => x))
+  const top = Math.min(...boxes.map(([, y]) => y))
+  return [left, top, Math.max(...boxes.map(([x, , w]) => x + w)) - left, Math.max(...boxes.map(([, y, , h]) => y + h)) - top]
+}
+
+export function answerCounts(cards: unknown): AnswerCount[] {
+  return entries(cards).flatMap((card) => {
+    const { document } = card
+    if (card.type !== 'look' || !isEntry(document) || typeof document.id !== 'string') return []
+    const documentId = document.id
+    const documentName = typeof document.name === 'string' ? document.name : ''
+    return entries(card.counts).flatMap((count, index) => {
+      const key = countKey(documentId, index)
+      const rings = ringsOf(count, key)
+      if (rings.length === 0) return []
+      const at = (letter: string, page: number, box: PlanBox): AnswerLetter => ({ documentId, documentName, letter, page, box, point: null, revisionId: revisionOf(count) })
+      const toCheck = rings.filter((ring) => ring.unsure)
+      return [
+        {
+          what: rings[0].what,
+          total: atLeast(count.total, rings.length - toCheck.length),
+          every: at(key, rings[0].page, around(rings.map((ring) => ring.box))),
+          toCheck: toCheck.map((ring) => at(ring.key, ring.page, ring.box)),
+        },
+      ]
+    })
+  })
+}
+
+export function pointedAt(answer: AnswerOnPlan, key: string): { page: number; box: PlanBox } | null {
+  const counted = answer.rings.find((ring) => ring.count === key)
+  if (counted) return { page: counted.page, box: WHOLE_PAGE }
+  const { page, box } = answer.places.find(({ letter }) => letter === key) ?? answer.rings.find((ring) => ring.key === key) ?? {}
+  return page && box ? { page, box } : null
+}
+
+export const nextToCheck = (answer: AnswerOnPlan, key: string): string | null => {
+  const at = answer.rings.find((ring) => ring.key === key)
+  if (!at?.unsure) return null
+  return answer.rings.find((ring) => ring.unsure && ring.count === at.count && ring.position === at.position + 1)?.key ?? null
 }
 
 export function answerDocumentOf(cards: unknown): string | null {
