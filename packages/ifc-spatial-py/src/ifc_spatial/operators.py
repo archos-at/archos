@@ -47,65 +47,30 @@ from ifc_spatial.operators_vertical import distance  # noqa: F401
 from ifc_spatial.operators_vertical import elevation  # noqa: F401
 from ifc_spatial.operators_vertical import sill_and_head  # noqa: F401
 
+from .clearance_shapes import _aperture_polygon
 from .envelope import Answer  # noqa: F401
 from .envelope import MissingFact  # noqa: F401
 from .envelope import computed  # noqa: F401
 from .envelope import undecidable  # noqa: F401
 from .geometry import dominant_plane  # noqa: F401
-from .geometry import dominant_vertical_plane  # noqa: F401
-from .geometry import triangle_normals_areas  # noqa: F401
 from .model import SpatialModel  # noqa: F401
 
 
 def _clear_opening_area(model: SpatialModel, opening: Any, z_band: tuple[float, float] | None = None) -> float | None:
     import shapely
-    import shapely.ops
 
-    global_id = getattr(opening, "GlobalId", None)
-    if not global_id:
+    aperture = _aperture_polygon(model, opening)
+    if aperture is None:
         return None
-    geo = model.geometry(global_id)
-    if geo is None or geo.triangles is None or len(geo.triangles) == 0:
-        return None
-    normal = dominant_vertical_plane(geo.triangles)
-    if normal is None:
-        return None
-
-    up = np.array([0.0, 0.0, 1.0])
-    up = up - normal * float(up @ normal)
-    if np.linalg.norm(up) < 1e-9:
-        return None
-    up = up / np.linalg.norm(up)
-    across = np.cross(normal, up)
-
-    normals, _ = triangle_normals_areas(geo.triangles)
-    facing = geo.triangles[np.abs(normals @ normal) > 0.9]
-    if len(facing) == 0:
-        return None
-
-    polygons = []
-    for tri in facing:
-        flat = [(float(p @ across), float(p @ up)) for p in tri]
-        polygon = shapely.Polygon(flat)
-        if polygon.is_valid and polygon.area > 0:
-            polygons.append(polygon)
-    if not polygons:
-        return None
-    try:
-        merged = shapely.ops.unary_union(polygons)
-    except Exception:
-        return None
-
+    shape, _ = aperture
     if z_band is not None:
-        low, high = z_band
-        minx, _, maxx, _ = merged.bounds
-        span = float(up[2]) or 1.0
-        band = sorted((low / span, high / span))
+        low, high = sorted(z_band)
+        min_x, _, max_x, _ = shape.bounds
         try:
-            merged = merged.intersection(shapely.box(minx - 1.0, band[0], maxx + 1.0, band[1]))
+            shape = shape.intersection(shapely.box(min_x - 1.0, low, max_x + 1.0, high))
         except Exception:
             return None
-    area = float(merged.area)
+    area = float(shape.area)
     return area if area > 0 else None
 
 
@@ -293,7 +258,7 @@ def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[s
     if unknown:
         caveat += (
             f" Bei {len(unknown)} Öffnung(en) ließ sich außen/innen nicht bestimmen — sie sind WEDER "
-            "eingerechnet noch verworfen und stehen unter „unbestimmt“. Abhilfe: IsExternal an der Wand "
+            "eingerechnet noch verworfen und stehen unter „undetermined“. Abhilfe: IsExternal an der Wand "
             "setzen. Solange das offen ist, ist der Anteil eine Untergrenze."
         )
     if not external:

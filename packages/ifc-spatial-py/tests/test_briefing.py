@@ -242,4 +242,4 @@ def test_briefing_does_not_run_geometry() -> None:
     model = SpatialModel(str(SAMPLE_HOUSE))
     render_briefing(model)
     assert model.geometry_seconds == 0.0
-    assert model.contact_seconds == 0.0
+    assert "tree" not in model.__dict__

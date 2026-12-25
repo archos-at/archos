@@ -287,8 +287,6 @@ def call_spatial_tool(handle: str, name: str, args: dict[str, Any]) -> Any:
 def reset_cache_for_tests() -> None:
     global _CACHE, _TOOLS
     with _LOCK:
-        if _CACHE is not None:
-            _CACHE.clear()
         _HANDLE_BY_SOURCE.clear()
         _OPEN_HANDLES.clear()
         _CACHE = None

@@ -123,7 +123,7 @@ def distance_to_site_boundary(model: SpatialModel, global_id: str | None = None)
         caveat.append(
             f"Geprüft wurden {len(measured)} Bauteile; genannt ist das nächstgelegene "
             f"(„{nearest['name'] or nearest['globalId']}“). Räume und Öffnungen sind ausgenommen, sie sind "
-            f"Luft. Unter „elemente“ stehen die {len(listed)} nächstgelegenen der {len(measured)} geprüften "
+            f"Luft. Unter „elements“ stehen die {len(listed)} nächstgelegenen der {len(measured)} geprüften "
             "Bauteile, nach Abstand sortiert"
             + (
                 "; das sind alle."

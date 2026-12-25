@@ -11,6 +11,8 @@ from ifc_spatial import accessibility as ac
 from ifc_spatial import clearance as cl
 from ifc_spatial import operators as op
 from ifc_spatial.envelope import Answer
+from ifc_spatial.geometry import larger_plan_face
+from ifc_spatial.geometry import plan_silhouette
 from ifc_spatial.model import SpatialModel
 from ifc_spatial.model import UnknownElementError
 from ifc_spatial.model import WrongKindError
@@ -316,7 +318,7 @@ def test_the_inscribed_circle_agrees_with_geos_own_maximum_inscribed_circle(hous
 def test_the_footprint_polygon_is_the_area_floor_area_reports(house: SpatialModel) -> None:
     for space in (BEDROOM, LIVING_ROOM, ENTRANCE_HALL):
         triangles = house.geometry(space).triangles
-        assert ac._plan_footprint(triangles).area == pytest.approx(op._footprint_area(triangles), abs=1e-9)
+        assert larger_plan_face(triangles).area == pytest.approx(op._footprint_area(triangles), abs=1e-9)
 
 
 def test_the_ceiling_and_the_roof_are_not_obstacles_on_the_floor(house: SpatialModel) -> None:
@@ -347,14 +349,14 @@ def test_the_reported_centre_really_is_a_centre_the_circle_fits_at(house: Spatia
     centre_x, centre_y, centre_z = answer.value["centre"]
     circle = shapely.Point(centre_x, centre_y).buffer(answer.value["radius"] - 0.001, quad_segs=32)
 
-    footprint = ac._plan_footprint(house.geometry(LIVING_ROOM).triangles)
+    footprint = larger_plan_face(house.geometry(LIVING_ROOM).triangles)
     assert circle.within(footprint.buffer(1e-9))
     assert centre_z == pytest.approx(float(house.geometry(LIVING_ROOM).box[0][2]), abs=1e-6)
 
     for obstacle in answer.value["obstacles"]:
         if obstacle["counts"] != "fixed":
             continue
-        shadow = ac._plan_silhouette(house.geometry(obstacle["globalId"]).triangles)
+        shadow = plan_silhouette(house.geometry(obstacle["globalId"]).triangles)
         assert circle.intersection(shadow).area <= ac.MIN_OBSTACLE_AREA
 
 

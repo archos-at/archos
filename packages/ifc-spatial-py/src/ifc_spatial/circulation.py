@@ -6,9 +6,7 @@ from . import operators as op
 from .circulation_graph import _STRUCTURE_CAVEAT
 from .circulation_graph import _Build
 from .circulation_graph import _cached_build
-from .circulation_records import NON_TRAVERSABLE_DOOR_TYPES
 from .circulation_records import OUTSIDE
-from .circulation_records import OUTSIDE_REF
 from .circulation_records import DoorEdge
 from .circulation_records import DoorGraph
 from .circulation_routes import _search
@@ -66,7 +64,7 @@ def egress_path(model: SpatialModel, space_global_id: str) -> Answer[dict[str, A
             method,
             "egressPath",
             "einen Raum (IfcSpace)",
-            "für eine Tür: opensTo() liefert die Räume, die sie connects",
+            "für eine Tür: opensTo() liefert die Räume, die sie verbindet",
         )
 
     build = _cached_build(model)
@@ -161,7 +159,7 @@ def reachable_from(model: SpatialModel, space_global_id: str) -> Answer[dict[str
             method,
             "reachableFrom",
             "einen Raum (IfcSpace)",
-            "für eine Tür: opensTo() liefert die Räume, die sie connects",
+            "für eine Tür: opensTo() liefert die Räume, die sie verbindet",
         )
 
     build = _cached_build(model)
@@ -242,9 +240,7 @@ def _refuse(build: _Build, method: str) -> Answer[Any]:
 
 
 __all__ = [
-    "NON_TRAVERSABLE_DOOR_TYPES",
     "OUTSIDE",
-    "OUTSIDE_REF",
     "DoorEdge",
     "DoorGraph",
     "door_graph",

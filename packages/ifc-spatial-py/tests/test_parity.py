@@ -555,12 +555,7 @@ def parity_table(request: pytest.FixtureRequest) -> Any:
         f"{len(informational)} reported (no TS counterpart) · {len(findings)} finding(s)"
     )
     if model is not None:
-        print(
-            f"timings — ifcopenshell.open {model.open_seconds * 1000:.0f} ms · "
-            f"geometry pass (74 products) {model.geometry_seconds * 1000:.0f} ms · "
-            f"geom.tree (NATIVE) {model.tree_seconds * 1000:.0f} ms · "
-            f"space contact map (4 spaces, once) {model.contact_seconds * 1000:.0f} ms"
-        )
+        print(f"timings — geometry pass (74 products) {model.geometry_seconds * 1000:.0f} ms")
         print(
             "reference — TS buildGraph 302 ms · runGeometryPass 345 ms (24 494 retained triangles) · "
             "derivedBoundaries 2 ms"

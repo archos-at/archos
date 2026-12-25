@@ -45,11 +45,12 @@ class ToolData:
     tool: str
     operation: str
     about: str
-    content: dict[str, Any]
+    content: dict[str, Any] | None
     rows: int | None = None
     row_noun: str = "rows"
     model: str | None = None
     provenance: str = ""
+    file: dict[str, str] | None = None
 
 
 def _size(count: int) -> str:
@@ -95,12 +96,37 @@ async def keep_tool_data(data: ToolData) -> str:
         return ""
     conversation_id = project_context.get_conversation_id_from_context()
     if not conversation_id:
-        return ""
+        return f"The file {data.file['name']} was not kept: this run has no working directory." if data.file else ""
+    filed = await _keep_file(conversation_id, data.file) if data.file else ""
+    if data.content is None:
+        return filed
     try:
-        return await _keep_in_scratch(conversation_id, data)
+        kept = await _keep_in_scratch(conversation_id, data)
     except Exception:
         logger.warning("A %s result could not be kept for execute", data.tool, exc_info=True)
-        return ""
+        return filed
+    return "\n".join(line for line in (filed, kept) if line)
+
+
+async def _keep_file(conversation_id: str, file: dict[str, str]) -> str:
+    path, body = f"{draft_store.DRAFT_ROOT}{file['name']}", file["text"].encode("utf-8")
+    try:
+        if await is_erased(conversation_id):
+            return ""
+        backend = await draft_store.get_draft_backend(conversation_id)
+        refused = await backend.awrite_run_file(path, body)
+        if await is_erased(conversation_id):
+            await backend.aerase()
+            return ""
+    except Exception:
+        logger.warning("The file %s could not be kept", file["name"], exc_info=True)
+        refused = "the working directory could not be reached."
+    if refused:
+        return f"The file {file['name']} was not kept: {refused}"
+    return (
+        f"The file is at {path} ({_size(len(body))}), unseen by the person: present_draft shows it, and "
+        "`conversation-message-change` `act: draft-file` puts it into the project when asked."
+    )
 
 
 def scratch_result_path(data: ToolData) -> str:

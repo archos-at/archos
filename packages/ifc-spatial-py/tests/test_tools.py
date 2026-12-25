@@ -32,7 +32,7 @@ def tools() -> list:
 
 @pytest.fixture(scope="module")
 def house(tools: list) -> str:
-    return call(tools, "open_model", {"path": str(SAMPLE_HOUSE)})["model"]
+    return call(tools, "open_model", {"path": str(SAMPLE_HOUSE)})["contentHash"]
 
 
 def test_opens_the_fixture_and_resolves_the_window_to_its_room(tools: list, house: str) -> None:
@@ -79,7 +79,7 @@ def test_an_unknown_global_id_is_an_error_not_an_undecidable(tools: list, house:
 
 
 def test_the_file_cannot_say_is_a_successful_answer(tools: list) -> None:
-    handle = call(tools, "open_model", {"path": str(NO_NORTH)})["model"]
+    handle = call(tools, "open_model", {"path": str(NO_NORTH)})["contentHash"]
     walls = call(tools, "find_elements", {"model": handle, "ifcType": "IfcWall", "limit": 1})
     wall_id = walls["elements"][0]["globalId"]
 
@@ -112,11 +112,11 @@ def test_an_unopened_model_says_which_ones_are_open(tools: list, house: str) -> 
 def test_open_and_briefing_do_not_run_geometry() -> None:
     fresh = create_tools()
     opened = call(fresh, "open_model", {"path": str(SAMPLE_HOUSE)})
-    assert opened["geometry"]["pass"] == "noch nicht gelaufen"
-    call(fresh, "briefing", {"model": opened["model"]})
-    call(fresh, "find_elements", {"model": opened["model"], "ifcType": "IfcSpace"})
-    call(fresh, "element", {"model": opened["model"], "globalId": WINDOW})
-    assert "Geometrie-Pass noch nicht gelaufen" in call(fresh, "briefing", {"model": opened["model"]})["briefing"]
+    handle = opened["contentHash"]
+    call(fresh, "briefing", {"model": handle})
+    call(fresh, "find_elements", {"model": handle, "ifcType": "IfcSpace"})
+    call(fresh, "element", {"model": handle, "globalId": WINDOW})
+    assert "Geometrie-Pass noch nicht gelaufen" in call(fresh, "briefing", {"model": handle})["briefing"]
 
 
 def test_the_tool_list_is_the_ported_surface_plus_what_the_port_added(tools: list) -> None:
@@ -151,13 +151,13 @@ def test_clear_height_measures_under_the_suspended_ceiling(tools: list, house: s
     assert "Möblierung" in answer["caveat"]
 
 
-def test_draw_writes_a_file_and_does_not_return_the_svg(tools: list, house: str) -> None:
+def test_draw_answers_with_the_drawing_as_a_named_file(tools: list, house: str) -> None:
     result = call(tools, "draw", {"model": house})
-    path = Path(result["path"])
-    assert path.exists() and path.suffix == ".svg"
-    assert result["bytes"] == path.stat().st_size > 1000
-    assert path.read_text(encoding="utf-8", errors="replace").lstrip().startswith("<?xml")
-    assert "svg" not in result
+    file = result["file"]
+    assert file["name"].startswith("plan-") and file["name"].endswith(".svg")
+    assert file["mediaType"] == "image/svg+xml"
+    assert file["text"].lstrip().startswith("<?xml")
+    assert result["bytes"] == len(file["text"].encode("utf-8")) > 1000
     assert "Maße nicht aus dem Bild ablesen" in result["note"]
 
 
@@ -213,9 +213,7 @@ def test_both_new_tools_demand_a_global_id_rather_than_guessing(tools: list, hou
 
 
 def test_the_same_file_opens_twice_to_one_handle(tools: list, house: str) -> None:
-    again = call(tools, "open_model", {"path": str(SAMPLE_HOUSE)})
-    assert again["model"] == house
-    assert again["contentHash"].startswith(house)
+    assert call(tools, "open_model", {"path": str(SAMPLE_HOUSE)}) == {"contentHash": house}
 
 
 def test_an_open_model_answers_and_keeps_its_name_when_its_file_is_gone(tools: list, tmp_path: Path) -> None:
@@ -416,7 +414,7 @@ class TestTheSunPositionReachesTheSurface:
         assert "ISO 8601" in str(raised.value) and "GlobalId" not in str(raised.value)
 
     def test_an_ungeoreferenced_file_is_undecidable_and_stays_undecidable(self, tools: list) -> None:
-        handle = call(tools, "open_model", {"path": str(NO_NORTH)})["model"]
+        handle = call(tools, "open_model", {"path": str(NO_NORTH)})["contentHash"]
         answer = call(tools, "sun_position", {"model": handle, "when": "2026-06-21T12:00:00+02:00"})
         assert answer["decidable"] is False
         assert answer["missing"]["what"] == "IfcSite.RefLatitude / RefLongitude"
@@ -460,16 +458,9 @@ NOT_ON_THE_SURFACE = {
         "about a ray nobody cast. Its three real uses are wired as relations/above, relations/below "
         "and light_incidence, which build the geometry themselves."
     ),
-    "ids_export.answers_as_ids": (
-        "Needs the ANSWERS of a whole conversation, and this surface keeps none: every handler is one "
-        "call in and one result out, by design (see the module docstring on why nothing is retained "
-        "beyond the model handle). Wiring it would mean an answer ledger inside the tool layer, which "
-        "is a host's job. `shopping_list` covers the model-wide half from the briefing's blind spots."
-    ),
     "ids_export.to_xml": (
-        "Reached, but through `write_ids`, which `shopping_list` calls — the XML is validated against "
-        "the bundled XSD on the way to the file. Exposing the string separately would offer an IDS "
-        "that skipped the file the checker actually opens."
+        "Reached, but through `ids_file`, which `shopping_list` calls — the XML is validated against "
+        "the bundled XSD on the way to the file."
     ),
 }
 
@@ -548,7 +539,7 @@ def test_survey_returns_exactly_what_measure_returns_element_by_element(tools: l
 
 
 def test_survey_names_the_rooms_it_could_not_measure(tools: list) -> None:
-    galerie = call(tools, "open_model", {"path": str(FIXTURES / "attic-gallery.ifc")})["model"]
+    galerie = call(tools, "open_model", {"path": str(FIXTURES / "attic-gallery.ifc")})["contentHash"]
     surveyed = call(tools, "survey", {"model": galerie, "measure": "clearHeight", "ifcType": "IfcSpace"})
     summary = surveyed["summary"]
 
