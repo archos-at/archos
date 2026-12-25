@@ -2004,5 +2004,16 @@ def test_a_light_survey_reads_as_rooms_not_as_data_and_says_a_shared_window_and_
     assert "- Wohnen: light entry 2.60 m² on 20.00 m² floor = 13.00 %, openings „Fensterband“. " in text
     assert "The file declares 26.12 m² floor for this room" in text
     assert "is counted in full for each of Kueche, Wohnen" in text
-    assert text.count("Rohbaulichte") == 1
+    assert "for every measured row, quoted in German: „Gemessen ist die Rohbaulichte.“" in text
     assert "{'" not in text
+
+
+def test_one_opening_neither_counted_nor_excluded_is_said_in_the_singular():
+    value = {"lightEntryArea": 1.0, "floorArea": 10.0, "percent": 10.0, "openings": [], "undetermined": [{}]}
+    payload = {
+        "measure": "lightEntryArea",
+        "results": [{"globalId": "r", "name": "Bad", "answer": {"decidable": True, "value": value, "unit": "m²"}}],
+        "summary": {"measured": 1, "of": 1},
+    }
+
+    assert "1 opening neither counted nor excluded" in _render("survey", payload)

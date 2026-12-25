@@ -159,7 +159,8 @@ def _light_entry_row(value: dict[str, Any]) -> str:
         f"{_num(value.get('percent'), 2)} %, openings {windows}"
     )
     if value.get("undetermined"):
-        row += f", {len(value['undetermined'])} openings neither counted nor excluded"
+        count = len(value["undetermined"])
+        row += f", {count} opening{'' if count == 1 else 's'} neither counted nor excluded"
     declared = value.get("floorAreaDeclared")
     return row if declared is None else f"{row}. The file declares {_num(declared, 2)} m² floor for this room"
 
@@ -181,7 +182,7 @@ def _batch_lines(payload: dict[str, Any]) -> list[str]:
     lines += listed(payload.get("results") or [], 40, "elements", _batch_row)
     lines += _shared_lines(summary)
     if summary.get("caveat"):
-        lines.append(f"Note for every measured row: {summary['caveat']}")
+        lines.append(f"The measurement's note for every measured row, quoted in German: „{summary['caveat']}“")
     if summary.get("undecidable"):
         count = len(summary["undecidable"])
         noun = "element could" if count == 1 else "elements could"
