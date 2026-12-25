@@ -1,12 +1,6 @@
 export const answerExport = {
   documentTitle: 'Answer',
   fileName: 'answer',
-  aiNotice: {
-    title: 'AI-generated — not reviewed',
-    body: '{productName} wrote this document; no person has reviewed it. It is a draft, not proof of compliance — check every statement before you pass the document on or submit it.',
-  },
-  diagramPlaceholder:
-    'Diagram — not reproduced in this file. The answer in {productName} shows it as a drawing.',
   sketchPlaceholder:
     'Sketch — not reproduced in this file. The answer in {productName} shows it as a drawing.',
   diagramSource: 'Diagram ({language}) — here as source text, in the original as a drawing.',

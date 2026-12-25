@@ -136,7 +136,7 @@ const blockFrom = (token: Token, t: Translator, options: MarkdownToBlocksOptions
       )
     case 'code': {
       const code = token as Tokens.Code
-      if (isDiagramFence(code.lang)) return diagramBlocks(code.lang, code.text, t, options.diagramPlaceholder)
+      if (isDiagramFence(code.lang)) return diagramBlocks(code.lang, code.text, t)
       return [{ kind: 'paragraph', runs: [{ text: code.text, mono: true }] }]
     }
     case 'table': {
@@ -174,14 +174,12 @@ const isSketchFence = (lang: string | undefined): boolean =>
 const diagramLabel = (lang: string | undefined, t: Translator): string =>
   isSketchFence(lang) ? t('sketchPlaceholder') : t('diagramSource', { language: (lang ?? '').trim().toLowerCase() })
 
-const diagramBlocks = (lang: string | undefined, source: string, t: Translator, placeholder?: string): DocBlock[] => {
-  if (placeholder) return [{ kind: 'paragraph', runs: [{ text: placeholder, italic: true }], style: 'meta' }]
+const diagramBlocks = (lang: string | undefined, source: string, t: Translator): DocBlock[] => {
   const label: DocBlock = { kind: 'paragraph', runs: [{ text: diagramLabel(lang, t), italic: true }], style: 'meta' }
   return source && !isSketchFence(lang) ? [label, { kind: 'paragraph', runs: [{ text: source, mono: true }] }] : [label]
 }
 
 export interface MarkdownToBlocksOptions {
-  diagramPlaceholder?: string
   headingFloor?: HeadingLevel
 }
 
