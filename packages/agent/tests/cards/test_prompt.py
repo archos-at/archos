@@ -35,7 +35,7 @@ class TestCatalogSharedAcrossSurfaces:
 class TestTheDoctrineReachesThePostHocPath:
     def test_both_surfaces_render_the_one_doctrine(self):
         assert render_card_doctrine() in _build_tool_description()
-        assert render_card_doctrine(include_ifc_triggers=False, include_craft=False) in build_card_generation_prompt()
+        assert render_card_doctrine() in build_card_generation_prompt()
 
 
 class TestWhatThePostHocPathIsNotToldToDo:
