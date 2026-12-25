@@ -24,6 +24,7 @@ import { clearFilters } from '../lib/active-filters'
 import type { SearchExportFormat } from '../lib/search-client'
 import { toggleFacet } from '../lib/search-facets'
 import { hitHref } from '../lib/search-hrefs'
+import { useFilterNames } from '../hooks/use-filter-names'
 import { useSearchPageLink, useSearchReturn } from '../hooks/use-search-return'
 import { surfaceScope, type SearchSurface } from '../lib/search-surface'
 import { activeFilterCount, filtersByReading, officeSearchHref, preferredProject, severalKinds, withOlderRevisions, type SearchUrlState } from '../lib/search-url'
@@ -181,10 +182,7 @@ export function SearchWorkspaceView({
     }
   }
 
-  const projectName = (id: string): string | null =>
-    response?.facets?.project?.find((facet) => facet.value === id)?.label ??
-    (sections.document?.hits as DocumentHit[] | undefined)?.find((hit) => hit.projectId === id)?.projectName ??
-    null
+  const names = useFilterNames(response, currentUserId)
 
   const onFacet = (dimension: SearchFacetDimension, value: string): void => onStateChange(toggleFacet(state, dimension, value))
   const visibleSections = (state.view === 'register' ? [sections.document] : Object.values(sections)).filter(
@@ -441,7 +439,7 @@ export function SearchWorkspaceView({
         {statusLine}
         {status && anyHits && fieldFocused && activeKey === null ? <KeysHint>{` · ${t('keys')}`}</KeysHint> : null}
       </ResultsStatus>
-      <SearchActiveFilters state={state} onChange={onStateChange} projectName={projectName} />
+      <SearchActiveFilters state={state} onChange={onStateChange} names={names} />
       {setAsideNote.map((note) => (
         <SearchNote key={note} icon={FilterX} testId="search-note-set-aside">
           {note}

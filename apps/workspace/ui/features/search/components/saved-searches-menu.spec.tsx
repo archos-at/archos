@@ -47,6 +47,13 @@ describe('SavedSearchesMenu', () => {
     expect(summaries).toEqual(['Planliste · Einreichplan', 'Auch ältere Fassungen · Verweist auf: ÖNORM B 1600'])
   })
 
+  it('names whose uploads a search asks for where the page knows the name', async () => {
+    const byMax = { ...SEARCH_FIXTURE_SAVED[0], query: { filters: { currentOnly: true, uploadedBy: ['user_max'] } } }
+    german(<SavedSearchesMenu {...menu({ items: [byMax], names: (_dimension, value) => (value === 'user_max' ? 'Max Gruber' : null) })} />)
+    await userEvent.click(screen.getByTestId('saved-searches'))
+    expect(await screen.findByTestId('saved-search-summary')).toHaveTextContent('Hochgeladen von: Max Gruber')
+  })
+
   it('shares, stops sharing, renames and deletes one’s own in its ⋯; a colleague’s has none', async () => {
     const props = menu()
     german(<SavedSearchesMenu {...props} />)

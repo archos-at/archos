@@ -9,6 +9,7 @@ import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { SEARCH_LIMIT_DEFAULT } from '@/lib/search/search-wire'
+import { useFilterNames } from '../hooks/use-filter-names'
 import { SuggestSourceProvider, type SuggestSource } from '../hooks/use-filter-suggestions'
 import { useSavedSearches } from '../hooks/use-saved-searches'
 import { SearchReturnProvider, useSearchPageLink } from '../hooks/use-search-return'
@@ -65,9 +66,8 @@ export function SearchWorkspace({ surface, leading, currentUserId, autoFocus = f
   const onRemoveFailed = useCallback(() => toast.error(t('saved.deleteFailed')), [t])
   const onUndoFailed = useCallback(() => toast.error(t('saved.undoFailed')), [t])
   const saved = useSavedSearches({ onRemoveFailed, onUndoFailed })
-  const facets = results.response?.facets
-  const projectName = useCallback((id: string) => facets?.project?.find((facet) => facet.value === id)?.label ?? null, [facets])
-  const suggestedName = useSuggestedSearchName(state, projectName)
+  const suggestedName = useSuggestedSearchName(state, useFilterNames(results.response))
+  const names = useFilterNames(results.response, currentUserId)
   const [exporting, setExporting] = useState(false)
 
   const onExport = async (format: SearchExportFormat): Promise<void> => {
@@ -117,6 +117,7 @@ export function SearchWorkspace({ surface, leading, currentUserId, autoFocus = f
           onDelete={saved.remove}
           onUndoDelete={saved.undoRemove}
           suggestedName={suggestedName}
+          names={names}
           onSave={async ({ name, shared }) => {
             const outcome = await saved.save({ name, shared, scope, query: toSearchBody(state), display: savedDisplay(state) })
             if (outcome === 'saved') toast.success(t('saved.savedToast'))

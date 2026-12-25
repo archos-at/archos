@@ -236,6 +236,7 @@ export const search: typeof en.search = {
     uploaded: 'Hochgeladen',
     uploadedByMe: 'Von mir hochgeladen',
     uploadedBy: 'Hochgeladen von',
+    me: 'mir',
     incompleteRead: 'Seiten nicht vollständig gelesen',
     factsChanged: 'Angaben anders als in der Vorfassung',
     fileType: 'Dateityp',

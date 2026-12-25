@@ -1,3 +1,4 @@
+import { DOCUMENT_REFERENCE_KINDS } from '@/lib/documents/dossier'
 import type { AnnotationFilters, DocumentFilters, FactFilter, SearchKind } from '@/lib/search/search-wire'
 import { compactFilters, EMPTY_SEARCH_STATE, severalKinds, shownAnnotationFilters, withOlderRevisions, type SearchUrlState } from './search-url'
 
@@ -11,15 +12,23 @@ export type ActiveFilterValue =
   | { kind: 'range'; from: string | number | null; to: string | number | null }
   | { kind: 'kinds'; kinds: readonly SearchKind[] }
   | { kind: 'project'; projectId: string }
+  | { kind: 'uploader'; userId: string }
   | { kind: 'annotationStatus'; value: string }
   | { kind: 'annotationKind'; value: string }
   | { kind: 'flag' }
+
+export type FilterNames = (dimension: 'project' | 'uploader', value: string) => string | null
 
 export interface ActiveFilter {
   id: string
   labelKey: string
   value: ActiveFilterValue
   next: SearchUrlState
+}
+
+function referenceName(token: string): string {
+  const kind = token.slice(0, Math.max(0, token.indexOf(':')))
+  return (DOCUMENT_REFERENCE_KINDS as readonly string[]).includes(kind) ? token.slice(kind.length + 1) : token
 }
 
 export function activeFilters(state: SearchUrlState): ActiveFilter[] {
@@ -60,7 +69,7 @@ export function activeFilters(state: SearchUrlState): ActiveFilter[] {
   if (f.place) out.push({ id: 'place', labelKey: 'filters.place', value: text(f.place), next: without({ place: undefined }) })
   each(f.municipalities, 'municipalities', 'facets.municipality', text, same)
   each(f.facts, 'facts', 'filters.fact', (fact) => ({ kind: 'fact', fact }), (fact) => `${fact.key}:${fact.equals ?? ''}:${fact.min ?? ''}:${fact.max ?? ''}`)
-  each(f.cites, 'cites', 'filters.cites', text, same)
+  each(f.cites, 'cites', 'filters.cites', (token) => text(referenceName(token)), same)
   if (f.citedBy) out.push({ id: 'citedBy', labelKey: 'filters.citedBy', value: { kind: 'flag' }, next: without({ citedBy: undefined }) })
   if (f.citing) out.push({ id: 'citing', labelKey: 'filters.citing', value: { kind: 'flag' }, next: without({ citing: undefined }) })
   for (const field of ['documentDate', 'photographed'] as const) {
@@ -70,7 +79,7 @@ export function activeFilters(state: SearchUrlState): ActiveFilter[] {
   if (f.uploaded) {
     out.push({ id: 'uploaded', labelKey: 'filters.uploaded', value: { kind: 'range', from: f.uploaded.from ?? null, to: f.uploaded.to ?? null }, next: without({ uploaded: undefined }) })
   }
-  each(f.uploadedBy, 'uploadedBy', 'filters.uploadedBy', text, same)
+  each(f.uploadedBy, 'uploadedBy', 'filters.uploadedBy', (userId) => ({ kind: 'uploader', userId }), same)
   each(f.states, 'states', 'facets.state', (value) => ({ kind: 'readState', value }), same)
   if (f.factsChanged) out.push({ id: 'factsChanged', labelKey: 'filters.factsChanged', value: { kind: 'flag' }, next: without({ factsChanged: undefined }) })
   each(f.changedFacts, 'changedFacts', 'facets.changedFact', (key) => ({ kind: 'factKey', key }), same)

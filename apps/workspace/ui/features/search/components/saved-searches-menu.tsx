@@ -24,6 +24,7 @@ import type { SavedSearchView } from '@/lib/search/saved-search-client'
 import { SAVED_SEARCH_NAME_MAX } from '@/lib/search/saved-search-wire'
 import type { SavedSearchRenameOutcome, SavedSearchSaveOutcome } from '../hooks/use-saved-searches'
 import { useSavedSearchSummary } from '../hooks/use-saved-search-summary'
+import type { FilterNames } from '../lib/active-filters'
 import { ColleagueMark, DialogForm, PanelBody, QuietLine, RailAction, SavedSearchList, SavedSearchRow } from './search-atoms'
 
 export interface SavedSearchesMenuProps {
@@ -36,6 +37,7 @@ export interface SavedSearchesMenuProps {
   onUndoDelete: (item: SavedSearchView) => void
   onSave: (draft: { name: string; shared: boolean }) => Promise<SavedSearchSaveOutcome>
   suggestedName?: string
+  names?: FilterNames
 }
 
 export function SavedSearchesMenu(props: SavedSearchesMenuProps): JSX.Element {
@@ -106,6 +108,7 @@ export function SavedSearchesMenu(props: SavedSearchesMenuProps): JSX.Element {
 function SavedSearchesBody({
   items,
   failed,
+  names,
   onApply,
   onToggleShare,
   onDelete,
@@ -115,7 +118,7 @@ function SavedSearchesBody({
   onRenameRequested,
 }: SavedSearchesMenuProps & { onApplied: () => void; onSaveRequested: () => void; onRenameRequested: (item: SavedSearchView) => void }): JSX.Element {
   const t = useTranslations(searchCopy, 'saved')
-  const summary = useSavedSearchSummary()
+  const summary = useSavedSearchSummary(names)
   const remove = (item: SavedSearchView): void => {
     onDelete(item)
     toast(t('deleted', { name: item.name }), undoable(t('undo'), () => onUndoDelete(item)))

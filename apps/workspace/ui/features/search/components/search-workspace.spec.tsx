@@ -559,6 +559,44 @@ describe('SearchWorkspaceView', () => {
   })
 })
 
+describe('the chips of people and references', () => {
+  const chips = (state: Partial<SearchUrlState>, facets: SearchResponse['facets'], currentUserId?: string): string[] => {
+    german(
+      <SearchWorkspaceView
+        surface={{ kind: 'office' }}
+        state={{ ...EMPTY_SEARCH_STATE, ...state }}
+        onStateChange={() => {}}
+        fieldValue=""
+        onFieldChange={() => {}}
+        response={{ ...SEARCH_FIXTURE_RESPONSE, facets }}
+        sections={SECTIONS}
+        loading={false}
+        failed={false}
+        onRetry={() => {}}
+        onLoadMore={() => {}}
+        currentUserId={currentUserId}
+      />
+    )
+    return screen.getAllByRole('button', { name: /^Filter entfernen: / }).map((button) => button.getAttribute('aria-label')?.replace('Filter entfernen: ', '') ?? '')
+  }
+
+  it('name the colleague as the filter list does, oneself without a name, and never a raw id', () => {
+    const uploader = [{ value: 'user_max', label: 'Max Gruber', count: 3 }]
+    expect(chips({ filters: { currentOnly: true, uploadedBy: ['user_max', 'user_lena', 'user_gone'] } }, { uploader }, 'user_lena')).toEqual([
+      'Hochgeladen von: Max Gruber',
+      'Hochgeladen von: mir',
+      'Hochgeladen von: …',
+    ])
+  })
+
+  it('show a reference as the filter list writes it, and one typed by hand as it was typed', () => {
+    expect(chips({ filters: { currentOnly: true, cites: ['norm:önorm b 1600', 'EN 1992-1-1: 2015'] } }, {})).toEqual([
+      'Verweist auf: önorm b 1600',
+      'Verweist auf: EN 1992-1-1: 2015',
+    ])
+  })
+})
+
 describe('a search over several kinds', () => {
   const FILES: SearchUrlState = { ...EMPTY_SEARCH_STATE, kinds: ['document', 'annotation', 'folder'] }
 

@@ -234,6 +234,7 @@ export const search = {
     uploaded: 'Uploaded',
     uploadedByMe: 'Uploaded by me',
     uploadedBy: 'Uploaded by',
+    me: 'me',
     incompleteRead: 'Pages not fully read',
     factsChanged: 'Facts differ from the previous version',
     fileType: 'File type',
