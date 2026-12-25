@@ -25,15 +25,10 @@ async function restrictionOf(organizationId: string, document: PermitDocument, c
 }
 
 export async function storePermitRecord(body: StorePermitRecordRequest): Promise<StorePermitRecordResponse> {
-  const { organizationId, collection, record } = body
+  const { organizationId, documentId, collection, record } = body
   return withTenant({ organizationId }, async () => {
-    const document = await findPermitDocument(organizationId, {
-      collectionName: collection,
-      documentId: body.documentId,
-      fileName: body.fileName,
-    })
+    const document = await findPermitDocument(organizationId, collection, documentId)
     if (!document) return NOT_STORED
-    const { documentId } = document
     if (!record) {
       await deletePermitRecord(organizationId, documentId)
       return NOT_STORED
