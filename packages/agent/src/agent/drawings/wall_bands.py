@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-import functools
 import math
-from collections.abc import Callable
+from bisect import bisect_left
 from dataclasses import dataclass
+from functools import cached_property
+from statistics import median
+from typing import NamedTuple
 
 import numpy as np
 from shapely.geometry import LineString
@@ -35,8 +37,7 @@ HATCH_DEGREES = 10.0
 WIDE_BOUNDS = 0.3
 
 Side = tuple[int, int, tuple[float, float]]
-Row = tuple[float, float, float, int]  # a parallel face: how far off, from where to where along this one, which
-Stretch = tuple[float, float, float]
+Beside = tuple[float, float, float, int]  # a face parallel to this one: how far off, from where to where, which
 
 
 @dataclass(frozen=True, eq=False)
@@ -70,83 +71,92 @@ def bands(work: Linework) -> list[Band]:
     return _not_inside(_free(found, faces), metres)
 
 
-def _bands_of(work: Linework, faces: _Faces, i: int) -> list[Band]:
-    rows = _parallel(faces, i, MAX_FILLED_T / work.metres)
-
-    @functools.cache
-    def as_heavy_as(pen: float) -> list[Stretch]:
-        return [(round(offset, 6), a, b) for offset, a, b, j in rows if at_least(faces.pens[j], pen)]
-
-    return [band for row in rows for band in _bands_with(work, faces, i, row, as_heavy_as)]
+class _MakesAWall(NamedTuple):
+    thin: bool
+    wide: bool
 
 
-def _bands_with(
-    work: Linework,
-    faces: _Faces,
-    i: int,
-    row: Row,
-    as_heavy_as: Callable[[float], list[Stretch]],
-) -> list[Band]:
-    metres = work.metres
-    s_j, a_j, b_j, j = row
-    if j <= i or not MIN_T <= abs(s_j) * metres <= MAX_FILLED_T or not same_pen(faces.pens[i], faces.pens[j]):
-        return []
-    lo, hi = max(0.0, a_j), min(float(faces.length[i]), b_j)
-    if (hi - lo) * metres < MIN_OVERLAP:
-        return []
-    own = float(min(faces.pens[i], faces.pens[j]))
-    pieces = _pieces(as_heavy_as(own), s_j, lo, hi, metres)
-    found = [_band(work, faces, (i, j, s_j), piece, own) for piece in pieces]
-    return [band for band in found if band is not None]
+class _Stretches:
+    """One face cut where the faces beside it begin and end: along each stretch the same faces stand beside it."""
+
+    def __init__(self, beside: list[Beside], length: float, metres: float) -> None:
+        self.metres = metres
+        self.beside = sorted((round(offset, 6), a - 1e-6, b + 1e-6) for offset, a, b, _ in beside)
+        ends = {end for _, a, b, _ in beside for end in (a, b) if 0.0 < end < length}
+        self.breaks = sorted({0.0, length} | ends)
+
+    @cached_property
+    def _neighbours_along(self) -> list[dict[float, _MakesAWall]]:
+        return [self._neighbours_at((t0 + t1) / 2) for t0, t1 in zip(self.breaks, self.breaks[1:], strict=False)]
+
+    def _neighbours_at(self, station: float) -> dict[float, _MakesAWall]:
+        cut = sorted({offset for offset, a, b in self.beside if a <= station <= b} | {0.0})
+        here = cut.index(0.0)
+        gaps = [(after - before) * self.metres for before, after in zip(cut, cut[1:], strict=False)]
+        below = {cut[here - 1]: _across(cut, gaps, here - 1, self.metres)} if here > 0 else {}
+        above = {cut[here + 1]: _across(cut, gaps, here, self.metres)} if here < len(gaps) else {}
+        return below | above
+
+    def pieces(self, offset: float, lo: float, hi: float) -> list[tuple[float, float]]:
+        thin = abs(offset) * self.metres <= MAX_T
+        beside = round(offset, 6)
+        pieces: list[tuple[float, float]] = []
+        for at in range(bisect_left(self.breaks, lo), bisect_left(self.breaks, hi)):
+            wall = self._neighbours_along[at].get(beside)
+            if wall is None or not (wall.thin if thin else wall.wide):
+                continue
+            t0, t1 = self.breaks[at], self.breaks[at + 1]
+            if pieces and abs(pieces[-1][1] - t0) < 1e-6:
+                pieces[-1] = (pieces[-1][0], t1)
+            else:
+                pieces.append((t0, t1))
+        return [(t0, t1) for t0, t1 in pieces if (t1 - t0) * self.metres >= MIN_OVERLAP]
 
 
-def _parallel(faces: _Faces, i: int, reach: float) -> list[Row]:
-    ui, ni, origin = faces.u[i], faces.normal(i), faces.p0[i]
-    near = faces.tree.query(faces.lines[i].buffer(reach, cap_style="flat"))
-    apart = np.abs(faces.angles[near] - faces.angles[i])
-    near = near[np.minimum(apart, 180 - apart) <= PARALLEL_DEGREES]
-    p0, p1 = faces.p0[near], faces.p1[near]
-    offsets = np.vecdot((p0 + p1) / 2 - origin, ni)
-    starts, stops = np.vecdot(p0 - origin, ui), np.vecdot(p1 - origin, ui)
-    a, b = np.minimum(starts, stops), np.maximum(starts, stops)
-    return list(zip(offsets.tolist(), a.tolist(), b.tolist(), near.tolist(), strict=True))
-
-
-def _pieces(blocking: list[Stretch], s_j: float, lo: float, hi: float, metres: float) -> list[tuple[float, float]]:
-    breaks = sorted({lo, hi} | {x for _, a, b in blocking for x in (a, b) if lo < x < hi})
-    near, far = sorted((0.0, round(s_j, 6)))
-    between = [(a - 1e-6, b + 1e-6) for offset, a, b in blocking if near < offset < far]
-    pieces: list[tuple[float, float]] = []
-    for t0, t1 in zip(breaks, breaks[1:], strict=False):
-        station = (t0 + t1) / 2
-        if any(a <= station <= b for a, b in between) or not _a_wall_at(station, blocking, s_j, metres):
-            continue
-        if pieces and abs(pieces[-1][1] - t0) < 1e-6:
-            pieces[-1] = (pieces[-1][0], t1)
-        else:
-            pieces.append((t0, t1))
-    return [(t0, t1) for t0, t1 in pieces if (t1 - t0) * metres >= MIN_OVERLAP]
-
-
-def _a_wall_at(station: float, blocking: list[Stretch], s_j: float, metres: float) -> bool:
-    cut = sorted({offset for offset, a, b in blocking if a - 1e-6 <= station <= b + 1e-6} | {0.0})
-    if round(s_j, 6) not in cut:
-        return False
-    k0 = cut.index(min(0.0, round(s_j, 6)))
-    gaps = np.diff(cut) * metres
-    left = right = k0
+def _across(cut: list[float], gaps: list[float], gap: int, metres: float) -> _MakesAWall:
+    left = right = gap
     while left > 0 and gaps[left - 1] < ROOM_GAP:
         left -= 1
     while right < len(gaps) - 1 and gaps[right + 1] < ROOM_GAP:
         right += 1
-    span = (cut[right + 1] - cut[left]) * metres
-    if span > MAX_T and k0 not in (left, right) and abs(s_j) * metres <= MAX_T:
-        return False
-    if span > MAX_T and right - left >= 2:
-        beat = float(np.median(gaps[left : right + 1]))
-        if abs(gaps[k0] - beat) <= PATTERN_BEAT * beat:
-            return False  # the last step of the pattern, not a wall beside it
-    return True
+    if (cut[right + 1] - cut[left]) * metres <= MAX_T:
+        return _MakesAWall(thin=True, wide=True)
+    if right - left >= 2:
+        beat = median(gaps[left : right + 1])
+        if abs(gaps[gap] - beat) <= PATTERN_BEAT * beat:
+            return _MakesAWall(thin=False, wide=False)  # the last step of the pattern, not a wall beside it
+    return _MakesAWall(thin=gap in (left, right), wide=True)
+
+
+def _bands_of(work: Linework, faces: _Faces, i: int) -> list[Band]:
+    rows = _parallel(faces, i, MAX_FILLED_T / work.metres)
+    length = float(faces.length[i])
+    stretches: dict[float, _Stretches] = {}
+    found = []
+    for s_j, a_j, b_j, j in rows:
+        if j <= i or not MIN_T <= abs(s_j) * work.metres <= MAX_FILLED_T or not same_pen(faces.pens[i], faces.pens[j]):
+            continue
+        lo, hi = max(0.0, a_j), min(length, b_j)
+        if (hi - lo) * work.metres < MIN_OVERLAP:
+            continue
+        own = float(min(faces.pens[i], faces.pens[j]))
+        if own not in stretches:
+            as_heavy_as_the_faces = [row for row in rows if at_least(faces.pens[row[3]], own)]
+            stretches[own] = _Stretches(as_heavy_as_the_faces, length, work.metres)
+        found += [_band(work, faces, (i, j, s_j), piece, own) for piece in stretches[own].pieces(s_j, lo, hi)]
+    return [band for band in found if band is not None]
+
+
+def _parallel(faces: _Faces, i: int, reach: float) -> list[Beside]:
+    near = faces.tree.query(faces.lines[i].buffer(reach, cap_style="flat"))
+    apart = np.abs(faces.angles[i] - faces.angles[near]) % 180
+    near = near[np.minimum(apart, 180 - apart) <= PARALLEL_DEGREES]
+    from_start, to_end = faces.p0[near] - faces.p0[i], faces.p1[near] - faces.p0[i]
+    middles = (faces.p0[near] + faces.p1[near]) / 2 - faces.p0[i]
+    first, last = np.vecdot(from_start, faces.u[i]), np.vecdot(to_end, faces.u[i])
+    offsets = np.vecdot(middles, faces.normal(i))
+    lo, hi = np.minimum(first, last), np.maximum(first, last)
+    return list(zip(offsets.tolist(), lo.tolist(), hi.tolist(), near.tolist(), strict=True))
 
 
 def _band(
