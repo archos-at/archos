@@ -133,7 +133,6 @@ export function directRevision(player: Player, takePart: () => void): Scene {
     works(false)
     peek(null)
     show(null)
-    chat.removeAttribute('data-leaving')
   }
 
   return {
@@ -146,20 +145,8 @@ export function directRevision(player: Player, takePart: () => void): Scene {
       calm()
       shows(false)
     },
-    leave: async () => {
-      peek(null)
-      show(null)
-      chat.dataset.leaving = ''
-      compares(false)
-      for (const index of marks.keys()) {
-        toggle(one(`[data-new="${index}"]`), false)
-        toggle(one(`[data-mark="${index}"] > .app-mark`), false)
-      }
-      await wait(450)
-    },
     story: async () => {
       const asked = question.textContent ?? ''
-      await wait(200)
       for (let count = 1; count <= asked.length; count += 1) {
         types(asked.slice(Math.max(0, count - 52), count))
         await wait(TYPED_MS)
@@ -179,9 +166,7 @@ export function directRevision(player: Player, takePart: () => void): Scene {
         await wait(600)
       }
       toggle(one('[data-done]'), true)
-      await wait(900)
-      await looksAround()
-      await wait(2500)
     },
+    tour: looksAround,
   }
 }

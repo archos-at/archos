@@ -42,7 +42,6 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   }
   const { peek, isOpen } = peeksOf(player)
   const draw = (share: number): void => {
-    delete area.dataset.leaving
     area.style.setProperty('--drawn', String(share))
   }
   const works = (on: boolean): void => {
@@ -255,13 +254,14 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   }
 
   return {
+    lookMs: 3000,
     finish: () => {
       complete()
       open(1)
       rest(!player.still)
     },
     reset: () => {
-      for (const said of all('[data-said]')) said.remove()
+      for (const said of all('[data-said], [data-draft]')) said.remove()
       quiet()
       works(false)
       answers(false)
@@ -275,25 +275,18 @@ export function directNotes(player: Player, takePart: () => void): Scene {
       lena.place(homes.lena)
       jonathan.place(homes.jonathan)
     },
-    leave: async () => {
-      quiet()
-      open(null)
-      rest(true)
-      await wait(350)
-      for (const draft of all('[data-draft]')) draft.remove()
-      toggle(agent, false)
-      mark.removeAttribute('data-open')
-      toggle(mark, false)
-      area.dataset.leaving = ''
-      await wait(700)
-    },
     story: async () => {
-      await wait(500)
+      await wait(300)
       await asks()
       await replies()
-      await wait(900)
+      await lena.go(homes.lena)
+    },
+    tour: async () => {
       await picksUp()
-      await wait(900)
+      await lena.go([655, 190])
+      await lena.press()
+      open(1)
+      await lena.go(homes.lena)
     },
   }
 }

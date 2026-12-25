@@ -23,7 +23,11 @@ export function directRevision(player: Player, takePart: () => void): Scene {
   const found = (index: number, on: boolean): void => {
     for (const part of [rows[index], one(`[data-new="${index}"]`), one(`[data-place="${index}"] > .app-mark`)]) toggle(part, on)
   }
+  const compares = (on: boolean): void => {
+    for (const part of ['[data-dropped]', '[data-legend]']) toggle(one(part), on)
+  }
   const shows = (on: boolean): void => {
+    compares(on)
     works(false)
     show(null)
     for (const index of rows.keys()) found(index, on)
@@ -40,23 +44,21 @@ export function directRevision(player: Player, takePart: () => void): Scene {
   return {
     lookMs: 3200,
     finish: () => shows(true),
-    reset: () => shows(false),
-    leave: async () => {
-      show(null)
-      await wait(GLIDE_MS)
+    reset: () => {
       shows(false)
-      await wait(500)
+      works(true)
     },
     story: async () => {
-      works(true)
-      await wait(1500)
+      await wait(1300)
       works(false)
-      await wait(300)
+      compares(true)
+      await wait(120)
       for (const index of rows.keys()) {
         found(index, true)
         await wait(700)
       }
-      await wait(1000)
+    },
+    tour: async () => {
       for (const index of rows.keys()) {
         show(index)
         await wait(GLIDE_MS + 2200)

@@ -85,24 +85,14 @@ export function directClearance(player: Player, takePart: () => void): Scene {
     reset: () => {
       settled = false
       pointer.away()
-      works(false)
+      works(true)
       words(false)
       peek(null)
       measure(null)
       mark(DEVIATION, false)
       compared(0)
     },
-    leave: async () => {
-      settled = false
-      peek(null)
-      measure(null)
-      await wait(260)
-      mark(DEVIATION, false)
-      words(false)
-      await wait(200)
-    },
     story: async () => {
-      works(true)
       await wait(300)
       for (const [index, points] of COMPARED) {
         measure(index)
@@ -114,17 +104,18 @@ export function directClearance(player: Player, takePart: () => void): Scene {
       measure(null)
       await wait(300)
       toggle(one(`[data-line="${DEVIATION}"]`), true)
-      await wait(420)
-      mark(DEVIATION, true)
       compared(12)
-      await wait(420)
-      measure(DEVIATION)
-      await wait(300)
+      await wait(500)
       works(false)
       await wait(TURN_MS)
       words(true)
-      await wait(1900)
-
+      mark(DEVIATION, true)
+      await wait(300)
+      measure(DEVIATION)
+      settled = true
+    },
+    tour: async () => {
+      settled = false
       const beside = [crop === 'wide' ? 640 : 520, 270] as const
       pointer.enter(beside)
       await wait(200)

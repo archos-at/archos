@@ -5,10 +5,10 @@ import { cameraOf, type View } from './camera'
 
 const PLAN: View = { at: [1215, 270], zoom: 0.72, lift: 34 }
 const STAIRS: View = { at: [1215, 330], zoom: 0.95 }
-const [FROM, TO]: readonly Point[] = [[1160, 376], [1330, 442]]
-const HOMES = { jonathan: [1120, 300], lena: [1060, 170] } as const satisfies Record<string, Point>
+const BY_DROP: Point = [1290, 402]
+const HOMES = { jonathan: [1290, 402], lena: [1060, 170] } as const satisfies Record<string, Point>
 const ASIDE: Point = [1286, 300]
-const READS: Point = [1072, 300]
+const SPEAKS: Point = [1050, 236]
 
 export function directNotes(player: Player, takePart: () => void): Scene {
   const { one, all, wait, tween, speak } = player
@@ -16,9 +16,21 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   const look = cameraOf(player)
   const [jonathan, lena] = [cursorOf(player, 'jonathan'), cursorOf(player, 'lena')]
   const [area, place, spoken] = [one('[data-area]'), one('[data-place]'), one('[data-spoken]')]
+  const asked = one('[data-asked]')
+  const question = asked.textContent ?? ''
   const answer = spoken.dataset.text ?? ''
 
-  const works = (on: boolean): void => toggle(one('[data-working-line]'), on)
+  const pin = one('[data-pin]')
+  const thanks = one('[data-plane]').dataset.thanks ?? ''
+
+  const works = (on: boolean): void => {
+    one('[data-agent]').toggleAttribute('data-working', on)
+    toggle(one('[data-working-line]'), on)
+  }
+  const points = (on: boolean): void => {
+    pin.setAttribute('aria-pressed', String(on))
+    one('[data-note]').toggleAttribute('data-pointed', on)
+  }
   const says = (on: boolean): void => place.setAttribute('aria-pressed', String(on))
   const draw = (share: number): void => area.style.setProperty('--drawn', String(share))
   const rest = (ended: boolean): void => {
@@ -28,10 +40,13 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   const shows = (on: boolean): void => {
     works(false)
     peek(null)
+    points(false)
+    lena.says(null)
+    say(asked, question)
     look(on ? STAIRS : PLAN)
     toggle(area, on)
     say(spoken, on ? answer : '')
-    for (const part of ['[data-place] > .app-mark', '[data-question]', '[data-sources]']) toggle(one(part), on)
+    for (const part of ['[data-place] > .app-mark', '[data-pin]', '[data-note]', '[data-agent]', '[data-sources]']) toggle(one(part), on)
     says(on)
   }
 
@@ -39,6 +54,11 @@ export function directNotes(player: Player, takePart: () => void): Scene {
     const was = place.getAttribute('aria-pressed') === 'true'
     takePart()
     says(!was)
+  })
+  pin.addEventListener('click', () => {
+    const was = pin.getAttribute('aria-pressed') === 'true'
+    takePart()
+    points(!was)
   })
   all('[data-source]').forEach((source, index) => source.addEventListener('click', () => {
     const was = isOpen(index)
@@ -58,41 +78,39 @@ export function directNotes(player: Player, takePart: () => void): Scene {
       shows(false)
       draw(0)
       rest(false)
-    },
-    leave: async () => {
-      shows(false)
-      await wait(300)
-      await jonathan.go(HOMES.jonathan)
-      await wait(300)
+      toggle(pin, true)
+      toggle(one('[data-note]'), true)
+      say(asked, '')
     },
     story: async () => {
-      toggle(one('[data-question]'), true)
-      await wait(500)
-      toggle(area, true)
-      await jonathan.go(FROM)
-      await jonathan.press()
-      await tween(800, (share) => {
-        const along = 1 - (1 - share) ** 3
-        draw(along)
-        jonathan.place([FROM[0] + (TO[0] - FROM[0]) * along, FROM[1] + (TO[1] - FROM[1]) * along])
-      })
+      await speak(asked, question)
       await wait(200)
       await jonathan.go(ASIDE)
-      look(STAIRS)
       works(true)
-      await wait(1700)
-      toggle(one('[data-place] > .app-mark'), true)
-      await wait(400)
-      says(true)
-      await wait(600)
+      toggle(one('[data-agent]'), true)
+      look(STAIRS)
+      await wait(1500)
+      toggle(area, true)
+      await tween(700, (share) => draw(1 - (1 - share) ** 3))
       works(false)
-      await wait(200)
+      toggle(one('[data-place] > .app-mark'), true)
+      await wait(300)
+      says(true)
       await speak(spoken, answer)
-      await wait(400)
+      await wait(300)
       toggle(one('[data-sources]'), true)
-      await wait(1200)
-      await lena.go(READS)
-      await wait(2600)
+    },
+    tour: async () => {
+      await lena.go(BY_DROP)
+      await lena.press()
+      points(true)
+      await wait(900)
+      await lena.go(SPEAKS)
+      points(false)
+      lena.says(thanks)
+      await wait(2200)
+      lena.says(null)
+    say(asked, question)
       await lena.go(HOMES.lena)
     },
   }

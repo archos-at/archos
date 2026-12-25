@@ -21,6 +21,7 @@
 
 [data-picture="revision"] [data-crop="narrow"] { --sheet: 180px; }
 .phone-added { position: absolute; inset: 0; width: 100%; transition-duration: 500ms; }
+[data-crop="narrow"] .app-legend { left: 12px; bottom: 32px; height: 32px; padding: 0 12px; font-size: 14px; }
 .phone-stage[data-close] .phone-place[aria-pressed="false"] { opacity: 0; pointer-events: none; }
 [data-picture="revision"] .phone-place[aria-pressed="true"] > .app-mark > span { transition-delay: 700ms; }
 [data-picture="revision"] .phone-place[aria-pressed="true"] > .app-mark > span > span { transition-delay: 820ms; }
@@ -70,15 +71,26 @@
 .phone-sides > button { height: 44px; border-radius: 9px; font-size: 15px; font-weight: 500; transition: background-color 200ms, box-shadow 200ms; }
 .phone-sides > button[aria-pressed="true"] { background: var(--app-paper); box-shadow: 0 1px 3px color-mix(in oklch, var(--app-ink) 18%, transparent); }
 
-[data-picture="notes"] [data-crop="narrow"] { --sheet: 158px; }
-[data-picture="notes"] .phone-title { font-size: 18px; }
+[data-picture="notes"] [data-crop="narrow"] { --sheet: 190px; }
+[data-picture="notes"] .phone-title { font-size: 15px; line-height: 22px; letter-spacing: 0; }
 [data-crop="narrow"]:has(> .app-peek[data-on]) .app-cursor { opacity: 0; }
-[data-picture="notes"] .phone-sheet .app-sources { padding-top: 12px; }
-[data-picture="notes"] .phone-sheet .takes-turns { min-height: 28px; margin-top: 4px; }
+[data-picture="notes"] .phone-sheet { padding: 12px 10px; }
+.phone-said { display: flex; gap: 12px; padding: 8px 10px; border-radius: 12px; }
+.phone-said.is-note { transition: opacity 200ms ease-out, background-color 200ms; }
+.phone-said[data-pointed] { background: var(--app-desk); }
+.phone-said > :is(.app-face, .app-glyph) { width: 30px; height: 30px; font-size: 12px; }
+.phone-said > .app-glyph svg { width: 15px; height: 15px; }
+.phone-said small { display: block; color: var(--app-muted); font-size: 14px; line-height: 18px; }
+.phone-said p { font-size: 15px; line-height: 22px; }
+.phone-said [data-asked] { min-height: 44px; }
+.phone-said .takes-turns { min-height: 30px; align-items: center; }
+.phone-said .app-sources { padding-top: 10px; }
+[data-picture="notes"] .phone-pin { --k: 1; --x: 1284; --y: 424; width: 36px; height: 36px; font-size: 13px; transform: scale(calc(1 / var(--z))); transition: transform var(--glide), opacity 180ms ease-out, scale 240ms var(--app-settle), background-color 120ms, color 120ms; }
+.phone-pin[aria-pressed="true"] { background: var(--ink); color: var(--app-paper); }
 .phone-area { position: absolute; left: 1160px; top: 376px; width: 170px; height: 66px; border: calc(1.5px / var(--z)) solid var(--app-mark); border-radius: 5px; background: color-mix(in oklch, var(--app-mark) 8%, transparent); clip-path: inset(0 calc((1 - var(--drawn, 1)) * 100%) calc((1 - var(--drawn, 1)) * 100%) 0); opacity: 0; transition: opacity 240ms; }
 .phone-area[data-on] { opacity: 1; }
 .phone-plane > .app-cursor { --k: 1; }
 .phone-plane > .app-cursor > * { zoom: 1.2; }
 .phone-plane > .app-cursor { transform: scale(calc(1 / var(--z))); transform-origin: 0 0; transition: transform var(--glide), opacity 240ms; }
 [data-crop="narrow"] .is-desktop { display: none; }
-.phone-plane > [data-cursor="jonathan"] > .is-name { top: -16px; }
+.phone-plane > .app-cursor > .is-name { top: -16px; }

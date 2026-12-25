@@ -36,28 +36,30 @@ export function directClearance(player: Player, takePart: () => void): Scene {
   return {
     lookMs: 3600,
     finish: () => shows(true),
-    reset: () => shows(false),
-    leave: async () => {
-      peek(null)
-      says(false)
-      await wait(300)
+    reset: () => {
       shows(false)
-      await wait(1100)
+      works(true)
     },
     story: async () => {
-      works(true)
-      await wait(1200)
-      look(HEIGHT)
       await wait(1000)
-      toggle(one('[data-line]'), true)
-      await wait(800)
-      toggle(one('[data-place] > .app-mark'), true)
-      await wait(500)
+      look(HEIGHT)
+      await wait(1100)
       works(false)
-      says(true)
-      await wait(250)
+      await wait(120)
       toggle(one('[data-finding]'), true)
-      await wait(3000)
+      toggle(one('[data-line]'), true)
+      await wait(700)
+      toggle(one('[data-place] > .app-mark'), true)
+      await wait(400)
+      says(true)
+    },
+    tour: async () => {
+      for (const index of all('[data-source]').keys()) {
+        peek(index)
+        await wait(2600)
+        peek(null)
+        await wait(500)
+      }
     },
   }
 }

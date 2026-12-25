@@ -23,10 +23,12 @@ export interface Scene {
   lookMs?: number
   /** Everything there is to see: the still picture under the scene, and what a visitor who takes part stands in. */
   finish: () => void
-  /** The way from there to the first frame of the story, one thing at a time. */
-  leave: () => Promise<void>
+  /** The first frame of the story, set while nobody sees the picture. */
   reset: () => void
+  /** From there to everything there is to see, told once each time the picture comes into view. */
   story: () => Promise<void>
+  /** Shows more without taking anything away, and ends where it began. */
+  tour: () => Promise<void>
 }
 
 const words = (text: string): HTMLSpanElement[] =>
@@ -46,6 +48,14 @@ type Direct = (player: Player, takePart: () => void) => Scene
 export interface Directors {
   desk: () => Promise<Direct>
   phone: () => Promise<Direct>
+}
+
+/** A picture in a row that scrolls sideways is made ready with the row, so it can begin when it slides in. */
+const rowOf = (root: HTMLElement): HTMLElement => {
+  for (let around = root.parentElement; around && around !== document.body; around = around.parentElement) {
+    if (around.scrollWidth > around.clientWidth && getComputedStyle(around).overflowX === 'auto') return around
+  }
+  return root
 }
 
 export function mountPicture(root: HTMLElement, directors: Directors): void {
@@ -70,7 +80,7 @@ export function mountPicture(root: HTMLElement, directors: Directors): void {
       if (query.matches) void build(crop)
     }
   }, { rootMargin: '300px' })
-  near.observe(root)
+  near.observe(rowOf(root))
 }
 
 function play(
@@ -95,6 +105,7 @@ function play(
   let seen = false
   let held = false
   let idle = 0
+  let visited = false
 
   const ticks = (step: (elapsed: number) => boolean): Promise<void> => {
     const mine = run
@@ -143,14 +154,16 @@ function play(
     },
   }
 
-  const tell = async (): Promise<void> => {
+  const tell = async (fromStart: boolean): Promise<void> => {
     run += 1
     try {
-      for (;;) {
-        await wait(parts.lookMs ?? FIRST_LOOK_MS)
-        await parts.leave()
+      if (fromStart) {
         parts.reset()
         await parts.story()
+      }
+      for (;;) {
+        await wait(parts.lookMs ?? FIRST_LOOK_MS)
+        await parts.tour()
       }
     } catch (error) {
       if (!(error instanceof Interrupted)) throw error
@@ -158,11 +171,15 @@ function play(
   }
   const takePart = (): void => {
     run += 1
+    visited = true
     parts.finish()
     clearTimeout(idle)
     if (!player.still) idle = window.setTimeout(function rest() {
       if (held || scene.contains(document.activeElement)) idle = window.setTimeout(rest, IDLE_MS)
-      else void tell()
+      else {
+        visited = false
+        void tell(false)
+      }
     }, IDLE_MS)
   }
 
@@ -180,6 +197,12 @@ function play(
     seen = Boolean(entry?.isIntersecting)
   }, { threshold: 0.35 })
   inView.observe(root)
+  let begun = false
+  const passing = new IntersectionObserver(([entry]) => {
+    if (held || visited || (begun && entry?.isIntersecting)) return
+    begun = true
+    void tell(!entry?.isIntersecting)
+  })
 
   void Promise.all(player.all<HTMLImageElement>('img').map((image) => image.decode().catch(() => undefined))).then(() => {
     if (signal.aborted) return
@@ -193,13 +216,14 @@ function play(
         hold.setAttribute('aria-label', (held ? hold.dataset.resume : hold.dataset.pause) ?? '')
       }, { signal })
     }
-    void tell()
+    passing.observe(root)
   })
 
   return () => {
     ended.abort()
     clearTimeout(idle)
     inView.disconnect()
+    passing.disconnect()
     resized.disconnect()
     scene.remove()
   }

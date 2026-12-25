@@ -123,29 +123,15 @@ export function directModel(player: Player, takePart: () => void): Scene {
     reset: () => {
       settled = false
       pointer.away()
-      works(false)
+      works(true)
       read(0)
       finds(false)
       for (const check of checks) toggle(check, false)
       open(false)
       scan(GROUND)
     },
-    leave: async () => {
-      settled = false
-      open(false)
-      storey(ALL)
-      await wait(300)
-      finds(false)
-      for (const check of [...checks].reverse()) toggle(check, false)
-      await wait(150)
-      scan(GROUND)
-      read(0)
-      works(true)
-      await wait(450)
-    },
     story: async () => {
-      works(true)
-      await wait(500)
+      await wait(300)
       for (const [step, shown] of [GROUND, LOWER, UPPER].entries()) {
         scan(shown)
         await tween(CHECK_MS, (share) => read((step + share) / checks.length))
@@ -156,8 +142,10 @@ export function directModel(player: Player, takePart: () => void): Scene {
       works(false)
       await wait(TURN_MS)
       finds(true)
-      await wait(1500)
-
+      settled = true
+    },
+    tour: async () => {
+      settled = false
       const resting = [crop === 'wide' ? 760 : 420, 290] as const
       pointer.enter(resting)
       await wait(200)

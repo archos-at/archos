@@ -60,25 +60,24 @@ export function directModel(player: Player, takePart: () => void): Scene {
     finish: () => {
       if (!isWhole()) shows(true)
     },
-    reset: () => shows(false),
-    leave: async () => {
+    reset: () => {
       shows(false)
-      await wait(1100)
+      works(true)
     },
     story: async () => {
-      works(true)
-      await wait(1200)
-      look(MODULE)
       await wait(1000)
+      look(MODULE)
+      await wait(1100)
+      works(false)
+      await wait(120)
+      toggle(one('[data-finding]'), true)
       toggle(one('[data-marked]'), true)
-      await wait(500)
+      await wait(300)
       toggle(one('[data-place] > .app-mark'), true)
       await wait(400)
-      works(false)
       says(true)
-      await wait(250)
-      toggle(one('[data-finding]'), true)
-      await wait(2600)
+    },
+    tour: async () => {
       for (const index of sides.keys()) {
         show(index)
         await wait(2000)

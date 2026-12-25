@@ -31,25 +31,28 @@ export function directSources(player: Player, takePart: () => void): Scene {
   return {
     lookMs: 3200,
     finish: () => shows(true),
-    reset: () => shows(false),
-    leave: async () => {
+    reset: () => {
       shows(false)
-      await wait(250)
+      works(true)
     },
     story: async () => {
-      works(true)
-      await wait(1500)
+      await wait(1200)
       works(false)
-      await wait(300)
+      await wait(120)
       for (const part of parts) {
         toggle(part, true)
         for (const number of part.querySelectorAll<HTMLElement>('[data-shows]')) {
-          await wait(400)
+          await wait(300)
           show(Number(number.dataset.shows))
           await wait(READ_MS)
         }
       }
-      show(0)
+    },
+    tour: async () => {
+      for (const index of passages.keys()) {
+        show(index)
+        await wait(READ_MS)
+      }
     },
   }
 }

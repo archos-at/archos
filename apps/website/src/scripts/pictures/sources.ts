@@ -6,7 +6,10 @@ const GAP = 8
 const EDGE = 12
 const BLEED = 14
 const PAUSE = 48
-const LOOKED_UP = 2
+const LOOKED_UP = [2, 0]
+
+/** Under the line if it fits there, give or take the gap. */
+const below = (wanted: number, lowest: number): number | null => (wanted <= lowest + GAP ? Math.min(wanted, lowest) : null)
 
 export function directSources(player: Player, takePart: () => void): Scene {
   const { one, all, wait } = player
@@ -36,7 +39,7 @@ export function directSources(player: Player, takePart: () => void): Scene {
     const [, bottom] = over(from, frame, [0, 1])
     const lowest = frame.offsetHeight - BLEED - card.offsetHeight - GAP / 2
     card.style.setProperty('--peek-left', `${Math.max(EDGE, Math.min(left, frame.offsetWidth - BLEED - card.offsetWidth - PAUSE))}px`)
-    card.style.setProperty('--peek-top', `${isChip ? top - card.offsetHeight - GAP : Math.min(bottom + GAP, lowest)}px`)
+    card.style.setProperty('--peek-top', `${isChip ? top - card.offsetHeight - GAP : below(bottom + GAP, lowest) ?? top - card.offsetHeight - GAP}px`)
     lights(index)
     peek(index)
   }
@@ -99,15 +102,10 @@ export function directSources(player: Player, takePart: () => void): Scene {
     reset: () => {
       calm()
       shows(false)
-    },
-    leave: async () => {
-      calm()
-      shows(false)
-      await wait(250)
+      works(true)
     },
     story: async () => {
-      works(true)
-      await wait(1700)
+      await wait(1000)
       toggle(answer, true)
       await wait(350)
       for (const point of points) {
@@ -122,9 +120,9 @@ export function directSources(player: Player, takePart: () => void): Scene {
       works(false)
       done(true)
       toggle(actions, true)
-      await wait(1300)
-      await looksUp(LOOKED_UP)
-      await wait(3000)
+    },
+    tour: async () => {
+      for (const index of LOOKED_UP) await looksUp(index)
     },
   }
 }

@@ -210,7 +210,7 @@ const en: typeof de = {
     lead: 'Three points are open:',
     points: [
       { title: 'Exhaust air:', parts: [{ text: 'The kitchen needs ventilation', sources: [0] }, { text: '. Where the exhaust air goes is not settled yet.', sources: [] }] },
-      { title: 'Serving counter:', parts: [{ text: 'Its position is to be settled with the kitchen planner', sources: [1] }, { text: '. The Simmering school keeps counter and tray return apart', sources: [2] }, { text: '.', sources: [] }] },
+      { title: 'Serving counter:', parts: [{ text: 'Settle its position with the kitchen planner', sources: [1] }, { text: '. The Simmering school keeps it apart from tray return', sources: [2] }, { text: '.', sources: [] }] },
       { title: 'Seats:', parts: [{ text: 'The room schedule says 60 to 80 seats', sources: [3] }, { text: '. The exact number is still missing.', sources: [] }] },
     ],
     sources: sources(
