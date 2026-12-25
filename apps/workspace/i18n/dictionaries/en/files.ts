@@ -155,7 +155,6 @@ export const files = {
     linkCopyFailed: "The link couldn't be copied",
     originPathCopyFailed: "Path couldn't be copied",
     tags: 'Tags',
-    noTags: 'No tags',
     tagsSaveError: "Tags couldn't be saved. Please try again.",
     addTagPlaceholder: 'Add tag',
     addTagLabel: 'Add tag',
@@ -1651,9 +1650,6 @@ export const files = {
       blurb: 'Publishing makes revision {number} the one {productName} answers from.',
     },
     archiveSection: {
-      heading: 'Take out of the file list',
-      blurb:
-        'Retiring removes the file from the file list and from the knowledge base. Nothing is deleted.',
       confirmTitle: 'Retire this file?',
       confirmTitleNamed: 'Retire “{filename}”?',
       consequences: {
@@ -1665,8 +1661,6 @@ export const files = {
       },
     },
     archivePage: {
-      heading: 'Take out of the file list',
-      blurb: 'Retiring removes the page from the file list and from the knowledge base. Nothing is deleted.',
       confirmTitle: 'Retire this page?',
       confirmTitleNamed: 'Retire “{filename}”?',
       consequences: {

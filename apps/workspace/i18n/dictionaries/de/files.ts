@@ -159,7 +159,6 @@ export const files: typeof en.files = {
     linkCopyFailed: 'Der Link konnte nicht kopiert werden',
     originPathCopyFailed: 'Pfad konnte nicht kopiert werden',
     tags: 'Schlagwörter',
-    noTags: 'Keine Schlagwörter',
     tagsSaveError: 'Schlagwörter konnten nicht gespeichert werden. Bitte erneut versuchen.',
     addTagPlaceholder: 'Schlagwort hinzufügen',
     addTagLabel: 'Schlagwort hinzufügen',
@@ -1668,9 +1667,6 @@ export const files: typeof en.files = {
       blurb: 'Veröffentlichen macht Fassung {number} zu der Fassung, aus der {productName} antwortet.',
     },
     archiveSection: {
-      heading: 'Aus der Dateiliste nehmen',
-      blurb:
-        'Stilllegen nimmt die Datei aus der Dateiliste und aus der Wissensbasis. Gelöscht wird nichts.',
       confirmTitle: 'Diese Datei stilllegen?',
       confirmTitleNamed: '„{filename}“ stilllegen?',
       consequences: {
@@ -1683,8 +1679,6 @@ export const files: typeof en.files = {
       },
     },
     archivePage: {
-      heading: 'Aus der Dateiliste nehmen',
-      blurb: 'Stilllegen nimmt die Seite aus der Dateiliste und aus der Wissensbasis. Gelöscht wird nichts.',
       confirmTitle: 'Diese Seite stilllegen?',
       confirmTitleNamed: '„{filename}“ stilllegen?',
       consequences: {

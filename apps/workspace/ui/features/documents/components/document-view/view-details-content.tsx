@@ -92,7 +92,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 {canCollaborate && (
                   <InspectorGroup className="mb-2" data-testid="file-preview-responsible">
                     <Item className="gap-2.5 px-3 py-2 hover:bg-transparent">
-                      <AssignmentFaces assignees={file.assignees} faceOnly />
+                      <AssignmentFaces assignees={file.assignees} />
                       <ItemContent>
                         <ItemTitle className="text-name">
                           {responsibleNames || t('assignment.unassigned')}

@@ -17,12 +17,10 @@ export function DocumentTagsEditor({
   fileId,
   initialTags,
   onTagsUpdated,
-  readOnly = false,
 }: {
   fileId: string
   initialTags: string[]
   onTagsUpdated?: (fileId: string, tags: string[]) => void
-  readOnly?: boolean
 }) {
   const t = useTranslations(filesCopy)
   const [tags, setTags] = useState<string[]>(initialTags)
@@ -118,24 +116,19 @@ export function DocumentTagsEditor({
               className="bg-muted text-muted-foreground inline-flex items-center gap-1 rounded-control px-2 py-0.5 text-xs font-medium"
             >
               {labelOf(tag)}
-              {!readOnly && (
-                <button data-attr="files-remove-tag"
-                  type="button"
-                  onClick={() => removeTag(tag)}
-                  disabled={isSaving}
-                  aria-label={t('preview.removeTag', { tag: labelOf(tag) })}
-                  className="duration-snap hover:bg-hover hover:text-foreground focus-visible:ring-ring touch-target -mr-0.5 rounded-control p-0.5 transition-colors ease-out focus-visible:ring-2 disabled:opacity-50 motion-reduce:transition-none"
-                >
-                  <X className="size-3" aria-hidden />
-                </button>
-              )}
+              <button data-attr="files-remove-tag"
+                type="button"
+                onClick={() => removeTag(tag)}
+                disabled={isSaving}
+                aria-label={t('preview.removeTag', { tag: labelOf(tag) })}
+                className="duration-snap hover:bg-hover hover:text-foreground focus-visible:ring-ring touch-target -mr-0.5 rounded-control p-0.5 transition-colors ease-out focus-visible:ring-2 disabled:opacity-50 motion-reduce:transition-none"
+              >
+                <X className="size-3" aria-hidden />
+              </button>
             </span>
           ))}
         </PresentChips>
-        {tags.length === 0 && readOnly && (
-          <span className="text-muted-foreground text-xs">{t('preview.noTags')}</span>
-        )}
-        {!readOnly && !atCap && (
+        {!atCap && (
           <span className="relative inline-flex items-center">
             {/* Follows the field's own left padding, which grows with it. */}
             <Plus
@@ -176,7 +169,7 @@ export function DocumentTagsEditor({
       </div>
       {/* Controlled-vocabulary suggestions while the input is active: the PATCH
           endpoint rejects free-form values, so offer the real choices. */}
-      {!readOnly && isEditing && suggestions.length > 0 && (
+      {isEditing && suggestions.length > 0 && (
         <div
           className="flex flex-wrap gap-1"
           role="group"

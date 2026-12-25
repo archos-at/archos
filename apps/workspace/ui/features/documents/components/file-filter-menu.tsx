@@ -113,9 +113,7 @@ export function FileFilterMenu({
         </Button>
       </PopoverTrigger>
       )}
-      {/* Five sections is taller than a short laptop's viewport with the
-          header above it, and a popover that runs off the bottom of the screen
-          hides the reset. It scrolls inside itself rather than growing. */}
+      {/* Scrolls inside itself: on a short screen a popover of full height would hide the reset. */}
       <PopoverContent
         align="end"
         collisionPadding={16}
@@ -186,11 +184,7 @@ export function FileFilterMenu({
         )}
 
         <Separator />
-        {/* Provenance, and deliberately its own section rather than an eighth
-            Dateityp. The authorship filter answers who WROTE the file, which ANDs with
-            every other filter here — the lead looking for the reports nobody
-            has taken on yet needs `Unvergeben` and the authorship filter at once, and a
-            value inside the kind list would have made that unaskable. */}
+        {/* Who wrote the file is its own section, not a file kind, so it combines with every other filter. */}
         <FilterSection label={t('filters.originLabel')}>
           <CheckRow
             id="file-filter-agent-authored"
@@ -221,9 +215,7 @@ export function FileFilterMenu({
             „Auch zeigen" so nobody reads either as a narrowing. A retired
             document is not in the listing at all (`lifecycle = 'active'` is in
             the query), so this is the only way back to one. An older Fassung is
-            one entry with its current one (ADR-0099) and comes back beside it.
-            Each used to sit in a different section, one of them a heading and a
-            separator spent on a single checkbox. */}
+            one entry with its current one (ADR-0099) and comes back beside it. */}
         <FilterSection label={t('filters.alsoShowLabel')}>
           <CheckRow
             id="file-filter-include-archived"

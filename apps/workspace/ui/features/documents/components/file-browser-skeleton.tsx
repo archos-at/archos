@@ -19,15 +19,11 @@ export const levelTransition = (direction: number, distance: number) =>
 export function FileBrowserSkeleton({
   view = 'cards',
   withFolders = false,
-  folders = 2,
-  files = 6,
 }: {
   view?: 'cards' | 'list'
   withFolders?: boolean
-  folders?: number
-  files?: number
 }): JSX.Element {
-  const folderCount = withFolders ? folders : 0
+  const folderCount = withFolders ? 2 : 0
   return (
     <div className="flex h-full flex-col" data-testid="file-browser-skeleton">
       {/* No path row: at the root its tools stand beside the tabs (or in a phone's ⋯), so a placeholder row was a promise
@@ -41,7 +37,7 @@ export function FileBrowserSkeleton({
               ))}
             </div>
           )}
-          <FileListSkeleton rows={files} />
+          <FileListSkeleton rows={6} />
         </div>
       ) : (
         <div className={`${CONTENT_MAX} px-4 pb-4 pt-1`} /* the grid's own start, as the level draws it */>
@@ -51,7 +47,7 @@ export function FileBrowserSkeleton({
             ))}
             {/* Where the real label falls: after the folders, heading the files. */}
             <Skeleton className="col-span-full mx-1.5 mt-1 h-3 w-36" />
-            {Array.from({ length: files }).map((_, index) => (
+            {Array.from({ length: 6 }).map((_, index) => (
               <FileCardSkeleton key={`file-${index}`} />
             ))}
           </FileGrid>
