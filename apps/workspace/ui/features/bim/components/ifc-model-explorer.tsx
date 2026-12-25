@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Boxes, CheckCircle2, Info, Layers3, Ruler, XCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,11 +11,10 @@ import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { cn } from '@/lib/utils'
-import { formatMeasure, formatPropertyValue } from '../lib/format-value'
+import { formatMeasure } from '../lib/format-value'
 import { readableElementName } from '../lib/model-menu'
 import { ERROR_FREE_MINIMUM_SCORE } from '@/lib/bim/health-score'
 import type { BimModelSummary } from '@/lib/bim/types'
-import { CopyableValue } from '@/components/ui/copyable-value'
 import type { BimHealth } from '@/lib/bim/validate'
 import {
   flattenSpatialTree,
@@ -23,7 +22,6 @@ import {
   shortIfcType,
   type BimViewerElement,
 } from '../lib/model-index'
-import type { BimElementDetail } from '../hooks/use-bim-model'
 
 interface StatProps {
   label: string
@@ -507,114 +505,5 @@ export function IfcElementTable({
         </table>
       </div>
     </section>
-  )
-}
-
-export interface IfcPropertyPanelProps {
-  element: BimElementDetail | null
-  isLoading: boolean
-  error: string | null
-}
-
-export function IfcPropertyPanel({ element, isLoading, error }: IfcPropertyPanelProps): JSX.Element {
-  const t = useTranslations(bimCopy)
-  const { locale } = useLocale()
-
-  if (error) {
-    return <p className="text-sm text-destructive">{t('properties.loadFailed')}</p>
-  }
-  if (!element) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {isLoading ? '…' : t('properties.none')}
-      </p>
-    )
-  }
-
-  const identity: Array<[string, ReactNode]> = [
-    [t('properties.ifcType'), element.ifcType],
-    [t('properties.globalId'), <CopyableValue key="gid" value={element.globalId} className="font-mono" />],
-    [t('properties.predefinedType'), element.predefinedType ?? '—'],
-    [t('properties.typeName'), element.typeName ?? '—'],
-    [t('properties.tag'), element.tag ?? '—'],
-    [t('properties.storey'), element.storeyName ?? '—'],
-  ]
-
-  return (
-    <div className="space-y-4 text-sm">
-      <div>
-        <h3 className="mb-1 text-xs font-medium text-muted-foreground">
-          {t('properties.identity')}
-        </h3>
-        <dl className="space-y-0.5">
-          {identity.map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-3">
-              <dt className="text-muted-foreground shrink-0">{label}</dt>
-              <dd className="min-w-0 text-right font-medium break-words">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-
-      {element.materials.length > 0 && (
-        <div>
-          <h3 className="mb-1 text-xs font-medium text-muted-foreground">
-            {t('properties.materials')}
-          </h3>
-          <ol className="list-inside list-decimal space-y-0.5">
-            {element.materials.map((material) => (
-              <li key={material}>{material}</li>
-            ))}
-          </ol>
-        </div>
-      )}
-
-      {element.classifications.length > 0 && (
-        <div>
-          <h3 className="mb-1 text-xs font-medium text-muted-foreground">
-            {t('properties.classifications')}
-          </h3>
-          <ul className="space-y-0.5">
-            {element.classifications.map((classification) => (
-              <li key={`${classification.system}-${classification.identification}`}>
-                <span className="font-medium">{classification.identification ?? '—'}</span>{' '}
-                {classification.name ?? ''}{' '}
-                <span className="text-muted-foreground">{classification.system ?? ''}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {Object.entries(element.properties).map(([setName, properties]) => (
-        <div key={setName}>
-          <h3 className="mb-1 text-xs font-medium text-muted-foreground">{setName}</h3>
-          <dl className="space-y-0.5">
-            {Object.entries(properties).map(([name, value]) => (
-              <div key={name} className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">{name}</dt>
-                <dd className="text-right font-medium">{formatPropertyValue(value, locale)}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      ))}
-
-      {Object.entries(element.quantities).map(([setName, quantities]) => (
-        <div key={setName}>
-          <h3 className="mb-1 text-xs font-medium text-muted-foreground">{setName}</h3>
-          <dl className="space-y-0.5">
-            {Object.entries(quantities).map(([name, value]) => (
-              <div key={name} className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">{name}</dt>
-                <dd className="text-right font-medium tabular-nums">
-                  {value.toLocaleString(locale, { maximumFractionDigits: 3, signDisplay: 'negative' })}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      ))}
-    </div>
   )
 }

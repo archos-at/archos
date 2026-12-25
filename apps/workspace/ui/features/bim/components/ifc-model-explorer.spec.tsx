@@ -5,7 +5,6 @@ import {
   IfcElementTable,
   IfcModelHealthPanel,
   IfcModelOverview,
-  IfcPropertyPanel,
   IfcSpatialTree,
 } from './ifc-model-explorer'
 import { IfcModelCompare } from './ifc-model-compare'
@@ -194,14 +193,6 @@ describe('IfcElementTable', () => {
     await userEvent.selectOptions(screen.getByLabelText('Type'), 'IfcSpace')
     expect(screen.getByText('Wohnzimmer')).toBeInTheDocument()
     expect(screen.queryByText('Aussenwand Nord')).not.toBeInTheDocument()
-  })
-})
-
-describe('IfcPropertyPanel', () => {
-
-  it('reports a load failure instead of an empty panel', () => {
-    render(<IfcPropertyPanel element={null} isLoading={false} error="load-failed" />)
-    expect(screen.getByText('The element could not be loaded.')).toBeInTheDocument()
   })
 })
 

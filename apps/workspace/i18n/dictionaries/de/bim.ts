@@ -114,7 +114,6 @@ export const bim: typeof en.bim = {
     unnamed: '(ohne Namen)',
   },
   properties: {
-    none: 'Wählen Sie ein Bauteil, um seine Eigenschaften zu sehen.',
     identity: 'Identität',
     globalId: 'GlobalId',
     ifcType: 'IFC-Typ',

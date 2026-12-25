@@ -112,7 +112,6 @@ export const bim = {
     unnamed: '(unnamed)',
   },
   properties: {
-    none: 'Select an element to see its properties.',
     identity: 'Identity',
     globalId: 'GlobalId',
     ifcType: 'IFC type',
