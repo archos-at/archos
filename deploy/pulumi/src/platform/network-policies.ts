@@ -5,7 +5,7 @@ import { backendAutoscaled } from '../config/chat-tier'
 import { CLAMAV } from "../clamav-constants";
 import { BACKFILL_POD, EDGE_RATE_LIMIT, GOTENBERG, LANGFUSE, PORT, QDRANT } from "../constants";
 import { KEDA_NAMESPACE, KEDA_OPERATOR_LABEL } from "./keda";
-import { MCP_GATEWAY, MCP_GATEWAY_PORT } from "./mcp-gateway-config";
+import { MCP_GATEWAY, MCP_GATEWAY_PORT, MCP_GATEWAY_STATS_PORT } from "./mcp-gateway-config";
 import { API_TIER, CHAT_TIER } from "../app/tier-names";
 import { PUBLIC_SOURCE_FETCHER } from "../app/public-source-fetcher";
 import { BROWSER_RENDERER } from "../app/browser-renderer";
@@ -397,6 +397,13 @@ export function installNetworkPolicies(
   }
 
   const mcpGatewayPod = { podSelector: { matchLabels: { "app.kubernetes.io/name": MCP_GATEWAY.name } } };
+  if (cfg.mcpGateway.enabled && cfg.posthog.metricsEnabled) {
+    mk("allow-agent-to-platform-mcp-gateway-metrics", {
+      ...mcpGatewayPod,
+      policyTypes: ["Ingress"],
+      ingress: [{ from: [OTEL_AGENT_POD], ports: [{ protocol: "TCP", port: MCP_GATEWAY_STATS_PORT }] }],
+    });
+  }
   if (cfg.mcpGateway.enabled) {
     mk("allow-edge-to-platform-mcp-gateway", {
       ...mcpGatewayPod,
