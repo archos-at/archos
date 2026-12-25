@@ -87,11 +87,11 @@ interface Asked {
 }
 
 async function credentials(organizationId: string): Promise<Record<string, string>> {
-  const headers = await filesCallerHeaders({ organizationId, actor: 'web', filesUrl: filesUrl(), retiringToken: process.env.FILES_TOKEN }).catch((error: unknown) => {
+  const headers = await filesCallerHeaders({ organizationId, actor: 'web', filesUrl: filesUrl() }).catch((error: unknown) => {
     if (error instanceof FilesDestinationUnsafe) throw new InternalServiceUnavailableError('unsafe_destination', error.message)
     throw error
   })
-  if (Object.keys(headers).length === 0) throw new InternalServiceUnavailableError('token_missing', 'neither FILES_SIGNING_KEY nor FILES_TOKEN is configured')
+  if (!headers) throw new InternalServiceUnavailableError('token_missing', 'FILES_SIGNING_KEY is not configured')
   return headers
 }
 

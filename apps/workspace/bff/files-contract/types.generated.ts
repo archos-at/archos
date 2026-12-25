@@ -516,7 +516,7 @@ export type AdoptableObjectErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -561,7 +561,7 @@ export type DeclareManyErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -622,7 +622,7 @@ export type StatesErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -677,7 +677,7 @@ export type ForgetDocumentErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -724,7 +724,7 @@ export type DocumentErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -771,7 +771,7 @@ export type DeclareErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -834,7 +834,7 @@ export type ForgetFileErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -881,7 +881,7 @@ export type FileErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -934,7 +934,7 @@ export type UploadErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -1002,7 +1002,7 @@ export type BytesErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -1061,7 +1061,7 @@ export type LinkErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -1123,7 +1123,7 @@ export type PagesErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -1171,7 +1171,7 @@ export type PageErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -1225,7 +1225,7 @@ export type PictureErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -1282,7 +1282,7 @@ export type PageWordsErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -1333,7 +1333,7 @@ export type ThumbnailErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -1384,7 +1384,7 @@ export type ForgetHomeErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -1427,7 +1427,7 @@ export type PdfErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -1484,7 +1484,7 @@ export type UsageErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**
@@ -1525,7 +1525,7 @@ export type ZipErrors = {
      */
     400: FilesRefused;
     /**
-     * the internal token is missing or wrong
+     * the caller token is missing or wrong
      */
     401: FilesRefused;
     /**

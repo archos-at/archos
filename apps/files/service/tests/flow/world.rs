@@ -29,8 +29,8 @@ use zip::write::SimpleFileOptions;
 pub(crate) type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
 
 pub(crate) const TOKEN: &str = "flow-token";
-pub(crate) const WEB: &str = "flow-web";
-pub(crate) const AGENT: &str = "flow-agent";
+pub(crate) const WEB: &str = "web";
+pub(crate) const AGENT: &str = "agent";
 pub(crate) const ORG: &str = "org_flow";
 const DENSE_SIZE: usize = 3072;
 const LOOK: Duration = Duration::from_millis(20);
@@ -218,8 +218,6 @@ impl World {
         let settings = [
             ("FILES_DATABASE_URL", format!("{server}/flow_{run}")),
             ("FILES_CALLBACK_TOKEN", TOKEN.to_owned()),
-            ("FILES_WEB_TOKEN", WEB.to_owned()),
-            ("FILES_AGENT_TOKEN", AGENT.to_owned()),
             ("FILES_CALLER_KEY", testing::CALLER_KEY.to_owned()),
             ("FILES_S3_ENDPOINT", endpoint.clone()),
             ("FILES_S3_BUCKET", bucket),
@@ -265,12 +263,16 @@ impl World {
         self.ask_as(WEB, method, path)
     }
 
-    pub(crate) fn ask_as(&self, token: &str, method: Method, path: &str) -> RequestBuilder {
-        self.ask_for(token, ORG, method, path)
+    pub(crate) fn ask_as(&self, actor: &str, method: Method, path: &str) -> RequestBuilder {
+        self.ask_for(actor, ORG, method, path)
     }
 
-    pub(crate) fn ask_for(&self, token: &str, org: &str, method: Method, path: &str) -> RequestBuilder {
-        self.http.request(method, format!("{}{path}", self.base)).header("x-internal-token", token).header("x-organization-id", org)
+    pub(crate) fn ask_for(&self, actor: &str, org: &str, method: Method, path: &str) -> RequestBuilder {
+        self.ask_unsigned(method, path).bearer_auth(testing::caller_token(org, actor))
+    }
+
+    pub(crate) fn ask_unsigned(&self, method: Method, path: &str) -> RequestBuilder {
+        self.http.request(method, format!("{}{path}", self.base))
     }
 
     pub(crate) async fn answer(&self, request: RequestBuilder) -> Fallible<(StatusCode, Value)> {

@@ -48,20 +48,14 @@ files_kind() {
   esac
 }
 
-# What the UI and the backend need to reach it. The real one tells its two
-# callers apart by their tokens; the fake one knows a single token.
+# What the UI and the backend need to reach it.
 files_env() {
   FILES_RUNS="$(files_binary)"
   FILES_KIND="$(files_kind "$FILES_RUNS")" || exit 1
   FILES_ENV=(FILES_URL="${FILES_URL:-http://localhost:$LOCAL_STACK_FILES_PORT}" FILES_GRANT_TOKEN="$FILES_GRANT_TOKEN"
     FILES_CALLBACK_TOKEN="$FILES_CALLBACK_TOKEN" FILES_SIGNING_KEY="$FILES_SIGNING_KEY")
-  FILES_WEB_TOKEN="${FILES_TOKEN:-local-stack-files-token}" # pragma: allowlist secret
-  FILES_AGENT_TOKEN="$FILES_WEB_TOKEN"
   [ "$FILES_KIND" = elsewhere ] || FILES_ENV+=(QDRANT_URL="http://127.0.0.1:$LOCAL_STACK_QDRANT_PORT")
-  if [ "$FILES_KIND" = real ]; then
-    FILES_AGENT_TOKEN=local-stack-files-agent # pragma: allowlist secret
-    FILES_ENV+=(SEAWEED_ENDPOINT="http://127.0.0.1:$LOCAL_STACK_S3_PORT")
-  fi
+  [ "$FILES_KIND" != real ] || FILES_ENV+=(SEAWEED_ENDPOINT="http://127.0.0.1:$LOCAL_STACK_S3_PORT")
 }
 
 files_build() {
@@ -114,7 +108,7 @@ fake_files_up() {
   stop objects
   start files "$STACK_SCRIPTS" "$(checkout_hash "$STACK_SCRIPTS" fake-files.mjs)" \
     env LOCAL_STACK_DIR="$LOCAL_STACK_DIR" LOCAL_STACK_FILES_PORT="$LOCAL_STACK_FILES_PORT" "${FILES_ENV[@]}" \
-    FILES_TOKEN="$FILES_WEB_TOKEN" node fake-files.mjs
+    FILES_CALLER_KEY="$FILES_CALLER_KEY" node fake-files.mjs
 }
 
 real_files_up() {
@@ -125,8 +119,7 @@ real_files_up() {
   mkdir -p "$LOCAL_STACK_DIR/files-service"
   start files "$LOCAL_STACK_DIR/files-service" "$(hash_of <"$FILES_RUNS")" env "${llm_env[@]}" \
     FILES_DATABASE_URL="postgres://files:files_dev@127.0.0.1:$LOCAL_STACK_PG_PORT/files" \
-    FILES_WEB_TOKEN="$FILES_WEB_TOKEN" FILES_AGENT_TOKEN="$FILES_AGENT_TOKEN" FILES_CALLBACK_TOKEN="$FILES_CALLBACK_TOKEN" \
-    FILES_CALLER_KEY="$FILES_CALLER_KEY" FILES_LISTEN="127.0.0.1:$LOCAL_STACK_FILES_PORT" \
+    FILES_CALLBACK_TOKEN="$FILES_CALLBACK_TOKEN" FILES_CALLER_KEY="$FILES_CALLER_KEY" FILES_LISTEN="127.0.0.1:$LOCAL_STACK_FILES_PORT" \
     FILES_S3_ENDPOINT="http://127.0.0.1:$LOCAL_STACK_S3_PORT" FILES_S3_BUCKET=local-stack-files FILES_TENANT_BUCKET_PREFIX=local-org- \
     FILES_S3_ACCESS_KEY="$LOCAL_STACK_S3_KEY" FILES_S3_SECRET_KEY="$LOCAL_STACK_S3_SECRET" \
     FILES_CHANGES_URL="http://127.0.0.1:$LOCAL_STACK_UI_PORT/api/internal/files/changed" \
@@ -172,8 +165,7 @@ backend_hash() { checkout_hash "$REPO_ROOT" packages apps/agent-host configs uv.
 # backend_up ROLE PORT HASH: one role on the entry point its image runs, one
 # process of 540 MB. `nat serve` starts a Dask cluster beside it: 13 processes, 1.4 GB.
 backend_up() {
-  local role=$1 port=$2 code=$3 llm_env auth_env more_env
-  read -r -a more_env <<<"$LOCAL_STACK_BACKEND_ENV"
+  local role=$1 port=$2 code=$3 llm_env auth_env
   read -r -a llm_env <<<"$(model_provider_env)"
   read -r -a auth_env <<<"$(backend_auth_env)"
   local db="agent@127.0.0.1:$LOCAL_STACK_PG_PORT" config="$LOCAL_STACK_BACKEND_CONFIG"
@@ -181,10 +173,10 @@ backend_up() {
   start "$role" "$REPO_ROOT" "$code" env PROCESS_ROLE="$role" CONFIG_FILE="$config" HOST=127.0.0.1 PORT="$port" \
     APP_ENV=development LOG_LEVEL=INFO PYTHONWARNINGS=ignore PYTHONUNBUFFERED=1 PYTHONPATH="$REPO_ROOT/packages/agent/src" \
     "${auth_env[@]}" FRONTEND_INTERNAL_URL="http://127.0.0.1:$LOCAL_STACK_UI_PORT" INTERNAL_API_TOKEN="$LOCAL_STACK_INTERNAL_TOKEN" \
-    REDIS_URL="$REDIS_URL_LOCAL" "${FILES_ENV[@]}" FILES_TOKEN="$FILES_AGENT_TOKEN" "${llm_env[@]}" \
+    REDIS_URL="$REDIS_URL_LOCAL" "${FILES_ENV[@]}" "${llm_env[@]}" \
     JOB_PAYLOAD_KEK="$LOCAL_STACK_JOB_PAYLOAD_KEK" NAT_JOB_STORE_DB_URL="postgresql+asyncpg://$db/jobs" \
     CHECKPOINT_DB="postgresql://$db/checkpoints" SUMMARY_DB="postgresql+psycopg://$db/jobs" \
-    LOCK_DB_URL="postgresql://$db/jobs" LISTEN_DB_URL="postgresql://$db/jobs" ${more_env[@]+"${more_env[@]}"} \
+    LOCK_DB_URL="postgresql://$db/jobs" LISTEN_DB_URL="postgresql://$db/jobs" \
     "$REPO_ROOT/.venv/bin/python" "$REPO_ROOT/apps/agent-host/start_web.py"
 }
 

@@ -24,7 +24,9 @@ const env = (name) => {
 }
 
 const port = Number(env('LOCAL_STACK_FILES_PORT'))
-const token = env('FILES_TOKEN')
+const callerKeys = env('FILES_CALLER_KEY')
+  .split(',')
+  .map((x) => crypto.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: x.trim() }, format: 'jwk' }))
 const dataDir = path.join(env('LOCAL_STACK_DIR'), 'files')
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
@@ -395,13 +397,19 @@ function routed(routes, method, pathname) {
   return null
 }
 
+function callerOf(request) {
+  const [head, claims, signature] = (/^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1] ?? '').split('.')
+  const signed = signature && callerKeys.some((key) => crypto.verify(null, Buffer.from(`${head}.${claims}`), key, Buffer.from(signature, 'base64url')))
+  const caller = signed ? JSON.parse(Buffer.from(claims, 'base64url').toString('utf8')) : null
+  if (caller?.aud !== 'files' || !caller.org || !(caller.exp > Date.now() / 1000)) throw new Refusal(401, 'not_allowed', 'the caller token is missing or wrong')
+  return caller
+}
+
 async function answer(request) {
   const { pathname, searchParams: query } = new URL(request.url ?? '/', 'http://fake-files')
   const open = routed(OPEN, request.method, pathname)
   if (open) return open.handle({ params: open.params, request })
-  if (request.headers['x-internal-token'] !== token) throw new Refusal(401, 'not_allowed', 'the internal token is missing or wrong')
-  const org = request.headers['x-organization-id']
-  if (!org) throw badRequest('the header x-organization-id is missing')
+  const { org } = callerOf(request)
   const route = routed(BY_TOKEN, request.method, pathname)
   if (!route) throw notBuilt(`${request.method} ${pathname}`)
   const json = async () => {

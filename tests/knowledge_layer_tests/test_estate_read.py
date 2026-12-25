@@ -225,7 +225,7 @@ class TestStoredPages:
         ]
         assert service.routes == [PAGE_TEXTS]
         assert service.asked[-1].path == f"/v1/files/{FILE_ID}/pages"
-        assert service.asked[-1].headers["x-organization-id"] == ORGANISATION
+        assert service.asked[-1].organization == ORGANISATION
         assert service.off_contract == []
 
     async def test_only_the_wanted_pages_are_asked_for(self, service) -> None:
