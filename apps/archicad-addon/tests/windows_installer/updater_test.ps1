@@ -53,18 +53,18 @@ function Offer([string] $Name, [string] $Version, [string] $File, [string[]] $Mo
 
 function ClearOffers { Get-ChildItem $offers -Filter '*.json' | Remove-Item }
 
-# Starts the task and waits until that run has ended; a person may start it as well as an administrator.
+function UpdaterStarts { if (Test-Path $updaterLog) { @(Select-String -Path $updaterLog -Pattern ' updater \d+(\.\d+)+ ').Count } else { 0 } }
+function UpdaterRunning { [bool](Get-Process -Name updater -ErrorAction SilentlyContinue | Where-Object { -not $_.Path -or $_.Path -eq (Join-Path $env:ProgramFiles "$product in Archicad\updater.exe") }) }
+
+# Starts the task and waits until the updater's own run has ended, as its log and its process tell; a person may start it as well as an administrator.
 function RunUpdater([scriptblock] $Start = { Start-ScheduledTask -TaskName $task -TaskPath '\' }) {
-    $before = (Get-ScheduledTaskInfo -TaskName $task -TaskPath '\').LastRunTime
-    Start-Sleep -Milliseconds 1100
+    $before = UpdaterStarts
     & $Start
     $until = (Get-Date).AddMinutes(15)
-    do {
-        Start-Sleep -Seconds 2
-        $info = Get-ScheduledTaskInfo -TaskName $task -TaskPath '\'
-        $state = (Get-ScheduledTask -TaskName $task -TaskPath '\').State
-    } while ((($info.LastRunTime -eq $before) -or ($state -eq 'Running')) -and (Get-Date) -lt $until)
-    Assert ($state -ne 'Running' -and $info.LastRunTime -ne $before) 'the updater ran to its end'
+    do { Start-Sleep -Seconds 2 } while ((((UpdaterStarts) -eq $before) -or (UpdaterRunning)) -and (Get-Date) -lt $until)
+    $info = Get-ScheduledTaskInfo -TaskName $task -TaskPath '\'
+    $state = (Get-ScheduledTask -TaskName $task -TaskPath '\').State
+    Assert (((UpdaterStarts) -gt $before) -and -not (UpdaterRunning)) "the updater ran to its end (the task: $state, last run $($info.LastRunTime), result $($info.LastTaskResult))"
 }
 
 function NewArchicad([int] $Version, [string] $AddOns) {
