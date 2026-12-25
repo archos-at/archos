@@ -17,7 +17,7 @@ import { runIntakeReadSlice } from '@/lib/project-intake/service'
 import { runFilingReviewSlice } from '@/lib/filing/job'
 import { endRunOfDepartedRequester, runRootSortSlice } from '@/lib/filing/root-sort-run'
 import { runInboxReturn } from '@/lib/inbox/inbox-return'
-import { runInboxPush } from '@/lib/push/inbox-push-job'
+import { runInboxPushSlice } from '@/lib/push/inbox-push-job'
 import { runDueRemindersSlice } from '@/lib/annotations/due-reminders'
 import { runRevisionChanges } from '@/lib/drawing-reviews/changes-job'
 import { runRevisionTold } from '@/lib/documents/revision-told'
@@ -157,9 +157,8 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   project_intake_read: handler(projectIntakeReadPayloadSchema, runIntakeReadSlice),
   filing_review: handler(filingReviewPayloadSchema, runFilingReviewSlice),
   root_sort: rootSortHandler,
-  inbox_push: systemHandler(inboxPushPayloadSchema, async (organizationId, payload, attempt) => {
-    await runInboxPush(organizationId, payload, attempt)
-  }),
+  inbox_push: async ({ organizationId, payload, attempts }) =>
+    runInboxPushSlice(organizationId, inboxPushPayloadSchema.parse(payload), attempts),
   inbox_return: systemHandler(inboxReturnPayloadSchema, runInboxReturn),
   annotation_due_reminders: systemSliceHandler(annotationDueRemindersPayloadSchema, runDueRemindersSlice),
   revision_changes: systemHandler(revisionChangesPayloadSchema, runRevisionChanges),

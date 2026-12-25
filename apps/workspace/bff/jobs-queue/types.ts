@@ -210,6 +210,8 @@ export const inboxPushPayloadSchema = z.object({
   itemId: z.guid(),
   recipientUserId: z.string().min(1),
   stamp: z.string().min(1),
+  pending: z.array(z.string()).optional(),
+  tries: z.number().int().nonnegative().optional(),
 })
 export const inboxReturnPayloadSchema = z.object({
   itemId: z.guid(),
