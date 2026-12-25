@@ -509,23 +509,23 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
     },
   },
   'resource.shared': {
-    targets: [{ type: 'conversation' }],
+    targets: [{ type: 'conversation' }, { type: 'document' }],
     metadata: { subject: 'string', role: 'string', visibility: 'string' },
   },
   'resource.share.revoked': {
-    targets: [{ type: 'conversation' }],
+    targets: [{ type: 'conversation' }, { type: 'document' }],
     metadata: { subject: 'string', self: 'boolean' },
   },
   'resource.share.role_changed': {
-    targets: [{ type: 'conversation' }],
+    targets: [{ type: 'conversation' }, { type: 'document' }],
     metadata: { subject: 'string', from: 'string', role: 'string' },
   },
   'resource.visibility.changed': {
-    targets: [{ type: 'conversation' }],
+    targets: [{ type: 'conversation' }, { type: 'document' }],
     metadata: { from: 'string', to: 'string' },
   },
   'resource.ownership.escalated': {
-    targets: [{ type: 'conversation' }],
+    targets: [{ type: 'conversation' }, { type: 'document' }],
     metadata: { previousRole: 'string', via: 'string' },
   },
   'agent.wake.suppressed': {
@@ -602,11 +602,11 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
     metadata: { trigger: 'string', wakeId: 'string', wakeStatus: 'string', wokenBy: 'string', by: 'string' },
   },
   'resource.assigned': {
-    targets: [{ type: 'document' }],
+    targets: [{ type: 'conversation' }, { type: 'document' }],
     metadata: { subjectUserId: 'string' },
   },
   'resource.unassigned': {
-    targets: [{ type: 'document' }],
+    targets: [{ type: 'conversation' }, { type: 'document' }],
     metadata: { subjectUserId: 'string' },
   },
   ...INBOUND_MAIL_AUDIT_SCHEMAS, ...PLATFORM_KNOWLEDGE_AUDIT_SCHEMAS, ...LEGACY_AGENT_AUDIT_SCHEMAS, ...FOLDER_BIN_AUDIT_SCHEMAS,

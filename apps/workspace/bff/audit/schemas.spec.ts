@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { AUDIT_ACTIONS, AUDIT_SCHEMAS, RETIRED_AUDIT_ACTIONS } from './schemas.mjs'
 import { AUTHORED_REF_KINDS } from '@/lib/documents/document-authors'
 import { DOCUMENT_VERSION_TRANSITIONS } from '@/lib/documents/lifecycle-types'
+import { SHAREABLE_RESOURCE_TYPES } from '@/lib/sharing/sharing-vocabulary'
 import { nodesOf, parseSource, sourcesNaming, ts } from '@/test-utils/source-ast'
 
 const SOURCE_ROOT = fileURLToPath(new URL('../..', import.meta.url))
@@ -39,6 +40,21 @@ function emittedAuditActions(): string[] {
       nodesOf(carrier, ts.isStringLiteralLike).map((literal) => literal.text),
     )
   })
+}
+
+const literalsOf = (object: ts.ObjectLiteralExpression, name: string): string[] =>
+  object.properties
+    .filter((property) => property.name !== undefined && ts.isIdentifier(property.name) && property.name.text === name)
+    .flatMap((property) => nodesOf(property, ts.isStringLiteralLike).map((literal) => literal.text))
+
+function literalTargets(): { action: string; targetType: string }[] {
+  return AUDITING_SOURCES.flatMap((source) =>
+    nodesOf(source, ts.isObjectLiteralExpression).flatMap((object) =>
+      literalsOf(object, 'action').flatMap((action) =>
+        literalsOf(object, 'targetType').map((targetType) => ({ action, targetType })),
+      ),
+    ),
+  )
 }
 
 const EMITTED_ACTIONS: ReadonlySet<string> = new Set([
@@ -103,6 +119,22 @@ describe('audit schema coverage', () => {
 
     const emittable = new Set<string>(['document', ...AUTHORED_REF_KINDS])
     expect(registered.filter((type) => !emittable.has(type))).toEqual([])
+  })
+
+  it('registers the target type each call site sends', () => {
+    const sent = literalTargets().filter(({ action }) => action in REGISTRY)
+    expect(sent.length).toBeGreaterThan(50)
+    expect(
+      sent.filter(({ action, targetType }) => !REGISTRY[action as AuditAction].targets.some((target) => target.type === targetType)),
+    ).toEqual([])
+  })
+
+  it('registers every resource that can be shared or assigned, so no grant of access goes unrecorded', () => {
+    const actions = AUDIT_ACTIONS.filter((action) => action.startsWith('resource.'))
+    expect(actions).toHaveLength(7)
+    for (const action of actions) {
+      expect(REGISTRY[action].targets.map((target) => target.type).sort(), action).toEqual([...SHAREABLE_RESOURCE_TYPES].sort())
+    }
   })
 
   it('keeps every word anyone wrote out of what the agent did: ids, numbers, kinds and counts only', () => {
