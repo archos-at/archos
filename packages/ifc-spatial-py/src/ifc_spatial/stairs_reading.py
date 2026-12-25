@@ -71,13 +71,20 @@ def _spread(values: list[float]) -> dict[str, float]:
     }
 
 
-def _declared_count(model: SpatialModel, elements: list[Any]) -> tuple[int | None, str | None]:
-    for element in elements:
-        value = model.declared_property(element, _RISER_COUNT_NAMES)
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            continue
-        return int(value), element.GlobalId
-    return None, None
+def _riser_count(model: SpatialModel, element: Any) -> int | None:
+    value = model.declared_property(element, _RISER_COUNT_NAMES)
+    return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _declared_count(model: SpatialModel, subject: Any, flights: list[Any]) -> tuple[int | None, list[str]]:
+    own = _riser_count(model, subject)
+    if own is not None:
+        return own, [subject.GlobalId]
+    counts = [_riser_count(model, flight) for flight in flights]
+    known = [count for count in counts if count is not None]
+    if not known or len(known) < len(flights):
+        return None, []
+    return sum(known), [flight.GlobalId for flight in flights]
 
 
 def _declared_length(

@@ -48,7 +48,7 @@ GOING = 0.270
 PITCH = math.atan2(RISER, GOING)
 
 
-def _build(path: Path) -> None:
+def _build(path: Path, ceiling: tuple[float, float, float] = (-2.0, 1.2, 2.6)) -> None:
     f = ifcopenshell.file(schema="IFC4")
     person = f.create_entity("IfcPerson", FamilyName="x")
     organisation = f.create_entity("IfcOrganization", Name="x")
@@ -217,7 +217,7 @@ def _build(path: Path) -> None:
         history,
         "Geschossdecke über Lauf 1",
         ObjectPlacement=placement,
-        Representation=box("Decke", -2.0, 1.2, -0.5, 1.7, 2.6, 2.9),
+        Representation=box("Decke", ceiling[0], ceiling[1], -0.5, 1.7, ceiling[2], ceiling[2] + 0.3),
         PredefinedType="FLOOR",
     )
 
@@ -301,6 +301,8 @@ def _build(path: Path) -> None:
 
     lower = flight(FLIGHT_LOWER, "Lauf UG", [RISER] * 9, GOING, 1.2, (70.0, 0.0, 0.0))
     upper = flight(FLIGHT_UPPER, "Lauf OG", [RISER] * 9, GOING, 1.2, (70.0, 0.0, 2.9))
+    for each in (lower, upper):
+        pset(each, "Pset_StairFlightCommon", {"NumberOfRiser": ("IfcInteger", 9)})
     tower = f.create_entity(
         "IfcStair", STAIR_TOWER, history, "Treppe Turm", ObjectPlacement=placement, PredefinedType="STRAIGHT_RUN_STAIR"
     )
@@ -428,6 +430,26 @@ def test_an_assembly_pools_its_flights_and_still_lists_them_separately(stairs: S
     assert all(flight["risers"] == 9 for flight in value["flights"])
 
 
+def test_a_count_declared_per_flight_is_added_up_over_the_stair(stairs: SpatialModel) -> None:
+    risers = st.stair_geometry(stairs, STAIR_TOWER).value["risers"]
+    assert risers["declared"] == risers["measured"] == risers["value"] == 18
+    assert risers["agreement"] == "agree"
+
+
+def test_a_count_on_one_flight_alone_is_not_the_count_of_the_stair(tmp_path: Path) -> None:
+    path = tmp_path / "treppenhaus.ifc"
+    _build(path)
+    file = ifcopenshell.open(str(path))
+    for relation in file.by_guid(STAIR_NORTH).IsDefinedBy:
+        file.remove(relation)
+    file.write(str(path))
+
+    risers = st.stair_geometry(SpatialModel(str(path)), STAIR_NORTH).value["risers"]
+    assert risers["declared"] is None
+    assert risers["agreement"] is None
+    assert risers["value"] == risers["measured"] == 18
+
+
 def test_a_stair_with_a_schedule_and_no_body_answers_declared_and_says_so(stairs: SpatialModel) -> None:
     answer = st.stair_geometry(stairs, STAIR_SURVEYED)
     assert answer.decidable
@@ -522,6 +544,23 @@ def test_the_exact_measurement_beats_its_own_ray_sampling(stairs: SpatialModel) 
     flight = value["flights"][0]
     assert flight["sampledPerpendicular"] > flight["headroom"]
     assert flight["headroom"] == pytest.approx(value["headroom"], abs=1e-9)
+
+
+@pytest.mark.parametrize("ceiling", [(-2.0, 10.0, 3.6), (-6.0, 14.0, 4.2)])
+def test_a_ceiling_that_runs_past_the_stair_is_measured_at_its_underside(
+    tmp_path: Path, ceiling: tuple[float, float, float]
+) -> None:
+    path = tmp_path / "treppenhaus.ifc"
+    _build(path, ceiling)
+    answer = st.headroom(SpatialModel(str(path)), FLIGHT_ONE)
+    value = answer.value
+
+    top_of_flight = ceiling[2] - 9 * RISER
+    assert value["headroom"] == pytest.approx(top_of_flight / math.cos(PITCH), abs=0.01)
+    assert value["headroom"] <= value["flights"][0]["sampledPerpendicular"]
+    assert value["obstructedBy"] == CEILING
+    assert value["vertical"] == pytest.approx(top_of_flight, abs=1e-6)
+    assert f"Lotrecht gemessen sind es nur {top_of_flight:.3f} m" in answer.caveat
 
 
 def test_a_flight_with_nothing_above_it_says_so_instead_of_measuring_zero(stairs: SpatialModel) -> None:
