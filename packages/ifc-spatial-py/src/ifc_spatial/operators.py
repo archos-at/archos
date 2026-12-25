@@ -9,7 +9,9 @@ from ifc_spatial.operators_adjacency import adjacent_spaces  # noqa: F401
 from ifc_spatial.operators_adjacency import container_of  # noqa: F401
 from ifc_spatial.operators_adjacency import contains  # noqa: F401
 from ifc_spatial.operators_adjacency import enclosed_by  # noqa: F401
+from ifc_spatial.operators_adjacency import named
 from ifc_spatial.operators_adjacency import opens_to  # noqa: F401
+from ifc_spatial.operators_adjacency import rooms_without_a_place
 from ifc_spatial.operators_bounds import _too_big_to_derive  # noqa: F401
 from ifc_spatial.operators_bounds import bounds  # noqa: F401
 from ifc_spatial.operators_bounds import filler_of  # noqa: F401
@@ -24,6 +26,7 @@ from ifc_spatial.operators_constants import COORDINATE_TOLERANCE  # noqa: F401
 from ifc_spatial.operators_constants import DIMENSION_TOLERANCE  # noqa: F401
 from ifc_spatial.operators_constants import FENESTRATION  # noqa: F401
 from ifc_spatial.operators_constants import FURNISHING  # noqa: F401
+from ifc_spatial.operators_constants import GLAZING
 from ifc_spatial.operators_constants import MIN_INTRUSION  # noqa: F401
 from ifc_spatial.operators_constants import SIDE_TOLERANCE  # noqa: F401
 from ifc_spatial.operators_facade import facade_plane_of  # noqa: F401
@@ -135,6 +138,15 @@ def _rooms_on_one_side(model: SpatialModel, element: Any, rooms: Sequence[Any]) 
     return len(sides) == 1
 
 
+def _outside_unless_hidden(
+    model: SpatialModel, element: Any, rooms: Answer[Any], reason: str
+) -> tuple[bool | None, str]:
+    unplaced = [] if rooms.provenance == "declared" else rooms_without_a_place(model, element)
+    if unplaced:
+        return None, f"ob ein Raum ohne Körper dahinter liegt, ist nicht messbar: {named(model, unplaced)}"
+    return True, reason
+
+
 def _faces_outside(model: SpatialModel, element: Any) -> tuple[bool | None, str]:
     own = model.declared_property(element, ("IsExternal",))
     if isinstance(own, bool):
@@ -154,7 +166,8 @@ def _faces_outside(model: SpatialModel, element: Any) -> tuple[bool | None, str]
                 continue
             one_side = _rooms_on_one_side(model, wall, walls_rooms.value)
             if one_side is True:
-                return True, "die tragende Wand hat Räume nur auf einer Seite (aus der Geometrie)"
+                reason = "die tragende Wand hat Räume nur auf einer Seite (aus der Geometrie)"
+                return _outside_unless_hidden(model, wall, walls_rooms, reason)
             if one_side is False:
                 return False, "die tragende Wand hat Räume auf beiden Seiten (aus der Geometrie)"
 
@@ -165,7 +178,8 @@ def _faces_outside(model: SpatialModel, element: Any) -> tuple[bool | None, str]
             if count >= 2:
                 return False, f"öffnet in {count} Räume (Innentür)"
             if count == 1:
-                return True, "berührt nur einen Raum — außen liegt kein IfcSpace"
+                reason = "berührt nur einen Raum — außen liegt kein IfcSpace"
+                return _outside_unless_hidden(model, element, touching, reason)
     return None, "weder IsExternal deklariert noch aus den Raumberührungen ableitbar"
 
 
@@ -202,8 +216,6 @@ def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[s
 
     openings: list[dict[str, Any]] = []
     without_geometry: list[str] = []
-    GLAZING = ("IfcWindow", "IfcDoor", "IfcPlate")
-
     space_geo = model.geometry(space_global_id)
     z_band = None
     if space_geo is not None and space_geo.triangles is not None and len(space_geo.triangles):
@@ -212,10 +224,10 @@ def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[s
 
     seen: set[str] = set()
     for ref in bounding.value or []:
-        if ref.ifc_type not in GLAZING or ref.global_id in seen:
+        element = model.file.by_guid(ref.global_id)
+        if ref.global_id in seen or not any(element.is_a(name) for name in GLAZING):
             continue
         seen.add(ref.global_id)
-        element = model.file.by_guid(ref.global_id)
         voids = [rel.RelatingOpeningElement for rel in (getattr(element, "FillsVoids", []) or [])]
         area = None
         via = "IfcOpeningElement"
@@ -227,7 +239,7 @@ def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[s
             area = _clear_opening_area(model, element, z_band)
             via = (
                 "Verglasungsfeld (Vorhangfassade, Rahmen enthalten)"
-                if ref.ifc_type == "IfcPlate"
+                if element.is_a("IfcPlate")
                 else "Bauteilkörper (Rahmen enthalten)"
             )
         if not area:

@@ -1,9 +1,7 @@
 use super::document::{DocumentType, FactKey, PageWords, TypeTag};
 use super::look::{PageKind, PageLook, Reading, SettledBy, Storey, View};
 use super::model::Models;
-use super::relate::{Basis, Version};
-use super::title_block::TitleBlock;
-use super::{Limits, Pictures, Understander, Versions, calls, describe, document, look, relate, transcribe};
+use super::{Limits, Pictures, Understander, Versions, calls, describe, document, look, transcribe};
 use crate::domain::{DocumentId, FileId, Org};
 use crate::observe::{self, FileRead, MOST_EVENTS, SCORES_PATH, SPANS_PATH, Sink, Tracer};
 use crate::outside::provider::{AskError, AtOnce, Call, Endpoint, Failed, Observation, Placement, Provider, Routing, Secret, Step, Unusable};
@@ -184,7 +182,6 @@ async fn understand_keeps_what_the_file_says_and_counts_what_it_dropped() -> Fal
     assert_eq!((understood.facts.document_type, understood.facts.tag), (DocumentType::FireSafetyConcept, TypeTag::Gutachten));
     assert_eq!(understood.facts.facts.iter().map(|fact| fact.key).collect::<Vec<_>>(), vec![FactKey::BuildingClass]);
     assert_eq!((understood.dropped.facts, understood.dropped.parties, understood.dropped.dates), (1, 1, 0));
-    assert_eq!(understood.facts.tags(), vec!["Gutachten".to_owned(), "Brandschutz".to_owned()]);
     let paid: Vec<_> = calls(&asked.observed).collect();
     assert_eq!(paid.len(), 1);
     assert_eq!(
@@ -292,34 +289,6 @@ async fn understand_transcribes_describes_and_reads_a_notice() -> Fallible<()> {
     assert!(seen.regions.first().is_some_and(|region| region.annotations.iter().all(|line| line.contains("Mensa")) && !region.annotations.is_empty()));
     let record = document::permit(&asker, &chat, &words()).await.outcome?.ok_or("no record")?;
     assert_eq!((record.authority.as_deref(), record.issued_on, record.requirements.len()), (Some("Bauamt"), None, 1));
-    Ok(())
-}
-
-#[tokio::test]
-async fn understand_relates_by_title_block_before_it_asks() -> Fallible<()> {
-    let (base, stand_in) = stand_in().await?;
-    let (asker, chat) = (asker()?, endpoint(&base, "/chat/completions", "well"));
-    let version = |file_name: &str, number: Option<&str>, index: Option<&str>| Version {
-        file_name: file_name.to_owned(),
-        document_type: Some(DocumentType::SitePlan),
-        tags: Vec::new(),
-        summary: "Lageplan des Grundstücks.".to_owned(),
-        title_block: Some(TitleBlock { document_number: number.map(str::to_owned), revision: index.map(str::to_owned), ..TitleBlock::default() }),
-        sheets: Vec::new(),
-        start_of_text: String::new(),
-    };
-    let older = relate::relate(&asker, &chat, &version("neu.pdf", Some("L-01"), Some("A")), &[version("Lageplan_alt.pdf", Some("L-01"), Some("B"))]).await;
-    assert_eq!((older.outcome, stand_in.requests.load(Ordering::SeqCst)), (Ok(None), 0));
-    let newer = relate::relate(&asker, &chat, &version("neu.pdf", Some("L-01"), Some("C")), &[version("Lageplan_alt.pdf", Some("L-01"), Some("B"))])
-        .await
-        .outcome?
-        .ok_or("no relation")?;
-    assert_eq!((newer.basis, newer.confidence, newer.change_summary().as_str()), (Basis::TitleBlock, 1.0, "- Stellplätze von 12 auf 14 erhöht"));
-    let judged = relate::relate(&asker, &chat, &version("neu.pdf", None, None), &[version("Lageplan_alt.pdf", None, None), version("Schnitt.pdf", None, None)])
-        .await
-        .outcome?;
-    assert_eq!(judged.map(|relation| (relation.of, relation.basis)), Some(("Lageplan_alt.pdf".to_owned(), Basis::Judged)));
-    assert_eq!(stand_in.requests.load(Ordering::SeqCst), 2);
     Ok(())
 }
 

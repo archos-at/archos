@@ -1,0 +1,28 @@
+---
+# area: bim
+# date: 2026-12-25
+fixes:
+  - >
+    The distance to the site boundary is now measured to the nearest point of a façade, also between its corners, and
+    follows a boundary drawn side by side or with curves. A building that crosses the boundary is reported as such.
+  - >
+    The escape level is no longer wrong when a model keeps its storeys and its terrain at different zero heights. It
+    is then counted from storey to storey, and the answer says so.
+  - >
+    When you ask which rooms border a room, rooms further along the same façade are no longer listed. Rooms that could
+    not be checked are named instead of left out without a word.
+  - >
+    A door towards a room without a body in the model no longer counts as an exit, and a way across the open air no
+    longer counts as a connection between two rooms.
+  - >
+    The front door of a model that lists its boundaries twice is now recognised as an exit.
+  - >
+    A railing on another storey no longer counts as fall protection for a window.
+  - >
+    Windows and doors that a model stores in the standard form of its program now count towards the light entry area
+    of a room. A room whose windows could not be checked is no longer said to have none.
+  - >
+    The height of a threshold is only called one between finished floors when both sides have a floor finish in the
+    model.
+  - >
+    In a presentation with hidden slides, the speaker notes now stand with the slide they belong to.

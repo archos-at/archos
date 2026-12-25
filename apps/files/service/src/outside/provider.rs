@@ -157,8 +157,6 @@ pub(crate) enum Step {
     Describe,
     Understand,
     Permit,
-    #[cfg(test)]
-    Relate,
     Embed,
 }
 
@@ -170,8 +168,6 @@ impl Step {
             Self::Describe => "describe",
             Self::Understand => "understand",
             Self::Permit => "permit",
-            #[cfg(test)]
-            Self::Relate => "relate",
             Self::Embed => "embed",
         }
     }

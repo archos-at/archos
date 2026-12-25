@@ -22,6 +22,8 @@ FENESTRATION = {
     "IfcOpeningElement",
 }
 
+GLAZING = ("IfcWindow", "IfcDoor", "IfcPlate")
+
 FURNISHING = ("IfcFurnishingElement", "IfcFurniture", "IfcSystemFurnitureElement")
 
 CLEAR_HEIGHT_TRANSPARENT = (*FURNISHING, "IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight", "IfcRailing")
@@ -53,3 +55,5 @@ _HORIZONTAL_SEPARATORS = ("IfcSlab", "IfcRoof", "IfcCovering")
 
 
 SIDE_TOLERANCE = 0.05
+
+SEPARATOR_DEPTH_UNMEASURED = 0.5

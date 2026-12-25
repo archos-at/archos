@@ -4,6 +4,7 @@ from pathlib import Path
 
 import ifcopenshell
 import pytest
+from ifc_spatial import operators as op
 from ifc_spatial.briefing import LEXICON
 from ifc_spatial.briefing import briefing
 from ifc_spatial.briefing import classify_rooms
@@ -63,6 +64,20 @@ def test_classifies_english_room_names(house: SpatialModel) -> None:
     assert rooms["Bedroom"].kind == "habitable_room"
     assert rooms["Entrance hall"].kind == "circulation"
     assert rooms["Roof"].kind is None
+
+
+def test_a_room_whose_contacts_were_never_measured_is_not_said_to_have_no_window() -> None:
+    model = SpatialModel(str(SAMPLE_HOUSE))
+    unmeasured = {room.name: room for room in classify_rooms(model)}["Bedroom"]
+    op.bounds(model, "3w0zWKm7n8SB1qbfwUzt0U")
+
+    after_another_room = {room.name: room for room in classify_rooms(model)}
+    assert after_another_room["Bedroom"] == unmeasured
+    assert any("mindestens ein Fenster" in reason for reason in after_another_room["Living room"].because)
+
+    op.bounds(model, "3w0zWKm7n8SB1qbfwUzt0J")
+    measured = {room.name: room for room in classify_rooms(model)}["Bedroom"]
+    assert any("mindestens ein Fenster" in reason for reason in measured.because)
 
 
 def test_longest_match_wins_and_umlauts_fold(tmp_path: Path) -> None:
