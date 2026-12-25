@@ -347,19 +347,6 @@ export default function CitationInteractionPreview() {
           ))}
         </div>
       </Block>
-
-      <Block
-        title="The same answer, inline variant"
-        note="The compact bubble used inside a running thread. Same markers, same chips, same behaviour — a citation must not depend on which shell renders it."
-      >
-        <AgentResponse
-          content={answer}
-          messageId="preview-2"
-          citations={citations}
-          routingDecision="deep"
-          variant="inline"
-        />
-      </Block>
     </div>
   )
 }

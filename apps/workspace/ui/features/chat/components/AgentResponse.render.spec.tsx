@@ -1,35 +1,13 @@
 import { render, screen } from '@/test-utils'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { AgentResponse } from './AgentResponse'
-import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
-import type { ChatStoreWithHydration } from '../store'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import { calculationCard } from './AgentResponse.fixtures'
 import { resetDecidedProposals } from '@/features/cards/decided-proposals'
 
-const storeFixture = vi.hoisted(() => ({ projectId: null as string | null }))
+vi.mock('../store', () => import('@/test-utils/signed-out-chat'))
 
-vi.mock('../store', () => ({
-  useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
-    const state: DeepPartial<ChatStoreWithHydration> = {
-      currentConversation: null,
-      projectId: storeFixture.projectId,
-      patchConversationMessage: vi.fn(),
-    }
-    return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-  }),
-}))
-
-vi.mock('@/adapters/auth', () => ({
-  useAuth: () => ({
-    accessToken: null,
-  }),
-}))
-
-vi.mock('../hooks/use-answer-file-references', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../hooks/use-answer-file-references')>()
-  return { ...actual, useAnswerFileReferences: vi.fn(actual.useAnswerFileReferences) }
-})
+vi.mock('@/adapters/auth', () => import('@/test-utils/signed-out-chat'))
 
 vi.mock('@/shared/components/MarkdownRenderer', () => ({
   MarkdownRenderer: ({ content }: { content: string }) => <span>{content}</span>,
@@ -38,7 +16,6 @@ vi.mock('@/shared/components/MarkdownRenderer', () => ({
 describe('AgentResponse', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    storeFixture.projectId = null
     resetDecidedProposals()
   })
 
@@ -90,13 +67,4 @@ describe('AgentResponse', () => {
     expect(body.indexOf('Nachgestellte Karte')).toBeGreaterThan(body.indexOf('Die Antwort.'))
   })
 
-  test('leaves a card the answer placed inline out of the block', () => {
-    const cards = [
-      calculationCard('Platzierte Karte'),
-    ]
-
-    render(<AgentResponse content={'Die Antwort.\n\n[[card:1]]'} cards={cards} />)
-
-    expect(screen.queryByText('Platzierte Karte')).not.toBeInTheDocument()
-  })
 })

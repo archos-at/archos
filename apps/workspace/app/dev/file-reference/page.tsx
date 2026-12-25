@@ -170,20 +170,6 @@ export default function FileReferencePreview() {
             answerConfidence="high"
           />
         </Block>
-
-        <Block
-          title="The same answer, inline variant"
-          note="The compact bubble used inside a running thread. Same chips, same behaviour — which document a name opens must not depend on which shell rendered the sentence."
-        >
-          <AgentResponse
-            content={answer}
-            messageId="file-ref-2"
-            conversationId="conv-lacknergasse"
-            citations={citations}
-            routingDecision="deep"
-            variant="inline"
-          />
-        </Block>
       </div>
     </I18nProvider>
   )

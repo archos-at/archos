@@ -11,24 +11,14 @@ import {
   ANSWER_DEGRADED_REASONS,
   type MessageProvenance,
 } from '@/lib/conversations/message-provenance'
-import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
-import type { ChatStoreWithHydration } from '../store'
 
 vi.mock('../hooks/use-conversation-memory', () => ({
   useConversationMemory: () => ({ items: [], loading: false }),
 }))
 
-vi.mock('../store', () => ({
-  useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
-    const state: DeepPartial<ChatStoreWithHydration> = {
-      currentConversation: null,
-      patchConversationMessage: vi.fn(),
-    }
-    return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-  }),
-}))
+vi.mock('../store', () => import('@/test-utils/signed-out-chat'))
 
-vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ accessToken: null }) }))
+vi.mock('@/adapters/auth', () => import('@/test-utils/signed-out-chat'))
 vi.mock('@/shared/components/MarkdownRenderer', () => ({
   MarkdownRenderer: ({ content }: { content: string }) => <span>{content}</span>,
 }))
@@ -58,12 +48,11 @@ const openAnswerDetails = async (): Promise<void> => {
   expect(trigger).toHaveAttribute('aria-expanded', 'true')
 }
 
-describe.each(['default', 'inline'] as const)('the %s answer variant', (variant) => {
+describe('the answer', () => {
   test('names WHY the search stopped, on the line that says it stopped', async () => {
     render(
       <AgentResponse
         content={CITED}
-        variant={variant}
         researchTruncated
         truncationReason="wall_clock"
       />
@@ -76,7 +65,7 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
   })
 
   test('a reason without the flag says nothing: presence of the flag is the fact', () => {
-    render(<AgentResponse content={CITED} variant={variant} truncationReason="wall_clock" />)
+    render(<AgentResponse content={CITED} truncationReason="wall_clock" />)
 
     expect(footerNotes()).toHaveLength(0)
   })
@@ -85,7 +74,6 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
     render(
       <AgentResponse
         content={CITED}
-        variant={variant}
         researchTruncated
         degradedReasons={['no_report_file', 'no_valid_citations']}
       />
@@ -100,7 +88,6 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
     render(
       <AgentResponse
         content={CITED}
-        variant={variant}
         researchTruncated
         degradedReasons={['no_report_file', 'quantum_flux']}
       />

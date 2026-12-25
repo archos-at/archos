@@ -241,7 +241,6 @@ export const chat: typeof en.chat = {
     pages: 'S. {pages}',
     precedentProject: '{name} · {status}',
     projectStatus: { active: 'laufend', paused: 'ruhend', closed: 'abgeschlossen' },
-    more: '+{count} weitere',
     showAll: 'Alle {count} Quellen zeigen',
     sheetDescription: 'Alle Quellen, die diese Antwort zitiert.',
     count: '{count, plural, one {# Quelle} other {# Quellen}}',
