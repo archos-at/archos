@@ -109,7 +109,7 @@ export const search: typeof en.search = {
   },
   decision: {
     appliesTo: 'Gilt nur für {part}',
-    standings: { open: 'Offen', unconfirmed: 'Unbestätigt', replaced: 'Ersetzt' },
+    standings: { open: 'Offen', unconfirmed: 'Unbestätigt', replaced: 'Ersetzt', outdated: 'Gilt nicht mehr' },
   },
   document: {
     superseded: 'Ersetzt',

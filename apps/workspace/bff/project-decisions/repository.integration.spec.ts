@@ -169,7 +169,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
       expect(await repo.findDecision(scope(), secret.id, who)).toBeNull()
       expect((await repo.listDecisionFolders(scope(), who)).map(({ name }) => name)).not.toContain('Kosten')
     }
-    expect(await repo.listDecisionFolders(scope(), reader(ENGINEER))).toContainEqual({ name: 'Kosten', holds: 0, unconfirmed: 1, open: 0, replaced: 0 })
+    expect(await repo.listDecisionFolders(scope(), reader(ENGINEER))).toContainEqual({ name: 'Kosten', holds: 0, unconfirmed: 1, open: 0, replaced: 0, outdated: 0 })
     const [all, theirs] = await Promise.all([repo.countDecisions(scope(), lead), repo.countDecisions(scope(), reader(JUNIOR))])
     expect(all.unconfirmed - theirs.unconfirmed).toBe(1)
   })
@@ -211,8 +211,8 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
   it('counts what waits for one person', async () => {
     const before = (await awaited.waitingDecisionsOf(scope(), ENGINEER)).waiting
     await record('Stütze 30/30', { ...waiting, askedUserId: ENGINEER })
-    expect(await awaited.waitingDecisionsOf(scope(), ENGINEER)).toMatchObject({ waiting: before + 1, newest: { statement: 'Stütze 30/30' } })
-    expect(await awaited.waitingDecisionsOf(scope(), 'nobody')).toEqual({ waiting: 0, newest: null })
+    expect(await awaited.waitingDecisionsOf(scope(), ENGINEER)).toMatchObject({ waiting: before + 1, newest: [{ statement: 'Stütze 30/30' }, ...(before > 0 ? [expect.anything()] : [])].slice(0, 3) })
+    expect(await awaited.waitingDecisionsOf(scope(), 'nobody')).toEqual({ waiting: 0, newest: [] })
   })
 
   it('refuses a confirmation nobody gave, one by the agent, and any change to the history', async () => {
@@ -265,7 +265,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
         await inOther(heating, { status: 'open', confirmedBy: null, confirmedAt: null, askedUserId: null, question: heating })
       }
       const block = await buildDecisionLogBlock(otherProjectId, ORG)
-      expect(block).toMatch(/\n4 hold, 1 not confirmed, 5 open, 1 replaced\./)
+      expect(block).toMatch(/\n4 hold, 1 not confirmed, 5 open, 1 replaced or outdated\./)
       expect(block).toContain('- [2 hold | 0 not confirmed | 0 open] "Fassade"')
       expect(block).toMatch(/- \[No\. \d+ \| holds \| folder Fassade \| only for Haus B \| 2026-10-12] "Fassade in Lärche"/)
       expect(block).toMatch(/- \[No\. \d+ \| not confirmed, does not hold yet \| [\d-]+] "\[Name] wählt die Fliesen"/)

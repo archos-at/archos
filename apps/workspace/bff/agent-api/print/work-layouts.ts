@@ -118,7 +118,7 @@ export const projectIssue: Chosen = (body) => {
   }
 }
 
-const NOT_HOLDING: Readonly<Record<string, string>> = { unconfirmed: 'not confirmed, does not hold yet', not_decided: 'not decided after all' }
+const NOT_HOLDING: Readonly<Record<string, string>> = { unconfirmed: 'not confirmed, does not hold yet', outdated: 'no longer holds', not_decided: 'not decided after all' }
 
 const replacing = (links: unknown): string =>
   recordsIn(links)
@@ -163,7 +163,7 @@ export const decisionFolders: Chosen = (body) => {
     ...recordsIn(body.folders).map((row) => ({ ...row, kind: 'folder' })),
     ...Object.entries(COUNTED_NAMES).flatMap(([field, kind]) => recordsIn(body[field]).map((row) => ({ ...row, kind }))),
   ]
-  return { noun: 'names', rows, columns: [column('name'), column('kind'), column('hold', 'holds'), column('not confirmed', 'unconfirmed'), column('open'), column('replaced'), column('decisions', 'count')] }
+  return { noun: 'names', rows, columns: [column('name'), column('kind'), column('hold', 'holds'), column('not confirmed', 'unconfirmed'), column('open'), column('replaced'), column('outdated'), column('decisions', 'count')] }
 }
 
 const DOCUMENT_STATE: Readonly<Record<string, string>> = {

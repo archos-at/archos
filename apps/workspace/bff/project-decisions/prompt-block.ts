@@ -33,7 +33,7 @@ export async function buildDecisionLogBlock(projectId: string, organizationId: s
     read('unconfirmed'),
     read('open'),
   ])
-  if (counts.holds + counts.unconfirmed + counts.open + counts.replaced === 0) return `${DECISION_LOG_HEADER}\n(nothing recorded yet)`
+  if (counts.holds + counts.unconfirmed + counts.open + counts.replaced + counts.outdated === 0) return `${DECISION_LOG_HEADER}\n(nothing recorded yet)`
   const masked = async (text: string): Promise<string> => (await maskChatText(organizationId, text)).text
   const linesOf = (decisions: readonly SharedDecision[]) =>
     inPool<SharedDecision, DigestLineItem>(decisions, MASKED_AT_ONCE, async (decision) => {
@@ -55,7 +55,7 @@ export async function buildDecisionLogBlock(projectId: string, organizationId: s
   }))
   return [
     DECISION_LOG_HEADER,
-    `${counts.holds} hold, ${counts.unconfirmed} not confirmed, ${counts.open} open, ${counts.replaced} replaced. The newest of each stand here; all of them are files under /decisions/. One only for a part goes before one for the whole project.`,
+    `${counts.holds} hold, ${counts.unconfirmed} not confirmed, ${counts.open} open, ${counts.replaced + counts.outdated} replaced or outdated. The newest of each stand here; all of them are files under /decisions/. One only for a part goes before one for the whole project.`,
     formatBoundedDigest('Folders:', folderLines, FOLDERS_MAX_CHARS),
     formatBoundedDigest('What holds:', await linesOf(holding), HOLDING_MAX_CHARS),
     formatBoundedDigest('What does not hold yet:', await linesOf([...waiting, ...open]), WAITING_MAX_CHARS),

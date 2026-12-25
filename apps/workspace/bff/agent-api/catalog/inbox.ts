@@ -9,6 +9,7 @@ import {
   unreadAnchorsQuerySchema,
 } from '@/lib/inbox/inbox-wire'
 import { pushPreferencesPatchSchema } from '@/lib/inbox/push-categories'
+import { remindDecisionSchema } from '@/lib/project-decisions/wire'
 import type { AgentOperation } from '../operation'
 
 const inboxItemParams = z.object({ id: z.string().describe('The inbox item id (a UUID), from inbox-get `view: list`.') })
@@ -57,11 +58,12 @@ export const inboxOperations = [
     summary: 'Remind others of what the person asked them',
     description:
       'Brings a request the person made (id from inbox-get `view: waiting-on`) back to the top for everyone who still owes the answer and named no day. ' +
-      'A decision that waits for a colleague is reminded of by its own id, by whoever recorded it or leads the project (`may.remind`). ' +
+      'A decision that waits for a colleague is reminded of by its own id, by whoever recorded it or leads the project (`may.remind`); a `note` goes along in the entry. ' +
       'Once a day; a second time on the same day is refused.',
     method: 'POST',
     path: '/api/inbox/waiting/[id]/remind',
     params: z.object({ id: z.string().describe('The id of the entry, from inbox-get `view: waiting-on`, or of a decision that waits.') }),
+    body: remindDecisionSchema,
     load: () => import('@/app/api/inbox/waiting/[id]/remind/route'),
   },
   {

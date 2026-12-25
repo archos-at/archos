@@ -545,7 +545,7 @@ export async function moveFolder(
 }
 
 const inStanding = (wanted: DecisionStanding) => sql<number>`count(*) FILTER (WHERE ${ofStanding(wanted)})::int`
-const inEachStanding = { holds: inStanding('confirmed'), unconfirmed: inStanding('unconfirmed'), open: inStanding('open'), replaced: inStanding('replaced') }
+const inEachStanding = { holds: inStanding('confirmed'), unconfirmed: inStanding('unconfirmed'), open: inStanding('open'), replaced: inStanding('replaced'), outdated: inStanding('outdated') }
 
 export async function countDecisions(scope: DecisionScope, reader: DecisionReader): Promise<Omit<DecisionFolder, 'name'>> {
   const [counted] = await withTenant({ organizationId: scope.organizationId }, () =>
@@ -565,7 +565,7 @@ export async function listDecisionFolders(scope: DecisionScope, reader: Decision
       .where(and(within(scope), isNotNull(projectDecisions.folder), readableBy(reader)))
       .groupBy(projectDecisions.folder)
   )
-  return rows.filter((row) => row.holds + row.unconfirmed + row.open + row.replaced > 0).sort((a, b) => a.name.localeCompare(b.name, 'de'))
+  return rows.filter((row) => row.holds + row.unconfirmed + row.open + row.replaced + row.outdated > 0).sort((a, b) => a.name.localeCompare(b.name, 'de'))
 }
 
 export async function listHolding(scope: DecisionScope, reader: DecisionReader): Promise<Holding[]> {

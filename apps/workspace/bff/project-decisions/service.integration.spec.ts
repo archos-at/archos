@@ -304,6 +304,29 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       await expect(answer('nora', back.decision!, { answer: 'take_back' })).rejects.toMatchObject(refusedWith('not-yours-to-answer'))
     })
 
+    it('says of one that waits that it was decided once and no longer holds: nothing is confirmed, nothing replaced, everybody reads it as history', async () => {
+      const oak = await record('timo', { statement: 'Zimmertüren in Eiche, 90 cm', decidedByUserId: 'me', folder: 'Zimmertüren' })
+      const spruce = await record('timo', { statement: 'Zimmertüren in Fichte', decidedByUserId: 'nora', folder: 'Zimmertüren', replaces: [oak.id] })
+      const given = { decisionId: spruce.id, revision: spruce.revision, answer: 'outdated' as const }
+      const words = (userId: string) => decisionChangeInWords(sessionOf(userId), 'project-decision-answer', { params: { id: context.projectId }, body: { answers: [given] } })
+      expect(await words('nora')).toContain('it was decided so once and no longer holds. It is not confirmed, takes the place of nothing')
+      await expect(words('timo')).rejects.toMatchObject(refusedWith('not-yours-to-answer'))
+      await expect(answer('timo', spruce, { answer: 'outdated' })).rejects.toMatchObject(refusedWith('not-yours-to-answer'))
+      await expect(asAgentOf('nora', () => answer('nora', spruce, { answer: 'outdated' }))).rejects.toMatchObject({ code: 'PERSON_DECISION_REQUIRED' })
+      const [{ decision }] = (await answer('nora', spruce, { answer: 'outdated' })).answered
+      expect(decision).toMatchObject({ standing: 'outdated', decidedByUserId: 'nora', confirmedByName: null, askedName: null, replaces: [], waitsForMe: false })
+      expect(decision?.may).toMatchObject({ answer: false, takeBack: false, correct: false, replace: false, sort: true })
+      expect(onDecisionAnswered).toHaveBeenCalledWith(expect.objectContaining({ id: spruce.id }), 'outdated', 'nora')
+      expect(await seenBy('timo', oak.id)).toMatchObject({ standing: 'confirmed', replacedBy: [] })
+      expect((await seenBy('vera', spruce.id)).standing).toBe('outdated')
+      const { history } = await readDecision(sessionOf('timo'), context.projectId, spruce.id)
+      expect(history.at(-1)).toMatchObject({ act: 'outdated', byName: 'Nora' })
+      const { folders } = await listDecisions(sessionOf('timo'), context.projectId, { limit: 5 })
+      expect(folders).toContainEqual({ name: 'Zimmertüren', holds: 1, unconfirmed: 0, open: 0, replaced: 0, outdated: 1 })
+      for (const one of [decision!, oak]) await expect(answer('nora', one, { answer: 'outdated' })).rejects.toMatchObject(refusedWith('not-waiting-for-an-answer'))
+      await expect(record('nora', { statement: 'Zimmertüren in Esche', decidedByUserId: 'me', replaces: [spruce.id] })).rejects.toMatchObject(refusedWith('nothing-to-replace'))
+    })
+
     describe('taken back while a later one waits to replace it', () => {
       const chain = async (word: string) => {
         const first = await record('timo', { statement: `${word} Putz`, decidedByUserId: 'me' })
@@ -633,8 +656,8 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       const decision = await waiting()
       expect([decision.may.remind, (await seenBy('lena', decision.id)).may.remind, (await seenBy('nora', decision.id)).may.remind]).toEqual([true, true, false])
       await expect(remindedBy('nora', decision.id)).rejects.toMatchObject(refusedWith('not-yours-to-remind'))
-      expect(await remindedBy('timo', decision.id)).toEqual({ reminded: 1 })
-      expect(onReminded).toHaveBeenCalledWith(expect.objectContaining({ id: decision.id, askedUserId: 'nora' }), 'timo')
+      expect(await remindOfDecision(sessionOf('timo'), decision.id, { note: 'Der Tischler bestellt am Montag' })).toEqual({ reminded: 1 })
+      expect(onReminded).toHaveBeenCalledWith(expect.objectContaining({ id: decision.id, askedUserId: 'nora' }), 'timo', 'Der Tischler bestellt am Montag')
       const after = await seenBy('timo', decision.id)
       expect([after.may.remind, after.remindedAt === null, after.revision]).toEqual([false, false, decision.revision])
       await expect(remindedBy('lena', decision.id)).rejects.toMatchObject(refusedWith('reminded-today'))
@@ -668,7 +691,7 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
     it('are the project’s own with what lies in them, and those of other projects this person opens', async () => {
       await record('timo', { statement: 'Bad in Feinsteinzeug', decidedByUserId: 'me', folder: 'Bäder', appliesTo: 'Top 3' })
       const { folders, parts, officeFolders } = await readDecisionFolders(sessionOf('timo'), context.projectId)
-      expect(folders).toContainEqual({ name: 'Bäder', holds: 1, unconfirmed: 0, open: 0, replaced: 0 })
+      expect(folders).toContainEqual({ name: 'Bäder', holds: 1, unconfirmed: 0, open: 0, replaced: 0, outdated: 0 })
       expect(parts).toContainEqual({ name: 'Top 3', count: 1 })
       expect(officeFolders).toEqual([])
       expect((await listDecisions(sessionOf('timo'), context.projectId, { limit: 200, folder: 'Bäder' })).decisions.map(({ path }) => path)).toEqual([
@@ -689,7 +712,7 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       expect(await rename('lena', { from: 'Sanitär', to: 'bäder', join: true })).toEqual({ moved: 1 })
       const { folders } = await readDecisionFolders(sessionOf('timo'), context.projectId)
       expect(folders.map(({ name }) => name)).not.toContain('Sanitär')
-      expect(folders).toContainEqual({ name: 'Bäder', holds: 2, unconfirmed: 0, open: 0, replaced: 0 })
+      expect(folders).toContainEqual({ name: 'Bäder', holds: 2, unconfirmed: 0, open: 0, replaced: 0, outdated: 0 })
       for (const mixing of [{ from: 'Bäder', to: null }, { from: null, to: 'Rest' }]) {
         const words = decisionChangeInWords(sessionOf('lena'), 'project-decision-folder-rename', { params: { id: context.projectId }, body: mixing })
         expect(await words).toContain(mixing.from === null ? 'into the folder "Rest"' : 'Every decision in the folder "Bäder"')

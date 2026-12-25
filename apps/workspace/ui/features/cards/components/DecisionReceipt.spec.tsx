@@ -122,6 +122,14 @@ describe('a proposed change to the decision log, in the chat', () => {
     expect(container).not.toHaveTextContent('Replaces')
   })
 
+  it('says that an outdated one is not confirmed and replaces nothing', async () => {
+    const [first] = (demo('answer').payload.input as { body: { answers: { decisionId: string; revision: number }[] } }).body.answers
+    const { container } = showBody('answer', { answers: [{ decisionId: first.decisionId, revision: first.revision, answer: 'outdated' }] })
+    expect(await screen.findByText('It was decided so, but no longer holds')).toBeInTheDocument()
+    expect(container).toHaveTextContent('It is not confirmed and replaces nothing.')
+    expect(container).not.toHaveTextContent('Replaces')
+  })
+
   it('names what is attached and what is taken off', async () => {
     show('attach')
     expect((await screen.findByText('Added')).parentElement).toHaveTextContent('Variantenvergleich Fassade')

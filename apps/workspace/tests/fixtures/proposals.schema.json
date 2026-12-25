@@ -1916,6 +1916,7 @@
                       "open",
                       "unconfirmed",
                       "confirmed",
+                      "outdated",
                       "not_decided",
                       "replaced"
                     ]
@@ -3653,6 +3654,7 @@
                           "open",
                           "unconfirmed",
                           "confirmed",
+                          "outdated",
                           "not_decided",
                           "replaced"
                         ]

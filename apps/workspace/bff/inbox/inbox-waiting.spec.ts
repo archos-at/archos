@@ -14,7 +14,7 @@ vi.mock('@/lib/push/enqueue', () => ({ enqueueInboxPushes: vi.fn() }))
 vi.mock('@/lib/authz/feature-flags', () => ({ isCollaborationEnabled: () => true }))
 
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
-import { listOpenAskedBy } from './inbox-asked'
+import { findOpenAskedBy, listOpenAskedBy, remindOfAsked } from './inbox-asked'
 import { resolveTargets, targetKey } from './inbox-target-access'
 import { decisionsAwaitedBy, remindOfDecision } from '@/lib/project-decisions/reminders'
 import { listWaitingOn, remindWaitingOn } from './inbox-waiting'
@@ -77,4 +77,13 @@ it('reminds of a decision by its own id, and knows no other', async () => {
   vi.mocked(remindOfDecision).mockResolvedValueOnce({ reminded: 1 }).mockResolvedValueOnce(null)
   expect(await remindWaitingOn(session, 'dec-1')).toEqual({ reminded: 1 })
   await expect(remindWaitingOn(session, 'elsewhere')).rejects.toMatchObject({ status: 404 })
+})
+
+it('passes the note on with the decision, and refuses one nobody would read', async () => {
+  vi.mocked(remindOfDecision).mockResolvedValueOnce({ reminded: 1 })
+  await remindWaitingOn(session, 'dec-1', { note: 'Der Tischler bestellt am Montag' })
+  expect(remindOfDecision).toHaveBeenLastCalledWith(session, 'dec-1', { note: 'Der Tischler bestellt am Montag' })
+  vi.mocked(findOpenAskedBy).mockResolvedValueOnce(request('a', 'jakob'))
+  await expect(remindWaitingOn(session, 'a', { note: 'Bitte heute' })).rejects.toMatchObject({ status: 422 })
+  expect(remindOfAsked).not.toHaveBeenCalled()
 })
