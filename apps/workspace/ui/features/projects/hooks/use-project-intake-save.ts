@@ -23,8 +23,7 @@ interface UseProjectIntakeSaveOptions {
   projectId: string
   projectName: string | undefined
   mode: 'create' | 'edit'
-  initialProfile: ProjectProfile | null
-  initialProfileVersion: number | null
+  base: { profile: ProjectProfile | null; version: number | null }
   conflictCheckEnabled: boolean
   STORAGE_KEY: string
   definition: ProjectIntakeDefinition | null
@@ -43,8 +42,7 @@ export function useProjectIntakeSave({
   projectId,
   projectName,
   mode,
-  initialProfile,
-  initialProfileVersion,
+  base,
   conflictCheckEnabled,
   STORAGE_KEY,
   definition,
@@ -75,14 +73,12 @@ export function useProjectIntakeSave({
     try {
       await deferredUploads.settled()
       const built = buildIntakeProfile(answers, definition, { projectName, buildings })
-      const profile: ProjectProfile = mergeIntakeProfile(built, initialProfile, definition, { buildings })
+      const profile: ProjectProfile = mergeIntakeProfile(built, base.profile, definition, { buildings })
       const res = await fetch(`/api/projects/${projectId}/profile`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          ...(typeof initialProfileVersion === 'number'
-            ? { 'If-Match': String(initialProfileVersion) }
-            : {}),
+          ...(typeof base.version === 'number' ? { 'If-Match': String(base.version) } : {}),
         },
         body: JSON.stringify(profile),
       })
@@ -118,8 +114,7 @@ export function useProjectIntakeSave({
     definition,
     answers,
     buildings,
-    initialProfile,
-    initialProfileVersion,
+    base,
     mode,
     deferredUploads,
     projectId,
@@ -136,8 +131,9 @@ export function useProjectIntakeSave({
   const reloadAfterConflict = useCallback(() => {
     setError(null)
     setConflict(false)
+    setFindings(null)
     router.refresh()
-  }, [router, setError, setConflict])
+  }, [router, setError, setConflict, setFindings])
 
   const firstMissingRequired = useCallback((): { stageIndex: number; key: string } | null => {
     if (!definition) return null
@@ -259,14 +255,8 @@ export function useProjectIntakeSave({
   return {
     deferredUploads,
     saving,
-    setSaving,
     saved,
-    setSaved,
-    completionBeat,
-    completionBeatMs,
-    runSave,
     reloadAfterConflict,
-    firstMissingRequired,
     handleSave,
     handleProceedAnyway,
     handleReviseAt,

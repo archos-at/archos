@@ -481,6 +481,7 @@ export const projects: typeof en.projects = {
         'Wir konnten das Projekt-Briefing nicht speichern. Bitte versuchen Sie es erneut.',
     },
     conflictReload: 'Aktualisieren',
+    conflictMerged: 'Der Steckbrief wurde inzwischen geändert. Die neuen Angaben sind übernommen, bitte vor dem Speichern prüfen.',
     draftSaved: 'Entwurf auf diesem Gerät gespeichert',
     salvage: {
       partial:

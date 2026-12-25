@@ -471,6 +471,7 @@ export const projects = {
       saveFailed: 'We could not save the project brief. Please try again.',
     },
     conflictReload: 'Refresh',
+    conflictMerged: 'This brief was changed in the meantime. The new answers are filled in; check them before saving.',
     draftSaved: 'Draft saved on this device',
     salvage: {
       partial:
