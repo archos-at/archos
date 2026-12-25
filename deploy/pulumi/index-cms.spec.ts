@@ -155,6 +155,24 @@ describe("the CMS, switched on", () => {
     expect(cluster.spec.bootstrap.initdb).toMatchObject({ database: "cms", owner: "cms" });
   });
 
+  it("lets the metrics agent scrape the CMS database, which its namespace otherwise keeps out", () => {
+    expect(find("kubernetes:networking.k8s.io/v1:NetworkPolicy", "cms-allow-agent-to-postgres-metrics").spec).toEqual({
+      podSelector: { matchLabels: { "cnpg.io/cluster": "cms-pg" } },
+      policyTypes: ["Ingress"],
+      ingress: [
+        {
+          from: [
+            {
+              namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": "grid" } },
+              podSelector: { matchLabels: { "app.kubernetes.io/name": "otel-agent" } },
+            },
+          ],
+          ports: [{ protocol: "TCP", port: 9187 }],
+        },
+      ],
+    });
+  });
+
   it("lets the website, the edge and the CMS reach exactly what each needs", () => {
     const policy = (name: string) => find("kubernetes:networking.k8s.io/v1:NetworkPolicy", name).spec;
     expect(policy("cms-allow-website-to-cms").ingress[0].from[0].podSelector.matchLabels).toEqual({ "app.kubernetes.io/name": "web" });
