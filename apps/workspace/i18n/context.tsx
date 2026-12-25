@@ -4,7 +4,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -28,10 +27,6 @@ interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue | null>(null)
 
-function hasLocaleCookie(): boolean {
-  return typeof document !== 'undefined' && document.cookie.split('; ').some((pair) => pair.startsWith(`${LOCALE_COOKIE}=`) && pair.length > LOCALE_COOKIE.length + 1)
-}
-
 function writeLocaleCookie(locale: Locale): void {
   if (typeof document === 'undefined') return
   document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=${LOCALE_COOKIE_MAX_AGE_SECONDS}; samesite=lax`
@@ -44,10 +39,6 @@ export interface I18nProviderProps {
 
 export function I18nProvider({ initialLocale, children }: I18nProviderProps): ReactNode {
   const [locale, setLocaleState] = useState<Locale>(initialLocale)
-
-  useEffect(() => {
-    if (!hasLocaleCookie()) writeLocaleCookie(locale)
-  }, [locale])
 
   const setLocale = useCallback((next: Locale): void => {
     setLocaleState(next)
