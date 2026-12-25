@@ -278,7 +278,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
       for (const heating of ['Welche Heizung?', 'Welcher Boden?', 'Welcher Lift?', 'Welche Farbe?', 'Welches Tor?']) {
         await inOther(heating, { status: 'open', confirmedBy: null, confirmedAt: null, askedUserId: null, question: heating })
       }
-      const block = await buildDecisionLogBlock(otherProjectId, ORG)
+      const block = (await buildDecisionLogBlock(otherProjectId, ORG)) ?? ''
       expect(block).toMatch(/\n4 hold, 1 not confirmed, 5 open, 1 replaced or outdated\./)
       expect(block).toContain('- [2 hold | 0 not confirmed | 0 open] "Fassade"')
       expect(block).toMatch(/- \[No\. \d+ \| holds \| folder Fassade \| only for Haus B \| 2026-10-12] "Fassade in Lärche"/)

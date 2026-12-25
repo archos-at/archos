@@ -11,7 +11,7 @@ vi.mock('@/lib/projects/repository', () => ({ listProjectNamesInOrg: vi.fn(async
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn(async (_org: string, ids: string[]) => new Map(ids.map((id) => [id, { userId: id, name: id.toUpperCase() }]))) }))
 vi.mock('@/lib/events/bus', () => ({ publishToUser: vi.fn() }))
 vi.mock('@/lib/push/enqueue', () => ({ enqueueInboxPushes: vi.fn() }))
-vi.mock('@/lib/authz/feature-flags', () => ({ isCollaborationEnabled: () => true }))
+vi.mock('@/lib/authz/feature-flags', () => ({ isCollaborationEnabled: () => true, isDecisionLogEnabled: () => true }))
 
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
 import { findOpenAskedBy, listOpenAskedBy, remindOfAsked } from './inbox-asked'

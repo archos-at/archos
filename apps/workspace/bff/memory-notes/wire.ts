@@ -27,7 +27,7 @@ const noteFields = memoryNoteEnvelopeSchema.extend({
       .enum(NOTE_KINDS)
       .describe(
         'A personal note is a `preference` (how the person wants the agent to work) or a `profile` (their role, ' +
-          'responsibilities, recurring topics); a project or organization note is any kind but `profile`. Record a decision made on a project in its decision log instead, `act: decision-record`.',
+          'responsibilities, recurring topics); a project or organization note is any kind but `profile`. Where `act: decision-record` is offered, record a decision made on a project with it instead.',
       ),
     content: z
       .string()

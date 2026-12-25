@@ -1,9 +1,11 @@
 import 'server-only'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { getDb } from '@/lib/db'
 import { projectDecisionMeanings, projectDecisions } from '@/lib/db/schema/project-decisions'
 import { withTenant } from '@/lib/db/tenant-context'
 import { cosineSimilaritySql, embedNotes, MAX_EMBED_BATCH, type EmbeddedNote } from '@/lib/knowledge/embeddings'
+import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { ofStanding } from './repository'
 import type { DecisionStanding } from './vocabulary'
 
@@ -39,7 +41,7 @@ export async function sharedDecisions(
   projectIds: readonly string[],
   { standing, limit, near }: SharedLogQuery
 ): Promise<FoundSharedDecision[]> {
-  if (projectIds.length === 0) return []
+  if (projectIds.length === 0 || !(await isOrgFeatureEnabled(FEATURE_FLAGS.decisionLog, organizationId))) return []
   const relevance = near ? cosineSimilaritySql(projectDecisionMeanings.embedding, near.vector) : sql<number | null>`null::double precision`
   const rows = await withTenant({ organizationId }, () =>
     getDb()

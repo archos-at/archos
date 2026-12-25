@@ -1,8 +1,8 @@
 ---
 # area: projects
 # date: 2026-12-25
-features:
+operators:
   - >
-    A project now keeps its decisions: one sentence each, with who decided it, when and why, sorted into folders. A decision holds once the person who made it has confirmed it, and a later one can take its place.
-  - >
-    You can ask the assistant what was decided, also by a word in the reason, and have it write down a new decision for you to confirm.
+    The decision log of a project is built but off for every office. An office sees it once the
+    feature flag decision-log is on for it in WorkOS: its folders and pages, the questions in the
+    inbox, the hits in the search and what the assistant may read and record.

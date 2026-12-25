@@ -43,6 +43,7 @@ NAME_IT = (
     'A decision of this project, not a document: name it by its number, "No. {number}", and say if it does not hold.'
 )
 NO_PROJECT = f"{ROOT} holds what a project decided, and this call names no project."
+SWITCHED_OFF = f"Nothing is kept under {ROOT} here. What was decided stands in the project memory and the documents."
 UNREAD = f"{ROOT} could not be read just now. This is not a no: say it could not be read, or try again."
 
 _LEADING_NUMBER = re.compile(r"^(\d{1,9})(?=-|\.md$|$)", re.IGNORECASE)
@@ -120,6 +121,8 @@ async def decision_files() -> DecisionLog:
             answer = await read_operation_result(*operation)
         except WorkspaceError as error:
             raise DecisionsUnread(UNREAD) from error
+        if answer is not None and (answer.problem or {}).get("code") == "feature_disabled":
+            return DecisionLog(refusal=SWITCHED_OFF)
         if answer is not None and answer.is_error and not answer.failed_on_server and "forEverybody" not in given:
             given, note = given | {"forEverybody": "true"}, OTHERS_READ_ALONG
             continue

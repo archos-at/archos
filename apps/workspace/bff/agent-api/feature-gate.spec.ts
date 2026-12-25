@@ -110,6 +110,18 @@ describe('an operation behind a feature flag on the door', () => {
   })
 })
 
+describe('the decision log of an office', () => {
+  const values = (principal: AgentPrincipal) =>
+    visibleOperations(principal).flatMap((op) =>
+      ('variants' in op ? visibleVariants(principal, op) : [op.name]).filter((value) => /decision/.test(value) && !/decisions-settle/.test(value)).map((value) => `${op.name} ${value}`))
+
+  it('is offered to no agent until the office holds it', () => {
+    const logged = values(personOf([FEATURE_FLAGS.agentMcp, FEATURE_FLAGS.decisionLog])).filter((value) => !values(without).includes(value))
+    expect(logged).toEqual(expect.arrayContaining(['project-get decisions', 'memory-change decision-record']))
+    expect(values(without).filter((value) => /decision-record|project-get decisions/.test(value))).toEqual([])
+  })
+})
+
 describe('an operation whose values sit behind feature flags the office does not hold', () => {
   const reviewing = personOf([FEATURE_FLAGS.agentMcp, FEATURE_FLAGS.reviewInvites, FEATURE_FLAGS.reviewMeetings])
   const GATED = ['start', 'meeting-start', 'meeting-change', 'meeting-record', 'minutes-save'] as const
