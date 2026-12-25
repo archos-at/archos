@@ -13,7 +13,7 @@ import { WhileOpen } from '@/components/ui/while-open'
 import { UploadFab, usePhoneLayout } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
-import { answerDecisions, remindOfDecision, sayUnsure, takeBackConfirmation } from '@/lib/project-decisions/client'
+import { answerDecisions, remindOfDecision, sayStillHolds, sayUnsure, takeBackConfirmation } from '@/lib/project-decisions/client'
 import { DECISIONS_UNDECIDED_PARAM, DECISIONS_WAITING_PARAM } from '@/lib/project-decisions/href'
 import type { DecisionSourceView, DecisionView } from '@/lib/project-decisions/view'
 import type { DecisionFolder, DecisionList } from '@/lib/project-decisions/wire'
@@ -170,7 +170,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
     else if (action === 'unsure') void atOnce(action, decision, () => sayUnsure(projectId, decision), t('answer.sentBack', { name: decision.createdByName ?? t('told.someone') }))
     else if (action === 'remind') void atOnce(action, decision, () => remindOfDecision(decision.id), t('reminded', { name: decision.askedName ?? '' }))
     else if (action === 'takeBack' || action === 'holdsAgain') void takeBack(decision)
-    else if (action === 'stillHolds') void atOnce(action, decision, () => answerDecisions(projectId, { answers: [{ decisionId: decision.id, revision: decision.revision, answer: 'still_holds' }] }), t('stillHolds', { statement: decision.statement }))
+    else if (action === 'stillHolds') void atOnce(action, decision, () => sayStillHolds(projectId, decision), t('stillHolds', { statement: decision.statement }))
     else if (action === 'instead') sayInstead(decision)
     else setShowing(windowOf(action, decision, log.mayRecord))
   }

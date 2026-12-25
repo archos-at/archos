@@ -385,6 +385,7 @@ export const decisions = {
     'not-yours-to-take-off': 'Only whoever attached it or confirmed the decision, or the project lead, can take it off.',
     'too-many-documents': 'No more than 50 documents can be attached.',
     'replaced-no-longer-holds': 'What this was to replace no longer holds. Read it again, then answer.',
+    'nothing-to-stand-beside': 'What was to hold beside it no longer holds. Here is what stands now.',
     'decision-moved-on': 'Somebody changed this a moment ago. The current state is shown now.',
     'not-yours-to-answer': 'Somebody else is asked now.',
     'not-yours-to-correct': 'Only the person who confirmed it can correct it.',

@@ -387,6 +387,7 @@ export const decisions: typeof en = {
     'not-yours-to-take-off': 'Entfernen kann das nur, wer es angehängt oder die Entscheidung bestätigt hat, oder die Projektleitung.',
     'too-many-documents': 'Mehr als 50 Dokumente lassen sich nicht anhängen.',
     'replaced-no-longer-holds': 'Was damit ersetzt werden sollte, gilt inzwischen nicht mehr. Lesen Sie noch einmal, dann antworten Sie.',
+    'nothing-to-stand-beside': 'Was daneben gelten sollte, gilt inzwischen nicht mehr. Hier steht jetzt der aktuelle Stand.',
     'decision-moved-on': 'Jemand hat das gerade geändert. Hier steht jetzt der aktuelle Stand.',
     'not-yours-to-answer': 'Inzwischen wird jemand anderer gefragt.',
     'not-yours-to-correct': 'Ausbessern kann nur, wer sie bestätigt hat.',
