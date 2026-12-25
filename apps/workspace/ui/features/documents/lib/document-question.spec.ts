@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { documentAskQuestion, documentQuestionArrival, documentQuestionHref } from './document-question'
+import { documentAskQuestion, documentQuestionArrival, documentQuestionHref, fileItemFromStatus } from './document-question'
 
 describe('documentAskQuestion', () => {
   it('names the file so the agent can retrieve it', () => {
@@ -53,5 +53,14 @@ describe('a question about a document outside a project', () => {
     expect(documentQuestionArrival(new URLSearchParams({ doc: DOC }))).toBeNull()
     expect(documentQuestionArrival(new URLSearchParams({ doc: DOC, shelf: 'project' }))).toBeNull()
     expect(documentQuestionArrival(new URLSearchParams({ doc: 'not-an-id', shelf: 'personal' }))).toBeNull()
+  })
+})
+
+describe('fileItemFromStatus', () => {
+  it('leaves open who wrote the document and where its page stands when the answer does not say', () => {
+    const file = fileItemFromStatus({ id: 'doc-1', filename: 'Notiz.md', authoredBy: null })
+    expect(file.authoredBy).toBeUndefined()
+    expect(file.pageFacts).toBeUndefined()
+    expect(fileItemFromStatus({ id: 'doc-1', filename: 'Notiz.md', authoredBy: 'agent' }).authoredBy).toBe('agent')
   })
 })
