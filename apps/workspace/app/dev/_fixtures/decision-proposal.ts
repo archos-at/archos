@@ -40,6 +40,7 @@ const decision = (n: number, patch: Partial<NamedDecision> & Pick<NamedDecision,
 })
 
 const CLINKER = decision(4, { statement: 'Die Fassade wird mit Klinker verkleidet.', folder: 'Fassade' })
+const BASE = decision(6, { statement: 'Der Sockel wird in Faserzement verkleidet.', folder: 'Fassade' })
 const attached = (n: number, patch: Partial<NamedDecision['sources'][number]>): NamedDecision['sources'][number] => ({
   id: id(70 + n),
   label: null,
@@ -62,7 +63,10 @@ const TIMBER = decision(7, {
   internal: true,
   withoutProof: false,
   revision: 2,
-  alongside: [{ decisionId: id(55), number: 5, statement: 'Das Hofgebäude wird verputzt.', folder: 'Fassade', appliesTo: 'Hofgebäude' }],
+  alongside: [
+    { decisionId: id(55), number: 5, statement: 'Das Hofgebäude wird verputzt.', folder: 'Fassade', appliesTo: 'Hofgebäude' },
+    { decisionId: BASE.id, number: 6, statement: BASE.statement, folder: 'Fassade', appliesTo: null },
+  ],
   replaces: [{ decisionId: CLINKER.id, number: 4, statement: CLINKER.statement, confirmed: true }],
   sources: [
     attached(1, { documentName: 'Fassadenansicht Süd.pdf', documentId: id(81), state: 'changed', changedAt: '2026-10-12T15:00:00.000Z' }),
@@ -117,7 +121,7 @@ const proposal = (
 
 const ANSWER = {
   answers: [
-    { decisionId: TIMBER.id, revision: 2, answer: 'yes' },
+    { decisionId: TIMBER.id, revision: 2, answer: 'yes', replaces: [BASE.id] },
     { decisionId: HEATING.id, revision: 1, answer: 'no' },
   ],
 }
@@ -158,8 +162,8 @@ export const DECISION_PROPOSALS: readonly OperationProposal[] = [
     { decisionId: TIMBER.id, body: { revision: 2, replaces: [] } },
     [TIMBER]
   ),
-  proposal(DECISION_DEMO.answer, DECISION_OPERATIONS.answer, { body: ANSWER }, [TIMBER, HEATING]),
-  proposal(DECISION_DEMO.moved, DECISION_OPERATIONS.answer, { body: ANSWER }, [{ ...TIMBER, revision: 3 }, HEATING]),
+  proposal(DECISION_DEMO.answer, DECISION_OPERATIONS.answer, { body: ANSWER }, [TIMBER, HEATING, BASE]),
+  proposal(DECISION_DEMO.moved, DECISION_OPERATIONS.answer, { body: ANSWER }, [{ ...TIMBER, revision: 3 }, HEATING, BASE]),
   proposal(DECISION_DEMO.unreadable, DECISION_OPERATIONS.answer, { body: ANSWER }, [TIMBER]),
   proposal(
     DECISION_DEMO.decide,

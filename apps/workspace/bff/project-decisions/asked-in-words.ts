@@ -3,7 +3,7 @@ import type { OperationInput } from '@/lib/agent-api/dispatch'
 import { UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
-import { documentToAttach } from './sources'
+import { nameToAttach } from './sources'
 import { decisionsAsked } from './service'
 import {
   answerDecisionsSchema,
@@ -77,10 +77,12 @@ const changesTo = (decision: DecisionView, change: Change): string[] =>
     return [`${name} ${before ? `from ${quoted(before)} ` : ''}to ${after === null ? 'nothing' : quoted(after)}`]
   })
 
-const heldBeside = ({ alongside }: DecisionView): string =>
-  alongside.length === 0 ? '' : ` Already confirmed and still holding beside it: ${alongside.map((one) => `${called(one)}${forPart(one.appliesTo)}`).join(', ')}.`
+const heldBeside = ({ alongside }: DecisionView, taken: readonly DecisionView[]): string => {
+  const beside = alongside.filter(({ decisionId }) => !taken.some(({ id }) => id === decisionId))
+  return beside.length === 0 ? '' : ` Already confirmed and still holding beside it: ${beside.map((one) => `${called(one)}${forPart(one.appliesTo)}`).join(', ')}.`
+}
 
-function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, nameOf: NameOf): string {
+function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, nameOf: NameOf, taken: ReadonlyMap<string, DecisionView>): string {
   const about = `${called(decision)}${factsOf(decision, nameOf)}`
   if (answer.answer === 'no') return `${about}: no, nobody decided that. ${decision.standing === 'unconfirmed' && decision.question ? `The question ${quoted(decision.question)} is open again.` : 'It leaves the log.'}`
   const changes = changesTo(decision, answer)
@@ -89,8 +91,10 @@ function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, na
     const decider = answer.decidedByUserId ? nameOf(answer.decidedByUserId) : (answer.decidedByName ?? 'somebody else')
     return `${about}: ${decider} decided it, not you.${with_}`
   }
-  const replaces = decision.replaces.length > 0 ? ` From then on it takes the place of ${listed(decision.replaces)}.` : ''
-  return `${about}: yes, it was decided so.${besideIt(decision)}${replaces}${heldBeside(decision)}${lyingWithStored(decision)}${decision.withoutProof ? WITHOUT_PROOF : ''}${decision.internal ? STAYS_INTERNAL : ''}${with_}`
+  const added = (answer.replaces ?? []).flatMap((id) => taken.get(id.toLowerCase()) ?? []).filter(({ id }) => !decision.replaces.some((link) => link.decisionId === id))
+  const earlier = [...decision.replaces.map(linked), ...added.map(called)]
+  const replaces = earlier.length > 0 ? ` From then on it takes the place of ${earlier.join(', ')}.` : ''
+  return `${about}: yes, it was decided so.${besideIt(decision)}${replaces}${heldBeside(decision, added)}${lyingWithStored(decision)}${decision.withoutProof ? WITHOUT_PROOF : ''}${decision.internal ? STAYS_INTERNAL : ''}${with_}`
 }
 
 async function namesFor(session: AuthorizedSession): Promise<NameOf> {
@@ -103,8 +107,14 @@ async function answers(session: AuthorizedSession, projectId: string, body: unkn
   if (given.length > MAX_ANSWERS_ASKED_AT_ONCE) {
     throw new UnprocessableError(`Ask the person about at most ${MAX_ANSWERS_ASKED_AT_ONCE} decisions at once, so that they read each one.`, { field: 'answers' })
   }
-  const [decisions, nameOf] = await Promise.all([decisionsAsked(session, projectId, given), namesFor(session)])
-  return decisions.map((decision, index) => `- ${answerInWords(decision, given[index], nameOf)}`).join('\n')
+  const taking = [...new Set(given.flatMap((one) => one.replaces ?? []).map((id) => id.toLowerCase()))]
+  const [decisions, earlier, nameOf] = await Promise.all([
+    decisionsAsked(session, projectId, given),
+    decisionsAsked(session, projectId, taking.map((decisionId) => ({ decisionId }))),
+    namesFor(session),
+  ])
+  const taken = new Map(earlier.map((decision) => [decision.id, decision]))
+  return decisions.map((decision, index) => `- ${answerInWords(decision, given[index], nameOf, taken)}`).join('\n')
 }
 
 async function correction(session: AuthorizedSession, projectId: string, decisionId: string, body: unknown): Promise<string> {
@@ -113,8 +123,8 @@ async function correction(session: AuthorizedSession, projectId: string, decisio
   return `- ${called(decision)}, a correction of the ${changesTo(decision, change).join(', the ') || 'same words'}.`
 }
 
-const documentNames = async (session: AuthorizedSession, projectId: string, documentIds: readonly string[]): Promise<string[]> =>
-  (await Promise.all(documentIds.map((id) => documentToAttach(session, { organizationId: session.organizationId, projectId }, id)))).map(({ source }) => source.documentName ?? '')
+const documentNames = (session: AuthorizedSession, projectId: string, documentIds: readonly string[]): Promise<string[]> =>
+  Promise.all(documentIds.map((id) => nameToAttach(session, { organizationId: session.organizationId, projectId }, id)))
 
 async function attachment(session: AuthorizedSession, projectId: string, decisionId: string, body: unknown): Promise<string> {
   const { revision, documentIds = [], takeOff = [] } = setAttachedSchema.parse(body)

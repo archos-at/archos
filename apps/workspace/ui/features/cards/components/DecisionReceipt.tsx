@@ -164,7 +164,7 @@ function Change({ change, stored, proposal }: { change: ProposedDecisionChange; 
         <ul className="flex flex-col gap-3">
           {change.answers.map((answer) => (
             <li key={answer.decisionId} className="flex flex-col gap-1">
-              <Answered answer={answer} decision={stored.get(answer.decisionId)} decider={deciderOf(answer)} day={day} />
+              <Answered answer={answer} stored={stored} decider={deciderOf(answer)} day={day} />
             </li>
           ))}
         </ul>
@@ -184,13 +184,15 @@ const lying = (t: Translate, { documentName, state }: NamedDecision['sources'][n
   return state === 'deleted' ? t('cards.decisionProposal.goneDocument', { name: documentName }) : documentName
 }
 
-function Answered({ answer, decision, decider, day }: { answer: Answer; decision: NamedDecision | undefined; decider: string | null; day: (value: string) => string }) {
+function Answered({ answer, stored, decider, day }: { answer: Answer; stored: ReadonlyMap<string, NamedDecision>; decider: string | null; day: (value: string) => string }) {
   const t = useTranslations(chatCopy)
+  const decision = stored.get(answer.decisionId)
   if (!decision) return null
   const yes = answer.answer === 'yes'
   /** What stands after the answer: null only where the answer itself takes it away. */
   const after = <T,>(given: T | null | undefined, stored: T | null) => (given === undefined && yes ? (stored ?? undefined) : given)
   const decidedOn = after(answer.decidedOn, decision.decidedOn)
+  const added = (answer.replaces ?? []).flatMap((id) => stored.get(id) ?? []).filter(({ id }) => !decision.replaces.some((link) => link.decisionId === id))
   const orNothing = (value: string | null | undefined) => (value === null ? t('cards.decisionProposal.nothing') : value)
   const quotes = decision.sources.flatMap(({ quote }) => (quote ? [t('cards.decisionProposal.quoted', { text: quote })] : [])).join(', ')
   const reopened = answer.answer === 'no' && decision.standing === 'unconfirmed' && decision.question
@@ -215,10 +217,10 @@ function Answered({ answer, decision, decider, day }: { answer: Answer; decision
           [
             'replaces',
             yes
-              ? decision.replaces.map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link))).join(', ') || null
+              ? [...decision.replaces.map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link))), ...added.map((one) => named(t, one))].join(', ') || null
               : null,
           ],
-          ['alongside', yes ? decision.alongside.map((one) => named(t, one)).join(', ') : null],
+          ['alongside', yes ? decision.alongside.filter(({ decisionId }) => !added.some(({ id }) => id === decisionId)).map((one) => named(t, one)).join(', ') : null],
           ['documents', yes ? decision.sources.filter((source) => source.state !== null).map((source) => lying(t, source)).join(', ') : null],
         ]}
       />

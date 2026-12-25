@@ -53,6 +53,7 @@ export interface AgentOperation {
   /** What a script-run call leaves out means here, where it differs from a direct call. */
   readonly scriptDefaults?: OperationExample
   readonly readOnly?: boolean
+  readonly startsModel?: true
   readonly destructive?: boolean
   readonly personDecides?: true
   readonly personDecidesWhen?: (input: OperationInput) => boolean

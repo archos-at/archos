@@ -14,7 +14,8 @@ export const isDecisionOperation = (operation: string): operation is DecisionOpe
 
 const field = (value: unknown, key: string): unknown => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined)
 const idsIn = (list: unknown): string[] => (Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : [])
-const answered = (answers: unknown): unknown[] => (Array.isArray(answers) ? answers.map((answer) => field(answer, 'decisionId')) : [])
+const answered = (answers: unknown): unknown[] =>
+  Array.isArray(answers) ? answers.flatMap((answer) => [field(answer, 'decisionId'), ...idsIn(field(answer, 'replaces'))]) : []
 
 /** Every stored decision a change speaks about: the one it is for, those it answers and those it replaces. */
 export function decisionIdsIn(input: { params?: unknown; body?: unknown }): string[] {

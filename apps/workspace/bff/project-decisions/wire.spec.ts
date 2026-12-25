@@ -12,6 +12,9 @@ describe('what an answer may carry', () => {
     ['yes naming another decider, which would be lost', { answer: 'yes', decidedByName: 'Bauherrin' }, false],
     ['no with a wording', { answer: 'no', statement: 'x' }, false],
     ['no alone', { answer: 'no' }, true],
+    ['yes with what it replaces', { answer: 'yes', replaces: [ID] }, true],
+    ['no with what it replaces', { answer: 'no', replaces: [ID] }, false],
+    ['somebody else with what it replaces', { answer: 'someone_else', decidedByName: 'Bauherrin', replaces: [ID] }, false],
     ['somebody else without saying who', { answer: 'someone_else' }, false],
     ['somebody else by name', { answer: 'someone_else', decidedByName: 'Bauherrin' }, true],
   ])('%s', (_what, given, taken) => expect(answers(given)).toBe(taken))

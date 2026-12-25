@@ -512,6 +512,12 @@ async function deny(desk: Desk, row: StandingDecision): Promise<void> {
   )
 }
 
+/** What it takes the place of so far, as far as this reader reads it: the rest stays by itself. */
+async function replacedBy({ scope, reader }: Desk, decisionId: string): Promise<string[]> {
+  const { links, linked } = await replacementsAround(scope, [decisionId], reader)
+  return links.filter((link) => link.decisionId === decisionId && linked.get(link.replacesId)?.readable).map((link) => link.replacesId)
+}
+
 /** Null for an internal decision passed on to somebody else: whoever is no longer named in it does not read it. */
 async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<DecisionView | null> {
   const { session, scope } = desk
@@ -521,13 +527,20 @@ async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<Dec
   const may = mayOf(row, desk)
   if (!may.answer && !(answer.answer === 'no' && may.withdraw)) throw notYoursToAnswer()
   if (answer.answer === 'yes') {
-    await change(desk, row, 'confirmed', {
-      status: 'confirmed',
-      confirmedBy: session.userId,
-      confirmedAt: new Date(),
-      ...(answer.statement !== undefined && { statement: answer.statement }),
-      ...(answer.decidedOn !== undefined && { decidedOn: answer.decidedOn }),
-    })
+    if (answer.replaces && !may.replace) throw notYoursToCorrect()
+    await change(
+      desk,
+      row,
+      'confirmed',
+      {
+        status: 'confirmed',
+        confirmedBy: session.userId,
+        confirmedAt: new Date(),
+        ...(answer.statement !== undefined && { statement: answer.statement }),
+        ...(answer.decidedOn !== undefined && { decidedOn: answer.decidedOn }),
+      },
+      answer.replaces && [...new Set([...(await replacedBy(desk, row.id)), ...answer.replaces.map((id) => id.toLowerCase())])]
+    )
     await onDecisionAnswered(row, 'confirmed', session.userId)
   } else if (answer.answer === 'no') {
     await deny(desk, row)

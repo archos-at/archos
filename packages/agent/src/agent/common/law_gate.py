@@ -44,7 +44,7 @@ def withheld_notice_for_country(country: str, label: str) -> str | None:
     }.get(context.gate, f"{label} holds the law of {country}, which this turn does not read")
     return (
         f"Not executed: {label} was not consulted because {reason}. Answer with what you already have, say in "
-        "one sentence which source could not be read and why, and keep confidence below high."
+        "one sentence which source could not be read and why."
     )
 
 

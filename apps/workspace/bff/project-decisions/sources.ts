@@ -3,19 +3,34 @@ import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { atLeast } from '@/lib/authz/folder-access-rule'
 import { getProjectFolderAccess, isFolderOpenToProject } from '@/lib/authz/folder-access'
+import type { Document } from '@/lib/db/schema/documents'
 import type { ProjectDecisionRow, ProjectDecisionSourceRow } from '@/lib/db/schema/project-decisions'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { documentTitle } from '@/lib/documents/display-name'
 import { isPage } from '@/lib/pages/page-document'
+import { keepAsItReads } from '@/lib/pages/settle'
 import type { DecisionScope, NewDecisionSource } from './repository'
 import { documentsAttached, stateKey, versionsOfStates, type AttachedDocument } from './sources-repository'
 import type { DecisionDocumentState } from './vocabulary'
 import type { DecisionSourceView } from './wire'
 
-/** A document as it is attached: its name and the state it is in are kept, so that a later one shows. */
-export async function documentToAttach(session: AuthorizedSession, { projectId }: DecisionScope, documentId: string) {
+async function documentOfProject(session: AuthorizedSession, { projectId }: DecisionScope, documentId: string): Promise<Document> {
   const document = await getAccessibleDocument(session, documentId)
   if (document.scope !== 'project' || document.projectId !== projectId) throw new NotFoundError('No document of this project has that id.')
+  return document
+}
+
+export const nameToAttach = async (session: AuthorizedSession, scope: DecisionScope, documentId: string): Promise<string> =>
+  documentTitle(await documentOfProject(session, scope, documentId))
+
+/**
+ * A document as it is attached: its name and the state it is in are kept, so that a later one shows. A page somebody just
+ * wrote in is kept as it reads at that moment: the version from two minutes ago would prove something else.
+ */
+export async function documentToAttach(session: AuthorizedSession, scope: DecisionScope, documentId: string) {
+  const found = await documentOfProject(session, scope, documentId)
+  if (isPage(found)) await keepAsItReads(found)
+  const document = isPage(found) ? await documentOfProject(session, scope, documentId) : found
   const source: Omit<NewDecisionSource, 'label' | 'quote'> = {
     documentId: document.id,
     documentName: documentTitle(document),

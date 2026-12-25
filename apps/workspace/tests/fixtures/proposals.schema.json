@@ -1920,7 +1920,7 @@
                       "replaced"
                     ]
                   },
-                  "topic": {
+                  "folder": {
                     "type": [
                       "string",
                       "null"
@@ -1950,25 +1950,8 @@
                       "null"
                     ]
                   },
-                  "basis": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "enum": [
-                          "in_writing",
-                          "by_word"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "teamStatement": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
+                  "withoutProof": {
+                    "type": "boolean"
                   },
                   "internal": {
                     "type": "boolean"
@@ -1996,12 +1979,6 @@
                             "null"
                           ]
                         },
-                        "onlyFor": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "confirmed": {
                           "type": "boolean"
                         }
@@ -2010,8 +1987,43 @@
                         "decisionId",
                         "number",
                         "statement",
-                        "onlyFor",
                         "confirmed"
+                      ]
+                    }
+                  },
+                  "alongside": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "decisionId": {
+                          "type": "string"
+                        },
+                        "number": {
+                          "type": "number"
+                        },
+                        "statement": {
+                          "type": "string"
+                        },
+                        "folder": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "appliesTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "decisionId",
+                        "number",
+                        "statement",
+                        "folder",
+                        "appliesTo"
                       ]
                     }
                   },
@@ -2099,9 +2111,6 @@
                         "addedAt": {
                           "type": "string"
                         },
-                        "later": {
-                          "type": "boolean"
-                        },
                         "mayTakeOff": {
                           "type": "boolean"
                         }
@@ -2118,7 +2127,6 @@
                         "versionId",
                         "addedByName",
                         "addedAt",
-                        "later",
                         "mayTakeOff"
                       ]
                     }
@@ -2133,15 +2141,15 @@
                   "statement",
                   "question",
                   "standing",
-                  "topic",
+                  "folder",
                   "appliesTo",
                   "reason",
                   "decidedByName",
                   "decidedOn",
-                  "basis",
-                  "teamStatement",
+                  "withoutProof",
                   "internal",
                   "replaces",
+                  "alongside",
                   "sources",
                   "revision"
                 ]
@@ -3614,7 +3622,7 @@
                           "replaced"
                         ]
                       },
-                      "topic": {
+                      "folder": {
                         "type": [
                           "string",
                           "null"
@@ -3644,25 +3652,8 @@
                           "null"
                         ]
                       },
-                      "basis": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "enum": [
-                              "in_writing",
-                              "by_word"
-                            ]
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "teamStatement": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
+                      "withoutProof": {
+                        "type": "boolean"
                       },
                       "internal": {
                         "type": "boolean"
@@ -3690,12 +3681,6 @@
                                 "null"
                               ]
                             },
-                            "onlyFor": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
                             "confirmed": {
                               "type": "boolean"
                             }
@@ -3704,8 +3689,43 @@
                             "decisionId",
                             "number",
                             "statement",
-                            "onlyFor",
                             "confirmed"
+                          ]
+                        }
+                      },
+                      "alongside": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "decisionId": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "number"
+                            },
+                            "statement": {
+                              "type": "string"
+                            },
+                            "folder": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "appliesTo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "decisionId",
+                            "number",
+                            "statement",
+                            "folder",
+                            "appliesTo"
                           ]
                         }
                       },
@@ -3793,9 +3813,6 @@
                             "addedAt": {
                               "type": "string"
                             },
-                            "later": {
-                              "type": "boolean"
-                            },
                             "mayTakeOff": {
                               "type": "boolean"
                             }
@@ -3812,7 +3829,6 @@
                             "versionId",
                             "addedByName",
                             "addedAt",
-                            "later",
                             "mayTakeOff"
                           ]
                         }
@@ -3827,15 +3843,15 @@
                       "statement",
                       "question",
                       "standing",
-                      "topic",
+                      "folder",
                       "appliesTo",
                       "reason",
                       "decidedByName",
                       "decidedOn",
-                      "basis",
-                      "teamStatement",
+                      "withoutProof",
                       "internal",
                       "replaces",
+                      "alongside",
                       "sources",
                       "revision"
                     ]

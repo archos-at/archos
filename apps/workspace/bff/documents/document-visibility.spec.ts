@@ -90,6 +90,9 @@ const SEES_EVERY_ROW: Record<string, string> = {
     'The upload sweep: when the last row came into an unsealed batch, held or not. A timestamp only.',
 }
 
+const AT_HOME_IN_A_PROJECT =
+  "Issues of a project the service read first, or joined to it: an issue at home on a document has no project, so none of its rows is a document's fact."
+
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
   'lib/project-decisions/sources-repository.ts#versionsOfStates|documentVersions':
     'Which kept version holds the state a decision was attached to, for the documents `seenSources` just found open to this person. An id, no fact.',
@@ -116,7 +119,7 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The boxes of the elements a new view names, on the model of a document the mark, import or export read for this person first. Numbers for a camera, no fact shown.',
   'lib/bim/model-bounds.ts#wholeModelBox|bimElements':
     'The box around every element of the same model, when none of the named elements has a shape. Numbers for a camera, no fact shown.',
-  'lib/annotations/set-aside-repository.ts#listSetAsideFindings|documentAnnotations':
+  'lib/annotations/set-aside-repository.ts#listSetAsideFindings|annotationItems':
     'The findings set aside on a document the creation read through `getAccessibleDocument` (write) and on its earlier revisions the revision links resolved for the same reader; each earlier one is read again through `getAccessibleDocument` before its places are used.',
   'lib/inbound-mail/review-read-repository.ts#findThreadDocuments|documentVersions':
     'A correlated count beside the thread document the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A number, no fact.',
@@ -124,7 +127,7 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'A correlated count beside the document the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A number, no fact.',
   'lib/inbound-mail/receive-repository.ts#findScreenedRevisionCandidates|documentVersions':
     'The newest version time orders the documents the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A timestamp, no fact.',
-  'lib/annotation-photos/repository.ts#findPhotoWithItem|documentAnnotations':
+  'lib/annotation-photos/repository.ts#findPhotoWithItem|annotationItems':
     "Who an item's photo is shown to, on a sheet the reader passed first: `getAccessibleDocument` for the office, the guest link's one sheet for a guest.",
   'lib/review-meetings/repository.ts#versionNumberOf|documentVersions':
     'The number of the published version of a sheet the minutes draft read through `getAccessibleDocument` first. A number, no fact.',
@@ -132,7 +135,7 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "A sheet's revisions, after `getAccessibleDocument` read the sheet: the revisions list and one revision, and the older-file check before an upload replaces it.",
   'lib/documents/sheet-revisions-repository.ts#listIssuedRevisionStates|documentVersions':
     "Which of a sheet's revisions is current, for the status of a sheet `getAccessibleDocument` read first. Ids, numbers and states, no fact.",
-  'lib/documents/sheet-revisions-repository.ts#listRevisionItems|documentAnnotations':
+  'lib/documents/sheet-revisions-repository.ts#listRevisionItems|annotationItems':
     "The items of a sheet the revisions list or one revision read through `getAccessibleDocument` first: ids, numbers and their open or closed times.",
   'lib/documents/version-repository/lookup.ts#listDocumentVersions|documentVersions':
     'The version list and the last refusers, after `getAccessibleDocument` / `findDocumentForSession` read the document.',
@@ -180,28 +183,29 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
   'lib/assignments/repository.ts#listAssignmentsForResources|resourceAssignments':
     'Ids from `requireResourceAccess` (which reads a document through the sharing registry) or from a listing its reader narrowed.',
 
-  'lib/annotations/repository.ts#listDocumentAnnotations|documentAnnotations':
+  'lib/annotations/repository.ts#listDocumentAnnotations|annotationItems':
     "The Anmerkungen of a document the service read through `getAccessibleDocument` first. The two ends of a carry it joins name another document's mark by id and number only, and the service shows them to a reader who may open that document (`linkedDocuments`).",
   'lib/annotations/repository.ts#listDocumentAnnotations|documentVersions':
     'The Fassung number each Anmerkung was set on, of that same document.',
   'lib/annotations/answer-annotation-repository.ts#findAnswerAnnotation|documentAnnotations':
     'The Anmerkung an answer was set as, on a document `answerAnnotationDraft` read through `getAccessibleDocument` first.',
-  'lib/annotations/repository.ts#findDocumentAnnotation|documentAnnotations':
+  'lib/annotations/repository.ts#findDocumentAnnotation|annotationItems':
     'One Anmerkung of a document the service read through `getAccessibleDocument` first.',
   'lib/annotations/repository.ts#findDocumentAnnotation|documentVersions':
     'The Fassung number it was set on, of that same document.',
   'lib/annotations/repository.ts#listFindingSiblings|documentAnnotations':
     "The other marks of a finding's group (migration 0286), by id, number and page only; the service names one to a reader who may open its document (`linkedDocuments`, through `getAccessibleDocument`), and drops the rest.",
+  'lib/annotations/repository.ts#listFindingSiblings|annotationItems': 'The same marks of the same group, narrowed by the same service.',
   'lib/annotations/repository.ts#numbersTakenIn|documentAnnotations':
     "The numbers and counts a document has taken, under its lock: for an insert or a carry (migration 0151) into a document the service read for writing first (`getAccessibleDocument`, a carry's replacing one found through `loadRevisionFacts` for the reader), and for the replaced document of a carry or a Fassung link, read for writing too, whose highest number becomes the replacing one's floor. Numbers, no fact.",
   'lib/annotations/repository.ts#topicKeptByCarry|documentAnnotations':
     "Inside the carry's transaction: whether the replacing document, which the service read for writing, already holds a mark under the carried BCF topic guid. An id, no fact.",
   'lib/annotations/passage-marks.ts#followPassages|documentAnnotations':
     'The marked words of a page `writePage` read for writing first (`requirePageToWrite`), to keep each mark on its sentence in the new text. Marks to an update, nothing to a person.',
-  'lib/annotations/thread-reads.ts#listReplies|documentAnnotationReplies':
+  'lib/annotations/thread-reads.ts#listReplies|annotationItemReplies':
     'The threads of Anmerkungen just read from a document the service read first.',
-  'lib/search/providers-repository.ts#replyMatch|documentAnnotationReplies':
-    "A subquery correlated to the outer row's `document_annotations.id`; the outer query joins `documents` under the search reach (`reachWhere`).",
+  'lib/search/providers-repository.ts#replyMatch|annotationItemReplies':
+    "A subquery correlated to the outer row's `annotation_items.id`; the outer query joins `documents` under the search reach (`reachWhere`).",
   'lib/annotations/repository.ts#insertAnnotationReply|documentAnnotationReplies':
     "The thread's count under the insert's lock, for an Anmerkung of a document the service read for writing.",
   'lib/drawing-reviews/comparisons-repository.ts#writtenFindings|documentAnnotations':
@@ -216,6 +220,17 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "The change items among the ids a person notes, of a document `noteChanges` read through `getAccessibleDocument` first.",
   'lib/drawing-calibrations/repository.ts#setDrawingCalibration|drawingCalibrations':
     "The page's active calibrations, under the insert's lock, to supersede the same region or refuse an overlap, for a document `setCalibration` read through `getAccessibleDocument(…, 'write')` first.",
+
+  'lib/project-issues/repository.ts#insertProjectIssue|projectIssues': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#countProjectIssues|projectIssues': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#listProjectIssues|projectIssues': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#listIssuesOfConversation|projectIssues': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#findProjectIssue|projectIssues': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#listOrganizationsWithDueIssues|projectIssues': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#listDueIssuesPage|projectIssues': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#touchedSince|projectIssueReplies': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#insertIssueReply|projectIssueReplies': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#listIssueReplies|projectIssueReplies': AT_HOME_IN_A_PROJECT,
 
   'lib/changes/repository.ts#listTurnChangeRows|pilotiChanges':
     "The rows of one turn's answer, which `listTurnChanges` then narrows by `viewsFor`: a row whose document `listAnnotations` refuses is dropped.",
@@ -444,6 +459,10 @@ const GUARDED_TABLES: Record<string, string> = {
   permitRequirements: 'permit_requirements',
   documentAnnotations: 'document_annotations',
   documentAnnotationReplies: 'document_annotation_replies',
+  annotationItems: 'annotation_items',
+  annotationItemReplies: 'annotation_item_replies',
+  projectIssues: 'project_issues',
+  projectIssueReplies: 'project_issue_replies',
   pilotiChanges: 'agent_changes',
   // The scale a person set for a region of a page of one version (migration 0236): a document fact.
   drawingCalibrations: 'drawing_calibrations',
@@ -767,6 +786,9 @@ describe('every read of documents states its reader (ADR-0086)', () => {
         'resourceAssignments',
         'permitRequirements',
         'documentAnnotations',
+        'annotationItems',
+        'annotationItemReplies',
+        'projectIssues',
         'pilotiChanges',
       ])
     )

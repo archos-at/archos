@@ -2,7 +2,7 @@
  * @vitest-environment node
  *
  * The decision log against a real Postgres through the restricted runtime role
- * (migration 0374, ADR-0234). `task db:test:rls` runs it.
+ * (migration 0375, ADR-0234). `task db:test:rls` runs it.
  */
 import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'

@@ -15,6 +15,8 @@ const PLANS = randomUUID()
 const state = vi.hoisted(() => ({ closed: false, readsFees: new Set<string>(), promises: new Map<string, Date>() }))
 
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
+/** A page kept as it reads has its test beside the pages, bff/pages/pages.integration.spec.ts. */
+vi.mock('@/lib/pages/settle', () => ({ keepAsItReads: vi.fn() }))
 vi.mock('./notices', () => ({
   onConfirmationAsked: vi.fn(), onDecisionAnswered: vi.fn(), keepAskedOf: vi.fn(), onReminded: vi.fn(),
   promisesIn: vi.fn(async () => state.promises), promisesAcross: vi.fn(async () => new Map()),
@@ -452,6 +454,26 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       const replacing = (await setReplaced(sessionOf('timo'), context.projectId, other.id, { revision: other.revision, replaces: [height.id] })).decision
       expect(replacing.alongside).toEqual([])
       expect(height.alongside).toEqual([])
+    })
+
+    it('is replaced with the same yes, or neither happens', async () => {
+      const [ground, height, part] = [
+        await record('nora', { statement: 'Geländer Terrasse in Glas', decidedByUserId: 'me' }),
+        await record('nora', { statement: 'Geländer Terrasse 1,00 m', decidedByUserId: 'me' }),
+        await record('nora', { statement: 'Geländer Terrasse in Holz', decidedByUserId: 'me', appliesTo: 'Haus D' }),
+      ]
+      const waiting = await record('timo', { statement: 'Geländer Terrasse in Stahl, 1,10 m', decidedByUserId: 'lena', replaces: [ground.id] })
+      const yes = (replaces: string[]) => ({ answers: [{ decisionId: waiting.id, revision: waiting.revision, answer: 'yes' as const, replaces }] })
+      const words = await decisionChangeInWords(sessionOf('lena'), 'project-decision-answer', { params: { id: context.projectId }, body: yes([height.id]) })
+      expect(words).toContain(`From then on it takes the place of no. ${ground.number} "Geländer Terrasse in Glas", no. ${height.number} "Geländer Terrasse 1,00 m".`)
+      expect(words).not.toContain('Already confirmed and still holding beside it: no. ' + height.number)
+      const open = await record('timo', { statement: 'Terrasse?', open: true })
+      await expect(answerDecisions(sessionOf('lena'), context.projectId, yes([height.id, open.id]))).rejects.toMatchObject(refusedWith('nothing-to-replace'))
+      expect([(await seenBy('lena', waiting.id)).standing, (await seenBy('lena', height.id)).standing]).toEqual(['unconfirmed', 'confirmed'])
+      const { answered } = await answerDecisions(sessionOf('lena'), context.projectId, yes([height.id]))
+      expect(answered[0].decision).toMatchObject({ standing: 'confirmed', alongside: [] })
+      for (const { id } of [ground, height]) expect((await seenBy('timo', id)).standing).toBe('replaced')
+      expect((await seenBy('timo', part.id)).standing).toBe('confirmed')
     })
   })
 

@@ -181,10 +181,12 @@ export const answerDecisionsSchema = z
               .enum(DECISION_ANSWERS)
               .describe('`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log.'),
             statement: sentence.optional().describe('With `yes`: the wording as it was decided, where it differs.'),
+            replaces: replaces.optional().describe('With `yes`: earlier decisions it takes the place of as well, beside those it names already. Both happen, or neither.'),
             ...decider,
           })
           .strict()
           .refine(oneDecider, ONE_DECIDER)
+          .refine((value) => value.answer === 'yes' || value.replaces === undefined, 'What it replaces goes with `yes`.')
           .refine((value) => value.answer === 'someone_else' || !(value.decidedByUserId || value.decidedByName), 'Who decided it goes with `someone_else`.')
           .refine(
             ({ decisionId: _id, revision: _read, answer, ...rest }) => answer !== 'no' || Object.values(rest).every((value) => value === undefined),

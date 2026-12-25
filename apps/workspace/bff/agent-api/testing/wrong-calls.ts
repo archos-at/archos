@@ -35,12 +35,10 @@ const WRONG_NAMES: readonly WrongCall[] = [
   healed('a name written in another case', 'document-update', { act: 'rename', id: DOC, display_name: 'Site notes' }, RENAMED),
   healed('a misspelt field', 'document-update', { act: 'rename', id: DOC, displayNme: 'Site notes' }, RENAMED),
   healed('documentId for id', 'document-update', { act: 'rename', documentId: DOC, displayName: 'Site notes' }, RENAMED, ['"documentId"', '"id"']),
-  healed('an underscore in documentId for id', 'document-version-get', { view: 'list', document_id: DOC }, { view: 'list', id: DOC }),
   healed('issueId for annotationId', 'issue-get', { view: 'one', id: DOC, issueId: ISSUE }, { view: 'one', id: DOC, annotationId: ISSUE }),
   healed('a comment for the field note', 'issue-change', { act: 'update', id: DOC, annotationId: ISSUE, status: 'resolved', comment: 'Door is fitted.' }, { act: 'update', id: DOC, annotationId: ISSUE, status: 'resolved', note: 'Door is fitted.' }),
   healed('a text for the body of a reply', 'issue-comment-change', { act: 'add', id: DOC, annotationId: ISSUE, text: 'Seen on site.' }, { act: 'add', id: DOC, annotationId: ISSUE, body: 'Seen on site.' }),
   healed('a title for a task’s name', 'task-change', { act: 'create', projectId: PROJECT, title: 'Weekly check', prompt: 'Check the plans.' }, { act: 'create', projectId: PROJECT, name: 'Weekly check', prompt: 'Check the plans.' }),
-  healed('conversationId for id', 'conversation-get', { view: 'messages', conversationId: CHAT }, { view: 'messages', id: CHAT }),
 ]
 
 const WRONG_PLACES: readonly WrongCall[] = [

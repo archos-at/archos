@@ -228,12 +228,21 @@ describe("isolation", () => {
     const { body } = await runner.run({ source: `export default () => {` });
     assert.equal(body.status, "error");
     assert.notEqual(body.stderr, "");
+    assert.equal(body.fault, undefined);
   });
 
   test("an import outside the manifest is status error", async () => {
     const { body } = await runner.run({ source: `import x from "left-pad"; export default () => x;` });
     assert.equal(body.status, "error");
     assert.match(body.stderr, /left-pad/);
+    assert.equal(body.fault, undefined);
+  });
+
+  test("a module without a default export is the caller's, not the runner's", async () => {
+    const { body } = await runner.run({ source: `export const a = 1;` });
+    assert.equal(body.status, "error");
+    assert.match(body.stderr, /no default/);
+    assert.equal(body.fault, undefined);
   });
 
   test("an infinite loop ends as timeout within its limit, and the runner keeps serving", async () => {

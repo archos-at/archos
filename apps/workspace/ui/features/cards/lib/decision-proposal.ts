@@ -53,7 +53,7 @@ export function proposedDecisionChange(operation: string, input: Record<string, 
   }
   if (operation === DECISION_OPERATIONS.answer) {
     const given = parsed(answerDecisionsSchema, body)
-    return given && { ...given, act: 'answer', decisionIds: given.answers.map((one) => one.decisionId), read: given.answers }
+    return given && { ...given, act: 'answer', decisionIds: given.answers.flatMap((one) => [one.decisionId, ...(one.replaces ?? [])]), read: given.answers }
   }
   if (!decisionId) return null
   if (operation === DECISION_OPERATIONS.decide) {
