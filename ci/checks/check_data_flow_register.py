@@ -28,7 +28,6 @@ REGISTER_DIR = REPO_ROOT / "configs" / "subprocessors"
 ENTRYPOINT = "apps/agent-host/entrypoint.py"
 SHARED = ("ci/checks/check_data_flow_register.py", "packages/brand/identity.json", ENTRYPOINT)
 
-KINDS = frozenset({"processor"})
 STATUSES = frozenset({"active", "conditional", "latent"})
 TRANSFERS = frozenset({"eea", "eu_storage_us_access", "third_country"})
 CONTRACTS = frozenset({"dpa", "terms", "none", "unknown"})
@@ -70,7 +69,6 @@ PURPOSES = frozenset(
 OPEN_DELETION = frozenset({"partial", "gap", "unknown"})
 REQUIRED = (
     "id",
-    "kind",
     "status",
     "order",
     "name",
@@ -195,7 +193,6 @@ def row_errors(row: dict, repo_root: Path = REPO_ROOT) -> list[str]:
     if row["id"] + ".yaml" != row["_file"]:
         errors.append(f"{where}: `id` must be the file name without .yaml")
     checks = (
-        (row["kind"] in KINDS, f"`kind` {row['kind']!r} is not one of {sorted(KINDS)}"),
         (row["status"] in STATUSES, f"`status` {row['status']!r} is not one of {sorted(STATUSES)}"),
         (row["transfer"] in TRANSFERS, f"`transfer` {row['transfer']!r} is not one of {sorted(TRANSFERS)}"),
         (row["contract"] in CONTRACTS, f"`contract` {row['contract']!r} is not one of {sorted(CONTRACTS)}"),
@@ -231,8 +228,8 @@ def _status_errors(row: dict, where: str) -> list[str]:
             f"{where}: names nothing the scan can find ({', '.join(SIGNALS)}); add one, or `no_signal` with the reason"
         )
     if row["status"] == "latent":
-        if not row.get("activation_env") and not row.get("no_boot_check"):
-            errors.append(f"{where}: a latent row needs `activation_env` or `no_boot_check` with the reason")
+        if not row.get("activation_env"):
+            errors.append(f"{where}: a latent row needs `activation_env`")
     elif not all(_bilingual(row["copy"].get(name)) for name in LISTED_COPY_FIELDS):
         errors.append(f"{where}: a listed row needs de/en {LISTED_COPY_FIELDS} in `copy`")
     elif row["contract"] == "none" and row["transfer"] != "eea" and not _bilingual(row["copy"].get("transfer")):

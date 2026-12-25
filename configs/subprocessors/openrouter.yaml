@@ -1,5 +1,4 @@
 id: openrouter
-kind: processor
 status: active
 order: 20
 name: OpenRouter, Inc.

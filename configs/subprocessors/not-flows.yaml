@@ -24,7 +24,7 @@ hosts:
   clusters.postgresql.cnpg.io: a Kubernetes resource name (CNPG's Cluster), never fetched
   rabbitmq.com: a Kubernetes API group name (the RabbitMQ operator), never fetched
   rabbitmqclusters.rabbitmq.com: a Kubernetes resource name (the RabbitMQ operator's cluster), never fetched
-  integrate.api.nvidia.com: the removed NIM host, named so config_validation can refuse an llm entry on it
+  integrate.api.nvidia.com: the removed NIM host, named so credential_resolution can refuse a base URL on it
   wien.gv.at: a source link in a docstring and the registry, shown to people
   schema.org: a structured-data vocabulary identifier, never fetched
   www.sitemaps.org: an XML namespace, never fetched
@@ -157,7 +157,7 @@ env:
   TRACE_USER_IDENTITY_HMAC_SECRET: an HMAC key for pseudonyms in our own traces
   WEB_PUSH_VAPID_PRIVATE_KEY: signs our push messages (web-push.yaml); never sent
   WEB_PUSH_VAPID_PUBLIC_KEY: identifies our push messages to the browser's push service (web-push.yaml)
-  NVIDIA_API_KEY: credential_resolution maps the removed NIM host to it; config_validation refuses an llm entry on NIM at boot
+  NVIDIA_API_KEY: the removed NIM host's key; credential_resolution warns while it is set without an OpenRouter key and sends it nowhere
 packages:
   'no network of its own: UI, parsing, rendering, formatting, validation, crypto':
     - 'js:d3-array'

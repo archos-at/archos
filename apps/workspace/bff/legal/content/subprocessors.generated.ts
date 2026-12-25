@@ -203,7 +203,6 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
       "Jina AI (Deutschland) — Dokumentauszüge zur Neusortierung von Suchtreffern; derzeit mit keinem Codepfad verbunden.",
       "Weights & Biases (USA) — Evaluierungsläufe; derzeit mit keinem Codepfad verbunden.",
       "LangSmith (LangChain) (USA) — vollständige KI-Eingaben und -Antworten, falls Tracing aktiviert wird.",
-      "Datadog RUM (USA) — Browser-Performance-/Nutzungstelemetrie, falls vom Deployment eingebunden.",
       "Anthropic (direkt, ohne OpenRouter) (USA) — Chat-Nachrichten und Dokumentauszüge, falls ein Modell direkt angebunden wird.",
       "Google Gemini (direkt, ohne OpenRouter) (USA) — Chat-Nachrichten und Dokumentauszüge, falls ein Modell direkt angebunden wird."
     ],
@@ -414,7 +413,6 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
       "Jina AI (Germany) — document excerpts for re-ranking search hits; not wired to any code path today.",
       "Weights & Biases (USA) — evaluation runs; not wired to any code path today.",
       "LangSmith (LangChain) (USA) — full AI prompts and responses, if tracing is enabled.",
-      "Datadog RUM (USA) — browser performance/usage telemetry, if injected by the deployment.",
       "Anthropic (direct, without OpenRouter) (USA) — chat messages and document excerpts, if a model is connected directly.",
       "Google Gemini (direct, without OpenRouter) (USA) — chat messages and document excerpts, if a model is connected directly."
     ],
