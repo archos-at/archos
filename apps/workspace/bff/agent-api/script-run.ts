@@ -1,6 +1,5 @@
 import 'server-only'
 
-import { basename } from 'node:path'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import WebSocket from 'ws'
 import { z } from 'zod'
@@ -16,16 +15,18 @@ import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { type Why, whyIssues } from './refusal-reason'
 import { outcomeOfRun, recordScriptRefusal, refusedInScript, scriptCall } from './script-run-refusal'
 import { RUN_PROPOSAL_CAP } from './proposal-budget'
-import { FileAllowance, RUN_FILE_LIMITS_WORDS, mediaTypeOfRunFile, runFilesOf } from './run-files'
-import { RUN_FILE_LINK_SECONDS, linkRunFile } from './script-run-link'
+import { FileAllowance, RUN_FILE_LIMITS_WORDS, runFilesOf } from './run-files'
+import { RUN_FILE_LINK_SECONDS } from './script-run-link'
+import { MAX_INLINE_FILE_BYTES, MAX_SHOWN_PICTURES, NOT_RETURNED_NOTE, type RunnerFile, fileLine, handOver, isShownKind, pictureNote } from './script-run-files'
 import { type ToolReply, discardReply, sendReply } from './script-run-reply'
 import { saidOnce } from './said-once'
 import { SCRIPT_READ, SCRIPT_RUN, codeRunnerUrl, offersScriptRun } from './script-run-offer'
-import { notInAReadingScript, reads } from './script-read'
+import { changes, notInAReadingScript } from './script-read'
 import { type MountedDesign, NO_DESIGN, RUN_DESIGN_ROOT, bytesOf, designForRun } from './script-run-design'
 import { type MountedSkills, RUN_SKILLS_ROOT, skillsForRun } from './script-run-skills'
 
 export { SCRIPT_READ, SCRIPT_RUN, codeRunnerUrl, offersScriptRun }
+export type { HandedFile } from './script-run-files'
 export { scriptCallRefusal } from './script-run-refusal'
 
 export const SCRIPT_LIMITS = Object.freeze({
@@ -33,12 +34,12 @@ export const SCRIPT_LIMITS = Object.freeze({
   maxOperations: 32,
   defaultSeconds: 60,
   maxSeconds: 180,
-  maxInlineFileBytes: 4 * 1024 * 1024,
+  maxInlineFileBytes: MAX_INLINE_FILE_BYTES,
   maxToolResultBytes: 16 * 1024 * 1024,
   maxRunInputBytes: 50 * 1024 * 1024,
 })
 
-const INLINE_MIB = SCRIPT_LIMITS.maxInlineFileBytes / (1024 * 1024)
+const INLINE_MIB = MAX_INLINE_FILE_BYTES / (1024 * 1024)
 
 const OPEN_TIMEOUT_MS = 10_000
 const BUSY_RETRIES = 3
@@ -64,8 +65,9 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     'search). Where describe-operation shows the fields a call resolves to, do not return a whole answer to learn them. ' +
     'The default export receives `input`; what it returns comes back as `value`. ' +
     'A call that answers a file or a picture (a document’s file, a page picture) writes it under /workspace and resolves ' +
-    `with \`files: [{ path, name, mimeType, size }]\` (node:fs reads them as Uint8Array), ${RUN_FILE_LIMITS_WORDS}. ` +
-    'A refused call throws its reason. Destructive operations and decisions ' +
+    `with \`files: [{ path, name, mimeType, size }]\` (read one with \`await readFile(path)\` of node:fs/promises, a Uint8Array; there is no readFileSync), ${RUN_FILE_LIMITS_WORDS}. ` +
+    `You see a picture only if the script returns its \`path\` (returning the call’s answer does) or writes it under /workspace: up to ${MAX_SHOWN_PICTURES} come back as images. ` +
+    'A refused call throws its reason and ends the run: `.catch` it, or use `Promise.allSettled`, to keep what the other calls answered. Destructive operations and decisions ' +
     'only the person makes are refused inside a script: call them on their own. A script that only reads belongs in script-read. Give each write an `idempotencyKey` in ' +
     'its input, so running the script again repeats none of them. To make a file (Word, Excel, PowerPoint, PDF), ' +
     'read the office’s look first with design-system-get `view: resolved`; docx, exceljs, pdf-lib, papaparse, mathjs, ' +
@@ -73,7 +75,7 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     `format skills pptx, docx, xlsx and pdf, are under ${RUN_SKILLS_ROOT}<name>/ once the source names that path ` +
     `(with the skills their scripts import): \`import { x } from "${RUN_SKILLS_ROOT}pptx/scripts/x.js"\` runs a ` +
     'format skill’s own script, and its SKILL.md there says how to use it (a run can read and return it). Each file the run writes under /workspace comes back ' +
-    `in content as an MCP resource item (base64 \`blob\`, ${INLINE_MIB} MiB of base64 in all per run); a larger one as a ` +
+    `in content, a picture as an image, any other as an MCP resource item (base64 \`blob\`, ${INLINE_MIB} MiB of base64 in all per run); a larger one as a ` +
     `resource_link, a download link valid ${RUN_FILE_LINK_SECONDS / 60} minutes; the text names each. ` +
     'What the default export returns is printed as text, a list of objects as a table. A linked file is kept unfiled for the person: ' +
     'document-upload `as: file` with `fields.stagedFileId` and `name` files it without sending it again. ' +
@@ -122,12 +124,9 @@ export interface ScriptCall {
   operation: string
   ok: boolean
   unfinished?: true
-}
-
-interface RunnerFile {
-  path: string
-  base64: string
-  size: number
+  pictures?: number
+  otherPictures?: number
+  refusal?: string
 }
 
 interface RunnerBody {
@@ -139,7 +138,6 @@ interface RunnerBody {
   files: RunnerFile[]
   durationMs: number
 }
-
 
 type CallAnswer = (operation: string, args: unknown) => Promise<ToolReply>
 
@@ -165,7 +163,7 @@ function answerer(ctx: McpCallContext, declared: ReadonlyMap<string, string>, ca
     if (!operation) return { ok: false, error: `${tool} is called under a name built at run time: name it in operations.` }
     const refused = refusedInScript(ctx.principal, operation, args)
     if (refused) {
-      calls.push({ operation, ok: false })
+      calls.push({ operation, ok: false, refusal: `${tool}: ${refused.text}` })
       recordScriptRefusal(ctx, operation, refused)
       return { ok: false, error: refused.text }
     }
@@ -173,8 +171,16 @@ function answerer(ctx: McpCallContext, declared: ReadonlyMap<string, string>, ca
     calls.push(call)
     const result = await callOperationTool({ ...ctx, codeRun: true }, scriptCall(operation, args)).finally(() => delete call.unfinished)
     call.ok = !result.isError
-    if (result.isError) return { ok: false, error: refusalText(result) }
+    if (result.isError) {
+      const error = refusalText(result)
+      call.refusal = `${tool}: ${error}`
+      return { ok: false, error }
+    }
     const files = runFilesOf(result)
+    const images = files.filter((file) => file.mimeType.startsWith('image/'))
+    const pictures = images.filter((file) => isShownKind(file.mimeType)).length
+    if (pictures > 0) call.pictures = pictures
+    if (images.length > pictures) call.otherPictures = images.length - pictures
     return files.length === 0 ? { ok: true, value: valueOf(result) } : { ok: true, value: isRecord(result.structuredContent) ? result.structuredContent : {}, files }
   }
 }
@@ -267,6 +273,8 @@ function runnerBody(body: unknown): RunnerBody {
         path: String(file.path ?? ''),
         base64: String(file.base64 ?? ''),
         size: typeof file.size === 'number' ? file.size : 0,
+        ...(file.fetched === true ? { fetched: true as const } : {}),
+        ...(typeof file.mimeType === 'string' ? { mimeType: file.mimeType } : {}),
       }))
     : []
   return {
@@ -279,86 +287,6 @@ function runnerBody(body: unknown): RunnerBody {
     durationMs: typeof record.durationMs === 'number' ? record.durationMs : 0,
   }
 }
-
-const WORKSPACE_PREFIX = /^\/?workspace\//
-
-function resourceUriOf(path: string): string {
-  const segments = path.replace(WORKSPACE_PREFIX, '').split('/').filter(Boolean)
-  return `workspace://${SCRIPT_RUN}/${segments.map(encodeURIComponent).join('/')}`
-}
-
-export interface HandedFile {
-  path: string
-  size: number
-  mimeType: string
-  resource?: string
-  link?: string
-  expiresAt?: string
-  stagedFileId?: string
-  notReturned?: string
-}
-
-type FileBlock = NonNullable<CallToolResult['content']>[number]
-
-async function handOver(principal: AgentPrincipal, files: readonly RunnerFile[]): Promise<{ handed: HandedFile[]; blocks: FileBlock[] }> {
-  let budget = SCRIPT_LIMITS.maxInlineFileBytes
-  const handed: HandedFile[] = []
-  const blocks: FileBlock[] = []
-  for (const file of files) {
-    const shown = { path: file.path, size: file.size, mimeType: mediaTypeOfRunFile(file.path) }
-    if (file.base64.length <= budget) {
-      budget -= file.base64.length
-      const uri = resourceUriOf(file.path)
-      handed.push({ ...shown, resource: uri, ...(await lookableHandle(principal, file, shown.mimeType)) })
-      blocks.push({ type: 'resource', resource: { uri, mimeType: shown.mimeType, blob: file.base64 } })
-      continue
-    }
-    const name = basename(file.path) || 'file'
-    const answer = await linkRunFile(principal, { name, bytes: Buffer.from(file.base64, 'base64'), mimeType: shown.mimeType })
-    if ('refused' in answer) {
-      handed.push({ ...shown, notReturned: answer.refused })
-      continue
-    }
-    const { url, expiresAt, stagedFileId } = answer.linked
-    handed.push({ ...shown, link: url, expiresAt, stagedFileId })
-    blocks.push({
-      type: 'resource_link',
-      uri: url,
-      name,
-      mimeType: shown.mimeType,
-      description: `Download link, valid until ${expiresAt}. To keep it in a project: document-upload \`as: file\` with fields.stagedFileId ${stagedFileId}.`,
-    })
-  }
-  return { handed, blocks }
-}
-
-const LOOKABLE: ReadonlySet<string> = new Set([
-  'application/pdf',
-  'image/png',
-  'image/jpeg',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-])
-
-async function lookableHandle(principal: AgentPrincipal, file: RunnerFile, mimeType: string): Promise<{ stagedFileId?: string }> {
-  if (!LOOKABLE.has(mimeType)) return {}
-  const answer = await linkRunFile(principal, { name: basename(file.path) || 'file', bytes: Buffer.from(file.base64, 'base64'), mimeType })
-  return 'linked' in answer ? { stagedFileId: answer.linked.stagedFileId } : {}
-}
-
-const lookLine = (file: HandedFile): string =>
-  file.stagedFileId ? `; look at its pages with document-look \`run_file: ${file.stagedFileId}\`` : ''
-
-function fileLine(file: HandedFile): string {
-  if (file.resource) return `${file.path} (${file.size} bytes, ${file.mimeType}): attached as ${file.resource}${lookLine(file)}`
-  if (file.link) return `${file.path} (${file.size} bytes, ${file.mimeType}): over the ${INLINE_MIB} MiB a result carries, so linked until ${file.expiresAt}; stagedFileId ${file.stagedFileId}${lookLine(file)}`
-  return `${file.path} (${file.size} bytes): not returned (${file.notReturned})`
-}
-
-const NOT_RETURNED_NOTE =
-  'To get a file not returned: file it from the script with document-upload `as: file` ' +
-  '(`files: [{ name, mimeType, contentBase64 }]` and where it goes), then call document-get `view: download` for a link.'
 
 function callsText(calls: readonly ScriptCall[]): string {
   return calls.map((call) => `${call.operation} ${call.unfinished ? 'unfinished' : call.ok ? 'ok' : 'refused'}`).join(', ')
@@ -385,6 +313,14 @@ function undeclaredLines({ value, stdout, stderr }: RunnerBody): string[] {
   return ['A tool the script calls under a name it builds at run time was not handed to it: list its operation in `operations`, e.g. {"operations":["project-list"]}.']
 }
 
+/** Only when what the run threw is a refusal: a script that caught one and failed elsewhere is told nothing. */
+function lostLines(calls: readonly ScriptCall[], stderr: string): string[] {
+  const thrown = `\n${stderr.trimEnd()}`
+  const threw = calls.some((call) => call.refusal !== undefined && thrown.endsWith(`\n${call.refusal.trimEnd()}`))
+  if (!threw || !calls.some((call) => call.ok)) return []
+  return ['A refused call ended the run, so what the other calls answered is not returned. `.catch` it, or use `Promise.allSettled`, to keep the rest.']
+}
+
 const MOUNTED_ROOTS = [RUN_SKILLS_ROOT, RUN_DESIGN_ROOT]
 
 export async function scriptResult(
@@ -405,7 +341,7 @@ export async function scriptResult(
     files: handed,
     ...skills,
     ...(design.leftOut !== null ? { designLeftOut: design.leftOut } : {}),
-    calls,
+    calls: calls.map(({ refusal: _said, ...call }) => call),
     durationMs: body.durationMs,
   }
   const failed = calls.filter((call) => !call.ok && !call.unfinished).length
@@ -416,10 +352,15 @@ export async function scriptResult(
     ...(body.stdout ? [`stdout:\n${quoted(body.stdout)}`] : []),
     ...(body.stderr ? [`stderr:\n${quoted(body.stderr)}`] : []),
     ...(changing.length > 0 ? [notInAReadingScript(changing)] : undeclaredLines(body)),
+    ...(body.status === 'ok' ? [] : lostLines(calls, body.stderr)),
     ...designLines(design),
     ...skillLines(mounted),
     ...(handed.length > 0 ? [`files: ${handed.map(fileLine).join('; ')}`] : []),
     ...(handed.some((file) => file.notReturned !== undefined) ? [NOT_RETURNED_NOTE] : []),
+    ...pictureNote(
+      { shownKind: calls.reduce((sum, call) => sum + (call.pictures ?? 0), 0), otherKind: calls.reduce((sum, call) => sum + (call.otherPictures ?? 0), 0) },
+      handed,
+    ),
     ...(calls.length > 0 ? [`calls: ${callsText(calls)}`] : []),
   ]
   return {
@@ -497,7 +438,7 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
   for (const operation of [...operationsCalledIn(source), ...operationsQuotedIn(ctx.principal, source)]) {
     declared.set(scriptToolName(operation), operation)
   }
-  const changing = ctx.only === 'read' ? [...declared].filter(([, operation]) => !reads(ctx.principal, operation)) : []
+  const changing = ctx.only === 'read' ? [...declared].filter(([, operation]) => changes(ctx.principal, operation)) : []
   for (const [name] of changing) declared.delete(name)
   const key = personKey(ctx.principal)
   const running = runningFor.get(key) ?? 0
