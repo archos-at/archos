@@ -75,15 +75,18 @@ function tagsOf(item: DigestItem): string[] {
 }
 
 function fitTopicDigest<T extends DigestItem & { tags: string[] }>(
-  header: string,
+  shape: TopicDigestShape,
   lines: T[],
+  omitted: number,
   maxChars: number,
   shelf: readonly MemoryTopicCount[] | undefined
 ): string | null {
-  let kept = formatBoundedDigestWithKept(header, lines, maxChars).kept
+  let kept = formatBoundedDigestWithKept(shape.header, lines, maxChars).kept
   while (kept.length > 0) {
-    const digest = formatBoundedDigestWithKept(headerFor(header, kept, shelf), kept, Number.POSITIVE_INFINITY).digest
-    if (digest && digest.length <= maxChars) return digest
+    const notes = formatBoundedDigestWithKept(headerFor(shape.header, kept, shelf), kept, Number.POSITIVE_INFINITY).digest ?? ''
+    const notShown = omitted + lines.length - kept.length
+    const digest = notShown > 0 ? `${notes}\n${shape.more(notShown)}` : notes
+    if (digest.length <= maxChars || (kept.length === 1 && notes.length <= maxChars)) return digest
     kept = kept.slice(0, -1)
   }
   return null
@@ -96,14 +99,8 @@ export function formatTopicDigest(
   shelf?: readonly MemoryTopicCount[],
   shape: TopicDigestShape = PROJECT_SHAPE
 ): string | null {
-  const digest = fitTopicDigest(
-    shape.header,
-    items.map((item) => ({ ...item, tags: tagsOf(item) })),
-    maxChars,
-    shelf
-  )
-  if (!digest) return null
-  return omitted > 0 ? `${digest}\n${shape.more(omitted)}` : digest
+  const lines = items.filter((item) => item.content.trim()).map((item) => ({ ...item, tags: tagsOf(item) }))
+  return fitTopicDigest(shape, lines, omitted, maxChars, shelf)
 }
 
 export function formatRecalledLines(items: readonly DigestItem[], maxChars: number): string | null {

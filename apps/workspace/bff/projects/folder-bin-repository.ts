@@ -253,6 +253,7 @@ export interface BinEntryRow {
   deletedBy: string | null
   purgeAfter: Date
   status: string
+  purgeStarted: boolean
   documents: number
   folders: number
   document: { id: string; name: string; isPage: boolean } | null
@@ -292,7 +293,7 @@ export async function listBinEntries(
     db.execute(sql`
       SELECT f.id AS folder_id, f.name, f.path, f.deleted_at, f.deleted_by,
              to_char(f.deleted_at AT TIME ZONE 'UTC', ${BIN_CURSOR_TIMESTAMP_FORMAT}) AS deleted_cursor,
-             q.purge_after, q.status, q.payload->>'documentId' AS document_id,
+             q.purge_after, q.status, q.claimed_at IS NOT NULL AS purge_started, q.payload->>'documentId' AS document_id,
              coalesce((q.payload->'subpages'->>'pages')::int, 0) AS subpages,
              ${ofDocument(sql`coalesce(${documents.displayName}, ${documents.filename})`)} AS document_name,
              ${ofDocument(isPageRow())} AS document_is_page,
@@ -329,6 +330,7 @@ export async function listBinEntries(
       deletedBy: row.deleted_by === null ? null : String(row.deleted_by),
       purgeAfter: new Date(String(row.purge_after)),
       status: String(row.status),
+      purgeStarted: row.purge_started === true,
       documents: Number(row.documents),
       folders: Number(row.folders),
       document:
@@ -358,13 +360,14 @@ export async function findLivingFolder(
 export interface BinEntryRoot {
   folderId: string
   status: string
+  purgeStarted: boolean
   documentId: string | null
 }
 
 export async function listBinEntryRoots(organizationId: string, shelf: DocumentShelf, limit: number): Promise<BinEntryRoot[]> {
   const rows = await withTenant({ organizationId }, () =>
     getDb().execute(sql`
-      SELECT f.id AS folder_id, q.status, q.payload->>'documentId' AS document_id
+      SELECT f.id AS folder_id, q.status, q.claimed_at IS NOT NULL AS purge_started, q.payload->>'documentId' AS document_id
       FROM project_folders f
       JOIN deletion_queue q
         ON q.entity_type = 'folder' AND q.entity_id = f.id::text
@@ -381,6 +384,7 @@ export async function listBinEntryRoots(organizationId: string, shelf: DocumentS
   return executeRows<Record<string, unknown>>(rows).map((row) => ({
     folderId: String(row.folder_id),
     status: String(row.status),
+    purgeStarted: row.purge_started === true,
     documentId: row.document_id === null || row.document_id === undefined ? null : String(row.document_id),
   }))
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { NAME_CONFLICT_REASON, NAME_CONFLICT_RESOLUTIONS, type NameConflict } from '@/lib/documents/name-conflict-wire'
+import type { StoredName } from '@/lib/documents/display-name'
+import { nameConflictSchema, type NameConflict } from '@/lib/documents/name-conflict-wire'
 import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
 
 export const DOCUMENT_MOVE_RUN_MAX = 1000
@@ -30,6 +31,7 @@ export interface MovedItem {
   id: string
   from: string | null
   filename?: string
+  renamedFrom?: StoredName
   replacedInto?: string
 }
 
@@ -38,16 +40,6 @@ export interface MoveRefusal {
   id: string
   reason: MoveRefusalReason
 }
-
-const nameConflictSchema = z.object({
-  reason: z.literal(NAME_CONFLICT_REASON),
-  name: z.string(),
-  folderId: z.string().nullable(),
-  existingDocumentId: z.string(),
-  existingName: z.string(),
-  suggestedName: z.string(),
-  choices: z.array(z.enum(NAME_CONFLICT_RESOLUTIONS)).readonly().optional(),
-})
 
 export interface MoveConflict {
   documentId: string

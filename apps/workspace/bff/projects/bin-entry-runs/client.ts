@@ -1,32 +1,16 @@
+import { postJson, requestAs } from '@/lib/projects/run-client'
 import { binEntryRunSchema, isBinEntryRunWorking, type BinEntryRunView, type StartBinEntryRun } from './types'
 
 export const BIN_ENTRY_RUNS_PATH = '/api/documents/bin-entry-runs'
 export const BIN_ENTRY_RUN_POLL_MS = 1500
 const READ_FAILURES_TOLERATED = 5
 
-export class BinEntryRunRequestError extends Error {
-  constructor(readonly status: number) {
-    super(`Request failed with ${status}`)
-    this.name = 'BinEntryRunRequestError'
-  }
-}
-
-async function requestRun(path: string, init?: RequestInit): Promise<BinEntryRunView> {
-  const response = await fetch(path, init)
-  if (!response.ok) throw new BinEntryRunRequestError(response.status)
-  return binEntryRunSchema.parse(await response.json())
-}
-
 export function startBinEntryRun(input: StartBinEntryRun): Promise<BinEntryRunView> {
-  return requestRun(BIN_ENTRY_RUNS_PATH, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(input),
-  })
+  return requestAs(binEntryRunSchema, BIN_ENTRY_RUNS_PATH, postJson(input))
 }
 
 export function fetchBinEntryRun(runId: string): Promise<BinEntryRunView> {
-  return requestRun(`${BIN_ENTRY_RUNS_PATH}/${encodeURIComponent(runId)}`)
+  return requestAs(binEntryRunSchema, `${BIN_ENTRY_RUNS_PATH}/${encodeURIComponent(runId)}`)
 }
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))

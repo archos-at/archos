@@ -7,6 +7,7 @@ import { deleteOfficeShelfDocument, uploadOfficeShelfDocument, type OfficeShelfR
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { SCREENED_ONLY } from '@/lib/documents/document-reader'
+import { subtreeOf } from '@/lib/projects/folders'
 import { findProjectProfileInOrg } from '@/lib/projects/repository'
 import type { KnowledgeProvenance } from '@/lib/db/schema/knowledge-records'
 import {
@@ -59,7 +60,7 @@ import { editionsByWork, editionsForDay, editionsOf } from './work-editions'
 import { workDesignation } from './work-designation'
 import { referenceDayOfProfile } from '../time/profile-procedure'
 import { insertEditionOfWork, deleteWorkIfUnused } from '../store/office-editions'
-import { byAttention, countByFolder, countEntries, matchesQuery, subtreeOf } from './listing'
+import { byAttention, countByFolder, countEntries, matchesQuery } from './listing'
 import { forgetOrdinaryKeeps, keepAsOrdinaryFiles } from './folder-norms-repository'
 
 

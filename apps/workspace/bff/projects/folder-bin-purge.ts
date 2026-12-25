@@ -125,7 +125,7 @@ export async function purgeBinnedFolder(organizationId: string, folderId: string
   let replaced = 0
   const projectId = shelfProjectId(root.shelf)
   if (removeDerived && projectId !== null) {
-    memoryIds = await deleteMemoryDrawnFrom(organizationId, projectId, folderIds, conversationIds)
+    memoryIds = await deleteMemoryDrawnFrom(organizationId, folderIds, conversationIds)
     replaced = await replaceRemovedAnswers(organizationId, messageIds, root.id, at)
     await mergeBinEntryPayload(organizationId, root.id, {
       derivedRemoval: {

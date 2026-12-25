@@ -39,7 +39,7 @@ vi.mock('@/lib/conversations/repository', () => ({
   listConversationIdsForProject: vi.fn(),
 }))
 
-import { listProjects } from './service'
+import { listProjects, projectsHolding } from './service'
 import { makeProject } from '@/test-utils/db-fixtures'
 import type { AuthorizedSession } from '@/lib/auth/types'
 
@@ -116,6 +116,14 @@ describe('listProjects', () => {
     )
     expect(auditor).toHaveLength(0)
     expect(effective).toHaveBeenCalled()
+  })
+
+  it('offers no closed project for writing, not even to who administers every project', async () => {
+    const closed = makeProject({ id: 'proj_closed', name: 'Closed', status: 'closed', closedAt: new Date(), closedBy: 'u' })
+    const administrator = session({ permissions: ['org:projects:administer'] })
+
+    expect(await projectsHolding(administrator, [ALPHA, closed], ['project:documents:write', 'project:edit'])).toEqual([ALPHA])
+    expect(await projectsHolding(administrator, [ALPHA, closed])).toEqual([ALPHA, closed])
   })
 
   it('fails closed per project: one broken lookup hides that project, not the page', async () => {

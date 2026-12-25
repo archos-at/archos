@@ -6,8 +6,8 @@ import {
   closingBounds,
   closingOf,
   defaultClosing,
-  canTransition,
   invalidTransition,
+  PROJECT_LIFECYCLE,
   PROJECT_STATUSES,
   runsOnSchedule,
   type ProjectStatus,
@@ -16,7 +16,7 @@ import {
 describe('the lifecycle', () => {
   it('has exactly these moves', () => {
     const moves = PROJECT_STATUSES.flatMap((from) =>
-      PROJECT_STATUSES.filter((to) => canTransition(from, to)).map((to) => `${from}→${to}`)
+      PROJECT_STATUSES.filter((to) => PROJECT_LIFECYCLE.canTransition(from, to)).map((to) => `${from}→${to}`)
     )
     expect(moves.sort()).toEqual(['active→closed', 'active→paused', 'closed→active', 'paused→active', 'paused→closed'])
   })

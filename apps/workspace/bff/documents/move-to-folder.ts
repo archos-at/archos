@@ -13,7 +13,7 @@ import { findProjectInOrg } from '@/lib/projects/repository'
 import { UNKNOWN_CONTENT_TYPE } from '@/lib/storage/admission'
 import { findDocumentForSession } from './access'
 import { declareOrLeaveToReconcile } from './declare-changed'
-import { documentDisplayName, storedUnder } from './display-name'
+import { documentDisplayName, fileNameOf, storedUnder, type StoredName } from './display-name'
 import { nameConflictWith, ReplaceUnavailableError } from './name-conflict'
 import { WITHOUT_REPLACE, type NameConflict, type NameConflictResolution } from './name-conflict-wire'
 import { refuseUnseenHolder } from './name-holder'
@@ -40,6 +40,8 @@ export interface MoveDocumentInput {
   folderId: string | null
   expectedFolderId?: string | null
   onConflict?: NameConflictResolution
+  /** Give back the name an earlier move took, unless the document was renamed since. */
+  renamed?: { from: StoredName; to: string }
 }
 
 export interface MoveDocumentResult {
@@ -62,6 +64,7 @@ export type MoveDocumentOutcomeResult =
       placementDue?: PlacementDue | null
       skipped?: true
       replacedInto?: string
+      renamedFrom?: StoredName
     }
   | { ok: false; error: string; conflict?: NameConflict; movedSince?: true }
 
@@ -78,10 +81,15 @@ function namePlaceIn(folderId: string | null, collectionName: string): DocumentN
   return folderId === null ? { folderId: null, collectionName } : { folderId }
 }
 
-async function holderOfName(organizationId: string, place: DocumentNamePlace, document: Document): Promise<LiveDocumentNameHolder | null> {
-  const names = [...new Set([documentDisplayName(document), document.filename])]
+async function holderOfName(
+  organizationId: string,
+  place: DocumentNamePlace,
+  documentId: string,
+  stored: StoredName
+): Promise<LiveDocumentNameHolder | null> {
+  const names = [...new Set([documentDisplayName(stored), stored.filename])]
   for (const name of names) {
-    const holder = await findLiveDocumentByFilename(organizationId, place, name, { excluding: document.id })
+    const holder = await findLiveDocumentByFilename(organizationId, place, name, { excluding: documentId })
     if (holder) return holder
   }
   return null
@@ -133,7 +141,10 @@ export async function moveDocumentToFolder(
   }
 
   const place = namePlaceIn(input.folderId, targetCollection)
-  const name = documentDisplayName(document)
+  const current: StoredName = { filename: document.filename, displayName: document.displayName ?? null }
+  const formerName = input.renamed && fileNameOf(documentDisplayName(current)) === input.renamed.to ? input.renamed.from : null
+  const stored = formerName ?? current
+  const name = documentDisplayName(stored)
   const conflictWith = async (holder: LiveDocumentNameHolder): Promise<MoveDocumentOutcomeResult> => {
     await refuseUnseenHolder(session, holder, name)
     const suggestedName = await findFreeDocumentName(session.organizationId, place, name)
@@ -141,7 +152,7 @@ export async function moveDocumentToFolder(
     const choices = keepsEveryFile ? WITHOUT_REPLACE : undefined
     return { ok: false, error: NAME_CONFLICT_MESSAGE, conflict: nameConflictWith(holder, name, input.folderId, suggestedName, choices) }
   }
-  const holder = await holderOfName(session.organizationId, place, document)
+  const holder = await holderOfName(session.organizationId, place, document.id, stored)
   let renameTo: string | null = null
   if (holder) {
     switch (input.onConflict) {
@@ -160,34 +171,35 @@ export async function moveDocumentToFolder(
 
   let updated: MoveDocumentResult
   try {
-    updated = await refileRow(document.id, input.folderId, renameTo)
+    updated = await refileRow(document.id, input.folderId, renameTo === null ? formerName : storedUnder(renameTo))
   } catch (error) {
-    const winner = isUniqueViolation(error, LIVE_NAME_INDEX) ? await holderOfName(session.organizationId, place, document) : null
+    const winner = isUniqueViolation(error, LIVE_NAME_INDEX) ? await holderOfName(session.organizationId, place, document.id, stored) : null
     if (!winner) throw error
     return conflictWith(winner)
   }
   publishShelfChanged(session.organizationId, shelf)
   const moved: MoveDocumentResult = renameTo === null ? { id: updated.id, folderId: updated.folderId } : updated
+  const renamed = renameTo === null ? {} : { renamedFrom: current }
 
   if (crossing) {
     const placementDue = { projectId: shelf.projectId, collectionName: targetCollection }
-    if (deferPlacement) return { ok: true, document: moved, pending: true, placementDue, changed: true }
+    if (deferPlacement) return { ok: true, document: moved, pending: true, placementDue, changed: true, ...renamed }
     await placeProjects(session.organizationId, [shelf.projectId])
     const placed = await isInCollection(session, document.id, targetCollection)
-    return { ok: true, document: moved, pending: !placed, placementDue: null, changed: true }
+    return { ok: true, document: moved, pending: !placed, placementDue: null, changed: true, ...renamed }
   }
 
   await declareOrLeaveToReconcile(session.organizationId, [document.id], 'move')
 
-  return { ok: true, document: moved, pending: false, placementDue: null, changed: true }
+  return { ok: true, document: moved, pending: false, placementDue: null, changed: true, ...renamed }
 }
 
-async function refileRow(documentId: string, folderId: string | null, renameTo: string | null): Promise<MoveDocumentResult> {
+async function refileRow(documentId: string, folderId: string | null, renameTo: StoredName | null): Promise<MoveDocumentResult> {
   const [updated] = await getDb()
     .update(documents)
     .set({
       folderId,
-      ...(renameTo === null ? {} : storedUnder(renameTo)),
+      ...renameTo,
       updatedAt: new Date(),
     })
     .where(eq(documents.id, documentId))
