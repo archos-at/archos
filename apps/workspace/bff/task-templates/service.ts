@@ -11,7 +11,8 @@ import { taskDefinitions, type TaskDefinition } from '@/lib/db/schema/task-model
 import * as tasks from '@/lib/tasks/repository'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { BUILTIN_TEMPLATES } from './catalog'
-import { detachFollowers, promptOf, templatesFor, UUID } from './follow'
+import { isUuid } from '@/lib/ids'
+import { detachFollowers, promptOf, templatesFor } from './follow'
 import { TEMPLATE_PAGE_MAX_LIMIT, type EditTemplateInput, type SaveAsTemplateInput, type TaskTemplatePage, type TaskTemplateView, type TemplateCadence, type TemplateListQuery } from './wire'
 
 const MAX_OFFICE_TEMPLATES = 200
@@ -95,7 +96,7 @@ export async function listTaskTemplates(
 }
 
 async function editableTemplate(session: AuthorizedSession, templateId: string): Promise<TaskTemplateRow> {
-  const [row] = UUID.test(templateId)
+  const [row] = isUuid(templateId)
     ? await getDb()
         .select()
         .from(taskTemplates)

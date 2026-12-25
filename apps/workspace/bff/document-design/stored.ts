@@ -4,8 +4,7 @@ import { rulesFor, withUsage } from '@/shared/document-design/compiler/language.
 import { DESIGN_FILE, README_FILE, filesInUse, isCompiledPath, type DesignJson, type DesignSource } from './compile'
 import { designFolder, type DesignFolder } from './folder'
 import { findDesignSystemRow, findScopedDesignSystemRow, listDesignSystemFiles } from './repository'
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { isUuid } from '@/lib/ids'
 
 export interface StoredSystem {
   readonly row: DesignSystemRow
@@ -14,7 +13,7 @@ export interface StoredSystem {
 }
 
 export function isStoredId(id: string): boolean {
-  return UUID.test(id)
+  return isUuid(id)
 }
 
 export async function storedSystem(row: DesignSystemRow): Promise<StoredSystem> {
