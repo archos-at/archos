@@ -58,7 +58,7 @@ const FIXTURES = vi.hoisted(() => {
     id: 'c1', organizationId: 'org_1', projectId: null, title: 'Stairs', createdBy: 'user_1', createdAt: AT, updatedAt: AT,
     deletedAt: null, visibility: 'private' as const, audienceVersion: 1, engagement: null, tags: [], jobId: null,
     subjectResourceType: null, subjectResourceId: null, temporary: false, personalShelfUsedAt: null, connectorsUsedAt: null,
-    startedInPersonal: false, startedByAgent: false, contentLocked: false, shared: false,
+    startedInPersonal: false, startedByAgent: false, contentLocked: false, attention: null, shared: false,
   }
   const norm = {
     id: 'oib-2', short: 'OIB 2', title: 'Brandschutz', rank: 'ordinance', federal_state: '', topics: ['fire'], citation_url: '',
@@ -101,7 +101,7 @@ vi.mock('@/lib/conversations/service', () => ({
   deleteConversation: vi.fn(async () => undefined),
   updateConversationEngagement: vi.fn(),
   updateConversationTitle: vi.fn(async () => {
-    const { contentLocked: _locked, shared: _shared, ...row } = FIXTURES.conversation
+    const { contentLocked: _locked, attention: _attention, shared: _shared, ...row } = FIXTURES.conversation
     return row
   }),
 }))

@@ -277,3 +277,12 @@ class TestViewerAction:
 
         with pytest.raises(ValidationError, match="not a box on the page"):
             ViewerActionValue.model_validate(self._value("highlight_region", page=1, region=region))
+
+
+@pytest.mark.parametrize("sent", [None, "project"])
+def test_a_tab_loaded_before_the_deploy_may_still_send_a_source_preset(sent: str | None) -> None:
+    raw = {"type": "user_message", "conversation_id": "c", "message_id": "m", "text": "Frage?", "source_preset": sent}
+
+    message = CLIENT_MESSAGE.validate_python(raw)
+
+    assert "source_preset" not in message.model_dump()

@@ -15,6 +15,7 @@ const column = (label: string, of: Column['of']): Column => ({ label, keys: [lab
 const OPERATION_COLUMNS = [
   column('name', (op) => op.name),
   column('effect', effectOf),
+  column('call with', (op) => op.callWith),
   column('what it does', (op) => op.summary),
   column('input', (op) => op.input),
   column('area', (op) => op.domain),

@@ -10,6 +10,7 @@ import demoPanelBackground from '../assets/media/demo-panel-background.webp';
 import jonathanUhlemann from '../assets/media/jonathan-uhlemann.webp';
 import matthiasBigl from '../assets/media/matthias-bigl.webp';
 import ferdinandRubenbauer from '../assets/media/ferdinand-rubenbauer.webp';
+import footerViaduct from '../assets/media/footer-viaduct.webp';
 import knowledgeVideoPoster from '../assets/media/knowledge-video-poster.webp';
 import knowledgeVideoMp4 from '../assets/media/knowledge-video.mp4?url';
 
@@ -27,6 +28,8 @@ export const photos = {
   feld72Team,
   demoPanelBackground,
 };
+
+export { footerViaduct };
 
 export const founderPortraits = [jonathanUhlemann, matthiasBigl, ferdinandRubenbauer];
 

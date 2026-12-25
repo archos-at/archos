@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { toolForCall } from './call-text'
 import { needsThePerson } from './confirmation'
 import { catalogCallOf } from './discovery-call'
 import { isRecord } from './json-record'
@@ -24,7 +25,7 @@ export function refusedInScript(principal: AgentPrincipal, operation: string, in
   }
   const call = catalogCallOf(principal, scriptCall(operation, input))
   if (call && needsThePerson(principal, call)) {
-    const text = `${operation} is destructive or the person's decision, so it does not run inside a script. Call it on its own with call-operation.`
+    const text = `${operation} is destructive or the person's decision, so it does not run inside a script. Call it on its own with ${toolForCall(operation, input)}.`
     return { text, status: 403, why: { reason: 'needs_person' } }
   }
   return null

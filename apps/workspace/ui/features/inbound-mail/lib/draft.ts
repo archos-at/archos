@@ -4,7 +4,6 @@ import type {
   InboundMailPartDecision,
   InboundMailPartView,
   InboundMailThreadCandidateView,
-  InboundMailThreadTarget,
   InboundMailView,
 } from '@/lib/inbound-mail/inbound-mail-wire'
 import { CORRESPONDENCE_FOLDER, defaultThread, messageSelectable as partMessageSelectable } from '@/lib/inbound-mail/review-defaults'
@@ -314,19 +313,63 @@ export function updateMessage(draft: MailDraft, change: Partial<Omit<MessageDraf
   return draft.message ? { ...draft, message: { ...draft.message, ...change } } : draft
 }
 
-export interface ThreadNameStop {
-  thread: Extract<InboundMailThreadTarget, { action: 'create' }>
-  terms: string[]
+export interface NameStop {
+  decision: InboundMailDecision
+  thread: string[] | null
+  attachments: ReadonlyMap<string, string[]>
 }
 
-export function withStoppedThread(draft: MailDraft, { thread }: ThreadNameStop, folders: readonly FolderOption[]): MailDraft {
-  const folder = thread.newFolderPath === null ? targetForFolderId(thread.folderId, folders) : targetForPath(thread.newFolderPath, folders)
-  return updateMessage(draft, { checked: true, target: { kind: 'create', name: thread.name, folder, folderSuggested: false, releaseName: false } })
+function targetOf(choice: { folderId: string | null; newFolderPath: string | null }, folders: readonly FolderOption[]): FolderTarget {
+  return choice.newFolderPath === null ? targetForFolderId(choice.folderId, folders) : targetForPath(choice.newFolderPath, folders)
 }
 
-export function nameStillStopped(draft: MailDraft, { thread }: ThreadNameStop): boolean {
+export function withStoppedNames(draft: MailDraft, { decision }: NameStop, folders: readonly FolderOption[]): MailDraft {
+  const attachments = draft.attachments.map((attachment): AttachmentDraft => {
+    const chosen = decision.parts.find((part) => part.partId === attachment.partId)
+    if (!chosen) return { ...attachment, checked: false }
+    return {
+      ...attachment,
+      checked: true,
+      name: chosen.name,
+      folder: targetOf(chosen, folders),
+      documentType: (chosen.documentType as DocumentTypeTag | undefined) ?? null,
+      revisionOf: chosen.revisionOf ?? null,
+      releaseName: chosen.screeningRelease === 'name',
+      acknowledgeRisk: decision.acknowledgeRisk?.includes(attachment.partId) ?? false,
+    }
+  })
+  const restored = { ...draft, attachments, acknowledgeSender: decision.acknowledgeSender ?? draft.acknowledgeSender }
+  const thread = decision.message?.thread
+  if (!thread) return updateMessage(restored, { checked: false })
+  return updateMessage(restored, {
+    checked: true,
+    target:
+      thread.action === 'append'
+        ? { kind: 'append', threadId: thread.mailThreadId }
+        : { kind: 'create', name: thread.name, folder: targetOf(thread, folders), folderSuggested: false, releaseName: thread.screeningRelease === 'name' },
+  })
+}
+
+export function nameStillStopped(draft: MailDraft, { decision, thread }: NameStop): boolean {
+  const stopped = decision.message?.thread
   const target = draft.message?.checked ? draft.message.target : null
-  return target?.kind === 'create' && target.name.trim() === thread.name && !target.releaseName
+  return !!thread && stopped?.action === 'create' && target?.kind === 'create' && target.name.trim() === stopped.name && !target.releaseName
+}
+
+export function withAttachmentStops(view: InboundMailView, draft: MailDraft, { decision, attachments }: NameStop): InboundMailView {
+  const standing = (partId: string): string[] | null => {
+    const terms = attachments.get(partId)
+    const chosen = decision.parts.find((part) => part.partId === partId)
+    const row = draft.attachments.find((attachment) => attachment.partId === partId)
+    if (!terms || !chosen || !row || row.name.trim() !== chosen.name) return null
+    const folder = folderFields(row.folder)
+    return folder.folderId === chosen.folderId && folder.newFolderPath === chosen.newFolderPath ? terms : null
+  }
+  const parts = view.parts.map((part) => {
+    const terms = standing(part.id)
+    return terms ? { ...part, nameStopTerms: terms, riskFlags: [...new Set([...part.riskFlags, 'name_stop' as const])] } : part
+  })
+  return { ...view, parts }
 }
 
 export function appendCandidate(view: Pick<InboundMailView, 'threadCandidates'>, draft: MailDraft): InboundMailThreadCandidateView | null {

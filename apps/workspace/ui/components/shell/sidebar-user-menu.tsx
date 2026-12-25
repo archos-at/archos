@@ -70,7 +70,6 @@ export interface SidebarUserMenuProps {
   avatarSizeClass?: string
   organizationName?: string | null
   tourAnchor?: string
-  beforeChevron?: string
 }
 
 const THEME_ICONS: Record<ThemeMode, React.ComponentType<{ className?: string }>> = {
@@ -93,7 +92,6 @@ export function SidebarUserMenu({
   avatarSizeClass = 'size-[30px]',
   organizationName = null,
   tourAnchor,
-  beforeChevron,
 }: SidebarUserMenuProps) {
   const { user: authUser, signOut } = useAuth()
   const theme = useLayoutStore((s) => s.theme)
@@ -110,32 +108,33 @@ export function SidebarUserMenu({
 
   const displayName = user?.name || user?.email || t('userMenu.defaultUser')
   const initial = personInitials(String(displayName))
+  const menuLabel = [
+    t('userMenu.label', { name: displayName }),
+    ...(organizationName ? [organizationName] : []),
+    ...(feedbackUpdatedCount > 0 ? [tFeedback('threads.newsDot')] : []),
+  ].join(', ')
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
           'group/user flex items-center text-left text-sm',
-          'transition-[color,background-color,transform] duration-quick ease-out hover:bg-desk in-data-[sidebar=sidebar]:hover:bg-selected',
+          'transition-colors duration-quick ease-out hover:duration-0 hover:bg-desk in-data-[sidebar=sidebar]:hover:bg-selected',
           'data-[state=open]:bg-desk in-data-[sidebar=sidebar]:data-[state=open]:bg-selected',
-          'active:scale-[0.98] motion-reduce:transition-none',
+          'in-data-[sidebar=sidebar]:active:bg-pressed motion-reduce:transition-none',
           compact
-            ? 'size-9 justify-center rounded-full p-0 pointer-coarse:size-11'
-            : // The 24px disc at 20–44 (the project mark's edge) and a 7px gap
-              'w-full gap-[7px] rounded-control py-1.5 pl-2 pr-3',
+            ? 'h-11 w-8 justify-center rounded-control p-0 pointer-coarse:w-11'
+            : // The 24px disc at 20–44 stands on the icons' axis, and a 7px gap puts the name on the labels' edge.
+              'h-11 w-full gap-[7px] rounded-control pl-2 pr-3',
         )}
-        aria-label={
-          feedbackUpdatedCount > 0
-            ? `${t('userMenu.label', { name: displayName })}, ${tFeedback('threads.newsDot')}`
-            : t('userMenu.label', { name: displayName })
-        }
+        aria-label={menuLabel}
         data-tour={tourAnchor}
       >
         <span className="relative flex shrink-0">
           {/* A reply from the team that builds the agent waits under „Mein Feedback": the
               count is on that row, one level down, and without a mark here
               nobody opens the menu to find it. */}
-          <AttentionDot show={feedbackUpdatedCount > 0} className="absolute -top-0.5 -right-0.5 z-10" />
+          <AttentionDot show={feedbackUpdatedCount > 0} className="ring-sidebar absolute -top-1 -right-1 z-10 size-2" />
           {/* The disc is a fill one step down from its plane: the kit's on
               paper, the picked grey on the rail's desk. White on the rail is
               where the reader is, and nothing else. */}
@@ -149,11 +148,13 @@ export function SidebarUserMenu({
         </span>
         {!compact && (
           <>
-            {/* The person's name alone: the organisation's name stands just above and in the menu's header. */}
-            <span className="text-muted-foreground group-hover/user:text-foreground min-w-0 flex-1 truncate text-[13px] font-medium">{displayName}</span>
-            {/* Says the row opens something, as the switcher's chevrons do. */}
-            {beforeChevron && <span aria-hidden data-slot="user-menu-reserved" className={cn('shrink-0', beforeChevron)} />}
-            <ChevronsUpDown className="text-muted-foreground size-4 shrink-0" aria-hidden />
+            <span className="flex min-w-0 flex-1 flex-col" data-rail-wide="">
+              <span className="text-foreground truncate text-[13px] leading-[18px] font-medium">{displayName}</span>{' '}
+              {organizationName && (
+                <span className="text-muted-foreground truncate text-xs leading-4" title={organizationName}>{organizationName}</span>
+              )}
+            </span>
+            <ChevronsUpDown data-rail-wide="" className="text-muted-foreground size-4 shrink-0" aria-hidden />
           </>
         )}
       </DropdownMenuTrigger>
@@ -172,8 +173,6 @@ export function SidebarUserMenu({
             {user?.email && user?.name && (
               <span className="text-xs font-normal text-muted-foreground">{user.email}</span>
             )}
-            {/* Where the rail is expanded its heading names the organisation
-                already; the avatar alone (the org header, the icon rail) does not. */}
             {organizationName && compact && (
               <span className="text-xs font-normal text-muted-foreground">{organizationName}</span>
             )}

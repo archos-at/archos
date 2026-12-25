@@ -34,6 +34,7 @@ function RailEntry({ shown }: { shown: ShownSetup }): JSX.Element {
       scroll={false}
       data-slot="setup-rail-entry"
       data-testid="setup-rail-entry"
+      data-rail-wide=""
       aria-label={
         progress
           ? tShell('entry.aria', {
@@ -44,13 +45,13 @@ function RailEntry({ shown }: { shown: ShownSetup }): JSX.Element {
           : tShell('entry.ariaResume')
       }
       className={cn(
-        'hover:bg-hover touch-target mt-3 flex shrink-0 flex-col justify-center gap-1.5 rounded-control px-3 py-2 text-[13px]',
-        'transition-colors duration-quick ease-out motion-reduce:transition-none'
+        'hover:bg-selected active:bg-pressed touch-target mt-3 flex shrink-0 flex-col justify-center gap-1.5 rounded-control px-3 py-2 text-[13px]',
+        'transition-colors duration-quick ease-out hover:duration-0 motion-reduce:transition-none'
       )}
     >
       <span className="flex items-center justify-between gap-2">
-        <span className="text-foreground flex min-w-0 items-center gap-2 font-medium">
-          <Sparkles className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+        <span className="text-foreground flex min-w-0 items-center gap-[11px] font-medium">
+          <Sparkles className="text-muted-foreground size-4 shrink-0" aria-hidden />
           <span className="truncate">{tShell('entry.label')}</span>
         </span>
         {progress && (

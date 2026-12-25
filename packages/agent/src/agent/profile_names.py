@@ -213,8 +213,3 @@ LEGACY_PROFILE_TOKENS: dict[str, dict[str, str]] = {
 
 def normalize_profile_token(base_key: str, token: str) -> str:
     return LEGACY_PROFILE_TOKENS.get(base_key, {}).get(token, token)
-
-
-def legacy_profile_token(base_key: str, token: str) -> str:
-    table = LEGACY_PROFILE_TOKENS.get(base_key, {})
-    return next((old for old, new in table.items() if new == token), token)

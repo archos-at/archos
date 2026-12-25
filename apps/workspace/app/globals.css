@@ -326,6 +326,9 @@ body {
 }
 
 @keyframes scroll-fade-settle {
+  from {
+    --scroll-fade-size: 24px;
+  }
   to {
     --scroll-fade-size: 0px;
   }
@@ -344,6 +347,8 @@ body {
     transparent 100%
   );
   @supports (animation-timeline: scroll(self block)) {
+    /* Whole while nothing scrolls: the timeline is inactive then, and only the animation fades. */
+    --scroll-fade-size: 0px;
     animation: scroll-fade-settle linear both;
     animation-timeline: scroll(self block);
     /* The last 40px of travel, not a percentage: a percentage makes the release
@@ -832,6 +837,15 @@ body {
   background-color: var(--text-color-feedback-info);
 }
 
+/* „Sie sind dran“ as a small dot: between the ochre that fills and the ochre that is read, bright enough to be
+   seen as a colour at 6px and 3:1 on the rail. Ink is the other theme's paper, so on ink it is that theme's dot. */
+@utility bg-your-turn {
+  background-color: var(--your-turn);
+}
+@utility bg-your-turn-on-ink {
+  background-color: var(--your-turn-on-ink);
+}
+
 @utility bg-input-background {
   background-color: var(--input-background);
 }
@@ -1150,20 +1164,80 @@ body {
   }
 }
 
-@keyframes rail-peek {
-  from {
-    clip-path: inset(0 calc(100% - var(--sidebar-width-icon)) 0 0);
-  }
+/* The page a side change takes away, as it last stood (`PageSwipe`): nothing in it starts over. */
+[data-still],
+[data-still] * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* The rail folding and unfolding. Its width moves; what is drawn in it does not, because every icon stands at the
+   same place in the strip as in the open rail. What only the open rail has fades, the current row's sheet closes
+   around its icon, and what only the strip has arrives once the rail is closed. */
+@keyframes rail-fades {
   to {
-    clip-path: inset(0);
+    opacity: 0;
   }
 }
 
-/* The folded rail opening, over the page under the pointer or into its own room on a press: the whole rail is
-   laid out at once and uncovered from its strip, so nothing in it or beside it
-   is laid out twice. Callers add `motion-reduce:animate-none`. */
-@utility animate-rail-peek {
-  animation: rail-peek var(--motion-base) var(--ease-entrance);
+@keyframes rail-appears {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rail-sheet-closes {
+  to {
+    left: 4px;
+    right: calc(100% - 35px);
+  }
+}
+
+@keyframes rail-sheet-opens {
+  from {
+    left: 4px;
+    right: calc(100% - 35px);
+  }
+}
+
+[data-slot='sidebar'] {
+  &[data-glide='closing'] [data-rail-wide] {
+    animation: rail-fades calc(var(--motion-base) / 2) var(--ease-exit) forwards;
+  }
+
+  &[data-glide='closing'] [data-slot='rail-active-pill'] {
+    animation: rail-sheet-closes var(--motion-base) var(--ease-entrance) forwards;
+  }
+
+  &[data-glide='opening'] [data-rail-wide] {
+    animation: rail-appears var(--motion-base) var(--ease-exit);
+  }
+
+  &[data-glide='opening'] [data-slot='rail-active-pill'] {
+    animation: rail-sheet-opens var(--motion-base) var(--ease-entrance);
+  }
+
+  &[data-moved][data-collapsible='icon'] [data-rail-strip] {
+    animation: rail-appears calc(var(--motion-base) / 2) var(--ease-exit);
+  }
+}
+
+/* A folded sidebar before React has read that it is folded: the server's open drawing in the strip's width. The
+   icons already stand where the strip puts them; what stands beside them waits. */
+[data-sidebar-folded] [data-slot='sidebar'][data-unremembered] {
+  --sidebar-width: var(--sidebar-width-icon);
+
+  & [data-slot='sidebar-container'] {
+    overflow: hidden;
+  }
+
+  & [data-rail-wide] {
+    visibility: hidden;
+  }
+
+  & [data-slot='rail-active-pill'] {
+    inset-inline: 4px;
+  }
 }
 
 @keyframes progress-sweep {

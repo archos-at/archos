@@ -18,6 +18,7 @@ function doc(partial: Partial<DocumentHit> & Pick<DocumentHit, 'id' | 'name'>): 
     folderPath: 'Einreichung',
     status: 'success',
     contentType: 'application/pdf',
+    isPage: false,
     uploadedAt: '2026-10-20T08:12:00.000Z',
     uploadedBy: 'user_lena',
     documentType: 'submission_drawing',

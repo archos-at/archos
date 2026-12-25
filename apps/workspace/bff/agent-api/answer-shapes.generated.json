@@ -796,7 +796,7 @@
   ],
   "base-knowledge-remove": [
     "{ removed: boolean; stores: Store }",
-    "Store = { caches: \"removed\"; database: \"removed\"; objects: \"queued\"; records: \"removed\"; search: \"queued\" }"
+    "Store = { database: \"removed\"; objects: \"queued\"; records: \"removed\"; search: \"queued\" }"
   ],
   "base-knowledge-report": [
     "{ changeRequestId: string; status: \"draft\" }"
@@ -1431,13 +1431,15 @@
   "conversation-list": [
     "{ conversations: ListedConversation[]; nextCursor: string | null }",
     "ListedConversation = {",
-    "  id: string; audienceVersion: number; connectorsUsedAt: string | null; contentLocked: boolean;",
-    "  createdAt: string; createdBy: string; deletedAt: string | null; engagement: \"ask\" | \"mention\" | null;",
-    "  jobId: string | null; organizationId: string; personalShelfUsedAt: string | null; projectId: string | null;",
-    "  shared: boolean; startedByAgent: boolean; startedInPersonal: boolean; subjectResourceId: string | null;",
+    "  id: string; attention: ChatAttention | null; audienceVersion: number; connectorsUsedAt: string | null;",
+    "  contentLocked: boolean; createdAt: string; createdBy: string; deletedAt: string | null;",
+    "  engagement: \"ask\" | \"mention\" | null; jobId: string | null; organizationId: string;",
+    "  personalShelfUsedAt: string | null; projectId: string | null; shared: boolean; startedByAgent: boolean;",
+    "  startedInPersonal: boolean; subjectResourceId: string | null;",
     "  subjectResourceType: \"conversation\" | \"document\" | null; tags: string[]; temporary: boolean;",
     "  title: string | null; updatedAt: string; visibility: \"organization\" | \"private\" | \"project\";",
-    "}"
+    "}",
+    "ChatAttention = { messageId: string; saidAt: string; unread?: \"answered\" | \"failed\" | null; waits: boolean }"
   ],
   "conversation-mention-candidate-list": [
     "{ canInvite: boolean; candidates: MentionCandidate[] }",
@@ -1540,7 +1542,7 @@
   "cross-project-search": [
     "{",
     "  decisions: Decision[]; handOut: HandOut; hits: Hit[]; nextOffset: number | null; permits: Permit[];",
-    "  projectsInScope: number; projectsSearched: number;",
+    "  projectsInScope: number; projectsSearched: number; projectsUnread: string[];",
     "}",
     "Decision = {",
     "  collection: string; confirmed: boolean; content: string; evidence: Evidence[];",
@@ -2525,10 +2527,10 @@
   "document-role-declare": [
     "{ binding: DocumentRoleBinding; replaced: DocumentRoleBinding[] }",
     "DocumentRoleBinding = {",
-    "  id: string; confidence: \"declared\" | \"suggested\"; createdAt: string; createdBy: string;",
-    "  displayName: string | null; documentId: string; filename: string; projectId: string;",
+    "  id: string; createdAt: string; createdBy: string; displayName: string | null; documentId: string;",
+    "  filename: string; projectId: string;",
     "  role: \"authority_correspondence\" | \"development_plan\" | \"existing_photos\" | \"existing_plans\" | \"expert_report_ground\" | \"expert_report_noise\" | (7 more values);",
-    "  scopeInstanceId: string | null; source: \"classifier\" | \"user\" | \"wizard\";",
+    "  scopeInstanceId: string | null;",
     "}"
   ],
   "document-role-list": [
@@ -2538,10 +2540,10 @@
     "  role: \"authority_correspondence\" | \"development_plan\" | \"existing_photos\" | \"existing_plans\" | \"expert_report_ground\" | \"expert_report_noise\" | (7 more values);",
     "}",
     "DocumentRoleBinding = {",
-    "  id: string; confidence: \"declared\" | \"suggested\"; createdAt: string; createdBy: string;",
-    "  displayName: string | null; documentId: string; filename: string; projectId: string;",
+    "  id: string; createdAt: string; createdBy: string; displayName: string | null; documentId: string;",
+    "  filename: string; projectId: string;",
     "  role: \"authority_correspondence\" | \"development_plan\" | \"existing_photos\" | \"existing_plans\" | \"expert_report_ground\" | \"expert_report_noise\" | (7 more values);",
-    "  scopeInstanceId: string | null; source: \"classifier\" | \"user\" | \"wizard\";",
+    "  scopeInstanceId: string | null;",
     "}"
   ],
   "document-room-correction-revert": [
@@ -4491,8 +4493,9 @@
     "Row = { sources: CheckedQuote[]; text: string | null }",
     "CheckedQuote = {",
     "  documentId: string; kind?: \"building_law\" | \"measurement\" | \"office\" | \"project\" | \"web\"; name: string;",
-    "  numbers: number[]; page?: number; quote: string; regions?: PageRegion[]; storedDocumentId?: string;",
-    "  url?: string; verdict: \"absent\" | \"no-document\" | \"unread\" | \"verbatim\";",
+    "  numbers: number[]; page?: number; quote: string; reason?: string; regions?: PageRegion[];",
+    "  storedDocumentId?: string; url?: string;",
+    "  verdict: \"absent\" | \"no-document\" | \"not-checked\" | \"unread\" | \"verbatim\";",
     "}",
     "PageRegion = { box: [number, number, number, number]; label?: string }"
   ],
@@ -9126,7 +9129,7 @@
     "  draftVersionId: string | null; editRefusal: { message: string; reason: string } | null;",
     "  editedAt: string | null; editedBy: string | null; filename: string; folderId: string | null;",
     "  held: { kind: string; term?: string }[]; href: string; icon: string | null; linkedFrom: LinkedFrom[];",
-    "  links: Link[]; linksCut?: boolean; markdown: string; mayEdit: boolean; parent: Parent | null;",
+    "  links: Link[]; linksCut: boolean; markdown: string; mayEdit: boolean; parent: Parent | null;",
     "  projectId: string | null; scope: string; siblings: Sibling[];",
     "  standing: \"agent_edit\" | \"draft\" | \"in_review\" | \"settled\" | \"typing\"; title: string;",
     "}",
@@ -9144,7 +9147,7 @@
     "  draftVersionId: string | null; editRefusal: { message: string; reason: string } | null;",
     "  editedAt: string | null; editedBy: string | null; filename: string; folderId: string | null;",
     "  held: { kind: string; term?: string }[]; href: string; icon: string | null; linkedFrom: LinkedFrom[];",
-    "  links: Link[]; linksCut?: boolean; markdown: string; mayEdit: boolean; parent: Parent | null;",
+    "  links: Link[]; linksCut: boolean; markdown: string; mayEdit: boolean; parent: Parent | null;",
     "  projectId: string | null; scope: string; siblings: Sibling[];",
     "  standing: \"agent_edit\" | \"draft\" | \"in_review\" | \"settled\" | \"typing\"; title: string;",
     "}",
@@ -9162,7 +9165,7 @@
     "  draftVersionId: string | null; editRefusal: { message: string; reason: string } | null;",
     "  editedAt: string | null; editedBy: string | null; filename: string; folderId: string | null;",
     "  held: { kind: string; term?: string }[]; href: string; icon: string | null; linkedFrom: LinkedFrom[];",
-    "  links: Link[]; linksCut?: boolean; markdown: string; mayEdit: boolean; parent: Parent | null;",
+    "  links: Link[]; linksCut: boolean; markdown: string; mayEdit: boolean; parent: Parent | null;",
     "  projectId: string | null; scope: string; siblings: Sibling[];",
     "  standing: \"agent_edit\" | \"draft\" | \"in_review\" | \"settled\" | \"typing\"; title: string;",
     "}",
@@ -9192,7 +9195,7 @@
     "  draftVersionId: string | null; editRefusal: { message: string; reason: string } | null;",
     "  editedAt: string | null; editedBy: string | null; filename: string; folderId: string | null;",
     "  held: { kind: string; term?: string }[]; href: string; icon: string | null; linkedFrom: LinkedFrom[];",
-    "  links: Link[]; linksCut?: boolean; markdown: string; mayEdit: boolean; parent: Parent | null;",
+    "  links: Link[]; linksCut: boolean; markdown: string; mayEdit: boolean; parent: Parent | null;",
     "  projectId: string | null; scope: string; siblings: Sibling[];",
     "  standing: \"agent_edit\" | \"draft\" | \"in_review\" | \"settled\" | \"typing\"; title: string;",
     "}",
@@ -9272,7 +9275,7 @@
     "DocumentHit = {",
     "  id: string; author: string | null; changedFacts: ChangedFact {…}[]; contentType: string | null;",
     "  documentDate: string | null; documentType: string | null; filename: string; folderId: string | null;",
-    "  folderName: string | null; folderPath: string; isPage?: boolean; kind: \"document\";",
+    "  folderName: string | null; folderPath: string; isPage: boolean; kind: \"document\";",
     "  matchedOn: (\"content\" | \"meaning\" | \"name\" | \"reading\")[]; municipality: string | null; name: string;",
     "  newest?: NewestRevision {…} | null; pageCount: number | null; pageIcon?: string; pagesNotRead: number | null;",
     "  passage: SearchPassage {…} | null; planDate: string | null; planIndex: string | null;",

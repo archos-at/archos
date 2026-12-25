@@ -159,6 +159,7 @@ export const baseKnowledgeOperations = [
       'Removes the entry; the document stays as an ordinary file at the top of the office shelf. ' +
       'Needs org:office_shelf:manage.',
     method: 'POST',
+    destructive: true,
     path: '/api/base-knowledge/[entryId]/unlist',
     params: entryParamsSchema,
     load: () => import('@/app/api/base-knowledge/[entryId]/unlist/route'),

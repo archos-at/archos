@@ -4,14 +4,13 @@ import type { JSX } from 'react'
 import Link from 'next/link'
 import { MessageCircleDashed, Users } from 'lucide-react'
 
+import { ChatStateMark } from '@/components/ui/chat-state-mark'
 import { Item, ItemList } from '@/components/ui/item'
 import { SectionLabel } from '@/components/ui/section-label'
 import type { RailChat } from '@/components/shell/rail-chats'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { cn } from '@/lib/utils'
-
-export const PHONE_RECENT_CHATS = 5
 
 export function RecentChatsSection({ chats, onOpen }: { chats: readonly RailChat[]; onOpen: (id: string) => void }): JSX.Element | null {
   const t = useTranslations(navCopy)
@@ -34,7 +33,7 @@ export function RecentChatsSection({ chats, onOpen }: { chats: readonly RailChat
                 title={chat.temporary ? t('temporaryChatTitle', { title: chat.title }) : chat.title}
                 className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control text-sm after:absolute after:inset-0 after:content-[''] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
               >
-                <span className={cn('min-w-0 flex-1 truncate', chat.current ? 'font-medium' : 'text-foreground')}>{chat.title || t('newChat')}</span>
+                <span className={cn('min-w-0 flex-1 truncate', 'text-foreground', (chat.current || chat.activity === 'answered') && 'font-medium')}>{chat.title || t('newChat')}</span>
                 {chat.shared && (
                   <>
                     <Users className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
@@ -47,6 +46,8 @@ export function RecentChatsSection({ chats, onOpen }: { chats: readonly RailChat
                     <span className="sr-only">{t('temporaryChat')}</span>
                   </>
                 )}
+                {chat.activity && <span className="sr-only">{t(`chatState.${chat.activity}`)}</span>}
+                <ChatStateMark state={chat.activity} />
               </Link>
             </li>
           </Item>

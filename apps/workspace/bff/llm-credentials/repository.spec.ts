@@ -12,16 +12,16 @@ vi.mock('@/lib/db', () => {
     update: () => ({
       set: (values: Record<string, unknown>) => {
         update(values)
-        return { where: async () => [] }
+        return { where: () => Object.assign(Promise.resolve([]), { returning: async () => [] }) }
       },
     }),
     insert: () => ({ values: (row: Record<string, unknown>) => ({ returning: async () => [row] }) }),
   }
-  return { getDb: () => ({ transaction: <T,>(work: (executor: typeof tx) => Promise<T>) => work(tx) }) }
+  return { getDb: () => ({ update: tx.update, transaction: <T,>(work: (executor: typeof tx) => Promise<T>) => work(tx) }) }
 })
 
 import type { NewOrgLlmCredential } from '@/lib/db/schema/org-llm-credentials'
-import { insertActiveCredential } from './repository'
+import { insertActiveCredential, revokeCredential } from './repository'
 
 const REPLACEMENT: NewOrgLlmCredential = {
   id: 'cred-2',
@@ -51,6 +51,11 @@ describe('insertActiveCredential', () => {
     )
     expect(inserted).toMatchObject({ id: 'cred-2', status: 'active', encryptedKey: 'ciphertext-2' })
     expect(superseded).toMatchObject({ id: 'cred-1' })
+  })
+
+  it('erases the ciphertext of a key somebody revokes', async () => {
+    await revokeCredential('org_1', 'cred-1', 'user_1')
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ status: 'revoked', revokedBy: 'user_1', encryptedKey: null }))
   })
 
   it('revokes nothing for the first key of an organization', async () => {

@@ -5,7 +5,6 @@ import pytest
 from knowledge_layer.catalog import KnowledgeCatalog
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.search import merge_results
-from knowledge_layer.search import restrict_scope_to_turn
 from knowledge_layer.search import scoped_collections_for_site
 
 from agent.knowledge.schema import Chunk
@@ -95,48 +94,6 @@ class TestScopedCollections:
             include_session_collection=False,
         )
         assert _collections(config, None) == ["base_corpus"]
-
-
-class TestRestrictScopeToTurn:
-    @pytest.mark.parametrize("shelf", ["session", "project", "office_shelf"])
-    def test_an_open_file_keeps_every_shelf_in_the_search(self, shelf):
-        from agent.common.focus_file import set_turn_intent
-        from agent.common.source_kinds import Shelf
-        from agent.knowledge.scoping import ScopedCollection
-
-        set_turn_intent(file_name="Baubeschreibung.pdf", shelf=shelf)
-        try:
-            entries = [
-                ScopedCollection("base_corpus", Shelf.BASE),
-                ScopedCollection("archiv_org", Shelf.OFFICE_SHELF),
-                ScopedCollection("proj_1", Shelf.PROJECT),
-                ScopedCollection("s_1", Shelf.SESSION),
-            ]
-            kept = [entry.collection for entry in restrict_scope_to_turn(entries)]
-            assert kept == ["base_corpus", "archiv_org", "proj_1", "s_1"]
-        finally:
-            set_turn_intent()
-
-    def test_project_preset_drops_office_shelf(self):
-        from agent.common.focus_file import set_turn_intent
-        from agent.common.source_kinds import Shelf
-        from agent.knowledge.scoping import ScopedCollection
-
-        set_turn_intent(source_preset="project")
-        try:
-            entries = [
-                ScopedCollection("base_corpus", Shelf.BASE),
-                ScopedCollection("archiv_org", Shelf.OFFICE_SHELF),
-                ScopedCollection("proj_1", Shelf.PROJECT),
-                ScopedCollection("s_1", Shelf.SESSION),
-            ]
-            assert [entry.collection for entry in restrict_scope_to_turn(entries)] == [
-                "base_corpus",
-                "proj_1",
-                "s_1",
-            ]
-        finally:
-            set_turn_intent()
 
 
 @pytest.fixture

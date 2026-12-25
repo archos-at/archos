@@ -34,8 +34,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"No PDF files found in {args.directory}", file=sys.stderr)
         return 1
 
-    token = os.environ.get("ADMIN_TOKEN", "")
-    headers = {"X-Admin-Token": token} if token else {}
+    sent = {"X-Admin-Token": "ADMIN_TOKEN", "X-Internal-Token": "INTERNAL_API_TOKEN"}
+    headers = {header: os.environ[name] for header, name in sent.items() if os.environ.get(name)}
     failures = 0
     with httpx.Client(timeout=_TIMEOUT_SECONDS) as client:
         for pdf in pdfs:

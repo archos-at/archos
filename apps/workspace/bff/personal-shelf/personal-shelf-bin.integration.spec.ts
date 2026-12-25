@@ -274,7 +274,7 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
 
     const restoring = await as(OWNER, () => runs.startBinEntryRun(owner, { scope: 'personal', kind: 'restore', folderIds: [folder.contests, binned.binEntryId] }))
     expect(restoring.total).toBe(2)
-    await runJob.runRestoreBinEntriesSlice(owner, { runId: restoring.id, requester: { userId: OWNER, email: '', organizationMembershipId: 'om', role: 'member', permissions: [] } })
+    await runJob.runRestoreBinEntriesSlice(owner, { runId: restoring.id, requester: { userId: OWNER, email: '' } })
     expect(await as(OWNER, () => runs.getBinEntryRun(owner, restoring.id))).toMatchObject({ status: 'done', refused: [] })
     expect((await folderRow(folder.contests))?.deleted_at).toBeNull()
 
@@ -282,7 +282,7 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
     const emptying = await as(OWNER, () => runs.startBinEntryRun(owner, { scope: 'personal', kind: 'purge' }))
     expect(emptying.total).toBe(1)
     await expect(as(COLLEAGUE, () => runs.getBinEntryRun(colleague, emptying.id))).rejects.toMatchObject({ status: 404 })
-    await runJob.runPurgeBinEntriesSlice(owner, { runId: emptying.id, requester: { userId: OWNER, email: '', organizationMembershipId: 'om', role: 'member', permissions: [] } })
+    await runJob.runPurgeBinEntriesSlice(owner, { runId: emptying.id, requester: { userId: OWNER, email: '' } })
     expect(await as(OWNER, () => runs.getBinEntryRun(owner, emptying.id))).toMatchObject({ status: 'done', completed: [folder.contests] })
     expect((await folderRow(folder.contests))?.purged_at).not.toBeNull()
     expect(await bin.listFolderBin(owner, OWN)).toMatchObject({ entries: [], purgeable: 0 })

@@ -37,7 +37,10 @@ import {
   withheldValueFeature,
 } from './policy'
 import { renamedTo } from './catalog'
+import { takesOneCallTool } from './discovery-meta-tools'
+import { CLASS_TOOLS, classOf, classesOfVariant, toolsOf } from './operation-class'
 import type { AgentPrincipal } from './principal'
+import { RUN_FILES_IN_A_SCRIPT } from './run-files'
 import { offersScriptRun } from './script-run-offer'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
@@ -73,16 +76,15 @@ function backendAnswer(principal: AgentPrincipal, op: BackendOperation): string 
       ? `${SCRIPT_TEXT} }, the same text.`
       : `${SCRIPT_TEXT}, ${keys.join(', ')} }: result is the same text, uncut, and the other keys are what the operation read ` +
         `as records (only those it has)${op.answersWithSources ? '; sources are the passages, in the order the text numbers them' : ''}.`
-  return `Text to read. ${script} ${IMAGE_ANSWER}`
+  return `Text to read. ${script} ${IMAGE_ANSWER} ${RUN_FILES_IN_A_SCRIPT}`
 }
 
 function answerOf(principal: AgentPrincipal, routes: readonly AgentOperation[], shaped = false): string {
-  if (routes.every((route) => route.binaryResponse)) return FILE_ANSWER
-  return [
-    TEXT_ANSWER,
-    ...(offersScriptRun(principal) && !shaped ? [IN_A_SCRIPT] : []),
-    ...(routes.some((route) => route.binaryResponse) ? [`A variant that answers a file: ${FILE_ANSWER}`] : []),
-  ].join(' ')
+  const inScript = offersScriptRun(principal)
+  const answersFiles = routes.some((route) => route.binaryResponse)
+  const file = inScript ? `${FILE_ANSWER} ${RUN_FILES_IN_A_SCRIPT}` : FILE_ANSWER
+  if (routes.every((route) => route.binaryResponse)) return file
+  return [TEXT_ANSWER, ...(inScript && !shaped ? [IN_A_SCRIPT] : []), ...(answersFiles ? [`A variant that answers a file: ${file}`] : [])].join(' ')
 }
 
 function answerFields(principal: AgentPrincipal, routes: VariantRoutes): { answer: string; scriptAnswer?: string } {
@@ -103,9 +105,14 @@ function codeTierOf(codeOnly: boolean): Partial<typeof CODE_TIER> {
   return codeOnly ? CODE_TIER : {}
 }
 
-function valueLine(op: MergedOperation, value: string, codeOnly: boolean): string {
+function valueLine(op: MergedOperation, value: string, codeOnly: boolean, oneTool: boolean): string {
   const routes = op.variants[value] as VariantRoutes
-  return `${routes.summary}${isDestructiveVariant(routes) ? ' (destructive)' : ''}${codeOnly ? ' (code mode only)' : ''}`
+  const tool = oneTool || codeOnly ? '' : ` [${classesOfVariant(routes).map((each) => CLASS_TOOLS[each]).join(', ')}]`
+  return `${routes.summary}${isDestructiveVariant(routes) ? ' (destructive)' : ''}${codeOnly ? ' (code mode only)' : ''}${tool}`
+}
+
+function callWith(ctx: McpCallContext, tools: () => string): { callWith?: string } {
+  return takesOneCallTool(ctx.principal) ? {} : { callWith: tools() }
 }
 
 function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string | undefined, variant: string | undefined): Described {
@@ -114,7 +121,7 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
     const view = schemaView(op.name, outlineSchemaOf(op, values), field)
     if ('refusal' in view) return view
     const code = codeValuesOf(op, values)
-    const variants = Object.fromEntries(values.map((value) => [value, valueLine(op, value, code.includes(value))]))
+    const variants = Object.fromEntries(values.map((value) => [value, valueLine(op, value, code.includes(value), takesOneCallTool(ctx.principal))]))
     const when = destructiveWhen(op, values)
     const marks = isCodeOperation(op, values)
       ? CODE_TIER
@@ -129,6 +136,7 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
         description: flatWords(descriptionOf(op, values)),
         annotations: annotationsOf(op, values),
         ...(when ? { destructiveWhen: when } : {}),
+        ...callWith(ctx, () => toolsOf(op, values)),
         sensitivity: null,
         discriminator: op.discriminator,
         variants,
@@ -158,6 +166,7 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
       summary: routes.summary,
       description: flatWords(routeDescription(routes)),
       annotations: { ...annotationsOf(route), title: routes.summary },
+      ...callWith(ctx, () => classesOfVariant(routes).map((each) => CLASS_TOOLS[each]).join(', ')),
       sensitivity: route.sensitivity ?? null,
       ...answerFields(ctx.principal, routes),
       ...codeTierOf(isCodeTier(routes)),
@@ -178,6 +187,7 @@ function described(ctx: McpCallContext, name: string, field: string | undefined,
         summary: backend.summary,
         description: backend.description,
         annotations: backend.annotations,
+        ...callWith(ctx, () => CLASS_TOOLS[classOf(backend.annotations)]),
         sensitivity: null,
         answer: backendAnswer(ctx.principal, backend),
         ...view.shown,
@@ -198,6 +208,7 @@ function described(ctx: McpCallContext, name: string, field: string | undefined,
       summary: op.summary,
       description: flatWords(op.description),
       annotations: annotationsOf(op),
+      ...callWith(ctx, () => toolsOf(op)),
       sensitivity: op.sensitivity ?? null,
       ...answerFields(ctx.principal, op),
       ...codeTierOf(op.tier === 'code'),

@@ -43,13 +43,19 @@ vi.mock('@/lib/sharing/directory', () => ({
 }))
 vi.mock('@/lib/documents/semantic-search', () => ({
   BACKEND_SEARCH_MAX_COLLECTIONS: 500,
-  fetchGroupedSemanticHits: vi.fn(),
+  ...(() => {
+    const fetchGroupedSemanticHits = vi.fn()
+    return {
+      fetchGroupedSemanticHits,
+      fetchGroupedSemanticSearch: vi.fn(async (...args: unknown[]) => ({ hits: await fetchGroupedSemanticHits(...args), passageLimitReached: false })),
+    }
+  })(),
 }))
 
 import { UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Project } from '@/lib/db/schema/projects'
-import { fetchGroupedSemanticHits } from '@/lib/documents/semantic-search'
+import { fetchGroupedSemanticHits, fetchGroupedSemanticSearch } from '@/lib/documents/semantic-search'
 import {
   contentPrefilter,
   documentOrder,
@@ -444,6 +450,14 @@ describe('runSearch', () => {
 
     expect(await lowerBound(20)).toBe(true)
     expect(await lowerBound(19)).toBe(false)
+  })
+
+  it('says the total may be more when few files own every passage the search read', async () => {
+    vi.mocked(fetchGroupedSemanticSearch).mockResolvedValueOnce({ hits: [], passageLimitReached: true })
+
+    const answer = await runSearch(session, {}, { text: 'Fluchtweg', kinds: ['document'] })
+
+    expect(answer.sections.document?.totalIsLowerBound).toBe(true)
   })
 
   it('passes on that a provider stopped counting, and offers the hits after the counted ones', async () => {

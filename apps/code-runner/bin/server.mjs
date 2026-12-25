@@ -23,6 +23,10 @@ const MAX_TOOL_ARGS_BYTES = 1 * MiB;
 const CLOSE_GRACE_MS = 2_000;
 const DELIVERY_LIMIT_MS = 30_000;
 const MAX_TOOL_RESULT_BYTES = 16 * MiB;
+const MAX_TOOL_FILE_BYTES = 50 * MiB;
+const MAX_TOOL_ONE_FILE_BYTES = 30 * MiB;
+const FILE_FRAME_HEADER = 6;
+const FILES_ANSWER_TYPE = "application/x-tool-files";
 
 function log(entry) {
   console.error(JSON.stringify(entry));
@@ -149,6 +153,19 @@ function relayAnswer(res, status, body) {
   send(res, status, body);
 }
 
+/** The files of one answer as one body: the length of the JSON (4 bytes), the JSON, then the files in its order. */
+function filesAnswer(value, files) {
+  const head = Buffer.from(JSON.stringify({ value, files: files.map(({ meta, bytes }) => ({ ...meta, size: bytes.length })) }));
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(head.length);
+  return Buffer.concat([length, head, ...files.map((file) => file.bytes)]);
+}
+
+function relayCallAnswer(res, answer) {
+  if (!answer.files) return relayAnswer(res, 200, answer);
+  send(res, 200, filesAnswer(answer.value, answer.files), FILES_ANSWER_TYPE);
+}
+
 function serveToolRelay(slot) {
   const relay = createServer((req, res) => {
     if (req.method !== "POST" || req.url !== "/call") return relayAnswer(res, 404, { error: "Not found." });
@@ -172,7 +189,7 @@ function serveToolRelay(slot) {
         return relayAnswer(res, 400, { error: "The tool call is not JSON." });
       }
       const answer = await call({ name: String(request?.name ?? ""), args: request?.args ?? {} });
-      relayAnswer(res, 200, answer);
+      relayCallAnswer(res, answer);
     });
   });
   return new Promise((resolve, reject) => {
@@ -187,11 +204,30 @@ function socketCaller(ws, maxResultBytes) {
   const pending = new Map();
   let next = 0;
   let closed = false;
+  const arriving = new Map();
+  let fileBytes = 0;
   let cancel;
   const cancelled = new Promise((resolve) => {
     cancel = () => resolve("cancelled");
   });
-  ws.on("message", (data) => {
+  const takeFrame = (frame) => {
+    if (frame.length < FILE_FRAME_HEADER) return;
+    const id = frame.readUInt32BE(0);
+    if (!pending.has(id)) return;
+    const chunk = frame.subarray(FILE_FRAME_HEADER);
+    fileBytes += chunk.length;
+    if (fileBytes > MAX_TOOL_FILE_BYTES) return;
+    const files = arriving.get(id) ?? [];
+    arriving.set(id, files);
+    (files[frame.readUInt16BE(4)] ??= []).push(chunk);
+  };
+  const filesOf = (id, metas) => {
+    const chunks = arriving.get(id) ?? [];
+    const files = metas.map((meta, index) => ({ meta, bytes: Buffer.concat(chunks[index] ?? []) }));
+    return files.every(({ meta, bytes }) => bytes.length === meta?.size && bytes.length <= MAX_TOOL_ONE_FILE_BYTES) ? files : null;
+  };
+  ws.on("message", (data, isBinary) => {
+    if (isBinary) return takeFrame(data);
     let message;
     try {
       message = JSON.parse(data.toString("utf8"));
@@ -203,7 +239,13 @@ function socketCaller(ws, maxResultBytes) {
     if (!resolve) return;
     pending.delete(message.id);
     if (data.length > maxResultBytes) return resolve({ ok: false, error: `The tool answered more than ${maxResultBytes} bytes. Ask for less per call.` });
-    resolve(message.ok === true ? { ok: true, value: message.value ?? null } : { ok: false, error: String(message.error ?? "the tool failed") });
+    const files = message.ok === true && Array.isArray(message.files) ? filesOf(message.id, message.files) : undefined;
+    arriving.delete(message.id);
+    if (message.ok !== true) return resolve({ ok: false, error: String(message.error ?? "the tool failed") });
+    if (files === null) {
+      return resolve({ ok: false, error: `A run reads at most ${MAX_TOOL_ONE_FILE_BYTES} bytes a file and ${MAX_TOOL_FILE_BYTES} of files over all its calls.` });
+    }
+    resolve({ ok: true, value: message.value ?? null, ...(files ? { files } : {}) });
   });
   ws.on("close", () => {
     closed = true;
@@ -222,7 +264,7 @@ function socketCaller(ws, maxResultBytes) {
       const id = next;
       return new Promise((resolve) => {
         pending.set(id, resolve);
-        ws.send(JSON.stringify({ type: "tool_call", id, name, args }));
+        ws.send(JSON.stringify({ type: "tool_call", id, name, args, takesFiles: true }));
       });
     },
     settle() {

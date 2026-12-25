@@ -35,16 +35,28 @@ export type SearchedDocument<T> = T & {
   rank?: number
 }
 
+export interface GroupedSemanticSearch {
+  hits: BackendSearchHit[]
+  /** Passages were left unread, so documents that match may be missing from `hits`. */
+  passageLimitReached: boolean
+}
+
 export async function fetchGroupedSemanticHits(
+  ...args: Parameters<typeof fetchGroupedSemanticSearch>
+): Promise<BackendSearchHit[]> {
+  return (await fetchGroupedSemanticSearch(...args)).hits
+}
+
+export async function fetchGroupedSemanticSearch(
   organizationId: string,
   collections: readonly string[],
   query: string,
   filesPerCollection: number,
   snippetMaxChars?: number,
   options: GroupedSearchOptions = {}
-): Promise<BackendSearchHit[]> {
+): Promise<GroupedSemanticSearch> {
   const unique = [...new Set(collections)]
-  if (unique.length === 0) return []
+  if (unique.length === 0) return { hits: [], passageLimitReached: false }
   const scopeHeaders = buildRequestContextWireHeaders(
     { collectionScope: await signedScopeEntries(unique, organizationId), organizationId },
     process.env.INTERNAL_API_TOKEN
@@ -73,9 +85,12 @@ export async function fetchGroupedSemanticHits(
   const body = await res.json().catch(() => null)
   if (!Array.isArray(body?.hits)) throw new UpstreamError('Grouped search backend returned an unexpected shape')
   const allowed = new Set(unique)
-  return (body.hits as BackendSearchHit[])
-    .filter((hit) => allowed.has(hit.collection))
-    .map((hit, rank) => ({ ...hit, rank }))
+  return {
+    hits: (body.hits as BackendSearchHit[])
+      .filter((hit) => allowed.has(hit.collection))
+      .map((hit, rank) => ({ ...hit, rank })),
+    passageLimitReached: body.passage_limit_reached === true,
+  }
 }
 
 const GROUPED_SEARCH_MAX_GROUPS = 200

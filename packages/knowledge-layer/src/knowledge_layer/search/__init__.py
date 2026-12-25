@@ -64,7 +64,6 @@ _LAZY: dict[str, str] = {
     "resolve_scoped_collections": ".scope",
     "scoped_collections_for_site": ".scope",
     "restrict_scope_to_shelf": ".scope",
-    "restrict_scope_to_turn": ".scope",
     "citation_key_for_span": ".span",
     "normalized_query_for_span": ".span",
     "trace_lanes_for_hits": ".trace_lanes",

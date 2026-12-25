@@ -2,6 +2,7 @@ import type { StateCreator } from 'zustand'
 import type { ChatMessage, ChatStore, Conversation } from '../types'
 import type { SessionsSlice } from './sessions-store'
 import { toast } from 'sonner'
+import type { ConversationTitleMessage } from '@/adapters/api/conversations-client'
 import { getActiveLocale, getStoreTranslator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { isConversationOnServer } from '../conversation-on-server'
@@ -11,7 +12,23 @@ import { isRenamed, named, settledTitle } from '../lib/conversation-title'
 
 const namedConversations = new Set<string>()
 
+const NAMING_TYPES: ReadonlySet<string> = new Set(['user', 'prompt', 'agent_response'])
+const MAX_OPENING_REPLIES = 8
+
 const messagePlainText = (message: ChatMessage): string => (message.content ?? '').trim()
+
+/** From the first question to the first answer, with what the agent asked back in between; null until it answered. */
+const openingOf = (messages: readonly ChatMessage[]): ConversationTitleMessage[] | null => {
+  const said = messages.filter((m) => NAMING_TYPES.has(m.messageType ?? '') && messagePlainText(m).length > 0)
+  const from = said.findIndex((m) => m.messageType === 'user')
+  const to = said.findIndex((m, index) => index > from && m.messageType === 'agent_response')
+  if (from < 0 || to < 0) return null
+  const [question, ...rest] = said.slice(from, to + 1)
+  return [question, ...rest.slice(-MAX_OPENING_REPLIES)].map((m) => ({
+    role: m.messageType === 'user' ? 'user' : 'assistant',
+    content: messagePlainText(m),
+  }))
+}
 
 export const createConversationMetadataSlice: StateCreator<
   ChatStore,
@@ -70,24 +87,15 @@ export const createConversationMetadataSlice: StateCreator<
     if (!conversation) return
 
     const hasRun = conversation.messages.some((m) => Boolean(m.runLedger || m.deepResearchJobId))
-    const userMessages = conversation.messages.filter((m) => m.messageType === 'user')
-    const firstQuestion = userMessages.length === 1 ? messagePlainText(userMessages[0]) : ''
-    const firstAnswer = conversation.messages.find(
-      (m) => m.messageType === 'agent_response' && messagePlainText(m).length > 0
-    )
-    if (hasRun || !firstQuestion || !firstAnswer || isRenamed(conversation, firstQuestion)) return settle()
+    const opening = openingOf(conversation.messages)
+    if (hasRun || !opening || isRenamed(conversation, opening[0].content)) return settle()
 
     namedConversations.add(conversationId)
     const askedOver = conversation.title
 
-    const payload = [
-      { role: 'user' as const, content: firstQuestion },
-      { role: 'assistant' as const, content: messagePlainText(firstAnswer) },
-    ]
-
     getConversationsClient()
       .then((conversationsClient) =>
-        conversationsClient.generateTitle(conversationId, payload, getActiveLocale())
+        conversationsClient.generateTitle(conversationId, opening, getActiveLocale())
       )
       .then((result) => {
         const title = result.title.trim()

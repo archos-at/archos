@@ -560,6 +560,8 @@ jobs:
         run: |
           . ci/git_auth.sh
           git fetch --no-tags --quiet --depth=1 origin "$SINCE"
+      - name: The code runner a script-run suite starts
+        run: task runner:install runner:build
       - name: Tenant isolation (row-level security, real Postgres)
         run: task db:test:rls
         env:
