@@ -51,7 +51,7 @@ export function decisionAsFile(decision: DecisionView): string {
     decision.decidedByName !== null && `decided_by: ${quoted(decision.decidedByName)}${decision.withoutProof ? ' (no document shows it)' : ''}`,
     decision.decidedOn !== null && `decided_on: ${decision.decidedOn}`,
     decision.confirmedAt !== null && `confirmed_by: ${quoted(decision.confirmedByName ?? 'somebody who left')} on ${onDay(decision.confirmedAt)}`,
-    decision.askedName !== null && `waits_for: ${quoted(decision.askedName)}`,
+    decision.askedName !== null && (decision.returnedAt === null ? `waits_for: ${quoted(decision.askedName)}` : `waits_for: ${quoted(decision.createdByName ?? 'somebody who left')}, because ${quoted(decision.askedName)} cannot say whether it was decided so`),
     decision.readByNames !== null && `internal: read only by ${decision.readByNames.map(quoted).join(', ')}`,
     decision.questionByName !== null && decision.questionAt !== null && decision.standing !== 'open' && `asked_by: ${quoted(decision.questionByName)} on ${onDay(decision.questionAt)}`,
     `recorded_by: ${quoted(decision.createdByName ?? 'somebody who left')}${decision.byAgent ? ', worded by the agent' : ''} on ${onDay(decision.createdAt)}`,
@@ -65,6 +65,7 @@ export function decisionAsFile(decision: DecisionView): string {
     section('What it rests on', decision.sources.map(source)),
     section('Replaces', decision.replaces.map(linked)),
     section('Replaced by', decision.replacedBy.map(linked)),
+    section('What holds in its place now', decision.nowHolds.map(linked)),
   ]
     .filter(Boolean)
     .join('\n\n')

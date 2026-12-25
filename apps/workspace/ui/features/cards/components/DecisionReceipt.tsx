@@ -236,6 +236,7 @@ function Answered({ answer, stored, decider, day }: { answer: Answer; stored: Re
       {yes && decision.readByNames && <Note>{t('cards.decisionProposal.internalTo', { names: decision.readByNames.join(', ') })}</Note>}
       {(yes ? decision.withoutProof : another && answer.decidedByName && documents.length === 0) && <Note>{t('cards.decisionProposal.withoutProof')}</Note>}
       {answer.answer === 'outdated' && <Note>{t('cards.decisionProposal.outdated')}</Note>}
+      {answer.answer === 'unsure' && <Note>{decision.createdByName ? t('cards.decisionProposal.unsure', { name: decision.createdByName }) : t('cards.decisionProposal.unsureUnnamed')}</Note>}
       {answer.answer === 'take_back' && <Note>{t('cards.decisionProposal.takenBack')}</Note>}
       {reopened && <Note>{t('cards.decisionProposal.reopened', { question: reopened })}</Note>}
     </>

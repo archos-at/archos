@@ -18,7 +18,7 @@ vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 /** A page kept as it reads has its test beside the pages, bff/pages/pages.integration.spec.ts. */
 vi.mock('@/lib/pages/settle', () => ({ keepAsItReads: vi.fn() }))
 vi.mock('./notices', () => ({
-  onConfirmationAsked: vi.fn(), onDecisionAnswered: vi.fn(), keepAskedOf: vi.fn(), onReminded: vi.fn(),
+  onConfirmationAsked: vi.fn(), onDecisionAnswered: vi.fn(), keepAskedOf: vi.fn(), onReminded: vi.fn(), onReturned: vi.fn(),
   promisesIn: vi.fn(async () => state.promises), promisesAcross: vi.fn(async () => new Map()),
 }))
 vi.mock('@/lib/authz/projects', async () => {
@@ -67,9 +67,10 @@ import { eraseDocument } from '@/lib/documents/forget'
 import { applierOrigin } from '@/lib/proposals/applier-origin'
 import { everyClearedField, everyDecidedField, everyRecordedField, yesTo } from '@/app/dev/_fixtures/decision-fields'
 import { decisionChangeInWords } from './asked-in-words'
-import { onConfirmationAsked, onDecisionAnswered, onReminded } from './notices'
+import { keepAskedOf, onConfirmationAsked, onDecisionAnswered, onReminded, onReturned } from './notices'
 import { decisionsAwaitedBy, remindOfDecision } from './reminders'
-import { answerDecisions, correctDecision, decideQuestion, listDecisions, readDecision, recordDecision, setAttached, setReplaced } from './service'
+import { listDecisions, readDecision } from './reading'
+import { answerDecisions, correctDecision, decideQuestion, recordDecision, setAttached, setReplaced } from './service'
 import { readDecisionFolders, renameDecisionFolder } from './folders'
 import type { DecisionAnswerRequest, DecisionView, RecordDecisionRequest, SetAttachedRequest } from './wire'
 
@@ -247,9 +248,50 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
 
     it('may come from somebody who only reads the project', async () => {
       const waiting = await record('timo', { statement: 'Parkett geölt', decidedByUserId: 'vera' })
-      expect((await seenBy('vera', waiting.id)).may).toEqual({ answer: true, takeBack: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false, remind: false })
+      expect((await seenBy('vera', waiting.id)).may).toEqual({ answer: true, unsure: false, takeBack: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false, remind: false })
       const { answered } = await answer('vera', waiting, { answer: 'yes' })
       expect(answered[0].decision?.standing).toBe('confirmed')
+    })
+
+    it('sends it back to whoever wrote it down when the person asked knows nothing of it, until they ask again', async () => {
+      const waiting = await record('timo', { statement: 'Klingel mit Kamera', decidedByName: 'Bauherrin' })
+      const waitsFor = async (userId: string) =>
+        (await listDecisions(sessionOf(userId), context.projectId, { waitingForMe: 'true', limit: 100 })).decisions.some(({ id }) => id === waiting.id)
+      expect([(await seenBy('lena', waiting.id)).may.unsure, (await seenBy('timo', waiting.id)).may.unsure]).toEqual([true, false])
+      await remindOfDecision(sessionOf('timo'), waiting.id)
+      for (const userId of ['timo', 'nora']) await expect(answer(userId, waiting, { answer: 'unsure' })).rejects.toMatchObject(refusedWith('not-yours-to-answer'))
+      await expect(asAgentOf('lena', () => answer('lena', waiting, { answer: 'unsure' }))).rejects.toMatchObject({ code: 'PERSON_DECISION_REQUIRED' })
+
+      const [{ decision: returned }] = (await answer('lena', waiting, { answer: 'unsure' })).answered
+      expect(returned).toMatchObject({ standing: 'unconfirmed', askedUserId: 'lena', waitsForMe: false, may: { unsure: false, answer: true } })
+      expect(returned!.returnedAt).not.toBeNull()
+      expect(onReturned).toHaveBeenCalledWith(expect.objectContaining({ id: waiting.id, writtenBy: 'timo' }), 'lena')
+      expect(onDecisionAnswered).not.toHaveBeenCalled()
+      expect(await seenBy('timo', waiting.id)).toMatchObject({ waitsForMe: true, remindedAt: null, may: { answer: false, unsure: false, correct: true, withdraw: true, remind: true } })
+      expect([await waitsFor('timo'), await waitsFor('lena')]).toEqual([true, false])
+      expect((await decisionsAwaitedBy(sessionOf('timo'))).map(({ id }) => id)).not.toContain(waiting.id)
+      const { history } = await readDecision(sessionOf('timo'), context.projectId, waiting.id)
+      expect(history.at(-1)).toMatchObject({ act: 'returned', byName: 'Lena' })
+
+      state.promises.set('lena', new Date('2027-01-04T07:00:00Z'))
+      expect((await seenBy('timo', waiting.id)).may.remind).toBe(true)
+      await remindOfDecision(sessionOf('timo'), waiting.id, { note: 'Baubesprechung vom 3. Dezember' })
+      expect(keepAskedOf).toHaveBeenLastCalledWith(expect.anything(), 'timo')
+      expect(await seenBy('lena', waiting.id)).toMatchObject({ returnedAt: null, waitsForMe: true, may: { unsure: true } })
+      expect([await waitsFor('timo'), await waitsFor('lena')]).toEqual([false, true])
+    })
+
+    it('still takes the yes of a lead who remembers after all, and forgets that it was sent back', async () => {
+      const waiting = await record('timo', { statement: 'Briefkasten im Zaun', decidedByName: 'Bauherrin' })
+      const [{ decision: returned }] = (await answer('lena', waiting, { answer: 'unsure' })).answered
+      const [{ decision }] = (await answer('lena', returned!, { answer: 'yes' })).answered
+      expect(decision).toMatchObject({ standing: 'confirmed', returnedAt: null })
+      expect(keepAskedOf).toHaveBeenCalledWith(expect.anything(), 'timo')
+    })
+
+    it('knows nothing only about what others say', async () => {
+      const own = await record('timo', { statement: 'Hecke Hainbuche', decidedByUserId: 'nora' })
+      expect((await seenBy('nora', own.id)).may).toMatchObject({ answer: true, unsure: false })
     })
 
     it('passes it on to who did decide', async () => {
@@ -460,6 +502,18 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       await expect(setReplaced(sessionOf('timo'), context.projectId, decision.id, replaces)).rejects.toMatchObject(refusedWith('not-yours-to-correct'))
       await setReplaced(sessionOf('lena'), context.projectId, decision.id, replaces)
       expect(await seenBy('timo', earlier.id)).toMatchObject({ standing: 'replaced', replacedBy: [{ number: decision.number, confirmed: true }] })
+    })
+
+    it('names what holds at the end where the one that replaced it was replaced as well', async () => {
+      const first = await record('lena', { statement: 'Lüftung zentral', decidedByUserId: 'me' })
+      const second = await record('lena', { statement: 'Lüftung je Wohnung', decidedByUserId: 'me', replaces: [first.id] })
+      expect((await seenBy('timo', first.id)).nowHolds.map(({ number }) => number)).toEqual([second.number])
+      const third = await record('lena', { statement: 'Lüftung nur Bäder', decidedByUserId: 'me', replaces: [second.id] })
+      const waiting = await record('lena', { statement: 'Keine Lüftung', decidedByUserId: 'nora', replaces: [third.id] })
+      expect(await seenBy('timo', first.id)).toMatchObject({ replacedBy: [{ number: second.number, holds: false }], nowHolds: [{ number: third.number, holds: true }] })
+      expect((await seenBy('timo', third.id)).nowHolds).toEqual([])
+      await answer('nora', waiting, { answer: 'yes' })
+      expect((await seenBy('timo', first.id)).nowHolds.map(({ number }) => number)).toEqual([waiting.number])
     })
 
     it('is recorded once though sent twice', async () => {

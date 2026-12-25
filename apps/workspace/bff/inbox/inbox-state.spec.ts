@@ -5,7 +5,7 @@ import { INBOX_TYPE_DEFINITIONS } from './registry'
 const now = new Date('2026-12-22T10:00:00Z')
 const AHEAD = '2026-12-23T08:00:00Z'
 const BEHIND = '2026-12-22T09:59:59Z'
-const item = { type: 'mention.requested', actionable: true, archived: false, state: 'read', snoozedUntil: null } as const
+const item = { type: 'mention.requested', actionable: true, archived: false, state: 'read', snoozedUntil: null, href: '/x' } as const
 
 describe('the place an item is in', () => {
   it.each([
@@ -32,6 +32,10 @@ describe('the moves from it', () => {
 
   it('never offers to put away what would read as an answer', () => {
     expect(movesFor({ ...item, type: 'decision.confirm_requested' })).toEqual(['postpone'])
+  })
+
+  it('lets go of a request the person can no longer open', () => {
+    expect(movesFor({ ...item, type: 'decision.confirm_requested', href: null })).toEqual(['finish', 'postpone'])
   })
 
   it('brings nothing back that was settled where it came from', () => {

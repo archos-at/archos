@@ -4,7 +4,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { requirePersonDecision } from '@/lib/agent-api/person-decision'
 import { listProjects } from '@/lib/projects/service'
 import { countFoldersAcross, countParts, FolderTakenError, listDecisionFolders, moveFolder } from './repository'
-import { actorOf, deskOf } from './service'
+import { actorOf, deskOf } from './desk'
 import { DECISION_REFUSAL } from './vocabulary'
 import { mixesFolders, type DecisionFolders, type RenameDecisionFolderRequest } from './wire'
 

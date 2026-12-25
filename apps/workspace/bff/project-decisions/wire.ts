@@ -172,7 +172,7 @@ export const setAttachedSchema = z
   .refine((value) => value.documentIds !== undefined || value.takeOff !== undefined, 'Say what to attach or to take off.')
 export type SetAttachedRequest = z.infer<typeof setAttachedSchema>
 
-const ALONE: readonly DecisionAnswer[] = ['no', 'outdated', 'take_back']
+const ALONE: readonly DecisionAnswer[] = ['no', 'outdated', 'unsure', 'take_back']
 
 export const answerDecisionsSchema = z
   .object({
@@ -184,7 +184,7 @@ export const answerDecisionsSchema = z
             revision,
             answer: z
               .enum(DECISION_ANSWERS)
-              .describe('`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds; it is never confirmed, replaces nothing and stays as history, and what holds instead is a decision of its own. `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. Not for a changed mind: that is a new decision.'),
+              .describe('`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds; it is never confirmed, replaces nothing and stays as history, and what holds instead is a decision of its own. `unsure`: the person asked cannot say whether somebody else decided that (`may.unsure`); whoever wrote it down is asked where it comes from, and it goes on not holding. `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. Not for a changed mind: that is a new decision.'),
             statement: sentence.optional().describe('With `yes`: the wording as it was decided, where it differs.'),
             replaces: replaces.optional().describe('With `yes`, or a `someone_else` that confirms it at once, as a project lead naming a client does: earlier decisions it takes the place of as well, beside those it names already. Both happen, or neither. Given, even empty, what it names that holds no longer falls away; left out, such a one refuses the yes with 409 replaced-no-longer-holds.'),
             ...decider,
@@ -195,7 +195,7 @@ export const answerDecisionsSchema = z
           .refine((value) => value.answer === 'someone_else' || !(value.decidedByUserId || value.decidedByName), 'Who decided it goes with `someone_else`.')
           .refine(
             ({ decisionId: _id, revision: _read, answer, ...rest }) => (!ALONE.includes(answer)) || Object.values(rest).every((value) => value === undefined),
-            '`no`, `outdated` and `take_back` take nothing beside them.'
+            '`no`, `outdated`, `unsure` and `take_back` take nothing beside them.'
           )
           .refine((value) => value.answer !== 'someone_else' || Boolean(value.decidedByUserId || value.decidedByName), 'Say who decided it.')
       )
@@ -221,7 +221,7 @@ export const listDecisionsQuerySchema = z.object({
     .optional()
     .describe('Only those that hold every one of these words, in the sentence, question, reason, folder or a decider without an account. Part of a word is enough: `window` finds `windowsill`.'),
   forEverybody: z.enum(['true']).optional().describe('Only what everybody in the project may read, whoever asks: no internal decision, and no document from a restricted folder. For an answer that others see too.'),
-  waitingForMe: z.enum(['true']).optional().describe('Only what the person has to confirm.'),
+  waitingForMe: z.enum(['true']).optional().describe('Only what waits for the person: to confirm, or sent back to them.'),
   nearTo: sentence.optional().describe('At most three that hold already for the same matter as this sentence, nearest first. Ask before recording: two values for one thing would both hold. With `folder`, the one it would lie in; every other field is left out.'),
   asFiles: z.enum(['true']).optional().describe('Each one also as the Markdown it reads as, in `file`. Written for this answer and stored nowhere. `alongside` then stays empty: read one decision for what holds beside it.'),
   ...pageQueryShape,

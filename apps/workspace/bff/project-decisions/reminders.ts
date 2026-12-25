@@ -2,9 +2,9 @@ import 'server-only'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
-import { onReminded, promisesAcross, promisesIn } from './notices'
+import { deskOf, waitsForAnother } from './desk'
+import { keepAskedOf, onReminded, promisesAcross, promisesIn } from './notices'
 import { findDecision } from './repository'
-import { deskOf, waitsForAnother } from './service'
 import { DECISION_REFUSAL } from './vocabulary'
 import { listAwaitedOf, markReminded, projectOfDecision, type AwaitedDecision } from './waiting-repository'
 import type { RemindDecisionRequest } from './wire'
@@ -27,12 +27,13 @@ export async function remindOfDecision(session: AuthorizedSession, decisionId: s
   if (!row) throw new NotFoundError()
   if (row.status !== 'unconfirmed') throw new ConflictError('Nobody has to confirm this decision any more.', { reason: DECISION_REFUSAL.notWaiting })
   if (!waitsForAnother(row, desk)) throw new ForbiddenError('Whoever recorded a decision or leads the project reminds the person it waits for.', { reason: DECISION_REFUSAL.notYoursToRemind })
-  if ((await promisesIn(desk.scope)).has(row.askedUserId ?? '')) {
+  if (row.returnedAt === null && (await promisesIn(desk.scope)).has(row.askedUserId ?? '')) {
     throw new ConflictError('The person asked already named the day they get to it.', { reason: DECISION_REFUSAL.answerPromised })
   }
   if (!(await markReminded(row, calendarDayIn(OFFICE_TIME_ZONE, new Date()), OFFICE_TIME_ZONE))) {
     throw new ConflictError('They were already reminded of this today.', { reason: DECISION_REFUSAL.remindedToday })
   }
   await onReminded(row, session.userId, note)
+  if (row.returnedAt !== null) await keepAskedOf(desk.scope, row.writtenBy)
   return { reminded: 1 }
 }

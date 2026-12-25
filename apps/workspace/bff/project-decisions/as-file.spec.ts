@@ -33,9 +33,11 @@ const view = (given: Partial<DecisionView> = {}): DecisionView => ({
   questionAt: null,
   readByNames: null,
   alongside: [],
+  nowHolds: [],
   remindedAt: null,
+  returnedAt: null,
   promisedFor: null,
-  may: { remind: false, answer: false, takeBack: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false },
+  may: { remind: false, answer: false, unsure: false, takeBack: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false },
   waitsForMe: false,
   ...given,
 })
@@ -93,6 +95,13 @@ describe('a decision as a file', () => {
     ]) {
       expect(file).toContain(line)
     }
+  })
+
+  it('says what holds today in its place, and who has to say where an unknown one comes from', () => {
+    const nowHolds = [{ decisionId: 'z', number: 30, statement: 'Fenster in Lärche', confirmed: true, holds: true }]
+    expect(decisionAsFile(view({ standing: 'replaced', nowHolds }))).toContain('## What holds in its place now\n- No. 30 "Fenster in Lärche"')
+    const returned = decisionAsFile(view({ standing: 'unconfirmed', askedName: 'Lena', createdByName: 'Timo', returnedAt: '2026-10-15T09:00:00.000Z' }))
+    expect(returned).toContain('waits_for: "Timo", because "Lena" cannot say whether it was decided so')
   })
 
   it('lets nothing somebody wrote stand as a line of the file', () => {

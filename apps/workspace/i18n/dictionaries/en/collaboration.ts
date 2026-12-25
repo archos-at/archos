@@ -950,19 +950,24 @@ export const collaboration = {
         bodyNoExcerpt: 'Open the page to read the place.',
       },
       decisionConfirmRequested: {
-        title: 'Decisions in “{subject}” are waiting for you to confirm them',
-        titleRedacted: 'Decisions in a project were waiting for you to confirm them',
+        title: 'Decisions in “{subject}” are waiting for your answer',
+        titleRedacted: 'Decisions in a project were waiting for your answer',
         titleResolved: 'No decision in “{subject}” is waiting for you any more',
         body: '{excerpt}',
         bodyNoExcerpt: 'Until you answer, they do not hold.',
         variants: {
           reminder: {
             title: '{actor} reminds you of a decision in “{subject}”',
-            titleNoActor: 'Reminder: a decision in “{subject}” is waiting for you to confirm it',
+            titleNoActor: 'Reminder: a decision in “{subject}” is waiting for your answer',
             bodyNoExcerpt: 'Until you answer, it does not hold.',
           },
-          one: { title: 'A decision in “{subject}” is waiting for you to confirm it', bodyNoExcerpt: 'Until you answer, it does not hold.' },
-          many: { title: '{waiting} decisions in “{subject}” are waiting for you to confirm them' },
+          returned: {
+            title: '{actor} knows nothing of a decision you recorded in “{subject}”',
+            titleNoActor: 'The person asked knows nothing of a decision you recorded in “{subject}”',
+            bodyNoExcerpt: 'Until somebody confirms it, it does not hold.',
+          },
+          one: { title: 'A decision in “{subject}” is waiting for your answer', bodyNoExcerpt: 'Until you answer, it does not hold.' },
+          many: { title: '{waiting} decisions in “{subject}” are waiting for your answer' },
         },
       },
       decisionAnswered: {

@@ -1373,10 +1373,11 @@
                             "yes",
                             "someone_else",
                             "outdated",
+                            "unsure",
                             "no",
                             "take_back"
                           ],
-                          "description": "`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds; it is never confirmed, replaces nothing and stays as history, and what holds instead is a decision of its own. `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. Not for a changed mind: that is a new decision."
+                          "description": "`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds; it is never confirmed, replaces nothing and stays as history, and what holds instead is a decision of its own. `unsure`: the person asked cannot say whether somebody else decided that (`may.unsure`); whoever wrote it down is asked where it comes from, and it goes on not holding. `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. Not for a changed mind: that is a new decision."
                         },
                         "statement": {
                           "description": "With `yes`: the wording as it was decided, where it differs.",
@@ -2177,13 +2178,13 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Only what the person has to confirm.",
+              "description": "Only what waits for the person: to confirm, or sent back to them.",
               "type": "string",
               "enum": [
                 "true"
               ]
             },
-            "description": "Only what the person has to confirm."
+            "description": "Only what waits for the person: to confirm, or sent back to them."
           },
           {
             "name": "nearTo",

@@ -41,6 +41,7 @@ export const projectDecisions = pgTable(
     reason: text('reason'),
     askedUserId: text('asked_user_id'),
     remindedAt: timestamp('reminded_at', { withTimezone: true }),
+    returnedAt: timestamp('returned_at', { withTimezone: true }),
     confirmedBy: text('confirmed_by'),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     internal: boolean('internal').notNull().default(false),
@@ -67,6 +68,7 @@ export const projectDecisions = pgTable(
       sql`(${table.status} = 'confirmed') = (${table.confirmedBy} IS NOT NULL) AND (${table.confirmedBy} IS NULL) = (${table.confirmedAt} IS NULL)`
     ),
     onePersonAsked: check('project_decisions_one_person_asked', sql`${table.status} <> 'unconfirmed' OR ${table.askedUserId} IS NOT NULL`),
+    returnedWhileAsked: check('project_decisions_returned_while_asked', sql`${table.returnedAt} IS NULL OR ${table.status} = 'unconfirmed'`),
     oneDecider: check('project_decisions_one_decider', sql`${table.decidedByUserId} IS NULL OR ${table.decidedByName} IS NULL`),
     appliesToLength: check(
       'project_decisions_applies_to_length',
@@ -137,7 +139,7 @@ export const projectDecisionEvents = pgTable(
     sourceKnown: check('project_decision_events_source_known', sql`${table.decisionSource} IN (${list(DECISION_SOURCES)})`),
     agentNeverAnswers: check(
       'project_decision_events_agent_never_answers',
-      sql`NOT (${table.decisionSource} = 'agent' AND ${table.act} IN ('confirmed', 'passed_on', 'denied', 'outdated', 'taken_back'))`
+      sql`NOT (${table.decisionSource} = 'agent' AND ${table.act} IN ('confirmed', 'passed_on', 'denied', 'outdated', 'returned', 'taken_back'))`
     ),
   })
 )

@@ -1,5 +1,6 @@
 import { apiRoute, parseJsonBody, parseQuery } from '@/lib/api/handler'
-import { listDecisions, recordDecision } from '@/lib/project-decisions/service'
+import { listDecisions } from '@/lib/project-decisions/reading'
+import { recordDecision } from '@/lib/project-decisions/service'
 import { listDecisionsQuerySchema, recordDecisionSchema } from '@/lib/project-decisions/wire'
 
 type Params = { id: string }

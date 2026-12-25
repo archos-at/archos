@@ -253,6 +253,7 @@ export async function archiveInboxItem(
   recipientUserId: string,
   itemId: string,
   types: InboxTypeScope,
+  { outOfReach = false }: { outOfReach?: boolean } = {},
 ): Promise<boolean> {
   const db = getDb()
   const rows = await db
@@ -263,7 +264,7 @@ export async function archiveInboxItem(
         eq(inboxItems.organizationId, organizationId),
         eq(inboxItems.recipientUserId, recipientUserId),
         eq(inboxItems.id, itemId),
-        mayBePutAway,
+        outOfReach ? undefined : mayBePutAway,
         typeFilter(types),
       ),
     )

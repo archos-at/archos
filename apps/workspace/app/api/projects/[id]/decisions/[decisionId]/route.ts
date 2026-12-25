@@ -1,5 +1,6 @@
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
-import { correctDecision, readDecision } from '@/lib/project-decisions/service'
+import { readDecision } from '@/lib/project-decisions/reading'
+import { correctDecision } from '@/lib/project-decisions/service'
 import { correctDecisionSchema } from '@/lib/project-decisions/wire'
 
 type Params = { id: string; decisionId: string }

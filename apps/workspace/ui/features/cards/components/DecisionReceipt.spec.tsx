@@ -131,6 +131,14 @@ describe('a proposed change to the decision log, in the chat', () => {
     expect(container).not.toHaveTextContent('Replaces')
   })
 
+  it('says who is asked where a decision comes from that the person knows nothing of', async () => {
+    const [first] = (demo('answer').payload.input as { body: { answers: { decisionId: string; revision: number }[] } }).body.answers
+    const { container } = showBody('answer', { answers: [{ decisionId: first.decisionId, revision: first.revision, answer: 'unsure' }] })
+    expect(await screen.findByText('I know nothing about this')).toBeInTheDocument()
+    expect(container).toHaveTextContent('is asked where it comes from. Until it is confirmed it does not hold.')
+    expect(container).not.toHaveTextContent('Replaces')
+  })
+
   it('names what is attached and what is taken off', async () => {
     show('attach')
     expect((await screen.findByText('Added')).parentElement).toHaveTextContent('Variantenvergleich Fassade')

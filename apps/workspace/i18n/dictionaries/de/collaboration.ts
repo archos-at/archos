@@ -957,22 +957,27 @@ export const collaboration: typeof en.collaboration = {
         bodyNoExcerpt: 'Öffnen Sie die Seite, um die Stelle zu lesen.',
       },
       decisionConfirmRequested: {
-        title: 'In „{subject}“ warten Entscheidungen auf Ihre Bestätigung',
-        titleRedacted: 'In einem Projekt warteten Entscheidungen auf Ihre Bestätigung',
-        titleResolved: 'In „{subject}“ wartet keine Entscheidung mehr auf Ihre Bestätigung',
+        title: 'In „{subject}“ warten Entscheidungen auf Ihre Antwort',
+        titleRedacted: 'In einem Projekt warteten Entscheidungen auf Ihre Antwort',
+        titleResolved: 'In „{subject}“ wartet keine Entscheidung mehr auf Ihre Antwort',
         body: '{excerpt}',
         bodyNoExcerpt: 'Solange Sie nicht antworten, gelten sie nicht.',
         variants: {
           reminder: {
             title: '{actor} erinnert Sie an eine Entscheidung in „{subject}“',
-            titleNoActor: 'Erinnerung: In „{subject}“ wartet eine Entscheidung auf Ihre Bestätigung',
+            titleNoActor: 'Erinnerung: In „{subject}“ wartet eine Entscheidung auf Ihre Antwort',
             bodyNoExcerpt: 'Solange Sie nicht antworten, gilt sie nicht.',
+          },
+          returned: {
+            title: '{actor} weiß nichts von einer Entscheidung, die Sie in „{subject}“ festgehalten haben',
+            titleNoActor: 'Von einer Entscheidung, die Sie in „{subject}“ festgehalten haben, weiß die gefragte Person nichts',
+            bodyNoExcerpt: 'Solange niemand sie bestätigt, gilt sie nicht.',
           },
           one: {
-            title: 'In „{subject}“ wartet eine Entscheidung auf Ihre Bestätigung',
+            title: 'In „{subject}“ wartet eine Entscheidung auf Ihre Antwort',
             bodyNoExcerpt: 'Solange Sie nicht antworten, gilt sie nicht.',
           },
-          many: { title: 'In „{subject}“ warten {waiting} Entscheidungen auf Ihre Bestätigung' },
+          many: { title: 'In „{subject}“ warten {waiting} Entscheidungen auf Ihre Antwort' },
         },
       },
       decisionAnswered: {
