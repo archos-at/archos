@@ -119,12 +119,13 @@ const APP_ONLY = /var\(--(?:shadow-(?:raised|floating|modal)|radius-(?:inline|co
  * Findings for one stylesheet (or the CSS of one .astro file).
  * @param {string} css
  * @param {Set<string>} defined  custom properties the website's token copy defines
+ * @param {{ drawsProduct?: boolean }} [sheet]  a picture of the product carries the product's own shadows
  */
-export function cssFindings(css, defined) {
+export function cssFindings(css, defined, { drawsProduct = false } = {}) {
   const out = []
   const code = css.replace(/\/\*[\s\S]*?\*\//g, '')
   for (const m of code.matchAll(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g)) out.push(`colour literal "${m[0]}": use a colour token`)
-  for (const m of code.matchAll(/box-shadow\s*:(?!\s*(?:var\(--focus-ring\)|none\b))[^;}]+/g)) out.push(`"${m[0].trim()}": the website has no shadows; the focus ring is the only one`)
+  if (!drawsProduct) for (const m of code.matchAll(/box-shadow\s*:(?!\s*(?:var\(--focus-ring\)|none\b))[^;}]+/g)) out.push(`"${m[0].trim()}": the website has no shadows; the focus ring is the only one`)
   if (/\banimation-timeline\s*:/.test(code)) {
     out.push('"animation-timeline": the build folds it into the `animation` shorthand, which browsers drop. Set an attribute from a scroll listener and transition on it, as BaseLayout.astro does for the header line')
   }
@@ -233,7 +234,8 @@ async function main() {
     ...filesUnder(join(WEBSITE, 'src/styles'), '.css'),
   ]
   for (const path of sheets) {
-    for (const message of cssFindings(readFileSync(path, 'utf8'), defined)) report(relative(REPO, path), message)
+    const drawsProduct = path.startsWith(join(WEBSITE, 'src/styles/pictures/'))
+    for (const message of cssFindings(readFileSync(path, 'utf8'), defined, { drawsProduct })) report(relative(REPO, path), message)
   }
   for (const path of filesUnder(join(WEBSITE, 'src'), '.astro')) {
     const source = readFileSync(path, 'utf8')

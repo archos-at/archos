@@ -1,3 +1,4 @@
+import { cursorOf, over } from './cursors'
 import { peeksOf } from './peeks'
 import { say, toggle, type Player, type Scene } from './player'
 
@@ -5,7 +6,8 @@ const PEEK_WIDTH = 268
 const CARDS_MS = 170
 
 export function directSources(player: Player, takePart: () => void): Scene {
-  const { one, all, wait, tween, speak } = player
+  const { one, all, wait, tween, speak, crop } = player
+  const hand = cursorOf(player, 'visitor')
   const { peek, isOpen } = peeksOf(player)
   const question = one('[data-question]')
   const asked = question.dataset.text ?? ''
@@ -22,7 +24,9 @@ export function directSources(player: Player, takePart: () => void): Scene {
   const opens = (index: number): void => {
     const was = isOpen(index)
     takePart()
-    if (was) return
+    if (!was) opensPassage(index)
+  }
+  const opensPassage = (index: number): void => {
     const [card, passage] = [cards[index], one(`[data-peek="${index}"]`)]
     const holder = card.offsetParent as HTMLElement
     const middle = holder.offsetLeft + card.offsetLeft + card.offsetWidth / 2
@@ -31,6 +35,23 @@ export function directSources(player: Player, takePart: () => void): Scene {
     passage.style.setProperty('--peek-top', `${Math.max(10, Math.min(top, frame.offsetHeight - passage.offsetHeight - 24))}px`)
     cites([index])
     peek(index)
+  }
+  const looksUp = async (index: number): Promise<void> => {
+    const answer = one('.sources-answer')
+    hand.place(over(answer, frame, [0.86, 1.5]))
+    hand.away(false)
+    if (crop !== 'narrow') {
+      await hand.go(over(one(`[data-cites="${index}"]`), frame, [0.5, 0.6]))
+      cites([index])
+      await wait(400)
+      await hand.press()
+    }
+    opensPassage(index)
+    if (crop !== 'narrow') await hand.go(over(answer, frame, [0.62, 1.4]))
+    await wait(2600)
+    peek(null)
+    cites([])
+    hand.away(true)
   }
   for (const card of cards) card.addEventListener('click', () => opens(Number(card.dataset.source)))
   for (const number of all('[data-cites]')) {
@@ -43,6 +64,7 @@ export function directSources(player: Player, takePart: () => void): Scene {
 
   return {
     finish: () => {
+      hand.away(true)
       say(question, asked)
       works(false)
       done(true)
@@ -52,6 +74,7 @@ export function directSources(player: Player, takePart: () => void): Scene {
       for (const shown of [...cards, ...parts]) toggle(shown, true)
     },
     reset: () => {
+      hand.away(true)
       question.replaceChildren()
       works(false)
       done(false)
@@ -96,10 +119,12 @@ export function directSources(player: Player, takePart: () => void): Scene {
         toggle(part, true)
         if (citedIn(part).length === 0) continue
         cites(citedIn(part))
-        await wait(1500)
+        await wait(1100)
       }
       cites([])
-      await wait(5000)
+      await wait(900)
+      await looksUp(2)
+      await wait(4500)
     },
   }
 }

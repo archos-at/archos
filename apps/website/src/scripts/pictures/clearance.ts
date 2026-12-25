@@ -10,6 +10,9 @@ const COMPARED = [
   [2, 8],
   [3, 11],
 ] as const
+/** The finished picture stands this much longer before the story starts, so that it can be read. */
+const READ_MS = 1600
+const TURN_MS = 160
 
 export function directClearance(player: Player, takePart: () => void): Scene {
   const { one, all, wait, crop } = player
@@ -20,6 +23,8 @@ export function directClearance(player: Player, takePart: () => void): Scene {
   const [chip] = all('[data-source]')
   const title = one('.clearance-title')
   const row = (index: number): HTMLElement => one(`.clearance-check[data-measure="${index}"]`)
+
+  let settled = false
 
   const works = (on: boolean): void => toggle(one('[data-working-line]'), on)
   const compared = (points: number): void => say(count, (count.dataset.of ?? '').replace('{count}', String(points)))
@@ -39,24 +44,38 @@ export function directClearance(player: Player, takePart: () => void): Scene {
     button.addEventListener('click', () => {
       const [index, was] = [Number(button.dataset.measure), button.getAttribute('aria-pressed') === 'true']
       takePart()
+      peek(null)
       measure(was ? DEVIATION : index)
     })
   }
-  one(`[data-place="${DEVIATION}"]`).addEventListener('click', () => {
-    takePart()
-    peek(1)
-  })
+  for (const place of all('[data-place]')) {
+    place.addEventListener('click', () => {
+      const [index, was] = [Number(place.dataset.place), place.querySelector('[data-open]') !== null]
+      takePart()
+      if (!was) measure(index)
+      else measure(index === DEVIATION ? null : DEVIATION)
+    })
+  }
   for (const source of all('[data-source]')) {
     source.addEventListener('click', () => {
       const [index, was] = [Number(source.dataset.source), isOpen(Number(source.dataset.source))]
       takePart()
-      if (!was) peek(index)
+      measure(DEVIATION)
+      peek(was ? null : index)
     })
   }
-  for (const card of all('[data-peek]')) card.addEventListener('click', () => peek(null))
+  for (const card of all('[data-peek]')) {
+    card.addEventListener('click', () => {
+      takePart()
+      peek(null)
+      measure(DEVIATION)
+    })
+  }
 
   return {
     finish: () => {
+      if (settled) return
+      settled = true
       pointer.away()
       works(false)
       words(true)
@@ -65,6 +84,7 @@ export function directClearance(player: Player, takePart: () => void): Scene {
       measure(DEVIATION)
     },
     reset: () => {
+      settled = false
       pointer.away()
       works(false)
       words(false)
@@ -74,16 +94,18 @@ export function directClearance(player: Player, takePart: () => void): Scene {
       compared(0)
     },
     leave: async () => {
+      await wait(READ_MS)
+      settled = false
       peek(null)
       measure(null)
       await wait(260)
       mark(DEVIATION, false)
       words(false)
-      await wait(450)
+      await wait(200)
     },
     story: async () => {
       works(true)
-      await wait(700)
+      await wait(300)
       for (const [index, points] of COMPARED) {
         measure(index)
         await wait(380)
@@ -101,6 +123,7 @@ export function directClearance(player: Player, takePart: () => void): Scene {
       measure(DEVIATION)
       await wait(300)
       works(false)
+      await wait(TURN_MS)
       words(true)
       await wait(1900)
 
@@ -118,12 +141,11 @@ export function directClearance(player: Player, takePart: () => void): Scene {
         measure(index)
         await wait(1100)
       }
-      await pointer.press(title, 0.6)
+      await pointer.press(title, 0.9)
       measure(DEVIATION)
       await wait(900)
       await pointer.aside(beside)
       pointer.away()
-      await wait(900)
     },
   }
 }

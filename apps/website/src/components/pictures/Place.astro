@@ -1,21 +1,17 @@
 ---
 import '../../styles/pictures/place.css';
-import Icon from './Icon.astro';
+import Mark from './Mark.astro';
 
 interface Props {
   index: number;
   words: string;
   /** A place that holds up shows a tick instead of its number. */
   fine?: boolean;
-  /** The words grow to the left, where the drawing is empty. */
+  /** The words open to the left, where the drawing is empty. */
   left?: boolean;
-  label?: string;
 }
 
-const { index, words, fine = false, left = false, label } = Astro.props;
+const { index, words, fine = false, left = false } = Astro.props;
 ---
 
-<button type="button" class:list={['app-place app-pops', { 'is-fine': fine, 'is-left': left }]} data-place={index} aria-label={label ?? words}>
-  <span class="app-dot" aria-hidden="true">{fine ? <Icon name="circle-check" /> : index + 1}</span>
-  <span class="app-place-words" aria-hidden="true"><span data-words>{words}</span></span>
-</button>
+<button type="button" class:list={['picture-place', { 'is-fine': fine, 'is-left': left }]} data-place={index} aria-label={words}><Mark number={fine ? undefined : index + 1} label={words} /></button>

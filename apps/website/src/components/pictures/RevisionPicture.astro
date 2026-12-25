@@ -2,12 +2,15 @@
 import '../../styles/pictures/revision.css';
 import { getImage } from 'astro:assets';
 import photo from '../../assets/media/demo-panel-background.webp';
+import added from '../../assets/pictures/module-plan-new.webp';
 import plan from '../../assets/pictures/module-plan.webp';
 import copy from '../../i18n/pages/pictures';
 import type { Locale } from '../../i18n/paths';
 import identity, { withName } from '../../lib/identity';
+import Cursor from './Cursor.astro';
 import Face from './Face.astro';
 import Icon from './Icon.astro';
+import Mark from './Mark.astro';
 import MovingPicture from './MovingPicture.astro';
 import Peek from './Peek.astro';
 import Source from './Source.astro';
@@ -41,7 +44,7 @@ const person = notes.people.jonathan;
       <p class="app-rail-person"><Face name={person} person="jonathan" /><span>{person}<small>{rail.office}</small></span><Icon name="chevrons-up-down" /></p>
     </aside>
     <section class="revision-chat">
-      <div class="app-bar"><p class="app-file">{c.title}</p><span class="app-button is-icon is-bare" aria-hidden="true"><Icon name="square-pen" /></span><span class="app-button is-icon is-bare" aria-hidden="true"><Icon name="ellipsis" /></span></div>
+      <div class="app-bar"><p class="app-file">{c.name}</p><span class="app-button is-icon is-bare" aria-hidden="true"><Icon name="square-pen" /></span><span class="app-button is-icon is-bare" aria-hidden="true"><Icon name="ellipsis" /></span></div>
       <div class="revision-talk">
         <p class="app-bubble app-pops" data-question>{c.question}</p>
         <div class="takes-turns">
@@ -73,13 +76,15 @@ const person = notes.people.jonathan;
       <div class="revision-pane" data-pane>
         <div class="revision-sheet" data-sheet>
           <img src={plan.src} width={plan.width} height={plan.height} alt={c.drawing} draggable="false" />
+          {c.items.map((_, i) => <img class="revision-new fades" data-new={i} src={added.src} width={added.width} height={added.height} alt="" draggable="false" />)}
           {c.items.map((item, i) => (
-            <button type="button" class="app-region" data-mark={i} aria-label={item.title}><i></i><span class="app-dot app-pops">{i + 1}</span></button>
+            <button type="button" class="app-region" data-mark={i} aria-label={item.title}><i></i><Mark number={i + 1} label={item.mark} /></button>
           ))}
         </div>
         <span class="app-pager" aria-hidden="true"><Icon name="chevron-left" /><b>1</b><span>/ 1</span><Icon name="chevron-right" /><i></i><Icon name="minus" /><Icon name="plus" /></span>
       </div>
     </section>
+    <Cursor />
   </div>
 </MovingPicture>
 

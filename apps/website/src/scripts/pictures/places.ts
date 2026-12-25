@@ -1,33 +1,69 @@
 import { say, toggle, type Player } from './player'
 
-const FOLD_MS = 170
+const FOLD_MS = 200
+const GLIDE_MS = 260
+
+/** A point on the drawing, in the drawing's own pixels, and the side its words open to. */
+export interface Spot {
+  at: readonly [x: number, y: number]
+  left?: boolean
+}
 
 export interface Places {
   /** Puts a place's dot on the drawing, or takes it off. */
   mark: (index: number, on: boolean) => void
-  /** Grows one place into its words and folds the others back to their dots. */
+  /** Opens one place into its words and folds the others back to their dots. */
   tell: (index: number | null, words?: string) => void
+  /** Folds a place, glides its dot to another spot and opens it there. */
+  move: (index: number, to: Spot, words?: string) => void
 }
 
-export function placesOf({ all, one }: Player): Places {
-  const wordsAt = all('[data-place]').map((place) => place.querySelector<HTMLElement>('[data-words]')?.textContent ?? '')
+export function placesOf({ all }: Player): Places {
+  const marks = all('[data-place] > .app-mark')
+  const wordsOf = (index: number): HTMLElement => marks[index].querySelector<HTMLElement>(':scope > span > span') as HTMLElement
+  const own = marks.map((_, index) => wordsOf(index).textContent ?? '')
+  const spots = marks.map(() => '')
   let turn = 0
+  let foldedAt = 0
 
-  const widen = (index: number, words: string): void => {
-    const place = one(`[data-place="${index}"]`)
-    say(one(`[data-place="${index}"] [data-words]`), words)
-    place.dataset.wide = ''
+  const stand = (index: number, { at: [x, y], left = false }: Spot): void => {
+    const place = marks[index].parentElement as HTMLElement
+    place.classList.toggle('is-left', left)
+    place.style.setProperty('--at-x', String(x))
+    place.style.setProperty('--at-y', String(y))
+  }
+
+  const open = (index: number, words: string): void => {
+    say(wordsOf(index), words)
+    marks[index].dataset.open = ''
   }
   return {
-    mark: (index, on) => toggle(one(`[data-place="${index}"]`), on),
-    tell: (index, words = wordsAt[index ?? 0]) => {
+    mark: (index, on) => toggle(marks[index], on),
+    tell: (index, words = own[index ?? 0]) => {
       const mine = ++turn
-      const told = all('[data-place][data-wide]').find((place) => place.dataset.place === String(index))
-      if (index !== null && told?.querySelector('[data-words]')?.textContent === words) return
-      for (const place of all('[data-place]')) place.removeAttribute('data-wide')
+      const wasOpen = index !== null && marks[index].hasAttribute('data-open')
+      if (wasOpen && wordsOf(index).textContent === words) return
+      for (const mark of marks) mark.removeAttribute('data-open')
       if (index === null) return
-      if (!told) return widen(index, words)
-      globalThis.setTimeout(() => mine === turn && widen(index, words), FOLD_MS)
+      if (!wasOpen) return open(index, words)
+      globalThis.setTimeout(() => mine === turn && open(index, words), FOLD_MS)
+    },
+    move: (index, to, words) => {
+      const mine = ++turn
+      const now = performance.now()
+      if (marks[index].hasAttribute('data-open')) foldedAt = now + FOLD_MS
+      marks[index].removeAttribute('data-open')
+      const stays = spots[index] === to.at.join()
+      const unfold = (): void => {
+        if (mine === turn && words !== undefined) open(index, words)
+      }
+      globalThis.setTimeout(() => {
+        if (mine !== turn) return
+        spots[index] = to.at.join()
+        stand(index, to)
+        if (stays) unfold()
+        else globalThis.setTimeout(unfold, GLIDE_MS)
+      }, Math.max(0, foldedAt - now))
     },
   }
 }

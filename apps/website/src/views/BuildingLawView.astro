@@ -1,5 +1,4 @@
 ---
-import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import CTABand from '../components/CTABand.astro';
 import FAQ from '../components/FAQ.astro';
@@ -8,12 +7,12 @@ import Hero from '../components/Hero.astro';
 import InfoList from '../components/InfoList.astro';
 import SectionIntro from '../components/SectionIntro.astro';
 import TextLink from '../components/TextLink.astro';
+import NotesPicture from '../components/pictures/NotesPicture.astro';
 import { navigation } from '../i18n/nav';
 import copy from '../i18n/pages/building-law';
 import { localePath, type Locale } from '../i18n/paths';
 import { t } from '../i18n/ui';
 import { withName } from '../lib/identity';
-import { productImages, SCREENSHOT_QUALITY, SCREENSHOT_WIDTHS, SIZES } from '../lib/media';
 import { postOfPage } from '../lib/page-posts';
 
 // Markup and structure only. Text comes from src/i18n/pages/building-law.ts, in both locales.
@@ -35,14 +34,7 @@ const security = { label: ui.navSecurity, href: localePath('security', locale), 
     <SectionIntro title={c.intro.title} text={c.intro.text}>
       <TextLink href={postOfPage('buildingLaw', locale)} arrow>{c.intro.postLink}</TextLink>
     </SectionIntro>
-    <Image
-      src={productImages.floorPlanQuery}
-      widths={SCREENSHOT_WIDTHS}
-      sizes={SIZES.container}
-      quality={SCREENSHOT_QUALITY}
-      alt={c.intro.imageAlt}
-      style="display: block; width: 100%; height: auto; margin: var(--space-8) 0 var(--space-16); background: var(--surface-sunken);"
-    />
+    <div class="law-picture"><NotesPicture locale={locale} alt={c.intro.imageAlt} /></div>
     <FeatureTiles items={c.items} columns={3} />
   </section>
 
@@ -64,3 +56,7 @@ const security = { label: ui.navSecurity, href: localePath('security', locale), 
     <CTABand title={c.cta.title} text={c.cta.text} primary={nav.demo} secondary={security} area="building_law_cta" />
   </section>
 </BaseLayout>
+
+<style>
+  .law-picture { margin-top: var(--space-12); }
+</style>

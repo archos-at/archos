@@ -12,10 +12,9 @@
 [data-picture="notes"] [data-card="2"] { --x: 540; --y: 130; }
 
 .notes-area { position: absolute; z-index: 2; left: calc(1160 * var(--k) * 1px); top: calc(376 * var(--k) * 1px); width: calc(170 * var(--k) * 1px); height: calc(66 * var(--k) * 1px); padding: 0; border: 0; background: none; }
-.notes-area > i { position: absolute; inset: 0; border: 1.5px dashed var(--app-mark); border-radius: 4px; background: color-mix(in oklch, var(--app-mark) 7%, transparent); clip-path: inset(-2px calc((1 - var(--drawn, 1)) * 100% - 2px) calc((1 - var(--drawn, 1)) * 100% - 2px) -2px); transition: background-color 160ms; }
+.notes-area > i { position: absolute; inset: 0; border: 1.25px solid var(--app-mark); border-radius: 4px; background: color-mix(in oklch, var(--app-mark) 7%, transparent); clip-path: inset(-2px calc((1 - var(--drawn, 1)) * 100% - 2px) calc((1 - var(--drawn, 1)) * 100% - 2px) -2px); transition: background-color 160ms; }
 .notes-area:hover > i { background: color-mix(in oklch, var(--app-mark) 14%, transparent); }
-.notes-area > .app-dot { position: absolute; left: -10px; top: -10px; box-shadow: 0 0 0 1.5px var(--app-paper); transform-origin: 50% 50%; }
-.notes-area > .app-dot[data-on] { transition-timing-function: ease-out, cubic-bezier(0.2, 1.5, 0.4, 1), linear; }
+.notes-area > .app-mark { left: 6px; top: -13px; }
 
 .notes-agent { right: 78px; top: 84px; width: 280px; }
 .notes-agent-head { padding: 8px 12px; border-bottom: 1px solid var(--app-line); }
@@ -40,3 +39,4 @@
 [data-crop="narrow"] .notes-area { left: calc(940 * var(--k) * 1px); }
 [data-crop="narrow"] .notes-agent { left: 10px; right: 10px; top: auto; bottom: 52px; width: auto; }
 [data-crop="narrow"] .notes-agent .app-peek { left: 0; right: 0; top: auto; bottom: calc(100% + 8px); width: auto; transform-origin: 50% 100%; }
+[data-crop="narrow"] .notes-area > .app-mark { top: auto; bottom: -13px; }
