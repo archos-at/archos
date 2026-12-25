@@ -33,6 +33,7 @@ import { DecisionPage } from './decision-page'
 import { WhatChangedDialog } from './what-changed-dialog'
 import { mayDecideAnew, mayPutRight, type DecisionAction } from '../lib/actions'
 import { EndDialog } from './end-dialog'
+import { SayOverDialog } from './say-over-dialog'
 import { FolderSection } from './folder-section'
 import { ActiveFilters, DecisionsSearch } from './decisions-search'
 import { DecisionFolders, useFolderCount } from './decision-folders'
@@ -50,14 +51,14 @@ type Showing =
   | { window: 'rename'; folder: DecisionFolder }
   | { window: 'answer'; ids: readonly string[]; start?: AnswerStart }
   | { window: 'take-off'; decision: DecisionView; source: DecisionSourceView }
-  | { window: 'attach' | 'correct' | 'history' | 'withdraw' | 'what-changed' | 'ask-again' | 'end'; decision: DecisionView }
+  | { window: 'attach' | 'correct' | 'history' | 'withdraw' | 'what-changed' | 'ask-again' | 'end' | 'say-over'; decision: DecisionView }
 
-const windowOf = (action: Exclude<DecisionAction, 'remind' | 'takeBack' | 'holdsAgain' | 'yes' | 'unsure' | 'instead'>, decision: DecisionView, mayRecord: boolean): Showing => {
+const windowOf = (action: Exclude<DecisionAction, 'remind' | 'takeBack' | 'holdsAgain' | 'yes' | 'unsure' | 'instead' | 'stillHolds'>, decision: DecisionView, mayRecord: boolean): Showing => {
   if (action === 'answer' || action === 'answerAfterAll' || action === 'wrong' || action === 'putRight') return { window: 'answer', ids: [decision.id], start: action === 'wrong' || action === 'putRight' ? 'wrong' : 'read' }
   if (action === 'decide') return { window: 'record', recording: { kind: 'answer', question: decision } }
   if (action === 'change') {
     if (!mayDecideAnew(decision, mayRecord)) return { window: 'correct', decision }
-    return mayPutRight(decision) || decision.may.outdate ? { window: 'what-changed', decision } : { window: 'record', recording: { kind: 'change', earlier: decision } }
+    return mayPutRight(decision) || decision.may.outdate || decision.may.sayOver ? { window: 'what-changed', decision } : { window: 'record', recording: { kind: 'change', earlier: decision } }
   }
   if (action === 'askAgain') return { window: 'ask-again', decision }
   return { window: action, decision }
@@ -169,6 +170,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
     else if (action === 'unsure') void atOnce(action, decision, () => sayUnsure(projectId, decision), t('answer.sentBack', { name: decision.createdByName ?? t('told.someone') }))
     else if (action === 'remind') void atOnce(action, decision, () => remindOfDecision(decision.id), t('reminded', { name: decision.askedName ?? '' }))
     else if (action === 'takeBack' || action === 'holdsAgain') void takeBack(decision)
+    else if (action === 'stillHolds') void atOnce(action, decision, () => answerDecisions(projectId, { answers: [{ decisionId: decision.id, revision: decision.revision, answer: 'still_holds' }] }), t('stillHolds', { statement: decision.statement }))
     else if (action === 'instead') sayInstead(decision)
     else setShowing(windowOf(action, decision, log.mayRecord))
   }
@@ -294,9 +296,10 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
           if (now.window === 'correct') return <CorrectDialog {...window} decision={asItStands(now.decision)} decisions={log.decisions} folders={names} parts={choices.part} onCorrected={written} />
           if (now.window === 'what-changed') {
             const { decision } = now
-            return <WhatChangedDialog open={open} decision={decision} mayRecord={log.mayRecord} onDecidedAnew={() => setShowing({ window: 'record', recording: { kind: 'change', earlier: decision } })} onPutRight={() => setShowing({ window: 'correct', decision })} onOver={() => setShowing({ window: 'end', decision })} onClose={close} />
+            return <WhatChangedDialog open={open} decision={decision} mayRecord={log.mayRecord} onDecidedAnew={() => setShowing({ window: 'record', recording: { kind: 'change', earlier: decision } })} onPutRight={() => setShowing({ window: 'correct', decision })} onOver={() => setShowing({ window: 'end', decision })} onSayOver={() => setShowing({ window: 'say-over', decision })} onClose={close} />
           }
           if (now.window === 'end') return <EndDialog {...window} decision={asItStands(now.decision)} decisions={log.decisions} onHoldsAgain={(ended) => void takeBack(ended)} />
+          if (now.window === 'say-over') return <SayOverDialog {...window} decision={asItStands(now.decision)} />
           if (now.window === 'ask-again') return <AskAgainDialog {...window} decision={asItStands(now.decision)} />
           if (now.window === 'attach') return <AttachToDecision {...window} collectionName={collectionName} decision={asItStands(now.decision)} onAttached={written} />
           if (now.window === 'take-off') return <TakeOffDialog {...window} decision={asItStands(now.decision)} source={now.source} />

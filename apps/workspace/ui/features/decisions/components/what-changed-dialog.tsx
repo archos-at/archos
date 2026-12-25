@@ -13,11 +13,12 @@ import { STANDS_STILL } from './decision-window'
 import { Statement } from './statement'
 
 /** A new decision and a slip of the pen look the same from outside, so the person says which it is. */
-export function WhatChangedDialog({ open, decision, mayRecord, onDecidedAnew, onPutRight, onOver, onClose }: { open: boolean; decision: DecisionView; mayRecord: boolean; onDecidedAnew: () => void; onPutRight: () => void; onOver: () => void; onClose: () => void }): JSX.Element {
+export function WhatChangedDialog({ open, decision, mayRecord, onDecidedAnew, onPutRight, onOver, onSayOver, onClose }: { open: boolean; decision: DecisionView; mayRecord: boolean; onDecidedAnew: () => void; onPutRight: () => void; onOver: () => void; onSayOver: () => void; onClose: () => void }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   const choices = [
     { id: 'anew', title: t('changing.anew'), told: t('changing.anewTold'), choose: onDecidedAnew },
     ...(decision.may.outdate ? [{ id: 'over', title: t('changing.over'), told: t('changing.overTold'), choose: onOver }] : []),
+    ...(decision.may.sayOver ? [{ id: 'say-over', title: t('changing.over'), told: decision.confirmedByName ? t('changing.sayOverTold', { name: decision.confirmedByName }) : t('changing.sayOverToldLead'), choose: onSayOver }] : []),
     ...(mayPutRight(decision) ? [{ id: 'right', title: t(decision.may.correct ? 'changing.slip' : 'changing.misplaced'), told: t(decision.may.correct ? 'changing.slipTold' : 'changing.misplacedTold'), choose: onPutRight }] : []),
   ]
   return (
@@ -40,10 +41,10 @@ export function WhatChangedDialog({ open, decision, mayRecord, onDecidedAnew, on
             </button>
           ))}
         </div>
-        {!decision.may.outdate && mayRecord && decision.standing === 'confirmed' && (
+        {!decision.may.outdate && !decision.may.sayOver && mayRecord && decision.standing === 'confirmed' && (
           <p className="text-muted-foreground px-4 py-1 text-sm" data-testid="decision-changing-over-not-mine">
             <span className="text-foreground block text-[15px] font-medium">{t('changing.over')}</span>
-            {decision.confirmedByName ? t('changing.overBy', { name: decision.confirmedByName }) : t('changing.overByLead')}
+            {decision.saidOver ? t('changing.overSaid', { by: decision.saidOver.byName ?? t('told.someone'), name: decision.saidOver.askedName ?? t('told.lead') }) : decision.confirmedByName ? t('changing.overBy', { name: decision.confirmedByName }) : t('changing.overByLead')}
           </p>
         )}
         {!decision.may.correct && (

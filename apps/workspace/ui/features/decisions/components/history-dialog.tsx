@@ -73,6 +73,7 @@ export function HistoryDialog({ open, projectId, decision, onClose }: { open: bo
               <li key={`${event.at}-${event.act}`} className="flex flex-col text-sm leading-5">
                 <span className="text-foreground">{t(event.source === 'elicitation' ? 'acts.elsewhere' : event.byAgent ? 'acts.byAgent' : 'acts.by', { act: t(`acts.${event.act}`), name: event.byName ?? t('told.someone') })}</span>
                 <span className="text-muted-foreground">{words.day(event.at)}</span>
+                {event.note && <span className="text-muted-foreground break-words">{t('told.note', { note: event.note })}</span>}
                 {TOLD.filter((field) => field in event.before).map((field) => (
                   <span key={field} className="text-muted-foreground break-words">
                     {event.before[field] ? t('history.before', { field: t(`changed.${field}`), value: told(field, event.before[field]) }) : t('history.added', { field: t(`changed.${field}`) })}
@@ -81,6 +82,11 @@ export function HistoryDialog({ open, projectId, decision, onClose }: { open: bo
                 {event.replacedBefore.map((link, index) => (
                   <span key={link.decisionId ?? index} className="text-muted-foreground break-words">
                     {link.statement === null ? t('history.replacedInternal') : t('history.before', { field: t('changed.replaces'), value: link.statement })}
+                  </span>
+                ))}
+                {event.besideBefore.map((link, index) => (
+                  <span key={link.decisionId ?? index} className="text-muted-foreground break-words">
+                    {link.statement === null ? t('history.besideInternal') : t('history.before', { field: t('changed.beside'), value: link.statement })}
                   </span>
                 ))}
                 {[...event.attached.map((name) => ['attached', name] as const), ...event.takenOff.map((name) => ['takenOff', name] as const)].map(([what, name], index) => (

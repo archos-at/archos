@@ -129,7 +129,7 @@ export function RecordDialog({
   }, [recording.kind, typed, holding, newDecisionId, draft.changes, draft.folder])
   const candidates = (earlier ? [earlier] : beside).filter((one) => coversAll(draft, one))
   const changes = candidates.find(({ id }) => id === draft.changes)?.id ?? null
-  const write = async (replaced: string | null, place: Pick<Draft, 'folder' | 'appliesTo'>): Promise<DecisionView> => {
+  const write = async (replaced: string | null, place: Pick<Draft, 'folder' | 'appliesTo'>, besides: readonly SameMatter[] = []): Promise<DecisionView> => {
     if (question) return decideQuestion(projectId, question.id, { revision: question.revision, statement, ...decided, ...reason })
     const appliesTo = place.appliesTo?.trim()
     const folder = place.folder?.trim()
@@ -141,6 +141,7 @@ export function RecordDialog({
       ...(appliesTo && { appliesTo }),
       ...reason,
       ...(!isQuestion && replaced && { replaces: [replaced] }),
+      ...(besides.length > 0 && { beside: besides.map(({ id }) => id) }),
       ...((draft.internal || readersAsked) && { internal: draft.internal }),
       ...(draft.attached.length > 0 && { documentIds: draft.attached.map(({ id }) => id) }),
     })
@@ -151,7 +152,7 @@ export function RecordDialog({
   const save = async (answered?: { replaced: SameMatter | null }): Promise<void> => {
     if (!ready || busy) return
     if (!answered && unsettled.length > 0) return setAsking(true)
-    const saved = await run(() => write(answered?.replaced?.id ?? changes, answered?.replaced ? placedLike(answered.replaced) : draft))
+    const saved = await run(() => write(answered?.replaced?.id ?? changes, answered?.replaced ? placedLike(answered.replaced) : draft, answered?.replaced === null ? unsettled : []))
     setAsking(false)
     if (!saved) return
     onRecorded(saved)

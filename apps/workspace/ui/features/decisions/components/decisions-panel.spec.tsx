@@ -32,7 +32,7 @@ import type { DecisionView } from '@/lib/project-decisions/view'
 import type { DecisionList } from '@/lib/project-decisions/wire'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
-import { act, render, screen, waitFor, within } from '@/test-utils'
+import { act, cleanup, render, screen, waitFor, within } from '@/test-utils'
 import { decisionFixture as decision, linkTo, waitingFixture as waits } from '../lib/decision-fixture'
 import { DecisionsPanel } from './decisions-panel'
 
@@ -292,7 +292,7 @@ describe('answering', () => {
     write = () => answered(decision(1, steel.statement, { revision: 2, may: { takeBack: true } }))
     const user = show()
     for (const [press, replaces] of [
-      ['decision-which-both', {}],
+      ['decision-which-both', { beside: [wood.id] }],
       ['decision-which-replaces', { replaces: [wood.id] }],
     ] as const) {
       sent = []
@@ -588,7 +588,7 @@ it('records one sentence in the opened folder, with nothing else to fill in', as
   await user.type(screen.getByTestId('decision-statement'), 'Rinne außen{Enter}')
   await user.click(await screen.findByTestId('decision-which-both'))
   await waitFor(() => expect(sent).toHaveLength(1))
-  expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Rinne außen', decidedByUserId: 'me', folder: 'Dach' })
+  expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Rinne außen', decidedByUserId: 'me', folder: 'Dach', beside: [log[0].id] })
 })
 
 it('does not take the folder from the decision that is open, but from the one it replaces, with its part', async () => {
@@ -640,6 +640,67 @@ it('tells whoever cannot end one who can, instead of leaving the choice out', as
   await press(user, 'change')
   expect(screen.queryByTestId('decision-changing-over')).toBeNull()
   expect(screen.getByTestId('decision-changing-over-not-mine')).toHaveTextContent('It no longer holdsJulian Thaler or the project lead can note that. Until then it goes on holding.')
+})
+
+const over = (said: Partial<NonNullable<DecisionView['saidOver']>> = {}): DecisionView['saidOver'] => ({ byName: 'Lena', askedName: 'Julian Thaler', at: '2026-12-20T10:00:00.000Z', note: null, ...said })
+
+it('lets whoever cannot end one ask the person who can', async () => {
+  log = [decision(1, 'Besucher gehen hinten hinein.', { confirmedByName: 'Julian Thaler', may: { sort: true, sayOver: true } })]
+  write = () => answered({ ...log[0], saidOver: over({ byName: 'Mia' }) })
+  const user = show(log[0])
+  await press(user, 'change')
+  expect(screen.getByTestId('decision-changing-say-over')).toHaveTextContent('It no longer holdsYou let Julian Thaler know. Until then it goes on holding.')
+  await user.click(screen.getByTestId('decision-changing-say-over'))
+  await user.type(screen.getByTestId('decision-say-over-note'), 'Seit dem Umbau vorne.')
+  await user.click(screen.getByTestId('decision-say-over-save'))
+  await waitFor(() => expect(sent[0]?.body.answers).toEqual([{ decisionId: log[0].id, revision: 1, answer: 'says_over', note: 'Seit dem Umbau vorne.' }]))
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Julian Thaler was asked.'))
+})
+
+it('says on one that holds who thinks otherwise and who is asked', async () => {
+  log = [decision(1, 'Besucher gehen hinten hinein.', { saidOver: over({ note: 'Seit dem Umbau vorne.' }), confirmedByName: 'Julian Thaler', may: { sort: true } })]
+  const user = show(log[0])
+  expect(screen.getByTestId('decision-page')).toHaveTextContent('“Seit dem Umbau vorne.”')
+  expect(screen.getByTestId('decision-page')).toHaveTextContent('Waits for Julian Thaler.')
+  expect(screen.queryByTestId('decision-page-stillHolds')).toBeNull()
+  await press(user, 'change')
+  expect(screen.getByTestId('decision-changing-over-not-mine')).toHaveTextContent('Lena has asked Julian Thaler already.')
+})
+
+it('asks the person told among the waiting ones whether it still holds', async () => {
+  const doors = decision(1, 'Besucher gehen hinten hinein.', { saidOver: over({ note: 'Seit dem Umbau vorne.' }), waitsForMe: true, may: { outdate: true, stillHolds: true } })
+  for (const [button, answer] of [['decision-answer-still-holds', 'still_holds'], ['decision-answer-over', 'outdated']]) {
+    log = [doors]
+    sent = []
+    write = () => answered({ ...doors, saidOver: null, waitsForMe: false, standing: answer === 'outdated' ? 'outdated' : 'confirmed', may: { ...doors.may, takeBack: true } })
+    const user = show()
+    await user.click(screen.getByTestId('decisions-waiting'))
+    expect(screen.getByTestId('decision-still-holds')).toHaveTextContent('Seit dem Umbau vorne.')
+    await user.click(screen.getByTestId(button))
+    await waitFor(() => expect(sent[0]?.body.answers).toEqual([{ decisionId: doors.id, revision: 1, answer }]))
+    cleanup()
+  }
+})
+
+it('answers on the page of one that somebody says is over', async () => {
+  log = [decision(1, 'Besucher gehen hinten hinein.', { saidOver: over(), waitsForMe: true, may: { outdate: true, stillHolds: true } })]
+  write = () => answered({ ...log[0], saidOver: null })
+  const user = show(log[0])
+  expect(screen.getByTestId('decision-page-end')).toBeInTheDocument()
+  await press(user, 'stillHolds')
+  await waitFor(() => expect(sent[0]?.body.answers).toEqual([{ decisionId: log[0].id, revision: 1, answer: 'still_holds' }]))
+})
+
+it('names a decision and its exception on both pages', () => {
+  const stone = decision(1, 'Alle Böden in Stein.')
+  const wood = decision(2, 'Büro in Eiche.', { beside: [linkTo(stone)], alongside: [besides(stone)] })
+  for (const [one, other] of [[{ ...stone, beside: [linkTo(wood)] }, wood], [wood, stone]]) {
+    log = [one, other]
+    show(one)
+    expect(screen.getByTestId('decision-around')).toHaveTextContent(`Holds beside it${other.statement}`)
+    expect(within(screen.getByTestId('decision-around')).getAllByTestId('decision-page-link')).toHaveLength(1)
+    cleanup()
+  }
 })
 
 it('names on one that holds what waits beside it', () => {

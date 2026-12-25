@@ -15,6 +15,7 @@ export interface DecisionWords {
   /** What somebody needs to know before they say that it is right. */
   asked: (decision: DecisionView) => string[]
   readBy: (decision: DecisionView) => string[]
+  over: (decision: DecisionView) => string[]
   /** With what is known of the log, also who had decided what gives way. */
   replaces: (decision: DecisionView, log?: readonly DecisionView[]) => string[]
   listed: (names: readonly string[]) => string
@@ -65,6 +66,12 @@ export function useDecisionWords(): DecisionWords {
       if (quote) return [place ? t('told.quoteFrom', { quote, place }) : t('told.quote', { quote })]
       return label ? [t('told.saidIn', { place: label })] : []
     }
+    const over = ({ saidOver, waitsForMe }: DecisionView): string[] => {
+      if (!saidOver) return []
+      const said = t('told.saidOver', { name: saidOver.byName ?? someone, date: day(saidOver.at) })
+      const waitsNow = waitsForMe ? t('told.waitsForYou') : saidOver.askedName ? t('told.waitsFor', { name: saidOver.askedName }) : t('told.waitsForLead')
+      return [said, ...(saidOver.note ? [t('told.note', { note: saidOver.note })] : []), waitsNow]
+    }
     const told = (decision: DecisionView): string[] => {
       const reason = decision.reason ? [decision.reason] : []
       if (decision.standing === 'open') return [decision.byAgent ? recorded(decision) : t('told.asked', { name: decision.createdByName ?? someone, date: day(decision.createdAt) }), ...reason]
@@ -75,7 +82,7 @@ export function useDecisionWords(): DecisionWords {
       if (claims(decision)) return [claimed(decision), ...unproven(decision), ...reason, ...from, ...answers, waits(decision)]
       const lines = [decided(decision, decision.createdAt), ...unproven(decision), ...reason, ...from, ...answers]
       if (decision.standing === 'unconfirmed') return [...lines, waits(decision)]
-      return lines
+      return [...lines, ...over(decision)]
     }
     const asked = (decision: DecisionView): string[] => {
       const rest = [...unproven(decision), ...(decision.reason ? [decision.reason] : []), ...decision.sources.flatMap(found)]
@@ -91,6 +98,6 @@ export function useDecisionWords(): DecisionWords {
       if (state === 'no-access') return askWhom
       return state === 'deleted' ? [t('attach.deleted'), askWhom].filter((part) => part !== null).join(', ') : null
     }
-    return { day, calendarDay: (on) => formatCalendarDay(on, locale), told, asked, readBy, replaces, listed, standsNow }
+    return { day, calendarDay: (on) => formatCalendarDay(on, locale), told, asked, readBy, over, replaces, listed, standsNow }
   }, [t, day, locale])
 }
