@@ -44,8 +44,8 @@ import { createHash } from "node:crypto";
  */
 function pinnedVersion(file, constant) {
   const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", file), "utf8");
-  const version = new RegExp(`${constant} = "(\\d+\\.\\d+\\.\\d+)"`).exec(source)?.[1];
-  if (!version) throw new Error(`${constant} not found in ${file}`);
+  const version = source.split(`${constant} = "`)[1]?.split('"')[0] ?? "";
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`${constant} not found in ${file}`);
   return version;
 }
 const CNPG_OPERATOR_VERSION = pinnedVersion("src/data/postgres.ts", "CNPG_OPERATOR_VERSION");
