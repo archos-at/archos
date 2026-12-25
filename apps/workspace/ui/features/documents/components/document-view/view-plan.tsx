@@ -288,7 +288,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
                 <FileNameIndexNote
                   inName={file.revisionFacts?.fileNameSaysIndex}
                   titleBlock={indexCodeOf(file)}
-                  className="bg-card/95 rounded-control px-2.5 py-1 shadow-sm backdrop-blur-sm"
+                  className="bg-desk rounded-control px-2.5 py-1"
                 />
               )}
             </div>
