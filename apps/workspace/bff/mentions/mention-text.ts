@@ -27,20 +27,22 @@ function endsAtBoundary(character: string | undefined): boolean {
   return character === undefined || !/[\p{L}\p{N}_-]/u.test(character)
 }
 
-export function findMentionQuery(text: string, caret: number): MentionQuery | null {
+export function findMarkedQuery(text: string, caret: number, mark: '@' | '#'): MentionQuery | null {
   const position = Math.max(0, Math.min(caret, text.length))
 
   for (let index = position - 1; index >= 0; index -= 1) {
     if (position - index > MAX_QUERY_LENGTH + 1) return null
     const character = text[index]
     if (/\s/.test(character)) return null
-    if (character !== '@') continue
+    if (character !== mark) continue
     if (!isBoundary(text[index - 1])) return null
     return { query: text.slice(index + 1, position), start: index, end: position }
   }
 
   return null
 }
+
+export const findMentionQuery = (text: string, caret: number): MentionQuery | null => findMarkedQuery(text, caret, '@')
 
 export function insertMention(
   text: string,

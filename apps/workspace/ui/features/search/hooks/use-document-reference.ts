@@ -2,10 +2,12 @@
 
 import { useCallback, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 
+import type { MentionQuery } from '@/lib/mentions/mention-text'
 import type { DocumentHit, SearchHit, SearchKind, SearchScopeQuery } from '@/lib/search/search-wire'
 import type { ComposerSearchPickerAria, ComposerSearchPickerHandle } from '../components/composer-search-picker'
 import { COMPOSER_PICKER_HITS } from '../components/composer-search-picker'
-import { findDocumentReferenceQuery, insertDocumentReference, type DocumentReferenceQuery } from '../lib/document-reference'
+import { findDocumentReferenceQuery, insertDocumentReference } from '../lib/document-reference'
+import { hitHref } from '../lib/search-hrefs'
 import { usePaletteSearch, type PaletteSearch } from './use-palette-search'
 
 const DOCUMENTS: readonly SearchKind[] = ['document']
@@ -32,12 +34,13 @@ export interface UseDocumentReferenceResult {
 }
 
 export function useDocumentReference({ text, enabled, scope, onReplaceText, onPick }: UseDocumentReferenceOptions): UseDocumentReferenceResult {
-  const [range, setRange] = useState<DocumentReferenceQuery | null>(null)
+  const [range, setRange] = useState<MentionQuery | null>(null)
   const [dismissed, setDismissed] = useState(false)
   const [aria, setAria] = useState<ComposerSearchPickerAria>({ listboxId: null, activeOptionId: null })
   const pickerRef = useRef<ComposerSearchPickerHandle>(null)
   const open = enabled && range !== null && !dismissed
-  const search = usePaletteSearch(range?.query ?? '', scope, open, { kinds: DOCUMENTS, limit: COMPOSER_PICKER_HITS })
+  const search = usePaletteSearch(range?.query ?? '', scope, open, { kinds: DOCUMENTS, limit: COMPOSER_PICKER_HITS, surface: 'composer' })
+  const { opening } = search
 
   const syncQuery = useCallback(
     (nextText: string, caret: number) => {
@@ -52,13 +55,14 @@ export function useDocumentReference({ text, enabled, scope, onReplaceText, onPi
   const select = useCallback(
     (hit: SearchHit) => {
       if (!range || hit.kind !== 'document') return
+      opening(hitHref(hit))
       const { text: nextText, caret } = insertDocumentReference(text, range, hit.title ?? hit.name)
       onReplaceText(nextText, caret)
       onPick(hit)
       setRange(null)
       setDismissed(false)
     },
-    [range, text, onReplaceText, onPick]
+    [range, text, onReplaceText, onPick, opening]
   )
 
   const handleKeyDown = useCallback(

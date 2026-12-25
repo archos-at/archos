@@ -19,6 +19,17 @@ export function surfaceScope(surface: SearchSurface, state: Pick<SearchUrlState,
   }
 }
 
+type ScopeKind = NonNullable<SearchScopeQuery['scope']>
+
+export const scopeKind = (scope: SearchScopeQuery): ScopeKind => scope.scope ?? (scope.projectId ? 'project' : 'office')
+
 export function projectFromSavedScope(surface: SearchSurface, scope: SearchScopeQuery): string | null {
-  return surface.kind === 'office' && scope.scope === 'project' && scope.projectId ? scope.projectId : null
+  return surface.kind === 'office' && scopeKind(scope) === 'project' ? (scope.projectId ?? null) : null
+}
+
+export function savedScopeRunsOn(surface: SearchSurface, scope: SearchScopeQuery): boolean {
+  const kind = scopeKind(scope)
+  if (surface.kind === 'office') return kind === 'office' || kind === 'office_and_own' || (kind === 'project' && !scope.folderId)
+  if (kind !== surface.kind || (scope.folderId ?? null) !== (surface.folderId ?? null)) return false
+  return surface.kind !== 'project' || surface.projectId === scope.projectId
 }
