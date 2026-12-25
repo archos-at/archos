@@ -270,6 +270,7 @@ export const collaboration: typeof en.collaboration = {
       label: 'Weitergeben',
       done: '{name} hat es jetzt.',
       nobody: 'Hier kann sonst niemand antworten.',
+      failed: 'Die Personen konnten nicht geladen werden.',
     },
     shelf: {
       label: 'Weggelegtes',

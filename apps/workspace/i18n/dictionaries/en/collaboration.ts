@@ -263,6 +263,7 @@ export const collaboration = {
       label: 'Pass on',
       done: '{name} has it now.',
       nobody: 'Nobody else can answer here.',
+      failed: 'The people could not be loaded.',
     },
     shelf: {
       label: 'Put away',
