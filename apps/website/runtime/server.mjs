@@ -25,7 +25,7 @@ import { cacheControlFor } from './cache-control.mjs'
 import { HEALTH_PATH, cmsImageOrigins, isPreviewPath, securityHeaders } from './security-headers.mjs'
 import { analyticsOrigins, webAnalyticsConfig } from './web-analytics.mjs'
 import { goneStatus } from './gone.mjs'
-import { isCopyOfSite } from './indexing.mjs'
+import { isCopyOfSite, isMarkdownTwin } from './indexing.mjs'
 
 process.env.ASTRO_NODE_AUTOSTART = 'disabled'
 const { handler } = await import('../dist/server/entry.mjs')
@@ -66,7 +66,7 @@ const PREVIEW_HEADERS = securityHeaders(ANALYTICS, CMS_ORIGINS, CMS_ORIGINS)
 const server = http.createServer((req, res) => {
   const pathname = (req.url ?? '/').split(/[?#]/, 1)[0]
   for (const [name, value] of isPreviewPath(pathname) && CMS_ORIGINS.length ? PREVIEW_HEADERS : SECURITY_HEADERS) res.setHeader(name, value)
-  if (isCopyOfSite(req.headers.host, process.env.PUBLIC_SITE_URL)) res.setHeader('X-Robots-Tag', 'noindex')
+  if (isCopyOfSite(req.headers.host, process.env.PUBLIC_SITE_URL) || isMarkdownTwin(pathname)) res.setHeader('X-Robots-Tag', 'noindex')
   if ((req.url ?? '').split('?', 1)[0] === HEALTH_PATH) {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
     res.end(req.method === 'HEAD' ? undefined : 'ok\n')

@@ -4,7 +4,7 @@ type LookItem = Extract<AnswerCard, { type: 'look' }>['items'][number]
 
 export const lookItemShown = (origin: LookItem['origin']): boolean => origin === 'reference' || origin === 'answer'
 
-export const looksAtNothing = (card: AnswerCard | undefined): boolean => card?.type === 'look' && card.items.length === 0
+export const looksAtNothing = (card: AnswerCard | undefined): boolean => card?.type === 'look' && card.items.length === 0 && !card.counts?.some(({ rings }) => rings.length > 0)
 
 export const EVIDENCE_INK = 'var(--evidence-ink)'
 

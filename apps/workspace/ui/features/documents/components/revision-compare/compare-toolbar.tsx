@@ -162,7 +162,17 @@ export type MarkState =
   | { kind: 'done'; page: number }
   | { kind: 'missing'; page: number }
 
-export function MarkButton({ state, onMark, className }: { state: MarkState; onMark: () => void; className?: string }): JSX.Element {
+export function MarkButton({
+  state,
+  onMark,
+  quiet = false,
+  className,
+}: {
+  state: MarkState
+  onMark: () => void
+  quiet?: boolean
+  className?: string
+}): JSX.Element {
   const t = useTranslations(filesCopy)
   const { page } = state
   const label =
@@ -175,7 +185,7 @@ export function MarkButton({ state, onMark, className }: { state: MarkState; onM
           : t('compare.markPage', { page })
   return (
     <Button
-      variant="secondary"
+      variant={quiet ? 'ghost' : 'secondary'}
       size="sm"
       className={className}
       loading={state.kind === 'loading'}

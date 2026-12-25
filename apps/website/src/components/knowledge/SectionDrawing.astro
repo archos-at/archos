@@ -1,0 +1,356 @@
+---
+/**
+ * One house drawn in section, in which every glossary term is a place. With `focus` the stage
+ * shows that term's place and marks it red; without it, the whole house with every term as a link.
+ * Geometry: lib/section-drawing.ts.
+ */
+import copy from '../../i18n/pages/glossary';
+import { glossaryPath, type GlossarySlug } from '../../i18n/knowledge-paths';
+import type { Locale } from '../../i18n/paths';
+import { GROUPS, TERM_NUMBERS } from '../../lib/glossary-groups';
+import { HUB_BOUNDS, PANELS, unitsPerPixel, view } from '../../lib/section-drawing';
+import { overviewMarks, pinOf, PLACES, sheet, SPOTS, TITLE_BLOCK, type Note } from '../../lib/section-places';
+import { topicCopy } from '../../lib/topics';
+import { line, type Point } from '../../lib/section-pen';
+
+interface Props {
+  locale: Locale;
+  /** The term the drawing is cropped to and marks; without it the whole building shows, every term a link */
+  focus?: GlossarySlug;
+  /** What the drawing shows, in words */
+  label: string;
+}
+
+const { locale, focus, label } = Astro.props;
+const words = copy[locale].notes;
+const place = focus && PLACES[focus];
+const drawing = sheet(place ? place.sheet : 'house', place);
+const { x0, h0, x1, h1 } = drawing.bounds;
+const viewBox = `${x0} ${-h1} ${x1 - x0} ${h1 - h0}`;
+
+const stage = place && (() => {
+  const wide = view(place.crop);
+  const narrow = view(place.phone);
+  return [
+    `--bx:${x0}`, `--by:${-h1}`, `--bw:${x1 - x0}`, `--bh:${h1 - h0}`,
+    `--d-cx:${wide.cx}`, `--d-cy:${wide.cy}`, `--d-cw:${wide.cw}`, `--d-ch:${wide.ch}`, `--d-px:${unitsPerPixel(place.crop, 1312, 648)}`,
+    `--p-cx:${narrow.cx}`, `--p-cy:${narrow.cy}`, `--p-cw:${narrow.cw}`, `--p-ch:${narrow.ch}`, `--p-px:${unitsPerPixel(place.phone, 390, 540)}`,
+  ].join(';');
+})();
+
+const text = (note: Note): string[] => ((words[focus!] as Record<string, string>)[note.key] ?? '').split('\n');
+let numbered = 0;
+const notes = (place?.notes ?? []).map((note) => {
+  const pin = pinOf(note);
+  return { ...note, rows: text(note), pin, number: pin ? ++numbered : undefined };
+});
+const leaders = notes.flatMap((note) => (note.to ? [line(note.at[0], note.at[1], note.to[0], note.to[1])] : [])).join('');
+const dots = notes.flatMap((note) => (note.to ? [note.to] : []));
+
+const percent = ([x, h]: Point, box = HUB_BOUNDS): string => `left:${(((x - box.x0) / (box.x1 - box.x0)) * 100).toFixed(2)}%;top:${(((box.h1 - h) / (box.h1 - box.h0)) * 100).toFixed(2)}%`;
+const term = (slug: GlossarySlug) => ({ slug, number: TERM_NUMBERS.get(slug)!, name: topicCopy(`glossary/${slug}`, locale).name, href: glossaryPath(locale, slug), spot: SPOTS[slug] });
+const terms = focus ? [] : [...TERM_NUMBERS.keys()].map(term);
+const groups = focus ? [] : GROUPS.map(({ key, slugs }) => ({ name: copy[locale].groups[key], terms: slugs.map(term) }));
+const hubViewBox = `${HUB_BOUNDS.x0} ${-HUB_BOUNDS.h1} ${HUB_BOUNDS.x1 - HUB_BOUNDS.x0} ${HUB_BOUNDS.h1 - HUB_BOUNDS.h0}`;
+const lit = (slug: string) => `.sd-hub:has([data-term="${slug}"]:is(:hover,:focus-visible))`;
+const hover = terms.map(({ slug }) => `${lit(slug)} [data-mark="${slug}"]{visibility:visible}${lit(slug)} [data-term="${slug}"]{--lit:var(--markup)}`).join('');
+---
+
+{place ? (
+  <figure class="sd sd-term ui-wide">
+    <div class="sd-frame" style={stage} data-sheet={place.sheet}>
+      <svg class="sd-stage" viewBox={viewBox} role="img" aria-label={label}>
+        {drawing.layers.map(({ ink, d }) => <path class={`sd-ink sd-${ink}`} d={d} />)}
+        <path class="sd-leader sd-labelled" d={leaders} />
+        <g class="sd-mark">
+          {place.marks.map(({ kind, d }) => <path class={`sd-m sd-m-${kind}`} d={d} pathLength="1" />)}
+        </g>
+        <g class="sd-labelled">{dots.map(([x, h]) => <circle class="sd-dot" cx={x} cy={-h} />)}</g>
+      </svg>
+      <ul class="sd-notes sd-labelled">
+        {notes.map(({ at, align = 'start', tone = 'ink', rows: [first, ...rest] }) => (
+          <li class={`sd-note sd-placed sd-${tone} sd-at-${align}`} style={`--x:${at[0]};--y:${-at[1]}`}>
+            <span class="sd-note-main">{first}</span>
+            {rest.map((row) => <span class="sd-note-sub">{row}</span>)}
+          </li>
+        ))}
+      </ul>
+      <ul class="sd-pins sd-pinned" aria-hidden="true">
+        {notes.map(({ pin, number }) => pin && <li class="sd-pin sd-placed" style={`--x:${pin[0]};--y:${-pin[1]}`}>{number}</li>)}
+      </ul>
+    </div>
+    <ul class="sd-key sd-pinned">
+      {notes.map(({ number, tone = 'ink', rows: [first, ...rest] }) => (
+        <li class={`sd-${tone}`}>
+          <span class:list={[number && 'sd-pin']}>{number}</span>
+          <span>
+            <span class="sd-note-main">{first}</span>
+            {rest.map((row) => <span class="sd-note-sub">{row}</span>)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  </figure>
+) : (
+  <figure class="sd sd-hub ui-wide">
+    <style is:inline set:html={hover} />
+    <svg class="sd-defs" width="0" height="0" aria-hidden="true">
+      <defs>
+        <g id="sd-house">
+          {drawing.layers.map(({ ink, d }) => <path class={`sd-ink sd-${ink}`} d={d} />)}
+        </g>
+      </defs>
+    </svg>
+    <div class="sd-overview" style={`aspect-ratio:${HUB_BOUNDS.x1 - HUB_BOUNDS.x0} / ${HUB_BOUNDS.h1 - HUB_BOUNDS.h0};--px:${(HUB_BOUNDS.x1 - HUB_BOUNDS.x0) / 1376}`}>
+      <svg class="sd-overview-drawing" viewBox={hubViewBox} role="img" aria-label={label}>
+        <use href="#sd-house" />
+        <path class="sd-ink sd-line" d={TITLE_BLOCK.frame + TITLE_BLOCK.rules} /><path class="sd-ink sd-faint" d={TITLE_BLOCK.writing} />
+        {terms.map(({ slug }) => (
+          <g class="sd-shown" data-mark={slug}>
+            {overviewMarks(slug).map(({ kind, d }) => <path class={`sd-m sd-m-${kind}`} d={d} />)}
+          </g>
+        ))}
+      </svg>
+      <ul class="sd-spots" aria-hidden="true">
+        {terms.map(({ slug, number, href, spot }) => (
+          <li class="sd-marker" style={percent(spot)}>
+            <a href={href} data-term={slug} tabindex="-1"><span>{number}</span></a>
+          </li>
+        ))}
+      </ul>
+    </div>
+    <div class="sd-legend">
+      {groups.map(({ name, terms: listed }) => (
+        <div class="sd-legend-group">
+          <p class="sd-legend-name">{name}</p>
+          <ol>
+            {listed.map(({ slug, number, name: termName, href }) => (
+              <li><a href={href} data-term={slug}><span class="sd-number">{number}</span><span class="sd-legend-term">{termName}</span></a></li>
+            ))}
+          </ol>
+        </div>
+      ))}
+    </div>
+    <div class="sd-panels">
+      <p class="sd-numbers small">{copy[locale].numbers}</p>
+      {PANELS.map(({ crop: [left, bottom, right, top], holds }) => (
+        <div class="sd-panel" style={`aspect-ratio:${right - left} / ${top - bottom};--px:${(right - left) / 390}`}>
+          <svg class="sd-overview-drawing" viewBox={`${left} ${-top} ${right - left} ${top - bottom}`} aria-hidden="true">
+            <use href="#sd-house" />
+            <path class="sd-ink sd-line" d={TITLE_BLOCK.frame + TITLE_BLOCK.rules} /><path class="sd-ink sd-faint" d={TITLE_BLOCK.writing} />
+          </svg>
+          <ul class="sd-callouts">
+            {terms.filter(({ spot }) => holds(spot[0])).map(({ number, name, href, spot }) => (
+              <li class="sd-marker" style={percent(spot, { x0: left, h0: bottom, x1: right, h1: top })}>
+                <a href={href} aria-label={`${number} ${name}`}><span>{number}</span></a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </figure>
+)}
+
+<script>
+  const frame = document.querySelector<HTMLElement>('.sd-frame[data-sheet]');
+  if (frame && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    const key = 'section-view';
+    const names = ['--cx', '--cy', '--cw', '--ch'] as const;
+    const current = () => Object.fromEntries(names.map((name) => [name, getComputedStyle(frame).getPropertyValue(name)]));
+    let previous: Record<string, string> | null = null;
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+      if (stored?.sheet === frame.dataset.sheet) previous = stored.view;
+      sessionStorage.setItem(key, JSON.stringify({ sheet: frame.dataset.sheet, view: current() }));
+    } catch {
+      previous = null;
+    }
+    if (previous) {
+      for (const name of names) frame.style.setProperty(name, previous[name]);
+      frame.getBoundingClientRect();
+      frame.classList.add('is-gliding');
+      for (const name of names) frame.style.removeProperty(name);
+    }
+  }
+</script>
+
+<style>
+  @property --cx { syntax: '<number>'; inherits: true; initial-value: 0; }
+  @property --cy { syntax: '<number>'; inherits: true; initial-value: 0; }
+  @property --cw { syntax: '<number>'; inherits: true; initial-value: 1; }
+  @property --ch { syntax: '<number>'; inherits: true; initial-value: 1; }
+
+  .sd { margin: 0; }
+
+  .sd-frame {
+    --cx: var(--d-cx);
+    --cy: var(--d-cy);
+    --cw: var(--d-cw);
+    --ch: var(--d-ch);
+    --px: var(--d-px);
+    position: relative;
+    overflow: hidden;
+    container-type: size;
+    height: clamp(560px, 72vh, 760px);
+    view-transition-name: section-drawing;
+  }
+
+  .sd-stage, .sd-placed { --s: min(100cqw / var(--cw), 100cqh / var(--ch)); }
+
+  .sd-stage {
+    position: absolute;
+    width: calc(var(--s) * var(--bw));
+    height: calc(var(--s) * var(--bh));
+    left: calc(50cqw - (var(--cx) - var(--bx)) * var(--s));
+    top: calc(50cqh - (var(--cy) - var(--by)) * var(--s));
+    overflow: hidden;
+  }
+
+  .sd-ink, .sd-leader { vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+  .sd-paper { fill: var(--surface); stroke: none; }
+  .sd-poche { fill: var(--ink); stroke: var(--ink); stroke-width: 0.6; }
+  .sd-cut { fill: none; stroke: var(--ink); stroke-width: 2.6; }
+  .sd-line { fill: none; stroke: var(--ink); stroke-width: 1.15; }
+  .sd-thin { fill: none; stroke: var(--ink-muted); stroke-width: 0.7; }
+  .sd-faint, .sd-existing { fill: none; stroke: var(--line-strong); stroke-width: 0.8; }
+  .sd-new { fill: none; stroke: var(--markup); stroke-width: 1.2; }
+
+  .sd-leader { fill: none; stroke: var(--ink-muted); stroke-width: 0.8; }
+  .sd-dot { fill: var(--ink); r: calc(var(--px) * 2.6); }
+
+  .sd-m { fill: none; stroke: var(--markup); stroke-linejoin: round; stroke-linecap: round; }
+  .sd-m-dim { stroke-width: calc(var(--px) * 1.3); }
+  .sd-m-stroke { stroke-width: calc(var(--px) * 2.4); }
+  .sd-m-heavy { stroke-width: calc(var(--px) * 4); }
+  .sd-m-hatch { stroke-width: calc(var(--px) * 0.9); }
+  .sd-m-solid { fill: var(--markup); stroke: none; }
+  .sd-m-paper { fill: var(--surface); stroke: none; }
+  [data-sheet='submission'] .sd-note { background: none; }
+
+  .sd-notes, .sd-pins, .sd-key, .sd-callouts { list-style: none; margin: 0; padding: 0; }
+  .sd-placed {
+    position: absolute;
+    left: calc(50cqw + (var(--x) - var(--cx)) * var(--s));
+    top: calc(50cqh + (var(--y) - var(--cy)) * var(--s));
+  }
+  .sd-note {
+    width: max-content;
+    max-width: 320px;
+    padding: 1px var(--space-1);
+    background: var(--surface);
+    font: var(--text-small);
+    translate: 0 -50%;
+  }
+  .sd-note span, .sd-key span span { display: block; }
+  .sd-note-sub { font: var(--text-caption); color: var(--ink-muted); }
+  .sd-markup .sd-note-main { color: var(--markup); }
+  .sd-muted .sd-note-main { color: var(--ink-muted); }
+  .sd-at-start { text-align: left; }
+  .sd-at-middle { text-align: center; translate: -50% -50%; }
+  .sd-at-end { text-align: right; translate: -100% -50%; }
+  .sd-pinned { display: none; }
+  .sd-pin {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    box-sizing: border-box;
+    border: var(--stroke-hairline) solid var(--ink);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--ink);
+    font: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+  }
+  .sd-pins .sd-pin { translate: -50% -50%; }
+  .sd-key { margin-top: var(--space-4); padding-inline: var(--gutter-wide); font: var(--text-small); }
+  .sd-key li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--space-3); margin-top: var(--space-3); }
+
+  .sd-defs { position: absolute; width: 0; height: 0; }
+  .sd-overview { position: relative; }
+  .sd-overview-drawing { display: block; width: 100%; height: 100%; }
+  .sd-shown { visibility: hidden; }
+  .sd-spots, .sd-legend ol { list-style: none; margin: 0; padding: 0; }
+  .sd-marker { position: absolute; translate: -50% -50%; }
+  .sd-marker a { --lit: var(--ink); display: grid; place-items: center; width: 28px; height: 28px; color: var(--lit); text-decoration: none; }
+  .sd-marker span {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    box-sizing: border-box;
+    border: var(--stroke-hairline) solid var(--lit);
+    border-radius: 50%;
+    background: var(--surface);
+    font: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+  }
+  .sd-marker a:hover, .sd-marker a:active { --lit: var(--markup); }
+  .sd-marker a:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 50%; }
+
+  .sd-legend {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--space-8);
+    margin-top: var(--space-8);
+    padding-top: var(--space-6);
+    border-top: var(--stroke-hairline) solid var(--line-strong);
+  }
+  .sd-legend-name { margin: 0 0 var(--space-3); font: var(--text-caption); color: var(--ink-muted); }
+  .sd-legend a {
+    --lit: var(--ink);
+    display: grid;
+    grid-template-columns: 2.2ch minmax(0, 1fr);
+    gap: var(--space-2);
+    padding-block: var(--space-1);
+    color: var(--lit);
+    font: var(--text-small);
+    text-decoration: none;
+  }
+  .sd-legend .sd-number { color: var(--ink-muted); font-variant-numeric: tabular-nums; text-align: right; }
+  .sd-legend a:hover .sd-legend-term, .sd-legend a:focus-visible .sd-legend-term { text-decoration: underline; text-decoration-thickness: var(--stroke-hairline); text-underline-offset: 0.25em; }
+  .sd-legend a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+  .sd-panels { display: none; }
+
+  @media (max-width: 1023px) {
+    .sd-overview, .sd-legend { display: none; }
+    .sd-panels { display: grid; gap: var(--space-4); }
+    .sd-numbers { margin: 0; padding-inline: var(--gutter-mobile); color: var(--ink-muted); }
+    .sd-panel { position: relative; }
+  }
+
+  @media (max-width: 1199px) {
+    .sd-labelled { display: none; }
+    .sd-pinned { display: block; }
+    .sd-pins .sd-pin { display: grid; }
+    .sd-frame { height: clamp(360px, calc(100vw * var(--ch) / var(--cw)), 640px); }
+  }
+
+  @media (max-width: 767px) {
+    .sd.ui-wide { padding-inline: 0; }
+    .sd-frame {
+      --cx: var(--p-cx);
+      --cy: var(--p-cy);
+      --cw: var(--p-cw);
+      --ch: var(--p-ch);
+      --px: var(--p-px);
+      height: clamp(240px, calc(100vw * var(--ch) / var(--cw) + var(--space-8)), 560px);
+    }
+    .sd-key { padding-inline: var(--gutter-mobile); }
+  }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .sd-frame.is-gliding { transition: --cx var(--duration-reveal) var(--ease-draft), --cy var(--duration-reveal) var(--ease-draft), --cw var(--duration-reveal) var(--ease-draft), --ch var(--duration-reveal) var(--ease-draft); }
+    .sd-frame .sd-m:not(.sd-m-solid, .sd-m-paper) { stroke-dasharray: 1; animation: sd-draw var(--duration-reveal) var(--ease-draft) var(--duration-slow) backwards; }
+    .sd-frame .sd-m-solid { animation: sd-fade var(--duration-slow) var(--ease-settle) var(--duration-reveal) backwards; }
+  }
+
+  @keyframes sd-draw {
+    from { stroke-dashoffset: 1; }
+  }
+  @keyframes sd-fade {
+    from { opacity: 0; }
+  }
+</style>
