@@ -12,6 +12,7 @@ export function useStageHistory() {
       collecting.current = {
         view: collecting.current.view ?? step.view,
         visibility: collecting.current.visibility ?? step.visibility,
+        judged: collecting.current.judged ?? step.judged,
       }
       return
     }

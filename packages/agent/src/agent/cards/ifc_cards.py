@@ -110,6 +110,13 @@ class IfcHighlight(CardModel):
     status: Literal["pass", "fail", "warning", "info"] = Field(
         default="info", description="Verdict colour: pass=green, fail=red, warning=amber, info=neutral"
     )
+    rule_id: str | None = Field(
+        default=None,
+        description=(
+            "The ruleId of the model reading this verdict is about, exactly as bim-model-query reported it. "
+            "Each element then carries the value the model has for it. Leave empty when no reading was judged."
+        ),
+    )
 
     @model_validator(mode="after")
     def exactly_one_selector(self) -> IfcHighlight:

@@ -15,7 +15,7 @@ export const bim: typeof en.bim = {
   ask: {
     profile: 'Übernimm die aus dem Modell {model} ableitbaren Projektangaben in die Projektdaten.',
     check:
-      'Beurteile das Modell {model}: Welche Anforderungen gelten hier für Treppen, Türen, Raumhöhen, Feuerwiderstand, U-Werte und Schallschutz, und sind sie erfüllt? Nenne zu jedem Urteil die Stelle.',
+      'Beurteile das Modell {model}: Welche Anforderungen gelten hier für Treppen, Türen, Raumhöhen, Feuerwiderstand, U-Werte und Schallschutz, und sind sie erfüllt? Nenne zu jedem Urteil die Stelle und zeig die beurteilten Bauteile im Modell.',
   },
   loadFailed: {
     title: 'Modelle konnten nicht geladen werden',
@@ -157,19 +157,37 @@ export const bim: typeof en.bim = {
   compliance: {
     title: 'Werte zu den Anforderungen',
     description:
-      'Was das Modell zu Treppen, Türen, Räumen, Feuerwiderstand, U-Werten und Schallschutz sagt. Ob es genügt, beurteilt {productName} am Text der geltenden Vorschrift und nennt die Stelle.',
+      'Was das Modell zu Treppen, Türen, Räumen, Feuerwiderstand, U-Werten und Schallschutz sagt. Ob es genügt, beurteilt {productName} am Text der geltenden Vorschrift. Kein Nachweis.',
     ask: 'Von {productName} beurteilen lassen',
     failed: 'Die Werte konnten nicht gelesen werden.',
     truncatedModel:
       'Dieses Modell ist zu groß, um vollständig gelesen zu werden. Alle Zahlen unten beziehen sich auf den gelesenen Teil, nicht auf das Gebäude.',
-    disclaimer: 'Werte aus dem Modell, kein Urteil und kein Nachweis.',
+    judged: 'Von {productName} beurteilt',
+    measured: 'Im Modell gemessen',
+    signed: 'bestätigt',
+    absent: 'Nicht im Modell: {subjects}.',
+    range: '{first} bis {last}',
+    verdict: { fail: 'Nicht erfüllt', warning: 'Zu klären', info: 'Hinweis', pass: 'Erfüllt' },
     elements: '{count} Bauteile',
+    elementsOne: '1 Bauteil',
+    more: '{count} weitere Bauteile',
+    moreOne: 'Ein weiteres Bauteil',
+    walk: {
+      previous: 'Vorige Stelle',
+      next: 'Nächste Stelle',
+      position: '{number} von {count}',
+      count: '{count} Stellen',
+      countOne: '1 Stelle',
+      missing: 'Angabe fehlt',
+      noted: 'Anmerkung ansehen',
+    },
+    gaps: '{count} ohne Angabe',
     unread: 'Bei {count} Bauteilen fehlt der Wert im Modell.',
     unreadOne: 'Bei einem Bauteil fehlt der Wert im Modell.',
     noElements: 'Keine betroffenen Bauteile in diesem Modell.',
     showInModel: 'im Modell zeigen',
+    disclaimer: 'Werte aus dem Modell, kein Urteil und kein Nachweis.',
     moreValues: 'Weitere Werte dazwischen: {count}',
-    truncated: 'Nicht alle Werte und Bauteile sind hier aufgelistet.',
     confirmed: {
       by: 'Bestätigt von {who} am {when}',
       byUnknown: 'Bestätigt am {when}',
@@ -182,13 +200,13 @@ export const bim: typeof en.bim = {
         'Die zu diesem Projekt erfassten Bestätigungen konnten nicht gelesen werden — vorhandene werden hier daher nicht angezeigt. Eine Anforderung unten kann bereits bestätigt sein.',
       denied:
         'Sie haben Lesezugriff auf dieses Projekt — Bestätigungen werden angezeigt, können aber nicht hinterlegt oder zurückgezogen werden. Jemand mit Bearbeitungsrecht kann das eintragen.',
-      confirm: 'Manuell bestätigen',
+      confirm: 'Selbst als erfüllt bestätigen',
       reconfirm: 'Für diese Fassung erneut bestätigen',
       withdraw: 'Zurückziehen',
       withdrawConfirm: 'Diese Bestätigung samt Notiz löschen?',
       save: 'Bestätigung speichern',
       cancel: 'Abbrechen',
-      noteLabel: 'Warum das geklärt ist',
+      noteLabel: 'Warum das geklärt ist (optional)',
       notePlaceholder: 'z. B. anhand der Zeichnung geprüft, mit dem Brandschutzplaner abgestimmt …',
     },
     card: {
@@ -199,12 +217,9 @@ export const bim: typeof en.bim = {
     },
     shoppingList: {
       title: 'Was dem Modell fehlt',
-      description:
-        'Ergänzen Sie diese Werte im CAD, dann lassen sich die Anforderungen beurteilen.',
-      count: 'an {count} Bauteilen',
-      countOne: 'an einem Bauteil',
     },
     export: {
+      short: 'Lücken als BCF',
       action: 'Fehlende Angaben als BCF ({count})',
       actionOne: 'Fehlende Angabe als BCF',
       hint: 'BCF 2.1 — öffnet in ArchiCAD, Revit, Solibri oder BIMcollab als Aufgabenliste und markiert die betroffenen Bauteile im Modell. Bereits bestätigte Anforderungen sind darin als erledigt markiert.',

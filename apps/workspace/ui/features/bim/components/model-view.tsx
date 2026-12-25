@@ -87,7 +87,7 @@ function ModelStage({ model, narrow }: { model: ModelViewController; narrow: boo
     >
       <ModelCanvasLayer model={model} plan={plan} />
       <ModelPointLayer model={model} narrow={narrow} />
-      {!noPicture && <ModelBar model={model} plan={plan} />}
+      {!noPicture && <ModelBar model={model} plan={plan} beside={!narrow && Boolean(model.toolTab)} />}
       {!model.toolTab && <ModelModeSwitch model={model} />}
       {!narrow && !model.toolTab && !noPicture && (
         <div data-viewer-cover="left" className="pointer-events-none absolute top-14 bottom-16 left-3 z-20 flex items-center">
@@ -193,9 +193,9 @@ function ModelCanvasLayer({ model, plan }: { model: ModelViewController; plan: P
             model={shown}
             source={source}
             viewport={viewport}
-            bridge={marks.bridge}
+            bridge={model.check.bridge}
             isVeiled={model.isAwaitingPlan}
-            canvasOverride={{ ...marks.canvasOverride, onHover: hoverStore.set, onContextTarget: model.setMenuTarget, levels: model.levels, rooms, planExport: plan.planExport }}
+            canvasOverride={{ ...marks.canvasOverride, glides: model.toolTab === 'compliance', onHover: hoverStore.set, onContextTarget: model.setMenuTarget, levels: model.levels, rooms, planExport: plan.planExport }}
           />
         </div>
       </ActionMenu>
@@ -316,7 +316,7 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
           )}
           <PillShow globalIds={[offered.globalId]} />
           {!narrow && marks.available && marks.review.canAnnotate && (
-            <PillWord label={t('view.annotate')} data-attr="model-element-annotate" onClick={marks.startMark} />
+            <PillWord label={t('view.annotate')} data-attr="model-element-annotate" onClick={() => marks.startMark()} />
           )}
           <button
             type="button"
@@ -333,12 +333,12 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
   )
 }
 
-function ModelBar({ model, plan }: { model: ModelViewController; plan: PlanDownload }): JSX.Element {
+function ModelBar({ model, plan, beside }: { model: ModelViewController; plan: PlanDownload; beside: boolean }): JSX.Element {
   const { captureFailed, copied, copyFailed, history, t, view, viewport, xrayNeedsTarget } = model
   const ready = viewport.status.phase === 'ready'
   return (
-    <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-col items-center gap-2">
-      <ViewerLegend className="pointer-events-auto self-start" entries={model.legendEntries} />
+    <div className={cn('pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-col items-center gap-2', beside && 'right-[27.5rem]')}>
+      <ViewerLegend className="pointer-events-auto self-start" entries={model.toolTab === 'compliance' ? [] : model.legendEntries} />
       <div
         data-testid="model-bar"
         className="flex max-w-full flex-wrap-reverse items-center justify-center gap-2"
@@ -474,8 +474,21 @@ function ModelPanels({ model, narrow }: { model: ModelViewController; narrow: bo
   const side = 'pointer-events-none absolute top-3 right-3 bottom-3 z-30 flex flex-row-reverse items-start gap-2'
   const bottom = 'absolute inset-x-0 bottom-0 z-30 flex flex-col'
   if (toolTab && modelId && shown) {
+    const noting = model.check.noting
     return (
+      <>
+      {noting && (
+        <div data-viewer-cover="right" className={narrow ? bottom : side}>
+          <div className={cn('pointer-events-auto flex max-h-full items-start', !narrow && 'h-full')}>
+            <ModelMarksPanel marks={marks} placement={placement} swapped={!narrow} />
+          </div>
+        </div>
+      )}
       <ModelAdvancedSheet
+        hidden={noting}
+        check={model.check.stage}
+        judged={model.judged}
+        onAsk={model.askAboutSelected}
         onClose={model.closeTool}
         projectId={model.projectId}
         model={shown}
@@ -491,10 +504,11 @@ function ModelPanels({ model, narrow }: { model: ModelViewController; narrow: bo
         selectedGlobalId={selectedGlobalId}
         onSelectElement={model.handleSelect}
         onShowElements={(globalIds, status = 'fail') =>
-          model.setView({ element: globalIds[0], highlights: [{ status, globalIds }], xray: true })
+          model.setView({ element: globalIds[0], storey: undefined, highlights: [{ status, globalIds }], xray: true })
         }
         onOpenModel={model.openOtherModel}
       />
+      </>
     )
   }
   const panel = marks.open ? (

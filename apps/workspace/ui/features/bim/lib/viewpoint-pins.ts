@@ -15,7 +15,8 @@ export function unionCentre(boxes: readonly WorldBox[]): Vec3 | null {
 export function pinPoints(
   pins: readonly ViewerPin[],
   frame: RenderFrameInfo | null,
-  boxOf: (globalId: string) => WorldBox | null
+  boxOf: (globalId: string) => WorldBox | null,
+  cutAt = Infinity
 ): Map<string, Vec3> {
   const out = new Map<string, Vec3>()
   for (const pin of pins) {
@@ -24,8 +25,11 @@ export function pinPoints(
       continue
     }
     const boxes = pin.globalIds.map(boxOf).filter((box): box is WorldBox => box !== null)
+    const box = unionBox(boxes)
     const centre = unionCentre(boxes)
-    if (centre) out.set(pin.id, centre)
+    if (!box || !centre || (pin.stands === 'top' && cutAt < box.min.y)) continue
+    const y = pin.stands === undefined ? centre.y : pin.stands === 'foot' ? box.min.y : Math.min(box.max.y, cutAt)
+    out.set(pin.id, { ...centre, y })
   }
   return out
 }

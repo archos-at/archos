@@ -41,7 +41,7 @@ const metres = (value: number): string => `${decimal(round(value, 3), 2)} m`
 /** The clear width a door publishes, else its own width less its lining; every other width is said to be only an upper bound. */
 export function readDoorPassage(element: BimElement, lengthScale: number | null | undefined): Reading {
   const published = toMetres(quantity(element, ['ClearWidth']) ?? dimensionProperty(element, ['ClearWidth']), lengthScale)
-  if (published !== null) return { reading: `Lichte Durchgangsbreite ${metres(published)}`, order: published }
+  if (published !== null) return { reading: `Lichte Durchgangsbreite ${metres(published)}`, value: metres(published), order: published }
 
   const overall = toMetres(ownOverallWidth(element), lengthScale)
   const nominal =
@@ -60,10 +60,11 @@ export function readDoorPassage(element: BimElement, lengthScale: number | null 
       reading: double
         ? `Lichte Durchgangsbreite beide Flügel zusammen ${metres(width)} (${source}); der Gehflügel allein ist nicht angegeben`
         : `Lichte Durchgangsbreite ${metres(width)} (${source})`,
+      value: metres(width),
       order: width,
     }
   }
 
   const bound = overall !== null && share !== null ? overall * share : nominal
-  return { reading: `Nur Nennbreite ${metres(bound)}, die lichte Durchgangsbreite ist kleiner`, order: bound, missing: MISSING }
+  return { reading: `Nur Nennbreite ${metres(bound)}, die lichte Durchgangsbreite ist kleiner`, value: `< ${metres(bound)}`, order: bound, missing: MISSING }
 }
