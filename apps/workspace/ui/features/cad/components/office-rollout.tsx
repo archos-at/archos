@@ -5,18 +5,17 @@ import { Check, ChevronRight, Copy, Download, Laptop } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { Label } from '@/components/ui/label'
 import { useArrival, useOpenedByArrival } from '@/hooks/use-arrival'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { cadUpdatesCopy } from '@/i18n/namespaces/cad-updates'
 import { CONTACT_EMAIL } from '@/lib/brand'
 import type { CadInstaller, CadSystem, OfficeFacts } from '@/lib/cad/setup-wire'
-import { OfficeCopyingChoice, OfficeCopyingSwitch, useOfficeCopying } from '../hooks/office-copying'
-import { IT_TEXT_ANCHOR, OFFICE_UPDATES_ANCHOR, PEOPLE_PATH, ROLLOUT_ANCHOR } from '../lib/office'
+import { useOfficeCopying } from '../hooks/office-copying'
+import { COPIES_ANCHOR, IT_TEXT_ANCHOR, OFFICE_UPDATES_ANCHOR, PEOPLE_PATH, ROLLOUT_ANCHOR } from '../lib/office'
 import { contractRequestHref, fileAddress, rolloutText, systemsWithoutFile, unbrokenParts } from '../lib/office-rollout'
 import { InstallerWarning } from './installer-warning'
-import { InboxSentence, LinkInSentence } from './link-in-sentence'
+import { LinkInSentence } from './link-in-sentence'
 import { MoreInPlace } from './more-in-place'
 import { HowToStop, More, OfficeQuestion, WhatHappensWhere } from './office-read'
 import { PlaceLink, usePlaceName } from './place-link'
@@ -55,8 +54,7 @@ function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.El
   const tUpdates = useTranslations(cadUpdatesCopy)
   const [copied, setCopied] = useState<'yes' | 'refused' | null>(null)
   const [reads, setReads] = useOpenedByArrival(IT_TEXT_ANCHOR)
-  const { on: copiesModels } = useOfficeCopying()
-  const written = (): string => rolloutText(installers, window.location.origin, t, { copiesModels })
+  const written = (): string => rolloutText(installers, window.location.origin, t)
 
   const copy = async (): Promise<void> => {
     setCopied(null)
@@ -108,19 +106,13 @@ function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.El
           </p>
         </Step>
         <Step number={5}>
-          <span className="flex flex-col gap-2" data-testid="cad-rollout-updates">
-            <span>
-              <LinkInSentence
-                say={(choice) => t('install.office.mine.updates', { choice })}
-                href={`#${OFFICE_UPDATES_ANCHOR}`}
-                label={tUpdates('card.title')}
-                data-attr="cad-rollout-updates-choice"
-              />
-            </span>
-            <span>
-              <InboxSentence say={(inbox) => t('install.office.mine.updatesTold', { inbox })} />
-            </span>
-            <span>{t('install.office.mine.updatesDo')}</span>
+          <span data-testid="cad-rollout-updates">
+            <LinkInSentence
+              say={(choice) => t('install.office.mine.updates', { choice })}
+              href={`#${OFFICE_UPDATES_ANCHOR}`}
+              label={tUpdates('card.title')}
+              data-attr="cad-rollout-updates-choice"
+            />
           </span>
           <span className="mt-1 block">
             <PlaceLink place="officeComputers" data-attr="cad-rollout-updates" />
@@ -131,23 +123,18 @@ function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.El
   )
 }
 
-/** The office's switch for copying models, here before the IT gets its text, with how it stands and who set it when. */
 function CopyingDecision(): JSX.Element {
   const t = useTranslations(cadCopy)
-  const { canEdit } = useOfficeCopying()
+  const { on } = useOfficeCopying()
   return (
-    <div className="flex flex-col gap-2" data-testid="cad-rollout-copying">
-      <span>{t('install.office.mine.copying')}</span>
-      <Label className="flex items-center gap-3 font-normal">
-        <OfficeCopyingSwitch id="rollout-model-sharing" />
-        <span className="flex flex-col">
-          <span className="font-medium">{t('office.copies.switch')}</span>
-          <OfficeCopyingChoice className="text-muted-foreground text-meta" />
-        </span>
-      </Label>
-      {!canEdit && <p className="text-muted-foreground text-xs">{t('office.copies.readOnly')}</p>}
-      <PlaceLink place="officeCopies" className="self-start" data-attr="cad-rollout-copies-what" />
-    </div>
+    <span data-testid="cad-rollout-copying">
+      <LinkInSentence
+        say={(link) => t(on ? 'install.office.mine.copying.on' : 'install.office.mine.copying.off', { switch: link })}
+        href={`#${COPIES_ANCHOR}`}
+        label={t('office.copies.switch')}
+        data-attr="cad-rollout-copies-switch"
+      />
+    </span>
   )
 }
 
@@ -179,11 +166,6 @@ function ItsPart({ installers }: { installers: readonly CadInstaller[] }): JSX.E
         </Step>
         <Step number={2}>{t('install.office.its.start')}</Step>
       </ol>
-      {systemsWithoutFile(installers).map((system) => (
-        <p key={system} className="text-muted-foreground text-sm text-pretty">
-          {t(`install.notYet.${system}`)}
-        </p>
-      ))}
     </OfficeQuestion>
   )
 }
@@ -205,7 +187,9 @@ export function OfficeRolloutCard({ installers, facts }: { installers: readonly 
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-sm leading-5 font-medium">{nameOf('officeRollout')}</span>
-            <span className="text-muted-foreground text-sm text-pretty">{t('install.office.card')}</span>
+            <span className="text-muted-foreground text-sm text-pretty">
+              {[t('install.office.card'), ...systemsWithoutFile(installers).map((system) => t(`install.notYet.${system}`))].join(' ')}
+            </span>
           </span>
           <ChevronRight
             className="text-muted-foreground duration-quick size-4 shrink-0 transition-transform ease-out group-data-[state=open]/rollout:rotate-90 motion-reduce:transition-none"

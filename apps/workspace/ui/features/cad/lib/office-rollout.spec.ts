@@ -5,9 +5,8 @@ import { checksumCommand, removalCommand, rolloutText, silentCommand } from './o
 
 const WINDOWS: CadInstaller = { system: 'windows', signed: true, fileName: 'setup.exe', address: 'https://files.example.test/setup.exe', version: null, sha256: null }
 const MAC: CadInstaller = { system: 'macos', signed: false, fileName: 'setup.pkg', address: 'https://files.example.test/setup.pkg', version: null, sha256: 'b'.repeat(64) }
-const COPYING = { copiesModels: true }
 const keyAndValues: Translator = (key, values) => `${key} ${JSON.stringify(values ?? {})}`
-const networkLine = (origin: string): string => rolloutText([WINDOWS], origin, keyAndValues, COPYING).split('\n').find((line) => line.includes('text.network')) ?? ''
+const networkLine = (origin: string): string => rolloutText([WINDOWS], origin, keyAndValues).split('\n').find((line) => line.includes('text.network')) ?? ''
 
 describe('rolloutText', () => {
   it('names the protocol and port the connector really dials, so a plain address is not called HTTPS', () => {
@@ -20,7 +19,7 @@ describe('rolloutText', () => {
     const origin = 'https://office.example'
     const sums = ['a'.repeat(64), 'b'.repeat(64)] as const
     const installers = [{ ...WINDOWS, sha256: sums[0] }, { ...MAC, sha256: sums[1] }]
-    const lines = rolloutText(installers, origin, keyAndValues, COPYING).split('\n')
+    const lines = rolloutText(installers, origin, keyAndValues).split('\n')
     const apart = [...sums, ...installers.flatMap((one) => [checksumCommand(one), silentCommand(one, origin), removalCommand(one.system)])]
     for (const value of apart) {
       const at = lines.findIndex((line) => line.trim() === value)
@@ -29,8 +28,7 @@ describe('rolloutText', () => {
     }
   })
 
-  it('tells the IT what the office decided about copying models, as it stands', () => {
-    expect(rolloutText([WINDOWS], 'https://office.example', keyAndValues, { copiesModels: true })).toContain('text.copies {')
-    expect(rolloutText([WINDOWS], 'https://office.example', keyAndValues, { copiesModels: false })).toContain('text.copiesOff {')
+  it('leaves what the office decides about copying to the office, out of the text for the IT', () => {
+    expect(rolloutText([WINDOWS], 'https://office.example', keyAndValues)).not.toMatch(/copies|copy/i)
   })
 })

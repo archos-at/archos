@@ -1,9 +1,8 @@
 import type { Translator } from '@/i18n'
 import { CONTACT_EMAIL, PRODUCT_NAME } from '@/lib/brand'
 import identity from '@/shared/brand/identity.json'
-import { copyRule } from '@/lib/cad/copy-rule'
 import { CAD_SYSTEMS, type CadInstaller, type CadSystem } from '@/lib/cad/setup-wire'
-import { DOORWAY_PATH, OFFICE_COMPUTERS_PATH, OFFICE_COPIES_PATH } from './office'
+import { DOORWAY_PATH, OFFICE_COMPUTERS_PATH } from './office'
 
 export const fileAddress = (system: CadSystem): string => `/api/cad/installer/${system}`
 
@@ -53,12 +52,8 @@ const downloadHosts = (installers: readonly CadInstaller[], origin: string): str
 
 export const setApart = (lead: string, ...values: string[]): string => `${[lead, ...values.map((value) => `  ${value}`)].join('\n\n')}\n`
 
-export interface OfficeDecisions {
-  copiesModels: boolean
-}
-
 /** The whole e-mail to the office's IT: what a technician would otherwise write back to ask. */
-export function rolloutText(installers: readonly CadInstaller[], origin: string, t: Translator, { copiesModels }: OfficeDecisions): string {
+export function rolloutText(installers: readonly CadInstaller[], origin: string, t: Translator): string {
   const say = (key: string, values?: Record<string, string>): string => t(`install.office.text.${key}`, values)
   const named = (system: CadSystem): string => t(`install.system.${system}`)
   const listed = (lines: string[]): string => lines.map((line) => `- ${line}`).join('\n').trimEnd()
@@ -75,8 +70,8 @@ export function rolloutText(installers: readonly CadInstaller[], origin: string,
     say('title'),
     ...installers.map((one) => setApart(say('file', { system: named(one.system), address: one.address }), silentCommand(one, origin)).trimEnd()),
     ...systemsWithoutFile(installers).map((system) => t(`install.notYet.${system}`)),
-    `${say('before')}\n${listed([say('versions'), say('rights'), say('network', { address: origin, port: portOf(origin), protocol: protocolOf(origin) }), ...downloads, t('install.office.its.tapir'), ...installers.filter(({ signed }) => !signed).map(({ system }) => say(`unsigned.${system}`)), ...checksums])}`,
-    `${say('after')}\n${listed([...installers.map(({ system }) => say(`result.${system}`)), say('opens', { address: `${origin}${DOORWAY_PATH}` }), say(copiesModels ? 'copies' : 'copiesOff', { address: `${origin}${OFFICE_COPIES_PATH}`, rule: copyRule(t) }), ...installers.map(({ system }) => setApart(say(`tapirChecks.${system}`), onlineChecksCommand(system)).trimEnd())])}`,
+    `${say('before')}\n${listed([say('versions'), say('rights'), say('network', { address: origin, port: portOf(origin), protocol: protocolOf(origin) }), ...downloads, say('tapir'), ...installers.filter(({ signed }) => !signed).map(({ system }) => say(`unsigned.${system}`)), ...checksums])}`,
+    `${say('after')}\n${listed([...installers.map(({ system }) => say(`result.${system}`)), say('opens', { address: `${origin}${DOORWAY_PATH}` }), ...installers.map(({ system }) => setApart(say(`tapirChecks.${system}`), onlineChecksCommand(system)).trimEnd())])}`,
     `${say('later')}\n${listed([say('update', { address: `${origin}${OFFICE_COMPUTERS_PATH}` }), say('hold'), ...holdWith, say('reports'), ...installers.map(({ system }) => setApart(say('remove', { system: named(system) }), removalCommand(system))), signIn])}`,
     say('questions', { email: CONTACT_EMAIL }),
   ].join('\n\n')
@@ -85,7 +80,7 @@ export function rolloutText(installers: readonly CadInstaller[], origin: string,
 export function unbrokenParts(installers: readonly CadInstaller[], origin: string): string[] {
   return [
     ...installers.flatMap((one) => [one.address, silentCommand(one, origin), checksumCommand(one), removalCommand(one.system), onlineChecksCommand(one.system), ...(one.sha256 ? [one.sha256] : [])]),
-    ...[DOORWAY_PATH, OFFICE_COMPUTERS_PATH, OFFICE_COPIES_PATH].map((path) => `${origin}${path}`),
+    ...[DOORWAY_PATH, OFFICE_COMPUTERS_PATH].map((path) => `${origin}${path}`),
     origin,
     ...downloadHosts(installers, origin),
     UPDATES_OFF_COMMAND,

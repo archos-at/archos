@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
 import { I18nProvider } from '@/i18n'
-import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { copyRule } from '@/lib/cad/copy-rule'
@@ -107,7 +106,6 @@ describe('what the office sends its IT', () => {
     card(WINDOWS)
     for (const answer of [
       'Datei laden von https://files.example.test/setup.exe',
-      `${window.location.origin}/app/organization/cad#office-copies`,
       `setup.exe /VERYSILENT /WORKSPACE=${window.location.origin}`,
       'Archicad 25 bis 30 ist installiert und geschlossen',
       'Administratorrechte sind nötig, auch wenn eine Person die Datei selbst öffnet. Einmal je Rechner',
@@ -161,7 +159,7 @@ describe('what the office sends its IT', () => {
     const [computer, workspace, provider, ...more] = within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem').map((place) => place.textContent)
     expect(more).toEqual([])
     expect(computer).toContain('Die Archicad-Datei bleibt hier.')
-    expect(workspace).toMatch(/in Wien.*Ein Modell kommt erst als 3D-Kopie in ein Projekt, wenn die Person, die es in Archicad offen hat, einmal zustimmt\..*seinen Namen, seine Archicad-Version und die Namen der offenen Modelle.*wie [^ ]+ genutzt wird und was schiefging\. Das werten wir mit PostHog aus, einem Unternehmen in den Vereinigten Staaten, gespeichert in Deutschland\. Voreingestellt ist es an.*Ohne Projekt wird nichts kopiert/)
+    expect(workspace).toMatch(/in Wien.*Ein Modell kommt erst als 3D-Kopie in ein Projekt, wenn die Person, die es in Archicad offen hat, einmal zustimmt\..*seinen Namen, seine Archicad-Version und die Namen der offenen Modelle.*wie [^ ]+ genutzt wird und was schiefging\. Das werten wir mit PostHog aus, einem Unternehmen in den Vereinigten Staaten, gespeichert in Deutschland\. Nie dabei: was in den Modellen ist, Namen und Texte aus Projekten, Ihre Fragen und die Antworten\. Voreingestellt ist es an.*Ohne Projekt wird nichts kopiert/)
     expect(workspace).toContain('Für alle Rechner schränkt das Büro es weiter unten unter „Was die Rechner melden“ ein, Ihre IT je Rechner')
     expect(provider).toMatch(/auch außerhalb der EU.*Die KI-Anbieter behalten nichts von Ihrem Büro\. Fragen, Dokumente und Antworten werden dort nicht gespeichert/)
     cleanup()
@@ -227,9 +225,10 @@ describe('what the office sends its IT', () => {
 
   it('names what else is installed, by whom it is made, that it runs as published, and that nothing goes to its maker', () => {
     card(WINDOWS)
-    expect(all()).toMatch(/„Tapir“, eine kostenlose Erweiterung für Archicad von der Firma Enzyme APD\. Der Quelltext von Tapir ist öffentlich, und .* nutzt Tapir unverändert/)
-    expect(all()).toContain('An Enzyme APD geht nichts: Von sich aus fragt Tapir höchstens bei GitHub, der Website, auf der Enzyme APD Tapir veröffentlicht, nach einer neuen Version, ohne Angaben aus den Modellen des Büros.')
-    expect(text()).toContain('An Enzyme APD geht nichts')
+    expect(all()).toMatch(/Dazu kommt „Tapir“, die kostenlose, offene Erweiterung von Enzyme APD, über die .+ mit Archicad spricht\. An Enzyme APD geht nichts\./)
+    expect(text()).toMatch(/„Tapir“, eine kostenlose Erweiterung für Archicad von der Firma Enzyme APD\. Der Quelltext von Tapir ist öffentlich, und .* nutzt Tapir unverändert/)
+    expect(text()).toContain('An Enzyme APD geht nichts: Von sich aus fragt Tapir höchstens bei GitHub, der Website, auf der Enzyme APD Tapir veröffentlicht, nach einer neuen Version, ohne Angaben aus den Modellen des Büros.')
+    expect(all().split('Von sich aus fragt Tapir höchstens bei GitHub')).toHaveLength(2)
   })
 
   it('answers both presses', async () => {
@@ -266,21 +265,18 @@ describe('what the office sends its IT', () => {
 describe('the decision whether models are copied', () => {
   const steps = () => within(screen.getByRole('heading', { name: 'Das machen Sie' }).parentElement as HTMLElement).getAllByRole('listitem')
 
-  it('is a step of the person who decides, before the IT gets its text, with how it stands and the switch right there', async () => {
+  it('is a step of the person who decides, before the IT gets its text, saying how it stands and leading to the one switch', () => {
     card(WINDOWS)
     const decision = screen.getByTestId('cad-rollout-copying')
     const at = (found: (step: HTMLElement) => boolean) => steps().findIndex(found)
     expect(at((step) => step.contains(decision))).toBeLessThan(at((step) => (step.textContent ?? '').includes('Diesen fertigen Text')))
-    expect(decision).toHaveTextContent('Eingeschaltet, so ist es voreingestellt. Umgelegt hat den Schalter noch niemand.')
-    expect(decision).toHaveTextContent('Dieser Schalter legt für das ganze Büro fest, ob Modelle aus Archicad in Ihre Projekte kopiert werden dürfen.')
-    expect(decision).not.toHaveTextContent('Entscheiden Sie')
-    expect(within(decision).getByRole('link', { name: 'Was aus Archicad ins Projekt kopiert wird' })).toHaveAttribute('href', '/app/organization/cad#office-copies')
-    fireEvent.click(within(decision).getByRole('switch', { name: 'Modelle ins Projekt kopieren' }))
-    await waitFor(() => expect(decision).toHaveTextContent(/Für das ganze Büro ausgeschaltet seit .*, von Anna Erste\./))
-    expect(text()).toContain('Danach: Derzeit kommt kein Modell in ein Projekt, das Büro hat es ausgeschaltet:')
+    expect(decision).toHaveTextContent('Entscheiden, ob Modelle aus Archicad in Ihre Projekte kopiert werden dürfen. Derzeit ja')
+    expect(within(decision).getByRole('link', { name: 'Modelle ins Projekt kopieren' })).toHaveAttribute('href', '#office-copies')
+    expect(within(decision).queryByRole('switch')).toBeNull()
+    expect(text()).not.toMatch(/kopiert|Kopie/)
   })
 
-  it('is the one decision the switch further down the page shows too', async () => {
+  it('leaves the switch to the card on copies, so the page shows it once', () => {
     const office: OfficeCadClient = {
       computers: () => Promise.resolve({ computers: [], notConnected: [] }),
       endComputer: () => Promise.resolve(),
@@ -299,30 +295,22 @@ describe('the decision whether models are copied', () => {
       </I18nProvider>
     )
     unfoldAll()
-    const switches = () => screen.getAllByRole('switch', { name: 'Modelle ins Projekt kopieren' })
-    expect(switches()).toHaveLength(2)
-    fireEvent.click(within(screen.getByTestId('cad-rollout-copying')).getByRole('switch'))
-    await waitFor(() => expect(switches().map((one) => one.getAttribute('aria-checked'))).toEqual(['false', 'false']))
+    expect(screen.getAllByRole('switch', { name: 'Modelle ins Projekt kopieren' })).toHaveLength(1)
   })
 
-  it('shows the decision but no press to whoever may not make it', () => {
+  it('says so when the office switched copying off', () => {
     copying = { ...copying, initial: { on: false, choice: { kind: 'unrecorded' } }, canEdit: false }
     card(WINDOWS)
-    const decision = screen.getByTestId('cad-rollout-copying')
-    expect(decision).toHaveTextContent('Ausgeschaltet. Wer den Schalter wann umgelegt hat, wurde damals noch nicht festgehalten.')
-    expect(within(decision).getByRole('switch')).toBeDisabled()
-    expect(text()).toContain('das Büro hat es ausgeschaltet')
+    expect(screen.getByTestId('cad-rollout-copying')).toHaveTextContent('Derzeit nein')
   })
 })
 
 describe('new versions, later', () => {
-  it('tells the office they arrive by themselves, and that the inbox, not an e-mail, tells of a computer that cannot take one', () => {
+  it('tells the office in one line they arrive by themselves, and leads to where it chooses from when', () => {
     card(WINDOWS)
     const updates = screen.getByTestId('cad-rollout-updates')
     expect(updates).toHaveTextContent('Sie kommen in der Regel von selbst')
-    expect(updates).toHaveTextContent(`bekommen alle, die die Personen verwalten, eine Nachricht im ${collaborationCopy.messages.de.inbox.navLabel}, keine E-Mail, einmal je Rechner und Version.`)
-    expect(within(updates).getByRole('link', { name: collaborationCopy.messages.de.inbox.navLabel })).toHaveAttribute('href', '/app/inbox')
-    expect(updates).toHaveTextContent('Keine Nachricht kommt, wenn Ihre IT Updates abgeschaltet hat oder wenn eine Version hängen bleibt')
+    expect(updates).not.toHaveTextContent('keine E-Mail')
     expect(within(updates).getByRole('link', { name: 'Neue Versionen' })).toHaveAttribute('href', '#office-updates')
     expect(leadsTo('Verbundene Rechner des Büros')).toBe('/app/organization/cad#office-computers')
   })
@@ -352,7 +340,7 @@ describe('new versions, later', () => {
 
   it('tells the IT what a computer reports and how to keep it to failures or to nothing, in the same template', () => {
     card(WINDOWS, MACOS)
-    expect(text()).toMatch(/Einstellung „Telemetry“: „on“ \(Voreinstellung: wie es genutzt wird und was schiefging\), „errors“ \(nur was schiefging\) oder „off“ \(nichts außer dem, was die Verbindung braucht\)\. Sie steht in derselben Vorlage und demselben Profil wie „Updates“\. Hat das Büro in .+ weniger gewählt, gilt das\./)
+    expect(text()).toMatch(/Einstellung „Telemetry“: „on“ \(Voreinstellung: wie es genutzt wird und was schiefging\), „errors“ \(nur was schiefging\) oder „off“ \(nichts außer dem, was die Verbindung braucht\)\. Gesetzt wird sie an derselben Stelle wie „Updates“\. Von dieser Einstellung und der Wahl des Büros in .+ gilt, was weniger meldet\./)
     expect(text()).toContain('nur, wenn Sie unten „notify“ oder „off“ einstellen')
     expect(text()).toContain(`/Library/Application Support/WorkspacePanel/policy/${MAC_POLICY_DOMAIN}.mobileconfig`)
   })
@@ -361,7 +349,7 @@ describe('new versions, later', () => {
 describe('when a model is copied', () => {
   const rule = copyRule(createTranslator(cadCopy.messages.de))
 
-  it('is said by the one rule, word for word, in the text for the IT and in the table of what is copied, and once in short beside it', async () => {
+  it('is said by the one rule in the table of what is copied, once in short beside it, and not in the text for the IT, which has nothing to decide there', async () => {
     const office: OfficeCadClient = {
       computers: () => Promise.resolve({ computers: [], notConnected: [] }),
       endComputer: () => Promise.resolve(),
@@ -384,7 +372,7 @@ describe('when a model is copied', () => {
     const where = within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem')[1]
     expect(where).not.toHaveTextContent(rule)
     expect(within(where).getByRole('link', { name: 'Was aus Archicad ins Projekt kopiert wird' })).toHaveAttribute('href', '/app/organization/cad#office-copies')
-    expect(text()).toContain(`Danach: ${rule}`)
+    expect(text()).not.toContain(rule)
     expect(screen.getByText('Wann').parentElement).toHaveTextContent(rule)
     expect(document.body.textContent).not.toMatch(/von selbst in 3D hierher kopiert|kopiert .* es von selbst dorthin/)
   })

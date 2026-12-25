@@ -102,6 +102,10 @@ export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates }
         <MoreInPlace label={t('card.how')} data-attr="office-updates-how">
           <p className="text-muted-foreground text-sm text-pretty">{t('card.howText')}</p>
           <p className="text-muted-foreground text-sm text-pretty">
+            <InboxSentence say={(inbox) => t('card.told', { inbox })} />
+          </p>
+          <p className="text-muted-foreground text-sm text-pretty">{t('card.toDo')}</p>
+          <p className="text-muted-foreground text-sm text-pretty">
             <ItTextSentence say={(itText) => t('card.off', { manual: t('card.manual'), itText })} data-attr="office-updates-it-text" />
           </p>
           <p className="text-muted-foreground text-sm text-pretty">

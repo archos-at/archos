@@ -82,9 +82,9 @@ describe('the computers of the office', () => {
   it('says what else can call something out of date, and what to do about each', async () => {
     draw(<OfficeComputersCard seesAll client={client()} />)
     await screen.findAllByTestId('office-computer')
-    fireEvent.click(screen.getByRole('button', { name: 'Meldet Tapir oder Archicad selbst ein Update?' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Meldet Archicad oder die Erweiterung Tapir selbst ein Update?' }))
     const others = screen.getByTestId('office-computers-others')
-    expect(others).toHaveTextContent(/Tapir ist die kostenlose Erweiterung, über die .+ mit Archicad spricht\. Meldet Tapir eine neue Version, hat Tapir von sich aus bei GitHub nachgesehen, der Website, auf der Enzyme APD Tapir veröffentlicht\. Lassen Sie dieses Update aus/)
+    expect(others).toHaveTextContent(/Tapir ist die kostenlose, offene Erweiterung von Enzyme APD, über die .+ mit Archicad spricht; an Enzyme APD geht nichts\. Meldet Tapir eine neue Version, hat Tapir von sich aus bei GitHub nachgesehen, der Website, auf der Enzyme APD Tapir veröffentlicht\. Lassen Sie dieses Update aus/)
     expect(others).toHaveTextContent(/Bietet Archicad selbst ein Update an, kommt das von Graphisoft, dem Hersteller von Archicad, und Ihre IT entscheidet darüber wie bisher/)
   })
 

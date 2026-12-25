@@ -596,9 +596,9 @@ export const cad: typeof en.cad = {
       version: '{productName} in Archicad {version}',
       newest: 'keine neuere Version vorhanden',
       ahead: 'eine Vorabversion, neuer als die zuletzt erschienene {version}; sie bleibt, bis eine neuere erscheint',
-      othersMore: 'Meldet Tapir oder Archicad selbst ein Update?',
+      othersMore: 'Meldet Archicad oder die Erweiterung Tapir selbst ein Update?',
       others:
-        'Die Version oben gilt nur für {productName} in Archicad. Tapir ist die kostenlose Erweiterung, über die {productName} mit Archicad spricht. Meldet Tapir eine neue Version, hat Tapir von sich aus bei GitHub nachgesehen, der Website, auf der Enzyme APD Tapir veröffentlicht. Lassen Sie dieses Update aus: {productName} bringt das Tapir mit, das es braucht, und Ihre IT kann diese Frage abstellen, wie es im {itText} steht. Bietet Archicad selbst ein Update an, kommt das von Graphisoft, dem Hersteller von Archicad, und Ihre IT entscheidet darüber wie bisher. {productName} läuft mit Archicad 25 bis 30.',
+        'Die Version oben gilt nur für {productName} in Archicad. Tapir ist die kostenlose, offene Erweiterung von Enzyme APD, über die {productName} mit Archicad spricht; an Enzyme APD geht nichts. Meldet Tapir eine neue Version, hat Tapir von sich aus bei GitHub nachgesehen, der Website, auf der Enzyme APD Tapir veröffentlicht. Lassen Sie dieses Update aus: {productName} bringt das Tapir mit, das es braucht, und Ihre IT kann diese Frage abstellen, wie es im {itText} steht. Bietet Archicad selbst ein Update an, kommt das von Graphisoft, dem Hersteller von Archicad, und Ihre IT entscheidet darüber wie bisher. {productName} läuft mit Archicad 25 bis 30.',
       hidden: '{count, plural, one {# Projekt, das Sie nicht öffnen dürfen} other {# Projekte, die Sie nicht öffnen dürfen}}',
       endNamed: 'Verbindung beenden: {computer}, {person}',
     },

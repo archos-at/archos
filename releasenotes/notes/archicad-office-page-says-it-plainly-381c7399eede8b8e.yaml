@@ -11,3 +11,6 @@ improvements:
   - >
     The switch that stops copying a single model now names the place where the same switch also appears, in the profile and on the office page.
     The add-on Tapir is now described with what it contacts: nothing goes to its maker.
+  - >
+    The office's Archicad page says each thing once, where it belongs: the copy rule only beside its switch, Tapir in one short line with the details in the text for your IT, and what happens during an update inside the updates card.
+    The usage reports now also say what is never in them: what is in the models, names and texts from projects, your questions and the answers.

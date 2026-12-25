@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
 import { officeComputers, officeNotConnected } from '@/app/dev/_fixtures/office-cad'
 import { I18nProvider } from '@/i18n'
+import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import type { CadOfficeUpdates, CadOfficeUpdatesStanding } from '@/lib/cad/update-wire'
 import { OfficeComputersCard } from './office-computers'
 import { OfficeUpdatesCard } from './office-updates'
@@ -134,7 +135,9 @@ describe('when the computers of the office take a new version', () => {
     draw(<OfficeUpdatesCard initial={standing({ mode: 'automatic' })} canEdit save={saving()} />)
     expect(screen.queryByText(/UpdateDelayDays/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Was dabei geschieht' }))
-    expect(screen.getByText(/Was Ihre IT einstellt, gilt vor der Wahl hier\.$/)).toBeInTheDocument()
+    expect(screen.getByText(/Ein Rechner nimmt eine neue Version erst, wenn die Wahl hier und Ihre IT es beide zulassen; es gilt, was länger wartet\.$/)).toBeInTheDocument()
+    expect(screen.getByText(/keine E-Mail, einmal je Rechner und Version/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: collaborationCopy.messages.de.inbox.navLabel })).toHaveAttribute('href', '/app/inbox')
     expect(screen.getByText(/^Eine neue Version erst an einem Rechner ausprobieren/)).toHaveTextContent(
       'Wählen Sie „Sobald sie erscheint“, und lassen Sie Ihre IT an allen anderen Rechnern eine Woche Verzögerung einstellen, wie es im Text für die IT steht. Dann bekommt der eine Rechner sie sofort, die übrigen eine Woche später.'
     )
