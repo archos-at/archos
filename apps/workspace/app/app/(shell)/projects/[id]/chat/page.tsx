@@ -70,7 +70,7 @@ const ProjectChatPage = async ({ params, searchParams }: ProjectChatPageProps): 
         arrival={{
           resumes: await chatArrivalResumes(id, search),
           greetingName,
-          timeZone: organizationId ? await officeTimeZone(organizationId) : undefined,
+          officeTimeZone: organizationId ? await officeTimeZone(organizationId) : undefined,
           standing: conversationId ? undefined : (
             <Suspense fallback={null}>
               <ProjectStandingSlot projectId={id} />

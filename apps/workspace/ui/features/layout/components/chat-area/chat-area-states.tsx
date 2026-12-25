@@ -129,9 +129,8 @@ interface WelcomeStateProps {
 
 const neverChanges = (): (() => void) => () => undefined
 
-/** The device's clock is the person's; the first paint, made on the server, reads the office's. */
-export const useGreeting = (officeTimeZone: string = OFFICE_TIME_ZONE): GreetingKey =>
-  useSyncExternalStore(neverChanges, () => greetingIn(deviceTimeZone()), () => greetingIn(officeTimeZone))
+export const useGreeting = (firstPaintTimeZone: string = OFFICE_TIME_ZONE): GreetingKey =>
+  useSyncExternalStore(neverChanges, () => greetingIn(deviceTimeZone()), () => greetingIn(firstPaintTimeZone))
 
 export const WelcomeState: FC<WelcomeStateProps> = ({
   isAuthenticated = false,
@@ -144,8 +143,8 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
   const conversationId = useChatStore((s) => s.currentConversation?.id)
   const projectId = useChatStore((s) => s.projectId)
   const temporary = useTemporarySwitch(conversationId).pressed
-  const { greetingName, standing, timeZone } = useChatArrival()
-  const greetingKey = useGreeting(timeZone)
+  const { greetingName, standing, officeTimeZone } = useChatArrival()
+  const greetingKey = useGreeting(officeTimeZone)
 
   if (!isAuthenticated && !isLoading) {
     return (

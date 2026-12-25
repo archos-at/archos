@@ -6,5 +6,5 @@ fixes:
     A question asked just after midnight now counts on that day in the project's activity, by your office's time
     zone, and the month there starts at midnight too.
   - >
-    The greeting of a new chat follows the clock of your computer, and from midnight until five in the morning it
-    says hello instead of good evening or good morning.
+    From midnight until five in the morning, the greeting of a new chat says hello instead of good evening or good
+    morning.

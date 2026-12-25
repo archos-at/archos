@@ -7,8 +7,7 @@ import { selectThreadPhase, type ThreadPhase } from '../lib/thread-phase'
 export interface ChatArrival {
   resumes?: boolean
   greetingName?: string | null
-  /** The office's zone, from its record, until the device's own clock is read. */
-  timeZone?: string
+  officeTimeZone?: string
   /** Where the project stands, shown while the chat is empty. */
   standing?: ReactNode
 }

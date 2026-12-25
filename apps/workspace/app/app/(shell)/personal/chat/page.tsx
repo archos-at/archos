@@ -34,7 +34,7 @@ const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promis
     const arrival = {
       resumes: await chatArrivalResumes(null, search),
       greetingName: session?.name ?? null,
-      timeZone: session?.organizationId ? await officeTimeZone(session.organizationId) : undefined,
+      officeTimeZone: session?.organizationId ? await officeTimeZone(session.organizationId) : undefined,
       standing: steps ? <FirstSteps {...steps} /> : <LookOfferOnArrival />,
     }
     return <PersonalChatClient canCollaborate={canCollaborate} arrival={arrival} />

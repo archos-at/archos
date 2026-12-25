@@ -56,7 +56,7 @@ describe('the server tells the chat whether this side resumes one, so its first 
 
   test('no chat to resume on this project: the greeting', async () => {
     cookieNames.add('chat_resume.p2')
-    expect(await arrivalOf({})).toMatchObject({ resumes: false, greetingName: 'Anna Berger', timeZone: 'Europe/Berlin' })
+    expect(await arrivalOf({})).toMatchObject({ resumes: false, greetingName: 'Anna Berger', officeTimeZone: 'Europe/Berlin' })
   })
 
   test('a chat to resume on this project: the skeleton, unless a new chat was asked for', async () => {
