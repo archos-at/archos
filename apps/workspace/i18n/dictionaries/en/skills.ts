@@ -53,20 +53,11 @@ export const skills = {
       enabledAria: 'Use the skill “{name}” in this organization',
       openAria: 'Open the skill “{name}”',
     },
-    search: {
-      label: 'Search skills',
-      placeholder: 'Search skills…',
-      noMatches: 'No skills match “{query}”.',
-      showAll: 'Show everything',
-    },
-    category: {
-      unsortedHeading: 'Unsorted',
-    },
     categories: {
       button: 'Categories',
       title: 'Arrange categories',
       description:
-        'Categories group the Skills tab. Removing one never removes the skills on it — they fall back to unsorted.',
+        'A skill’s category is shown in its details. Removing one never removes the skills on it — they fall back to unsorted.',
       newPlaceholder: 'New category name…',
       create: 'Add category',
       nameLabel: 'Name',
@@ -176,7 +167,6 @@ export const skills = {
       emptyBody: 'No instructions yet.',
     },
     createTitle: 'New skill',
-    nameTaken: 'This name is already taken. Choose another one.',
     editTitle: 'Edit skill',
     createSubtitle:
       'Author a reusable skill in the agentskills.io format: a name, a description and the instruction body.',
@@ -185,8 +175,8 @@ export const skills = {
     namePlaceholder: 'e.g. oib-fire-check',
     nameHint: 'Lowercase and hyphens. It is exactly what people type after “/” in chat.',
     nameRequired: 'A name is required.',
-    descriptionTag: 'Descriptions must not contain text in angle brackets, such as “<title block>”.',
     nameTooLong: 'Skill names are at most 64 characters.',
+    nameTaken: 'This name is already taken. Choose another one.',
     nameInvalid:
       'Skill names must be lowercase a-z/0-9 separated by single hyphens (no leading, trailing or consecutive hyphens).',
     descriptionLabel: 'Description',
@@ -195,6 +185,7 @@ export const skills = {
       'One sentence. What the skill does, in the words your colleagues type. The agent reads only this line before deciding whether to load the rest.',
     descriptionRequired: 'A description is required.',
     descriptionTooLong: 'Descriptions are at most 1024 characters.',
+    descriptionTag: 'Descriptions must not contain text in angle brackets, such as “<title block>”.',
     bodyLabel: 'Instruction',
     bodyPlaceholder: 'The full instruction the agent follows when this skill runs.',
     bodyHint:
