@@ -1,3 +1,4 @@
+import { factValues, type ProfileFacts } from '@/lib/project-profile/fact-values'
 import { flattenIntakeQuestions } from '@/lib/project-profile/intake-conditions'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import type { ProjectIntakeQuestion } from '@/lib/project-profile/intake-types'
@@ -31,10 +32,6 @@ const COMPARISONS: Readonly<Record<ProfileComparedKey, { profileKey: string; rea
   federal_state: { profileKey: 'federal_state', reading: 'state' },
 }
 
-export interface ProfileFacts {
-  facts?: Readonly<Record<string, { value?: unknown } | undefined>> | null
-}
-
 export interface ProfileDisagreement {
   value: string
   unit: string | null
@@ -45,20 +42,6 @@ export interface ProfileSide {
   key: ProfileComparedKey
   profileKey: string
   display: string
-}
-
-const valuesOf = (value: unknown): unknown[] =>
-  value === null || value === undefined ? [] : Array.isArray(value) ? (value as unknown[]) : [value]
-
-function confirmedValues(profile: ProfileFacts | null, key: string): unknown[] {
-  const facts = profile?.facts ?? {}
-  return Object.keys(facts)
-    .filter((name) => {
-      const [base, , zone] = name.split('@')
-      return base === key && zone === undefined
-    })
-    .sort()
-    .flatMap((name) => valuesOf(facts[name]?.value))
 }
 
 function fold(value: string): string {
@@ -245,7 +228,7 @@ function questionFor(profileKey: string): ProjectIntakeQuestion | null {
 
 function profileSide(profile: ProfileFacts | null, key: ProfileComparedKey): { side: ProfileSide; tokens: string[] } | null {
   const { profileKey, reading } = COMPARISONS[key]
-  const raw = confirmedValues(profile, profileKey)
+  const raw = factValues(profile, profileKey)
   const tokens = READERS[reading].profile(raw, profileKey)
   if (tokens.length === 0) return null
   const question = questionFor(profileKey)

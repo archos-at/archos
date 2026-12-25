@@ -5,8 +5,8 @@ import {
   profileDisagreements,
   PROFILE_COMPARED_KEYS,
   type ProfileComparedKey,
-  type ProfileFacts,
 } from './profile-contradictions'
+import type { ProfileFacts } from '@/lib/project-profile/fact-values'
 import type {
   CoverageReason,
   DocumentReference,
