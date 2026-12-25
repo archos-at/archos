@@ -1,4 +1,4 @@
--- Reverse 0374. ORDER: roll the frontend back first; the newer builds read the
+-- Reverse 0375. ORDER: roll the frontend back first; the newer builds read the
 -- parties for every mail and mail thread they show.
 --
 -- LOSSY: every party, every address rule („Wer ist das?“ answers) and every

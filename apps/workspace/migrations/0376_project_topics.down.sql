@@ -1,4 +1,4 @@
--- Reverse 0375. ORDER: roll the frontend back first; the newer builds read the
+-- Reverse 0376. ORDER: roll the frontend back first; the newer builds read the
 -- topics of every mail thread they show.
 --
 -- LOSSY: every topic and every assignment of a mail thread or a mail to a topic

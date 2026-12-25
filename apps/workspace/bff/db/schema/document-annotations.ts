@@ -1,4 +1,4 @@
-import { and, ne, notInArray, sql } from 'drizzle-orm'
+import { and, getViewSelectedFields, ne, notInArray, sql } from 'drizzle-orm'
 import {
   boolean,
   check,
@@ -9,13 +9,12 @@ import {
   integer,
   jsonb,
   pgTable,
+  pgView,
   text,
   timestamp,
   uniqueIndex,
   uuid,
-  type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
-import { MAX_MENTIONS_PER_MESSAGE } from '@/lib/limits/catalog'
 import {
   ANNOTATION_AUTHORS,
   ANNOTATION_KINDS,
@@ -44,80 +43,85 @@ import { documentVersions } from './document-versions'
 import { documents } from './documents'
 import { floorOf } from './annotation-number-floors'
 import { bcfImports } from './bcf-imports'
+import { mentionsBounded } from './mentions-bounded'
 import { messages } from './messages'
+import { projectIssues } from './project-issues'
 import { ANNOTATION_ANCHORS, type AnnotationAnchor } from '@/lib/annotations/viewpoint-wire'
 import { MAX_PASSAGE_CHARS, PASSAGE_CONTEXT_CHARS } from '@/lib/annotations/passage-wire'
 import { AGENT_KINDS } from '@/lib/agent-kind'
 
 const list = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '))
 
-const mentionsBounded = (column: AnyPgColumn) =>
-  sql`CASE WHEN jsonb_typeof(${column}) = 'array' THEN jsonb_array_length(${column}) <= ${sql.raw(String(MAX_MENTIONS_PER_MESSAGE))} ELSE false END`
+const annotationColumns = () => ({
+  id: uuid('id').primaryKey().defaultRandom(),
+  organizationId: text('organization_id').notNull(),
+  documentId: uuid('document_id').notNull(),
+  versionId: uuid('version_id'),
+  number: integer('number').notNull(),
+  page: integer('page').notNull(),
+  shape: text('shape').$type<AnnotationShape>().notNull(),
+  x: doublePrecision('x').notNull(),
+  y: doublePrecision('y').notNull(),
+  w: doublePrecision('w'),
+  h: doublePrecision('h'),
+  points: jsonb('points').$type<PagePoint[]>(),
+  reading: jsonb('reading').$type<KeptReading>(),
+  kind: text('kind').$type<AnnotationKind>().notNull(),
+  body: text('body').notNull(),
+  mentions: jsonb('mentions').$type<MarkMention[]>().notNull().default([]),
+  basis: text('basis'),
+  finding: text('finding').$type<FindingState>(),
+  findingGroupId: uuid('finding_group_id'),
+  findingSubject: text('finding_subject'),
+  setAsideReason: text('set_aside_reason').$type<SetAsideReason>(),
+  setAsideNote: text('set_aside_note'),
+  authorKind: text('author_kind').$type<AnnotationAuthor>().notNull(),
+  status: text('status').$type<AnnotationStatus>().notNull(),
+  assigneeUserId: text('assignee_user_id'),
+  dueOn: date('due_on', { mode: 'string' }),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  acceptedBy: text('accepted_by'),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  closedBy: text('closed_by'),
+  closedAt: timestamp('closed_at', { withTimezone: true }),
+  delegatedBy: text('delegated_by'),
+  delegatedAt: timestamp('delegated_at', { withTimezone: true }),
+  carriedFromId: uuid('carried_from_id'),
+  answerMessageId: uuid('answer_message_id'),
+  title: text('title'),
+  sharedWith: text('shared_with').array().notNull().default(sql`'{}'::text[]`),
+  doneBy: text('done_by'),
+  doneAt: timestamp('done_at', { withTimezone: true }),
+  doneHow: text('done_how').$type<DoneHow>(),
+  doneIn: text('done_in'),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  change: jsonb('change').$type<ChangeFacts>(),
+  /** The comparison a change item came from, and which of its differences: written once, whatever reruns (ADR-0218). */
+  foundIn: uuid('found_in'),
+  foundAt: integer('found_at'),
+  carryPlace: text('carry_place').$type<CarryPlace>(),
+  carryBefore: jsonb('carry_before').$type<CarryBefore>(),
+  carryDeclinedTo: uuid('carry_declined_to'),
+  carryUndone: boolean('carry_undone').notNull().default(false),
+  anchor: text('anchor').$type<AnnotationAnchor>().notNull().default('page'),
+  passageExact: text('passage_exact'),
+  passagePrefix: text('passage_prefix'),
+  passageSuffix: text('passage_suffix'),
+  sourceTopicGuid: uuid('source_topic_guid'),
+  importId: uuid('import_id'),
+  sourceAuthor: text('source_author'),
+  sourceDate: timestamp('source_date', { withTimezone: true }),
+  sourceWords: jsonb('source_words').$type<BcfSourceWord[]>(),
+})
 
 export const documentAnnotations = pgTable(
   'document_annotations',
   {
-    id: uuid('id').primaryKey().defaultRandom(),
-    organizationId: text('organization_id').notNull(),
-    documentId: uuid('document_id').notNull(),
-    versionId: uuid('version_id'),
-    number: integer('number').notNull(),
-    page: integer('page').notNull(),
-    shape: text('shape').$type<AnnotationShape>().notNull(),
-    x: doublePrecision('x').notNull(),
-    y: doublePrecision('y').notNull(),
-    w: doublePrecision('w'),
-    h: doublePrecision('h'),
-    points: jsonb('points').$type<PagePoint[]>(),
-    reading: jsonb('reading').$type<KeptReading>(),
-    kind: text('kind').$type<AnnotationKind>().notNull(),
-    body: text('body').notNull(),
-    mentions: jsonb('mentions').$type<MarkMention[]>().notNull().default([]),
-    basis: text('basis'),
-    finding: text('finding').$type<FindingState>(),
-    findingGroupId: uuid('finding_group_id'),
-    findingSubject: text('finding_subject'),
-    setAsideReason: text('set_aside_reason').$type<SetAsideReason>(),
-    setAsideNote: text('set_aside_note'),
-    authorKind: text('author_kind').$type<AnnotationAuthor>().notNull(),
-    status: text('status').$type<AnnotationStatus>().notNull(),
-    assigneeUserId: text('assignee_user_id'),
-    dueOn: date('due_on', { mode: 'string' }),
-    createdBy: text('created_by').notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-    acceptedBy: text('accepted_by'),
-    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
-    closedBy: text('closed_by'),
-    closedAt: timestamp('closed_at', { withTimezone: true }),
-    delegatedBy: text('delegated_by'),
-    delegatedAt: timestamp('delegated_at', { withTimezone: true }),
-    carriedFromId: uuid('carried_from_id'),
-    answerMessageId: uuid('answer_message_id'),
-    title: text('title'),
-    sharedWith: text('shared_with').array().notNull().default(sql`'{}'::text[]`),
-    doneBy: text('done_by'),
-    doneAt: timestamp('done_at', { withTimezone: true }),
-    doneHow: text('done_how').$type<DoneHow>(),
-    doneIn: text('done_in'),
-    sentAt: timestamp('sent_at', { withTimezone: true }),
-    change: jsonb('change').$type<ChangeFacts>(),
-    /** The comparison a change item came from, and which of its differences: written once, whatever reruns (ADR-0218). */
-    foundIn: uuid('found_in'),
-    foundAt: integer('found_at'),
-    carryPlace: text('carry_place').$type<CarryPlace>(),
-    carryBefore: jsonb('carry_before').$type<CarryBefore>(),
-    carryDeclinedTo: uuid('carry_declined_to'),
-    carryUndone: boolean('carry_undone').notNull().default(false),
-    anchor: text('anchor').$type<AnnotationAnchor>().notNull().default('page'),
-    passageExact: text('passage_exact'),
-    passagePrefix: text('passage_prefix'),
-    passageSuffix: text('passage_suffix'),
-    sourceTopicGuid: uuid('source_topic_guid'),
-    importId: uuid('import_id'),
-    sourceAuthor: text('source_author'),
-    sourceDate: timestamp('source_date', { withTimezone: true }),
-    sourceWords: jsonb('source_words').$type<BcfSourceWord[]>(),
+    ...annotationColumns(),
+    issueId: uuid('issue_id'),
+    carriedOn: boolean('carried_on').notNull().default(false),
   },
   (table) => ({
     documentFk: foreignKey({
@@ -299,6 +303,19 @@ export const documentAnnotations = pgTable(
       .on(table.documentId, table.sourceTopicGuid)
       .where(sql`${table.sourceTopicGuid} IS NOT NULL`),
     importIdx: index('idx_document_annotations_import').on(table.importId).where(sql`${table.importId} IS NOT NULL`),
+    issueFk: foreignKey({
+      name: 'document_annotations_issue_fk',
+      columns: [table.issueId],
+      foreignColumns: [projectIssues.id],
+    }).onDelete('set null'),
+    issueIdx: index('idx_document_annotations_issue').on(table.issueId).where(sql`${table.issueId} IS NOT NULL`),
+    issueOnePlace: uniqueIndex('uniq_document_annotations_issue_place')
+      .on(table.issueId)
+      .where(sql`${table.issueId} IS NOT NULL AND NOT ${table.carriedOn}`),
+    nobodySettles: check(
+      'document_annotations_nobody_settles',
+      sql`${table.issueId} IS NULL OR (${table.kind} <> 'change' AND ${table.shape} NOT IN (${list(MEASURE_SHAPES)}))`
+    ),
     subjectOnAFinding: check(
       'document_annotations_subject_on_a_finding',
       sql`${table.findingSubject} IS NULL OR (${table.finding} IS NOT NULL AND char_length(btrim(${table.findingSubject})) BETWEEN 1 AND 120)`
@@ -306,11 +323,15 @@ export const documentAnnotations = pgTable(
   })
 )
 
-export type DocumentAnnotationRow = typeof documentAnnotations.$inferSelect
+export type DocumentAnnotationRow = Omit<typeof documentAnnotations.$inferSelect, 'issueId' | 'carriedOn'>
+
+export const annotationItems = pgView('annotation_items', annotationColumns()).existing()
+
+export const annotationItemColumns = getViewSelectedFields(annotationItems)
 
 /** The rows an Anmerkungen list shows and counts: neither a measurement nor a change a comparison wrote. */
 export const anmerkungRows = () =>
-  and(ne(documentAnnotations.kind, 'change'), notInArray(documentAnnotations.shape, [...MEASURE_SHAPES]))
+  and(ne(annotationItems.kind, 'change'), notInArray(annotationItems.shape, [...MEASURE_SHAPES]))
 
 /** The highest Anmerkung number a document gave, or keeps as its floor: numbers below it are never given again. */
 const highestAnmerkungNumber = (documentId: string) =>
@@ -323,25 +344,27 @@ export const numbersTakenOf = (documentId: string) => ({
   changes: sql<number | string>`count(*) filter (where ${documentAnnotations.kind} = 'change')`,
 })
 
+const annotationReplyColumns = () => ({
+  id: uuid('id').primaryKey().defaultRandom(),
+  organizationId: text('organization_id').notNull(),
+  annotationId: uuid('annotation_id').notNull(),
+  authorKind: text('author_kind').$type<AnnotationAuthor>().notNull(),
+  body: text('body').notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  addressesAgent: boolean('addresses_agent').notNull().default(false),
+  mentions: jsonb('mentions').$type<MarkMention[]>().notNull().default([]),
+  editedAt: timestamp('edited_at', { withTimezone: true }),
+  sourceCommentGuid: uuid('source_comment_guid'),
+  importId: uuid('import_id'),
+  importedBy: text('imported_by'),
+  sourceAuthor: text('source_author'),
+  sourceDate: timestamp('source_date', { withTimezone: true }),
+})
+
 export const documentAnnotationReplies = pgTable(
   'document_annotation_replies',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    organizationId: text('organization_id').notNull(),
-    annotationId: uuid('annotation_id').notNull(),
-    authorKind: text('author_kind').$type<AnnotationAuthor>().notNull(),
-    body: text('body').notNull(),
-    createdBy: text('created_by').notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    addressesAgent: boolean('addresses_agent').notNull().default(false),
-    mentions: jsonb('mentions').$type<MarkMention[]>().notNull().default([]),
-    editedAt: timestamp('edited_at', { withTimezone: true }),
-    sourceCommentGuid: uuid('source_comment_guid'),
-    importId: uuid('import_id'),
-    importedBy: text('imported_by'),
-    sourceAuthor: text('source_author'),
-    sourceDate: timestamp('source_date', { withTimezone: true }),
-  },
+  annotationReplyColumns(),
   (table) => ({
     annotationFk: foreignKey({
       name: 'document_annotation_replies_annotation_fkey',
@@ -383,6 +406,8 @@ export const documentAnnotationReplies = pgTable(
 )
 
 export type DocumentAnnotationReplyRow = typeof documentAnnotationReplies.$inferSelect
+
+export const annotationItemReplies = pgView('annotation_item_replies', annotationReplyColumns()).existing()
 
 export const pilotiWakes = pgTable(
   'agent_wakes',
