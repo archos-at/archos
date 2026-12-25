@@ -29,16 +29,29 @@ OFFICE_ROOTS: tuple[str, ...] = tuple(MOUNT_ROOTS[mount] for mount in READ_ONLY_
 
 LEGACY_DRAFT_ROOT = "/entwuerfe/"
 
-CONTEXT_ROOT = "/context/"
+ScratchMount = Literal["results", "history"]
 
-AgentFileMount = Literal["results", "history"]
-
-AGENT_FILE_ROOTS: dict[AgentFileMount, str] = {
+SCRATCH_ROOTS: dict[ScratchMount, str] = {
     "results": "/large_tool_results/",
     "history": "/conversation_history/",
 }
 
-AGENT_FILE_MOUNTS = frozenset({"drafts", "skills", *AGENT_FILE_ROOTS})
+AgentFileMount = Literal["drafts", "skills", "context", "results", "history"]
+
+AGENT_FILE_ROOTS: dict[AgentFileMount, str] = {
+    "drafts": MOUNT_ROOTS["drafts"],
+    "skills": MOUNT_ROOTS["skills"],
+    "context": "/context/",
+    **SCRATCH_ROOTS,
+}
+
+CONTEXT_ROOT = AGENT_FILE_ROOTS["context"]
+
+AGENT_FILE_MOUNTS: frozenset[AgentFileMount] = frozenset(AGENT_FILE_ROOTS)
+
+PLATFORM_FILE_MOUNTS: frozenset[AgentFileMount] = AGENT_FILE_MOUNTS - {"drafts"}
+
+UNSEEN_FILE_MOUNTS: frozenset[AgentFileMount] = frozenset({"context", *SCRATCH_ROOTS})
 
 SHELF_MOUNTS: dict[str, Mount] = {
     "project": "project",
@@ -163,8 +176,8 @@ def reaches_agent_files_only(tool: str, args: Any) -> bool:
     return call_mount(tool, args) in AGENT_FILE_MOUNTS
 
 
-def reaches_scratch(tool: str, args: Any) -> bool:
-    return call_mount(tool, args) in AGENT_FILE_ROOTS
+def reaches_platform_files(tool: str, args: Any) -> bool:
+    return call_mount(tool, args) in PLATFORM_FILE_MOUNTS
 
 
 @dataclass(frozen=True)

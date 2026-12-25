@@ -584,23 +584,6 @@
   {
     "type": "dependency",
     "from": "ui/features/cards/components/RevisionCompareCard.tsx",
-    "to": "ui/features/knowledge/components/page-place-button.tsx",
-    "unresolvedTo": "@/features/knowledge/components/page-place-button",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/cards/components/RevisionCompareCard.tsx",
     "to": "ui/features/knowledge/lib/page-place.ts",
     "unresolvedTo": "@/features/knowledge/lib/page-place",
     "dependencyTypes": [

@@ -576,6 +576,10 @@
     "de": "Eine Zählung zeigt jetzt „4 weitere wie dieses“ und „insgesamt 5 einschließlich dieses, wenn es in der Zeichnung und nicht in einer Legende vorkommt“; eine beibehaltene Zählung zeigt dasselbe."
   },
   {
+    "en": "A count now stands under the answer as a button that shows every counted symbol on the plan. Places that are not certain have their own button, which leads through them one by one.",
+    "de": "Die Anzahl wird jetzt unter der Antwort als Schaltfläche angezeigt, über die Sie jedes gezählte Symbol im Plan sehen. Unsichere Stellen haben eine eigene Schaltfläche, über die Sie sie nacheinander durchgehen."
+  },
+  {
     "en": "A count on a busy floor plan comes out the same each time you ask, with far fewer symbols left to check.",
     "de": "Eine Zählung auf einem dichten Grundriss ergibt bei jeder Anfrage dasselbe, mit deutlich weniger Symbolen zum Prüfen."
   },
@@ -1780,8 +1784,16 @@
     "de": "Ein Ort, den Piloti Ihnen zeigen möchte, wird direkt unter der Antwort angezeigt, sobald diese beginnt, als wartend markiert und kann sofort geöffnet werden."
   },
   {
+    "en": "A plan comparison in the chat now opens in the plan itself. Press a change in the answer, and the view beside the chat goes to it: what is new is orange, what is gone is blue, everything else is grey.",
+    "de": "Ein Planvergleich im Chat öffnet sich jetzt direkt im Plan. Klicken Sie in der Antwort auf eine Änderung, und die Ansicht neben dem Chat springt zu dieser Stelle: Neues ist orange, Entferntes blau, alles andere grau."
+  },
+  {
     "en": "A plan comparison in the chat numbers its changes, on both sheets and in the list, with the same numbers as the full comparison.",
     "de": "Ein Planvergleich im Chat nummeriert seine Änderungen sowohl auf den Plänen als auch in der Liste mit denselben Nummern wie der vollständige Vergleich."
+  },
+  {
+    "en": "A plan comparison opened inside another assistant now shows what is new in orange and what is gone in blue on one drawing. Pressing a change glides to it, and two fingers zoom the plan on a phone.",
+    "de": "Ein Planvergleich, der in einem anderen Assistenten geöffnet wird, zeigt jetzt auf einer Zeichnung in Orange, was neu ist, und in Blau, was weggefallen ist. Wenn Sie auf eine Änderung tippen, springt die Ansicht dorthin. Auf dem Smartphone können Sie den Plan mit zwei Fingern zoomen."
   },
   {
     "en": "A plan is read once per version: the first count shows every kind on the page with how many there are, and every count after that is instant.",
@@ -2490,6 +2502,10 @@
   {
     "en": "A source of an answer that is a project document now opens in the document itself, at the cited page and place, beside the conversation instead of in a separate viewer. Law texts of the base knowledge still open in their reader.",
     "de": "Projektdokumente, die als Quelle einer Antwort dienen, öffnen sich jetzt neben der Unterhaltung direkt an der zitierten Seite und Stelle statt in einem separaten Viewer. Gesetzestexte des Basiswissens öffnen sich weiterhin in ihrem Reader."
+  },
+  {
+    "en": "A source opens with its page in place, already at the cited passage.",
+    "de": "Eine Quelle öffnet sich direkt auf der entsprechenden Seite, bereits bei der zitierten Passage."
   },
   {
     "en": "A source that is a page or a text file now opens in the app at the quoted passage.",
@@ -6744,6 +6760,10 @@
     "de": "Am Smartphone öffnet sich ein Inbox-Eintrag als eigene Seite. Beim Zurückgehen landen Sie wieder an derselben Stelle in der Liste. Überfällige Einträge werden wie bei den offenen Punkten gekennzeichnet und zuerst angezeigt, gefolgt von den Einträgen mit dem nächsten Fälligkeitstermin."
   },
   {
+    "en": "On a phone, arrows step through the changes of a comparison one by one.",
+    "de": "Auf dem Smartphone können Sie mit den Pfeilen die Änderungen eines Vergleichs einzeln durchgehen."
+  },
+  {
     "en": "On a phone, every page of a project (the chat, the files, the mail and the settings) uses the whole width of the screen again. It was squeezed into a narrow strip beside an empty column.",
     "de": "Auf dem Smartphone nutzen alle Seiten eines Projekts (Chat, Dateien, E-Mail und Einstellungen) wieder die gesamte Bildschirmbreite. Zuvor waren sie neben einer leeren Spalte auf einen schmalen Streifen zusammengedrückt."
   },
@@ -6754,6 +6774,10 @@
   {
     "en": "On a phone, menus, filters and pickers now open as a sheet at the bottom of the screen, with rows large enough for a thumb. Swipe a sheet down or the menu to the left to close it.",
     "de": "Auf dem Smartphone öffnen sich Menüs, Filter und Auswahlfelder jetzt als Leiste am unteren Bildschirmrand – mit Zeilen, die groß genug für den Daumen sind. Wischen Sie die Leiste nach unten oder das Menü nach links, um es zu schließen."
+  },
+  {
+    "en": "On a phone, pressing a place in an answer now opens the plan at that place. Before, nothing visible happened.",
+    "de": "Auf dem Smartphone öffnet sich jetzt durch Tippen auf einen Ort in einer Antwort der Plan an dieser Stelle. Zuvor war keine sichtbare Reaktion erkennbar."
   },
   {
     "en": "On a phone, pressing and holding a file opened two menus on top of each other. Only the file's menu opens now.",
@@ -7572,8 +7596,16 @@
     "de": "Pläne, Quellen und das Gebäudemodell erscheinen jetzt auch als Ansichten in Assistenten, die Ansichten ohne Ankündigung anzeigen, etwa Claude in einer Coding-Session. Buttons, die etwas ändern, bleiben dort in ARCHOS."
   },
   {
+    "en": "Point at a number in an answer and its source below is outlined, and the other way round.",
+    "de": "Wenn Sie in einer Antwort auf eine Zahl zeigen, wird die Quelle darunter umrandet – und umgekehrt."
+  },
+  {
     "en": "Pointing at a folder in the search results shows its whole path again.",
     "de": "Wenn Sie in den Suchergebnissen mit dem Mauszeiger auf einen Ordner zeigen, wird sein vollständiger Pfad wieder angezeigt."
+  },
+  {
+    "en": "Pointing at such a name opens its dot on the plan with what ARCHOS says about it. If the place is out of view, the edge of the plan shows which way it lies.",
+    "de": "Wenn Sie mit dem Mauszeiger auf einen solchen Namen zeigen, öffnet sich der zugehörige Punkt im Plan samt den Angaben von ARCHOS dazu. Liegt der Ort außerhalb des sichtbaren Bereichs, zeigt der Planrand, in welcher Richtung er liegt."
   },
   {
     "en": "Points you pick to align a page, and the check of a site photo, start at once too.",
@@ -8222,6 +8254,10 @@
   {
     "en": "Sorting now applies to both the list and the card view, so switching views keeps the order you chose.",
     "de": "Die Sortierung gilt jetzt für Liste und Kacheln, ein Wechsel der Ansicht behält also die gewählte Reihenfolge."
+  },
+  {
+    "en": "Sources under an answer are no longer cut off at the edge. Those without room are counted, and one press shows them all.",
+    "de": "Quellen unter einer Antwort werden nicht mehr am Rand abgeschnitten. Nicht angezeigte Quellen werden mitgezählt und lassen sich mit einem Klick alle anzeigen."
   },
   {
     "en": "Sources under an answer no longer appear twice when the answer names a Richtlinie differently in its text and in its source list.",
@@ -9110,6 +9146,10 @@
   {
     "en": "The company brain page on the website now shows what it says: drawings of lines follow a morning at the office and turn into one another as you scroll.",
     "de": "Die Company-Brain-Seite auf der Website hält jetzt, was sie verspricht: Linienzeichnungen begleiten einen Morgen im Büro und gehen beim Scrollen ineinander über."
+  },
+  {
+    "en": "The comparison card shows one drawing and the changes that matter. Smaller changes are counted and shown in the full comparison.",
+    "de": "Die Vergleichskarte zeigt eine Zeichnung und die wichtigen Änderungen. Kleinere Änderungen werden gezählt und im vollständigen Vergleich angezeigt."
   },
   {
     "en": "The compliance check now takes requirements only from the Richtlinien and evidence only from your own documents, including the office archive. A requirement can no longer count as documented just because the Richtlinie states it.",
@@ -11198,6 +11238,10 @@
   {
     "en": "When an answer names an edition of a guideline or standard that binds at the project's site, it now also says since when it binds there and through which instrument, as the platform's records state.",
     "de": "Wenn eine Antwort eine am Projektstandort verbindliche Fassung einer Richtlinie oder Norm nennt, gibt sie nun auch an, seit wann diese dort verbindlich ist und durch welchen Rechtsakt – laut den Aufzeichnungen der Plattform."
+  },
+  {
+    "en": "When an answer names places on a plan, their names in the text are now buttons with the letter that stands on the plan. A click glides to the place, and a second click or Escape glides back.",
+    "de": "Wenn eine Antwort Orte auf einem Plan nennt, sind ihre Namen im Text jetzt Buttons mit dem jeweiligen Buchstaben auf dem Plan. Ein Klick scrollt sanft zum Ort, ein zweiter Klick oder Escape zurück."
   },
   {
     "en": "When an answer names the ordinance that makes an OIB guideline binding, such as the Styrian or Salzburg technical ordinance, it now quotes that ordinance's section from the official legal database instead of reporting that nothing was found.",

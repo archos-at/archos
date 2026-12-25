@@ -766,8 +766,10 @@ export const chat = {
       newer: 'Newer revision',
       side: '{side}, page {page}',
       open: '{side}, page {page}: open with the changes',
-      minor: '{count, plural, one {and # minor change} other {and # minor changes}}',
+      minor: '{count, plural, one {# minor change} other {# minor changes}}',
       openCompare: 'Open in the comparison',
+      openAllInCompare: 'Open all {count} changes in the comparison',
+      against: 'Compared with {name}',
       openCompareLabel: '{title}: open in the comparison',
     },
     taskCreated: {
@@ -2067,8 +2069,8 @@ export const chat = {
       contradicted:
         '{count, plural, one {#\u00A0statement contradicts its source} other {#\u00A0statements contradict their source}}',
     },
-    noResearch: 'Answered without research',
-    noResearchNote: 'General expertise, no source cited',
+    noResearch: 'Nothing looked up',
+    noResearchNote: 'No source cited',
     askedBack: 'Question for you',
     flagged: 'With a note',
     askedBackHeadline: 'Asked you a question',
