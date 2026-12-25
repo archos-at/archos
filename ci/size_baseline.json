@@ -7,7 +7,7 @@
     "apps/agent-host/src/agent_host/jobs/conversation_output.py::write_job_turn": 66,
     "apps/agent-host/src/agent_host/jobs/submit.py::_build_run_agent_payload": 69,
     "apps/agent-host/src/agent_host/jobs/submit.py::submit_agent_job": 112,
-    "apps/agent-host/src/agent_host/routes/feedback_digest.py::_build_brief": 81,
+    "apps/agent-host/src/agent_host/routes/feedback_digest.py::_build_brief": 79,
     "apps/agent-host/src/agent_host/routes/feedback_digest.py::add_feedback_digest_routes": 62,
     "apps/agent-host/src/agent_host/routes/generate_conversation_title.py::add_generate_conversation_title_routes": 64,
     "apps/agent-host/src/agent_host/routes/job_data_sources.py::validate_data_sources_for_agent": 61,

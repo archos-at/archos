@@ -65,6 +65,13 @@ def _rate(up: int, down: int) -> str:
     return f"{round(up / total * 100)}% helpful of {total} votes"
 
 
+def _change(delta_points: float) -> str:
+    size = f"{abs(delta_points):.1f}"
+    if size == "0.0":
+        return "stayed the same"
+    return f"{'improved' if delta_points > 0 else 'worsened'} by {size} percentage points"
+
+
 def _build_brief(request: FeedbackDigestRequest, causes: dict[str, int] | None = None) -> str:
     total = request.up + request.down
     lines = [
@@ -79,11 +86,9 @@ def _build_brief(request: FeedbackDigestRequest, causes: dict[str, int] | None =
             f"({share}% of answers were rated; the rest were not rated at all)."
         )
     if request.trend_delta_points is not None:
-        direction = "improved" if request.trend_delta_points > 0 else "worsened"
         lines.append(
-            f"Direction: WITHIN this window, the helpful rate {direction} by "
-            f"{abs(request.trend_delta_points):.1f} percentage points from its first third "
-            "to its last third. There is no earlier window to compare against."
+            f"Direction: WITHIN this window, the helpful rate {_change(request.trend_delta_points)} from its first "
+            "third to its last third. There is no earlier window to compare against."
         )
     else:
         lines.append("Direction: too few days with enough votes to read a trend.")
