@@ -241,7 +241,6 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
           ) : onlyDecisions ? (
             <div className="flex flex-col items-center gap-1 py-24 text-center [&>a]:self-center" data-testid="open-points-only-decisions">
               {alsoOpen}
-              <p className="text-muted-foreground text-sm">{t('openPoints.empty.noPointsTitle')}</p>
             </div>
           ) : list.marks.length + list.issues.length === 0 ? (
             <EmptyState variant="bare"

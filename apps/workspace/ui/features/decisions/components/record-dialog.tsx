@@ -116,10 +116,10 @@ export function RecordDialog({
   const holding = useMemo(() => decisions.filter(({ standing }) => standing === 'confirmed'), [decisions])
   const beside = useMemo(() => {
     if (recording.kind !== 'new' || typed === '') return []
-    const near = sameMatter(holding, { id: newDecisionId, statement: typed, appliesTo: null })
+    const near = sameMatter(holding, { id: newDecisionId, statement: typed, appliesTo: null }, draft.folder)
     const chosen = holding.find(({ id }) => id === draft.changes)
     return chosen && !near.some(({ id }) => id === chosen.id) ? [chosen, ...near] : near
-  }, [recording.kind, typed, holding, newDecisionId, draft.changes])
+  }, [recording.kind, typed, holding, newDecisionId, draft.changes, draft.folder])
   const candidates = (earlier ? [earlier] : beside).filter((one) => coversAll(draft, one))
   const changes = candidates.find(({ id }) => id === draft.changes)?.id ?? null
   const write = async (replaced: string | null, inFolder: string | null): Promise<DecisionView> => {
@@ -158,7 +158,7 @@ export function RecordDialog({
   }
   const decidedOnRow = <DecidedOnRow value={draft.decidedOn} onChange={(decidedOn) => set({ decidedOn })} />
   const before = recording.kind === 'new' ? recording.after : earlier
-  const about = question ? question.statement : before ? t('record.insteadOf', { statement: before.statement }) : null
+  const about = question ? question.statement : before ? t('record.insteadOf', { statement: before.statement }) : draft.folder ? t('record.intoFolder', { folder: draft.folder }) : null
   return (
     <DecisionWindow
       open={open}

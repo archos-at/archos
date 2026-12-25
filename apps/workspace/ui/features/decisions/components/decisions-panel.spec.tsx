@@ -110,7 +110,7 @@ describe('folders', () => {
 
   it('shows the folders with what is in them, and below only what lies in none', () => {
     show()
-    expect(screen.getAllByTestId('decision-folder').map((one) => one.textContent?.replace(/\s/g, ' '))).toEqual(['Böden1 decision', 'Dach1 holds · 1 unconfirmed'])
+    expect(screen.getAllByTestId('decision-folder').map((one) => one.textContent?.replace(/\s/g, ' '))).toEqual(['Böden1 decision', 'Dach1 holds · 1 not confirmed'])
     expect(statements()).toEqual(['Baubeginn im Mai'])
   })
 
@@ -549,6 +549,37 @@ it('offers a changed page as it was attached and as it is today', async () => {
   pages['/api/documents/doc1/versions/v1/content'] = '## Haken\n\n25 je Klasse'
   await user.click(screen.getByRole('button', { name: 'as attached' }))
   expect(await screen.findByRole('heading', { name: 'Haken' })).toBeInTheDocument()
+})
+
+it('looks for what already holds in the chosen folder too, and says which folder that is', async () => {
+  log = [decision(1, 'Raffstores außen, elektrisch.', { folder: 'Fenster' }), decision(2, 'Parkett Eiche', { folder: 'Böden' })]
+  const user = show()
+  await user.click(screen.getByTestId('decision-new'))
+  await user.type(screen.getByTestId('decision-statement'), 'Beschattung innen mit Jalousien')
+  expect(screen.queryByTestId('decision-already-holds')).toBeNull()
+  await user.click(screen.getByRole('combobox', { name: 'Folder' }))
+  await user.click(screen.getByRole('option', { name: 'Fenster' }))
+  expect(await screen.findByTestId('decision-already-holds')).toHaveTextContent('Raffstores außen')
+  expect(screen.getByTestId('decision-already-holds')).not.toHaveTextContent('Parkett')
+  expect(screen.getByRole('dialog')).toHaveAccessibleDescription('In “Fenster”')
+})
+
+it('tells everybody what holds until an unconfirmed one is confirmed', async () => {
+  const low = decision(1, 'Zaun 1,20 m')
+  const beside = { decisionId: low.id, number: 1, statement: low.statement, folder: null, appliesTo: null }
+  log = [low, waits(2, 'Zaun 1,50 m', { waitsForMe: false, alongside: [beside] }), waits(3, 'Zaun 1,60 m', { waitsForMe: false, replaces: [linkTo(low)] })]
+  const user = show()
+  for (const [at, told] of [[/1,50 m/, 'This holds todayZaun 1,20 m'], [/1,60 m/, 'Until thenZaun 1,20 m']] as const) {
+    await user.click(screen.getByRole('link', { name: at }))
+    expect(screen.getByTestId('decision-around')).toHaveTextContent(told)
+    await user.click(screen.getByRole('button', { name: 'Back to “Decisions”' }))
+  }
+})
+
+it('says of an open question who asked', () => {
+  log = [decision(1, 'Welche Fliesen?', { standing: 'open', decidedByName: null, createdByName: 'Leon' })]
+  show()
+  expect(screen.getByTestId('decision')).toHaveTextContent('Asked by Leon')
 })
 
 it('says what already holds while a new sentence is written, and replaces it', async () => {

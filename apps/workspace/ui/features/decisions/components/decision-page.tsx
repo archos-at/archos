@@ -57,7 +57,8 @@ export function DecisionPage({
     testId: `decision-menu-${action}`,
     attr: `decision-menu-${action}`,
   }))
-  const beside = decision.waitsForMe ? decision.alongside.map(({ decisionId, statement, appliesTo }) => ({ role: 'alongside' as const, link: { decisionId, statement, appliesTo } })) : []
+  const besideRole = decision.replaces.length > 0 ? ('besides' as const) : ('alongside' as const)
+  const beside = decision.alongside.map(({ decisionId, statement, appliesTo }) => ({ role: besideRole, link: { decisionId, statement, appliesTo } }))
   const around = [...linksAround(decision).map(({ role, link }) => ({ role, link: { ...link, appliesTo: null } })), ...beside]
   return (
     <article className="flex max-w-2xl min-w-0 flex-col" aria-labelledby="decision-heading" data-testid="decision-page" data-decision={decision.id}>
@@ -96,8 +97,8 @@ export function DecisionPage({
       {around.length > 0 && (
         <dl className="mt-8 flex flex-col" data-testid="decision-around">
           {around.map(({ role, link: { decisionId, statement, appliesTo } }, at) => (
-            <div key={`${role}-${decisionId ?? at}`} className="border-t py-2">
-              <dt className="text-muted-foreground text-sm">{t(`page.links.${role}`)}</dt>
+            <div key={`${role}-${decisionId ?? at}`} className={cn('pb-2', around[at - 1]?.role !== role && 'border-t pt-2')}>
+              <dt className={cn('text-muted-foreground text-sm', around[at - 1]?.role === role && 'sr-only')}>{t(`page.links.${role}`)}</dt>
               <dd>
                 {decisionId !== null && statement !== null ? (
                   <button type="button" className={cn('hover:bg-hover -mx-2.5 flex min-h-9 w-[calc(100%+1.25rem)] items-center justify-between gap-3 rounded-control px-2.5 py-1 text-left text-[15px] break-words pointer-coarse:min-h-11', FOCUS_RING)} onClick={() => onOpen(decisionId)} data-attr="decision-page-link" data-testid="decision-page-link">

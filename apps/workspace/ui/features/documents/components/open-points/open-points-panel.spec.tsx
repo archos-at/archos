@@ -258,8 +258,8 @@ describe('OpenPointsPanel', () => {
     fetchMock.mockImplementation(async () => answer({ marks: [], nextCursor: null }))
     render(<OpenPointsPanel projectId="proj_1" currentUserId="user_1" initial={{ marks: [], issues: [], nextCursor: null }} alsoOpen={<UndecidedLine projectId="proj_1" questions={2} unconfirmed={1} />} />)
     expect(screen.queryByText('Nothing open')).not.toBeInTheDocument()
-    expect(screen.getByText('No open points')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Under Decisions: 2 open questions, one unconfirmed' })).toHaveAttribute('href', '/app/projects/proj_1/files/decisions?undecided')
+    expect(screen.queryByText('No open points')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Under Decisions: 2 open questions, one not confirmed yet' })).toHaveAttribute('href', '/app/projects/proj_1/files/decisions?undecided')
   })
 
   it('says nothing is open when the project has nothing open', async () => {
