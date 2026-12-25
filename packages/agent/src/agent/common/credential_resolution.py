@@ -9,14 +9,16 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from agent.common import residency
-from agent.common.config_validation import NIM_API_HOST
-from agent.common.config_validation import NIM_UNSUPPORTED_MESSAGE
 from agent.common.openrouter import NO_RETENTION_LIMITS
 from agent.common.openrouter import DataPolicy
 from agent.common.openrouter import data_policy_for
 from agent.common.openrouter import targets_openrouter
 
 logger = logging.getLogger(__name__)
+
+NIM_API_HOST = "integrate.api.nvidia.com"
+
+NIM_UNSUPPORTED_MESSAGE = "nim configs no longer supported; use an OpenRouter model"
 
 LEGACY_NVIDIA_KEY_ENV = "NVIDIA_API_KEY"
 

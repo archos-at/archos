@@ -238,7 +238,7 @@ _NIM_HOST = "https://integrate.api.nvidia.com/v1"
 
 
 def test_resolve_rejects_nim_base_url():
-    with pytest.raises(ValueError, match="migrate to config_oib_openrouter.yml"):
+    with pytest.raises(ValueError, match="use an OpenRouter model"):
         resolve_llm_credential(
             primary_env="PRIMARY_KEY",
             default_base_url=_NIM_HOST,

@@ -38,7 +38,6 @@
   "packages/agent/src/agent/common/answer_dialect.py": 3,
   "packages/agent/src/agent/common/cache.py": 10,
   "packages/agent/src/agent/common/card_numbers.py": 2,
-  "packages/agent/src/agent/common/config_validation.py": 1,
   "packages/agent/src/agent/common/cost_tracking.py": 4,
   "packages/agent/src/agent/common/data_source_registry.py": 1,
   "packages/agent/src/agent/common/findings.py": 1,
