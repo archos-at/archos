@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-25
+fixes:
+  - >
+    The page that creates your office and the minutes of a meeting open again when you go to them directly, instead of
+    saying the page does not exist.
