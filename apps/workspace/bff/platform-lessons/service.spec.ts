@@ -24,7 +24,6 @@ vi.mock('./repository', () => ({
   listLessonsMissingEmbedding: vi.fn(async () => []),
   setLessonEmbedding: vi.fn(async () => undefined),
   listSemanticLessonCandidates: vi.fn(async () => []),
-  recomputeLessonVoteCounters: vi.fn(async () => undefined),
   reopenSkippedReport: vi.fn(async () => false),
   createLessonFromReport: vi.fn(),
   expireStaleCandidates: vi.fn(async () => []),

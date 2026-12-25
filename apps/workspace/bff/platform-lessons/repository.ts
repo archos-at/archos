@@ -168,30 +168,6 @@ export async function listLessonsMissingEmbedding(
     .limit(limit)
 }
 
-export async function recomputeLessonVoteCounters(): Promise<void> {
-  await getDb().execute(sql`
-    update platform_lessons l
-    set helpful_votes = counts.up,
-        harmful_votes = counts.down
-    from (
-      select
-        l2.id,
-        count(*) filter (where f.verdict = 'up')   as up,
-        count(*) filter (where f.verdict = 'down') as down
-      from platform_lessons l2
-      left join answer_feedback f
-        on f.created_at >= l2.activated_at
-       and (l2.retired_at is null or f.created_at <= l2.retired_at)
-       and coalesce(f.lessons_holdout, false) = false
-      where l2.status = 'active' and l2.activated_at is not null
-      group by l2.id
-    ) counts
-    where l.id = counts.id
-      and (l.helpful_votes is distinct from counts.up
-        or l.harmful_votes is distinct from counts.down)
-  `)
-}
-
 export async function findLiveLessonByContent(content: string): Promise<PlatformLesson | null> {
   const db = getDb()
   const [row] = await db
@@ -407,6 +383,25 @@ export async function updateLessonWithEvent(
   })
 }
 
+export type Tx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0]
+
+export async function retireLessonsIn(
+  tx: Tx,
+  ids: string[],
+  reason: string,
+  actor: string,
+  detail: NewPlatformLessonEvent['detail'] = {}
+): Promise<void> {
+  const now = new Date()
+  await tx
+    .update(platformLessons)
+    .set({ status: 'retired', retiredAt: now, retiredBy: actor, retiredReason: reason, updatedAt: now })
+    .where(inArray(platformLessons.id, ids))
+  await tx.insert(platformLessonEvents).values(
+    ids.map((id) => ({ lessonId: id, action: 'retired' as const, actor, detail: { reason, ...detail } }))
+  )
+}
+
 export async function expireStaleCandidates(
   maxAgeDays: number,
   maxCandidates: number,
@@ -427,25 +422,7 @@ export async function expireStaleCandidates(
     }
     const ids = [...expired]
     if (ids.length === 0) return []
-    const now = new Date()
-    await tx
-      .update(platformLessons)
-      .set({
-        status: 'retired',
-        retiredAt: now,
-        retiredBy: actor,
-        retiredReason: 'candidate_expired',
-        updatedAt: now,
-      })
-      .where(inArray(platformLessons.id, ids))
-    await tx.insert(platformLessonEvents).values(
-      ids.map((id) => ({
-        lessonId: id,
-        action: 'retired' as const,
-        actor,
-        detail: { reason: 'candidate_expired' },
-      }))
-    )
+    await retireLessonsIn(tx, ids, 'candidate_expired', actor)
     return ids
   })
 }
@@ -532,25 +509,7 @@ export async function retireQuietAddressedLessons(
     const raw = executeRows(result)
     const ids = raw.map((row) => String(row.id))
     if (ids.length === 0) return []
-    const now = new Date()
-    await tx
-      .update(platformLessons)
-      .set({
-        status: 'retired',
-        retiredAt: now,
-        retiredBy: actor,
-        retiredReason: 'root_cause_addressed_quiet',
-        updatedAt: now,
-      })
-      .where(inArray(platformLessons.id, ids))
-    await tx.insert(platformLessonEvents).values(
-      ids.map((id) => ({
-        lessonId: id,
-        action: 'retired' as const,
-        actor,
-        detail: { reason: 'root_cause_addressed_quiet', automatic: true, quietDays },
-      }))
-    )
+    await retireLessonsIn(tx, ids, 'root_cause_addressed_quiet', actor, { automatic: true, quietDays })
     return ids
   })
 }
