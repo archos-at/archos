@@ -89,7 +89,6 @@ XA_STATUTES: dict[str, Any] = {
             "names": {"XA-N": "Northmark", "XA-S": "Southmark"},
             "choices": ["Northmark", "Southmark"],
         },
-        "case_law_signals": ["judgment", "ruling"],
         "unplaced_collection": "cons",
         "wording": {
             "source": "Statutes",
