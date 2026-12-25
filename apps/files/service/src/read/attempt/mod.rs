@@ -199,7 +199,8 @@ fn traced_read(document: &Document, hands: &Hands) -> Option<observe::Trace> {
 
 pub(crate) async fn probe(hands: &Hands) {
     for dependency in hands.breakers.probes_due() {
-        match hands.db.probe(dependency.waiting, dependency.own_key.as_ref()).await {
+        let except = hands.breakers.waiting_on_their_own_key(&dependency);
+        match hands.db.probe(dependency.waiting, dependency.own_key.as_ref(), &except).await {
             Ok(true) => info!(waiting = ?dependency.waiting, "one waiting document tries whether what it waits for answers again"),
             Ok(false) => {}
             Err(error) => warn!(%error, waiting = ?dependency.waiting, "no waiting document could be sent to try again"),
@@ -212,7 +213,8 @@ pub(super) async fn recovered<'a>(hands: &Hands, dependencies: impl IntoIterator
         if !hands.breakers.answered(dependency) {
             continue;
         }
-        match hands.db.woken(dependency.waiting, dependency.own_key.as_ref()).await {
+        let except = hands.breakers.waiting_on_their_own_key(dependency);
+        match hands.db.woken(dependency.waiting, dependency.own_key.as_ref(), &except).await {
             Ok(woken) => info!(waiting = ?dependency.waiting, woken, "what the documents waited for answers again, and they are read now"),
             Err(error) => warn!(%error, waiting = ?dependency.waiting, "the documents that waited are read when their own wait ends"),
         }

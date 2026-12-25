@@ -219,6 +219,36 @@ async fn flow_db_a_released_read_is_due_again_and_counts_no_attempt() -> Fallibl
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_platform_outage_is_tried_and_ended_without_the_offices_that_wait_on_their_own_key() -> Fallible<()> {
+    let world = World::open().await?;
+    let mut waiting = Vec::new();
+    for org in ["org_own_key", "org_platform"] {
+        let (file, document) = (world.stored(org).await?, DocumentId(Uuid::new_v4()));
+        world.declared(org, document, file, "Plan.pdf").await?;
+        let claimed = world.claimed(document).await?;
+        world.db.settle(&claimed, &Outcome::Later(Waiting::ProviderBusy)).await?;
+        sqlx::query("UPDATE files.document SET due = now() + make_interval(mins => $2) WHERE id = $1")
+            .bind(document.0)
+            .bind(5 + 5 * i32::try_from(waiting.len())?)
+            .execute(&world.pool)
+            .await?;
+        waiting.push(document);
+    }
+    let due = async |document: &DocumentId| -> Fallible<bool> {
+        Ok(sqlx::query_scalar("SELECT due <= now() FROM files.document WHERE id = $1").bind(document.0).fetch_one(&world.pool).await?)
+    };
+    let [own, platform] = waiting.as_slice() else { return Err("two documents wait".into()) };
+    let own_key = Org::parse("org_own_key")?;
+
+    assert!(world.db.probe(Waiting::ProviderBusy, None, std::slice::from_ref(&own_key)).await?);
+    assert_eq!((due(own).await?, due(platform).await?), (false, true), "the document that is due first waits on another key");
+    assert_eq!(world.db.woken(Waiting::ProviderBusy, None, std::slice::from_ref(&own_key)).await?, 0);
+    assert_eq!(world.db.woken(Waiting::ProviderBusy, Some(&own_key), &[]).await?, 1, "the office's own key answers again");
+    assert!(due(own).await?);
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn flow_db_a_document_remembers_when_it_began_to_wait_until_it_is_read() -> Fallible<()> {
     let world = World::open().await?;
     let file = world.stored("org_owner").await?;
