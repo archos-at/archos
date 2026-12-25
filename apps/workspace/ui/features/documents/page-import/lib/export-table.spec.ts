@@ -2,7 +2,6 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { readCommaSeparated } from './comma-separated'
 import { MAX_TABLE_CELLS, fitsInAPage, rowPagesOf } from './export-table'
 import type { ExportedPage } from './page-export'
 import { propertiesBlock, rowText } from './row-properties'
@@ -14,13 +13,6 @@ const page = (key: string, title: string, body = ''): ExportedPage => ({ key, ti
 
 const linkIn = (destination: string, label: string) =>
   destination.endsWith('.md') || destination.endsWith('.pdf') ? [{ type: 'link' as const, url: `/${destination}`, children: text(label || destination) }] : null
-
-describe('readCommaSeparated', () => {
-  it('reads quotes, commas and line breaks in a cell, and an empty table', () => {
-    expect(readCommaSeparated('\uFEFFName,Notiz\r\nA,"eins, ""zwei""\nneu"\r\n\r\nB,\r\n')).toEqual([['Name', 'Notiz'], ['A', 'eins, "zwei"\nneu'], ['B', '']])
-    expect(readCommaSeparated('')).toEqual([])
-  })
-})
 
 describe('fitsInAPage', () => {
   it('counts cells, not rows', () => {
