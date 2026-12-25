@@ -1,4 +1,5 @@
-import { checksCitationsOnly, type ConfidenceCheck } from '@/lib/conversations/confidence-check'
+import { checksCitationsOnly, type ConfidenceCheck, type ConfidenceFinding } from '@/lib/conversations/confidence-check'
+import { heldAgainstASource } from './finding-source'
 
 export const JOIN = '\u00A0· '
 
@@ -49,14 +50,14 @@ export const isSettledAnswer = (status: HeaderStatus): boolean =>
 
 export interface WorstFinding {
   problem: 'contradicted'
-  count: number
+  findings: readonly ConfidenceFinding[]
   sinks: true
 }
 
 export function worstFinding(check: ConfidenceCheck | undefined): WorstFinding | null {
   if (check?.status !== 'judged' || !checksCitationsOnly(check)) return null
-  const count = check.findings.filter((finding) => finding.problem === 'contradicted').length
-  return count > 0 ? { problem: 'contradicted', count, sinks: true } : null
+  const findings = check.findings.filter((finding) => finding.problem === 'contradicted' && heldAgainstASource(finding))
+  return findings.length > 0 ? { problem: 'contradicted', findings, sinks: true } : null
 }
 
 export interface HeaderWarning {
@@ -70,7 +71,7 @@ export function headerWarning(
   calls: { failed: number; open: number; files?: number }
 ): HeaderWarning | null {
   if (!isSettledAnswer(status)) return null
-  if (worst) return { kind: worst.problem, count: worst.count }
+  if (worst) return { kind: worst.problem, count: worst.findings.length }
   if (calls.files) return { kind: 'files', count: calls.files }
   if (calls.failed > 0) return { kind: 'failed', count: calls.failed }
   if (calls.open > 0) return { kind: 'open', count: calls.open }
