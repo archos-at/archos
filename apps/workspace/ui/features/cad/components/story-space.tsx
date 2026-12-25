@@ -143,21 +143,20 @@ export function StorySpace({
       </svg>
       {!still && (
       <>
-      <div className="text-meta text-muted-foreground mt-1 flex min-h-8 flex-wrap items-center justify-center gap-x-[16px] pr-[36px]">
+      <div className="text-meta text-muted-foreground mt-1 flex min-h-8 flex-wrap items-center justify-center gap-x-[16px]">
         {children}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="ml-auto px-2"
+          onClick={() => yaw.to(yaw.value + Math.PI / 2)}
+          data-attr="cad-plan-turn"
+        >
+          <RotateCw aria-hidden />
+          {t('plan.turn')}
+        </Button>
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="absolute right-0 bottom-0 size-8"
-        aria-label={t('plan.turn')}
-        title={t('plan.turn')}
-        onClick={() => yaw.to(yaw.value + Math.PI / 2)}
-        data-attr="cad-plan-turn"
-      >
-        <RotateCw aria-hidden />
-      </Button>
       </>
       )}
     </div>

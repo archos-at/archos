@@ -528,6 +528,7 @@ export interface CadDeviceView {
   model: string | null
   platform: string | null
   connectorVersion: string | null
+  version: string | null
   connectedAt: string
   lastSeenAt: string | null
   live: boolean

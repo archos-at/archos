@@ -64,11 +64,17 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
           <h1 className={cn('text-balance', PAGE_TITLE_CLASS)}>{nameOf('doorway')}</h1>
           <p className="text-muted-foreground text-pretty">{t('setup.lead')}</p>
           {known?.sharesModels && (
-            <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-copies">
-              {t('setup.copies')} {t('setup.copiesOff')}{' '}
-              <PlaceLink place="ownComputers" data-attr="cad-setup-copies-where" />. {t('setup.copiesOffice')}{' '}
-              <PlaceLink place="officeCopies" data-attr="cad-setup-copies-office" />.
-            </p>
+            <div className="text-muted-foreground flex flex-col gap-2 text-sm text-pretty" data-testid="cad-setup-copies">
+              <p>{t('setup.copies')}</p>
+              <p>
+                {t('setup.copiesOff', { switch: t('sharing.switch') })}{' '}
+                <PlaceLink place="ownComputers" data-attr="cad-setup-copies-where" />.
+              </p>
+              <p>
+                {t('setup.copiesOffice')}{' '}
+                <PlaceLink place="officeCopies" data-attr="cad-setup-copies-office" />.
+              </p>
+            </div>
           )}
           <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-providers">
             {t('setup.providers')}{' '}

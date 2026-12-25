@@ -32,7 +32,7 @@ export async function showInModel(
   const owner = personOf(session)
   const earlier = again ? await findShowing(owner, projectId, again) : null
   if (again && !earlier) throw new NotFoundError('That answer showed nothing in the model, or it is too long ago.')
-  const { bringsIntoView, ...view } = shownView(asked, callDecisionSource() !== 'agent', earlier?.input)
+  const { bringsIntoView, windowNote, ...view } = shownView(asked, callDecisionSource() !== 'agent', earlier?.input)
   const model = await modelOf(owner, projectId, projectKey)
   const readRows = (chosen: Record<string, unknown>) => ask(owner, model, { kind: 'elements', input: chosen, timeoutMs: READ_MS }, signal)
   const input: CadShowInput = {
@@ -53,7 +53,7 @@ export async function showInModel(
   await replaceShowing(owner, kept, new Date())
   await tellPerson(owner, { kind: 'cad.shown' })
   const unused = colorsWithoutElements(input.groups)
-  const told = { ...answer, ...(unused.length > 0 ? { matchedNothing: unused } : {}), ...(painted ? { endedBy: await endButtonOf(session) } : {}) }
+  const told = { ...answer, ...(unused.length > 0 ? { matchedNothing: unused } : {}), ...(painted ? { endedBy: await endButtonOf(session) } : {}), ...(windowNote ? { windowNote } : {}) }
   return plan && !actingReaderIsAgent() ? { ...told, plan } : told
 }
 

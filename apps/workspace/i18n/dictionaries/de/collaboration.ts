@@ -534,7 +534,7 @@ export const collaboration: typeof en.collaboration = {
       },
       cadComputerOutdated: {
         title: 'Ein Rechner hat noch die alte Version von {productName} in Archicad: {subject}',
-        body: 'Dort läuft eine ältere Version. Neu ist Version {related}. Schicken Sie Ihrer IT den fertigen Text noch einmal: Er hat immer den Link zur neuesten Datei. Diese Nachricht kommt einmal je Rechner und Version.',
+        body: 'Dort läuft eine ältere Version. Neu ist Version {related}. Was zu tun ist, steht in der Liste beim Rechner. Wartet die Version auf die Freigabe des Büros, gibt sie frei, wer die Einstellungen des Büros verwaltet. Installiert Ihre IT sie, schicken Sie ihr den fertigen Text noch einmal: Er hat immer den Link zur neuesten Datei. Diese Nachricht kommt einmal je Rechner und Version.',
       },
       storageQuotaWarning: {
         title: 'Der Speicherplatz Ihrer Organisation wird knapp',

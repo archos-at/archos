@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { useArrival } from '@/hooks/use-arrival'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { cadUpdatesCopy } from '@/i18n/namespaces/cad-updates'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { CONTACT_EMAIL } from '@/lib/brand'
 import type { CadInstaller, CadSystem, OfficeFacts } from '@/lib/cad/setup-wire'
@@ -36,7 +37,7 @@ function ItText({ text, unbroken, mark }: { text: string; unbroken: readonly str
     >
       {text.split(whole).map((part, index) =>
         index % 2 === 1 ? (
-          <span key={index} className="font-mono whitespace-pre" data-unbroken="">
+          <span key={index} className="inline-block max-w-full font-mono whitespace-pre-wrap [overflow-wrap:anywhere]" data-unbroken="">
             {part}
           </span>
         ) : (
@@ -51,6 +52,7 @@ function ItText({ text, unbroken, mark }: { text: string; unbroken: readonly str
 function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.Element {
   const t = useTranslations(cadCopy)
   const tCollaboration = useTranslations(collaborationCopy)
+  const tUpdates = useTranslations(cadUpdatesCopy)
   const [copied, setCopied] = useState<'yes' | 'refused' | null>(null)
   const [reads, setReads] = useState(false)
   const { on: copiesModels } = useOfficeCopying()
@@ -106,8 +108,10 @@ function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.El
           </p>
         </Step>
         <Step number={5}>
-          <span data-testid="cad-rollout-updates">
-            {t('install.office.mine.updates', { inbox: tCollaboration('inbox.navLabel'), newest: t('office.computers.newest'), newer: t('office.computers.newer', { version: '…' }) })}
+          <span className="flex flex-col gap-2" data-testid="cad-rollout-updates">
+            <span>{t('install.office.mine.updates', { choice: tUpdates('card.title') })}</span>
+            <span>{t('install.office.mine.updatesTold', { inbox: tCollaboration('inbox.navLabel') })}</span>
+            <span>{t('install.office.mine.updatesDo')}</span>
           </span>
           <span className="mt-1 block">
             <PlaceLink place="officeComputers" data-attr="cad-rollout-updates" />

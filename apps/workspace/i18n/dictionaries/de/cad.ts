@@ -243,6 +243,7 @@ export const cad: typeof en.cad = {
     followedHead: 'Mitgegangen',
     computed: 'Archicad rechnet dazu: {fields}',
     computedHead: 'Was Archicad dazu errechnet',
+    doorOneRoom: 'Bitte prüfen: {door} hätte danach auf beiden Seiten denselben Raumnamen, „{room}“.',
     identitiesHead: 'Was die Elemente in Archicad sind',
     valuesRead:
       '{count, plural, one {Archicads eigene Werte sind für {read} von # Element gelesen} other {Archicads eigene Werte sind für {read} von {shown} Elementen gelesen}}; was Archicad für die übrigen errechnet, fehlt hier.',
@@ -276,7 +277,7 @@ export const cad: typeof en.cad = {
     view: 'Ansicht',
     flat: 'Grundriss',
     space: '3D',
-    turn: 'Weiterdrehen',
+    turn: 'Ansicht drehen',
     stays: '{count, plural, one {# bleibt} other {# bleiben}}',
     takeIn: 'Dazunehmen',
     unlikeBy: {
@@ -508,7 +509,7 @@ export const cad: typeof en.cad = {
     back: 'Zurück',
   },
   connect: {
-    wrongProject: 'Falsches Projekt?',
+    wrongProject: 'Zuordnung zum Projekt aufheben',
     wrongTitle: '„{model}“ gehört nicht zu „{project}“?',
     wrongBody:
       'Dann gehört das Modell zu keinem Projekt mehr, und es kommt keine Fassung mehr dorthin. Fassungen, die schon dort liegen, bleiben. In Archicad wählen Sie danach das richtige Projekt.',
@@ -521,6 +522,8 @@ export const cad: typeof en.cad = {
         label: 'Installiert',
         text: '„{productName} in Archicad“ und Tapir, die kostenlose, quelloffene Erweiterung, über die {productName} mit Archicad spricht. Daher stehen in Archicad die Menüs „{productName}“ und „Tapir“.',
       },
+      version: { label: 'Version', text: '{computers}' },
+      updates: { label: 'Neue Versionen', text: 'Sie kommen in der Regel von selbst, sobald Sie an dem Rechner angemeldet sind, das Fenster in Archicad erst, wenn Archicad geschlossen ist, und am Modell ändert sich dabei nichts.' },
       removal: {
         label: 'Entfernen',
         windows: 'In den Windows-Einstellungen unter „Installierte Apps“ den Eintrag „{productName} in Archicad“ deinstallieren. Kam Tapir mit {productName}, geht es mit, und Ihre Anmeldung auf diesem Rechner wird gelöscht.',
@@ -590,8 +593,7 @@ export const cad: typeof en.cad = {
       neverSeen: 'Noch nie gesehen',
       projects: 'Zuletzt offen: {projects}',
       version: '{productName} in Archicad {version}',
-      newer: 'neue Version {version} in der Datei für Ihre IT',
-      newest: 'aktuell wie die Datei für Ihre IT',
+      newest: 'keine neuere Version vorhanden',
       others:
         'Die Version oben gilt nur für {productName} in Archicad. Meldet Tapir in Archicad eine neue Version, hat Tapir von sich aus bei GitHub nachgesehen, der Website, auf der Enzyme APD Tapir veröffentlicht. Lassen Sie dieses Update aus: {productName} bringt das Tapir mit, das es braucht, und Ihre IT kann diese Frage abstellen, wie es im Text für die IT steht. Bietet Archicad selbst ein Update an, kommt das von Graphisoft, dem Hersteller von Archicad, und Ihre IT entscheidet darüber wie bisher. {productName} läuft mit Archicad 25 bis 30.',
       hidden: '{count, plural, one {# Projekt, das Sie nicht öffnen dürfen} other {# Projekte, die Sie nicht öffnen dürfen}}',
@@ -619,7 +621,7 @@ export const cad: typeof en.cad = {
         },
       },
       switch: 'Modelle ins Projekt kopieren',
-      switchHint: 'Gilt für das ganze Büro: Ausgeschaltet kommt aus keinem Modell etwas Neues dazu. Vorhandene Fassungen löschen Sie unten. Ein einzelnes Modell schalten Sie unten bei seinem Projekt ab, mit „{switch}“. Denselben Schalter je Modell hat jede Person im Profil unter „{place}“, für die Modelle der eigenen Rechner. Umlegen darf ihn, wer im Projekt Dateien bearbeiten darf.',
+      switchHint: 'Gilt für das ganze Büro: Ausgeschaltet kommt aus keinem Modell etwas Neues dazu. Vorhandene Fassungen löschen Sie unten. Ein einzelnes Modell schalten Sie unten bei seinem Projekt aus, mit dem Schalter „{switch}“. Er steht dort, sobald ein Rechner das Modell dorthin kopiert und Sie im Projekt Dateien bearbeiten dürfen.',
       readOnly: 'Nur Organisations-Admins können das ändern.',
       choice: {
         byDefault: 'Eingeschaltet, so ist es voreingestellt. Umgelegt hat den Schalter noch niemand.',
@@ -661,7 +663,7 @@ export const cad: typeof en.cad = {
   places: {
     doorway: '{productName} in Archicad',
     ownComputers: 'Archicad auf Ihren Rechnern',
-    ownCopying: 'Was ins Projekt kommt',
+    ownCopying: 'Einstellungen zum Kopieren ins Projekt',
     ownInstallation: 'Installation und Entfernen',
     officeRollout: 'Für das ganze Büro einrichten',
     officeComputers: 'Verbundene Rechner des Büros',
@@ -671,7 +673,7 @@ export const cad: typeof en.cad = {
     lead: 'Fragen, prüfen und ändern, direkt an Ihrem offenen Modell. Geändert wird nur, was Sie bestätigen.',
     versions: 'Für Archicad 25 bis 30. Verlangt der Rechner beim Installieren ein Kennwort, das Sie nicht haben, hilft Ihre IT.',
     copies: 'Ihre Archicad-Datei bleibt, wo sie ist. Beim ersten Mal wählen Sie in Archicad das Projekt dazu und danach, ob Fassungen davon dorthin kopiert werden. Vorher wird nichts kopiert. Sagen Sie ja, kommt von selbst eine neue Fassung in 3D dorthin, wenn sich etwas geändert hat: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung. Alle mit Zugang zum Projekt können sie öffnen.',
-    copiesOff: 'Abschalten lässt sich das für jedes Modell einzeln, wenn Sie im Projekt Dateien bearbeiten dürfen: in Ihrem Profil unter',
+    copiesOff: 'Wird ein Modell kopiert, können Sie das für dieses Modell mit dem Schalter „{switch}“ ausschalten, wenn Sie im Projekt Dateien bearbeiten dürfen. Er steht im Projekt bei der kopierten Datei, wenn Sie diese öffnen, und solange das Modell bei Ihnen in Archicad offen ist, auch in Ihrem Profil unter',
     copiesOffice: 'Dieselben Schalter für alle Modelle des Büros, dazu einen für das ganze Büro, stehen unter',
     providers: 'Ihre Fragen gehen mit den nötigen Angaben aus dem Modell an Anbieter künstlicher Intelligenz, auch außerhalb der EU.',
     providersList: 'Alle Dienstleister',

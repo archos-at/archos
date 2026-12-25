@@ -231,6 +231,7 @@ export const cad = {
     followedHead: 'Went along',
     computed: 'Archicad works out along with it: {fields}',
     computedHead: 'What Archicad works out along with it',
+    doorOneRoom: 'Please check: {door} would then have the same room name on both sides, “{room}”.',
     identitiesHead: 'What the elements are in Archicad',
     valuesRead:
       '{count, plural, one {Archicad’s own values were read for {read} of # element} other {Archicad’s own values were read for {read} of {shown} elements}}; what Archicad works out for the rest is not shown here.',
@@ -263,7 +264,7 @@ export const cad = {
     view: 'View',
     flat: 'Plan',
     space: '3D',
-    turn: 'Turn further',
+    turn: 'Turn view',
     stays: '{count, plural, one {# stays} other {# stay}}',
     takeIn: 'Include',
     unlikeBy: {
@@ -494,11 +495,11 @@ export const cad = {
     back: 'Back',
   },
   connect: {
-    wrongProject: 'Wrong project?',
+    wrongProject: 'Remove project assignment',
     wrongTitle: 'Does “{model}” not belong to “{project}”?',
     wrongBody:
       'The model then belongs to no project, and no further version goes there. Versions that are there already stay. In Archicad you then choose the right project.',
-    wrongAction: 'Remove from project',
+    wrongAction: 'Remove assignment',
     untitled: 'Untitled',
     onlyYours: 'Only your own computers are listed here. Whoever manages the people of the office sees them too, with the last connection.',
     about: {
@@ -507,6 +508,8 @@ export const cad = {
         label: 'Installed',
         text: '“{productName} in Archicad” and Tapir, the free, open-source extension {productName} uses to talk to Archicad. That is why Archicad has the menus “{productName}” and “Tapir”.',
       },
+      version: { label: 'Version', text: '{computers}' },
+      updates: { label: 'New versions', text: 'They usually arrive by themselves while you are signed in on the computer, the window inside Archicad only once Archicad is closed, and nothing in your model changes.' },
       removal: {
         label: 'Removing',
         windows: 'In the Windows settings under “Installed apps”, uninstall “{productName} in Archicad”. If Tapir came with it, it goes with it, and your sign-in on this computer is deleted.',
@@ -573,8 +576,7 @@ export const cad = {
       neverSeen: 'Never seen yet',
       projects: 'Last open: {projects}',
       version: '{productName} in Archicad {version}',
-      newer: 'new version {version} in the file for your IT',
-      newest: 'up to date with the file for your IT',
+      newest: 'no newer version available',
       others:
         'The version above is that of {productName} in Archicad only. When Tapir in Archicad reports a new version, Tapir has looked on its own at GitHub, the website where Enzyme APD publishes Tapir. Leave that update out: {productName} brings the Tapir it needs, and your IT can stop the question, as the text for your IT says. When Archicad itself offers an update, it comes from Graphisoft, the maker of Archicad, and your IT decides on it as before. {productName} runs with Archicad 25 to 30.',
       hidden: '{count, plural, one {# project you may not open} other {# projects you may not open}}',
@@ -602,7 +604,7 @@ export const cad = {
         },
       },
       switch: 'Copy models to the project',
-      switchHint: 'Holds for the whole office: switched off, nothing new is added from any model. You delete the versions that are there below. You switch off a single model below, at its project, with “{switch}”. Everyone has the same switch for each model in their profile under “{place}”, for the models on their own computers. Anyone who may edit files in the project may use it.',
+      switchHint: 'Holds for the whole office: switched off, nothing new is added from any model. You delete the versions that are there below. You switch off a single model below, at its project, with the switch “{switch}”. It is there once a computer copies the model to that project and you may edit files in the project.',
       readOnly: 'Only organization admins can change this.',
       choice: {
         byDefault: 'Switched on, as it is by default. Nobody has turned the switch yet.',
@@ -644,7 +646,7 @@ export const cad = {
   places: {
     doorway: '{productName} in Archicad',
     ownComputers: 'Archicad on your computers',
-    ownCopying: 'What goes into the project',
+    ownCopying: 'Settings for copying to the project',
     ownInstallation: 'Installation and removal',
     officeRollout: 'Set up for the whole office',
     officeComputers: 'Connected computers of the office',
@@ -654,7 +656,7 @@ export const cad = {
     lead: 'Ask, check and change, right in your open model. Only what you confirm is changed.',
     versions: 'For Archicad 25 to 30. If the computer asks for a password you do not have while installing, your IT helps.',
     copies: 'Your Archicad file stays where it is. The first time, you choose its project in Archicad, and then whether versions of it are copied there. Nothing is copied before that. If you say yes, a new version goes there by itself in 3D when something has changed: when it is opened, when it is saved and two minutes after the last change. Everyone with access to the project can open it.',
-    copiesOff: 'You can switch that off for each model on its own, if you may edit files in the project: in your profile under',
+    copiesOff: 'Once a model is being copied, you can switch that off for it with the switch “{switch}”, if you may edit files in the project. It is in the project at the copied file, when you open it, and while the model is open in your Archicad also in your profile under',
     copiesOffice: 'The same switches for all models of the office, plus one for the whole office, are under',
     providers: 'Your questions go to providers of artificial intelligence, also outside the EU, with the details they need from the model.',
     providersList: 'All service providers',

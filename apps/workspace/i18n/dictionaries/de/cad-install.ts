@@ -81,7 +81,9 @@ export const cadInstall: typeof en = {
       invite: 'Personen einladen',
       send: 'Diesen fertigen Text an Ihre IT schicken. Der Link zur Datei steht darin.',
       updates:
-        'Später, neue Versionen: Gibt es eine neue Datei, steht in der Liste bei jedem Rechner mit einer älteren „{newer}“ statt „{newest}“. Startet Archicad an so einem Rechner das nächste Mal, bekommen Sie eine Nachricht in Ihr {inbox}, einmal je Rechner und Version. Solange alle Rechner aktuell sind, kommt keine. Schicken Sie Ihrer IT dann denselben Text noch einmal: Er hat immer den Link zur neuesten Datei.',
+        'Später, neue Versionen: Sie kommen in der Regel von selbst, sobald an dem Rechner jemand bei {productName} angemeldet ist. Ihre IT braucht dafür nichts zu tun. Ab wann, wählt das Büro unter „{choice}“.',
+      updatesTold: 'Braucht eine neue Version die Freigabe des Büros oder Ihre IT, bekommt, wer die Personen verwaltet, eine Nachricht in {productName} unter „{inbox}“, keine E-Mail, einmal je Rechner und Version. Keine Nachricht kommt, wenn Ihre IT Updates abgeschaltet hat oder eine Version nur nicht durchkommt, etwa weil Archicad nie geschlossen wird. Das steht dann nur in der Liste.',
+      updatesDo: 'Was dann zu tun ist, steht in der Liste beim Rechner. Wartet die Version auf die Freigabe, geben Sie sie frei. Installiert Ihre IT sie, schicken Sie denselben Text noch einmal an Ihre IT: Er hat immer den Link zur neuesten Datei.',
     },
     its: {
       title: 'Das macht Ihre IT',
@@ -107,7 +109,7 @@ export const cadInstall: typeof en = {
       before: 'Vorher:',
       versions: 'Archicad 25 bis 30 ist installiert und geschlossen. Läuft es, ändert dieser Befehl nichts. Wer die Datei selbst öffnet, wird gebeten, Archicad zu schließen.',
       rights: 'Administratorrechte sind nötig, auch wenn eine Person die Datei selbst öffnet. Einmal je Rechner genügt, für alle Personen daran.',
-      network: 'Netz: Das mitinstallierte Programm „cad-connector“ baut nur ausgehende {protocol}-Verbindungen zu {address} auf (Port {port}). Mit Archicad spricht es nur auf demselben Rechner (127.0.0.1). Eingehend muss nichts freigegeben werden.',
+      network: 'Netz: Das mitinstallierte Programm „cad-connector“ baut für die Arbeit nur ausgehende {protocol}-Verbindungen zu {address} auf (Port {port}). Mit Archicad spricht es nur auf demselben Rechner (127.0.0.1). Eingehend muss nichts freigegeben werden.',
       unsigned: {
         windows: 'Die Windows-Datei ist noch nicht signiert. Wer sie selbst öffnet, sieht ein blaues Fenster: „Weitere Informationen“, dann „Trotzdem ausführen“. Auch der Virenschutz kann warnen.',
         macos: 'Die Mac-Datei ist noch nicht signiert. macOS kann sie zurückhalten.',
@@ -127,7 +129,13 @@ export const cadInstall: typeof en = {
         macos: 'Mac: Tapir sieht in jedem Benutzerkonto einmal am Tag bei GitHub nach einer neuen Version und bietet sie an. Bringt die Installation Tapir mit, stellt sie das nur für die Person am Bildschirm auf „nur auf Nachfrage“ um („onlineChecks“: „onRequest“ in Dokumente/Tapir/config.json). Für jedes andere Konto bei dessen Anmeldung ausführen:',
       },
       later: 'Später:',
-      update: 'Aktualisieren: Welcher Rechner eine neue Version braucht, steht in der Liste der Rechner des Büros: {address}. Das Büro schickt dann diesen Text noch einmal, mit dem Link zur neuen Datei. Mit ihr denselben Befehl ausführen.',
+      update: 'Aktualisieren: Neue Versionen kommen in der Regel von selbst, sobald an dem Rechner jemand angemeldet ist. Das Verbindungsprogramm wechselt, sobald es gerade keine Aufgabe von {productName} ausführt; Archicad darf dabei offen bleiben. Das Fenster in Archicad und das mitgebrachte Tapir ersetzt ein Aktualisierungsprogramm mit Administratorrechten erst, wenn Archicad geschlossen ist. Von Hand denselben Befehl mit der neuen Datei ausführen nur, wenn Sie unten „notify“ oder „off“ einstellen, wenn später eine weitere Archicad-Version dazukommt oder wenn eine neue Version auf einem Rechner nicht ankommt. Welcher Rechner welche Version hat: {address}',
+      hold: 'Neue Versionen zurückhalten oder abschalten, je Rechner; das gilt vor der Wahl des Büros. Einstellung „Updates“: „automatic“ (Voreinstellung), „notify“ (nichts wird von selbst geladen oder installiert, das Büro bekommt eine Nachricht, und Sie installieren die neue Datei) oder „off“ (nichts wird geladen und niemand benachrichtigt). „UpdateDelayDays“ (0 bis 365) wartet so viele Tage nach dem Erscheinen; danach kommt die Version weiter von selbst.',
+      holdWith: {
+        windows: 'Windows, abschalten, als Administrator (statt off auch notify möglich). Für Gruppenrichtlinie oder Intune liegt die Vorlage nach der Installation in {folder}',
+        macos: 'Mac: per Konfigurationsprofil (etwa mit Jamf) für {domain}. Ein Beispielprofil liegt nach der Installation unter {folder} (darin steht „automatic“; zum Abschalten auf „off“ oder „notify“ ändern)',
+      },
+      downloads: 'Die Dateien kommen von {hosts}. Diese Adresse und die, auf die sie weiterleitet, müssen erreichbar sein, auch für neue Versionen.',
       remove: 'Entfernen ({system}), bei geschlossenem Archicad:',
       signIn: 'Nach dem Entfernen: Eine Anmeldung, die in einem Benutzerkonto zurückbleibt, gilt nicht mehr, sobald das Büro die Verbindung dieses Rechners beendet: {address}. Welche zurückbleibt:',
       stored: {

@@ -33,6 +33,12 @@ describe('the picture of a story', () => {
     expect(screen.getByTestId('cad-story-space')).toBeInTheDocument()
   })
 
+  it('names the button that turns the view in words, not by its icon alone', () => {
+    render(picture())
+    fireEvent.click(screen.getByRole('radio', { name: '3D' }))
+    expect(screen.getByRole('button', { name: 'Ansicht drehen' })).toHaveTextContent('Ansicht drehen')
+  })
+
   it('opens the way the person left it when the card is drawn anew', () => {
     const words = new Map([['guid-1', ['30 cm']]])
     const { unmount } = render(picture(words, 'accepted'))

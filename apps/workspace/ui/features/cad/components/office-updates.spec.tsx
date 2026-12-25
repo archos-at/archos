@@ -37,24 +37,73 @@ describe('what a computer of the office says of its updates', () => {
     const [current, older, fallen] = await screen.findAllByTestId('office-computer')
     expect(current).toHaveTextContent(/aktualisiert sich selbst · hat 1\.0\.0 seit/)
     expect(older).toHaveTextContent('neue Versionen installiert Ihre IT')
-    expect(older).toHaveTextContent(/in Archicad 0\.9\.2 · neue Version 1\.0\.0 in der Datei für Ihre IT/)
+    expect(older).toHaveTextContent('neue Version 1.0.0 ist da, Ihre IT installiert sie')
     expect(fallen).toHaveTextContent(
-      'aktualisiert sich selbst · 1.0.1 startete nicht richtig; der Rechner hat wieder die installierte Version: sie antwortete nicht rechtzeitig'
+      'aktualisiert sich selbst · 1.0.1 ließ sich nicht übernehmen; der Rechner hat wieder die bisherige Version: sie antwortete nicht rechtzeitig'
     )
   })
 
   it('says the new version is on its way while the connector took it and the installer has yet to bring it', async () => {
     const [current] = officeComputers
-    const halfway = { ...current, version: '1.0.0', newerVersion: '1.0.1', knownNewest: false, update: { version: '1.0.1', part: 'connector' as const, outcome: 'started' as const, reason: null, at: '2026-12-24T10:00:00Z' } }
+    const halfway = { ...current, version: '1.0.0', newerVersion: '1.0.1', newerArrives: { by: 'itself' as const }, knownNewest: false, update: { version: '1.0.1', part: 'connector' as const, outcome: 'started' as const, reason: null, at: '2026-12-24T10:00:00Z' } }
     draw(<OfficeComputersCard seesAll client={{ ...client(), computers: () => Promise.resolve({ computers: [halfway], notConnected: [] }) }} />)
     expect(await screen.findByTestId('office-computer-update')).toHaveTextContent('aktualisiert sich selbst · neue Version 1.0.1 kommt von selbst')
+  })
+
+  it.each([
+    [{ by: 'office' as const }, 'neue Version 1.0.1 wartet auf die Freigabe des Büros'],
+    [{ by: 'later' as const, from: '2027-01-05T10:00:00Z' }, /neue Version 1\.0\.1 kommt ab .*5\..* von selbst/],
+  ])('does not promise a version that the office holds back (%o)', async (newerArrives, words) => {
+    const [current] = officeComputers
+    const waiting = { ...current, version: '1.0.0', newerVersion: '1.0.1', newerArrives, knownNewest: false, update: null }
+    draw(<OfficeComputersCard seesAll client={{ ...client(), computers: () => Promise.resolve({ computers: [waiting], notConnected: [] }) }} />)
+    const said = await screen.findByTestId('office-computer-update')
+    expect(said).toHaveTextContent(words)
+    expect(said).not.toHaveTextContent('aktualisiert sich selbst')
+  })
+
+  it('says that the installer waits for Archicad to close, and the connection program only for its task to end', async () => {
+    const [current] = officeComputers
+    const staged = (id: string, part: 'connector' | 'installer') => ({ ...current, id, update: { version: '1.0.1', part, outcome: 'staged' as const, reason: null, at: '2026-12-24T10:00:00Z' } })
+    draw(<OfficeComputersCard seesAll client={{ ...client(), computers: () => Promise.resolve({ computers: [staged('a', 'connector'), staged('b', 'installer')], notConnected: [] }) }} />)
+    const [connector, installer] = await screen.findAllByTestId('office-computer-update')
+    expect(connector).toHaveTextContent(/startet, sobald dort keine Aufgabe von .* läuft/)
+    expect(installer).toHaveTextContent('wird installiert, sobald Archicad geschlossen ist')
+  })
+
+  it.each([
+    ['off', { by: 'off' as const }, 'Ihre IT hat Updates abgeschaltet · neue Version 1.0.1 kommt nur, wenn Ihre IT sie installiert'],
+    ['automatic', { by: 'installer' as const }, 'neue Version 1.0.1 ist da, Ihre IT installiert sie'],
+  ] as const)('promises nothing that will not happen where IT set %s and the version does not come by itself', async (updatesBy, newerArrives, words) => {
+    const [current] = officeComputers
+    const waiting = { ...current, version: '1.0.0', newerVersion: '1.0.1', newerArrives, knownNewest: false, update: null, updatesBy, updatesItself: false }
+    draw(<OfficeComputersCard seesAll client={{ ...client(), computers: () => Promise.resolve({ computers: [waiting], notConnected: [] }) }} />)
+    expect((await screen.findByTestId('office-computer-update')).textContent).toBe(words)
+  })
+
+  it('brings the list into view again once it has loaded, for a link that landed while the page was still short', async () => {
+    const scrolled = vi.fn()
+    const scrollIntoView = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this.id)
+    }
+    window.location.hash = '#office-computers'
+    try {
+      draw(<OfficeComputersCard seesAll client={client()} />)
+      scrolled.mockClear()
+      await screen.findAllByTestId('office-computer')
+      expect(scrolled.mock.calls).toEqual([['office-computers']])
+    } finally {
+      window.location.hash = ''
+      Element.prototype.scrollIntoView = scrollIntoView
+    }
   })
 
   it('says it in English too', async () => {
     draw(<OfficeComputersCard seesAll client={client()} />, 'en')
     const [, older, fallen] = await screen.findAllByTestId('office-computer')
     expect(older).toHaveTextContent('your IT installs new versions')
-    expect(fallen).toHaveTextContent('1.0.1 did not start properly; it runs the installed version again: it did not answer in time')
+    expect(fallen).toHaveTextContent('1.0.1 could not be taken; it runs the previous version again: it did not answer in time')
   })
 })
 
@@ -64,7 +113,7 @@ describe('when the computers of the office take a new version', () => {
     draw(<OfficeUpdatesCard initial={standing({ mode: 'automatic' })} canEdit save={save} />)
     expect(screen.getByTestId('office-updates-newest')).toHaveTextContent(/Neueste Version: 0\.1\.0\.148, erschienen/)
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('radio', { name: 'Einige Tage nach dem Erscheinen' }))
+    fireEvent.click(screen.getByRole('radio', { name: '7 Tage nach dem Erscheinen' }))
     fireEvent.change(screen.getByTestId('office-updates-days'), { target: { value: '14' } })
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
     await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ mode: 'delayed', delayDays: 14 }))
@@ -73,7 +122,7 @@ describe('when the computers of the office take a new version', () => {
   it('lets the newest version through once the office waits for its yes, and then says it did', async () => {
     const save = saving()
     draw(<OfficeUpdatesCard initial={standing({ mode: 'manual', approvedVersion: '0.1.0.120' })} canEdit save={save} />)
-    expect(screen.getByText('Bis dahin erfährt das Büro im Posteingang von jedem Rechner, der eine ältere Version hat.')).toBeInTheDocument()
+    expect(screen.getByText(/^Freigeben darf, wer die Einstellungen des Büros verwaltet/)).toHaveTextContent('unter „Postfach“ eine Nachricht')
     fireEvent.click(screen.getByRole('button', { name: '0.1.0.148 freigeben' }))
     await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ mode: 'manual', approvedVersion: '0.1.0.148' }))
     expect(await screen.findByText('Das Büro hat 0.1.0.148 freigegeben.')).toBeInTheDocument()
@@ -88,7 +137,7 @@ describe('when the computers of the office take a new version', () => {
 
   it('shows the choice but offers no press to whoever may not manage the settings', () => {
     draw(<OfficeUpdatesCard initial={standing({ mode: 'delayed', delayDays: 3 })} canEdit={false} save={saving()} />)
-    expect(screen.getByRole('radio', { name: 'Einige Tage nach dem Erscheinen' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: '3 Tage nach dem Erscheinen' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'Sobald sie erscheint' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull()
     expect(screen.getByText('Das ändert, wer die Einstellungen des Büros verwalten darf.')).toBeInTheDocument()

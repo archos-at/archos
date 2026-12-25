@@ -138,7 +138,7 @@ describe('where the person stands', () => {
     name: 'PC',
     model: null,
     platform: null,
-    connectorVersion: null,
+    connectorVersion: null, version: null,
     connectedAt: '2026-01-01',
     lastSeenAt: null,
     live: true,

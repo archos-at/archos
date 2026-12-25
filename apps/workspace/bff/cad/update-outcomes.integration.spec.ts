@@ -126,6 +126,7 @@ describe.skipIf(!url)('updates of the connector, against Postgres', () => {
     const { computers } = await office.listOfficeComputers(ANNA)
     expect(computers.find(({ id }) => id === machine.id)).toMatchObject({
       updatesBy: 'automatic',
+      updatesItself: false,
       update: { version: VERSION, part: 'connector', outcome: 'rolled_back', reason: 'no_status', at: '2026-12-24T10:00:00.000Z' },
     })
   })

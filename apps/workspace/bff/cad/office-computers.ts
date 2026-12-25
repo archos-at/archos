@@ -10,8 +10,9 @@ import { projectsHolding } from '@/lib/projects/service'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { endDevice } from './device-ending'
 import { liveSince } from './device-repository'
+import { officeUpdates } from './office-updates'
 import type { OfficeComputers, OfficeComputerUpdate } from './office-wire'
-import { currentOffer, versionStanding } from './release-offer'
+import { currentOffer, newerArrival, versionStanding } from './release-offer'
 import { versionRun, type CadMachineUpdates } from './update-wire'
 
 interface OfficeDevice extends Record<string, unknown> {
@@ -71,11 +72,12 @@ function requireManager(session: AuthorizedSession): void {
 export async function listOfficeComputers(session: AuthorizedSession, now = new Date()): Promise<OfficeComputers> {
   requireManager(session)
   const devices = await officeDevices(session)
-  const [people, projects, updates, offer] = await Promise.all([
+  const [people, projects, updates, offer, choice] = await Promise.all([
     loadOrganizationDirectory(session.organizationId),
     listProjectsInOrg(session.organizationId),
     officeDeviceUpdates(session),
     currentOffer(),
+    officeUpdates(session.organizationId),
   ])
   const worked = projects.filter(({ id }) => devices.some((device) => device.project_ids.includes(id)))
   const open = new Map((await projectsHolding(session, worked)).map((project) => [project.id, project]))
@@ -83,6 +85,8 @@ export async function listOfficeComputers(session: AuthorizedSession, now = new 
     const runs = device.version === null ? null : versionRun(device.version, device.addon_version)
     const seen = device.project_ids.flatMap((id) => open.get(id) ?? [])
     const lastSeenAt = device.last_seen_at === null ? null : new Date(device.last_seen_at)
+    const standing = versionStanding(offer, device, runs)
+    const updatesBy = updates.get(device.id)?.updates_by ?? null
     return {
       id: device.id,
       person: { id: device.user_id, name: people.get(device.user_id)?.name ?? null },
@@ -94,8 +98,10 @@ export async function listOfficeComputers(session: AuthorizedSession, now = new 
       lastSeenAt: lastSeenAt?.toISOString() ?? null,
       live: lastSeenAt !== null && lastSeenAt > liveSince(now),
       version: runs,
-      ...versionStanding(offer, device, runs),
-      updatesBy: updates.get(device.id)?.updates_by ?? null,
+      ...standing,
+      newerArrives: newerArrival(offer.release, choice, standing.newerVersion, updatesBy, now),
+      updatesBy,
+      updatesItself: updatesBy === 'automatic' && offer.release !== null,
       update: updateOf(updates.get(device.id)),
       projects: seen.map(({ id, name }) => ({ id, name })),
       hiddenProjects: worked.filter((project) => device.project_ids.includes(project.id)).length - seen.length,

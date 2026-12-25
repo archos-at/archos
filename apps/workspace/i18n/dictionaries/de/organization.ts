@@ -78,14 +78,20 @@ export const organization: typeof en.organization = {
     enterprise: {
       title: 'Anmeldung & Anbindung',
       subtitle:
+        'Anmeldung mit dem Bürokonto (Single Sign-on), Abgleich mit Ihrem Personenverzeichnis, eigene Domains und die Weitergabe des Änderungsprotokolls. Außerdem können Sie nicht gelesene Dateien erneut lesen lassen. Nur Administratoren können das ändern.',
+      subtitleWithoutConnections:
+        'Hier können Sie nicht gelesene Dateien erneut lesen lassen. Die Anmeldung mit dem Bürokonto, der Abgleich mit Ihrem Personenverzeichnis und eigene Domains lassen sich mit Ihrem Konto nicht einstellen.',
+      subtitleWithoutReingest:
         'Anmeldung mit dem Bürokonto (Single Sign-on), Abgleich mit Ihrem Personenverzeichnis, eigene Domains und die Weitergabe des Änderungsprotokolls. Nur Administratoren können das ändern.',
+      subtitleNothingToSet:
+        'Die Anmeldung mit dem Bürokonto, der Abgleich mit Ihrem Personenverzeichnis und eigene Domains lassen sich mit Ihrem Konto nicht einstellen.',
     },
   },
   downloadLog: {
     purpose:
       'Dieses Protokoll dient der Sicherheit und der Nachvollziehbarkeit. Es ist keine Auswertung der Tätigkeit und wird nicht zur Beurteilung von Personen verwendet.',
     retention: 'Einträge werden {days} Tage aufbewahrt und danach automatisch gelöscht.',
-    readRecorded: 'Jedes Lesen dieser Seite wird im Audit-Log festgehalten: wer nachgesehen hat und mit welchen Filtern.',
+    readRecorded: 'Jedes Lesen dieser Seite wird im Änderungsprotokoll festgehalten: wer nachgesehen hat und mit welchen Filtern.',
     filters: {
       label: 'Download-Protokoll filtern',
       person: 'Person',
@@ -253,7 +259,7 @@ export const organization: typeof en.organization = {
       models_manage: { name: 'KI-Modelle verwalten', hint: 'Mit welchem Modell jeder Teil von {productName} arbeitet.' },
       budgets_manage: { name: 'Budgets verwalten', hint: 'Ausgabenlimits und Verbrauch der ganzen Organisation.' },
       compliance_manage: { name: 'Compliance verwalten', hint: 'Legal Holds und Löschungen.' },
-      audit_view: { name: 'Audit-Log ansehen', hint: 'Das Protokoll jeder privilegierten Änderung.' },
+      audit_view: { name: 'Änderungsprotokoll ansehen', hint: 'Das Protokoll jeder privilegierten Änderung.' },
       downloads_view: {
         name: 'Download-Protokoll ansehen',
         hint: 'Wer welches Dokument heruntergeladen hat. Das Lesen wird selbst protokolliert.',
@@ -304,7 +310,7 @@ export const organization: typeof en.organization = {
     title: 'Organisationseinstellungen',
     description: 'Gelten für alle in Ihrem Büro.',
     displayName: 'Anzeigename',
-    displayNameHint: 'Wird innerhalb von {productName} angezeigt. Leer lassen, um den WorkOS-Organisationsnamen zu verwenden.',
+    displayNameHint: 'Wird innerhalb von {productName} angezeigt. Leer lassen, um den Namen zu verwenden, unter dem Ihr Büro angelegt wurde.',
     displayNamePlaceholder: 'z. B. Acme Architektur GmbH',
     defaultLocale: 'Standardsprache für neue Mitglieder',
     defaultLocaleHint: 'Neue Mitglieder starten in dieser Sprache, bis sie ihre eigene wählen.',
@@ -355,7 +361,7 @@ export const organization: typeof en.organization = {
     roles: {
       member: 'Mitglied',
       admin: 'Administrator',
-      'org-auditor': 'Prüfung (nur Audit-Log)',
+      'org-auditor': 'Prüfung (nur Änderungsprotokoll)',
       'org-billing-admin': 'Budgets',
       'org-compliance-officer': 'Compliance',
       'org-knowledge-manager': 'Bürobibliothek',
@@ -383,8 +389,8 @@ export const organization: typeof en.organization = {
     directoryDescription: 'Mitglieder automatisch aus Ihrem Verzeichnis bereitstellen und entfernen.',
     domains: 'Domain-Verifizierung',
     domainsDescription: 'Verifizieren Sie Domains, die Ihrer Organisation gehören.',
-    auditLogs: 'Audit-Log-Streaming',
-    auditLogsDescription: 'Streamen Sie Audit-Ereignisse an Ihr SIEM oder Ihren Logging-Anbieter.',
+    auditLogs: 'Weitergabe des Änderungsprotokolls',
+    auditLogsDescription: 'Geben Sie die Einträge des Änderungsprotokolls laufend an Ihre Sicherheits- oder Protokollsoftware weiter.',
     reingestFailed: {
       title: 'Nicht gelesene Dateien erneut lesen',
       description:
@@ -506,7 +512,7 @@ export const organization: typeof en.organization = {
   byok: {
     title: 'LLM-API-Schlüssel (BYOK)',
     description:
-      'Bringen Sie Ihren eigenen LLM-Provider-Schlüssel mit: Research-Traffic wird über Ihr Provider-Konto abgerechnet und der Schlüssel pro Organisation verschlüsselt in WorkOS Vault abgelegt. Schlüssel werden vor der Aktivierung live geprüft; Rotation und Widerruf werden auditiert.',
+      'Bringen Sie Ihren eigenen LLM-Provider-Schlüssel mit: Research-Traffic wird über Ihr Provider-Konto abgerechnet und der Schlüssel pro Organisation verschlüsselt in WorkOS Vault abgelegt. Schlüssel werden vor der Aktivierung live geprüft; Jeder Wechsel und Widerruf wird im Änderungsprotokoll festgehalten.',
     loading: 'Zugangsdaten werden geladen…',
     loadError: 'Die LLM-Zugangsdaten konnten nicht geladen werden.',
     noCredential: 'Kein Organisationsschlüssel verbunden — {productName} nutzt den Plattformschlüssel.',
@@ -656,7 +662,7 @@ export const organization: typeof en.organization = {
   confidentialRelease: {
     title: 'Freigabe vertraulicher Inhalte',
     description:
-      'Ein Entwurf, der auf eingeschränkten Ordnern oder anderen Projekten beruht, lässt sich auch dort ablegen, wo nicht alle diese Quellen lesen dürfen: Wer ablegt, sieht die Quellen und bestätigt, dass der Entwurf nichts Vertrauliches enthält. Jede Freigabe steht im Audit-Log.',
+      'Ein Entwurf, der auf eingeschränkten Ordnern oder anderen Projekten beruht, lässt sich auch dort ablegen, wo nicht alle diese Quellen lesen dürfen: Wer ablegt, sieht die Quellen und bestätigt, dass der Entwurf nichts Vertrauliches enthält. Jede Freigabe steht im Änderungsprotokoll.',
     label: 'Freigabe vertraulicher Inhalte verbieten',
     hint: 'Eingeschaltet bleibt so ein Entwurf dort, wo seine Quellen es erlauben, und niemand kann ihn freigeben.',
     saved: 'Gespeichert.',

@@ -17,9 +17,11 @@ describe('whether showing moves the person’s view', () => {
     expect(shownView(asked({ zoom: true, window: '3d' }), BY_AGENT)).toEqual({ zoom: true, window: '3d', bringsIntoView: true })
   })
 
-  it('refuses a window an agent names without zoom, which nothing would open', () => {
-    expect(() => shownView(asked({ window: '3d' }), BY_AGENT)).toThrow(WINDOW_WITHOUT_ZOOM)
-    expect(() => shownView(asked({ zoom: false, window: 'plan' }), BY_AGENT)).toThrow(WINDOW_WITHOUT_ZOOM)
+  it('takes a window named without zoom, opens nothing and says that it only matters with zoom', () => {
+    for (const window of ['3d', 'plan'] as const) {
+      expect(shownView(asked({ zoom: false, window }), BY_AGENT)).toEqual({ zoom: false, bringsIntoView: false, windowNote: WINDOW_WITHOUT_ZOOM })
+    }
+    expect(shownView(asked({ window: '3d' }), BY_AGENT)).toEqual({ zoom: false, bringsIntoView: false, windowNote: WINDOW_WITHOUT_ZOOM })
   })
 
   it('moves it on the person’s own press, framing the elements unless they press without zoom', () => {

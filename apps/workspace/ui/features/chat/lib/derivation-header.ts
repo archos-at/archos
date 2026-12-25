@@ -30,6 +30,7 @@ export interface HeaderStatusInput {
   asksBack: boolean
   worst: WorstFinding | null
   nothingWorked?: boolean
+  someFailed?: boolean
 }
 
 const ENDINGS: Record<ThinkingEnding, HeaderStatus> = {
@@ -45,7 +46,8 @@ export function headerStatus(input: HeaderStatusInput): HeaderStatus {
   if (input.isStopped) return 'stopped'
   if (input.endedAs) return ENDINGS[input.endedAs]
   if (input.worst?.sinks || input.nothingWorked) return 'flagged'
-  return input.asksBack ? 'askedBack' : 'done'
+  if (input.asksBack) return 'askedBack'
+  return input.someFailed ? 'flagged' : 'done'
 }
 
 export const isSettledAnswer = (status: HeaderStatus): boolean =>

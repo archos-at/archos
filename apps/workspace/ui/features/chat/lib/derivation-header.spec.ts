@@ -79,6 +79,11 @@ describe('headerStatus', () => {
     expect(headerStatus(settled)).toBe('done')
   })
 
+  it('is flagged, not done, when any step of the turn failed; a question back still says so', () => {
+    expect(headerStatus({ ...settled, someFailed: true })).toBe('flagged')
+    expect(headerStatus({ ...settled, someFailed: true, asksBack: true })).toBe('askedBack')
+  })
+
   it('is flagged, not done, when every step of the turn failed', () => {
     expect(headerStatus({ ...settled, nothingWorked: true })).toBe('flagged')
     expect(headerStatus({ ...settled, nothingWorked: true, asksBack: true })).toBe('flagged')

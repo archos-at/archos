@@ -11,6 +11,8 @@ export interface OfficeComputers {
   notConnected: OfficePerson[]
 }
 
+export type CadNewerArrives = { by: 'itself' | 'office' | 'installer' | 'off' } | { by: 'later'; from: string }
+
 export interface OfficeComputerView {
   id: string
   person: { id: string; name: string | null }
@@ -24,8 +26,10 @@ export interface OfficeComputerView {
   live: boolean
   version: string | null
   newerVersion: string | null
+  newerArrives: CadNewerArrives | null
   knownNewest: boolean
   updatesBy: CadMachineUpdates | null
+  updatesItself: boolean
   update: OfficeComputerUpdate | null
   /** The projects of the models last open on it, as far as the reader may open them. */
   projects: { id: string; name: string }[]

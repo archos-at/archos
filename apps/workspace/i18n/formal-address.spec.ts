@@ -16,7 +16,6 @@ const BELONGS_TO: Readonly<Record<string, string>> = {
   'cad.install.office.its.start': 'Person',
   'cad.install.office.stop.person.text': 'Person',
   'cad.install.office.text.opens': 'Person',
-  'cad.install.office.text.update': 'Datei',
   'members.invite.office.sent': 'Person',
   'members.roster.emptyDescription': 'Organisationsmitglieder',
   'organization.subtitle': 'Organisation',

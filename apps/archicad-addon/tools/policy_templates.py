@@ -17,15 +17,21 @@ TEXTS = {
         "category": "{productName} in Archicad",
         "supported": "{productName} in Archicad, version 0.1 and later",
         "Updates": (
-            "Updates",
-            "How a newer version of {productName} in Archicad comes to this computer. Automatic: it installs itself"
-            " while Archicad is closed. Notify: the office is told, and a person installs it. Off: nothing is"
-            " fetched and nothing is said.",
+            "New versions",
+            "How a new version of {productName} in Archicad comes to this computer. Automatic: it usually arrives by"
+            " itself once someone on this computer is signed in to {productName}, no earlier than the office chose."
+            " The connection program in the background can switch while Archicad is open; the window inside Archicad"
+            " and the Tapir that came with it are only replaced once Archicad is closed. If a new version of the"
+            " connection program only works with a new window inside Archicad, it waits for that too. Notify only:"
+            " nothing is fetched or installed by itself. Whoever manages the people of the office gets a message in"
+            " the inbox of {productName}, and your IT installs the new file. Off: nothing is fetched and no message"
+            " is sent. The office's list of computers still shows that your IT has switched new versions off here.",
             {"automatic": "Automatic", "notify": "Notify only", "off": "Off"},
         ),
         "UpdateDelayDays": (
-            "Delay updates",
-            "Days a version must have been out before this computer takes it by itself, from 0 to 365.",
+            "Delay new versions",
+            "Days a version must have been out before this computer takes it by itself, from 0 to 365. If the office"
+            " also waits some days or for its own yes, the later date counts.",
             "Days",
         ),
         "Telemetry": (
@@ -39,15 +45,22 @@ TEXTS = {
         "category": "{productName} in Archicad",
         "supported": "{productName} in Archicad, ab Version 0.1",
         "Updates": (
-            "Aktualisierungen",
-            "Wie eine neuere Version von {productName} in Archicad auf diesen Computer kommt. Automatisch: Sie"
-            " installiert sich von selbst, solange Archicad geschlossen ist. Nur melden: Das Büro erfährt davon,"
-            " und eine Person installiert sie. Aus: Es wird nichts geladen und nichts gemeldet.",
+            "Neue Versionen",
+            "Wie eine neue Version von {productName} in Archicad auf diesen Computer kommt. Automatisch: Sie kommt"
+            " in der Regel von selbst, sobald an diesem Computer jemand bei {productName} angemeldet ist, und nicht"
+            " früher, als das Büro es gewählt hat. Das Verbindungsprogramm im Hintergrund kann bei offenem Archicad"
+            " wechseln; das Fenster in Archicad und das mitgebrachte Tapir werden erst ersetzt, wenn Archicad"
+            " geschlossen ist. Passt ein neues Verbindungsprogramm nur zu einem neuen Fenster in Archicad, wartet es"
+            " darauf. Nur melden: Nichts wird von selbst geladen oder installiert. Wer im Büro die Personen"
+            " verwaltet, bekommt eine Nachricht im Posteingang von {productName}, und Ihre IT installiert die neue"
+            " Datei. Aus: Nichts wird geladen, und es kommt keine Nachricht. Die Liste der Rechner des Büros zeigt"
+            " weiterhin, dass Ihre IT neue Versionen hier abgeschaltet hat.",
             {"automatic": "Automatisch", "notify": "Nur melden", "off": "Aus"},
         ),
         "UpdateDelayDays": (
-            "Aktualisierungen verzögern",
-            "Tage, die eine Version erschienen sein muss, bevor dieser Computer sie von selbst übernimmt, 0 bis 365.",
+            "Neue Versionen später übernehmen",
+            "Tage, die eine Version erschienen sein muss, bevor dieser Computer sie von selbst übernimmt, 0 bis 365."
+            " Wartet auch das Büro einige Tage oder auf seine Zustimmung, gilt der spätere Zeitpunkt.",
             "Tage",
         ),
         "Telemetry": (

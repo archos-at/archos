@@ -15,6 +15,7 @@ export const device = (over: Partial<CadDeviceView> = {}): CadDeviceView => ({
   model: 'Dell Precision 3660',
   platform: 'windows',
   connectorVersion: '1.0.0',
+  version: '1.0.0',
   connectedAt: ago(60 * 24 * 12),
   lastSeenAt: ago(0),
   live: true,

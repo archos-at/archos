@@ -58,7 +58,7 @@ export function OfficeCopiesCard({ storedIn, client = HTTP_OFFICE_CAD_CLIENT }: 
             <div className="flex flex-col gap-1">
               <FieldLabel htmlFor="org-model-sharing">{t('office.copies.switch')}</FieldLabel>
               <OfficeCopyingChoice className="text-sm" />
-              <FieldDescription>{t('office.copies.switchHint', { switch: t('sharing.switch'), place: nameOf('ownComputers') })}</FieldDescription>
+              <FieldDescription>{t('office.copies.switchHint', { switch: t('sharing.switch') })}</FieldDescription>
             </div>
             <OfficeCopyingSwitch id="org-model-sharing" />
           </Field>

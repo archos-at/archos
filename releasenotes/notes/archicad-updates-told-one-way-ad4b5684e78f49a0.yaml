@@ -1,0 +1,12 @@
+---
+# area: administration
+# date: 2026-12-25
+improvements:
+  - >
+    The office's Archicad page, the text for your IT, the installer and your profile now tell the same story about new
+    versions: what changes while you draw, when the part inside Archicad is replaced, and how the office or your IT holds
+    a version back or switches updates off.
+fixes:
+  - >
+    A change card no longer shows a success tick when one of its steps failed in Archicad, and it warns when a door
+    would open onto the same room on both sides after the change.

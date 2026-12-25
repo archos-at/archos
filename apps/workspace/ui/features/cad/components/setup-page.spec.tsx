@@ -117,9 +117,10 @@ describe('the page that leads into the CAD program', () => {
     await download()
     const copies = screen.getByTestId('cad-setup-copies')
     const card = 'Archicad auf Ihren Rechnern'
-    expect(copies.textContent).toMatch(/beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung\. Alle mit Zugang zum Projekt können sie öffnen\. .*in Ihrem Profil unter /)
+    expect(copies.textContent).toMatch(/beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung\. Alle mit Zugang zum Projekt können sie öffnen\..*in Ihrem Profil unter /)
     expect(copies.textContent).toContain(`in Ihrem Profil unter ${card}.`)
-    expect(copies.textContent).toContain('für jedes Modell einzeln, wenn Sie im Projekt Dateien bearbeiten dürfen')
+    expect(copies.textContent).toContain('bei der kopierten Datei, wenn Sie diese öffnen, und solange das Modell bei Ihnen in Archicad offen ist, auch in Ihrem Profil')
+    expect(copies.textContent).toContain('für dieses Modell mit dem Schalter „Ins Projekt kopieren“ ausschalten, wenn Sie im Projekt Dateien bearbeiten dürfen')
     expect(within(copies).getByRole('link', { name: 'Was aus Archicad ins Projekt kopiert wird' })).toHaveAttribute('href', '/app/organization/cad#office-copies')
     expect(within(copies).getByRole('link', { name: card }).getAttribute('href')).toBe('/app/profile#cad-connection')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`${PRODUCT_NAME} in Archicad`)
@@ -391,7 +392,7 @@ describe('the connection in the profile', () => {
     window.location.hash = '#cad-copying'
     try {
       draw(SCENES['browser-linked'], <CadConnectionCard />)
-      const heading = await screen.findByRole('heading', { name: 'Was ins Projekt kommt', level: 3 })
+      const heading = await screen.findByRole('heading', { name: 'Einstellungen zum Kopieren ins Projekt', level: 3 })
       const part = heading.closest('section')
       expect(part).toHaveAttribute('id', 'cad-copying')
       expect(part?.firstElementChild).toBe(heading)
@@ -420,6 +421,13 @@ describe('the connection in the profile', () => {
       window.location.hash = ''
       Element.prototype.scrollIntoView = scrollIntoView
     }
+  })
+
+  it('says which version the reader’s computers run and how a new one comes, where the menu in the program leads', async () => {
+    draw(SCENES['browser-linked'], <CadConnectionCard />)
+    const about = await screen.findByTestId('cad-about')
+    expect(about).toHaveTextContent('Dell Precision 3660: 1.0.0')
+    expect(about).toHaveTextContent('Sie kommen in der Regel von selbst')
   })
 
   it('says inside the program how it goes away again, before any computer is connected', async () => {

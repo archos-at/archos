@@ -191,7 +191,7 @@ describe('a linked model', () => {
 
   it('asks before it takes the model off its project, and says what stays', async () => {
     draw(row, { models: () => Promise.resolve([shared()]) })
-    fireEvent.click(await screen.findByRole('button', { name: 'Falsches Projekt?' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Zuordnung zum Projekt aufheben' }))
     expect(await screen.findByText(/Fassungen, die schon dort liegen, bleiben/)).toBeInTheDocument()
     expect(unlink).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Zuordnung aufheben' }))

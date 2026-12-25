@@ -386,20 +386,19 @@ void asksOnlyWhoIsConnectingAndLeavesCopyingToThePalette ()
 {
     const std::string german = textsIn (Language::German).connectExplanation;
     const std::string english = textsIn (Language::English).connectExplanation;
-    CHECK (german.find ("Ob Fassungen davon in ein Projekt kopiert werden, zeigt danach die Palette (im Men\xC3\xBC ") != std::string::npos);
-    CHECK (german.find (", sobald feststeht, zu welchem Projekt in ") != std::string::npos);
-    CHECK (german.find (" das Modell geh\xC3\xB6rt. Steht hier nicht Ihr Name, verbinden Sie nicht.") != std::string::npos);
-    CHECK (english.find ("Whether versions of it are copied into a project, the palette shows afterwards (in the ") != std::string::npos);
-    CHECK (english.find (", once it is settled which project in ") != std::string::npos);
-    CHECK (english.find (" the model belongs to. If this is not your name, do not connect.") != std::string::npos);
+    CHECK (german.find ("Ob es auch in ein Projekt kopiert wird, sehen Sie danach in der Palette (Men\xC3\xBC ") != std::string::npos);
+    CHECK (german.find (", sobald klar ist, zu welchem Projekt das Modell geh\xC3\xB6rt. Steht hier nicht Ihr Name, verbinden Sie nicht.") != std::string::npos);
+    CHECK (english.find ("Whether it is also copied into a project, you see afterwards in the palette (menu ") != std::string::npos);
+    CHECK (english.find (", once it is clear which project the model belongs to.") != std::string::npos);
+    CHECK (english.find (" If this is not your name, do not connect.") != std::string::npos);
 }
 
 void promisesNoQuestionThatAnEarlierYesLeavesOut ()
 {
-    for (const char* const promise : { "fragt ", "Hochgeladen wird damit noch nichts", "wenn Sie das Projekt gew\xC3\xA4hlt haben" }) {
+    for (const char* const promise : { "fragt ", "Hochgeladen wird damit noch nichts", "wenn Sie das Projekt gew\xC3\xA4hlt haben", "eigene Frage", "kommt sp\xC3\xA4ter" }) {
         CHECK (textsIn (Language::German).connectExplanation.find (promise) == std::string::npos);
     }
-    for (const char* const promise : { "asks you", "Nothing is uploaded yet", "once you have chosen the project" }) {
+    for (const char* const promise : { "asks you", "Nothing is uploaded yet", "once you have chosen the project", "separate question", "comes later" }) {
         CHECK (textsIn (Language::English).connectExplanation.find (promise) == std::string::npos);
     }
 }

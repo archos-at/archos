@@ -259,6 +259,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
       : t('thinking.derivationSummary'))
 
   const worst = worstFinding(confidenceCheck)
+  const filesFailed = works.filter((work) => work.file && work.outcome === 'failed').length
   const status = headerStatus({
     isThinking,
     isWaiting,
@@ -269,6 +270,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     asksBack: answerAsksBack(answerText, citedCount),
     worst,
     nothingWorked: overview.nothingWorked,
+    someFailed: overview.failedBy.length > 0 || filesFailed > 0,
   })
   const statusLabel: Record<HeaderStatus, string> = {
     live: answering ? t('thinking.working') : t('thinking.inProgress'),
@@ -291,7 +293,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     : countParts
       ? `summary:${countParts.before}#${countParts.after}`
       : `summary:${label}`
-  const filesFailed = works.filter((work) => work.file && work.outcome === 'failed').length
   const pill = headerWarning(status, worst, { ...overview, files: filesFailed }, besideModelChange)
   const warning = pill && wordedWarning(t, pill)
   const phaseWord = statusLabel[status]

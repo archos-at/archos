@@ -55,11 +55,11 @@ describe('the computers of the office', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('says which version of what a computer has, measured against the file for the IT, and when a newer one is there for it', async () => {
+  it('says which version of what a computer has, and when a newer one is there for it', async () => {
     draw(<OfficeComputersCard seesAll client={client()} />)
     const [current, older] = await screen.findAllByTestId('office-computer')
-    expect(current).toHaveTextContent(/in Archicad 1\.0\.0 · aktuell wie die Datei für Ihre IT/)
-    expect(older).toHaveTextContent(/in Archicad 0\.9\.2 · neue Version 1\.0\.0 in der Datei für Ihre IT/)
+    expect(current).toHaveTextContent(/in Archicad 1\.0\.0 · keine neuere Version vorhanden/)
+    expect(older).toHaveTextContent(/in Archicad 0\.9\.2.*neue Version 1\.0\.0 ist da, Ihre IT installiert sie/)
   })
 
   it('says what else can call something out of date, and what to do about each', async () => {
@@ -138,11 +138,11 @@ describe('what is copied from the models', () => {
     expect(screen.getByText(/^Die Fassungen bleiben im Projekt, auch die von den Rechnern dieser Person\./)).toBeInTheDocument()
   })
 
-  it('says the office switch holds for every model, and names the same switch of each model in the profile', async () => {
+  it('says the office switch holds for every model, and names the one switch of a single model, at its project below', async () => {
     draw(card(client()))
     await screen.findAllByTestId('office-copied-model')
     expect(screen.getByTestId('model-sharing')).toHaveTextContent(
-      'Ein einzelnes Modell schalten Sie unten bei seinem Projekt ab, mit „Ins Projekt kopieren“. Denselben Schalter je Modell hat jede Person im Profil unter „Archicad auf Ihren Rechnern“'
+      'Ein einzelnes Modell schalten Sie unten bei seinem Projekt aus, mit dem Schalter „Ins Projekt kopieren“. Er steht dort, sobald ein Rechner das Modell dorthin kopiert'
     )
   })
 

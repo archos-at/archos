@@ -109,6 +109,23 @@ export const askedRows = (rows: readonly CadChangeRow[]): CadChangeRow[] => rows
 
 export const computedRows = (rows: readonly CadChangeRow[]): CadChangeRow[] => rows.filter(followsFromTheChange)
 
+const ROOM_ON_EACH_SIDE = /^\s*\p{L}+:\s*(.+?)\s+\p{L}+:\s*(.+?)\s*$/u
+
+const PROPERTY_OF_ROOMS = /(?:raum|room|zone)[^/]*$/i
+
+const oneRoomNameOnBothSides = (value: unknown): string | null => {
+  const [, from, to] = (typeof value === 'string' && ROOM_ON_EACH_SIDE.exec(value)) || []
+  return from !== undefined && from === to ? from : null
+}
+
+export function doorsWithOneRoomName(rows: readonly CadChangeRow[]): { elementId: string | null; room: string }[] {
+  return computedRows(rows).flatMap(({ type, field, before, after, elementId }) => {
+    if (type !== 'Door' || !PROPERTY_OF_ROOMS.test(field ?? '') || oneRoomNameOnBothSides(before) !== null) return []
+    const room = oneRoomNameOnBothSides(after)
+    return room === null ? [] : [{ elementId, room }]
+  })
+}
+
 export const commonAction = (rows: readonly CadChangeRow[]): Exclude<ChangeAction, 'set'> | null => {
   const [first, ...more] = new Set(rows.map(({ action }) => (action === 'set' ? 'modify' : action)))
   return more.length > 0 ? null : (first ?? null)

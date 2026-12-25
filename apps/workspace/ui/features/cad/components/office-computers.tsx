@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type JSX } from 'react'
+import { useCallback, useState, type JSX } from 'react'
 import Link from 'next/link'
 import { Laptop } from 'lucide-react'
 import { HTTP_OFFICE_CAD_CLIENT, type OfficeCadClient } from '@/adapters/api/office-cad-client'
@@ -58,6 +58,8 @@ function Computers({ client }: { client: OfficeCadClient }): JSX.Element {
   const t = useTranslations(cadCopy)
   const said = useComputerSaid()
   const { data, problem, reload } = useLiveResource('office', (signal) => client.computers(signal))
+  const arrive = useArrival(COMPUTERS_ANCHOR)
+  const settle = useCallback((list: HTMLUListElement | null) => arrive(list?.closest(`#${COMPUTERS_ANCHOR}`) ?? null), [arrive])
   const [leaving, setLeaving] = useState<Leaving | null>(null)
 
   if (data === null) {
@@ -70,7 +72,7 @@ function Computers({ client }: { client: OfficeCadClient }): JSX.Element {
   return (
     <>
       {data.computers.length === 0 && <p className="text-muted-foreground text-sm">{t('office.computers.none')}</p>}
-      <ul className="flex flex-col">
+      <ul ref={settle} className="flex flex-col">
         {data.computers.map((computer) => (
           <ComputerRow
             key={computer.id}
@@ -151,7 +153,6 @@ function ComputerRow({ computer, onEnd }: { computer: OfficeComputerView; onEnd:
           <p className="text-meta text-muted-foreground">
             {t('office.computers.version', { version: computer.version })}
             {computer.knownNewest && ` · ${t('office.computers.newest')}`}
-            {computer.newerVersion && computer.updatesBy !== 'automatic' && <span className="text-foreground"> · {t('office.computers.newer', { version: computer.newerVersion })}</span>}
           </p>
         )}
         <ComputerUpdate computer={computer} />

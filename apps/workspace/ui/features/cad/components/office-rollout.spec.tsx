@@ -11,6 +11,7 @@ import type { ModelSharingStanding } from '@/lib/organizations/organization-wire
 import { createTranslator } from '@/i18n/translate'
 import type { ProviderKeeping } from '@/lib/model-config/provider-keeping'
 import { CONTACT_EMAIL } from '@/lib/brand'
+import identity from '@/shared/brand/identity.json'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import { OfficeCopyingProvider } from '../hooks/office-copying'
@@ -22,6 +23,7 @@ const MACOS: CadInstaller = { system: 'macos', signed: true, fileName: 'setup.pk
 
 const KEEPS_NOTHING: ProviderKeeping = { kind: 'met' }
 let keeping: ProviderKeeping = KEEPS_NOTHING
+const MAC_POLICY_DOMAIN = [...identity.domain.split('.').reverse(), 'workspace-panel'].join('.')
 const TWO_COMPANIES: OfficeFacts['models'] = {
   makers: [{ company: 'Anthropic', seatCountryId: 'US' }, { company: 'Mistral AI', seatCountryId: 'FR' }],
   modelsWithoutMaker: [],
@@ -73,7 +75,9 @@ describe('what the office sends its IT', () => {
       'Der Befehl endet mit 0',
       'Jede Person meldet sich dort einmal',
       `holt sich die Person den unter ${window.location.origin}/app/cad, bei „Archicad fragt nach einem Code“`,
-      `Aktualisieren: Welcher Rechner eine neue Version braucht, steht in der Liste der Rechner des Büros: ${window.location.origin}/app/organization/cad#office-computers. Das Büro schickt dann diesen Text noch einmal`,
+      `Aktualisieren: Neue Versionen kommen in der Regel von selbst`,
+      `Welcher Rechner welche Version hat: ${window.location.origin}/app/organization/cad#office-computers`,
+      'Die Dateien kommen von https://files.example.test.',
       'in Archicad\\remove.exe" /VERYSILENT',
       `die Verbindung dieses Rechners beendet: ${window.location.origin}/app/organization/cad#office-computers`,
       'Welche zurückbleibt:\n  Windows: Wer selbst unter „Installierte Apps“ entfernt oder den Befehl im eigenen Benutzerkonto ausführt, wird abgemeldet. Die Anmeldung jedes anderen Kontos bleibt unter Anmeldeinformationsverwaltung › Windows-Anmeldeinformationen › Generische Anmeldeinformationen: „cad-connector“.',
@@ -268,13 +272,24 @@ describe('the decision whether models are copied', () => {
 })
 
 describe('new versions, later', () => {
-  it('says where a computer that is out of date shows, in the words of that list, and that the inbox tells of it once, at its next start', () => {
+  it('tells the office they arrive by themselves, and that the inbox, not an e-mail, tells of a computer that cannot take one', () => {
     card(WINDOWS)
     const updates = screen.getByTestId('cad-rollout-updates')
-    expect(updates).toHaveTextContent('„neue Version … in der Datei für Ihre IT“ statt „aktuell wie die Datei für Ihre IT“')
-    expect(updates).toHaveTextContent(`Startet Archicad an so einem Rechner das nächste Mal, bekommen Sie eine Nachricht in Ihr ${collaborationCopy.messages.de.inbox.navLabel}, einmal je Rechner und Version. Solange alle Rechner aktuell sind, kommt keine.`)
-    expect(updates).not.toHaveTextContent('Eine Nachricht bekommen Sie dafür nicht')
+    expect(updates).toHaveTextContent('Sie kommen in der Regel von selbst')
+    expect(updates).toHaveTextContent(`unter „${collaborationCopy.messages.de.inbox.navLabel}“, keine E-Mail, einmal je Rechner und Version.`)
+    expect(updates).toHaveTextContent('Keine Nachricht kommt, wenn Ihre IT Updates abgeschaltet hat oder eine Version nur nicht durchkommt')
     expect(leadsTo('Verbundene Rechner des Büros')).toBe('/app/organization/cad#office-computers')
+  })
+
+  it('tells the IT exactly how to hold them back or switch them off, on Windows and on the Mac', () => {
+    card(WINDOWS, MACOS)
+    expect(text()).toMatch(/„automatic“ \(Voreinstellung\), „notify“ .* „off“ .*„UpdateDelayDays“ \(0 bis 365\)/)
+    expect(text()).toMatch(/reg add "HKLM\\SOFTWARE\\Policies\\[^\\]+\\WorkspacePanel" \/v Updates \/t REG_SZ \/d off \/f/)
+    expect(text()).toMatch(/in Archicad\\policy/)
+    expect(text()).toContain(`für ${MAC_POLICY_DOMAIN}.`)
+    expect(text()).toContain('darin steht „automatic“; zum Abschalten auf „off“ oder „notify“ ändern')
+    expect(text()).toContain('nur, wenn Sie unten „notify“ oder „off“ einstellen')
+    expect(text()).toContain(`/Library/Application Support/WorkspacePanel/policy/${MAC_POLICY_DOMAIN}.mobileconfig`)
   })
 })
 
@@ -315,7 +330,7 @@ describe('the text an IT reads', () => {
     expect(text()).toContain('  osascript -l JavaScript "/Library/Application Support/WorkspacePanel/set_tapir_online_checks.js"')
   })
 
-  it('keeps every address, command and checksum whole on one line, and breaks prose only between words', () => {
+  it('keeps every address, command and checksum together, wrapping only what is wider than the text', () => {
     card({ ...WINDOWS, address: 'https://files.example.test/unsigned/ARCHOS-in-Archicad-0.1.0.exe' }, MACOS)
     text()
     const written = screen.getByTestId('cad-rollout-text')
@@ -323,5 +338,6 @@ describe('the text an IT reads', () => {
     expect(whole).toEqual(expect.arrayContaining(['https://files.example.test/unsigned/ARCHOS-in-Archicad-0.1.0.exe', `${window.location.origin}/app/organization/cad#office-computers`, '0a'.repeat(32), 'certutil -hashfile setup.exe SHA256']))
     for (const address of (written.textContent ?? '').match(/https?:\/\/[^\s,]+[^\s,.]/g) ?? []) expect(whole.some((part) => part?.includes(address))).toBe(true)
     expect(written.className).not.toMatch(/overflow-wrap:anywhere|break-all/)
+    for (const part of written.querySelectorAll('[data-unbroken]')) expect(part.className).toContain('whitespace-pre-wrap')
   })
 })

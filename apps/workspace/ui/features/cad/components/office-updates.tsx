@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadUpdatesCopy } from '@/i18n/namespaces/cad-updates'
+import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import {
   CAD_OFFICE_UPDATE_MODES,
   CAD_UPDATE_DELAY_DAYS,
@@ -41,6 +42,7 @@ const boundedDays = (typed: string): number =>
 
 export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates }: OfficeUpdatesCardProps): JSX.Element {
   const t = useTranslations(cadUpdatesCopy)
+  const tCollaboration = useTranslations(collaborationCopy)
   const { locale } = useLocale()
   const [standing, setStanding] = useState(initial)
   const [mode, setMode] = useState<CadOfficeUpdateMode>(initial.choice.mode)
@@ -70,26 +72,33 @@ export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates }
       <CardContent className="flex flex-col gap-4">
         <RadioGroup value={mode} onValueChange={(value) => setMode(value as CadOfficeUpdateMode)} disabled={!canEdit || saving} aria-label={t('card.title')}>
           {CAD_OFFICE_UPDATE_MODES.map((value) => (
-            <div key={value} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <RadioGroupItem value={value} id={`office-updates-${value}`} data-attr={`office-updates-${value}`} />
-              <Label htmlFor={`office-updates-${value}`}>{t(`card.${value}`)}</Label>
-              {value === 'delayed' && mode === 'delayed' && (
-                <Input
-                  type="number"
-                  min={CAD_UPDATE_DELAY_DAYS.min}
-                  max={CAD_UPDATE_DELAY_DAYS.max}
-                  value={delayDays}
-                  onChange={(event) => setDelayDays(boundedDays(event.target.value))}
-                  disabled={!canEdit || saving}
-                  aria-label={t('card.delayDays')}
-                  className="h-8 w-20"
-                  data-testid="office-updates-days"
-                />
-              )}
+            <div key={value} className="flex items-start gap-3">
+              <RadioGroupItem value={value} id={`office-updates-${value}`} data-attr={`office-updates-${value}`} className="mt-0.5" />
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+                <Label htmlFor={`office-updates-${value}`} className="leading-5">
+                  {t(`card.${value}`, { days: delayDays })}
+                </Label>
+                {value === 'delayed' && mode === 'delayed' && (
+                  <label className="text-muted-foreground flex items-center gap-2 text-sm">
+                    {t('card.delayDays')}
+                    <Input
+                      type="number"
+                      min={CAD_UPDATE_DELAY_DAYS.min}
+                      max={CAD_UPDATE_DELAY_DAYS.max}
+                      value={delayDays}
+                      onChange={(event) => setDelayDays(boundedDays(event.target.value))}
+                      disabled={!canEdit || saving}
+                      className="h-8 w-20"
+                      data-testid="office-updates-days"
+                    />
+                  </label>
+                )}
+              </div>
             </div>
           ))}
         </RadioGroup>
-        {mode === 'manual' && <p className="text-muted-foreground text-sm text-pretty">{t('card.manualHint')}</p>}
+        {mode === 'manual' && <p className="text-muted-foreground text-sm text-pretty">{t('card.manualHint', { inbox: tCollaboration('inbox.navLabel') })}</p>}
+        <p className="text-muted-foreground text-sm text-pretty">{t('card.off', { manual: t('card.manual') })}</p>
         <p className="text-sm" data-testid="office-updates-newest">
           {newest === null
             ? t('card.none')

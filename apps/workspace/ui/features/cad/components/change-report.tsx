@@ -25,7 +25,7 @@ import {
 } from '../lib/change-decision'
 import { elementsIn, guidKey, guidSet } from '@/lib/cad/change-selection'
 import type { ChangeSelection } from '../hooks/use-change-selection'
-import { askedRows, computedRows, onlyAfter, readable, writtenFields, writtenRows } from '../lib/change-table'
+import { askedRows, computedRows, doorsWithOneRoomName, onlyAfter, readable, writtenFields, writtenRows } from '../lib/change-table'
 import { withUnitsBeside } from '../lib/values'
 import { AppliedZones, ZonesLine } from './change-zones'
 
@@ -156,6 +156,11 @@ export function BeforeApplying({
           {t('change.computed', { fields: words.computed(computed, total) })}
         </FactLine>
       )}
+      {doorsWithOneRoomName(rows).map(({ elementId, room }, index) => (
+        <FactLine key={index} icon={AlertTriangle} tone="warning" testId="cad-door-one-room">
+          {t('change.doorOneRoom', { door: elementId ?? t('types.Door'), room })}
+        </FactLine>
+      ))}
       {valuesRead && (
         <FactLine icon={EyeOff} tone="warning" testId="cad-values-read">
           {t('change.valuesRead', {

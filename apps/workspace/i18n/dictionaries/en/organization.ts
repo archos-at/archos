@@ -75,7 +75,13 @@ export const organization = {
     enterprise: {
       title: 'Enterprise',
       subtitle:
+        'Single sign-on, directory sync, domains and audit log streaming. You can also have unread files read again. Only admins can change these.',
+      subtitleWithoutConnections:
+        'Here you can have unread files read again. Single sign-on, directory sync and domains cannot be set up with your account.',
+      subtitleWithoutReingest:
         'Single sign-on, directory sync, domains and audit log streaming. Only admins can change these.',
+      subtitleNothingToSet:
+        'Single sign-on, directory sync and domains cannot be set up with your account.',
     },
   },
   downloadLog: {
@@ -295,7 +301,7 @@ export const organization = {
     title: 'Organization settings',
     description: 'Apply to everyone in your office.',
     displayName: 'Display name',
-    displayNameHint: 'Shown inside {productName}. Leave blank to use the WorkOS organization name.',
+    displayNameHint: 'Shown inside {productName}. Leave blank to use the name your office was set up with.',
     displayNamePlaceholder: 'e.g. Acme Architektur GmbH',
     defaultLocale: 'Default language for new members',
     defaultLocaleHint: 'New members start in this language until they choose their own.',
@@ -496,7 +502,7 @@ export const organization = {
   byok: {
     title: 'LLM API key (BYOK)',
     description:
-      'Bring your own LLM provider key: research traffic is billed to your provider account and the key is envelope-encrypted per organization in WorkOS Vault. Keys are verified live before activation; rotation and revocation are audited.',
+      'Bring your own LLM provider key: research traffic is billed to your provider account and the key is envelope-encrypted per organization in WorkOS Vault. Keys are verified live before activation; rotation and revocation are recorded in the audit log.',
     loading: 'Loading credentials…',
     loadError: 'Could not load the LLM credentials.',
     noCredential: 'No organization key connected — {productName} uses the platform key.',

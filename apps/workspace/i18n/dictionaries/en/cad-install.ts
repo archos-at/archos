@@ -79,7 +79,9 @@ export const cadInstall = {
       invite: 'Invite people',
       send: 'Send your IT this finished text. The link to the file is in it.',
       updates:
-        'Later, new versions: when there is a new file, the list shows “{newer}” instead of “{newest}” at every computer with an older one. The next time Archicad starts on such a computer, you get a message in your {inbox}, once per computer and version. While every computer is up to date, none comes. Then send your IT the same text again: it always has the link to the newest file.',
+        'Later, new versions: they usually arrive by themselves as soon as someone on the computer is signed in to {productName}. Your IT has nothing to do for that. The office chooses from when, under “{choice}”.',
+      updatesTold: 'If a new version needs the office’s approval or your IT, whoever manages the people gets a message in {productName} under “{inbox}”, no e-mail, once per computer and version. No message comes if your IT switched updates off, or if a version just does not get through, for example because Archicad is never closed. That shows only in the list.',
+      updatesDo: 'What to do then is in the list beside the computer. If the version waits for approval, approve it. If your IT installs it, send them the same text again: it always has the link to the newest file.',
     },
     its: {
       title: 'What your IT does',
@@ -105,7 +107,7 @@ export const cadInstall = {
       before: 'Before:',
       versions: 'Archicad 25 to 30 is installed and closed. While it runs, this command changes nothing. Anyone who opens the file themselves is asked to close Archicad.',
       rights: 'Administrator rights are needed, also when a person opens the file themselves. Once per computer is enough, for everyone who uses it.',
-      network: 'Network: the program “cad-connector” installed with it only makes outgoing {protocol} connections to {address} (port {port}). It talks to Archicad only on the same computer (127.0.0.1). Nothing incoming needs to be opened.',
+      network: 'Network: the program “cad-connector” installed with it, for its work, only makes outgoing {protocol} connections to {address} (port {port}). It talks to Archicad only on the same computer (127.0.0.1). Nothing incoming needs to be opened.',
       unsigned: {
         windows: 'The Windows file is not signed yet. Anyone who opens it themselves sees a blue window: “More info”, then “Run anyway”. The virus protection may warn too.',
         macos: 'The Mac file is not signed yet. macOS may hold it back.',
@@ -125,7 +127,13 @@ export const cadInstall = {
         macos: 'Mac: in every user account Tapir looks on GitHub once a day for a new version and offers it. Where the installation brings Tapir, it switches that to “only on request” for the person at the screen alone (“onlineChecks”: “onRequest” in Documents/Tapir/config.json). For every other account, run at its sign-in:',
       },
       later: 'Later:',
-      update: 'Updating: which computer needs a new version is shown in the list of the office’s computers: {address}. The office then sends this text again, with the link to the new file. Run the same command with it.',
+      update: 'Updating: new versions usually arrive by themselves as soon as someone on the computer is signed in. The connection program switches as soon as it is not carrying out a task for {productName}; Archicad can stay open. An updater with administrator rights replaces the window inside Archicad and the Tapir that came with it only once Archicad is closed. Run the same command with the new file by hand only if you set “notify” or “off” below, if another Archicad version is added later, or if a new version does not arrive on a computer. Which computer has which version: {address}',
+      hold: 'Holding new versions back or switching them off, per computer; this comes before the office’s choice. Setting “Updates”: “automatic” (the default), “notify” (nothing is fetched or installed by itself, the office gets a message, and you install the new file) or “off” (nothing is fetched and nobody is told). “UpdateDelayDays” (0 to 365) waits that many days after a version came out; after that it still arrives by itself.',
+      holdWith: {
+        windows: 'Windows, switching off, as administrator (notify instead of off also works). For Group Policy or Intune, the template is after the installation in {folder}',
+        macos: 'Mac: with a configuration profile (for example with Jamf) for {domain}. An example profile is after the installation at {folder} (it says “automatic”; change it to “off” or “notify” to switch updates off)',
+      },
+      downloads: 'The files come from {hosts}. This address, and the ones it redirects to, have to be reachable, for new versions too.',
       remove: 'Removing ({system}), with Archicad closed:',
       signIn: 'After removing it: a sign-in left behind in a user account stops working once the office ends the connection of this computer: {address}. Which one is left behind:',
       stored: {

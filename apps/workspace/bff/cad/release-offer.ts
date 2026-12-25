@@ -1,12 +1,14 @@
 import 'server-only'
 import type { CadDevice } from '@/lib/db/schema/cad'
 import { AT_ONCE, officeUpdates } from './office-updates'
-import type { OfficeComputerView } from './office-wire'
+import type { CadNewerArrives, OfficeComputerView } from './office-wire'
 import { currentRelease, fileOf, type CadRelease } from './release'
 import { NO_RULES, releaseRules, type CadReleaseRules } from './release-rules'
 import { CAD_SYSTEMS, type CadInstaller, type CadSystem } from './setup-wire'
-import { inRollout, releasedVersionFor, updateAnswer, updatePath, type CadUpdatePath } from './update-offer'
-import { isLaterVersion, versionRun, type CadMachineUpdates, type CadUpdateAnswer } from './update-wire'
+import { inRollout, officeLets, releasedVersionFor, updateAnswer, updatePath, type CadUpdatePath } from './update-offer'
+import { isLaterVersion, officeSaidYesTo, versionRun, type CadMachineUpdates, type CadOfficeUpdates, type CadUpdateAnswer } from './update-wire'
+
+const DAY_MS = 24 * 60 * 60 * 1000
 
 const VARIABLES: Readonly<Record<CadSystem, string>> = {
   windows: 'CAD_INSTALLER_WINDOWS_URL',
@@ -66,6 +68,24 @@ export function versionStanding(
   const isNewer = isLaterVersion(offered, has)
   const reaches = offer.release === null || inRollout(computer.id, offered, offer.rules.shares[offered])
   return { newerVersion: isNewer && reaches ? offered : null, knownNewest: !isNewer }
+}
+
+export function newerArrival(
+  release: CadRelease | null,
+  choice: CadOfficeUpdates,
+  newer: string | null,
+  updatesBy: CadMachineUpdates | null,
+  now: Date
+): CadNewerArrives | null {
+  if (newer === null) return null
+  if (updatesBy === 'off') return { by: 'off' }
+  if (release === null || updatesBy !== 'automatic') return { by: 'installer' }
+  if (!officeSaidYesTo(choice, newer)) return { by: 'office' }
+  const { publishedAt } = release.manifest
+  if (choice.mode === 'delayed' && !officeLets(choice, newer, publishedAt, now)) {
+    return { by: 'later', from: new Date(Date.parse(publishedAt) + choice.delayDays * DAY_MS).toISOString() }
+  }
+  return { by: 'itself' }
 }
 
 export interface UpdateReport {

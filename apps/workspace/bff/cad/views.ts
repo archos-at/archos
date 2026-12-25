@@ -7,6 +7,7 @@ import { liveSince, type LiveModel } from './device-repository'
 import { readProblems } from './device-problems'
 import { saysMoreThanItsPlan, type CadPicture } from './picture'
 import { cautionOf } from './caution-wire'
+import { versionRun } from './update-wire'
 import type { CadChangeRow, CadChangeState, CadChangeView, CadCheckView, CadDeviceView, CadModelView } from './wire'
 
 export const modelView = ({ instance, ...model }: LiveModel): CadModelView => ({
@@ -32,6 +33,7 @@ export const deviceView = (device: CadDevice, now: Date): CadDeviceView => ({
   model: device.model,
   platform: device.platform,
   connectorVersion: device.connectorVersion,
+  version: device.connectorVersion === null ? null : versionRun(device.connectorVersion, device.addonVersion),
   connectedAt: (device.connectedAt ?? device.createdAt).toISOString(),
   lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
   live: device.lastSeenAt !== null && device.lastSeenAt > liveSince(now),

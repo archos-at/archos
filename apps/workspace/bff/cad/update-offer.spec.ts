@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import contract from '../../../../contracts/cad-release.json'
 import connector from '../../../../contracts/cad-connector.json'
 import type { CadRelease } from './release'
+import { newerArrival } from './release-offer'
 import { NO_RULES, type CadReleaseRules } from './release-rules'
 import { inRollout, nextVersionFor, officeLets, updateAnswer, updatePath } from './update-offer'
 import { CAD_MACHINE_UPDATES, CAD_OUTCOMES_A_SYNC, CAD_UPDATE_OUTCOMES, CAD_UPDATE_PARTS, CAD_UPDATE_REASON, versionRun, type CadOfficeUpdates } from './update-wire'
@@ -139,5 +140,29 @@ describe('the update words of the connector contract', () => {
     expect(CAD_OUTCOMES_A_SYNC).toBe(updates.mostPerSync)
     expect(CAD_UPDATE_REASON.source).toBe(updates.reasonPattern)
     expect(updates.connectorReasons.every((reason) => CAD_UPDATE_REASON.test(reason))).toBe(true)
+  })
+})
+
+describe('what the office’s list says of a newer version', () => {
+  const said = (choice: CadOfficeUpdates, over: { release?: CadRelease | null; updatesBy?: 'automatic' | 'notify' | 'off' | null; now?: Date } = {}) =>
+    newerArrival(over.release === undefined ? RELEASE : over.release, choice, '0.1.0.148', over.updatesBy === undefined ? 'automatic' : over.updatesBy, over.now ?? days(0))
+
+  it('comes by itself only where nothing holds it back', () => {
+    expect(said(AT_ONCE)).toEqual({ by: 'itself' })
+    expect(said({ mode: 'manual', approvedVersion: '0.1.0.148' })).toEqual({ by: 'itself' })
+    expect(said({ mode: 'delayed', delayDays: 7 }, { now: days(7) })).toEqual({ by: 'itself' })
+  })
+
+  it('waits for the office’s yes or for its days, and names the day', () => {
+    expect(said({ mode: 'manual', approvedVersion: null })).toEqual({ by: 'office' })
+    expect(said({ mode: 'delayed', delayDays: 7 }, { now: days(6) })).toEqual({ by: 'later', from: days(7).toISOString() })
+  })
+
+  it('is the IT’s to install where it set so, where the computer says nothing and where no release is signed', () => {
+    for (const over of [{ updatesBy: 'notify' as const }, { updatesBy: null }, { release: null }]) expect(said(AT_ONCE, over)).toEqual({ by: 'installer' })
+  })
+
+  it('promises no installation where the IT switched updates off', () => {
+    for (const release of [RELEASE, null]) expect(said(AT_ONCE, { release, updatesBy: 'off' })).toEqual({ by: 'off' })
   })
 })

@@ -106,6 +106,6 @@ test('inside the program a linked model offers the one way to the switches, unde
       <ModelStart projectId={PROJECT_ID}>the project itself</ModelStart>
     </Inside>
   )
-  const way = await screen.findByRole('link', { name: 'What goes into the project' })
+  const way = await screen.findByRole('link', { name: 'Settings for copying to the project' })
   expect(way.getAttribute('href')).toBe('/app/profile#cad-copying')
 })

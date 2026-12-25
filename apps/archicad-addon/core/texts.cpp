@@ -19,7 +19,7 @@ const Texts english = {
     "The connection to {productName} stopped several times. Open the palette again to retry.",
     "Connect Archicad",
     "Are you {person}, {organization}?",
-    "{productName} can then read the model open here, and change it only when you ask for it. Whether versions of it are copied into a project, the palette shows afterwards (in the {productName} menu), once it is settled which project in {productName} the model belongs to. If this is not your name, do not connect.",
+    "{productName} can then read the model open here, and change it only when you ask for it. Whether it is also copied into a project, you see afterwards in the palette (menu {productName}), once it is clear which project the model belongs to. If this is not your name, do not connect.",
     "Yes, Connect",
     "Do Not Connect",
 };
@@ -35,7 +35,7 @@ const Texts german = {
     "Die Verbindung zu {productName} wurde mehrmals beendet. Öffnen Sie die Palette erneut, um es noch einmal zu versuchen.",
     "Archicad verbinden",
     "Sind Sie {person}, {organization}?",
-    "{productName} kann dann das Modell lesen, das hier offen ist, und es nur auf Ihren Wunsch ändern. Ob Fassungen davon in ein Projekt kopiert werden, zeigt danach die Palette (im Menü {productName}), sobald feststeht, zu welchem Projekt in {productName} das Modell gehört. Steht hier nicht Ihr Name, verbinden Sie nicht.",
+    "{productName} kann dann das Modell lesen, das hier offen ist, und es nur auf Ihren Wunsch ändern. Ob es auch in ein Projekt kopiert wird, sehen Sie danach in der Palette (Menü {productName}), sobald klar ist, zu welchem Projekt das Modell gehört. Steht hier nicht Ihr Name, verbinden Sie nicht.",
     "Ja, verbinden",
     "Nicht verbinden",
 };

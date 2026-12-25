@@ -91,12 +91,12 @@ export const profile: typeof en.profile = {
       orgDisabledAdmin:
         'Sie dürfen diese Organisation verwalten. Wenn Sie den Zugang einschalten lassen, kann jedes Mitglied seinen eigenen Assistenten verbinden, jeweils mit den eigenen Rechten. Für niemanden ändert sich etwas, solange niemand einen verbindet.',
       orgDisabledMember: 'Bitten Sie eine Administratorin oder einen Administrator Ihrer Organisation, ihn einzuschalten.',
-      notConfiguredTitle: 'In dieser Installation nicht verfügbar',
+      notConfiguredTitle: 'Eigene Assistenten sind nicht eingeschaltet',
       notConfiguredBody:
-        'Die externe Anmeldung für Agenten ist in dieser {productName}-Installation noch nicht eingerichtet. Deshalb kann sich kein Assistent verbinden.',
+        'Das ist eine Zusatzfunktion: Damit ließe sich ein eigener KI-Assistent, etwa Claude oder ChatGPT, mit {productName} verbinden und mit Ihren Rechten nutzen. Sie ist für Ihr Büro nicht eingeschaltet. Alles andere funktioniert wie gewohnt.',
       notConfiguredAdmin:
-        'Zuerst muss der Betrieb dieser Installation sie einrichten. Danach gilt die Einstellung Ihrer Organisation.',
-      notConfiguredMember: 'Fragen Sie eine Administratorin oder einen Administrator Ihrer Organisation.',
+        'Wenn Ihr Büro sie nutzen möchte, wenden Sie sich an die Stelle, die {productName} für Sie betreibt.',
+      notConfiguredMember: 'Wenn Sie sie nutzen möchten, fragen Sie eine Administratorin oder einen Administrator Ihrer Organisation.',
     },
     steps: {
       title: 'Client verbinden',

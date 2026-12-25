@@ -322,6 +322,15 @@ describe('what Archicad works out along with a change', () => {
     expect(document.querySelector('[data-card-state]')?.textContent).toBe('3Fenster im 1. OG bekommen 90 cm Parapethöhe')
   })
 
+  it('warns of a door that would have one room name on both its sides, and of no other', () => {
+    const door: CadChangeRow = { ...HEADS[0], guid: 'door', elementId: 'T-1', type: 'Door', field: 'Türen + Tore + Fenster/Von Raum zu Raum', before: 'Von: Gang zu: Kochen', after: 'Von: Kochen zu: Kochen' }
+    const fine: CadChangeRow = { ...door, guid: 'other', elementId: 'T-2', before: 'Von: Gang zu: Bad', after: 'Von: Flur zu: Bad' }
+    const already: CadChangeRow = { ...door, guid: 'third', elementId: 'T-3', before: 'Von: Bad zu: Bad', after: 'Von: WC zu: WC' }
+    const sizes: CadChangeRow = { ...door, guid: 'fourth', elementId: 'T-4', field: 'Türen + Tore + Fenster/Maße', before: 'B: 80 H: 90', after: 'B: 90 H: 90' }
+    draw(<ChangeBody change={change('previewed', { ...RAISED, changes: [...SILLS, door, fine, already, sizes] })} />)
+    expect(screen.getAllByTestId('cad-door-one-room').map((one) => one.textContent)).toEqual(['Bitte prüfen: T-1 hätte danach auf beiden Seiten denselben Raumnamen, „Kochen“.'])
+  })
+
   it('says in words for how many elements Archicad’s own values were read, where not for all', () => {
     draw(<ChangeBody change={change('previewed', { ...RAISED, picture: { ...RAISED.picture, valuesRead: { elements: 80, of: 200 } } })} />)
     expect(readAs('cad-values-read')).toBe('Archicads eigene Werte sind für 80 von 200 Elementen gelesen; was Archicad für die übrigen errechnet, fehlt hier.')
