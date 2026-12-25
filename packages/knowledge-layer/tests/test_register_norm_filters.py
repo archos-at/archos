@@ -33,10 +33,9 @@ class TestBaseCollectionProfileRouting:
             include_session_collection=True,
         )
         base = search_scope.resolve_base_collection(config)
-        assert search_scope._resolve_target_collections(
-            config, "s_abc", base
-        ) == search_scope._resolve_target_collections(config, "s_abc")
-        assert search_scope._resolve_target_collections(config, "s_abc", base) == ["base_corpus", "s_abc"]
+        scoped = search_scope.scoped_collections_for_site(config, "s_abc", base)
+        assert scoped == search_scope.scoped_collections_for_site(config, "s_abc")
+        assert [entry.collection for entry in scoped] == ["base_corpus", "s_abc"]
 
 
 def test_explicit_non_default_collection_is_never_rerouted():

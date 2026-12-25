@@ -126,7 +126,6 @@ from .tables import tables_line
 from .tables import tables_named
 from .targets import _document_names  # noqa: F401
 from .targets import _documents_in  # noqa: F401
-from .targets import _matches  # noqa: F401
 from .targets import _resolve_targets  # noqa: F401
 from .targets import namesakes_refusal
 from .targets import reading_label

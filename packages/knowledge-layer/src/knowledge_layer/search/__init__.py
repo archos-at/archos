@@ -89,7 +89,6 @@ _LAZY: dict[str, str] = {
     "_hit_provenance": ".grounding_hits",
     "_page_end": ".grounding_hits",
     "_parse_verdict": ".requery",
-    "_resolve_target_collections": ".scope",
     "_trace_lanes_for_chunks": ".trace_lanes",
 }
 
@@ -126,7 +125,6 @@ __all__ = [
     "_hit_provenance",
     "_page_end",
     "_parse_verdict",
-    "_resolve_target_collections",
     "_trace_lanes_for_chunks",
     "apply_agent_filters",
     "apply_diversity_cap",

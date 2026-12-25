@@ -115,12 +115,6 @@ def restrict_scope_to_turn(entries):
     return filtered if filtered else entries
 
 
-def _resolve_target_collections(
-    config: KnowledgeRetrievalConfig, session_id: str | None, base_collection: str | None = None
-) -> list[str]:
-    return [entry.collection for entry in scoped_collections_for_site(config, session_id, base_collection)]
-
-
 _NON_EVIDENCE_CHUNKING = "page"
 
 

@@ -58,10 +58,6 @@ def _document_names(document: Any) -> list[str]:
     return unique
 
 
-def _matches(document: Any, wanted: str) -> bool:
-    return any(name.strip().casefold() == wanted for name in _document_names(document))
-
-
 async def _documents_in(entry: Any) -> list[Any]:
     from agent.knowledge.factory import get_available_documents_async
     from agent.knowledge.unread_shelves import note_unread
