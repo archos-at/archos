@@ -11,7 +11,7 @@ import {
   patchPersonalMemorySchema,
   renamePersonalMemoryTopicSchema,
 } from '@/lib/personal-memory/wire'
-import { agentMemoryNoteBodySchema, memoryNoteBodySchema } from '@/lib/memory-notes/wire'
+import { agentMemoryNoteBodySchema } from '@/lib/memory-notes/wire'
 import { grantPostSchema, roleChangeSchema, visibilitySchema } from '@/lib/sharing/sharing-wire'
 import { SHAREABLE_RESOURCE_TYPES } from '@/lib/sharing/sharing-vocabulary'
 import { applyProposalRequestSchema, createProposalRequestSchema, proposalListQueryShape } from '@/lib/proposals/types'
@@ -333,8 +333,7 @@ export const collaborationOperations = [
       'already says returns that one (200, created false). 400 when the content holds a secret.',
     method: 'POST',
     path: '/api/memory/notes',
-    body: memoryNoteBodySchema,
-    agentBody: agentMemoryNoteBodySchema,
+    body: agentMemoryNoteBodySchema,
     unshownFields: ['provenanceType', 'salience', 'restrictedCollections', 'restrictionJudge'],
     load: () => import('@/app/api/memory/notes/route'),
   },

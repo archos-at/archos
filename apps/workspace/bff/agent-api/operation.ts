@@ -45,7 +45,6 @@ export interface AgentOperation {
   readonly params?: z.ZodObject
   readonly query?: z.ZodObject
   readonly body?: z.ZodType
-  readonly agentBody?: z.ZodType
   readonly unshownFields?: readonly string[]
   readonly bodyEncoding?: BodyEncoding
   readonly binaryResponse?: readonly string[]
