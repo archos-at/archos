@@ -2,7 +2,7 @@ import 'server-only'
 
 import { PERSONAL_SHELF_COLLECTION_PREFIX } from '@/lib/personal-shelf/collection'
 import { projectIssueHref } from '@/lib/project-issues/wire'
-import { decisionHref } from '@/lib/project-decisions/wire'
+import { decisionHref, decisionIdHref } from '@/lib/project-decisions/wire'
 import { SEARCH_KINDS, type SearchKind } from '@/lib/search/search-wire'
 import { describeResource } from '@/lib/sharing/registry'
 import type { OperationInput } from './dispatch'
@@ -88,7 +88,8 @@ const PAGES: Readonly<Record<PageKind, Page>> = {
     idOf: (row) => text(row.decisionId) ?? (typeof row.number === 'number' ? text(row.id) : null),
     path: (id, row, callProject) => {
       const project = projectOf(row, callProject)
-      return project && decisionHref(project, id)
+      if (!project) return null
+      return typeof row.number === 'number' ? decisionHref(project, { number: row.number, folder: text(row.folder) }) : decisionIdHref(project, id)
     },
   },
   issue: {

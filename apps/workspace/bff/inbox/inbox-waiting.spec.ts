@@ -62,15 +62,15 @@ it('lists each decision that waits with its sentence, not the one entry that gat
   const decision = { projectId: 'p1', askedUserId: 'jakob', createdAt: new Date(Date.now() - 48 * HOUR), remindedAt: null, promisedFor: null }
   answered([request('gathered', 'jakob', { type: 'decision.confirm_requested', resourceType: 'project', resourceId: 'p1' })])
   vi.mocked(decisionsAwaitedBy).mockResolvedValue([
-    { ...decision, id: 'dec-1', statement: 'Attika 1,10 m' },
-    { ...decision, id: 'dec-2', statement: 'Sockel in Beton', remindedAt: new Date() },
+    { ...decision, id: 'dec-1', number: 12, folder: 'Dach', statement: 'Attika 1,10 m' },
+    { ...decision, id: 'dec-2', number: 13, folder: null, statement: 'Sockel in Beton', remindedAt: new Date() },
   ])
   const { waiting } = await listWaitingOn(session)
   expect(waiting.map(({ id, excerpt, canRemind, remindedOn }) => [id, excerpt, canRemind, remindedOn])).toEqual([
     ['dec-1', 'Attika 1,10 m', true, null],
     ['dec-2', 'Sockel in Beton', false, today],
   ])
-  expect(waiting[0]).toMatchObject({ href: '/app/projects/p1/files/decisions?decision=dec-1', people: [{ name: 'JAKOB' }] })
+  expect(waiting[0]).toMatchObject({ href: '/app/projects/p1/files/decisions/Dach/12', people: [{ name: 'JAKOB' }] })
 })
 
 it('reminds of a decision by its own id, and knows no other', async () => {

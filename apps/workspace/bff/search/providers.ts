@@ -114,7 +114,7 @@ export async function searchDecisions(session: AuthorizedSession, reach: SearchR
     number: row.number,
     statement: row.statement,
     standing: row.standing,
-    topic: row.topic,
+    folder: row.folder,
     appliesTo: row.appliesTo,
     day: row.decidedOn ?? calendarDayIn(reach.timeZone ?? OFFICE_TIME_ZONE, row.createdAt),
     excerpt: foundBeside(row, text),

@@ -122,21 +122,22 @@ const NOT_HOLDING: Readonly<Record<string, string>> = { unconfirmed: 'not confir
 
 const replacing = (links: unknown): string =>
   recordsIn(links)
-    .map((link) => `${link.number === null ? 'an internal decision' : `no. ${String(link.number)}`}${link.onlyFor ? ` for ${String(link.onlyFor)}` : ''}`)
+    .map((link) => `${link.number === null ? 'an internal decision' : `no. ${String(link.number)}`}${link.appliesTo ? ` for ${String(link.appliesTo)}` : ''}`)
     .join(', ')
 
 const DECISION_COLUMNS = [
   column('no.', 'number'),
   column('decision', 'statement'),
   column('standing', 'standing', (row) => NOT_HOLDING[String(row.standing)] ?? (row.standing === 'confirmed' ? 'holds' : row.standing)),
-  column('topic'),
+  column('folder'),
   column('decided by', 'decidedByName'),
+  column('proof', 'withoutProof', (row) => (row.withoutProof === true ? 'no document shows it' : '')),
   column('on', 'decidedOn'),
   column('waits for', 'askedName'),
   column('applies to', 'appliesTo'),
   column('reason'),
   column('replaces', 'replaces', (row) => replacing(row.replaces)),
-  column('already holds beside it', 'alongside', (row) => replacing(recordsIn(row.alongside).map((one) => ({ ...one, onlyFor: one.appliesTo, confirmed: true })))),
+  column('already holds beside it', 'alongside', (row) => replacing(row.alongside)),
   column('may be reminded of', 'may', (row) => (isRecord(row.may) && row.may.remind === true ? 'yes' : '')),
   column('replaced by', 'replacedBy', (row) => replacing(row.replacedBy)),
   column('with it', 'sources', (row) => recordsIn(row.sources).filter((source) => source.state).map(lyingWith).join(', ')),
@@ -151,21 +152,18 @@ export const decisions: Chosen = (body) =>
         rows: recordsIn(body.decisions),
         columns: DECISION_COLUMNS,
         more: moreFollow(body),
-        notes: recordsIn(body.hints).map(
-          (hint) =>
-            `An internal decision${hint.topic ? ` on ${String(hint.topic)}` : ''} exists that the person may not read${
-              hint.teamStatement ? `. For them it reads: ${String(hint.teamStatement)}` : ''
-            }. Ask ${String(hint.askName ?? 'the project lead')}.`
-        ),
       }
     : null
 
-const TOPIC_KINDS = { topics: 'topic of this project', parts: 'part of the project', officeTopics: 'topic in other projects' } as const
+const COUNTED_NAMES = { parts: 'part of the project', officeFolders: 'folder in other projects' } as const
 
-export const decisionTopics: Chosen = (body) => {
-  if (!Object.keys(TOPIC_KINDS).some((field) => Array.isArray(body[field]))) return null
-  const rows = Object.entries(TOPIC_KINDS).flatMap(([field, kind]) => recordsIn(body[field]).map((row) => ({ ...row, name: row.name ?? '(none)', kind })))
-  return { noun: 'names', rows, columns: [column('name'), column('kind'), column('decisions', 'count')] }
+export const decisionFolders: Chosen = (body) => {
+  if (!Array.isArray(body.folders) && !Object.keys(COUNTED_NAMES).some((field) => Array.isArray(body[field]))) return null
+  const rows = [
+    ...recordsIn(body.folders).map((row) => ({ ...row, kind: 'folder' })),
+    ...Object.entries(COUNTED_NAMES).flatMap(([field, kind]) => recordsIn(body[field]).map((row) => ({ ...row, kind }))),
+  ]
+  return { noun: 'names', rows, columns: [column('name'), column('kind'), column('hold', 'holds'), column('not confirmed', 'unconfirmed'), column('open'), column('replaced'), column('decisions', 'count')] }
 }
 
 const DOCUMENT_STATE: Readonly<Record<string, string>> = {
@@ -187,7 +185,7 @@ const saidAt = (source: Row): string =>
     source.quote && `“${String(source.quote)}”`,
     source.state && lyingWith(source),
     source.documentId && `(document ${String(source.documentId)})`,
-    source.later === true && 'attached after the decision was confirmed',
+    source.state && `attached ${String(source.addedAt).slice(0, 10)}`,
     source.mayTakeOff === true && `source ${String(source.id)}`,
   ]
     .filter(Boolean)
@@ -218,8 +216,10 @@ export const decision: Chosen = (body) => {
     rows: [one],
     columns: DECISION_COLUMNS,
     facts: [
+      `Its file: ${String(one.path)}`,
+      ...(one.confirmedAt ? [`Confirmed by ${String(one.confirmedByName ?? 'somebody')} on ${String(one.confirmedAt).slice(0, 10)}.`] : []),
       ...(one.question ? [`It answers the question “${String(one.question)}”.`] : []),
-      ...(one.internal === true ? [`Internal: only the people it names read it.${one.teamStatement ? ` The team reads “${String(one.teamStatement)}”.` : ''}`] : []),
+      ...(one.internal === true ? [`Internal: only the people it names read it.`] : []),
     ],
     sections: [
       ...(sources.length > 0 ? [{ lead: 'Where it was said and what lies with it:', blocks: sources }] : []),

@@ -3,17 +3,16 @@ import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, prima
 import {
   DECISION_ACTS,
   DECISION_SOURCES,
-  DECISION_BASES,
   DECISION_DOCUMENT_KINDS,
   DECISION_STATUSES,
   MAX_DECIDER_NAME,
+  MAX_DECISION_FOLDER,
   MAX_DECISION_PART,
   MAX_DECISION_REASON,
   MAX_DECISION_SOURCE,
   MAX_DECISION_STATEMENT,
   type DecisionAct,
   type DecisionSource,
-  type DecisionBasis,
   type DecisionDocumentKind,
   type DecisionStatus,
 } from '@/lib/project-decisions/vocabulary'
@@ -33,24 +32,20 @@ export const projectDecisions = pgTable(
     number: integer('number').notNull(),
     statement: text('statement').notNull(),
     question: text('question'),
-    teamStatement: text('team_statement'),
-    topic: text('topic'),
+    /** The folder it lies in, one level deep: a folder is there as long as something lies in it. */
+    folder: text('folder'),
     appliesTo: text('applies_to'),
     status: text('status').$type<DecisionStatus>().notNull(),
     decidedByUserId: text('decided_by_user_id'),
     decidedByName: text('decided_by_name'),
     decidedOn: date('decided_on', { mode: 'string' }),
-    basis: text('basis').$type<DecisionBasis>(),
     reason: text('reason'),
     askedUserId: text('asked_user_id'),
     /** When the person asked was last reminded; a newly asked one starts without. */
     remindedAt: timestamp('reminded_at', { withTimezone: true }),
     confirmedBy: text('confirmed_by'),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
-    /** The revision the yes was given to: what came later, whoever confirmed did not see. */
-    confirmedRevision: integer('confirmed_revision'),
     internal: boolean('internal').notNull().default(false),
-    restrictedFolderIds: uuid('restricted_folder_ids').array(),
     revision: integer('revision').notNull().default(1),
     createdBy: text('created_by').notNull(),
     byAgent: boolean('by_agent').notNull(),
@@ -67,23 +62,18 @@ export const projectDecisions = pgTable(
     numberUniq: uniqueIndex('uniq_project_decisions_number').on(table.projectId, table.number),
     listIdx: index('idx_project_decisions_list').on(table.organizationId, table.projectId, table.status),
     statusKnown: check('project_decisions_status_known', sql`${table.status} IN (${list(DECISION_STATUSES)})`),
-    basisKnown: check('project_decisions_basis_known', sql`${table.basis} IS NULL OR ${table.basis} IN (${list(DECISION_BASES)})`),
     confirmedByAPerson: check(
       'project_decisions_confirmed_by_a_person',
-      sql`(${table.status} = 'confirmed') = (${table.confirmedBy} IS NOT NULL) AND (${table.confirmedBy} IS NULL) = (${table.confirmedAt} IS NULL) AND (${table.confirmedBy} IS NULL) = (${table.confirmedRevision} IS NULL)`
+      sql`(${table.status} = 'confirmed') = (${table.confirmedBy} IS NOT NULL) AND (${table.confirmedBy} IS NULL) = (${table.confirmedAt} IS NULL)`
     ),
     onePersonAsked: check('project_decisions_one_person_asked', sql`${table.status} <> 'unconfirmed' OR ${table.askedUserId} IS NOT NULL`),
     oneDecider: check('project_decisions_one_decider', sql`${table.decidedByUserId} IS NULL OR ${table.decidedByName} IS NULL`),
-    foldersMeanInternal: check('project_decisions_folders_mean_internal', sql`${table.restrictedFolderIds} IS NULL OR (${table.internal} AND cardinality(${table.restrictedFolderIds}) > 0)`),
     appliesToLength: check(
       'project_decisions_applies_to_length',
       sql`${table.appliesTo} IS NULL OR char_length(btrim(${table.appliesTo})) BETWEEN 1 AND ${max(MAX_DECISION_PART)}`
     ),
     statementLength: check('project_decisions_statement_length', sql`char_length(btrim(${table.statement})) BETWEEN 1 AND ${max(MAX_DECISION_STATEMENT)}`),
-    teamStatementLength: check(
-      'project_decisions_team_statement_length',
-      sql`${table.teamStatement} IS NULL OR char_length(btrim(${table.teamStatement})) BETWEEN 1 AND ${max(MAX_DECISION_STATEMENT)}`
-    ),
+    folderLength: check('project_decisions_folder_length', sql`${table.folder} IS NULL OR char_length(btrim(${table.folder})) BETWEEN 1 AND ${max(MAX_DECISION_FOLDER)}`),
     reasonLength: check('project_decisions_reason_length', sql`char_length(${table.reason}) <= ${max(MAX_DECISION_REASON)}`),
     deciderLength: check('project_decisions_decider_length', sql`char_length(${table.decidedByName}) <= ${max(MAX_DECIDER_NAME)}`),
   })
@@ -97,7 +87,6 @@ export const projectDecisionReplacements = pgTable(
     projectId: uuid('project_id').notNull(),
     decisionId: uuid('decision_id').notNull(),
     replacesId: uuid('replaces_id').notNull(),
-    onlyFor: text('only_for'),
   },
   (table) => ({
     pk: primaryKey({ name: 'project_decision_replacements_pkey', columns: [table.decisionId, table.replacesId] }),
@@ -114,10 +103,6 @@ export const projectDecisionReplacements = pgTable(
     replacesIdx: index('idx_project_decision_replacements_replaces').on(table.replacesId),
     organizationIdx: index('idx_project_decision_replacements_organization_id').on(table.organizationId),
     notItself: check('project_decision_replacements_not_itself', sql`${table.decisionId} <> ${table.replacesId}`),
-    partLength: check(
-      'project_decision_replacements_part_length',
-      sql`${table.onlyFor} IS NULL OR char_length(btrim(${table.onlyFor})) BETWEEN 1 AND ${max(MAX_DECISION_PART)}`
-    ),
   })
 )
 export type ProjectDecisionReplacementRow = typeof projectDecisionReplacements.$inferSelect
@@ -125,7 +110,7 @@ export type ProjectDecisionReplacementRow = typeof projectDecisionReplacements.$
 /** What a change overwrote, by field; for `replaces_set` the whole list from before. */
 export interface DecisionBefore {
   readonly fields?: Record<string, string | null>
-  readonly replaces?: readonly { decisionId: string; onlyFor: string | null }[]
+  readonly replaces?: readonly string[]
 }
 
 export const projectDecisionEvents = pgTable(

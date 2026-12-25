@@ -49,7 +49,7 @@ export function proposedDecisionChange(operation: string, input: Record<string, 
     const given = parsed(recordDecisionSchema, body)
     if (!given) return null
     const replaces = given.replaces ?? []
-    return { ...given, act: 'record', replaces, byThePerson: given.decidedByUserId === 'me', decisionIds: replaces.map((one) => one.decisionId), read: [] }
+    return { ...given, act: 'record', replaces, byThePerson: given.decidedByUserId === 'me', decisionIds: replaces, read: [] }
   }
   if (operation === DECISION_OPERATIONS.answer) {
     const given = parsed(answerDecisionsSchema, body)
@@ -66,7 +66,7 @@ export function proposedDecisionChange(operation: string, input: Record<string, 
   }
   if (operation === DECISION_OPERATIONS.replaces) {
     const given = parsed(setReplacedSchema, body)
-    return given && { ...given, act: 'replaces', decisionId, ...about(given.revision, given.replaces.map((one) => one.decisionId)) }
+    return given && { ...given, act: 'replaces', decisionId, ...about(given.revision, given.replaces) }
   }
   if (operation === DECISION_OPERATIONS.attach) {
     const given = parsed(setAttachedSchema, body)

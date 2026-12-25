@@ -74,7 +74,7 @@ export const projectUpdate = mergeOperations({
     'the AI profile summary again; `person-add`, `person-change` and `person-erase` keep the record’s list of people, such ' +
     'as an external planner, which grants no access: who may open the project is a project role the person sets; ' +
     '`person-erase` is the data-protection erasure and cannot be undone; `delete` moves the project to the recently deleted list (`confirmName`, ' +
-    'its exact name) and `restore` brings it back until it is purged; `decision-topic` renames or merges a topic of its decision log, for a ' +
+    'its exact name) and `restore` brings it back until it is purged; `decision-folder` renames a folder of its decision log or puts two together, for a ' +
     'project lead. Read the current state with project-get first.',
   discriminator: 'set',
   variants: routesNamed(ROUTES, MERGED_ROUTES['project-update']),

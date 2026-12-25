@@ -7,6 +7,7 @@ import { fuseHybridRelevance } from '@/lib/knowledge/recall-scoring'
 import { projectMemory, type ProjectMemoryKind, type ProjectMemoryVerification } from '@/lib/db/schema/project-memory'
 import { SCREENED_ONLY } from '@/lib/documents/visibility'
 import { withServedEvidence } from '@/lib/projects/memory-evidence'
+import { inItsWords } from '@/lib/project-decisions/in-its-words'
 import { sharedDecisions } from '@/lib/project-decisions/shared-log'
 import { memoryVisibleTo } from '@/lib/projects/memory-service'
 import { isConfirmedMemory } from './decision-origin'
@@ -88,13 +89,13 @@ export async function searchProjectDecisions(
     sharedDecisions(organizationId, scopes.map((scope) => scope.projectId), { standing: 'confirmed', limit: DECISION_CANDIDATES, near: embedded }),
   ])
   const candidates: Candidate[] = [
-    ...logged.map(({ id, projectId, statement, appliesTo, reason, replacedFor, day, relevance: near }) => ({
+    ...logged.map(({ id, projectId, statement, appliesTo, reason, day, relevance: near }) => ({
       near,
       found: {
         projectId,
         kind: 'decision' as const,
         decisionId: id,
-        content: [...(appliesTo ? [`${appliesTo}:`] : []), statement, ...replacedFor.map((part) => (part ? `(${part}: replaced since)` : '(replaced in part since)'))].join(' '),
+        content: inItsWords({ appliesTo, statement }),
         reason,
         confirmed: true,
         verification: 'user_confirmed' as const,

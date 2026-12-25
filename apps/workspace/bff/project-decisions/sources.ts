@@ -12,7 +12,6 @@ import { documentsAttached, stateKey, versionsOfStates, type AttachedDocument } 
 import type { DecisionDocumentState } from './vocabulary'
 import type { DecisionSourceView } from './wire'
 
-
 /** A document as it is attached: its name and the state it is in are kept, so that a later one shows. */
 export async function documentToAttach(session: AuthorizedSession, { projectId }: DecisionScope, documentId: string) {
   const document = await getAccessibleDocument(session, documentId)
@@ -26,9 +25,9 @@ export async function documentToAttach(session: AuthorizedSession, { projectId }
   return { source, folderId: document.folderId }
 }
 
-/** The folder it lies in when not everybody in the project may open that one. */
-export const restrictedFolder = async ({ organizationId, projectId }: DecisionScope, folderId: string | null): Promise<string | null> =>
-  (await isFolderOpenToProject(organizationId, projectId, folderId)) ? null : folderId
+/** Whether not everybody in the project may open the folder it lies in. */
+export const liesRestricted = async ({ organizationId, projectId }: DecisionScope, folderId: string | null): Promise<boolean> =>
+  !(await isFolderOpenToProject(organizationId, projectId, folderId))
 
 interface Seen {
   readonly state: DecisionDocumentState | null
@@ -106,7 +105,6 @@ export function sourceView(source: ProjectDecisionSourceRow, seen: Seen, row: Pr
     versionId,
     addedByName: reader.nameOf(source.addedBy),
     addedAt: source.createdAt.toISOString(),
-    later: row.confirmedRevision !== null && source.addedRevision > row.confirmedRevision,
     mayTakeOff: reader.writes && state !== null && source.quote === null && (reader.leads || answersFor.includes(reader.userId)),
   }
 }

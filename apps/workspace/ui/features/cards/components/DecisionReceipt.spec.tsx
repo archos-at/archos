@@ -50,7 +50,7 @@ describe('a proposed change to the decision log, in the chat', () => {
   it('shows the sentence, who decided and what it replaces in that decision’s own words', async () => {
     const { container } = show('record')
     expect(await screen.findByText('Die Fassade wird mit Lärche verkleidet.')).toBeInTheDocument()
-    expect(await screen.findByText('No. 4: Die Fassade wird mit Klinker verkleidet. (only for Haus B)')).toBeInTheDocument()
+    expect(await screen.findByText('No. 4: Die Fassade wird mit Klinker verkleidet.')).toBeInTheDocument()
     expect(screen.getByText('you')).toBeInTheDocument()
     expect(container.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/)
     expect(await apply()).toBeEnabled()
@@ -59,7 +59,7 @@ describe('a proposed change to the decision log, in the chat', () => {
   it('says whose yes is still missing when a colleague decided, and that it is internal', async () => {
     show('recordForColleague')
     expect(await screen.findByText('It does not hold until Anna Berger agrees.')).toBeInTheDocument()
-    expect(screen.getByText('Internal: only the people named read it.')).toBeInTheDocument()
+    expect(screen.getByText(/^Internal: only the people named read it\./)).toBeInTheDocument()
   })
 
   it('sets the wording of now beside the new one', async () => {
@@ -130,17 +130,17 @@ describe('a proposed change to the decision log, in the chat', () => {
     const whole = everyRecordedField({ document: sheet.id, attached: sheet.id, earlier: clinker.id })
     const first = showBody('record', whole.body)
     await screen.findByText('Fassade in Lärche')
-    for (const part of [...whole.read, 'Oct 12, 2026', 'by word of mouth', 'Internal', 'Variantenvergleich Fassade', clinker.statement]) expect(first.container).toHaveTextContent(part)
+    for (const part of [...whole.read, 'Oct 12, 2026', 'Internal', 'Variantenvergleich Fassade', clinker.statement]) expect(first.container).toHaveTextContent(part)
     first.unmount()
 
     const decided = everyDecidedField(1)
     const second = showBody('decide', decided.body)
     await screen.findByText('Fassade in Lärche')
-    for (const part of [...decided.read, 'Oct 12, 2026', 'in writing']) expect(second.container).toHaveTextContent(part)
+    for (const part of [...decided.read, 'Oct 12, 2026']) expect(second.container).toHaveTextContent(part)
   })
 
   it('says what a correction takes away', async () => {
     showBody('correct', everyClearedField(1))
-    expect(await screen.findAllByText('nothing')).toHaveLength(5)
+    expect(await screen.findAllByText('nothing')).toHaveLength(3)
   })
 })

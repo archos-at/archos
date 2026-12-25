@@ -4,7 +4,7 @@ import {
   answeredDecisionsSchema,
   decisionDetailSchema,
   decisionListSchema,
-  decisionTopicsSchema,
+  decisionFoldersSchema,
   decisionViewSchema,
   type AnswerDecisionsRequest,
   type AnsweredDecisions,
@@ -12,11 +12,11 @@ import {
   type DecideQuestionRequest,
   type DecisionDetail,
   type DecisionList,
-  type DecisionTopics,
+  type DecisionFolders,
   type DecisionView,
   type ListDecisionsQuery,
   type RecordDecisionRequest,
-  type RenameDecisionTopicRequest,
+  type RenameDecisionFolderRequest,
   type SetAttachedRequest,
   type SetReplacedRequest,
 } from './wire'
@@ -57,12 +57,12 @@ export const setDecisionAttachments = (projectId: string, decisionId: string, in
 export const answerDecisions = (projectId: string, input: AnswerDecisionsRequest): Promise<AnsweredDecisions> =>
   request(run, `${decisionsPath(projectId)}/answers`, sending('POST', input), (value) => answeredDecisionsSchema.parse(value))
 
-export const readDecisionTopics = (projectId: string): Promise<DecisionTopics> =>
-  request(run, `${decisionsPath(projectId)}/topics`, { method: 'GET' }, (value) => decisionTopicsSchema.parse(value))
+export const readDecisionFolders = (projectId: string): Promise<DecisionFolders> =>
+  request(run, `${decisionsPath(projectId)}/folders`, { method: 'GET' }, (value) => decisionFoldersSchema.parse(value))
 
 /** Answers how many of the decisions this person reads moved; each has a new `revision` then. */
-export const renameDecisionTopic = (projectId: string, input: RenameDecisionTopicRequest): Promise<number> =>
-  request(run, `${decisionsPath(projectId)}/topics`, sending('PATCH', input), (value) => z.object({ moved: z.number() }).parse(value).moved)
+export const renameDecisionFolder = (projectId: string, input: RenameDecisionFolderRequest): Promise<number> =>
+  request(run, `${decisionsPath(projectId)}/folders`, sending('PATCH', input), (value) => z.object({ moved: z.number() }).parse(value).moved)
 
 /** Asks the person it waits for again; `may.remind` says whether that is possible today. */
 export const remindOfDecision = (decisionId: string): Promise<void> =>

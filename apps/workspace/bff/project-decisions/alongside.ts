@@ -3,12 +3,12 @@ export interface Holding {
   readonly id: string
   readonly number: number
   readonly statement: string
-  readonly topic: string | null
+  readonly folder: string | null
   readonly appliesTo: string | null
 }
 
 export const MOST_ALONGSIDE = 3
-/** Below this, two sentences on different topics share words by chance. */
+/** Below this, two sentences in different folders share words by chance. */
 const ALIKE = 0.35
 
 const threes = (text: string): ReadonlySet<string> =>
@@ -27,21 +27,21 @@ const alike = (a: ReadonlySet<string>, b: ReadonlySet<string>): number => {
 }
 
 /**
- * What already holds for the matter of each decision that waits, nearest first: the same topic, or nearly the same words.
+ * What already holds for the matter of each decision that waits, nearest first: the same folder, or nearly the same words.
  * It names candidates and judges nothing; whether both can hold is for the person to say.
  */
-export function holdingAlongside<Waiting extends Pick<Holding, 'id' | 'statement' | 'topic'> & { readonly replaces: readonly string[] }>(
+export function holdingAlongside<Waiting extends Pick<Holding, 'id' | 'statement' | 'folder'> & { readonly replaces: readonly string[] }>(
   waiting: readonly Waiting[],
   holding: readonly Holding[]
 ): Map<string, Holding[]> {
   const known = holding.map((one) => ({ one, words: threes(one.statement) }))
   return new Map(
-    waiting.map(({ id, statement, topic, replaces }) => {
+    waiting.map(({ id, statement, folder, replaces }) => {
       const words = threes(statement)
       const near = known
         .filter(({ one }) => one.id !== id && !replaces.includes(one.id))
         .map((entry) => ({ one: entry.one, likeness: alike(words, entry.words) }))
-        .filter(({ one, likeness }) => likeness >= ALIKE || (topic !== null && one.topic === topic))
+        .filter(({ one, likeness }) => likeness >= ALIKE || (folder !== null && one.folder === folder))
         .sort((a, b) => b.likeness - a.likeness || b.one.number - a.one.number)
       return [id, near.slice(0, MOST_ALONGSIDE).map(({ one }) => one)]
     })

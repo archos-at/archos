@@ -38,6 +38,7 @@ export async function listWaitingOn(session: AuthorizedSession): Promise<Waiting
     listProjectNamesInOrg(session.organizationId, projectIds),
   ])
   const today = calendarDayIn(OFFICE_TIME_ZONE, new Date())
+  const decisionHrefs = new Map(decisions.map((decision) => [decision.id, decisionHref(decision.projectId, decision)]))
   const asked = new Map<string, WaitingOnView>()
   const add = (row: InboxItem, person: WaitingOnView['people'][number], external: boolean): void => {
     const view = toItemView(row, targets, new Map(), new Set(), NO_ANSWERS, projectNames)
@@ -48,7 +49,7 @@ export async function listWaitingOn(session: AuthorizedSession): Promise<Waiting
       known.canRemind ||= mayRemind(row, external, today)
       return
     }
-    asked.set(row.groupKey, { ...waitingView(row, view, person, external, today), ...(row.type === ONE_FOR_ALL && row.anchorId && { href: decisionHref(row.resourceId, row.anchorId) }) })
+    asked.set(row.groupKey, { ...waitingView(row, view, person, external, today), ...(row.type === ONE_FOR_ALL && { href: decisionHrefs.get(row.id) }) })
   }
   for (const row of rows) add(row, { userId: row.recipientUserId, name: people.get(row.recipientUserId)?.name ?? null, promisedFor: promisedFor(row) }, false)
   guests.forEach((guest, index) => add(guestRows[index], { userId: guest.personId, name: guest.name }, true))

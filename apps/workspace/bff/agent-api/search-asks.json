@@ -2289,12 +2289,12 @@
         "Eintrag im Projektgedächtnis ändern"
       ]
     },
-    "memory-get#decision-topics": {
+    "memory-get#decision-folders": {
       "en": [
-        "topics used for decisions"
+        "folders used for decisions"
       ],
       "de": [
-        "Themen der Entscheidungen"
+        "Ordner der Entscheidungen"
       ]
     },
     "memory-get#organization": {
@@ -2846,12 +2846,12 @@
         "Rechtsgrundlage bestätigen"
       ]
     },
-    "project-update#decision-topic": {
+    "project-update#decision-folder": {
       "en": [
-        "rename a decision topic"
+        "rename a folder of decisions"
       ],
       "de": [
-        "Thema der Entscheidungen umbenennen"
+        "Ordner der Entscheidungen umbenennen"
       ]
     },
     "project-update#delete": {

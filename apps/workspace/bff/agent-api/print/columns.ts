@@ -8,7 +8,7 @@ import { citedSources, wikiPage } from './wiki-page-layout'
 import { classification, overview, projectMembers, projectRecord, projects, recordedPeople } from './project-layouts'
 import { moreFollow, words } from './shape'
 import { type Column, recordsIn } from './table'
-import { decision, decisions, decisionTopics, INBOX_COLUMNS, MARK_COLUMNS, projectIssue, projectIssues, RUN_COLUMNS, TEMPLATE_COLUMNS, WAITING_ON_COLUMNS } from './work-layouts'
+import { decision, decisions, decisionFolders, INBOX_COLUMNS, MARK_COLUMNS, projectIssue, projectIssues, RUN_COLUMNS, TEMPLATE_COLUMNS, WAITING_ON_COLUMNS } from './work-layouts'
 
 const whyItCalls = (attention: unknown): string | null => {
   if (at(attention, 'waits') === true) return 'waits for their answer'
@@ -334,7 +334,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-upload-list': uploads,
   'project-decision-list': decisions,
   'project-decision-get': decision,
-  'project-decision-topics': decisionTopics,
+  'project-decision-folders': decisionFolders,
   'project-issue-get': projectIssue,
   'project-issue-chat-list': list('issues', 'issues', [column('messageId'), ...MARK_COLUMNS]),
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),

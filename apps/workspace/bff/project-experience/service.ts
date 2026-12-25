@@ -1,4 +1,5 @@
 import 'server-only'
+import { inItsWords } from '@/lib/project-decisions/in-its-words'
 import { sharedDecisions } from '@/lib/project-decisions/shared-log'
 import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { NotFoundError } from '@/lib/api/errors'
@@ -114,7 +115,7 @@ async function knownDecisionsOf(projectId: string, organizationId: string): Prom
     listProjectMemory(projectId, { organizationId }),
   ])
   const noted = items.filter((item) => item.kind === 'decision' || item.kind === 'constraint').map((item) => item.content)
-  return [...logged.map((decision) => decision.statement), ...noted]
+  return [...logged.map(inItsWords), ...noted]
     .slice(0, EXPERIENCE_KNOWN_DECISIONS_MAX)
     .map((content) => content.slice(0, EXPERIENCE_KNOWN_DECISION_MAX_CHARS))
 }

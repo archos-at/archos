@@ -14,14 +14,12 @@ export interface SharedDecision {
   number: number
   standing: DecisionStanding
   statement: string
-  topic: string | null
+  folder: string | null
   /** Null: the whole project. */
   appliesTo: string | null
   reason: string | null
   /** The day it was decided, else the day it was recorded. */
   day: string
-  /** The parts a newer confirmed decision holds for; an internal one leaves its part unnamed. */
-  replacedFor: (string | null)[]
 }
 
 export interface FoundSharedDecision extends SharedDecision {
@@ -31,10 +29,6 @@ export interface FoundSharedDecision extends SharedDecision {
 
 const day = sql<string>`coalesce(${projectDecisions.decidedOn}, ${projectDecisions.createdAt}::date)`
 const meant = sql<string>`concat_ws(' ', nullif(${projectDecisions.question}, ${projectDecisions.statement}), ${projectDecisions.statement})`
-const replacedFor = sql<(string | null)[]>`(
-  SELECT coalesce(jsonb_agg(CASE WHEN newer.internal THEN NULL ELSE r.only_for END ORDER BY newer.number), '[]'::jsonb)
-  FROM project_decision_replacements r JOIN project_decisions newer ON newer.id = r.decision_id
-  WHERE r.replaces_id = ${projectDecisions.id} AND r.only_for IS NOT NULL AND newer.status = 'confirmed')`
 
 interface SharedLogQuery {
   readonly standing: DecisionStanding
@@ -57,11 +51,10 @@ export async function sharedDecisions(
         projectId: projectDecisions.projectId,
         number: projectDecisions.number,
         statement: projectDecisions.statement,
-        topic: projectDecisions.topic,
+        folder: projectDecisions.folder,
         appliesTo: projectDecisions.appliesTo,
         reason: projectDecisions.reason,
         day: sql<string>`${day}::text`,
-        replacedFor,
         relevance,
         meant,
       })
