@@ -12,6 +12,7 @@ export const TOOL_STEP_KINDS: Readonly<Record<string, string>> = {
   "propose_file_change": "fileProposal",
   "read_file": "draft",
   "read_passage": "reading",
+  "read_web_page": "webSearch",
   "show_view": "view",
   "surface_documents": "documents",
   "web_search": "webSearch",

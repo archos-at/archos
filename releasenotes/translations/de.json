@@ -2144,6 +2144,10 @@
     "de": "Ein Bericht auf Deutsch endet jetzt mit „Quellen“ statt „Sources“, und der Hinweis zu einem abgebrochenen Bericht folgt der Sprache des Berichts."
   },
   {
+    "en": "A request that ran very long ended with an error and lost everything found. The assistant now answers from what it has by then and says it ran short of time.",
+    "de": "Eine sehr lange laufende Anfrage endete mit einem Fehler, wodurch alle bisherigen Ergebnisse verloren gingen. Der Assistent antwortet nun mit den bis dahin vorliegenden Informationen und meldet, dass ihm die Zeit ausgegangen ist."
+  },
+  {
     "en": "A request that touches several files at once — putting the submission documents together, for instance — arrives as one card listing every move, so it is one decision rather than one per file.",
     "de": "Eine Anfrage, die mehrere Dateien gleichzeitig betrifft – etwa das Zusammenstellen der Einreichunterlagen –, erscheint als eine Karte mit allen Verschiebeaktionen. So entscheiden Sie einmal statt für jede Datei einzeln."
   },
@@ -3394,6 +3398,10 @@
   {
     "en": "An assistant that asks for a project's mail address no longer offers to switch off the one the project already had.",
     "de": "Ein Assistent, der nach der Mailadresse eines Projekts fragt, bietet nicht mehr an, die bisherige Projekt-Mailadresse zu deaktivieren."
+  },
+  {
+    "en": "An assistant you connect gets its answer on the first try more often: a read it asks for in slightly different words now runs, and building-model and drawing answers lead with what you asked for and set the office shelf's models apart from your project's.",
+    "de": "Ein angebundener Assistent erhält häufiger schon beim ersten Versuch eine Antwort: Eine Leseanfrage wird jetzt auch ausgeführt, wenn er sie leicht anders formuliert. Antworten zu Gebäudemodellen und Zeichnungen nennen zuerst das von Ihnen Gesuchte und unterscheiden die Modelle aus der Büroablage von den Modellen Ihres Projekts."
   },
   {
     "en": "An assistant you connect to ARCHOS gets further when it sends a call wrongly: ARCHOS refuses it, says in one line what is wrong and shows the call that works. Until now some wrong details were ignored, and the answer looked as if they had counted.",
@@ -8822,6 +8830,10 @@
   {
     "en": "The assistant can now measure a PDF drawing between points it places freely, as you do with Ctrl held, and can keep a measurement on the sheet for you.",
     "de": "Der Assistent kann jetzt in einer PDF-Zeichnung zwischen frei platzierten Punkten messen – wie beim Messen mit gedrückter Strg-Taste – und eine Messung für Sie am Planblatt belassen."
+  },
+  {
+    "en": "The assistant can now open a page it found on the web and read it, not only the short excerpt from the search.",
+    "de": "Der Assistent kann jetzt eine im Web gefundene Seite öffnen und lesen, nicht mehr nur den kurzen Suchauszug."
   },
   {
     "en": "The assistant draws on what it keeps about you personally only in chats that you alone read. In a chat you share with colleagues it leaves those notes out, because others read the answers there.",
