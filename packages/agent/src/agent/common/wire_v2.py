@@ -86,12 +86,10 @@ class TurnResult(_Model):
     read_sources: list[dict[str, Any]] = Field(default_factory=list)
     answer_meta: dict[str, Any] | None = None
     answer_confidence: Literal["low", "medium", "high"] | None = None
-    answer_confidence_reason: str | None = Field(default=None, max_length=300)
     answer_confidence_capped_reason: CappedReason | None = Field(default=None, json_schema_extra=_UNKNOWN_AS_NULL)
     routing_decision: Literal["meta", "shallow", "deep", "error"] | None = None
     citations_removed: CitationsRemoved | None = None
     research_truncated: bool = False
-    retry_after_seconds: int | None = Field(default=None, ge=0)
     skills_activated: list[str] = Field(default_factory=list)
     skills_hidden: list[str] = Field(default_factory=list)
     retrieval_ledger: list[dict[str, Any]] = Field(default_factory=list)
@@ -159,7 +157,7 @@ class RunFinishedBody(_Model):
 
 class RunErrorBody(_Model):
     type: Literal["RUN_ERROR"] = "RUN_ERROR"
-    code: Literal["workflow_error", "auth_error", "access_lost", "interaction_expired"]
+    code: Literal["workflow_error", "auth_error", "access_lost"] | None = Field(json_schema_extra=_UNKNOWN_AS_NULL)
     message: str
     details: str | None = None
 
@@ -190,11 +188,6 @@ class StageValue(_Model):
     stage: Literal["follow_ups", "memory_reflection", "confidence"]
     status: Literal["ready", "empty", "failed"]
     payload: dict[str, Any] | None = Field(default=None, description="Only on `ready`.")
-
-
-class InteractionResolvedValue(_Model):
-    interaction_id: str = Field(min_length=1)
-    outcome: Literal["answered", "expired", "cancelled"]
 
 
 class RejectedValue(_Model):
@@ -319,16 +312,6 @@ class StageBody(_CustomBody):
     value: StageValue
 
 
-class InteractionRequestBody(_CustomBody):
-    name: Literal["interaction_request"] = "interaction_request"
-    value: InteractionRequestValue
-
-
-class InteractionResolvedBody(_CustomBody):
-    name: Literal["interaction_resolved"] = "interaction_resolved"
-    value: InteractionResolvedValue
-
-
 class RejectedBody(_CustomBody):
     name: Literal["rejected"] = "rejected"
     value: RejectedValue
@@ -446,14 +429,6 @@ class Stage(Envelope, StageBody):
     pass
 
 
-class InteractionRequest(Envelope, InteractionRequestBody):
-    pass
-
-
-class InteractionResolved(Envelope, InteractionResolvedBody):
-    pass
-
-
 class Rejected(Envelope, RejectedBody):
     pass
 
@@ -477,8 +452,6 @@ CustomEvent = Annotated[
     | AnswerRetracted
     | Heartbeat
     | Stage
-    | InteractionRequest
-    | InteractionResolved
     | Rejected
     | SteerReceived
     | SteerApplied
@@ -516,8 +489,6 @@ EventBody = (
     | AnswerRetractedBody
     | HeartbeatBody
     | StageBody
-    | InteractionRequestBody
-    | InteractionResolvedBody
     | RejectedBody
     | SteerReceivedBody
     | SteerAppliedBody
@@ -540,8 +511,6 @@ _EVENT_OF_BODY: dict[type[BaseModel], type[Envelope]] = {
     AnswerRetractedBody: AnswerRetracted,
     HeartbeatBody: Heartbeat,
     StageBody: Stage,
-    InteractionRequestBody: InteractionRequest,
-    InteractionResolvedBody: InteractionResolved,
     RejectedBody: Rejected,
     SteerReceivedBody: SteerReceived,
     SteerAppliedBody: SteerApplied,
@@ -598,7 +567,6 @@ class UserMessage(_ClientBase):
     focus_shelf: Annotated[
         Literal["session", "project", "office_shelf"] | None, BeforeValidator(_legacy_focus_shelf)
     ] = None
-    source_preset: Literal["law", "project", "office"] | None = None
     focus_document_id: str | None = None
     focus_version_id: str | None = None
     focus_version_state: Literal["draft", "in_review", "changes_requested"] | None = None
@@ -665,6 +633,13 @@ class UserMessage(_ClientBase):
         ),
     )
     beside_file_name: str | None = Field(default=None, description="The file name of beside_document_id, sent with it.")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _without_retired_fields(cls, data: object) -> object:
+        if not isinstance(data, dict):
+            return data
+        return {key: value for key, value in data.items() if key != "source_preset"}
 
 
 class InteractionResponse(_ClientBase):

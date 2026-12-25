@@ -4,7 +4,6 @@ from typing import Any
 
 ANSWER_CONFIDENCE_FIELDS = (
     "answer_confidence",
-    "answer_confidence_reason",
     "answer_confidence_capped_reason",
 )
 
