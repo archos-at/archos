@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Chip } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import { FieldError } from '@/components/ui/field'
 import {
@@ -93,6 +94,7 @@ export function ProjectMembersForm({
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [inviteError, setInviteError] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
   const [stranger, setStranger] = useState<string | null>(null)
   const [pendingConfirm, setPendingConfirm] = useState<PendingRoleConfirm | null>(null)
   const [isConfirming, setIsConfirming] = useState(false)
@@ -227,6 +229,7 @@ export function ProjectMembersForm({
         if (ok) {
           toast.success(t('invite.success', { name: match.name, role: roleLabel(value.roleSlug) }))
           formApi.reset()
+          setAdding(false)
         }
       }
 
@@ -256,6 +259,15 @@ export function ProjectMembersForm({
     },
   })
 
+  const openAdding = (open: boolean): void => {
+    if (!open && inviteForm.state.isSubmitting) return
+    setAdding(open)
+    if (open) return
+    inviteForm.reset()
+    setInviteError(null)
+    setStranger(null)
+  }
+
   const filteredMembers = members.filter((member) => {
     const haystack = `${member.name} ${member.email ?? ''}`.toLowerCase()
     return haystack.includes(query.toLowerCase())
@@ -284,68 +296,15 @@ export function ProjectMembersForm({
   return (
     <>
       <div className="flex flex-col gap-8">
-        {canManage ? (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <UserPlus className="text-muted-foreground size-4" aria-hidden />
-                {t('invite.title')}
-              </CardTitle>
-              <CardDescription>{t('invite.description')}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  void inviteForm.handleSubmit()
-                }}
-                className="flex flex-col gap-4"
-              >
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                  <inviteForm.AppField name="email">
-                    {() => (
-                      <MemberSuggestField
-                        label={t('invite.memberLabel')}
-                        placeholder={t('invite.searchPlaceholder')}
-                        members={members}
-                        roleLabel={roleLabel}
-                        canInvite={canInvite}
-                        containerClassName="flex-1"
-                      />
-                    )}
-                  </inviteForm.AppField>
-                  <inviteForm.AppField name="roleSlug">
-                    {() => (
-                      <RoleSelectField
-                        label={t('invite.roleLabel')}
-                        options={roleOptions}
-                        containerClassName="sm:w-56"
-                      />
-                    )}
-                  </inviteForm.AppField>
-                </div>
-
-                <Arrival>
-                  {inviteError && <FieldError>{inviteError}</FieldError>}
-                </Arrival>
-                {stranger && <InviteToOffice key={stranger} email={stranger} />}
-
-                <div className="flex justify-end">
-                  <inviteForm.AppForm>
-                    <inviteForm.SubmitButton>{t('invite.submit')}</inviteForm.SubmitButton>
-                  </inviteForm.AppForm>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
-        ) : (
-          <Alert>
-            <Lock className="size-4" />
-            <AlertTitle>{t('readOnly.title')}</AlertTitle>
-            <AlertDescription>{t('readOnly.description')}</AlertDescription>
-          </Alert>
-        )}
+        <Arrival>
+          {!canManage && (
+            <Alert>
+              <Lock className="size-4" />
+              <AlertTitle>{t('readOnly.title')}</AlertTitle>
+              <AlertDescription>{t('readOnly.description')}</AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
 
         <Arrival>
           {actionError && (
@@ -369,9 +328,20 @@ export function ProjectMembersForm({
                 </CardDescription>
               </div>
 
+              {canManage && (
+                <Button
+                  size="sm"
+                  className="shrink-0 self-start sm:order-last sm:self-auto"
+                  onClick={() => openAdding(true)}
+                  data-attr="project-member-add-open"
+                >
+                  <UserPlus className="size-4" aria-hidden />
+                  {t('invite.title')}
+                </Button>
+              )}
               <SearchField
                 type="text"
-                className="w-full sm:max-w-xs"
+                className="w-full sm:ml-auto sm:max-w-xs"
                 value={query}
                 onChange={setQuery}
                 placeholder={t('roster.searchPlaceholder')}
@@ -416,12 +386,12 @@ export function ProjectMembersForm({
                   return (
                     <Item
                       key={member.organizationMembershipId}
-                      className="flex-col items-stretch sm:flex-row sm:items-center"
+                      className="flex-wrap sm:flex-nowrap"
                     >
                       <ItemMedia>
                         <PersonAvatar person={member} tone="neutral" className="size-9" />
                       </ItemMedia>
-                      <ItemContent>
+                      <ItemContent className="max-sm:basis-[calc(100%-3rem)]">
                         <ItemTitle className="flex min-w-0 items-center gap-1.5">
                           <span className="truncate">{member.name}</span>
                           {isSelf && (
@@ -435,7 +405,7 @@ export function ProjectMembersForm({
                           <ItemDescription data-testid="office-access">{t('roster.officeAccessNote')}</ItemDescription>
                         )}
                       </ItemContent>
-                      <ItemActions className="ml-0 w-full justify-end sm:ml-auto sm:w-auto sm:min-w-[220px]">
+                      <ItemActions className="ml-0 w-full pl-11 sm:ml-auto sm:w-auto sm:min-w-[220px] sm:justify-end sm:pl-0">
                         {canManage ? (
                           <>
                             <span
@@ -502,6 +472,58 @@ export function ProjectMembersForm({
           </CardContent>
         </Card>
       </div>
+
+      <Dialog open={adding} onOpenChange={openAdding}>
+        <DialogContent className="sm:max-w-xl" data-testid="project-member-add-dialog">
+          <DialogHeader>
+            <DialogTitle>{t('invite.title')}</DialogTitle>
+            <DialogDescription>{t('invite.description')}</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              void inviteForm.handleSubmit()
+            }}
+            className="flex flex-col gap-4"
+          >
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+              <inviteForm.AppField name="email">
+                {() => (
+                  <MemberSuggestField
+                    label={t('invite.memberLabel')}
+                    placeholder={t('invite.searchPlaceholder')}
+                    members={members}
+                    roleLabel={roleLabel}
+                    canInvite={canInvite}
+                    containerClassName="flex-1"
+                  />
+                )}
+              </inviteForm.AppField>
+              <inviteForm.AppField name="roleSlug">
+                {() => (
+                  <RoleSelectField
+                    label={t('invite.roleLabel')}
+                    options={roleOptions}
+                    containerClassName="sm:w-56"
+                  />
+                )}
+              </inviteForm.AppField>
+            </div>
+
+            <Arrival>
+              {inviteError && <FieldError>{inviteError}</FieldError>}
+            </Arrival>
+            {stranger && <InviteToOffice key={stranger} email={stranger} />}
+
+            <div className="flex justify-end">
+              <inviteForm.AppForm>
+                <inviteForm.SubmitButton>{t('invite.submit')}</inviteForm.SubmitButton>
+              </inviteForm.AppForm>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={pendingConfirm != null}

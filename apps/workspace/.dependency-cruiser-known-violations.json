@@ -584,23 +584,6 @@
   {
     "type": "dependency",
     "from": "ui/features/cards/components/RevisionCompareCard.tsx",
-    "to": "ui/features/knowledge/components/page-place-button.tsx",
-    "unresolvedTo": "@/features/knowledge/components/page-place-button",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/cards/components/RevisionCompareCard.tsx",
     "to": "ui/features/knowledge/lib/page-place.ts",
     "unresolvedTo": "@/features/knowledge/lib/page-place",
     "dependencyTypes": [
@@ -4031,40 +4014,6 @@
     "from": "ui/features/projects/components/document-role-field.tsx",
     "to": "ui/features/documents/lib/upload-batch.ts",
     "unresolvedTo": "@/features/documents/lib/upload-batch",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/projects/components/overview/similar-projects-tile.tsx",
-    "to": "ui/features/references/components/reference-atoms.tsx",
-    "unresolvedTo": "@/features/references/components/reference-atoms",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/projects/components/overview/usage-tile.tsx",
-    "to": "ui/features/budgets/components/budget-meter.tsx",
-    "unresolvedTo": "@/features/budgets/components/budget-meter",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
