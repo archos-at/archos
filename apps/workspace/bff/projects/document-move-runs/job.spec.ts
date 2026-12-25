@@ -114,7 +114,7 @@ describe('runMoveItemsSlice', () => {
 
     expect(updateProjectFolder).toHaveBeenCalledWith({ projectId: 'p1', folderId: 'plans', parentId: 'site' }, session)
     expect(moveDocumentToFolder).toHaveBeenCalledWith(
-      { documentId: 'ok', folderId: 'site', onConflict: undefined, expectedFolderId: undefined },
+      { documentId: 'ok', folderId: 'site', onConflict: undefined },
       session,
       { deferPlacement: true }
     )
@@ -142,15 +142,16 @@ describe('runMoveItemsSlice', () => {
     )
   })
 
-  it('sends an answered conflict with its choice, and keeps the new name a „keep both“ gave', async () => {
+  it('sends an answered conflict with its choice, and keeps the new name a „keep both“ gave beside the old one', async () => {
     vi.mocked(findDocumentMoveRun).mockResolvedValue(
       runRow({ cursor: 1, items: [{ kind: 'document', id: 'held', from: null }, { kind: 'document', id: 'held', from: null, choice: 'keep_both' }] })
     )
-    vi.mocked(moveDocumentToFolder).mockResolvedValue({ ok: true, document: { id: 'held', folderId: 'site', filename: 'held 2.pdf' } })
+    const renamedFrom = { filename: 'held.pdf', displayName: null }
+    vi.mocked(moveDocumentToFolder).mockResolvedValue({ ok: true, document: { id: 'held', folderId: 'site', filename: 'held 2.pdf' }, renamedFrom })
     await runMoveItemsSlice(session, payload)
     expect(moveDocumentToFolder).toHaveBeenCalledWith(expect.objectContaining({ onConflict: 'keep_both' }), session, { deferPlacement: true })
     expect(vi.mocked(updateDocumentMoveRun).mock.calls[0][3]).toMatchObject({
-      moved: [{ kind: 'document', id: 'held', from: null, filename: 'held 2.pdf' }],
+      moved: [{ kind: 'document', id: 'held', from: null, filename: 'held 2.pdf', renamedFrom }],
     })
   })
 
@@ -244,5 +245,23 @@ describe('runReturnMovedItemsSlice', () => {
       }),
       { returnCursor: 0 }
     )
+  })
+
+  it('gives a file that „keep both“ renamed its old name again, or leaves it the new one where the old is taken meanwhile', async () => {
+    const renamedFrom = { filename: 'plan.pdf', displayName: 'Plan EG' }
+    const moved = ['a', 'b'].map((id) => ({ kind: 'document' as const, id, from: 'old', filename: 'plan 2.pdf', renamedFrom }))
+    vi.mocked(findDocumentMoveRun).mockResolvedValue(runRow({ status: 'returning', moved }))
+    vi.mocked(moveDocumentToFolder).mockImplementation(async (input) =>
+      input.documentId === 'b' && input.renamed ? { ok: false, error: 'taken', conflict } : movedDocument(input.documentId)
+    )
+
+    await runReturnMovedItemsSlice(session, payload)
+
+    expect(vi.mocked(moveDocumentToFolder).mock.calls.map(([input]) => [input.documentId, input.renamed])).toEqual([
+      ['a', { from: renamedFrom, to: 'plan 2.pdf' }],
+      ['b', { from: renamedFrom, to: 'plan 2.pdf' }],
+      ['b', undefined],
+    ])
+    expect(vi.mocked(updateDocumentMoveRun).mock.calls[0][3]).toMatchObject({ returned: moved, returnFailures: [] })
   })
 })

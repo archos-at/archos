@@ -2,7 +2,7 @@ import 'server-only'
 import { isApiError } from '@/lib/api/api-error'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentMoveRun } from '@/lib/db/schema/document-move-runs'
-import { moveDocumentToFolder, type MoveDocumentOutcomeResult } from '@/lib/documents/move-to-folder'
+import { moveDocumentToFolder, type MoveDocumentInput, type MoveDocumentOutcomeResult } from '@/lib/documents/move-to-folder'
 import { FOLDER_NAME_TAKEN } from '@/lib/documents/shelf-folders'
 import type { DocumentMoveRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
 import { IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
@@ -41,7 +41,7 @@ async function moveDocument(
   run: DocumentMoveRun,
   item: Pick<MoveItem, 'id' | 'from' | 'choice'>,
   folderId: string | null,
-  expectedFolderId?: string | null
+  back: Pick<MoveDocumentInput, 'expectedFolderId' | 'renamed'> = {}
 ): Promise<DocumentOutcome> {
   try {
     if (run.scope === 'office_shelf') {
@@ -49,15 +49,16 @@ async function moveDocument(
       await assertMoveKeepsOutOfStandards(session, item.id, folderId)
     }
     const result: MoveDocumentOutcomeResult = await moveDocumentToFolder(
-      { documentId: item.id, folderId, onConflict: item.choice, expectedFolderId },
+      { documentId: item.id, folderId, onConflict: item.choice, ...back },
       session,
       { deferPlacement: true }
     )
     if (!result.ok) return result.conflict ? { conflict: result.conflict } : { reason: documentRefusalOf(result.error) }
     const renamed = item.choice === 'keep_both' && result.document.filename ? { filename: result.document.filename } : {}
+    const renamedFrom = result.renamedFrom ? { renamedFrom: result.renamedFrom } : {}
     const replaced = result.replacedInto ? { replacedInto: result.replacedInto } : {}
     return {
-      moved: { kind: 'document', id: item.id, from: item.from, ...renamed, ...replaced },
+      moved: { kind: 'document', id: item.id, from: item.from, ...renamed, ...renamedFrom, ...replaced },
       placeIn: result.placementDue?.projectId ?? null,
     }
   } catch (error) {
@@ -65,6 +66,14 @@ async function moveDocument(
     if (reason === 'failed') console.warn(`[move-run] moving document ${item.id} failed:`, error)
     return { reason }
   }
+}
+
+async function returnDocument(session: AuthorizedSession, run: DocumentMoveRun, item: MovedItem): Promise<DocumentOutcome> {
+  const back = (names: Pick<MoveDocumentInput, 'renamed'>) =>
+    moveDocument(session, run, { id: item.id, from: run.targetFolderId }, item.from, { expectedFolderId: run.targetFolderId, ...names })
+  if (!item.renamedFrom || !item.filename) return back({})
+  const underOldName = await back({ renamed: { from: item.renamedFrom, to: item.filename } })
+  return 'conflict' in underOldName ? back({}) : underOldName
 }
 
 async function moveFolder(
@@ -181,7 +190,7 @@ export async function runReturnMovedItemsSlice(
       else returned.push(item)
       continue
     }
-    const outcome = await moveDocument(session, run, { id: item.id, from: run.targetFolderId }, item.from, run.targetFolderId)
+    const outcome = await returnDocument(session, run, item)
     if ('conflict' in outcome) returnFailures.push({ kind: 'document', id: item.id, reason: 'name_taken' })
     else if ('reason' in outcome) returnFailures.push({ kind: 'document', id: item.id, reason: outcome.reason })
     else {

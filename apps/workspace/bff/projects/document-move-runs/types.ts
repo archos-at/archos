@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { StoredName } from '@/lib/documents/display-name'
 import { nameConflictSchema, type NameConflict } from '@/lib/documents/name-conflict-wire'
 import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
 
@@ -30,6 +31,7 @@ export interface MovedItem {
   id: string
   from: string | null
   filename?: string
+  renamedFrom?: StoredName
   replacedInto?: string
 }
 
