@@ -45,6 +45,7 @@ export const cadInstall: typeof en = {
   others: 'Für einen anderen Rechner:',
   office: {
     itText: 'Text für die IT',
+    itTextForAdmins: 'Den Text für die IT sehen die Administratoren Ihres Büros auf dieser Seite.',
     card: 'Einmal fürs Büro: Ihre IT installiert eine Datei auf jedem Rechner mit Archicad.',
     where: {
       title: 'Was wo geschieht',

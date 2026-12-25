@@ -43,6 +43,7 @@ export const cadInstall = {
   others: 'For another computer:',
   office: {
     itText: 'text for your IT',
+    itTextForAdmins: 'Your office’s administrators see the text for your IT on this page.',
     card: 'Once for the office: your IT installs one file on each computer with Archicad.',
     where: {
       title: 'What happens where',
