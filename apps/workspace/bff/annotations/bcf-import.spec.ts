@@ -6,6 +6,7 @@ import type { BcfRead, BcfTopicRead, BcfViewpointRead } from '@/lib/bcf/model'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import type { AnnotationRecord } from './repository'
+import { MAX_ANNOTATION_BODY, MAX_REPLIES_PER_ANNOTATION } from './types'
 import { EMPTY_COMPONENTS, type ParsedViewpoint } from './viewpoint-wire'
 import { frameBox } from './view-frame'
 
@@ -98,6 +99,16 @@ const viewNumbered = (n: number, snapshot = false): BcfViewpointRead => ({
   cuts: noCuts,
 })
 
+const commentNumbered = (n: number, text: string) => ({
+  guid: `3f2504e0-4f89-11d3-9a0c-${String(n).padStart(12, '0')}`,
+  date: null,
+  author: null,
+  text,
+  modifiedDate: null,
+  modifiedAuthor: null,
+  viewpointGuid: null,
+})
+
 const topicWith = (values: Partial<BcfTopicRead> = {}): BcfTopicRead => ({
   guid: '3f2504e0-4f89-11d3-9a0c-0305e82c3301',
   folder: '3f2504e0-4f89-11d3-9a0c-0305e82c3301',
@@ -187,6 +198,29 @@ describe('importing a BCF file onto a model', () => {
     expect(times).toEqual([...times].sort((a, b) => a - b))
     expect(new Set(times).size).toBe(times.length)
     expect(result.topics[0].notes).toContainEqual({ key: 'viewsCut', count: 2 })
+  })
+
+  it('says how many views it could not take and what the ones it took lost, whichever view lost it', async () => {
+    const trimmed = { ...viewNumbered(1), cuts: { ...noCuts, coloring: 3, visibility: true, camera: true, planes: 1 } }
+    mocks.readBcf.mockReturnValue(fileOf([topicWith({ viewpoints: [trimmed, viewNumbered(2)], viewpointsWithoutCamera: 2 })]))
+    const result = await importAnnotationsBcf(session, 'doc-1', upload)
+    expect(result.topics[0].notes).toEqual([
+      { key: 'type', value: 'Issue' },
+      { key: 'planesCut', count: 1 },
+      { key: 'cut', value: 'coloring', count: 3 },
+      { key: 'cut', value: 'visibility' },
+      { key: 'cut', value: 'camera' },
+      { key: 'viewsCut', count: 2 },
+    ])
+  })
+
+  it('says of a first import too which comments a thread did not hold, and that one was shortened', async () => {
+    const long = commentNumbered(0, 'x'.repeat(MAX_ANNOTATION_BODY + 1))
+    const comments = [long, ...Array.from({ length: MAX_REPLIES_PER_ANNOTATION + 29 }, (_, at) => commentNumbered(at + 1, `Comment ${at}`))]
+    mocks.readBcf.mockReturnValue(fileOf([topicWith({ topicType: null, comments })]))
+    const result = await importAnnotationsBcf(session, 'doc-1', upload)
+    expect(db.replies).toHaveLength(MAX_REPLIES_PER_ANNOTATION)
+    expect(result.topics[0].notes).toEqual([{ key: 'cut' }, { key: 'repliesCut', count: 30 }])
   })
 
   it('checks a picture from a file like a captured one and stores none it refuses', async () => {
