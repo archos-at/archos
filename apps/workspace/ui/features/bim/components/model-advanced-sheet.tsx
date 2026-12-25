@@ -52,9 +52,9 @@ export interface ModelAdvancedSheetProps {
   storey: string | null
   onSelectStorey: (storey: string | null) => void
   selectedGlobalId: string | null
-  onSelectElement: (element: BimViewerElement | null) => void
+  onSelectElement: (element: Pick<BimViewerElement, 'globalId' | 'storeyName'> | null) => void
   onShowElements: (globalIds: string[], status?: 'fail' | 'info') => void
-  onOpenModel: (filename: string) => void
+  onOpenModel: (model: BimModelHeaderView) => void
 }
 
 export function ModelAdvancedSheet({
@@ -128,9 +128,11 @@ export function ModelAdvancedSheet({
   }, [series, model.id])
   const complianceDiff = useBimComplianceDiff(modelId, previousRevision?.id ?? null, ruleFacts)
 
-  const [compareRequest, setCompareRequest] = useState<{ baseModelId: string; at: number } | null>(
-    null
-  )
+  const [compareRequest, setCompareRequest] = useState<{
+    modelId: string
+    baseModelId: string
+    at: number
+  } | null>(null)
 
   const bcfHref = useMemo(() => {
     if (!modelId || !projectId) return null
@@ -319,7 +321,7 @@ export function ModelAdvancedSheet({
             filename={model.filename}
             selectedGlobalId={selectedGlobalId}
             onSelect={(globalId) =>
-              onSelectElement(elements.find((e) => e.globalId === globalId) ?? null)
+              onSelectElement(elements.find((e) => e.globalId === globalId) ?? { globalId, storeyName: null })
             }
           />
           <IfcQuantityTakeoff
@@ -347,10 +349,13 @@ export function ModelAdvancedSheet({
           <IfcRevisionTimeline
             series={series}
             currentModelId={model.id}
-            onOpen={(next) => onOpenModel(next.filename)}
+            onOpen={(next) => {
+              setCompareRequest(null)
+              onOpenModel(next)
+            }}
             onCompareWithPrevious={(revision, previous) => {
-              onOpenModel(revision.model.filename)
-              setCompareRequest({ baseModelId: previous.id, at: compareToken() })
+              onOpenModel(revision.model)
+              setCompareRequest({ modelId: revision.model.id, baseModelId: previous.id, at: compareToken() })
             }}
           />
           <IfcComplianceDiff
@@ -366,7 +371,7 @@ export function ModelAdvancedSheet({
             candidates={models.filter(
               (candidate) => candidate.id !== model.id && candidate.status === 'ready'
             )}
-            requested={compareRequest}
+            requested={compareRequest?.modelId === model.id ? compareRequest : null}
           />
         </TabsContent>
       </Tabs>

@@ -9,6 +9,7 @@ import type { BimViewerElement } from '../lib/model-index'
 import { dropModelView, handModelView } from '../lib/model-view-handoff'
 import type { ViewerHover } from './ifc-viewer-canvas-contract'
 import { ModelDetailsRows } from './model-details-rows'
+import type { ModelAdvancedSheetProps } from './model-advanced-sheet'
 import { ModelView } from './model-view'
 import { model, modelsReload, setWebGpu, sourceReload, state } from './model-view.fixtures'
 import { useModelViewController, type ModelLinkRoute, type ModelViewController, type ModelViewOptions } from './use-model-view-controller'
@@ -75,18 +76,15 @@ vi.mock('./ifc-viewer-canvas', () => ({
 vi.mock('./model-advanced-sheet', () => ({
   ModelAdvancedSheet: ({
     tab,
+    models,
     onClose,
     onOpenModel,
-  }: {
-    tab: string
-    onClose: () => void
-    onOpenModel: (filename: string) => void
-  }) => (
+  }: Pick<ModelAdvancedSheetProps, 'tab' | 'models' | 'onClose' | 'onOpenModel'>) => (
     <div data-testid="model-tool-panel" data-tab={tab}>
       <button type="button" onClick={onClose}>
         close tool
       </button>
-      <button type="button" onClick={() => onOpenModel('Nebengebäude.ifc')}>
+      <button type="button" onClick={() => onOpenModel(models[1]!)}>
         open the other revision
       </button>
     </div>
@@ -796,7 +794,7 @@ describe('ModelView — one document at a time', () => {
 
   it('opens another revision as its own document instead of swapping the model in this one', async () => {
     const user = userEvent.setup()
-    state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: 'Nebengebäude.ifc' })]
+    state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: model().filename })]
     render(<Harness />)
     await user.click(await screen.findByTestId('model-details-tables'))
     await user.click(screen.getByRole('button', { name: 'open the other revision' }))
