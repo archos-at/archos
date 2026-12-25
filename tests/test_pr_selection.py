@@ -40,6 +40,16 @@ def mod():
     return module
 
 
+@pytest.fixture(scope="module")
+def real_tests(mod):
+    return mod._python_test_files()
+
+
+@pytest.fixture(scope="module")
+def real_specs(mod):
+    return mod._disk_readers()
+
+
 def test_a_change_to_tested_python_selects(mod):
     mode, extra, _ = mod.decide_python(
         ["packages/agent/src/agent/common/llm_factory.py", "tests/test_x.py"], TESTS, recorded=True
@@ -84,6 +94,171 @@ def test_what_changes_how_every_python_test_runs_forces_the_full_suite(mod, path
 )
 def test_python_outside_the_tested_packages_forces_the_full_suite(mod, path):
     assert mod.decide_python([path], TESTS, recorded=True)[0] == "full"
+
+
+PRICES = "configs/prices.yaml"
+GENERATOR = "PRICES = ROOT / 'configs' / 'prices.yaml'"
+GENERATED = {
+    "tests/test_price_page.py": "page = _load('price_page', 'scripts/generate')",
+    "tests/test_price_list.py": "script = ROOT / 'scripts' / 'generate' / 'price_page.py'",
+    "tests/test_other.py": "assert 'prices'",
+}
+
+
+def test_an_input_only_a_generator_reads_selects_the_tests_that_hold_the_generator(mod):
+    code = {"scripts/generate/price_page.py": GENERATOR, "tests/test_price_check.py": "'configs/prices.yaml'"}
+    tests = {**GENERATED, "tests/test_price_check.py": "'configs/prices.yaml'"}
+
+    assert mod.decide_python([PRICES], tests, recorded=True, code=code)[:2] == (
+        "select",
+        ["tests/test_price_check.py", "tests/test_price_list.py", "tests/test_price_page.py"],
+    )
+    assert mod.decide_rls([PRICES], READERS, code)[0] == "select"
+
+
+def test_an_input_selects_the_tests_that_hold_a_check_of_the_whole_tree(mod):
+    code = {
+        "scripts/generate/price_page.py": GENERATOR,
+        "ci/checks/check_links.py": "files = subprocess.run(['git', 'ls-files'])",
+        "ci/checks/listing.py": "files = subprocess.run(['git', 'ls-files'])",
+    }
+    tests = {**GENERATED, "tests/test_check_links.py": "check = ROOT / 'ci' / 'checks' / 'check_links.py'"}
+
+    mode, extra, _ = mod.decide_python([PRICES], tests, recorded=True, code=code)
+
+    assert (mode, "tests/test_check_links.py" in extra) == ("select", True)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "PRICES = 'configs/prices.yaml'",
+        "PRICES = Path('configs') / 'prices.yaml'",
+        "PRICES = os.path.join(root, 'configs', 'prices.yaml')",
+        "const prices = join(root, 'configs', 'prices.yaml')",
+        "def load(name): return read(f'{root}/configs/{name}.yaml')",
+        "def load(name): return ROOT / 'configs' / name",
+        "every = sorted((ROOT / 'configs').rglob('*.yaml'))",
+        "every = [ROOT / name for name in ('configs', 'contracts')]",
+        "every = glob('configs/*.yaml')",
+        "ls $ROOT/configs | sort",
+        "CONFIG_DIR = Path(os.environ['CONFIG_DIR'])\nPRICES = CONFIG_DIR / 'prices.yaml'",
+    ],
+)
+@pytest.mark.parametrize(
+    "file", ["packages/agent/src/agent/prices.py", "packages/agent/tests/testing/agent_testing/prices.py"]
+)
+def test_an_input_the_code_can_read_at_run_time_forces_the_full_suite(mod, file, text):
+    code = {"scripts/generate/price_page.py": GENERATOR, file: text}
+
+    mode, _, reason = mod.decide_python([PRICES], GENERATED, recorded=True, code=code)
+
+    assert (mode, reason) == ("full", f"{PRICES} is read at run time by {file}")
+    assert mod.decide_rls([PRICES], READERS, code)[0] == "full"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "NORMS = 'configs/norms'",
+        "NORMS = Path('configs') / 'norms' / name",
+        "raise ValueError('nim configs no longer supported')",
+        "from agent.contracts import Answer",
+        "every = glob('configs/config_*.yml')",
+    ],
+)
+def test_code_that_reads_another_input_leaves_this_one_selected(mod, text):
+    code = {"scripts/generate/price_page.py": GENERATOR, "packages/agent/src/agent/norms.py": text}
+
+    assert mod.decide_python([PRICES], GENERATED, recorded=True, code=code)[0] == "select"
+
+
+def test_an_input_named_by_one_the_code_reads_at_run_time_forces_the_full_suite(mod):
+    code = {
+        "packages/agent/src/agent/turn.py": "CONFIG = 'configs/config_oib_openrouter.yml'",
+        "configs/config_oib_openrouter.yml": "prices: configs/prices.yaml",
+        "scripts/generate/price_page.py": GENERATOR,
+    }
+
+    assert mod.decide_python([PRICES], GENERATED, recorded=True, code=code)[0] == "full"
+    assert mod.decide_rls([PRICES], READERS, code)[0] == "full"
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        None,
+        {},
+        {"ci/checks/check_registers.py": "every = (ROOT / 'configs').rglob('*.yaml')"},
+        {"scripts/generate/unheld.py": GENERATOR},
+    ],
+    ids=["not searched", "named nowhere", "only walked over", "read by a tool no test holds"],
+)
+def test_an_input_nothing_shows_the_readers_of_forces_the_full_suite(mod, code):
+    assert mod.decide_python([PRICES], GENERATED, recorded=True, code=code)[0] == "full"
+
+
+def test_an_isolation_suite_is_judged_by_what_the_workspace_reads(mod):
+    contract = "contracts/inbound-address.json"
+    tests = {"apps/agent-host/tests/test_mail.py": "json.loads(read('contracts/inbound-address.json'))"}
+
+    in_the_workspace = {"apps/workspace/bff/inbound-mail/address.ts": f"readFileSync('../../{contract}')"}
+    assert mod.decide_rls([contract], READERS, in_the_workspace)[0] == "full"
+    assert mod.decide_python([contract], tests, recorded=True, code=in_the_workspace)[0] == "select"
+
+    in_the_backend = {"apps/agent-host/src/agent_host/mail.py": f"read('{contract}')"}
+    assert mod.decide_rls([contract], READERS, in_the_backend)[0] == "select"
+    assert mod.decide_python([contract], tests, recorded=True, code=in_the_backend)[0] == "full"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "configs/config_oib_openrouter.yml",
+        "configs/knowledge-packs/at.json",
+        "configs/knowledge-packs/ch-new.json",
+        "configs/norms/at/registry.yml",
+        "configs/residency/cells.yaml",
+        "configs/sources/at/ris/source.yml",
+        "configs/subprocessors/openrouter.yaml",
+        "contracts/cards/schemas.json",
+        "contracts/wire/v2.schema.json",
+        "-".join(("configs/new", "register.yaml")),
+    ],
+)
+def test_the_inputs_the_product_reads_at_run_time_run_every_suite_in_the_real_tree(mod, real_tests, real_specs, path):
+    code = mod.run_time_inputs.code_naming([path])
+
+    assert mod.decide_python([path], real_tests, recorded=True, code=code)[0] == "full"
+    assert mod.decide_rls([path], real_specs, code)[0] == "full"
+
+
+def test_the_feature_map_selects_its_own_test_in_the_real_tree(mod, real_tests, real_specs):
+    changed = ["configs/product-features.yaml"]
+    code = mod.run_time_inputs.code_naming(changed)
+
+    mode, extra, reason = mod.decide_python(changed, real_tests, recorded=True, code=code)
+
+    assert mode == "select", reason
+    assert {"tests/test_feature_map.py", "tests/test_data_flow_register.py", "tests/test_check_docs.py"} <= set(extra)
+    assert mod.decide_rls(changed, real_specs, code)[0] == "select"
+
+
+def test_a_view_the_feature_map_generates_selects_the_test_that_reads_every_query(mod, real_tests):
+    changed = ["configs/product-features.yaml", "deploy/posthog/views/feature_events.sql"]
+    code = mod.run_time_inputs.code_naming(changed)
+
+    assert "tests/test_posthog_alert_sources.py" in mod.decide_python(changed, real_tests, recorded=True, code=code)[1]
+
+
+def test_a_change_without_an_input_searches_no_code(mod):
+    assert mod.run_time_inputs.code_naming(["packages/agent/src/agent/turn.py", "configs-of-mine/a.yml"]) == {}
+
+
+@pytest.mark.parametrize("path", ["ci/pr_selection.py", "ci/run_time_inputs.py"])
+def test_a_change_to_the_selection_is_not_judged_by_itself(mod, path):
+    assert mod.decide_python([path], TESTS, recorded=True)[0] == "full"
+    assert mod.decide_ui([path], READERS)[0] == "full"
 
 
 def test_an_eval_harness_is_python_testmon_sees(mod):
