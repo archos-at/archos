@@ -53,23 +53,6 @@
   {
     "type": "dependency",
     "from": "ui/components/projects/project-atoms.tsx",
-    "to": "ui/features/projects/lib/project-initials.ts",
-    "unresolvedTo": "@/features/projects/lib/project-initials",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "components-import-features"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/components/projects/project-atoms.tsx",
     "to": "ui/features/projects/lib/project-name.ts",
     "unresolvedTo": "@/features/projects/lib/project-name",
     "dependencyTypes": [
@@ -4611,23 +4594,6 @@
     "from": "ui/features/tasks/components/run-result.tsx",
     "to": "ui/features/runs/components/RunBlock.tsx",
     "unresolvedTo": "@/features/runs/components/RunBlock",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/tasks/components/task-card.tsx",
-    "to": "ui/features/runs/components/RunBlockLine.tsx",
-    "unresolvedTo": "@/features/runs/components/RunBlockLine",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
