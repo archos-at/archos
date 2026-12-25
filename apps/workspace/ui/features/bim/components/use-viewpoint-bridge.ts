@@ -135,10 +135,11 @@ export function useViewpointBridge(
               .getCamera()
               .projectToScreen(renderPoint(pin.point, frameOf(renderer)), size.width, size.height)
           : null
-        renderer.render({ ...live.frameOptions(), ...captureFrameOptions() })
+        const shown = live.frameOptions()
+        renderer.render({ ...shown, ...captureFrameOptions() })
         const png = await renderer.captureScreenshot().catch(() => null)
         const snapshot = png ? await downsizeSnapshot(png) : null
-        capture = finalizeCapture(captured, { pin, snapshot, place: snapshotPlace(screen, size) })
+        capture = finalizeCapture(captured, { pin, snapshot, place: snapshotPlace(screen, size), boxed: Boolean(shown.clipBox) })
       } catch {
         capture = null
       }

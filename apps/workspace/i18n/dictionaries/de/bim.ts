@@ -678,6 +678,8 @@ export const bim: typeof en.bim = {
         'Es waren mehr Bauteile ausgewählt, als eine Anmerkung fasst; die ersten 500 bleiben.',
       visibilityDropped:
         'Zu viele Bauteile waren aus- oder eingeblendet; die Anmerkung zeigt das ganze Modell.',
+      boxDropped:
+        'Die Box wird mit der Anmerkung nicht gespeichert; später geöffnet zeigt sie auch das Modell rundherum.',
       noSnapshot:
         'Von dieser Ansicht ließ sich kein Bild machen; die Anmerkung ist ohne Bild gesetzt.',
       loadFailed: 'Die Anmerkungen konnten nicht geladen werden.',
