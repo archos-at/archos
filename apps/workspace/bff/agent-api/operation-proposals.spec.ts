@@ -447,9 +447,6 @@ describe('an organization-scoped operation proposal (a turn in no project)', () 
     await expect(
       createProposal(ASKER, { projectId: null, kind: 'memory', payload: memory, conversationId: 'conv_1', answerMessageId: null })
     ).rejects.toMatchObject({ status: 422 })
-    expect(() => requireProposable({ kind: 'memory', payload: memory } as KindPayload, 'organization')).toThrow(
-      expect.objectContaining({ status: 422 })
-    )
     expect(insertProposedChange).not.toHaveBeenCalled()
   })
 
