@@ -1,6 +1,7 @@
 import 'server-only'
 
 import type { AuthorizedSession } from '@/lib/auth/types'
+import type { FileAllowance } from './run-files'
 import { type ActingOrigin, type ActingReader, runAsActingSession } from './acting-session'
 import { IDEMPOTENCY_HEADER, oncePerKey } from './door-idempotency'
 import { type Fault, faultsOf } from './input-faults'
@@ -29,6 +30,7 @@ export interface BinaryBody {
   readonly tooLarge?: true
   /** The bytes, unread and uncapped, for a caller that puts them on disk. */
   readonly stream?: ReadableStream<Uint8Array>
+  readonly admitted?: number
 }
 
 export const MAX_TEXT_BYTES = 5 * 1024 * 1024
@@ -262,7 +264,7 @@ export async function callOperation(
   input: OperationInput,
   session: AuthorizedSession,
   reader: ActingReader = 'person',
-  { takesFiles, ...origin }: ActingOrigin & { takesFiles?: true } = {},
+  { takesFiles, ...origin }: ActingOrigin & { takesFiles?: FileAllowance } = {},
 ): Promise<OperationResult> {
   const checked = validateOperationInput(op, input)
   const url = new URL(resolvePath(op, checked.params), DISPATCH_ORIGIN)
@@ -274,15 +276,24 @@ export async function callOperation(
   const handler = routeModule[op.method]
   if (!handler) throw new Error(`${op.path} exports no ${op.method} handler`)
 
+  let admitted = 0
+  const admitFile = takesFiles
+    ? (name: string, bytes: number) => {
+        takesFiles.take(name, bytes, admitted)
+        admitted = bytes
+      }
+    : undefined
+
   const run = async () => {
     const response = await runAsActingSession(
       session,
       () => handler(request, { params: Promise.resolve(checked.params ?? {}) }),
       reader,
-      origin,
+      admitFile ? { ...origin, admitFile } : origin,
     )
     // A write's answer is kept for a repeat of its key, so it is read whole.
-    const body = await readResponseBody(response, takesFiles === true && op.binaryResponse !== undefined && annotationsOf(op).readOnlyHint)
+    const read = await readResponseBody(response, takesFiles !== undefined && op.binaryResponse !== undefined && annotationsOf(op).readOnlyHint)
+    const body = admitted > 0 && isBinaryBody(read) ? { ...read, admitted } : read
     return { status: response.status, ok: response.ok || isRedirectBody(body), body }
   }
   const within = op.outsideAnswer && origin.turn ? `chat:${origin.turn.conversationId}` : undefined

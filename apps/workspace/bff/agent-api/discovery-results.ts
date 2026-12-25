@@ -54,7 +54,7 @@ function operationUri(opName: string, name: string): string {
 function binaryResult(opName: string, file: BinaryBody): CallToolResult {
   const mimeType = file.contentType?.split(';')[0]?.trim() || 'application/octet-stream'
   const label = file.filename ? `"${file.filename}", ` : ''
-  if (file.stream) return withRunFiles({ content: [] }, [runFile(opName, file.filename, mimeType, file.bytes, file.stream)])
+  if (file.stream) return withRunFiles({ content: [] }, [runFile(opName, file.filename, mimeType, file.bytes, file.stream, file.admitted)])
   if (file.tooLarge || file.base64 === undefined) {
     return {
       content: [

@@ -1,5 +1,6 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
+import { admitHandOver } from '@/lib/agent-api/acting-session'
 import { contentDisposition } from './content-disposition'
 import { deliveredFilename } from './agent-namespace'
 import { isFolderVisibleToMember } from '@/lib/authz/folder-access'
@@ -143,7 +144,7 @@ export async function streamDocumentFile(
 export async function streamOriginalFile(session: AuthorizedSession, documentId: string): Promise<Response> {
   const doc = await getAccessibleDocument(session, documentId)
   const bytes = await answered(files.bytes(doc.organizationId, fileOf(doc), { form: 'original' }))
-  await releasedAfter(bytes, () => recordDocumentAccess(session, doc, 'download', { asPdf: false }))
+  await releasedAfter(bytes, deliveredFilename(doc.filename), () => recordDocumentAccess(session, doc, 'download', { asPdf: false }))
   return passedOn(bytes, {
     'Content-Type': doc.contentType || 'application/octet-stream',
     'Content-Disposition': contentDisposition('attachment', deliveredFilename(doc.filename)),
@@ -178,7 +179,7 @@ export async function streamPagesOf(
     files.bytes(doc.organizationId, file, { form, range: range ?? undefined }),
     unsupported('Only PDF documents and pictures stream from this route', doc.contentType || 'application/octet-stream')
   )
-  await releasedAfter(bytes, served)
+  await releasedAfter(bytes, name, served)
 
   return passedOn(bytes, {
     'Content-Type': picture ?? PDF,
@@ -190,8 +191,9 @@ export async function streamPagesOf(
   })
 }
 
-async function releasedAfter(bytes: Response, served: () => Promise<unknown>): Promise<void> {
+async function releasedAfter(bytes: Response, name: string, served: () => Promise<unknown>): Promise<void> {
   try {
+    admitHandOver(name, bytes)
     await served()
   } catch (error) {
     await bytes.body?.cancel().catch(() => undefined)

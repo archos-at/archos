@@ -91,6 +91,8 @@ describe.skipIf(!url || !built)('a script gets a file answer as a file', () => {
   let runScript: typeof import('./script-run').runScript
   let sheet: string
   let privateSheet: string
+  let big: string
+  let downloadsOf: (documentId: string) => Promise<number>
   let original: Uint8Array
 
   beforeAll(async () => {
@@ -115,20 +117,27 @@ describe.skipIf(!url || !built)('a script gets a file answer as a file', () => {
     original = await raumbuch()
     const inTenant = <T>(run: () => PromiseLike<T>) => withTenant({ organizationId: ORG, userId: ANNA }, run)
     await inTenant(() => db.execute(sql`INSERT INTO organizations (workos_organization_id, home_country) VALUES (${ORG}, 'AT')`))
-    const insert = async (scope: 'office_shelf' | 'personal'): Promise<string> => {
+    const insert = async (scope: 'office_shelf' | 'personal', bytes = original): Promise<string> => {
       const fileId = crypto.randomUUID()
-      stored.set(fileId, original)
+      stored.set(fileId, bytes)
       const owner = scope === 'personal' ? ANNA : null
       const rows = await inTenant(() =>
         db.execute(sql`
           INSERT INTO documents (organization_id, scope, owner_user_id, created_by, filename, file_id, collection_name, status, content_type, file_size)
-          VALUES (${ORG}, ${scope}, ${owner}, ${ANNA}, 'Raumbuch.xlsx', ${fileId}::uuid, ${`runfiles_${scope}_${STAMP}`}, 'completed', ${XLSX}, ${original.byteLength})
+          VALUES (${ORG}, ${scope}, ${owner}, ${ANNA}, 'Raumbuch.xlsx', ${fileId}::uuid, ${`runfiles_${fileId}`}, 'completed', ${XLSX}, ${bytes.byteLength})
           RETURNING id`),
       )
       return String([...(rows as unknown as Iterable<{ id: string }>)][0]?.id)
     }
     sheet = await insert('office_shelf')
     privateSheet = await insert('personal')
+    big = await insert('office_shelf', new Uint8Array(30 * 1024 * 1024))
+    downloadsOf = async (documentId) => {
+      const rows = await inTenant(() =>
+        db.execute(sql`SELECT count(*)::int AS n FROM document_access_log WHERE document_id = ${documentId}::uuid AND kind = 'download'`),
+      )
+      return [...(rows as unknown as Iterable<{ n: number }>)][0]?.n ?? 0
+    }
   })
 
   afterAll(async () => {
@@ -216,5 +225,18 @@ describe.skipIf(!url || !built)('a script gets a file answer as a file', () => {
 
     expect(value).toMatch(/^document_get: .*(not found|404)/i)
     expect(files).toEqual([])
+  })
+
+  it('records a download for the file it hands over, and none for the one there is no room for', async () => {
+    const { value } = await run(
+      `export default async ({ id }) => {
+         const read = () => tools.document_get({ view: 'file', id }).then(({ files }) => files[0].size, (error) => error.message)
+         return Promise.all([read(), read()])
+       }`,
+      { id: big },
+    )
+
+    expect(value).toEqual(expect.arrayContaining([30 * 1024 * 1024, expect.stringContaining('does not fit')]))
+    expect(await downloadsOf(big)).toBe(1)
   })
 })
