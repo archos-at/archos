@@ -45,7 +45,7 @@ vi.mock('./version-content', () => ({
 }))
 vi.mock('../files/client', () => ({ files: { forgetFile: vi.fn() } }))
 vi.mock('./revision-notify', () => ({ announceNewRevision: vi.fn().mockResolvedValue(undefined) }))
-vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn(), resolveInboxItemsFor: vi.fn() }))
+vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn(), resolveInboxItemsAnchoredOn: vi.fn() }))
 
 import { getAccessibleDocument } from './access'
 import { findDocumentInOrg } from './repository'

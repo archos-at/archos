@@ -117,6 +117,14 @@ describe('streamVersionFile — an earlier upload under the same name, as bytes'
     expect(recordDocumentAccess).toHaveBeenCalledWith(session, pdfDocument, 'version', { versionId: 'ver_1' })
   })
 
+  it('names an agent document’s version as the listing does, without the place it is kept at', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...pdfDocument, filename: 'generated/doc_1/aktenvermerk.pdf' })
+
+    const response = await streamVersionFile(session, 'doc_1', 'ver_1')
+
+    expect(response.headers.get('Content-Disposition')).toMatch(/^inline; filename="aktenvermerk\.pdf"/)
+  })
+
   it('is an attachment when asked to download, and never frames', async () => {
     const response = await streamVersionFile(session, 'doc_1', 'ver_1', { download: true })
 

@@ -31,7 +31,7 @@ vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('@/lib/events/bus', () => ({ publishToUsers: vi.fn() }))
 vi.mock('@/lib/inbox/service', () => ({
   emitInboxItems: vi.fn(),
-  resolveInboxItemsFor: vi.fn(),
+  resolveInboxItemsAnchoredOn: vi.fn(),
 }))
 vi.mock('./reviewers', () => ({
   listReviewCandidates: vi.fn(),
