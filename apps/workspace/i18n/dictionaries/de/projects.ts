@@ -491,6 +491,15 @@ export const projects: typeof en.projects = {
     moduleName: 'Modul {module}',
     moduleNav: 'Module',
     moduleNavAria: 'Wizard-Module',
+    basisStep: {
+      importantTitle: 'Für dieses Projekt besonders wichtig',
+      importantOne: 'Diese Unterlage ergibt sich aus Ihren Angaben.',
+      importantMany: 'Diese {count} Unterlagen ergeben sich aus Ihren Angaben.',
+      importantWithout: 'Ohne sie beantwortet {productName} Fragen dazu nur unter Vorbehalt.',
+      recommended: 'dringend empfohlen',
+      moreTitle: 'Weitere Unterlagen',
+      moreHint: 'Optional, und jederzeit später ergänzbar.',
+    },
     documentRole: {
       takePhoto: 'Foto aufnehmen',
       loading: 'Zuordnungen werden geladen …',

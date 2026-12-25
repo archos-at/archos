@@ -411,9 +411,6 @@ export function DocumentRoleField({
         </Button>
       </div>
 
-      {/* Drag and drop is a pointer gesture; on a touch screen the line would
-          promise something the reader cannot do, and it took the place of the
-          two buttons above. */}
       <div
         {...dragHandlers}
         aria-label={tRole('dropAria', { role: definition.label })}

@@ -481,6 +481,15 @@ export const projects = {
     moduleName: 'Module {module}',
     moduleNav: 'Modules',
     moduleNavAria: 'Wizard modules',
+    basisStep: {
+      importantTitle: 'Especially important for this project',
+      importantOne: 'This document follows from your answers.',
+      importantMany: 'These {count} documents follow from your answers.',
+      importantWithout: 'Without them, {productName} answers questions about them only with reservations.',
+      recommended: 'strongly recommended',
+      moreTitle: 'Further documents',
+      moreHint: 'Optional, and can be added at any time.',
+    },
     documentRole: {
       takePhoto: 'Take photo',
       loading: 'Loading assignments …',

@@ -4,11 +4,12 @@ import { useMemo, useState } from 'react'
 import { ChevronDown, Plus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { PRODUCT_NAME } from '@/lib/brand'
 import { DOCUMENT_ROLE_DEFINITIONS, recommendedRoles } from '@/lib/project-profile/document-roles'
 import type { DocumentRole } from '@/lib/project-profile/document-roles'
 import type { BuildingInstance } from '@/lib/project-profile/intake-building-keys'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
+import { useTranslations } from '@/i18n'
+import { projectsCopy } from '@/i18n/namespaces/projects'
 import { DocumentRoleField } from './document-role-field'
 import type { PendingRoleBind } from '../lib/pending-role-binds'
 
@@ -58,6 +59,7 @@ export function ProjectBasisStep({
   buildings,
   pendingBinds,
 }: ProjectBasisStepProps) {
+  const t = useTranslations(projectsCopy, 'intake.basisStep')
   const slots = useMemo<Slot[]>(() => {
     const projectRecommended = new Set(recommendedRoles(answers))
     const perBuilding = new Map<string, Set<DocumentRole>>(
@@ -97,12 +99,12 @@ export function ProjectBasisStep({
       {recommended.length > 0 && (
         <section className="space-y-3">
           <div>
-            <h3 className="text-sm font-medium">Für dieses Projekt besonders wichtig</h3>
+            <h3 className="text-sm font-medium">{t('importantTitle')}</h3>
             <p className="text-muted-foreground mt-0.5 text-sm">
               {recommended.length === 1
-                ? 'Diese Unterlage ergibt sich aus Ihren Angaben.'
-                : `Diese ${recommended.length} Unterlagen ergeben sich aus Ihren Angaben.`}{' '}
-              Ohne sie beantwortet {PRODUCT_NAME} Fragen dazu nur unter Vorbehalt.
+                ? t('importantOne')
+                : t('importantMany', { count: recommended.length })}{' '}
+              {t('importantWithout')}
             </p>
           </div>
           <ul className="space-y-3">
@@ -110,7 +112,7 @@ export function ProjectBasisStep({
               <li key={slot.key} className="bg-card rounded-surface border px-4 py-3.5">
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium">{slot.label}</span>
-                  <Badge variant="info">dringend empfohlen</Badge>
+                  <Badge variant="info">{t('recommended')}</Badge>
                 </div>
                 <DocumentRoleField
                   projectId={projectId}
@@ -127,9 +129,9 @@ export function ProjectBasisStep({
       {optional.length > 0 && (
         <section className="space-y-2">
           <div>
-            <h3 className="text-sm font-medium">Weitere Unterlagen</h3>
+            <h3 className="text-sm font-medium">{t('moreTitle')}</h3>
             <p className="text-muted-foreground mt-0.5 text-sm">
-              Optional, und jederzeit später ergänzbar.
+              {t('moreHint')}
             </p>
           </div>
           <ul className="bg-card divide-y rounded-surface border">
@@ -172,10 +174,7 @@ function CollapsedSlot({
             <Plus className="text-muted-foreground size-4 shrink-0" aria-hidden />
           )}
         </CollapsibleTrigger>
-        {/* Mounted only once opened. The store means this is no longer about
-            request count — it is about weight: an upload control, a picker and a
-            drop zone for every one of eleven optional slots is the wall this
-            collapse exists to prevent. */}
+        {/* Mounted only once opened: an upload control per optional slot is a wall of controls. */}
         <CollapsibleContent className="border-t px-4 py-3.5">
           <DocumentRoleField
             projectId={projectId}
