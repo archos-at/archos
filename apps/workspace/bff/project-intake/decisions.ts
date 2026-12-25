@@ -2,6 +2,7 @@ import { validateProfilePatchVocabulary } from '@/lib/project-profile/intake-voc
 import type { ProfileAlternative, ProfileEvidence } from '@/lib/project-profile/evidence-schema'
 import { encodePointerSegment } from '@/lib/project-profile/json-pointer'
 import type { ProjectAssumption, ProjectFact, ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
+import { isDerived } from './derivation-view'
 import { reasonFromEvidence } from './evidence'
 import { confirmedFact, suggestedAssumption, withoutAlternative } from './profile-edits'
 import type { DismissedValue, IntakeDecision, IntakeDecisionResult } from './types'
@@ -76,7 +77,12 @@ function confirm(profile: ProjectProfile, key: string, by: Decider): Step {
   if (fact) {
     const settled: ProjectFact = { ...fact }
     delete settled.alternatives
-    return { profile: withFact(profile, key, settled), result: { key, ok: true } }
+    const overruled = fact.alternatives?.find(isDerived)
+    return {
+      profile: withFact(profile, key, settled),
+      result: { key, ok: true },
+      ...(overruled ? { dismissed: { key, value: overruled.value } } : {}),
+    }
   }
   const assumption = profile.assumptions[key]
   if (!assumption) return refuse(profile, key, DECISION_REFUSALS.nothingToConfirm)

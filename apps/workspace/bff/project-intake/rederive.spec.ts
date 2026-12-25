@@ -13,10 +13,20 @@ import { isOfficeDefault } from '@/lib/project-profile/site'
 import { factDefinitionsSchema } from '@/lib/base-knowledge/wire/setup-facts'
 import type { ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
 import { AT_FACT_DEFINITIONS_VALUES, AT_SETUP_RECORDS } from './at-setup.fixtures'
+import type { DismissedValue } from './types'
 
 const state = { profile: emptyProjectProfile() as ProjectProfile, version: 1 }
 const writes: ProjectProfile[] = []
 let withheld = false
+let dismissed: DismissedValue[] = []
+
+/** As `jsonb` hands a value back: the keys of an object by length, then by letter. */
+function asStored<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(asStored) as T
+  if (typeof value !== 'object' || value === null) return value
+  const entries = Object.entries(value).sort(([a], [b]) => a.length - b.length || (a < b ? -1 : 1))
+  return Object.fromEntries(entries.map(([key, entry]) => [key, asStored(entry)])) as T
+}
 
 vi.mock('@/lib/projects/repository', () => ({
   findProjectProfileInOrg: async () => ({ profile: state.profile, profileVersion: state.version }),
@@ -31,12 +41,13 @@ vi.mock('@/lib/projects/repository', () => ({
 vi.mock('@/lib/project-profile/profile-service', () => ({
   seedProjectProfile: async (_project: unknown, profile: ProjectProfile) => {
     writes.push(profile)
-    state.profile = profile
+    state.profile = asStored(profile)
     state.version += 1
     return { profile }
   },
 }))
 vi.mock('./classification', () => ({ lawWithheldAt: async () => withheld }))
+vi.mock('./repository', () => ({ findProjectIntake: async () => ({ dismissed }) }))
 vi.mock('./setup-records', () => ({ readSetupRecords: async () => AT_SETUP_RECORDS }))
 vi.mock('@/lib/base-knowledge/platform/entitlements', () => ({
   readOrganizationCountries: async () => ({ homeCountry: 'AT', entitled: [{ countryId: 'AT' }] }),
@@ -124,6 +135,7 @@ describe('a run over every project', () => {
     state.version = 1
     writes.length = 0
     withheld = false
+    dismissed = []
   })
 
   it('leaves a profile with no place unwritten, derives the class of a placed one, skips a closed project, and writes nothing the second time', async () => {
@@ -136,6 +148,20 @@ describe('a run over every project', () => {
     const second = await rederiveBuildingClasses({ now: () => NOW })
     expect(second).toEqual({ projects: 2, written: 0, unchanged: 2, failed: 0, complete: true })
     expect(state.version).toBe(2)
+  })
+
+  it('writes a class that contradicts the confirmed one once, not on every run', async () => {
+    state.profile.facts.federal_state = { value: 'vienna', confidence: 'confirmed', source: 'onboarding', updatedAt: '' }
+    state.profile.facts['building_class@bldg1'] = { value: 5, confidence: 'confirmed', source: 'user_confirmed', updatedAt: '' }
+    expect((await rederiveBuildingClasses({ now: () => NOW })).written).toBe(1)
+    expect(state.profile.facts['building_class@bldg1'].alternatives).toHaveLength(1)
+    expect((await rederiveBuildingClasses({ now: () => new Date('2026-11-15T09:00:00.000Z') })).written).toBe(0)
+  })
+
+  it('leaves out a class the project’s setup dismissed', async () => {
+    state.profile.facts.federal_state = { value: 'vienna', confidence: 'confirmed', source: 'onboarding', updatedAt: '' }
+    dismissed = [{ key: 'building_class@bldg1', value: 2 }]
+    expect((await rederiveBuildingClasses({ now: () => NOW })).written).toBe(0)
   })
 
   it('changes nothing while law is withheld, as before a country is released', async () => {

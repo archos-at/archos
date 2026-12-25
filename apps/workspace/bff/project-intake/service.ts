@@ -508,7 +508,7 @@ export async function withdrawIntakeValues(
   await requireCurrentReading(session, projectId, jobId)
   const [lawWithheld, records] = await Promise.all([lawWithheldAt(session.organizationId, projectId), readSetupRecords(session.organizationId)])
   const results = await writeProfile(session, projectId, (current) => {
-    const plan = planWithdraw(current, definition, keys, { now: new Date().toISOString(), readingId: jobId, lawWithheld, records })
+    const plan = planWithdraw(current, definition, keys, { now: new Date().toISOString(), readingId: jobId, lawWithheld, records, dismissed })
     return { value: plan.results, before: current, after: plan.profile, keys: plan.changedKeys }
   })
   return { results }
@@ -520,7 +520,7 @@ export async function reportIntakeProgress(
   jobId: string,
   filesOpened: readonly string[]
 ): Promise<InternalIntakeProgressResponse> {
-  await requireCurrentReading(session, projectId, jobId)
+  const { dismissed } = await requireCurrentReading(session, projectId, jobId)
   const names = [...new Set(filesOpened.map((name) => name.trim()).filter(Boolean))].slice(0, MAX_DOCUMENTS_READ)
   const stored = await setIntakeReadingFiles(session.organizationId, projectId, jobId, names)
   if (!stored) throw staleReading()
