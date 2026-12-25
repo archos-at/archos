@@ -349,5 +349,19 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       })
       expect(ids(await withPlatformAccess('test: read the notes', () => db.execute<{ id: string }>(sql`SELECT id FROM project_memory WHERE organization_id = ${ORG}`)))).not.toContain(written.note)
     })
+
+    it('leaves the chat, its notes and its traces alone while a legal hold is on it', async () => {
+      const answer = await insertAnswer('Laut Plan.pdf …', [{ document_id: doc.plan, file_name: 'Plan.pdf' }])
+      const note = await insertNote('im Chat gelernt', null, CHAT)
+      await hold('conversation', CHAT)
+      await bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
+
+      const result = await bin.purgeFolderFromBinNow(manager, { shelf: projectShelf(projectId), folderId: folder.plans }, new Request('http://test'))
+
+      expect(result).toMatchObject({ counts: { answers: 0, memoryNotes: 0 }, traceConversationIds: [] })
+      const [left] = await inOrg(() => db.execute<{ content: string }>(sql`SELECT content FROM messages WHERE id = ${answer}::uuid`))
+      expect(left.content).toBe('Laut Plan.pdf …')
+      expect(ids(await inOrg(() => db.execute<{ id: string }>(sql`SELECT id FROM project_memory WHERE organization_id = ${ORG}`)))).toEqual([note])
+    })
   })
 })
