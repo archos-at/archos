@@ -92,9 +92,14 @@ MEASURES: dict[str, str] = {
         "every room reachable from this one through doors, with door counts. Answers 'which rooms are "
         "behind this door', and finds rooms with no way out at all — itself a finding"
     ),
-    "clearWidth": (
-        "the clear width and height of an opening, measured on the aperture itself. This is what a "
-        "door-width or escape-route-width check needs"
+    "openingWidth": (
+        "Rohbaulichte: width and height of the structural opening of a door, window or opening, measured "
+        "from its geometry. Wider than what a person can pass through"
+    ),
+    "passageWidth": (
+        "Durchgangslichte of a door: the width a norm's door or escape-route width compares. From a "
+        "published ClearWidth, or the door's OverallWidth, lining, operation type and leaf share; otherwise "
+        "undecidable with an upper bound, as is a double door, whose two leaves together are 'bothLeaves'"
     ),
     "orientedExtent": (
         "length/width/height along the element's own axes plus its bearing from north. Use for anything "
@@ -135,7 +140,7 @@ DISTANCE_MODES = {
     "centroid": "centre to centre in 3D. Not a clear dimension",
     "horizontal": (
         "centre to centre in plan, Z ignored — what a plan drawing scales off. Not a "
-        "clear width: for that use measure/clearWidth on the opening"
+        "clear width: for that use measure/passageWidth or openingWidth"
     ),
     "vertical": (
         "difference in centre height — what a section scales off. Not a clear height: for that use "

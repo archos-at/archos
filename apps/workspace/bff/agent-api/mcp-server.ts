@@ -10,16 +10,15 @@ import {
   type ServerEventBus,
   WebStandardStreamableHTTPServerTransport,
   createMcpHandler,
-  fromJsonSchema,
   isLegacyRequest,
 } from '@modelcontextprotocol/server'
 import type {
   CallToolResult,
   InputRequiredResult,
   ServerContext,
-  StandardSchemaWithJSON,
   ToolAnnotations,
 } from '@modelcontextprotocol/server'
+import { recordingRefusals, refusedCall, refusedTool } from './argument-refusal'
 import { confirmThenRun, confirmationFor } from './confirmation'
 import type { OperationInput } from './dispatch'
 import {
@@ -102,16 +101,15 @@ const SERVER_IDENTITY: Readonly<Record<AgentDoor, { name: string; title: string;
 
 const ALWAYS_LOAD_META = { 'anthropic/alwaysLoad': true } as const
 
-type JsonSchemaInput = Parameters<typeof fromJsonSchema>[0]
-
-const operationSchemas = new Map<string, StandardSchemaWithJSON>()
 
 const isBackend = (op: AgentOperation | BackendOperation): op is BackendOperation => 'tool' in op
 
-function operationSchema(op: AgentOperation | BackendOperation): StandardSchemaWithJSON {
+const operationSchemas = new Map<string, object>()
+
+function operationSchema(op: AgentOperation | BackendOperation): object {
   let schema = operationSchemas.get(op.name)
   if (!schema) {
-    schema = fromJsonSchema((isBackend(op) ? op.inputSchema : inputSchemaOf(op)) as JsonSchemaInput)
+    schema = (isBackend(op) ? op.inputSchema : inputSchemaOf(op)) as object
     operationSchemas.set(op.name, schema)
   }
   return schema
@@ -161,7 +159,7 @@ function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra, 
       {
         title: tool.title,
         description: tool.description,
-        inputSchema: fromJsonSchema(tool.inputSchema as JsonSchemaInput),
+        inputSchema: recordingRefusals(ctx, tool.inputSchema, name === 'call-operation' ? refusedCall(ctx) : refusedTool(name)),
         icons: META_TOOL_ICONS[name],
         annotations: {
           readOnlyHint: tool.readOnly,
@@ -192,7 +190,7 @@ function registerScriptRun(server: McpServer, ctx: McpCallContext, era: McpEra):
       {
         title: tool.title,
         description: tool.description,
-        inputSchema: fromJsonSchema(SCRIPT_RUN_TOOL.inputSchema as JsonSchemaInput),
+        inputSchema: recordingRefusals(ctx, SCRIPT_RUN_TOOL.inputSchema, refusedTool(name)),
         annotations: { readOnlyHint: readOnly, destructiveHint: false, idempotentHint: readOnly, openWorldHint: false },
         _meta: ALWAYS_LOAD_META,
       },
@@ -218,7 +216,7 @@ function registerOperationTool(server: McpServer, ctx: McpCallContext, op: Agent
   const config = {
     title: op.summary,
     description: view ? op.description + viewToolNoteOf(op.name) : op.description,
-    inputSchema: operationSchema(op),
+    inputSchema: recordingRefusals(ctx, operationSchema(op), refusedTool(op.name, op.domain)),
     annotations: listedAnnotations(isBackend(op) ? op.annotations : annotationsOf(op)),
     ...(view ? { _meta: view } : {}),
   }

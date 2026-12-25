@@ -14,6 +14,7 @@ from datetime import datetime
 from typing import Any
 
 from agent.common import files_grant
+from agent.common import turn_clock
 from agent.common.bff_http import SignedEnvelope
 from agent.common.licensed_text import LICENSED_TRACE_TAG
 from agent.common.steering import SteerInbox
@@ -158,7 +159,8 @@ class TurnDeadline:
 
     @contextlib.asynccontextmanager
     async def running(self) -> AsyncIterator[None]:
-        with files_grant.run_until(time.time() + self.seconds if self.seconds > 0 else None):
+        ends_at = time.time() + self.seconds if self.seconds > 0 else None
+        with files_grant.run_until(ends_at), turn_clock.running(self.seconds):
             async with self._timed():
                 yield
 

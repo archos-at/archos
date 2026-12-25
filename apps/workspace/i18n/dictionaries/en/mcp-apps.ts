@@ -152,8 +152,9 @@ export const mcpApps = {
     byAssistant: 'Compared character for character. Whether the quotes support the answer is for you to judge.',
     verdict: {
       absent: 'These words are not in the document.',
-      unread: 'This quote could not be compared: the document has no readable text, or is a licensed copy.',
+      unread: 'This quote could not be compared: the document has no readable text, or is a copy whose licence is not confirmed.',
       'no-document': 'You have no document under this reference.',
+      'not-checked': 'Not checked: today’s checks against this licensed copy are used up.',
     },
     doubts: 'Not backed by a source',
     settle: 'Settle this',

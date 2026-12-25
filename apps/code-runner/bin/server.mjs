@@ -108,8 +108,8 @@ function parseRequest(body) {
   return { timeoutMs: typeof timeoutMs === "number" && timeoutMs > 0 && timeoutMs <= MAX_TIMEOUT_MS ? timeoutMs : DEFAULT_TIMEOUT_MS };
 }
 
-function stopped(status, started, stderr) {
-  const result = { status, value: null, stdout: "", stderr, files: [], durationMs: Date.now() - started };
+function stopped(status, started, stderr, fault) {
+  const result = { status, value: null, stdout: "", stderr, files: [], durationMs: Date.now() - started, fault };
   return { status: 200, body: Buffer.from(JSON.stringify(result)) };
 }
 
@@ -137,12 +137,12 @@ async function runOn(slot, body, deadlineMs, limitBytes, cancelled = new Promise
     const messages = {
       timeout: ["timeout", "The run did not stop at its time limit, so its runtime was stopped.\n"],
       memory: ["error", `The run used more memory than allowed (${limitMiB} MiB), so its runtime was stopped.\n`],
-      stopped: ["error", "The runtime stopped during the run.\n"],
+      stopped: ["error", "The runtime stopped during the run.\n", "runner"],
       cancelled: ["error", "The caller closed the connection, so the run was stopped.\n"],
     };
-    const [status, stderr] = messages[answer];
+    const [status, stderr, fault] = messages[answer];
     log({ message: "run stopped", slot: slot.index, reason: answer });
-    return { answer: stopped(status, started, stderr), failed: true };
+    return { answer: stopped(status, started, stderr, fault), failed: true };
   } finally {
     clearTimeout(timer);
     memory.stop();

@@ -27655,7 +27655,7 @@
       "post": {
         "operationId": "passage-check",
         "summary": "Check that quotes stand in the documents they are taken from, and show the answer with them",
-        "description": "Compares each quote, character for character, with the text of its document: `verbatim` (with the page and where on it), `absent`, `unread` (no text to compare yet, or a licensed copy) or `no-document`. Without `page` the whole document is searched. Send your own answer along as `answer`, citing the quotes as [1], [2], before you give the person an answer drawn from their documents: correct what comes back `absent`. It compares words and does not judge whether they support the answer. Stores nothing.",
+        "description": "Compares each quote, character for character, with the text of its document: `verbatim` (with the page and where on it), `absent`, `unread` (no text to compare yet, or a held copy), `no-document` or `not-checked` (a licensed copy’s daily checks are used up). Quotes from base knowledge found with knowledge-search are checked by the same ids. Of a licensed copy of a standard an agent learns the verdict and page, never the place on it. Without `page` the whole document is searched. Send your own answer along as `answer`, citing the quotes as [1], [2], before you give the person an answer drawn from their documents: correct what comes back `absent`. It compares words and does not judge whether they support the answer. Stores nothing.",
         "tags": [
           "conversations"
         ],
@@ -27694,7 +27694,7 @@
                         "documentId": {
                           "type": "string",
                           "format": "uuid",
-                          "description": "The document it is quoted from: `id` from document-list, workspace-search or document-find."
+                          "description": "The document it is quoted from: `id` from document-list, workspace-search, document-find or knowledge-search (base knowledge included)."
                         },
                         "page": {
                           "description": "The page it stands on. Left out, the whole document is searched.",
@@ -37568,7 +37568,7 @@
       "post": {
         "operationId": "bim-model-query",
         "summary": "Ask a structured question of a BIM model",
-        "description": "Exact facts about one model as numbers and rows, for every count, sum and filter about this building; changes nothing. Rooms are IfcSpace elements contained in a storey, so \"which storey\" is answered by containment, not geometry.\nBy `body.op`: `overview` names, storeys and totals (start here; storey names match exactly). `health` what the export lacks (elements without a storey, rooms without an area). `types` counts per IFC type. `properties` the property names and values the model uses; read it before filtering on a property you have not seen, since a guessed name returns zero rows. `elements` matching elements; `element` one, by GlobalId. `schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per element type, optionally by material. `aggregate` count, sum, avg, min or max, optionally grouped; sum and avg skip elements without the quantity and say \"of X of Y elements\", so report both. `profile` project facts the model implies, as proposals. `compliance` the rule catalogue over published values: met, not met, or UNDECIDABLE when the value is not published; it reads no geometry, so it orients and never certifies. `compliance-diff` and `compare` take the older revision in `body.baseModelId`.\nFilters (`ifcTypes`, `storeys`, `nameContains`, `material` as the export names it, `classification`, `globalIds`, `properties`) apply to `elements`, `aggregate` and `takeoff`. An unknown key is rejected. A missing value is a fact about the export, not the building; a number the export lacks (clear height, an unpublished area) is for ifc-measure. A `Link:` path or a BCF export path in a result is data to copy verbatim.",
+        "description": "Exact facts about one model as numbers and rows, for every count, sum and filter about this building; changes nothing. Rooms are IfcSpace elements contained in a storey, so \"which storey\" is answered by containment, not geometry.\nBy `body.op`: `overview` names, storeys and totals (start here; storey names match exactly). `health` what the export lacks (elements without a storey, rooms without an area). `types` counts per IFC type. `properties` the property names and values the model uses; read it before filtering on a property you have not seen, since a guessed name returns zero rows. `elements` matching elements; `element` one, by GlobalId, with sizes and the standard property sets (`sets` adds the authoring software’s others). `schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per element type, optionally by material. `aggregate` count, sum, avg, min or max, optionally grouped; sum and avg skip elements without the quantity and say \"of X of Y elements\", so report both. `profile` project facts the model implies, as proposals. `compliance` the rule catalogue over published values: met, not met, or UNDECIDABLE when the value is not published; it reads no geometry, so it orients and never certifies. `compliance-diff` and `compare` take the older revision in `body.baseModelId`.\nFilters (`ifcTypes`, `storeys`, `nameContains`, `material` as the export names it, `classification`, `globalIds`, `properties`) apply to `elements`, `aggregate` and `takeoff`. An unknown key is rejected. A missing value is a fact about the export, not the building; a number the export lacks (clear height, an unpublished area) is for ifc-measure. A `Link:` path or a BCF export path in a result is data to copy verbatim.",
         "tags": [
           "bim"
         ],
@@ -38049,6 +38049,16 @@
                         "minLength": 1,
                         "maxLength": 64,
                         "description": "The element’s IFC GlobalId."
+                      },
+                      "sets": {
+                        "description": "Further property sets to print beside the standard Pset_ and Qto_ ones, named as the answer lists them.",
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
                       }
                     },
                     "required": [

@@ -26,6 +26,7 @@ sdks:
   - 'py:langchain-tavily'
 evidence:
   - packages/tavily-web-search/src/tavily_web_search/register.py
+  - packages/tavily-web-search/src/tavily_web_search/page.py
 agreement:
   entity: AlphaAI Technologies Inc. d/b/a Tavily, New York, USA (the privacy policy and the terms give two different addresses). Nebius announced its acquisition in February 2026
   dpa: None published (tavily.com/dpa does not exist, the trust centre is empty). Ask Tavily for a DPA with standard contractual clauses and a no-retention, no-training term
@@ -43,8 +44,8 @@ copy:
     de: Websuche für Recherchefragen
     en: Web search for research questions
   data:
-    de: Aus Ihren Fragen abgeleitete (KI-generierte) Suchanfragen
-    en: Search queries derived from your questions (AI-generated from your prompts)
+    de: Aus Ihren Fragen abgeleitete (KI-generierte) Suchanfragen und die Adressen gefundener Seiten, die gelesen werden
+    en: Search queries derived from your questions (AI-generated from your prompts), and the addresses of found pages that are read
   location:
     de: USA
     en: USA

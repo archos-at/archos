@@ -40,6 +40,7 @@ export interface JsonSchemaObject {
 export type BackendAnnotations = Omit<ToolAnnotations, 'openWorldHint'> & { readonly openWorldHint: boolean }
 
 export interface BackendOperation {
+  readonly startsModel?: true
   readonly name: string
   readonly domain: Extract<AgentDomain, 'knowledge' | 'bim' | 'documents'>
   readonly summary: string
@@ -197,6 +198,7 @@ const ENTRIES = [
   },
   {
     name: 'document-look',
+    startsModel: true,
     tool: 'look',
     domain: 'knowledge',
     summary: 'Look at a page, a region of a page or an embedded image of a stored document',
@@ -239,7 +241,7 @@ const ENTRIES = [
       'element or a known set), `survey` (one measure over a whole selection, each element named, with the spread: use it for ' +
       'a plural question; the spread is the finding), `element_profile` (every measure that applies to one element), ' +
       '`distance` (axes, centroids or boxes of two elements: a centre distance, never a clear dimension), `clearance` (the ' +
-      'smallest surface-to-surface gap; one opening’s clear width is `measure` clearWidth), `storey_heights` (slab top to slab ' +
+      'smallest surface-to-surface gap; one door’s clear passage is `measure` passageWidth, its structural opening openingWidth), `storey_heights` (slab top to slab ' +
       'top; the clear room height is `measure` clearHeight), `overhang`, `light_incidence` (the light prism over an ' +
       'opening and the elements reaching into it, the host wall included), `fire` (OIB 2 geometry such as the escape level ' +
       'height, never the building class), `envelope` (OIB 6 geometry; a declared U-value is repeated, none derived), ' +
@@ -261,6 +263,7 @@ const ENTRIES = [
   },
   {
     name: 'drawing-measure',
+    startsModel: true,
     tool: 'drawing_measure',
     feature: FEATURE_FLAGS.drawingMeasure,
     statedKinds: ['pdf'],

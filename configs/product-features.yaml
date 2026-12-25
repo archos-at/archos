@@ -351,7 +351,7 @@ features:
   - id: knowledge.web
     capability: Knowledge and law
     label: Websuche
-    agent_tools: [tavily_search, web_search, web_search_tool]
+    agent_tools: [tavily_search, web_search, web_search_tool, read_web_page]
 
   - id: memory.personal
     capability: Memory

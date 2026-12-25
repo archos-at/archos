@@ -160,6 +160,7 @@
   "bff/base-knowledge/wire/vocab.ts": 1208,
   "bff/best-effort.ts": 384,
   "bff/bim/compliance-diff.ts": 360,
+  "bff/bim/door-passage.ts": 364,
   "bff/bim/fire-resistance.ts": 360,
   "bff/bim/health-score.ts": 343,
   "bff/bim/ifc-type-variants.ts": 360,
