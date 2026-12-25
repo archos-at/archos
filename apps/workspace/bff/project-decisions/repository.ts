@@ -77,7 +77,6 @@ const readsInternal = (reader: DecisionReader): SQL =>
 export const readableBy = (reader: DecisionReader): SQL =>
   and(readsInternal(reader), reader.leads ? undefined : or(ne(projectDecisions.status, 'not_decided'), namedIn(reader.userId)))!
 
-/** One that held and was ended keeps who confirmed it: what it took the place of does not hold again. */
 export const wasConfirmed = isNotNull(projectDecisions.confirmedBy)
 
 export const isReplaced = sql<boolean>`(${projectDecisions.status} = 'confirmed' AND EXISTS (
