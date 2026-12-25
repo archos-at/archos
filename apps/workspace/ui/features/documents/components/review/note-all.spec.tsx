@@ -39,6 +39,16 @@ describe('noting an area at once (v21)', () => {
     expect(note).toHaveBeenCalledWith(['a', 'b'], true, undefined)
   })
 
+  it('says so when noting at once failed', async () => {
+    const { review, note } = reviewWith()
+    note.mockRejectedValueOnce(new Error('offline'))
+    render(<NoteAll review={review} changes={[change('a', null), change('b', null)]} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Note all 2' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not')
+  })
+
   it('offers nothing to do at once when every change left needs a look', () => {
     const { review } = reviewWith()
     render(<NoteAll review={review} changes={[change('a', 'Corridor', 'level')]} />)

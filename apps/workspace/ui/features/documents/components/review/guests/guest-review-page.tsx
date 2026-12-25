@@ -1,8 +1,10 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
 import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
 import { useTranslations } from '@/i18n'
+import { commonCopy } from '@/i18n/namespaces/common'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { readGuestSession } from '@/lib/guest-review/client'
 import type { GuestSessionView } from '@/lib/guest-review/wire'
@@ -14,22 +16,24 @@ import { installGuestFetch } from '../../../lib/guest-review/guest-routes'
 import { guestInbox, quietRoomTransport } from '../../../lib/guest-review/quiet-stand-ins'
 import { GuestAccessProvider } from './guest-access'
 
-type PageState = { kind: 'opening' } | { kind: 'closed' } | { kind: 'open'; session: GuestSessionView }
+type PageState = { kind: 'opening' } | { kind: 'closed' } | { kind: 'unread' } | { kind: 'open'; session: GuestSessionView }
 
 export function GuestReviewPage({ refused }: { refused: boolean }): JSX.Element {
   const t = useTranslations(filesCopy)
+  const tc = useTranslations(commonCopy)
   const [state, setState] = useState<PageState>(refused ? { kind: 'closed' } : { kind: 'opening' })
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (refused) return
     let live = true
     readGuestSession()
       .then((session) => live && setState(session ? { kind: 'open', session } : { kind: 'closed' }))
-      .catch(() => live && setState({ kind: 'closed' }))
+      .catch(() => live && setState({ kind: 'unread' }))
     return () => {
       live = false
     }
-  }, [refused])
+  }, [refused, attempt])
 
   if (state.kind === 'open') {
     return (
@@ -44,6 +48,22 @@ export function GuestReviewPage({ refused }: { refused: boolean }): JSX.Element 
     <main id="main-content" className="flex min-h-dvh items-center justify-center px-4" data-testid="guest-review-page">
       {state.kind === 'opening' ? (
         <p className="text-muted-foreground text-sm">{t('review.guest.opening')}</p>
+      ) : state.kind === 'unread' ? (
+        <div className="max-w-sm text-center" data-testid="guest-review-unread">
+          <h1 className={PAGE_TITLE_CLASS}>{t('review.guest.unreadTitle')}</h1>
+          <Button
+            type="button"
+            variant="secondary"
+            className="mt-4"
+            onClick={() => {
+              setState({ kind: 'opening' })
+              setAttempt((count) => count + 1)
+            }}
+            data-attr="guest-review-retry"
+          >
+            {tc('actions.retry')}
+          </Button>
+        </div>
       ) : (
         <div className="max-w-sm text-center" data-testid="guest-link-closed">
           <h1 className={PAGE_TITLE_CLASS}>{t('review.guest.closedTitle')}</h1>

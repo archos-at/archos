@@ -2460,6 +2460,7 @@ export const files: typeof en.files = {
       access: 'Gastzugang · {name}',
       accessWithLabel: 'Gastzugang · {name}, {label}',
       opening: 'Planlauf wird geöffnet…',
+      unreadTitle: 'Der Planlauf ließ sich gerade nicht öffnen',
       closedTitle: 'Dieser Link öffnet keinen Planlauf',
       closedBody: 'Vielleicht ist er abgelaufen oder wurde zurückgezogen. Bitten Sie, wer ihn Ihnen geschickt hat, um einen neuen.',
       fixedIn: 'Behoben in',
