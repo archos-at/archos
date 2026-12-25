@@ -231,7 +231,10 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
         return
       }
       const { delegateTask } = await import('@/lib/tasks/delegation')
-      const source = await readVersionTextForTask(session, document.id, version.id).catch(() => null)
+      const source = await readVersionTextForTask(session, document.id, version.id).catch((error: unknown) => {
+        console.warn(`[documents] the text of version ${version.id} could not be read for its revision task`, error)
+        return null
+      })
       await delegateTask(session, {
         projectId: document.projectId,
         kind: 'revision',
