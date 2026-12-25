@@ -18,7 +18,7 @@ import { fileExtensionLabel, inferDocumentKind, isPageFile } from '../document-k
 import { DocumentKindThumbnail } from './document-kind-thumbnail'
 import { PageThumbnail } from './page-thumbnail'
 import { forgetThumbnail, loadThumbnail } from '../lib/thumbnail-cache'
-import { approvalSubjectOf } from './file-list-columns'
+import { approvalSubjectOf, indexCodeOf } from './file-list-columns'
 import { AuthorshipLine } from './authorship-line'
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import { DocumentVersionStateBadge } from './document-version-badge'
@@ -37,6 +37,7 @@ import { lastEditOf } from '../lib/file-item'
 import { documentKey } from '../lib/selection-key'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FileName } from './file-name'
+import { FileNameIndexNote } from './file-name-index-note'
 import { OpenMarksChip, hasLiveMarks } from './open-marks-chip'
 import { FolderPlace } from './folder-place'
 import { rovingKey, useRovingItem } from '../hooks/use-roving-focus'
@@ -274,6 +275,7 @@ export const FileCard = memo(function FileCard({
                 who is responsible for it. */}
             <AuthorshipLine authoredBy={file.authoredBy} className="mt-0.5" />
             {file.sourceDeletedAt && <SourceDeletedNote at={file.sourceDeletedAt} className="mt-0.5" />}
+            <FileNameIndexNote inName={file.revisionFacts?.fileNameSaysIndex} titleBlock={indexCodeOf(file)} className="mt-0.5" />
             {/* The editorial state, on the same side as the byline and nowhere
                 near the footer, for exactly that reason: „freigegeben" is a
                 statement about the CONTENT and „Unvergeben" one about

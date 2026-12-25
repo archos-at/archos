@@ -27,13 +27,13 @@ import { reconcileDocumentStatuses } from './reconcile-status'
 
 describe('getDocumentStatus', () => {
   it('says the index of the name the file arrived under where the title block prints another', async () => {
-    const row = makeDocument({
+    const stored = makeDocument({
+      filename: 'Plan_Index_B.pdf',
       contentHash: 'sha256:aa',
-      pageCount: 1,
       metadata: deliveredAs('Plan_Index_B.pdf', 'sha256:aa'),
-      revisionFacts: { revision: 'C' },
-    } as never)
-    vi.mocked(reconcileDocumentStatuses).mockResolvedValue([row] as never)
+    })
+    const row = { ...stored, pageCount: 1, revisionFacts: { revision: 'C' } }
+    vi.mocked(reconcileDocumentStatuses).mockResolvedValue([row])
 
     const status = await getDocumentStatus({ organizationId: 'org-1' } as AuthorizedSession, row.id)
 

@@ -51,6 +51,12 @@ describe('FileListView', () => {
     expect(within(row).getByTestId('file-list-place').closest('td')).toHaveClass('hidden')
   })
 
+  it('says on the row that the file name says another index than the title block, which keeps the column', () => {
+    renderList([doc('Plan_Index_B.pdf', { revisionFacts: { revision: 'C', fileNameSaysIndex: 'B' } }), doc('Plan_Index_D.pdf', { revisionFacts: { revision: 'D' } })])
+    expect(screen.getByRole('note')).toHaveTextContent('File name says B, title block C')
+    expect(screen.getAllByTestId('file-list-index').map((cell) => cell.textContent)).toContain('C')
+  })
+
   it('orders drawings the way they are numbered', async () => {
     const user = userEvent.setup()
     renderList()

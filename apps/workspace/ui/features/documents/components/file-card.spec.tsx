@@ -45,6 +45,11 @@ describe('the card of a page', () => {
 })
 
 describe('the card of a file', () => {
+  it('says that its name contradicts its title block', () => {
+    card({ filename: 'Plan_Index_B.pdf', revisionFacts: { revision: 'C', fileNameSaysIndex: 'B' } })
+    expect(screen.getByRole('note')).toHaveTextContent('File name says B, title block C')
+  })
+
   it('still says that it is filed', () => {
     card({ filename: 'Modell.rvt', contentType: 'application/octet-stream' })
     expect(screen.getByText('Filed')).toBeInTheDocument()

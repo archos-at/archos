@@ -2393,11 +2393,11 @@
   "document-revision-compare": [
     "{",
     "  alignment?: [number, number, number, number, number, number] | null; facts?: Fact | null;",
-    "  index_disagreements?: NameAgainstTitleBlock[]; method?: \"geometry\" | \"vision\"; moves?: Move[];",
+    "  index_disagreements?: Index_disagreement[]; method?: \"geometry\" | \"vision\"; moves?: Move[];",
     "  newer_name: string; older_name: string; openings?: Opening[]; regions: CompareRegion[]; summary: string[];",
     "}",
     "Fact = { anchors: number; markups: number; places: number; shifted: boolean; unmarked: number }",
-    "NameAgainstTitleBlock = { name: string; name_says_index: string; title_block_says_index: string }",
+    "Index_disagreement = { name: string; name_says_index: string; title_block_says_index: string }",
     "Move = {",
     "  after: { h: number; w: number; x: number; y: number }; before: { h: number; w: number; x: number; y: number };",
     "  page: number; scale: number | null; shift_m: { x: number; y: number } | null;",

@@ -1,9 +1,17 @@
+import { documentDisplayName, readsAsFileName, splitDocumentName, type NamedDocument } from './display-name'
 import { printedRevisionCode, type RevisionFacts } from './revision-facts'
 
 const SEP = '[ _.\\-]'
-const COUNTED = `(?!${SEP}*(?:von|of)(?:$|${SEP}))`
-const STATED_INDEX = new RegExp(`(?<=^|${SEP})(?:index|idx|ind|rev|revision)\\.?${SEP}?([a-z]|\\d{1,3})(?=$|${SEP})${COUNTED}`, 'gi')
-const MORE_NUMBERS = new RegExp(`^${SEP}*\\d`)
+const STATED_INDEX = new RegExp(`(?<=^|${SEP})(?:index|idx|ind|rev|revision)\\.?${SEP}?([a-z]|\\d{1,3})(?=$|${SEP})`, 'gi')
+const YEAR = '(?:19|20)\\d{2}'
+const MONTH = '(?:0?[1-9]|1[0-2])'
+const DAY = '(?:0?[1-9]|[12]\\d|3[01])'
+const DATE = `(?:${YEAR}${SEP}?(?:0[1-9]|1[0-2])${SEP}?(?:0[1-9]|[12]\\d|3[01])|${DAY}${SEP}${MONTH}${SEP}(?:${YEAR}|\\d{2})|\\d{6})`
+const SCALE = `(?:m${SEP}?)?1[:_\\-]\\d{2,4}`
+const ENDS_THE_NAME = new RegExp(`^(?:${SEP}+(?:${DATE}|${SCALE}))*$`, 'i')
+const HOLDS_DATE = new RegExp(DATE)
+const WORD_OF_A_SENTENCE = new RegExp(`(?:^|${SEP})\\p{Ll}+${SEP}+$`, 'u')
+const LOWER_CASE_LETTER = /^\p{Ll}$/u
 const COMPARABLE = /^(?:[a-z]|\d{1,3})$/i
 
 export interface IndexDisagreement {
@@ -12,8 +20,8 @@ export interface IndexDisagreement {
   titleBlock: string
 }
 
-export interface ReadDocument {
-  metadata?: unknown
+export interface ReadDocument extends NamedDocument {
+  metadata: unknown
   contentHash?: string | null
   pageCount?: number | null
   revisionFacts?: RevisionFacts | null
@@ -36,22 +44,28 @@ function deliveredName({ metadata, contentHash }: ReadDocument): string | null {
 const kindOf = (code: string): 'number' | 'letter' => (/^\d/.test(code) ? 'number' : 'letter')
 const sameCode = (code: string): string => (kindOf(code) === 'number' ? String(Number(code)) : code.toUpperCase())
 
+/** Only an index that ends the name counts, and not after a word of a sentence: “changes since rev B” is about another plan. */
 function statedIndex(name: string): string | null {
-  const stem = name.replace(/\.[a-z0-9]{1,5}$/i, '')
-  const [first, second] = [...stem.matchAll(STATED_INDEX)]
-  if (!first || second) return null
-  const isDate = kindOf(first[1]) === 'number' && MORE_NUMBERS.test(stem.slice(first.index + first[0].length))
-  return isDate ? null : first[1]
+  const text = name.normalize('NFC')
+  const stem = readsAsFileName(text) ? splitDocumentName(text).stem : text
+  const [only, second] = [...stem.matchAll(STATED_INDEX)]
+  if (!only || second || WORD_OF_A_SENTENCE.test(stem.slice(0, only.index))) return null
+  const code = only[1]
+  const after = stem.slice(only.index + only[0].length)
+  const isAbbreviationBeforeDate = LOWER_CASE_LETTER.test(code) && HOLDS_DATE.test(after)
+  return ENDS_THE_NAME.test(after) && !isAbbreviationBeforeDate ? sameCode(code) : null
 }
 
-/** One page, one title block, against a name that says „Index“ or „Rev“ once with the same kind of index. */
+/** One page, one title block, against a name that still says the index its content arrived under. */
 export function indexDisagreement(document: ReadDocument): IndexDisagreement | null {
-  const name = deliveredName(document)
+  const delivered = deliveredName(document)
   const printed = printedRevisionCode(document.revisionFacts?.revision)
-  if (!name || document.pageCount !== 1 || !printed || !COMPARABLE.test(printed)) return null
-  const stated = statedIndex(name)
-  if (!stated || kindOf(stated) !== kindOf(printed) || sameCode(stated) === sameCode(printed)) return null
-  return { name, inName: sameCode(stated), titleBlock: sameCode(printed) }
+  if (!delivered || document.pageCount !== 1 || !printed || !COMPARABLE.test(printed)) return null
+  const name = documentDisplayName(document)
+  const stated = statedIndex(delivered)
+  if (!stated || statedIndex(name) !== stated) return null
+  if (kindOf(stated) !== kindOf(printed) || stated === sameCode(printed)) return null
+  return { name, inName: stated, titleBlock: sameCode(printed) }
 }
 
 export function withIndexInName(document: ReadDocument): RevisionFacts | null {

@@ -13,6 +13,7 @@ vi.mock('@/lib/authz/feature-flags', () => ({ isCollaborationEnabled: vi.fn(() =
 import { tallyLiveMarks } from '@/lib/annotations/repository'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { memberReader } from './document-reader'
+import { deliveredAs } from './index-in-name'
 import type { DocumentListRow } from './repository'
 import { toListedDocuments } from './shelf-listing'
 
@@ -61,5 +62,24 @@ describe('toListedDocuments: the open Anmerkungen on each row', () => {
       ['doc-1', { open: 2, proposed: 1, forYou: 1 }],
       ['doc-2', null],
     ])
+  })
+})
+
+describe('toListedDocuments: a file name that contradicts its title block', () => {
+  it('says the name’s index beside the one the title block prints, from what the row recorded and no longer carries', async () => {
+    const plan = {
+      ...row('doc-1'),
+      filename: 'Plan_Index_B.pdf',
+      contentHash: 'sha256:aa',
+      screenedHash: 'sha256:aa',
+      pageCount: 1,
+      metadata: deliveredAs('Plan_Index_B.pdf', 'sha256:aa'),
+      revisionFacts: { revision: 'C' },
+    }
+
+    const [listed] = await toListedDocuments(session, [plan], memberReader('user-anna'))
+
+    expect(listed.revisionFacts).toEqual({ revision: 'C', fileNameSaysIndex: 'B' })
+    expect(listed).not.toHaveProperty('metadata')
   })
 })

@@ -20,6 +20,8 @@ import { openPageSource } from '../revision-compare/lib/page-source'
 import type { SourceLoader } from '../revision-compare/types'
 import { ChangeCard, type ChangeAsk } from './change-card'
 import { useHeldSources } from './held-sources'
+import { FileNameIndexNote } from '../file-name-index-note'
+import { indexCodeOf } from '../file-list-columns'
 import { useComparedNames, useComparedWords } from './revision-names'
 import type { PlanChanges } from './use-plan-changes'
 import { DocumentSidePanel } from '@/components/ui/document-frame'
@@ -80,6 +82,7 @@ export function ChangePanel({
       testId="document-changes"
     >
       <div className="flex flex-col gap-4" aria-live="polite">
+        <FileNameIndexNote inName={file.revisionFacts?.fileNameSaysIndex} titleBlock={indexCodeOf(file)} />
         {summary.state === 'pending' && (
           <p className="text-muted-foreground text-sm">
             {names.older ? t('list.pending', { name: names.older }) : t('list.pendingPlain')}

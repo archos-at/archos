@@ -3,5 +3,6 @@
 # date: 2026-12-25
 improvements:
   - >
-    A file whose name carries one revision letter while its title block prints another is now pointed out, in the
-    document list and in the comparison of two versions.
+    A newly uploaded one-page plan whose file name ends in another revision than its title block prints is now marked in
+    the document list and on the plan, for example “File name says B, title block C”. Comparing two versions says the
+    same, and what the title block prints stays the one that counts.

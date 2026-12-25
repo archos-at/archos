@@ -64,6 +64,12 @@ describe('PlanCompareView', () => {
     await waitFor(() => expect(calls.filter(([, args]) => args.longSide === 4000)).toHaveLength(2))
   })
 
+  it('says which file is named with another index than its title block prints', () => {
+    const named = answerOf({ ...(compared(['New wall']).structuredContent as object), index_disagreements: [{ name: 'B.pdf', name_says_index: 'B', title_block_says_index: 'C' }] })
+    render(<PlanCompareView app={specApp(() => picture).app} input={INPUT} result={named} hostContext={undefined} />)
+    expect(screen.getByRole('note')).toHaveTextContent('B.pdf: File name says B, title block C')
+  })
+
   it('counts the places the comparison does not mark, and says that they are not listed', () => {
     const facts = { places: 40, unmarked: 28, shifted: false, anchors: 9, markups: 0 }
     const many = answerOf({ ...(compared(Array.from({ length: 12 }, (_, at) => `Wall ${at}`)).structuredContent as object), facts })

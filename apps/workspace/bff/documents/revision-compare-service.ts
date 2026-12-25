@@ -17,7 +17,7 @@ import { collectionFileRef } from './collection-file-ref'
 import { indexDisagreement } from './index-in-name'
 import { reconcileDocumentStatuses } from './reconcile-status'
 import { loadForRevisions } from './revision-access'
-import { parseRevisionVisualChanges, type RevisionVisualChanges } from './revision-compare-types'
+import { parseRevisionVisualChanges, type NameAgainstTitleBlock, type RevisionVisualChanges } from './revision-compare-types'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const BACKEND_TIMEOUT_MS = 120_000
@@ -76,12 +76,6 @@ export async function loadRevisionPair(session: AuthorizedSession, newerId: stri
   return [newer, older]
 }
 
-export interface NameAgainstTitleBlock {
-  name: string
-  name_says_index: string
-  title_block_says_index: string
-}
-
 async function namesAgainstTitleBlocks(session: AuthorizedSession, documents: Document[]): Promise<NameAgainstTitleBlock[]> {
   const read = await reconcileDocumentStatuses(documents, session.organizationId, 'read').catch(() => [])
   return read.flatMap((document) => {
@@ -95,7 +89,7 @@ export async function compareRevisionVisually(
   newerId: string,
   olderId: string,
   page: number,
-): Promise<RevisionVisualChanges & { older_name: string; newer_name: string; index_disagreements?: NameAgainstTitleBlock[] }> {
+): Promise<RevisionVisualChanges & { older_name: string; newer_name: string }> {
   const [newer, older] = await loadRevisionPair(session, newerId, olderId)
   const response = await postToBackend(session, compareUrl(getBackendUrl(), newer.collectionName), {
     older: older.filename,

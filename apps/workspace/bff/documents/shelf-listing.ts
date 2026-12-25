@@ -11,6 +11,7 @@ import type { DocumentLevelPage, DocumentListRow } from './repository'
 import { keepReadable, type ListingReader, type ShelfReader } from './document-reader'
 import { canRetryRow } from './retry-policy'
 import { quarantineVerdictOf, type QuarantineVerdict } from '@/lib/upload-screening/quarantine'
+import { withIndexInName } from './index-in-name'
 
 export type ListedDocument = Omit<
   DocumentListRow,
@@ -70,6 +71,7 @@ export async function toListedDocuments(
       ...row
     }) => ({
       ...row,
+      revisionFacts: withIndexInName({ ...row, metadata }) ?? undefined,
       quarantine: quarantineVerdictOf({ quarantine }),
       retryable: canRetryRow({
         status: row.status,

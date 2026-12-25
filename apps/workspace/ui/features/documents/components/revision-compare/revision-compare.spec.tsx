@@ -380,6 +380,15 @@ describe('RevisionCompare: the agent marks the changes', () => {
     expect(mark()).toBeDisabled()
   })
 
+  it('says which of the two files is named with another index than its title block prints', async () => {
+    visual.current = idleVisual({
+      state: 'done',
+      indexDisagreements: [{ name: 'Grundriss_B.pdf', name_says_index: 'B', title_block_says_index: 'C' }],
+    })
+    await open(setup(1, 1))
+    expect(screen.getByRole('note')).toHaveTextContent('Grundriss_B.pdf: File name says B, title block C')
+  })
+
   it('keeps the facts about the whole page off the single changes, also when there are as many', async () => {
     visual.current = idleVisual({
       state: 'done',

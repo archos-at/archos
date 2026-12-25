@@ -10,7 +10,6 @@ import { mailThreadsOfDocuments, type DocumentMailThread } from '@/lib/mail-thre
 import { pageFactsOf } from '@/lib/pages/shelf-facts'
 import type { PageShelfFacts } from '@/lib/pages/shelf-facts-wire'
 import type { DocumentVersionState } from './lifecycle-types'
-import { withIndexInName } from './index-in-name'
 
 export function toDocumentWireRow(
   row: ListedDocument,
@@ -46,7 +45,7 @@ export function toDocumentWireRow(
     tags: row.tags ?? null,
     topics: row.topics ?? null,
     capture: row.capture ?? null,
-    revisionFacts: withIndexInName(row),
+    revisionFacts: row.revisionFacts ?? null,
     dossier: row.dossier ?? null,
     docReferences: row.docReferences ?? null,
     coverage: row.coverage ?? null,

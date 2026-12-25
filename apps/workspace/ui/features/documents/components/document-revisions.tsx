@@ -55,6 +55,8 @@ import { requestRevisionLink } from '../lib/revision-request'
 import { changeCaptionFor, keepTogether } from '../lib/revision-rail-copy'
 import { rowChange, rowHasContent } from '../lib/revision-row-content'
 import { DocumentArchiveAction } from './document-archive-action'
+import { FileNameIndexNote } from './file-name-index-note'
+import { indexCodeOf } from './file-list-columns'
 import { DocumentReviewControls, type DocumentReviewControlsProps } from './document-review-controls'
 import { TextComparisonView, type TextComparison } from './revision-text-comparison'
 import { DocumentVersionStateBadge } from './document-version-badge'
@@ -292,6 +294,7 @@ export function DocumentRevisions({
     tag === null ? null : tag.kind === 'index' ? tag.text : t('preview.revision.rail.dateTag', { date: tag.text })
   const numberLabel = (number: number) => t('preview.revision.rail.number', { number })
   const ownTag = tagText(revisionTag(file.filename, file.revisionFacts))
+  const nameNote = <FileNameIndexNote inName={file.revisionFacts?.fileNameSaysIndex} titleBlock={indexCodeOf(file)} />
 
   const changeCaption = changeCaptionFor(changeSummary, rows, t)
   const firstChangeKey = rows.find((row) => rowChange(row, changeSummary) !== null)?.key ?? null
@@ -381,6 +384,7 @@ export function DocumentRevisions({
         menu={menu}
         menuLabel={t('preview.revision.rail.rowMenu', { number: row.number })}
       >
+        {row.newest && nameNote}
         {version.mailOrigins && version.mailOrigins.length > 0 && (
           <MailOriginLine origins={version.mailOrigins} onOpen={projectId ? openMailOrigin : undefined} />
         )}
@@ -403,7 +407,9 @@ export function DocumentRevisions({
       changeTestId="revision-change"
       last={index === rows.length - 1}
       dataset={{ kind: 'head', number: String(row.number) }}
-    />
+    >
+      {nameNote}
+    </RevisionTimelineRow>
   )
 
   const compareEntry = (older: { id: string; filename: string }, newer: { id: string; filename: string }): ActionMenuEntry => ({
