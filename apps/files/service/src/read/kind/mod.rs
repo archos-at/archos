@@ -20,7 +20,7 @@ pub(crate) const PAGE_HEIGHT: f32 = 842.0;
 const NOTES_SIZE: f32 = 10.0;
 const NOTES_LEADING: f32 = 14.0;
 const HEADING_SIZE: f32 = 14.0;
-const ROWS_PER_PAGE: usize = 50;
+pub(crate) const ROWS_PER_PAGE: usize = 50;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -74,13 +74,13 @@ pub(crate) fn blank(number: u32) -> Page {
     Page { number, width: PAGE_WIDTH, height: PAGE_HEIGHT, blocks: Vec::new(), ink: Ink::default() }
 }
 
-pub(crate) fn table_pages(heading: Option<&str>, rows: &Rows, next: &mut u32) -> Vec<Page> {
+pub(crate) fn table_pages(heading: Option<&str>, rows: &Rows, rows_per_page: usize, next: &mut u32) -> Vec<Page> {
     let rows: Vec<&Vec<Option<String>>> = rows.iter().filter(|row| row.iter().any(Option::is_some)).collect();
     let width = rows.iter().filter_map(|row| row.iter().rposition(Option::is_some)).max().map_or(0, |last| last + 1);
     let Some((head, body)) = rows.split_first() else { return Vec::new() };
     let cut = |row: &Vec<Option<String>>| (0..width).map(|at| row.get(at).cloned().flatten()).collect::<Vec<_>>();
     let mut pages = Vec::new();
-    let chunks: Vec<&[&Vec<Option<String>>]> = if body.is_empty() { vec![&[]] } else { body.chunks(ROWS_PER_PAGE).collect() };
+    let chunks: Vec<&[&Vec<Option<String>>]> = if body.is_empty() { vec![&[]] } else { body.chunks(rows_per_page).collect() };
     for chunk in chunks {
         let mut page = blank(*next);
         *next += 1;
@@ -174,14 +174,14 @@ mod tests {
         let mut rows: Rows = vec![row(&["Raum", "Fläche", ""]), row(&["", "", ""])];
         rows.extend((1..=120).map(|at| row(&[&format!("R{at}"), "12,5", ""])));
         let mut next = 3;
-        let pages = table_pages(Some("Flächen"), &rows, &mut next);
+        let pages = table_pages(Some("Flächen"), &rows, ROWS_PER_PAGE, &mut next);
         assert_eq!((pages.len(), next), (3, 6));
         let tables: Vec<&Table> =
             pages.iter().flat_map(|page| &page.blocks).filter_map(|block| if let Block::Table(table) = block { Some(table) } else { None }).collect();
         assert_eq!(tables.iter().map(|table| table.rows.len()).collect::<Vec<_>>(), vec![51, 51, 21]);
         assert!(tables.iter().all(|table| table.rows.first() == Some(&row(&["Raum", "Fläche"]))));
         assert!(pages.iter().all(|page| page.text().starts_with("Flächen\n\n| Raum | Fläche |")));
-        assert!(table_pages(None, &vec![row(&["", ""])], &mut next).is_empty());
+        assert!(table_pages(None, &vec![row(&["", ""])], ROWS_PER_PAGE, &mut next).is_empty());
     }
 
     #[test]
