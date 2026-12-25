@@ -501,6 +501,7 @@ export const projects: typeof en.projects = {
       moreHint: 'Optional, und jederzeit später ergänzbar.',
     },
     documentRole: {
+      loadFailed: 'Die Zuordnungen konnten nicht geladen werden.',
       takePhoto: 'Foto aufnehmen',
       loading: 'Zuordnungen werden geladen …',
       boundAria: 'Zugeordnet als {role}',

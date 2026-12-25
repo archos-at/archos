@@ -491,6 +491,7 @@ export const projects = {
       moreHint: 'Optional, and can be added at any time.',
     },
     documentRole: {
+      loadFailed: 'The assignments could not be loaded.',
       takePhoto: 'Take photo',
       loading: 'Loading assignments …',
       boundAria: 'Assigned as {role}',
