@@ -105,13 +105,12 @@ export async function projectsHolding<T extends Pick<Project, 'id' | 'status'>>(
   projects: readonly T[],
   permissions: readonly ProjectPermission[] = ['project:view']
 ): Promise<T[]> {
-  if (hasPermission(session, ORG_PERMISSIONS.projectsAdminister)) return [...projects]
-
+  const administers = hasPermission(session, ORG_PERMISSIONS.projectsAdminister)
   const holds = async (project: T): Promise<boolean> => {
     const closed = isProjectClosed(project)
     const asked = closed ? keptWhenClosed(permissions) : permissions
     if (asked.length === 0) return false
-    if (closed && openToOrganizationWhenClosed(asked)) return true
+    if (administers || (closed && openToOrganizationWhenClosed(asked))) return true
     const effective = await effectiveResourcePermissions({
       organizationMembershipId: session.organizationMembershipId,
       organizationId: session.organizationId,
