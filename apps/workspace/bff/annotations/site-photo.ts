@@ -21,6 +21,7 @@ import { personLocale } from '@/lib/user-preferences/person-locale'
 import { PERSON, requireWritableDocument, type AnnotationActor } from './annotation-access'
 import { viewOf } from './annotation-views'
 import { announce } from './annotation-events'
+import { share } from './carry-place'
 import { replyToAnnotation } from './annotation-replies'
 import { updateAnnotation } from './service'
 import {
@@ -46,8 +47,6 @@ import type { SitePhotoCheckerKind } from './site-photo-verdicts'
 import type { AnnotationKind, AnnotationStatus, AnnotationView } from './types'
 
 const checkUrl = (backendUrl: string): string => `${backendUrl}/v1/site-photo-check`
-
-const share = (value: number | null): number => Math.min(Math.max(Number.isFinite(value) ? (value ?? 0) : 0, 0), 1)
 
 const outsideRestricted = (doc: Pick<Document, 'collectionName'>): boolean =>
   restrictedCollectionBase(doc.collectionName.toLowerCase()) === null
