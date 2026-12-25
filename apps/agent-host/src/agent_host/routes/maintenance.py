@@ -12,6 +12,9 @@ from fastapi import Request
 from pydantic import BaseModel
 from pydantic import Field
 
+from agent.tools.documents.draft_store import delete_conversation_drafts
+from agent.tools.execute.tool_data import delete_conversation_tool_data
+
 from .internal_auth import _DEV_APP_ENVS  # noqa: F401 - re-export for backwards compatibility
 from .internal_auth import _DEV_DEFAULT_TOKEN  # noqa: F401 - re-export for backwards compatibility
 from .internal_auth import _require_internal_token
@@ -63,6 +66,12 @@ async def _purge_checkpoints(conversation_ids: list[str]) -> None:
                     (conversation_ids,),
                 )
         await conn.commit()
+
+
+async def _purge_working_directories(conversation_ids: list[str]) -> None:
+    for conversation_id in conversation_ids:
+        await delete_conversation_tool_data(conversation_id)
+        await delete_conversation_drafts(conversation_id)
 
 
 class ReconcileSummariesRequest(BaseModel):
@@ -244,6 +253,7 @@ def add_maintenance_routes(router: APIRouter) -> None:
             jobs_deleted = await _purge_jobs(body.collection_name)
 
         await _purge_checkpoints(body.conversation_ids)
+        await _purge_working_directories(body.conversation_ids)
 
         return {
             "status": "failed" if collection_status == "failed" else "ok",
