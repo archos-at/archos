@@ -17,6 +17,7 @@ export interface HighlightPayload {
   label?: unknown
   status?: unknown
   rule_id?: unknown
+  value?: unknown
 }
 
 const OPERATORS = ['eq', 'neq', 'contains', 'gt', 'gte', 'lt', 'lte', 'exists', 'missing'] as const
@@ -93,7 +94,8 @@ export function cardHighlightSpecs(payload: readonly HighlightPayload[]): BimHig
     if (!label) continue
     const status = STATUSES.find((candidate) => candidate === group.status) ?? 'info'
     const ruleId = nonEmpty(group.rule_id)
-    const said = { label, status, ...(ruleId ? { ruleId } : {}) }
+    const value = nonEmpty(group.value)
+    const said = { label, status, ...(ruleId ? { ruleId } : {}), ...(value ? { value } : {}) }
     const globalIds = stringList(group.global_ids)
     if (globalIds) {
       specs.push({ globalIds, ...said })
