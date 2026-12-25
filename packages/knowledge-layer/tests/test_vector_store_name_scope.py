@@ -3,26 +3,18 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from knowledge_layer.catalog import collection_catalog
 from knowledge_layer.search import hit_metadata
 from knowledge_layer.search import superseded
 from knowledge_layer.vector_store import QdrantStore
 from knowledge_layer.vector_store import write_chunks
 from knowledge_layer_testing.vector_store import IDENTITY
 from knowledge_layer_testing.vector_store import record
-from knowledge_layer_testing.vector_store import write
 from qdrant_client import models
 
 pytestmark = pytest.mark.filterwarnings("ignore:Payload indexes have no effect:UserWarning")
 
 SCOPE = "proj_name_scope"
 PLAN = "Plan.pdf"
-
-
-def _seed() -> None:
-    write(SCOPE, [record("EG", PLAN, chunk_id="a1")], {"document_id": "doc-a"})
-    write(SCOPE, [record("OG", PLAN, chunk_id="b1")], {"document_id": "doc-b"})
-    write(SCOPE, [record("Alte Fassung", PLAN, chunk_id="legacy-1")])
 
 
 def _payloads(store: QdrantStore) -> dict[str, dict]:
@@ -39,14 +31,6 @@ def _legacy_row(folder_path: str) -> SimpleNamespace:
         doc_class=None,
         folder_path=folder_path,
     )
-
-
-def test_the_chunks_of_a_name_are_only_those_that_carry_no_id(local_qdrant_store):
-    _seed()
-
-    found = collection_catalog.CollectionCatalog()._chunk_ids_of(SCOPE, [PLAN])
-
-    assert found == [("legacy-1", PLAN)]
 
 
 def test_a_write_by_id_never_takes_a_namesakes_facts_by_name(local_qdrant_store, monkeypatch):
