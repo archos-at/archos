@@ -1,8 +1,9 @@
 import { validateProfilePatchVocabulary } from '@/lib/project-profile/intake-vocabulary'
 import type { ProfileAlternative, ProfileEvidence } from '@/lib/project-profile/evidence-schema'
+import { encodePointerSegment } from '@/lib/project-profile/json-pointer'
 import type { ProjectAssumption, ProjectFact, ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
 import { reasonFromEvidence } from './evidence'
-import { confirmedFact, pointerSegment, suggestedAssumption, withoutAlternative } from './profile-edits'
+import { confirmedFact, suggestedAssumption, withoutAlternative } from './profile-edits'
 import type { DismissedValue, IntakeDecision, IntakeDecisionResult } from './types'
 
 export const DECISION_REFUSALS = {
@@ -134,7 +135,7 @@ function dismiss(profile: ProjectProfile, key: string, now: string): Step {
 
 function answer(profile: ProjectProfile, key: string, value: ProjectPrimitiveValue, by: Decider): Step {
   try {
-    validateProfilePatchVocabulary([{ op: 'add', path: `/facts/${pointerSegment(key)}`, value }])
+    validateProfilePatchVocabulary([{ op: 'add', path: `/facts/${encodePointerSegment(key)}`, value }])
   } catch (error) {
     const reason = error instanceof Error ? error.message.slice(0, 300) : DECISION_REFUSALS.vocabulary
     return refuse(profile, key, reason)

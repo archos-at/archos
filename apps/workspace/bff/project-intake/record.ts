@@ -1,6 +1,7 @@
 import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
 import { validateProfilePatchVocabulary } from '@/lib/project-profile/intake-vocabulary'
 import type { DocumentEvidence } from '@/lib/project-profile/evidence-schema'
+import { encodePointerSegment } from '@/lib/project-profile/json-pointer'
 import type { ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
 import {
   buildingsTouchedBy,
@@ -14,7 +15,6 @@ import { classificationInputs, setupUnpublished, type SetupScopeOptions } from '
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 import {
   isMeaningfulValue,
-  pointerSegment,
   suggestedAssumption,
   withAlternative,
   withEvidence,
@@ -41,7 +41,7 @@ function outsideVocabulary(value: RecordValue, definition: ProjectIntakeDefiniti
   if (!isMeaningfulValue(value.value)) return true
   try {
     validateProfilePatchVocabulary([
-      { op: 'add', path: `/assumptions/${pointerSegment(value.key)}`, value: value.value },
+      { op: 'add', path: `/assumptions/${encodePointerSegment(value.key)}`, value: value.value },
     ])
   } catch {
     return true
