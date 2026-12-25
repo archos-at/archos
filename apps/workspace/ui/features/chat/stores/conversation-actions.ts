@@ -6,7 +6,7 @@ import { errorConcernsTheThread, getErrorMeta } from '../lib/error-registry'
 import { mergeRemoteMessages } from '../lib/remote-message-merge'
 import { withUnseenAnswer } from '../lib/turn-selectors'
 import { endsOnPrompt } from '../lib/turn-row'
-import { updateConversationInList, withConversation } from '../lib/conversation-records'
+import { conversationById, updateConversationInList, withConversation } from '../lib/conversation-records'
 import type { MessagesGet, MessagesSet, MessagesSlice } from './messages-slice-types'
 import { titledByFirstMessage } from '../lib/conversation-title'
 import { composerSubjectFor, subjectOnSide } from '../lib/composer-subject-side'
@@ -210,11 +210,8 @@ export const createConversationActions = (
     },
 
     addErrorCard: (code: ErrorCode, message?: string, details?: string, conversationId?: string) => {
-      const { currentConversation, conversations } = get()
-      const owner =
-        conversationId === undefined || conversationId === currentConversation?.id
-          ? currentConversation
-          : conversations.find((conversation) => conversation.id === conversationId)
+      const { currentConversation } = get()
+      const owner = conversationId === undefined ? currentConversation : conversationById(get(), conversationId)
       if (!owner) return
 
       const errorMeta = getErrorMeta(code)
@@ -266,11 +263,8 @@ export const createConversationActions = (
     },
 
     dismissConnectionErrors: (conversationId?: string) => {
-      const { currentConversation, conversations } = get()
-      const owner =
-        conversationId === undefined || conversationId === currentConversation?.id
-          ? currentConversation
-          : conversations.find((conversation) => conversation.id === conversationId)
+      const { currentConversation } = get()
+      const owner = conversationId === undefined ? currentConversation : conversationById(get(), conversationId)
       if (!owner) return
 
       const updatedMessages = owner.messages.filter(

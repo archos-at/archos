@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { getActiveLocale, getStoreTranslator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { isConversationOnServer } from '../conversation-on-server'
+import { conversationById } from '../lib/conversation-records'
 import { getConversationsClient } from '../lib/conversations-client-access'
 import { isRenamed, named, settledTitle } from '../lib/conversation-title'
 
@@ -54,8 +55,7 @@ export const createConversationMetadataSlice: StateCreator<
   },
 
   updateConversationTitle: (conversationId: string, title: string) => {
-    const { currentConversation, conversations } = get()
-    const before = currentConversation?.id === conversationId ? currentConversation : conversations.find((c) => c.id === conversationId)
+    const before = conversationById(get(), conversationId)
     if (!before) return
     changeConversation(conversationId, (conversation) => named(conversation, title), 'updateConversationTitle')
     syncTitle(conversationId, title, before)

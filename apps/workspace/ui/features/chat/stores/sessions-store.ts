@@ -24,7 +24,6 @@ import { turnStateFor, withoutUnseenAnswer } from '../lib/turn-selectors'
 import { createConversationMetadataSlice } from './conversation-metadata'
 
 
-export { patchConversationMessageById } from '../lib/conversation-updates'
 
 export type SessionsSlice = {
   currentUserId: string | null
