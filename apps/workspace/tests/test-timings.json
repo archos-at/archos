@@ -1378,7 +1378,6 @@
   "bff/review-meetings/service.spec.ts": 66,
   "bff/review-meetings/walk.spec.ts": 16,
   "bff/runs/kill-all.spec.ts": 27,
-  "bff/runs/plan-vocabulary.spec.ts": 35,
   "bff/runs/reconcile.integration.spec.ts": 90,
   "bff/runs/reconcile.spec.ts": 62,
   "bff/runs/run-envelope-schema.spec.ts": 20,

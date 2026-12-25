@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { modernizePlan } from './plan-vocabulary'
 
 export const MAX_PLAN_DOCUMENTS = 20
 const MAX_NAME_CHARS = 256
@@ -19,17 +18,10 @@ export const planDocumentSchema = z
 
 export type PlanDocument = z.infer<typeof planDocumentSchema>
 
-export const planDocumentsSchema = z.preprocess(
-  modernizePlan,
-  z
-    .object({
-      basis: z.array(planDocumentSchema).max(MAX_PLAN_DOCUMENTS).default([]),
-      excluded: z.array(planDocumentSchema).max(MAX_PLAN_DOCUMENTS).default([]),
-    })
-    .strict()
-)
-
-export type PlanDocuments = z.infer<typeof planDocumentsSchema>
+export interface PlanDocuments {
+  basis: PlanDocument[]
+  excluded: PlanDocument[]
+}
 
 export const planDocumentLabel = (doc: PlanDocument): string => doc.title ?? doc.name
 
@@ -39,7 +31,7 @@ export const isEmptyPlanDocuments = (docs: PlanDocuments | null | undefined): bo
 export function sanitizePlanDocuments(input: unknown): PlanDocuments | null {
   const parsed = z
     .object({ basis: z.array(z.unknown()).optional(), excluded: z.array(z.unknown()).optional() })
-    .safeParse(modernizePlan(input))
+    .safeParse(input)
   if (!parsed.success) return null
   const seen = new Set<string>()
   const take = (rows: unknown[] | undefined): PlanDocument[] => {
@@ -59,5 +51,5 @@ export function sanitizePlanDocuments(input: unknown): PlanDocuments | null {
   const excluded = take(parsed.data.excluded)
   const basis = take(parsed.data.basis)
   if (basis.length === 0 && excluded.length === 0) return null
-  return { basis: basis, excluded: excluded }
+  return { basis, excluded }
 }

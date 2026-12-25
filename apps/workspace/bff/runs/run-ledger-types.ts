@@ -55,52 +55,6 @@ export const RUN_LEDGER_LIFECYCLE = defineLifecycle<
   },
 })
 
-export const LEGACY_RUN_PHASE: Readonly<Record<string, RunPhase>> = {
-  planen: 'planning',
-  recherchieren: 'researching',
-  pruefen: 'checking',
-  schreiben: 'writing',
-  abgelegt: 'filed',
-}
-
-export const LEGACY_RUN_STATUS: Readonly<Record<string, RunStatus>> = {
-  angelegt: 'created',
-  laeuft: 'running',
-  wartet: 'waiting',
-  fertig: 'done',
-  fehlgeschlagen: 'failed',
-  abgebrochen: 'cancelled',
-  unterbrochen: 'interrupted',
-}
-
-const isLooseRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const mapped = (value: unknown, table: Readonly<Record<string, string>>): unknown =>
-  typeof value === 'string' && Object.hasOwn(table, value) ? table[value] : value
-
-const mapPhaseOf = (entry: unknown): unknown =>
-  isLooseRecord(entry) ? { ...entry, phase: mapped(entry.phase, LEGACY_RUN_PHASE) } : entry
-
-export function modernizeRunLedger(raw: unknown): unknown {
-  if (!isLooseRecord(raw)) return raw
-  const out: Record<string, unknown> = { ...raw }
-  if ('status' in out) out.status = mapped(out.status, LEGACY_RUN_STATUS)
-  if (Array.isArray(out.phases)) out.phases = out.phases.map(mapPhaseOf)
-  if (Array.isArray(out.steps)) out.steps = out.steps.map(mapPhaseOf)
-  if (isLooseRecord(out.error) && Array.isArray(out.error.completedBefore)) {
-    out.error = {
-      ...out.error,
-      completedBefore: out.error.completedBefore.map((phase) => mapped(phase, LEGACY_RUN_PHASE)),
-    }
-  }
-  if ('grundlage' in out) {
-    if (!('basis' in out)) out.basis = out.grundlage
-    delete out.grundlage
-  }
-  return out
-}
-
 export const MAX_RUN_ID_CHARS = 64
 export const MAX_STEPS = 50
 export const MAX_STEP_ID_CHARS = 64
