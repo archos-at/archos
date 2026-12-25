@@ -122,9 +122,6 @@ const mapStoredMessage = (message: ServerMessageInput): ChatMessage | null => {
       const interactions = sanitizeCardInteractions(metadata.cardInteractions)
       return interactions ? { cardInteractions: interactions } : {}
     })(),
-    ...(Array.isArray(metadata.enabledDataSources)
-      ? { enabledDataSources: metadata.enabledDataSources as string[] }
-      : {}),
     ...(Array.isArray(metadata.messageFiles)
       ? { messageFiles: metadata.messageFiles as Array<{ id: string; fileName: string }> }
       : {}),

@@ -91,7 +91,6 @@ export interface ChatMessage {
   thinkingSteps?: StoredThinkingStep[]
   citations?: CitationSource[]
   deepResearchJobId?: string
-  enabledDataSources?: string[]
   messageFiles?: Array<{ id: string; fileName: string }>
   answerExcerpt?: AnswerExcerpt
   replacesMessageId?: string

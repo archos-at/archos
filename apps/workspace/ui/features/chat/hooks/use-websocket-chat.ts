@@ -431,7 +431,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         return { ok: false }
       }
 
-      const { dataSourcesForMessage, dataSourcesOnWire, messageFiles } = sendMetadataOf(conversationId)
+      const { dataSourcesOnWire, messageFiles } = sendMetadataOf(conversationId)
       const messageId = uuidv4()
 
       const ensured = store._ensureConversationExists?.()
@@ -441,7 +441,6 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         content,
         timestamp: new Date(),
         messageType: 'user',
-        enabledDataSources: dataSourcesForMessage,
         messageFiles: messageFiles.length > 0 ? messageFiles : undefined,
         ...(options.answerExcerpt ? { answerExcerpt: options.answerExcerpt } : {}),
         mentions: mentions.map((mention) => ({ ...mention })),
@@ -466,7 +465,6 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
               content,
               messageType: 'user',
               metadata: {
-                enabledDataSources: dataSourcesForMessage,
                 ...(messageFiles.length > 0 ? { messageFiles } : {}),
                 ...(options.answerExcerpt ? { answerExcerpt: options.answerExcerpt } : {}),
               },
@@ -507,13 +505,12 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
 
   const ask = useCallback(
     (content: string, options?: SendMessageOptions, askedIn?: string): boolean => {
-      const { dataSourcesForMessage, dataSourcesOnWire, messageFiles } = sendMetadataOf(
+      const { dataSourcesOnWire, messageFiles } = sendMetadataOf(
         askedIn ?? useChatStore.getState().currentConversation?.id
       )
       const message = addUserMessage(
         content,
         {
-          enabledDataSources: dataSourcesForMessage,
           messageFiles,
           answerExcerpt: options?.answerExcerpt,
           replacesMessageId: options?.replacesMessageId,

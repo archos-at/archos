@@ -75,7 +75,6 @@ export const createConversationActions = (
     addUserMessage: (
       content: string,
       metadata?: {
-        enabledDataSources?: string[]
         messageFiles?: Array<{ id: string; fileName: string }>
         answerExcerpt?: AnswerExcerpt
         replacesMessageId?: string
@@ -98,7 +97,6 @@ export const createConversationActions = (
         content,
         timestamp: new Date(),
         messageType: 'user',
-        enabledDataSources: metadata?.enabledDataSources,
         messageFiles: metadata?.messageFiles,
         ...(metadata?.answerExcerpt ? { answerExcerpt: metadata.answerExcerpt } : {}),
         ...(metadata?.replacesMessageId ? { replacesMessageId: metadata.replacesMessageId } : {}),

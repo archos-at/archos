@@ -116,7 +116,6 @@ export const createConversationPersistenceSlice: StateCreator<
             provenance: { stopped: true, ...(message.interrupted && { interrupted: true }) },
           }),
           ...(message.cardInteractions && { cardInteractions: message.cardInteractions }),
-          ...(message.enabledDataSources && { enabledDataSources: message.enabledDataSources }),
           ...(message.messageFiles && { messageFiles: message.messageFiles }),
           ...(message.answerExcerpt && { answerExcerpt: message.answerExcerpt }),
           ...(message.replacesMessageId && { replacesMessageId: message.replacesMessageId }),

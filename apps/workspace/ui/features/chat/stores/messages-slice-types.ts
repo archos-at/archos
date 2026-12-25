@@ -49,7 +49,6 @@ export type MessagesSlice = {
   addUserMessage: (
     content: string,
     metadata?: {
-      enabledDataSources?: string[]
       messageFiles?: Array<{ id: string; fileName: string }>
       answerExcerpt?: AnswerExcerpt
       replacesMessageId?: string
