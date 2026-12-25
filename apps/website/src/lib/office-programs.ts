@@ -2,7 +2,7 @@ import data from '../data/office-programs.json'
 import { localePath, type Locale, type RouteKey } from '../i18n/paths'
 import identity from './identity'
 
-export type OfficeTask = 'law-at' | 'law-de' | 'documents' | 'dwg' | 'model-check' | 'plan-comparison' | 'rendering' | 'tendering' | 'writing'
+export type OfficeTask = 'law-at' | 'law-de' | 'documents' | 'measuring' | 'dwg' | 'model-check' | 'plan-comparison' | 'rendering' | 'tendering' | 'writing'
 
 interface Coverage {
   source?: string
@@ -38,7 +38,7 @@ export const coverOf = (program: OfficeProgram, task: OfficeTask): Cover => {
 }
 export const coveredTasks = (program: OfficeProgram): number => Object.keys(program.does).length
 export const programsFor = (task: OfficeTask): OfficeProgram[] => PROGRAMS.filter((program) => covers(program, task))
-export const PROJECT_TASKS: OfficeTask[] = ['law-at', 'documents', 'model-check', 'plan-comparison', 'writing']
+export const PROJECT_TASKS: OfficeTask[] = ['law-at', 'documents', 'measuring', 'model-check', 'plan-comparison', 'writing']
 
 export const projectTasksCovered = (program: OfficeProgram): number => PROJECT_TASKS.filter((task) => covers(program, task)).length
 

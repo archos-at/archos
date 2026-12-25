@@ -7,7 +7,7 @@ import { LOCALES } from '../i18n/paths';
 import { coveredTasks, covers, evidenceOf, isComing, isOwn, OFFICE_TASKS, PROGRAMS, PROJECT_TASKS, programName, programsFor, programsWithEveryLaw, projectTasksCovered, type OfficeProgram, type OfficeTask } from './office-programs';
 
 const COPY = join(import.meta.dir, '../i18n');
-const NUMBERS = { de: ['null', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun'], en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'] };
+const NUMBERS = { de: ['null', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn'], en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'] };
 const own = PROGRAMS.find(isOwn)!;
 const others = PROGRAMS.filter((program) => !isOwn(program));
 const widest = Math.max(...PROGRAMS.map(coveredTasks));
@@ -41,11 +41,11 @@ describe('the comparison of programs', () => {
     expect(comparison.en.hero.text).toContain('DWG is coming.');
   });
 
-  test('only our own program covers the five project tasks, and they lead the drawing', () => {
+  test('only our own program covers the six project tasks, and they lead the drawing', () => {
     expect(OFFICE_TASKS.slice(0, PROJECT_TASKS.length)).toEqual(PROJECT_TASKS);
     expect(PROJECT_TASKS.every((task) => own.does[task] && !own.does[task].limited)).toBe(true);
     expect(others.filter((program) => projectTasksCovered(program) >= PROJECT_TASKS.length)).toEqual([]);
-    expect(others.map(projectTasksCovered).sort().reverse().slice(0, 2)).toEqual([3, 2]);
+    expect(others.map(projectTasksCovered).sort().reverse().slice(0, 3)).toEqual([3, 3, 2]);
   });
 
   test('without it the project takes the three programs the copy names, never two', () => {

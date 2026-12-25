@@ -30,7 +30,7 @@ const rows = OFFICE_TASKS.map((task) => ({
   programs: programsFor(task).map((program) => ({ name: programName(program), rel: relOf(isOwn(program)), ...evidenceOf(program, task, locale) })),
   coming: PROGRAMS.filter((program) => isComing(program, task)).map(programName),
 }));
-const [next, others] = PROGRAMS.filter((program) => !isOwn(program)).map(projectTasksCovered).sort((a, b) => b - a);
+const [next, others] = [...new Set(PROGRAMS.filter((program) => !isOwn(program)).map(projectTasksCovered))].sort((a, b) => b - a);
 const counts = [
   { value: projectTasksCovered(PROGRAMS.find(isOwn)!), text: c.together.counts.own, own: true },
   { value: next, text: c.together.counts.next, own: false },
