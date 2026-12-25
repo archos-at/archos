@@ -18,18 +18,15 @@ SCANNED = [
 
 RAW_CLIENT = re.compile(r"\b(?:Async)?OpenAI\(|\bNVIDIAEmbedding\(")
 RAW_CLIENT_HOMES = {
-    "packages/agent/src/agent/common/openrouter.py",  # openai_client
     "packages/knowledge-layer/src/knowledge_layer/embedding.py",  # make_embed_model
 }
 
 MODEL_ENDPOINT = re.compile(
     r"/chat/completions|/audio/transcriptions|[\"']/rerank[\"']|/api/alpha/decisions|\.responses\.[\w.]*create\("
 )
-ADAPTERS = re.compile(
-    r"request_body\(|PLATFORM_FIXED\.apply\(|\.apply\(\{|openai_client\(|pinned_(?:async_)?http_client\("
-)
+ADAPTERS = re.compile(r"request_body\(|PLATFORM_FIXED\.apply\(|\.apply\(\{|pinned_(?:async_)?http_client\(")
 
-ROUTED = re.compile(r"limited_async_http_client\(|pinned_(?:async_)?http_client\(|openai_client\(|residency\.enforce\(")
+ROUTED = re.compile(r"limited_async_http_client\(|pinned_(?:async_)?http_client\(|residency\.enforce\(")
 
 NO_TENANT_CONTENT = {
     "apps/agent-host/src/agent_host/context_envelope.py": "our own route path, in a docstring",
@@ -63,7 +60,7 @@ def test_no_model_client_is_built_outside_the_seam(path: Path):
     match = RAW_CLIENT.search(path.read_text(encoding="utf-8"))
     assert match is None, (
         f"{_rel(path)} builds {match.group(0)!r} by hand. Build it through common/openrouter.py "
-        "(openai_client, pinned_http_client) or embedding.make_embed_model, so its requests carry "
+        "(pinned_http_client) or embedding.make_embed_model, so its requests carry "
         "the organization's zero-data-retention policy."
     )
 
@@ -96,7 +93,7 @@ def test_every_model_endpoint_call_is_routed_by_residency(path: Path):
         return
     assert ROUTED.search(text), (
         f"{rel} talks to a model endpoint ({endpoint.group(0)!r}) on a client the residency guard does not "
-        "sit on. Send it through limited_async_http_client, pinned_http_client or openai_client, or call "
+        "sit on. Send it through limited_async_http_client or pinned_http_client, or call "
         "residency.enforce on the URL first, so a residency cell routes it into its zone (ADR-0167)."
     )
 

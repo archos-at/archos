@@ -284,12 +284,6 @@ def override_reasoning_effort(llm: object, effort: str) -> object:
     return overridden
 
 
-def _merge_zdr_extra_body(extra_body: object) -> dict[str, object]:
-    from agent.common.openrouter import ZERO_DATA_RETENTION
-
-    return ZERO_DATA_RETENTION.apply(extra_body if isinstance(extra_body, dict) else None)
-
-
 def apply_zdr_routing(llm: object) -> object:
     from agent.common.openrouter import ZERO_DATA_RETENTION
     from agent.common.openrouter import pin_chat_model

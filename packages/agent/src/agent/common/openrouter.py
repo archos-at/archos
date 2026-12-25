@@ -389,12 +389,6 @@ def scoped_data_policy() -> DataPolicy:
     return scoped if scoped is not None else ZERO_DATA_RETENTION
 
 
-def openai_client(*, base_url: str, api_key: str, policy: DataPolicy, **kwargs: Any):
-    from openai import OpenAI
-
-    return OpenAI(base_url=base_url, api_key=api_key, http_client=pinned_http_client(policy), **kwargs)
-
-
 def pinned_http_client(policy: DataPolicy = PLATFORM_FIXED, **kwargs: Any) -> httpx.Client:
     return httpx.Client(transport=_PinningTransport(policy), **kwargs)
 

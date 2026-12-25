@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from agent.common.knowledge_context import corpus_country_allowed
+from agent.common.knowledge_context import law_tools_allowed
 from agent.common.knowledge_context import parse_knowledge_context
 from agent.common.knowledge_context import set_turn_knowledge_context
 from agent.common.law_gate import jurisdiction_note
@@ -58,5 +58,5 @@ def test_the_agent_follows_the_context_alone(case_id: str):
     else:
         assert note is not None and note.startswith("## Building law: ") and heading in note
     assert ("ris" not in law_sources_withheld()) is ris_runs
-    assert corpus_country_allowed("AT") is reads_austria
+    assert law_tools_allowed("AT") is reads_austria
     assert facts_from_project_context(VIENNA_TEXT)["federal_state"] == "vienna"

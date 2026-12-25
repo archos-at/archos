@@ -6,7 +6,6 @@ from langchain_core.messages import HumanMessage
 
 from agent.common.llm_factory import enforce_chat_request_contract
 from agent.common.message_contract import CONTINUATION_TURN
-from agent.common.message_contract import ends_on_model_turn
 from agent.common.message_contract import normalize_chat_request
 
 
@@ -16,7 +15,6 @@ class TestNormalizeChatRequest:
 
         result = normalize_chat_request(messages)
 
-        assert not ends_on_model_turn(result)
         assert result[-1].content == CONTINUATION_TURN
         assert result[:2] == messages
 

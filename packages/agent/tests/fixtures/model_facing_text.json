@@ -12597,43 +12597,6 @@
       "type": "object"
     }
   },
-  "tool:intake.lookups:classification_evaluate": {
-    "description": "The building's class under its site's rules, open inputs, and the document for each.",
-    "schema": {
-      "properties": {
-        "planned": {
-          "additionalProperties": true,
-          "description": "Planned values by fact key, to try a variant.",
-          "type": "object"
-        }
-      },
-      "type": "object"
-    }
-  },
-  "tool:intake.lookups:project_base_get": {
-    "description": "The project's base knowledge: the gate (site_unknown, not_entitled, or coverage), the chain, every edition with its role, and the procedures.",
-    "schema": {
-      "properties": {},
-      "type": "object"
-    }
-  },
-  "tool:intake.lookups:site_resolve": {
-    "description": "Resolve a typed address against the official register: country, Land, municipality.",
-    "schema": {
-      "properties": {
-        "q": {
-          "description": "The address as typed, e.g. 'Herrengasse 16, 8010 Graz'.",
-          "maxLength": 200,
-          "minLength": 3,
-          "type": "string"
-        }
-      },
-      "required": [
-        "q"
-      ],
-      "type": "object"
-    }
-  },
   "tool:intake:finish_intake": {
     "description": "End the reading: tell the intake API it is done, with your summary, and stop. Call it when the needs are covered, when the documents hold nothing more for them, or when the budget is spent. Nothing runs after it. While decisive needs are open and files are unread, the first call does not finish: it names them, and a second call finishes as it is. The summary is shown to the person who checks the reading and is handed to the next reading of this project as its starting note: every claim in it rests on something a tool returned in this run (files read, values recorded, refusals), and it says plainly what stays open and which document would answer it.",
     "schema": {

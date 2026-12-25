@@ -77,7 +77,6 @@ def _response_format(key: str, payload: dict[str, Any]) -> dict[str, dict[str, A
 
 
 async def _nat_tools(out: dict[str, dict[str, Any]]) -> None:
-    from agent.agents.intake.lookups import make_intake_lookup_tools
     from agent.agents.intake.reading import make_read_document_tool
     from agent.agents.intake.tools import make_intake_tools
     from agent.common.agent_tools import load_agent_tools
@@ -120,7 +119,6 @@ async def _nat_tools(out: dict[str, dict[str, Any]]) -> None:
         shared = await load_agent_tools(builder, list(intake_config.tools))
         names = {tool.name for tool in own}
         out.update(_tool_entries("intake", [*own, *(tool for tool in shared if tool.name not in names)]))
-        out.update(_tool_entries("intake.lookups", make_intake_lookup_tools()))
 
         bound = {key.split(":", 2)[2] for key in out}
         tools = [name for name, config in functions.items() if config.get("_type") not in AGENT_TYPES]

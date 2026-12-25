@@ -102,15 +102,6 @@ class FakeNonOpenRouterModel(BaseModel):
     extra_body: dict = {}
 
 
-class TestMergeZdrExtraBody:
-    def test_preserves_other_provider_and_plugins(self):
-        from agent.common.model_overrides import _merge_zdr_extra_body
-
-        merged = _merge_zdr_extra_body({"plugins": [{"id": "response-healing"}], "provider": {"order": ["a"]}})
-        assert merged["plugins"] == [{"id": "response-healing"}]
-        assert merged["provider"] == {"order": ["a"], "zdr": True, "data_collection": "deny"}
-
-
 class TestApplyZdrRouting:
     def test_copies_openrouter_model_with_zdr(self, monkeypatch):
         from agent.common.model_overrides import apply_zdr_routing
