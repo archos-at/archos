@@ -29,7 +29,7 @@ import { ConflictError } from '@/lib/api/errors'
 import { requireWritableDocument } from '@/lib/annotations/annotation-access'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
-import type { RevisionChangeRow } from '@/lib/db/schema/revision-changes'
+import type { ListedChange } from './revision-changes-repository'
 import type { RevisionComparisonRow } from '@/lib/db/schema/revision-comparisons'
 import type { ChangeView } from './changes-wire'
 import { queueRevisionChanges, revisionChangesJobId } from './changes-queue'
@@ -77,7 +77,7 @@ describe('answersOf', () => {
 })
 
 describe('changesOf', () => {
-  const change = (overrides: Partial<RevisionChangeRow>): RevisionChangeRow =>
+  const change = (overrides: Partial<ListedChange>): ListedChange =>
     ({
       id: 'chg',
       comparisonId: 'p1',
@@ -94,7 +94,7 @@ describe('changesOf', () => {
       inkBefore: [[2000, 3000, 2100, 3000]],
       annotationId: null,
       ...overrides,
-    }) as RevisionChangeRow
+    }) as ListedChange
 
   it('lists the changes of the pages that aligned, by page and reading order, each with both boxes and the older ink', async () => {
     vi.mocked(listChanges).mockResolvedValueOnce([
