@@ -79,7 +79,7 @@ describe('the backend address has one resolver', () => {
 
 const AGENT_ADDRESSES = new Set(['getBackendUrl', 'getChatBackendUrl', 'buildProxyUrl'])
 // Both probe `/health`, which asks for no proof.
-const PUBLIC_PROBES = ['app/api/health/route.ts', 'ui/adapters/api/config.ts']
+const PUBLIC_PROBES = ['app/api/health/route.ts']
 
 /** How often a file that addresses the agent host calls the bare `fetch`, past the service headers. */
 function barefootCalls(file: string): number {
@@ -106,6 +106,6 @@ describe('every call to the agent host carries the service headers', () => {
   })
 
   it('the scan sees the probes it exempts', () => {
-    expect(PUBLIC_PROBES.map((file) => barefootCalls(path.join(UI_ROOT, file)))).toEqual([1, 1])
+    expect(PUBLIC_PROBES.map((file) => barefootCalls(path.join(UI_ROOT, file)))).toEqual([1])
   })
 })
