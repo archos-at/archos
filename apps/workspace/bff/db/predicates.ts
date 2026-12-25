@@ -21,3 +21,7 @@ export function notAfterInstant(column: SQLWrapper, at: Date): SQL<boolean> {
 export function fromDayOn(column: SQLWrapper, { day, timeZone }: DayInZone): SQL<boolean> {
   return sql<boolean>`${column} >= (${day}::date::timestamp AT TIME ZONE ${timeZone}::text)`
 }
+
+export function throughDayOn(column: SQLWrapper, { day, timeZone }: DayInZone): SQL<boolean> {
+  return sql<boolean>`${column} < ((${day}::date + 1)::timestamp AT TIME ZONE ${timeZone}::text)`
+}
