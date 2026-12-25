@@ -43,7 +43,6 @@ import { installBackgroundWorkPostgres } from "./src/data/background-work-pg";
 import { installHatchet, installHatchetNamespace } from "./src/platform/hatchet";
 import { installHatchetNetworkPolicies } from "./src/platform/hatchet-network-policies";
 import { installRabbitmq, installRabbitmqOperator } from "./src/platform/rabbitmq";
-import { installBackgroundWorkAlerts } from "./src/platform/background-work-alerts";
 import { installKeda } from "./src/platform/keda";
 import { installCiRunners } from "./src/platform/ci-runners";
 import { installHttpRoutes } from "./src/app/httproutes";
@@ -128,7 +127,6 @@ const backgroundWorkNs = installHatchetNamespace(provider);
 const backgroundWorkPg = installBackgroundWorkPostgres(cfg, provider, [backgroundWorkNs, postgres.cluster]);
 const rabbitmqOperator = installRabbitmqOperator(provider, [certManager.release]);
 const rabbitmq = installRabbitmq(cfg, provider, [backgroundWorkNs, rabbitmqOperator]);
-installBackgroundWorkAlerts(provider, [backgroundWorkNs]);
 const hatchet = installHatchet(cfg, provider, namespace, backgroundWorkPg.ownerDsn, [
   backgroundWorkNs,
   ...backgroundWorkPg.ready,
