@@ -273,13 +273,10 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
   return {
     hiddenPickOption,
     raycastAt,
-    drawOverlay,
     frameOptions,
     drawFrame,
     requestFrame,
-    frameRef,
     cameraLoopRef,
-    lastFrameRef,
     runCameraLoop,
     stopFrames,
   }
