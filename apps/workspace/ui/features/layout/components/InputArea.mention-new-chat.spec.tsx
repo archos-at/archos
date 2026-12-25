@@ -114,7 +114,11 @@ describe('InputArea — a draft that names a colleague', () => {
     ({ id, userId: 'u1', title: id, messages: [], createdAt: new Date(), updatedAt: new Date(), projectId: 'p1' }) as unknown as Conversation
   const [first, second] = [chat('s_first'), chat('s_second')]
   const composer = () => render(<InputArea isAuthenticated canCollaborate connectionMode="sse" />)
-  const open = (conversation: Conversation) => act(() => useChatStore.setState({ currentConversation: conversation }))
+  const open = (conversation: Conversation) => {
+    act(() => {
+      useChatStore.setState({ currentConversation: conversation })
+    })
+  }
   const send = async () => userEvent.setup().click(screen.getByRole('button', { name: /send message/i }))
   const namesAnna = expect.objectContaining({ mentions: [{ targetId: 'u-anna', display: 'Anna Weber' }] })
 
