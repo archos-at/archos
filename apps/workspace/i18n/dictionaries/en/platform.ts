@@ -531,6 +531,8 @@ export const platform = {
       'Re-indexing {count, plural, one {# document} other {# documents}}. The status updates as each one finishes.',
     bulkReingestNothing: 'None of the selected documents are in the corpus any more',
     bulkReingestFailed: 'Re-indexing could not be started',
+    reingestSlow: 'Re-indexing is taking longer. This list no longer updates on its own.',
+    reingestCheckAgain: 'Keep checking',
     reingestConfirmTitle: 'Re-index {count, plural, one {# document} other {# documents}}?',
     reingestConfirmDescription:
       'Their sections are rebuilt from scratch, even if the file has not changed. Until a document is done, answers cannot use it.',

@@ -535,6 +535,8 @@ export const platform: typeof en.platform = {
       '{count, plural, one {# Dokument wird} other {# Dokumente werden}} neu indexiert. Der Status aktualisiert sich laufend.',
     bulkReingestNothing: 'Keines der gewählten Dokumente ist noch im Korpus',
     bulkReingestFailed: 'Neuindexierung konnte nicht gestartet werden',
+    reingestSlow: 'Die Neuindexierung dauert länger. Diese Liste aktualisiert sich nicht mehr von selbst.',
+    reingestCheckAgain: 'Weiter prüfen',
     reingestConfirmTitle: '{count, plural, one {# Dokument} other {# Dokumente}} neu indexieren?',
     reingestConfirmDescription:
       'Die Abschnitte werden komplett neu aufgebaut, auch wenn sich die Datei nicht geändert hat. Bis ein Dokument fertig ist, können Antworten es nicht verwenden.',
