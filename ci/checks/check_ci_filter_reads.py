@@ -25,7 +25,7 @@ BEGIN = "  # Read as source by this tier's tests (ci/checks/check_ci_filter_read
 END = "  # End of the files this tier's tests read."
 TEST_NAME = re.compile(r"(^test_.*\.py$|_test\.py$|\.(spec|test)\.[cm]?[jt]sx?$)")
 PLAIN = re.compile(r"[^/`\"'\\]+")
-TOKEN = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`\n]*`|[/,]|\S")
+TOKEN = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`\n]*`|[/,]|[^\s\"'`/,]+|\S")
 
 
 def tracked() -> list[str]:
@@ -94,7 +94,7 @@ def script_tokens(source: str) -> list[str]:
         else:
             code.append(char)
         index += 1
-    return [match.group() for match in TOKEN.finditer("".join(code))]
+    return TOKEN.findall("".join(code))
 
 
 def chains(tokens: list[str]) -> list[str]:
