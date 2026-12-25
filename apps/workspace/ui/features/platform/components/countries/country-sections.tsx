@@ -46,7 +46,14 @@ function QualityState({ coverage }: { coverage: CountryCoverage }): JSX.Element 
     <div className="flex flex-col gap-1 text-sm">
       <p>{t('countryPages.quality.questions', { count: coverage.released.golden_case ?? 0 })}</p>
       <p className="text-muted-foreground">
-        {run ? t(run.finishedAt ? 'countryPages.quality.finished' : 'countryPages.quality.running', { ...run, date: formatDate(run.startedAt, locale) }) : t('countryPages.quality.noRun')}
+        {run
+          ? t(run.finishedAt ? 'countryPages.quality.finished' : 'countryPages.quality.running', {
+              date: formatDate(run.startedAt, locale),
+              cases: run.cases,
+              settled: run.settled,
+              passed: run.passed,
+            })
+          : t('countryPages.quality.noRun')}
         {run?.inPreview ? ` ${t('countryPages.quality.inPreview')}` : null}
       </p>
     </div>
