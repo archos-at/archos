@@ -293,6 +293,11 @@ features:
     capability: Project mail
     label: Wer ist das? (Parteien)
     clicks: [mail-sender-party-ask, mail-sender-party-pick, mail-sender-party-create]
+  - id: mail.topics
+    capability: Project mail
+    label: Themen
+    clicks: [topic-chips-add, topic-chips-pick, topic-chips-create, topic-chip-remove, topic-chip-open, topics-row-edit, topics-row-merge, topics-row-delete, topic-page-choose]
+    visits: ['/app/projects/[id]/topics', '/app/projects/[id]/topics/[topicId]']
   - id: mail.archive_import
     capability: Project mail
     label: Mail-Archiv importieren

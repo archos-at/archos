@@ -644,6 +644,29 @@
         "import-cancel": "mail-import-cancel"
       }
     },
+    "mail-topic-change": {
+      "discriminator": "act",
+      "defaultValue": null,
+      "routes": {
+        "create": "project-topic-create",
+        "update": "project-topic-update",
+        "delete": "project-topic-delete",
+        "merge": "project-topic-merge",
+        "split": "project-topic-split",
+        "thread-add": "project-topic-thread-add",
+        "thread-detach": "project-topic-thread-remove",
+        "mail-add": "project-topic-mail-add",
+        "mail-detach": "project-topic-mail-remove"
+      }
+    },
+    "mail-topic-get": {
+      "discriminator": "view",
+      "defaultValue": null,
+      "routes": {
+        "topics": "project-topics-get",
+        "topic": "project-topic-get"
+      }
+    },
     "memory-change": {
       "discriminator": "act",
       "defaultValue": null,
@@ -2094,6 +2117,96 @@
         "partyId"
       ],
       "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-create": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-delete": {
+      "params": [
+        "topicId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-get": {
+      "params": [
+        "topicId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-mail-add": {
+      "params": [
+        "topicId",
+        "entryId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-mail-remove": {
+      "params": [
+        "topicId",
+        "entryId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-merge": {
+      "params": [
+        "topicId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-split": {
+      "params": [
+        "topicId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-thread-add": {
+      "params": [
+        "topicId",
+        "threadId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-thread-remove": {
+      "params": [
+        "topicId",
+        "threadId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-update": {
+      "params": [
+        "topicId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topics-get": {
       "renamed": {
         "projectId": "params.id"
       }
@@ -4622,6 +4735,8 @@
     "project-same-address-list",
     "project-sheet-list",
     "project-task-run-list",
+    "project-topic-get",
+    "project-topics-get",
     "project-upload-list",
     "project-upload-screening-get",
     "proposal-get",

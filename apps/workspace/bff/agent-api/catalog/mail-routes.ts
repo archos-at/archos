@@ -28,6 +28,21 @@ export const MAIL_ROUTES = {
     'party-address-create': 'project-party-address-create',
     'party-address-delete': 'project-party-address-delete',
   },
+  'mail-topic-get': {
+    topics: 'project-topics-get',
+    topic: 'project-topic-get',
+  },
+  'mail-topic-change': {
+    create: 'project-topic-create',
+    update: 'project-topic-update',
+    delete: 'project-topic-delete',
+    merge: 'project-topic-merge',
+    split: 'project-topic-split',
+    'thread-add': 'project-topic-thread-add',
+    'thread-detach': 'project-topic-thread-remove',
+    'mail-add': 'project-topic-mail-add',
+    'mail-detach': 'project-topic-mail-remove',
+  },
   'mail-thread-change': {
     detach: 'mail-thread-entry-detach',
     unfollow: 'mail-thread-unfollow',

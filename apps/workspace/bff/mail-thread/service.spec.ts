@@ -8,6 +8,7 @@ vi.mock('@/lib/authz/folder-access', () => ({}))
 vi.mock('@/lib/authz/projects', () => ({}))
 vi.mock('@/lib/inbound-mail/access', () => ({}))
 vi.mock('@/lib/project-parties/party-book', () => ({}))
+vi.mock('@/lib/project-topics/repository', () => ({}))
 vi.mock('@/lib/organizations/time-zone', () => ({}))
 
 import { attachmentViews } from './service'

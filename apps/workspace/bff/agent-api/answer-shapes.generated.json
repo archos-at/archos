@@ -4049,10 +4049,10 @@
   ],
   "mail-thread-get": [
     "{",
-    "  id: string; counterpart: PartyLabelView | null; documentId: string; entries: MailThreadEntryView[];",
-    "  entryCount: number; followed: boolean; follows: MailThreadFollowView[]; lastEntryAt: string | null;",
-    "  managesFollows: boolean; name: string; participantDomains: string[]; partyName: string | null;",
-    "  waitingCount: number | null;",
+    "  id: string; canEditTopics: boolean; counterpart: PartyLabelView | null; documentId: string;",
+    "  entries: MailThreadEntryView[]; entryCount: number; followed: boolean; follows: MailThreadFollowView[];",
+    "  lastEntryAt: string | null; managesFollows: boolean; name: string; participantDomains: string[];",
+    "  partyName: string | null; topics: TopicLabelView[]; waitingCount: number | null;",
     "  waitingReasons: (\"attachment_left\" | \"before_follow\" | \"needs_check\" | \"sender_not_verified\")[];",
     "}",
     "PartyLabelView = { id: string; name: string; role: { id: string; label: string } | Role }",
@@ -4063,11 +4063,12 @@
     "  original: Original | null; party: PartyLabelView | null; receivedAt: string; senderDomain: string | null;",
     "  senderName: string | null;",
     "  senderTrust: \"external_unverified\" | \"external_verified\" | \"member_unverified\" | \"member_verified\" | \"not_checked\";",
-    "  sentAt: string; signerDomain: string | null; source: \"archive\" | \"inbound\";",
+    "  sentAt: string; signerDomain: string | null; source: \"archive\" | \"inbound\"; topics: TopicLabelView[];",
     "}",
     "MailThreadFollowView = {",
     "  id: string; createdAt: string; dailyCap: number; expiresAt: string; renewedAt: string | null; userId: string;",
     "}",
+    "TopicLabelView = { id: string; name: string }",
     "Role = {",
     "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
     "}",
@@ -7765,6 +7766,49 @@
     "  id: string; kind: \"document\" | \"norm\"; label: string; versionId?: string | null; versionLabel?: string | null;",
     "}",
     "PinnedOrigin = { runAt: string; runId: string }"
+  ],
+  "project-topic-create": [
+    "{ id: string; definition: string | null; name: string; tags: string[] }"
+  ],
+  "project-topic-delete": [
+    "{ result: null }"
+  ],
+  "project-topic-get": [
+    "{ canEdit: boolean; mails: TopicMailView[]; topic: ProjectTopicView; truncated: boolean }",
+    "TopicMailView = {",
+    "  documentId: string; entryId: string; heading: string; party: PartyLabelView | null; sender: string | null;",
+    "  sentAt: string; threadId: string; threadName: string; via: \"mail\" | \"thread\";",
+    "}",
+    "ProjectTopicView = { id: string; definition: string | null; name: string; tags: string[] }",
+    "PartyLabelView = { id: string; name: string; role: { id: string; label: string } | Role }",
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "project-topic-mail-add": [
+    "{ result: null }"
+  ],
+  "project-topic-mail-remove": [
+    "{ result: null }"
+  ],
+  "project-topic-merge": [
+    "{ id: string; definition: string | null; name: string; tags: string[] }"
+  ],
+  "project-topic-split": [
+    "{ id: string; definition: string | null; name: string; tags: string[] }"
+  ],
+  "project-topic-thread-add": [
+    "{ result: null }"
+  ],
+  "project-topic-thread-remove": [
+    "{ result: null }"
+  ],
+  "project-topic-update": [
+    "{ id: string; definition: string | null; name: string; tags: string[] }"
+  ],
+  "project-topics-get": [
+    "{ canEdit: boolean; topics: ProjectTopicView[] }",
+    "ProjectTopicView = { id: string; definition: string | null; name: string; tags: string[] }"
   ],
   "project-upload-list": [
     "{ nextCursor: string | null; since?: string; uploads: UploadHistoryEntry[] }",

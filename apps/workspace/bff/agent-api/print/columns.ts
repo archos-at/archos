@@ -189,6 +189,35 @@ const partyRulesAndRoles = (body: Row): Partial<Layout> => {
   }
 }
 
+const TOPIC_COLUMNS = [
+  column('id'),
+  column('name'),
+  column('definition'),
+  column('tags', 'tags', ({ tags }) => (Array.isArray(tags) && tags.length > 0 ? tags.join(', ') : null)),
+]
+
+const TOPIC_MAIL_COLUMNS = [
+  column('entryId'),
+  column('threadId'),
+  dayColumn('sent', 'sentAt'),
+  column('from', 'sender'),
+  column('party', 'party', ({ party }) => at(party, 'name')),
+  column('thread', 'threadName'),
+  column('heading'),
+  column('there through', 'via'),
+]
+
+const topicsReadOnly = (body: Row): string[] => (body.canEdit === false ? ['The person may read the topics but not change them.'] : [])
+
+const topicPage = (body: Row): Partial<Layout> => ({
+  facts: [
+    ...(isRecord(body.topic) ? [`Topic: ${String(body.topic.name)} (id ${String(body.topic.id)}).`] : []),
+    ...(isRecord(body.topic) && body.topic.definition ? [String(body.topic.definition)] : []),
+    ...(body.truncated === true ? ['More mails than this page holds; the newest are shown.'] : []),
+    ...topicsReadOnly(body),
+  ],
+})
+
 const UPLOADED_FILE_COLUMNS = [column('id'), column('name'), column('folder'), dayColumn('added', 'uploadedAt'), column('by')]
 
 const outcomeOf = (label: string): Column => ({ label, keys: ['counts'], of: ({ counts }) => at(counts, label) || null })
@@ -367,6 +396,8 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
   'project-parties-get': list('parties', 'parties', PARTY_COLUMNS, partyRulesAndRoles),
+  'project-topics-get': list('topics', 'topics', TOPIC_COLUMNS, (body) => ({ facts: topicsReadOnly(body) })),
+  'project-topic-get': list('mails', 'e-mails', TOPIC_MAIL_COLUMNS, topicPage),
   'connector-overview-get': connectors,
   'connector-get': connector,
   'connector-chat-get': connectorsInChat,
