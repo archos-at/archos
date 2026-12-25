@@ -115,6 +115,7 @@ describe('the AI settings and the page about Archicad', () => {
         </AppConfigProvider>
       </I18nProvider>
     )
+    fireEvent.click(screen.getByRole('button', { name: /^Für das ganze Büro einrichten/ }))
     return { archicad: screen.getByTestId('cad-rollout-where').textContent ?? '' }
   }
 

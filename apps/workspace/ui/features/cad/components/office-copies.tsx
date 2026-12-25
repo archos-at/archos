@@ -8,7 +8,7 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { LoadError } from '@/components/ui/load-error'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useArrival } from '@/hooks/use-arrival'
+import { useArrival, useOpenedByArrival } from '@/hooks/use-arrival'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { copyRule } from '@/lib/cad/copy-rule'
@@ -17,6 +17,7 @@ import { useLiveResource } from '../hooks/use-live-resource'
 import { COPIES_ANCHOR } from '../lib/office'
 import { CopiedModelRow, modelsByName } from './copied-model-row'
 import { Fact } from './fact'
+import { MoreInPlace } from './more-in-place'
 import { usePlaceName } from './place-link'
 
 export interface OfficeCopiesCardProps {
@@ -32,6 +33,7 @@ export function OfficeCopiesCard({ storedIn, client = HTTP_OFFICE_CAD_CLIENT }: 
   const nameOf = usePlaceName()
   const { canEdit, saved } = useOfficeCopying()
   const { data, problem, reload } = useLiveResource('office', (signal) => client.models(signal))
+  const [factsOpen, setFactsOpen] = useOpenedByArrival(COPIES_ANCHOR)
   useEffect(() => {
     if (saved > 0) void reload()
   }, [saved, reload])
@@ -46,13 +48,15 @@ export function OfficeCopiesCard({ storedIn, client = HTTP_OFFICE_CAD_CLIENT }: 
         <CardDescription>{t('office.copies.description')}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        <dl className="flex flex-col gap-3 text-sm sm:gap-2">
-          {FACTS.map((fact) => (
-            <Fact key={fact} label={t(`office.copies.facts.${fact}.label`)}>
-              {t(`office.copies.facts.${fact}.text`, { place: storedIn, rule: copyRule(t) })}
-            </Fact>
-          ))}
-        </dl>
+        <MoreInPlace label={t('office.copies.factsMore')} open={factsOpen} onOpenChange={setFactsOpen} data-attr="office-copies-facts">
+          <dl className="flex flex-col gap-3 text-sm sm:gap-2">
+            {FACTS.map((fact) => (
+              <Fact key={fact} label={t(`office.copies.facts.${fact}.label`)}>
+                {t(`office.copies.facts.${fact}.text`, { place: storedIn, rule: copyRule(t) })}
+              </Fact>
+            ))}
+          </dl>
+        </MoreInPlace>
         <div className="flex flex-col gap-3" data-testid="model-sharing">
           <Field orientation="horizontal">
             <div className="flex flex-col gap-1">

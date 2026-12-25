@@ -1,11 +1,12 @@
 'use client'
 
 import { useState, type JSX } from 'react'
-import { Check, Copy, Download, Laptop } from 'lucide-react'
+import { Check, ChevronRight, Copy, Download, Laptop } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Label } from '@/components/ui/label'
-import { useArrival } from '@/hooks/use-arrival'
+import { useArrival, useOpenedByArrival } from '@/hooks/use-arrival'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { cadUpdatesCopy } from '@/i18n/namespaces/cad-updates'
@@ -179,27 +180,41 @@ function ItsPart({ installers }: { installers: readonly CadInstaller[] }): JSX.E
   )
 }
 
-/** For the person who decides for the office: what it is, what happens where, who does what, and the way back. */
+/** For the person who decides for the office, once: one line until opened, then what happens where, who does what, and the way back. */
 export function OfficeRolloutCard({ installers, facts }: { installers: readonly CadInstaller[]; facts: OfficeFacts }): JSX.Element {
   const t = useTranslations(cadCopy)
   const nameOf = usePlaceName()
+  const [open, setOpen] = useOpenedByArrival(ROLLOUT_ANCHOR)
   return (
-    <Card ref={useArrival(ROLLOUT_ANCHOR)} id={ROLLOUT_ANCHOR} data-testid="cad-rollout-card" className="scroll-mt-6">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Laptop className="text-muted-foreground size-4" aria-hidden />
-          {nameOf('officeRollout')}
-        </CardTitle>
-        <CardDescription>{t('install.office.card')}</CardDescription>
-      </CardHeader>
-      <CardContent className="@container flex flex-col gap-8" data-testid="cad-rollout">
-        <WhatHappensWhere facts={facts} />
-        <div className="grid gap-8 @4xl:grid-cols-2">
-          <MyPart installers={installers} />
-          <ItsPart installers={installers} />
-        </div>
-        <HowToStop />
-      </CardContent>
-    </Card>
+    <Collapsible open={open} onOpenChange={setOpen} asChild>
+      <Card ref={useArrival(ROLLOUT_ANCHOR)} id={ROLLOUT_ANCHOR} data-testid="cad-rollout-card" className="group/rollout scroll-mt-6 gap-0 py-0">
+        <CollapsibleTrigger
+          className="hover:bg-muted/50 duration-quick flex w-full items-center gap-3 rounded-surface px-6 py-4 text-left transition-colors ease-out motion-reduce:transition-none"
+          data-attr="cad-rollout-open"
+        >
+          <span className="bg-muted text-muted-foreground rounded-control flex size-9 shrink-0 items-center justify-center">
+            <Laptop className="size-4" aria-hidden />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-medium">{nameOf('officeRollout')}</span>
+            <span className="text-muted-foreground text-sm text-pretty">{t('install.office.card')}</span>
+          </span>
+          <ChevronRight
+            className="text-muted-foreground duration-quick size-4 shrink-0 transition-transform ease-out group-data-[state=open]/rollout:rotate-90 motion-reduce:transition-none"
+            aria-hidden
+          />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <CardContent className="@container flex flex-col gap-8 pt-2 pb-6" data-testid="cad-rollout">
+            <WhatHappensWhere facts={facts} />
+            <div className="grid gap-8 @4xl:grid-cols-2">
+              <MyPart installers={installers} />
+              <ItsPart installers={installers} />
+            </div>
+            <HowToStop />
+          </CardContent>
+        </CollapsibleContent>
+      </Card>
+    </Collapsible>
   )
 }

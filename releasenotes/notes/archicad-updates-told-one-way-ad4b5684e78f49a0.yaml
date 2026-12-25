@@ -6,6 +6,9 @@ improvements:
     The office's Archicad page, the text for your IT, the installer and your profile now tell the same story about new
     versions: what changes while you draw, when the part inside Archicad is replaced, and how the office or your IT holds
     a version back or switches updates off.
+  - >
+    The office's Archicad page opens on the connected computers. Setting up for the whole office is one line until
+    you open it, and the longer explanations of new versions and of what is copied wait behind a click.
 fixes:
   - >
     A change card no longer shows a success tick when one of its steps failed in Archicad, and it warns when a door

@@ -65,6 +65,7 @@ describe('the computers of the office', () => {
   it('says what else can call something out of date, and what to do about each', async () => {
     draw(<OfficeComputersCard seesAll client={client()} />)
     await screen.findAllByTestId('office-computer')
+    fireEvent.click(screen.getByRole('button', { name: 'Meldet Tapir oder Archicad selbst ein Update?' }))
     const others = screen.getByTestId('office-computers-others')
     expect(others).toHaveTextContent(/Meldet Tapir in Archicad eine neue Version, hat Tapir von sich aus bei GitHub nachgesehen, der Website, auf der Enzyme APD Tapir veröffentlicht\. Lassen Sie dieses Update aus/)
     expect(others).toHaveTextContent(/Bietet Archicad selbst ein Update an, kommt das von Graphisoft, dem Hersteller von Archicad, und Ihre IT entscheidet darüber wie bisher/)
@@ -115,6 +116,7 @@ describe('what is copied from the models', () => {
 
   it('says what, where, who and since when, and counts what the reader may not see', async () => {
     draw(card(client()))
+    fireEvent.click(screen.getByRole('button', { name: 'Was genau kopiert wird, wo es liegt und wie lange' }))
     const [model] = await screen.findAllByTestId('office-copied-model')
     expect(model).toHaveTextContent('Projekt Wohnbau Lindengasse')
     expect(model).toHaveTextContent(/Erste Fassung vom \d/)
@@ -132,6 +134,7 @@ describe('what is copied from the models', () => {
 
   it('says how long versions stay, what ends them, and that they stay when a person leaves', async () => {
     draw(card(client()))
+    fireEvent.click(screen.getByRole('button', { name: 'Was genau kopiert wird, wo es liegt und wie lange' }))
     await screen.findAllByTestId('office-copied-model')
     expect(screen.getByText(/^Von selbst gelöscht werden nur Zwischenstände: .* Diese bleiben, bis jemand sie löscht oder das Projekt gelöscht wird\./)).toBeInTheDocument()
     expect(screen.getByText('Wenn jemand geht')).toBeInTheDocument()
@@ -194,6 +197,7 @@ describe('what is copied from the models', () => {
 
   it('says that the Archicad file itself never leaves, only a 3D copy as IFC', async () => {
     draw(card(client()))
+    fireEvent.click(screen.getByRole('button', { name: 'Was genau kopiert wird, wo es liegt und wie lange' }))
     await screen.findAllByTestId('office-copied-model')
     expect(screen.getByText('Die Archicad-Datei selbst (.pln) verlässt den Rechner nie. Auch Pläne, Layouts, Texte und Bemaßungen kommen nicht mit.')).toBeInTheDocument()
   })

@@ -24,8 +24,8 @@ export default async function OrganizationCadPage(): Promise<JSX.Element> {
       <div className="flex flex-col gap-6">
         <PageHeader title={t('sections.cad.title')} subtitle={t('sections.cad.subtitle')} />
         <OfficeCopyingProvider initial={await modelSharingStanding(session.organizationId)} canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)}>
-          {installers.length > 0 && <OfficeRolloutCard installers={installers} facts={await officeFacts(session, locale)} />}
           <OfficeComputersCard seesAll={canManageMembers(session)} />
+          {installers.length > 0 && <OfficeRolloutCard installers={installers} facts={await officeFacts(session, locale)} />}
           <OfficeUpdatesCard initial={await officeUpdatesStanding(session.organizationId)} canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)} />
           <OfficeCopiesCard storedIn={hostedIn(locale)} />
         </OfficeCopyingProvider>

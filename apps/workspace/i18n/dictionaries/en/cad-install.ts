@@ -42,7 +42,7 @@ export const cadInstall = {
   send: 'Send me the link',
   others: 'For another computer:',
   office: {
-    card: 'A window inside Archicad. Your team asks there about the open model, and has it checked or changed.',
+    card: 'Once for the office: your IT installs one file on each computer with Archicad.',
     where: {
       title: 'What happens where',
       computer: {

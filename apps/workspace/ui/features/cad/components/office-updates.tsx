@@ -20,6 +20,7 @@ import {
   type CadOfficeUpdatesStanding,
 } from '@/lib/cad/update-wire'
 import { formatMomentNamingToday } from '@/lib/format'
+import { MoreInPlace } from './more-in-place'
 
 const FIRST_DELAY_DAYS = 7
 
@@ -98,7 +99,10 @@ export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates }
           ))}
         </RadioGroup>
         {mode === 'manual' && <p className="text-muted-foreground text-sm text-pretty">{t('card.manualHint', { inbox: tCollaboration('inbox.navLabel') })}</p>}
-        <p className="text-muted-foreground text-sm text-pretty">{t('card.off', { manual: t('card.manual') })}</p>
+        <MoreInPlace label={t('card.how')} data-attr="office-updates-how">
+          <p className="text-muted-foreground text-sm text-pretty">{t('card.howText')}</p>
+          <p className="text-muted-foreground text-sm text-pretty">{t('card.off', { manual: t('card.manual') })}</p>
+        </MoreInPlace>
         <p className="text-sm" data-testid="office-updates-newest">
           {newest === null
             ? t('card.none')

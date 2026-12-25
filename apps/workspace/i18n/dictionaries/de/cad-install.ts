@@ -44,7 +44,7 @@ export const cadInstall: typeof en = {
   send: 'Link an mich schicken',
   others: 'Für einen anderen Rechner:',
   office: {
-    card: 'Ein Fenster in Archicad. Ihr Team fragt dort nach dem offenen Modell und lässt es prüfen oder ändern.',
+    card: 'Einmal fürs Büro: Ihre IT installiert eine Datei auf jedem Rechner mit Archicad.',
     where: {
       title: 'Was wo geschieht',
       computer: {

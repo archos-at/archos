@@ -577,6 +577,7 @@ export const cad = {
       projects: 'Last open: {projects}',
       version: '{productName} in Archicad {version}',
       newest: 'no newer version available',
+      othersMore: 'Tapir or Archicad itself offers an update?',
       others:
         'The version above is that of {productName} in Archicad only. When Tapir in Archicad reports a new version, Tapir has looked on its own at GitHub, the website where Enzyme APD publishes Tapir. Leave that update out: {productName} brings the Tapir it needs, and your IT can stop the question, as the text for your IT says. When Archicad itself offers an update, it comes from Graphisoft, the maker of Archicad, and your IT decides on it as before. {productName} runs with Archicad 25 to 30.',
       hidden: '{count, plural, one {# project you may not open} other {# projects you may not open}}',
@@ -603,6 +604,7 @@ export const cad = {
           text: 'The versions stay in the project, including those from that person’s computers. No new ones come from there: with access to the office, the connections of those computers end too.',
         },
       },
+      factsMore: 'What exactly is copied, where it is kept and for how long',
       switch: 'Copy models to the project',
       switchHint: 'Holds for the whole office: switched off, nothing new is added from any model. You delete the versions that are there below. You switch off a single model below, at its project, with the switch “{switch}”. It is there once a computer copies the model to that project and you may edit files in the project.',
       readOnly: 'Only organization admins can change this.',

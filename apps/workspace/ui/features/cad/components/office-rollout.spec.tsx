@@ -34,7 +34,16 @@ let gateway: OfficeFacts['gateway'] = GATEWAY
 const DEFAULT: ModelSharingStanding = { on: true, choice: { kind: 'default' } }
 const decided = (on: boolean): Promise<ModelSharingStanding> => Promise.resolve({ on, choice: { kind: 'recorded', at: '2026-12-23T16:51:00Z', by: 'Anna Erste' } })
 let copying = { initial: DEFAULT, canEdit: true, save: decided }
-const card = (...installers: CadInstaller[]) =>
+const ROLLOUT = /^Für das ganze Büro einrichten/
+const unfold = (name: string | RegExp) => {
+  const fold = screen.queryByRole('button', { name })
+  if (fold?.getAttribute('aria-expanded') === 'false') fireEvent.click(fold)
+}
+const unfoldAll = () => {
+  unfold(ROLLOUT)
+  unfold('Was genau kopiert wird, wo es liegt und wie lange')
+}
+const folded = (...installers: CadInstaller[]) =>
   render(
     <I18nProvider initialLocale="de">
       <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
@@ -44,6 +53,11 @@ const card = (...installers: CadInstaller[]) =>
       </AppConfigProvider>
     </I18nProvider>
   )
+const card = (...installers: CadInstaller[]) => {
+  const view = folded(...installers)
+  unfoldAll()
+  return view
+}
 const text = () => {
   if (!screen.queryByTestId('cad-rollout-text')) fireEvent.click(screen.getByRole('button', { name: 'Text zuerst lesen' }))
   return screen.getByTestId('cad-rollout-text').textContent ?? ''
@@ -59,6 +73,33 @@ afterEach(() => {
   gateway = GATEWAY
   copying = { initial: DEFAULT, canEdit: true, save: decided }
   cleanup()
+})
+
+describe('setting up for the whole office', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'))
+
+  it('is one line until someone opens it: most people never need it', () => {
+    folded(WINDOWS)
+    const row = screen.getByRole('button', { name: ROLLOUT })
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    expect(row).toHaveTextContent('Einmal fürs Büro: Ihre IT installiert eine Datei auf jedem Rechner mit Archicad.')
+    expect(screen.queryByTestId('cad-rollout')).toBeNull()
+    fireEvent.click(row)
+    expect(screen.getByTestId('cad-rollout')).toHaveTextContent('Das macht Ihre IT')
+  })
+
+  it('is open when a link leads to it, from another page or from this one', async () => {
+    window.history.replaceState(null, '', '/app/organization/cad#cad-rollout')
+    folded(WINDOWS)
+    await waitFor(() => expect(screen.getByTestId('cad-rollout')).toBeInTheDocument())
+    cleanup()
+    window.history.replaceState(null, '', '/app/organization/cad')
+    folded(WINDOWS)
+    expect(screen.queryByTestId('cad-rollout')).toBeNull()
+    window.history.replaceState(null, '', '/app/organization/cad#cad-rollout')
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    await waitFor(() => expect(screen.getByTestId('cad-rollout')).toBeInTheDocument())
+  })
 })
 
 describe('what the office sends its IT', () => {
@@ -255,6 +296,7 @@ describe('the decision whether models are copied', () => {
         </AppConfigProvider>
       </I18nProvider>
     )
+    unfoldAll()
     const switches = () => screen.getAllByRole('switch', { name: 'Modelle ins Projekt kopieren' })
     expect(switches()).toHaveLength(2)
     fireEvent.click(within(screen.getByTestId('cad-rollout-copying')).getByRole('switch'))
@@ -314,6 +356,7 @@ describe('when a model is copied', () => {
         </AppConfigProvider>
       </I18nProvider>
     )
+    unfoldAll()
     expect(rule).toContain('„Ins Projekt kopieren“ gewählt hat')
     expect(within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem')[1]).toHaveTextContent(rule)
     expect(text()).toContain(`Danach: ${rule}`)

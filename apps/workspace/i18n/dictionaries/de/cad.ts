@@ -594,6 +594,7 @@ export const cad: typeof en.cad = {
       projects: 'Zuletzt offen: {projects}',
       version: '{productName} in Archicad {version}',
       newest: 'keine neuere Version vorhanden',
+      othersMore: 'Meldet Tapir oder Archicad selbst ein Update?',
       others:
         'Die Version oben gilt nur für {productName} in Archicad. Meldet Tapir in Archicad eine neue Version, hat Tapir von sich aus bei GitHub nachgesehen, der Website, auf der Enzyme APD Tapir veröffentlicht. Lassen Sie dieses Update aus: {productName} bringt das Tapir mit, das es braucht, und Ihre IT kann diese Frage abstellen, wie es im Text für die IT steht. Bietet Archicad selbst ein Update an, kommt das von Graphisoft, dem Hersteller von Archicad, und Ihre IT entscheidet darüber wie bisher. {productName} läuft mit Archicad 25 bis 30.',
       hidden: '{count, plural, one {# Projekt, das Sie nicht öffnen dürfen} other {# Projekte, die Sie nicht öffnen dürfen}}',
@@ -620,6 +621,7 @@ export const cad: typeof en.cad = {
           text: 'Die Fassungen bleiben im Projekt, auch die von den Rechnern dieser Person. Neue kommen von dort nicht mehr: Mit dem Zugang zum Büro enden auch die Verbindungen dieser Rechner.',
         },
       },
+      factsMore: 'Was genau kopiert wird, wo es liegt und wie lange',
       switch: 'Modelle ins Projekt kopieren',
       switchHint: 'Gilt für das ganze Büro: Ausgeschaltet kommt aus keinem Modell etwas Neues dazu. Vorhandene Fassungen löschen Sie unten. Ein einzelnes Modell schalten Sie unten bei seinem Projekt aus, mit dem Schalter „{switch}“. Er steht dort, sobald ein Rechner das Modell dorthin kopiert und Sie im Projekt Dateien bearbeiten dürfen.',
       readOnly: 'Nur Organisations-Admins können das ändern.',
