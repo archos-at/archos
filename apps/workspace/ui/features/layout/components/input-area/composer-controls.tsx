@@ -55,43 +55,10 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
         </AnimatePresence>
 
         <div className="contents">
-          {/* Datenbasis — the one control for WHERE the agent may look.
-                  WITHHELD for now (product decision, 2026-08): the picker is
-                  commented out rather than deleted so it can return. While it is
-                  hidden, every turn goes out with the fetch default — every
-                  available source enabled (`fetchDataSources`) — so nothing
-                  narrows silently; only a conversation that saved a narrower
-                  selection while the control existed still restores it.
-                  To restore: uncomment this block and import `SourceBasisPicker`,
-                  `SourceBasisTrigger` and `Popover`, `PopoverTrigger`,
-                  `PopoverContent`.
-
-                  The trigger names the mix (a preset, a set of strata, "Alle
-                  Quellen"); it never renders a bare count, because the count it
-                  used to render was wrong in both directions — see
-                  components/source-basis. Open state is lifted so the trigger can
-                  tell "the reader is watching the picker" from "a preset click
-                  landed off-screen".
-
-                  <Popover open={sourcesOpen} onOpenChange={setSourcesOpen}>
-                    <PopoverTrigger asChild>
-                      <SourceBasisTrigger disabled={cannotContribute} pickerOpen={sourcesOpen} />
-                    </PopoverTrigger>
-                    <PopoverContent
-                      side="top"
-                      align="start"
-                      className="w-88 max-w-[calc(100vw-2rem)] p-3"
-                    >
-                      <SourceBasisPicker />
-                    </PopoverContent>
-                  </Popover> */}
-
           {/* Right Actions: manage-files, effort, attach, dictation, send —
                   pushed right. Dictation sits beside Send, where the thumb ends up. */}
           <div data-testid="composer-actions" className={COMPOSER_ACTIONS}>
-            {/* Manage files — opens a Dialog hosting the full FileSourcesTab
-                    (browse, upload zone, per-file delete). Replaces the old
-                    right-panel toggle. Shown only when files exist. */}
+            {/* Opens the full FileSourcesTab in a dialog. */}
             {controller.attachedFilesCount > 0 && (
               <Button
                 variant="ghost"
@@ -191,19 +158,9 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
                 </Button>
               )}
 
-              {/* Send and Stop are ONE control whose glyph morphs. They used to be
-                      two buttons swapped by a ternary, so the press target vanished
-                      under the pointer the moment a turn started, keyboard focus was
-                      dropped with it, and the loading state between them was the
-                      literal text "...". Now the button stays put (Fitts: the
-                      target the reader just hit is still there, and still focused),
-                      only its job changes, and the glyph says which job: arrow to
-                      send, square to stop. The square appears as soon as the turn
-                      exists in the store, which is when the send is accepted, and the
-                      arrow comes back the moment Stop is pressed, because
-                      `stopStreaming` settles the turn locally rather than waiting for
-                      the server's cancel. The spinner is only the residual case of a
-                      turn loading with no stop to offer (a HITL answer in flight).
+              {/* Send and Stop are ONE button whose glyph changes, so the target the
+                      reader just hit stays in place and stays focused. The spinner is
+                      for a turn loading with no stop to offer (a HITL answer in flight);
                       isResponseMode always shows send, so a HITL answer can be
                       submitted mid-turn. */}
               <Button

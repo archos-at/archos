@@ -27,6 +27,9 @@ describe('what a draft changes', () => {
     ['templates', (design) => void (design.templates.docx = 'templates/own.dotx')],
     ['fontFiles', (design) => void (faces(design).body.files['700'] = 'fonts/other.ttf')],
     ['licences', (design) => void (faces(design).body.licence.embed = !faces(design).body.licence.embed)],
+    ['purposes', (design) => void ((design.color.accent as ColorSlot).usage = 'Key figures.')],
+    ['purposes', (design) => void ((design.color.series as ColorSlot[])[1].usage = 'New work.')],
+    ['purposes', (design) => void (faces(design).mono.usage = 'Room numbers.')],
     ['details', (design) => void (design.somethingNew = 1)],
   ])('names %s when only that moves', (part, edit) => {
     expect(changesBetween(base, edited(edit))).toEqual({ shown: [], also: [part] })
@@ -38,6 +41,18 @@ describe('what a draft changes', () => {
     expect(changesBetween(base, edited((design) => void (design.language = { ...house, tables: 'grid' }))).shown).toEqual([
       { kind: 'language', axis: 'tables', after: 'grid' },
     ])
+  })
+
+  it('names no purpose that only follows from the design language or comes with new series colours', () => {
+    const language = { titles: 'quiet', accent: 'figures', tables: 'lines', corners: 'square' }
+    const figures = edited((design) => {
+      design.language = language
+      ;(design.color.accent as ColorSlot).usage = 'Key figures, and nothing else.'
+    })
+    expect(changesBetween(base, figures)).toEqual({ shown: [{ kind: 'language', axis: 'accent', after: 'figures' }], also: [] })
+
+    const series = edited((design) => void (design.color.series = [{ value: '#112233', usage: 'Series 1.' }, { value: '#445566', usage: 'Series 2.' }]))
+    expect(changesBetween(base, series).also).toEqual([])
   })
 
   it('is empty for the same look with its keys in another order', () => {

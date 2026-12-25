@@ -17,6 +17,7 @@ import type {
   SettleProposalsResult,
   UpdateEntryBody,
 } from '@/lib/base-knowledge/wire'
+import { MAX_ENTRY_PAGE } from '@/lib/base-knowledge/wire'
 import { ApiRequestError } from './api-error'
 
 export type { BaseKnowledgeEntry, BaseKnowledgeFolder, BaseKnowledgeFolders, BaseKnowledgeList, BulkEntriesResult, NormRecognition, SettleProposalsResult }
@@ -163,12 +164,27 @@ export interface ShelfCandidate {
   name: string
 }
 
+async function listRecordedDocumentIds(): Promise<ReadonlySet<string>> {
+  const recorded = new Set<string>()
+  let cursor: string | undefined
+  do {
+    const page = await listBaseKnowledge({ limit: MAX_ENTRY_PAGE, cursor })
+    for (const entry of page.entries) recorded.add(entry.documentId)
+    cursor = page.nextCursor ?? undefined
+  } while (cursor)
+  return recorded
+}
+
 export const listShelfCandidates = async (q = ''): Promise<ShelfCandidate[]> => {
   const query = new URLSearchParams({ scope: 'office_shelf', includeStandards: 'true', limit: '200' })
   if (q.trim()) query.set('q', q.trim())
-  const body = await json<{ documents: { id: string; filename: string; displayName?: string | null }[] }>(
-    await fetch(`/api/documents?${query.toString()}`),
-    'load the office shelf',
-  )
-  return body.documents.map((document) => ({ id: document.id, name: document.displayName ?? document.filename }))
+  const [body, recorded] = await Promise.all([
+    fetch(`/api/documents?${query.toString()}`).then((response) =>
+      json<{ documents: { id: string; filename: string; displayName?: string | null }[] }>(response, 'load the office shelf'),
+    ),
+    listRecordedDocumentIds(),
+  ])
+  return body.documents
+    .filter((document) => !recorded.has(document.id))
+    .map((document) => ({ id: document.id, name: document.displayName ?? document.filename }))
 }

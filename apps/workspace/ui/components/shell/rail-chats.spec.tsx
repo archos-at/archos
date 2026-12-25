@@ -56,6 +56,20 @@ describe('RailChatList — the menu at each chat', () => {
     expect(screen.getByRole('button', { name: 'elsewhere' })).toHaveFocus()
   })
 
+  test('a name that arrives while the field stands untouched is kept', async () => {
+    const onRename = vi.fn()
+    const user = userEvent.setup()
+    const { rerender } = render(<RailChatList chats={chats({ onRename })} />)
+    await user.click(screen.getByTestId('rail-chat-menu'))
+    await user.click(await screen.findByTestId('rail-chat-rename'))
+    const [chat] = chats().items
+
+    rerender(<RailChatList chats={chats({ onRename, items: [{ ...chat, title: 'Stellplätze Wien' }] })} />)
+    await user.type(await screen.findByTestId('rail-chat-rename-input'), '{Enter}')
+
+    expect(onRename).not.toHaveBeenCalled()
+  })
+
   test('a chat that is still answering can be neither renamed nor deleted', async () => {
     const onRename = vi.fn()
     const onDelete = vi.fn()

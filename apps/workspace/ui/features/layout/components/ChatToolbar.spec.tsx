@@ -40,21 +40,6 @@ vi.mock('@/features/collaboration/hooks/use-sharing', () => ({
   useShareCandidates: () => ({ candidates: [], loading: false, error: false, reload: vi.fn() }),
 }))
 
-const mockToggleSessionsPanel = vi.fn()
-
-function getLayoutState() {
-  return {
-    toggleSessionsPanel: mockToggleSessionsPanel,
-  }
-}
-
-vi.mock('../store', () => ({
-  useLayoutStore: vi.fn((selector?: (s: ReturnType<typeof getLayoutState>) => unknown) => {
-    const state = getLayoutState()
-    return selector ? selector(state) : state
-  }),
-}))
-
 const mockIsMobile = false
 vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => mockIsMobile }))
 vi.mock('@/shared/hooks/use-connection-presence', () => ({
@@ -252,6 +237,17 @@ describe('ChatToolbar', () => {
       await selectMenuItem(user, 'rename-session')
       await screen.findByRole('textbox', { name: /session title/i }, { timeout: 5000 })
       await user.keyboard('{Enter}')
+
+      expect(mockUpdateConversationTitle).not.toHaveBeenCalled()
+    })
+
+    test('a name that arrives while the field stands untouched is kept when the field is left', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(<ChatToolbar sessionTitle="Wie hoch darf" />)
+
+      await user.click(screen.getByRole('button', { name: /Wie hoch darf/ }))
+      rerender(<ChatToolbar sessionTitle="Gebäudehöhe im Bauland" />)
+      await user.tab()
 
       expect(mockUpdateConversationTitle).not.toHaveBeenCalled()
     })

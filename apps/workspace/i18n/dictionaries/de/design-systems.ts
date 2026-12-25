@@ -177,6 +177,7 @@ export const designSystems = {
       templates: 'Vorlagen',
       fontFiles: 'Schriftdateien',
       licences: 'Schriftlizenzen',
+      purposes: 'Zweck von Farben und Schriften',
       details: 'technische Angaben',
     },
     files: 'Aus Ihren Dateien übernommen: {files}',

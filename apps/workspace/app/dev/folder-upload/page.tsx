@@ -96,12 +96,10 @@ function resyncPlan(): FolderUploadPlan {
 const REFUSING: FileUploadConfig = {
   acceptedTypes: '.pdf',
   acceptedMimeTypes: [],
-  maxTotalSizeMB: 100,
   maxFileSize: 50_000_000,
   maxIfcFileSize: 0,
   maxTotalSize: 100_000_000,
   maxFileCount: 100,
-  fileExpirationCheckIntervalHours: 0,
 }
 
 const DEEP_ON_WINDOWS =

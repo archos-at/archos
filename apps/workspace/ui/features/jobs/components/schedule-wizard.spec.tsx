@@ -22,6 +22,12 @@ vi.mock('@/adapters/api/jobs-client', async (importOriginal) => {
   }
 })
 
+const listInvocableSkills = vi.fn()
+vi.mock('@/adapters/api/skills-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/adapters/api/skills-client')>()),
+  listInvocableSkills: (...args: unknown[]) => listInvocableSkills(...args),
+}))
+
 import { toast } from 'sonner'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -37,6 +43,7 @@ beforeEach(() => {
   createJob.mockReset().mockResolvedValue({ id: 'job-new' })
   updateJob.mockReset().mockResolvedValue({ id: 'job-new' })
   runJob.mockReset().mockResolvedValue({})
+  listInvocableSkills.mockReset().mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -60,6 +67,13 @@ describe('step 1 — one required answer', () => {
     expect(next()).toBeDisabled()
     await user.type(screen.getByLabelText(/The request/), 'Prüfe die Brandschutzpunkte')
     expect(next()).toBeEnabled()
+  })
+
+  test('a slash offers the skills of the task’s project', async () => {
+    listInvocableSkills.mockImplementation(async (projectId?: string) => (projectId === 'p1' ? [{ name: 'handover', description: 'Hands a phase over.', origin: 'org' }] : []))
+    const { user } = wizard()
+    await user.type(screen.getByLabelText(/The request/), '/hand')
+    expect(await screen.findByText('Hands a phase over.')).toBeInTheDocument()
   })
 
   test('moving on accepts the proposed name', async () => {

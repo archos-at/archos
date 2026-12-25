@@ -110,7 +110,6 @@ export const createConversationPersistenceSlice: StateCreator<
         messageType: message.messageType,
         metadata: {
           ...(message.errorData && { errorData: message.errorData }),
-          ...(message.fileData && { fileData: message.fileData }),
           ...(message.cards && { cards: message.cards }),
           ...(message.answerMeta && { answerMeta: message.answerMeta }),
           ...(message.stopped && {

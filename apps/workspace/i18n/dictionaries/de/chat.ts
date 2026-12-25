@@ -97,9 +97,6 @@ export const chat: typeof en.chat = {
     placeholderPersonal: 'Fragen Sie {productName} etwas …',
     placeholderSubject: 'Frage stellen …',
     placeholderResting: 'Weiterfragen …',
-    sources: 'Datengrundlage',
-    sourcesAria: 'Datengrundlage – {enabled} von {total} Quellen aktiv. Öffnet die Datenquellen.',
-    sourcesActiveMobile: '{count, plural, one {# Quelle} other {# Quellen}} aktiv',
   },
   dictation: {
     start: 'Diktieren',

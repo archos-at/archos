@@ -4,10 +4,18 @@ import {
   validateFileUpload,
   isValidFileExtension,
   isValidMimeType,
-  createEmptyValidationContext,
   type ValidationContext,
 } from './validation'
-import { MAX_FILE_SIZE, MAX_FILE_COUNT, MAX_TOTAL_SIZE } from './constants'
+import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
+
+const documentsOnly = getFileUploadConfigFromEnv({}, { ifcUploadEnabled: false })
+const { maxFileSize: MAX_FILE_SIZE, maxFileCount: MAX_FILE_COUNT, maxTotalSize: MAX_TOTAL_SIZE } = documentsOnly
+
+const emptyContext = (): ValidationContext => ({
+  existingTotalSize: 0,
+  existingFileCount: 0,
+  existingFileSizes: new Map(),
+})
 
 describe('validation', () => {
   const createFile = (name: string, size: number = 1024, type: string = 'application/pdf'): File => {
@@ -16,29 +24,29 @@ describe('validation', () => {
 
   describe('isValidFileExtension', () => {
     test('rejects files without extension', () => {
-      expect(isValidFileExtension('document')).toBe(false)
+      expect(isValidFileExtension('document', documentsOnly)).toBe(false)
     })
 
     test('rejects image extensions by default (opt-in only, needs a VLM)', () => {
-      expect(isValidFileExtension('photo.png')).toBe(false)
-      expect(isValidFileExtension('photo.jpg')).toBe(false)
-      expect(isValidFileExtension('photo.jpeg')).toBe(false)
+      expect(isValidFileExtension('photo.png', documentsOnly)).toBe(false)
+      expect(isValidFileExtension('photo.jpg', documentsOnly)).toBe(false)
+      expect(isValidFileExtension('photo.jpeg', documentsOnly)).toBe(false)
     })
 
     test('handles case insensitivity', () => {
-      expect(isValidFileExtension('document.PDF')).toBe(true)
-      expect(isValidFileExtension('document.Pdf')).toBe(true)
+      expect(isValidFileExtension('document.PDF', documentsOnly)).toBe(true)
+      expect(isValidFileExtension('document.Pdf', documentsOnly)).toBe(true)
     })
   })
 
   describe('isValidMimeType', () => {
     test('accepts empty mime type (some files lack it)', () => {
-      expect(isValidMimeType('')).toBe(true)
+      expect(isValidMimeType('', documentsOnly)).toBe(true)
     })
 
     test('rejects image mime types by default (opt-in only, needs a VLM)', () => {
-      expect(isValidMimeType('image/png')).toBe(false)
-      expect(isValidMimeType('image/jpeg')).toBe(false)
+      expect(isValidMimeType('image/png', documentsOnly)).toBe(false)
+      expect(isValidMimeType('image/jpeg', documentsOnly)).toBe(false)
     })
   })
 
@@ -47,8 +55,8 @@ describe('validation', () => {
       test('punctuates the size with the caller-supplied locale', () => {
         const files = [createFile('large.pdf', MAX_FILE_SIZE + 500_000)]
 
-        const german = validateFileUpload(files, createEmptyValidationContext(), undefined, 'de')
-        const english = validateFileUpload(files, createEmptyValidationContext(), undefined, 'en-US')
+        const german = validateFileUpload(files, emptyContext(), documentsOnly, 'de')
+        const english = validateFileUpload(files, emptyContext(), documentsOnly, 'en-US')
 
         expect(german.fileErrors[0].params).toMatchObject({ size: expect.stringContaining('100,5 MB'), limit: expect.stringContaining('100 MB') })
         expect(english.fileErrors[0].params).toMatchObject({ size: expect.stringContaining('100.5 MB'), limit: expect.stringContaining('100 MB') })
@@ -63,7 +71,7 @@ describe('validation', () => {
           existingFileSizes: new Map([['existing.pdf', 1024]]),
         }
 
-        const result = validateFileUpload([createFile('existing.pdf')], context)
+        const result = validateFileUpload([createFile('existing.pdf')], context, documentsOnly)
 
         expect(result.fileErrors).toEqual([])
         expect(result.validFiles.map((file) => file.name)).toEqual(['existing.pdf'])
@@ -77,8 +85,8 @@ describe('validation', () => {
           existingFileSizes: new Map([['a.pdf', 1 * MB], ['b.pdf', 89 * MB]]),
         }
 
-        const growing = validateFileUpload([createFile('a.pdf', 50 * MB)], context)
-        const shrinking = validateFileUpload([createFile('b.pdf', 10 * MB)], context)
+        const growing = validateFileUpload([createFile('a.pdf', 50 * MB)], context, documentsOnly)
+        const shrinking = validateFileUpload([createFile('b.pdf', 10 * MB)], context, documentsOnly)
 
         expect(growing.batchErrors.map((error) => error.code)).toEqual(['TOTAL_SIZE_EXCEEDED'])
         expect(growing.batchErrors[0].params.total).toMatch(/139/)
@@ -94,7 +102,7 @@ describe('validation', () => {
           durableCorpus: true,
         }
 
-        const result = validateFileUpload([createFile('existing.pdf')], context)
+        const result = validateFileUpload([createFile('existing.pdf')], context, documentsOnly)
 
         expect(result.fileErrors).toEqual([])
         expect(result.validFiles.map((file) => file.name)).toEqual(['existing.pdf'])
@@ -108,14 +116,14 @@ describe('validation', () => {
           durableCorpus: true,
         }
 
-        const result = validateFileUpload([createFile('a.pdf'), createFile('a.pdf'), createFile('a.pdf')], context)
+        const result = validateFileUpload([createFile('a.pdf'), createFile('a.pdf'), createFile('a.pdf')], context, documentsOnly)
 
         expect(result.fileErrors).toEqual([])
         expect(result.validFiles).toHaveLength(3)
       })
 
       test('still refuses the same name twice in one batch for a conversation, which holds one file per name', () => {
-        const result = validateFileUpload([createFile('a.pdf'), createFile('a.pdf')], createEmptyValidationContext())
+        const result = validateFileUpload([createFile('a.pdf'), createFile('a.pdf')], emptyContext(), documentsOnly)
 
         expect(result.fileErrors.map((error) => error.reason)).toEqual(['duplicate-in-batch'])
       })
@@ -125,7 +133,7 @@ describe('validation', () => {
       test('allows valid files when some have invalid types', () => {
         const files = [createFile('valid.pdf'), createFile('invalid.exe')]
 
-        const result = validateFileUpload(files)
+        const result = validateFileUpload(files, emptyContext(), documentsOnly)
 
         expect(result.validFiles).toHaveLength(1)
         expect(result.validFiles[0].name).toBe('valid.pdf')
@@ -141,7 +149,7 @@ describe('validation', () => {
           existingFileSizes: new Map([['existing.pdf', 1024]]),
         }
 
-        const result = validateFileUpload(files, context)
+        const result = validateFileUpload(files, context, documentsOnly)
 
         expect(result.batchErrors).toEqual([])
         expect(result.validFiles.map((file) => file.name)).toEqual(['existing.pdf'])
@@ -150,7 +158,7 @@ describe('validation', () => {
       test('allows valid files when some are oversized', () => {
         const files = [createFile('small.pdf', 1024), createFile('huge.pdf', MAX_FILE_SIZE + 1)]
 
-        const result = validateFileUpload(files)
+        const result = validateFileUpload(files, emptyContext(), documentsOnly)
 
         expect(result.validFiles).toHaveLength(1)
         expect(result.validFiles[0].name).toBe('small.pdf')
@@ -161,7 +169,7 @@ describe('validation', () => {
       test('refuses an empty file as empty and lets the others through', () => {
         const files = [createFile('plan.pdf'), createFile('leer.pdf', 0)]
 
-        const result = validateFileUpload(files)
+        const result = validateFileUpload(files, emptyContext(), documentsOnly)
 
         expect(result.validFiles.map((file) => file.name)).toEqual(['plan.pdf'])
         expect(result.fileErrors.map((error) => [error.file.name, error.code, error.params])).toEqual([
@@ -177,7 +185,7 @@ describe('validation', () => {
           createFile('duplicate.pdf'), // duplicate within batch
         ]
 
-        const result = validateFileUpload(files)
+        const result = validateFileUpload(files, emptyContext(), documentsOnly)
 
         expect(result.validFiles).toHaveLength(2) // valid.pdf and first duplicate.pdf
         expect(result.fileErrors).toHaveLength(2) // invalid.exe and second duplicate.pdf
@@ -194,7 +202,7 @@ describe('validation', () => {
           durableCorpus: true,
         }
 
-        const result = validateFileUpload(files, context)
+        const result = validateFileUpload(files, context, documentsOnly)
 
         expect(result.validFiles).toHaveLength(1)
         expect(result.batchErrors).toHaveLength(0)
@@ -208,7 +216,7 @@ describe('validation', () => {
           existingFileSizes: new Map(),
         }
 
-        const result = validateFileUpload(files, context)
+        const result = validateFileUpload(files, context, documentsOnly)
 
         expect(result.validFiles).toHaveLength(0)
         expect(result.batchErrors).toHaveLength(1)
@@ -221,7 +229,7 @@ describe('validation', () => {
           createFile('invalid.exe'), // This file-level error doesn't matter - batch error wins
         ]
 
-        const result = validateFileUpload(files)
+        const result = validateFileUpload(files, emptyContext(), documentsOnly)
 
         expect(result.validFiles).toHaveLength(0) // Batch error blocks all
         expect(result.batchErrors).toHaveLength(1)
@@ -235,12 +243,10 @@ describe('validation', () => {
         const customConfig = {
           acceptedTypes: '.csv,.json',
           acceptedMimeTypes: ['text/csv', 'application/json'],
-          maxTotalSizeMB: 100,
           maxFileSize: 100 * 1024 * 1024,
           maxIfcFileSize: 0,
           maxTotalSize: 100 * 1024 * 1024,
           maxFileCount: 10,
-          fileExpirationCheckIntervalHours: 0,
         }
 
         expect(isValidMimeType('text/csv', customConfig)).toBe(true)
@@ -252,20 +258,18 @@ describe('validation', () => {
         const smallSizeConfig = {
           acceptedTypes: '.pdf,.txt',
           acceptedMimeTypes: ['application/pdf', 'text/plain'],
-          maxTotalSizeMB: 1,
           maxFileSize: 1 * 1024 * 1024, // 1MB limit
           maxIfcFileSize: 0,
           maxTotalSize: 1 * 1024 * 1024,
           maxFileCount: 10,
-          fileExpirationCheckIntervalHours: 0,
         }
 
         const smallFile = createFile('small.pdf', 500 * 1024)
-        const smallResult = validateFileUpload([smallFile], createEmptyValidationContext(), smallSizeConfig)
+        const smallResult = validateFileUpload([smallFile], emptyContext(), smallSizeConfig)
         expect(smallResult.validFiles).toEqual([smallFile])
 
         const largeFile = createFile('large.pdf', 2 * 1024 * 1024)
-        const largeResult = validateFileUpload([largeFile], createEmptyValidationContext(), smallSizeConfig)
+        const largeResult = validateFileUpload([largeFile], emptyContext(), smallSizeConfig)
         expect(largeResult.fileErrors[0].code).toBe('FILE_TOO_LARGE')
       })
 
@@ -273,21 +277,19 @@ describe('validation', () => {
         const limitedConfig = {
           acceptedTypes: '.pdf,.txt',
           acceptedMimeTypes: ['application/pdf', 'text/plain'],
-          maxTotalSizeMB: 100,
           maxFileSize: 100 * 1024 * 1024,
           maxIfcFileSize: 0,
           maxTotalSize: 100 * 1024 * 1024,
           maxFileCount: 3, // Only 3 files allowed
-          fileExpirationCheckIntervalHours: 0,
         }
 
         const threeFiles = [createFile('a.pdf'), createFile('b.pdf'), createFile('c.pdf')]
-        const passResult = validateFileUpload(threeFiles, createEmptyValidationContext(), limitedConfig)
+        const passResult = validateFileUpload(threeFiles, emptyContext(), limitedConfig)
         expect(passResult.batchErrors).toEqual([])
         expect(passResult.validFiles).toHaveLength(3)
 
         const fourFiles = [createFile('a.pdf'), createFile('b.pdf'), createFile('c.pdf'), createFile('d.pdf')]
-        const failResult = validateFileUpload(fourFiles, createEmptyValidationContext(), limitedConfig)
+        const failResult = validateFileUpload(fourFiles, emptyContext(), limitedConfig)
         expect(failResult.batchErrors[0].code).toBe('MAX_FILES_EXCEEDED')
       })
 
@@ -295,20 +297,18 @@ describe('validation', () => {
         const smallTotalConfig = {
           acceptedTypes: '.pdf,.txt',
           acceptedMimeTypes: ['application/pdf', 'text/plain'],
-          maxTotalSizeMB: 1,
           maxFileSize: 100 * 1024 * 1024, // Individual files can be large
           maxIfcFileSize: 0,
           maxTotalSize: 1 * 1024 * 1024, // But total is limited to 1MB
           maxFileCount: 10,
-          fileExpirationCheckIntervalHours: 0,
         }
 
         const smallFiles = [createFile('a.pdf', 400 * 1024), createFile('b.pdf', 400 * 1024)]
-        const passResult = validateFileUpload(smallFiles, createEmptyValidationContext(), smallTotalConfig)
+        const passResult = validateFileUpload(smallFiles, emptyContext(), smallTotalConfig)
         expect(passResult.validFiles).toHaveLength(2)
 
         const largeFiles = [createFile('a.pdf', 600 * 1024), createFile('b.pdf', 600 * 1024)]
-        const failResult = validateFileUpload(largeFiles, createEmptyValidationContext(), smallTotalConfig)
+        const failResult = validateFileUpload(largeFiles, emptyContext(), smallTotalConfig)
         expect(failResult.batchErrors[0].code).toBe('TOTAL_SIZE_EXCEEDED')
       })
 
@@ -316,16 +316,14 @@ describe('validation', () => {
         const customConfig = {
           acceptedTypes: '.csv,.json',
           acceptedMimeTypes: ['text/csv', 'application/json'],
-          maxTotalSizeMB: 100,
           maxFileSize: 100 * 1024 * 1024,
           maxIfcFileSize: 0,
           maxTotalSize: 100 * 1024 * 1024,
           maxFileCount: 10,
-          fileExpirationCheckIntervalHours: 0,
         }
 
         const files = [createFile('data.pdf')]
-        const result = validateFileUpload(files, createEmptyValidationContext(), customConfig)
+        const result = validateFileUpload(files, emptyContext(), customConfig)
 
         expect(result.fileErrors[0].code).toBe('INVALID_TYPE')
         expect(result.fileErrors[0].params.accepted).toBe('.csv,.json')
@@ -336,17 +334,15 @@ describe('validation', () => {
       const nonImageConfig = {
         acceptedTypes: '.pdf,.docx,.txt,.md',
         acceptedMimeTypes: ['application/pdf'],
-        maxTotalSizeMB: 100,
         maxFileSize: 100 * 1024 * 1024,
         maxIfcFileSize: 0,
         maxTotalSize: 100 * 1024 * 1024,
         maxFileCount: 10,
-        fileExpirationCheckIntervalHours: 0,
       }
 
       test('tags an image rejection with reason image-vlm-unavailable when blocked by VLM', () => {
         const config = { ...nonImageConfig, imageUploadBlockedReason: 'vlm-unavailable' as const }
-        const result = validateFileUpload([createFile('photo.png')], createEmptyValidationContext(), config)
+        const result = validateFileUpload([createFile('photo.png')], emptyContext(), config)
 
         expect(result.fileErrors[0].code).toBe('INVALID_TYPE')
         expect(result.fileErrors[0].reason).toBe('image-vlm-unavailable')
@@ -354,7 +350,7 @@ describe('validation', () => {
 
       test('does NOT tag a non-image rejection even when images are VLM-blocked', () => {
         const config = { ...nonImageConfig, imageUploadBlockedReason: 'vlm-unavailable' as const }
-        const result = validateFileUpload([createFile('malware.exe')], createEmptyValidationContext(), config)
+        const result = validateFileUpload([createFile('malware.exe')], emptyContext(), config)
 
         expect(result.fileErrors[0].code).toBe('INVALID_TYPE')
         expect(result.fileErrors[0].reason).toBeUndefined()
@@ -362,7 +358,7 @@ describe('validation', () => {
 
       test('does NOT tag an image rejection when the block is not VLM-related', () => {
         const config = { ...nonImageConfig, imageUploadBlockedReason: null }
-        const result = validateFileUpload([createFile('photo.png')], createEmptyValidationContext(), config)
+        const result = validateFileUpload([createFile('photo.png')], emptyContext(), config)
 
         expect(result.fileErrors[0].code).toBe('INVALID_TYPE')
         expect(result.fileErrors[0].reason).toBeUndefined()
@@ -375,12 +371,10 @@ describe('a building model is not measured against the document limit', () => {
   const config = {
     acceptedTypes: '.pdf,.ifc',
     acceptedMimeTypes: ['application/pdf', 'application/octet-stream'],
-    maxTotalSizeMB: 100,
     maxFileSize: 100 * 1024 * 1024,
     maxIfcFileSize: 250 * 1024 * 1024,
     maxTotalSize: 250 * 1024 * 1024,
     maxFileCount: 10,
-    fileExpirationCheckIntervalHours: 0,
   }
   const file = (name: string, bytes: number): File => {
     const f = new File(['x'], name)
@@ -389,7 +383,7 @@ describe('a building model is not measured against the document limit', () => {
   }
 
   test('admits a 150 MB .ifc that exceeds the document limit', () => {
-    const result = validateFileUpload([file('Lacknergasse-98.ifc', 150 * 1024 * 1024)], undefined, config)
+    const result = validateFileUpload([file('Lacknergasse-98.ifc', 150 * 1024 * 1024)], emptyContext(), config)
 
     expect(result.fileErrors).toEqual([])
     expect(result.batchErrors).toEqual([])
@@ -397,19 +391,19 @@ describe('a building model is not measured against the document limit', () => {
   })
 
   test('still refuses a .ifc past the IFC ceiling', () => {
-    const result = validateFileUpload([file('federated.ifc', 300 * 1024 * 1024)], undefined, config)
+    const result = validateFileUpload([file('federated.ifc', 300 * 1024 * 1024)], emptyContext(), config)
 
     expect(result.fileErrors[0].code).toBe('FILE_TOO_LARGE')
   })
 
   test('leaves the document limit alone for everything else', () => {
-    const result = validateFileUpload([file('Einreichplan.pdf', 150 * 1024 * 1024)], undefined, config)
+    const result = validateFileUpload([file('Einreichplan.pdf', 150 * 1024 * 1024)], emptyContext(), config)
 
     expect(result.fileErrors[0].code).toBe('FILE_TOO_LARGE')
   })
 
   test('a batch carrying a model gets the IFC total, not the document one', () => {
-    const batch = validateFileUpload([file('Lacknergasse-98.ifc', 150 * 1024 * 1024)], undefined, {
+    const batch = validateFileUpload([file('Lacknergasse-98.ifc', 150 * 1024 * 1024)], emptyContext(), {
       ...config,
       maxTotalSize: 100 * 1024 * 1024,
     })
@@ -420,7 +414,7 @@ describe('a building model is not measured against the document limit', () => {
   test('a batch of ordinary documents keeps the document total', () => {
     const batch = validateFileUpload(
       [file('a.pdf', 40 * 1024 * 1024), file('b.pdf', 40 * 1024 * 1024), file('c.pdf', 40 * 1024 * 1024)],
-      undefined,
+      emptyContext(),
       { ...config, maxTotalSize: 100 * 1024 * 1024 }
     )
 
@@ -432,12 +426,10 @@ describe('a model already in the session keeps the IFC ceiling', () => {
   const config = {
     acceptedTypes: '.pdf,.ifc',
     acceptedMimeTypes: ['application/pdf', 'application/octet-stream'],
-    maxTotalSizeMB: 100,
     maxFileSize: 100 * 1024 * 1024,
     maxIfcFileSize: 250 * 1024 * 1024,
     maxTotalSize: 100 * 1024 * 1024,
     maxFileCount: 10,
-    fileExpirationCheckIntervalHours: 0,
   }
   const file = (name: string, bytes: number): File => {
     const f = new File(['x'], name)
@@ -490,7 +482,7 @@ describe('the batch caps are the session\'s, not the corpus\'s', () => {
   test('does not apply the 100 MB batch ceiling to a project or Archiv upload', () => {
     const files = [bigFile('a.pdf', 40), bigFile('b.pdf', 40), bigFile('c.pdf', 40)]
 
-    const result = validateFileUpload(files, context(true))
+    const result = validateFileUpload(files, context(true), documentsOnly)
 
     expect(result.batchErrors.some((e) => e.code === 'TOTAL_SIZE_EXCEEDED')).toBe(false)
   })
@@ -498,13 +490,13 @@ describe('the batch caps are the session\'s, not the corpus\'s', () => {
   test('still applies it to a chat session, which has no quota behind it', () => {
     const files = [bigFile('a.pdf', 40), bigFile('b.pdf', 40), bigFile('c.pdf', 40)]
 
-    const result = validateFileUpload(files, context(false))
+    const result = validateFileUpload(files, context(false), documentsOnly)
 
     expect(result.batchErrors.some((e) => e.code === 'TOTAL_SIZE_EXCEEDED')).toBe(true)
   })
 
   test('keeps the PER-FILE limit on both, because that is about the file', () => {
-    const result = validateFileUpload([bigFile('huge.pdf', 5000)], context(true))
+    const result = validateFileUpload([bigFile('huge.pdf', 5000)], context(true), documentsOnly)
 
     expect(result.validFiles).toHaveLength(0)
   })
@@ -515,19 +507,19 @@ describe('a dragged zip', () => {
     ({ items: [{ kind: 'file', type }] }) as unknown as DataTransfer
 
   test('is unsupported in a chat, where an archive is not a document', () => {
-    expect(checkDraggedFilesSupported(dragOf('application/zip'))).toBe(false)
+    expect(checkDraggedFilesSupported(dragOf('application/zip'), documentsOnly)).toBe(false)
   })
 
   test.each(['application/zip', 'application/x-zip-compressed', 'APPLICATION/ZIP'])(
     'is welcome on a shelf that unpacks it (%s)',
     (type) => {
-      expect(checkDraggedFilesSupported(dragOf(type), undefined, { allowZip: true })).toBe(true)
+      expect(checkDraggedFilesSupported(dragOf(type), documentsOnly, { allowZip: true })).toBe(true)
     }
   )
 
   test('does not make everything else welcome', () => {
     expect(
-      checkDraggedFilesSupported(dragOf('application/x-msdownload'), undefined, { allowZip: true })
+      checkDraggedFilesSupported(dragOf('application/x-msdownload'), documentsOnly, { allowZip: true })
     ).toBe(false)
   })
 })
@@ -537,10 +529,10 @@ describe('a dragged Outlook archive', () => {
     ({ items: [{ kind: 'file', type }] }) as unknown as DataTransfer
 
   test('is unsupported where the shelf does not import mail', () => {
-    expect(checkDraggedFilesSupported(dragOf('application/vnd.ms-outlook'), undefined, { allowZip: true })).toBe(false)
+    expect(checkDraggedFilesSupported(dragOf('application/vnd.ms-outlook'), documentsOnly, { allowZip: true })).toBe(false)
   })
 
   test('is welcome on a shelf that imports it as mail', () => {
-    expect(checkDraggedFilesSupported(dragOf('application/vnd.ms-outlook'), undefined, { allowMailArchives: true })).toBe(true)
+    expect(checkDraggedFilesSupported(dragOf('application/vnd.ms-outlook'), documentsOnly, { allowMailArchives: true })).toBe(true)
   })
 })

@@ -170,38 +170,6 @@ describe('useChatStore', () => {
     })
   })
 
-  describe('createConversation', () => {
-    test('creates new conversation for current user', () => {
-      useChatStore.setState({ currentUserId: 'user-1' })
-
-      const conv = useChatStore.getState().createConversation()
-
-      expect(conv.userId).toBe('user-1')
-      expect(conv.title).toBe('')
-      expect(conv.messages).toEqual([])
-      expect(useChatStore.getState().currentConversation).toEqual(conv)
-      expect(useChatStore.getState().conversations).toContainEqual(conv)
-    })
-
-    test('enables all available data sources for new conversations by default', () => {
-      useChatStore.setState({ currentUserId: 'user-1' })
-
-      const conv = useChatStore.getState().createConversation()
-
-      expect(conv.enabledDataSourceIds).toEqual(['web_search', 'knowledge_base'])
-      expect(mockLayoutState.setEnabledDataSources).toHaveBeenCalledWith([
-        'web_search',
-        'knowledge_base',
-      ])
-    })
-
-    test('throws when no user is authenticated', () => {
-      expect(() => useChatStore.getState().createConversation()).toThrow(
-        'Cannot create conversation without authenticated user'
-      )
-    })
-  })
-
   describe('ensureSession', () => {
     test('returns existing conversation ID', () => {
       const conv: Conversation = {

@@ -3,13 +3,6 @@ import { IMAGE_EXTENSIONS } from '@/shared/config/file-upload'
 import { isIfcFilename } from '@/lib/bim/types'
 import { ZIP_MIME_TYPES } from './lib/zip-types'
 import { MAIL_ARCHIVE_MIME_TYPES } from './lib/mail-archive'
-import {
-  DEFAULT_MAX_FILE_SIZE,
-  DEFAULT_MAX_TOTAL_SIZE,
-  DEFAULT_MAX_FILE_COUNT,
-  DEFAULT_ACCEPTED_FILE_TYPES,
-  DEFAULT_ACCEPTED_MIME_TYPES,
-} from './constants'
 import { formatBytes } from '@/lib/format'
 
 export type FileValidationErrorCode = 'FILE_TOO_LARGE' | 'FILE_EMPTY' | 'INVALID_TYPE' | 'DUPLICATE_FILE'
@@ -45,17 +38,6 @@ export interface ValidationContext {
   durableCorpus?: boolean
 }
 
-const DEFAULT_CONFIG: FileUploadConfig = {
-  acceptedTypes: DEFAULT_ACCEPTED_FILE_TYPES,
-  acceptedMimeTypes: DEFAULT_ACCEPTED_MIME_TYPES,
-  maxTotalSizeMB: 100,
-  maxFileSize: DEFAULT_MAX_FILE_SIZE,
-  maxIfcFileSize: 0,
-  maxTotalSize: DEFAULT_MAX_TOTAL_SIZE,
-  maxFileCount: DEFAULT_MAX_FILE_COUNT,
-  fileExpirationCheckIntervalHours: 0,
-}
-
 function isImageFileName(fileName: string): boolean {
   const idx = fileName.lastIndexOf('.')
   if (idx <= 0) return false
@@ -63,10 +45,7 @@ function isImageFileName(fileName: string): boolean {
   return (IMAGE_EXTENSIONS as readonly string[]).includes(ext)
 }
 
-export function isValidFileExtension(
-  fileName: string,
-  config: FileUploadConfig = DEFAULT_CONFIG
-): boolean {
+export function isValidFileExtension(fileName: string, config: FileUploadConfig): boolean {
   const parts = fileName.split('.')
   if (parts.length < 2) return false
   const acceptedExtensions = config.acceptedTypes.split(',').map((ext) => ext.toLowerCase().trim())
@@ -74,10 +53,7 @@ export function isValidFileExtension(
   return acceptedExtensions.includes(extension)
 }
 
-export function isValidMimeType(
-  mimeType: string,
-  config: FileUploadConfig = DEFAULT_CONFIG
-): boolean {
+export function isValidMimeType(mimeType: string, config: FileUploadConfig): boolean {
   if (!mimeType) return true
   const normalized = mimeType.toLowerCase()
   return config.acceptedMimeTypes.some((m) => m.toLowerCase() === normalized)
@@ -90,7 +66,7 @@ export type UploadRefusal =
 
 export function uploadRefusal(
   file: Pick<File, 'name' | 'size'>,
-  config: FileUploadConfig = DEFAULT_CONFIG
+  config: FileUploadConfig
 ): UploadRefusal | null {
   if (!isValidFileExtension(file.name, config)) {
     return config.imageUploadBlockedReason === 'vlm-unavailable' && isImageFileName(file.name)
@@ -102,18 +78,10 @@ export function uploadRefusal(
   return file.size > limit ? { code: 'FILE_TOO_LARGE', limit } : null
 }
 
-export function createEmptyValidationContext(): ValidationContext {
-  return {
-    existingTotalSize: 0,
-    existingFileCount: 0,
-    existingFileSizes: new Map(),
-  }
-}
-
 export function validateFileUpload(
   files: File[],
-  context: ValidationContext = createEmptyValidationContext(),
-  config: FileUploadConfig = DEFAULT_CONFIG,
+  context: ValidationContext,
+  config: FileUploadConfig,
   locale?: string
 ): BatchValidationResult {
   const fileErrors: FileValidationError[] = []
@@ -221,7 +189,7 @@ export function validateFileUpload(
 
 export function checkDraggedFilesSupported(
   dataTransfer: DataTransfer,
-  config: FileUploadConfig = DEFAULT_CONFIG,
+  config: FileUploadConfig,
   { allowZip = false, allowMailArchives = false }: { allowZip?: boolean; allowMailArchives?: boolean } = {}
 ): boolean {
   const items = Array.from(dataTransfer.items)

@@ -46,7 +46,12 @@ export async function addConnector(input: ConnectorAdd): Promise<ConnectorView> 
 }
 
 export async function removeConnector(id: string): Promise<void> {
-  await request(connectorPath(id), 'DELETE')
+  try {
+    await request(connectorPath(id), 'DELETE')
+  } catch (error) {
+    const alreadyGone = error instanceof ApiRequestError && error.status === 404
+    if (!alreadyGone) throw error
+  }
 }
 
 export async function signInToConnector(id: string, key?: string, signal?: AbortSignal): Promise<ConnectorSignInResponse> {

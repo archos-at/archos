@@ -9,25 +9,22 @@ import { formatBytes } from '@/lib/format'
 import { useIsCurrentSessionBusy } from '@/features/chat'
 import { useFileDragDrop } from '../hooks/use-file-drag-drop'
 import { photoIntake, prepareSitePhotos } from '../lib/site-photo'
-import { ACCEPTED_FILE_TYPES, MAX_FILE_SIZE } from '../constants'
+import { useAppConfig } from '@/shared/context'
 import { motion, springPress } from '@/components/motion'
 import { cn } from '@/lib/utils'
 
 interface FileUploadZoneProps {
-  maxFileSize?: number
-  acceptedTypes?: string
   onUpload?: (files: File[]) => void
   isUploading?: boolean
 }
 
 export const FileUploadZone: FC<FileUploadZoneProps> = ({
-  maxFileSize = MAX_FILE_SIZE,
-  acceptedTypes = ACCEPTED_FILE_TYPES,
   onUpload,
   isUploading = false,
 }) => {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
+  const { acceptedTypes, maxFileSize } = useAppConfig().fileUpload
   const isBusy = useIsCurrentSessionBusy()
   const inputRef = useRef<HTMLInputElement>(null)
 

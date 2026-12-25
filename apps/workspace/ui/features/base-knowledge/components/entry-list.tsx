@@ -141,7 +141,7 @@ function MoveTo({ folders, onMove }: { folders: BaseKnowledgeFolders; onMove: (f
 export function EntryList(props: EntryListProps): JSX.Element {
   const { list, folders, filters, onFilters, selected } = props
   const t = useTranslations(baseKnowledgeCopy)
-  const filtered = filters.attention !== null || filters.kind !== null || filters.folderId !== null || filters.search.trim() !== ''
+  const filtered = filters.attention !== null || filters.kind !== null || filters.search.trim() !== ''
   const topicName = new Map(props.topics.map((topic) => [topic.id, topic.name]))
   return (
     <section aria-label={t('list.label')} className="flex min-w-0 flex-col gap-2" data-testid="base-knowledge-list">

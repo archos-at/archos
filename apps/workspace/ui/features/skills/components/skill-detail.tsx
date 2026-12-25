@@ -12,9 +12,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
-import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
-import { commonCopy } from '@/i18n/namespaces/common'
 import { skillsCopy } from '@/i18n/namespaces/skills'
 import { cn } from '@/lib/utils'
 import type { SkillListItem } from '@/adapters/api/skills-client'
@@ -23,7 +21,6 @@ interface SkillDetailProps {
   skill: SkillListItem | null
   categoryName: string | null
   open: boolean
-  resolving?: boolean
   canManage: boolean
   onEdit: (skill: SkillListItem) => void
   onToggle: (skill: SkillListItem, enabled: boolean) => void
@@ -36,7 +33,6 @@ export function SkillDetail({
   skill,
   categoryName,
   open,
-  resolving = false,
   canManage,
   onEdit,
   onToggle,
@@ -45,7 +41,6 @@ export function SkillDetail({
   onClose,
 }: SkillDetailProps): JSX.Element {
   const t = useTranslations(skillsCopy)
-  const tCommon = useTranslations(commonCopy)
   const isOrg = skill !== null && skill.id !== null
 
   return (
@@ -150,19 +145,9 @@ export function SkillDetail({
         ) : (
           <div className="py-8">
             <SheetHeader>
-              {/* While the deep link is still being checked, the heading says
-                  so: „Nicht gefunden" over a pending read is a finding before
-                  there is anything to find. */}
-              <SheetTitle>{resolving ? t('drawer.loadingTitle') : t('drawer.goneTitle')}</SheetTitle>
+              <SheetTitle>{t('drawer.goneTitle')}</SheetTitle>
             </SheetHeader>
-            {resolving ? (
-              <p className="text-muted-foreground mt-2 flex items-center gap-2 text-sm">
-                <Spinner size="sm" aria-hidden />
-                {tCommon('states.loading')}
-              </p>
-            ) : (
-              <p className="text-muted-foreground mt-2 text-sm">{t('drawer.gone')}</p>
-            )}
+            <p className="text-muted-foreground mt-2 text-sm">{t('drawer.gone')}</p>
           </div>
         )}
       </SheetContent>
