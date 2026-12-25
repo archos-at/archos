@@ -33,18 +33,16 @@ import { usePageSize, usePageSource } from '../revision-compare/use-page-sources
 import { REVISIONS_LOADING } from './plan-answer'
 import type { PlanMarks } from './use-plan-marks'
 
-/** The least share of the sheet a glide to a change keeps in view, so the change is seen in its room. */
-const LEAST_VIEW = 0.5
+const LEAST_SHARE_IN_VIEW = 0.5
 const CUT_OUT_MARGIN = 0.004
 const ARRIVAL_STEP_MS = 90
-/** How long the whole sheet stands with its changes before it goes to the one that was pressed to open it. */
-const OVERVIEW_MS = 80
+const WHOLE_SHEET_STANDS_MS = 80
 /** By then the sheet is on its way to the change, and a sheet on its way keeps its words folded. */
 const SET_OUT_MS = 640
 
 const viewOf = ({ x, y, w, h }: CompareRegion): [number, number, number, number] => {
   const around = (from: number, length: number): [number, number] => {
-    const side = Math.max(length, LEAST_VIEW)
+    const side = Math.max(length, LEAST_SHARE_IN_VIEW)
     const start = Math.min(Math.max(from + length / 2 - side / 2, 0), 1 - Math.min(side, 1))
     return [start, start + Math.min(side, 1)]
   }
@@ -89,7 +87,7 @@ export function usePlanComparison(
     if (!cameByAir.current) return go()
     cameByAir.current = false
     if (!change) return
-    const timer = window.setTimeout(go, OVERVIEW_MS)
+    const timer = window.setTimeout(go, WHOLE_SHEET_STANDS_MS)
     return () => window.clearTimeout(timer)
   }, [pointed, shown, look, isOnItsWay])
   return comparison
@@ -171,7 +169,6 @@ function ChangedInk({ source, page, region, width, height, scale, order, shown, 
   )
 }
 
-/** What a comparison found, on the newer sheet itself: the sheet steps back, what changed takes colour, and each change has its dot. */
 export function PlanComparisonLayer({
   page,
   comparison,
@@ -184,7 +181,6 @@ export function PlanComparisonLayer({
   comparison: ComparedOnPlan | null
   newer: CompareFile
   inert?: boolean
-  /** The change someone opened has its words in a bar over the plan, so its dot opens none. */
   isNamedElsewhere?: boolean
   loadSource?: SourceLoader
 }): JSX.Element | null {
@@ -264,7 +260,6 @@ const NO_SOURCE: PageSource = {
   destroy: () => {},
 }
 
-/** Says what the colours on the plan mean and what it is compared with, and takes them off again. */
 export function PlanComparisonLine({ comparison, narrow }: { comparison: ComparedOnPlan; narrow: boolean }): JSX.Element {
   const t = useTranslations(filesCopy)
   const older = comparison.older.name ?? t('compare.captionOlder')
@@ -282,7 +277,6 @@ export function PlanComparisonLine({ comparison, narrow }: { comparison: Compare
   )
 }
 
-/** The changes one after the other where the list they are numbered in is out of sight: on a phone the plan covers the chat. */
 export function PlanComparisonSteps({ comparison }: { comparison: ComparedOnPlan }): JSX.Element {
   const t = useTranslations(filesCopy)
   const { key } = comparison

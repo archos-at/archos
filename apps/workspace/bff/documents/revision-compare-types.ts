@@ -46,7 +46,6 @@ const changeSchema = z.object({
   lines: z.enum(['changed', 'added', 'removed']).nullable(),
   markup: z.string().max(40).nullable(),
 })
-/** What changed at a place, as data, when both revisions were read as drawings. */
 export type CompareChange = z.infer<typeof changeSchema>
 
 const triageSchema = z.object({ kind: z.enum(TRIAGE_KINDS), sure: unit, matters: unit })

@@ -8,7 +8,6 @@ export interface PixelBox extends SheetSize {
   top: number
 }
 
-/** The part of a sheet on screen, with the tools that float at its right edge. */
 export interface SheetView extends PixelBox {
   tools?: PixelBox | null
 }

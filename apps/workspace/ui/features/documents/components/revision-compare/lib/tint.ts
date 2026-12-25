@@ -5,13 +5,11 @@ export const NEWER_INK: Rgb = [255, 90, 0]
 
 export const rgbCss = ([r, g, b]: Rgb): string => `rgb(${r} ${g} ${b})`
 
-/** What both revisions share steps back to a grey that still reads, so what changed is what the eye lands on. */
 export const UNCHANGED_INK: Rgb = [150, 152, 157]
 
 export const darkness = (pixels: Uint8ClampedArray, at: number): number =>
   1 - (0.299 * pixels[at] + 0.587 * pixels[at + 1] + 0.114 * pixels[at + 2]) / 255
 
-/** A drawing's raster, and how many of its pixels one unit of the sheet takes. */
 export interface InkRaster {
   width: number
   height: number
@@ -23,7 +21,6 @@ const INK = 0.3
 const LINE = 3
 const SOLID = 5
 const GAP = 12
-/** How strongly the area something new took from a solid is coloured as new. */
 const REPLACED_INK = 0.15
 
 export const DRAWN_ANEW = 1
@@ -31,7 +28,6 @@ export const REPLACED = 2
 
 type Raster = Pick<InkRaster, 'width' | 'height'>
 
-/** For every inked pixel, the length of the shorter of the two runs of ink through it: a line's width, a solid's depth. */
 function inkDepth(pixels: Uint8ClampedArray, { width, height }: Raster): Uint16Array {
   const depth = new Uint16Array(width * height)
   const walk = (lines: number, length: number, step: number, next: number, keep: (cell: number, run: number) => void): void => {
@@ -87,14 +83,12 @@ export function drawnAnew(older: Uint8ClampedArray, newer: Uint8ClampedArray, { 
   return marks
 }
 
-/** What both drawings carry at a pixel, what only the older one does and what only the newer one. */
 function inkParts(before: number, after: number, mark: number): { both: number; gone: number; added: number } {
   const both = mark === DRAWN_ANEW ? 0 : Math.min(before, after)
   const gone = mark === 0 ? before - both : 0
   return { both, gone, added: after - both + (mark === REPLACED ? (before - both) * REPLACED_INK : 0) }
 }
 
-/** Lays two drawings of one size over each other, in place on `newer`: ink both carry in grey, ink only one carries in its colour. */
 export function overlayInks(older: Uint8ClampedArray, newer: Uint8ClampedArray, raster: InkRaster): void {
   const marks = drawnAnew(older, newer, raster)
   for (let at = 0; at < newer.length; at += 4) {
@@ -110,7 +104,6 @@ export function overlayInks(older: Uint8ClampedArray, newer: Uint8ClampedArray, 
   }
 }
 
-/** How far a sheet steps back towards white while its changes stand in colour on it. */
 export const SHEET_VEIL = 0.5
 
 /** The newer drawing with only its changes in colour, in place on `newer`: everything else keeps its own ink behind `SHEET_VEIL`, so a cut-out lies unseen on the veiled sheet. */

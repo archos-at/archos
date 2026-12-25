@@ -2,11 +2,9 @@ import { animate } from 'motion/react'
 import { create } from 'zustand'
 import { asWebAnimation, motionBase, motionSnap, prefersReducedMotion } from '@/components/motion'
 
-/** A drawing on its way between the picture in an answer and the view beside it. */
 interface SheetFlight {
   documentId: string | null
   heading: 'view' | 'picture'
-  /** Whether a sheet heading for the view is clear of the answer it was lifted from. */
   hasLeft: boolean
 }
 
@@ -14,7 +12,6 @@ const AT_REST: SheetFlight = { documentId: null, heading: 'view', hasLeft: false
 
 export const useSheetFlight = create<SheetFlight>(() => AT_REST)
 
-/** Whether the view still waits for this sheet. */
 export const useIsSheetOnItsWay = (documentId: string): boolean =>
   useSheetFlight((state) => state.documentId === documentId && state.heading === 'view')
 
@@ -26,24 +23,20 @@ const TRAVEL_SECONDS = 0.6
 const TRAVEL_EASE: [number, number, number, number] = [0.4, 0, 0.1, 1]
 const RETURN_SECONDS = 0.46
 /** Beyond this share out of view the sheet was zoomed in: it would cross the chat as a cut-off piece, so it shows itself only once it is nearly whole. */
-const PEEKS_OUT = 0.05
-/** The share of the way after which the answer closes the gap the sheet left. */
-const CLEAR_OF_ANSWER = 0.42
-/** How long the sheet waits for a view to open, and over its place for a page that is not drawn yet. */
-const WAIT_MS = 5000
-/** What the view keeps free around a page: left and right, above, below. */
-const STAGE_INSET = { side: 25, top: 16, foot: 64 }
+const CUT_OFF_SHARE = 0.05
+const ANSWER_CLOSES_GAP_AT = 0.42
+const LONGEST_WAIT_MS = 5000
+const FREE_AROUND_PAGE = { side: 25, top: 16, foot: 64 }
 
-/** The largest sheet of `aspect` that stands whole in the view's stage. */
 export function sheetWithin(stage: Place, aspect: number): Place {
-  const room = { width: stage.width - 2 * STAGE_INSET.side, height: stage.height - STAGE_INSET.top - STAGE_INSET.foot }
+  const room = { width: stage.width - 2 * FREE_AROUND_PAGE.side, height: stage.height - FREE_AROUND_PAGE.top - FREE_AROUND_PAGE.foot }
   const width = Math.max(1, Math.min(room.width, room.height * aspect))
   const height = width / aspect
   return {
     width,
     height,
-    left: stage.left + STAGE_INSET.side + (room.width - width) / 2,
-    top: stage.top + STAGE_INSET.top + (room.height - height) / 2,
+    left: stage.left + FREE_AROUND_PAGE.side + (room.width - width) / 2,
+    top: stage.top + FREE_AROUND_PAGE.top + (room.height - height) / 2,
   }
 }
 
@@ -56,7 +49,6 @@ export const placeBetween = (from: Place, to: Place, share: number): Place => ({
   height: between(from.height, to.height, share),
 })
 
-/** What of `place` lies outside `frame`, as shares of `place`: top, right, bottom, left. */
 export function hiddenShares(place: Place, frame: Place): [number, number, number, number] {
   const outside = (length: number, whole: number): number => Math.min(1, Math.max(0, length / whole))
   return [
@@ -130,7 +122,6 @@ interface Landing {
 
 let current: Landing | null = null
 
-/** Tells a sheet on its way that the page under it is drawn. */
 export const receiveSheet = (documentId: string): void => {
   if (current?.documentId === documentId) current.painted()
 }
@@ -185,17 +176,16 @@ export function sendSheet(sheet: HTMLElement | null, { documentId, page }: { doc
       ...asWebAnimation({ duration: TRAVEL_SECONDS, ease: TRAVEL_EASE }),
       fill: 'forwards',
     })
-    timers.push(window.setTimeout(() => useSheetFlight.setState({ hasLeft: true }), TRAVEL_SECONDS * CLEAR_OF_ANSWER * 1000))
+    timers.push(window.setTimeout(() => useSheetFlight.setState({ hasLeft: true }), TRAVEL_SECONDS * ANSWER_CLOSES_GAP_AT * 1000))
     travel.onfinish = () => {
       hasArrived = true
       if (isPainted) land()
     }
   }
-  timers.push(window.setTimeout(land, WAIT_MS))
+  timers.push(window.setTimeout(land, LONGEST_WAIT_MS))
   frame = requestAnimationFrame(leave)
 }
 
-/** Brings the sheet back from the view that closes into its picture, whose place moves while the answer makes room again. */
 export function returnSheet(sheet: HTMLElement | null, { documentId, page }: { documentId: string; page: number }): void {
   if (!sheet || prefersReducedMotion()) return
   const stage = stageOf(documentId)
@@ -214,7 +204,7 @@ export function returnSheet(sheet: HTMLElement | null, { documentId, page }: { d
   }
   show(0)
   document.body.append(copy.node)
-  const wasZoomedIn = hidden.some((side) => side > PEEKS_OUT)
+  const wasZoomedIn = hidden.some((side) => side > CUT_OFF_SHARE)
   copy.node.animate(
     wasZoomedIn ? [{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1, offset: 0.75 }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 1 }],
     { duration: wasZoomedIn ? RETURN_SECONDS * 1000 : 120 },

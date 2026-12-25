@@ -16,7 +16,6 @@ const STEPS = 24
 /** Said on the sheet while it travels to another place, so what would be in the way then can wait. */
 const MOVING = 'sheetMoving'
 
-/** Marks that lie on the stack and keep their own size while it is scaled. */
 const marksOn = (node: HTMLElement): HTMLElement[] => Array.from(node.querySelectorAll<HTMLElement>('[data-keeps-its-size]'))
 
 /** The inverse of a scale that runs evenly from `from` to 1. */
