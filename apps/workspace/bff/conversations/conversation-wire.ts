@@ -3,8 +3,6 @@ import { CARD_DECISIONS } from '@/features/cards/card-decision'
 import { CONVERSATION_ENGAGEMENTS } from '@/lib/db/schema/conversations'
 import { MAX_MENTIONS_PER_MESSAGE, MAX_MESSAGES_PER_REQUEST } from '@/lib/limits/catalog'
 
-export const NOTICE_MESSAGE_TYPES = ['status', 'error'] as const
-
 export const deleteConversationQuerySchema = z.object({
   onlyIfEmpty: z
     .enum(['true'])

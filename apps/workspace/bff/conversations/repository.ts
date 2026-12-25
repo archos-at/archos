@@ -12,7 +12,7 @@ import { conversationSourceProjects } from '@/lib/db/schema/conversation-source-
 import { conversations, type Conversation } from '@/lib/db/schema/conversations'
 import { DELETION_LIFECYCLE, deletionQueue } from '@/lib/db/schema/deletion-queue'
 import { messages, type Message, type NewMessage } from '@/lib/db/schema/messages'
-import { NOTICE_MESSAGE_TYPES } from './conversation-wire'
+import { NOTICE_MESSAGE_TYPES } from './notice-message-types'
 import { mergeMetadataEntries } from './metadata-merge'
 import { projects } from '@/lib/db/schema/projects'
 import { resourceShares, type ShareableResourceType, type ResourceVisibility } from '@/lib/db/schema/resource-shares'

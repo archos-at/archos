@@ -40,6 +40,13 @@ export function withoutBuilding(
   return pending.filter((bind) => bind.scopeInstanceId !== buildingId)
 }
 
+export function withMovedBuildings(
+  pending: PendingRoleBind[],
+  moved: ReadonlyMap<string, string>
+): PendingRoleBind[] {
+  return pending.map((bind) => ({ ...bind, scopeInstanceId: moved.get(bind.scopeInstanceId) ?? bind.scopeInstanceId }))
+}
+
 export function withoutPendingBind(
   pending: readonly PendingRoleBind[],
   removed: PendingRoleBind

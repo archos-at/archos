@@ -51,6 +51,25 @@ def test_a_source_says_how_a_work_s_identifier_is_read_from_an_address_on_its_ho
         parse_inline_source(synthetic_source(identifiers={"xa_law_number": {"path": 2}}))
 
 
+def test_a_stored_configuration_carrying_retired_lookup_keys_is_still_read():
+    lookup = {
+        "language": "en",
+        "locus": {"units": [{"sign": "§", "forms": ["§"], "word": False}], "subsection": ["para"]},
+        "collections": [{"id": "code", "kind": "statute"}],
+        "wording": {"source": "Gazette", "subdivision": "province"},
+    }
+    old = {
+        **lookup,
+        "search_guidance": "Search terms.",
+        "collections": [{**lookup["collections"][0], "guide": "the code", "plannable": False}],
+    }
+
+    assert (
+        parse_inline_source(synthetic_source(lookup=old)).lookup
+        == parse_inline_source(synthetic_source(lookup=lookup)).lookup
+    )
+
+
 async def test_a_configured_source_passes_its_inline_fixtures():
     source = parse_inline_source(synthetic_source())
 

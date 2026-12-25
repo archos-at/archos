@@ -1,4 +1,4 @@
-import { NOTICE_MESSAGE_TYPES } from '@/lib/conversations/conversation-wire'
+import { NOTICE_MESSAGE_TYPES } from '@/lib/conversations/notice-message-types'
 import { isLiveStatus, runDisplayStatus } from '@/lib/runs/run-vocabulary'
 import type { ChatMessage, Conversation } from '../types'
 

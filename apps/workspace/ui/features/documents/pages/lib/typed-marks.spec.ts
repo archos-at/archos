@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { SIGNS } from './typed-marks'
 import { closeEditedPages, writePage } from './typing.fixtures'
 
 afterEach(closeEditedPages)
@@ -43,5 +44,17 @@ describe('signs in pasted words', () => {
     expect(pasted('Raum 3 * 4 * 2,5 m')).toBe('Raum 3 * 4 * 2,5 m')
     expect(pasted('A_1 _ B_2 und Datei _alt_neu')).toBe('A_1 _ B_2 und Datei _alt_neu')
     expect(pasted('Der *Rohbau* und das **Dach** stehen')).toBe('Der <i>Rohbau</> und das <b>Dach</> stehen')
+  })
+})
+
+describe('the patterns of the signs', () => {
+  it.each(Object.entries(SIGNS))('read half a million characters in one go: %s', (sign, { typed, pasted }) => {
+    const opened = sign + 'a'.repeat(500_000)
+    const reopened = `${sign}a `.repeat(125_000)
+    const loose = ` ${sign[0]}`.repeat(250_000)
+    for (const text of [opened, reopened, loose]) {
+      expect(typed.test(text)).toBe(false)
+      expect(text.replaceAll(pasted, '')).toBe(text)
+    }
   })
 })
