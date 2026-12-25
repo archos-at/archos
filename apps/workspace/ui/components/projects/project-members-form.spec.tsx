@@ -102,6 +102,24 @@ describe('ProjectMembersForm', () => {
     expect(options[1].textContent).toContain('Admin')
   })
 
+  test('stays open while a member is being added, so a late answer closes no newer entry', async () => {
+    let answer = (_: unknown): void => undefined
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? new Promise((resolve) => (answer = resolve)) : { ok: true, json: async () => ({ members }) }
+    ))
+    const user = userEvent.setup()
+    render(<ProjectMembersForm projectId="p1" canManage />)
+    await openAdd()
+    await user.type(await screen.findByLabelText('Member'), 'grace')
+    await user.click(await screen.findByRole('option', { name: /Grace Hopper/ }))
+    await user.click(screen.getByRole('button', { name: 'Add member' }))
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.getByTestId('project-member-add-dialog')).toBeInTheDocument()
+
+    answer({ ok: true, status: 201, json: async () => ({}) })
+    await waitFor(() => expect(screen.queryByTestId('project-member-add-dialog')).not.toBeInTheDocument())
+  })
+
   test('filters suggestions as you type and fills the email on pick', async () => {
     const user = userEvent.setup()
     render(<ProjectMembersForm projectId="p1" canManage />)

@@ -260,6 +260,7 @@ export function ProjectMembersForm({
   })
 
   const openAdding = (open: boolean): void => {
+    if (!open && inviteForm.state.isSubmitting) return
     setAdding(open)
     if (open) return
     inviteForm.reset()

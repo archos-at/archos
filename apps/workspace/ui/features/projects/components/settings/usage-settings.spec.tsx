@@ -29,6 +29,11 @@ describe('UsageSettings', () => {
     expect(screen.getByText('anthropic/claude-sonnet-5-5')).toBeInTheDocument()
   })
 
+  test('an activity that could not be read leaves the limit to set', () => {
+    render(<UsageSettings projectId="p1" usage={usage()} activity={null} canEditLimit />)
+    expect(screen.getByRole('button', { name: 'Set limit' })).toBeInTheDocument()
+  })
+
   test('meters against the tighter of the project and organization limits', () => {
     render(
       <UsageSettings

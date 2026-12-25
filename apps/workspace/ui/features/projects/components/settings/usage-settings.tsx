@@ -21,7 +21,7 @@ import { ActivityPanel, type ProjectActivityView } from '../overview/activity-pa
 export interface UsageSettingsProps {
   projectId: string
   usage: ProjectUsage
-  activity: ProjectActivityView
+  activity: ProjectActivityView | null
   canEditLimit: boolean
 }
 
@@ -116,7 +116,7 @@ export function UsageSettings({ projectId, usage, activity, canEditLimit }: Usag
         </div>
       </SettingsPanel>
 
-      <ActivityPanel activity={activity} />
+      {activity && <ActivityPanel activity={activity} />}
 
       <SettingsPanel
         title={t('project.usage.limitTitle')}

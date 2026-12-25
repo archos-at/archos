@@ -29,7 +29,13 @@ export default async function ProjectUsageSettingsPage({
     const access = await resolveProjectSettingsAccess(session, id)
     if (!access.manageBudget) notFound()
 
-    const [usage, activity] = await Promise.all([getProjectUsage(session, id), getProjectActivity(session, id)])
+    const [usage, activity] = await Promise.all([
+      getProjectUsage(session, id),
+      getProjectActivity(session, id).catch((error: unknown) => {
+        console.error('[projects] the activity could not be read for the usage page:', error)
+        return null
+      }),
+    ])
 
     return <UsageSettings projectId={id} usage={usage} activity={activity} canEditLimit={access.manageBudget} />
   })
