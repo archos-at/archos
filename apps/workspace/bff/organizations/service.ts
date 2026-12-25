@@ -14,6 +14,8 @@ import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import type { AuthorizedSession, UserSession } from '@/lib/auth/types'
 import { isLocale, type Locale } from '@/i18n/config'
+import type { HomeCountry } from './home-country'
+import { stateHomeCountry } from './home-country-row'
 
 export interface OrganizationOverview {
   id: string
@@ -252,22 +254,9 @@ async function writeOrgSettings(
   organizationId: string,
   patch: OrgSettingsPatch
 ): Promise<OrgSettings> {
-  const current = await getOrgSettings(organizationId)
-  const next: OrgSettings = {
-    displayName: patch.displayName !== undefined ? patch.displayName : current.displayName,
-    defaultLocale: patch.defaultLocale !== undefined ? patch.defaultLocale : current.defaultLocale,
-    homeCountry: current.homeCountry,
-    settings: patch.settings ? { ...current.settings, ...patch.settings } : current.settings,
-  }
-
-  await upsertOrganization({
-    organizationId,
-    displayName: next.displayName,
-    defaultLocale: next.defaultLocale,
-    settings: next.settings,
-  })
-
-  return next
+  const row = await upsertOrganization({ ...patch, organizationId })
+  if (patch.displayName !== undefined) await invalidateCached(orgNameCacheKey(organizationId))
+  return toSettings(row)
 }
 
 const WEB_SEARCH_CACHE_TTL_MS = 30_000
@@ -348,10 +337,11 @@ export async function setOrgWebSearchEnabled(
 
 export async function saveOrgSettings(
   session: AuthorizedSession,
-  patch: OrgSettingsPatch,
+  { homeCountry, ...patch }: OrgSettingsPatch & { homeCountry?: HomeCountry },
   request: Request
 ): Promise<OrgSettings> {
   const before = await getOrgSettings(session.organizationId)
+  if (homeCountry) await stateHomeCountry(session.organizationId, homeCountry)
   const settings = await updateOrgSettings(session.organizationId, patch)
   await recordAuditEvent({
     organizationId: session.organizationId,
@@ -359,20 +349,18 @@ export async function saveOrgSettings(
     action: 'org.settings.updated',
     targetType: 'organization',
     targetId: session.organizationId,
-    metadata: { fields: changedSettingsFields(before, settings).join(',') },
+    metadata: { fields: changedSettingsFields(before, { ...patch, homeCountry }).join(',') },
     request,
   })
   return settings
 }
 
-export function changedSettingsFields(before: OrgSettings, after: OrgSettings): string[] {
-  const fields: string[] = []
-  if (before.displayName !== after.displayName) fields.push('displayName')
-  if (before.defaultLocale !== after.defaultLocale) fields.push('defaultLocale')
-  if (before.homeCountry !== after.homeCountry) fields.push('homeCountry')
-  const keys = new Set([...Object.keys(before.settings), ...Object.keys(after.settings)])
-  for (const key of [...keys].sort()) {
-    if (JSON.stringify(before.settings[key]) !== JSON.stringify(after.settings[key])) fields.push(`settings.${key}`)
+function changedSettingsFields(before: OrgSettings, { settings = {}, ...patch }: Partial<OrgSettings>): string[] {
+  const fields: string[] = (['displayName', 'defaultLocale', 'homeCountry'] as const).filter(
+    (field) => patch[field] !== undefined && patch[field] !== before[field]
+  )
+  for (const key of Object.keys(settings).sort()) {
+    if (JSON.stringify(before.settings[key]) !== JSON.stringify(settings[key])) fields.push(`settings.${key}`)
   }
   return fields
 }

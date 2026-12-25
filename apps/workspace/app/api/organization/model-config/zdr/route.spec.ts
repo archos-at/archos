@@ -18,7 +18,8 @@ vi.mock('@/lib/auth/require-auth', () => ({
 
 const stored: { settings: Record<string, unknown> } = { settings: {} }
 const upsertOrganization = vi.fn(async (row: { settings: Record<string, unknown> }) => {
-  stored.settings = row.settings
+  stored.settings = { ...stored.settings, ...row.settings }
+  return stored
 })
 vi.mock('@/lib/organizations/repository', () => ({
   findOrganization: vi.fn(async () => ({

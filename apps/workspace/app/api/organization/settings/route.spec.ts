@@ -15,25 +15,35 @@ vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockImplementation(async () => session),
 }))
 
-const stored: { settings: Record<string, unknown>; displayName: string | null } = { settings: {}, displayName: null }
-const upsertOrganization = vi.fn(async (row: { settings: Record<string, unknown>; displayName: string | null }) => {
-  stored.settings = row.settings
-  stored.displayName = row.displayName
+const stored: { settings: Record<string, unknown>; displayName: string | null; homeCountry: string | null } = {
+  settings: {},
+  displayName: null,
+  homeCountry: null,
+}
+const upsertOrganization = vi.fn(async (row: { settings?: Record<string, unknown>; displayName?: string | null }) => {
+  stored.settings = { ...stored.settings, ...row.settings }
+  if (row.displayName !== undefined) stored.displayName = row.displayName
+  return stored
 })
 vi.mock('@/lib/organizations/repository', () => ({
   findOrganization: vi.fn(async () => ({
     workosOrganizationId: 'org_1',
     displayName: stored.displayName,
     defaultLocale: 'de',
+    homeCountry: stored.homeCountry,
     settings: stored.settings,
   })),
-  upsertOrganization: (row: { settings: Record<string, unknown>; displayName: string | null }) =>
-    upsertOrganization(row),
+  upsertOrganization: (row: { settings?: Record<string, unknown>; displayName?: string | null }) => upsertOrganization(row),
+  createOrganizationRow: vi.fn(),
+  placeOrganization: vi.fn(async (_organizationId: string, homeCountry: string) => {
+    stored.homeCountry = homeCountry
+  }),
 }))
 
+const invalidateCached = vi.fn()
 vi.mock('@/lib/cache', () => ({
   getCached: vi.fn(async (_key: string, _ttl: number, loader: () => Promise<unknown>) => loader()),
-  invalidateCached: vi.fn(),
+  invalidateCached: (key: string) => invalidateCached(key),
 }))
 const invalidateBackendModelConfig = vi.fn()
 vi.mock('@/lib/model-config/backend-key', () => ({
@@ -62,6 +72,7 @@ describe('PUT /api/organization/settings', () => {
     vi.clearAllMocks()
     stored.settings = {}
     stored.displayName = null
+    stored.homeCountry = null
   })
 
   it.each([false, true, 'off', null])('refuses zdrOnly=%s with a 400 naming the ZDR route', async (value) => {
@@ -100,6 +111,21 @@ describe('PUT /api/organization/settings', () => {
       })
     )
     expect(invalidateBackendModelConfig).not.toHaveBeenCalled()
+  })
+
+  it('drops the cached name with a new one, so the shell shows it at once', async () => {
+    await put({ displayName: 'Büro Nord' })
+    expect(invalidateCached).toHaveBeenCalledWith('orgname:org_1')
+    invalidateCached.mockClear()
+    await put({ defaultLocale: 'en' })
+    expect(invalidateCached).not.toHaveBeenCalled()
+  })
+
+  it('audits the home country, which is stated once', async () => {
+    const res = await put({ homeCountry: 'AT' })
+    expect(res.status).toBe(200)
+    expect((await res.json()).settings.homeCountry).toBe('AT')
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ metadata: { fields: 'homeCountry' } }))
   })
 })
 
