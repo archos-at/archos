@@ -9,6 +9,7 @@ function sign(written: string): { typed: RegExp; pasted: RegExp } {
   const char = escaped.slice(0, escaped.length / written.length)
   const notInAWord = written.startsWith('_') ? String.raw`(?![\p{L}\p{N}])` : ''
   const source = String.raw`(?<=^|[\s\p{P}\p{S}])(?<!${char})${escaped}(?=[^\s${char}])((?:[^${char}]|(?<=\s)${char}+(?=\s))+)(?<=[^\s${char}])${escaped}(?!${char})${notInAWord}`
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- built only from the five signs below, and the spec holds it to a long line
   return { typed: new RegExp(`${source}$`, 'u'), pasted: new RegExp(source, 'gu') }
 }
 
