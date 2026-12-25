@@ -320,6 +320,10 @@
     "de": "Eine Änderung, die ARCHOS lediglich vorgeschlagen hat, wird in der Ableitung nicht mehr als abgeschlossen dargestellt, und die Zeile über der Antwort nennt jetzt, was gerade läuft, nicht, was bereits abgeschlossen ist."
   },
   {
+    "en": "A change ARCHOS proposes now appears the moment it is filed, while the answer is still being written, and ARCHOS then finishes its answer in a sentence instead of preparing the same change again.",
+    "de": "Eine von ARCHOS vorgeschlagene Änderung wird jetzt bereits in dem Moment angezeigt, in dem sie eingereicht wird, während die Antwort noch geschrieben wird; anschließend beendet ARCHOS seine Antwort in einem Satz, statt dieselbe Änderung erneut vorzubereiten."
+  },
+  {
     "en": "A change card no longer shows a success tick when one of its steps failed in Archicad, and it warns when a door would open onto the same room on both sides after the change.",
     "de": "Eine Änderungskarte zeigt kein Erfolgshäkchen mehr, wenn einer ihrer Schritte in Archicad fehlgeschlagen ist, und warnt, wenn sich eine Tür nach der Änderung auf beiden Seiten in denselben Raum öffnen würde."
   },
