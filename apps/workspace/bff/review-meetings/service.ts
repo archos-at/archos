@@ -25,7 +25,6 @@ import {
   findLatestMeeting,
   findMeeting,
   findMinutes,
-  findOverlappingMeeting,
   findRunningMeeting,
   insertMeeting,
   insertMinutes,
@@ -240,9 +239,6 @@ export async function startMeeting(session: AuthorizedSession, documentId: strin
     throw new UnprocessableError('Only someone in the review is marked present.', { field: 'present', reason: 'not-in-review' })
   }
   await endStaleMeetings(session.organizationId, ids, new Date(Date.now() - DAY_MS))
-  if (await findOverlappingMeeting(session.organizationId, ids)) {
-    throw new ConflictError('A meeting is already running on one of these sheets.')
-  }
   const here = new Set([session.userId, ...parsed.present])
   const id = await insertMeeting({
     organizationId: session.organizationId,
@@ -251,7 +247,7 @@ export async function startMeeting(session: AuthorizedSession, documentId: strin
     startedBy: session.userId,
     people: invited.map((person) => ({ ...person, present: here.has(person.personId) })),
   })
-  if (!id) throw new ConflictError('A meeting is already running on this sheet.')
+  if (!id) throw new ConflictError('A meeting is already running on one of these sheets.')
   announceMeeting(session, ids)
   return { meeting: await meetingView(session, (await findMeeting(session.organizationId, id)) as MeetingRecord) }
 }
