@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getBackendUrl } from '@/lib/backend-url'
 import { InternalServiceUnavailableError, internalServiceHeaders } from '@/lib/internal-auth'
 import { AGENT_GROUPS } from './agent-groups'
@@ -37,7 +38,7 @@ async function fetchLlmDefaults(): Promise<LlmDefaults> {
     }
   }
 
-  const response = await fetch(`${base}/v1/config/llm-defaults`, {
+  const response = await agentHostFetch(`${base}/v1/config/llm-defaults`, {
     headers,
     cache: 'no-store',
     redirect: 'error',

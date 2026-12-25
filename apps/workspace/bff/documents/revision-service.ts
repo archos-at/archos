@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { keepNumbersAboveReplaced } from '@/lib/annotations/repository'
 import { BadRequestError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
@@ -46,7 +47,7 @@ async function putLink(actor: LinkActor, newer: Document, older: Document, linke
 
   let res: Response
   try {
-    res = await fetch(revisionUrl(getBackendUrl(), newer.collectionName), {
+    res = await agentHostFetch(revisionUrl(getBackendUrl(), newer.collectionName), {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',

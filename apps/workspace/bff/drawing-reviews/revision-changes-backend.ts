@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { z } from 'zod'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { internalServiceHeaders } from '@/lib/internal-auth'
@@ -172,7 +173,7 @@ async function slice(
       count: SLICE_PAGES,
     })
   )
-  const response = await fetch(`${backendUrl}${REVISION_CHANGES_PATH}`, {
+  const response = await agentHostFetch(`${backendUrl}${REVISION_CHANGES_PATH}`, {
     method: 'POST',
     headers: { ...internalServiceHeaders(backendUrl), 'x-organization-id': input.organizationId },
     body: form,

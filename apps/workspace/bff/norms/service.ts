@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import {
   BadRequestError,
@@ -39,7 +40,7 @@ async function readDetail(res: Response): Promise<string> {
 export async function getNormRegistry(): Promise<NormRegistryEnvelope> {
   let res: Response
   try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/norms`, {
+    res = await agentHostFetch(`${getBackendUrl()}/v1/admin/norms`, {
       headers: adminHeaders(),
       signal: AbortSignal.timeout(NORMS_TIMEOUT_MS),
     })
@@ -72,7 +73,7 @@ export async function putNormRegistry(
 export async function verifyNormPointer(payload: VerifyNormRequest): Promise<VerifyNormResponse> {
   let res: Response
   try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/norms/verify`, {
+    res = await agentHostFetch(`${getBackendUrl()}/v1/admin/norms/verify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...adminHeaders() },
       body: JSON.stringify(payload),

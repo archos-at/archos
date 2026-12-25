@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { hasPassedScreening, SCREENED_ONLY, screenedFor } from '@/lib/documents/document-reader'
 import { BACKEND_SEARCH_MAX_COLLECTIONS, findHitDocuments, hydrateProjectHits, joinHitsToFiles, planProjectSearch, projectsWithinCollectionCap, type BackendSearchHit, type ProjectSearchPlan, type SearchedDocument } from '@/lib/documents/semantic-search'
@@ -86,7 +87,7 @@ async function fetchSimilarFromBackend(
   const headers = buildRequestContextWireHeaders({ collectionScope: await signedScopeEntries(scope, organizationId), organizationId }, process.env.INTERNAL_API_TOKEN)
   let res: Response
   try {
-    res = await fetch(`${getBackendUrl()}/v1/collections/similar`, {
+    res = await agentHostFetch(`${getBackendUrl()}/v1/collections/similar`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify({

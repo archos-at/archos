@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { getCached, invalidateCached } from '@/lib/cache'
 import { createHash } from 'node:crypto'
@@ -143,7 +144,7 @@ async function generateDigest(
 
   let response: Response
   try {
-    response = await fetch(`${getBackendUrl()}/v1/feedback-digest`, {
+    response = await agentHostFetch(`${getBackendUrl()}/v1/feedback-digest`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
