@@ -240,6 +240,10 @@ export const search: typeof en.search = {
     rangeTo: 'bis {to}',
     yes: 'ja',
     rangeInvalid: 'Der untere Wert liegt über dem oberen.',
+    numberProblems: {
+      notANumber: 'Bitte eine Zahl eingeben, etwa 2,5.',
+      ambiguous: 'Unklar, ob das ein Dezimal- oder ein Tausenderpunkt ist. Bitte die Zahl ohne Trennzeichen schreiben, etwa 1200.',
+    },
     factValueMissing: 'Bitte einen Wert eingeben.',
     factBoundMissing: 'Bitte einen Mindest- oder Höchstwert eingeben.',
     suggestions: 'Vorschläge aus den Dokumenten',

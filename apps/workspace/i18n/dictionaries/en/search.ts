@@ -238,6 +238,10 @@ export const search = {
     rangeTo: 'up to {to}',
     yes: 'yes',
     rangeInvalid: 'The lower bound is above the upper one.',
+    numberProblems: {
+      notANumber: 'Enter a number, such as 2.5.',
+      ambiguous: 'Unclear whether that is a decimal or a thousands separator. Write the number without one, such as 1200.',
+    },
     factValueMissing: 'Enter a value.',
     factBoundMissing: 'Enter a minimum or a maximum.',
     suggestions: 'Suggestions from the documents',
