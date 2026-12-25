@@ -183,7 +183,8 @@ describe('RunBlock — the body', () => {
   })
 
   it('does not claim a stopped run is still checking', () => {
-    render(<RunBlock ledger={failed()} title={TITLE} defaultOpen />)
+    render(<RunBlock ledger={failed()} title={TITLE} />)
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(TITLE) }))
     const acts = screen.getByTestId('run-phase-acts')
     expect(acts.querySelector('[data-phase="checking"]')).toBeNull()
   })
@@ -220,31 +221,11 @@ describe('RunBlock — the line and the affordances', () => {
     expect(screen.getByTestId('run-status-line')).not.toHaveTextContent('project')
   })
 
-  it('waiting: the line says where to answer, and Answer focuses the composer', () => {
-    const onAnswer = vi.fn()
-    render(
-      <RunBlock
-        ledger={setRunStatus(researching(), 'waiting', at(50))}
-        title={TITLE}
-        onAnswer={onAnswer}
-      />
-    )
+  it('waiting: the line says where to answer', () => {
+    render(<RunBlock ledger={setRunStatus(researching(), 'waiting', at(50))} title={TITLE} />)
     expect(screen.getByTestId('run-status-line')).toHaveTextContent(
       'Waiting for you · answer below in the thread'
     )
-    fireEvent.click(screen.getAllByTestId('run-action-answer')[0]!)
-    expect(onAnswer).toHaveBeenCalledTimes(1)
-  })
-
-  it('done with a file: the line names where it was filed, and Review is the action while unreviewed', () => {
-    render(
-      <RunBlock ledger={finished('doc-9')} title={TITLE} projectId="p1" reviewHref="/review" />
-    )
-    expect(screen.getByTestId('run-status-line')).toHaveTextContent(
-      'Done · report filed in Project › Reports'
-    )
-    expect(screen.getAllByTestId('run-action-review')[0]).toHaveAttribute('href', '/review')
-    expect(screen.queryByTestId('run-action-open-report')).not.toBeInTheDocument()
   })
 
   it('done with a file and nothing else to offer: the way to the report IS the action', () => {
@@ -263,20 +244,22 @@ describe('RunBlock — the line and the affordances', () => {
     expect(screen.queryByTestId('run-file-link')).not.toBeInTheDocument()
   })
 
-  it('done and reviewed: Open report replaces Review, and the verdict is stated', () => {
-    render(
-      <RunBlock
-        ledger={finished('doc-9')}
-        title={TITLE}
-        defaultOpen
-        review={{ decision: 'accepted', by: 'Anna Berger' }}
-        reviewHref="/review"
-        reportHref="/report"
-      />
+  it('done with a file: the line names where it was filed', () => {
+    render(<RunBlock ledger={finished('doc-9')} title={TITLE} projectId="p1" />)
+    expect(screen.getByTestId('run-status-line')).toHaveTextContent('Done · report filed in Project › Reports')
+  })
+
+  it('states a reviewed run as accepted', () => {
+    render(<RunBlock ledger={finished('doc-9')} title={TITLE} review={{ decision: 'accepted' }} />)
+    expect(screen.getByTestId('run-review')).toHaveTextContent('Accepted')
+  })
+
+  it('failed: the reason is in the line, what was done by then beneath it', () => {
+    render(<RunBlock ledger={failed()} title={TITLE} />)
+    expect(screen.getByTestId('run-status-line')).toHaveTextContent('Failed: Das Budget war aufgebraucht.')
+    expect(screen.getByTestId('run-completed-before')).toHaveTextContent(
+      'Done so far: Planning, Researching (2 rounds, 3 documents)'
     )
-    expect(screen.getAllByTestId('run-action-open-report')[0]).toHaveAttribute('href', '/report')
-    expect(screen.queryByTestId('run-action-review')).not.toBeInTheDocument()
-    expect(screen.getByTestId('run-review')).toHaveTextContent('Accepted by Anna Berger')
   })
 
   it('states a rejection in the reviewer’s own words', () => {
@@ -284,7 +267,6 @@ describe('RunBlock — the line and the affordances', () => {
       <RunBlock
         ledger={finished('doc-9')}
         title={TITLE}
-        defaultOpen
         review={{ decision: 'rejected', reason: 'OIB 2.3 gilt hier, nicht 2.' }}
       />
     )
@@ -294,48 +276,11 @@ describe('RunBlock — the line and the affordances', () => {
     expect(screen.getByTestId('run-review')).toHaveAttribute('data-decision', 'rejected')
   })
 
-  it('failed: the reason is in the line, what was done by then beneath it, Retry only when offered', () => {
-    const onRetry = vi.fn()
-    const { unmount } = render(
-      <RunBlock ledger={failed()} title={TITLE} defaultOpen onRetry={onRetry} />
-    )
-    expect(screen.getByTestId('run-status-line')).toHaveTextContent(
-      'Failed: Das Budget war aufgebraucht.'
-    )
-    expect(screen.getByTestId('run-completed-before')).toHaveTextContent(
-      'Done so far: Planning, Researching (2 rounds, 3 documents)'
-    )
-    fireEvent.click(screen.getAllByTestId('run-action-retry')[0]!)
-    expect(onRetry).toHaveBeenCalledTimes(1)
-    unmount()
-
-    render(<RunBlock ledger={failed()} title={TITLE} />)
-    expect(screen.queryByTestId('run-action-retry')).not.toBeInTheDocument()
-  })
-
-  it('failed under zero data retention: the reason says what to do, and there is no Retry', () => {
-    const reason =
-      'Diese Frage konnte nicht beantwortet werden, weil das eingestellte Modell keinen Anbieter ohne Datenspeicherung hat und Ihre Organisation Zero Data Retention verlangt.'
-    let ledger = closePhase(researching(), 'researching', at(60))
-    ledger = failRun(ledger, reason, at(70))
-    render(<RunBlock ledger={ledger} title={TITLE} defaultOpen onRetry={vi.fn()} />)
-    expect(screen.getByTestId('run-status-line')).toHaveTextContent('keinen Anbieter ohne Datenspeicherung')
-    expect(screen.queryByTestId('run-action-retry')).not.toBeInTheDocument()
-  })
-
-  it('failed with an internal fault that merely mentions ZDR: Retry stays', () => {
-    let ledger = closePhase(researching(), 'researching', at(60))
-    ledger = failRun(ledger, 'ZDR policy lookup failed', at(70))
-    render(<RunBlock ledger={ledger} title={TITLE} defaultOpen onRetry={vi.fn()} />)
-    expect(screen.getAllByTestId('run-action-retry').length).toBeGreaterThan(0)
-  })
-
   it('cancelled: stopped at your request, and what was done by then', () => {
     render(
       <RunBlock
         ledger={setRunStatus(researching(), 'cancelled', at(50))}
         title={TITLE}
-        defaultOpen
       />
     )
     expect(screen.getByTestId('run-status-line')).toHaveTextContent(
@@ -395,18 +340,6 @@ describe('RunBlock — stopping a run', () => {
     expect(onCancel).not.toHaveBeenCalled()
   })
 
-  it('a waiting run keeps Answer as its action and offers the stop beside it', () => {
-    render(
-      <RunBlock
-        ledger={setRunStatus(researching(), 'waiting', at(50))}
-        title={TITLE}
-        onAnswer={() => {}}
-        onCancel={() => {}}
-      />
-    )
-    expect(screen.getAllByTestId('run-action-answer').length).toBeGreaterThan(0)
-    expect(screen.getAllByTestId('run-action-cancel').length).toBeGreaterThan(0)
-  })
 })
 
 describe('RunBlock — the documents the reader named', () => {

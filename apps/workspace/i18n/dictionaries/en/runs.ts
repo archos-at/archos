@@ -16,7 +16,6 @@ export const runs = {
     interrupted: 'Interrupted',
   },
   line: {
-    filing: 'result goes to the project',
     waiting: 'answer below in the thread',
     doneFiled: 'report filed in Project › Reports',
     doneInline: 'the report is here in the thread',
@@ -47,11 +46,7 @@ export const runs = {
     findings: '{count, plural, one {# finding} other {# findings}}',
   },
   action: {
-    answer: 'Answer',
-    review: 'Review',
-    openReport: 'Open report',
     openInProject: 'Show in project',
-    retry: 'Start again',
     openInThread: 'Open in thread',
     cancel: 'Stop',
   },
@@ -82,7 +77,6 @@ export const runs = {
     keep: 'Keep running',
   },
   review: {
-    accepted: 'Accepted by {name}',
     acceptedAnon: 'Accepted',
     rejected: 'Sent back: {reason}',
     rejectedAnon: 'Sent back',
