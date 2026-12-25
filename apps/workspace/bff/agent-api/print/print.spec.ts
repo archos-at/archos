@@ -213,8 +213,8 @@ describe('the receipt of a call that made something', () => {
 
   it('follows and undoes a delegated task by the ids the route answers', () => {
     const text = said('task-delegate', { params: { id: PROJECT }, body: { kind: 'research', goal: 'Stellplätze prüfen' } }, { taskId: OTHER, runId: OTHER, status: 'queued' })
-    expect(text).toContain('Follow it: call-operation')
-    expect(text).toContain('Undo: call-operation')
+    expect(text).toContain('Follow it: read-operation')
+    expect(text).toContain('Undo: delete-operation')
     expect(text).not.toContain('cannot be undone')
   })
 })
@@ -329,7 +329,7 @@ describe('the issue list print', () => {
   it('says what else waits for the person and the call that lists it, so an empty list is never read as nothing open', () => {
     const empty = { ...answer, marks: [], total: 0, alsoWaiting: { reviews: 2, taskRuns: 1, otherRequests: 0 } }
     expect(printed('project-annotation-list', empty, mine)).toBe(
-      'No issues.\nAlso waiting for the person and not listed here: 2 reviews, 1 task run. They are in: call-operation {"name":"inbox-get","input":{"view":"list","filter":"requests"}}'
+      'No issues.\nAlso waiting for the person and not listed here: 2 reviews, 1 task run. They are in: read-operation {"name":"inbox-get","input":{"view":"list","filter":"requests"}}'
     )
     expect(printed('project-annotation-list', empty, { query: { ...mine.query, projectId: PROJECT } })).toContain(`"projectId":"${PROJECT}"`)
     const none = printed('project-annotation-list', { ...empty, alsoWaiting: { reviews: 0, taskRuns: 0, otherRequests: 0 } }, mine)

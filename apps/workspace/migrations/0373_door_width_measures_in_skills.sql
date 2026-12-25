@@ -1,4 +1,4 @@
--- 0372: the model-measuring skill told an agent to measure with `clearWidth`, which
+-- 0373: the model-measuring skill told an agent to measure with `clearWidth`, which
 -- ifc-measure refuses now that a door's two widths are told apart: `openingWidth`
 -- and `passageWidth`.
 --

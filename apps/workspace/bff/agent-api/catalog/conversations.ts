@@ -376,7 +376,7 @@ export const conversationsOperations = [
     method: 'DELETE',
     path: '/api/feedback/answers',
     query: retractAnswerFeedbackQuerySchema,
-    destructive: false,
+    destructive: true,
     load: () => import('@/app/api/feedback/answers/route'),
   },
   {
@@ -425,7 +425,7 @@ export const conversationsOperations = [
     description:
       'The thread on one feedback report, oldest first: the report as written, the ' + PRODUCT_NAME + ' team’s replies (`author: team`) ' +
       'and the reporter’s answers (`author: reporter`). The person’s own report, or, with `org:settings:manage`, a ' +
-      'colleague’s (read-only, `report.mine: false`). Reading one’s own marks it as read. `live: false` means the ticket ' +
+      'colleague’s (read-only, `report.mine: false`). Reading it here does not mark it as read: opening it in the app does. `live: false` means the ticket ' +
       'could not be read and only the report is shown.',
     method: 'GET',
     path: '/api/feedback/reports/[reportId]/messages',

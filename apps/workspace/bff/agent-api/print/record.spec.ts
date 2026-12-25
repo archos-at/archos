@@ -139,7 +139,7 @@ const member = (at: number) => ({
 
 const members = { members: Array.from({ length: 6 }, (_, at) => member(at + 1)), nextCursor: null, viewerUserId: 'user_viewing' }
 
-const NOT_SHOWN = /^Not shown: ([^:]+?)\.(?: They are in: call-operation (\{.*\}))?$/gm
+const NOT_SHOWN = /^Not shown: ([^:]+?)\.(?: They are in: (?:read|change|delete)-operation (\{.*\}))?$/gm
 
 const notShown = (text: string) =>
   [...text.matchAll(NOT_SHOWN)].map(([, names = '', call]) => ({ names: names.split(', '), call: call === undefined ? null : (JSON.parse(call) as DoorCall) }))
@@ -258,7 +258,7 @@ describe('a record', () => {
   it.each(['project-member-list', 'project-record-get'])('%s points to the people named only in the project’s files', (route) => {
     const body = route === 'project-member-list' ? members : { startedOn: '2026-08', people: [{ id: null, kind: 'member', userId: 'user_1', name: 'Anna Weber' }] }
     const { text } = read(route, body, { params: { id: PROJECT } })
-    const call = /^Firms and people named only in the project’s files are not listed here: call-operation (.+)$/m.exec(text)?.[1] ?? 'null'
+    const call = /^Firms and people named only in the project’s files are not listed here: (?:read|change|delete)-operation (.+)$/m.exec(text)?.[1] ?? 'null'
     expect(JSON.parse(call)).toMatchObject({ name: 'knowledge-search', input: { shelf: 'project', projectId: PROJECT } })
   })
 

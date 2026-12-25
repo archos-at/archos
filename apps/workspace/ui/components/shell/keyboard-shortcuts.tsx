@@ -6,10 +6,13 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useShortcutsPreference } from '@/hooks/use-shortcuts-preference'
 import { CommandPalette } from './command-palette'
 import { projectIdFromPathname } from './org-sections'
+import { moveTo, shownSide, useRailSide } from './rail-side'
+import { sideOfPath } from './shell-side'
 import { useShellOverlays } from './shell-overlays'
 import { ShortcutsCheatsheet } from './shortcuts-cheatsheet'
 import {
   isModifierKey,
+  JUMP_HINTS_AFTER_MS,
   jumpTargets,
   LEADER_KEY,
   LEADER_TIMEOUT_MS,
@@ -75,11 +78,35 @@ export function KeyboardShortcuts({
 
   const destinations = React.useMemo(() => jumpTargets(flags), [flags])
 
-  const projectIdRef = React.useRef<string | null>(null)
-  projectIdRef.current = projectIdFromPathname(pathname)
+  const setJumpHints = useShellOverlays((s) => s.setJumpHints)
+  const standingSide = React.useEffectEvent(() => {
+    const { pending, standing } = useRailSide.getState()
+    return standing ? shownSide(pending, standing) : sideOfPath(pathname)
+  })
+  const jump = React.useEffectEvent((href: string): void => {
+    if (openOverviewFor(href, 'keyboard')) return
+    const { standing, begin } = useRailSide.getState()
+    const move = standing && moveTo(sideOfPath(href) ?? standing, href)
+    if (move && move.path !== pathname) begin(move)
+    router.push(href)
+  })
 
   React.useEffect(() => {
     if (!enabled) return
+
+    let hints: ReturnType<typeof setTimeout> | undefined
+    const disarm = (): void => {
+      leaderArmedAtRef.current = null
+      clearTimeout(hints)
+      setJumpHints(false)
+    }
+    const arm = (): void => {
+      leaderArmedAtRef.current = Date.now()
+      hints = setTimeout(() => {
+        setJumpHints(true)
+        hints = setTimeout(disarm, LEADER_TIMEOUT_MS - JUMP_HINTS_AFTER_MS)
+      }, JUMP_HINTS_AFTER_MS)
+    }
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing) return
@@ -91,7 +118,7 @@ export function KeyboardShortcuts({
         event.key.toLowerCase() === 'k'
       ) {
         event.preventDefault()
-        leaderArmedAtRef.current = null
+        disarm()
         setCheatsheetOpen(false)
         togglePalette()
         return
@@ -102,7 +129,7 @@ export function KeyboardShortcuts({
 
       if (event.key === '?') {
         event.preventDefault()
-        leaderArmedAtRef.current = null
+        disarm()
         setCheatsheetOpen(true)
         return
       }
@@ -110,23 +137,30 @@ export function KeyboardShortcuts({
       const armedAt = leaderArmedAtRef.current
       if (armedAt !== null && Date.now() - armedAt <= LEADER_TIMEOUT_MS) {
         if (isModifierKey(event.key)) return
-        leaderArmedAtRef.current = null
-        const href = resolveJump(event.key, flags, projectIdRef.current)
+        disarm()
+        const href = resolveJump(event.key, flags, standingSide())
         if (href) {
           event.preventDefault()
-          if (!openOverviewFor(href, 'keyboard')) router.push(href)
+          jump(href)
         }
         return
       }
 
       if (event.key.toLowerCase() === LEADER_KEY && !event.shiftKey) {
-        leaderArmedAtRef.current = Date.now()
+        arm()
       }
     }
 
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [enabled, router, flags, togglePalette])
+    window.addEventListener('blur', disarm)
+    window.addEventListener('pointerdown', disarm)
+    return () => {
+      disarm()
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('blur', disarm)
+      window.removeEventListener('pointerdown', disarm)
+    }
+  }, [enabled, flags, togglePalette, setJumpHints])
 
   return (
     <>

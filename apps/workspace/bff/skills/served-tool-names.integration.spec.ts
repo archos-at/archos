@@ -30,6 +30,12 @@ const RETIRED_FOR_THE_DOOR = ['bim_model_query', 'annotation_create', 'conversat
 
 const TOOLS: ReadonlySet<string> = new Set([...Object.keys(TOOL_STEP_KINDS), ...Object.keys(CLIENT_SIDE), ...RETIRED_FOR_THE_DOOR])
 
+const CALL_TOOL = /`(?:call_operation|(?:call|read|change|delete)-operation)`/g
+
+export function callToolsNamed(text: string): string[] {
+  return [...text.matchAll(CALL_TOOL)].map(([named]) => `${named}: ${PRODUCT_NAME}'s own chat and the door call operations with different tools, so name the operation`)
+}
+
 const TICKED = /`([a-z][a-z0-9]*(?:_[a-z0-9]+)*)`|\btools\.([a-z][a-z0-9]*(?:_[a-z0-9]+)*)\(/g
 
 export function toolNamesNotServable(text: string): string[] {
@@ -81,6 +87,13 @@ describe('the tool names a skill may use', () => {
   })
 })
 
+describe('the call tool a skill may not name', () => {
+  it('fails the door’s three tools and the chat’s one, and lets an operation stand', () => {
+    expect(callToolsNamed('through `call-operation`, `call_operation` or `delete-operation`')).toHaveLength(3)
+    expect(callToolsNamed('run `document-review-submit`, then `search-operations`')).toEqual([])
+  })
+})
+
 describe('the input a skill may show', () => {
   it('lets a flat call stand and fails a call in its three parts', () => {
     expect(nestedInputsShown('`bim-model-query` `{ modelId: <m>, op: "types" }`')).toEqual([])
@@ -114,7 +127,7 @@ describe.skipIf(!url)('the platform skills as the door serves them, against live
       expect(rows.length).toBeGreaterThan(0)
       const said = (row: (typeof rows)[number], problemsOf: (text: string) => string[]) =>
         problemsOf(Buffer.from(row.content).toString('utf8')).map((problem) => `${row.skill}/${row.path}: ${problem}`)
-      const found = rows.flatMap((row) => [...said(row, toolNamesNotServable), ...said(row, retiredMeasuresNamed), ...(row.path.endsWith('.md') ? said(row, nestedInputsShown) : [])])
+      const found = rows.flatMap((row) => [...said(row, toolNamesNotServable), ...said(row, callToolsNamed), ...said(row, retiredMeasuresNamed), ...(row.path.endsWith('.md') ? said(row, nestedInputsShown) : [])])
       expect(found).toEqual([])
     } finally {
       await closeDb()

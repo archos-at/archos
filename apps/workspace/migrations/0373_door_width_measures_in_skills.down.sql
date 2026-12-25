@@ -1,5 +1,5 @@
--- Reverse 0372: the build of before measures `clearWidth` and refuses the two
--- names, so the text 0372 wrote goes back. Text a person edited stays.
+-- Reverse 0373: the build of before measures `clearWidth` and refuses the two
+-- names, so the text 0373 wrote goes back. Text a person edited stays.
 
 DO $$
 DECLARE

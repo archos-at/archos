@@ -5,6 +5,7 @@ import { type DoorCallTrace, recordToolCallTrace } from '@/lib/langfuse/tool-cal
 import { type CallDoor, callDoorOf, sessionSourceOf } from './call-origin'
 import { variantOfRoute } from './catalog/merged-routes'
 import type { Confirmation } from './confirmation'
+import type { OperationClass } from './operation-class'
 import type { CallDecision } from './policy'
 import type { AgentPrincipal } from './principal'
 import type { ProposalBudget } from './proposal-budget'
@@ -20,6 +21,8 @@ export interface McpCallContext {
   via?: CallVia
   askPath?: AskPath
   codeRun?: true
+  /** The one class of operation the tool or script this call came through may run. */
+  only?: OperationClass
   answersRunsAsTasks?: boolean
   proposals?: ProposalBudget
 }

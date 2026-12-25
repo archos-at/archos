@@ -40,6 +40,9 @@ export const META_TOOL_ICONS = {
   'search-operations': glyph('M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l5 5'),
   'describe-operation': glyph('M7 3h7l4 4v14H7ZM14 3v4h4M10 12h5M10 16h5'),
   'call-operation': glyph('M8 5l11 7-11 7Z'),
+  'read-operation': glyph('M2.5 12S6 6 12 6s9.5 6 9.5 6S18 18 12 18s-9.5-6-9.5-6ZM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z'),
+  'change-operation': glyph('M4 20l1-4L16 5l3 3L8 19ZM14 7l3 3'),
+  'delete-operation': glyph('M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13'),
   'report-missing-operation': glyph('M6 21V4M6 5h11l-2 4 2 4H6'),
 } as const
 

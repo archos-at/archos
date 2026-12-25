@@ -3,7 +3,7 @@ import { SKILL_SEARCH_MAX } from '@/lib/skills/types'
 import vocabulary from '@/lib/text/operation-search-vocabulary.json'
 import { findMergedOperation } from '../catalog'
 import { CORE_WORKFLOWS, type CoreWorkflowStep } from '../core-workflows'
-import { readOperationBody } from '../discovery'
+import { readOperationBody, takesOneCallTool } from '../discovery'
 import { PROMPT_ICONS, RESOURCE_ICONS } from '../icons'
 import { AGENT_DOMAINS, annotationsOf, codeValuesOf, isCodeOperation, isMerged } from '../operation'
 import {
@@ -83,7 +83,8 @@ export function catalogText(ctx: McpCallContext): string {
     isMerged(op) ? codeValuesOf(op, visibleVariants(ctx.principal, op)).length > 0 : op.tier === 'code',
   )
   const codeLine = code ? `\n${CODE_MODE_NOTE}\n` : ''
-  return `# Operations you can run\n\nRun one with call-operation; describe-operation shows its input.\n\n${sections.join('\n')}${codeLine}`
+  const how = takesOneCallTool(ctx.principal) ? 'call-operation' : 'read-operation, change-operation or delete-operation'
+  return `# Operations you can run\n\nRun one with ${how}; describe-operation shows its input.\n\n${sections.join('\n')}${codeLine}`
 }
 
 interface DoorPrompt {

@@ -2,7 +2,7 @@ import { act, render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { RAIL_CHAT_LIMIT, useRailChats } from '@/components/shell/rail-chats'
-import { useRailSide } from '@/components/shell/rail-side'
+import { useRailSide, type RailSide } from '@/components/shell/rail-side'
 import { recordRecentProject } from '@/components/shell/recent-projects'
 import { useChatStore } from '@/features/chat/store'
 import type { Conversation } from '@/features/chat/types'
@@ -38,10 +38,10 @@ const confirmEverySide = (): void => {
   useChatStore.setState({ serverSides: { 'personal:': listing, 'project:p1': listing, 'project:p2': listing } })
 }
 
-const show = (pathname: string, { confirmed = true }: { confirmed?: boolean } = {}) => {
+const show = (pathname: string, { confirmed = true, lastSide }: { confirmed?: boolean; lastSide?: RailSide } = {}) => {
   if (confirmed) confirmEverySide()
   return render(
-    <RailChatsProvider projectIds={['p1', 'p2']} pathname={pathname}>
+    <RailChatsProvider projectIds={['p1', 'p2']} lastSide={lastSide} pathname={pathname}>
       <Probe />
     </RailChatsProvider>
   )
@@ -161,10 +161,11 @@ describe('RailChatsProvider', () => {
     expect(selectConversation).toHaveBeenCalledWith('c4')
   })
 
-  test('outside a project there is no source', () => {
-    show('/app/projects')
-    expect(captured).toBeNull()
-    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  test('on a page of the office the chats of the side they came from stay, none of them open', () => {
+    show('/app/inbox', { lastSide: { mode: 'project', projectId: 'p1' } })
+    expect(captured?.allHref).toBe('/app/projects/p1/chat')
+    expect(captured?.items.map((item) => item.id)).toContain('c4')
+    expect(captured?.items.some((item) => item.current)).toBe(false)
   })
 
   test('a row carries what its chat is doing, so the rail can show it from any page', () => {
@@ -276,7 +277,7 @@ describe('RailChatsProvider', () => {
       show('/app/personal-shelf')
       expect(captured?.items.map((item) => item.id)).toEqual(['mine-personal'])
 
-      act(() => useRailSide.getState().begin({ mode: 'project', projectId: 'p1' }))
+      act(() => useRailSide.getState().begin({ mode: 'project', projectId: 'p1', path: '/app/projects/p1/chat' }))
 
       expect(captured?.items.map((item) => item.id)).toEqual(['in-p1'])
       expect(captured?.allHref).toBe('/app/projects/p1/chat')
