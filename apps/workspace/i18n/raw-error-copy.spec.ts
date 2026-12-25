@@ -25,7 +25,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { lineOf, nodesOf, parseSource, parseSourceText, ts } from '@/test-utils/source-ast'
+import { fileNames, lineOf, nodesOf, parseSource, parseSourceText, ts } from '@/test-utils/source-ast'
 import { srcEntries, srcPath } from '@/test-utils/source-tree'
 
 const ROOT = process.cwd()
@@ -40,6 +40,8 @@ const ERROR_MESSAGE_CHILD_ALLOWED: Record<string, string> = {
 const TOAST_OF_BODY_ALLOWED: Record<string, string> = {
 }
 
+const STORED_ERROR = 'errorMessage'
+const TOAST = 'toast'
 const TOAST_METHODS = new Set(['error', 'warning', 'info', 'message'])
 
 function isPlainPath(expression: ts.Expression): boolean {
@@ -48,7 +50,7 @@ function isPlainPath(expression: ts.Expression): boolean {
 }
 
 function isStoredErrorMessage(expression: ts.Expression): boolean {
-  return ts.isPropertyAccessExpression(expression) && expression.name.text === 'errorMessage' && isPlainPath(expression.expression)
+  return ts.isPropertyAccessExpression(expression) && expression.name.text === STORED_ERROR && isPlainPath(expression.expression)
 }
 
 function renderedErrorMessages(source: ts.SourceFile): ts.Node[] {
@@ -66,7 +68,7 @@ function toastsBodyError(source: ts.SourceFile): ts.Node[] {
   return nodesOf(source, ts.isCallExpression).filter((call) => {
     const callee = call.expression
     if (!ts.isPropertyAccessExpression(callee) || !ts.isIdentifier(callee.expression)) return false
-    if (callee.expression.text !== 'toast' || !TOAST_METHODS.has(callee.name.text)) return false
+    if (callee.expression.text !== TOAST || !TOAST_METHODS.has(callee.name.text)) return false
     const [first] = call.arguments
     if (!first) return false
     let leading: ts.Expression = first
@@ -78,6 +80,7 @@ function toastsBodyError(source: ts.SourceFile): ts.Node[] {
 const sources = srcEntries(ROOT)
   .filter((key) => /\.tsx?$/.test(key) && !/\.(spec|test)\.tsx?$/.test(key))
   .filter((key) => !key.split('/').slice(0, -1).includes('dev'))
+  .filter((key) => fileNames(srcPath(key, ROOT), [STORED_ERROR, TOAST]))
   .map((key) => ({ key, source: parseSource(srcPath(key, ROOT)) }))
 
 function offenders(find: (source: ts.SourceFile) => ts.Node[], allowed: Record<string, string>): string[] {

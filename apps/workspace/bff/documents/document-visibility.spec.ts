@@ -5,6 +5,7 @@ import { join, posix } from 'node:path'
 import ts from 'typescript-api'
 import { describe, expect, it } from 'vitest'
 import { SOURCE_DIRS, srcKey } from '@/test-utils/source-tree'
+import { asWrittenAndAsRead } from '@/test-utils/source-text'
 
 const PREDICATE = 'documentVisibleTo'
 
@@ -586,7 +587,11 @@ interface DocumentsRead {
   composes: boolean
 }
 
+const MAY_READ_A_TABLE = /@\/lib\/db\/schema|\bsql\b|\.query\b|\bwith\s*(?::|\/[*/])/
+const MAY_MAKE_A_READER = /internalRead|REVIEWER_READER|(['"])(?:internal|reviewer)\1/
+
 function documentsReads(source: string, path: string): DocumentsRead[] {
+  if (!MAY_READ_A_TABLE.test(asWrittenAndAsRead(source))) return []
   const tree = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const bindings = schemaBindings(tree)
   const composers = importedComposers(tree, path)
@@ -666,6 +671,7 @@ function documentsReads(source: string, path: string): DocumentsRead[] {
 }
 
 function elevatedReaders(source: string, path: string): Array<{ key: string; makes: string }> {
+  if (!MAY_MAKE_A_READER.test(asWrittenAndAsRead(source))) return []
   const tree = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const found: Array<{ key: string; makes: string }> = []
   const visit = (node: ts.Node) => {
@@ -692,10 +698,7 @@ function elevatedReaders(source: string, path: string): Array<{ key: string; mak
 }
 
 describe('every read of documents states its reader (ADR-0086)', () => {
-  const files = sourceFiles().map((file) => ({
-    path: srcKey(file),
-    source: readFileSync(file, 'utf8'),
-  }))
+  const files = sourceFiles().map((file) => ({ path: srcKey(file), source: readFileSync(file, 'utf8') }))
   const reads = files.flatMap(({ path, source }) => documentsReads(source, path))
   const documentReads = reads.filter((read) => read.table === 'documents')
   const factReads = reads.filter((read) => read.table !== 'documents')
@@ -865,8 +868,24 @@ describe('every read of documents states its reader (ADR-0086)', () => {
     })
 
     it('does not take a local array called documents for the table', () => {
-      const source = 'export function f(documents) { return documents.from(documents) }'
+      const source = "import { projects } from '@/lib/db/schema'\nexport function f(documents) { return documents.from(documents) }"
       expect(documentsReads(source, 'probe.ts')).toEqual([])
+    })
+
+    it.each([
+      ['an include', 'export function f() { return { with: { document: true } } }'],
+      ['an include with a comment before its colon', 'export function f() { return { with /* the file */: { document: true } } }'],
+      ['raw SQL', 'export function f() { return sql`SELECT id FROM documents` }'],
+    ])('flags %s in a file that imports no table', (_what, source) => {
+      expect(documentsReads(source, 'probe.ts')).toEqual([{ key: 'probe.ts#f', table: 'documents', composes: false }])
+    })
+
+    it.each([
+      ["{ kind: 'reviewer' }", 'literal:reviewer'],
+      [String.raw`{ kind: 'review\u0065r' }`, 'literal:reviewer'],
+      ['{ kind: "internal" }', 'literal:internal'],
+    ])('finds the one reader %s in a file that names no other', (reader, makes) => {
+      expect(elevatedReaders(`export function f() { return list(${reader}) }`, 'probe.ts')).toEqual([{ key: 'probe.ts#f', makes }])
     })
 
     it('finds a reader that sees held rows wherever it is made', () => {

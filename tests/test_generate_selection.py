@@ -16,13 +16,15 @@ CARDS = "scripts/generate/card_schema.py"
 CARDS_IN_THE_UI = "apps/workspace/scripts/generate-card-schemas.mjs"
 FEATURES = "scripts/generate/feature_views.py"
 FILE_SERVICE = "scripts/generate/files_contract.py"
+HOST = "scripts/generate/agent_host_contract.py"
+MODEL_TEXT = "scripts/generate/model_facing_text.py"
 READ_TOOLS = "scripts/generate/backend_tools_schema.py"
 SUBPROCESSORS = "scripts/generate/subprocessor_pages.py"
 TOOLS = "scripts/generate/tool_declarations.py"
 VOCABULARIES = "scripts/generate/vocabularies.py"
+WIRE = "scripts/generate/wire_schema.py"
 DOOR = "packages/agent/tests/tools/workspace/test_workspace_mcp_contract.py"
 DOOR_IN_THE_UI = "apps/workspace/app/api/mcp/workspace-contract.spec.ts"
-MODEL_TEXT = "packages/agent/tests/test_model_facing_text.py"
 OPENAPI = "apps/workspace/bff/agent-api/openapi.spec.ts"
 UNDECLARED = {"packages/brand/sync.mjs", "packages/mail/sync.mjs"}
 AN_OPERATION = "apps/workspace/bff/agent-api/backend-operations.ts"
@@ -50,7 +52,7 @@ def inputs(gen, programs):
 
 
 def test_a_test_that_only_names_the_helper_is_no_step(programs) -> None:
-    assert MODEL_TEXT in programs
+    assert DOOR in programs
     assert "tests/test_generated_files.py" not in programs
 
 
@@ -65,8 +67,8 @@ def test_a_test_that_only_names_the_helper_is_no_step(programs) -> None:
         ("packages/agent/src/agent/common/a_module_of_tomorrow.py", {READ_TOOLS, MODEL_TEXT}, {FEATURES, OPENAPI}),
         ("packages/agent/src/agent/common/tool_declarations.json", {TOOLS, MODEL_TEXT}, {FEATURES, OPENAPI}),
         ("evals/oib-retrieval/src/oib_retrieval/register.py", {READ_TOOLS, TOOLS, MODEL_TEXT}, {FEATURES}),
-        ("packages/agent/tests/conftest.py", {MODEL_TEXT, DOOR}, {CARDS, READ_TOOLS}),
-        ("packages/agent/tests/testing/agent_testing/generated.py", {MODEL_TEXT, DOOR}, {CARDS, READ_TOOLS}),
+        ("packages/agent/tests/conftest.py", {DOOR}, {CARDS, READ_TOOLS, MODEL_TEXT}),
+        ("packages/agent/tests/testing/agent_testing/generated.py", {DOOR}, {CARDS, READ_TOOLS, MODEL_TEXT}),
         ("tests/test_never_is_none.py", set(), {CARDS, READ_TOOLS, TOOLS, MODEL_TEXT, DOOR}),
         ("scripts/checkout/venv_state.py", {TOOLS}, {CARDS, READ_TOOLS}),
         ("configs/config_oib_openrouter.yml", {READ_TOOLS, MODEL_TEXT}, {FEATURES, OPENAPI}),
@@ -260,6 +262,64 @@ def test_a_step_that_reads_past_what_selects_it_fails_the_run(gen, tmp_path, mon
     assert unforeseen == {"generator.py touched in.txt"}
     assert gen.report([], gen.Outcome(unforeseen=unforeseen), []) == 1
     assert "generator.py touched in.txt" in capsys.readouterr().err
+
+
+def test_the_scripts_that_import_the_agent_share_one(gen, programs, monkeypatch) -> None:
+    shared, alone = [], []
+    monkeypatch.setattr(gen, "run_on_one_agent", lambda steps: shared.append({step.label for step in steps}) or [])
+    monkeypatch.setattr(gen, "run", lambda step: alone.append(step.label))
+    scripts = gen.steps(program for program in programs if program.startswith("scripts/"))
+
+    gen.run_together(scripts)
+    assert shared == [{CARDS, HOST, MODEL_TEXT, READ_TOOLS, TOOLS, VOCABULARIES, WIRE}]
+    assert {FEATURES, FILE_SERVICE, SUBPROCESSORS} <= set(alone)
+    assert not shared[0] & set(alone)
+
+    alone.clear()
+    gen.run_together([step for step in scripts if step.label in (CARDS, FEATURES)])
+    assert len(shared) == 1
+    assert sorted(alone) == [CARDS, FEATURES]
+
+
+@pytest.fixture
+def on_a_small_agent(gen, tmp_path, monkeypatch):
+    files = {
+        "agent_stub.py": "LOADED = open('loaded.txt').read()\n",
+        "loaded.txt": "loaded",
+        "writes.txt": "writes",
+        "writes.py": "import agent_stub\nopen('out.txt', 'w').write(agent_stub.LOADED + open('writes.txt').read())\n",
+        "breaks.py": "import agent_stub, sys\nagent_stub.LOADED = 'spoiled'\nsys.exit('it broke')\n",
+    }
+    for name, text in files.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    monkeypatch.setattr(gen, "ROOT", tmp_path)
+    monkeypatch.setattr(gen, "LOADED_AGENT", tmp_path / "loaded_agent.py")
+    steps = [gen.Step(name, [name], [gen.PYTHON, name], cwd=tmp_path) for name in ("breaks.py", "writes.py")]
+
+    def run(load: str) -> list:
+        (tmp_path / "loaded_agent.py").write_text(
+            f"import sys\nsys.path[:0] = [{str(ROOT / 'ci')!r}, {str(tmp_path)!r}]\nimport loaded_agent\n"
+            f"loaded_agent.load_every_plugin = lambda: {load}\nloaded_agent.main(sys.argv[1], sys.argv[2:])\n",
+            encoding="utf-8",
+        )
+        return gen.run_on_one_agent(steps)
+
+    return run
+
+
+@pytest.mark.parametrize("load", ["__import__('agent_stub')", "sys.exit('no such plugin')"])
+def test_steps_on_one_agent_keep_their_own_files_and_outcome(on_a_small_agent, tmp_path, capsys, load) -> None:
+    breaks, writes = on_a_small_agent(load)
+    assert (breaks.passed, writes.passed) == (False, True)
+    said = capsys.readouterr()
+    assert "it broke\n\n✗ breaks.py failed (exit 1)" in said.err
+    assert ("runs alone: no such plugin" in said.out) == ("no such plugin" in load)
+    assert (tmp_path / "out.txt").read_text(encoding="utf-8") == "loadedwrites"
+    assert "out.txt" in writes.written
+    assert not breaks.written & {"out.txt"}
+    assert {"agent_stub.py", "loaded.txt", "writes.txt", "writes.py"} <= writes.read
+    assert {"agent_stub.py", "loaded.txt", "breaks.py"} <= breaks.read
+    assert "writes.txt" not in breaks.read
 
 
 def test_the_module_graph_of_the_specs_names_repository_paths() -> None:

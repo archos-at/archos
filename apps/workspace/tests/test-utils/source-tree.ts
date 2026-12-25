@@ -31,13 +31,23 @@ export function srcKey(file: string, root: string = process.cwd()): string {
   return path
 }
 
-export function srcEntries(root: string = process.cwd(), under: readonly string[] = SOURCE_DIRS): string[] {
-  return sourceRoots(root, under).flatMap((dir) =>
+export function listedOnce(list: (root: string, under: readonly string[]) => readonly string[]) {
+  const known = new Map<string, readonly string[]>()
+  return (root: string = process.cwd(), under: readonly string[] = SOURCE_DIRS): string[] => {
+    const tree = [root, ...under].join('\n')
+    const listed = known.get(tree) ?? list(root, under)
+    known.set(tree, listed)
+    return [...listed]
+  }
+}
+
+export const srcEntries = listedOnce((root, under) =>
+  sourceRoots(root, under).flatMap((dir) =>
     readdirSync(dir, { recursive: true, encoding: 'utf8' })
       .filter((entry) => !entry.split(/[\\/]/).includes('node_modules'))
       .map((entry) => srcKey(join(dir, entry), root)),
-  )
-}
+  ),
+)
 
 export function srcJoin(...parts: string[]): string {
   return srcPath(parts.join('/'))

@@ -17,13 +17,14 @@ from pathlib import Path
 import yaml
 from wcmatch import glob
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "scripts" / "checkout")]
 
 import pr_selection  # noqa: E402 - a sibling script, loaded by path like github_api
 import python_imports  # noqa: E402
 import require_release_note  # noqa: E402
 import run_time_inputs  # noqa: E402
 import shared_testmon  # noqa: E402
+import xdist_workers  # noqa: E402
 
 ROOT = pr_selection.ROOT
 FILTERS = ROOT / ".github" / "filters.yml"
@@ -243,10 +244,10 @@ def lint_env(tasks: tuple[str, ...], environ: dict[str, str]) -> dict[str, str]:
     return {**environ, "SKIP": ",".join(dict.fromkeys([*skipped, *BACKEND_COVERS]))}
 
 
-def worker_env(tasks: tuple[str, ...], cpus: int, environ: dict[str, str]) -> dict[str, str]:
+def worker_env(tasks: tuple[str, ...], beside_the_ui: int, environ: dict[str, str]) -> dict[str, str]:
     if "PYTEST_XDIST_AUTO_NUM_WORKERS" in environ or not (PYTHON_RUNNERS & set(tasks) and UI_RUNNERS & set(tasks)):
         return dict(environ)
-    return {**environ, "PYTEST_XDIST_AUTO_NUM_WORKERS": str(max(1, cpus // 2))}
+    return {**environ, "PYTEST_XDIST_AUTO_NUM_WORKERS": str(beside_the_ui)}
 
 
 def decide(args: argparse.Namespace, testmon: Path) -> Plan:
@@ -275,7 +276,8 @@ def run(task_exe: str, decided: Plan, testmon: Path) -> int:
         shared_testmon.keep(testmon, time.time())
         if not shared_testmon.recorded(testmon):
             print(f"verify:fast: no testmon database for these packages yet: this run records one in {testmon}")
-    env = lint_env(decided.tasks, worker_env(decided.tasks, os.cpu_count() or 1, dict(os.environ)))
+    beside_the_ui = xdist_workers.workers_beside_the_ui(os.cpu_count() or 1, xdist_workers.free_memory())
+    env = lint_env(decided.tasks, worker_env(decided.tasks, beside_the_ui, dict(os.environ)))
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", prefix="verify-fast-", suffix=".files") as listing:
         listing.write("".join(f"{path}\0" for path in decided.lint_files if (ROOT / path).exists()))
         listing.flush()
