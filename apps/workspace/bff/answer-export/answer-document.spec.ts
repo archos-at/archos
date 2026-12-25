@@ -11,7 +11,6 @@ import { buildAnswerDocument, type AnswerDocumentInput } from './answer-document
 import { CARD_EXPORT, isCheck, SKIPPED_FIELDS, skippedNested } from './cards'
 import { answerCardSchema } from '@/shared/cards/schemas'
 import { previewFixtureFor } from '@/features/cards/preview-fixtures'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 const german = translatorFor(answerExportCopy, 'de')
 const english = translatorFor(answerExportCopy, 'en')
@@ -77,55 +76,6 @@ describe('the document’s chrome', () => {
     expect(blocks).toContainEqual({ kind: 'heading', level: 3, text: 'Ergebnis' })
     expect(text(blocks)).toContain('Erster Punkt')
     expect(text(blocks)).not.toContain('## Ergebnis')
-  })
-})
-
-describe('the marking on an unreviewed document', () => {
-  it('is absent from an ordinary export', () => {
-    const plain = buildAnswerDocument(input(), german, 'de')
-
-    expect(plain).toEqual(buildAnswerDocument(input({ agentAuthored: false }), german, 'de'))
-    expect(plain[0]).toEqual({ kind: 'heading', level: 1, text: 'Fluchtwege Bauteil B' })
-    expect(text(plain)).not.toContain('KI-generiert')
-  })
-
-  it('opens the document, ahead of its own title', () => {
-    const blocks = buildAnswerDocument(input({ agentAuthored: true }), german, 'de')
-
-    expect(blocks[0]).toEqual({
-      kind: 'table',
-      rows: [
-        [
-          [
-            { text: 'KI-generiert — nicht geprüft\n', bold: true },
-            { text: answerExportCopy.messages.de.aiNotice.body },
-          ],
-        ],
-      ],
-    })
-    expect(blocks[1]).toEqual({ kind: 'heading', level: 1, text: 'Fluchtwege Bauteil B' })
-  })
-
-  it('says what the document is and what it is not, in both locales', () => {
-    expect(text(buildAnswerDocument(input({ agentAuthored: true }), german, 'de'))).toContain(
-      `Dieses Dokument hat ${PRODUCT_NAME} erstellt; ein Mensch hat es nicht geprüft. Es ist ein Entwurf und kein Nachweis — prüfen Sie jede Angabe, bevor Sie das Dokument weitergeben oder einreichen.`
-    )
-    expect(text(buildAnswerDocument(input({ agentAuthored: true }), english, 'en'))).toContain(
-      'AI-generated — not reviewed'
-    )
-    expect(text(buildAnswerDocument(input({ agentAuthored: true }), english, 'en'))).toContain(
-      `${PRODUCT_NAME} wrote this document; no person has reviewed it. It is a draft, not proof of compliance — check every statement before you pass the document on or submit it.`
-    )
-  })
-
-  it('marks a document that carries nothing else', () => {
-    const blocks = buildAnswerDocument(
-      { answer: '', createdAt: CREATED_AT, agentAuthored: true },
-      german,
-      'de'
-    )
-
-    expect(text(blocks)).toContain('KI-generiert — nicht geprüft')
   })
 })
 

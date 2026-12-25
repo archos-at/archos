@@ -39,23 +39,18 @@ export interface AnswerDocumentInput {
   quoteStamps?: readonly QuoteStamp[]
   findings?: unknown
   confidence?: AnswerConfidence | null
+  diagramPlaceholder?: string
+}
+
+export interface AnswerSectionsInput extends AnswerDocumentInput {
   // The printed notice only; the machine-readable marking is on every export (Art. 50(2) AI Act; the Commission's Art. 50 guidelines, 2026-11-05, points 90-91, exempt only standard editing).
   agentAuthored?: boolean
-  diagramPlaceholder?: string
 }
 
 export const aiNoticeText = (t: Translator): { title: string; body: string } => ({
   title: t('aiNotice.title'),
   body: t('aiNotice.body'),
 })
-
-export const agentNotice = (t: Translator): DocBlock => {
-  const { title, body } = aiNoticeText(t)
-  return {
-    kind: 'table',
-    rows: [[[{ text: `${title}\n`, bold: true }, { text: body }]]],
-  }
-}
 
 export const referenceParagraph = (entry: ReferenceEntry): DocBlock => {
   const runs: DocRun[] = [
@@ -106,7 +101,7 @@ export interface AnswerSections {
 }
 
 export function buildAnswerSections(
-  input: AnswerDocumentInput,
+  input: AnswerSectionsInput,
   t: Translator,
   locale: Locale
 ): AnswerSections {
@@ -180,9 +175,8 @@ export function buildAnswerDocument(
   t: Translator,
   locale: Locale
 ): DocBlock[] {
-  const { title, facts, notice, body } = buildAnswerSections(input, t, locale)
+  const { title, facts, body } = buildAnswerSections(input, t, locale)
   return compact([
-    ...(notice ? [agentNotice(t)] : []),
     { kind: 'heading', level: 1, text: title },
     ...facts.map((fact) => labelled(fact.label, fact.value)),
     ...body,
