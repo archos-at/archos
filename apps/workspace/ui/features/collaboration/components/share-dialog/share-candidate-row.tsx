@@ -37,13 +37,6 @@ export function ShareCandidateRow({ candidate, invited, grant }: ShareCandidateR
       className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors duration-snap ease-out hover:bg-hover motion-reduce:transition-none"
     >
       <PersonAvatar person={candidate.person} size="md" />
-      {/* Identity is a COLUMN, and the right-hand slot is its
-          sibling — never inline with the name. With the badge
-          inside the name's line (`truncate` name beside a
-          `shrink-0` chip) the chip won every contest for width
-          and a narrow dialog rendered "E…" where a colleague's
-          name should be. The one thing this row exists to show
-          is who the person is. */}
       <div className="min-w-0 flex-1">
         <p
           className={cn(
@@ -55,13 +48,7 @@ export function ShareCandidateRow({ candidate, invited, grant }: ShareCandidateR
         >
           {candidate.person.name}
         </p>
-        {/* Always the email, on every row. It is what tells two
-            same-named colleagues apart, so dropping it on the
-            blocked row removed the identifying detail exactly
-            where the reader has to make a decision. The reason
-            the row is blocked is stated once below the list
-            instead of once per row — same sentence, and it no
-            longer turns a list item into a paragraph. */}
+        {/* The email tells two people of the same name apart, so a blocked row keeps it too. */}
         <p className="truncate text-xs text-muted-foreground">
           {candidate.person.email ?? ''}
         </p>
@@ -78,10 +65,6 @@ export function ShareCandidateRow({ candidate, invited, grant }: ShareCandidateR
           </p>
         )}
       </div>
-      {/* One slot on the right: the action, or the reason there
-          isn't one. A disabled "Einladen" was a control that
-          could never work no matter how often it was pressed —
-          the badge says what to fix instead. */}
       {candidate.needsProjectAccess && !invited ? (
         <Chip variant="muted" size="sm" className="shrink-0 font-normal">
           {t('sharing.invite.needsProjectAccess')}
