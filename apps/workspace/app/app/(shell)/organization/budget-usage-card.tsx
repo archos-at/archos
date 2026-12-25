@@ -22,6 +22,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useLocale, useTranslations } from '@/i18n'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { LimitEditor, readLimit, type PolicyDto } from '@/features/budgets/components/limit-editor'
+import { formatDecimalInput } from '@/lib/text/parse-decimal'
 import {
   Stat,
   UsageOverviewView,
@@ -68,6 +69,7 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
 
   const [dailyLimit, setDailyLimit] = useState('')
   const [monthlyLimit, setMonthlyLimit] = useState('')
+  const storedLimits = useRef({ daily: '', monthly: '' })
   const [savingLimits, setSavingLimits] = useState(false)
   const [selectedProject, setSelectedProject] = useState('')
 
@@ -82,11 +84,19 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
       const budgetsBody = (await budgetsRes.json()) as {
         organization: { dailyLimit: number | null; monthlyLimit: number | null }
         policies?: PolicyDto[]
+        projects?: ProjectDto[]
       }
       setUsage(usageBody)
       setPolicies((budgetsBody.policies ?? []).filter((policy) => policy.scope !== 'organization'))
-      setDailyLimit(budgetsBody.organization.dailyLimit?.toString() ?? '')
-      setMonthlyLimit(budgetsBody.organization.monthlyLimit?.toString() ?? '')
+      setProjects(budgetsBody.projects ?? [])
+      const before = storedLimits.current
+      const stored = {
+        daily: formatDecimalInput(budgetsBody.organization.dailyLimit, locale),
+        monthly: formatDecimalInput(budgetsBody.organization.monthlyLimit, locale),
+      }
+      storedLimits.current = stored
+      setDailyLimit((typed) => (typed === before.daily ? stored.daily : typed))
+      setMonthlyLimit((typed) => (typed === before.monthly ? stored.monthly : typed))
       setLoadFailed(false)
       loaded.current = true
     } catch {
@@ -95,7 +105,7 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
     } finally {
       setLoading(false)
     }
-  }, [t])
+  }, [t, locale])
 
   useEffect(() => {
     void load()
@@ -104,14 +114,12 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   useEffect(() => {
     if (!isAdmin) return
     fetch('/api/organization/members')
-      .then(async (res) => (res.ok ? ((await res.json()) as { members: MemberDto[] }).members : []))
-      .then(setMembers)
-      .catch(() => setMembers([]))
-    fetch('/api/projects')
-      .then(async (res) => (res.ok ? ((await res.json()) as ProjectDto[]) : []))
-      .then((rows) => setProjects(rows.map((row) => ({ id: row.id, name: row.name }))))
-      .catch(() => setProjects([]))
-  }, [isAdmin])
+      .then(async (res) => {
+        if (!res.ok) throw new Error(String(res.status))
+        setMembers(((await res.json()) as { members: MemberDto[] }).members)
+      })
+      .catch(() => toast.error(t('budgets.loadError')))
+  }, [isAdmin, t])
 
   const memberRows = useMemo(() => {
     const spendByUser = new Map((usage?.perMember ?? []).map((entry) => [entry.userId, entry]))
@@ -155,6 +163,7 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
       }
       if (!res.ok) throw new Error(String(res.status))
       toast.success(t('budgets.limitsSaved'))
+      storedLimits.current = { daily: dailyLimit, monthly: monthlyLimit }
       await load()
     } catch {
       toast.error(t('budgets.limitsSaveError'))
