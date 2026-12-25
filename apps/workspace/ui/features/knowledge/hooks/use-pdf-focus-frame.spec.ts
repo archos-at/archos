@@ -106,7 +106,7 @@ describe('going back from a box', () => {
     const view = renderHook((focus: Focus) => usePdfFocusFrame({ focus, ready: true, ...refs }), { initialProps: onAnswer })
     return { refs, started, view }
   }
-  const back: Focus = { page: 1, y: 0.5, key: 'back', back: true }
+  const back: Focus = { page: 1, y: 0.5, key: 'back', back: 'home' }
 
   it('returns to the view the box was reached from, across boxes in between', () => {
     const { refs, view } = travelling()
@@ -114,6 +114,16 @@ describe('going back from a box', () => {
     view.rerender(back)
     expect(refs.zoomRef.current).toBe(1)
     expect(refs.scrollRef.current.scrollTop).toBe(40)
+  })
+
+  it('forgets the way back where the reader chose to stay, and starts the next one here', () => {
+    const { refs, started, view } = travelling()
+    const here = refs.scrollRef.current.scrollTop
+    view.rerender({ ...back, key: 'stayed', back: 'stay' })
+    expect(started).toHaveLength(1)
+    view.rerender({ ...onAnswer, key: 'again' })
+    view.rerender(back)
+    expect(refs.scrollRef.current.scrollTop).toBe(here)
   })
 
   it('leaves the view alone once the reader has moved it', () => {

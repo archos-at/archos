@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, type JSX } from 'react'
-import { hoverAnswerPlace, leaveAnswerPlace, letGoOfAnswerPlace, pointAnswerPlace, returnFromAnswerPlace, showAnswersOn, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
+import { hoverAnswerPlace, leaveAnswerPlace, letGoOfAnswerPlaceHere, pointAnswerPlace, returnFromAnswerPlace, showAnswersOn, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { useChatStore } from '@/features/chat/store'
 import { BARE_SHEET, PlaceMarks, type PlaceMark, type SheetInk, type SheetSize, type SheetView } from '@/components/place-marks'
 import { typing } from '@/components/ui/typing-target'
@@ -40,7 +40,6 @@ function onBareSheet(run: () => void): () => void {
   }
 }
 
-/** Escape wherever the reader clicked last, unless something nearer took it or they are writing. */
 function onEscape(run: () => void): () => void {
   const key = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.defaultPrevented || typing(event.target)) return
@@ -161,12 +160,12 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
     const { answer: current } = latest.current
     if (!left || current?.messageId !== left.messageId) return
     const place = current.places.find((entry) => entry.letter === left.letter)
-    if (place) look({ page: place.page, y: place.box[1], back: true }, `back:${left.key}`)
+    if (place) look({ page: place.page, y: place.box[1], back: left.stays ? 'stay' : 'home' }, `back:${left.key}`)
   }, [left, look])
   const held = pointed !== null && pointed.messageId === shownId
   useEffect(() => {
     if (!held) return
-    const stops = [onBareSheet(letGoOfAnswerPlace), onEscape(returnFromAnswerPlace)]
+    const stops = [onBareSheet(letGoOfAnswerPlaceHere), onEscape(returnFromAnswerPlace)]
     return () => stops.forEach((stop) => stop())
   }, [held])
   return answer
@@ -174,7 +173,6 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
 
 const NOTHING_SAID: ReadonlyMap<string, string> = new Map()
 
-/** What the answer on the plan says about each of its lettered places. */
 export function useAnswerWords(answer: AnswerOnPlan | null): ReadonlyMap<string, string> {
   const said = useChatStore((state) =>
     answer ? state.currentConversation?.messages.find((message) => message.id === answer.messageId)?.content : undefined
@@ -211,11 +209,8 @@ export function AnswerPlacesLayer({
   const rings = answer.rings.filter((ring) => ring.page === page)
   const held = pointed?.messageId === messageId ? pointed.letter : null
   const lit = hovered?.messageId === messageId ? hovered.letter : held
-  const elsewhere = answer.places.find((place) => place.letter === lit && place.page !== page)
-  const side = elsewhere && (elsewhere.page < page ? 'before' : 'after')
-  const told = Boolean(elsewhere && (side === 'before' ? view?.first : view?.last))
-  if (places.length === 0 && rings.length === 0 && !told) return null
-  const markOf = ({ letter, box: [x, y, w, h] }: AnswerOnPlan['places'][number]): PlaceMark => {
+  if (places.length === 0 && rings.length === 0) return null
+  const marks = places.map(({ letter, box: [x, y, w, h] }): PlaceMark => {
     const said = words.get(letter)
     return {
       key: letter,
@@ -229,8 +224,7 @@ export function AnswerPlacesLayer({
       press: () => (held === letter ? returnFromAnswerPlace() : pointAnswerPlace(messageId, letter, 'plan')),
       data: { 'data-testid': 'plan-answer-letter', 'data-attr': 'plan-answer-letter', 'data-letter': letter },
     }
-  }
-  const marks = places.map(markOf)
+  })
   return (
     <div className="pointer-events-none absolute inset-0" data-testid={`plan-answer-${page}`}>
       {rings.map((ring, index) => {
@@ -248,12 +242,12 @@ export function AnswerPlacesLayer({
           />
         )
       })}
-      {(marks.length > 0 || told) && size.width > 0 && (
+      {marks.length > 0 && size.width > 0 && (
         <div className={cn('absolute inset-0 z-30', DOT_TAKES_THE_POINTER)}>
           {places.map(({ letter, box: [x, y, w, h] }) => (
             <span key={letter} aria-hidden data-testid="plan-answer-region" className="border-paper-ink rounded-control absolute border opacity-40" style={box(x, y, w, h)} />
           ))}
-          <PlaceMarks marks={marks} size={size} ink={ink} ready={ready} view={view} beyond={told && elsewhere && side ? { mark: markOf(elsewhere), side } : null} />
+          <PlaceMarks marks={marks} size={size} ink={ink} ready={ready} view={view} />
         </div>
       )}
     </div>

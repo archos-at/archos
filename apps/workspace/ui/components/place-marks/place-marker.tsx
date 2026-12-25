@@ -29,18 +29,14 @@ export function PlaceMarker({
   style,
 }: {
   mark: number | string
-  /** Without words the dot only turns light when it is looked at. */
   label?: string
   open: boolean
   opens: 'left' | 'right'
   grows?: 'up' | 'down'
   quiet?: boolean
-  /** Only looked at while another place is held: its words open light, the held one's stay dark. */
   light?: boolean
   glides?: boolean
-  /** How wide the words may be, in pixels; past it they take a second line. */
   room?: number
-  /** Where a place out of view lies from here, in degrees from the right, clockwise. */
   towards?: number
   onMeasure?: (label: string, width: number) => void
   style?: CSSProperties
@@ -75,7 +71,7 @@ export function PlaceMarker({
           )}
           style={{ clipPath: open ? 'inset(0 round 13px)' : closedOverDot(toRight, grows), maxWidth: Math.min(room ?? WORDS_MAX, WORDS_MAX) }}
         >
-          <span className="line-clamp-3">{label}</span>
+          <span className="line-clamp-3 text-balance">{label}</span>
         </span>
       )}
       <span

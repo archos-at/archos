@@ -4,7 +4,9 @@
 improvements:
   - >
     When an answer names places on a plan, their names in the text are now
-    buttons with the letter that stands on the plan. Pointing at one opens
-    its dot there with what ARCHOS says about it, or shows at the edge which
-    way it lies. A click glides to the place, and a second click or Escape
-    glides back.
+    buttons with the letter that stands on the plan. A click glides to the
+    place, and a second click or Escape glides back.
+  - >
+    Pointing at such a name opens its dot on the plan with what ARCHOS says
+    about it. If the place is out of view, the edge of the plan shows which
+    way it lies.

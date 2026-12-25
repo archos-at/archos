@@ -103,5 +103,6 @@ describe('at the edge of the view', () => {
     const [left, end] = choice.opens === 'right' ? [x - 13, x + 87] : [x - 87, x + 13]
     expect(left >= name.to || end <= name.from).toBe(true)
     expect(edgeChoice(view, { x: 180, y: 0 }, 100, bare)).toEqual({ step: 0, opens: 'right' })
+    expect(edgeChoice(view, { x: 180, y: 0 }, 100, bare, choice)).toEqual(choice)
   })
 })

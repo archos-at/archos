@@ -55,7 +55,7 @@ export function usePdfFocusFrame(args: {
     const again = framed.current === key
     framed.current = key
     if (focus.back) {
-      const home = moved ? null : trip.current?.home
+      const home = moved || focus.back === 'stay' ? null : trip.current?.home
       trip.current = null
       if (home) glide.start({ page: focus.page, zoom: home.zoom, animate, land: () => frameNode.scrollTo({ left: home.left, top: home.top }) })
       return

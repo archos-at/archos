@@ -3,11 +3,11 @@
 import { useEffect, useState, type RefObject } from 'react'
 import type { PixelBox, SheetSize, SheetView } from '@/components/place-marks'
 
-const INSET = 8
+export const INSET = 8
 /** The page and zoom bar floats over the foot of the stage. */
-const BAR = 60
+export const BAR = 60
 
-const scrollerOf = (node: HTMLElement): HTMLElement | null => {
+export const scrollerOf = (node: HTMLElement): HTMLElement | null => {
   for (let parent = node.parentElement; parent; parent = parent.parentElement) {
     if (/auto|scroll/.test(getComputedStyle(parent).overflowY)) return parent
   }
@@ -15,7 +15,7 @@ const scrollerOf = (node: HTMLElement): HTMLElement | null => {
 }
 
 /** Where a node lies in its scroller by layout alone, so a zoom still running does not count. */
-function layoutOffset(node: HTMLElement, scroller: HTMLElement): { left: number; top: number } {
+export function layoutOffset(node: HTMLElement, scroller: HTMLElement): { left: number; top: number } {
   let left = 0
   let top = 0
   let at: Element | null = node
@@ -27,19 +27,7 @@ function layoutOffset(node: HTMLElement, scroller: HTMLElement): { left: number;
   return at === scroller ? { left, top } : { left: left - scroller.offsetLeft, top: top - scroller.offsetTop }
 }
 
-const TOOLS = '[data-testid="plan-rail"] > *'
-
-const onScreen = (page: HTMLElement | undefined, scroller: HTMLElement): boolean => {
-  if (!page) return false
-  const { top } = layoutOffset(page, scroller)
-  return top + page.offsetHeight > scroller.scrollTop + INSET && top < scroller.scrollTop + scroller.clientHeight - BAR
-}
-
-function endsOf(node: HTMLElement, scroller: HTMLElement): Pick<SheetView, 'first' | 'last'> {
-  const pages = Array.from(scroller.querySelectorAll<HTMLElement>('[data-page]'))
-  const at = pages.findIndex((page) => page.contains(node))
-  return { first: !onScreen(pages[at - 1], scroller), last: !onScreen(pages[at + 1], scroller) }
-}
+export const TOOLS = '[data-testid="plan-rail"] > *'
 
 function viewOn(node: HTMLElement, scroller: HTMLElement): SheetView | null {
   const at = layoutOffset(node, scroller)
@@ -58,10 +46,10 @@ function viewOn(node: HTMLElement, scroller: HTMLElement): SheetView | null {
         height: rail.height + 2 * INSET,
       }
     : null
-  return { left, top, width: right - left, height: bottom - top, tools, ...endsOf(node, scroller) }
+  return { left, top, width: right - left, height: bottom - top, tools }
 }
 
-const sameBox = (a: PixelBox | null | undefined, b: PixelBox | null | undefined): boolean =>
+export const sameBox = (a: PixelBox | null | undefined, b: PixelBox | null | undefined): boolean =>
   a === b || (a != null && b != null && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height)
 
 /** The part of a sheet that is on screen, in the sheet's drawn pixels; null while none of it is. */
@@ -76,7 +64,7 @@ export function useSheetView(anchor: RefObject<HTMLElement | null>, { wanted, si
     const read = (): void => {
       frame = 0
       const next = viewOn(node, scroller)
-      setView((current) => (sameBox(current, next) && current?.first === next?.first && current?.last === next?.last && sameBox(current?.tools, next?.tools) ? current : next))
+      setView((current) => (sameBox(current, next) && sameBox(current?.tools, next?.tools) ? current : next))
     }
     const soon = (): void => {
       if (frame === 0) frame = requestAnimationFrame(read)

@@ -47,7 +47,6 @@ function rowInWords(row: string): { letters: ReadonlySet<string>; words: string 
   return { letters, words: name && both.length <= MAX_PLACE_WORDS && !said.endsWith('…') ? both : said }
 }
 
-/** The answer's lines in words, with each table row that names places told by itself. */
 function inPlainLines(marked: string): Array<string | NonNullable<ReturnType<typeof rowInWords>>> {
   const rows = marked.split('\n').map(rowInWords)
   if (!rows.some(Boolean)) return inPlainWords(marked).split('\n')

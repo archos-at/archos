@@ -19,8 +19,7 @@ interface AnswerOnPlanState {
   pointed: AnswerPointer | null
   /** The place the pointer or the focus rests on, in the text or on the plan. */
   hovered: HoveredPlace | null
-  /** The place let go of last whose view goes back to where the reader came from. */
-  left: AnswerPointer | null
+  left: (AnswerPointer & { stays: boolean }) | null
   shownOn: Readonly<Record<string, PlanRevision | null>>
 }
 
@@ -44,12 +43,12 @@ export function pointAnswerPlace(
 
 export const forgetAnswerPick = (): void => useAnswerOnPlan.setState({ picked: null, pointed: null, hovered: null })
 
-/** Closes at once, also under a pointer that still rests on it: it opens again when the pointer comes back. */
-export const letGoOfAnswerPlace = (): void => useAnswerOnPlan.setState({ pointed: null, hovered: null })
+const letGo = (stays: boolean): void =>
+  useAnswerOnPlan.setState(({ pointed }) => ({ pointed: null, hovered: null, left: pointed && { ...pointed, stays } }))
 
-/** Lets go, and takes the view back to where the letter was pressed from. */
-export const returnFromAnswerPlace = (): void =>
-  useAnswerOnPlan.setState(({ pointed }) => ({ pointed: null, hovered: null, left: pointed }))
+export const letGoOfAnswerPlaceHere = (): void => letGo(true)
+
+export const returnFromAnswerPlace = (): void => letGo(false)
 
 export const hoverAnswerPlace = (messageId: string, letter: string): void =>
   useAnswerOnPlan.setState({ hovered: { messageId, letter } })
