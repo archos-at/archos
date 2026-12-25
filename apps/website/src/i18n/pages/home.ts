@@ -69,6 +69,7 @@ const de = {
   },
   built: {
     title: 'Gebaut für Architektur- & Planungsbüros. Für das ganze Projekt.',
+    links: { buildingLaw: 'Baurecht durchsuchen', revisions: 'Planstände vergleichen' },
     imageAlt: '{name} im Grundriss: Rückfrage von Tobias Kern, Aufgabe für Lena Hofer und eine Frage an {name} zum Fluchtweg, die Plan und Brandschutzkonzept liest',
     features: [
       {
@@ -211,6 +212,7 @@ const en: typeof de = {
   },
   built: {
     title: 'Built for architecture and planning firms. For the whole project.',
+    links: { buildingLaw: 'Search building law', revisions: 'Compare plan revisions' },
     imageAlt: '{name} on the floor plan: a query from Tobias Kern, a task for Lena Hofer and a question to {name} about the escape route, which reads the plan and the fire safety concept',
     features: [
       {

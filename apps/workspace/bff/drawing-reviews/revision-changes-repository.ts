@@ -8,7 +8,9 @@ import { MAX_CHANGES_PER_PAGE, revisionChanges, type NewRevisionChange, type Rev
 import { revisionComparisons } from '@/lib/db/schema/revision-comparisons'
 import { withTenant } from '@/lib/db/tenant-context'
 
-export type ChangeValues = Omit<NewRevisionChange, 'id' | 'organizationId' | 'comparisonId' | 'annotationId' | 'declaredRow' | 'createdAt' | 'updatedAt'>
+export type ChangeValues = Omit<NewRevisionChange, 'id' | 'organizationId' | 'comparisonId' | 'createdAt' | 'updatedAt'>
+
+export type ListedChange = RevisionChangeRow & { annotationId: string | null }
 
 /** A link set on the change found at this place holds only while the place still holds that change. */
 const sameChange = (column: AnyPgColumn) =>
@@ -108,7 +110,7 @@ async function changeItemIds(organizationId: string, comparisonIds: readonly str
 }
 
 /** The changes of the pages read, every one: the engine's below MAX_CHANGES_PER_PAGE and those kept from an Anmerkung past it. */
-export async function listChanges(organizationId: string, comparisonIds: readonly string[]): Promise<RevisionChangeRow[]> {
+export async function listChanges(organizationId: string, comparisonIds: readonly string[]): Promise<ListedChange[]> {
   if (comparisonIds.length === 0) return []
   return withTenant({ organizationId }, async () => {
     const changes = await getDb()

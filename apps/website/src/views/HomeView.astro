@@ -131,7 +131,10 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
   </section>
 
   <section class="ui-container ui-section">
-    <SectionIntro title={c.built.title} />
+    <SectionIntro title={c.built.title}>
+      <TextLink href={localePath('buildingLaw', locale)} arrow cta="home_built" ctaLabel="building_law">{c.built.links.buildingLaw}</TextLink>
+      <TextLink href={localePath('revisions', locale)} arrow cta="home_built" ctaLabel="revisions">{c.built.links.revisions}</TextLink>
+    </SectionIntro>
     <Image
       class="home-built-image"
       data-reveal="unveil"
