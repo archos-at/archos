@@ -199,7 +199,7 @@ describe('„As annotation" on an answer about a plan', () => {
 
     await user.click(screen.getByRole('button', { name: 'As annotation' }))
     await waitFor(() => expect(reads).toBe(2), { timeout: 3000 })
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'As annotation' })).toBeEnabled())
 
     expect(useHeldAnswerDraft.getState().held).toBeNull()
     expect(peek.open).not.toHaveBeenCalled()

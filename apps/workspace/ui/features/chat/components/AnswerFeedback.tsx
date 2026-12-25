@@ -46,7 +46,6 @@ export interface AnswerFeedbackThumbsProps {
   setFeedback: SetFeedback
   onVerdict?: (verdict: Verdict) => void
   pending?: boolean
-  className?: string
 }
 
 export const AnswerFeedbackThumbs: FC<AnswerFeedbackThumbsProps> = ({
@@ -55,7 +54,6 @@ export const AnswerFeedbackThumbs: FC<AnswerFeedbackThumbsProps> = ({
   setFeedback,
   onVerdict,
   pending = false,
-  className,
 }) => {
   const t = useTranslations(chatCopy)
   const swap = useIconSwapTransition()
@@ -79,8 +77,7 @@ export const AnswerFeedbackThumbs: FC<AnswerFeedbackThumbsProps> = ({
       className={cn(
         'group/feedback flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 text-xs',
         'duration-base transition-opacity ease-out motion-reduce:transition-none',
-        pending && 'opacity-0',
-        className
+        pending && 'opacity-0'
       )}
       inert={pending}
       aria-hidden={pending || undefined}

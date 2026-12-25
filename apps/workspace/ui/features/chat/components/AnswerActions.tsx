@@ -54,7 +54,6 @@ export interface AnswerActionsProps {
   conversationId?: string | null
   messageId?: string
   projectId?: string | null
-  className?: string
   pending?: boolean
 }
 
@@ -93,7 +92,6 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
   conversationId,
   messageId,
   projectId = null,
-  className,
   pending = false,
 }) => {
   const t = useTranslations(chatCopy)
@@ -214,8 +212,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
     <div
       className={cn(
         'phone:gap-0 flex flex-wrap items-center justify-end gap-0.5 transition-opacity duration-base ease-out motion-reduce:transition-none',
-        pending && 'opacity-0',
-        className
+        pending && 'opacity-0'
       )}
       inert={pending}
       aria-hidden={pending || undefined}
