@@ -1,6 +1,6 @@
 import type { BlockContent, DefinitionContent, Paragraph, PhrasingContent, Root, RootContent, Table } from 'mdast'
 import type { ContainerDirective, LeafDirective } from 'mdast-util-directive'
-import { CALLOUT, FILE_CARD, PAGE_CARD, TOGGLE } from '../../pages/lib/page-elements'
+import { CALLOUT_DIRECTIVE, FILE_CARD_DIRECTIVE, PAGE_CARD_DIRECTIVE, TOGGLE_DIRECTIVE } from '@/lib/text/page-directives'
 import { parseMarkdown, writeMarkdown } from '../../pages/lib/page-syntax'
 import { cleanSource } from './export-source'
 import { SUMMARY_MARK, withDirectives } from './nested-blocks'
@@ -17,7 +17,7 @@ const paragraphOf = (children: readonly PhrasingContent[]): RootContent[] => {
 
 const card = (name: string, href: string, label: string): LeafDirective => ({ type: 'leafDirective', name, attributes: { href }, children: [{ type: 'text', value: label }] })
 
-export const fileCard = (href: string, name: string): RootContent => card(FILE_CARD, href, name)
+export const fileCard = (href: string, name: string): RootContent => card(FILE_CARD_DIRECTIVE, href, name)
 
 const NAMELESS_CAPTION = /^(?:untitled|image|unbenannt)?(?:[ _-]?\d+)?$/i
 
@@ -28,9 +28,9 @@ function captionOf(alt: string, name: string): string | null {
 }
 
 function standing(target: PageTarget, label: string, isImage: boolean): RootContent[] | null {
-  if (target.kind === 'page') return [card(PAGE_CARD, target.href, target.title)]
+  if (target.kind === 'page') return [card(PAGE_CARD_DIRECTIVE, target.href, target.title)]
   if (target.kind === 'picture' && isImage) return [{ type: 'paragraph', children: [{ type: 'image', url: target.src, alt: captionOf(label, target.name) }] }]
-  if (target.kind === 'file' || target.kind === 'picture') return [card(FILE_CARD, target.href, target.name)]
+  if (target.kind === 'file' || target.kind === 'picture') return [card(FILE_CARD_DIRECTIVE, target.href, target.name)]
   return isImage ? paragraphOf(linkOf(target, label)) : null
 }
 
@@ -72,10 +72,10 @@ function tableOf(node: Table, reading: PageReading): Table {
 
 function directiveBlocks(node: ContainerDirective, reading: PageReading): RootContent[] {
   const [first, ...rest] = node.children
-  if (node.name === TOGGLE && first?.type === 'paragraph') {
+  if (node.name === TOGGLE_DIRECTIVE && first?.type === 'paragraph') {
     return [toggle(oneLine(withoutMark(words(first.children, reading))), blocksOf(rest, reading))]
   }
-  if (node.name === CALLOUT) return [{ ...node, children: blocksOf(node.children, reading) as ContainerDirective['children'] }]
+  if (node.name === CALLOUT_DIRECTIVE) return [{ ...node, children: blocksOf(node.children, reading) as ContainerDirective['children'] }]
   return paragraphOf(lines(writtenAs(node, reading)))
 }
 

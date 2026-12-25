@@ -34,12 +34,9 @@ export const AnatomyMasthead: FC<{
     <header className="border-border/70 flex flex-col gap-3 border-b pb-4">
       {showVerdict && verdict && verdict.type === 'verdict_header' && (
         <VerdictHeaderCard
-          flat
           verdict={verdict.verdict}
           subject={verdict.subject}
           reference={verdict.reference}
-          confidence={verdict.confidence}
-          confidence_reason={verdict.confidence_reason}
         />
       )}
       {showTopic && topic && <p className="card-headline text-foreground text-balance">{topic}</p>}
@@ -73,11 +70,11 @@ export function mastheadShows({
 export const AnatomyBlock: FC<{ card: AnatomyShape }> = ({ card }) => {
   if (card.type === 'callout') {
     return (
-      <CalloutCard flat kind={card.kind} text={card.text} title={card.title} detail={card.detail} />
+      <CalloutCard kind={card.kind} text={card.text} title={card.title} detail={card.detail} />
     )
   }
   if (card.type === 'key_takeaways') {
-    return <KeyTakeawaysCard flat title={card.title} items={card.items ?? []} />
+    return <KeyTakeawaysCard title={card.title} items={card.items ?? []} />
   }
   if (card.type === 'work_report') {
     return <WorkReportCard done={card.done} proposed={card.proposed} blocked={card.blocked} next={card.next} />

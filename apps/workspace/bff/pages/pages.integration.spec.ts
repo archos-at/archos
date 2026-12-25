@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DraftWriter } from '@/lib/documents/draft-writer'
+import { UPLOAD_KEY_HEADER } from '@/lib/documents/upload-key'
 import { FETCHED_PAGE } from './fetched-page.fixtures'
 import type { EditPageRequest } from './page-wire'
 
@@ -231,6 +232,41 @@ describe.skipIf(!url)('a page, against Postgres', () => {
     expect(await read(page.id, session(VIEWER))).toMatchObject({ id: page.id, mayEdit: false, editRefusal: { reason: 'no-right' } })
     expect((await create('Unbenannte Seite')).title).toBe('Unbenannte Seite 2')
     expect((await create('Besprechung EG/OG')).title).toBe('Besprechung EG/OG')
+  })
+
+  describe('sent again because its answer was lost', () => {
+    const sending = (key = randomUUID()) => {
+      const request = new Request(REQUEST, { headers: { [UPLOAD_KEY_HEADER]: key } })
+      return (title: string, markdown?: string) =>
+        as(anna, async () => (await service.createPage(anna, { kind: 'project', projectId }, { title, ...(markdown ? { markdown } : {}) }, request)).page)
+    }
+    const pagesNamed = async (title: string) =>
+      Array.from(await as(anna, () => db.execute(sql`SELECT id FROM documents WHERE organization_id = ${ORG} AND coalesce(display_name, filename) LIKE ${`${title}%`}`))).length
+
+    it('is the page the first sending made, with its text, and not a second one', async () => {
+      const send = sending()
+      const first = await send('Übernommen EG/OG', '# Wand')
+      expect(await send('Übernommen EG/OG', '# Wand')).toMatchObject({ id: first.id, title: 'Übernommen EG/OG', markdown: '# Wand\n' })
+      expect(await pagesNamed('Übernommen EG/OG')).toBe(1)
+      expect(await versions(first.id)).toEqual(['1 published human', '2 draft human'])
+      expect((await sending()('Übernommen EG/OG')).title).toBe('Übernommen EG/OG 2')
+    })
+
+    it('is finished when the first sending broke off after the page was made', async () => {
+      const send = sending()
+      const upload = mocks.files.upload.getMockImplementation() as (...args: unknown[]) => Promise<unknown>
+      mocks.files.upload.mockImplementationOnce(upload).mockRejectedValueOnce(new Error('gone'))
+      await expect(send('Abgebrochen', '# Dach')).rejects.toThrow('gone')
+      expect(await send('Abgebrochen', '# Dach')).toMatchObject({ title: 'Abgebrochen', markdown: '# Dach\n' })
+      expect(await pagesNamed('Abgebrochen')).toBe(1)
+    })
+
+    it('is one page when both sendings run at once', async () => {
+      const send = sending()
+      const [one, other] = await Promise.all([send('Gleichzeitig'), send('Gleichzeitig')])
+      expect(other.id).toBe(one.id)
+      expect(await pagesNamed('Gleichzeitig')).toBe(1)
+    })
   })
 
   it('takes a page another tool’s fetch answered over in one call, and says what stayed behind', async () => {
@@ -667,6 +703,16 @@ describe.skipIf(!url)('a page, against Postgres', () => {
 
       await save(source.id, 'Ohne Verweis')
       expect((await read(target.id)).linkedFrom).toEqual([])
+    })
+
+    it('are said to be cut where a page holds more of them than are read', async () => {
+      const { listLinkedDocumentIds } = await import('./repository')
+      const targets = [await create('Keller'), await create('Dachboden')]
+      const source = await create('Übersicht')
+      await save(source.id, targets.map(({ id }) => `[Seite](/app/projects/${projectId}/files?doc=${id})`).join(' '))
+      expect(await listLinkedDocumentIds(source.id, ORG, 1)).toMatchObject({ links: [expect.any(String)], linksCut: true })
+      expect(await listLinkedDocumentIds(source.id, ORG, 2)).toMatchObject({ linksCut: false })
+      expect((await read(source.id)).linksCut).toBe(false)
     })
 
     it('count a document the page cites, whose source each reader sees with their own rights', async () => {

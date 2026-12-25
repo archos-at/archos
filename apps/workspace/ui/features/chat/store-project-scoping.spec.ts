@@ -115,15 +115,7 @@ describe('useChatStore', () => {
       })
     })
 
-    describe('createConversation / ensureSession', () => {
-      test('createConversation stamps the active projectId', () => {
-        useChatStore.setState({ currentUserId: 'user-1', projectId: 'proj-a' })
-
-        const conv = useChatStore.getState().createConversation()
-
-        expect(conv.projectId).toBe('proj-a')
-      })
-
+    describe('ensureSession', () => {
       test('ensureSession stamps the active projectId on the new session', () => {
         useChatStore.setState({
           currentUserId: 'user-1',

@@ -26,7 +26,7 @@ function renderRow({ width, filterCount = 0 }: { width: number; filterCount?: nu
           onViewChange={onViewChange}
           binHref="/app/projects/p1/files?bin=1"
           filterCount={filterCount}
-          renderFilter={(_compact, anchored) => (
+          renderFilter={(anchored) => (
             <>
               {anchored?.anchor}
               {anchored?.open && <div data-testid="filter-open" />}

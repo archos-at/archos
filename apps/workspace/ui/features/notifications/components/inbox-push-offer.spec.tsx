@@ -6,7 +6,7 @@ vi.mock('sonner', () => ({ toast: toastMock }))
 
 const badge = vi.hoisted(() => ({ pending: 0 }))
 vi.mock('@/features/collaboration/hooks/use-inbox', () => ({
-  useInboxBadge: () => ({ pending: badge.pending, connected: true, refresh: () => undefined }),
+  useInboxBadge: () => ({ pending: badge.pending, unread: 0 }),
 }))
 
 const push = vi.hoisted(() => ({ current: null as null | Record<string, unknown> }))

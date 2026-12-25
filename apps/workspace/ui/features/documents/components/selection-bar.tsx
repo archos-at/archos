@@ -50,8 +50,7 @@ export function SelectionBar({
       >
         <X aria-hidden />
       </Button>
-      {/* The count, and „Alle auswählen“ as a text press after it (under it on a phone): it was a press of the move's
-          weight, and on a phone the move lost its word to make room (review of 2026-11-10, finding 18). */}
+      {/* The count, and „Alle auswählen“ as a text press after it, under it on a phone, so the move keeps its word. */}
       <div className="flex min-w-0 flex-1 items-center gap-x-3 phone:flex-col phone:items-start">
         <p
           className="whitespace-nowrap text-sm font-medium tabular-nums"

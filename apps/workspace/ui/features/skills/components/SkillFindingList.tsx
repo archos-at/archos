@@ -21,7 +21,6 @@ const SEVERITY_TONE = {
 
 export interface SkillFindingListProps {
   findings: readonly SkillReviewFinding[]
-  variant?: 'inline' | 'full'
   stale?: boolean
   className?: string
   'data-testid'?: string
@@ -29,7 +28,6 @@ export interface SkillFindingListProps {
 
 export const SkillFindingList: FC<SkillFindingListProps> = ({
   findings,
-  variant = 'full',
   stale = false,
   className,
   'data-testid': testId,
@@ -65,13 +63,6 @@ export const SkillFindingList: FC<SkillFindingListProps> = ({
               />
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <p className="text-foreground text-xs font-medium">
-                  {variant === 'full' && (
-                    <>
-                      <span className="text-muted-foreground font-mono text-[10.5px]">
-                        {t(`editor.review.fields.${finding.field}`)}
-                      </span>{' '}
-                    </>
-                  )}
                   {finding.message}
                 </p>
                 {/* The suggested revision, as ADVICE. Never written into the

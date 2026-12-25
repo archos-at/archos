@@ -29,12 +29,13 @@ import {
   type IncompleteReason,
 } from '@/lib/inbound-mail/inbound-mail-wire'
 import { INBOUND_MAIL_RESTORE_DAYS } from '@/lib/inbound-mail/inbound-mail-vocabulary'
+import { ApiRequestError } from '@/adapters/api/api-error'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { cn } from '@/lib/utils'
 import { useShortcutsPreference } from '@/hooks/use-shortcuts-preference'
 import { bulkSelectable } from '../lib/impersonation'
 import { useMailSelection } from '../lib/use-mail-selection'
-import { useHeldFilings } from '../lib/use-held-filings'
+import { isBeingFiled, noteLanded, rememberNameStop, useHeldFilings } from '../lib/use-held-filings'
 import { useInboxKeys, type InboxKeyTarget } from '../lib/inbox-keys'
 import { useBulkLandingReport, useLandingReport } from '../lib/inbox-landing-report'
 import { useStartHint } from '../lib/inbox-start'
@@ -43,9 +44,10 @@ import { matchesQuery, nextOpenAfter, wasDecided } from '../lib/inbox-triage'
 import { inboundMailAddressClient, inboundMailClient, type InboundMailAddressClient, type InboundMailClient } from '../lib/client'
 import { asSuggested, fileableReason, type BulkDestination, type BulkPlan } from '../lib/completeness'
 import type { FolderOption } from '../lib/draft'
+import { readMailPages } from '../lib/mail-pages'
 import { hasLoudMail, listSections, visibleMails, waitingShownCount } from '../lib/list-sections'
 import { inboundMailPaths, type InboundMailPaths } from '@/lib/inbound-mail/paths'
-import { refusalOf } from '../lib/refusal'
+import { refusalOf, stoppedThreadOf } from '../lib/refusal'
 import { primeInboundMailWaiting, refreshInboundMailWaiting, useInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
 import { useInboundMailAddress } from '../hooks/use-inbound-mail-address'
 import { useOpenFirstMail } from '../hooks/use-open-first-mail'
@@ -80,7 +82,6 @@ export interface InboundMailWorkspaceProps {
   paths?: InboundMailPaths
   initialListFailed?: boolean
   now?: number
-  decidedByOther?: boolean
   listLoading?: boolean
   initialChecked?: readonly string[]
   pollMs?: number
@@ -90,6 +91,22 @@ export interface InboundMailWorkspaceProps {
 const NEAR_THE_PRESS = { position: 'bottom-left' as const }
 
 type AsSuggestedSurface = 'ready_section' | 'selection'
+
+function blockFor(ids: readonly string[], reasonOf: (id: string) => IncompleteReason | null): BulkBlock {
+  if (ids.length > INBOUND_MAIL_DECISION_MAX_MAILS) return { reason: 'too_many', count: ids.length }
+  const reasons = new Map<IncompleteReason, number>()
+  for (const id of ids) {
+    const reason = reasonOf(id)
+    if (reason) reasons.set(reason, (reasons.get(reason) ?? 0) + 1)
+  }
+  const first = [...reasons.entries()][0]
+  return first ? { reason: first[0], count: first[1] } : null
+}
+
+function goneOrThrow(error: unknown): null {
+  if (error instanceof ApiRequestError && error.status === 404) return null
+  throw error
+}
 
 export function InboundMailWorkspace({
   projectId,
@@ -109,7 +126,6 @@ export function InboundMailWorkspace({
   paths: pathsProp,
   initialListFailed = false,
   now,
-  decidedByOther,
   listLoading = false,
   initialChecked,
   pollMs,
@@ -160,11 +176,17 @@ export function InboundMailWorkspace({
     }
   }, [initialList, projectId, status])
 
+  const wanted = useRef(INBOUND_MAIL_LIST_LIMIT)
+  const asked = useRef(0)
+  const shown = useRef(0)
   const reload = useCallback(async (): Promise<InboundMailListView | null> => {
     lastReload.current = Date.now()
+    const turn = (asked.current += 1)
     try {
-      const page = await client.list(projectId, { status, outcome: outcome ?? undefined, limit: INBOUND_MAIL_LIST_LIMIT })
+      const page = await readMailPages(client, projectId, { status, outcome: outcome ?? undefined }, wanted.current)
       if (!mounted.current) return null
+      if (turn < shown.current) return page
+      shown.current = turn
       setList({ kind: 'ready', ...page })
       if (now === undefined) setNowMs(Date.now())
       return page
@@ -181,12 +203,14 @@ export function InboundMailWorkspace({
     const key = `${status}:${outcome ?? ''}`
     if (key === firstFilter.current && (initialList || initialListFailed)) return
     firstFilter.current = ''
+    wanted.current = INBOUND_MAIL_LIST_LIMIT
+    shown.current = asked.current + 1
     setList({ kind: 'loading' })
     void reload()
   }, [status, outcome, reload, initialList, initialListFailed, listLoading])
 
-  const { hidden, settled, hold } = useHeldFilings(holdMs)
-  const items = useMemo(() => (list.kind !== 'ready' ? [] : status === 'waiting' ? list.items.filter((mail) => !hidden.has(mail.id)) : list.items), [list, hidden, status])
+  const { filings, nameStops, settled, hold } = useHeldFilings(holdMs)
+  const items = useMemo(() => (list.kind !== 'ready' ? [] : status === 'waiting' ? list.items.filter((mail) => !isBeingFiled(mail, filings)) : list.items), [list, filings, status])
   const groups = useMemo(() => (list.kind === 'ready' ? list.threadGroups : []), [list])
   const sectionsOf = useCallback(
     (mails: readonly InboundMailSummaryView[], threadGroups: InboundMailListView['threadGroups']) =>
@@ -203,43 +227,25 @@ export function InboundMailWorkspace({
 
   const selectedIds = useMemo(() => items.filter((mail) => checked.has(mail.id)).map((mail) => mail.id), [items, checked])
   const [views, setViews] = useState<Map<string, InboundMailView>>(new Map())
-  const [bulkFiling, setBulkFiling] = useState<string | null>(null)
   const [bulkDismissing, setBulkDismissing] = useState(false)
   const [confirmFile, setConfirmFile] = useState<{ decisions: InboundMailDecision[]; plan: BulkPlan; surface: AsSuggestedSurface } | null>(null)
   const [confirmDismiss, setConfirmDismiss] = useState(false)
 
-  const readViews = useCallback(
-    async (ids: string[]): Promise<Map<string, InboundMailView>> => {
-      const updatedAt = new Map(items.map((mail) => [mail.id, mail.updatedAt]))
-      const stale = ids.filter((id) => views.get(id)?.updatedAt !== updatedAt.get(id))
-      if (stale.length === 0) return views
-      const read = await Promise.all(stale.map((id) => client.get(projectId, id).catch(() => null)))
-      const next = new Map(views)
-      for (const view of read) if (view) next.set(view.id, view)
-      if (mounted.current) setViews(next)
-      return next
-    },
-    [items, views, client, projectId, mounted]
-  )
+  const readViews = async (ids: string[]): Promise<Map<string, InboundMailView>> => {
+    const updatedAt = new Map(items.map((mail) => [mail.id, mail.updatedAt]))
+    const stale = ids.filter((id) => views.get(id)?.updatedAt !== updatedAt.get(id))
+    if (stale.length === 0) return views
+    const read = await Promise.all(stale.map((id) => client.get(projectId, id).catch(goneOrThrow)))
+    const next = new Map(views)
+    for (const view of read) if (view) next.set(view.id, view)
+    if (mounted.current) setViews(next)
+    return next
+  }
 
-  const blockFor = useCallback((ids: string[], reasonOf: (id: string) => IncompleteReason | null): BulkBlock => {
-    if (ids.length > INBOUND_MAIL_DECISION_MAX_MAILS) return { reason: 'too_many', count: ids.length }
-    const reasons = new Map<IncompleteReason, number>()
-    for (const id of ids) {
-      const reason = reasonOf(id)
-      if (reason) reasons.set(reason, (reasons.get(reason) ?? 0) + 1)
-    }
-    const first = [...reasons.entries()][0]
-    return first ? { reason: first[0], count: first[1] } : null
-  }, [])
-
-  const summaryReason = useCallback(
-    (id: string): IncompleteReason | null => {
-      const mail = items.find((candidate) => candidate.id === id)
-      return mail ? fileableReason(mail) : 'not_waiting'
-    },
-    [items]
-  )
+  const summaryReason = (id: string): IncompleteReason | null => {
+    const mail = items.find((candidate) => candidate.id === id)
+    return mail ? fileableReason(mail) : 'not_waiting'
+  }
   const readyIds = selectedIds.filter((id) => summaryReason(id) === null)
   const selectionBlock = readyIds.length > 0 ? null : blockFor(selectedIds, summaryReason)
 
@@ -248,15 +254,15 @@ export function InboundMailWorkspace({
       ? t('bulk.destination.root', { count: destination.count })
       : t(`bulk.destination.${destination.kind}`, { label: destination.label, count: destination.count })
 
-  const prepare = async (ids: string[], groupId: string | null): Promise<Extract<ReturnType<typeof asSuggested>, { ok: true }> | null> => {
+  const prepare = async (ids: string[]): Promise<Extract<ReturnType<typeof asSuggested>, { ok: true }> | null> => {
     const refuse = (block: BulkBlock): boolean => {
       if (!block) return false
-      if (groupId) router.push(paths.mail(ids[0], filter))
-      else toast.error(t(`bulk.blocked.${block.reason}`, { count: block.count, max: INBOUND_MAIL_DECISION_MAX_MAILS }))
+      toast.error(t(`bulk.blocked.${block.reason}`, { count: block.count, max: INBOUND_MAIL_DECISION_MAX_MAILS }))
       return true
     }
     if (refuse(blockFor(ids, summaryReason))) return null
-    const read = await readViews(ids)
+    const read = await readViews(ids).catch((error: unknown) => void toast.error(t(`refusals.${refusalOf(error)}`)))
+    if (!read) return null
     const current = ids.map((id) => read.get(id)).filter((view): view is InboundMailView => !!view)
     if (current.length < ids.length) {
       refuse({ reason: 'not_waiting', count: ids.length - current.length })
@@ -272,13 +278,12 @@ export function InboundMailWorkspace({
     return built
   }
 
-  const askFile = async (ids: string[], groupId: string | null, surface: AsSuggestedSurface): Promise<void> => {
-    if (groupId) setBulkFiling(groupId)
-    const built = await prepare(ids, groupId).finally(() => groupId && setBulkFiling(null))
+  const askFile = async (ids: string[], surface: AsSuggestedSurface): Promise<void> => {
+    const built = await prepare(ids)
     if (built) setConfirmFile({ decisions: built.decisions, plan: built.plan, surface })
   }
 
-  const send = async (decisions: InboundMailDecision[], plan: BulkPlan, surface: AsSuggestedSurface): Promise<void> => {
+  const send = (decisions: InboundMailDecision[], plan: BulkPlan, surface: AsSuggestedSurface): void => {
     const ids = decisions.map((decision) => decision.mailId)
     const description = plan.destinations.map(destinationLine).join(CLAUSE_JOIN)
     hold({ ids, label: t('toast.held', { count: ids.length }), undoLabel: t('toast.undo'), toastOptions: mailToast({ ...NEAR_THE_PRESS, description }), onUndo: () => undefined, run: async (held, { keepalive }) => {
@@ -286,45 +291,46 @@ export function InboundMailWorkspace({
         const result = await client.file(projectId, { mails: decisions }, { keepalive })
         capturePosthog('inbound_mail_filed_as_suggested', { surface, mails: decisions.length, files: plan.files, texts: plan.texts })
         const toastId = toast.loading(t('toast.filedAsSuggested', { count: decisions.length }), { id: held, description, action: undefined })
-        void changed()
         const sent = decisions.length === 1 ? result.mails.find((mail) => mail.id === decisions[0].mailId) : undefined
         if (sent) void reportLanding(sent, decisions[0], toastId)
         else void reportBulk(result.mails, decisions, toastId)
-        return true
+        return result.mails
       } catch (error) {
-        toast.error(t(`refusals.${refusalOf(error)}`), { id: held, action: undefined })
-        void changed()
-        return false
+        return refused(error, decisions, held)
       }
     } })
   }
 
-  const fileConfirmed = async (): Promise<void> => {
+  const refused = (error: unknown, decisions: readonly InboundMailDecision[], toastId: string | number): null => {
+    const stopped = stoppedThreadOf(error, decisions)
+    if (stopped) rememberNameStop(stopped.mailId, stopped.stop)
+    toast.error(t(`refusals.${refusalOf(error)}`), {
+      id: toastId,
+      action: stopped ? { label: t('toast.view'), onClick: () => router.push(paths.mail(stopped.mailId, filter)) } : undefined,
+    })
+    void refreshInboundMailWaiting(projectId, client)
+    return null
+  }
+
+  const fileConfirmed = (): void => {
     if (!confirmFile) return
-    setBulkFiling('selection')
-    try {
-      await send(confirmFile.decisions, confirmFile.plan, confirmFile.surface)
-      endSelection()
-    } catch (error) {
-      toast.error(t(`refusals.${refusalOf(error)}`))
-      void changed()
-      throw error
-    } finally {
-      setBulkFiling(null)
-    }
+    send(confirmFile.decisions, confirmFile.plan, confirmFile.surface)
+    endSelection()
   }
 
   const dismissConfirmed = async (): Promise<void> => {
     setBulkDismissing(true)
     try {
-      await client.dismiss(projectId, { mailIds: selectedIds })
+      for (let from = 0; from < selectedIds.length; from += INBOUND_MAIL_DECISION_MAX_MAILS) {
+        await client.dismiss(projectId, { mailIds: selectedIds.slice(from, from + INBOUND_MAIL_DECISION_MAX_MAILS) })
+      }
       toast.success(t('toast.dismissedMany', { count: selectedIds.length }))
       endSelection()
-      void changed()
     } catch (error) {
       toast.error(t(`refusals.${refusalOf(error)}`))
       throw error
     } finally {
+      void changed()
       setBulkDismissing(false)
     }
   }
@@ -353,11 +359,11 @@ export function InboundMailWorkspace({
     void refreshed
     const open = before.mailId
     if (!page || status !== 'waiting' || !open || keyState.current.mailId !== open) return
-    const nextSections = sectionsOf(page.items, page.threadGroups)
+    const nextSections = sectionsOf(page.items.filter((mail) => !isBeingFiled(mail, filings)), page.threadGroups)
     const after = visibleMails(nextSections, quietToggled ?? !hasLoudMail(nextSections))
     if (!wasDecided(open, before.rows, page.items)) return
     advance(open, before.rows, after)
-  }, [projectId, client, reload, status, sectionsOf, quietToggled, advance])
+  }, [projectId, client, reload, status, sectionsOf, filings, quietToggled, advance])
 
   const firstSettled = useRef(settled)
   useEffect(() => {
@@ -366,34 +372,29 @@ export function InboundMailWorkspace({
 
   useInboxLive({ projectId, enabled: status === 'waiting', stamp: waiting.stamp, lastRead: lastReload, reload })
 
-  const reportLanding = useLandingReport({ client, projectId, pollMs, onSettled: () => void changed() })
+  const landed = (): void => {
+    void refreshInboundMailWaiting(projectId, client)
+    noteLanded()
+  }
+  const reportLanding = useLandingReport({ client, projectId, pollMs, onSettled: landed })
 
   const holdOpen = (view: InboundMailView, decision: InboundMailDecision): void => {
     const { rows: before, mailId: open } = keyState.current
     hold({ ids: [view.id], label: t('toast.held', { count: 1 }), undoLabel: t('toast.undo'), toastOptions: mailToast(NEAR_THE_PRESS), onUndo: () => router.push(paths.mail(view.id, filter)), run: async (toastId, { keepalive }) => {
       try {
-        const sent = (await client.file(projectId, { mails: [decision] }, { keepalive })).mails.find((mail) => mail.id === view.id)
-        if (sent) filedOpen(sent, decision, toastId)
-        return true
+        const { mails } = await client.file(projectId, { mails: [decision] }, { keepalive })
+        const sent = mails.find((mail) => mail.id === view.id)
+        if (sent) void reportLanding(sent, decision, toast.loading(t('toast.filing'), mailToast({ id: toastId, action: undefined })))
+        return mails
       } catch (error) {
-        toast.error(t(`refusals.${refusalOf(error)}`), { id: toastId, action: undefined })
-        void changed()
-        return false
+        return refused(error, [decision], toastId)
       }
     } })
     if (status === 'waiting' && open === view.id) advance(open, before, before.filter((mail) => mail.id !== open))
   }
 
-  const filedOpen = (sent: InboundMailView, decision: InboundMailDecision, held?: string | number): void => {
-    const toastId = toast.loading(t('toast.filing'), mailToast({ id: held, action: undefined }))
-    const { rows: before, mailId: open } = keyState.current
-    if (status === 'waiting' && open === sent.id) advance(open, before, before.filter((mail) => mail.id !== open))
-    void reload()
-    void reportLanding(sent, decision, toastId)
-  }
   const showHandled = useCallback(() => router.replace(paths.list({ status: 'handled', outcome: null })), [router, paths])
-  const reportBulk = useBulkLandingReport({ client, projectId, pollMs, onSettled: () => void changed(), onShowHandled: showHandled })
-
+  const reportBulk = useBulkLandingReport({ client, projectId, pollMs, onSettled: landed, onShowHandled: showHandled })
 
   const keyTarget = useRef<InboxKeyTarget | null>(null)
   keyTarget.current = {
@@ -445,31 +446,22 @@ export function InboundMailWorkspace({
         fileCount={readyIds.length}
         block={readyIds.length > INBOUND_MAIL_DECISION_MAX_MAILS ? { reason: 'too_many', count: readyIds.length } : selectionBlock}
         max={INBOUND_MAIL_DECISION_MAX_MAILS}
-        filing={bulkFiling === 'selection'}
         dismissing={bulkDismissing}
-        onFile={() => void askFile(readyIds, null, 'selection')}
+        onFile={() => void askFile(readyIds, 'selection')}
         onDismiss={() => setConfirmDismiss(true)}
         onClear={endSelection}
       />
     ) : null
 
   const loadMore = async (): Promise<void> => {
-    if (list.kind !== 'ready' || !list.nextCursor) return
+    wanted.current += INBOUND_MAIL_LIST_LIMIT
     setLoadingMore(true)
-    try {
-      const page = await client.list(projectId, { status, outcome: outcome ?? undefined, cursor: list.nextCursor })
-      const known = new Set(list.threadGroups.map((group) => group.threadId))
-      setList({
-        kind: 'ready',
-        items: [...list.items, ...page.items],
-        threadGroups: [...list.threadGroups, ...page.threadGroups.filter((group) => !known.has(group.threadId))],
-        nextCursor: page.nextCursor,
-      })
-    } catch {
-      toast.error(t('loadError'))
-    } finally {
-      setLoadingMore(false)
-    }
+    const page = await reload()
+    if (!mounted.current) return
+    setLoadingMore(false)
+    if (page) return
+    wanted.current = Math.max(INBOUND_MAIL_LIST_LIMIT, wanted.current - INBOUND_MAIL_LIST_LIMIT)
+    toast.error(t('loadError'))
   }
   const back = (
     <Button asChild variant="ghost" size="sm" className={cn('-ml-3.5 w-fit @3xl:hidden', backInHeader && 'phone:hidden')} /* its 14px padding given back */>
@@ -511,11 +503,8 @@ export function InboundMailWorkspace({
         )}
       </ProjectSectionActions>
       {/* Nothing to pick, nothing to show beside it: an empty list takes the whole width, without the „Wählen Sie …“ pane. */}
-      {/* At the split the list stands on the page itself and the reader is the one sheet, 16px apart and 24px off the
-          foot; a grey panel behind the list made two boxes compete with the mail (owner review, 2026-11-25). The list's
-          text stands on the title's edge, its row fills bleeding out to the left. */}
-      {/* 24px under the header's rule (16px on a phone): the list and the open mail started on the rule and
-          read as hung from it (review of 2026-11-11). */}
+      {/* At the split the list stands on the page itself and the reader is the one sheet. The list's text stands on the
+          title's edge, its row fills bleeding out to the left. */}
       <div className={cn('flex min-h-0 flex-1 flex-col pt-4 @3xl:pt-6', !(empty && !mailId) && '@3xl:grid @3xl:grid-cols-[26rem_minmax(0,1fr)] @3xl:gap-4 @3xl:px-8 @3xl:pb-6')}>
         <div className={cn('min-h-0 flex-1 flex-col md:px-4', !(empty && !mailId) && '@3xl:-ml-4 @3xl:flex @3xl:px-0', mailId ? 'hidden' : 'flex')}>
           <InboundMailList
@@ -546,7 +535,7 @@ export function InboundMailWorkspace({
             hrefFor={(id) => paths.mail(id, filter)}
             quietOpen={quietOpen}
             onQuietOpenChange={setQuietToggled}
-            onFileReady={(ids) => void askFile(ids, null, 'ready_section')}
+            onFileReady={(ids) => void askFile(ids, 'ready_section')}
             onRetry={() => void reload()}
             onLoadMore={() => void loadMore()}
             loadingMore={loadingMore}
@@ -593,12 +582,12 @@ export function InboundMailWorkspace({
               folders={folders}
               client={client}
               onChanged={() => void changed()}
-              onFiled={filedOpen}
               onHold={holdOpen}
+              held={filings.get(mailId) === null}
+              nameStop={nameStops.get(mailId)}
               back={back}
               actionsRef={detailActions}
               now={now}
-              decidedByOther={decidedByOther}
               yieldPrimary={selectedIds.length > 0}
             />
             </div>

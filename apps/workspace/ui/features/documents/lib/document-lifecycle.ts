@@ -173,32 +173,6 @@ export function lifecycleProgress(
   return { ...stage, archived, tone: archived ? 'retired' : stage.tone }
 }
 
-export function lifecycleMeaning(
-  version: Pick<DocumentVersionView, 'state'> | null,
-  lifecycle: 'active' | 'archived',
-  { live }: { live: boolean },
-): string {
-  if (lifecycle === 'archived') return 'archived'
-  if (!version) return 'none'
-  const suffix = live ? 'Live' : 'Alone'
-  switch (version.state) {
-    case 'draft':
-      return `draft${suffix}`
-    case 'in_review':
-      return `inReview${suffix}`
-    case 'changes_requested':
-      return `changesRequested${suffix}`
-    case 'discarded':
-      return `discarded${suffix}`
-    case 'rejected':
-      return `rejected${suffix}`
-    case 'published':
-      return 'published'
-    case 'superseded':
-      return 'superseded'
-  }
-}
-
 export function lifecycleNeedsReader(
   version: Pick<DocumentVersionView, 'state' | 'submittedBy'> | null,
   lifecycle: 'active' | 'archived',

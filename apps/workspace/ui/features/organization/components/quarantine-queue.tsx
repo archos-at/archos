@@ -1,6 +1,6 @@
 'use client'
 
-import { type FC, useCallback, useEffect, useMemo, useState, type Ref } from 'react'
+import { type FC, useCallback, useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import Link from 'next/link'
 import { Eye, FileWarning, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -72,6 +72,8 @@ export const QuarantineQueue: FC = () => {
   const t = useTranslations(organizationCopy)
   const tc = useTranslations(commonCopy)
   const [items, setItems] = useState<QuarantineQueueItem[] | null>(null)
+  const [more, setMore] = useState(false)
+  const latestLoad = useRef(0)
   const [failed, setFailed] = useState(false)
   const [pending, setPending] = useState<PendingAction | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -84,13 +86,16 @@ export const QuarantineQueue: FC = () => {
   const [filter, setFilter] = useState<FindingFilter>('all')
 
   const load = useCallback(async (signal?: AbortSignal) => {
+    const run = (latestLoad.current += 1)
     setFailed(false)
     try {
-      const next = await listQuarantineQueue(signal)
+      const { items: next, more: left } = await listQuarantineQueue(signal)
+      if (run !== latestLoad.current) return
       setItems(next)
+      setMore(left)
       setSelected((prev) => new Set(next.filter((item) => prev.has(item.id)).map((item) => item.id)))
     } catch {
-      if (!signal?.aborted) setFailed(true)
+      if (!signal?.aborted && run === latestLoad.current) setFailed(true)
     }
   }, [])
 
@@ -100,9 +105,16 @@ export const QuarantineQueue: FC = () => {
     return () => controller.abort()
   }, [load])
 
+  const leave = (gone: ReadonlySet<string>): void => {
+    setItems((prev) => {
+      const left = prev?.filter((item) => !gone.has(item.id)) ?? null
+      return more && left?.length === 0 ? null : left
+    })
+    if (more) void load()
+  }
   const drop = (id: string): void => {
-    setItems((prev) => prev?.filter((item) => item.id !== id) ?? null)
     setSelected((prev) => new Set([...prev].filter((selectedId) => selectedId !== id)))
+    leave(new Set([id]))
   }
 
   const counts = useMemo(() => {
@@ -140,11 +152,11 @@ export const QuarantineQueue: FC = () => {
     const gone = new Set(results.filter((result) => LEAVES_QUEUE.has(result.outcome)).map((result) => result.id))
     const done = results.filter((result) => DONE.has(result.outcome)).length
     const stuck = results.length - gone.size
-    setItems((prev) => prev?.filter((item) => !gone.has(item.id)) ?? null)
     setSelected(new Set(ids.filter((id) => !gone.has(id))))
+    leave(gone)
     if (done > 0) toast.success(t(DONE_TOAST[decision], { count: done }))
     if (stuck > 0) toast.error(t('quarantine.someFailed', { count: stuck }))
-    if (done + stuck < results.length) void load()
+    if (!more && done + stuck < results.length) void load()
   }
 
   const release = async (item: QuarantineQueueItem): Promise<void> => {
@@ -200,8 +212,8 @@ export const QuarantineQueue: FC = () => {
     return (
       <EmptyState
         icon={ShieldCheck}
-        title={t('quarantine.empty')}
-        description={t('quarantine.emptyHint')}
+        title={t(more ? 'quarantine.more' : 'quarantine.empty')}
+        description={more ? undefined : t('quarantine.emptyHint')}
         data-testid="quarantine-empty"
       />
     )
@@ -240,6 +252,11 @@ export const QuarantineQueue: FC = () => {
           ))}
         </PresentRows>
       </ItemList>
+      {more && (
+        <p className="text-muted-foreground text-sm" data-testid="quarantine-more">
+          {t('quarantine.more')}
+        </p>
+      )}
 
       <ConfirmDialog
         open={dialogOpen && (pending?.kind === 'release' || pending?.kind === 'releaseMany')}

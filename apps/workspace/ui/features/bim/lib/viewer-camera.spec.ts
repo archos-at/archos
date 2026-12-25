@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { DOUBLE_TAP_DISTANCE_PX, DOUBLE_TAP_MS, dragSlopFor, isDoubleTap, pointerDragged, clampCut, defaultCut, defaultCutForStorey, downloadWithProgress, encodeCameraState, keyboardCameraStep, parseCameraState, rendererSectionPlane, framedBounds, keptBySection, wheelZoomDelta, wheelZooms, continuesWheelGesture, WHEEL_GESTURE_GAP_MS, type BimViewerCameraState } from './viewer-camera'
+import { DOUBLE_TAP_DISTANCE_PX, DOUBLE_TAP_MS, dragSlopFor, isDoubleTap, pointerDragged, clampCut, cutOverFloor, defaultCut, downloadWithProgress, encodeCameraState, keyboardCameraStep, parseCameraState, rendererSectionPlane, framedBounds, keptBySection, wheelZoomDelta, wheelZooms, continuesWheelGesture, WHEEL_GESTURE_GAP_MS, type BimViewerCameraState } from './viewer-camera'
 
 const roundTrip = (state: BimViewerCameraState): BimViewerCameraState => {
   const params = new URLSearchParams()
@@ -10,15 +10,10 @@ const roundTrip = (state: BimViewerCameraState): BimViewerCameraState => {
 
 describe('the Grundriss cut', () => {
   it('cuts a metre above the finished floor, not at it', () => {
-    expect(defaultCutForStorey(0)).toBe(1)
-    expect(defaultCutForStorey(3.2)).toBe(4.2)
-    expect(defaultCutForStorey(-2.75)).toBe(-1.75)
-  })
-
-  it('refuses a storey that publishes no elevation', () => {
-    expect(defaultCutForStorey(null)).toBeNull()
-    expect(defaultCutForStorey(undefined)).toBeNull()
-    expect(defaultCutForStorey(Number.NaN)).toBeNull()
+    expect(cutOverFloor(0)).toBe(1)
+    expect(cutOverFloor(3.2)).toBe(4.2)
+    expect(cutOverFloor(-2.75)).toBe(-1.75)
+    expect(cutOverFloor(3.2, 1.4)).toBe(4.6)
   })
 
   it('keeps a cut inside the building', () => {

@@ -1,58 +1,19 @@
-import type { ReactNode } from 'react'
 import { describe, expect, test, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@/test-utils'
 import { I18nProvider } from '@/i18n'
-import type { InboxItemView } from '@/lib/inbox/types'
 import { RequestError } from '@/lib/api/json-client'
 import type { ProposalResponse } from '@/lib/proposals/types'
 import { NormDialogProvider } from '@/components/norms/norm-dialog-slot'
 import { NormDialog } from '@/features/base-knowledge/components/norm-dialog'
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { InboxItemRow } from './InboxItemRow'
-import type { InboxNormDecisionClient } from './InboxNormSuggestionDecision'
+import { InboxNormSuggestionDecision, type InboxNormDecisionClient } from './InboxNormSuggestionDecision'
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), warning: vi.fn(), error: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/app/inbox',
-  useSearchParams: () => new URLSearchParams(),
-}))
-vi.mock('next/link', () => ({
-  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}))
 
 const PROPOSAL = '0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c'
-
-const suggestion: InboxItemView = {
-  id: 'i-norm',
-  type: 'office_shelf.norm_suggested',
-  state: 'unread',
-  archived: false,
-  read: false,
-  actionable: true,
-  resourceType: 'project',
-  resourceId: 'p1',
-  anchorId: PROPOSAL,
-  actorName: 'Anna Berger',
-  actorUserId: 'u-anna',
-  count: 1,
-  href: '/app/projects/p1/files?folder=f-normen',
-  subject: 'Wohnhaus Floridsdorf',
-  related: null,
-  excerpt: 'ÖNORM B 1600',
-  mentions: [],
-  variant: null,
-  answerIn: null,
-  createdAt: '2026-11-19T09:00:00Z',
-  updatedAt: '2026-11-19T09:00:00Z',
-}
 
 const decided = (status: 'applied' | 'dismissed', results: ProposalResponse['proposal']['results'] = null) =>
   ({ proposal: { status, results } }) as unknown as ProposalResponse
@@ -78,21 +39,19 @@ function client(overrides: Partial<InboxNormDecisionClient> = {}): InboxNormDeci
 
 const confirm = (dialog: HTMLElement) => userEvent.click(within(dialog).getByRole('button', { name: 'Bestätigen' }))
 
-const german = (row: InboxItemView, decisions: InboxNormDecisionClient = client()) =>
+const german = (decisions: InboxNormDecisionClient) =>
   render(
     <I18nProvider initialLocale="de" fixedLocale>
-      <ul>
-        <NormDialogProvider dialog={NormDialog}>
-          <InboxItemRow item={row} normDecisionClient={decisions} />
-        </NormDialogProvider>
-      </ul>
+      <NormDialogProvider dialog={NormDialog}>
+        <InboxNormSuggestionDecision proposalId={PROPOSAL} client={decisions} />
+      </NormDialogProvider>
     </I18nProvider>
   )
 
 describe('a norm suggested for the Bürobibliothek, in the Postfach', () => {
   test('shows the suggested values in the norm dialog, and takes it into the Bürobibliothek confirmed with the values confirmed there', async () => {
     const decisions = client()
-    german(suggestion, decisions)
+    german(decisions)
     await userEvent.click(screen.getByRole('button', { name: 'In die Bürobibliothek übernehmen' }))
 
     const dialog = await screen.findByTestId('norm-dialog')
@@ -124,7 +83,7 @@ describe('a norm suggested for the Bürobibliothek, in the Postfach', () => {
   test('counts a „Später“ in the norm dialog, and decides nothing', async () => {
     vi.mocked(capturePosthog).mockClear()
     const decisions = client()
-    german(suggestion, decisions)
+    german(decisions)
     await userEvent.click(screen.getByRole('button', { name: 'In die Bürobibliothek übernehmen' }))
     await userEvent.click(within(await screen.findByTestId('norm-dialog')).getByRole('button', { name: 'Später' }))
     expect(capturePosthog).toHaveBeenCalledWith('norm_dialog_settled', expect.objectContaining({ later: 1, confirmed: 0, source: 'postfach_suggestion' }))
@@ -133,7 +92,7 @@ describe('a norm suggested for the Bürobibliothek, in the Postfach', () => {
 
   test('takes nothing over while an edition is missing', async () => {
     const decisions = client({ read: vi.fn(async () => suggested(null)) })
-    german(suggestion, decisions)
+    german(decisions)
     await userEvent.click(screen.getByRole('button', { name: 'In die Bürobibliothek übernehmen' }))
     await confirm(await screen.findByTestId('norm-dialog'))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Tragen Sie die Ausgabe ein. Ohne Ausgabe lässt sich die Norm nicht bestätigen.'))
@@ -142,14 +101,14 @@ describe('a norm suggested for the Bürobibliothek, in the Postfach', () => {
   })
 
   test('says so when the copy moved but could not be confirmed', async () => {
-    german(suggestion, client({ apply: vi.fn(async () => decided('applied', [{ label: 'ÖNORM B 1600', ok: true, reason: 'licence' }])) }))
+    german(client({ apply: vi.fn(async () => decided('applied', [{ label: 'ÖNORM B 1600', ok: true, reason: 'licence' }])) }))
     await userEvent.click(screen.getByRole('button', { name: 'In die Bürobibliothek übernehmen' }))
     await confirm(await screen.findByTestId('norm-dialog'))
     expect(await screen.findByRole('status')).toHaveTextContent('Liegt in der Bürobibliothek, wartet aber unter Normen & Richtlinien auf Bestätigung: licence')
   })
 
   test('says why a move failed, and keeps the choice open', async () => {
-    german(suggestion, client({ apply: vi.fn(async () => decided('failed' as 'applied', [{ label: 'ÖNORM B 1600', ok: false, reason: 'Folder not found' }])) }))
+    german(client({ apply: vi.fn(async () => decided('failed' as 'applied', [{ label: 'ÖNORM B 1600', ok: false, reason: 'Folder not found' }])) }))
     await userEvent.click(screen.getByRole('button', { name: 'In die Bürobibliothek übernehmen' }))
     await confirm(await screen.findByTestId('norm-dialog'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Das hat nicht geklappt: Folder not found')
@@ -157,14 +116,9 @@ describe('a norm suggested for the Bürobibliothek, in the Postfach', () => {
   })
 
   test('says so when someone decided first', async () => {
-    german(suggestion, client({ apply: vi.fn(async () => Promise.reject(new RequestError(409, 'CONFLICT', 'decided'))) }))
+    german(client({ apply: vi.fn(async () => Promise.reject(new RequestError(409, 'CONFLICT', 'decided'))) }))
     await userEvent.click(screen.getByRole('button', { name: 'In die Bürobibliothek übernehmen' }))
     await confirm(await screen.findByTestId('norm-dialog'))
     expect(await screen.findByRole('status')).toHaveTextContent('Jemand hat schon entschieden.')
-  })
-
-  test('offers no decision once it is resolved', () => {
-    german({ ...suggestion, state: 'resolved' })
-    expect(screen.queryByTestId('inbox-norm-decision')).not.toBeInTheDocument()
   })
 })

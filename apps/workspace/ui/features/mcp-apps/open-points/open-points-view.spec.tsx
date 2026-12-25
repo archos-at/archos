@@ -37,6 +37,35 @@ describe('OpenPointsView', () => {
     expect(told).toEqual([expect.stringContaining('#1 on "EG.pdf" (p-1) is now resolved')])
   })
 
+  const issue = (number: number, fields: object = {}) => ({ id: `i-${number}`, projectId: 'project-1', number, body: `Issue ${number}`, status: 'open', assigneeName: 'Anna', dueOn: null, url: `https://app.example.test/i/${number}`, ...fields })
+
+  it('lists the points that stand on no document, and opens one where it can be settled', async () => {
+    const { app, openLink } = specApp(() => answerOf({}))
+    render(<OpenPointsView app={app} input={INPUT} result={answerOf({ marks: [], issues: [issue(1), issue(2)], total: 2, nextCursor: null })} />)
+    expect(screen.queryByTestId('open-points-none')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('2 points wait for a decision')
+    const [first] = screen.getAllByTestId('open-point-loose')
+    expect(first).toHaveTextContent('Issue 1')
+    await userEvent.click(within(first as HTMLElement).getByRole('button'))
+    expect(openLink).toHaveBeenCalledWith({ url: 'https://app.example.test/i/1' })
+  })
+
+  it('counts both kinds in the headline, and names no figure while some are not listed', () => {
+    const { app } = specApp(() => PICTURE)
+    const marks = [point(1, { status: 'resolved' })]
+    const { unmount } = render(<OpenPointsView app={app} input={INPUT} result={answerOf({ marks, issues: [issue(1)], nextCursor: null })} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 point waits for a decision')
+    unmount()
+    render(<OpenPointsView app={app} input={INPUT} result={answerOf({ marks, issues: [issue(1)], issuesNotListed: 7, nextCursor: null })} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Open points')
+    expect(screen.getByText('7 more are not listed here.')).toBeInTheDocument()
+  })
+
+  it('says that nothing is open only when neither kind is', () => {
+    render(<OpenPointsView app={specApp(() => answerOf({})).app} input={INPUT} result={answerOf({ marks: [], issues: [], total: 0, nextCursor: null })} />)
+    expect(screen.getByTestId('open-points-none')).toBeInTheDocument()
+  })
+
   it('submits no form: a host’s sandbox blocks them', async () => {
     const { app } = specApp(() => answerOf({}))
     const { container } = render(<OpenPointsView app={app} input={INPUT} result={answerOf({ marks: [point(1)], nextCursor: null })} />)

@@ -50,8 +50,8 @@ const ENTRIES: ResourceAccessEntry[] = [
 const PROJECT_ENTRIES: ResourceAccessEntry[] = [
   entry(ME, 'Matthias Bigl', 'owner', 'creator'),
   entry('u-anna', 'Anna Weber', 'collaborator', 'grant', ME),
-  entry('u-klaus', 'Klaus Berger', 'collaborator', 'visibility-project'),
-  entry('u-markus', 'Markus Hofer', 'viewer', 'visibility-project'),
+  entry('u-klaus', 'Klaus Berger', 'collaborator', 'grant', ME),
+  entry('u-markus', 'Markus Hofer', 'viewer', 'grant', ME),
 ]
 
 const FOLDER_ENTRIES: ResourceAccessEntry[] = ENTRIES.map((candidate) =>
@@ -164,7 +164,6 @@ function Preview({ variant }: { variant: Variant }): JSX.Element {
         resourceId={RESOURCE_ID}
         sharing={sharing}
         currentUserId={ME}
-        shareUrl={`https://piloti.example/app/projects/p-atrium/chat?session=${RESOURCE_ID}`}
       />
     </>
   )

@@ -187,7 +187,6 @@
   "apps/workspace/ui/features/chat/store.ts": 1,
   "apps/workspace/ui/features/chat/stores/chat-storage-rename.spec.ts": 1,
   "apps/workspace/ui/features/chat/stores/messages-store.remote.spec.ts": 2,
-  "apps/workspace/ui/features/collaboration/components/InboxItemRow.spec.tsx": 2,
   "apps/workspace/ui/features/collaboration/hooks/use-mark-answer.ts": 2,
   "apps/workspace/ui/features/documents/components/document-view/document-view-locus.spec.tsx": 1,
   "apps/workspace/ui/features/documents/components/document-view/use-document-view-state.tsx": 2,

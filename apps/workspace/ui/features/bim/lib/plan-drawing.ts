@@ -5,35 +5,38 @@ import { isVolume } from './plan-cut'
 import { extentOf } from './section-axis'
 import type { PlanOpenings } from './plan-openings'
 
-/** The plan at a cut height of what the viewer shows: cut, projection, door swings, window frames and stair arrows. */
-function drawnMeshes(renderer: RendererLike, hidden: ReadonlySet<number> | null | undefined, keep: (ifcType: string | undefined) => boolean): MeshData[] {
+interface Shown {
+  hidden?: ReadonlySet<number> | null
+  isolated?: ReadonlySet<number> | null
+}
+
+function drawnMeshes(renderer: RendererLike, { hidden, isolated }: Shown, keep: (ifcType: string | undefined) => boolean): MeshData[] {
   const meshes: MeshData[] = []
   renderer.getScene().forEachMeshData((mesh) => {
-    if (!hidden?.has(mesh.expressId) && keep(mesh.ifcType)) meshes.push(mesh)
+    if (!hidden?.has(mesh.expressId) && (!isolated || isolated.has(mesh.expressId)) && keep(mesh.ifcType)) meshes.push(mesh)
   })
   return meshes
 }
 
+/** The plan at a cut height of what is shown: cut, projection, door swings, window frames and stair arrows. */
 export async function drawPlan(
   renderer: RendererLike,
   cutMetres: number,
-  hidden: ReadonlySet<number> | null | undefined,
+  shown: Shown,
   openings: PlanOpenings | null
 ): Promise<Drawing2D> {
   const { generateFloorPlan } = await import('@ifc-lite/drawing-2d')
-  return generateFloorPlan(drawnMeshes(renderer, hidden, (ifcType) => !isVolume(ifcType)), cutMetres, { useGPU: false, includeHiddenLines: false, openingSymbols: true, stairArrows: true, openings: openings ?? undefined })
+  return generateFloorPlan(drawnMeshes(renderer, shown, (ifcType) => !isVolume(ifcType)), cutMetres, { useGPU: false, includeHiddenLines: false, openingSymbols: true, stairArrows: true, openings: openings ?? undefined })
 }
 
 /** The leaf and swing of each door the cut passes through, in plan coordinates (x, render z). */
 export async function drawDoorSwings(
   renderer: RendererLike,
   cutMetres: number,
-  shown: { hidden?: ReadonlySet<number> | null; isolated?: ReadonlySet<number> | null },
+  shown: Shown,
   openings: PlanOpenings | null
 ): Promise<Line2D[]> {
-  const doors = drawnMeshes(renderer, shown.hidden, (ifcType) => /DOOR/i.test(ifcType ?? '')).filter(
-    (mesh) => !shown.isolated || shown.isolated.has(mesh.expressId)
-  )
+  const doors = drawnMeshes(renderer, shown, (ifcType) => /DOOR/i.test(ifcType ?? ''))
   if (doors.length === 0) return []
   const { generateFloorPlan } = await import('@ifc-lite/drawing-2d')
   const drawing = await generateFloorPlan(doors, cutMetres, { useGPU: false, includeHiddenLines: false, openingSymbols: true, openings: openings ?? undefined })
@@ -44,7 +47,7 @@ export async function drawDoorSwings(
 export async function drawSection(
   renderer: RendererLike,
   section: { axis: 'x' | 'z'; atMetres: number; flipped: boolean },
-  shown: { hidden?: ReadonlySet<number> | null; isolated?: ReadonlySet<number> | null }
+  shown: Shown
 ): Promise<Drawing2D> {
   const { Drawing2DGenerator, createSectionConfig } = await import('@ifc-lite/drawing-2d')
   const extent = extentOf(renderer.getModelBounds(), section.axis)
@@ -53,7 +56,7 @@ export async function drawSection(
   const generator = new Drawing2DGenerator()
   try {
     await generator.initialize()
-    const meshes = drawnMeshes(renderer, shown.hidden, (ifcType) => !isVolume(ifcType)).filter((mesh) => !shown.isolated || shown.isolated.has(mesh.expressId))
+    const meshes = drawnMeshes(renderer, shown, (ifcType) => !isVolume(ifcType))
     return await generator.generate(meshes, { ...config, plane: { ...config.plane, flipped: section.flipped } }, { useGPU: false, includeHiddenLines: false })
   } finally {
     generator.dispose()

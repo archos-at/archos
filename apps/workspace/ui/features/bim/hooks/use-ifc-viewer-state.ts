@@ -59,7 +59,6 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   const [hovering, setHovering] = useState(false)
   const [dragging, setDragging] = useState(false)
 
-  const overridesRef = useRef(colorOverrides)
   const isolatedRef = useRef(isolatedExpressIds)
   const hiddenRef = useRef(hiddenExpressIds)
   const boxedRef = useRef(boxedExpressId)
@@ -73,7 +72,6 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   planarRef.current = planar
   const compactRef = useRef(compact)
   sectionRef.current = section
-  overridesRef.current = colorOverrides
   isolatedRef.current = isolatedExpressIds
   hiddenRef.current = hiddenExpressIds
   selectedRef.current = selectedExpressId
@@ -121,7 +119,6 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
 
   return {
     sourceUrl,
-    elements,
     colorOverrides,
     isolatedExpressIds,
     hiddenExpressIds,
@@ -129,13 +126,10 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     selectedExpressId,
     xrayKeepIds,
     pickedExpressIds,
-    onSelect,
-    onStatus,
     view,
     orthographic,
     planar,
     section,
-    onBounds,
     viewNonce,
     fitNonce,
     zoomToSelection,
@@ -143,11 +137,8 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     compact,
     measuring,
     measurements,
-    onMeasure,
-    onMeasurePending,
     walking,
     captureNonce,
-    onCapture,
     className,
     t,
     locale,
@@ -166,7 +157,6 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     setHovering,
     dragging,
     setDragging,
-    overridesRef,
     isolatedRef,
     hiddenRef,
     boxedRef,

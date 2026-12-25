@@ -6,12 +6,10 @@ import type { PostHogConfig, PostHogIdentity } from '@/lib/analytics/posthog-con
 export interface FileUploadConfig {
   acceptedTypes: string
   acceptedMimeTypes: string[]
-  maxTotalSizeMB: number
   maxFileSize: number
   maxIfcFileSize: number
   maxTotalSize: number
   maxFileCount: number
-  fileExpirationCheckIntervalHours: number
   imageUploadBlockedReason?: 'vlm-unavailable' | null
 }
 

@@ -176,18 +176,34 @@ function Rooms({ rooms, ...shown }: Shown & { rooms: Extract<MeasureResponse, { 
 
 function Count({ count, ...shown }: Shown & { count: TapeCount }) {
   const t = useTranslations(mcpAppsCopy)
-  const { hits, exampleInLegend } = symbolCountOf(count)
+  const { hits, exampleInLegend, read, notLookedAt, leftOut, unread } = symbolCountOf(count)
   const total = count.pointed && !exampleInLegend ? count.withExample : count.total
   const marks = hits.map(({ box, sure }, id): Mark => ({ id, points: rectOf(box), closed: true, tone: sure ? 'plain' : 'open' }))
   const kind = count.lookedFor ?? count.symbol?.kind ?? t('planMeasure.symbol')
+  const missed = leftOut > 0 || unread.length > 0
+  const named = count.pointed || count.lookedFor != null
+  const none = hits.length === 0 && (!named || read === false || missed)
+  const notes = [
+    none && !named && t('planMeasure.nothingNamed'),
+    none && named && read === false && t('planMeasure.notLookedAtAll'),
+    exampleInLegend && t('planMeasure.exampleInLegend'),
+    count.unsure.length > 0 && t('planMeasure.unsure', { count: count.unsure.length }),
+    notLookedAt > 0 && t('planMeasure.notLookedAt', { count: notLookedAt }),
+    unread.length > 0 && t('planMeasure.unreadAreas', { count: unread.length }),
+    leftOut > 0 && t('planMeasure.leftOut', { count: leftOut }),
+    !none && !missed && count.unsure.length === 0 && t('planMeasure.allSure'),
+  ].filter((note) => note !== false)
+  const title = none ? t('planMeasure.noCount') : missed ? t('planMeasure.atLeast', { kind, count: total }) : `${kind}: ${total}`
   return (
-    <Beside {...shown} marks={marks} title={`${kind}: ${total}`}>
+    <Beside {...shown} marks={marks} title={title}>
       {() => (
         <>
-          <p className="text-muted-foreground text-sm" data-testid="measured-count">
-            {count.unsure.length > 0 ? t('planMeasure.unsure', { count: count.unsure.length }) : t('planMeasure.allSure')}
-          </p>
-          <AskAbout app={shown.app} question={t('planMeasure.askCount', { kind, count: total, page: shown.place.page })} />
+          <div className="text-muted-foreground flex flex-col gap-1.5 text-sm text-pretty" data-testid="measured-count">
+            {notes.map((note) => (
+              <p key={note}>{note}</p>
+            ))}
+          </div>
+          {!none && <AskAbout app={shown.app} question={t('planMeasure.askCount', { kind, count: total, page: shown.place.page })} />}
         </>
       )}
     </Beside>

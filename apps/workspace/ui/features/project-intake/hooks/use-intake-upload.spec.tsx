@@ -6,7 +6,7 @@ import { useIntakeUpload } from './use-intake-upload'
 const tree = vi.hoisted(() => ({ isLoading: false, error: false, folders: [], load: vi.fn() }))
 const handleUpload = vi.hoisted(() => vi.fn())
 vi.mock('@/features/documents/hooks/use-folder-tree', () => ({ useFolderTree: () => tree }))
-vi.mock('@/features/documents/hooks/use-project-documents', () => ({ useProjectDocuments: () => ({ uploadFiles: vi.fn() }) }))
+vi.mock('@/features/documents', () => ({ useDocumentUpload: () => ({ uploadFiles: vi.fn() }) }))
 vi.mock('@/features/documents/hooks/use-shelf-upload', () => ({
   useShelfUpload: () => ({ handleUpload, decision: {} }),
 }))

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
@@ -36,16 +36,17 @@ export function useSearchUrlState(): SearchUrlStateHandle {
   const [fieldValue, setFieldValue] = useState(state.text)
   const settled = useDebouncedValue(fieldValue, SEARCH_TEXT_DEBOUNCE_MS)
 
-  const written = useRef(state.text)
+  const [written, setWritten] = useState<string | null>(null)
   const [seenText, setSeenText] = useState(state.text)
   if (seenText !== state.text) {
     setSeenText(state.text)
-    if (state.text !== written.current) setFieldValue(state.text)
+    setWritten(null)
+    if (state.text !== written) setFieldValue(state.text)
   }
 
   useEffect(() => {
     if (settled === state.text || settled !== fieldValue) return
-    written.current = settled
+    setWritten(settled)
     setState({ ...state, text: settled }, { history: 'replace' })
   }, [settled, fieldValue, state, setState])
 

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@/test-utils'
+import { act, fireEvent, render, screen } from '@/test-utils'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { ChatArea } from './ChatArea'
 import type { ChatStoreWithHydration } from '@/features/chat/store'
@@ -464,6 +464,55 @@ describe('ChatArea', () => {
     expect(mockGlideScrollTo).not.toHaveBeenCalled()
 
     Element.prototype.scrollIntoView = originalScrollIntoView
+  })
+
+  test('a chat opens again where its reader had scrolled to', async () => {
+    const ROW_HEIGHT = 400
+    const chat = (id: string, rows: number): ChatStoreFixture => ({
+      currentConversation: {
+        id,
+        messages: Array.from({ length: rows }, (_, row) => ({ id: `${id}-${row}`, role: 'user', content: `Question ${row}`, messageType: 'user' })),
+      },
+      isLoading: false,
+      isStreaming: false,
+      currentUserMessageId: null,
+      hasHydrated: true,
+      isRecoveryPending: false,
+      respondToPrompt: mockRespondToPrompt,
+      dismissErrorCard: mockDismissErrorCard,
+      retryLastUserMessage: vi.fn(),
+    })
+    const show = (state: ChatStoreFixture) =>
+      vi.mocked(useChatStore).mockImplementation((selector?: StoreSelector<ChatStoreWithHydration>) =>
+        selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
+      )
+    const area = <ChatArea isAuthenticated={true} onSignIn={vi.fn()} />
+    const scroller = () => screen.getByRole('region', { name: 'Chat messages' })
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const row = /^message-.*-(\d+)$/.exec(this.id)?.[1]
+      const isScroller = this.getAttribute('aria-label') === 'Chat messages'
+      const at = row !== undefined ? Number(row) * ROW_HEIGHT : 10 * ROW_HEIGHT
+      const top = isScroller ? 0 : at - scroller().scrollTop
+      return { top, bottom: isScroller ? 700 : top + ROW_HEIGHT, left: 0, right: 0, width: 0, height: ROW_HEIGHT, x: 0, y: top, toJSON: () => ({}) }
+    })
+
+    try {
+      show(chat('long', 10))
+      const { rerender } = render(area)
+      scroller().scrollTop = 1300
+      fireEvent.scroll(scroller())
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+
+      show(chat('short', 1))
+      rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
+      expect(scroller().scrollTop).not.toBe(1300)
+      show(chat('long', 10))
+      rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
+
+      expect(scroller().scrollTop).toBe(1300)
+    } finally {
+      rect.mockRestore()
+    }
   })
 
   test('keeps out of where a scroll into view lands exactly what the list keeps free under the floating composer, so a letter lit from the plan stands above it', () => {

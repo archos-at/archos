@@ -9167,7 +9167,7 @@
       "get": {
         "operationId": "quarantine-list",
         "summary": "List the quarantine queue",
-        "description": "Documents the content check held back that the person may allow or delete: org admins see the organization's queue, project admins their projects' part, everyone else an empty `items` list.",
+        "description": "Documents the content check held back that the person may allow or delete: org admins see the organization's queue, project admins their projects' part, everyone else an empty `items` list. `more` says that held files are left which the list does not show.",
         "tags": [
           "documents"
         ],
@@ -9279,7 +9279,7 @@
       "post": {
         "operationId": "saved-search-create",
         "summary": "Save a search question",
-        "description": "Saves a search question under a `name` unique among the caller’s own: `scope` and `query` as the search operation takes them (query without `cursor`). `shared: true` shows it to every member of the office; each runs it with their own rights. Stores the question only, never results. Any member may save one, up to 200. Returns `{ savedSearch }`; a name already used answers 409.",
+        "description": "Saves a search question under a `name` unique among the caller’s own: `scope` and `query` as the search operation takes them (query without `cursor`), `display` how the search page shows it. `shared: true` shows it to every member of the office; each runs it with their own rights. Stores the question only, never results. Any member may save one, up to 200. Returns `{ savedSearch }`; a name already used answers 409.",
         "tags": [
           "documents"
         ],
@@ -9326,6 +9326,46 @@
                     "description": "The question: the body of workspace-search (text, kinds, filters, annotationFilters, sort, dir, limit, facets), without a cursor.",
                     "type": "object",
                     "additionalProperties": {}
+                  },
+                  "display": {
+                    "description": "How the search page shows it.",
+                    "type": "object",
+                    "properties": {
+                      "view": {
+                        "type": "string",
+                        "enum": [
+                          "list",
+                          "register"
+                        ],
+                        "description": "`list`: the hits by kind. `register`: the plan list, one row per document."
+                      },
+                      "columns": {
+                        "description": "Columns of the plan list; without it its usual ones.",
+                        "minItems": 1,
+                        "maxItems": 12,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "planNumber",
+                            "planIndex",
+                            "title",
+                            "planDate",
+                            "scale",
+                            "documentType",
+                            "author",
+                            "project",
+                            "folder",
+                            "uploaded",
+                            "pages",
+                            "status"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "view"
+                    ]
                   },
                   "shared": {
                     "default": false,
@@ -9378,7 +9418,7 @@
       "get": {
         "operationId": "saved-search-list",
         "summary": "List saved searches",
-        "description": "The caller’s saved searches and those shared with the office, newest first: `{ savedSearches: [{ id, name, scope, query, shared, ownedByMe, ownerName, createdAt }], nextCursor }`, `limit` default 50, max 200. To run one, pass its `scope` as the query and its `query` as the body of the search operation; it runs with the caller’s rights. `ownerName` is null on the caller’s own. Only `ownedByMe` rows can be changed (preference-change `act: saved-search-update` or `saved-search-delete`).",
+        "description": "The caller’s saved searches and those shared with the office, newest first: `{ savedSearches: [{ id, name, scope, query, display, shared, ownedByMe, ownerName, createdAt }], nextCursor }`, `limit` default 50, max 200. To run one, pass its `scope` as the query and its `query` as the body of the search operation; it runs with the caller’s rights. `ownerName` is null on the caller’s own. Only `ownedByMe` rows can be changed (preference-change `act: saved-search-update` or `saved-search-delete`).",
         "tags": [
           "documents"
         ],
@@ -26032,7 +26072,7 @@
       "get": {
         "operationId": "conversation-draft-get",
         "summary": "Read an unfiled draft ARCHOS wrote",
-        "description": "One draft in the conversation’s working directory, to read before filing; `path` is the one the answer’s card names. To keep it: conversation-message-change `act: draft-file`.",
+        "description": "One draft in the conversation’s working directory, to read before filing; `path` is the one the answer’s card names. `filing` says where it is filed, null when nowhere. To keep it: conversation-message-change `act: draft-file`.",
         "tags": [
           "conversations"
         ],
@@ -41351,7 +41391,7 @@
       "get": {
         "operationId": "organization-download-log-list",
         "summary": "Read the download log",
-        "description": "Who took which document out, newest first, filtered by user, document, kind and day range (UTC, YYYY-MM-DD), paged by cursor (pass the cursor of the previous page). Needs org:downloads:view. Every read is recorded in the audit trail. Rows in folders the caller may not read come without document and folder names. User ids come from people-list `of: organization`.",
+        "description": "Who took which document out, newest first, filtered by user, document, kind and day range (YYYY-MM-DD, days where the office is), paged by cursor (pass the cursor of the previous page). Needs org:downloads:view. Every read is recorded in the audit trail. Rows in folders the caller may not read come without document and folder names. User ids come from people-list `of: organization`.",
         "tags": [
           "organization"
         ],
@@ -41398,7 +41438,8 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
             }
           },
           {
@@ -41407,7 +41448,8 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
             }
           },
           {
@@ -46073,7 +46115,7 @@
       "get": {
         "operationId": "platform-knowledge-change-request-get",
         "summary": "Read a change request with its claims, verdicts, approvals and releases",
-        "description": "Each record’s newest revision in the request, every claim (a body field) with the newest verdict on it, the approvals (with the reason of one given alone), and the release moves. `approval` is four_eyes, or single when its author approved it alone; then `secondReview` says whether another person’s review is due, confirmed or disputed. `warnings` names what the request would release that nothing refuses: read each to the person before they approve or publish.",
+        "description": "Each record’s newest revision in the request, every claim (a body field) with the newest verdict on it, the approvals (with the reason of one given alone; `awaiting` names the roles a submitted one still needs), and the release moves. `approval` is four_eyes, or single when its author approved it alone; then `secondReview` says whether another person’s review is due, confirmed or disputed. `warnings` names what the request would release that nothing refuses: read each to the person before they approve or publish.",
         "tags": [
           "platform"
         ],
@@ -47151,7 +47193,7 @@
       "get": {
         "operationId": "platform-knowledge-overview-get",
         "summary": "Read the platform’s base knowledge by country, and the review queue",
-        "description": "Per country: released records by type (territory, authority, work, edition, manifestation), open change requests, entitled offices and editions past their check target; and the queue: the submitted change requests awaiting review, and every request approved alone (`approval: single`) whose second review is still due.",
+        "description": "Per country: released records by type (territory, authority, work, edition, manifestation), open change requests, entitled offices, editions past their check target and how its last golden run went; and the queue: the submitted change requests awaiting review, and every request approved alone (`approval: single`) whose second review is still due.",
         "tags": [
           "platform"
         ],

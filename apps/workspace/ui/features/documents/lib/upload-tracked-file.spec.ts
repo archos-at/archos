@@ -48,6 +48,7 @@ function context(shelf: UploadTrackedFileContext['shelf'], asNorm?: boolean): Up
     setUploadProgress: vi.fn(),
     removeRecentlyDeletedIds: vi.fn(),
     dismissTrackedFiles: vi.fn(),
+    deleteStored: vi.fn(),
   }
 }
 

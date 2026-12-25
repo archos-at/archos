@@ -2,9 +2,10 @@ import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import type { ComposerPrefill, ComposerSubject } from '@/features/chat/types'
+import type { DraftMention } from '@/lib/mentions/mention-text'
 import { InputArea } from './InputArea'
 import { emptyRunLedger, setRunStatus } from '@/lib/runs/run-ledger'
-import { publishThreadRole, publishThreadSharing, resetThreadSharing } from '@/shared/collaboration/thread-sharing'
+import { publishThreadRole, publishThreadSharing, publishTurnActor, resetThreadSharing } from '@/shared/collaboration/thread-sharing'
 import { useWebSocketChat, useIsCurrentSessionBusy } from '@/features/chat'
 import { useFileUpload, useFileDragDrop } from '@/features/documents'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -22,11 +23,10 @@ const mockSetComposerSubject = vi.fn((next: ComposerSubject | null) => {
   mockComposerSubject = next
 })
 let mockDrafts: Record<string, string> = {}
+let mockMentions: Record<string, DraftMention[]> = {}
 let mockIsStreaming = false
 const mockStopStreaming = vi.fn()
 const mockStartNewSessionDraft = vi.fn()
-
-const mockSaveDataSourcesToConversation = vi.fn()
 
 const mockEnsureConversationExists = vi.fn(async () => {})
 
@@ -38,7 +38,6 @@ function mockChatState() {
     conversations: mockCurrentSessionId
       ? [{ id: mockCurrentSessionId, messages: mockConversationMessages ?? [] }]
       : [],
-    saveDataSourcesToConversation: mockSaveDataSourcesToConversation,
     isStreaming: mockIsStreaming,
     stopStreaming: mockStopStreaming,
     ensureSession: vi.fn(() => {
@@ -60,6 +59,10 @@ function mockChatState() {
     composerSubject: mockComposerSubject,
     setComposerSubject: mockSetComposerSubject,
     composerDrafts: mockDrafts,
+    composerMentions: mockMentions,
+    setComposerMentions: (id: string, mentions: DraftMention[]) => {
+      mockMentions = { ...mockMentions, [id]: mentions }
+    },
     getComposerDraft: (id: string) => mockDrafts[id] ?? '',
     setComposerDraft: (id: string, text: string) => {
       if (text === '') {
@@ -70,6 +73,7 @@ function mockChatState() {
     },
     clearComposerDraft: (id: string) => {
       delete mockDrafts[id]
+      delete mockMentions[id]
     },
   }
 }
@@ -92,30 +96,19 @@ vi.mock('@/features/chat/store', () => ({
   ),
 }))
 
-const mockSetDataSourcePanelTab = vi.fn()
-
-const mockSetDataSourcesPanelTab = vi.fn()
-const mockApplySourcePreset = vi.fn()
-let mockActiveSourcePreset: string | null = null
 let mockAvailableDataSources: Array<{ id: string; name?: string }> = [
   { id: 'source-1', name: 'Quelle eins' },
   { id: 'source-2', name: 'Quelle zwei' },
 ]
 let mockEnabledDataSourceIds: string[] = ['source-1', 'source-2']
 
-const mockToggleDataSource = vi.fn()
 const mockSetEnabledDataSources = vi.fn()
 const mockFetchDataSources = vi.fn()
 
 const mockLayoutState = () => ({
-  setDataSourcesPanelTab: mockSetDataSourcesPanelTab,
-  setDataSourcePanelTab: mockSetDataSourcePanelTab,
   enabledDataSourceIds: mockEnabledDataSourceIds,
   knowledgeLayerAvailable: true,
   availableDataSources: mockAvailableDataSources,
-  activeSourcePreset: mockActiveSourcePreset,
-  applySourcePreset: mockApplySourcePreset,
-  toggleDataSource: mockToggleDataSource,
   setEnabledDataSources: mockSetEnabledDataSources,
   fetchDataSources: mockFetchDataSources,
   sourceCatalog: { phase: 'ready' as const },
@@ -143,7 +136,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -213,7 +205,7 @@ describe('InputArea', () => {
     mockComposerPrefill = null
     mockComposerSubject = null
     mockDrafts = {}
-    mockActiveSourcePreset = null
+    mockMentions = {}
     mockIsStreaming = false
     mockAvailableDataSources = [
       { id: 'source-1', name: 'Quelle eins' },
@@ -362,6 +354,18 @@ describe('InputArea', () => {
     expect(mockRespondToInteraction).toHaveBeenCalledWith('approve')
   })
 
+  test.each([
+    ['Anna Berger', { name: 'Anna Berger' }, 'Anna Berger’s question'],
+    ['somebody the member list does not name', { name: null }, 'another person’s question'],
+  ])('waits while the agent answers %s', (_, actor, whose) => {
+    publishThreadSharing('session-1', true)
+    publishThreadRole('session-1', 'owner')
+    publishTurnActor('session-1', actor)
+    render(<InputArea isAuthenticated canCollaborate connectionMode="sse" />)
+    expect(screen.getByRole('textbox')).toBeDisabled()
+    expect(screen.getByTestId('composer-busy-hint')).toHaveTextContent(whose)
+  })
+
   describe('a viewer in a shared thread', () => {
     const asViewer = () => {
       publishThreadSharing('session-1', true)
@@ -383,27 +387,12 @@ describe('InputArea', () => {
       } as unknown as ReturnType<typeof useFileUpload>)
     }
 
-    test('cannot attach, cannot change the Datengrundlage, cannot send', () => {
+    test('cannot attach, cannot send', () => {
       asViewer()
       render(<InputArea isAuthenticated canCollaborate connectionMode="sse" />)
 
       expect(screen.getByRole('textbox')).toBeDisabled()
       expect(screen.getByRole('button', { name: /attach files/i })).toBeDisabled()
-      expect(screen.queryByRole('button', { name: /data basis/i })).not.toBeInTheDocument()
-    })
-
-    test.skip('cannot apply a preset either, which also writes the Datenbasis', async () => {
-      const user = userEvent.setup()
-      asViewer()
-      render(<InputArea isAuthenticated canCollaborate connectionMode="sse" />)
-
-      const trigger = screen.getByRole('button', { name: /data basis/i })
-      expect(trigger).toBeDisabled()
-      await user.click(trigger)
-      expect(
-        screen.queryByRole('radio', { name: /building law & guidelines/i })
-      ).not.toBeInTheDocument()
-      expect(mockApplySourcePreset).not.toHaveBeenCalled()
     })
 
     test('cannot remove or retry a file off somebody else’s thread', () => {

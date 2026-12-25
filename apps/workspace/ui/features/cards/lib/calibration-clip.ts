@@ -1,3 +1,4 @@
+import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import type { PageSizePt } from '@/lib/drawing-calibrations/display-ratio'
 import type { CalibrationPoint } from '@/lib/drawing-calibrations/wire'
 import { documentParameters, loadPdfjs, maxCanvasPixels, rasterFor } from '@/features/knowledge/page-clip'
@@ -55,12 +56,11 @@ export async function drawCalibrationClip(options: {
     const aspect = crop.width / crop.height
     const width = Math.max(1, Math.round(Math.min(fit.width, fit.maxHeight * aspect)))
     const scale = width / crop.width
-    const coarse = window.matchMedia?.('(pointer: coarse)').matches === true
     const raster = rasterFor({
       width,
       height: crop.height * scale,
       dpr: window.devicePixelRatio,
-      maxPixels: maxCanvasPixels(coarse),
+      maxPixels: maxCanvasPixels(isCoarsePointer()),
     })
     const pixels = scale * raster.ratio
     const viewport = page.getViewport({

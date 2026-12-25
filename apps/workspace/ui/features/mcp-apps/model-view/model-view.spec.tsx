@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@/test-utils'
-import { answerOf, specApp } from '../host/spec-app'
+import { answerOf, refusalWith, specApp } from '../host/spec-app'
 import { cutOf } from './building-stage'
 import { inkOf, readInks } from './building-inks'
 import { FIRST_LOOK, framing, onTheWay, viewMatrix, type Box } from './camera'
@@ -23,8 +23,10 @@ const CHECK = {
 }
 const DOOR = { globalId: 'd-1', name: 'Tür 1', storeyName: 'EG', ifcType: 'IfcDoor', materials: ['Eiche'], quantities: { Qto: { Width: 760, Area: 1.6 } }, properties: { Pset_DoorCommon: { IsExternal: false }, Pset_Other: { Secret: 'x' } } }
 
-const show = (result: Record<string, unknown>) => {
-  const host = specApp((name) => answerOf(name === 'model-view-element' ? { op: 'element', model: MODEL, summary: '', element: DOOR, units: { length: { symbol: 'mm' }, area: { symbol: 'm²' }, volume: null } } : {}))
+const FACTS = answerOf({ op: 'element', model: MODEL, summary: '', element: DOOR, units: { length: { symbol: 'mm' }, area: { symbol: 'm²' }, volume: null } })
+
+const show = (result: Record<string, unknown>, element = FACTS) => {
+  const host = specApp((name) => (name === 'model-view-element' ? element : answerOf({})))
   render(<ModelView app={host.app} input={{}} result={answerOf(result)} hostContext={undefined} />)
   return host
 }
@@ -50,6 +52,13 @@ describe('ModelView', () => {
     expect(told.at(-1)).toContain('GlobalId d-1')
     await userEvent.click(within(picked).getByTestId('ask-about'))
     expect(asked[0]).toContain('76 cm')
+  })
+
+  it('tells an element it could not read from one the model says nothing more about', async () => {
+    show(CHECK, refusalWith(500))
+    await userEvent.click(screen.getAllByTestId('model-element')[0] as HTMLElement)
+    expect(await screen.findByTestId('model-facts-unread')).toHaveTextContent('could not be loaded')
+    expect(screen.queryByText(/publishes nothing more/)).toBeNull()
   })
 
   it('sums the rooms in the unit of the model', () => {
@@ -126,6 +135,6 @@ describe('the result it reads', () => {
   })
 
   it('names no unit the model does not', () => {
-    expect(factsOfResult(answerOf({ op: 'element', model: MODEL, summary: '', element: DOOR })).find((fact) => fact.name === 'Width')).toEqual({ name: 'Width', value: 760, unit: null })
+    expect(factsOfResult(answerOf({ op: 'element', model: MODEL, summary: '', element: DOOR }))?.find((fact) => fact.name === 'Width')).toEqual({ name: 'Width', value: 760, unit: null })
   })
 })

@@ -54,11 +54,12 @@ export function useBaseKnowledge(initial: Partial<BaseKnowledgeFilters> = {}): B
     [filters.folderId, filters.attention, filters.kind, search]
   )
 
+  const shownQuery = useRef(query)
   const reload = useCallback(async () => {
     const mine = ++sequence.current
     try {
       const [nextList, nextFolders] = await Promise.all([
-        listBaseKnowledge(query()),
+        listBaseKnowledge(shownQuery.current()),
         listBaseKnowledgeFolders(),
       ])
       if (mine !== sequence.current) return
@@ -70,11 +71,12 @@ export function useBaseKnowledge(initial: Partial<BaseKnowledgeFilters> = {}): B
       setList(null)
       setFailed(true)
     }
-  }, [query])
+  }, [])
 
   useEffect(() => {
+    shownQuery.current = query
     void reload()
-  }, [reload])
+  }, [query, reload])
 
   const loadMore = useCallback(() => {
     const cursor = list?.nextCursor

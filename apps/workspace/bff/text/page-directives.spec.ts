@@ -2,7 +2,6 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import * as editor from '@/features/documents/pages/lib/page-elements'
 import { answerPoint } from '@/lib/annotations/answer-point'
 import { translatorFor } from '@/i18n/namespace'
 import { answerExportCopy } from '@/i18n/namespaces/answer-export'
@@ -12,36 +11,6 @@ import { stripDirectives } from './answer-directives'
 import * as text from './page-directives'
 
 const HREF = '/app/office-shelf?folder=a&doc=6d0c1c7e-4a55-4f3e-9d3f-0a1b2c3d4e5f'
-
-describe('the names of the page elements', () => {
-  it('are the ones the page editor writes', () => {
-    expect([
-      text.CALLOUT_DIRECTIVE,
-      text.CALLOUT_TONES,
-      text.TOGGLE_DIRECTIVE,
-      text.COLUMNS_DIRECTIVE,
-      text.COLUMN_DIRECTIVE,
-      text.MAX_COLUMNS,
-      text.PAGE_CARD_DIRECTIVE,
-      text.FILE_CARD_DIRECTIVE,
-      text.CONTENTS_DIRECTIVE,
-      text.OPEN_POINTS_DIRECTIVE,
-      text.PERSON_DIRECTIVE,
-    ]).toEqual([
-      editor.CALLOUT,
-      editor.CALLOUT_TONES,
-      editor.TOGGLE,
-      editor.COLUMNS,
-      editor.COLUMN,
-      editor.MAX_COLUMNS,
-      editor.PAGE_CARD,
-      editor.FILE_CARD,
-      editor.CONTENTS,
-      editor.OPEN_POINTS,
-      editor.PERSON,
-    ])
-  })
-})
 
 describe('stripDirectives: a page as plain Markdown', () => {
   it.each([

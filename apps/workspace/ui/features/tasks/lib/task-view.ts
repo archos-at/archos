@@ -2,7 +2,7 @@ import type { TaskRunView } from '@/lib/tasks/task-wire'
 import type { TaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import { isBrokenRunStatus, runThreadHref } from '@/lib/tasks/run-display'
 
-export type { TaskRunSummary, TaskRunView } from '@/lib/tasks/task-wire'
+export type { TaskRunView } from '@/lib/tasks/task-wire'
 
 const ACTIVE_STATUSES: ReadonlySet<TaskRunStatus> = new Set(['queued', 'running'])
 

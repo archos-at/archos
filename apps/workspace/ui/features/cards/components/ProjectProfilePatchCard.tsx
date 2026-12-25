@@ -122,21 +122,12 @@ function BrowserAppliedProfileCard({
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
-      {/* NOTHING TO PRESS when the answer could not be kept (`canDecide`): the
-          proposed before/after still reads, because that is the substance of the
-          card, but Accept would write the brief and then forget it had — and the
-          next reader of this proposal would be offered the same write again. The
-          question is put where the answer has a home, which is the thread. */}
+      {/* Nothing to press where the answer could not be kept. */}
       {canDecide && (
         <div className={DECISION_ROW}>
           {!projectId && (
             <p className="text-xs text-muted-foreground sm:mr-auto sm:min-w-[16rem] sm:flex-1">{t('profilePatchCard.noProject')}</p>
           )}
-          {/* Without a project there is nothing to apply to: that one IS
-              disabled, and says why beside it. In flight it is only busy —
-              `disabled` dropped the reader's focus to <body> and the label
-              swap changed the button's width; `aria-disabled` keeps the focus
-              and `StackedLabel` keeps the width. */}
           <Button
             type="button"
             size="sm"

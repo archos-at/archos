@@ -1,20 +1,12 @@
-import logging
-import threading
-import time
 from abc import ABC
 from abc import abstractmethod
 from collections.abc import Mapping
-from datetime import UTC
-from datetime import datetime
-from datetime import timedelta
 from typing import Any
 
 from .schema import Chunk
 from .schema import CollectionInfo
 from .schema import FileInfo
 from .schema import RetrievalResult
-
-logger = logging.getLogger(__name__)
 
 SESSION_COLLECTION_PREFIX = "s_"
 
@@ -62,90 +54,6 @@ def document_position(metadata: Mapping[str, Any] | None, chunk_id: Any) -> Docu
 
 FUSED_SCORE_KEY = "fused_score"
 LEXICAL_MATCH_KEY = "lexical_match"
-
-
-class TTLCleanupMixin:
-    _ttl_hours: float
-    _cleanup_interval_seconds: int
-
-    def _start_ttl_cleanup_task(self, ttl_hours: float, interval_seconds: int) -> None:
-        self._ttl_hours = ttl_hours
-        self._cleanup_interval_seconds = interval_seconds
-
-        thread = threading.Thread(
-            target=self._ttl_cleanup_loop,
-            daemon=True,
-            name=f"{self.backend_name}-ttl-cleanup",
-        )
-        thread.start()
-        logger.info(
-            f"Started collection TTL cleanup task for {self.backend_name} "
-            f"(runs every {interval_seconds}s, TTL={ttl_hours}h)"
-        )
-
-    def _ttl_cleanup_loop(self) -> None:
-        while True:
-            try:
-                time.sleep(self._cleanup_interval_seconds)
-                self._cleanup_expired_collections()
-            except Exception as e:
-                logger.error(f"TTL cleanup loop error for {self.backend_name}: {e}")
-
-    _TTL_CLEANUP_LOCK_ID = 0x41495154_544C434C
-
-    def _cleanup_expired_collections(self) -> None:
-        from .leader_lock import leader_lock
-
-        with leader_lock(self._TTL_CLEANUP_LOCK_ID) as is_leader:
-            if not is_leader:
-                logger.debug("TTL cleanup (%s): another replica holds the lock; skipping", self.backend_name)
-                return
-            self._run_cleanup_expired_collections()
-
-    def _run_cleanup_expired_collections(self) -> None:
-        try:
-            collections = self.list_collections()
-            logger.info(f"TTL cleanup ({self.backend_name}): checking {len(collections)} collections for expiration")
-            now = datetime.now(UTC)
-            ttl_threshold = now - timedelta(hours=self._ttl_hours)
-
-            for collection in collections:
-                if not collection.name.startswith(SESSION_COLLECTION_PREFIX):
-                    logger.debug(
-                        f"TTL cleanup ({self.backend_name}): skipping '{collection.name}' - "
-                        f"not a session collection (no '{SESSION_COLLECTION_PREFIX}' prefix)"
-                    )
-                    continue
-
-                if collection.updated_at is None:
-                    logger.debug(f"TTL cleanup ({self.backend_name}): skipping '{collection.name}' - no timestamp")
-                    continue
-
-                updated_at = collection.updated_at
-                if updated_at.tzinfo is None:
-                    updated_at = updated_at.replace(tzinfo=UTC)
-
-                logger.debug(
-                    f"TTL cleanup ({self.backend_name}): '{collection.name}' "
-                    f"updated_at={collection.updated_at}, threshold={ttl_threshold}, "
-                    f"expired={updated_at < ttl_threshold}"
-                )
-
-                if updated_at < ttl_threshold:
-                    logger.info(
-                        f"Collection '{collection.name}' expired (last indexed: {collection.updated_at}), deleting..."
-                    )
-                    if self.delete_collection(collection.name):
-                        logger.info(
-                            f"TTL cleanup ({self.backend_name}): deleted expired collection '{collection.name}'"
-                        )
-                    else:
-                        logger.warning(
-                            f"TTL cleanup ({self.backend_name}): failed to delete collection '{collection.name}'"
-                        )
-
-        except Exception as e:
-            logger.error(f"Failed to cleanup expired collections for {self.backend_name}: {e}")
 
 
 class BaseRetriever(ABC):

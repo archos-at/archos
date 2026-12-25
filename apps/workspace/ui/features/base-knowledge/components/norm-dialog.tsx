@@ -136,7 +136,7 @@ function ProposalRow({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {OFFICE_WORK_KINDS.map((kind) => (
+            {(proposal.editionOf ? [proposal.kind] : OFFICE_WORK_KINDS).map((kind) => (
               <SelectItem key={kind} value={kind}>
                 {t(`kind.${kind}`)}
               </SelectItem>

@@ -14,7 +14,7 @@ vi.mock('../lib/event-hub', () => ({
   },
 }))
 
-import { useMentionCandidates, useShareCandidates, useSharing } from './use-sharing'
+import { useAwaitingState, useMentionCandidates, useShareCandidates, useSharing } from './use-sharing'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { useChatStore } from '@/features/chat/store'
 import type { Conversation } from '@/features/chat/types'
@@ -142,6 +142,23 @@ describe('useSharing — a resource the server does not have yet', () => {
     for (const [input] of fetchMock.mock.calls) {
       expect(input).toBe('/api/sharing/conversation/s_conv_other')
     }
+  })
+
+  test('never shows the people of one chat on the next, and says when the next could not be loaded', async () => {
+    fetchMock.mockResolvedValueOnce(ok()).mockResolvedValue(notFound())
+    const { result, rerender } = renderHook(({ id }: { id: string }) => useSharing('conversation', id, true), {
+      initialProps: { id: RESOURCE_ID },
+    })
+    await tick(0)
+    expect(result.current.state?.resourceId).toBe(RESOURCE_ID)
+
+    rerender({ id: 's_conv_other' })
+    expect(result.current.state).toBeNull()
+    expect(result.current.loading).toBe(true)
+
+    await runLadder()
+    expect(result.current.state).toBeNull()
+    expect(result.current.loadError).toBe(true)
   })
 
   test('a gated org asks nothing and schedules nothing', async () => {
@@ -327,6 +344,46 @@ describe('useSharing — a share the owner must confirm (ADR-0193)', () => {
       expect(await result.current.confirmPersonalShelf()).toBe(false)
     })
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('useAwaitingState — after the reader went to another chat', () => {
+  const awaited = (id: string): Response =>
+    ({ ok: true, status: 200, json: async () => ({ pending: [{ id }], awaitingMe: false }) }) as unknown as Response
+  const waitingFor = (hook: { current: ReturnType<typeof useAwaitingState> }) => hook.current.awaiting?.pending.map(({ id }) => id)
+
+  test('a late answer for the chat that was left does not land in this one', async () => {
+    let answerLeft = (_response: Response): void => {}
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (answerLeft = resolve))).mockResolvedValue(awaited('here'))
+    const { result, rerender } = renderHook(({ id, shared }) => useAwaitingState(id, shared), {
+      initialProps: { id: 'left', shared: true },
+    })
+    rerender({ id: 'here', shared: true })
+    await tick(0)
+    await act(async () => answerLeft(awaited('left')))
+    expect(waitingFor(result)).toEqual(['here'])
+  })
+
+  test('a private chat waits for nobody, whatever the shared one before it answers', async () => {
+    let answerLeft = (_response: Response): void => {}
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (answerLeft = resolve)))
+    const { result, rerender } = renderHook(({ id, shared }: { id: string | null; shared: boolean }) => useAwaitingState(id, shared), {
+      initialProps: { id: 'left' as string | null, shared: true },
+    })
+    rerender({ id: null, shared: false })
+    await act(async () => answerLeft(awaited('left')))
+    expect(result.current.awaiting).toBeNull()
+  })
+
+  test('shows nothing of the chat that was left while, or although, this one does not answer', async () => {
+    fetchMock.mockResolvedValueOnce(awaited('left')).mockResolvedValue(notFound())
+    const { result, rerender } = renderHook(({ id }) => useAwaitingState(id, true), { initialProps: { id: 'left' } })
+    await tick(0)
+    expect(waitingFor(result)).toEqual(['left'])
+    rerender({ id: 'here' })
+    expect(result.current.awaiting).toBeNull()
+    await tick(0)
+    expect(result.current.awaiting).toBeNull()
   })
 })
 

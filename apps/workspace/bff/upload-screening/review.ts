@@ -181,9 +181,15 @@ export interface QuarantineQueueItem {
   verdict: QuarantineVerdict | null
 }
 
+export interface QuarantineQueue {
+  items: QuarantineQueueItem[]
+  /** Held files are left that this list does not show. */
+  more: boolean
+}
+
 export const QUARANTINE_QUEUE_PAGES = 10
 
-export async function listQuarantineQueue(session: AuthorizedSession): Promise<QuarantineQueueItem[]> {
+export async function listQuarantineQueue(session: AuthorizedSession): Promise<QuarantineQueue> {
   const verdictByPlace = new Map<string, Promise<boolean>>()
   const mayReview = (row: Document): Promise<boolean> => {
     const key = `${row.scope}:${row.projectId ?? ''}:${row.folderId ?? ''}`
@@ -197,16 +203,20 @@ export async function listQuarantineQueue(session: AuthorizedSession): Promise<Q
 
   const visible: Document[] = []
   let cursor: QuarantineCursor | null = null
-  for (let page = 0; page < QUARANTINE_QUEUE_PAGES && visible.length < QUARANTINE_LIST_LIMIT; page += 1) {
+  let readToTheEnd = false
+  for (let page = 0; page < QUARANTINE_QUEUE_PAGES && visible.length <= QUARANTINE_LIST_LIMIT; page += 1) {
     const rows = await listQuarantinedDocuments(session.organizationId, cursor)
     const verdicts = await Promise.all(rows.map(mayReview))
     visible.push(...rows.filter((_, index) => verdicts[index]))
-    if (rows.length < QUARANTINE_LIST_LIMIT) break
+    if (rows.length < QUARANTINE_LIST_LIMIT) {
+      readToTheEnd = true
+      break
+    }
     const last = rows[rows.length - 1]
     cursor = { updatedAt: new Date(last.updatedAt), id: last.id }
   }
 
-  return visible.slice(0, QUARANTINE_LIST_LIMIT).map((row) => ({
+  const items = visible.slice(0, QUARANTINE_LIST_LIMIT).map((row) => ({
     id: row.id,
     held: row.status === 'quarantined' ? ('quarantined' as const) : ('unscreened' as const),
     filename: row.filename,
@@ -217,4 +227,5 @@ export async function listQuarantineQueue(session: AuthorizedSession): Promise<Q
     quarantinedAt: new Date(row.updatedAt).toISOString(),
     verdict: quarantineVerdictOf(row),
   }))
+  return { items, more: !readToTheEnd || visible.length > items.length }
 }

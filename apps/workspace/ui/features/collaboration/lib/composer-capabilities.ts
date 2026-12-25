@@ -43,11 +43,9 @@ export function composerCapabilities(input: ComposerCapabilityInput): ComposerCa
 
   const deniedBy: ComposerDenial | null = !input.isAuthenticated
     ? 'unauthenticated'
-    : // Checked before the conversation role, because it is the broader fact:
-      input.mayChatInProject === false
+    : input.mayChatInProject === false
       ? 'no-project-chat-permission'
-      : // A role we have is ranked. A role we do NOT have is deliberately not a
-        input.myRole !== null && !roleMayContribute(input.myRole)
+      : input.myRole !== null && !roleMayContribute(input.myRole)
         ? 'read-only-role'
         : null
 

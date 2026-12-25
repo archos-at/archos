@@ -1,0 +1,28 @@
+---
+# area: general
+# date: 2026-12-25
+fixes:
+  - >
+    From and To in the download log now mean days where your office is. Until now a download shortly after midnight was
+    counted to the day before.
+  - >
+    Under Standards & guidelines, taking a standard from the folders no longer offers files that are already recorded.
+    The list also keeps the filter you chose while an upload ends, and an empty topic no longer asks you to reset filters
+    that are not set.
+  - >
+    A directive now shows all its authorities, separated by semicolons, and editing the field no longer drops the others.
+    Recording that an edition is still current keeps what you typed and had not saved yet.
+  - >
+    A chat you start in the first moments after opening the page now searches the law and the web in every question.
+    Until now it could stay limited to your own documents.
+  - >
+    If adding a connector stops halfway, you can press Add again without typing everything anew.
+  - >
+    A proposed look for your files now also says when it changes what a colour or a typeface is for.
+incident:
+  - >
+    A new chat switched to temporary and started with a suggested question, without typing, was kept like any other chat.
+    It is now temporary from its first question.
+operators:
+  - >
+    The feedback list goes on to the next page when PostHog cannot be read. Until now the first page appeared twice.

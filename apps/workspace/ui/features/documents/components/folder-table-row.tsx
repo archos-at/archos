@@ -1,7 +1,7 @@
 'use client'
 
 import type { ComponentPropsWithRef, JSX, KeyboardEvent } from 'react'
-import { useContext, useState } from 'react'
+import { useContext } from 'react'
 import { Folder } from 'lucide-react'
 import { motion } from '@/components/motion'
 import { TABLE_ROW_HAIRLINE } from '@/components/ui/row-hairline'
@@ -18,7 +18,7 @@ import { FILE_LIST_APPROVAL_CELL, FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST
 import { FolderPlace } from './folder-place'
 import { CLAUSE_JOIN, formatRelativeTime } from '@/lib/format'
 import { FolderAccessMark, FolderReadOnlyBadge } from './folder-access-mark'
-import { FolderActionsMenu, FolderNameEditor, dropRing, useFolderLabels, type FolderTileProps } from './folder-navigation'
+import { FolderNameEditor, dropRing, useFolderLabels, type FolderTileProps } from './folder-navigation'
 import { FolderReadState } from './folder-read-state'
 import { rovingKey, useRovingItem } from '../hooks/use-roving-focus'
 import { opensInNewTabOnMiddleClick } from '../lib/explorer-link'
@@ -30,12 +30,11 @@ export function FolderRow({
   knowledge,
   onOpen,
   onRenameFolder,
-  onDeleteFolder,
   onDropDocument,
   onDropFolder,
   canAcceptFolder,
   actions,
-  editing: editingProp,
+  editing,
   onEditingChange,
   readOnly = false,
   onDropFiles,
@@ -49,9 +48,6 @@ export function FolderRow({
   const layout = useContext(FileListLayoutContext)
   const selection = layout.picking ? selectionOfRow : undefined
   const { openLabel, lockLabel, title } = useFolderLabels(folder, readOnly)
-  const [uncontrolledEditing, setUncontrolledEditing] = useState(false)
-  const editing = editingProp ?? uncontrolledEditing
-  const setEditing = onEditingChange ?? setUncontrolledEditing
   const drop = useFolderDropTarget({
     folderId: folder.id,
     onDropDocument: onDropDocument ?? (() => {}),
@@ -97,7 +93,7 @@ export function FolderRow({
       <TableCell className={FILE_LIST_CELL} data-row-text>
         {editing ? (
           <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="flex min-h-8 items-center">
-            <FolderNameEditor folder={folder} onRenameFolder={onRenameFolder} onDone={() => setEditing(false)} className="max-w-96 flex-1" />
+            <FolderNameEditor folder={folder} onRenameFolder={onRenameFolder} onDone={() => onEditingChange(false)} className="max-w-96 flex-1" />
           </motion.div>
         ) : (
           <div className="relative flex min-h-8 w-full min-w-0 items-center gap-2.5 text-left text-[13px] pointer-coarse:min-h-12">
@@ -150,7 +146,7 @@ export function FolderRow({
       </TableCell>
       {(layout.actions || layout.picking) && (
         <TableCell className={FILE_LIST_END_CELL} onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
-          {layout.picking ? selection && <RowCheck checked={selection.checked} onToggle={() => selection.onToggle(folderKey(folder.id))} label={folder.name} testId="folder-list-check" /> : (actions ?? <FolderActionsMenu folder={folder} onStartRename={() => setEditing(true)} onDeleteFolder={onDeleteFolder} />)}
+          {layout.picking ? selection && <RowCheck checked={selection.checked} onToggle={() => selection.onToggle(folderKey(folder.id))} label={folder.name} testId="folder-list-check" /> : actions}
         </TableCell>
       )}
     </TableRow>

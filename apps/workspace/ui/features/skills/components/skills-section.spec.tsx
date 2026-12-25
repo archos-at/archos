@@ -7,6 +7,7 @@ vi.mock('@/adapters/api/skills-client', async (importActual) => {
     ...actual,
     listSkills: vi.fn(),
     updateSkill: vi.fn(),
+    deleteSkill: vi.fn(),
     setCuratedSkillEnabled: vi.fn(),
   }
 })
@@ -99,6 +100,17 @@ describe('skills live on the page of who holds them (ADR-0203)', () => {
     expect(listSkillsMock).toHaveBeenCalledWith('proj-1')
     expect(within(section).getByText('plan-run')).toBeInTheDocument()
     expect(within(section).getByText('Also in use here')).toBeInTheDocument()
+  })
+
+  test('deleting a skill from its details closes them', async () => {
+    vi.mocked(client.deleteSkill).mockResolvedValue()
+    render(<SkillsSection holder="user" canWrite initial={{ skills: [PERSONAL], categories: [] }} />)
+    fireEvent.click(screen.getByText('my-protocol'))
+    fireEvent.click(within(await screen.findByTestId('skill-detail')).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete skill' }))
+
+    expect(await screen.findByTestId('skills-empty')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByTestId('skill-detail')).not.toBeInTheDocument())
   })
 
   test('says so when a holder has no skills yet', async () => {

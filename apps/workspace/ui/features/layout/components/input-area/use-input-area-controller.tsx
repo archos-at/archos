@@ -29,10 +29,8 @@ import { useTypingBroadcast } from '@/features/collaboration/hooks/use-typing-br
 import {
   useThreadRole,
   useThreadSharing,
-  useTurnActorName,
+  useTurnActor,
 } from '@/shared/collaboration/thread-sharing'
-import { insertMention } from '@/lib/mentions/mention-text'
-import { type MentionCandidate } from '@/lib/mentions/types'
 import { useSlashCommand } from '@/features/skills/hooks/use-slash-command'
 import { useDocumentReference } from '@/features/search'
 import type { DocumentHit } from '@/lib/search/search-wire'
@@ -46,6 +44,7 @@ import { useComposerText } from '../../hooks/use-composer-text'
 import { useComposerPrefill } from '../../hooks/use-composer-prefill'
 import { useComposerSubject } from '../../hooks/use-composer-subject'
 import { useComposerMentions } from '../../hooks/use-composer-mentions'
+import { useMentionInsertion } from '../../hooks/use-mention-insertion'
 import { isBeingRead, useHeldMessage, useReadyFiles, usePerChat } from '../../hooks/use-held-message'
 import { useComposerQuestions } from '../../hooks/use-composer-questions'
 import { useComposerApproval } from '../../hooks/use-composer-approval'
@@ -71,7 +70,7 @@ import type { TrackedFile } from '@/features/documents/types'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { useFilePeekBesideChat } from '@/features/documents/components/file-preview-host'
 
-export type ConnectionMode = 'sse' | 'websocket'
+type ConnectionMode = 'sse' | 'websocket'
 
 export interface InputAreaProps {
   placeholder?: string
@@ -211,7 +210,7 @@ export function useInputAreaController({
   const holdEnter = useMotionToken(motionQuick)
   const holdExit = useMotionToken(motionQuickExit)
 
-  const otherPersonsTurnName = useTurnActorName(canCollaborate ? currentSessionId : null)
+  const otherPersonsTurn = useTurnActor(canCollaborate ? currentSessionId : null)
 
   const myThreadRole = useThreadRole(canCollaborate ? currentSessionId : null)
   const threadSharing = useThreadSharing(canCollaborate ? currentSessionId : null)
@@ -224,7 +223,7 @@ export function useInputAreaController({
     mayChatInProject: canChatInProject,
     isBusy,
     isResponseMode,
-    otherPersonsTurn: Boolean(otherPersonsTurnName),
+    otherPersonsTurn: otherPersonsTurn !== null,
     ownTurnStreaming: showStop,
   })
 
@@ -249,6 +248,7 @@ export function useInputAreaController({
   const {
     mentions, sendableMentions,
     setMentions,
+    takeMentionsInto,
     mentionQuery,
     setMentionQuery,
     setMentionDismissed,
@@ -297,7 +297,10 @@ export function useInputAreaController({
       let sessionId = stillArriving ? undefined : currentConversationId
       if (!stillArriving && !sessionId && value.trim().length > 0) {
         sessionId = ensureSession()
-        if (sessionId) shownFor.current = sessionId
+        if (sessionId) {
+          shownFor.current = sessionId
+          takeMentionsInto(sessionId)
+        }
       }
 
       setMessage(value)
@@ -320,6 +323,7 @@ export function useInputAreaController({
       early,
       shownFor,
       ensureSession,
+      takeMentionsInto,
       setComposerDraft,
       setScreeningHold,
       syncMentionQuery,
@@ -349,19 +353,6 @@ export function useInputAreaController({
     },
     composerText
   )
-
-  const handleMentionSomeone = useCallback(() => {
-    if (cannotContribute || !canMention) return
-    const el = textareaRef.current
-    const base = message.length > 0 && !message.endsWith(' ') ? `${message} ` : message
-    const next = `${base}@`
-    handleValueChange(next, next.length)
-    setMentionDismissed(false)
-    requestAnimationFrame(() => {
-      el?.focus()
-      el?.setSelectionRange(next.length, next.length)
-    })
-  }, [message, handleValueChange, cannotContribute, canMention])
 
   const syncMentionQueryFromElement = useCallback(
     (element: HTMLTextAreaElement) => {
@@ -532,23 +523,10 @@ export function useInputAreaController({
     cannotContribute,
   })
 
-  const handleMentionSelect = useCallback(
-    (candidate: MentionCandidate) => {
-      const range = mentionQuery
-      if (!range) return
-      const display = candidate.isAgent
-        ? tCollab('mentions.picker.agentName')
-        : candidate.person.name
-      const { text, caret } = insertMention(message, range, display)
-
-      pendingCaretRef.current = caret
-      handleValueChange(text, caret)
-      setMentions((current) => [...current, { targetId: candidate.targetId, display }])
-      setMentionQuery(null)
-      setMentionDismissed(false)
-    },
-    [handleValueChange, message, mentionQuery, tCollab]
-  )
+  const { handleMentionSomeone, handleMentionSelect } = useMentionInsertion({
+    mentions, setMentions, mentionQuery, setMentionQuery, setMentionDismissed,
+    message, handleValueChange, canMention: canMention && !cannotContribute, textareaRef, pendingCaretRef,
+  })
 
   const attachments = useComposerAttachments({
     isAuthenticated,
@@ -565,7 +543,7 @@ export function useInputAreaController({
     canCollaborate,
     isViewerInSharedThread,
     cannotChatInProject,
-    otherPersonsTurnName,
+    otherPersonsTurn,
     taggedHumans,
     agentTagged,
     threadAwaitsHuman: threadAwaitsHuman && !isResponseMode,
@@ -655,7 +633,7 @@ export function useInputAreaController({
     reportDictationError,
     explainDictation,
     threadAwaitsHuman,
-    activeMentions,
+    addressee,
     mentionPickerOpen,
     sendScreenedMasked,
     editScreened,

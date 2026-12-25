@@ -11,8 +11,6 @@ export interface AnatomyVerdict {
   verdict: string
   subject: string
   reference: NormReferenceData | null
-  confidence: 'low' | 'medium' | 'high' | null
-  confidence_reason: string | null
 }
 
 export interface AnatomyCallout {
@@ -62,8 +60,6 @@ export function answerMetaToAnatomy(meta: AnswerMeta | undefined): AnswerAnatomy
               excerpt: null,
             }
           : null,
-        confidence: null,
-        confidence_reason: null,
       }
     : undefined
 

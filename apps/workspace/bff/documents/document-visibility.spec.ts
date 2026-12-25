@@ -171,6 +171,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
   'lib/projects/folder-derived-repository.ts#listReportsDerivedFrom|documentVersions':
     "The agent's own reports drawn from a purged folder (see SEES_EVERY_ROW): none of them is an upload.",
 
+  'lib/bim/model-queries.ts#<module>|documentVersions':
+    'When the current file of a listed model came in: a column of the model queries, which join `documents` behind the predicate. A date.',
   'lib/bim/element-queries.ts#elementScope|bimModels':
     "The tenant half of every element query's WHERE, on a model id `getAccessibleModel` or `runBimQuery` already read.",
   'lib/bim/element-queries.ts#listBimElements|bimElements': 'Elements of a model read through its reader (`getAccessibleModel`, `resolveInternalModel`).',
@@ -317,6 +319,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/documents/shelf-upload.ts#destinationFor': {
     makes: ['internal:identity'],
     why: 'The document an upload names by id as the one it replaces, which its caller has already opened to write or found as the holder of a name; a held row of another person answers as taken (`assertMayReplaceHeld`).',
+  },
+  'lib/documents/shelf-upload.ts#placeUpload': {
+    makes: ['internal:identity'],
+    why: 'The document an earlier try of the same sending made, by an id that holds the person, the place and the bytes: only a repeat of their own upload finds it.',
   },
   'lib/documents/repository/lookup-by-ref.ts#findTakenDocumentNameKeys': {
     makes: ['internal:identity'],

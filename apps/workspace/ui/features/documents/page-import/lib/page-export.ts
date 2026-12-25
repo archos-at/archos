@@ -1,6 +1,6 @@
 import { FOLDER_NAME_MAX_LENGTH, FOLDER_PATH_MAX_DEPTH, folderMatchKey, normalizeFolderName, validateFolderName } from '@/lib/projects/folders'
 import { MAX_PAGE_TITLE } from '@/lib/pages/page-limits'
-import { readCommaSeparated } from './comma-separated'
+import { parseDelimited } from '@/lib/text/delimited'
 import { exportedFilename, exportedName, nameKey, type ExportedFilename } from './exported-name'
 import type { ExportEntry } from './read-page-export'
 import { titledText } from './titled-text'
@@ -73,7 +73,9 @@ function wrapperDepth(entries: readonly ExportEntry[]): number {
 }
 
 async function readTable(file: File): Promise<ExportedTable> {
-  const [headers = [], ...rows] = readCommaSeparated(await file.text())
+  const text = (await file.text()).replace(/\r\n?/g, '\n')
+  const filled = parseDelimited(text, { delimiter: ',', maxRows: Infinity }).rows.filter((row) => row.some((cell) => cell !== ''))
+  const [headers = [], ...rows] = filled
   return { headers, rows }
 }
 

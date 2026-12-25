@@ -1,12 +1,13 @@
 import type { Editor } from '@tiptap/core'
-
-const ITEMS = ['listItem', 'taskItem']
+import { isItem } from './line-places'
 
 export type LevelStep = 'in' | 'out'
 
 const itemsAround = ({ state }: Editor): readonly string[] => {
   const { $from } = state.selection
-  return Array.from({ length: $from.depth }, (_, above) => $from.node($from.depth - above).type.name).filter((name) => ITEMS.includes(name))
+  return Array.from({ length: $from.depth }, (_, above) => $from.node($from.depth - above))
+    .filter(isItem)
+    .map(({ type }) => type.name)
 }
 
 /** The ways the entry of a list at the caret can go: under the one above it, or up to the list around its own. None outside a list. */

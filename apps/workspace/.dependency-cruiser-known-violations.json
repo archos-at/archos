@@ -257,23 +257,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/automation/components/automation-panel.tsx",
-    "to": "ui/features/tasks/components/tasks-panel.tsx",
-    "unresolvedTo": "@/features/tasks/components/tasks-panel",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/cards/components/AnswerCards.tsx",
     "to": "ui/features/bim/lib/card-highlights.ts",
     "unresolvedTo": "@/features/bim/lib/card-highlights",
@@ -465,23 +448,6 @@
   {
     "type": "dependency",
     "from": "ui/features/cards/components/ifc-data-cards/ifc-diff-card.tsx",
-    "to": "ui/features/bim/hooks/use-bim-model.ts",
-    "unresolvedTo": "@/features/bim/hooks/use-bim-model",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/cards/components/ifc-data-cards/ifc-diff-card.tsx",
     "to": "ui/features/bim/lib/model-index.ts",
     "unresolvedTo": "@/features/bim/lib/model-index",
     "dependencyTypes": [
@@ -489,24 +455,6 @@
       "aliased-tsconfig",
       "aliased-tsconfig-paths",
       "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/cards/components/ifc-data-cards/ifc-element-card.tsx",
-    "to": "ui/features/bim/hooks/use-bim-model.ts",
-    "unresolvedTo": "@/features/bim/hooks/use-bim-model",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
       "import"
     ],
     "rule": {
@@ -1661,125 +1609,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/collaboration/components/InboxItemRow.tsx",
-    "to": "ui/features/documents/components/discuss-document-button.tsx",
-    "unresolvedTo": "@/features/documents/components/discuss-document-button",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/collaboration/components/InboxItemRow.tsx",
-    "to": "ui/features/documents/components/review/composer.tsx",
-    "unresolvedTo": "@/features/documents/components/review/composer",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/collaboration/components/InboxItemRow.tsx",
-    "to": "ui/features/documents/components/review/focus-return.ts",
-    "unresolvedTo": "@/features/documents/components/review/focus-return",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/collaboration/components/InboxItemRow.tsx",
-    "to": "ui/features/documents/lib/document-question.ts",
-    "unresolvedTo": "@/features/documents/lib/document-question",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/collaboration/components/InboxItemRow.tsx",
-    "to": "ui/features/documents/lib/open-review.ts",
-    "unresolvedTo": "@/features/documents/lib/open-review",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/collaboration/components/InboxItemRow.tsx",
-    "to": "ui/features/documents/lib/revision-compare-link.ts",
-    "unresolvedTo": "@/features/documents/lib/revision-compare-link",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/collaboration/components/InboxItemRow.tsx",
-    "to": "ui/features/uploads/components/upload-report.tsx",
-    "unresolvedTo": "@/features/uploads/components/upload-report",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/collaboration/components/SpectatedTurn.tsx",
     "to": "ui/features/chat/components/AgentResponse.tsx",
     "unresolvedTo": "@/features/chat/components/AgentResponse",
@@ -2690,23 +2519,6 @@
     "from": "ui/features/layout/components/ChatToolbar.tsx",
     "to": "ui/features/collaboration/hooks/use-sharing.ts",
     "unresolvedTo": "@/features/collaboration/hooks/use-sharing",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/layout/components/ComposerAttach.tsx",
-    "to": "ui/features/documents/hooks/use-coarse-pointer.ts",
-    "unresolvedTo": "@/features/documents/hooks/use-coarse-pointer",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -3682,40 +3494,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/project-intake/components/document-hand-in.tsx",
-    "to": "ui/features/documents/hooks/use-file-drag-drop.ts",
-    "unresolvedTo": "@/features/documents/hooks/use-file-drag-drop",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/project-intake/components/document-hand-in.tsx",
-    "to": "ui/features/documents/lib/zip-types.ts",
-    "unresolvedTo": "@/features/documents/lib/zip-types",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/project-intake/components/evidence-chips.tsx",
     "to": "ui/features/chat/components/SourcePreview.tsx",
     "unresolvedTo": "@/features/chat/components/SourcePreview",
@@ -4146,24 +3924,6 @@
   {
     "type": "dependency",
     "from": "ui/features/project-intake/components/question-section.tsx",
-    "to": "ui/features/documents/hooks/use-file-drag-drop.ts",
-    "unresolvedTo": "@/features/documents/hooks/use-file-drag-drop",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/project-intake/components/question-section.tsx",
     "to": "ui/features/projects/components/intake-question-field.tsx",
     "unresolvedTo": "@/features/projects/components/intake-question-field",
     "dependencyTypes": [
@@ -4252,23 +4012,6 @@
     "from": "ui/features/project-intake/components/reading/reading-documents-bar.tsx",
     "to": "ui/features/documents/components/project-uppy-upload.tsx",
     "unresolvedTo": "@/features/documents/components/project-uppy-upload",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/project-intake/components/reading/reading-documents-bar.tsx",
-    "to": "ui/features/documents/hooks/use-coarse-pointer.ts",
-    "unresolvedTo": "@/features/documents/hooks/use-coarse-pointer",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -4374,23 +4117,6 @@
     "from": "ui/features/project-intake/hooks/use-intake-upload.ts",
     "to": "ui/features/documents/hooks/use-folder-tree.ts",
     "unresolvedTo": "@/features/documents/hooks/use-folder-tree",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/project-intake/hooks/use-intake-upload.ts",
-    "to": "ui/features/documents/hooks/use-project-documents.ts",
-    "unresolvedTo": "@/features/documents/hooks/use-project-documents",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",

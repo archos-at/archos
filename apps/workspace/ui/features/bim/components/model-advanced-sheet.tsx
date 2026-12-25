@@ -38,7 +38,6 @@ let compareRequests = 0
 const compareToken = (): number => (compareRequests += 1)
 
 export interface ModelAdvancedSheetProps {
-  open: boolean
   onClose: () => void
   projectId: string | null
   model: BimModelHeaderView
@@ -52,13 +51,12 @@ export interface ModelAdvancedSheetProps {
   storey: string | null
   onSelectStorey: (storey: string | null) => void
   selectedGlobalId: string | null
-  onSelectElement: (element: BimViewerElement | null) => void
+  onSelectElement: (element: Pick<BimViewerElement, 'globalId' | 'storeyName'> | null) => void
   onShowElements: (globalIds: string[], status?: 'fail' | 'info') => void
-  onOpenModel: (filename: string) => void
+  onOpenModel: (model: BimModelHeaderView) => void
 }
 
 export function ModelAdvancedSheet({
-  open,
   onClose,
   projectId,
   model,
@@ -75,23 +73,20 @@ export function ModelAdvancedSheet({
   onSelectElement,
   onShowElements,
   onOpenModel,
-}: ModelAdvancedSheetProps): JSX.Element | null {
+}: ModelAdvancedSheetProps): JSX.Element {
   const t = useTranslations(bimCopy)
   const modelId = model.status === 'ready' ? model.id : null
 
   const headingRef = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    if (open) headingRef.current?.focus()
-  }, [open])
+  useEffect(() => headingRef.current?.focus(), [])
 
   const [takeoffQuantity, setTakeoffQuantity] = useState<string>('NetSideArea')
   const [takeoffByMaterial, setTakeoffByMaterial] = useState(false)
   const [visited, setVisited] = useState<ReadonlySet<BimModelTab>>(() => new Set())
   useEffect(() => {
-    if (!open) return
     setVisited((seen) => (seen.has(tab) ? seen : new Set(seen).add(tab)))
-  }, [open, tab])
-  const opened = (candidate: BimModelTab): boolean => open && visited.has(candidate)
+  }, [tab])
+  const opened = (candidate: BimModelTab): boolean => visited.has(candidate)
 
   const quantitiesOpen = opened('quantities')
   const schedule = useBimRoomSchedule(quantitiesOpen ? modelId : null)
@@ -128,9 +123,11 @@ export function ModelAdvancedSheet({
   }, [series, model.id])
   const complianceDiff = useBimComplianceDiff(modelId, previousRevision?.id ?? null, ruleFacts)
 
-  const [compareRequest, setCompareRequest] = useState<{ baseModelId: string; at: number } | null>(
-    null
-  )
+  const [compareRequest, setCompareRequest] = useState<{
+    modelId: string
+    baseModelId: string
+    at: number
+  } | null>(null)
 
   const bcfHref = useMemo(() => {
     if (!modelId || !projectId) return null
@@ -148,8 +145,6 @@ export function ModelAdvancedSheet({
     return `/app/projects/${projectId}/chat?${new URLSearchParams({ ask: question }).toString()}`
   }, [model.filename, projectId])
 
-  if (!open) return null
-
   return (
     <ViewerSurface
       role="complementary"
@@ -160,16 +155,7 @@ export function ModelAdvancedSheet({
       )}
     >
       <div className="border-border flex items-center justify-between gap-2 border-b p-3">
-        {/*
-          Focused when the drawer opens, so a keyboard or screen-reader user
-          is told a panel appeared and starts inside it. Without this the
-          reader pressed "Erweitert" and stayed on a dock button while four
-          tabs of Prüfbuch, Raumbuch, Mengen and Revisionen mounted silently
-          behind them — the panel existed and was, for them, unreachable
-          except by Tabbing past the whole viewer chrome.
-
-          `tabIndex={-1}`: programmatically focusable, not a Tab stop.
-        */}
+        {/* tabIndex -1: focused when the panel opens, but no Tab stop. */}
         <h2 ref={headingRef} tabIndex={-1} className="text-section">
           {t('stage.advanced')}
         </h2>
@@ -185,21 +171,7 @@ export function ModelAdvancedSheet({
         </Button>
       </div>
 
-      {/*
-        `forceMount` with a `hidden` inactive state, rather than Radix's
-        default unmount.
-
-        An inactive tab used to be destroyed, and every panel here holds state
-        worth more than the render it costs: the comparison result — which read
-        two full element sets at `limit: 20_000` — the element table's search
-        text and type filter, the Raumbuch's expansion, and every panel's
-        scroll offset. Leaving Revisionen and coming back silently discarded
-        all of it and reset the base model to the first candidate.
-
-        It also refired the gated queries. The comment on those says they are
-        "fetched only once its tab is open"; with an unmounting tab, "once"
-        meant once per visit.
-      */}
+      {/* forceMount keeps what each panel holds (search, filter, comparison, scroll) while another tab is open. */}
       <Tabs
         value={tab}
         onValueChange={(next) => onTabChange(next as BimModelTab)}
@@ -262,14 +234,14 @@ export function ModelAdvancedSheet({
             onShowElements={onShowElements}
             factsFailed={ruleFacts.failed}
             onRetryFacts={ruleFacts.reload}
+            confirmationsFailed={compliance.confirmationsFailed}
+            onRetryConfirmations={compliance.reloadConfirmations}
             rules={compliance.data?.rules ?? null}
             summary={compliance.data?.summary ?? null}
             shoppingList={compliance.data?.shoppingList ?? null}
             isLoading={compliance.isLoading || !ruleFacts.ready}
             error={compliance.error}
             truncated={compliance.data?.truncated ?? false}
-            projectId={projectId}
-            modelFilename={model.filename}
             missingFacts={ruleFacts.missing}
             askHref={profileQuestionHref}
             onConfirm={compliance.confirm}
@@ -317,7 +289,7 @@ export function ModelAdvancedSheet({
             filename={model.filename}
             selectedGlobalId={selectedGlobalId}
             onSelect={(globalId) =>
-              onSelectElement(elements.find((e) => e.globalId === globalId) ?? null)
+              onSelectElement(elements.find((e) => e.globalId === globalId) ?? { globalId, storeyName: null })
             }
           />
           <IfcQuantityTakeoff
@@ -345,10 +317,13 @@ export function ModelAdvancedSheet({
           <IfcRevisionTimeline
             series={series}
             currentModelId={model.id}
-            onOpen={(next) => onOpenModel(next.filename)}
+            onOpen={(next) => {
+              setCompareRequest(null)
+              onOpenModel(next)
+            }}
             onCompareWithPrevious={(revision, previous) => {
-              onOpenModel(revision.model.filename)
-              setCompareRequest({ baseModelId: previous.id, at: compareToken() })
+              onOpenModel(revision.model)
+              setCompareRequest({ modelId: revision.model.id, baseModelId: previous.id, at: compareToken() })
             }}
           />
           <IfcComplianceDiff
@@ -364,7 +339,7 @@ export function ModelAdvancedSheet({
             candidates={models.filter(
               (candidate) => candidate.id !== model.id && candidate.status === 'ready'
             )}
-            requested={compareRequest}
+            requested={compareRequest?.modelId === model.id ? compareRequest : null}
           />
         </TabsContent>
       </Tabs>

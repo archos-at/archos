@@ -10,7 +10,7 @@ import type { AnnotationStatus } from './types'
 
 type People = ReadonlyMap<string, DirectoryPerson>
 
-const personOf = (people: People, userId: string | null): string | null => {
+export const personOf = (people: People, userId: string | null): string | null => {
   if (!userId) return null
   const person = people.get(userId)
   return person?.email ?? person?.name ?? null

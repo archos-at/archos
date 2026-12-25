@@ -10,7 +10,7 @@ import { ConnectorIcon } from '@/components/ui/connector-icon'
 import { PageHeader } from '@/components/ui/page-header'
 import { ConnectorsWindow, OfficeConnectors } from '@/features/connectors'
 import { CONNECTOR_FIXTURES, connectorListFixture, DIRECTORY_ENTRIES, directoryFixture } from '@/features/connectors/fixtures'
-import { MemberConnectorsCard } from '@/features/organization/components/member-connectors-card'
+import { OfficeSwitchCard } from '@/features/organization/components/office-switch-card'
 import { ORGANIZATION_SECTIONS, OrganizationNav } from '@/features/organization/components/organization-nav'
 import { I18nProvider, useTranslations } from '@/i18n'
 import { organizationCopy } from '@/i18n/namespaces/organization'
@@ -191,7 +191,7 @@ function OfficePreview({ canEdit }: { canEdit: boolean }): JSX.Element {
             <CardDescription>{t('memberConnectors.description')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <MemberConnectorsCard canEdit={canEdit} initial />
+            <OfficeSwitchCard kind="memberConnectors" canEdit={canEdit} initial />
           </CardContent>
         </Card>
       </div>

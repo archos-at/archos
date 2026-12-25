@@ -11,14 +11,14 @@ import { SCREENED_ONLY } from '@/lib/documents/document-reader'
 import type { DocumentListRow } from '@/lib/documents/repository'
 import { findConversationInOrg } from './repository'
 import { listDraftPathsInBackend } from './draft-backend'
-import { readDraftFacts, type DraftFiling } from './draft-preview'
+import { readConversationDraft, readDraftFacts, type ConversationDraftPreview, type DraftFiling } from './draft-preview'
 import { draftFileName, draftFileType, filedExtension, type DraftFileType } from './draft-media'
 import { fileAgentFileDraft } from '@/lib/documents/agent-file'
 import { REFUSED_AGENT_FILE_TYPES } from '@/lib/documents/agent-file-types'
 import { findProjectFolder, findRootProjectFolderByName } from '@/lib/projects/folder-service'
 import { GENERATED_DOCUMENT_FOLDER_NAME } from '@/lib/documents/generated-folder'
 import { documentNameMatchKey } from '@/lib/documents/name-match'
-import { fileDraftToPersonalShelf } from './personal-draft-filing'
+import { fileDraftToPersonalShelf, personalFolderName } from './personal-draft-filing'
 import { filingReleaseOf } from './confidential-release'
 import type { FiledAgentDocumentDraft } from '@/lib/documents/agent-document'
 import type { Locale } from '@/i18n/config'
@@ -28,6 +28,7 @@ import {
   readDraftWork,
   recordFiling,
   refile,
+  unchangedFiling,
   type RefiledDraft,
   type RefilingContext,
 } from './draft-refiling'
@@ -313,4 +314,46 @@ export async function fileConversationDraft(
     return fileNew(context, input, ownReference(ref, filed.documentId))
   }
   return fileNew(context, input, filed ? ownReference(ref, filed.documentId) : ref)
+}
+
+export type StandingFiling = Omit<FiledConversationDraft, 'draftVersion'> & { draftVersion?: number }
+
+export type DraftWithFiling = Omit<ConversationDraftPreview, 'filing'> & { filing: StandingFiling | null }
+
+async function standingFiling(
+  session: AuthorizedSession,
+  conversationId: string,
+  path: string,
+  recorded: DraftFiling | null,
+): Promise<StandingFiling | null> {
+  const conversation = await findConversationInOrg(conversationId, session.organizationId)
+  if (!conversation) throw new NotFoundError()
+  const { projectId } = conversation
+  const filed =
+    recorded ??
+    (projectId
+      ? await legacyFiling(
+          { session, conversationId, projectId, type: draftFileType(path) },
+          filingReference(conversationId, path),
+        )
+      : null)
+  if (!filed) return null
+  const nameOf = (folderId: string | null) =>
+    projectId ? folderNameOf(projectId, session.organizationId, folderId) : personalFolderName(session, folderId)
+  try {
+    const { draftVersion, ...place } = await unchangedFiling(session, filed, filed.filedAtVersion, nameOf)
+    return draftVersion > 0 ? { ...place, draftVersion } : place
+  } catch (error) {
+    if (error instanceof NotFoundError) return null
+    throw error
+  }
+}
+
+export async function readDraftWithFiling(
+  session: AuthorizedSession,
+  conversationId: string,
+  path: string,
+): Promise<DraftWithFiling> {
+  const draft = await readConversationDraft(session, conversationId, path)
+  return { ...draft, filing: await standingFiling(session, conversationId, normalizeDraftPath(path), draft.filing) }
 }

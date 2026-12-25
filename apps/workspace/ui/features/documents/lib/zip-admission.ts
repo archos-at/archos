@@ -17,6 +17,8 @@ export const isJunk = (segments: readonly string[]): boolean =>
 
 export interface Admission {
   admit: (info: UnzipFileInfo) => boolean
+  /** Bytes admitted for an archive whose own entries are admitted in its place. */
+  release: (bytes: number) => void
   entries: () => number
   unpackedBytes: () => number
 }
@@ -32,5 +34,8 @@ export function admission(): Admission {
     unpackedBytes += info.originalSize
     return entries <= MAX_ZIP_ENTRIES && unpackedBytes <= MAX_ZIP_UNPACKED_BYTES
   }
-  return { admit, entries: () => entries, unpackedBytes: () => unpackedBytes }
+  const release = (bytes: number): void => {
+    unpackedBytes -= bytes
+  }
+  return { admit, release, entries: () => entries, unpackedBytes: () => unpackedBytes }
 }
