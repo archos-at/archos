@@ -61,7 +61,7 @@ describe('a count as the sheet shows it', () => {
       [0.6, 0.6, 0.02, 0.02],
     ],
     unsure: [[0.8, 0.8, 0.02, 0.02]],
-    symbol: { kind: 'door', sure: 0.9, meaning: null },
+    symbol: { kind: 'door' },
     kinds: [
       { kind: 'door', found: 4 },
       { kind: 'window', found: 4 },

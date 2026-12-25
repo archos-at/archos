@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import re
 from typing import Any
+from typing import get_args
 
 import pytest
 from agent_testing.file_service import FILE_ID
@@ -142,7 +143,7 @@ def test_the_code_is_the_engines_cause_and_a_page_without_linework_reads_as_a_sc
 def test_every_refusal_of_the_engine_states_a_known_cause() -> None:
     from agent.drawings import sheet_answers
 
-    assert set(sheet_answers.CAUSE_OF_UNSNAPPED.values()) <= set(sheet_answers.CAUSES)
+    assert set(sheet_answers.CAUSE_OF_UNSNAPPED.values()) <= set(get_args(sheet_answers.Cause))
     assert sheet_answers.NoNumber("r", "m", 1).cause == "other"
 
 

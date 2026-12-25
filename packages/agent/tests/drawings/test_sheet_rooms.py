@@ -15,6 +15,8 @@ from knowledge_layer_testing.sheet_fixtures import SheetPage
 from shapely.geometry import Point as ShapelyPoint
 from shapely.geometry import Polygon
 
+from agent.drawings import page_rooms
+from agent.drawings import rooms_found
 from agent.drawings import sheet_gaps
 from agent.drawings import sheet_rooms
 from agent.drawings.sheet_answers import Measurement
@@ -26,7 +28,7 @@ from agent.drawings.sheet_types import SegmentTable
 from agent.drawings.sheet_types import Sheet
 
 
-def _holding(found: sheet_rooms.RoomsFound, share: tuple[float, float]) -> list[sheet_rooms.FoundRoom]:
+def _holding(found: rooms_found.RoomsFound, share: tuple[float, float]) -> list[rooms_found.FoundRoom]:
     return [room for room in found.rooms if Polygon(room.points).contains(ShapelyPoint(share))]
 
 
@@ -35,7 +37,7 @@ def _centre(plan: RoomPlan, room: TrueRoom, offset: tuple[float, float]) -> tupl
     return plan.share((x0 + x1) / 2 + offset[0], (y0 + y1) / 2 + offset[1])
 
 
-def _misses(plan: RoomPlan, found: sheet_rooms.RoomsFound) -> list[str]:
+def _misses(plan: RoomPlan, found: rooms_found.RoomsFound) -> list[str]:
     misses = []
     for room, offset in plan.truths():
         holding = _holding(found, _centre(plan, room, offset))
@@ -61,7 +63,7 @@ class TestAPlanWithDoorsFurnitureHatchingAStairAndATitleBlock:
     def test_every_room_is_found_once_with_its_true_area_inside_the_interval(self, plan):
         drawn, sheet = plan
 
-        found = sheet_rooms.detect_rooms(sheet, Request(calibrations=drawn.calibrations()))
+        found = page_rooms.read_rooms(sheet, Request(calibrations=drawn.calibrations()))
 
         assert _misses(drawn, found) == []
         assert len(found.rooms) == sum(room.is_room for room in ROOMS) == 7
@@ -70,7 +72,7 @@ class TestAPlanWithDoorsFurnitureHatchingAStairAndATitleBlock:
     def test_the_stair_and_the_crossed_duct_are_fills_and_the_title_block_is_no_room(self, plan):
         drawn, sheet = plan
 
-        found = sheet_rooms.detect_rooms(sheet, Request(calibrations=drawn.calibrations()))
+        found = page_rooms.read_rooms(sheet, Request(calibrations=drawn.calibrations()))
 
         building = Polygon([drawn.share(*corner) for corner in ((0, 0), (14, 0), (14, 9), (0, 9))])
         assert all(building.contains(Polygon(room.points)) for room in found.rooms)
@@ -79,7 +81,7 @@ class TestAPlanWithDoorsFurnitureHatchingAStairAndATitleBlock:
     def test_each_room_names_its_stamp_and_says_whether_the_printed_area_agrees(self, plan):
         drawn, sheet = plan
 
-        found = sheet_rooms.detect_rooms(sheet, Request(calibrations=drawn.calibrations()))
+        found = page_rooms.read_rooms(sheet, Request(calibrations=drawn.calibrations()))
 
         by_name = {room.stamp.lines[1]: room for room in found.rooms if room.stamp is not None}
         assert set(by_name) == {"Living", "Bedroom", "Bath", "Kitchen", "Storage"}
@@ -93,14 +95,14 @@ class TestAPlanWithDoorsFurnitureHatchingAStairAndATitleBlock:
     def test_the_label_sits_inside_its_room(self, plan):
         drawn, sheet = plan
 
-        found = sheet_rooms.detect_rooms(sheet, Request(calibrations=drawn.calibrations()))
+        found = page_rooms.read_rooms(sheet, Request(calibrations=drawn.calibrations()))
 
         assert all(Polygon(room.points).contains(ShapelyPoint(room.label_at)) for room in found.rooms)
 
     def test_without_a_usable_scale_the_outlines_and_stamps_come_without_a_number(self, plan):
         _, sheet = plan
 
-        found = sheet_rooms.detect_rooms(sheet, Request())
+        found = page_rooms.read_rooms(sheet, Request())
 
         assert len(found.rooms) == 7 and found.measured == []
         assert all(isinstance(room.answer, NoNumber) and room.answer.cause == "uncalibrated" for room in found.rooms)
@@ -114,7 +116,7 @@ class TestTheFloorSheet:
         drawn, sheet = floor(**options)
         truths = [((2.0, 1.5), 12.0), ((7.0, 1.5), 16.2), ((5.0, 3.6), 12.0), ((5.0, 5.1), 18.0)]
 
-        found = sheet_rooms.detect_rooms(sheet, Request())
+        found = page_rooms.read_rooms(sheet, Request())
 
         assert len(found.rooms) == 4
         for place, area in truths:
@@ -125,7 +127,7 @@ class TestTheFloorSheet:
     def test_a_page_with_no_scale_at_all_finds_the_outlines_at_an_assumed_scale_and_says_so(self):
         _, sheet = floor(stored_region=False, scale_note=False)
 
-        found = sheet_rooms.detect_rooms(sheet, Request())
+        found = page_rooms.read_rooms(sheet, Request())
 
         assert len(found.rooms) == 4 and found.measured == []
         assert "an assumed 1:100" in sheet_rooms.geometry_line(found)
@@ -140,7 +142,7 @@ def _view_rooms(view) -> list[tuple[str, float, float]]:
     ]
 
 
-def _truth_miss(found: sheet_rooms.RoomsFound, label: str, share: tuple[float, float], area: float) -> list[str]:
+def _truth_miss(found: rooms_found.RoomsFound, label: str, share: tuple[float, float], area: float) -> list[str]:
     holding = _holding(found, share)
     if len(holding) != 1:
         return [f"{label}: found {len(holding)} times"]
@@ -154,7 +156,7 @@ def _truth_miss(found: sheet_rooms.RoomsFound, label: str, share: tuple[float, f
 def test_every_room_of_the_ground_truth_set_is_found_once_inside_its_interval():
     wrong = []
     for item in ground_truth.read_set():
-        found = sheet_rooms.detect_rooms(item.sheet, Request(calibrations=item.calibrations()))
+        found = page_rooms.read_rooms(item.sheet, Request(calibrations=item.calibrations()))
         wrong += [
             miss
             for number, view in enumerate(item.truth.views, start=1)
@@ -170,7 +172,7 @@ def test_a_dense_a1_sheet_of_sixteen_flats_is_read_whole():
     sheet = sheet_of(drawn.page)
     assert len(sheet.segments) > 40_000
 
-    found = sheet_rooms.detect_rooms(sheet, Request(calibrations=drawn.calibrations()))
+    found = page_rooms.read_rooms(sheet, Request(calibrations=drawn.calibrations()))
 
     assert _misses(drawn, found) == []
     assert len(found.rooms) == 16 * 7
@@ -186,7 +188,7 @@ def test_two_stamps_in_one_outline_are_named_as_a_possibly_missing_wall():
         page.text(200 + x * per_metre, 300 + 1.2 * per_metre, "9,00 m2", size=9)
     calibration = [Calibration((0.0, 0.0, *A3_LANDSCAPE), 1 / per_metre, 300.0, "a person's calibration")]
 
-    found = sheet_rooms.detect_rooms(sheet_of(page), Request(calibrations=calibration))
+    found = page_rooms.read_rooms(sheet_of(page), Request(calibrations=calibration))
 
     (room,) = found.rooms
     assert room.stamps_inside == 2
@@ -216,7 +218,7 @@ def test_a_second_scale_on_the_page_loses_no_room(other):
 def test_a_scan_has_no_rooms_to_find():
     sheet = Sheet(100, 100, 35, 35, None, 0, 1.0, SegmentTable.of([]), (), (), True)
 
-    answer = sheet_rooms.detect_rooms(sheet, Request())
+    answer = page_rooms.read_rooms(sheet, Request())
 
     assert isinstance(answer, NoNumber) and answer.cause == "scan"
 
@@ -264,7 +266,7 @@ def test_a_room_outside_a_local_calibration_is_found_at_the_assumed_scale_not_th
     page.rect(200, 300, 3 * per_metre, 2 * per_metre)
     detail = Calibration((900.0, 50.0, 1150.0, 250.0), 1 / (5 * per_metre), 100.0, "a person's calibration")
 
-    found = sheet_rooms.detect_rooms(sheet_of(page), Request(calibrations=[detail]))
+    found = page_rooms.read_rooms(sheet_of(page), Request(calibrations=[detail]))
 
     (room,) = found.rooms
     assert Polygon(room.points).area > 0
@@ -304,7 +306,7 @@ def test_a_room_closes_across_a_window_wider_than_a_door_and_keeps_the_floor_und
     _room_with_a_wide_window_and_a_door(page, per_metre)
     calibration = [Calibration((0.0, 0.0, *A3_LANDSCAPE), 1 / per_metre, 300.0, "a person's calibration")]
 
-    found = sheet_rooms.detect_rooms(sheet_of(page), Request(calibrations=calibration))
+    found = page_rooms.read_rooms(sheet_of(page), Request(calibrations=calibration))
 
     (room,) = [room for room in found.rooms if room.stamp is not None]
     assert isinstance(room.answer, Measurement)

@@ -130,3 +130,29 @@ class TestAWallAtABox:
         page.text(800, 700, "WD 09", size=7)
 
         assert tagged_openings(sheet_of(page)) == []
+
+
+def _tagged_box(page: SheetPage, top: float) -> None:
+    page.style(width=0.3)
+    page.line(180, top, 220, top + 10)
+    page.line(180, top + 10, 220, top)
+    page.text(190, top - 4, "F 1", size=7)
+
+
+def test_a_second_opening_with_the_same_tag_where_the_older_plan_has_wall_is_still_reported():
+    older, newer = SheetPage(), SheetPage()
+    for page in (older, newer):
+        _wall(page, gap=True)
+        _tagged_box(page, 400)
+    older.style(width=0.7)
+    newer.style(width=0.7)
+    for y in (600, 610):
+        older.line(100, y, 300, y)
+        newer.line(100, y, 180, y)
+        newer.line(220, y, 300, y)
+    _tagged_box(newer, 600)
+    same = Alignment(1.0, 0.0, (0.0, 0.0), "title_block", 4, 4, 0.0)
+
+    matches = reconcile(sheet_of(older), sheet_of(newer), same)
+
+    assert [(match.side, match.counterpart) for match in matches] == [("newer", "wall"), ("older", "opening")]

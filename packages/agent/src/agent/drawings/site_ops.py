@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 from dataclasses import field
 
@@ -11,8 +12,6 @@ from shapely.ops import unary_union
 from .parcels import Parcel
 from .site import Footprint
 from .site import Site
-
-OPERATIONS = ("overview", "parcels", "parcel", "setbacks", "buildable", "distance", "texts", "layers")
 
 _EDGE_M = 0.5
 
@@ -75,13 +74,10 @@ def _parcel_or_refusal(site: Site, name: str) -> Parcel | SiteAnswer:
     refusal = _needs_parcels(site)
     if refusal:
         return refusal
+    twice = _named_twice(site, (name or "",))
+    if twice:
+        return twice
     candidates = site.matching(name or "")
-    if len(candidates) > 1:
-        kgs = ", ".join(f"'{candidate.number} KG {candidate.community}'" for candidate in candidates)
-        return undecidable(
-            f"'{name}' names {len(candidates)} parcels, one in each cadastral community (KG).",
-            f"name the KG with the number: {kgs}.",
-        )
     parcel = candidates[0] if candidates else None
     if parcel is None:
         known = ", ".join(p.number for p in site.parcels[:20])
@@ -95,6 +91,17 @@ def _parcel_or_refusal(site: Site, name: str) -> Parcel | SiteAnswer:
             "upload an extract that contains the whole parcel.",
         )
     return parcel
+
+
+def _named_twice(site: Site, names: Iterable[str]) -> SiteAnswer | None:
+    name = next((name for name in names if len(site.matching(name)) > 1), None)
+    if name is None:
+        return None
+    kgs = ", ".join(f"'{found.number} KG {found.community}'" for found in site.matching(name))
+    return undecidable(
+        f"'{name}' names {len(site.matching(name))} parcels, one in each cadastral community (KG).",
+        f"name the KG with the number: {kgs}.",
+    )
 
 
 _UNIT_NAMES = {
@@ -280,6 +287,9 @@ def buildable(
             "pass 'setback_m' (and per neighbour 'setbacks'), 'coverage_limit' or 'density_limit' from the "
             "Bebauungsplan or the building code; they are not read from the drawing.",
         )
+    twice = _named_twice(site, setbacks_by_neighbour or ())
+    if twice:
+        return twice
     unplaced = _unplaced_setbacks(site, found, setbacks_by_neighbour or {})
     if unplaced:
         neighbours = ", ".join(label for label, _edge in shared_edges(site, found) if label) or "none"
@@ -345,6 +355,9 @@ def distance(site: Site, first: str, second: str) -> SiteAnswer:
     refusal = _needs_metres(site)
     if refusal:
         return refusal
+    twice = _named_twice(site, (first, second))
+    if twice:
+        return twice
     shapes = [named_shape(site, ref) for ref in (first, second)]
     for ref, shape in zip((first, second), shapes, strict=True):
         if shape is None:

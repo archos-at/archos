@@ -3,21 +3,9 @@ from collections.abc import Sequence
 from typing import Any
 from typing import Literal
 
-from agent.tools.bim import measure_register
-from agent.tools.bim.failures import rejected_text
-from agent.tools.bim.failures import too_large_text
-from agent.tools.bim.failures import unrunnable_text
+from agent.tools.bim.capability_gaps import record_gap
 
 logger = logging.getLogger(__name__)
-
-
-_rejected_text = rejected_text
-
-
-_unrunnable_text = unrunnable_text
-
-
-_too_large_text = too_large_text
 
 
 OPERATIONS: tuple[str, ...] = (
@@ -73,9 +61,6 @@ RELATIONS: dict[str, str] = {
     "above": "what is directly above this element or room  [geometry, rays; furniture excluded]",
     "below": "what is directly below it  [geometry, rays]",
 }
-
-
-GEOMETRIC_RELATIONS = frozenset({"bounds", "enclosedBy", "opensTo", "adjacentSpaces", "above", "below"})
 
 
 MEASURES: dict[str, str] = {
@@ -268,4 +253,4 @@ def _record_misses(data: dict[str, Any]) -> None:
         asked = data.get(name.split(".")[-1])
         wanted = asked.strip() if isinstance(asked, str) else ""
         if wanted and wanted not in known:
-            measure_register.record_gap(surface="ifc_measure", field=name, asked_for=wanted, known=known)
+            record_gap(surface="ifc_measure", field=name, asked_for=wanted, known=known)

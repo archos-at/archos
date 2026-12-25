@@ -72,7 +72,24 @@ class TestWhichModelIsQueried:
         call_input = await prepared(query_arguments({"op": "overview"}))
 
         assert call_input["params"] == {"modelId": HAUS_A}
-        assert listing.asked == [("bim-model-get", {"view": "list", "projectId": PROJECT})]
+        assert listing.asked == [("bim-model-get", {"view": "list", "projectId": PROJECT, "limit": 200})]
+
+    async def test_a_model_past_the_first_page_is_still_found(self, listing, monkeypatch) -> None:
+        async def read(name: str, call_input: dict[str, Any]) -> ToolResult:
+            if "cursor" not in call_input:
+                return ToolResult(text="", structured={"models": [header(HAUS_A, "Haus-A.ifc")], "nextCursor": "200"})
+            return ToolResult(text="", structured={"models": [header(HAUS_B, "Haus-B.ifc")]})
+
+        monkeypatch.setattr(workspace, "read_operation_result", read)
+
+        assert (await prepared(query_arguments({"op": "overview"}, "Haus-B")))["params"] == {"modelId": HAUS_B}
+
+    @pytest.mark.parametrize(("status", "says"), [("pending", "wird derzeit verarbeitet"), ("failed", "nicht gelesen")])
+    async def test_a_model_named_before_it_can_be_read_is_not_called_missing(self, listing, status, says) -> None:
+        listing[:] = [header(HAUS_A, "Alt-Haus.ifc"), header(HAUS_B, "Haus.ifc", status=status)]
+
+        assert says in await refused(query_arguments({"op": "overview"}, "Haus.ifc"))
+        assert says in await refused(query_arguments({"op": "compare", "baseModelId": "Haus.ifc"}, HAUS_A))
 
     async def test_an_id_the_project_lists_is_used_as_given(self, listing) -> None:
         listing.append(header(HAUS_B, "Haus-B.ifc"))
@@ -241,6 +258,15 @@ class TestTheOlderRevisionOfAComparison:
         text = await refused(query_arguments({"op": "compare", "baseModelId": "v2"}, HAUS_A))
 
         assert "Keine zweite Revision" in text
+
+    async def test_two_files_of_the_older_name_are_not_guessed_between(self, listing) -> None:
+        listing.append(header(CASTLE, "Haus-A-v1.ifc", shelf="office"))
+
+        text = await refused(query_arguments({"op": "compare", "baseModelId": "Haus-A-v1.ifc"}, HAUS_A))
+        assert HAUS_A_OLD in text and CASTLE in text
+
+        by_shelf = await prepared(query_arguments({"op": "compare", "baseModelId": "office:Haus-A-v1.ifc"}, HAUS_A))
+        assert by_shelf["body"]["baseModelId"] == CASTLE
 
     async def test_an_overview_never_looks_for_one(self) -> None:
         call_input = await prepared(query_arguments({"op": "overview"}, HAUS_A))

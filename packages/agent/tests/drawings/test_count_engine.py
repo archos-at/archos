@@ -12,6 +12,7 @@ from knowledge_layer_testing.drawing_sheets import NumberedPlan
 from knowledge_layer_testing.sheet_fixtures import SheetPage
 from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 
+from agent.common import decisions
 from agent.drawings import sheet_count
 from agent.drawings import sheet_kinds
 from agent.drawings import symbol_candidates
@@ -264,6 +265,42 @@ def test_a_place_the_model_sees_as_the_legend_sample_is_not_counted_with_the_one
     assert "What this count can miss, to say with the number: 1 legend sample(s), left out;" in (
         sheet_count.render_count(found)
     )
+
+
+def test_a_word_with_quotation_marks_is_offered_to_the_model_once(monkeypatch):
+    fake = sorting.install(monkeypatch, lambda n: ("panel marked 'BMA'", 0.9))
+    asked: list[dict] = []
+    many = fake.many
+
+    def recording(states, questions, **kwargs):
+        if kwargs["slot"] == sheet_kinds.SORT_SLOT:
+            asked.append(questions["kind"])
+        return many(states, questions, **kwargs)
+
+    monkeypatch.setattr(decisions, "decide_many_blocking", recording)
+
+    found = sheet_count.count(
+        plan_sheet(PLAN_PDF), None, Request(page=1), what='panel marked "BMA"', namer=sorting.namer("door")
+    )
+
+    assert isinstance(found, Count) and found.total > 0 and found.looked_for == "panel marked 'BMA'"
+    assert not any('"BMA"' in str(question) for question in asked)
+
+
+def test_places_are_asked_about_the_legend_up_to_a_bound_the_lonely_ones_first_and_the_rest_are_said(monkeypatch):
+    monkeypatch.setattr(sheet_kinds, "MAX_SAMPLES_ASKED", 2)
+    page = SheetPage()
+    page.style(width=0.25)
+    for x, y in ((100, 400), (120, 400), (140, 400), (160, 400), (700, 600)):
+        page.rect(x, y, 12, 16)
+        page.line(x + 2, y + 8, x + 10, y + 8)
+    sorting.install(monkeypatch, lambda n: ("socket", 0.9), samples=frozenset({0}))
+
+    found = sheet_count.count(sheet_of(page), None, Request(page=1), what="socket", namer=sorting.namer("socket"))
+
+    assert isinstance(found, Count) and found.samples == 1 and found.total == 4 and found.unchecked == 3
+    assert all(box[0] < 0.5 for box in found.boxes)
+    assert "3 place(s) were not checked for being a legend sample" in sheet_count.render_count(found)
 
 
 def test_every_count_says_what_it_can_miss_and_a_count_by_example_alone_misses_what_is_drawn_otherwise():

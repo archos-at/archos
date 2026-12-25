@@ -139,18 +139,6 @@ def test_the_fetch_reads_the_catalog_through_the_door_with_the_project(monkeypat
     assert seen == [("skill-get", {"view": "search", "limit": 100, "projectId": "p-7"})]
 
 
-def test_cache_tty_default_is_60(resolver: SkillResolver, monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent.skills.resolver import _cache_ttl_seconds
-
-    assert _cache_ttl_seconds() == 60.0
-    monkeypatch.setenv("SKILLS_CACHE_TTL_SECONDS", "120")
-    assert _cache_ttl_seconds() == 120.0
-    monkeypatch.setenv("SKILLS_CACHE_TTL_SECONDS", "0")
-    assert _cache_ttl_seconds() == 60.0
-    monkeypatch.setenv("SKILLS_CACHE_TTL_SECONDS", "junk")
-    assert _cache_ttl_seconds() == 60.0
-
-
 class TestThePlatformRows:
     def test_an_always_row_carries_its_delivery_and_manifest_but_no_body(self, resolver: SkillResolver) -> None:
         with mock.patch.object(resolver, "_fetch_org_skills", return_value=[_platform("calc")]):

@@ -19,7 +19,10 @@ from agent.drawings.sheet_types import Figure
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import StoredRegion
+from agent.drawings.sheet_types import contains
+from agent.drawings.sheet_types import distance_to_segment
 from agent.drawings.sheet_types import inert
+from agent.drawings.sheet_types import page_box
 
 State = Literal["verified", "estimated", "uncalibrated"]
 Source = Literal["calibration", "stored_region", "scale_note", "none"]
@@ -133,14 +136,6 @@ class ScaleReading:
 
 def display_ratio(metres_per_point: float) -> float:
     return metres_per_point * 1000 * 72 / 25.4
-
-
-def page_box(sheet: Sheet) -> Box:
-    return (0.0, 0.0, sheet.width_pt, sheet.height_pt)
-
-
-def contains(box: Box, point: Point) -> bool:
-    return box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]
 
 
 def _area(box: Box) -> float:
@@ -379,14 +374,6 @@ def _corroborate(sheet: Sheet, hint: Hint) -> Corroboration:
     return Corroboration(hint, convention, tuple(checks))
 
 
-def _to_span(point: Point, ends: tuple[Point, Point]) -> float:
-    (ax, ay), (bx, by) = ends
-    length_squared = (bx - ax) ** 2 + (by - ay) ** 2
-    share = 0.0 if length_squared == 0 else ((point[0] - ax) * (bx - ax) + (point[1] - ay) * (by - ay)) / length_squared
-    share = min(max(share, 0.0), 1.0)
-    return math.dist((ax + share * (bx - ax), ay + share * (by - ay)), point)
-
-
 def _runs_past(check: FigureCheck, point: Point) -> bool:
     (ax, ay), (bx, by) = check.ends
     length = math.dist(*check.ends)
@@ -407,7 +394,7 @@ def _cross(first: int, second: int) -> bool:
 
 
 def why_not_here(found: Corroboration, point: Point) -> str:
-    nearest = min(found.checks, key=lambda check: _to_span(point, check.ends))
+    nearest = min(found.checks, key=lambda check: distance_to_segment(point, *check.ends))
     if not nearest.agrees:
         return f"the dimension figure nearest this place ({inert(nearest.figure.text)}) does not agree with it"
     past = {_bearing(check) for check in found.checks if check.agrees and _runs_past(check, point)}

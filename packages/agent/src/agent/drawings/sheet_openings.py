@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Callable
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -12,7 +13,11 @@ from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Figure
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import centre_of
+from agent.drawings.sheet_types import contains
+from agent.drawings.sheet_types import distance_to_box
 from agent.drawings.sheet_types import inert
+from agent.drawings.sheet_types import mapped
 
 TAG_REACH_MM = 12.0
 SAME_BOX_PT = 0.5
@@ -91,17 +96,11 @@ def crossed_boxes(sheet: Sheet) -> list[Box]:
     return boxes
 
 
-def _distance(point: Point, box: Box) -> float:
-    dx = max(box[0] - point[0], 0.0, point[0] - box[2])
-    dy = max(box[1] - point[1], 0.0, point[1] - box[3])
-    return math.hypot(dx, dy)
-
-
 def _nearest(
     figures: list[Figure], box: Box, reach: float, claimed: set[int], fits: Callable[[str], bool]
 ) -> int | None:
     candidates = [
-        (_distance(figure.centre, box), index)
+        (distance_to_box(figure.centre, box), index)
         for index, figure in enumerate(figures)
         if index not in claimed and fits(figure.text.strip())
     ]
@@ -115,7 +114,7 @@ def tagged_openings(sheet: Sheet) -> list[TaggedOpening]:
     boxes = crossed_boxes(sheet)
     ranked = sorted(
         (
-            (_distance(figure.centre, box), box_index, figure_index)
+            (distance_to_box(figure.centre, box), box_index, figure_index)
             for box_index, box in enumerate(boxes)
             for figure_index, figure in enumerate(figures)
             if TAG.match(figure.text.strip())
@@ -194,20 +193,18 @@ def _square(alignment: Alignment) -> bool:
     return min(turned, 90 - turned) <= RIGHT_ANGLE_DEGREES
 
 
-def _mapped(box: Box, move: Callable[[Point], Point]) -> Box:
-    corners = [move(point) for point in ((box[0], box[1]), (box[2], box[1]), (box[0], box[3]), (box[2], box[3]))]
-    xs, ys = [point[0] for point in corners], [point[1] for point in corners]
-    return min(xs), min(ys), max(xs), max(ys)
+def _same_opening(opening: TaggedOpening, match: OpeningMatch) -> bool:
+    return opening.tag == match.tag and contains(match.box, centre_of(opening.box))
 
 
 def _matches(
-    own: Sheet, other: Sheet, side: Side, move: Callable[[Point], Point], skip: set[str]
+    own: Sheet, other: Sheet, side: Side, move: Callable[[Point], Point], listed: Sequence[OpeningMatch] = ()
 ) -> list[OpeningMatch]:
     found = []
     for opening in tagged_openings(own):
-        if opening.tag in skip or walled_through(own, opening.box):
+        if any(_same_opening(opening, match) for match in listed) or walled_through(own, opening.box):
             continue
-        there = _mapped(opening.box, move)
+        there = mapped(opening.box, move)
         counterpart: Counterpart = "wall" if walled_through(other, there) else "opening"
         newer_box = there if side == "older" else opening.box
         found.append(OpeningMatch(opening.tag, opening.size, side, newer_box, counterpart))
@@ -218,6 +215,6 @@ def reconcile(older: Sheet, newer: Sheet, alignment: Alignment) -> list[OpeningM
     """Every tagged opening of either plan, and whether the other plan draws an opening at its place (box on newer)."""
     if not _square(alignment):
         return []
-    from_older = _matches(older, newer, "older", alignment.apply, set())
-    from_newer = _matches(newer, older, "newer", alignment.inverse, {match.tag for match in from_older})
+    from_older = _matches(older, newer, "older", alignment.apply)
+    from_newer = _matches(newer, older, "newer", alignment.inverse, from_older)
     return sorted(from_older + from_newer, key=lambda match: (match.counterpart != "wall", match.tag))
