@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@expo-google-fonts/hanken-grotesk": "0.4.3",
-    "mermaid": "12.4.1",
+    "mermaid": "13.0.0",
     "source-code-pro": "2.42.0",
     "source-sans": "3.52.0",
     "ws": "8.23.3"

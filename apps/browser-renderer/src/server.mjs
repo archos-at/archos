@@ -17,12 +17,15 @@ const SETUP_TIMEOUT_MS = 15_000;
 
 export const FONT_DIRS = [join(ROOT, "node_modules", "@expo-google-fonts", "hanken-grotesk"), join(ROOT, "node_modules", "source-sans", "TTF"), join(ROOT, "node_modules", "source-code-pro", "TTF"), "/usr/share/fonts"];
 export const ASSETS = {
-  "/mermaid.min.js": { file: join(ROOT, "node_modules", "mermaid", "dist", "mermaid.min.js"), type: "text/javascript" },
+  "/mermaid.min.js": { files: [join(ROOT, "node_modules", "mermaid", "dist", "mermaid.min.js"), join(ROOT, "src", "mermaid-literal-colors.js")], type: "text/javascript" },
 };
 
 async function loadAssets() {
   const assets = new Map();
-  for (const [path, { file, type }] of Object.entries(ASSETS)) assets.set(path, { type, base64: (await readFile(file)).toString("base64") });
+  for (const [path, { files, type }] of Object.entries(ASSETS)) {
+    const body = Buffer.concat(await Promise.all(files.map((file) => readFile(file))));
+    assets.set(path, { type, base64: body.toString("base64") });
+  }
   return assets;
 }
 
