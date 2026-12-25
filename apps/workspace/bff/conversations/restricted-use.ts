@@ -413,15 +413,6 @@ export async function readableRestrictedCollections(
   return candidates.filter((collection) => readable.has(folders.get(collection) ?? ''))
 }
 
-export async function sourceFoldersOf(
-  organizationId: string,
-  project: ProjectRef,
-  collections: readonly string[]
-): Promise<string[]> {
-  if (collections.length === 0) return []
-  return [...new Set(sourceFolders(await treeOf(organizationId, project), project, collections).values())]
-}
-
 export async function drawableRestrictedCollections(
   request: RestrictedUseRequest,
   candidates: readonly string[]
