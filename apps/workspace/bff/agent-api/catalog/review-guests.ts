@@ -31,6 +31,7 @@ export const reviewGuestOperations = [
     params: documentParams,
     body: inviteGuestRequestSchema,
     sensitivity: 'access',
+    shownOnce: ['url'],
     feature: FEATURE_FLAGS.reviewInvites,
     load: () => import('@/app/api/documents/[id]/review/guests/route'),
   },

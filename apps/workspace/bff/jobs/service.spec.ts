@@ -14,6 +14,11 @@ vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
   requireAutomationEnabled: vi.fn().mockReturnValue(null),
 }))
 
+vi.mock('@/lib/tasks/subject-access', () => ({
+  requireMaySeeSubject: vi.fn(async () => undefined),
+  withoutUnreadableSubjects: vi.fn(async (_session: unknown, _projectId: string, rows: unknown[]) => rows),
+}))
+
 vi.mock('@/lib/conversations/repository', () => ({
   insertConversation: vi.fn(),
 }))
@@ -55,7 +60,7 @@ vi.mock('@/lib/conversation-context/resolve', async () => {
   }
 })
 vi.mock('@/lib/auth/pinned-session', () => ({
-  resolvePinnedRequesterSession: vi.fn(async (who: { userId: string; organizationId: string }) => ({ ...who })),
+  resolvePinnedRequesterSessionStrict: vi.fn(async (who: { userId: string; organizationId: string }) => ({ ...who })),
 }))
 
 vi.mock('@/lib/request-context', async (importActual) => ({
@@ -69,6 +74,7 @@ vi.mock('@/lib/auth/person', () => ({
 
 vi.mock('@/lib/workos/feature-flags', () => ({
   isOrgFeatureEnabled: vi.fn(),
+  isOrgFeatureEnabledStrict: vi.fn(async () => true),
   isMemoryReflectionEnabled: vi.fn(async () => true),
 }))
 
@@ -132,6 +138,7 @@ import { taskThreadConversationId } from '@/lib/tasks/task-thread'
 import { previousDecisionsBlock } from '@/lib/tasks/service'
 import * as repository from '@/lib/tasks/repository'
 import { readableBasis, withKeptHidden } from '@/lib/tasks/basis-access'
+import { requireMaySeeSubject, withoutUnreadableSubjects } from '@/lib/tasks/subject-access'
 import { submitJob, JobSubmitError, JobSubmitSkippedError } from './backend-client'
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -355,6 +362,32 @@ describe('createJob', () => {
     })
     expect(insert.plan.skill).toEqual(skillSnapshot)
     expect(insert.plan.dataSources).toEqual(['knowledge_layer', 'ris', 'web'])
+  })
+})
+
+describe('a task about a document the person may no longer read', () => {
+  const hidden = () => vi.mocked(requireMaySeeSubject).mockRejectedValueOnce(new NotFoundError('Task not found.'))
+
+  it.each([
+    ['changed', () => updateJob(session, PROJECT, DEFINITION, {})],
+    ['deleted', () => deleteJob(session, PROJECT, DEFINITION)],
+    ['started', () => runJobNow(session, PROJECT, DEFINITION)],
+  ])('is not %s', async (_what, act) => {
+    vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow())
+    hidden()
+
+    await expect(act()).rejects.toBeInstanceOf(NotFoundError)
+
+    expect(repository.updateDefinition).not.toHaveBeenCalled()
+    expect(repository.deleteDefinition).not.toHaveBeenCalled()
+    expect(repository.insertRun).not.toHaveBeenCalled()
+  })
+
+  it('is not listed', async () => {
+    vi.mocked(repository.listDefinitionPage).mockResolvedValue({ rows: [definitionRow()], next: null })
+    vi.mocked(withoutUnreadableSubjects).mockResolvedValueOnce([])
+
+    await expect(listJobs(session, PROJECT, { limit: 10 })).resolves.toMatchObject({ tasks: [] })
   })
 })
 
@@ -945,8 +978,8 @@ describe('submitAgentRun', () => {
   })
 
   it('refuses a run whose requester is no longer a member, and submits nothing', async () => {
-    const { resolvePinnedRequesterSession } = await import('@/lib/auth/pinned-session')
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValueOnce(null)
+    const { resolvePinnedRequesterSessionStrict } = await import('@/lib/auth/pinned-session')
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValueOnce(null)
 
     await expect(submitAgentRun(spec)).rejects.toBeInstanceOf(JobSubmitSkippedError)
     expect(submitJob).not.toHaveBeenCalled()

@@ -22,26 +22,6 @@ const AS_IT_ARRIVES = {
     else excluded.asked_at end`,
 }
 
-export async function upsertInboxItem(values: NewInboxItem): Promise<InboxItem> {
-  const db = getDb()
-  const [row] = await db
-    .insert(inboxItems)
-    .values(storedItem(values))
-    .onConflictDoUpdate({
-      target: [inboxItems.recipientUserId, inboxItems.groupKey],
-      set: {
-        count: sql`${inboxItems.count} + excluded.count`,
-        updatedAt: new Date(),
-        actorUserId: values.actorUserId ?? null,
-        anchorId: values.anchorId ?? null,
-        payload: values.payload ?? {},
-        ...AS_IT_ARRIVES,
-      },
-    })
-    .returning()
-  return row && canonicalItem(row)
-}
-
 export async function upsertInboxItems(values: NewInboxItem[]): Promise<InboxItem[]> {
   if (values.length === 0) return []
   const db = getDb()
@@ -122,7 +102,7 @@ export async function pruneInboxItemsOlderThan(cutoff: Date, limit = 1000): Prom
   const stale = await db
     .select({ id: inboxItems.id })
     .from(inboxItems)
-    .where(lt(inboxItems.createdAt, cutoff))
+    .where(and(lt(inboxItems.createdAt, cutoff), lt(inboxItems.updatedAt, cutoff)))
     .limit(limit)
   if (stale.length === 0) return 0
   const rows = await db

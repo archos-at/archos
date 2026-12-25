@@ -215,7 +215,7 @@ beforeEach(() => {
   vi.mocked(repository.findSkill).mockResolvedValue(null)
   vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([])
   vi.mocked(repository.findSkillByNameForHolder).mockResolvedValue(null)
-  vi.mocked(authorize).mockResolvedValue({ allowed: true, rule: 'resource-role', permission: 'project:view', tier: 'project' })
+  vi.mocked(authorize).mockResolvedValue()
   vi.mocked(can).mockResolvedValue(true)
   vi.mocked(categoryRepository.listCategoriesForOrg).mockResolvedValue([])
   vi.mocked(categoryRepository.listOrgCategories).mockResolvedValue([])

@@ -356,21 +356,3 @@ export async function findLiveInboxGroupKeys(
     )
   return new Set(rows.map((row) => `${row.recipientUserId}\n${row.groupKey}`))
 }
-
-export async function listInboxTypesForRecipient(
-  organizationId: string,
-  recipientUserId: string,
-): Promise<InboxItemType[]> {
-  const db = getDb()
-  const rows = await db
-    .selectDistinct({ type: inboxItems.type })
-    .from(inboxItems)
-    .where(
-      and(
-        eq(inboxItems.organizationId, organizationId),
-        eq(inboxItems.recipientUserId, recipientUserId),
-        isNull(inboxItems.archivedAt),
-      ),
-    )
-  return rows.map((row) => canonicalInboxType(row.type) as InboxItemType)
-}

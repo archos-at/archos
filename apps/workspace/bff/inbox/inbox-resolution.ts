@@ -91,10 +91,3 @@ export async function markItemsInertForSubject(
   }
   return affected
 }
-
-export async function markItemsInertForDeletedResource(
-  resourceType: ShareableResourceType,
-  resourceId: string,
-): Promise<number> {
-  return markItemsInertForResource(resourceType, resourceId)
-}

@@ -46,6 +46,8 @@ export interface AgentOperation {
   readonly query?: z.ZodObject
   readonly body?: z.ZodType
   readonly unshownFields?: readonly string[]
+  /** Secrets of the answer: the first call has them, the copy kept for a repeat does not. */
+  readonly shownOnce?: readonly string[]
   readonly bodyEncoding?: BodyEncoding
   readonly binaryResponse?: readonly string[]
   readonly readOnly?: boolean

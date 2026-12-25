@@ -77,8 +77,6 @@ const SEES_EVERY_ROW: Record<string, string> = {
     'The Papierkorb purges every document of a folder, read in pages.',
   'lib/projects/folder-derived-repository.ts#listReportsDerivedFrom':
     "The agent's own reports drawn from a purged folder: the purge marks every one of them, and none of them is an upload.",
-  'lib/authz/folder-access-repository.ts#listProjectDocumentCollections':
-    'Which retrieval collections a project uses, for folder access decisions. Collection names, never a document.',
   'lib/authz/folder-access-repository.ts#countIfcDocumentsInFolders':
     'Refuses restricting a folder that holds an IFC model, held or not: the guard is about the building data, which exists either way.',
 

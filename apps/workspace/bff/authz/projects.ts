@@ -7,19 +7,10 @@ import {
   openToOrganizationWhenClosed,
   projectClosedError,
 } from '@/lib/projects/project-status'
-import { hasPermission, ORG_PERMISSIONS } from './permissions'
+import { hasPermission, ORG_PERMISSIONS, type ProjectPermission } from './permissions'
 import { effectiveResourcePermissions } from './resource-check'
 
-export type ProjectPermission =
-  | 'project:view'
-  | 'project:edit'
-  | 'project:manage'
-  | 'project:chat'
-  | 'project:documents:write'
-  | 'project:documents:generate'
-  | 'project:memory:write'
-  | 'project:members:manage'
-  | 'project:skills:manage'
+export type { ProjectPermission }
 
 export type ProjectRole = 'project-viewer' | 'project-editor' | 'project-admin'
 
