@@ -238,7 +238,7 @@ export function FilePreviewHost({
       const fresh = fileItemFromStatus({ ...(body as StatusBody), id, filename: current.filename })
       const fields = STATUS_FIELDS.filter((field) => field in body)
       const patch = refreshedFileFields(current, fresh, fields)
-      if (patch) patchFile(patch)
+      if (patch) patchFile(id, patch)
       const summary = patch && 'summary' in patch ? patch.summary : current.summary
       if (isSettlingStatus(body.status)) {
         setMetadataGrace(null)
@@ -330,7 +330,7 @@ export function FilePreviewHost({
         onClose={onPage ? closePage : () => dismissPeek(hide)}
         onExpand={peeking ? expand : undefined}
         onRenamed={(fileId, displayName) => {
-          if (fileId === file.id) patchFile({ displayName })
+          patchFile(fileId, { displayName })
           context.onRenamed?.(fileId, displayName)
         }}
         onDeleted={(fileId) => {
@@ -338,34 +338,34 @@ export function FilePreviewHost({
           context.onDeleted?.(fileId)
         }}
         onMoved={(fileId, folderId) => {
-          if (fileId === file.id) patchFile({ folderId })
+          patchFile(fileId, { folderId })
           context.onMoved?.(fileId, folderId)
         }}
         onArranged={(fileId, pageFacts) => {
-          if (fileId === file.id) patchFile({ pageFacts })
+          patchFile(fileId, { pageFacts })
           context.onArranged?.(fileId, pageFacts)
         }}
         onCopy={context.onCopy}
         onReingested={(fileId, status) => {
-          if (fileId === file.id) patchFile({ status })
+          patchFile(fileId, { status })
           context.onReingested?.(fileId, status)
         }}
         onTagsUpdated={(fileId, tags, topics) => {
-          if (fileId === file.id) patchFile(topics === undefined ? { tags } : { tags, topics })
+          patchFile(fileId, topics === undefined ? { tags } : { tags, topics })
           context.onTagsUpdated?.(fileId, tags, topics)
         }}
         onOpenDocument={context.onOpenDocument}
         onRevisionChanged={(fileId, revision) => {
-          if (fileId === file.id) patchFile({ revision })
+          patchFile(fileId, { revision })
           context.onRevisionChanged?.(fileId, revision)
         }}
-        onAssigneesChanged={(assignees) => patchFile({ assignees })}
+        onAssigneesChanged={(assignees) => patchFile(file.id, { assignees })}
         onLifecycleChanged={(fileId, summary) => {
-          if (fileId === file.id) patchFile(summary)
+          patchFile(fileId, summary)
           context.onLifecycleChanged?.(fileId, summary)
         }}
         onMarksChanged={(fileId, marks) => {
-          if (fileId === file.id) patchFile({ marks })
+          patchFile(fileId, { marks })
           context.onMarksChanged?.(fileId, marks)
         }}
       />
