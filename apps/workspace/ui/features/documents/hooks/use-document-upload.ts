@@ -15,7 +15,7 @@ export interface DocumentUploadOptions extends UseFileUploadOptions {
   onStored?: (uploads: StoredUpload[]) => void
 }
 
-const NOT_STORED: ReadonlySet<TrackedFileStatus> = new Set<TrackedFileStatus>(['uploading', 'failed', 'canceled', 'held', 'deleting'])
+const NOT_STORED: ReadonlySet<TrackedFileStatus> = new Set<TrackedFileStatus>(['uploading', 'failed', 'canceled', 'held'])
 
 export function storedSince(before: ReadonlySet<string>, tracked: readonly TrackedFile[]): StoredUpload[] {
   return tracked.flatMap((file) =>

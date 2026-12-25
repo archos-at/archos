@@ -3,14 +3,14 @@ import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import { FileUploadZone } from './FileUploadZone'
 
 vi.mock('@/shared/context', () => ({
-  useAppConfig: () => ({ fileUpload: { acceptedTypes: '.pdf', acceptedMimeTypes: ['application/pdf'] } }),
+  useAppConfig: () => ({ fileUpload: { acceptedTypes: '.pdf', acceptedMimeTypes: ['application/pdf'], maxFileSize: 100 * 1e6 } }),
 }))
 
 const PDF = new File(['content'], 'plan.pdf', { type: 'application/pdf' })
 
 test('hands the picked files on', async () => {
   const onUpload = vi.fn()
-  render(<FileUploadZone acceptedTypes=".pdf" onUpload={onUpload} />)
+  render(<FileUploadZone onUpload={onUpload} />)
 
   fireEvent.change(screen.getByTestId('nv-upload-input-element'), { target: { files: [PDF] } })
 
@@ -19,7 +19,7 @@ test('hands the picked files on', async () => {
 
 test('takes nothing while an upload runs', () => {
   const onUpload = vi.fn()
-  render(<FileUploadZone acceptedTypes=".pdf" onUpload={onUpload} isUploading />)
+  render(<FileUploadZone onUpload={onUpload} isUploading />)
 
   expect(screen.getByRole('button')).toHaveAttribute('aria-disabled', 'true')
   expect(screen.getByTestId('nv-upload-input-element')).toBeDisabled()
