@@ -5,6 +5,7 @@ import type { CadStanding } from '@/lib/cad/turn-standing'
 import { overviewLines } from './open-model-overview'
 import type { CadModelNames } from '@/lib/cad/wire'
 import { oneLine, quotedWord } from '@/lib/agent-api/print/cell'
+import { isRecord } from '@/lib/agent-api/json-record'
 
 export const WORKSPACE_BLOCK_HEADER = 'WORKSPACE v1'
 
@@ -163,9 +164,6 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
   if (facts.officeConventions && facts.officeConventions.length > 0) lines.push(...facts.officeConventions)
   return lines.join('\n')
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export function proposalSummaryOf(kind: ProposedChangeKind, payload: unknown): string {
   const record = isRecord(payload) ? payload : {}

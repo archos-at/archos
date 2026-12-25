@@ -189,6 +189,29 @@ describe('the receipt of a role given', () => {
   })
 })
 
+describe('the receipt of something that was already there', () => {
+  const said = (name: string, params: Record<string, string>, body: unknown) => {
+    const result = fromOperationResult(findOperation(name)!, { status: 200, ok: true, body }, { params })
+    return (result.content[0] as { text: string }).text
+  }
+
+  it('offers to switch off a project address it made, never the one the project already had', () => {
+    const address = { state: 'active', address: 'project+haus.abcdefgh2345@example.org' }
+    const create = (created: boolean) => said('inbound-mail-address-create', { id: overviewBody.id }, { ...address, created })
+    expect(create(true)).toContain('address-delete')
+    expect(create(false)).toContain('Nothing new: it was already there.')
+    expect(create(false)).toContain(address.address)
+    expect(create(false)).not.toContain('address-delete')
+  })
+
+  it('offers to end a follow it started, never one it only renewed', () => {
+    const params = { id: overviewBody.id, threadId: '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d' }
+    const follow = { id: 'f-1', userId: 'user_1', createdAt: '2026-11-01T08:00:00.000Z', expiresAt: '2026-12-01T08:00:00.000Z' }
+    expect(said('mail-thread-follow', params, { follow, renewed: false })).toContain('unfollow')
+    expect(said('mail-thread-follow', params, { follow, renewed: true })).not.toContain('unfollow')
+  })
+})
+
 describe('the classification print', () => {
   it('shows the contested document value and its page, and explains that nothing is requested', () => {
     const text = printed('classification-evaluate', classificationBody)

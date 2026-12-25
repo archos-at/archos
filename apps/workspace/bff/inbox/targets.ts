@@ -61,6 +61,9 @@ function rootSortHref(shelfPath: string, runId: string | null | undefined): stri
   return run ? `${shelfPath}?rootSort=${encodeURIComponent(run)}` : shelfPath
 }
 
+const minutesHref = (documentId: string, minutesId: string): string =>
+  `/app/minutes/${encodeURIComponent(documentId)}?minutes=${encodeURIComponent(minutesId)}`
+
 function shareableTarget(type: ShareableResourceType): InboxTargetDescriptor {
   return {
     type,
@@ -72,6 +75,7 @@ function shareableTarget(type: ShareableResourceType): InboxTargetDescriptor {
         projectId: access.container.projectId,
         deepLink: (context) => {
           const anchor = context.anchorId ?? undefined
+          if (context.itemType === 'drawing_review.minutes_sent' && anchor) return minutesHref(resourceId, anchor)
           const onMark = MARK_ANCHORED_INBOX_TYPES.includes(context.itemType)
           const onProposal = PROPOSAL_ANCHORED_INBOX_TYPES.includes(context.itemType)
           return describeResource(type).deepLink(resourceId, {

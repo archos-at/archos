@@ -9,22 +9,11 @@ import { PDF_PAGE, PDF_THEME, PDF_TYPE } from './theme'
 export interface CoverFact {
   label: string
   value: string
-  mono?: boolean
-}
-
-export interface DocumentChrome {
-  headerLine: string
-  prose: string
-  disclaimer: string
-  footerLine: string
-  aiDisclosure?: string
 }
 
 export interface CoverInfo {
   title: string
   facts: CoverFact[]
-  chrome?: DocumentChrome
-  notice?: { title: string; body: string }
 }
 
 const styles = StyleSheet.create({
@@ -60,23 +49,6 @@ const styles = StyleSheet.create({
     paddingTop: 44,
     flexGrow: 1,
   },
-  coverNotice: {
-    borderLeftWidth: 3,
-    borderLeftColor: PDF_THEME.ink,
-    paddingLeft: 10,
-    paddingVertical: 2,
-    marginBottom: 28,
-  },
-  coverNoticeTitle: {
-    fontSize: 10,
-    fontWeight: 'bold',
-    marginBottom: 2,
-  },
-  coverNoticeBody: {
-    fontSize: 9,
-    color: PDF_THEME.subtle,
-    lineHeight: 1.45,
-  },
   factRow: {
     flexDirection: 'row',
     borderBottomWidth: 1,
@@ -92,38 +64,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     fontSize: PDF_TYPE.body,
     color: PDF_THEME.ink,
-  },
-  factValueMono: {
-    fontFamily: 'Courier',
-    fontSize: PDF_TYPE.body - 1,
-  },
-  coverHeaderLine: {
-    fontSize: PDF_TYPE.chrome,
-    color: PDF_THEME.subtle,
-    marginBottom: 22,
-  },
-  coverDisclosure: {
-    fontSize: PDF_TYPE.chrome,
-    color: PDF_THEME.ink,
-    marginTop: -14,
-    marginBottom: 22,
-  },
-  coverProse: {
-    marginTop: 26,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: PDF_THEME.hairline,
-  },
-  coverProseText: {
-    fontSize: PDF_TYPE.meta,
-    color: PDF_THEME.subtle,
-    lineHeight: 1.45,
-  },
-  coverDisclaimer: {
-    fontSize: PDF_TYPE.meta,
-    color: PDF_THEME.subtle,
-    lineHeight: 1.45,
-    marginTop: 6,
   },
   coverFooter: {
     position: 'absolute',
@@ -173,11 +113,6 @@ const styles = StyleSheet.create({
     borderTopColor: PDF_THEME.hairline,
     paddingTop: 8,
   },
-  footerText: {
-    fontFamily: 'Helvetica',
-    fontSize: PDF_TYPE.chrome,
-    color: PDF_THEME.subtle,
-  },
   pageNumber: {
     fontFamily: 'Helvetica',
     fontSize: PDF_TYPE.chrome,
@@ -211,13 +146,9 @@ export const RunningHeader: React.FC<{ title: string }> = ({ title }) => (
   </View>
 )
 
-export const PageFooter: React.FC<{ line?: string }> = ({ line }) => (
+export const PageFooter: React.FC = () => (
   <View style={styles.footer} fixed>
     <BrandLockup size={8} color={PDF_THEME.subtle} />
-    {/* Between the wordmark and the numeral, because that is where a reader's eye
-        is not: the two ends of a footer are the two things they look for, and
-        „Entwurf, nicht freigegeben" is the thing they should meet on the way. */}
-    {line ? <Text style={styles.footerText}>{line}</Text> : null}
     <Text
       style={styles.pageNumber}
       render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`}
@@ -238,30 +169,12 @@ export const CoverContent: React.FC<{ cover: CoverInfo }> = ({ cover }) => (
     </View>
 
     <View style={styles.coverBody}>
-      {cover.chrome ? <Text style={styles.coverHeaderLine}>{cover.chrome.headerLine}</Text> : null}
-      {cover.chrome?.aiDisclosure ? (
-        <Text style={styles.coverDisclosure}>{cover.chrome.aiDisclosure}</Text>
-      ) : null}
-      {cover.notice ? (
-        <View style={styles.coverNotice} wrap={false}>
-          <Text style={styles.coverNoticeTitle}>{cover.notice.title}</Text>
-          <Text style={styles.coverNoticeBody}>{cover.notice.body}</Text>
-        </View>
-      ) : null}
       {cover.facts.map((fact, index) => (
         <View key={index} style={styles.factRow}>
           <Text style={styles.factLabel}>{fact.label}</Text>
-          <Text style={[styles.factValue, ...(fact.mono ? [styles.factValueMono] : [])]}>
-            {fact.value}
-          </Text>
+          <Text style={styles.factValue}>{fact.value}</Text>
         </View>
       ))}
-      {cover.chrome ? (
-        <View style={styles.coverProse} wrap={false}>
-          <Text style={styles.coverProseText}>{cover.chrome.prose}</Text>
-          <Text style={styles.coverDisclaimer}>{cover.chrome.disclaimer}</Text>
-        </View>
-      ) : null}
     </View>
 
     {/* The icon's glyph at the foot of the cover, with the accent rule

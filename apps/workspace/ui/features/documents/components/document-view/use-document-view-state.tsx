@@ -176,8 +176,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const pagePicture = surface.kind === 'pages' && surface.picture
   const isFailed = file.status === 'failed'
   const heldVerdict = useMemo(
-    () => (isHeld ? quarantineVerdictOf({ quarantine: file.quarantine, errorMessage: file.errorMessage }) : null),
-    [isHeld, file.quarantine, file.errorMessage]
+    () => (isHeld ? quarantineVerdictOf({ quarantine: file.quarantine }) : null),
+    [isHeld, file.quarantine]
   )
   const [shownFinding, setShownFinding] = useState<QuarantineFinding | null>(null)
   useEffect(() => {

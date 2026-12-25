@@ -32,8 +32,7 @@ vi.mock('./repository', () => ({
   findDocumentInOrg: vi.fn(),
   findLiveDocumentByFilename: vi.fn().mockResolvedValue(null),
   findFreeDocumentName: vi.fn(),
-  findFolderPathInProject: vi.fn().mockResolvedValue(null),
-  findFolderPathInOfficeShelf: vi.fn().mockResolvedValue(null),
+  findFolderPathOnShelf: vi.fn().mockResolvedValue(null),
   insertDocument: vi.fn().mockResolvedValue(undefined),
   replaceDocumentFile: vi.fn().mockResolvedValue(undefined),
 }))
@@ -73,7 +72,7 @@ import { getAccessibleDocument } from './access'
 import { OlderTitleBlockError } from './older-revision'
 import {
   findDocumentInOrg,
-  findFolderPathInProject,
+  findFolderPathOnShelf,
   findFreeDocumentName,
   findLiveDocumentByFilename,
   insertDocument,
@@ -424,7 +423,7 @@ describe('uploadDocument refuses an IFC model into a restricted folder', () => {
 
   it('still files any other document into the restricted folder, under the folder’s own collection', async () => {
     vi.mocked(getProjectFolderAccess).mockResolvedValueOnce(restricted())
-    vi.mocked(findFolderPathInProject).mockResolvedValueOnce('Leitung')
+    vi.mocked(findFolderPathOnShelf).mockResolvedValueOnce('Leitung')
 
     await uploadDocument(session, { ...makeInput({ name: 'Bauzeitplan.pdf' }), folderId: 'f-restricted' }, REQUEST)
 
@@ -432,7 +431,7 @@ describe('uploadDocument refuses an IFC model into a restricted folder', () => {
   })
 
   it('refuses a folder the project does not have, before a byte is sent', async () => {
-    vi.mocked(findFolderPathInProject).mockResolvedValueOnce(null)
+    vi.mocked(findFolderPathOnShelf).mockResolvedValueOnce(null)
 
     await expect(uploadDocument(session, { ...makeInput(), folderId: 'f-gone' }, REQUEST)).rejects.toBeInstanceOf(NotFoundError)
     expect(files.upload).not.toHaveBeenCalled()
@@ -732,13 +731,13 @@ describe('an upload into a folder that holds the name: the Finder’s three answ
 
   beforeEach(() => {
     vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-    vi.mocked(findFolderPathInProject).mockResolvedValue('Pläne')
+    vi.mocked(findFolderPathOnShelf).mockResolvedValue('Pläne')
     holding(holder)
     vi.mocked(findFreeDocumentName).mockReset().mockResolvedValue('plan 2.pdf')
   })
 
   afterEach(() => {
-    vi.mocked(findFolderPathInProject).mockResolvedValue(null)
+    vi.mocked(findFolderPathOnShelf).mockResolvedValue(null)
   })
 
   it('asks first: 409 name_conflict naming what is there and the next free name, writes no row and keeps no file', async () => {
@@ -896,11 +895,11 @@ describe('restricted folders (ADR-0087)', () => {
 
   beforeEach(() => {
     vi.mocked(getProjectFolderAccess).mockResolvedValue(restricted)
-    vi.mocked(findFolderPathInProject).mockResolvedValue('Verwaltung/Verträge')
+    vi.mocked(findFolderPathOnShelf).mockResolvedValue('Verwaltung/Verträge')
   })
 
   afterEach(() => {
-    vi.mocked(findFolderPathInProject).mockResolvedValue(null)
+    vi.mocked(findFolderPathOnShelf).mockResolvedValue(null)
     vi.mocked(getProjectFolderAccess).mockImplementation(async (_session, _project, collection) => ({
       ...restricted,
       hiddenFolderIds: new Set<string>(),

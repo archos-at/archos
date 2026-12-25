@@ -2,8 +2,7 @@ import { NextResponse } from 'next/server'
 import { platformApiRoute } from '@/lib/api/platform-handler'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { parseJsonBody } from '@/lib/api/handler'
-import { recordAuditEvent } from '@/lib/audit/service'
-import { getPlatformOrganizationId } from '@/lib/authz/platform'
+import { recordPlatformAuditEvent } from '@/lib/audit/platform-event'
 import { retrievalSettingsPutSchema } from '@/lib/platform/platform-wire'
 import { RETRIEVAL_SETTINGS } from '@/lib/retrieval-settings/catalog'
 import {
@@ -30,26 +29,18 @@ export const PUT = platformApiRoute(
       actorEmail: session.email ?? null,
     })
 
-    const platformOrgId = await getPlatformOrganizationId()
-    if (platformOrgId) {
-      await recordAuditEvent({
-        organizationId: platformOrgId,
-        actor: { userId: session.userId, email: session.email },
-        action: 'platform.retrieval_settings.updated',
-        targetType: 'platform_retrieval_settings',
-        targetId: 'platform',
-        metadata: {
-          settings: JSON.stringify(input.settings),
-          changed: Object.keys(input.settings).length,
-          note: input.note ?? null,
-        },
-        request,
-      })
-    } else {
-      console.error(
-        '[Platform Retrieval Settings] Settings were saved without an audit event: the platform organization did not resolve'
-      )
-    }
+    await recordPlatformAuditEvent({
+      actor: { userId: session.userId, email: session.email },
+      action: 'platform.retrieval_settings.updated',
+      targetType: 'platform_retrieval_settings',
+      targetId: 'platform',
+      metadata: {
+        settings: JSON.stringify(input.settings),
+        changed: Object.keys(input.settings).length,
+        note: input.note ?? null,
+      },
+      request,
+    })
 
     return NextResponse.json({ settings: await listPlatformRetrievalSettings() })
   },

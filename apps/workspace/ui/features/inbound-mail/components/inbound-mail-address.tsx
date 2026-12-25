@@ -32,7 +32,7 @@ import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useLocale, useTranslations } from '@/i18n'
 import { useTransientFlag } from '@/hooks/use-transient-flag'
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { startBrowserDownload } from '@/lib/browser-download'
+import { saveBlob } from '@/lib/browser-download'
 import type { InboundMailAddressView } from '@/lib/inbound-mail/inbound-mail-wire'
 import {
   INBOUND_MAIL_ADDRESS_STATS_DAYS,
@@ -57,10 +57,7 @@ import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 import { settingsCopy } from '@/i18n/namespaces/settings'
 
 function saveContact(address: string, projectName: string, name: string, note: string): void {
-  const blob = new Blob([contactCard({ name, address, note })], { type: 'text/vcard;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  startBrowserDownload(url, contactCardFileName(projectName))
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  saveBlob(new Blob([contactCard({ name, address, note })], { type: 'text/vcard;charset=utf-8' }), contactCardFileName(projectName))
 }
 
 function CopyAddressButton({ value, surface }: { value: string; surface: AddressSurface }): JSX.Element {

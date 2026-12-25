@@ -4,6 +4,8 @@
 import { describe, expect, it } from 'vitest'
 import * as editor from '@/features/documents/pages/lib/page-elements'
 import { answerPoint } from '@/lib/annotations/answer-point'
+import { translatorFor } from '@/i18n/namespace'
+import { answerExportCopy } from '@/i18n/namespaces/answer-export'
 import { markdownToBlocks } from '@/lib/answer-export/markdown'
 
 import { stripDirectives } from './answer-directives'
@@ -112,7 +114,7 @@ describe('what is made of the plain Markdown', () => {
   })
 
   it('prints a file with the title and the address of a card', () => {
-    expect(markdownToBlocks(page)).toEqual([
+    expect(markdownToBlocks(page, translatorFor(answerExportCopy, 'de'))).toEqual([
       { kind: 'paragraph', runs: [{ text: 'Mit @Anna klären.' }] },
       { kind: 'paragraph', runs: [{ text: `Wandaufbau (${HREF})` }] },
     ])

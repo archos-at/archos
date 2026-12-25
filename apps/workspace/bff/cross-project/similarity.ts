@@ -1,6 +1,7 @@
 import type { Project } from '@/lib/db/schema/projects'
 import { intakeFact, valuesByBuilding, type ProfileFacts } from '@/lib/project-intake/fact-keys'
 import { buildingNumber } from '@/lib/project-profile/intake-building-keys'
+import { valuesOf } from '@/lib/project-profile/fact-values'
 import { normalizeProfileToken } from '@/lib/project-profile/legacy-names'
 
 export interface SimilarityFacts {
@@ -12,11 +13,6 @@ export interface SimilarityFacts {
 }
 
 type Profile = Pick<Project, 'profile'>['profile']
-
-function valuesOf(value: unknown): unknown[] {
-  if (value === null || value === undefined) return []
-  return Array.isArray(value) ? (value as unknown[]) : [value]
-}
 
 function storedValues(entries: ProfileFacts, key: string): unknown[] {
   if (intakeFact(key).scope !== 'building') return valuesOf(entries[key]?.value)

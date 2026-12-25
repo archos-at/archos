@@ -151,9 +151,9 @@ export function AddDocumentDialog(props: {
     const response = await fetch(...requestOf(countryId, draft)).catch(() => null)
     setBusy(false)
     if (response?.ok) return void (setDone((await response.json()) as AddDocumentResult), onAdded())
-    const problem = ((await response?.json().catch(() => null)) ?? {}) as { code?: string; detail?: string }
+    const problem = ((await response?.json().catch(() => null)) ?? {}) as { code?: string; detail?: string; error?: string }
     const code = KNOWN_CODES.find((one) => one === problem.code)
-    setError(code ? a(`errors.${code}`) : (problem.detail ?? a('errors.failed')))
+    setError(code ? a(`errors.${code}`) : (problem.detail ?? problem.error ?? a('errors.failed')))
   }
 
   return (

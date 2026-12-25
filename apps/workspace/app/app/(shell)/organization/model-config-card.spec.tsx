@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import { I18nProvider } from '@/i18n'
 import { ModelConfigCard } from './model-config-card'
 
@@ -20,6 +21,8 @@ const versions = {
   activeVersionId: null,
 }
 
+afterEach(() => vi.unstubAllGlobals())
+
 describe('the models an office uses', () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -27,7 +30,6 @@ describe('the models an office uses', () => {
       vi.fn(async (url: string) => Response.json(url.startsWith('/api/organization/model-config/versions') ? versions : config))
     )
   })
-  afterEach(() => vi.unstubAllGlobals())
 
   it('are named as a person reads them, with the id only for whoever points at it', async () => {
     render(
@@ -44,5 +46,49 @@ describe('the models an office uses', () => {
     fireEvent.click(screen.getByRole('button', { name: /Version history/ }))
     const entry = await screen.findByText(/^Helper tasks: GPT-6 Luna$/)
     expect(entry.getAttribute('title')).toBe('openai/gpt-6-luna')
+  })
+})
+
+function stubOffice(): void {
+  const office = { zdrOnly: false }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/api/organization/model-config/zdr') {
+        office.zdrOnly = (JSON.parse(String(init?.body)) as { enabled: boolean }).enabled
+        return Response.json({})
+      }
+      if (url.startsWith('/api/organization/model-config/models')) {
+        return Response.json({
+          models: [{ id: 'vendor/chosen', name: 'Chosen One', contextLength: 8192, creditsPerRequest: null, zdrSafe: true }],
+        })
+      }
+      return Response.json({
+        agentGroups: [{ id: 'answers', label: 'Answers', description: 'Writes the answer', requirements: GROUP.requirements }],
+        defaults: { answers: 'vendor/default' },
+        catalogSource: null,
+        zdrOnly: office.zdrOnly,
+        activeVersion: null,
+      })
+    })
+  )
+}
+
+describe('ModelConfigCard', () => {
+  test('keeps a model chosen but not saved yet, by its name, when the zero-retention switch is turned', async () => {
+    stubOffice()
+    const user = userEvent.setup()
+    render(<ModelConfigCard />)
+
+    await user.click(await screen.findByRole('button', { name: 'Change' }))
+    await user.click(await screen.findByRole('option', { name: /vendor\/chosen/ }))
+    expect(screen.getByRole('button', { name: 'Save as new version' })).toBeInTheDocument()
+    await user.click(screen.getByRole('switch'))
+
+    await waitFor(() => expect(screen.getByRole('switch')).toBeChecked())
+    expect(screen.getByTestId('model-name-answers')).toHaveTextContent(/^Chosen One$/)
+    expect(screen.getByTestId('model-name-answers').getAttribute('title')).toBe('vendor/chosen')
+    expect(screen.getByRole('button', { name: 'Save as new version' })).toBeInTheDocument()
   })
 })

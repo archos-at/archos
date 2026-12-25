@@ -46,7 +46,7 @@ export default async function AppLayout({ children }: AppLayoutProps): Promise<J
         )
       }
     } catch {
-      // shortcuts layer rather than breaking the whole /app subtree.
+      // A failed session or flag read costs the shortcuts and the push offer, not the whole /app subtree.
     }
 
     return (

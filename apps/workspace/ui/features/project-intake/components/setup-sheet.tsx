@@ -7,11 +7,8 @@ import { LoadError } from '@/components/ui/load-error'
 import { PageSheet } from '@/components/ui/page-sheet'
 import { useTranslations } from '@/i18n'
 import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
-import {
-  createProjectIntakeClient,
-  ProjectIntakeRequestError,
-  type ProjectIntakeClient,
-} from '@/lib/project-intake/client'
+import { RequestError } from '@/lib/api/json-client'
+import { createProjectIntakeClient, type ProjectIntakeClient } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { useAskProject } from '../hooks/use-ask-project'
 import { useIntake } from '../hooks/use-intake'
@@ -68,7 +65,7 @@ function SetupSheetHost({
     try {
       setLoaded({ kind: 'ready', view: await api.get(projectId) })
     } catch (error) {
-      if (error instanceof ProjectIntakeRequestError && error.status === 404) setLoaded({ kind: 'none' })
+      if (error instanceof RequestError && error.status === 404) setLoaded({ kind: 'none' })
       else {
         console.error('[project-intake] the setup could not be loaded:', error)
         setLoaded({ kind: 'failed' })

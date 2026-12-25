@@ -29,8 +29,7 @@ import {
   type RevisionChangesResponse,
   type RevisionFactsView,
 } from './changes-wire'
-import { listComparisons, MAX_COMPARISONS_READ, pickComparisonPoints, releasePickedPages } from './comparisons-repository'
-import { currentComparisons } from './current-comparisons'
+import { findComparison, findCurrentPair, listPairComparisons, listShownPages, pickComparisonPoints, releasePickedPages, type ComparisonPair } from './comparisons-repository'
 import { listChanges } from './revision-changes-repository'
 import { listBulkNotes } from './repository'
 import { bulkNoteView } from './service'
@@ -165,15 +164,15 @@ export interface ComparedRevision {
 }
 
 export async function comparedRevision(organizationId: string, doc: Document): Promise<ComparedRevision> {
-  const kept = await listComparisons(organizationId, doc.id)
-  const current = currentComparisons(kept, doc.publishedVersionId ?? null)
+  const pair = await findCurrentPair(organizationId, doc.id, doc.publishedVersionId ?? null)
+  const { pages: current, cut: pagesCut } = pair ? await listShownPages(pair) : { pages: [], cut: false }
   const [changes, comparing, reading] = await Promise.all([
     changesOf(organizationId, current),
     comparisonRunning(organizationId, doc),
     current.length > 0 ? false : awaitsReading(organizationId, doc),
   ])
   const status = comparisonStatus({ compared: current.length > 0, comparing, reading })
-  return { status, askAgainInSeconds: ASK_AGAIN_SECONDS[status], current, changes, unlisted: unlistedOf(current, changes), pagesCut: current.length >= MAX_COMPARISONS_READ && current.length === kept.length }
+  return { status, askAgainInSeconds: ASK_AGAIN_SECONDS[status], current, changes, unlisted: unlistedOf(current, changes), pagesCut }
 }
 
 export async function readRevisionChanges(session: AuthorizedSession, documentId: string): Promise<RevisionChangesResponse> {
@@ -198,9 +197,8 @@ export async function readRevisionChanges(session: AuthorizedSession, documentId
 
 type Older = Pick<RevisionChangesRequest, 'olderDocumentId' | 'olderVersionId'>
 
-async function olderSideOf(session: AuthorizedSession, doc: Document, rows: readonly RevisionComparisonRow[]): Promise<Older | null> {
-  const [row] = rows
-  if (row) return { olderDocumentId: row.olderDocumentId, olderVersionId: row.olderVersionId }
+async function olderSideOf(session: AuthorizedSession, doc: Document, pair: ComparisonPair | null): Promise<Older | null> {
+  if (pair) return { olderDocumentId: pair.olderDocumentId, olderVersionId: pair.olderVersionId }
   const version = doc.publishedVersionId ? await findDocumentVersion(doc.publishedVersionId, doc.id, session.organizationId) : null
   if (version && version.versionNumber > 1) return { olderDocumentId: doc.id }
   const [older] = (await loadRevisionLinks(session, [doc], await shelfReaderFor(session, doc))).get(doc.id)?.supersedes ?? []
@@ -211,10 +209,10 @@ async function olderSideOf(session: AuthorizedSession, doc: Document, rows: read
 export async function compareAgain(session: AuthorizedSession, documentId: string): Promise<CompareAgainResponse> {
   const { organizationId, userId, email } = session
   const doc = await requireWritableDocument(session, documentId)
-  const rows = currentComparisons(await listComparisons(organizationId, doc.id), doc.publishedVersionId ?? null)
-  const broke = rows.some((row) => row.state === 'failed' && comparisonView(row).reasons.some(({ reason }) => WORTH_ANOTHER_RUN.has(reason)))
-  if (rows.length > 0 && !broke) throw new ConflictError('This comparison has ended; another run would find the same.')
-  const older = await olderSideOf(session, doc, rows)
+  const pair = await findCurrentPair(organizationId, doc.id, doc.publishedVersionId ?? null)
+  const broke = pair !== null && (await listPairComparisons(pair)).some((row) => row.state === 'failed' && comparisonView(row).reasons.some(({ reason }) => WORTH_ANOTHER_RUN.has(reason)))
+  if (pair && !broke) throw new ConflictError('This comparison has ended; another run would find the same.')
+  const older = await olderSideOf(session, doc, pair)
   const job = older && planRevisionChanges({ organizationId, actorUserId: userId, actorEmail: email ?? null, documentId: doc.id, versionId: doc.publishedVersionId ?? null, ...older })
   if (!job) throw new ConflictError('There is no earlier revision to compare this drawing with.')
   return { queued: await queueRevisionChanges({ ...job, priority: BFF_JOB_PRIORITY.interactive }) }
@@ -224,9 +222,9 @@ export async function compareAgain(session: AuthorizedSession, documentId: strin
 export async function alignByPoints(session: AuthorizedSession, documentId: string, body: unknown): Promise<AlignByPointsResponse> {
   const parsed = alignByPointsRequestSchema.parse(body)
   const doc = await requireWritableDocument(session, documentId)
-  const current = currentComparisons(await listComparisons(session.organizationId, doc.id), doc.publishedVersionId ?? null)
-  const page = current.find((row) => row.page === parsed.page)
-  if (!page || page.state !== 'failed') throw new ConflictError('This page is not waiting for points to align it.')
+  const pair = await findCurrentPair(session.organizationId, doc.id, doc.publishedVersionId ?? null)
+  const page = pair && (await findComparison(pair, parsed.page))
+  if (!pair || page?.state !== 'failed') throw new ConflictError('This page is not waiting for points to align it.')
   const points = { older: parsed.older, newer: parsed.newer }
   const picked = await pickComparisonPoints({
     organizationId: session.organizationId,
@@ -235,13 +233,6 @@ export async function alignByPoints(session: AuthorizedSession, documentId: stri
     pointsBy: session.userId,
   })
   if (!picked) throw new ConflictError('The comparison changed in the meantime.')
-  const pair = {
-    organizationId: session.organizationId,
-    documentId: doc.id,
-    versionId: picked.versionId,
-    olderDocumentId: picked.olderDocumentId,
-    olderVersionId: picked.olderVersionId,
-  }
   const job = planRevisionChanges({ ...pair, actorUserId: session.userId, actorEmail: session.email ?? null }, { page: parsed.page, points })
   let queued = false
   try {

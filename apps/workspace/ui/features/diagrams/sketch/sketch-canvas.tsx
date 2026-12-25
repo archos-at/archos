@@ -10,7 +10,7 @@ import {
   serializeAsJSON,
 } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
-import { DIAGRAM_SOURCE_FACTS } from '@/lib/diagrams/diagram-sources'
+import { MAX_SOURCE_BYTES_BY_KIND } from '@/lib/diagrams/diagram-sources'
 import { SKETCH_FONT_FAMILY, SKETCH_FONT_SIZE } from './sketch-from-model'
 import { fileableSketchSvg } from './sketch-svg'
 
@@ -33,7 +33,7 @@ function sceneVersion(elements: readonly { version: number; isDeleted?: boolean 
   return elements.reduce((sum, element) => sum + element.version + (element.isDeleted ? 1 : 0), 0)
 }
 
-const MAX_SCENE_BYTES = DIAGRAM_SOURCE_FACTS.excalidraw.maxSourceBytes
+const MAX_SCENE_BYTES = MAX_SOURCE_BYTES_BY_KIND.excalidraw
 
 export class SketchTooLargeError extends Error {
   constructor() {

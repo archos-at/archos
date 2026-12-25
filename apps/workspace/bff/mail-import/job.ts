@@ -19,7 +19,13 @@ import { inboxGroupKey } from '@/lib/inbox/registry'
 import { emitInboxItems } from '@/lib/inbox/service'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { findOpenJobId } from '@/lib/jobs-queue/repository'
-import { BFF_JOB_PRIORITY, requesterOf, type JobSliceResult, type MailImportPayload } from '@/lib/jobs-queue/types'
+import {
+  BFF_JOB_PRIORITY,
+  requesterOf,
+  type JobSliceResult,
+  type MailImportPayload,
+  type MailInFlight,
+} from '@/lib/jobs-queue/types'
 import { findRootProjectFolderByName, getOrCreateProjectFolderByName } from '@/lib/projects/folder-service'
 import { RENDER_LEASE_RETRY_MS } from '@/lib/mail-thread/append'
 import { renderPendingThreads } from '@/lib/mail-thread/archive'
@@ -89,9 +95,10 @@ export async function runMailImportSlice(
     return done
   }
   try {
-    const end = await fileUntilBudget(session, row)
+    const end = await fileUntilBudget(session, row, payload.inFlight ?? null)
     if (end === 'done') return done
-    return end === 'more' ? { done: false, payload } : { done: false, payload, notBefore: end.notBefore }
+    const { inFlight, notBefore } = end
+    return { done: false, payload: { ...payload, inFlight: inFlight ?? undefined }, notBefore }
   } catch (error) {
     const failure = failureOf(error)
     if (failure) {
@@ -127,13 +134,17 @@ async function handOn(organizationId: string, payload: MailImportPayload, detail
   })
 }
 
-type SliceEnd = 'done' | 'more' | { notBefore: Date }
+type SliceEnd = 'done' | { inFlight: MailInFlight | null; notBefore?: Date }
 
 type FilingEnd = 'completed' | 'more' | 'moved_on' | 'busy'
 
-async function fileUntilBudget(session: AuthorizedSession, initial: MailImport): Promise<SliceEnd> {
+async function fileUntilBudget(
+  session: AuthorizedSession,
+  initial: MailImport,
+  inFlight: MailInFlight | null,
+): Promise<SliceEnd> {
   const deadline = Date.now() + MAIL_IMPORT_SLICE_BUDGET_MS
-  const context = await startSlice(session, initial, deadline)
+  const context = await startSlice(session, initial, deadline, inFlight)
   if (!context) return 'done'
   let filing: FilingEnd
   try {
@@ -151,8 +162,10 @@ async function fileUntilBudget(session: AuthorizedSession, initial: MailImport):
   const waiting = await renderThreads(context, deadline)
   announceToShelf(context.mailImport)
   if (filing === 'moved_on') return 'done'
-  if (filing === 'busy' || waiting > 0) return { notBefore: new Date(Date.now() + RENDER_LEASE_RETRY_MS) }
-  if (filing === 'more') return 'more'
+  if (filing === 'busy' || waiting > 0) {
+    return { inFlight: context.inFlight, notBefore: new Date(Date.now() + RENDER_LEASE_RETRY_MS) }
+  }
+  if (filing === 'more') return { inFlight: context.inFlight }
   await finish(context.mailImport, 'completed', null)
   return 'done'
 }
@@ -211,6 +224,7 @@ async function startSlice(
   session: AuthorizedSession,
   initial: MailImport,
   deadline: number,
+  inFlight: MailInFlight | null,
 ): Promise<FilingContext | null> {
   const running =
     initial.status === 'importing'
@@ -245,6 +259,7 @@ async function startSlice(
     archiveFolderId,
     request,
     deadline,
+    inFlight,
     uploadBatch: await openImportBatch(session, running),
     locale: await newThreadLocaleFor(session),
   })
@@ -317,6 +332,7 @@ async function fileItem(context: FilingContext, item: ArchiveItem): Promise<bool
     skippedSamples,
   })
   if (!moved) return false
+  context.inFlight = null
   if (filedMail) await recordNameStops(context, filedMail)
   context.mailImport = {
     ...current,

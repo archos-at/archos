@@ -147,6 +147,7 @@ export const files = {
     noInlinePreview: 'No inline preview for this file type. Download the file to view the full document.',
     textTruncated:
       'Only the beginning of this file is shown. Download it to read the whole thing.',
+    rowsTruncated: 'Only the first {count} rows of this table are shown. Download the file to see them all.',
     passageMissing: 'Passage no longer found:',
     citedMissing: 'The cited passage is no longer in this text.',
     status: 'Status',
@@ -1272,7 +1273,6 @@ export const files = {
     uploadFailed: 'The upload failed.',
     uploadNetwork: 'No connection while uploading. Please try again.',
     uploadStalled: 'The connection stopped sending, so the upload was stopped.',
-    uploadTimeout: 'The upload took too long.',
     uploadTooLarge: '“{name}” is larger than your office may upload.',
     uploadTooLargeLimit: '“{name}” is larger than your office may upload: at most {limit} per file.',
     uploadStorageFull: "Your office's storage is full. Nothing was uploaded.",

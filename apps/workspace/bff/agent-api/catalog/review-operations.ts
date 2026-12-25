@@ -338,7 +338,7 @@ export const reviewChange = mergeOperations({
     'meeting-start': '`meeting-start` starts a meeting (Besprechung) that walks the open items.',
     'meeting-change': '`meeting-change` sets who is present or ends the meeting.',
     'meeting-record': '`meeting-record` records what the meeting decided on an item.',
-    'minutes-save': '`minutes-save` keeps the ended meeting’s minutes and can send them.',
+    'minutes-save': '`minutes-save` keeps the ended meeting’s minutes and can send them to the colleagues’ inbox; guests get nothing.',
   },
   discriminator: 'act',
   variants: {

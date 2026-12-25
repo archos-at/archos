@@ -1,7 +1,7 @@
 import type { ProposalTransport } from '@/features/cards/hooks/proposal-transport'
 import type { ChangeOnCard } from '@/features/cad'
 import type { CadFiledView, CadWorkView } from '@/lib/cad/wire'
-import { ProposalRequestError } from '@/lib/proposals/client'
+import { RequestError } from '@/lib/api/json-client'
 import type { ProposedChangeStatus, ProposedChangeView } from '@/lib/proposals/types'
 import { PROJECT_ID } from './cad'
 
@@ -64,8 +64,8 @@ export const filingProposal = (id: string, answer: CadWorkView): ProposedChangeV
     decidedByName: 'Anna Berger',
   }) as unknown as ProposedChangeView
 
-export const refusedAs = (status: number, reason: string): ProposalRequestError =>
-  new ProposalRequestError(status, reason.toUpperCase(), 'dev', { reason })
+export const refusedAs = (status: number, reason: string): RequestError =>
+  new RequestError(status, reason.toUpperCase(), 'dev', reason, { reason })
 
 function applyTo(changes: ChangeOnCard[], changeId: string, without: readonly string[]): void {
   const at = changes.findIndex(({ id }) => id === changeId)
@@ -104,7 +104,7 @@ export function transportFor(
     live: false,
     get: async (id) => {
       const proposal = held.get(id)
-      if (!proposal || id === 'proposal-replaced') throw new ProposalRequestError(404, 'NOT_FOUND', 'dev')
+      if (!proposal || id === 'proposal-replaced') throw new RequestError(404, 'NOT_FOUND', 'dev')
       return { proposal }
     },
     apply: async (id, body) => {

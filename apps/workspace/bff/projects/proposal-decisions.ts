@@ -12,6 +12,7 @@ import {
   formatBoundedDigest,
   type DigestLineItem,
 } from '@/lib/knowledge/digest-format'
+import { isRecord } from '@/lib/agent-api/json-record'
 
 export const PROPOSAL_DECISIONS_HEADER = 'PROPOSAL_DECISIONS v1'
 const MESSAGE_SCAN_LIMIT = 40
@@ -27,9 +28,6 @@ type Decision =
   | 'partiallyApplied'
 
 const INSTANT = z.string().datetime({ offset: true })
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const asString = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined

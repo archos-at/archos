@@ -356,6 +356,7 @@ describe.skipIf(!url)('an operator’s agent onboards a synthetic country throug
     expect(bare).toMatchObject({ status: 403, body: { code: 'PERSON_DECISION_REQUIRED' } })
     expect(await count(sql`SELECT count(*)::int AS n FROM knowledge_source_credentials WHERE record_id = ${`source:${SOURCE}`}`)).toBe(0)
 
+    await ok(expert, 'platform-knowledge-source-credential-set', { ...input, body: { secret: 'xa-key-replaced-9876' } }, { person: 'yes' })
     const set = await ok(expert, 'platform-knowledge-source-credential-set', input, { person: 'yes' })
     expect(JSON.stringify(set)).not.toContain('xa-key-0123456789')
     expect(set).toMatchObject({ credential: { set: true, hint: '…6789' } })
@@ -364,6 +365,7 @@ describe.skipIf(!url)('an operator’s agent onboards a synthetic country throug
     const stored = await withPlatformAccess('synthetic spec credential', async () =>
       db.execute<{ encrypted: string }>(sql`SELECT encrypted_key AS encrypted FROM knowledge_source_credentials WHERE record_id = ${`source:${SOURCE}`}`),
     )
+    expect(stored).toHaveLength(1)
     expect(stored[0]?.encrypted).not.toContain('xa-key-0123456789')
   })
 

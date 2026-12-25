@@ -14,7 +14,7 @@ import { useArrival } from '@/hooks/use-arrival'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadDeviceView, CadModelView } from '@/lib/cad/wire'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCadClient } from '../hooks/client-context'
 import { useComputerSaid } from '../hooks/use-computer-said'
@@ -223,7 +223,7 @@ function DeviceRow({
               {t('station.lastSeen')} <TimeAgo date={device.lastSeenAt} locale={locale} />
             </>
           ) : (
-            t('connect.connectedSince', { date: formatCalendarDate(device.connectedAt, locale) })
+            t('connect.connectedSince', { date: formatDate(device.connectedAt, locale) })
           )}
         </p>
       </div>

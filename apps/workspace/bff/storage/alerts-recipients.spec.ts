@@ -17,9 +17,9 @@ import { findStorageAlertRecipients, STORAGE_ALERT_PERMISSION } from './alerts'
 describe('findStorageAlertRecipients', () => {
   it("asks WorkOS about each member's role within the organization, custom roles included", async () => {
     vi.mocked(listOrganizationMembersWithRoles).mockResolvedValue([
-      { id: 'u_gf', status: 'active', roleSlug: 'org-geschaeftsfuehrung' },
-      { id: 'u_intern', status: 'active', roleSlug: 'member' },
-      { id: 'u_left', status: 'inactive', roleSlug: 'org-geschaeftsfuehrung' },
+      { id: 'u_gf', status: 'active', roles: ['org-geschaeftsfuehrung'] },
+      { id: 'u_intern', status: 'active', roles: ['member'] },
+      { id: 'u_left', status: 'inactive', roles: ['org-geschaeftsfuehrung'] },
     ] as Awaited<ReturnType<typeof listOrganizationMembersWithRoles>>)
     vi.mocked(rolesHoldPermission).mockImplementation(async (_org, roles) => roles.includes('org-geschaeftsfuehrung'))
 

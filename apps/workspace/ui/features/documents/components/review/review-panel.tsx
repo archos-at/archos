@@ -16,6 +16,7 @@ import { formatShortDay, localCalendarDay } from '@/lib/format'
 import { isLive, isMeasurement, isOverdue, type AnnotationView } from '@/lib/annotations/types'
 import { closedSince } from '@/lib/review-meetings/minutes'
 import type { MeetingRecordView } from '@/lib/review-meetings/wire'
+import { isGuestId } from '@/lib/drawing-reviews/wire'
 import { cn } from '@/lib/utils'
 import type { BallKey, DocumentReview } from '../../hooks/use-document-review'
 import { ballCount, hasNoted, roleOf, type BallGroup, type BallPerson } from '../../lib/review-balls'
@@ -443,7 +444,7 @@ function BallSection({
   const title = minutes
     ? tm('closedSince', { day: formatShortDay(minutes.day, locale), count: closedSince(group.marks, minutes.day).length })
     : groupTitle(t, group)
-  const remindable = group.key.startsWith('person:') && review.canAnnotate
+  const remindable = group.key.startsWith('person:') && !isGuestId(group.person?.userId ?? '') && review.canAnnotate
   const onRemind = remindable ? (annotation: AnnotationView) => review.round.remind(annotation.id) : undefined
   return (
     <Collapsible asChild open={open}>

@@ -210,8 +210,7 @@ describe('API authorization coverage', () => {
       (route) =>
         route.file.startsWith('platform/') &&
         route.factory !== null &&
-        route.factory !== 'platformApiRoute' &&
-        !route.file.startsWith('platform/answer-feedback/')
+        route.factory !== 'platformApiRoute'
     ).map((route) => `${route.file} [${route.method}] uses ${route.factory}`)
 
     expect(offenders).toEqual([])

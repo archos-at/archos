@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { buildIntakeProfile } from '@/lib/project-profile/intake-profile'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
-import { FINGERPRINT_KEYS, fingerprintLabels, fingerprintOf, type FingerprintFact } from './fingerprint'
+import { FINGERPRINT_KEYS, fingerprintOf, type FingerprintFact } from './fingerprint'
 
 type Answers = Record<string, ProjectPrimitiveValue>
 
@@ -90,7 +90,6 @@ describe('fingerprintOf', () => {
   it('reads „noch offen" as open, and a project without a profile as entirely open', () => {
     expect(byKey(fingerprintOf(built({ 'C1@bldg1': 'building', 'C10@bldg1': ['open'] }))).construction_method.value).toBeNull()
     expect(fingerprintOf(null).every((fact) => fact.value === null && fact.applies)).toBe(true)
-    expect(fingerprintLabels(null)).toEqual([])
   })
 })
 
@@ -111,9 +110,5 @@ describe('a value only the documents suggest', () => {
     const facts = byKey(fingerprintOf(withSuggestion()))
     expect(facts.building_class).toMatchObject({ value: 'GK 4', suggested: true })
     expect(facts.federal_state).toMatchObject({ value: 'Niederösterreich', suggested: false })
-  })
-
-  it('is marked in the one-line summary the agent’s catalog prints', () => {
-    expect(fingerprintLabels(withSuggestion())).toEqual(['Niederösterreich', 'GK 4 (aus den Unterlagen, unbestätigt)'])
   })
 })

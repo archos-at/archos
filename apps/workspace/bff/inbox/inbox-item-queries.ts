@@ -98,7 +98,7 @@ export async function readGroupPayloads(
 export async function openRecipientsOfGroup(
   organizationId: string,
   groupKey: string,
-  limit = 50,
+  among?: readonly string[],
 ): Promise<string[]> {
   const db = getDb()
   const rows = await db
@@ -110,10 +110,10 @@ export async function openRecipientsOfGroup(
         eq(inboxItems.groupKey, groupKey),
         isNull(inboxItems.resolvedAt),
         isNull(inboxItems.inertAt),
+        among ? inArray(inboxItems.recipientUserId, [...among]) : undefined,
       ),
     )
     .orderBy(inboxItems.createdAt)
-    .limit(limit)
   return rows.map((row) => row.recipientUserId)
 }
 

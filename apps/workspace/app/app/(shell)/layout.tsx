@@ -43,6 +43,7 @@ export default async function AppShellLayout({
     <CadWayIn open={chrome.cadAvailable}>
     <AppShellChrome
       projects={chrome.projects}
+      projectsFailed={chrome.projectsFailed}
       projectActivity={chrome.projectActivity}
       openSetups={chrome.openSetups}
       projectOverviewAfter={<RecentlyDeleted canManageCompliance={chrome.navFlags.canManageCompliance} />}

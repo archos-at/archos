@@ -89,7 +89,8 @@ import {
   type ProjectFolderRow,
 } from '@/lib/projects/folder-service'
 import { onProposalDecided } from '@/lib/proposals/attention'
-import { applyProposal, getProposal, listOpenProposals, ProposalRequestError } from '@/lib/proposals/client'
+import { RequestError } from '@/lib/api/json-client'
+import { applyProposal, getProposal, listOpenProposals } from '@/lib/proposals/client'
 import {
   claimProposedChange,
   deleteUndecidedProposedChange,
@@ -264,7 +265,7 @@ describe('a proposal no conversation made', () => {
   it('is read through its documents: one the reader cannot resolve is a 404', async () => {
     expect((await getProposal(FILING, run)).proposal.id).toBe(FILING)
     vi.mocked(resolveProjectDocumentsByName).mockResolvedValue([])
-    await expect(getProposal(FILING, run)).rejects.toBeInstanceOf(ProposalRequestError)
+    await expect(getProposal(FILING, run)).rejects.toBeInstanceOf(RequestError)
     await expect(getProposal(FILING, run)).rejects.toMatchObject({ status: 404 })
   })
 

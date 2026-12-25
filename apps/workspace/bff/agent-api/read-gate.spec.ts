@@ -100,7 +100,6 @@ const reachOf = (ids: string[], solo: boolean) => ({
   projects: ids.map((id) => ({ id }) as Project),
   restrictedFolders: solo,
   version: audienceOf(solo).version,
-  ownProjectId: 'proj_1',
 })
 
 beforeEach(() => {

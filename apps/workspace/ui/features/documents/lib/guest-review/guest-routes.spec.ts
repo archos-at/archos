@@ -21,6 +21,11 @@ describe('the guest table in front of fetch', () => {
       kind: 'guest',
       path: `/api/guest/review/items/${ITEM}/replies`,
     })
+    expect(route('POST', `/api/documents/${DOC}/annotations/photos`)).toEqual({ kind: 'guest', path: '/api/guest/review/photos' })
+    expect(route('DELETE', `/api/documents/${DOC}/annotations/photos/${ITEM}`)).toEqual({
+      kind: 'guest',
+      path: `/api/guest/review/photos/${ITEM}`,
+    })
     expect(route('GET', `/api/documents/${DOC}/review`)).toEqual({ kind: 'guest', path: '/api/guest/review' })
     expect(route('POST', `/api/documents/${DOC}/review/visit`)).toEqual({ kind: 'guest', path: '/api/guest/review/visit' })
     expect(route('POST', `/api/documents/${DOC}/review/response`)).toEqual({ kind: 'guest', path: '/api/guest/review/response' })

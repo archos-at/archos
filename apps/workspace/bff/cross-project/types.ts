@@ -15,7 +15,6 @@ export const CROSS_PROJECT_MAX_PERMIT_REQUIREMENTS = 6
 export { PROJECT_STATUSES, type ProjectStatus }
 
 export const CROSS_PROJECT_SCOPES = ['similar', 'closed', 'all', 'named'] as const
-export type CrossProjectScope = (typeof CROSS_PROJECT_SCOPES)[number]
 
 export const isoDay = z
   .string()
@@ -161,7 +160,6 @@ export const crossProjectPermitRequirementSchema = z.object({
   legalBasis: z.string().nullable(),
   page: z.number().int().nullable(),
 })
-export type CrossProjectPermitRequirement = z.infer<typeof crossProjectPermitRequirementSchema>
 
 export const crossProjectPermitSchema = z.object({
   project: crossProjectRefSchema,
@@ -223,7 +221,7 @@ export const crossProjectListResponseSchema = z.object({
 export type CrossProjectListResponse = z.infer<typeof crossProjectListResponseSchema>
 
 export const crossProjectBriefRequestSchema = z.object({
-  projectId: z.guid().describe('The project to read: an id from project-list `list: other-projects`, a hit or the reference projects.'),
+  projectId: z.guid().describe('The project to read: an id from project-list `list: other-projects` or a hit.'),
 })
 export type CrossProjectBriefRequest = z.infer<typeof crossProjectBriefRequestSchema>
 

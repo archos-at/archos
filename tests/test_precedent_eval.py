@@ -127,12 +127,9 @@ class TestTheFixtureBff:
 
         assert _lookup(bff, "brief", {"projectId": "nope"})[0] == 404
 
-    def test_the_turn_context_carries_the_catalog_the_production_renderer_wrote(self, bff):
+    def test_the_turn_context_carries_the_profile_the_production_renderer_wrote(self, bff):
         _, body = _post(bff, "/api/internal/turn-context", {})
 
-        catalog = body["data"]["referenceProjects"]
-        assert catalog.splitlines()[0].startswith("- Holzwohnbau Baden, Wiener Straße")
-        assert "Schule Linz" not in catalog  # running: not a reference project
         assert body["data"]["projectContext"].startswith("PROJECT_CONTEXT v1")
 
     def test_every_other_route_is_as_unreachable_as_without_a_bff(self, bff):
@@ -216,13 +213,11 @@ class TestTheScenarios:
         bff.assign("suite-1-wien-1", "wien-bestand")
         bff.assign("suite-1-leer-1", "leeres-buero")
 
-        def turn_context(conversation: str) -> dict:
-            office = bff.office_for(conversation)
-            return office.turn_context()["data"]
+        def profile(conversation: str) -> str:
+            return bff.office_for(conversation).turn_context()["data"]["projectContext"]
 
-        assert turn_context("suite-1-wien-1")["referenceProjects"].startswith("- Bürogebäude Wien 22")
-        assert not turn_context("suite-1-leer-1")["referenceProjects"]
-        assert turn_context("suite-1-unassigned-1")["referenceProjects"].startswith("- Holzwohnbau Baden")
+        assert "federal_state=vienna" in profile("suite-1-wien-1")
+        assert "federal_state=lower_austria" in profile("suite-1-unassigned-1")
         assert bff.office_for("suite-1-leer-1").search({"query": "Traufe"})["projectsInScope"] == 0
 
     def test_a_hit_says_its_land_in_another_offices_search(self):

@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import { type JsonSchemaNode, toJsonSchema } from '@/lib/api/zod-json-schema'
-import { type Schema, accepts, coreOf, elementOf, fieldsOf, isObject } from './input-fields'
+import { type Schema, accepts, coreOf, elementOf, fieldsOf } from './input-fields'
+import { isRecord } from './json-record'
 import { foldedName, nearName } from './near-name'
 
 const MIN_PREFIX = 4
@@ -73,10 +74,10 @@ function candidatesFor(schema: Schema, value: unknown): unknown[] {
             ? value.length === 1
               ? [value[0]]
               : []
-            : isObject(value)
+            : isRecord(value)
               ? [fromObject(value)]
               : []
-  return [...kinds, ...(single === undefined ? [] : [[single]]), ...(isObject(value) ? [] : [asOnlyField(schema, value)])]
+  return [...kinds, ...(single === undefined ? [] : [[single]]), ...(isRecord(value) ? [] : [asOnlyField(schema, value)])]
 }
 
 export function coerced(schema: Schema, value: unknown): unknown {

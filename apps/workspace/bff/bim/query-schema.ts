@@ -209,6 +209,13 @@ const bimQueryObjectSchema = z
         message: 'groupBy "property" needs groupProperty {set, name}',
       })
     }
+    if (request.op === 'aggregate' && request.metric !== 'count' && !request.quantity) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['quantity'],
+        message: `metric "${request.metric}" needs quantity, e.g. NetFloorArea`,
+      })
+    }
   })
 
 const LEGACY_BIM_FACT_NAMES = { gebaeudeklasse: 'buildingClass', hauptnutzung: 'mainUse' } as const

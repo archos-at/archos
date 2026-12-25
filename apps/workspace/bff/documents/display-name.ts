@@ -6,6 +6,11 @@ export interface NamedDocument {
   modelCopy?: { name: string } | null
 }
 
+export interface StoredName {
+  filename: string
+  displayName: string | null
+}
+
 export function documentDisplayName(document: NamedDocument): string {
   return document.displayName?.trim() || document.modelCopy?.name || document.filename
 }
@@ -41,7 +46,7 @@ const PATH_SEPARATOR = /[/\\]/g
 export const fileNameOf = (name: string): string => name.replace(PATH_SEPARATOR, '-')
 
 /** A page keeps its title as it was typed, "1/50" too, and only the file it is stored as goes without the separator. */
-export function storedUnder(name: string): { filename: string; displayName: string | null } {
+export function storedUnder(name: string): StoredName {
   const filename = fileNameOf(name)
   return { filename, displayName: filename === name ? null : name }
 }

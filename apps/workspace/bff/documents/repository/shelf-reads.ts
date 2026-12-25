@@ -4,7 +4,7 @@ import { getDb } from '@/lib/db'
 import { isUuid } from '@/lib/ids'
 import { withTenant } from '@/lib/db/tenant-context'
 import { projectShelf, type DocumentShelf } from '../shelf'
-import { documentAliasKey, documentNameKey, documentNameVariants } from '../name-match'
+import { documentNameKey, documentNameMatchKey, documentNameVariants } from '../name-match'
 import { FILENAME_LOOKUP_MAX_NAMES } from '../filename-lookup'
 import { DOCUMENT_ID_LOOKUP_MAX_IDS } from '../id-lookup'
 import { IN_FLIGHT_DOCUMENT_STATUSES, declaredStatusesIn, type DocumentReadFamily } from '../document-status'
@@ -149,7 +149,7 @@ export function filenameLookupWhere(filenames: readonly string[]): SQL | undefin
   )
   if (bounded.length === 0) return undefined
   const exact = [...new Set(bounded.flatMap(documentNameVariants))]
-  const folded = [...new Set(bounded.flatMap((name) => documentNameVariants(documentAliasKey(name))))]
+  const folded = [...new Set(bounded.flatMap((name) => documentNameVariants(documentNameMatchKey(name))))]
   return or(inArray(documents.filename, exact), inArray(sql`lower(${documents.filename})`, folded))
 }
 

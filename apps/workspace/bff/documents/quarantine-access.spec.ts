@@ -60,7 +60,7 @@ const quarantined = (overrides: Partial<Document> = {}): Document =>
     projectId: 'proj-1',
     createdBy: 'uploader-1',
     status: 'quarantined' as const,
-    errorMessage: 'quarantined:{"reasons":[{"kind":"iban"}]}',
+    quarantine: { reasons: [{ kind: 'iban' }] },
     ...overrides,
   })
 
@@ -81,7 +81,7 @@ describe('the write paths on a held document', () => {
   const request = () => new Request('http://localhost/api/documents/doc-q', { method: 'DELETE' })
 
   beforeEach(() => {
-    store(quarantined({ status: 'processing' as const, errorMessage: null, screeningOutcome: null }))
+    store(quarantined({ status: 'processing' as const, quarantine: null, screeningOutcome: null }))
   })
 
   it('answers 404 to a member who would delete it', async () => {

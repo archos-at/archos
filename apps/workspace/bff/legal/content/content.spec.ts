@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { BOOTSTRAP_DEFAULT_MODEL } from '@/lib/model-config/bootstrap-defaults'
 import { de } from './de'
 import { en } from './en'
 import { SUBPROCESSOR_PAGE } from './subprocessors.generated'
@@ -107,6 +108,30 @@ describe.each([
     expect(privacy).toContain('ElevenLabs')
     expect(privacy).toMatch(/Ereignisse zu Projekten und Dokumenten enthalten deren Namen|events about projects and documents carry their names/)
     expect(privacy).not.toMatch(/erreichen the agent|reaches the agent/)
+  })
+})
+
+describe.each([
+  ['de', de],
+  ['en', en],
+] as const)('what the pages say of the AI models (%s)', (_locale, content) => {
+  it('names the reference model a new installation runs on', () => {
+    const named = flatten(content['ai-transparency']).toLowerCase().replaceAll(' ', '-')
+    expect(named).toContain(BOOTSTRAP_DEFAULT_MODEL.split('/')[1])
+  })
+
+  it('names the organization’s own key wherever it says that AI traffic passes through OpenRouter', () => {
+    for (const slug of ['privacy', 'terms', 'subprocessors'] as const) {
+      const text = content[slug].sections.flatMap((section) => [...(section.paragraphs ?? []), section.notice ?? '']).join('\n')
+      expect(text).toMatch(/eigenen Schlüssel|own key/)
+      expect(text).not.toMatch(/gesamte[nr]? KI-Verkehr|all AI traffic/i)
+    }
+  })
+
+  it('keeps notes to the operator and the closed EU dispute platform out of what a customer reads', () => {
+    for (const slug of legalSlugs) {
+      expect(`${content[slug].intro ?? ''}\n${flatten(content[slug])}`).not.toMatch(/Vorlage|Template|ec\.europa\.eu\/odr/)
+    }
   })
 })
 

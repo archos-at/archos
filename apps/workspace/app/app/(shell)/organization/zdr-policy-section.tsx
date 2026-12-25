@@ -16,7 +16,7 @@ import { organizationCopy } from '@/i18n/namespaces/organization'
 import { modelName } from '@/lib/model-config/model-makers'
 import { keepingStatus, keepingTone, providerKeeping } from '@/lib/model-config/provider-keeping'
 import type { ZdrBlockedGroup, ZdrCoverage } from '@/lib/model-config/zdr-coverage'
-import { isKnownProvider } from './llm-credentials-card'
+import { isKnownProvider } from '@/lib/llm-credentials/providers'
 
 export type { ZdrBlockedGroup, ZdrCoverage }
 
@@ -31,7 +31,7 @@ export const ZdrPolicySection: FC<{
   const tc = useTranslations(commonCopy)
   const { locale } = useLocale()
   const providerLabel = (id: string | null): string =>
-    isKnownProvider(id) ? t(`byok.providers.${id}`) : (id ?? 'BYOK')
+    id !== null && isKnownProvider(id) ? t(`byok.providers.${id}`) : (id ?? 'BYOK')
   const [saving, setSaving] = useState(false)
   const [disableOpen, setDisableOpen] = useState(false)
   const [acknowledged, setAcknowledged] = useState(false)

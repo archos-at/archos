@@ -116,9 +116,7 @@ export const bimElements = pgTable(
 )
 
 export type BimModelRow = typeof bimModels.$inferSelect
-export type NewBimModelRow = typeof bimModels.$inferInsert
 export type BimElementRow = typeof bimElements.$inferSelect
-export type NewBimElementRow = typeof bimElements.$inferInsert
 
 export const bimCheckConfirmations = pgTable(
   'bim_check_confirmations',

@@ -101,14 +101,27 @@ describe('buildProjectBriefView', () => {
       facts: { 'building_name@bldg1': fact('Haupthaus'), 'dwelling_units@bldg1@residential': fact(12) },
     })
     expect(view.groups.find((group) => group.id === 'D')?.facts).toEqual([
-      expect.objectContaining({ key: 'dwelling_units@bldg1@residential', label: 'Anzahl Wohneinheiten · Wohnen · Haupthaus', value: '12' }),
+      expect.objectContaining({ key: 'dwelling_units@bldg1@residential', label: 'Anzahl Wohneinheiten · Haupthaus · Wohnen', value: '12' }),
     ])
   })
 
-  it('counts completeness as answered vs answered+missing', () => {
-    const view = buildProjectBriefView(profile)
-    expect(view.answeredCount).toBe(5)
-    expect(view.totalCount).toBe(6) // + the one remaining scoped unknown
+  it('names the use of a building beside its question, with the unit and the words of the answer', () => {
+    const { groups } = buildProjectBriefView({
+      ...profile,
+      facts: {
+        'building_type@bldg1': fact('building'),
+        'zone_area@bldg1@residential': fact(400),
+        'zone_area@bldg1@office': fact(250),
+        'residential_form@bldg1@residential': fact('care_home'),
+      },
+    })
+    const uses = groups.find((group) => group.id === 'D')
+    expect(uses?.facts.map(({ label, value }) => `${label}: ${value}`)).toEqual([
+      'Fläche der Zone (BGF) · BW1 · Büro / Verwaltung: 250 m²',
+      'Fläche der Zone (BGF) · BW1 · Wohnen: 400 m²',
+      'Wohnform · BW1 · Wohnen: Heim',
+    ])
+    expect(groups.map((group) => group.id)).not.toContain('other')
   })
 })
 

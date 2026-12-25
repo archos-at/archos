@@ -7,12 +7,9 @@ import { describeResource } from '@/lib/sharing/registry'
 import type { OperationInput } from './dispatch'
 import { type AgentOperation, type LinkKind, OFFICE_SHELF, PERSONAL_SHELF } from './operation'
 import { oldShelfOf } from './shelf-word'
+import { isRecord } from './json-record'
 
 type Row = Record<string, unknown>
-
-function isRow(value: unknown): value is Row {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function text(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null
@@ -25,9 +22,9 @@ function callShelf(op: AgentOperation, input: OperationInput): Row {
 
 function callProjectId(op: AgentOperation, input: OperationInput): string | null {
   if (op.path.startsWith('/api/projects/[id]')) return text(input.params?.id)
-  const query = isRow(input.query) ? input.query : {}
-  const body = isRow(input.body) ? input.body : {}
-  const fields = isRow(body.fields) ? body.fields : {}
+  const query = isRecord(input.query) ? input.query : {}
+  const body = isRecord(input.body) ? input.body : {}
+  const fields = isRecord(body.fields) ? body.fields : {}
   return text(query.projectId) ?? text(body.projectId) ?? text(fields.projectId)
 }
 
@@ -51,7 +48,7 @@ const saysWhere = (row: Row, callProject: string | null): boolean =>
   callProject !== null || 'projectId' in row || text(row.shelf) !== null || collectionOf(row) !== null
 
 function matchedPageOf(row: Row): number | null {
-  const page = isRow(row.passage) ? row.passage.page : null
+  const page = isRecord(row.passage) ? row.passage.page : null
   return typeof page === 'number' && Number.isSafeInteger(page) && page >= 1 ? page : null
 }
 
@@ -147,7 +144,7 @@ export function withLinks(op: AgentOperation, input: OperationInput, body: unkno
 
   const linkedIn = (value: unknown, key: string, depth: number): unknown => {
     if (Array.isArray(value)) return value.map((each) => linkedIn(each, key, depth))
-    return isRow(value) ? linkedRow(value, key, depth) : value
+    return isRecord(value) ? linkedRow(value, key, depth) : value
   }
 
   return linkedIn(body, '', 0)

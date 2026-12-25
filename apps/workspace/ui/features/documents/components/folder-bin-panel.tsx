@@ -23,7 +23,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { CLAUSE_JOIN, formatCalendarDate } from '@/lib/format'
+import { CLAUSE_JOIN, formatDate } from '@/lib/format'
 import type { DocumentShelf } from '@/lib/documents/shelf'
 import { FOLDER_LIST_DELETED_REASON, FOLDER_NAME_TAKEN_REASON, RESTORE_FOLDER_FIRST_REASON } from '@/lib/projects/folder-bin-codes'
 import { binPathOf } from '@/lib/projects/folder-bin-wire'
@@ -48,7 +48,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
   const [purging, setPurging] = useState<FolderBinEntry | null>(null)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
 
-  const date = (iso: string): string => formatCalendarDate(iso, locale)
+  const date = (iso: string): string => formatDate(iso, locale)
 
   const [loadingMore, setLoadingMore] = useState(false)
 

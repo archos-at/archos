@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { RootSortRequestError } from '@/lib/filing/root-sort-client'
+import { RequestError } from '@/lib/api/json-client'
 import type { RootSortRunStatus, RootSortRunView, RootSortSummary } from '@/lib/filing/root-sort-types'
 import { isSortConflict, phaseOf } from './root-sort-phase'
 
@@ -62,8 +62,8 @@ describe('phaseOf', () => {
 
 describe('isSortConflict', () => {
   it('is true only for a 409 from the root-sort client', () => {
-    expect(isSortConflict(new RootSortRequestError(409, 'A sort of this shelf is already running.'))).toBe(true)
-    expect(isSortConflict(new RootSortRequestError(500, 'boom'))).toBe(false)
+    expect(isSortConflict(new RequestError(409, 'CONFLICT', 'A sort of this shelf is already running.'))).toBe(true)
+    expect(isSortConflict(new RequestError(500, 'INTERNAL', 'boom'))).toBe(false)
     expect(isSortConflict(new Error('network'))).toBe(false)
     expect(isSortConflict('409')).toBe(false)
   })

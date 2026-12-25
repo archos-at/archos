@@ -1,0 +1,34 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    A report ARCHOS wrote and you approved no longer ends with „Entwurf, nicht freigegeben“.
+  - >
+    When you drop more than 200 plans at once, every one of them is offered the drawing it replaces. Until now the
+    rest were filed as new documents, without a word.
+  - >
+    After a large upload, everybody who follows a drawing hears of its new revision, not only for the first 50 files.
+  - >
+    Approving a document or archiving a file no longer stops halfway when files cannot be reached for a moment. The
+    entry in the history and the notices are there as usual.
+  - >
+    When a review is decided, the request disappears from the inbox of everybody who was asked, also of somebody who
+    may no longer review it.
+  - >
+    A revision counts as current from the day it was approved. Corrections done while its draft was waiting are
+    counted for the revision before it.
+  - >
+    „1.234,50“ in one document and „1234,5“ in another are no longer reported as a contradiction.
+  - >
+    If the descriptions of a file's pages cannot be loaded, you are told so and can try again. Until now the file
+    looked as if it had none.
+  - >
+    If a topic cannot be deleted because a file or a subtopic has the same name one level up, you are told so. A
+    subtopic with the name of the topic itself is no obstacle any more.
+security:
+  - >
+    Administrators no longer receive the file name of an upload on somebody's own shelf that is held in quarantine.
+  - >
+    The check of Office files an agent files now sees a remote template or a DDE field behind unusual but valid
+    markup, and refuses the file.

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { SOURCE_FORMATS, SOURCE_PROTOCOLS } from '@/shared/vocabularies.generated'
 import { LICENCE_CLASSES, MONITOR_KINDS, SOURCE_DATA_FLOWS } from './vocab'
 
-export const DESIGNATION_KEY = 'designation'
+const DESIGNATION_KEY = 'designation'
 
 export const identifierSchemeSchema = z
   .string()

@@ -9,6 +9,9 @@ export const answerExport: typeof en.answerExport = {
   },
   diagramPlaceholder:
     'Diagramm — in dieser Datei nicht dargestellt. Die Antwort in {productName} zeigt es als Grafik.',
+  sketchPlaceholder:
+    'Skizze — in dieser Datei nicht dargestellt. Die Antwort in {productName} zeigt sie als Zeichnung.',
+  diagramSource: 'Diagramm ({language}) — hier als Quelltext, im Original als Zeichnung.',
   question: 'Frage',
   answer: 'Antwort',
   project: 'Projekt',

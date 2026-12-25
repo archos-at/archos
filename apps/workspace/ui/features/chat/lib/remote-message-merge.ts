@@ -69,8 +69,20 @@ export const askedBeforeTurn = (
 ): ChatMessage[] => {
   const question = local.find((message) => message.id === turnId) ?? promptAnsweredBy(local, conversationId, turnId)
   if (!question) return remote
-  const asked = messageTime(question)
+  const asked = messageTime(remote.find((message) => message.id === question.id) ?? question)
   return remote.filter((message) => message.id !== question.id && messageTime(message) < asked)
+}
+
+const placedBehindTheMessageBefore = (local: ChatMessage[], reconciled: ChatMessage[]): ChatMessage[] => {
+  const fromServer = new Map(reconciled.map((message) => [message.id, message]))
+  let before = -1
+  return local.flatMap((message) => {
+    const known = fromServer.get(message.id)
+    const time = known ? messageTime(known) : Math.max(messageTime(message), before + 1)
+    before = time
+    if (known) return []
+    return time === messageTime(message) ? message : { ...message, timestamp: new Date(time) }
+  })
 }
 
 export const mergeRemoteMessages = (
@@ -111,5 +123,7 @@ export const mergeRemoteMessages = (
 
   if (!changed) return { messages: local, added: false }
 
-  return { messages: [...reconciled, ...keptLocalOnly].sort(compareThreadOrder), added }
+  const kept = new Set(keptLocalOnly.map((message) => message.id))
+  const placed = placedBehindTheMessageBefore(local, reconciled).filter((message) => kept.has(message.id))
+  return { messages: [...reconciled, ...placed].sort(compareThreadOrder), added }
 }

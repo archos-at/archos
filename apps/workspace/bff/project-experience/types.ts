@@ -64,7 +64,6 @@ export const experienceResponseSchema = z.object({
 
 export type ExperienceVocabulary = z.infer<typeof experienceVocabularySchema>
 export type ExperienceVocabularyEntry = z.infer<typeof experienceVocabularyEntrySchema>
-export type ExperienceVocabularyKey = keyof ExperienceVocabulary
 export type ExperienceRequest = z.infer<typeof experienceRequestSchema>
 export type ExperienceEvidence = z.infer<typeof experienceEvidenceSchema>
 export type ExperienceFingerprintItem = z.infer<typeof experienceFingerprintSchema>

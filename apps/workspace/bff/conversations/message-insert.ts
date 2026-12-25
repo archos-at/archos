@@ -16,6 +16,7 @@ export interface CreateMessageInput {
   messageType?: string
   metadata?: Record<string, unknown>
   createdAt?: string
+  sentAt?: string
   mentions?: MentionInput[]
   mentionNote?: string | null
 }
@@ -35,10 +36,12 @@ export interface PreparedMessage {
   createdRequests: number
 }
 
-function notInTheFuture(said: string | undefined): Date {
-  const now = new Date()
-  const at = said ? new Date(said) : now
-  return at > now ? now : at
+function writtenAt(input: CreateMessageInput, receivedAt = Date.now()): Date {
+  const written = Date.parse(input.createdAt ?? '')
+  if (Number.isNaN(written)) return new Date(receivedAt)
+  const sent = Date.parse(input.sentAt ?? '')
+  const senderIsBehindBy = Number.isNaN(sent) ? 0 : receivedAt - sent
+  return new Date(Math.min(written + senderIsBehindBy, receivedAt))
 }
 
 export function buildMessageRow(
@@ -65,7 +68,7 @@ export function buildMessageRow(
       ...(input.messageType ? { messageType: input.messageType } : {}),
       ...(prepared.addressees ? { addressees: prepared.addressees } : {}),
     },
-    createdAt: notInTheFuture(input.createdAt),
+    createdAt: writtenAt(input),
   }
 }
 

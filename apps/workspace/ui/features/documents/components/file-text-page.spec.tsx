@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { DocumentView } from './document-view/document-view'
+import { FileTextPage } from './file-text-page'
 
 describe('DocumentView', () => {
   describe('text-shaped documents', () => {
@@ -92,5 +93,35 @@ describe('DocumentView', () => {
 
       expect(await screen.findByRole('button', { name: /try again/i })).toBeDefined()
     })
+  })
+})
+
+const schedule = (doors: number) => ['Tür;Breite', ...Array.from({ length: doors }, (_, n) => `T${n + 1};0,90`)].join('\n')
+
+const show = (text: string, truncated = false) =>
+  render(<FileTextPage text={text} truncated={truncated} contentType="text/csv" truncatedLabel="Only the beginning" />)
+
+describe('a table in the file view', () => {
+  it('says how many rows it shows when the file holds more', () => {
+    show(schedule(1200))
+    expect(screen.getAllByRole('row')).toHaveLength(500)
+    expect(screen.getByText(/first 500 rows/)).toBeInTheDocument()
+  })
+
+  it('says it once, though the text itself was cut too', () => {
+    show(schedule(1200), true)
+    expect(screen.getByText(/first 500 rows/)).toBeInTheDocument()
+    expect(screen.queryByText('Only the beginning')).not.toBeInTheDocument()
+  })
+
+  it('says nothing when every row is there', () => {
+    show(schedule(499))
+    expect(screen.getAllByRole('row')).toHaveLength(500)
+    expect(screen.queryByText(/rows/)).not.toBeInTheDocument()
+  })
+
+  it('says that the text was cut when the rows of it all fit', () => {
+    show(schedule(3), true)
+    expect(screen.getByText('Only the beginning')).toBeInTheDocument()
   })
 })

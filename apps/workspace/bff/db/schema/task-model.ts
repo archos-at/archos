@@ -1,4 +1,4 @@
-import { relations, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import {
   boolean,
   check,
@@ -191,19 +191,6 @@ export const taskRuns = pgTable(
     ),
   })
 )
-
-export const taskDefinitionsRelations = relations(taskDefinitions, ({ one, many }) => ({
-  project: one(projects, { fields: [taskDefinitions.projectId], references: [projects.id] }),
-  runs: many(taskRuns),
-}))
-
-export const taskRunsRelations = relations(taskRuns, ({ one }) => ({
-  project: one(projects, { fields: [taskRuns.projectId], references: [projects.id] }),
-  definition: one(taskDefinitions, {
-    fields: [taskRuns.definitionId],
-    references: [taskDefinitions.id],
-  }),
-}))
 
 export type TaskDefinition = typeof taskDefinitions.$inferSelect
 export type NewTaskDefinition = typeof taskDefinitions.$inferInsert

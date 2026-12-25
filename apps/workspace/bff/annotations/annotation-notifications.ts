@@ -13,7 +13,9 @@ import {
   onMentionsWithdrawn,
   onMarkReopened,
   onMarkSettledByPerson,
+  onMarksSentDone,
   onMarksSet,
+  markAuthor,
   type MarkRef,
   type MarksSetBy,
   type SetMark,
@@ -35,7 +37,7 @@ export function traceSettled(session: AuthorizedSession, annotationId: string, c
   )
 }
 
-function traceReopened(session: AuthorizedSession, annotationId: string, closedAt: Date): void {
+export function traceReopened(session: AuthorizedSession, annotationId: string, closedAt: Date): void {
   bestEffortInBackground('ask again what the closing settled', () =>
     onMarkReopened({ organizationId: session.organizationId, annotationId, closedAt })
   )
@@ -128,6 +130,25 @@ export function traceAssigned(
       assigneeUserId: mark.assigneeUserId,
       open: mark.status === 'open',
       dueOn: mark.dueOn,
+    })
+  )
+}
+
+export function traceCarried(session: AuthorizedSession, sourceId: string, target: Document, carried: DocumentAnnotationRow, actor: AnnotationActor): void {
+  traceSettled(session, sourceId, true)
+  const confirms = carried.sentAt ? markAuthor(carried) : null
+  if (!confirms) {
+    if (carried.assigneeUserId) traceAssigned(session, target, carried, null, actor)
+    return
+  }
+  bestEffortInBackground('ask who confirms the carried mark', () =>
+    onMarksSentDone({
+      organizationId: session.organizationId,
+      documentId: target.id,
+      projectId: target.projectId ?? null,
+      actorUserId: carried.doneBy ?? session.userId,
+      to: confirms,
+      marks: [{ annotationId: carried.id, annotationNumber: carried.number, markText: carried.title ?? carried.body }],
     })
   )
 }

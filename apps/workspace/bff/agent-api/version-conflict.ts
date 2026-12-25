@@ -7,7 +7,7 @@ import { problemFailure, problemOf } from './door-problem'
 import { NOT_SAVED } from './first-words'
 import { doorInputOf, flatFieldsGiven } from './flat-call'
 import { placeOfRoute } from './place-of-route'
-import { isObject } from './input-fields'
+import { isRecord } from './json-record'
 import { sendLine } from './input-refusal'
 import { givenWords } from './input-words'
 import type { AgentOperation } from './operation'
@@ -31,7 +31,7 @@ const MOST_CHANGES = 8
 
 const at = (value: unknown): string => (typeof value === 'string' && value.length >= 16 ? `, ${value.slice(0, 10)} ${value.slice(11, 16)} UTC` : '')
 
-const recordIn = (value: unknown): Held => (isObject(value) ? value : {})
+const recordIn = (value: unknown): Held => (isRecord(value) ? value : {})
 
 const listed = (changes: readonly string[]): string =>
   changes.length > MOST_CHANGES ? `${changes.slice(0, MOST_CHANGES).join('; ')}; and ${changes.length - MOST_CHANGES} more` : changes.join('; ')
@@ -42,7 +42,7 @@ const PROFILE_PARTS = {
   goals: { noun: 'a goal', who: ', a goal' },
 } as const
 
-const valueOf = (held: unknown): unknown => (isObject(held) ? held.value : held)
+const valueOf = (held: unknown): unknown => (isRecord(held) ? held.value : held)
 
 const same = (one: unknown, other: unknown): boolean => JSON.stringify(one) === JSON.stringify(other)
 
@@ -95,7 +95,7 @@ function currentRegistry(body: Held): Current | null {
 }
 
 function currentSkill(body: Held): Current | null {
-  const skill = isObject(body.skill) ? body.skill : body
+  const skill = isRecord(body.skill) ? body.skill : body
   return typeof skill.revision === 'string' ? { version: skill.revision, changed: `the skill${at(skill.updatedAt)}` } : null
 }
 

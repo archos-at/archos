@@ -10,9 +10,8 @@ import { Toggletip, TooltipContent, TooltipTrigger } from '@/components/ui/toolt
 import { useLocale, useTranslations } from '@/i18n'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { downloadFetched } from '@/lib/browser-download'
-import type { InboundMailView } from '@/lib/inbound-mail/inbound-mail-wire'
-import { formatAbsoluteTime, formatCalendarDate } from '@/lib/format'
-import type { ForwardedOrigin } from '@/lib/inbound-mail/forwarded'
+import type { InboundMailTextView, InboundMailView } from '@/lib/inbound-mail/inbound-mail-wire'
+import { formatAbsoluteTime, formatDate } from '@/lib/format'
 import { displaySubject } from '@/lib/inbound-mail/subject'
 import { cn } from '@/lib/utils'
 import { expiryShownInline } from '../lib/evidence'
@@ -23,7 +22,7 @@ import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 
 export interface MailHeaderProps {
   view: InboundMailView
-  forwarded: ForwardedOrigin | null
+  forwarded: InboundMailTextView['forwardedFrom']
   originalUrl: string
   now?: number
 }
@@ -35,7 +34,7 @@ export function MailHeader({ view, forwarded, originalUrl, now }: MailHeaderProp
   const [detailsOpen, setDetailsOpen] = useState(false)
   const subject = displaySubject(view.subject) ?? view.parts.find((part) => part.kind === 'message')?.filedAs?.name ?? t('row.noSubject')
   const recipients = view.participants.filter((participant) => participant.role !== 'from')
-  const expiry = formatCalendarDate(view.expiresAt, locale)
+  const expiry = formatDate(view.expiresAt, locale)
   const expirySoon = expiryShownInline(view, now ?? Date.now())
 
   const download = async (): Promise<void> => {

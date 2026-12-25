@@ -2,6 +2,7 @@ import 'server-only'
 import { renderComparison } from './compare'
 import { ERROR_FREE_MINIMUM_SCORE } from './health-score'
 import { renderProfileSuggestions } from './profile'
+import { PROPERTY_CATALOG_SCAN_LIMIT } from './property-catalog'
 import { renderBimComplianceDiff, renderBimRules } from './rules'
 import type { BimQuery } from './query-schema'
 import type { BimQueryResult } from './query-result'
@@ -121,13 +122,21 @@ export function renderSummary(request: BimQuery, result: Omit<BimQueryResult, 's
         : 'Kein Bauteil mit dieser GlobalId im Modell.'
     case 'properties': {
       const properties = result.properties ?? []
-      if (properties.length === 0) return 'Das Modell enthält keine Property Sets.'
       const scan = result.propertyScan
-      return scan && !scan.complete
-        ? `${properties.length} Merkmale, ermittelt aus einer Stichprobe von ${scan.scanned} der ` +
-            `${scan.total} Bauteile (je Bauteiltyp). Die Merkmals- und Wertnamen sind vollständig ` +
-            `belastbar, die Anzahlen beziehen sich NUR auf die Stichprobe.`
-        : `${properties.length} Merkmale im Modell.`
+      const ofType = request.ifcType ? ` vom Typ ${request.ifcType}` : ''
+      if (ofType && scan?.total === 0) return `Das Modell enthält keine Bauteile${ofType}.`
+      const sample = scan && !scan.complete ? `einer Stichprobe von ${scan.scanned} der ${scan.total} Bauteile${ofType}` : null
+      if (properties.length === 0) {
+        if (sample) return `Keine Merkmale in ${sample}. Andere Bauteile können welche tragen.`
+        return ofType ? `Die Bauteile${ofType} tragen keine Property Sets.` : 'Das Modell enthält keine Property Sets.'
+      }
+      if (!sample) return `${properties.length} Merkmale im Modell.`
+      return (
+        `${properties.length} Merkmale, ermittelt aus ${sample} (je Bauteiltyp). Die Liste kann ` +
+        `unvollständig sein: Merkmale und Werte, die nur andere Bauteile tragen, fehlen darin. ` +
+        `Die Anzahlen beziehen sich NUR auf die Stichprobe.` +
+        (ofType ? '' : ` Mit ifcType werden die Merkmale eines Bauteiltyps bis ${PROPERTY_CATALOG_SCAN_LIMIT} Bauteile vollständig gelesen.`)
+      )
     }
     case 'aggregate': {
       const groups = result.groups ?? []

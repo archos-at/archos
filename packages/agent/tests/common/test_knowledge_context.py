@@ -72,7 +72,6 @@ def _blocks(extra: dict[str, object]) -> dict[str, object]:
         "projectMemory": None,
         "orgInstructions": None,
         "drewOnOtherProjects": False,
-        "referenceProjects": None,
         "workspace": None,
         "baseKnowledge": None,
         "baseKnowledgeLabels": [],

@@ -30,7 +30,7 @@ export const DESTS = {
     root: APP,
     art: path.join(APP, 'public', 'art'),
     manifest: path.join(APP, 'bff', 'art', 'art.json'),
-    srcs: ['app', 'ui', 'bff', 'i18n', 'shared', 'types', 'utils'].map((dir) => path.join(APP, dir)),
+    srcs: ['app', 'ui', 'bff', 'i18n', 'shared', 'types'].map((dir) => path.join(APP, dir)),
   },
 };
 /**

@@ -45,8 +45,6 @@ const MANAGER: AuthorizedSession = {
 const doc = (id: string, fileName: string, folderId: string | null = null): EntryDocument => ({
   id,
   fileName,
-  collectionName: 'archiv_org-1',
-  storedName: fileName,
   folderId,
 })
 

@@ -163,6 +163,12 @@ describe('however much of the answer is sent', () => {
     expect(iconOfFetched(sent)).toBe(icon)
   })
 
+  it('shows its html listing as a listing, also when nothing else in it is a tag', () => {
+    const listing = (language: string) => `Text\n\n\`\`\`${language}\n<b>x</b>\n\`\`\``
+    expect(over(`<content>\n${listing('html')}\n</content>`)).toBe(listing('markup'))
+    expect(over(`<content>\nEin <code>x</code>\n\n${listing('html')}\n</content>`)).toBe(`Ein \`x\`\n\n${listing('markup')}`)
+  })
+
   it('names an icon that is no emoji', () => {
     expect(takeOverPage(text.replace('🧭', 'icons/pizza_blue')).leftOut).toEqual([{ kind: 'icon', name: 'pizza' }])
   })

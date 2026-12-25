@@ -74,7 +74,7 @@ export async function toListedDocuments(
       ...row
     }) => ({
       ...row,
-      quarantine: quarantineVerdictOf({ quarantine, errorMessage: row.errorMessage }),
+      quarantine: quarantineVerdictOf({ quarantine }),
       retryable: canRetryRow({
         status: row.status,
         contentHash: row.contentHash,

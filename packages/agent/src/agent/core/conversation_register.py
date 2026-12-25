@@ -197,7 +197,6 @@ def _turn_state(
         context_unavailable=list(context.unavailable) or None,
         platform_lessons=context.platform_lessons,
         org_instructions=context.org_instructions,
-        reference_projects=context.reference_projects,
         workspace_block=context.workspace,
         tasks_allowed=context.tasks_allowed,
         licensed_text_allowed=context.licensed_text_allowed,

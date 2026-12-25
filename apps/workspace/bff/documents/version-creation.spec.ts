@@ -108,6 +108,13 @@ describe('recordUploadedVersionOrForget', () => {
     expect(files.forgetFile).not.toHaveBeenCalled()
   })
 
+  it('records the chat an agent filed it from on the version, and nothing for a person’s own upload', async () => {
+    await recordUploadedVersionOrForget(session, 'doc_1', undefined, { ...uploaded, originConversationId: 's_turn' })
+    await recordUploadedVersionOrForget(session, 'doc_1', undefined, uploaded)
+
+    expect(vi.mocked(insertPublishedVersion).mock.calls.map(([values]) => values.originConversationId)).toEqual(['s_turn', null])
+  })
+
   it('refuses with a 409 and forgets the stored file when the document is already gone', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue(null)
 

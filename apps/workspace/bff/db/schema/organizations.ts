@@ -13,11 +13,8 @@ export const organizations = pgTable('organizations', {
 })
 
 export type Organization = typeof organizations.$inferSelect
-export type NewOrganization = typeof organizations.$inferInsert
 
 export const PLATFORM_OWNED_SETTINGS = ['storageQuotaBytes', 'maxUploadFileBytes', 'ingestMonthlyAllowance'] as const
-
-export type PlatformOwnedSetting = (typeof PLATFORM_OWNED_SETTINGS)[number]
 
 export const DEDICATED_ROUTE_SETTINGS = {
   zdrOnly:
@@ -34,6 +31,8 @@ export const DEDICATED_ROUTE_SETTINGS = {
     'whether the office forbids members to add their own connectors is switched through PUT /api/organization/connectors, which takes a boolean and audits it',
   deletedFolderContent:
     'what happens to content derived from deleted folders is changed through PUT /api/organization/deleted-folder-content, which validates the choice',
+  llmProviderMode:
+    'whose account the model calls run on is switched through PUT /api/organization/llm-credentials/mode, which requires org:models:manage and audits it',
   modelSharing:
     'whether linked CAD models share their state with their project is switched through PUT /api/organization/model-sharing, which takes a boolean and audits it',
   modelSharingChoice:

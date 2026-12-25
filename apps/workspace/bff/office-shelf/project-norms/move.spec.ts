@@ -142,10 +142,20 @@ describe('a project norm moves into the office shelf', () => {
   it('attaches a norm whose work the office shelf holds as a new edition of it', async () => {
     vi.mocked(heldWorks).mockResolvedValue(new Map([[workKey('ÖNORM B 1600')!, [heldEdition('2017-04-15', 'hash-old')]]]))
     const placed = await moveNormToOfficeShelf(MANAGER, 'project-1', { documentId: 'doc-1' }, REQUEST)
-    expect(addBaseKnowledgeEdition).toHaveBeenCalledWith(MANAGER, 'edition-held', expect.any(File), REQUEST)
+    expect(addBaseKnowledgeEdition).toHaveBeenCalledWith(MANAGER, 'edition-held', expect.any(File), REQUEST, undefined)
     expect(uploadBaseKnowledge).not.toHaveBeenCalled()
     expect(vi.mocked(insertReference).mock.calls[0][0]).toMatchObject({ placedAs: 'edition', officeDocumentId: 'office-doc-2' })
     expect(placed.outcome).toBe('edition')
+  })
+
+  it('files a new edition with the values the caller gave, whether or not it is confirmed', async () => {
+    vi.mocked(heldWorks).mockResolvedValue(new Map([[workKey('ÖNORM B 1600')!, [heldEdition('2017-04-15', 'hash-old')]]]))
+    vi.mocked(getAccessibleDocument).mockResolvedValue(projectDocument({ filename: 'Norm Barrierefreiheit.pdf' }))
+    const values = { designation: 'ÖNORM B 1600', editionLabel: '2023-02-01' }
+    const placed = await moveNormToOfficeShelf(MANAGER, 'project-1', { documentId: 'doc-1', values }, REQUEST)
+    expect(placed.outcome).toBe('edition')
+    expect(addBaseKnowledgeEdition).toHaveBeenCalledWith(MANAGER, 'edition-held', expect.any(File), REQUEST, values)
+    expect(confirmBaseKnowledge).not.toHaveBeenCalled()
   })
 
   it('drops a duplicate of a held edition: nothing is copied, the file goes to the bin and the reference names the held copy', async () => {
@@ -188,6 +198,23 @@ describe('a project norm moves into the office shelf', () => {
     )
     expect(getAccessibleDocument).toHaveBeenCalledWith(MANAGER, 'doc-1', 'write')
     expect(results).toEqual([{ label: 'ÖNORM B 1600:2023', ok: true, itemId: 'office-doc-1' }])
+    expect(confirmBaseKnowledge).not.toHaveBeenCalled()
+  })
+
+  it('files an accepted suggestion with the values the suggester corrected when the person who accepts it names none', async () => {
+    await applyOfficeShelfNorm(
+      {
+        documents: [
+          { id: 'doc-1', name: 'scan.pdf', designation: 'ÖNORM B 1600:2023', kind: 'technical_standard', editionLabel: '2023-02-01' },
+        ],
+      },
+      { session: MANAGER, projectId: 'project-1', request: REQUEST }
+    )
+    expect(uploadBaseKnowledge).toHaveBeenCalledWith(MANAGER, expect.any(File), REQUEST, {
+      kind: 'technical_standard',
+      designation: 'ÖNORM B 1600:2023',
+      editionLabel: '2023-02-01',
+    })
     expect(confirmBaseKnowledge).not.toHaveBeenCalled()
   })
 

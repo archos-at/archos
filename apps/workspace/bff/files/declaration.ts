@@ -118,7 +118,7 @@ async function factsOf(organizationId: string, planned: Planned, projects: Map<s
   const typeTag = storedFilingChoice(document)?.documentType
   if (typeTag) facts.type_tag = typeTag
   if (document.scope === 'office_shelf') {
-    const mark = await copyMarkForIngest(organizationId, document.id).catch(() => null)
+    const mark = await copyMarkForIngest(organizationId, document.id)
     if (mark) {
       facts.licence = mark.licenceClass
       facts.quote_limit = mark.quoteMaxChars

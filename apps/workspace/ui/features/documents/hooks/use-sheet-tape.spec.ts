@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { TapeRequestError } from '@/lib/drawing-tape/client'
+import { RequestError } from '@/lib/api/json-client'
 import type { MeasureRequest, MeasureResponse, TapeMeasurement } from '@/lib/drawing-tape/wire'
 import type { SnapTargets } from '@/lib/drawing-tape/snap-wire'
 import { useSheetTape, type TapeMeasure, type TapeTargets } from './use-sheet-tape'
@@ -235,7 +235,7 @@ describe('two clicks make a length', () => {
 
   it('reads a 422 as a refusal and any other failure as failed', async () => {
     const refusing = setup({
-      measure: vi.fn<TapeMeasure>(async () => Promise.reject(new TapeRequestError(422, 'X', 'no'))),
+      measure: vi.fn<TapeMeasure>(async () => Promise.reject(new RequestError(422, 'X', 'no'))),
     })
     refusing.click([0.2, 0.2])
     refusing.click([0.5, 0.5])
@@ -568,7 +568,7 @@ describe('what the page names, read once', () => {
   })
 
   it('holds nothing when the read fails, and reads again when asked again', async () => {
-    const measure = vi.fn<TapeMeasure>().mockRejectedValueOnce(new TapeRequestError(502, 'upstream', 'down')).mockResolvedValueOnce(pageCount(KINDS))
+    const measure = vi.fn<TapeMeasure>().mockRejectedValueOnce(new RequestError(502, 'upstream', 'down')).mockResolvedValueOnce(pageCount(KINDS))
     const t = setup({ measure })
     await t.loadPage()
     act(() => t.tape().readKinds(1))

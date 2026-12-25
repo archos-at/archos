@@ -98,6 +98,7 @@ import { resolveShelfFolderPath } from '@/lib/documents/folder-path'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { findOpenJobId } from '@/lib/jobs-queue/repository'
+import { mailImportPayloadSchema } from '@/lib/jobs-queue/types'
 import { ArchiveMissingError, readArchivePage, UnreadableArchiveError, type ArchivePage } from './archive-client'
 import { renderPendingThreads } from '@/lib/mail-thread/archive'
 import { ARCHIVE_THREAD_RENDER_EFFECTS } from '@/lib/inbound-mail/batch-effects'
@@ -361,6 +362,31 @@ describe('runMailImportSlice', () => {
 
     expect((await runMailImportSlice(session, payload, 'org_1')).done).toBe(false)
     expect(repository.advanceMailImport).not.toHaveBeenCalled()
+  })
+
+  it('hands what a half-filed mail has settled to its next slice, and forgets it once the mail is filed', async () => {
+    const inFlight = {
+      position: 0,
+      folderId: 'folder_mail',
+      attachments: [{ index: 0, filed: false as const, reason: 'unreadable' as const }],
+    }
+    vi.mocked(repository.findMailImport).mockResolvedValueOnce(row()).mockResolvedValueOnce(row())
+    vi.mocked(readArchivePage).mockResolvedValueOnce(page([mail], null, 1))
+    vi.mocked(fileMail).mockImplementationOnce(async (context) => {
+      context.inFlight = inFlight
+      throw new SliceBudgetSpentError()
+    })
+
+    const first = await runMailImportSlice(session, payload, 'org_1')
+    expect(mailImportPayloadSchema.parse(JSON.parse(JSON.stringify(first.payload))).inFlight).toEqual(inFlight)
+
+    vi.mocked(readArchivePage).mockResolvedValueOnce(page([mail, { ...mail, position: 1 }], null))
+    vi.mocked(fileMail).mockImplementationOnce(async (context) => {
+      expect(context.inFlight).toEqual(inFlight)
+      return { folderName: 'm', filesFiled: 0, filesSkipped: 1, skipped: [], nameStops: [], threadsCreated: 0, threadsAppended: 0, alreadyInProject: 0 }
+    })
+    vi.mocked(fileMail).mockRejectedValueOnce(new SliceBudgetSpentError())
+    expect(await runMailImportSlice(session, first.payload, 'org_1')).toMatchObject({ done: false, payload: { inFlight: undefined } })
   })
 
   it('ends a slice quietly when the import moved on under it', async () => {

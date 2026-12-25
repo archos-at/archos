@@ -11,6 +11,7 @@ import { sanitizeStages } from '@/lib/conversations/message-stages'
 import { type CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
 import type { AskAnswerEvidence } from './ask-wire'
+import { isRecord } from '@/lib/agent-api/json-record'
 
 interface EvidenceMessage {
   metadata: unknown
@@ -18,9 +19,6 @@ interface EvidenceMessage {
 }
 
 const UNTITLED_SOURCE = 'Untitled source'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function threadPath(conversationId: string, projectId: string | null, origin: string | null): string {
   const path = describeResource('conversation').deepLink(conversationId, { projectId: projectId ?? undefined })

@@ -43,6 +43,10 @@ vi.mock('@/lib/db/tenant-context', async (importOriginal) => {
 })
 
 const EXPECTED: Record<string, string> = {
+  'answer-feedback/route.ts GET': 'organizationsView',
+  'answer-feedback/digest/route.ts GET': 'organizationsView',
+  'answer-feedback/export/route.ts GET': 'organizationsView',
+  'answer-feedback/options/route.ts GET': 'organizationsView',
   'audit-portal/route.ts POST': 'organizationsView',
   'cad-releases/[version]/route.ts PUT': 'settingsManage',
   'cad-releases/[version]/withdraw/route.ts POST': 'settingsManage',
@@ -145,10 +149,7 @@ const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
 type HttpMethod = (typeof HTTP_METHODS)[number]
 const MUTATING: readonly HttpMethod[] = ['POST', 'PUT', 'PATCH', 'DELETE']
 
-const ROUTE_MODULES = import.meta.glob<Record<string, unknown>>([
-  './**/route.ts',
-  '!./answer-feedback/**',
-])
+const ROUTE_MODULES = import.meta.glob<Record<string, unknown>>('./**/route.ts')
 
 const PERMISSION_NAME = new Map<string, string>(
   Object.entries(PLATFORM_PERMISSIONS).map(([name, value]) => [value, name])

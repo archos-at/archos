@@ -9,6 +9,8 @@ import { sanitizeMeasure, type StoredMeasure } from './message-measure'
 import { sanitizeOpenModel, type StoredOpenModel } from './message-open-model'
 import { sanitizeConfidenceCheck, type ConfidenceCheck } from './confidence-check'
 import { isChatEffort, type ChatEffort } from '@/lib/reasoning-settings/catalog'
+import { isRecord } from '@/lib/agent-api/json-record'
+import { cappedText, oneOf } from './metadata-values'
 
 export const STEP_KINDS = [
   'status',
@@ -234,6 +236,7 @@ const MAX_TODOS = 30
 const MAX_TODO_CHARS = 200
 const MAX_DETAIL_ENTRIES = 16
 const MAX_DETAIL_VALUE_CHARS = 200
+const MAX_DETAIL_LIST_ITEMS = 8
 
 const CONFIDENCES = ['low', 'medium', 'high'] as const
 export const CAPPED_REASONS = [
@@ -263,25 +266,20 @@ export const LEGACY_DEGRADED_REASON: Readonly<Record<string, AnswerDegradedReaso
   grundlage_unread: 'basis_unread',
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const cap = (value: unknown, max: number): string | undefined =>
-  typeof value === 'string' && value.length > 0 ? value.slice(0, max) : undefined
-
 const stringList = (value: unknown, maxItems: number, maxChars: number): string[] | undefined => {
   if (!Array.isArray(value)) return undefined
   const items = value
     .slice(0, maxItems)
-    .map((item) => cap(item, maxChars))
+    .map((item) => cappedText(item, maxChars))
     .filter((item): item is string => item !== undefined)
   return items.length > 0 ? items : undefined
 }
 
-const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | undefined =>
-  typeof value === 'string' && (allowed as readonly string[]).includes(value)
-    ? (value as T)
-    : undefined
+const alignedDetailList = (value: unknown): string[] | undefined => {
+  if (!Array.isArray(value)) return undefined
+  const items = value.slice(0, MAX_DETAIL_LIST_ITEMS).map((item) => cappedText(item, MAX_DETAIL_VALUE_CHARS) ?? '')
+  return items.some(Boolean) ? items : undefined
+}
 
 const isStepKind = (value: unknown): value is StepKind =>
   typeof value === 'string' && (STEP_KINDS as readonly string[]).includes(value)
@@ -293,13 +291,13 @@ function sanitizeDetail(input: unknown): Record<string, StepDetailValue> | undef
   if (!isRecord(input)) return undefined
   const detail: Record<string, StepDetailValue> = {}
   for (const [name, value] of Object.entries(input).slice(0, MAX_DETAIL_ENTRIES)) {
-    const safeName = cap(name, MAX_TURN_EVENT_VALUE_KEY_CHARS)
+    const safeName = cappedText(name, MAX_TURN_EVENT_VALUE_KEY_CHARS)
     if (!safeName) continue
     if (typeof value === 'boolean') detail[safeName] = value
     else if (typeof value === 'number' && Number.isFinite(value)) detail[safeName] = value
     else if (typeof value === 'string') detail[safeName] = value.slice(0, MAX_DETAIL_VALUE_CHARS)
     else {
-      const list = stringList(value, MAX_TURN_EVENT_VALUES, MAX_TURN_EVENT_VALUE_CHARS)
+      const list = alignedDetailList(value)
       if (list) detail[safeName] = list
     }
   }
@@ -364,10 +362,10 @@ function sanitizeAction(input: unknown): StoredAction | null {
   if (!verb) return null
   const action: StoredAction = { verb, status: oneOf(input.status, ACTION_STATUSES) ?? 'ok' }
   for (const [key, limit] of ACTION_TEXTS) {
-    const text = cap(input[key], limit)
+    const text = cappedText(input[key], limit)
     if (text) action[key] = text
   }
-  const connectorId = cap(input.connectorId, 128)
+  const connectorId = cappedText(input.connectorId, 128)
   if (connectorId && isUuid(connectorId)) action.connectorId = connectorId
   const mode = oneOf(input.mode, ACTION_MODES)
   if (mode) action.mode = mode
@@ -395,7 +393,7 @@ function sanitizeAction(input: unknown): StoredAction | null {
 
 const sanitizeTodo = (input: unknown): StoredTodo[] => {
   if (!isRecord(input)) return []
-  const text = cap(input.text, MAX_TODO_CHARS)
+  const text = cappedText(input.text, MAX_TODO_CHARS)
   const status = oneOf(input.status, TODO_STATUSES)
   return text && status ? [{ text, status }] : []
 }
@@ -410,15 +408,15 @@ const isTraceLane = (value: unknown): value is TraceLaneCard =>
 
 function sanitizeStep(input: unknown): StoredThinkingStep | null {
   if (!isRecord(input) || !isStepKind(input.kind)) return null
-  const id = cap(input.id, 128)
-  const userMessageId = cap(input.userMessageId, 128)
+  const id = cappedText(input.id, 128)
+  const userMessageId = cappedText(input.userMessageId, 128)
   if (!id || !userMessageId) return null
 
   const step: StoredThinkingStep = {
     id,
     userMessageId,
     timestamp:
-      cap(input.timestamp, 40) ??
+      cappedText(input.timestamp, 40) ??
       (input.timestamp instanceof Date ? input.timestamp.toISOString() : ''),
     isComplete: input.isComplete === true,
     kind: input.kind,
@@ -439,11 +437,11 @@ function sanitizeStep(input: unknown): StoredThinkingStep | null {
   if (traceLanes.length > 0) step.traceLanes = traceLanes
   const round = nonNegativeInt(input.round)
   if (round !== undefined) step.round = round
-  const tool = cap(input.tool, MAX_NAME_CHARS)
+  const tool = cappedText(input.tool, MAX_NAME_CHARS)
   if (tool) step.tool = tool
-  const skill = cap(input.skill, MAX_SKILL_CHARS)
+  const skill = cappedText(input.skill, MAX_SKILL_CHARS)
   if (skill) step.skill = skill
-  const slot = cap(input.slot, MAX_TURN_EVENT_KEY_CHARS)
+  const slot = cappedText(input.slot, MAX_TURN_EVENT_KEY_CHARS)
   if (slot) step.slot = slot
   const detail = sanitizeDetail(input.detail)
   if (detail) step.detail = detail
@@ -453,9 +451,9 @@ function sanitizeStep(input: unknown): StoredThinkingStep | null {
     step.todos = input.todos.slice(0, MAX_TODOS).flatMap(sanitizeTodo)
   }
   const callId =
-    input.kind === 'action' || input.kind === 'sources' ? cap(input.callId, MAX_CALL_ID_CHARS) : undefined
+    input.kind === 'action' || input.kind === 'sources' ? cappedText(input.callId, MAX_CALL_ID_CHARS) : undefined
   if (callId) step.callId = callId
-  const subagentRunId = cap(input.subagentRunId, MAX_SUBAGENT_RUN_ID_CHARS)
+  const subagentRunId = cappedText(input.subagentRunId, MAX_SUBAGENT_RUN_ID_CHARS)
   if (subagentRunId) step.subagentRunId = subagentRunId
   return step
 }
@@ -488,25 +486,25 @@ export function boundSteps(steps: readonly StoredThinkingStep[]): StoredThinking
 
 function sanitizeTurnEvent(input: unknown): { turnEvent?: StoredThinkingStep['turnEvent'] } {
   if (!isRecord(input)) return {}
-  const stored = cap(input.key, MAX_TURN_EVENT_KEY_CHARS)
+  const stored = cappedText(input.key, MAX_TURN_EVENT_KEY_CHARS)
   if (!stored) return {}
   const key = modernizeTurnEventKey(stored)
   const values: Record<string, string> = {}
   if (isRecord(input.values)) {
     for (const [name, value] of Object.entries(input.values).slice(0, MAX_TURN_EVENT_VALUES)) {
-      const safeName = cap(modernizeTurnEventValueName(key, name), MAX_TURN_EVENT_VALUE_KEY_CHARS)
-      const safeValue = cap(value, MAX_TURN_EVENT_VALUE_CHARS)
+      const safeName = cappedText(modernizeTurnEventValueName(key, name), MAX_TURN_EVENT_VALUE_KEY_CHARS)
+      const safeValue = cappedText(value, MAX_TURN_EVENT_VALUE_CHARS)
       if (safeName && safeValue !== undefined) values[safeName] = safeValue
     }
   }
-  const reason = cap(input.reason, MAX_REASON_CHARS)
+  const reason = cappedText(input.reason, MAX_REASON_CHARS)
   const event: NonNullable<StoredThinkingStep['turnEvent']> = { key }
   if (Object.keys(values).length > 0) event.values = values
   if (reason) event.reason = reason
   if (Array.isArray(input.tools)) {
     const tools = input.tools
       .slice(0, MAX_TURN_EVENT_VALUES)
-      .map((name) => cap(name, MAX_TURN_EVENT_VALUE_CHARS))
+      .map((name) => cappedText(name, MAX_TURN_EVENT_VALUE_CHARS))
       .filter((name): name is string => Boolean(name))
     if (tools.length > 0) event.tools = tools
   }
@@ -526,13 +524,13 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
   const cappedReason = oneOf(input.answerConfidenceCappedReason, CAPPED_REASONS)
   if (cappedReason) out.answerConfidenceCappedReason = cappedReason
 
-  const confidenceReason = cap(input.answerConfidenceReason, MAX_REASON_CHARS)
+  const confidenceReason = cappedText(input.answerConfidenceReason, MAX_REASON_CHARS)
   if (confidenceReason) out.answerConfidenceReason = confidenceReason
 
   const routing = oneOf(input.routingDecision, ROUTING_DECISIONS)
   if (routing) out.routingDecision = routing
 
-  const escalationReason = cap(input.escalationReason, MAX_REASON_CHARS)
+  const escalationReason = cappedText(input.escalationReason, MAX_REASON_CHARS)
   if (escalationReason) out.escalationReason = escalationReason
 
   if (
@@ -555,7 +553,7 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
     const reasons = Array.isArray(input.citationsRemoved.reasons)
       ? input.citationsRemoved.reasons
           .slice(0, MAX_REMOVED_REASONS)
-          .map((reason) => cap(reason, MAX_REMOVED_REASON_CHARS))
+          .map((reason) => cappedText(reason, MAX_REMOVED_REASON_CHARS))
           .filter((reason): reason is string => reason !== undefined)
       : []
     out.citationsRemoved = {
@@ -587,7 +585,7 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
     if (reasons.length > 0) out.degradedReasons = reasons
   }
 
-  const jobId = cap(input.deepResearchJobId, 128)
+  const jobId = cappedText(input.deepResearchJobId, 128)
   if (jobId) out.deepResearchJobId = jobId
 
   const ledger = sanitizeRetrievalLedger(input.retrievalLedger)

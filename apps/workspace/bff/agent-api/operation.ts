@@ -3,6 +3,7 @@ import type { z } from 'zod'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { OperationInput, OperationResult } from './dispatch'
+import { isRecord } from './json-record'
 
 export type BodyEncoding = 'json' | 'multipart' | 'raw'
 
@@ -266,16 +267,13 @@ export function pathParams(path: string): string[] {
   return [...path.matchAll(/\[(?:\.\.\.)?([^\]]+)\]/g)].map((match) => match[1] as string)
 }
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 function mergeSlot(defaults: unknown, given: unknown): unknown {
-  if (!isPlainObject(defaults)) return given
+  if (!isRecord(defaults)) return given
   if (given === undefined) return defaults
-  if (!isPlainObject(given)) return given
+  if (!isRecord(given)) return given
   const merged: Record<string, unknown> = { ...defaults, ...given }
   for (const [key, value] of Object.entries(defaults)) {
-    if (isPlainObject(value) && isPlainObject(given[key])) merged[key] = { ...value, ...given[key] }
+    if (isRecord(value) && isRecord(given[key])) merged[key] = { ...value, ...given[key] }
   }
   return merged
 }

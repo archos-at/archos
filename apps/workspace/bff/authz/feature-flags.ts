@@ -133,6 +133,10 @@ export function isConnectorsEnabled(session: Pick<UserSession, 'featureFlags'>):
   return isFeatureEnabled(session, FEATURE_FLAGS.connectors)
 }
 
+export function isModelSettingsEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
+  return isFeatureEnabled(session, FEATURE_FLAGS.modelConfiguration) || isFeatureEnabled(session, FEATURE_FLAGS.byokLlm)
+}
+
 export function isAgentWakesEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
   return isFeatureEnabled(session, FEATURE_FLAGS.threadReplies)
 }

@@ -39,7 +39,6 @@ class ContextBlocks:
     office_folder_descriptions: str | None = None
     unavailable: frozenset[str] = frozenset()
     drew_on_other_projects: bool = False
-    reference_projects: str | None = None
     workspace: str | None = None
     base_knowledge: str | None = None
     base_knowledge_labels: tuple[dict[str, object], ...] = ()
@@ -49,8 +48,6 @@ class ContextBlocks:
     personal_memory: str | None = None
     temporary: bool = False
 
-
-REFERENCE_PROJECTS_MAX_CHARS = 4000
 
 WORKSPACE_MAX_CHARS = 32_000
 
@@ -192,7 +189,6 @@ def _parse_blocks(body: object) -> ContextBlocks:
         unavailable=_unavailable(data),
         org_instructions=normalize_org_instructions(_nullable_text(data, "orgInstructions")),
         drew_on_other_projects=data.get("drewOnOtherProjects") is True,
-        reference_projects=_block(data, "referenceProjects", REFERENCE_PROJECTS_MAX_CHARS),
         workspace=_block(data, "workspace", WORKSPACE_MAX_CHARS),
         base_knowledge=_block(data, "baseKnowledge", BASE_KNOWLEDGE_MAX_CHARS),
         base_knowledge_labels=_labels(data.get("baseKnowledgeLabels")),

@@ -12,7 +12,7 @@ import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import { UNLICENSED_MESSAGE } from '@/lib/cad/wire'
-import { ProposalRequestError } from '@/lib/proposals/client'
+import { RequestError } from '@/lib/api/json-client'
 import type { ProposedChangeStatus, ProposedChangeView } from '@/lib/proposals/types'
 import { ProposalTransportProvider, type ProposalTransport } from '../hooks/proposal-transport'
 import { OperationProposalReceipt } from './operation-receipts'
@@ -52,7 +52,7 @@ const Office = ({
   </AppConfigProvider>
 )
 
-const notThere = () => Promise.reject(new ProposalRequestError(404, 'NOT_FOUND', 'gone'))
+const notThere = () => Promise.reject(new RequestError(404, 'NOT_FOUND', 'gone'))
 
 function draw(
   held: ChangeOnCard,

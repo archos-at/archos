@@ -58,7 +58,6 @@ class TurnContext:
     office_folder_descriptions: str | None = None
     office_standards: str | None = None
     unavailable: tuple[str, ...] = ()
-    reference_projects: str | None = None
     workspace: str | None = None
     base_knowledge_labels: tuple[dict[str, object], ...] = ()
     knowledge_context: KnowledgeContext = UNAVAILABLE
@@ -322,7 +321,6 @@ async def _load_turn_context(
         unavailable=unavailable_values(blocks, lessons),
         platform_lessons=lessons.digest,
         org_instructions=blocks.org_instructions,
-        reference_projects=blocks.reference_projects,
         workspace=blocks.workspace,
         base_knowledge_labels=blocks.base_knowledge_labels,
         knowledge_context=blocks.knowledge_context,

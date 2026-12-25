@@ -28,6 +28,7 @@ export const projects = {
       description: 'Neither a name, an address nor a client matches your search.',
       clear: 'Clear search',
     },
+    loadError: 'Your projects could not be loaded.',
     empty: {
       title: 'You are not in a project yet',
       description: 'Projects appear here as soon as a colleague adds you or you create one yourself.',
@@ -481,7 +482,6 @@ export const projects = {
       takePhoto: 'Take photo',
       loading: 'Loading assignments …',
       boundAria: 'Assigned as {role}',
-      suggested: 'suggested',
       unbindAria: 'Stop keeping {name} as {role}',
       heldUntilSave: 'assigned when you save',
       discardAria: 'Do not keep {name} as {role}',

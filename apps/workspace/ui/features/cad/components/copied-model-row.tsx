@@ -12,7 +12,7 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import type { OfficeModelView } from '@/lib/cad/office-wire'
 import { isSentHere, type ModelCopying } from '@/lib/cad/states/state-wire'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCopyStanding } from '../hooks/use-copy-standing'
 import { problemOf } from '../lib/client'
@@ -117,7 +117,7 @@ function CopiedModelPlace({ model, client, onChanged }: Changing & { model: Offi
         </p>
         {words.stopped && <p className="text-meta text-muted-foreground">{words.stopped}</p>}
         {model.firstCopyAt && (
-          <p className="text-meta text-muted-foreground">{t('office.copies.since', { date: formatCalendarDate(model.firstCopyAt, locale) })}</p>
+          <p className="text-meta text-muted-foreground">{t('office.copies.since', { date: formatDate(model.firstCopyAt, locale) })}</p>
         )}
         <p className="text-meta text-muted-foreground">
           {model.standing.newest && document ? (

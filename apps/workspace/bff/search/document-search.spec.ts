@@ -413,6 +413,27 @@ describe('runSearch', () => {
     expect(await runSearch(session, {}, { text: 'Fluchtweg', kinds: ['document'] })).not.toHaveProperty('contentFailed')
   })
 
+  it('says the total may be more once one project’s content search stopped at its last file', async () => {
+    const passages = (count: number) =>
+      Array.from({ length: count }, (_, n) => ({ file_name: `${n}.pdf`, collection: 'proj_a', snippet: 'Fluchtweg', page_number: 1, score: 0.8, rank: n }))
+    const lowerBound = async (count: number) => {
+      vi.mocked(fetchGroupedSemanticHits).mockResolvedValue(passages(count))
+      return (await runSearch(session, {}, { text: 'Fluchtweg', kinds: ['document'] })).sections.document?.totalIsLowerBound
+    }
+
+    expect(await lowerBound(20)).toBe(true)
+    expect(await lowerBound(19)).toBe(false)
+  })
+
+  it('passes on that a provider stopped counting, and offers the hits after the counted ones', async () => {
+    providers.searchAnnotations.mockResolvedValue({ hits: Array.from({ length: 100 }, () => ({ kind: 'annotation' })), total: 1001, totalIsLowerBound: true })
+
+    const cursor = encodeSearchCursor('annotation', 900)
+    const { sections } = await runSearch(session, {}, { kinds: ['annotation'], annotationFilters: {}, cursor, limit: 100 })
+
+    expect(sections.annotation).toMatchObject({ total: 1001, totalIsLowerBound: true, nextCursor: encodeSearchCursor('annotation', 1000) })
+  })
+
   it('labels facets: project names, reference spellings, statuses folded into their families', async () => {
     const answer = await runSearch(session, {}, { kinds: ['document'] })
 

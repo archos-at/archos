@@ -113,6 +113,26 @@ describe.skipIf(!url)('BIM compliance, profile and revision comparison against l
     expect(result.summary).toContain('1 neu, 1 entfallen, 1 geändert')
   })
 
+  it('reports no element as new or gone only because a cut comparison did not reach it', async () => {
+    const compared = async (limit: number) => {
+      const { comparison } = await runBimQuery(
+        { op: 'compare', baseModelId: fx.modelId, limit },
+        { modelId: fx.revisionModelId, organizationId: fx.ORG }
+      )
+      return comparison!
+    }
+    const whole = await compared(20_000)
+    const named = (entries: { name: string | null }[]) => entries.map((entry) => entry.name)
+    expect(whole.truncated).toBe(false)
+
+    for (let limit = 1; limit < whole.totals.base; limit += 1) {
+      const cut = await compared(limit)
+      expect(cut.truncated, `limit ${limit}`).toBe(true)
+      expect(named(whole.added), `limit ${limit}`).toEqual(expect.arrayContaining(named(cut.added)))
+      expect(named(whole.removed), `limit ${limit}`).toEqual(expect.arrayContaining(named(cut.removed)))
+    }
+  })
+
   it('diffs the requirement status between two revisions', async () => {
     const result = await runBimQuery(
       bimQuerySchema.parse({ op: 'compliance-diff', baseModelId: fx.modelId, buildingClass: 5 }),

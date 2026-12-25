@@ -1,6 +1,5 @@
 import 'server-only'
 import type { ZodType } from 'zod'
-import { ApiError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { LimitRule } from '@/lib/limits'
 import type { RealtimePeer, UpstreamBase } from './types'
@@ -10,7 +9,6 @@ export interface ChannelDefinition<TParams = unknown, TUp extends UpstreamBase =
   parse(id: string): TParams | null
   topics(params: TParams, organizationId: string): readonly [string, ...string[]]
   authorize(session: AuthorizedSession, params: TParams): Promise<void>
-  authorizeSend?(session: AuthorizedSession, params: TParams): Promise<void>
   readonly reauthorizeMs: number
   readonly events: ZodType<{ kind: string }>
   readonly upstream?: {
@@ -31,10 +29,6 @@ export function defineChannel<TParams, TUp extends UpstreamBase = UpstreamBase>(
 
 export type AnyChannel = ChannelDefinition<unknown, UpstreamBase>
 
-export function isAccessRefusal(error: unknown): boolean {
-  return error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 404)
-}
-
 const grants = new Map<string, number>()
 const MAX_GRANTS = 5_000
 
@@ -50,7 +44,7 @@ export async function authorizeSendCached(
   const id = grantKey(session, key)
   const until = grants.get(id)
   if (until && until > now) return
-  await (channel.authorizeSend ?? channel.authorize).call(channel, session, params)
+  await channel.authorize(session, params)
   if (grants.size >= MAX_GRANTS) grants.clear()
   grants.set(id, now + channel.reauthorizeMs)
 }

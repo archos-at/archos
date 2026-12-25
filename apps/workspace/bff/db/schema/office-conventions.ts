@@ -42,5 +42,3 @@ export const officeConventionDecisions = pgTable(
     lineObject: check('office_convention_decisions_line_object', sql`jsonb_typeof(${table.line}) = 'object'`),
   })
 )
-
-export type OfficeConventionDecisionRow = typeof officeConventionDecisions.$inferSelect

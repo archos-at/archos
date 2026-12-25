@@ -1,8 +1,6 @@
 import { OFFICE_TIME_ZONE } from '@/lib/format'
 import type { Locale } from '@/i18n/config'
 
-export const MAIL_THREAD_RENDER_VERSION = 4
-
 export interface MailThreadRenderCopy {
   unverifiedDomain: string
   fromArchive: string
@@ -10,7 +8,6 @@ export interface MailThreadRenderCopy {
   dateTime: (at: Date) => string
   date: (at: Date) => string
   summary: (count: number, first: Date, last: Date) => string
-  continues: (name: string) => string
   received: (at: Date) => string
   dateOutOfRange: string
   subject: string
@@ -71,7 +68,6 @@ export const MAIL_THREAD_RENDER_COPY: Readonly<Record<Locale, MailThreadRenderCo
     summary: (count, first, last) =>
       `E-Mail-Verlauf · ${count === 1 ? '1 E-Mail' : `${count} E-Mails`} · ` +
       (germanDate(first) === germanDate(last) ? germanDate(first) : `${germanDate(first)} bis ${germanDate(last)}`),
-    continues: (name) => `Fortsetzung von „${name}“`,
     received: (at) => {
       const p = viennaParts(at)
       return `eingegangen ${p.day}.${p.month}.${p.year}, ${p.hour}:${p.minute}`
@@ -103,7 +99,6 @@ export const MAIL_THREAD_RENDER_COPY: Readonly<Record<Locale, MailThreadRenderCo
     summary: (count, first, last) =>
       `Mail thread · ${count === 1 ? '1 mail' : `${count} mails`} · ` +
       (isoDate(first) === isoDate(last) ? isoDate(first) : `${isoDate(first)} to ${isoDate(last)}`),
-    continues: (name) => `Continues “${name}”`,
     received: (at) => `received ${isoDateTime(at)}`,
     dateOutOfRange: "The mail's date was not plausible; it is placed by its receipt.",
     subject: 'Subject',

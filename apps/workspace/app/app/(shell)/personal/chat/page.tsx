@@ -28,12 +28,7 @@ const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promis
       const elsewhere = await chatRouteElsewhere(session as AuthorizedSession, conversationId, null)
       if (elsewhere) redirect(elsewhere)
     }
-    let canCollaborate = false
-    try {
-      canCollaborate = session ? isCollaborationEnabled(session) : false
-    } catch {
-      // Fail open: a session-lookup problem must not hide the chat.
-    }
+    const canCollaborate = session ? isCollaborationEnabled(session) : false
     const steps =
       session?.organizationId && session.organizationMembershipId
         ? await bestEffort('first steps', () => firstStepsFor(session as AuthorizedSession))

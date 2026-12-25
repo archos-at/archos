@@ -178,9 +178,28 @@ describe('createPersonalMemoryItem', () => {
     })
 
     expect(findPersonalMemoryByContentKey).toHaveBeenCalledWith(OWNER, 'answers in short paragraphs')
-    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, existing.id, null)
+    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, existing.id, null, {})
     expect(result).toEqual({ item: touched, created: false })
     expect(insertPersonalMemory).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [{ pinned: true }, { provenanceType: 'user', pinned: true }],
+    [{}, { provenanceType: 'user' }],
+  ])('makes the agent’s note the person’s own when they say it themselves, with %j', async (flags, taken) => {
+    vi.mocked(findPersonalMemoryByContentKey).mockResolvedValue(note())
+    const statement = { kind: 'preference', content: note().content, provenanceType: 'user', ...flags } as const
+
+    await createPersonalMemoryItem(OWNER, statement)
+
+    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, note().id, null, taken)
+
+    vi.mocked(touchPersonalMemory).mockClear()
+    vi.mocked(findPersonalMemoryByContentKey).mockResolvedValueOnce(null)
+    vi.mocked(insertPersonalMemory).mockRejectedValueOnce(uniqueViolation())
+    await createPersonalMemoryItem(OWNER, statement)
+
+    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, note().id, null, taken)
   })
 
   it('answers the existing note unchanged when it vanished between the lookup and the refresh', async () => {

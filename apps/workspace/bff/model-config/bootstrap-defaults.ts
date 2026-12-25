@@ -2,8 +2,7 @@ import 'server-only'
 import { sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withPlatformAccess } from '@/lib/db/tenant-context'
-import { recordAuditEvent } from '@/lib/audit/service'
-import { getPlatformOrganizationId } from '@/lib/authz/platform'
+import { recordPlatformAuditEvent } from '@/lib/audit/platform-event'
 import { AGENT_GROUPS } from './agent-groups'
 import { getWorkflowLlmBaseUrls, type LlmBaseUrls } from './backend-defaults'
 import { fetchModelCatalog, fetchZdrEndpoints, validateOverrides, type ZdrIndex } from './openrouter'
@@ -132,21 +131,13 @@ async function runBootstrap(): Promise<string[]> {
   if (written.length === 0) return []
 
   try {
-    const platformOrgId = await getPlatformOrganizationId()
-    if (platformOrgId) {
-      await recordAuditEvent({
-        organizationId: platformOrgId,
-        actor: { userId: BOOTSTRAP_ACTOR, email: null },
-        action: 'platform.model_defaults.bootstrapped',
-        targetType: 'platform_model_defaults',
-        targetId: 'platform',
-        metadata: defaults,
-      })
-    } else {
-      console.error(
-        '[Model Config] Bootstrapped fleet defaults without an audit event: the platform organization did not resolve'
-      )
-    }
+    await recordPlatformAuditEvent({
+      actor: { userId: BOOTSTRAP_ACTOR, email: null },
+      action: 'platform.model_defaults.bootstrapped',
+      targetType: 'platform_model_defaults',
+      targetId: 'platform',
+      metadata: defaults,
+    })
   } catch (error) {
     console.error('[Model Config] Could not audit the platform default bootstrap:', error)
   }

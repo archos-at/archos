@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import { render } from '@testing-library/react'
+import { act, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { AppConfig } from '@/shared/context'
 import { identifyPosthog, registerPosthogContext, resetPosthog } from '@/lib/analytics/posthog'
+import { fetchUserPreferences, patchUserPreferences } from '@/lib/user-preferences/client'
 import { Providers } from './providers'
 
 const layoutState = {
@@ -11,6 +12,14 @@ const layoutState = {
   fetchDataSources: vi.fn(),
   availableDataSources: [] as Array<{ id: string }>,
   setEnabledDataSources: vi.fn(),
+}
+
+type ThemeListener = (state: { theme: string }, prev: { theme: string }) => void
+const themeListeners = new Set<ThemeListener>()
+const turnTheme = (theme: string): void => {
+  const prev = { theme: layoutState.theme }
+  layoutState.theme = theme
+  themeListeners.forEach((listener) => listener({ theme }, prev))
 }
 
 const chatState = {
@@ -58,7 +67,10 @@ vi.mock('@/features/layout', () => ({
     (selector: (state: typeof layoutState) => unknown) => selector(layoutState),
     {
       getState: () => layoutState,
-      subscribe: () => () => {},
+      subscribe: (listener: ThemeListener) => {
+        themeListeners.add(listener)
+        return () => themeListeners.delete(listener)
+      },
     }
   ),
 }))
@@ -159,6 +171,30 @@ describe('Providers', () => {
 
       expect(turning).toEqual([true])
       expect(root.hasAttribute('data-theme-turning')).toBe(false)
+    })
+
+    test('takes over the saved theme without saving it again', async () => {
+      layoutState.setTheme.mockImplementation(turnTheme)
+      vi.mocked(fetchUserPreferences).mockResolvedValueOnce({ theme: 'light' })
+
+      render(<Providers config={baseConfig} locale="en">content</Providers>)
+
+      await waitFor(() => expect(layoutState.theme).toBe('light'))
+      expect(patchUserPreferences).not.toHaveBeenCalled()
+    })
+
+    test('keeps and saves a theme chosen before the saved one has arrived', async () => {
+      layoutState.setTheme.mockImplementation(turnTheme)
+      let arrive = (_: { theme: 'light' }): void => {}
+      vi.mocked(fetchUserPreferences).mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)))
+      layoutState.theme = 'light'
+
+      render(<Providers config={baseConfig} locale="en">content</Providers>)
+      act(() => turnTheme('dark'))
+      await act(async () => arrive({ theme: 'light' }))
+
+      expect(layoutState.theme).toBe('dark')
+      expect(patchUserPreferences).toHaveBeenCalledExactlyOnceWith({ theme: 'dark' })
     })
   })
 

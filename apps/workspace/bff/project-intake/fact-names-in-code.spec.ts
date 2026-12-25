@@ -1,4 +1,4 @@
-// @disk-inputs: app/**, bff/**, purger/**, shared/**, ui/**, utils/**, workers/**
+// @disk-inputs: app/**, bff/**, purger/**, shared/**, ui/**, workers/**
 // @vitest-environment node
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -11,7 +11,7 @@ import { SITE_PROFILE_KEYS } from '@/lib/site-resolution/profile'
 import { PROJECT_KEYS } from '@/lib/text/answer-directives'
 import { profileFactNames, type ProfileFactName } from './fact-names'
 
-const ROOTS = ['app', 'bff', 'ui', 'shared', 'utils', 'workers', 'purger']
+const ROOTS = ['app', 'bff', 'ui', 'shared', 'workers', 'purger']
 const SOURCE = /\.(tsx?|m?js)$/
 const SPEC = /\.(spec|test|fixtures)\.[a-z]+$/
 

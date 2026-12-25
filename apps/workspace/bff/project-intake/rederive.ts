@@ -10,6 +10,7 @@ import { findProjectProfileInOrg, listProjectFactsPage } from '@/lib/projects/re
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 import { lawWithheldAt } from './classification'
 import { planRederive } from './record'
+import { findProjectIntake } from './repository'
 import { readSetupRecords } from './setup-records'
 import { subdivisionTerritories } from './setup-scope'
 
@@ -46,12 +47,13 @@ async function officeSetup(organizationId: string): Promise<OfficeSetup> {
 export async function rederiveProject(organizationId: string, projectId: string, office: OfficeSetup, now: Date): Promise<Outcome> {
   const lawWithheld = await lawWithheldAt(organizationId, projectId)
   if (lawWithheld) return 'unchanged'
+  const dismissed = (await findProjectIntake(organizationId, projectId))?.dismissed ?? []
   for (let attempt = 1; ; attempt += 1) {
     const state = await findProjectProfileInOrg(projectId, organizationId)
     if (!state) return 'unchanged'
     const stored = normalizeLegacyProfile(state.profile) as ProjectProfile
     const placed = withPlacementRecorded(stored, office, now)
-    const plan = planRederive(placed, projectIntakeDefinitionV1, { now: now.toISOString(), records: office.records, lawWithheld })
+    const plan = planRederive(placed, projectIntakeDefinitionV1, { now: now.toISOString(), records: office.records, lawWithheld, dismissed })
     if (placed === stored && plan.changedKeys.length === 0) return 'unchanged'
     try {
       await seedProjectProfile({ ...state, id: projectId, organizationId }, plan.profile)

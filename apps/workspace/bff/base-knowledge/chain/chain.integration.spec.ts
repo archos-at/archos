@@ -21,11 +21,10 @@
  * publishes too: it runs one file at a time (`scripts/rls-test-db.sh`).
  */
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { publishedRequest } from '../platform/testing/lifecycle'
+import { packRecords, readPack } from '../platform/testing/packs'
 
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
 vi.mock('@/lib/knowledge/service', () => ({
@@ -42,9 +41,6 @@ const BRITISH = `org_chain_${RUN}_gb`
 const AUTHOR = 'user_chain_author'
 const EXPERT = 'user_chain_expert'
 const ACTOR = { by: EXPERT, decisionSource: 'app' as const }
-
-const pack = (name: string): { countryId: string; title: string; records: unknown[] } =>
-  JSON.parse(readFileSync(join(process.cwd(), '..', '..', 'configs', 'knowledge-packs', name), 'utf8'))
 
 describe.skipIf(!url)('the Austria pack against Postgres', () => {
   let store: typeof import('../platform/store')
@@ -94,8 +90,8 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
         db.execute(sql`INSERT INTO organizations (workos_organization_id, home_country) VALUES (${organizationId}, ${home})`),
       )
     }
-    const eu = pack('eu.json')
-    const at = pack('at.json')
+    const eu = readPack('eu.json')
+    const at = readPack('at.json')
     await published(eu.countryId, eu.title, eu.records)
     await published(at.countryId, at.title, at.records)
   })
@@ -165,7 +161,7 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
   it('walks from the chain to every use the whole pack graph gives, in every Land', async () => {
     const { graphFromProposals } = await import('./from-proposals')
     const { resolveKnowledgeContext } = await import('../context/resolve')
-    const whole = graphFromProposals([...pack('eu.json').records, ...pack('at.json').records].map((record) => wire.proposedRecordSchema.parse(record)))
+    const whole = graphFromProposals([...packRecords('eu.json'), ...packRecords('at.json')])
     const contextOf = (graph: typeof whole, land: string) =>
       resolveKnowledgeContext({
         homeCountry: 'AT',

@@ -17,13 +17,13 @@ beforeEach(() => {
 })
 
 describe('inviting colleagues to the office', () => {
-  test('sends the invitation in the language on screen, then lists it as open', async () => {
+  test('sends the invitation, then lists it as open', async () => {
     const user = userEvent.setup()
     render(<InviteColleagues />)
     client.listInvitations.mockResolvedValue({ invitations: [OPEN], roles: [{ slug: 'member', name: 'Member' }] })
     await user.type(screen.getByLabelText('Email address'), OPEN.email)
     await user.click(screen.getByRole('button', { name: 'Send invitation' }))
-    expect(client.sendInvitation).toHaveBeenCalledWith({ email: OPEN.email, roleSlug: 'member', locale: 'en' })
+    expect(client.sendInvitation).toHaveBeenCalledWith({ email: OPEN.email, roleSlug: 'member' })
     expect(await screen.findByTestId('open-invitation')).toHaveTextContent('Member · valid until')
   })
 

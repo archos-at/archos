@@ -7,7 +7,7 @@ import { captureServer } from '@/lib/analytics/posthog-server'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { filedInOf } from '@/lib/audit/document-names'
 import { publishToUsers } from '@/lib/events/bus'
-import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
+import { emitInboxItems, resolveInboxItemsAnchoredOn } from '@/lib/inbox/service'
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import { folderRestrictsReading } from '@/lib/conversations/restricted-egress'
 import { hasPassedScreening } from '@/lib/documents/document-reader'
@@ -18,7 +18,7 @@ import { resolveReviewers } from './reviewers'
 import { readVersionTextForTask } from './version-content'
 import { findPreviousVersion } from './version-repository'
 import type { DocumentVersionEffect, DocumentVersionTransition } from './lifecycle-types'
-import { declareDocuments } from '../files/declaration'
+import { declareOrLeaveToReconcile } from './declare-changed'
 import { ingestPublishedUpload } from './version-ingest'
 import { standingAfter } from './version-standing'
 
@@ -142,20 +142,12 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
     )
   },
 
-  resolveReviewInbox: async (context) => {
-    const { reviewers } = await resolveReviewers(
-      context.session,
-      context.document,
-      context.input.reviewerUserIds,
-    )
-    const groupKey = reviewGroupKey(context.document.id, context.version.id)
-    await resolveInboxItemsFor(
-      [...new Set([...reviewers, context.session.userId])].map((recipientUserId) => ({
-        organizationId: context.session.organizationId,
-        recipientUserId,
-        groupKey,
-      })),
-    )
+  resolveReviewInbox: async ({ session, version }) => {
+    await resolveInboxItemsAnchoredOn({
+      organizationId: session.organizationId,
+      types: ['document.review_requested'],
+      anchorId: version.id,
+    })
   },
 
   tellSubmitter: async ({ session, document, version, transition, input }) => {
@@ -200,7 +192,7 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
       )
       return
     }
-    await declareDocuments(session.organizationId, [document.id], { readAgain: true })
+    await declareOrLeaveToReconcile(session.organizationId, [document.id], 'published version', { readAgain: true })
   },
 
   announceNewRevision: async ({ session, document, version, previous, transition }) => {
@@ -231,7 +223,10 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
         return
       }
       const { delegateTask } = await import('@/lib/tasks/delegation')
-      const source = await readVersionTextForTask(session, document.id, version.id).catch(() => null)
+      const source = await readVersionTextForTask(session, document.id, version.id).catch((error: unknown) => {
+        console.warn(`[documents] the text of version ${version.id} could not be read for its revision task`, error)
+        return null
+      })
       await delegateTask(session, {
         projectId: document.projectId,
         kind: 'revision',

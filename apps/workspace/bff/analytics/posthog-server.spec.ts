@@ -16,7 +16,7 @@ vi.mock('posthog-node', () => ({
   },
 }))
 
-import { captureServer, getPosthogServer, resetPosthogServerForTests } from './posthog-server'
+import { captureServer, createPosthogBatch, getPosthogServer, resetPosthogServerForTests } from './posthog-server'
 import { scrubServerEvent } from './scrub-server-event'
 
 const enable = (): void => {
@@ -90,6 +90,15 @@ describe('captureServer', () => {
       },
       options: { process_person_profile: false },
     })
+  })
+
+  test('an exported event keeps its own id and time, so a second send is recognised', () => {
+    enable()
+    const event = { uuid: '0b4c3f0e-0f6b-5a57-9d3a-6a4f3a1f2b10', timestamp: new Date('2026-10-20T06:00:00Z') }
+
+    createPosthogBatch()?.capture({ event: 'llm_usage_hourly', distinctId: null, organizationId: 'org_1', ...event })
+
+    expect(capture).toHaveBeenCalledWith(expect.objectContaining(event))
   })
 
   test('an event with neither user nor office shares one system id instead of a fresh UUID', () => {

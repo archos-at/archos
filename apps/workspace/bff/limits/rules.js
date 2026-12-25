@@ -34,9 +34,7 @@
  * ## About the numbers
  *
  * Every value below is a starting point chosen from what honest use costs, and
- * every one of them should be replaced by a measurement. The three migrated
- * from the retired `@/lib/sharing/rate-limit` keep their original budgets
- * exactly, so that change was an algorithm change and not a silent retune.
+ * every one of them should be replaced by a measurement.
  *
  * @typedef {{ limit: number, windowMs: number }} LimitBudget
  * @typedef {{ name: string, limit: number, windowMs: number, burst?: LimitBudget }} LimitRule
@@ -162,14 +160,8 @@ const WS_CONTROL_LIMIT = {
 /**
  * Structured BIM queries (`POST /api/bim/models/[modelId]/query`).
  *
- * A READ that travels as POST — the request is a nested filter object that
- * would be unreadable and over-long as a query string — so without its own
- * rule the factory's default charged it as a mutation. That shared bucket is
- * how reading a model broke uploading a document: the viewer pages a whole
- * model's elements sequentially, a real model is hundreds of pages, and the
- * pager first tripped `api-mutation`'s burst clause and then (each refusal
- * still spending a sustained point) drained the budget the UPLOAD route needed.
- * "Too many requests" on an upload, caused by looking at a viewer.
+ * A read that travels as POST. Its own bucket, because the viewer pages a whole
+ * model's elements and must not spend `api-mutation`, which other writes need.
  *
  * Sized against the legitimate worst case, which the catalog spec pins: a full
  * element walk of a model at the extraction cap must fit inside the sustained
@@ -189,20 +181,9 @@ const BIM_QUERY_LIMIT = {
 /**
  * The Prüfbuch as a BCF archive (`GET /api/projects/[id]/bim/checks/export`).
  *
- * The heaviest thing this product will do for one GET, and reads are not
- * defaulted — so it had no bound at all. It runs the full `compliance` op,
- * whose memo is keyed on `(modelId, Gebäudeklasse, Hauptnutzung)` and holds 64
- * entries process-wide; both facts are caller-supplied query parameters over a
- * 5-value range and a 9-value enum, so 54 URLs per model each miss the cache,
- * each parse the whole `rule_inputs` blob — tens of megabytes on a large model
- * — run the catalogue synchronously on the event loop, and build a ZIP in
- * memory. One project viewer could do that in a loop, for the whole
- * deployment, with plain GETs.
- *
- * Much tighter than `bim-query` because the two are not the same kind of read:
- * that one is sized for a pager walking a model page by page, this one is a
- * person pressing Export. Twelve a minute is more exports than anyone makes
- * and few enough that the cache cannot be walked.
+ * Each URL that misses the cache parses the model's whole `rule_inputs` blob on
+ * the event loop and builds a ZIP in memory. A person presses Export a few
+ * times; twelve a minute is too few to walk the cache.
  * @type {LimitRule}
  */
 const BIM_EXPORT_LIMIT = {
@@ -215,20 +196,8 @@ const BIM_EXPORT_LIMIT = {
 /**
  * A RIS document, read for a citation (`GET /api/ris/document`).
  *
- * A read, and reads are not defaulted — so this one had no bound at all, which
- * was the wrong answer for the only read in this product that makes a
- * THIRD-PARTY network call per request. The cost of one unbounded request is
- * not a database row: `RisClient._get_with_retries` will spend three attempts
- * with a 30 s timeout each plus 1 s and 2 s of backoff before it gives up, and
- * a Gesamtfassung is megabytes — so a loop here is a self-DoS on backend
- * workers AND an amplifier pointed at a government service that has done
- * nothing to deserve it.
- *
- * Sized for what a person does. Checking a citation is one open; reading an
- * answer with a dozen RIS sources and opening every one is a dozen. Sixty a
- * minute leaves that untouched and stops a loop dead; the burst clause is what
- * actually catches the loop, since a human cannot open six documents in five
- * seconds and a script does nothing else.
+ * One read may cost three attempts of 30 s against a public service. Opening
+ * every source of an answer is about a dozen; nobody opens six in five seconds.
  * @type {LimitRule}
  */
 const RIS_DOCUMENT_LIMIT = {
@@ -242,11 +211,8 @@ const RIS_DOCUMENT_LIMIT = {
  * Document uploads (`POST /api/office-shelf/documents/upload`, `/api/documents/upload`,
  * `/api/session/documents/upload`), one request per file.
  *
- * Its own bucket for the same reason `bim-query` has one: on the shared
- * `api-mutation` budget, dropping a folder of a few hundred files into the
- * Archiv spent the member's whole minute, and the chat opened next could not
- * save its answer, create its conversation or name it — every one a 429.
- * Uploading must not break chatting, and chatting must not refuse an upload.
+ * Its own bucket, so that uploading a folder never spends `api-mutation`, which
+ * the chat needs to save an answer, and chatting never refuses an upload.
  *
  * Sized for a folder upload at the client's three-at-a-time concurrency: small
  * files turn around in ~100 ms, so an honest batch peaks near thirty a second,

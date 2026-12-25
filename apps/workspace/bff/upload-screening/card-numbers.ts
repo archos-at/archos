@@ -1,3 +1,5 @@
+import { codePointAt, codePointBefore } from './code-points'
+
 const CARD_PREFIXES: ReadonlyArray<readonly [number, number]> = [
   [2200, 2204],
   [2221, 2720],
@@ -132,34 +134,23 @@ export function* cardsIn(
 
 export function contextWindow(text: string, start: number, end: number): [number, number] {
   let begin = start
-  for (let step = 0; step < CARD_CONTEXT_REACH && begin > 0; step += 1) begin -= charBefore(text, begin).length
+  for (let step = 0; step < CARD_CONTEXT_REACH && begin > 0; step += 1) begin -= codePointBefore(text, begin).length
   let stop = end
-  for (let step = 0; step < CARD_CONTEXT_REACH && stop < text.length; step += 1) stop += charAt(text, stop).length
-  if (begin > 0 && LETTER.test(charBefore(text, begin))) {
-    while (begin < start && LETTER.test(charAt(text, begin))) begin += charAt(text, begin).length
+  for (let step = 0; step < CARD_CONTEXT_REACH && stop < text.length; step += 1) stop += codePointAt(text, stop).length
+  if (begin > 0 && LETTER.test(codePointBefore(text, begin))) {
+    while (begin < start && LETTER.test(codePointAt(text, begin))) begin += codePointAt(text, begin).length
   }
-  while (stop < text.length && LETTER.test(charAt(text, stop))) stop += charAt(text, stop).length
+  while (stop < text.length && LETTER.test(codePointAt(text, stop))) stop += codePointAt(text, stop).length
   return [begin, stop]
-}
-
-function charAt(text: string, index: number): string {
-  return String.fromCodePoint(text.codePointAt(index) ?? 0)
 }
 
 export function hasWord(folded: string, words: readonly string[]): boolean {
   return words.some((word) => {
     for (let at = folded.indexOf(word); at !== -1; at = folded.indexOf(word, at + 1)) {
-      if (at === 0 || !LETTER.test(charBefore(folded, at))) return true
+      if (at === 0 || !LETTER.test(codePointBefore(folded, at))) return true
     }
     return false
   })
-}
-
-function charBefore(text: string, index: number): string {
-  const low = text.charCodeAt(index - 1)
-  return low >= 0xdc00 && low <= 0xdfff && index >= 2
-    ? text.slice(index - 2, index)
-    : text.slice(index - 1, index)
 }
 
 export function maskCard(digits: string): string {

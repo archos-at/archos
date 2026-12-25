@@ -24,7 +24,9 @@ vi.mock('@/lib/db', () => ({ getDb: () => currentDb }))
 import { TransactionRollbackError, type SQL } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import {
+  DOCUMENT_VERSION_LIST_LIMIT,
   findPreviousVersion,
+  listDocumentVersions,
   swapVersionContent,
   insertDocumentVersion,
   promoteVersionToPublished,
@@ -134,6 +136,27 @@ describe('promoteVersionToPublished — the loser of a publish race', () => {
     await expect(
       promoteVersionToPublished('ver_new', 'doc_1', 'org_1', { state: 'draft', round: 'none' }, {}),
     ).rejects.toThrow('connection reset')
+  })
+})
+
+describe('listDocumentVersions', () => {
+  const DESCENDING = /"version_number" desc$/
+
+  function dbHolding(versionNumbers: number[]) {
+    const ordered = (by: SQL) =>
+      DESCENDING.test(new PgDialect().sqlToQuery(by).sql) ? [...versionNumbers].sort((a, b) => b - a) : versionNumbers
+    const orderBy = (by: SQL) => ({ limit: async (n: number) => ordered(by).slice(0, n).map((versionNumber) => ({ versionNumber })) })
+    return { select: () => ({ from: () => ({ where: () => ({ orderBy }) }) }) }
+  }
+
+  it('leaves out the oldest versions of a document with more than one read holds, and lists the rest oldest first', async () => {
+    const latest = DOCUMENT_VERSION_LIST_LIMIT + 2
+    currentDb = dbHolding(Array.from({ length: latest }, (_, index) => index + 1))
+
+    const numbers = (await listDocumentVersions('doc_1', 'org_1')).map((version) => version.versionNumber)
+
+    expect(numbers).toHaveLength(DOCUMENT_VERSION_LIST_LIMIT)
+    expect([numbers[0], numbers.at(-1)]).toEqual([3, latest])
   })
 })
 
