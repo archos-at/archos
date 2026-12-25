@@ -9,7 +9,7 @@ import { MERGED_ROUTES } from './merged-routes'
 import { organizationOperations } from './organization'
 import { projectsOperations } from './projects'
 import { releaseNotesOperations } from './release-notes'
-import { routeNamed } from './route-named'
+import { routeNamed, routesNamed } from './route-named'
 import { savedSearchOperations } from './saved-searches'
 
 const ROUTES = [
@@ -24,18 +24,6 @@ const ROUTES = [
   ...releaseNotesOperations,
   ...connectorOperations,
 ] as const
-
-type OrganizationRouteName = (typeof ROUTES)[number]['name']
-
-const route = <const N extends OrganizationRouteName>(name: N) => routeNamed(ROUTES, name)
-
-const ORGANIZATION_GET = MERGED_ROUTES['organization-get']
-const ORGANIZATION_SETTINGS_GET = MERGED_ROUTES['organization-settings-get']
-const ORGANIZATION_CHANGE = MERGED_ROUTES['organization-change']
-const DESIGN_SYSTEM_GET = MERGED_ROUTES['design-system-get']
-const DESIGN_SYSTEM_CHANGE = MERGED_ROUTES['design-system-change']
-const PREFERENCE_GET = MERGED_ROUTES['preference-get']
-const PREFERENCE_CHANGE = MERGED_ROUTES['preference-change']
 
 export const organizationGet = mergeOperations({
   name: 'organization-get',
@@ -52,16 +40,7 @@ export const organizationGet = mergeOperations({
     'holds with their entity, reason and id, which needs the compliance permission. Confirm a convention or place a ' +
     'hold with organization-change.',
   discriminator: 'view',
-  variants: {
-    countries: route(ORGANIZATION_GET.countries),
-    storage: route(ORGANIZATION_GET.storage),
-    'download-log': route(ORGANIZATION_GET['download-log']),
-    conventions: route(ORGANIZATION_GET.conventions),
-    holds: route(ORGANIZATION_GET.holds),
-    usage: route(ORGANIZATION_GET.usage),
-    'usage-notice': route(ORGANIZATION_GET['usage-notice']),
-    budgets: route(ORGANIZATION_GET.budgets),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['organization-get']),
 })
 
 export const organizationSettingsGet = mergeOperations({
@@ -83,19 +62,7 @@ export const organizationSettingsGet = mergeOperations({
   },
   discriminator: 'view',
   defaultValue: 'settings',
-  variants: {
-    settings: route(ORGANIZATION_SETTINGS_GET.settings),
-    instructions: route(ORGANIZATION_SETTINGS_GET.instructions),
-    'model-config': route(ORGANIZATION_SETTINGS_GET['model-config']),
-    'model-config-versions': route(ORGANIZATION_SETTINGS_GET['model-config-versions']),
-    models: route(ORGANIZATION_SETTINGS_GET.models),
-    'upload-screening': route(ORGANIZATION_SETTINGS_GET['upload-screening']),
-    'project-upload-screening': route(ORGANIZATION_SETTINGS_GET['project-upload-screening']),
-    'confidential-release': route(ORGANIZATION_SETTINGS_GET['confidential-release']),
-    'member-connectors': route(ORGANIZATION_SETTINGS_GET['member-connectors']),
-    'deleted-folder-content': route(ORGANIZATION_SETTINGS_GET['deleted-folder-content']),
-    'widget-token': route(ORGANIZATION_SETTINGS_GET['widget-token']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['organization-settings-get']),
 })
 
 export const organizationChange = mergeOperations({
@@ -110,16 +77,7 @@ export const organizationChange = mergeOperations({
     'folder or the organization (`entityType`, `entityId`) for a `reason` and blocks its purge; needs the compliance ' +
     'permission and answers the hold. Releasing one is the person’s own decision, with control-change.',
   discriminator: 'act',
-  variants: {
-    'conventions-decide': route(ORGANIZATION_CHANGE['conventions-decide']),
-    'hold-place': route(ORGANIZATION_CHANGE['hold-place']),
-    'budget-set': route(ORGANIZATION_CHANGE['budget-set']),
-    'budget-remove': route(ORGANIZATION_CHANGE['budget-remove']),
-    settings: route(ORGANIZATION_CHANGE.settings),
-    instructions: route(ORGANIZATION_CHANGE.instructions),
-    'model-config': route(ORGANIZATION_CHANGE['model-config']),
-    'model-config-activate': route(ORGANIZATION_CHANGE['model-config-activate']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['organization-change']),
 })
 
 export const designSystemGet = mergeOperations({
@@ -140,15 +98,7 @@ export const designSystemGet = mergeOperations({
     'design-system-change.',
   discriminator: 'view',
   defaultValue: 'one',
-  variants: {
-    resolved: route(DESIGN_SYSTEM_GET.resolved),
-    list: route(DESIGN_SYSTEM_GET.list),
-    one: route(DESIGN_SYSTEM_GET.one),
-    check: route(DESIGN_SYSTEM_GET.check),
-    preview: route(DESIGN_SYSTEM_GET.preview),
-    'draft-preview': route(DESIGN_SYSTEM_GET['draft-preview']),
-    import: route(DESIGN_SYSTEM_GET.import),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['design-system-get']),
 })
 
 export const designSystemChange = mergeOperations({
@@ -167,14 +117,7 @@ export const designSystemChange = mergeOperations({
     '`designSystem` with its `revision`; a refused system is a 422 with `details.problems` and nothing is saved, so ' +
     'check first with design-system-get `view: check`.',
   discriminator: 'act',
-  variants: {
-    create: route(DESIGN_SYSTEM_CHANGE.create),
-    update: route(DESIGN_SYSTEM_CHANGE.update),
-    'file-put': route(DESIGN_SYSTEM_CHANGE['file-put']),
-    'file-delete': route(DESIGN_SYSTEM_CHANGE['file-delete']),
-    delete: route(DESIGN_SYSTEM_CHANGE.delete),
-    'use-for-project': route(DESIGN_SYSTEM_CHANGE['use-for-project']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['design-system-change']),
 })
 
 export const preferenceGet = mergeOperations({
@@ -202,20 +145,7 @@ export const preferenceGet = mergeOperations({
       'known. The person adds one themselves on the Connectors page.',
   },
   discriminator: 'view',
-  variants: {
-    'saved-searches': route(PREFERENCE_GET['saved-searches']),
-    'release-notes': route(PREFERENCE_GET['release-notes']),
-    user: route(PREFERENCE_GET.user),
-    push: route(PREFERENCE_GET.push),
-    'push-devices': route(PREFERENCE_GET['push-devices']),
-    'release-notice': route(PREFERENCE_GET['release-notice']),
-    'release-unseen': route(PREFERENCE_GET['release-unseen']),
-    connectors: route(PREFERENCE_GET.connectors),
-    connector: route(PREFERENCE_GET.connector),
-    'connector-chat': route(PREFERENCE_GET['connector-chat']),
-    'connector-tools': route(PREFERENCE_GET['connector-tools']),
-    'connector-directory': route(PREFERENCE_GET['connector-directory']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['preference-get']),
 })
 
 export const preferenceChange = mergeOperations({
@@ -240,20 +170,7 @@ export const preferenceChange = mergeOperations({
       'person’s sign-in; `connector-remove` removes it for good.',
   },
   discriminator: 'act',
-  variants: {
-    'saved-search-create': route(PREFERENCE_CHANGE['saved-search-create']),
-    'saved-search-update': route(PREFERENCE_CHANGE['saved-search-update']),
-    'saved-search-delete': route(PREFERENCE_CHANGE['saved-search-delete']),
-    user: route(PREFERENCE_CHANGE.user),
-    push: route(PREFERENCE_CHANGE.push),
-    'push-device-remove': route(PREFERENCE_CHANGE['push-device-remove']),
-    'release-notice': route(PREFERENCE_CHANGE['release-notice']),
-    'release-seen': route(PREFERENCE_CHANGE['release-seen']),
-    'connector-call': route(PREFERENCE_CHANGE['connector-call']),
-    'connector-tools-refresh': route(PREFERENCE_CHANGE['connector-tools-refresh']),
-    'connector-sign-out': route(PREFERENCE_CHANGE['connector-sign-out']),
-    'connector-remove': route(PREFERENCE_CHANGE['connector-remove']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['preference-change']),
 })
 
 export const organizationMergedOperations = [

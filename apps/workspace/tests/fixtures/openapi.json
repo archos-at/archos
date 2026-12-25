@@ -4,7 +4,7 @@
   "info": {
     "title": "ARCHOS workspace API",
     "version": "1",
-    "description": "ARCHOS is the workspace for architects: a planning office runs its projects, documents and processes in it, and ARCHOS, the agent, works in that office as a colleague. This document describes what an agent or a script can do there, acting as a signed-in person: every operation is a route the ARCHOS app itself calls, under the same permissions. These paths accept the app’s signed-in session; an agent calls every operation as an MCP tool at /api/mcp, by the same name as its operationId, with an OAuth token."
+    "description": "ARCHOS is the workspace for architects: a planning office runs its projects, documents and processes in it, and ARCHOS, the agent, works in that office as a colleague. This document describes what an agent or a script can do there, acting as a signed-in person: every operation is a route the ARCHOS app itself calls, under the same permissions. These paths accept the app’s signed-in session; an agent reaches them over MCP at /api/mcp with an OAuth token, finds them with search-operations and runs them with call-operation."
   },
   "servers": [
     {
@@ -7087,7 +7087,7 @@
       "get": {
         "operationId": "document-model-get",
         "summary": "Read the building model of an IFC document",
-        "description": "The model record behind an IFC document (processing state and summary), or null when the document is not a model or the IFC feature is off. For model contents use the bim operations.",
+        "description": "The model record behind an IFC document (processing state and summary), or null when the document is not a model. Needs the ifc-models feature. For model contents use the bim operations.",
         "tags": [
           "documents"
         ],
@@ -12810,7 +12810,7 @@
       "get": {
         "operationId": "project-folder-access-get",
         "summary": "Read who may open a project folder",
-        "description": "The folder’s access as it is now: `{ mode: \"inherit\" }`, or `{ mode: \"custom\", everyoneReads, people: [{ userId, level }] }`. Needs manage rights on the project and write access on the folder, as a change would. Change it with project-folder-access-set. Folder ids come from folder-list.",
+        "description": "The folder’s access as it is now: `{ mode: \"inherit\" }`, or `{ mode: \"custom\", everyoneReads, people: [{ userId, level }] }`. Needs manage rights on the project and write access on the folder, as a change would. Change it with access-change `act: folder-access`. Folder ids come from folder-list.",
         "tags": [
           "folders"
         ],
@@ -29420,10 +29420,6 @@
                       "high"
                     ]
                   },
-                  "pinned": {
-                    "description": "A pinned note reaches every turn first.",
-                    "type": "boolean"
-                  },
                   "topic": {
                     "anyOf": [
                       {
@@ -37571,9 +37567,9 @@
             "schema": {
               "type": "string",
               "maxLength": 255,
-              "description": "The BIM model: its (revision) id from bim-model-get `view: list`, or a file name (a part of it is enough). Leave `params` out when the project holds exactly one model of its own. A model on the office shelf is read only when named."
+              "description": "The BIM model (revision) id, from bim-model-get `view: list`."
             },
-            "description": "The BIM model: its (revision) id from bim-model-get `view: list`, or a file name (a part of it is enough). Leave `params` out when the project holds exactly one model of its own. A model on the office shelf is read only when named."
+            "description": "The BIM model (revision) id, from bim-model-get `view: list`."
           }
         ],
         "requestBody": {
@@ -51405,10 +51401,19 @@
         ],
         "responses": {
           "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/gzip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },

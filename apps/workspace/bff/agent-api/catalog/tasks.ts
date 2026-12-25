@@ -110,7 +110,6 @@ export const tasksOperations = [
     method: 'DELETE',
     path: '/api/projects/[id]/tasks/[taskId]',
     params: taskParams,
-    destructive: true,
     load: () => import('@/app/api/projects/[id]/tasks/[taskId]/route'),
   },
   {
@@ -235,7 +234,6 @@ export const tasksOperations = [
     method: 'DELETE',
     path: '/api/projects/[id]/task-templates/[templateId]',
     params: templateParams,
-    destructive: true,
     load: () => import('@/app/api/projects/[id]/task-templates/[templateId]/route'),
   },
 ] as const satisfies readonly AgentOperation[]

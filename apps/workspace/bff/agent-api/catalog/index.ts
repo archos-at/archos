@@ -54,50 +54,7 @@ import { projectIssueOperations } from './project-issues'
 import { skillsOperations } from './skills'
 import { tasksOperations } from './tasks'
 
-export type OperationName = (
-  | typeof projectsOperations
-  | typeof projectIntakeReadingOperations
-  | typeof documentsOperations
-  | typeof savedSearchOperations
-  | typeof projectIssueOperations
-  | typeof foldersOperations
-  | typeof binOperations
-  | typeof personalShelfOperations
-  | typeof mailOperations
-  | typeof reviewOperations
-  | typeof versionDraftOperations
-  | typeof pageOperations
-  | typeof annotationPhotoOperations
-  | typeof reviewGuestOperations
-  | typeof sheetRevisionOperations
-  | typeof drawingReviewOperations
-  | typeof documentRoomOperations
-  | typeof reviewMeetingOperations
-  | typeof sitePhotoOperations
-  | typeof conversationsOperations
-  | typeof connectorOperations
-  | typeof consultOperations
-  | typeof crossProjectOperations
-  | typeof collaborationOperations
-  | typeof tasksOperations
-  | typeof skillsOperations
-  | typeof knowledgeOperations
-  | typeof baseKnowledgeOperations
-  | typeof baseKnowledgeTimeOperations
-  | typeof knowledgeContextOperations
-  | typeof bimOperations
-  | typeof modelMarkOperations
-  | typeof organizationOperations
-  | typeof organizationInvitationOperations
-  | typeof designSystemOperations
-  | typeof releaseNotesOperations
-  | typeof platformOperations
-  | typeof platformKnowledgeOperations
-  | typeof platformSkillOperations
-  | typeof platformSourceOperations
-)[number]['name']
-
-const unordered: readonly AgentOperation[] = [
+const unordered = [
   ...projectsOperations,
   ...projectIntakeReadingOperations,
   ...documentsOperations,
@@ -138,9 +95,11 @@ const unordered: readonly AgentOperation[] = [
   ...platformKnowledgeOperations,
   ...platformSkillOperations,
   ...platformSourceOperations,
-]
+] as const satisfies readonly AgentOperation[]
 
-export const AGENT_OPERATIONS: readonly AgentOperation[] = [...unordered].sort(
+export type OperationName = (typeof unordered)[number]['name']
+
+export const AGENT_OPERATIONS: readonly AgentOperation[] = [...(unordered as readonly AgentOperation[])].sort(
   (a, b) =>
     AGENT_DOMAINS.indexOf(a.domain) - AGENT_DOMAINS.indexOf(b.domain) || a.name.localeCompare(b.name),
 )
@@ -177,7 +136,7 @@ function documentSearchInput(given: OperationExample): OperationExample {
   }
 }
 
-// Remove after the December 2026 release (2026-12-31), with `RENAMED_BACKEND_OPERATIONS` in `policy.ts`.
+// Old names, with `RENAMED_BACKEND_OPERATIONS` in `policy.ts`: drop after release 2026-W53.
 export const RENAMED_OPERATIONS: Readonly<Record<string, string | RenamedWithInput>> = {
   'job-list': 'task-list',
   'job-get': 'task-get',
@@ -216,11 +175,6 @@ export const RENAMED_OPERATIONS: Readonly<Record<string, string | RenamedWithInp
 export function renamedTo(name: string): string | undefined {
   const renamed = RENAMED_OPERATIONS[name]
   return typeof renamed === 'string' ? renamed : renamed?.to
-}
-
-export function renamedFromNotice(name: string): string | undefined {
-  const to = renamedTo(name)
-  return to && to !== name ? `"${name}" is now ${to}; call ${to} instead.` : undefined
 }
 
 export function findDoorOperation(name: string): DoorOperation | undefined {
