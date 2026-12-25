@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { FieldError } from '@/components/ui/field'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
-import { answerDecisions, setReplacedDecisions } from '@/lib/project-decisions/client'
+import { answerDecisions } from '@/lib/project-decisions/client'
 import type { DecisionAnswerRequest, DecisionView } from '@/lib/project-decisions/wire'
 import { cn } from '@/lib/utils'
 import { useDecisionWrite, type DecisionWrite } from '../hooks/use-decision-write'
@@ -54,12 +54,9 @@ export function AnswerDialog({
     if (at + 1 < ids.length) setAt(at + 1)
     else onClose()
   }
-  const answer = async (given: Answer, instead: string | null = null): Promise<void> => {
+  const answer = async (given: Answer): Promise<void> => {
     if (!decision) return
-    const done = await write.run(async () => {
-      const revision = instead ? await replaceToo(projectId, decision, given.revision, instead) : given.revision
-      return answerDecisions(projectId, { answers: [{ decisionId: decision.id, ...given, revision }] })
-    })
+    const done = await write.run(() => answerDecisions(projectId, { answers: [{ decisionId: decision.id, ...given }] }))
     if (!done) return
     setAnswered((was) => new Set(was).add(decision.id))
     next()
@@ -85,11 +82,6 @@ export function AnswerDialog({
   )
 }
 
-async function replaceToo(projectId: string, { id, replaces }: DecisionView, revision: number, earlier: string): Promise<number> {
-  const named = [...replaces.flatMap(({ decisionId }) => decisionId ?? []), earlier]
-  return (await setReplacedDecisions(projectId, id, { revision, replaces: named.map((decisionId) => ({ decisionId })) })).revision
-}
-
 function Question({
   projectId,
   decision: now,
@@ -104,7 +96,7 @@ function Question({
   names: readonly string[]
   place: string | null
   write: DecisionWrite
-  onAnswer: (answer: Answer, instead?: string | null) => Promise<void>
+  onAnswer: (answer: Answer) => Promise<void>
   onLater: (() => void) | null
 }): JSX.Element {
   const t = useTranslations(decisionsCopy)
@@ -137,7 +129,7 @@ function Question({
       </div>
       <Arrival>{refused && <FieldError className="pb-4">{t(`refused.${refused}`)}</FieldError>}</Arrival>
       <div className="flex flex-row-reverse flex-wrap items-center gap-2 phone:flex-col phone:items-stretch">
-        <BusyButton busy={busy} busyLabel={t('saving')} onClick={() => void onAnswer({ revision: decision.revision, answer: 'yes' }, instead)} className="phone:h-12 phone:text-base" data-attr="decision-answer-yes" data-testid="decision-answer-yes">
+        <BusyButton busy={busy} busyLabel={t('saving')} onClick={() => void onAnswer({ revision: decision.revision, answer: 'yes', ...(instead && { replaces: [instead] }) })} className="phone:h-12 phone:text-base" data-attr="decision-answer-yes" data-testid="decision-answer-yes">
           {t('answer.yes')}
         </BusyButton>
         <div className="flex flex-1 items-center justify-between gap-2 phone:justify-around">

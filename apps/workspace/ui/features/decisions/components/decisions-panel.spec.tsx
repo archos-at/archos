@@ -1,12 +1,12 @@
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const nav = vi.hoisted(() => ({ params: new URLSearchParams() }))
+const nav = vi.hoisted(() => ({ path: '', params: new URLSearchParams() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 vi.mock('@/components/project-issue/issue-fields', () => ({ useIssuePeople: () => ({ people: [{ userId: 'user_ben', name: 'Ben', you: false }] }) }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/app/projects/p1/files/decisions',
+  usePathname: () => nav.path,
   useSearchParams: () => nav.params,
 }))
 
@@ -27,7 +27,7 @@ vi.mock('@/features/documents', async (original) => ({
 
 import { toast } from 'sonner'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
-import type { DecisionList, DecisionView } from '@/lib/project-decisions/wire'
+import { decisionHref, type DecisionList, type DecisionView } from '@/lib/project-decisions/wire'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import { act, render, screen, waitFor, within } from '@/test-utils'
@@ -44,13 +44,19 @@ let leads = false
 let sent: Sent[] = []
 let write: (sent: Sent) => Response
 
+const foldersIn = (decisions: readonly DecisionView[]): DecisionList['folders'] =>
+  [...new Set(decisions.flatMap(({ folder }) => folder ?? []))].sort().map((name) => {
+    const count = (standing: DecisionView['standing']): number => decisions.filter((one) => one.folder === name && one.standing === standing).length
+    return { name, holds: count('confirmed'), unconfirmed: count('unconfirmed'), open: count('open'), replaced: count('replaced') }
+  })
 const ok = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200 })
 const refuse = (status: number, reason: string): Response => new Response(JSON.stringify({ error: 'x', code: 'CONFLICT', details: { reason } }), { status })
-const list = (): DecisionList => ({ decisions: log, nextCursor: null, hints: [], topics: [...new Set(log.flatMap(({ topic }) => topic ?? []))], mayRecord: true, leads })
+const list = (): DecisionList => ({ decisions: log, nextCursor: null, folders: foldersIn(log), mayRecord: true, leads })
 const answered = (after: DecisionView): Response => ok({ answered: [{ decisionId: after.id, decision: after, refused: null }] })
 
 beforeEach(() => {
   nav.params = new URLSearchParams()
+  nav.path = '/app/projects/p1/files/decisions'
   window.history.replaceState(null, '', '/app/projects/p1/files/decisions')
   leads = false
   sent = []
@@ -72,8 +78,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-const show = (opened?: DecisionView): UserEvent => {
-  if (opened) nav.params = new URLSearchParams({ decision: opened.id })
+const open = (): ReturnType<typeof render> =>
   render(
     <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv({}) }}>
       <ProjectSectionFrame projectId="p1" projectName="Wohnbau">
@@ -81,6 +86,9 @@ const show = (opened?: DecisionView): UserEvent => {
       </ProjectSectionFrame>
     </AppConfigProvider>
   )
+const show = (opened?: DecisionView): UserEvent => {
+  if (opened) nav.path = decisionHref('p1', opened)
+  open()
   return userEvent.setup()
 }
 const choose = async (user: UserEvent, item: string): Promise<void> => {
@@ -91,7 +99,7 @@ const statements = (): string[] => screen.queryAllByTestId('decision').map((one)
 
 describe('folders', () => {
   beforeEach(() => {
-    log = [decision(1, 'Zink', { topic: 'Dach' }), waits(2, 'Blech', { topic: 'Dach', waitsForMe: false }), decision(3, 'Eiche', { topic: 'Böden' }), decision(4, 'Baubeginn im Mai')]
+    log = [decision(1, 'Zink', { folder: 'Dach' }), waits(2, 'Blech', { folder: 'Dach', waitsForMe: false }), decision(3, 'Eiche', { folder: 'Böden' }), decision(4, 'Baubeginn im Mai')]
   })
 
   it('shows the folders with what is in them, and below only what lies in none', () => {
@@ -104,7 +112,7 @@ describe('folders', () => {
     const user = show()
     await user.click(screen.getByRole('button', { name: /Open.*Dach/ }))
     expect(statements()).toEqual(['Zink', 'Unconfirmed Blech'])
-    expect(window.location.search).toBe('?folder=Dach')
+    expect(window.location.pathname).toBe('/app/projects/p1/files/decisions/Dach')
     expect(screen.queryByTestId('decision-folders')).toBeNull()
   })
 
@@ -114,8 +122,25 @@ describe('folders', () => {
     expect(statements()[0]).toContain('Eiche')
   })
 
+  it('opens a link that knows only the id, and one whose folder has another name by now', () => {
+    nav.params = new URLSearchParams({ decision: log[2].id })
+    const { unmount } = open()
+    expect(statements()[0]).toContain('Eiche')
+    unmount()
+    nav.params = new URLSearchParams()
+    nav.path = '/app/projects/p1/files/decisions/Parkett/3'
+    open()
+    expect(statements()[0]).toContain('Eiche')
+  })
+
+  it('says so when the linked decision is gone', () => {
+    nav.path = '/app/projects/p1/files/decisions/Dach/99'
+    open()
+    expect(screen.getByText(/This decision does not exist any more/)).toBeInTheDocument()
+  })
+
   it('opens a link to a replaced decision even where nothing else is left in its folder', () => {
-    log = [decision(1, 'Linoleum', { topic: 'Böden', standing: 'replaced' })]
+    log = [decision(1, 'Linoleum', { folder: 'Böden', standing: 'replaced' })]
     show(log[0])
     expect(statements()[0]).toContain('Linoleum')
   })
@@ -124,7 +149,7 @@ describe('folders', () => {
     const user = show()
     await user.type(screen.getByRole('textbox', { name: 'Search the decisions' }), 'e')
     await waitFor(() => expect(screen.queryByTestId('decision-folders')).toBeNull())
-    expect(screen.getAllByTestId('decision-topic-section').map((one) => within(one).getByRole('heading').textContent)).toEqual(['Böden', 'Dach', 'No folder'])
+    expect(screen.getAllByTestId('decision-folder-section').map((one) => within(one).getByRole('heading').textContent)).toEqual(['Böden', 'Dach', 'No folder'])
   })
 
   it('leaves renaming to whoever leads the project', () => {
@@ -157,20 +182,19 @@ describe('answering', () => {
 
   it('shows what already holds and replaces it with the yes', async () => {
     const holds = decision(2, 'Attika 1,10 m')
-    const beside = { decisionId: holds.id, number: 2, statement: holds.statement, topic: null, appliesTo: null }
+    const beside = { decisionId: holds.id, number: 2, statement: holds.statement, folder: null, appliesTo: null }
     log = [waits(1, 'Attika 1,00 m', { alongside: [beside] }), holds]
-    write = ({ method }) => (method === 'PUT' ? ok({ decision: { ...log[0], revision: 2 } }) : answered(log[0]))
+    write = () => answered(log[0])
     const user = show()
     await user.click(screen.getByTestId('decisions-waiting'))
     await user.click(within(screen.getByTestId('decision-already-holds')).getByTestId('decision-answer-replace'))
     await user.click(screen.getByTestId('decision-answer-yes'))
-    await waitFor(() => expect(sent).toHaveLength(2))
-    expect(sent[0].body).toEqual({ revision: 1, replaces: [{ decisionId: holds.id }] })
-    expect(sent[1].body.answers?.[0]).toMatchObject({ revision: 2, answer: 'yes' })
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body.answers?.[0]).toEqual({ decisionId: log[0].id, revision: 1, answer: 'yes', replaces: [holds.id] })
   })
 
   it('offers no replacing where the earlier one holds for more', async () => {
-    log = [waits(1, 'Attika 1,00 m', { appliesTo: 'Haus B', alongside: [{ decisionId: 'x', number: 2, statement: 'Attika 1,10 m', topic: null, appliesTo: null }] })]
+    log = [waits(1, 'Attika 1,00 m', { appliesTo: 'Haus B', alongside: [{ decisionId: 'x', number: 2, statement: 'Attika 1,10 m', folder: null, appliesTo: null }] })]
     const user = show()
     await user.click(screen.getByTestId('decisions-waiting'))
     expect(screen.getByRole('heading', { name: 'Haus B Attika 1,00 m' })).toBeInTheDocument()
@@ -227,14 +251,37 @@ describe('correcting', () => {
 })
 
 it('records one sentence in the opened folder, with nothing else to fill in', async () => {
-  log = [decision(1, 'Zink', { topic: 'Dach' })]
-  const saved = decision(2, 'Rinne außen', { topic: 'Dach' })
+  log = [decision(1, 'Zink', { folder: 'Dach' })]
+  const saved = decision(2, 'Rinne außen', { folder: 'Dach' })
   write = () => ok({ decision: saved })
   const user = show(log[0])
   await user.click(screen.getByTestId('decision-new'))
   await user.type(screen.getByTestId('decision-statement'), 'Rinne außen{Enter}')
   await waitFor(() => expect(sent).toHaveLength(1))
-  expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Rinne außen', topic: 'Dach' })
+  expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Rinne außen', folder: 'Dach' })
+})
+
+it('lets both hold when the new sentence is about a part only', async () => {
+  const earlier = decision(1, 'Attika 1,10 m', { folder: 'Dach' })
+  log = [earlier, decision(2, 'Tor', { appliesTo: 'Haus B' })]
+  write = () => ok({ decision: decision(3, 'Attika 1,00 m', { folder: 'Dach', appliesTo: 'Haus B' }) })
+  const user = show(earlier)
+  await choose(user, 'change')
+  await user.type(screen.getByTestId('decision-statement'), 'Attika 1,00 m')
+  await user.click(screen.getByTestId('decision-part'))
+  await user.click(await screen.findByRole('option', { name: 'Haus B' }))
+  expect(screen.getByTestId('decision-will-hold')).toHaveTextContent('The earlier one goes on holding beside it.')
+  await user.click(screen.getByTestId('decision-record-save'))
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Attika 1,00 m', folder: 'Dach', appliesTo: 'Haus B' })
+})
+
+it('opens what was attached by its name, and what it reads today beside it', () => {
+  const source = { id: 's1', label: null, quote: null, documentName: 'Protokoll 3', documentId: 'doc1', kind: 'page' as const, state: 'changed' as const, changedAt: '2026-12-25T10:00:00.000Z', versionId: 'v1', addedByName: 'Anna', addedAt: '2026-12-01T10:00:00.000Z', mayTakeOff: false }
+  log = [decision(1, '25 Haken je Klasse', { sources: [source] })]
+  show(log[0])
+  expect(screen.getByRole('link', { name: 'Protokoll 3' })).toHaveAttribute('href', '/api/documents/doc1/versions/v1/content')
+  expect(screen.getByRole('link', { name: /last changed|changed on/i })).toHaveAttribute('href', '/app/projects/p1/files?doc=doc1')
 })
 
 describe('reminding', () => {

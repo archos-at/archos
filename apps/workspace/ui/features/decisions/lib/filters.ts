@@ -1,12 +1,12 @@
 import { addCalendarDays, localCalendarDay, officeDay } from '@/lib/format'
 import type { DecisionStanding, DecisionView } from '@/lib/project-decisions/wire'
 
-export const FILTER_GROUPS = ['topic', 'standing', 'decider', 'part', 'when'] as const
+export const FILTER_GROUPS = ['folder', 'standing', 'decider', 'part', 'when'] as const
 export type FilterGroup = (typeof FILTER_GROUPS)[number]
 /** Words of one group widen what is shown, another group narrows it. */
 export type DecisionFilters = Record<FilterGroup, readonly string[]>
 
-export const NO_FILTERS: DecisionFilters = { topic: [], standing: [], decider: [], part: [], when: [] }
+export const NO_FILTERS: DecisionFilters = { folder: [], standing: [], decider: [], part: [], when: [] }
 
 export const FILTER_STANDINGS = ['confirmed', 'unconfirmed', 'open', 'replaced'] as const satisfies readonly DecisionStanding[]
 const LAST_DAYS: Readonly<Record<string, number>> = { last7: 7, last30: 30 }
@@ -29,7 +29,7 @@ export function filterChoices(decisions: readonly DecisionView[]): DecisionFilte
   const days = decisions.map(dayOf)
   const today = localCalendarDay()
   return {
-    topic: alphabetical(byFrequency(decisions.map(({ topic }) => topic))),
+    folder: alphabetical(byFrequency(decisions.map(({ folder }) => folder))),
     standing: FILTER_STANDINGS.filter((standing) => standings.has(standing)),
     decider: byFrequency(decisions.map(({ decidedByName }) => decidedByName)),
     part: alphabetical(byFrequency(decisions.map(({ appliesTo }) => appliesTo))),
@@ -48,7 +48,7 @@ const isWithin = (day: string, span: string, today: string): boolean => {
 export function matchesFilters(decision: DecisionView, filters: DecisionFilters, today = localCalendarDay()): boolean {
   const any = (group: FilterGroup, fits: (value: string) => boolean): boolean => filters[group].length === 0 || filters[group].some(fits)
   return (
-    any('topic', (topic) => decision.topic === topic) &&
+    any('folder', (folder) => decision.folder === folder) &&
     any('standing', (standing) => decision.standing === standing) &&
     any('decider', (name) => decision.decidedByName === name) &&
     any('part', (part) => decision.appliesTo === null || decision.appliesTo === part) &&

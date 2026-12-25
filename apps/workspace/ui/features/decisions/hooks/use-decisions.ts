@@ -8,19 +8,19 @@ const PAGE = 200
 
 export interface DecisionsState {
   decisions: DecisionView[]
-  topics: string[]
+  folders: DecisionList['folders']
   mayRecord: boolean
   leads: boolean
   load: 'loading' | 'ready' | 'error'
-  /** Whether everything is here: a topic read from half the log could call something in force that is not. */
+  /** Whether everything is here: a folder read from half the log could call something in force that is not. */
   rest: 'loading' | 'complete' | 'error'
   refresh: () => Promise<void>
   /** A decision as the server just answered it, shown before the log is read again. */
   put: (decision: DecisionView) => void
 }
 
-type Log = Pick<DecisionList, 'decisions' | 'topics' | 'mayRecord' | 'leads'>
-const NOTHING: Log = { decisions: [], topics: [], mayRecord: false, leads: false }
+type Log = Pick<DecisionList, 'decisions' | 'folders' | 'mayRecord' | 'leads'>
+const NOTHING: Log = { decisions: [], folders: [], mayRecord: false, leads: false }
 
 const once = (decisions: readonly DecisionView[]): DecisionView[] => [...new Map(decisions.map((decision) => [decision.id, decision])).values()]
 

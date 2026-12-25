@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { decisionFixture as decision, linkTo, waitingFixture } from './decision-fixture'
-import { countRead, coversAll, logTopics, unsaidPart, waitingForReader } from './log'
+import { countRead, coversAll, readLog, unsaidPart, waitingForReader } from './log'
 
-const read = (decisions: Parameters<typeof logTopics>[0], given: Partial<Parameters<typeof logTopics>[1]> = {}) =>
-  logTopics(decisions, { query: '', openedId: null, ...given }).map(({ topic, entries }) => [topic, entries.map(({ decision: { number }, under }) => [number, under.map((one) => one.number)])])
+const read = (decisions: Parameters<typeof readLog>[0], given: Partial<Parameters<typeof readLog>[1]> = {}) =>
+  readLog(decisions, { query: '', openedId: null, ...given }).map(({ folder, entries }) => [folder, entries.map(({ decision: { number }, under }) => [number, under.map((one) => one.number)])])
 
-describe('logTopics', () => {
+describe('readLog', () => {
   it('reads what holds first, then what waits, then what is open, and leaves out what is over', () => {
     const log = [
       decision(1, 'Zink oder Blech?', { standing: 'open' }),
@@ -26,31 +26,31 @@ describe('logTopics', () => {
   })
 
   it('keeps a decision in its own folder when it would replace one from another', () => {
-    const holds = decision(1, 'Holzfenster', { topic: 'Fenster' })
-    expect(read([holds, waitingFixture(2, 'Dachfenster aus Alu', { topic: 'Dach', replaces: [linkTo(holds)] })])).toEqual([
+    const holds = decision(1, 'Holzfenster', { folder: 'Fenster' })
+    expect(read([holds, waitingFixture(2, 'Dachfenster aus Alu', { folder: 'Dach', replaces: [linkTo(holds)] })])).toEqual([
       ['Dach', [[2, []]]],
       ['Fenster', [[1, []]]],
     ])
   })
 
   it('leaves out what is over unless somebody asks for it by word or by status', () => {
-    const past = decision(1, 'Kupfer', { standing: 'replaced', topic: 'Dach' })
-    const fits = (one: { topic: string | null }): boolean => one.topic === 'Dach'
+    const past = decision(1, 'Kupfer', { standing: 'replaced', folder: 'Dach' })
+    const fits = (one: { folder: string | null }): boolean => one.folder === 'Dach'
     expect(read([past], { fits })).toEqual([])
     expect(read([past], { fits, query: 'kupfer' })).toHaveLength(1)
     expect(read([past], { fits, past: true })).toHaveLength(1)
   })
 
   it('sorts the folders by name and what lies in none last', () => {
-    const log = [decision(1, 'a'), decision(2, 'b', { topic: 'Türen' }), decision(3, 'c', { topic: 'Dach' })]
-    expect(read(log).map(([topic]) => topic)).toEqual(['Dach', 'Türen', null])
+    const log = [decision(1, 'a'), decision(2, 'b', { folder: 'Türen' }), decision(3, 'c', { folder: 'Dach' })]
+    expect(read(log).map(([folder]) => folder)).toEqual(['Dach', 'Türen', null])
   })
 
   it('finds what is over when somebody searches, by folder, part, reason or person as well', () => {
-    const log = [decision(1, 'Kupfer', { standing: 'replaced', topic: 'Dach', appliesTo: 'Haus B' }), decision(2, 'Eiche', { reason: 'Pflege', decidedByName: 'Moser' })]
-    expect(countRead(logTopics(log, { query: 'haus dach kupf', openedId: null }))).toBe(1)
-    expect(countRead(logTopics(log, { query: 'moser pflege', openedId: null }))).toBe(1)
-    expect(countRead(logTopics(log, { query: 'zink', openedId: null }))).toBe(0)
+    const log = [decision(1, 'Kupfer', { standing: 'replaced', folder: 'Dach', appliesTo: 'Haus B' }), decision(2, 'Eiche', { reason: 'Pflege', decidedByName: 'Moser' })]
+    expect(countRead(readLog(log, { query: 'haus dach kupf', openedId: null }))).toBe(1)
+    expect(countRead(readLog(log, { query: 'moser pflege', openedId: null }))).toBe(1)
+    expect(countRead(readLog(log, { query: 'zink', openedId: null }))).toBe(0)
   })
 
   it('shows the one a link opens, whatever its standing', () => {

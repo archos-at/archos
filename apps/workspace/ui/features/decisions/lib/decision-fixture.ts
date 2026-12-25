@@ -10,15 +10,16 @@ export function decisionFixture(number: number, statement: string, { may, ...sai
   return {
     id: idOf(number),
     number,
+    path: `/decisions/${number}.md`,
     statement,
     question: null,
-    topic: null,
+    folder: null,
     appliesTo: null,
     standing: 'confirmed',
     decidedByUserId: 'user_anna',
     decidedByName: 'Anna',
     decidedOn: '2026-12-01',
-    basis: null,
+    withoutProof: false,
     reason: null,
     askedUserId: null,
     askedName: null,
@@ -26,7 +27,6 @@ export function decisionFixture(number: number, statement: string, { may, ...sai
     confirmedByName: 'Anna',
     confirmedAt: '2026-12-01T10:00:00.000Z',
     internal: false,
-    teamStatement: null,
     replaces: [],
     replacedBy: [],
     sources: [],
@@ -56,4 +56,4 @@ export const waitingFixture = (number: number, statement: string, said: Said = {
     may: { answer: true, correct: true, replace: true, ...said.may },
   })
 
-export const linkTo = ({ id, number, statement }: DecisionView, confirmed = true): DecisionView['replaces'][number] => ({ decisionId: id, number, statement, onlyFor: null, confirmed })
+export const linkTo = ({ id, number, statement }: DecisionView, confirmed = true): DecisionView['replaces'][number] => ({ decisionId: id, number, statement, confirmed })

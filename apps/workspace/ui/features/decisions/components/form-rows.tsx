@@ -2,7 +2,9 @@
 
 import { useId, useState, type JSX, type ReactNode } from 'react'
 import type { IssuePeople } from '@/components/project-issue/issue-fields'
+import { Arrival } from '@/components/motion/height-arrival'
 import { DateInput } from '@/components/ui/date-input'
+import { FieldError } from '@/components/ui/field'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -10,9 +12,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import { localCalendarDay } from '@/lib/format'
-import { MAX_DECIDER_NAME, MAX_DECISION_PART, MAX_DECISION_STATEMENT, MAX_DECISION_TOPIC, type DecisionView } from '@/lib/project-decisions/wire'
+import { MAX_DECIDER_NAME, MAX_DECISION_PART, MAX_DECISION_STATEMENT, MAX_DECISION_FOLDER, type DecisionView } from '@/lib/project-decisions/wire'
 import { cn } from '@/lib/utils'
 import { UNSAID, type Decider } from '../lib/decider'
+import { isFolderChoice } from '../lib/folders'
 
 const NONE = 'none'
 const OTHER = 'other'
@@ -185,9 +188,14 @@ interface OneNameRowProps {
   onChange: (name: string | null) => void
 }
 
-export function TopicRow(props: OneNameRowProps): JSX.Element {
+export function FolderRow(props: OneNameRowProps): JSX.Element {
   const t = useTranslations(decisionsCopy)
-  return <NameRow {...props} words={{ label: t('fields.topic'), none: t('fields.noTopic'), another: t('fields.newTopic'), anotherName: t('fields.newTopicName') }} maxLength={MAX_DECISION_TOPIC} testId="decision-topic" />
+  return (
+    <>
+      <NameRow {...props} words={{ label: t('fields.folder'), none: t('fields.noFolder'), another: t('fields.newFolder'), anotherName: t('fields.newFolderName') }} maxLength={MAX_DECISION_FOLDER} testId="decision-folder-choice" />
+      <Arrival>{!isFolderChoice(props.value) && <FieldError className="pb-3 text-right">{t('folders.badName')}</FieldError>}</Arrival>
+    </>
+  )
 }
 
 export function PartRow(props: OneNameRowProps): JSX.Element {

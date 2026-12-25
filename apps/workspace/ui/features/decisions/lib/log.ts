@@ -6,8 +6,8 @@ export interface LogEntry {
   under: DecisionView[]
 }
 
-export interface LogTopic {
-  topic: string | null
+export interface LogFolder {
+  folder: string | null
   entries: LogEntry[]
 }
 
@@ -20,8 +20,8 @@ export const isPast = ({ standing }: DecisionView): boolean => standing === 'rep
 export const waitingForReader = (decisions: readonly DecisionView[]): DecisionView[] =>
   decisions.filter((decision) => decision.waitsForMe).sort((a, b) => Number(b.replaces.length > 0) - Number(a.replaces.length > 0) || a.number - b.number)
 
-export const inForce = (decisions: readonly DecisionView[], topic: string | null): DecisionView[] =>
-  decisions.filter((decision) => decision.standing === 'confirmed' && decision.topic === topic).sort(inReadingOrder)
+export const inForce = (decisions: readonly DecisionView[], folder: string | null): DecisionView[] =>
+  decisions.filter((decision) => decision.standing === 'confirmed' && decision.folder === folder).sort(inReadingOrder)
 
 export const isContested = ({ standing, replacedBy }: DecisionView): boolean => standing === 'confirmed' && replacedBy.some(({ confirmed }) => !confirmed)
 
@@ -35,11 +35,11 @@ export const coversAll = (newer: Reach, earlier: Reach): boolean =>
   newer.appliesTo === null || newer.appliesTo.toLocaleLowerCase('de') === earlier.appliesTo?.toLocaleLowerCase('de')
 
 const isFound = (decision: DecisionView, query: string): boolean =>
-  matchesEveryWord([decision.statement, decision.question, decision.reason, decision.topic, decision.appliesTo, decision.decidedByName, decision.askedName, decision.createdByName], query)
+  matchesEveryWord([decision.statement, decision.question, decision.reason, decision.folder, decision.appliesTo, decision.decidedByName, decision.askedName, decision.createdByName], query)
 
-const byName = (a: LogTopic, b: LogTopic): number => {
-  if (a.topic === null || b.topic === null) return a.topic === b.topic ? 0 : a.topic === null ? 1 : -1
-  return a.topic.localeCompare(b.topic, 'de')
+const byName = (a: LogFolder, b: LogFolder): number => {
+  if (a.folder === null || b.folder === null) return a.folder === b.folder ? 0 : a.folder === null ? 1 : -1
+  return a.folder.localeCompare(b.folder, 'de')
 }
 
 export const successors = ({ standing, replacedBy }: DecisionView): LinkedDecision[] =>
@@ -51,13 +51,13 @@ const spaced = (text: string): string => ` ${(text.toLocaleLowerCase('de').match
 export const unsaidPart = ({ appliesTo, statement }: Pick<DecisionView, 'appliesTo' | 'statement'>): string | null => (appliesTo !== null && !spaced(statement).includes(spaced(appliesTo)) ? appliesTo : null)
 
 /** One that would take the place of a sentence in the same folder stands under it until it is confirmed. */
-const sentenceAbove = ({ topic, replaces }: DecisionView, byId: ReadonlyMap<string, DecisionView>): DecisionView | undefined =>
-  replaces.flatMap(({ decisionId }) => byId.get(decisionId ?? '') ?? []).find((earlier) => earlier.standing === 'confirmed' && earlier.topic === topic)
+const sentenceAbove = ({ folder, replaces }: DecisionView, byId: ReadonlyMap<string, DecisionView>): DecisionView | undefined =>
+  replaces.flatMap(({ decisionId }) => byId.get(decisionId ?? '') ?? []).find((earlier) => earlier.standing === 'confirmed' && earlier.folder === folder)
 
-export function logTopics(
+export function readLog(
   decisions: readonly DecisionView[],
   { query, openedId, fits = () => true, past = false }: { query: string; openedId: string | null; fits?: (decision: DecisionView) => boolean; past?: boolean }
-): LogTopic[] {
+): LogFolder[] {
   const searching = query.trim() !== ''
   const readable = decisions.filter((decision) => (fits(decision) && (past || searching || !isPast(decision))) || decision.id === openedId)
   const shown = new Set(readable.map(({ id }) => id))
@@ -73,21 +73,21 @@ export function logTopics(
     if (above && shown.has(above.id)) entryOf(above).under.push(decision)
     else entryOf(decision)
   }
-  const topics = new Map<string | null, LogTopic>()
-  const topicOf = (topic: string | null): LogTopic => {
-    const known = topics.get(topic) ?? { topic, entries: [] }
-    topics.set(topic, known)
+  const folders = new Map<string | null, LogFolder>()
+  const folderOf = (folder: string | null): LogFolder => {
+    const known = folders.get(folder) ?? { folder, entries: [] }
+    folders.set(folder, known)
     return known
   }
   for (const entry of entries.values()) {
     const group = [entry.decision, ...entry.under]
     if (searching && !group.some((decision) => isFound(decision, query)) && !group.some(({ id }) => id === openedId)) continue
     entry.under.sort(inReadingOrder)
-    topicOf(entry.decision.topic).entries.push(entry)
+    folderOf(entry.decision.folder).entries.push(entry)
   }
-  for (const topic of topics.values()) topic.entries.sort((a, b) => inReadingOrder(a.decision, b.decision))
-  return [...topics.values()].sort(byName)
+  for (const folder of folders.values()) folder.entries.sort((a, b) => inReadingOrder(a.decision, b.decision))
+  return [...folders.values()].sort(byName)
 }
 
-export const countRead = (topics: readonly LogTopic[]): number =>
-  topics.reduce((sum, { entries }) => sum + entries.reduce((all, { under }) => all + 1 + under.length, 0), 0)
+export const countRead = (folders: readonly LogFolder[]): number =>
+  folders.reduce((sum, { entries }) => sum + entries.reduce((all, { under }) => all + 1 + under.length, 0), 0)

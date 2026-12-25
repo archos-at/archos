@@ -7,11 +7,12 @@ import { correctDecision, setReplacedDecisions } from '@/lib/project-decisions/c
 import { MAX_DECISION_REASON, type CorrectDecisionRequest, type DecisionView } from '@/lib/project-decisions/wire'
 import { useDecisionWrite } from '../hooks/use-decision-write'
 import { useSeenDecision } from '../hooks/use-seen-decision'
+import { isFolderChoice } from '../lib/folders'
 import { inForce } from '../lib/log'
 import { DecisionWindow } from './decision-window'
-import { ChangesRow, DecidedOnRow, PartRow, SentenceField, TextRow, TopicRow } from './form-rows'
+import { ChangesRow, DecidedOnRow, PartRow, SentenceField, TextRow, FolderRow } from './form-rows'
 
-const TEXTS = ['statement', 'topic', 'appliesTo', 'reason', 'decidedOn'] as const
+const TEXTS = ['statement', 'folder', 'appliesTo', 'reason', 'decidedOn'] as const
 
 const textOrNothing = (text: string): string | null => text.trim() || null
 
@@ -19,13 +20,13 @@ const changedBy = ({ replaces }: DecisionView): string | null => replaces.find((
 
 const linksOf = ({ replaces }: DecisionView): string => JSON.stringify(replaces.map(({ decisionId }) => decisionId))
 
-/** A slip, the topic, or what it changes. Another decision is a new sentence. */
+/** A slip, the folder, or what it changes. Another decision is a new sentence. */
 export function CorrectDialog({
   open,
   projectId,
   decision,
   decisions,
-  topics,
+  folders,
   parts,
   readAgain,
   onCorrected,
@@ -35,7 +36,7 @@ export function CorrectDialog({
   projectId: string
   decision: DecisionView
   decisions: readonly DecisionView[]
-  topics: readonly string[]
+  folders: readonly string[]
   parts: readonly string[]
   readAgain: () => Promise<void>
   onCorrected: (decision: DecisionView) => void
@@ -60,13 +61,13 @@ export function CorrectDialog({
   )
   const corrected = Object.keys(corrections).length > 0
   const links = changes !== before
-  const others = seen.replaces.flatMap(({ decisionId }) => (decisionId && decisionId !== before ? [{ decisionId }] : []))
+  const others = seen.replaces.flatMap(({ decisionId }) => (decisionId && decisionId !== before ? [decisionId] : []))
 
   const write = async (): Promise<DecisionView> => {
     const written = corrected ? await correctDecision(projectId, seen.id, { revision: seen.revision, ...corrections }) : seen
     if (!links) return written
     see(written)
-    const replaces = [...others, ...(changes ? [{ decisionId: changes }] : [])]
+    const replaces = [...others, ...(changes ? [changes] : [])]
     return setReplacedDecisions(projectId, seen.id, { revision: written.revision, replaces })
   }
   const save = async (): Promise<void> => {
@@ -75,7 +76,7 @@ export function CorrectDialog({
     onCorrected(saved)
     onClose()
   }
-  const candidates = inForce(decisions, seen.topic).filter(({ id }) => id !== seen.id)
+  const candidates = inForce(decisions, seen.folder).filter(({ id }) => id !== seen.id)
   const named = seen.replaces.flatMap(({ decisionId, statement: words }) =>
     decisionId && words && decisionId === before && !candidates.some(({ id }) => id === decisionId) ? [{ id: decisionId, statement: words }] : []
   )
@@ -88,7 +89,7 @@ export function CorrectDialog({
       busy={busy}
       refused={refused}
       dirty={corrected || links}
-      ready={(corrected || links) && statement.trim() !== ''}
+      ready={(corrected || links) && statement.trim() !== '' && isFolderChoice(value('folder'))}
       onSave={() => void save()}
       onClose={onClose}
     >
@@ -98,7 +99,7 @@ export function CorrectDialog({
         <p className="text-2xl leading-8 font-medium break-words">{seen.statement}</p>
       )}
       <div className="mt-8 flex flex-col">
-        {may.sort && <TopicRow names={topics} value={value('topic')} onChange={(topic) => edit({ topic })} />}
+        {may.sort && <FolderRow names={folders} value={value('folder')} onChange={(folder) => edit({ folder })} />}
         {may.replace && !question && <ChangesRow candidates={[...named, ...candidates]} value={changes} onChange={(to) => setRelinked({ to, from: linksOf(seen) })} />}
         {may.correct && <PartRow names={parts} value={value('appliesTo')} onChange={(appliesTo) => edit({ appliesTo })} />}
         {may.correct && !question && <DecidedOnRow value={value('decidedOn')} onChange={(decidedOn) => edit({ decidedOn })} />}

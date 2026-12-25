@@ -54,6 +54,22 @@ describe('scrubSensitiveQuery', () => {
 })
 
 describe('scrubDeep', () => {
+  test('leaves out the folder and the number of a decision, which an office named itself', () => {
+    expect(
+      scrubDeep({
+        $pathname: '/app/projects/p1/files/decisions/Streit%20mit%20Huber/12',
+        $current_url: 'https://app.example/app/projects/p1/files/decisions/Fenster?waiting=me',
+        $elements_chain: 'a:attr__href="/app/projects/p1/files/decisions/Fenster/3"nth-child="1"',
+        plain: '/app/projects/p1/files/decisions',
+      })
+    ).toEqual({
+      $pathname: '/app/projects/p1/files/decisions',
+      $current_url: 'https://app.example/app/projects/p1/files/decisions?waiting=me',
+      $elements_chain: 'a:attr__href="/app/projects/p1/files/decisions"nth-child="1"',
+      plain: '/app/projects/p1/files/decisions',
+    })
+  })
+
   test('reaches URLs nested in element chains, exception frames and person properties', () => {
     const event = {
       $current_url: 'https://app.example/cb?code=x&state=y',

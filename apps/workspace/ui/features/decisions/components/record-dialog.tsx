@@ -13,18 +13,19 @@ import { MAX_ATTACHED_AT_ONCE } from '@/lib/project-decisions/vocabulary'
 import { DECISION_REFUSAL, MAX_DECISION_REASON, type DecisionView } from '@/lib/project-decisions/wire'
 import { useDecisionWrite } from '../hooks/use-decision-write'
 import { deciderFields, deciderMissing, UNSAID, type Decider } from '../lib/decider'
-import { inForce, namesOutside } from '../lib/log'
+import { isFolderChoice } from '../lib/folders'
+import { coversAll, inForce, namesOutside } from '../lib/log'
 import { AttachDialog, DocumentGlyph, type Attachable } from './attach-dialog'
 import { DecisionWindow } from './decision-window'
-import { ChangesRow, DecidedOnRow, DeciderRow, FormRow, PartRow, SentenceField, TextRow, TopicRow } from './form-rows'
+import { ChangesRow, DecidedOnRow, DeciderRow, FormRow, PartRow, SentenceField, TextRow, FolderRow } from './form-rows'
 
 /** Something new, the answer to an open question, or the sentence that takes an earlier one's place. */
-export type Recording = { kind: 'new'; topic: string | null } | { kind: 'answer'; question: DecisionView } | { kind: 'change'; earlier: DecisionView }
+export type Recording = { kind: 'new'; folder: string | null } | { kind: 'answer'; question: DecisionView } | { kind: 'change'; earlier: DecisionView }
 
 interface Draft {
   statement: string
   decider: Decider
-  topic: string | null
+  folder: string | null
   appliesTo: string | null
   changes: string | null
   decidedOn: string | null
@@ -38,7 +39,7 @@ const draftOf = (recording: Recording): Draft => {
   return {
     statement: '',
     decider: UNSAID,
-    topic: recording.kind === 'new' ? recording.topic : (earlier?.topic ?? null),
+    folder: recording.kind === 'new' ? recording.folder : (earlier?.folder ?? null),
     appliesTo: earlier?.appliesTo ?? null,
     changes: earlier?.id ?? null,
     decidedOn: null,
@@ -54,7 +55,7 @@ export function RecordDialog({
   collectionName,
   recording,
   decisions,
-  topics,
+  folders,
   parts,
   leads,
   readAgain,
@@ -66,7 +67,7 @@ export function RecordDialog({
   collectionName: string | undefined
   recording: Recording
   decisions: readonly DecisionView[]
-  topics: readonly string[]
+  folders: readonly string[]
   parts: readonly string[]
   leads: boolean
   readAgain: () => Promise<void>
@@ -99,23 +100,25 @@ export function RecordDialog({
   const reason = draft.reason.trim() ? { reason: draft.reason.trim() } : {}
   const decided = { ...deciderFields(draft.decider), ...(draft.decidedOn && { decidedOn: draft.decidedOn }) }
 
+  const candidates = (recording.kind === 'change' ? [recording.earlier] : draft.folder === null ? [] : inForce(decisions, draft.folder)).filter((earlier) => coversAll(draft, earlier))
+  const changes = candidates.find(({ id }) => id === draft.changes)?.id ?? null
   const write = (): Promise<DecisionView> => {
     if (question) return decideQuestion(projectId, question.id, { revision: question.revision, statement, ...decided, ...reason })
     const appliesTo = draft.appliesTo?.trim()
-    const topic = draft.topic?.trim()
+    const folder = draft.folder?.trim()
     return recordDecision(projectId, {
       newDecisionId,
       statement,
       ...(isQuestion ? { open: true } : decided),
-      ...(topic && { topic }),
+      ...(folder && { folder }),
       ...(appliesTo && { appliesTo }),
       ...reason,
-      ...(!isQuestion && draft.changes && { replaces: [{ decisionId: draft.changes }] }),
+      ...(!isQuestion && changes && { replaces: [changes] }),
       ...((draft.internal || readersAsked) && { internal: draft.internal }),
       ...(draft.attached.length > 0 && { documentIds: draft.attached.map(({ id }) => id) }),
     })
   }
-  const ready = statement !== '' && !deciderMissing(draft.decider)
+  const ready = statement !== '' && !deciderMissing(draft.decider) && isFolderChoice(draft.folder)
   const save = async (): Promise<void> => {
     if (!ready || busy) return
     const saved = await run(write)
@@ -150,12 +153,12 @@ export function RecordDialog({
       <div className="mt-8 flex flex-col">
         <DeciderRow people={people} names={namesOutside(decisions)} value={draft.decider} onChange={(decider) => set({ decider })} mayStayOpen={recording.kind === 'new'} />
         {draft.decider.kind === 'outside' && decidedOnRow}
-        {!answers && <TopicRow names={topics} value={draft.topic} onChange={(topic) => set({ topic, ...(recording.kind === 'new' && { changes: null }) })} />}
+        {!answers && <FolderRow names={folders} value={draft.folder} onChange={(folder) => set({ folder, ...(recording.kind === 'new' && { changes: null }) })} />}
         {!answers && !isQuestion && (
           <ChangesRow
-            candidates={recording.kind === 'change' ? [recording.earlier] : draft.topic === null ? [] : inForce(decisions, draft.topic)}
-            value={draft.changes}
-            onChange={(changes) => set({ changes })}
+            candidates={candidates}
+            value={changes}
+            onChange={(earlier) => set({ changes: earlier })}
           />
         )}
         {!answers && (more || parts.length > 0 || draft.changes !== null) && <PartRow names={parts} value={draft.appliesTo} onChange={(appliesTo) => set({ appliesTo })} />}
@@ -192,7 +195,7 @@ export function RecordDialog({
           )}
         </div>
         <p className="text-muted-foreground pt-4 text-sm" data-testid="decision-will-hold">
-          {t(draft.internal ? 'record.fewRead' : 'record.allRead')} {willHold()}
+          {t(draft.internal ? 'record.fewRead' : 'record.allRead')} {willHold()} {recording.kind === 'change' && changes === null && t('record.bothHold')}
         </p>
       </div>
       <WhileOpen value={attaching || null}>

@@ -201,8 +201,8 @@ features:
     uses:
       - event: project_decision_recorded
       - event: project_decision_answered
-    visits: ['/app/projects/[id]/files/decisions']
-    clicks: [decision-answer-go-on, decision-answer-later, decision-answer-no, decision-answer-replace, decision-answer-wrong, decision-answer-yes, decision-attach-document, decision-attach-upload, decision-attached-open, decision-folder-leave, decision-folder-menu, decision-folder-open, decision-folder-rename, decision-history-retry, decision-menu, decision-menu-answer, decision-menu-attach, decision-menu-change, decision-menu-correct, decision-menu-decide, decision-menu-history, decision-menu-remind, decision-menu-take-off, decision-menu-withdraw, decision-more, decision-new, decision-otherwise-save, decision-read, decision-record-attach, decision-record-take-off, decisions-filter, decisions-filter-remove, decisions-filter-reset, decisions-filter-show, decisions-waiting, open-points-open-questions]
+    visits: ['/app/projects/[id]/files/decisions/[[...place]]']
+    clicks: [decision-answer-go-on, decision-answer-later, decision-answer-no, decision-answer-replace, decision-answer-wrong, decision-answer-yes, decision-attach-document, decision-attach-upload, decision-attached-open, decision-attached-today, decision-folder-leave, decision-folder-menu, decision-folder-open, decision-folder-rename, decision-history-retry, decision-menu, decision-menu-answer, decision-menu-attach, decision-menu-change, decision-menu-correct, decision-menu-decide, decision-menu-history, decision-menu-remind, decision-menu-take-off, decision-menu-withdraw, decision-more, decision-new, decision-otherwise-save, decision-read, decision-record-attach, decision-record-take-off, decisions-filter, decisions-filter-remove, decisions-filter-reset, decisions-filter-show, decisions-waiting, open-points-open-questions]
   - id: docs.review_meetings
     capability: Documents and the Ablage
     label: Review meetings and minutes

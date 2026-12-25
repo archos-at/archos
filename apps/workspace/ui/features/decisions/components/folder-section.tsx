@@ -5,7 +5,7 @@ import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import type { DecisionSourceView, DecisionView } from '@/lib/project-decisions/wire'
 import { cn } from '@/lib/utils'
-import type { LogTopic } from '../lib/log'
+import type { LogFolder } from '../lib/log'
 import { DecisionSentence, type DecisionAction } from './decision-sentence'
 
 const HEADING = {
@@ -14,9 +14,9 @@ const HEADING = {
   none: 'sr-only',
 } as const
 
-export function DecisionTopic({
+export function FolderSection({
   projectId,
-  topic: { topic, entries },
+  section: { folder, entries },
   heading,
   opened,
   mayRecord,
@@ -26,26 +26,26 @@ export function DecisionTopic({
   onTakeOff,
 }: {
   projectId: string
-  topic: LogTopic
+  section: LogFolder
   /** Beside its sentences among others, above them where it stands alone, unseen inside its own folder. */
   heading: 'beside' | 'above' | 'none'
   opened: string | null
   mayRecord: boolean
   /** Each sentence shows its day: the reader asked for a time or for a person. */
   dated: boolean
-  onOpen: (decisionId: string | null) => void
+  onOpen: (decision: DecisionView | null) => void
   onAction: (action: DecisionAction, decision: DecisionView) => void
   onTakeOff: (source: DecisionSourceView, decision: DecisionView) => void
 }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   const id = useId()
   const sentence = (decision: DecisionView): JSX.Element => (
-    <DecisionSentence projectId={projectId} decision={decision} mayRecord={mayRecord} dated={dated} opened={opened === decision.id} onOpenChange={(open) => onOpen(open ? decision.id : null)} onAction={onAction} onTakeOff={onTakeOff} />
+    <DecisionSentence projectId={projectId} decision={decision} mayRecord={mayRecord} dated={dated} opened={opened === decision.id} onOpenChange={(open) => onOpen(open ? decision : null)} onAction={onAction} onTakeOff={onTakeOff} />
   )
   return (
-    <section aria-labelledby={id} className={cn('flex min-w-0 flex-col', heading === 'beside' && 'md:flex-row')} data-testid="decision-topic-section">
+    <section aria-labelledby={id} className={cn('flex min-w-0 flex-col', heading === 'beside' && 'md:flex-row')} data-testid="decision-folder-section">
       <h2 id={id} className={HEADING[heading]}>
-        {topic ?? t('noTopic')}
+        {folder ?? t('noFolder')}
       </h2>
       <ul className="flex min-w-0 flex-1 flex-col">
         {entries.map(({ decision, under }) => (

@@ -17,7 +17,8 @@ export interface DecisionWords {
   asked: (decision: DecisionView) => string[]
   readBy: (decision: DecisionView) => string[]
   replaces: (decision: DecisionView) => string[]
-  standsNow: (source: DecisionSourceView) => string[]
+  /** Where the document stands now, beside the one that was attached. */
+  standsNow: (source: DecisionSourceView) => string | null
 }
 
 const DECIDED = { byOn: 'told.decidedByOn', by: 'told.decidedBy', on: 'told.decidedOn', unknown: 'told.decidedUnknown' } as const
@@ -37,6 +38,7 @@ export function useDecisionWords(): DecisionWords {
       const clause = t(DECIDED[shape], { name: decidedByName ?? '', date: decidedOn ? formatCalendarDay(decidedOn, locale) : '' })
       return !decidedOn && writtenOn ? `${clause}, ${t('told.writtenOn', { date: day(writtenOn) })}.` : `${clause}.`
     }
+    const unproven = ({ withoutProof }: DecisionView): string[] => (withoutProof ? [t('told.withoutProof')] : [])
     const recorded = ({ byAgent, createdByName, createdAt }: DecisionView): string =>
       byAgent ? t('told.recordedByAgent', { date: day(createdAt) }) : t('told.recordedBy', { name: createdByName ?? someone, date: day(createdAt) })
     const waits = ({ waitsForMe, askedName, remindedAt, promisedFor }: DecisionView): string => {
@@ -52,7 +54,7 @@ export function useDecisionWords(): DecisionWords {
       const reason = decision.reason ? [decision.reason] : []
       if (decision.standing === 'open') return [decision.byAgent ? recorded(decision) : t('told.asked', { name: decision.createdByName ?? someone, date: day(decision.createdAt) }), ...reason]
       if (decision.standing === 'not_decided') return [...(decision.decidedByName ? [t('told.claimed', { name: decision.decidedByName })] : []), t('told.denied')]
-      const lines = [decided(decision, decision.createdAt), ...reason]
+      const lines = [decided(decision, decision.createdAt), ...unproven(decision), ...reason]
       if (decision.standing === 'unconfirmed') return [...lines, waits(decision)]
       return [...lines, ...successors(decision).map(replacedBy)]
     }
@@ -61,13 +63,13 @@ export function useDecisionWords(): DecisionWords {
       if (quote) return [place ? t('told.quoteFrom', { quote, place }) : t('told.quote', { quote })]
       return label ? [t('told.saidIn', { place: label })] : []
     }
-    const asked = (decision: DecisionView): string[] => [decided(decision), ...(decision.reason ? [decision.reason] : []), ...decision.sources.flatMap(found), recorded(decision)]
+    const asked = (decision: DecisionView): string[] => [decided(decision), ...unproven(decision), ...(decision.reason ? [decision.reason] : []), ...decision.sources.flatMap(found), recorded(decision)]
     const readBy = ({ internal }: DecisionView): string[] => (internal ? [t('told.internal')] : [])
-    const standsNow = ({ state, kind, changedAt }: DecisionSourceView): string[] => [
-      ...(state === 'changed' && changedAt ? [t(kind === 'page' ? 'attach.pageChanged' : 'attach.fileChanged', { date: day(changedAt) })] : []),
-      ...(state === 'in-bin' ? [t('attach.inBin')] : []),
-      ...(state === 'deleted' ? [t('attach.deleted')] : []),
-    ]
+    const standsNow = ({ state, kind, changedAt }: DecisionSourceView): string | null => {
+      if (state === 'changed' && changedAt) return t(kind === 'page' ? 'attach.pageChanged' : 'attach.fileChanged', { date: day(changedAt) })
+      if (state === 'in-bin') return t('attach.inBin')
+      return state === 'deleted' ? t('attach.deleted') : null
+    }
     return { day, calendarDay: (on) => formatCalendarDay(on, locale), told, asked, readBy, replaces, standsNow }
   }, [t, day, locale])
 }

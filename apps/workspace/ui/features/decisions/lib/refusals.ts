@@ -17,6 +17,7 @@ const SAYS_READ_AGAIN: ReadonlySet<string> = new Set([
   DECISION_REFUSAL.notOpen,
   DECISION_REFUSAL.notWaiting,
   DECISION_REFUSAL.nothingToReplace,
+  DECISION_REFUSAL.folderExists,
   'gone',
 ])
 
