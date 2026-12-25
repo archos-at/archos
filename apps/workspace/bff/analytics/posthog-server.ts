@@ -181,7 +181,7 @@ export const captureServer = ({ event, distinctId, organizationId, properties }:
 }
 
 export interface PosthogBatch {
-  capture(event: ServerCapture & { timestamp: Date }): void
+  capture(event: ServerCapture & { timestamp: Date; uuid: string }): void
   flush(): Promise<void>
   close(): Promise<void>
 }
@@ -201,7 +201,7 @@ export const createPosthogBatch = (): PosthogBatch | null => {
   })
   void posthog.register(serverSuperProperties())
   return {
-    capture: ({ event, distinctId, organizationId, properties, timestamp }) => {
+    capture: ({ event, distinctId, organizationId, properties, timestamp, uuid }) => {
       const identity = serverEventIdentity(distinctId, organizationId)
       posthog.capture({
         event,
@@ -209,6 +209,7 @@ export const createPosthogBatch = (): PosthogBatch | null => {
         properties: { ...properties, ...identity.properties },
         options: identity.options,
         timestamp,
+        uuid,
       })
     },
     flush: () => posthog.flush(),
