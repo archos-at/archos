@@ -22,8 +22,7 @@ export interface SettlingStatusReads<T extends FileItem> {
 
 export function useSettlingStatusReads<T extends FileItem>(
   files: readonly T[],
-  setFiles: Dispatch<SetStateAction<T[]>>,
-  { fetcher }: { fetcher?: typeof fetch } = {}
+  setFiles: Dispatch<SetStateAction<T[]>>
 ): SettlingStatusReads<T> {
   const filesRef = useRef(files)
   useEffect(() => {
@@ -39,11 +38,11 @@ export function useSettlingStatusReads<T extends FileItem>(
     const { batch, next } = nextStatusBatch(settling, offset.current)
     offset.current = next
     const at = ++sequence.current
-    const reads = await readDocumentStatuses(batch, { fetcher })
+    const reads = await readDocumentStatuses(batch)
     if (reads.size === 0) return
     for (const [id, read] of reads) held.current.set(id, { at, read })
     setFiles((previous) => mergeStatusReads(previous, reads))
-  }, [setFiles, fetcher])
+  }, [setFiles])
 
   const beginLoad = useCallback(() => {
     const at = ++sequence.current
