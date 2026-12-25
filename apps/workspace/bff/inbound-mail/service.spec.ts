@@ -568,6 +568,15 @@ describe('where this sender’s earlier attachments went (sender memory)', () =>
     expect(view.parts[0]?.suggestion).toBeNull()
   })
 
+  it('shows the four newest folders, and pre-fills the dominant one even when it is none of them', async () => {
+    store.mail = unsigned()
+    const newer = ['Alt', 'Ablage', 'Fotos', 'Protokolle'].map((path, index) => ({ folderId: `0000000${index}-9e0f-4a1b-8c2d-3e4f5a6b7c8d`, path, count: index === 0 ? 2 : 1 }))
+    vi.mocked(findSenderFolders).mockResolvedValueOnce([...newer, { ...structure, count: 40 }])
+    const view = await getInboundMail(session, PROJECT_ID, MAIL_ID)
+    expect(view.senderFolders).toEqual(newer)
+    expect(view.parts[1]?.suggestion).toMatchObject({ folderId: FOLDER_ID, source: 'sender_memory' })
+  })
+
   it('keeps the agent’s own suggestion where it gave one', async () => {
     store.mail = unsigned()
     const model = { folderId: FOLDER_ID, folderPath: 'Tragwerk', newFolder: false, documentType: null, reason: 'Die Statik.' }

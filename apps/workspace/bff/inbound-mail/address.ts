@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { fileSlug } from '@/lib/text/latinize'
+import { asciiLower } from './mail-domain'
 
 const BASE32_ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567' // pragma: allowlist secret
 
@@ -30,10 +31,6 @@ export function formatInboundAddress(
 }
 
 export type RecipientParse = { kind: 'token'; token: string } | { kind: 'malformed' } | { kind: 'foreign' }
-
-export function asciiLower(value: string): string {
-  return value.replace(/[A-Z]/g, (letter) => letter.toLowerCase())
-}
 
 const SUBADDRESS_SEPARATOR = '+'
 

@@ -54,7 +54,6 @@ import {
   announceFollowEnded,
   announceFollowExpiring,
   announceWaiting,
-  INBOUND_MAIL_INBOX_TYPES,
   notifiesSender,
   settleCapReached,
   settleFilingFailed,
@@ -505,7 +504,22 @@ describe('redacted by construction (RT-X1)', () => {
     vi.mocked(filedFolderIds).mockResolvedValue([])
 
     const rows = vi.mocked(emitInboxItems).mock.calls.flatMap(([batch]) => batch)
-    expect(new Set(rows.map((row) => row.type))).toEqual(new Set(INBOUND_MAIL_INBOX_TYPES))
+    expect(new Set(rows.map((row) => row.type))).toEqual(
+      new Set([
+        'inbound_mail.waiting',
+        'inbound_mail.expiring',
+        'inbound_mail.decided',
+        'inbound_mail.rejected',
+        'inbound_mail.held',
+        'inbound_mail.held_for_writers',
+        'inbound_mail.expired',
+        'inbound_mail.filing_failed',
+        'inbound_mail.cap_reached',
+        'inbound_mail.appended',
+        'mail_thread.follow_expiring',
+        'mail_thread.follow_ended',
+      ]),
+    )
     for (const row of rows) {
       const view: InboxItemView = {
         id: 'item-1',

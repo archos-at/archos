@@ -23,7 +23,6 @@ export {
   type EndedPartBytes,
   findEndedPartBytes,
   findKeptMails,
-  findMailRow,
   findMailsToSettle,
   findReleasedErasures,
   type MailToSettle,
@@ -378,6 +377,7 @@ export interface AddressCapState {
 export async function findAddressCapStates(
   caps: { address: number; organization: number },
   limit: number,
+  after: string | null,
 ): Promise<AddressCapState[]> {
   const rows = await select<Omit<AddressCapState, 'addressBytes' | 'organizationBytes'> & { addressBytes: string; organizationBytes: string }>(sql`
     WITH staged AS (
@@ -392,10 +392,11 @@ export async function findAddressCapStates(
       FROM inbound_mail_addresses a
       LEFT JOIN staged s ON s.address_id = a.id
       LEFT JOIN per_org o ON o.organization_id = a.organization_id
-     WHERE a.cap_notice IS NOT NULL
-        OR (a.revoked_at IS NULL
-            AND (coalesce(s.bytes, 0) >= ${Math.floor(caps.address * 0.8)}
-                 OR coalesce(o.bytes, 0) >= ${Math.floor(caps.organization * 0.8)}))
+     WHERE (${after}::uuid IS NULL OR a.id > ${after}::uuid)
+       AND (a.cap_notice IS NOT NULL
+            OR (a.revoked_at IS NULL
+                AND (coalesce(s.bytes, 0) >= ${Math.floor(caps.address * 0.8)}
+                     OR coalesce(o.bytes, 0) >= ${Math.floor(caps.organization * 0.8)})))
      ORDER BY a.id
      LIMIT ${limit}`)
   return rows.map((row) => ({ ...row, addressBytes: Number(row.addressBytes), organizationBytes: Number(row.organizationBytes) }))

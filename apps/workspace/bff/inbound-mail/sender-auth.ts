@@ -2,9 +2,9 @@ import { Resolver } from 'node:dns/promises'
 import { authenticate, type AuthenticateResult, type DKIMResult, type DNSResolver } from 'mailauth'
 import { addressParser } from 'postal-mime'
 import { clampSentAt } from '@/lib/mail-thread/mail-threading'
-import { asciiLower, parseInboundAddress } from './address'
-import type { InboundSenderTrust, SenderFlag, SenderReason } from './contract'
-import { INBOUND_MAIL_STALE_DATE_DAYS } from './inbound-mail-vocabulary'
+import { parseInboundAddress } from './address'
+import { INBOUND_MAIL_STALE_DATE_DAYS, type InboundSenderTrust, type SenderFlag, type SenderReason } from './inbound-mail-vocabulary'
+import { asciiLower, mailDomainOf } from './mail-domain'
 import { headerValue, parseDateHeader, rawHeaderFields, type HeaderField } from './mime'
 
 // RFC 5322 §3.6: fields a message carries at most once.
@@ -68,10 +68,6 @@ function mailboxes(value: string): { name: string; address: string }[] {
   return addressParser(value, { flatten: true }).flatMap((entry) =>
     entry.address ? [{ name: entry.name, address: entry.address }] : []
   )
-}
-
-function domainOf(address: string): string {
-  return address.slice(address.lastIndexOf('@') + 1)
 }
 
 function duplicatedSingleton(fields: readonly HeaderField[]): string | null {
@@ -200,7 +196,7 @@ function singleFrom(fields: readonly HeaderField[]): { address: string; domain: 
   if (parsed.length !== 1) return 'from_count'
   const address = asciiLower(parsed[0].address.trim())
   if (!ASCII_ADDRESS.test(address)) return 'from_not_ascii'
-  return { address, domain: domainOf(address) }
+  return { address, domain: mailDomainOf(address) }
 }
 
 async function evaluate(raw: Uint8Array, options: AuthenticateSenderOptions): Promise<SenderAuthentication> {
