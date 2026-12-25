@@ -24,7 +24,7 @@ import {
   type UpdateReplyRequest,
 } from './types'
 import { annotationBatchResponseSchema, type CreateAnnotationBatchRequest } from './batch-wire'
-import type { NotRaisedView, SetAsideRequest } from './set-aside-wire'
+import type { NotRaisedView } from './set-aside-wire'
 
 export interface AnnotationBatchResponse {
   annotations: AnnotationView[]
@@ -137,10 +137,6 @@ export function readSitePhotoCheck(photoId: string, run: AnnotationFetch = defau
   return request(run, sitePhotoCheckPath(photoId), { method: 'GET' }, (value) => sitePhotoCheckSchema.parse(value))
 }
 
-export function checkSitePhoto(photoId: string, run: AnnotationFetch = defaultFetch): Promise<SitePhotoCheck> {
-  return request(run, sitePhotoCheckPath(photoId), json('POST', {}), (value) => sitePhotoCheckSchema.parse(value))
-}
-
 export function decideSitePhotoProposal(
   photoId: string,
   annotationId: string,
@@ -161,26 +157,6 @@ export function createAnnotationBatch(
     const parsed = annotationBatchResponseSchema.parse(value)
     return { annotations: parsed.annotations.map(inked), notRaised: parsed.notRaised ?? [] }
   })
-}
-
-const setAsidePath = (documentId: string, annotationId: string) =>
-  `${annotationsPath(documentId)}/${encodeURIComponent(annotationId)}/set-aside`
-
-export function setFindingAside(
-  documentId: string,
-  annotationId: string,
-  input: SetAsideRequest,
-  { peerId, run = defaultFetch }: WriteOptions = {}
-): Promise<AnnotationView> {
-  return request(run, setAsidePath(documentId, annotationId), json('POST', input, peerId), one)
-}
-
-export function undoFindingSetAside(
-  documentId: string,
-  annotationId: string,
-  { peerId, run = defaultFetch }: WriteOptions = {}
-): Promise<AnnotationView> {
-  return request(run, setAsidePath(documentId, annotationId), json('DELETE', {}, peerId), one)
 }
 
 export function updateAnnotation(

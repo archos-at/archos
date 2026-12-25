@@ -215,21 +215,6 @@ const keyOf = ({ organizationId, annotationId, photoDocumentId }: MarkSitePhotoK
     eq(markSitePhotos.photoDocumentId, photoDocumentId)
   )
 
-export async function findMarkSitePhoto(
-  key: MarkSitePhotoKey
-): Promise<{ verdict: SitePhotoVerdict; dismissed: boolean } | null> {
-  const db = getDb()
-  const rows = await withTenant({ organizationId: key.organizationId }, () =>
-    db
-      .select({ verdict: markSitePhotos.verdict, dismissedAt: markSitePhotos.dismissedAt })
-      .from(markSitePhotos)
-      .where(keyOf(key))
-      .limit(1)
-  )
-  const row = rows[0]
-  return row ? { verdict: row.verdict, dismissed: row.dismissedAt !== null } : null
-}
-
 export async function dismissMarkSitePhoto(key: MarkSitePhotoKey, dismissedBy: string): Promise<void> {
   const db = getDb()
   await withTenant({ organizationId: key.organizationId }, () =>
