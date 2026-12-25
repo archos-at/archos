@@ -96,5 +96,22 @@ describe('DocumentView', () => {
       expect(screen.queryByTestId('preview-held-review')).toBeNull()
       expect(screen.queryByTestId('preview-held-request-review')).toBeNull()
     })
+
+    it('offers to read the rights again when that failed', async () => {
+      const fetchMock = stubHeld({ canReview: true, canAskForReview: false })
+      const answer = fetchMock.getMockImplementation()!
+      let down = true
+      fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url !== '/api/documents/doc-1/quarantine' || !down) return answer(url, init)
+        down = false
+        return new Response(null, { status: 500 })
+      })
+      const user = userEvent.setup()
+      render(<DocumentView placement="page" file={HELD} projectId="proj-1" />)
+      openDetails()
+
+      await user.click(await screen.findByTestId('preview-held-retry'))
+      expect(await screen.findByTestId('preview-held-release')).toBeInTheDocument()
+    })
   })
 })

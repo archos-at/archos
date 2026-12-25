@@ -26,7 +26,7 @@ export async function refreshShownDocument(documentId: string): Promise<void> {
   const held = useFilePreviewStore.getState().file
   if (!row || held?.id !== documentId) return
   const patch = refreshedFileFields(held, fileItemFromStatus(row), STATUS_FIELDS)
-  if (patch) useFilePreviewStore.getState().patchFile(patch)
+  if (patch) useFilePreviewStore.getState().patchFile(documentId, patch)
 }
 
 export async function openSubjectFile(subject: ComposerSubject, projectId: string | null | undefined): Promise<boolean> {

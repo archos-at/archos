@@ -1674,10 +1674,6 @@ export const files: typeof en.files = {
       openMarksLoading: 'Offene Anmerkungen werden noch gelesen …',
       openMarksUnavailable: 'Ob Anmerkungen offen sind, ließ sich gerade nicht lesen.',
     },
-    publishSection: {
-      heading: 'Veröffentlichung',
-      blurb: 'Veröffentlichen macht Fassung {number} zu der Fassung, aus der {productName} antwortet.',
-    },
     archiveSection: {
       confirmTitle: 'Diese Datei stilllegen?',
       confirmTitleNamed: '„{filename}“ stilllegen?',
@@ -1724,6 +1720,8 @@ export const files: typeof en.files = {
         removed: '{count, plural, one {# Zeile entfernt} other {# Zeilen entfernt}}',
         gap: '{count, plural, one {# Zeile unverändert} other {# Zeilen unverändert}}',
         identical: 'Die beiden Fassungen sind Zeile für Zeile identisch.',
+        identicalStarts: 'Die verglichenen Anfänge sind identisch.',
+        startsOnly: 'Von diesen langen Dateien wurde nur der Anfang verglichen. Die letzten Zeilen können deshalb als neu oder entfernt erscheinen.',
         truncated: 'Der Vergleich ist lang – gezeigt werden die ersten {count} Zeilen.',
         addedLine: 'hinzugefügt',
         removedLine: 'entfernt',
@@ -2462,6 +2460,7 @@ export const files: typeof en.files = {
       access: 'Gastzugang · {name}',
       accessWithLabel: 'Gastzugang · {name}, {label}',
       opening: 'Planlauf wird geöffnet…',
+      unreadTitle: 'Der Planlauf ließ sich gerade nicht öffnen',
       closedTitle: 'Dieser Link öffnet keinen Planlauf',
       closedBody: 'Vielleicht ist er abgelaufen oder wurde zurückgezogen. Bitten Sie, wer ihn Ihnen geschickt hat, um einen neuen.',
       fixedIn: 'Behoben in',

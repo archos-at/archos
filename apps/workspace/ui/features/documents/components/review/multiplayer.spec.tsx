@@ -9,13 +9,10 @@ import type { DocumentReview } from '../../hooks/use-document-review'
 import type { RoomPeerState } from '../../hooks/use-document-room'
 import { IDLE_TAPE } from '../../hooks/use-sheet-tape'
 import { CURSOR_CHAT_LINGER_MS, CursorChat } from './cursor-chat'
-import { peerSide, walkPosition } from './document-review'
-import {
-  AGENT_REST_MS,
-  peerSelections,
-  agentResting,
-  ReviewPageLayer,
-} from './review-page-layer'
+import { walkPosition } from '../../lib/proposal-walk'
+import { peerSide } from '../../lib/review-peers'
+import { AGENT_REST_MS, agentResting, peerSelections } from '../../lib/review-peer-state'
+import { ReviewPageLayer } from './review-page-layer'
 import { ballGroups } from '../../lib/review-balls'
 import { fixedStore } from '@/features/realtime/use-channel'
 

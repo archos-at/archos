@@ -44,12 +44,12 @@ import { foundByAgent, isChange, waitsOn } from '../../lib/review-balls'
 import { markWordKey } from '../../lib/mark-word'
 import { markInk } from './review-page-layer'
 import { toggleDelegation } from './thread-card/delegation'
+import { useGuestAccess } from './guests/guest-access'
 import { markRef, pinFace } from '../../lib/mark-ref'
 
 export { DraftCard } from './thread-card/draft-card'
 
 export { toggleDelegation } from './thread-card/delegation'
-export { KIND_ICONS } from './thread-card/kind-picker'
 export { CARD_CLOSE, ReviewCard, type CardPlacement } from './thread-card/review-card'
 
 export function ThreadCard({
@@ -76,6 +76,7 @@ export function ThreadCard({
   const [editing, setEditing] = useState(false)
   const self = useSelfAssignee(review)
   const replyPhotos = useAnnotationPhotos(review.documentId)
+  const guest = useGuestAccess()
   const share = useShareMentioned()
   const headerId = useId()
   const measured = isMeasurement(annotation)
@@ -473,7 +474,8 @@ export function ThreadCard({
             onDueOn={(dueOn) => void act(() => review.update(annotation.id, { dueOn }))}
           />
         )}
-        {annotation.canEdit && !isChange(annotation) && (
+        {/* A guest edits nothing and still answers what is shared with them, in words and photos. */}
+        {(annotation.canEdit || (guest !== null && review.round.open)) && !isChange(annotation) && (
           <Composer
             testId="thread-reply"
             placeholder={t('review.replyPlaceholder')}
@@ -481,7 +483,7 @@ export function ThreadCard({
             mentionAgent={piloti.available}
             documentId={review.canMention ? review.documentId : undefined}
             photos={replyPhotos}
-            round={{ people: review.round.review?.people ?? [], namesAssignee: false }}
+            round={guest ? undefined : { people: review.round.review?.people ?? [], namesAssignee: false }}
             pickerSide="above"
             onSubmit={sendReply}
             onEscape={() => {

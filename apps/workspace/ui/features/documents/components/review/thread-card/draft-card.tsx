@@ -13,6 +13,7 @@ import { isAgentMentionId } from '@/lib/mentions/types'
 import type { DocumentReview, ReviewDraft } from '../../../hooks/use-document-review'
 import { noteAnswerSet } from '../../../answer-draft'
 import { Composer, type ComposerHandle } from '../composer'
+import { useGuestAccess } from '../guests/guest-access'
 import { PhotoButton } from '../photos/photo-button'
 import { BallLineView, type Side } from './ball-line'
 import { answerOutdated, answerRefusalOf, answerSetBy, peopleToMention } from './answer-draft-rules'
@@ -43,6 +44,7 @@ export function DraftCard({
   const composer = useRef<ComposerHandle | null>(null)
   const card = useRef<HTMLDivElement | null>(null)
   const share = useShareMentioned()
+  const guest = useGuestAccess()
   const { piloti } = review
   const answer = draft.answer ?? null
   const hasPhotos = photos.drafts.length > 0
@@ -105,7 +107,7 @@ export function DraftCard({
             }}
             onAskAgent={askAgent}
             documentId={review.canMention ? review.documentId : undefined}
-            round={{ people, namesAssignee: !holder }}
+            round={guest ? undefined : { people, namesAssignee: !holder }}
             onSubmit={async (body, { mentions, photoIds }) => {
               const shownTo = answer ? [] : await share.confirm(mentions, [])
               const created = await review

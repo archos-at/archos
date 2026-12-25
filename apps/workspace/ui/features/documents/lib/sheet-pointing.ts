@@ -2,6 +2,16 @@ import type { PagePoint } from '@/lib/annotations/measure-shapes'
 import type { TapeCount, TapeRooms } from '@/lib/drawing-tape/wire'
 
 export type ShareBox = [number, number, number, number]
+/** Where a pointer stands on the page lying under `element`, as shares of it. */
+export const share = (element: HTMLElement, event: { clientX: number; clientY: number }): PagePoint | null => {
+  const rect = element.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return null
+  const clamp = (value: number) => Math.min(1, Math.max(0, value))
+  return [clamp((event.clientX - rect.left) / rect.width), clamp((event.clientY - rect.top) / rect.height)]
+}
+
+export const px = (points: readonly PagePoint[], size: PageSize) => points.map(([x, y]) => [x * size.width, y * size.height] as const)
+
 export interface PageSize {
   width: number
   height: number

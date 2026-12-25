@@ -22,6 +22,7 @@ import type { DocumentReview, ReviewDraft, ReviewTool } from '../../hooks/use-do
 import { sameItems, useStoreSelector } from '@/features/realtime/use-channel'
 import type { ShownHighlight } from '../../hooks/use-document-room'
 import type { TagLayout } from '../../lib/plan-tag-layout'
+import { useElementSize } from '../../hooks/use-element-size'
 import { usePeerSelections } from '../../hooks/use-peer-selections'
 import { at, box, placeCard, pointIn, tagFitsAbove, type CardAnchor } from '../../lib/review-overlay-geometry'
 import { PageCompany } from './review-page-layer/page-company'
@@ -36,24 +37,6 @@ import { touchedIds } from '../../lib/revision-changes'
 
 const LABEL_CLEARANCE_PX = 48
 
-export {
-  AGENT_REST_MS,
-  agentCursorLabel,
-  agentForShort,
-  agentResting,
-  CURSOR_IDLE_MS,
-  isAgentPeer,
-  peerSelections,
-} from '../../lib/review-peer-state'
-export { useRestedFor } from '../../hooks/use-rested-for'
-export {
-  CARD_SPAN,
-  CARD_WIDTH,
-  draftTagPlace,
-  placeCard,
-  SELECTION_TAG_NEAR,
-  selectionTagged,
-} from '../../lib/review-overlay-geometry'
 export type { CardAnchor, CardSide } from '../../lib/review-overlay-geometry'
 export { markInk } from './review-page-layer/page-marks'
 export { pinLabel } from '../../lib/review-pin-label'
@@ -105,7 +88,7 @@ export function ReviewPageLayer({
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const layerRef = useRef<HTMLDivElement | null>(null)
-  const [size, setSize] = useState({ width: 0, height: 0 })
+  const size = useElementSize(layerRef)
   const [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
   const pressRef = useRef<{ pointers: Set<number>; start: { x: number; y: number; clientX: number; clientY: number } | null; cancelled: boolean }>({
     pointers: new Set(),
@@ -122,20 +105,6 @@ export function ReviewPageLayer({
   )
   const selections = usePeerSelections(room, selfUserId)
   const menuSpot = useMenuSpot(layerRef, page, review, menu !== null && focused && !blocked && !dimmed)
-
-  useEffect(() => {
-    const node = layerRef.current
-    if (!node || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) =>
-      setSize((current) =>
-        current.width === entry.contentRect.width && current.height === entry.contentRect.height
-          ? current
-          : { width: entry.contentRect.width, height: entry.contentRect.height }
-      )
-    )
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
 
   useEffect(() => {
     const sheet = layerRef.current?.parentElement?.parentElement

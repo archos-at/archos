@@ -1656,10 +1656,6 @@ export const files = {
       openMarksLoading: 'Still reading the open annotations …',
       openMarksUnavailable: 'Could not read whether any annotations are open.',
     },
-    publishSection: {
-      heading: 'Publication',
-      blurb: 'Publishing makes revision {number} the one {productName} answers from.',
-    },
     archiveSection: {
       confirmTitle: 'Retire this file?',
       confirmTitleNamed: 'Retire “{filename}”?',
@@ -1704,6 +1700,8 @@ export const files = {
         removed: '{count, plural, one {# line removed} other {# lines removed}}',
         gap: '{count, plural, one {# line unchanged} other {# lines unchanged}}',
         identical: 'The two revisions are identical, line for line.',
+        identicalStarts: 'The compared beginnings are identical.',
+        startsOnly: 'Only the beginning of these long files was compared, so their last lines can show as added or removed.',
         truncated: 'This comparison is long — showing the first {count} lines.',
         addedLine: 'added',
         removedLine: 'removed',
@@ -2442,6 +2440,7 @@ export const files = {
       access: 'Guest access · {name}',
       accessWithLabel: 'Guest access · {name}, {label}',
       opening: 'Opening the review…',
+      unreadTitle: 'This review could not be opened right now',
       closedTitle: 'This link does not open a review',
       closedBody: 'It may have ended or been withdrawn. Ask whoever sent it to you for a new one.',
       fixedIn: 'Fixed in',

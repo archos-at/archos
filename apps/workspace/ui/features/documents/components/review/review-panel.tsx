@@ -20,7 +20,7 @@ import { isGuestId } from '@/lib/drawing-reviews/wire'
 import { cn } from '@/lib/utils'
 import type { BallKey, DocumentReview } from '../../hooks/use-document-review'
 import { ballCount, hasNoted, roleOf, type BallGroup, type BallPerson } from '../../lib/review-balls'
-import { typing } from '../../lib/typing-target'
+import { typing } from '@/components/ui/typing-target'
 import { BallRowContent, ballRowClassName } from './ball-row'
 import { ReviewPanelHead, SinceLastVisit } from './review-panel-head'
 import { ReviewPanelFoot, type ReviewMeetingActions } from './review-panel-foot'
@@ -360,7 +360,7 @@ function FoldedMeta({ group, review }: { group: BallGroup; review: DocumentRevie
   }
   const member = current.people.find((person) => person.personId === group.person?.userId)
   if (member?.response && member.respondedAt) {
-    return t('review.response.given', { response: t(`review.response.words.${member.response}`), day: day(member.respondedAt.slice(0, 10)) })
+    return t('review.response.given', { response: t(`review.response.words.${member.response}`), day: day(localCalendarDay(new Date(member.respondedAt))) })
   }
   return null
 }
