@@ -434,6 +434,7 @@ export interface LinkedRow {
   statement: string
   status: DecisionStatus
   confirmed: boolean
+  holds: boolean
   readable: boolean
 }
 
@@ -447,6 +448,7 @@ export async function linkedDecisions(scope: DecisionScope, ids: readonly string
         statement: projectDecisions.statement,
         status: projectDecisions.status,
         confirmed: sql<boolean>`${projectDecisions.status} = 'confirmed'`,
+        holds: sql<boolean>`${ofStanding('confirmed')}`,
         readable: sql<boolean>`${readableBy(reader)}`,
       })
       .from(projectDecisions)

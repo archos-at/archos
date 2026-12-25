@@ -71,7 +71,7 @@ const TIMBER = decision(7, {
     { decisionId: id(55), number: 5, statement: 'Das Hofgebäude wird verputzt.', folder: 'Fassade', appliesTo: 'Hofgebäude' },
     { decisionId: BASE.id, number: 6, statement: BASE.statement, folder: 'Fassade', appliesTo: null },
   ],
-  replaces: [{ decisionId: CLINKER.id, number: 4, statement: CLINKER.statement, confirmed: true }],
+  replaces: [{ decisionId: CLINKER.id, number: 4, statement: CLINKER.statement, confirmed: true, holds: true }],
   sources: [
     attached(1, { documentName: 'Fassadenansicht Süd.pdf', documentId: id(81), state: 'changed', changedAt: '2026-10-12T15:00:00.000Z' }),
     attached(2, { kind: null, state: 'no-access', mayTakeOff: false }),

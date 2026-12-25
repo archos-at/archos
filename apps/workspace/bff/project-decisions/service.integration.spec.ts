@@ -310,6 +310,7 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       const given = { decisionId: spruce.id, revision: spruce.revision, answer: 'outdated' as const }
       const words = (userId: string) => decisionChangeInWords(sessionOf(userId), 'project-decision-answer', { params: { id: context.projectId }, body: { answers: [given] } })
       expect(await words('nora')).toContain('it was decided so once and no longer holds. It is not confirmed, takes the place of nothing')
+      expect(await words('nora')).toContain(`Still holding: no. ${oak.number} "Zimmertüren in Eiche, 90 cm".`)
       await expect(words('timo')).rejects.toMatchObject(refusedWith('not-yours-to-answer'))
       await expect(answer('timo', spruce, { answer: 'outdated' })).rejects.toMatchObject(refusedWith('not-yours-to-answer'))
       await expect(asAgentOf('nora', () => answer('nora', spruce, { answer: 'outdated' }))).rejects.toMatchObject({ code: 'PERSON_DECISION_REQUIRED' })
@@ -346,6 +347,21 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
         expect(await askedOf('nora', { ...yes, replaces: [first.id] })).toContain(`takes the place of no. ${first.number} "Mauer Putz". `.trim())
         const [done] = (await answer('nora', third, { answer: 'yes', replaces: [first.id] })).answered
         expect(done.decision?.replaces.map(({ decisionId }) => decisionId)).toEqual([first.id])
+        expect(await standings([first, second, third])).toEqual(['replaced', 'unconfirmed', 'confirmed'])
+      })
+
+      it('lets it be passed on as it stands, and a lead who confirms it for a client say what it replaces now', async () => {
+        const { first, second, third } = await chain('Decke')
+        await answer('nora', second, { answer: 'take_back' })
+        const onTo = (given: object) => ({ decisionId: third.id, revision: third.revision, answer: 'someone_else' as const, ...given })
+        expect(await askedOf('nora', onTo({ decidedByUserId: 'vera' }))).toContain('does not hold until')
+        const early = onTo({ decidedByUserId: 'vera', replaces: [first.id] })
+        await expect(askedOf('nora', early)).rejects.toMatchObject(refusedWith('nothing-to-replace'))
+        await expect(answer('nora', third, { answer: 'someone_else', decidedByUserId: 'vera', replaces: [first.id] })).rejects.toMatchObject(refusedWith('nothing-to-replace'))
+        await expect(askedOf('lena', onTo({ decidedByName: 'Bauherrin' }))).rejects.toMatchObject(refusedWith('replaced-no-longer-holds'))
+        await expect(answer('lena', third, { answer: 'someone_else', decidedByName: 'Bauherrin' })).rejects.toMatchObject(refusedWith('replaced-no-longer-holds'))
+        expect(await askedOf('lena', onTo({ decidedByName: 'Bauherrin', replaces: [first.id] }))).toContain(`takes the place of no. ${first.number} "Decke Putz"`)
+        await answer('lena', third, { answer: 'someone_else', decidedByName: 'Bauherrin', replaces: [first.id] })
         expect(await standings([first, second, third])).toEqual(['replaced', 'unconfirmed', 'confirmed'])
       })
 

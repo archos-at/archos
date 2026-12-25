@@ -18,7 +18,7 @@ describe('what an answer may carry', () => {
     ['outdated with a wording', { answer: 'outdated', statement: 'x' }, false],
     ['yes with what it replaces', { answer: 'yes', replaces: [ID] }, true],
     ['no with what it replaces', { answer: 'no', replaces: [ID] }, false],
-    ['somebody else with what it replaces', { answer: 'someone_else', decidedByName: 'Bauherrin', replaces: [ID] }, false],
+    ['somebody else with what it replaces', { answer: 'someone_else', decidedByName: 'Bauherrin', replaces: [ID] }, true],
     ['somebody else without saying who', { answer: 'someone_else' }, false],
     ['somebody else by name', { answer: 'someone_else', decidedByName: 'Bauherrin' }, true],
   ])('%s', (_what, given, taken) => expect(answers(given)).toBe(taken))

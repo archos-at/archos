@@ -5,7 +5,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { onOneLine } from './one-line'
 import { nameToAttach } from './sources'
-import { confirmingWith, decisionsAsked, decisionsNamed, readersOnce, replacedMovedOn, requireMayAnswer } from './service'
+import { confirmingWith, decisionsAsked, decisionsNamed, readersOnce, refuseReplacesPassedOn, replacedMovedOn, requireMayAnswer } from './service'
 import {
   answerDecisionsSchema,
   correctDecisionSchema,
@@ -117,7 +117,8 @@ function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, { 
     return `${called(decision)}${factsOf(decision, nameOf)}: no, nobody decided that. ${decision.standing === 'unconfirmed' && decision.question ? `The question ${quoted(decision.question)} is open again.` : 'It leaves the log.'}`
   }
   if (answer.answer === 'outdated') {
-    return `${called(decision)}${factsOf(decision, nameOf)}: it was decided so once and no longer holds. It is not confirmed, takes the place of nothing and stays in the log as history.`
+    const still = decision.replaces.filter(({ holds }) => holds)
+    return `${called(decision)}${factsOf(decision, nameOf)}: it was decided so once and no longer holds. It is not confirmed, takes the place of nothing and stays in the log as history.${still.length > 0 ? ` Still holding: ${still.map(linkedIn(earlier)).join(', ')}.` : ''}`
   }
   if (answer.answer === 'take_back') {
     const freed = decision.replaces.filter(({ decisionId }) => !earlier.get(decisionId ?? '')?.replacedBy.some((newer) => newer.confirmed && newer.decisionId !== decision.id))
@@ -162,13 +163,18 @@ async function answers(session: AuthorizedSession, projectId: string, body: unkn
   const decisions = await decisionsAsked(session, projectId, given)
   for (const [index, answer] of given.entries()) {
     requireMayAnswer(decisions[index], answer)
-    if ((answer.answer === 'yes' || answer.answer === 'someone_else') && !answer.replaces && decisions[index].replaces.some(({ confirmed }) => !confirmed)) throw replacedMovedOn()
   }
   const [added, nameOf, confirming] = await Promise.all([
     decisionsAsked(session, projectId, [...new Set(given.flatMap((one) => one.replaces ?? []))].map((decisionId) => ({ decisionId }))),
     namesFor(session),
     Promise.all(given.map(async (one) => (one.answer === 'someone_else' ? await confirmingWith(session, projectId, one) : null))),
   ])
+  for (const [index, answer] of given.entries()) {
+    const passedOn = confirming[index]?.status === 'unconfirmed'
+    if (passedOn) refuseReplacesPassedOn(answer)
+    const confirms = answer.answer === 'yes' || (answer.answer === 'someone_else' && !passedOn)
+    if (confirms && !answer.replaces && decisions[index].replaces.some(({ confirmed }) => !confirmed)) throw replacedMovedOn()
+  }
   const earlier = byId([...added, ...(await decisionsNamed(session, projectId, decisions.flatMap(replacedIds)))])
   const readers = await Promise.all(confirming.map(async (one, index) => (one ? await readersOnce(session, projectId, given[index].decisionId, one) : null)))
   return decisions

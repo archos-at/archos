@@ -127,6 +127,7 @@ describe('a proposed change to the decision log, in the chat', () => {
     const { container } = showBody('answer', { answers: [{ decisionId: first.decisionId, revision: first.revision, answer: 'outdated' }] })
     expect(await screen.findByText('It was decided so, but no longer holds')).toBeInTheDocument()
     expect(container).toHaveTextContent('It is not confirmed and replaces nothing.')
+    expect(container).toHaveTextContent('Still holdsNo. 4: Die Fassade wird mit Klinker verkleidet.')
     expect(container).not.toHaveTextContent('Replaces')
   })
 

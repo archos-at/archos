@@ -226,6 +226,7 @@ function Answered({ answer, stored, decider, day }: { answer: Answer; stored: Re
               ? inOneRow([...decision.replaces.filter(({ confirmed }) => confirmed || answer.replaces === undefined).map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link))), ...added.map((one) => named(t, one))]) || null
               : null,
           ],
+          ['stillHolds', answer.answer === 'outdated' ? inOneRow(decision.replaces.filter(({ holds }) => holds).map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link)))) || null : null],
           ['alongside', stands ? inOneRow(decision.alongside.filter(({ decisionId }) => !added.some(({ id }) => id === decisionId)).map((one) => named(t, one))) : null],
           ['documents', stands ? documents.map((source) => lying(t, source)).join(', ') : null],
         ]}
@@ -264,7 +265,7 @@ function Before({ label, decision }: { label: 'question' | 'now' | 'decision'; d
   )
 }
 
-type FactKey = 'alongside' | 'appliesTo' | 'documents' | 'attached' | 'takenOff' | 'decidedBy' | 'decidedOn' | 'folder' | 'reason' | 'source' | 'quote' | 'replaces' | 'replacedUntilNow' | 'newStatement'
+type FactKey = 'alongside' | 'appliesTo' | 'documents' | 'attached' | 'takenOff' | 'decidedBy' | 'decidedOn' | 'folder' | 'reason' | 'source' | 'quote' | 'replaces' | 'replacedUntilNow' | 'stillHolds' | 'newStatement'
 
 function Facts({ rows }: { rows: readonly (readonly [key: FactKey, value: ReactNode, shown?: boolean])[] }) {
   const t = useTranslations(chatCopy)
