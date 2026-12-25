@@ -88,7 +88,7 @@ export function DocumentRoleField({
     [tRole]
   )
 
-  const bind = useCallback(
+  const attach = useCallback(
     async (documentId: string, filename?: string) => {
       if (deferred) {
         const known = documents.find((document) => document.id === documentId)
@@ -99,27 +99,35 @@ export function DocumentRoleField({
         await refresh({ afterWrite: true })
         return
       }
+      let replaced: RoleBinding[]
+      try {
+        ;({ replaced } = await bindDocumentRole(projectId, { documentId, role, scopeInstanceId }))
+      } catch (error) {
+        if (!(error instanceof DocumentRoleRequestError)) throw error
+        console.warn('[document-role] binding refused:', error.status, error.body)
+        toast.error(tRole('bindFailed'))
+        await refresh({ afterWrite: true })
+        return
+      }
+      for (const previous of replaced) {
+        toast.info(tRole('replaced', { name: documentTitle(previous), role: definition.label }))
+      }
+      await refresh({ afterWrite: true })
+    },
+    [definition.label, deferred, documents, projectId, refresh, role, scopeInstanceId, tRole]
+  )
+
+  const pick = useCallback(
+    async (documentId: string) => {
+      if (deferred) return attach(documentId)
       setBusy(true)
       try {
-        let replaced: RoleBinding[]
-        try {
-          ;({ replaced } = await bindDocumentRole(projectId, { documentId, role, scopeInstanceId }))
-        } catch (error) {
-          if (!(error instanceof DocumentRoleRequestError)) throw error
-          console.warn('[document-role] binding refused:', error.status, error.body)
-          toast.error(tRole('bindFailed'))
-          await refresh({ afterWrite: true })
-          return
-        }
-        for (const previous of replaced) {
-          toast.info(tRole('replaced', { name: documentTitle(previous), role: definition.label }))
-        }
-        await refresh({ afterWrite: true })
+        await attach(documentId)
       } finally {
         setBusy(false)
       }
     },
-    [definition.label, deferred, documents, projectId, refresh, role, scopeInstanceId, tRole]
+    [attach, deferred]
   )
 
   const unbind = useCallback(
@@ -149,7 +157,7 @@ export function DocumentRoleField({
       try {
         let policy: UploadScreeningPolicy
         try {
-          policy = await loadUploadScreeningPolicy()
+          policy = await loadUploadScreeningPolicy(projectId)
         } catch {
           toast.error(tFiles('errors.screeningPolicyUnavailable'))
           return
@@ -219,7 +227,7 @@ export function DocumentRoleField({
               toast.error(tRole('uploadedUnbound', { name: file.name }))
               continue
             }
-            await bind(documentId, file.name)
+            await attach(documentId, file.name)
           }
         } finally {
           const excluded = exclusionsByTerm(serverStopped.map(({ matches }) => matches))
@@ -237,7 +245,7 @@ export function DocumentRoleField({
         setBusy(false)
       }
     },
-    [ask, bind, projectId, tFiles, tRole]
+    [ask, attach, projectId, tFiles, tRole]
   )
 
   const upload = useCallback(
@@ -336,7 +344,7 @@ export function DocumentRoleField({
 
       <div className="flex flex-wrap items-center gap-2">
         {selectable.length > 0 && (
-          <Select disabled={busy} value="" onValueChange={(value) => run(bind(value))}>
+          <Select disabled={busy} value="" onValueChange={(value) => run(pick(value))}>
             <SelectTrigger className="h-9 max-w-xs pointer-coarse:h-11">
               <SelectValue
                 placeholder={full ? tRole('pickOther') : tRole('pickExisting')}
