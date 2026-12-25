@@ -291,6 +291,21 @@ describe('answering', () => {
     expect(sent[2].body).toMatchObject({ statement: 'Gipsdecke', folder: 'Decken', replaces: [once.id] })
   })
 
+  it('gives the focus back to what opened a window', async () => {
+    log = [waits(1, 'Zink')]
+    const user = show()
+    for (const [opener, dialog, first] of [
+      ['decisions-waiting', 'decision-answer', () => screen.getByRole('heading', { name: 'Zink' })],
+      ['decision-new', 'decision-record', () => screen.getByTestId('decision-statement')],
+    ] as const) {
+      await user.click(screen.getByTestId(opener))
+      await waitFor(() => expect(first()).toHaveFocus())
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByTestId(dialog)).toBeNull())
+      expect(screen.getByTestId(opener)).toHaveFocus()
+    }
+  })
+
   it('offers no replacing where the earlier one holds for more', async () => {
     log = [waits(1, 'Attika 1,00 m', { appliesTo: 'Haus B', alongside: [{ decisionId: 'x', number: 2, statement: 'Attika 1,10 m', folder: null, appliesTo: null }] })]
     const user = show()

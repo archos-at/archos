@@ -22,11 +22,11 @@ const OTHER = 'other'
 const BARE = 'border-transparent bg-transparent shadow-none hover:border-transparent focus-visible:border-transparent'
 
 /** The decision itself, written large: the one thing a person came to put down. */
-export function SentenceField({ label, value, onChange, onSubmit, maxLength = MAX_DECISION_STATEMENT, testId = 'decision-statement' }: { label: string; value: string; onChange: (value: string) => void; onSubmit?: () => void; maxLength?: number; testId?: string }): JSX.Element {
+export function SentenceField({ label, value, onChange, onSubmit, maxLength = MAX_DECISION_STATEMENT, testId = 'decision-statement', autoFocus = false }: { label: string; value: string; onChange: (value: string) => void; onSubmit?: () => void; maxLength?: number; testId?: string; autoFocus?: boolean }): JSX.Element {
   return (
     <Textarea
       rows={1}
-      autoFocus
+      autoFocus={autoFocus}
       value={value}
       maxLength={maxLength}
       aria-label={label}

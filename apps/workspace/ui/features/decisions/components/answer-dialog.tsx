@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useEffect, useRef, useState, type JSX, type RefObject } from 'react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { useIssuePeople } from '@/components/project-issue/issue-fields'
 import { BusyButton } from '@/components/ui/busy-button'
@@ -52,6 +52,7 @@ export function AnswerDialog({
   const t = useTranslations(decisionsCopy)
   const [at, setAt] = useState(0)
   const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set())
+  const shown = useRef(false)
   const write = useDecisionWrite(readAgain)
   const id = ids[at]
   const decision = decisions.find((one) => one.id === id)
@@ -71,9 +72,14 @@ export function AnswerDialog({
   const settled = decision !== undefined && !decision.may.answer && !answered.has(decision.id)
   return (
     <Dialog open={open} onOpenChange={(stays) => !stays && onClose()}>
-      <DialogContent fullScreenOnMobile className={cn('sm:max-w-xl phone:grid-rows-[1fr]', STANDS_STILL)} onOpenAutoFocus={(event) => event.preventDefault()} data-testid="decision-answer">
+      <DialogContent fullScreenOnMobile className={cn('sm:max-w-xl phone:grid-rows-[1fr]', STANDS_STILL)} onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          shown.current = true
+          const panel = event.currentTarget as HTMLElement
+          ;(panel.querySelector<HTMLElement>('h2[tabindex]') ?? panel).focus()
+        }} data-testid="decision-answer">
         {decision && !settled ? (
-          <Question key={decision.id} projectId={projectId} decision={decision} names={names} leads={leads} place={ids.length > 1 ? t('answer.place', { at: at + 1, count: ids.length }) : null} write={write} onAnswer={answer} onOutdated={onOutdated} onLater={ids.length > 1 ? next : null} />
+          <Question key={decision.id} shown={shown} projectId={projectId} decision={decision} names={names} leads={leads} place={ids.length > 1 ? t('answer.place', { at: at + 1, count: ids.length }) : null} write={write} onAnswer={answer} onOutdated={onOutdated} onLater={ids.length > 1 ? next : null} />
         ) : (
           <div className="flex flex-col gap-6">
             <DialogTitle>{t('answer.settled')}</DialogTitle>
@@ -89,6 +95,7 @@ export function AnswerDialog({
 }
 
 function Question({
+  shown,
   projectId,
   decision: now,
   names,
@@ -99,6 +106,7 @@ function Question({
   onOutdated,
   onLater,
 }: {
+  shown: RefObject<boolean>
   projectId: string
   decision: DecisionView
   names: readonly string[]
@@ -117,7 +125,9 @@ function Question({
   const instead = stillBeside(decision, chosen)?.decisionId ?? null
   const sentence = useRef<HTMLHeadingElement>(null)
   /** The sentence has the focus, never the answer: a held Enter key confirms nothing. */
-  useEffect(() => sentence.current?.focus(), [])
+  useEffect(() => {
+    if (shown.current) sentence.current?.focus()
+  }, [shown])
   if (wrong) return <Otherwise projectId={projectId} decision={now} names={names} leads={leads} chosen={chosen} busy={busy} refused={refused} onAnswer={onAnswer} onOutdated={onOutdated} />
   return (
     <div className="flex min-w-0 flex-col">
@@ -210,7 +220,7 @@ function Otherwise({
           <Statement of={decision} />
         </DialogDescription>
         <div className="py-8">
-          <SentenceField label={t('fields.statement')} value={statement} onChange={(next) => edit({ statement: next })} testId="decision-statement-edit" />
+          <SentenceField label={t('fields.statement')} value={statement} onChange={(next) => edit({ statement: next })} testId="decision-statement-edit" autoFocus />
         </div>
         <DeciderRow people={people} names={names} value={decider} onChange={setDecider} unsaidLabel={seen.decidedByName ?? undefined} />
         <DecidedOnRow value={value('decidedOn')} onChange={(decidedOn) => edit({ decidedOn })} />

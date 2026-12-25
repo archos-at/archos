@@ -16,6 +16,14 @@ import { cn } from '@/lib/utils'
 export const STANDS_STILL =
   'phone:data-[state=open]:slide-in-from-bottom-0 phone:data-[state=closed]:slide-out-to-bottom-0 phone:data-[state=open]:fade-in-0 phone:data-[state=closed]:fade-out-0'
 
+const writeOn = (event: Event): void => {
+  const field = event.currentTarget instanceof HTMLElement ? event.currentTarget.querySelector('textarea') : null
+  if (!field) return
+  event.preventDefault()
+  field.focus()
+  field.setSelectionRange(field.value.length, field.value.length)
+}
+
 /** One sentence to write, one press to keep it. */
 export function DecisionWindow({
   open,
@@ -55,7 +63,7 @@ export function DecisionWindow({
   return (
     <>
       <Dialog open={open} onOpenChange={guard.onOpenChange}>
-        <DialogContent fullScreenOnMobile showCloseButton={false} touchFocus="field" className={cn('sm:max-w-xl', STANDS_STILL)} {...(!about && { 'aria-describedby': undefined })} data-testid={testId}>
+        <DialogContent fullScreenOnMobile showCloseButton={false} touchFocus="field" onOpenAutoFocus={writeOn} className={cn('sm:max-w-xl', STANDS_STILL)} {...(!about && { 'aria-describedby': undefined })} data-testid={testId}>
           <form onSubmit={submit} className="flex min-w-0 flex-col">
             <DialogTitle className="sr-only">{title}</DialogTitle>
             <div className="mb-6 flex items-center justify-between">

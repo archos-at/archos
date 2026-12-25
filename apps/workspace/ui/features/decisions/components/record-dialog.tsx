@@ -123,6 +123,7 @@ export function RecordDialog({
       const { answered } = await answerDecisions(projectId, { answers: [{ decisionId: earlier.id, revision: earlier.revision, answer: 'yes' }] })
       const confirmed = answered[0]?.decision
       if (confirmed) setRead(confirmed)
+      void readAgain()
     }
     if (question) return decideQuestion(projectId, question.id, { revision: question.revision, statement, ...decided, ...reason })
     const appliesTo = draft.appliesTo?.trim()
@@ -220,7 +221,7 @@ export function RecordDialog({
           )}
         </div>
         <p className="text-muted-foreground pt-4 text-sm" data-testid="decision-will-hold">
-          {whoReads()} {willHold} {earlier?.standing === 'unconfirmed' && t('record.confirmsEarlier')} {earlier && changes === null && t('record.bothHold')}
+          {whoReads()} {willHold} {earlier?.standing === 'unconfirmed' && t(holdsWhen(decider, leads) === 'holdsNow' ? 'record.confirmsEarlier' : 'record.confirmsEarlierUntil')} {earlier && changes === null && t('record.bothHold')}
         </p>
       </div>
       <WhileOpen value={attaching || null}>
