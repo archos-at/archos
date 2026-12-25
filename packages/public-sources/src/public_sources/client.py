@@ -1,20 +1,20 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 import re
 from dataclasses import dataclass
 from typing import Any
 
 import httpx
+
 from public_sources.access import AccessError
+from public_sources.access import access_for
 from public_sources.egress import EgressRefused
 from public_sources.engines import EngineError
+from public_sources.engines import engine_for
 from public_sources.routing import source_transport
-
-from agent.knowledge.law_lookup.source import LawSource
-
-logger = logging.getLogger(__name__)
+from public_sources.source import Source
+from public_sources.source import get_source
 
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _DATE_ARGS = ("date_from", "date_to")
@@ -33,7 +33,7 @@ class Document:
 class SourceClient:
     def __init__(
         self,
-        law: LawSource,
+        source: str | Source,
         *,
         base_url: str = "",
         timeout: float = 60.0,
@@ -41,20 +41,23 @@ class SourceClient:
         max_retries: int = 3,
         transport: httpx.AsyncBaseTransport | None = None,
     ):
-        self.law = law
+        self.source = get_source(source) if isinstance(source, str) else source
+        self.access = access_for(self.source)
+        self.engine = engine_for(self.source)
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.max_document_bytes = max_document_bytes
         self.max_retries = max(1, max_retries)
+        self._routed_as = source
         self._transport = transport
         self._client: httpx.AsyncClient | None = None
 
     def _http_client(self) -> httpx.AsyncClient:
         if self._client is None or self._client.is_closed:
             try:
-                transport = source_transport(self.law.transport_key, inner=self._transport)
+                transport = source_transport(self._routed_as, inner=self._transport)
             except EgressRefused as exc:
-                raise SourceRequestError(f"{self.law.source.id} is not reachable from here: {exc}") from exc
+                raise SourceRequestError(f"{self.source.id} is not reachable from here: {exc}") from exc
             self._client = httpx.AsyncClient(
                 timeout=self.timeout,
                 follow_redirects=True,
@@ -69,8 +72,8 @@ class SourceClient:
         self._validate_url(str(request.url))
 
     def _validate_url(self, url: str) -> None:
-        if not self.law.source.allows(url):
-            hosts = ", ".join(sorted(self.law.source.hosts))
+        if not self.source.allows(url):
+            hosts = ", ".join(sorted(self.source.hosts))
             raise SourceRequestError(f"Refusing to fetch {url}: not https on a host of the source ({hosts})")
 
     async def aclose(self) -> None:
@@ -83,26 +86,26 @@ class SourceClient:
             value = str(args.get(name) or "")
             if value and not _DATE_RE.fullmatch(value):
                 raise SourceRequestError(f"{name} must use the YYYY-MM-DD format, got '{value}'")
-        operation = self.law.lookup.search
+        operation = self.source.lookup.search if self.source.lookup else ""
         if not operation:
-            raise SourceRequestError(f"{self.law.source.id} offers no search")
+            raise SourceRequestError(f"{self.source.id} offers no search")
         try:
-            url = self.law.access.url(operation, args, base_url=self.base_url or None)
-            query = self.law.access.params(operation, args)
+            url = self.access.url(operation, args, base_url=self.base_url or None)
+            query = self.access.params(operation, args)
         except Exception as exc:  # an argument the record has no entry for
             raise SourceRequestError(str(exc)) from exc
         response = await self._get_with_retries(url, params=query)
         try:
             payload = response.json()
         except ValueError as exc:
-            raise SourceRequestError(f"{self.law.source.id} returned a non-JSON search answer") from exc
+            raise SourceRequestError(f"{self.source.id} returned a non-JSON search answer") from exc
         try:
-            return self.law.access.hits(payload, self.law.engine)
+            return self.access.hits(payload, self.engine)
         except (AccessError, EngineError) as exc:
             raise SourceRequestError(str(exc)) from exc
 
     async def fetch_document(self, url: str) -> Document:
-        url = self.law.public_host(url)
+        url = self.engine.public_host(url)
         self._validate_url(url)
         response = await self._get_with_retries(url)
         if len(response.content) > self.max_document_bytes:
@@ -111,7 +114,7 @@ class SourceClient:
         content_type = response.headers.get("content-type", "").lower()
         if any(binary in content_type for binary in ("pdf", "rtf", "octet-stream", "msword")):
             raise SourceRequestError(f"Document at {url} is only available as a binary format ({content_type}).")
-        title, text = await asyncio.to_thread(self.law.engine.text, response.text)
+        title, text = await asyncio.to_thread(self.engine.text, response.text)
         if not text:
             raise SourceRequestError(f"Document at {url} contained no extractable text")
         return Document(url=str(response.url), title=title, text=text)
@@ -148,7 +151,7 @@ class SourceClient:
         return response
 
     def _raise_refusal(self, response: httpx.Response) -> None:
-        search = getattr(self.law.engine, "search", None)
+        search = getattr(self.engine, "search", None)
         if search is None:
             return
         try:

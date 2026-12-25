@@ -254,6 +254,10 @@ class Source(_Strict):
             raise SourceError(f"source {self.id!r} was not loaded from a file")
         return self._directory
 
+    @property
+    def namespace(self) -> str:
+        return (self.lookup.namespace if self.lookup else "") or self.id
+
     def allows(self, url: str) -> bool:
         return url_on_hosts(url, self.hosts)
 

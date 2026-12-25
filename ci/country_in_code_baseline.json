@@ -15,10 +15,10 @@
   "apps/agent-host/src/agent_host/routes/jobs.py": 2,
   "apps/agent-host/src/agent_host/routes/knowledge_mark.py": 1,
   "apps/agent-host/src/agent_host/routes/lesson_distill.py": 4,
-  "apps/agent-host/src/agent_host/routes/norms.py": 18,
+  "apps/agent-host/src/agent_host/routes/norms.py": 16,
   "apps/agent-host/src/agent_host/routes/oib.py": 91,
   "apps/agent-host/src/agent_host/routes/public_source_capture.py": 3,
-  "apps/agent-host/src/agent_host/routes/ris.py": 26,
+  "apps/agent-host/src/agent_host/routes/ris.py": 18,
   "apps/agent-host/start_web.py": 1,
   "apps/workspace/app/api/internal/oib-corpus/": 1,
   "apps/workspace/app/api/internal/oib-corpus/route.ts": 1,
@@ -232,10 +232,9 @@
   "packages/knowledge-layer/src/knowledge_layer/vector_store/schema.py": 1,
   "packages/public-sources/src/public_sources/egress.py": 1,
   "packages/public-sources/src/public_sources/engines/__init__.py": 6,
-  "packages/public-sources/src/public_sources/engines/ris_xml.py": 21,
+  "packages/public-sources/src/public_sources/engines/ris_xml.py": 20,
   "packages/public-sources/src/public_sources/source.py": 2,
   "packages/ris-adapter/": 1,
   "packages/ris-adapter/src/ris_adapter/": 1,
-  "packages/ris-adapter/src/ris_adapter/cache.py": 12,
-  "packages/ris-adapter/src/ris_adapter/client.py": 65
+  "packages/ris-adapter/src/ris_adapter/client.py": 10
 }

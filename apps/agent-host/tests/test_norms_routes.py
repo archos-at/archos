@@ -196,7 +196,7 @@ async def test_verify_returns_filtered_candidates(app, monkeypatch):
         "exclude": ["Novelle"],
     }
     async with _client(app) as client:
-        with patch("ris_adapter.client.RisClient", _fake_ris_client(hits)):
+        with patch("public_sources.client.SourceClient", _fake_ris_client(hits)):
             resp = await client.post("/v1/admin/norms/verify", json=body)
 
     assert resp.status_code == 200
@@ -209,15 +209,15 @@ async def test_verify_returns_filtered_candidates(app, monkeypatch):
 @pytest.mark.asyncio
 async def test_verify_ris_error_is_502(app, monkeypatch):
     monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
-    from ris_adapter.client import RisError
+    from public_sources.client import SourceRequestError
 
     client_obj = MagicMock()
-    client_obj.search = AsyncMock(side_effect=RisError("boom"))
+    client_obj.search = AsyncMock(side_effect=SourceRequestError("boom"))
     client_obj.aclose = AsyncMock()
 
     body = {"title_query": "X", "application": "LrKons"}
     async with _client(app) as client:
-        with patch("ris_adapter.client.RisClient", MagicMock(return_value=client_obj)):
+        with patch("public_sources.client.SourceClient", MagicMock(return_value=client_obj)):
             resp = await client.post("/v1/admin/norms/verify", json=body)
 
     assert resp.status_code == 502

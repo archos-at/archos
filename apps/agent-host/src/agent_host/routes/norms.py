@@ -122,30 +122,22 @@ def add_norm_routes(router: APIRouter) -> None:
         summary="Live OGD-RIS title search to verify a norm pointer (admin)",
     )
     async def verify_norm(body: NormsVerifyRequest, _: None = Depends(_require_admin_token)) -> dict:
-        from ris_adapter.client import RisClient
-        from ris_adapter.client import RisError
+        from public_sources.client import SourceClient
+        from public_sources.client import SourceRequestError
+        from ris_adapter.client import RIS_SOURCE_ID
         from ris_adapter.client import federal_state_param
+        from ris_adapter.client import hits_titled
 
-        params: dict[str, str] = {"Titel": body.title_query}
-        if body.federal_state:
-            if not (flag := federal_state_param(body.federal_state)):
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Unknown Bundesland '{body.federal_state}'",
-                )
-            params[flag] = "true"
+        if body.federal_state and not federal_state_param(body.federal_state):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unknown Bundesland '{body.federal_state}'",
+            )
 
-        client = RisClient()
+        client = SourceClient(RIS_SOURCE_ID, timeout=30.0)
         try:
-            hits = []
-            page = 1
-            while True:
-                result = await client.search(body.application, params=params, page=page, page_size=50)
-                hits.extend(result.hits)
-                if len(hits) >= result.total or not result.hits:
-                    break
-                page += 1
-        except RisError as e:
+            hits = await hits_titled(client, body.title_query, body.application, body.federal_state)
+        except SourceRequestError as e:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail=f"OGD-RIS search failed: {e}",

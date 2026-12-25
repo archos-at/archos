@@ -5,13 +5,11 @@ import itertools
 import pytest
 from public_sources import access_for
 from public_sources import get_source
-from ris_adapter.client import ALLOWED_DOCUMENT_HOSTS
-from ris_adapter.client import CONTROLLER_FOR_APPLICATION
-from ris_adapter.client import DEFAULT_BASE_URL
-from ris_adapter.client import PAGE_SIZES
 from ris_adapter.client import RIS_SOURCE_ID
 from ris_adapter.client import build_document_url
 from ris_adapter.client import federal_state_param
+
+_ACCESS = access_for(get_source(RIS_SOURCE_ID))
 
 _FROZEN_CONTROLLERS = {
     **dict.fromkeys(["BrKons", "BgblAuth", "BgblPdf", "BgblAlt", "Begut", "RegV", "Erv"], "Bundesrecht"),
@@ -103,16 +101,16 @@ def test_search_terms_match_the_frozen_code_for_every_application(application):
             "date_from": date_from,
             "date_to": date_to,
         }
-        actual = access_for(get_source(RIS_SOURCE_ID)).params("search", args, group="terms")
+        actual = _ACCESS.params("search", args, group="terms")
         assert actual == expected, (application, state, date_from, date_to, query, title)
         assert list(actual) == list(expected), "parameter order changed (it is part of the cache key)"
 
 
 def test_the_constants_read_from_the_record_are_the_constants_that_were_in_code():
-    assert CONTROLLER_FOR_APPLICATION == _FROZEN_CONTROLLERS
-    assert PAGE_SIZES == {10: "Ten", 20: "Twenty", 50: "Fifty", 100: "OneHundred"}
-    assert DEFAULT_BASE_URL == "https://data.bka.gv.at/ris/api/v2.6"
-    assert ALLOWED_DOCUMENT_HOSTS == frozenset({"www.ris.bka.gv.at", "ris.bka.gv.at", "data.bka.gv.at"})
+    assert _ACCESS.table("controller").values == _FROZEN_CONTROLLERS
+    assert _ACCESS.table("page_size").values == {"10": "Ten", "20": "Twenty", "50": "Fifty", "100": "OneHundred"}
+    assert _ACCESS.config.base_url == "https://data.bka.gv.at/ris/api/v2.6"
+    assert set(get_source(RIS_SOURCE_ID).hosts) == {"www.ris.bka.gv.at", "ris.bka.gv.at", "data.bka.gv.at"}
 
 
 @pytest.mark.parametrize(

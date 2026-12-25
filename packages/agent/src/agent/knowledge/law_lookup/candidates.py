@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from public_sources.access.base import fold
 from public_sources.access.base import placeholders
+from public_sources.client import SourceRequestError
 
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import Provision
@@ -15,7 +16,6 @@ from agent.knowledge.law_lookup.as_of import in_force_on
 from agent.knowledge.law_lookup.as_of import not_ended_on
 from agent.knowledge.law_lookup.as_of import parse_day
 from agent.knowledge.law_lookup.as_of import today
-from agent.knowledge.law_lookup.client import SourceRequestError
 from agent.knowledge.law_lookup.named_law import runs_in
 from agent.knowledge.law_lookup.named_law import searched_titles
 from agent.knowledge.law_lookup.named_law import words_of as title_words
