@@ -20,9 +20,9 @@ export interface OrganizationOverview {
   name: string
   domains: string[]
   createdAt: string
-  memberCount: number
+  memberCount: number | null
   memberCountCapped: boolean
-  pendingInviteCount: number
+  pendingInviteCount: number | null
 }
 
 export interface OrgSettings {
@@ -41,7 +41,7 @@ export async function getOrganizationOverview(
 
   const org = await workos.organizations.getOrganization(organizationId)
 
-  let memberCount = 0
+  let memberCount: number | null = null
   let memberCountCapped = false
   try {
     const memberships = await workos.userManagement.listOrganizationMemberships({
@@ -51,19 +51,19 @@ export async function getOrganizationOverview(
     })
     memberCount = memberships.data.length
     memberCountCapped = Boolean(memberships.listMetadata?.after)
-  } catch {
-    // Non-fatal — the widget still shows the authoritative roster.
+  } catch (error) {
+    console.warn(`[organization] the members of ${organizationId} could not be counted:`, error)
   }
 
-  let pendingInviteCount = 0
+  let pendingInviteCount: number | null = null
   try {
     const invitations = await workos.userManagement.listInvitations({
       organizationId,
       limit: PAGE_LIMIT,
     })
-    pendingInviteCount = invitations.data.filter((i) => i.state === 'pending').length
-  } catch {
-    // Non-fatal.
+    pendingInviteCount = (await invitations.autoPagination()).filter((i) => i.state === 'pending').length
+  } catch (error) {
+    console.warn(`[organization] the invitations of ${organizationId} could not be counted:`, error)
   }
 
   return {
