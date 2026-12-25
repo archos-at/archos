@@ -38,7 +38,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
   const lead = reader(LEAD, { leads: true })
   const scope = () => ({ organizationId: ORG, projectId })
   const as = <T>(organizationId: string, run: () => PromiseLike<T>) => context.withTenant({ organizationId, userId: LEAD }, run)
-  const person = (userId: string) => ({ userId, byAgent: false })
+  const person = (userId: string) => ({ userId, source: 'app' as const })
 
   const confirmed = { status: 'confirmed' as const, confirmedBy: LEAD, confirmedAt: new Date(), askedUserId: LEAD }
   const waiting = { status: 'unconfirmed' as const, confirmedBy: null, confirmedAt: null, askedUserId: LEAD }
@@ -142,7 +142,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
     const events = await repo.listDecisionEvents(ORG, row.id)
     expect(events.map((event) => [event.act, event.revision, event.before])).toEqual([
       ['recorded', 1, {}],
-      ['corrected', 2, { statement: 'Brüstung 1,10' }],
+      ['corrected', 2, { fields: { statement: 'Brüstung 1,10' } }],
     ])
   })
 
@@ -203,9 +203,10 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
   })
 
   it('counts what waits for one person', async () => {
-    const before = await repo.countWaitingFor(scope(), ENGINEER)
+    const before = (await repo.waitingDecisionsOf(scope(), ENGINEER)).waiting
     await record('Stütze 30/30', { ...waiting, askedUserId: ENGINEER })
-    expect(await repo.countWaitingFor(scope(), ENGINEER)).toBe(before + 1)
+    expect(await repo.waitingDecisionsOf(scope(), ENGINEER)).toMatchObject({ waiting: before + 1, newest: { statement: 'Stütze 30/30' } })
+    expect(await repo.waitingDecisionsOf(scope(), 'nobody')).toEqual({ waiting: 0, newest: null })
   })
 
   it('refuses a confirmation nobody gave, one by the agent, and any change to the history', async () => {
@@ -213,8 +214,8 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
     const raw = (statement: ReturnType<typeof sql>) => as(ORG, () => db.execute(statement))
     await expect(raw(sql`update project_decisions set status = 'confirmed' where id = ${row.id}::uuid`)).rejects.toThrow()
     await expect(
-      raw(sql`insert into project_decision_events (organization_id, decision_id, revision, act, actor_user_id, by_agent)
-        values (${ORG}, ${row.id}::uuid, 9, 'confirmed', ${LEAD}, true)`)
+      raw(sql`insert into project_decision_events (organization_id, decision_id, revision, act, actor_user_id, decision_source)
+        values (${ORG}, ${row.id}::uuid, 9, 'confirmed', ${LEAD}, 'agent')`)
     ).rejects.toThrow()
     await expect(raw(sql`update project_decision_events set actor_user_id = 'x' where decision_id = ${row.id}::uuid`)).rejects.toThrow()
     await expect(raw(sql`delete from project_decision_events where decision_id = ${row.id}::uuid`)).rejects.toThrow()

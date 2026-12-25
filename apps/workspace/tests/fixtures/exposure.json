@@ -2656,6 +2656,34 @@
     "cross-project-brief"
    ]
   },
+  "project-get#decisions": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-list"
+   ]
+  },
+  "project-get#decision": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-get"
+   ]
+  },
   "project-update#name": {
    "kind": "variant",
    "domain": "projects",
@@ -2965,104 +2993,6 @@
    "reason": "the intake reading’s own reads and writes, which no person makes: the job sends a turn envelope with its id, which only that run holds, and the route checks the id; a person’s token has no job to name, and the rows move to a job credential once one exists",
    "routes": [
     "project-intake-reading-propose"
-   ]
-  },
-  "decision-get#list": {
-   "kind": "variant",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "project-decision-list"
-   ]
-  },
-  "decision-get#one": {
-   "kind": "variant",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "project-decision-get"
-   ]
-  },
-  "decision-change#record": {
-   "kind": "variant",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "project-decision-record"
-   ]
-  },
-  "decision-change#correct": {
-   "kind": "variant",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "project-decision-correct"
-   ]
-  },
-  "decision-change#decide": {
-   "kind": "variant",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "project-decision-decide"
-   ]
-  },
-  "decision-change#replaces": {
-   "kind": "variant",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "project-decision-replaces-set"
-   ]
-  },
-  "decision-change#answer": {
-   "kind": "variant",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "project-decision-answer"
    ]
   },
   "document-version-get#list": {
@@ -5360,6 +5290,76 @@
    "reason": null,
    "routes": [
     "project-experience-extract"
+   ]
+  },
+  "memory-change#decision-record": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-record"
+   ]
+  },
+  "memory-change#decision-correct": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-correct"
+   ]
+  },
+  "memory-change#decision-decide": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-decide"
+   ]
+  },
+  "memory-change#decision-replaces": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-replaces-set"
+   ]
+  },
+  "memory-change#decision-answer": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-answer"
    ]
   },
   "personal-memory-change#update": {

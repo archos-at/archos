@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import {
   DECISION_ACTS,
+  DECISION_SOURCES,
   DECISION_BASES,
   DECISION_STATUSES,
   MAX_DECIDER_NAME,
@@ -10,6 +11,7 @@ import {
   MAX_DECISION_SOURCE,
   MAX_DECISION_STATEMENT,
   type DecisionAct,
+  type DecisionSource,
   type DecisionBasis,
   type DecisionStatus,
 } from '@/lib/project-decisions/vocabulary'
@@ -120,8 +122,6 @@ export const projectDecisionSources = pgTable(
     quote: text('quote'),
     documentId: uuid('document_id'),
     documentName: text('document_name'),
-    /** The restricted folder it lay in: once the document is gone, nothing else says who may read its words. */
-    restrictedFolderId: uuid('restricted_folder_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => ({
@@ -148,6 +148,12 @@ export const projectDecisionSources = pgTable(
 )
 export type ProjectDecisionSourceRow = typeof projectDecisionSources.$inferSelect
 
+/** What a change overwrote, by field; for `replaces_set` the whole list from before. */
+export interface DecisionBefore {
+  readonly fields?: Record<string, string | null>
+  readonly replaces?: readonly { decisionId: string; onlyFor: string | null }[]
+}
+
 export const projectDecisionEvents = pgTable(
   'project_decision_events',
   {
@@ -157,8 +163,8 @@ export const projectDecisionEvents = pgTable(
     revision: integer('revision').notNull(),
     act: text('act').$type<DecisionAct>().notNull(),
     actorUserId: text('actor_user_id').notNull(),
-    byAgent: boolean('by_agent').notNull(),
-    before: jsonb('before').$type<Record<string, string | null>>(),
+    decisionSource: text('decision_source').$type<DecisionSource>().notNull(),
+    before: jsonb('before').$type<DecisionBefore>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => ({
@@ -170,9 +176,10 @@ export const projectDecisionEvents = pgTable(
     revisionUniq: uniqueIndex('uniq_project_decision_events_revision').on(table.decisionId, table.revision),
     organizationIdx: index('idx_project_decision_events_organization_id').on(table.organizationId),
     actKnown: check('project_decision_events_act_known', sql`${table.act} IN (${list(DECISION_ACTS)})`),
+    sourceKnown: check('project_decision_events_source_known', sql`${table.decisionSource} IN (${list(DECISION_SOURCES)})`),
     agentNeverAnswers: check(
       'project_decision_events_agent_never_answers',
-      sql`NOT (${table.byAgent} AND ${table.act} IN ('confirmed', 'passed_on', 'denied'))`
+      sql`NOT (${table.decisionSource} = 'agent' AND ${table.act} IN ('confirmed', 'passed_on', 'denied'))`
     ),
   })
 )

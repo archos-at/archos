@@ -1327,7 +1327,7 @@
       "post": {
         "operationId": "project-decision-answer",
         "summary": "Confirm, pass on or deny decisions the person is asked about",
-        "description": "The person’s own answer to decisions waiting for them (decision-get `view: list`, `waitingForMe: true`), many at once. Never answer for them: only what they said. A project lead may answer in the place of a colleague.",
+        "description": "The person’s own answer to decisions waiting for them (project-get `view: decisions`, `waitingForMe: true`), many at once. Never answer for them: only what they said. A project lead may answer in the place of a colleague.",
         "tags": [
           "projects"
         ],
@@ -1374,7 +1374,7 @@
                             "someone_else",
                             "no"
                           ],
-                          "description": "`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that, it leaves the log."
+                          "description": "`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log."
                         },
                         "statement": {
                           "description": "With `yes`: the wording as it was decided, where it differs.",
@@ -1515,9 +1515,9 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "The decision id, from decision-get `view: list`."
+              "description": "The decision id, from project-get `view: decisions`."
             },
-            "description": "The decision id, from decision-get `view: list`."
+            "description": "The decision id, from project-get `view: decisions`."
           }
         ],
         "requestBody": {
@@ -1671,9 +1671,9 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "The decision id, from decision-get `view: list`."
+              "description": "The decision id, from project-get `view: decisions`."
             },
-            "description": "The decision id, from decision-get `view: list`."
+            "description": "The decision id, from project-get `view: decisions`."
           }
         ],
         "responses": {
@@ -1737,9 +1737,9 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "The decision id, from decision-get `view: list`."
+              "description": "The decision id, from project-get `view: decisions`."
             },
-            "description": "The decision id, from decision-get `view: list`."
+            "description": "The decision id, from project-get `view: decisions`."
           }
         ],
         "requestBody": {
@@ -1989,7 +1989,7 @@
       "post": {
         "operationId": "project-decision-record",
         "summary": "Record a decision, or a question still to be decided",
-        "description": "Puts one sentence into the project’s decision log. It holds at once when the person decided it themselves; anybody else who decided is asked to confirm it first. Everyone in the project reads it unless `internal`. What you found in a document or a mail rather than were told goes in with `source.quote`. Look at decision-get `view: list` first: the same decision is not recorded twice.",
+        "description": "Puts one sentence into the project’s decision log. It holds at once when the person decided it themselves; anybody else who decided is asked to confirm it first. Everyone in the project reads it unless `internal`. What you found in a document or a mail rather than were told goes in with `source.quote`. Look at project-get `view: decisions` first: the same decision is not recorded twice.",
         "tags": [
           "projects"
         ],
@@ -2131,7 +2131,7 @@
                     "additionalProperties": false
                   },
                   "internal": {
-                    "description": "True: only the people it names read it. Must be said, true or false, when the source document lies in a restricted folder.",
+                    "description": "True: only the people it names read it, and whoever may open the restricted folder its source document lies in. Must be said, true or false, when the source document lies in a restricted folder.",
                     "type": "boolean"
                   },
                   "teamStatement": {
@@ -2248,9 +2248,9 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "The decision id, from decision-get `view: list`."
+              "description": "The decision id, from project-get `view: decisions`."
             },
-            "description": "The decision id, from decision-get `view: list`."
+            "description": "The decision id, from project-get `view: decisions`."
           }
         ],
         "requestBody": {

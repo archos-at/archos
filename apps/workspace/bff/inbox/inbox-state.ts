@@ -18,7 +18,7 @@ export function placeOf({ actionable, over, snoozedUntil }: InboxPlaceFacts, now
   return actionable ? 'todo' : 'news'
 }
 
-type PlacedItem = Pick<InboxItemView, 'actionable' | 'archived' | 'state' | 'snoozedUntil'>
+type PlacedItem = Pick<InboxItemView, 'type' | 'actionable' | 'archived' | 'state' | 'snoozedUntil'>
 
 export function placeOfItem(item: PlacedItem, now?: Date): InboxPlace {
   const over = item.archived || item.state === 'resolved' || item.state === 'inert'
@@ -38,7 +38,8 @@ const MOVES_FROM: Readonly<Record<InboxPlace, readonly InboxMove[]>> = {
 /** What was settled where it came from, or is gone, stays done: only what the person put away comes back. */
 export function movesFor(item: PlacedItem): readonly InboxMove[] {
   if (item.state === 'resolved' || item.state === 'inert') return []
-  return MOVES_FROM[placeOfItem(item)]
+  const moves = MOVES_FROM[placeOfItem(item)]
+  return NEVER_PUT_AWAY.includes(item.type) ? moves.filter((move) => move !== 'finish') : moves
 }
 
 export type InboxSettledBy = 'answer' | 'completion' | 'decision' | 'remedy' | 'finish'
@@ -66,6 +67,9 @@ export const INBOX_SETTLED_BY: Partial<Record<InboxItemType, InboxSettledBy>> = 
   'base_knowledge.new_edition': 'remedy',
   'document.mentioned': 'finish',
 }
+
+/** Putting these away would read as an answer that nobody gave: they end only where they are settled. */
+export const NEVER_PUT_AWAY: readonly InboxItemType[] = ['decision.confirm_requested']
 
 export const ENDED_BY_READER: readonly InboxItemType[] = INBOX_ITEM_TYPES.filter((type) => INBOX_SETTLED_BY[type] === 'finish')
 

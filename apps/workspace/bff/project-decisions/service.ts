@@ -8,14 +8,15 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { clearanceOf, getRestrictedFolderIds, readableFolderIdsFor } from '@/lib/authz/folder-access'
 import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import type { ProjectDecisionRow } from '@/lib/db/schema/project-decisions'
+import type { ProjectDecisionEventRow, ProjectDecisionRow, ProjectDecisionSourceRow } from '@/lib/db/schema/project-decisions'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { documentTitle } from '@/lib/documents/display-name'
 import { resolveTopic } from '@/lib/memory-topics/topic'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import type { DirectoryPerson } from '@/lib/sharing/types'
+import { inPool } from '@/lib/utils/in-pool'
 import { confirmingOf } from './confirming'
-import { onConfirmationAsked, onDecisionAnswered, settleAskedOf } from './notices'
+import { onConfirmationAsked, onDecisionAnswered, keepAskedOf } from './notices'
 import {
   changeDecision,
   findDecision,
@@ -34,6 +35,8 @@ import {
   type DecisionChanges,
   type DecisionReader,
   type DecisionScope,
+  linkedDecisions,
+  type LinkedRow,
   type NewDecisionSource,
   type Replaced,
   type StandingDecision,
@@ -53,6 +56,8 @@ import type {
   RecordDecisionRequest,
   SetReplacedRequest,
 } from './wire'
+
+const READS_AT_ONCE = 5
 
 type Directory = ReadonlyMap<string, DirectoryPerson>
 
@@ -88,7 +93,7 @@ async function deskOf(session: AuthorizedSession, projectId: string, need: 'read
 
 const byAgent = (): boolean => callDecisionSource() === 'agent'
 
-const actorOf = (session: AuthorizedSession): DecisionActor => ({ userId: session.userId, byAgent: byAgent() })
+const actorOf = (session: AuthorizedSession): DecisionActor => ({ userId: session.userId, source: callDecisionSource() })
 /** A card the agent worded and a person pressed is still the agent's sentence, though the person's word. */
 const wordedByAgent = (): boolean => byAgent() || actingProposalId() !== undefined
 
@@ -97,11 +102,12 @@ const movedOn = () => new ConflictError('Somebody changed this decision a moment
 function mayOf(row: StandingDecision, { reader, closed, writes }: Desk): DecisionView['may'] {
   const { userId, leads } = reader
   const waits = !closed && row.status === 'unconfirmed' && (row.askedUserId === userId || leads)
-  const droppable = row.status === 'open' && (row.createdBy === userId || leads)
+  const withdraws = writes && ((row.status === 'open' && (row.createdBy === userId || leads)) || (row.status === 'unconfirmed' && row.createdBy === userId))
   const corrects: readonly (string | null)[] = { open: [row.createdBy], unconfirmed: [row.createdBy, row.askedUserId], confirmed: [row.confirmedBy], not_decided: [] }[row.status]
   const correct = writes && corrects.includes(userId)
   return {
-    answer: waits || (writes && droppable),
+    answer: waits,
+    withdraw: withdraws,
     correct,
     sort: writes && row.status !== 'not_decided',
     decide: writes && row.status === 'open',
@@ -109,14 +115,15 @@ function mayOf(row: StandingDecision, { reader, closed, writes }: Desk): Decisio
   }
 }
 
+function linkTo(linked: ReadonlyMap<string, LinkedRow>, decisionId: string, onlyFor: string | null): LinkedDecision {
+  const other = linked.get(decisionId)
+  return other?.readable
+    ? { decisionId, number: other.number, statement: other.statement, onlyFor, confirmed: other.confirmed }
+    : { decisionId: null, number: null, statement: null, onlyFor: null, confirmed: other?.confirmed ?? false }
+}
+
 async function viewsOf(desk: Desk, rows: readonly StandingDecision[], directory: Directory): Promise<DecisionView[]> {
   const { links, linked } = await replacementsAround(desk.scope, rows.map((row) => row.id), desk.reader)
-  const linkTo = (decisionId: string, onlyFor: string | null): LinkedDecision => {
-    const other = linked.get(decisionId)
-    return other?.readable
-      ? { decisionId, number: other.number, statement: other.statement, onlyFor, confirmed: other.confirmed }
-      : { decisionId: null, number: null, statement: null, onlyFor: null, confirmed: other?.confirmed ?? false }
-  }
   return rows.map((row) => ({
     id: row.id,
     number: row.number,
@@ -136,8 +143,8 @@ async function viewsOf(desk: Desk, rows: readonly StandingDecision[], directory:
     confirmedAt: row.confirmedAt?.toISOString() ?? null,
     internal: row.internal,
     teamStatement: row.teamStatement,
-    replaces: links.filter((link) => link.decisionId === row.id).map((link) => linkTo(link.replacesId, link.onlyFor)),
-    replacedBy: links.filter((link) => link.replacesId === row.id).map((link) => linkTo(link.decisionId, link.onlyFor)),
+    replaces: links.filter((link) => link.decisionId === row.id).map((link) => linkTo(linked, link.replacesId, link.onlyFor)),
+    replacedBy: links.filter((link) => link.replacesId === row.id).map((link) => linkTo(linked, link.decisionId, link.onlyFor)),
     revision: row.revision,
     createdByName: nameOf(directory, row.createdBy),
     byAgent: row.byAgent,
@@ -180,36 +187,51 @@ export async function listDecisions(session: AuthorizedSession, projectId: strin
   }
 }
 
+type SourceView = DecisionDetail['sources'][number]
+
+/** Once a document is gone, nothing says any more who could open it: then only the people the decision names read its words. */
+function sourceView(source: ProjectDecisionSourceRow, { opens, named }: { opens: boolean; named: boolean }): SourceView {
+  const { label, quote, documentName, documentId } = source
+  if (documentName === null) return { label, quote, documentName, documentId: null, withheld: null }
+  if (documentId === null) {
+    return named ? { label, quote, documentName, documentId: null, withheld: null } : { label, quote: null, documentName: null, documentId: null, withheld: 'deleted' }
+  }
+  return opens ? { label, quote, documentName, documentId, withheld: null } : { label, quote: null, documentName: null, documentId: null, withheld: 'no-access' }
+}
+
+function eventView(event: ProjectDecisionEventRow, linked: ReadonlyMap<string, LinkedRow>, directory: Directory): DecisionDetail['history'][number] {
+  const { fields = {}, replaces = [] } = event.before ?? {}
+  return {
+    act: event.act,
+    byName: nameOf(directory, event.actorUserId),
+    byAgent: event.decisionSource === 'agent',
+    source: event.decisionSource,
+    at: event.createdAt.toISOString(),
+    before: Object.fromEntries(Object.entries(fields).map(([field, value]) => [field, /(UserId|confirmedBy)$/.test(field) ? nameOf(directory, value) : value])),
+    replacedBefore: replaces.map((one) => linkTo(linked, one.decisionId, one.onlyFor)),
+  }
+}
+
 export async function readDecision(session: AuthorizedSession, projectId: string, decisionId: string): Promise<DecisionDetail> {
   const desk = await deskOf(session, projectId, 'read')
-  const decision = await viewOf(desk, decisionId)
+  const row = await findDecision(desk.scope, decisionId, desk.reader)
+  if (!row) throw new NotFoundError()
   const [sources, events, directory] = await Promise.all([
     listDecisionSources(session.organizationId, decisionId),
     listDecisionEvents(session.organizationId, decisionId),
     loadOrganizationDirectory(session.organizationId),
   ])
-  const opened = await Promise.all(sources.map((source) => source.documentId !== null && mayOpen(session, source.documentId)))
+  const replacedOnce = [...new Set(events.flatMap((event) => (event.before?.replaces ?? []).map((one) => one.decisionId)))]
+  const [[decision], opened, linked] = await Promise.all([
+    viewsOf(desk, [row], directory),
+    Promise.all(sources.map((source) => (source.documentId === null ? Promise.resolve(false) : mayOpen(session, source.documentId)))),
+    linkedDecisions(desk.scope, replacedOnce, desk.reader),
+  ])
+  const named = [row.createdBy, row.askedUserId, row.decidedByUserId, row.confirmedBy].includes(session.userId)
   return {
     decision,
-    sources: sources.map((source, index) => {
-      const folderCloses = source.restrictedFolderId !== null && !desk.reader.readableFolderIds.includes(source.restrictedFolderId)
-      const closed = source.documentId === null ? folderCloses : !opened[index]
-      return {
-        label: source.label,
-        quote: closed ? null : source.quote,
-        documentName: closed ? null : source.documentName,
-        documentId: opened[index] ? source.documentId : null,
-      }
-    }),
-    history: events.map((event) => ({
-      act: event.act,
-      byName: nameOf(directory, event.actorUserId),
-      byAgent: event.byAgent,
-      at: event.createdAt.toISOString(),
-      before: Object.fromEntries(
-        Object.entries(event.before ?? {}).map(([field, value]) => [field, /(UserId|confirmedBy)$/.test(field) ? nameOf(directory, value) : value])
-      ),
-    })),
+    sources: sources.map((source, index) => sourceView(source, { opens: opened[index], named })),
+    history: events.map((event) => eventView(event, linked, directory)),
   }
 }
 
@@ -222,7 +244,10 @@ const mayOpen = (session: AuthorizedSession, documentId: string): Promise<boolea
     }
   )
 
-async function sourceOf({ session, scope }: Desk, source: NonNullable<RecordDecisionRequest['source']>): Promise<NewDecisionSource> {
+async function sourceOf(
+  { session, scope }: Desk,
+  source: NonNullable<RecordDecisionRequest['source']>
+): Promise<NewDecisionSource & { restrictedFolderId: string | null }> {
   const words = { label: source.label ?? null, quote: source.quote ?? null }
   if (!source.documentId) return { ...words, documentId: null, documentName: null, restrictedFolderId: null }
   const document = await getAccessibleDocument(session, source.documentId)
@@ -268,7 +293,8 @@ export async function recordDecision(session: AuthorizedSession, projectId: stri
     })
   }
   const internal = input.internal ?? false
-  const personSaysSo = !byAgent() && input.source?.quote === undefined
+  const readBesideTheSentence = actingProposalId() !== undefined
+  const personSaysSo = !byAgent() && (input.source?.quote === undefined || readBesideTheSentence)
   const decided = input.open
     ? { status: 'open' as const, decidedByUserId: null, decidedByName: null, askedUserId: null, confirmedBy: null, confirmedAt: null }
     : await confirmingOf(session, projectId, input, { leads: desk.reader.leads, personSaysSo })
@@ -289,7 +315,7 @@ export async function recordDecision(session: AuthorizedSession, projectId: stri
       createdBy: session.userId,
       byAgent: wordedByAgent(),
     },
-    { source: kept, replaces: replacedOf(input.replaces ?? []), reader: desk.reader, actor: actorOf(session) }
+    { source: kept && { label: kept.label, quote: kept.quote, documentId: kept.documentId, documentName: kept.documentName }, replaces: replacedOf(input.replaces ?? []), reader: desk.reader, actor: actorOf(session) }
   ).catch(refuseReplacement)
   if (repeated) return { decision: await viewOf(desk, row.id) }
   captureServer({
@@ -302,10 +328,24 @@ export async function recordDecision(session: AuthorizedSession, projectId: stri
   return { decision: await viewOf(desk, row.id) }
 }
 
-async function currentAt(desk: Desk, decisionId: string, revision: number): Promise<StandingDecision> {
+/** The decisions a change is about, as they stand, read before a person is asked to agree to it. */
+export async function decisionsAsked(session: AuthorizedSession, projectId: string, at: readonly { decisionId: string; revision?: number }[]): Promise<DecisionView[]> {
+  const desk = await deskOf(session, projectId, 'read')
+  const rows = await inPool(at, READS_AT_ONCE, ({ decisionId, revision }) => currentAt(desk, decisionId, revision))
+  return viewsOf(desk, rows, await loadOrganizationDirectory(desk.scope.organizationId))
+}
+
+/** Those of `decisionIds` this reader may read. */
+export async function decisionsNamed(session: AuthorizedSession, projectId: string, decisionIds: readonly string[]): Promise<DecisionView[]> {
+  const desk = await deskOf(session, projectId, 'read')
+  const rows = await inPool(decisionIds, READS_AT_ONCE, (decisionId) => findDecision(desk.scope, decisionId, desk.reader))
+  return viewsOf(desk, rows.filter((row) => row !== null), await loadOrganizationDirectory(desk.scope.organizationId))
+}
+
+async function currentAt(desk: Desk, decisionId: string, revision?: number): Promise<StandingDecision> {
   const row = await findDecision(desk.scope, decisionId, desk.reader)
   if (!row) throw new NotFoundError('No decision of this project has that id.')
-  if (row.revision !== revision) throw movedOn()
+  if (revision !== undefined && row.revision !== revision) throw movedOn()
   return row
 }
 
@@ -314,9 +354,10 @@ async function change(
   row: ProjectDecisionRow,
   act: DecisionAct,
   changes: DecisionChanges,
-  replaces?: readonly Replaced[]
+  replaces?: readonly Replaced[] | 'nothing-any-more'
 ): Promise<void> {
-  const done = await changeDecision(row, act, actorOf(desk.session), changes, replaces && { replaces, reader: desk.reader }).catch(refuseReplacement)
+  const next = replaces && (replaces === 'nothing-any-more' ? replaces : { replaces, reader: desk.reader })
+  const done = await changeDecision(row, act, actorOf(desk.session), changes, next).catch(refuseReplacement)
   if (!done) throw movedOn()
 }
 
@@ -336,11 +377,13 @@ export async function correctDecision(
   const may = mayOf(row, desk)
   const corrects = Object.values(input).some((value) => value !== undefined)
   if (corrects ? !may.correct : !may.sort) throw notYoursToCorrect()
+  if (corrects && row.status === 'confirmed') requirePersonDecision('Correcting a confirmed decision')
   await change(desk, row, 'corrected', {
     ...input,
     ...(row.status === 'open' && input.statement !== undefined && { question: input.statement }),
     ...(topic !== undefined && { topic: await topicFor(desk, topic) }),
   })
+  if (row.status === 'unconfirmed' && row.askedUserId) await keepAskedOf(desk.scope, row.askedUserId)
   return { decision: await viewOf(desk, decisionId) }
 }
 
@@ -377,11 +420,26 @@ export async function setReplaced(
     throw new ConflictError('Only a decision replaces another.', { reason: DECISION_REFUSAL.nothingToReplace })
   }
   if (!mayOf(row, desk).replace) throw notYoursToCorrect()
+  if (row.status === 'confirmed') requirePersonDecision('Saying what a confirmed decision replaces')
   await change(desk, row, 'replaces_set', {}, replacedOf(input.replaces))
   return { decision: await viewOf(desk, decisionId) }
 }
 
 const notYoursToAnswer = () => new ForbiddenError('Another person is asked about this.', { reason: DECISION_REFUSAL.notYours })
+
+/** A question whose answer was denied is still open; the denied answer stays in the history. */
+async function deny(desk: Desk, row: StandingDecision): Promise<void> {
+  const reopens = row.status === 'unconfirmed' && row.question !== null
+  await change(
+    desk,
+    row,
+    'denied',
+    reopens
+      ? { status: 'open', statement: row.question!, decidedByUserId: null, decidedByName: null, decidedOn: null, basis: null, askedUserId: null }
+      : { status: 'not_decided' },
+    reopens ? 'nothing-any-more' : undefined
+  )
+}
 
 /** Null for an internal decision passed on to somebody else: whoever is no longer named in it does not read it. */
 async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<DecisionView | null> {
@@ -389,7 +447,8 @@ async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<Dec
   const row = await currentAt(desk, answer.decisionId, answer.revision)
   const waits = row.status === 'unconfirmed' || (row.status === 'open' && answer.answer === 'no')
   if (!waits) throw new ConflictError('Nothing is asked about this decision any more.', { reason: DECISION_REFUSAL.notWaiting })
-  if (!mayOf(row, desk).answer) throw notYoursToAnswer()
+  const may = mayOf(row, desk)
+  if (!may.answer && !(answer.answer === 'no' && may.withdraw)) throw notYoursToAnswer()
   if (answer.answer === 'yes') {
     await change(desk, row, 'confirmed', {
       status: 'confirmed',
@@ -401,7 +460,7 @@ async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<Dec
     })
     await onDecisionAnswered(row, 'confirmed', session.userId)
   } else if (answer.answer === 'no') {
-    await change(desk, row, 'denied', { status: 'not_decided' })
+    await deny(desk, row)
     await onDecisionAnswered(row, 'denied', session.userId)
   } else {
     const decided = await confirmingOf(session, scope.projectId, answer, { leads: desk.reader.leads, personSaysSo: true })
@@ -409,12 +468,12 @@ async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<Dec
       ...decided,
       ...(answer.statement !== undefined && { statement: answer.statement }),
       ...(answer.decidedOn !== undefined && { decidedOn: answer.decidedOn }),
-      ...(answer.basis !== undefined && { basis: answer.basis }),
+      basis: answer.basis ?? null,
     })
     if (decided.status === 'unconfirmed') await onConfirmationAsked({ ...row, ...decided }, session.userId)
     await onDecisionAnswered(row, decided.status === 'confirmed' ? 'confirmed' : 'passed_on', session.userId)
   }
-  if (row.askedUserId) await settleAskedOf(scope, row.askedUserId)
+  if (row.askedUserId) await keepAskedOf(scope, row.askedUserId)
   captureServer({
     event: 'project_decision_answered',
     distinctId: session.userId,

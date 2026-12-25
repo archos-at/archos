@@ -2,7 +2,7 @@ import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { userIdOf } from '@/lib/auth/me'
 import { UnprocessableError } from '@/lib/api/errors'
-import { PERMISSION_CHECKS_AT_ONCE, userHoldsProjectPermission } from '@/lib/authz/project-membership'
+import { opensEveryProject, PERMISSION_CHECKS_AT_ONCE, userHoldsProjectPermission } from '@/lib/authz/project-membership'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { inPool } from '@/lib/utils/in-pool'
@@ -25,14 +25,16 @@ type ConfirmingFacts = Required<Pick<DecisionChanges, 'decidedByUserId' | 'decid
   status: 'confirmed' | 'unconfirmed'
 }
 
-/** Whoever created the project where they still lead it, else the first person by name who does. */
+/** Whoever created the project where they still lead it, else the first by name who leads this one rather than every project of the office. */
 async function projectLeadOf(organizationId: string, projectId: string): Promise<string | null> {
   const leads = (userId: string) => userHoldsProjectPermission({ organizationId }, projectId, userId, 'project:manage')
   const project = await findProjectInOrg(projectId, organizationId)
   if (project?.createdBy && (await leads(project.createdBy))) return project.createdBy
   const people = [...(await loadOrganizationDirectory(organizationId)).values()].sort((a, b) => a.name.localeCompare(b.name, 'de'))
   const answers = await inPool(people, PERMISSION_CHECKS_AT_ONCE, (person) => leads(person.userId))
-  return people.find((_, index) => answers[index])?.userId ?? null
+  const leading = people.filter((_, index) => answers[index])
+  const everywhere = await inPool(leading, PERMISSION_CHECKS_AT_ONCE, (person) => opensEveryProject(organizationId, person.userId))
+  return (leading.find((_, index) => !everywhere[index]) ?? leading[0])?.userId ?? null
 }
 
 async function whoConfirms(session: AuthorizedSession, projectId: string, deciderId: string | null, leads: boolean): Promise<string> {

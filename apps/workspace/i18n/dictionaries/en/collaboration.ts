@@ -953,8 +953,12 @@ export const collaboration = {
         title: 'Decisions in “{subject}” are waiting for you to confirm them',
         titleRedacted: 'Decisions in a project were waiting for you to confirm them',
         titleResolved: 'No decision in “{subject}” is waiting for you any more',
-        body: 'The latest: {excerpt}',
-        bodyNoExcerpt: 'Until then they do not hold.',
+        body: '{excerpt}',
+        bodyNoExcerpt: 'Until you answer, they do not hold.',
+        variants: {
+          one: { title: 'A decision in “{subject}” is waiting for you to confirm it', bodyNoExcerpt: 'Until you answer, it does not hold.' },
+          many: { title: '{waiting} decisions in “{subject}” are waiting for you to confirm them' },
+        },
       },
       decisionAnswered: {
         title: '{actor} answered your decision',

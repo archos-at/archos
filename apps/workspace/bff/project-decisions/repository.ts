@@ -1,20 +1,22 @@
 import 'server-only'
-import { and, asc, count, desc, eq, inArray, isNotNull, max, ne, not, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNotNull, max, ne, or, sql, type SQL } from 'drizzle-orm'
 import type { OffsetPage } from '@/lib/api/offset-page'
 import { getDb } from '@/lib/db'
+import { isNotTrue } from '@/lib/db/predicates'
 import type { DbTransaction } from '@/lib/db/executor'
 import {
   projectDecisionEvents,
   projectDecisionReplacements,
   projectDecisions,
   projectDecisionSources,
+  type DecisionBefore,
   type ProjectDecisionEventRow,
   type ProjectDecisionRow,
   type ProjectDecisionSourceRow,
 } from '@/lib/db/schema/project-decisions'
 import { withTenant } from '@/lib/db/tenant-context'
 import { arrayLiteral } from '@/lib/projects/memory-scope'
-import { MAX_DECISIONS_PER_PROJECT, type DecisionAct, type DecisionStanding, type DecisionStatus } from './vocabulary'
+import { MAX_DECISIONS_PER_PROJECT, type DecisionAct, type DecisionSource, type DecisionStanding, type DecisionStatus } from './vocabulary'
 
 export class TooManyDecisionsError extends Error {}
 export class NothingToReplaceError extends Error {}
@@ -34,12 +36,12 @@ export interface DecisionReader {
 
 export interface DecisionActor {
   readonly userId: string
-  readonly byAgent: boolean
+  readonly source: DecisionSource
 }
 
 export type Replaced = { decisionId: string; onlyFor: string | null }
 export type NewDecision = Omit<ProjectDecisionRow, 'id' | 'number' | 'revision' | 'createdAt' | 'updatedAt'> & { id?: string }
-export type NewDecisionSource = Pick<ProjectDecisionSourceRow, 'label' | 'quote' | 'documentId' | 'documentName' | 'restrictedFolderId'>
+export type NewDecisionSource = Pick<ProjectDecisionSourceRow, 'label' | 'quote' | 'documentId' | 'documentName'>
 export type DecisionChanges = Partial<
   Pick<
     ProjectDecisionRow,
@@ -82,35 +84,50 @@ const ofStanding = (wanted: DecisionStanding): SQL =>
   wanted === 'replaced'
     ? replacedAsAWhole
     : wanted === 'confirmed'
-      ? and(eq(projectDecisions.status, 'confirmed'), not(replacedAsAWhole))!
+      ? and(eq(projectDecisions.status, 'confirmed'), isNotTrue(replacedAsAWhole))!
       : eq(projectDecisions.status, wanted)
 
 const lockLog = (tx: DbTransaction, projectId: string) =>
   tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`project_decisions:${projectId}`}, 0))`)
 
-const writeEvent = (tx: DbTransaction, row: ProjectDecisionRow, act: DecisionAct, actor: DecisionActor, before: Record<string, string | null> = {}) =>
+const writeEvent = (tx: DbTransaction, row: ProjectDecisionRow, act: DecisionAct, actor: DecisionActor, before: DecisionBefore = {}) =>
   tx.insert(projectDecisionEvents).values({
     organizationId: row.organizationId,
     decisionId: row.id,
     revision: row.revision,
     act,
     actorUserId: actor.userId,
-    byAgent: actor.byAgent,
+    decisionSource: actor.source,
     before,
   })
 
 /** A replaced decision this reader may not read stays: they were never shown it, so leaving it out says nothing. */
-async function setReplacedIn(tx: DbTransaction, scope: DecisionScope, decisionId: string, replaces: readonly Replaced[], reader: DecisionReader): Promise<void> {
+async function setReplacedIn(
+  tx: DbTransaction,
+  scope: DecisionScope,
+  decisionId: string,
+  next: { replaces: readonly Replaced[]; reader: DecisionReader } | null
+): Promise<Replaced[]> {
+  const earlier = await tx
+    .select({ decisionId: projectDecisionReplacements.replacesId, onlyFor: projectDecisionReplacements.onlyFor })
+    .from(projectDecisionReplacements)
+    .where(and(eq(projectDecisionReplacements.organizationId, scope.organizationId), eq(projectDecisionReplacements.decisionId, decisionId)))
   await tx
     .delete(projectDecisionReplacements)
     .where(
       and(
         eq(projectDecisionReplacements.organizationId, scope.organizationId),
         eq(projectDecisionReplacements.decisionId, decisionId),
-        inArray(projectDecisionReplacements.replacesId, tx.select({ id: projectDecisions.id }).from(projectDecisions).where(and(within(scope), readableBy(reader))))
+        next === null
+          ? undefined
+          : inArray(
+              projectDecisionReplacements.replacesId,
+              tx.select({ id: projectDecisions.id }).from(projectDecisions).where(and(within(scope), readableBy(next.reader)))
+            )
       )
     )
-  if (replaces.length === 0) return
+  if (next === null || next.replaces.length === 0) return earlier
+  const { replaces, reader } = next
   const ids = replaces.map((one) => one.decisionId)
   const found = await tx
     .select({ id: projectDecisions.id })
@@ -126,6 +143,7 @@ async function setReplacedIn(tx: DbTransaction, scope: DecisionScope, decisionId
   await tx
     .insert(projectDecisionReplacements)
     .values(replaces.map((one) => ({ ...scope, decisionId, replacesId: one.decisionId, onlyFor: one.onlyFor })))
+  return earlier
 }
 
 /** The first sending already recorded it. An id somebody else used, or used for another sentence, is no repeat. */
@@ -154,7 +172,7 @@ export async function insertDecision(
         .values({ ...values, number: Number(taken?.highest ?? 0) + 1 })
         .returning()
       if (source) await tx.insert(projectDecisionSources).values({ ...source, organizationId: scope.organizationId, decisionId: row.id })
-      if (replaces.length > 0) await setReplacedIn(tx, scope, row.id, replaces, reader)
+      if (replaces.length > 0) await setReplacedIn(tx, scope, row.id, { replaces, reader })
       await writeEvent(tx, row, 'recorded', actor)
       return { row, repeated: false }
     })
@@ -170,11 +188,11 @@ export async function changeDecision(
   act: DecisionAct,
   actor: DecisionActor,
   changes: DecisionChanges,
-  replaced?: { replaces: readonly Replaced[]; reader: DecisionReader }
+  replaced?: { replaces: readonly Replaced[]; reader: DecisionReader } | 'nothing-any-more'
 ): Promise<boolean> {
   const { organizationId, projectId, id, revision } = existing
   const scope = { organizationId, projectId }
-  const before = Object.fromEntries(
+  const fields = Object.fromEntries(
     (Object.keys(changes) as (keyof DecisionChanges)[]).flatMap((key) => (asText(existing[key]) === asText(changes[key]) ? [] : [[key, asText(existing[key])]]))
   )
   return withTenant({ organizationId }, () =>
@@ -186,8 +204,8 @@ export async function changeDecision(
         .where(and(within(scope), eq(projectDecisions.id, id), eq(projectDecisions.revision, revision)))
         .returning()
       if (!row) return false
-      if (replaced) await setReplacedIn(tx, scope, id, replaced.replaces, replaced.reader)
-      await writeEvent(tx, row, act, actor, before)
+      const earlier = replaced && (await setReplacedIn(tx, scope, id, replaced === 'nothing-any-more' ? null : replaced))
+      await writeEvent(tx, row, act, actor, { ...(Object.keys(fields).length > 0 && { fields }), ...(earlier && { replaces: earlier }) })
       return true
     })
   )
@@ -245,7 +263,7 @@ export async function listWithheldDecisions(
         confirmedBy: projectDecisions.confirmedBy,
       })
       .from(projectDecisions)
-      .where(and(within(scope), ofStanding('confirmed'), not(readsInternal(reader))))
+      .where(and(within(scope), ofStanding('confirmed'), isNotTrue(readsInternal(reader))))
       .orderBy(asc(projectDecisions.number))
       .limit(100)
   )
@@ -263,6 +281,24 @@ export interface LinkedRow {
   status: DecisionStatus
   confirmed: boolean
   readable: boolean
+}
+
+export async function linkedDecisions(scope: DecisionScope, ids: readonly string[], reader: DecisionReader): Promise<Map<string, LinkedRow>> {
+  if (ids.length === 0) return new Map()
+  const rows = await withTenant({ organizationId: scope.organizationId }, () =>
+    getDb()
+      .select({
+        id: projectDecisions.id,
+        number: projectDecisions.number,
+        statement: projectDecisions.statement,
+        status: projectDecisions.status,
+        confirmed: sql<boolean>`${projectDecisions.status} = 'confirmed'`,
+        readable: sql<boolean>`${readableBy(reader)}`,
+      })
+      .from(projectDecisions)
+      .where(and(within(scope), inArray(projectDecisions.id, [...ids])))
+  )
+  return new Map(rows.map((row) => [row.id, row]))
 }
 
 export async function replacementsAround(
@@ -285,18 +321,7 @@ export async function replacementsAround(
       )
     const ids = [...new Set(links.flatMap((link) => [link.decisionId, link.replacesId]))]
     if (ids.length === 0) return { links, linked: new Map() }
-    const rows = await getDb()
-      .select({
-        id: projectDecisions.id,
-        number: projectDecisions.number,
-        statement: projectDecisions.statement,
-        status: projectDecisions.status,
-        confirmed: sql<boolean>`${projectDecisions.status} = 'confirmed'`,
-        readable: sql<boolean>`${readableBy(reader)}`,
-      })
-      .from(projectDecisions)
-      .where(and(within(scope), inArray(projectDecisions.id, ids)))
-    const linked = new Map(rows.map((row) => [row.id, row]))
+    const linked = await linkedDecisions(scope, ids, reader)
     const told = links.filter(({ decisionId, replacesId }) => {
       const newer = linked.get(decisionId)
       if (!newer || decisionIds.includes(decisionId)) return linked.has(replacesId)
@@ -316,14 +341,21 @@ export async function listDecisionTopics(scope: DecisionScope, reader: DecisionR
   return rows.flatMap((row) => (row.topic === null ? [] : [row.topic])).sort((a, b) => a.localeCompare(b, 'de'))
 }
 
-export async function countWaitingFor(scope: DecisionScope, userId: string): Promise<number> {
-  const [row] = await withTenant({ organizationId: scope.organizationId }, () =>
+export interface WaitingDecisions {
+  readonly waiting: number
+  readonly newest: Pick<ProjectDecisionRow, 'statement' | 'internal'> | null
+}
+
+export async function waitingDecisionsOf(scope: DecisionScope, userId: string): Promise<WaitingDecisions> {
+  const rows = await withTenant({ organizationId: scope.organizationId }, () =>
     getDb()
-      .select({ waiting: count() })
+      .select({ statement: projectDecisions.statement, internal: projectDecisions.internal, waiting: sql<number>`count(*) over ()` })
       .from(projectDecisions)
       .where(and(within(scope), eq(projectDecisions.askedUserId, userId), eq(projectDecisions.status, 'unconfirmed')))
+      .orderBy(desc(projectDecisions.number))
+      .limit(1)
   )
-  return Number(row?.waiting ?? 0)
+  return { waiting: Number(rows[0]?.waiting ?? 0), newest: rows[0] ?? null }
 }
 
 export async function listDecisionSources(organizationId: string, decisionId: string): Promise<ProjectDecisionSourceRow[]> {
@@ -337,13 +369,15 @@ export async function listDecisionSources(organizationId: string, decisionId: st
   )
 }
 
+/** Oldest first; of a very long history the newest 200. */
 export async function listDecisionEvents(organizationId: string, decisionId: string): Promise<ProjectDecisionEventRow[]> {
-  return withTenant({ organizationId }, () =>
+  const newestFirst = await withTenant({ organizationId }, () =>
     getDb()
       .select()
       .from(projectDecisionEvents)
       .where(and(eq(projectDecisionEvents.organizationId, organizationId), eq(projectDecisionEvents.decisionId, decisionId)))
-      .orderBy(asc(projectDecisionEvents.revision))
+      .orderBy(desc(projectDecisionEvents.revision))
       .limit(200)
   )
+  return newestFirst.reverse()
 }

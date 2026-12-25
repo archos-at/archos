@@ -960,8 +960,15 @@ export const collaboration: typeof en.collaboration = {
         title: 'In „{subject}“ warten Entscheidungen auf Ihre Bestätigung',
         titleRedacted: 'In einem Projekt warteten Entscheidungen auf Ihre Bestätigung',
         titleResolved: 'In „{subject}“ wartet keine Entscheidung mehr auf Ihre Bestätigung',
-        body: 'Zuletzt: {excerpt}',
-        bodyNoExcerpt: 'Bis dahin gelten sie nicht.',
+        body: '{excerpt}',
+        bodyNoExcerpt: 'Solange Sie nicht antworten, gelten sie nicht.',
+        variants: {
+          one: {
+            title: 'In „{subject}“ wartet eine Entscheidung auf Ihre Bestätigung',
+            bodyNoExcerpt: 'Solange Sie nicht antworten, gilt sie nicht.',
+          },
+          many: { title: 'In „{subject}“ warten {waiting} Entscheidungen auf Ihre Bestätigung' },
+        },
       },
       decisionAnswered: {
         title: '{actor} hat auf Ihre Entscheidung geantwortet',

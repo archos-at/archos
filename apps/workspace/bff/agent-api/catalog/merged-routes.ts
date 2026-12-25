@@ -229,17 +229,8 @@ export const MERGED_ROUTES = {
     findings: 'project-document-findings',
     'document-roles': 'document-role-list',
     brief: 'cross-project-brief',
-  },
-  'decision-get': {
-    list: 'project-decision-list',
-    one: 'project-decision-get',
-  },
-  'decision-change': {
-    record: 'project-decision-record',
-    correct: 'project-decision-correct',
-    decide: 'project-decision-decide',
-    replaces: 'project-decision-replaces-set',
-    answer: 'project-decision-answer',
+    decisions: 'project-decision-list',
+    decision: 'project-decision-get',
   },
   'project-update': {
     name: 'project-rename',
@@ -400,6 +391,11 @@ export const MERGED_ROUTES = {
     'organization-update': 'organization-memory-update',
     'organization-delete': 'organization-memory-delete',
     'extract-experience': 'project-experience-extract',
+    'decision-record': 'project-decision-record',
+    'decision-correct': 'project-decision-correct',
+    'decision-decide': 'project-decision-decide',
+    'decision-replaces': 'project-decision-replaces-set',
+    'decision-answer': 'project-decision-answer',
   },
   'personal-memory-change': {
     update: 'personal-memory-update',

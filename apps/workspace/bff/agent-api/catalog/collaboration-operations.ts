@@ -5,6 +5,7 @@ import { foldersOperations } from './folders'
 import { MERGED_ROUTES } from './merged-routes'
 import { organizationOperations } from './organization'
 import { organizationInvitationOperations } from './organization-invitations'
+import { projectDecisionOperations } from './project-decisions'
 import { projectsOperations } from './projects'
 import { reviewOperations } from './review'
 import { reviewGuestOperations } from './review-guests'
@@ -15,6 +16,7 @@ const ROUTES = [
   ...collaborationOperations,
   ...conversationsOperations,
   ...projectsOperations,
+  ...projectDecisionOperations,
   ...organizationOperations,
   ...organizationInvitationOperations,
   ...foldersOperations,
@@ -129,7 +131,9 @@ export const memoryGet = mergeOperations({
 export const memoryChange = mergeOperations({
   name: 'memory-change',
   domain: 'collaboration',
-  summary: 'Remember a note in project, personal or organization memory; edit or delete project and organization memory',
+  summary:
+    'Remember a note in project, personal or organization memory; edit or delete project and organization memory; record a decision of a ' +
+    'project or an open question, correct, decide, replace or confirm one',
   description:
     'Writes what the agent keeps. `act`: `create` remembers one note, its `scope` ' +
     '(`project`, `personal`, `organization`) deciding who reads it; a personal note that says what one already says ' +
@@ -139,7 +143,11 @@ export const memoryChange = mergeOperations({
     'merges a topic; `extract-experience` reads a closing project’s documents once into suggestions a person ' +
     'confirms (a paid model call). Organization memory, a convention for every project (`itemId` from ' +
     'memory-get): `organization-update`, `organization-delete` (for good). Edit or forget the person’s own notes ' +
-    'with personal-memory-change.',
+    'with personal-memory-change. What was decided in a project is no note but an entry in its decision log, with who decided it and when, and ' +
+    'it holds once that person stands behind it: `decision-record` puts in what was decided or what is still open; `decision-decide` settles an ' +
+    'open question; `decision-replaces` says which earlier decisions one takes the place of; `decision-correct` fixes a slip or the topic; ' +
+    '`decision-answer` confirms, passes on or denies what waits for the person. Read the log with project-get `view: decisions`. What somebody ' +
+    'has to do about a decision is an issue: issue-change.',
   discriminator: 'act',
   variants: routesNamed(ROUTES, MERGED_ROUTES['memory-change']),
 })

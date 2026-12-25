@@ -6,6 +6,7 @@ import {
   DECISION_ACTS,
   DECISION_ANSWERS,
   DECISION_BASES,
+  DECISION_SOURCES,
   DECISION_STANDINGS,
   MAX_ANSWERS_AT_ONCE,
   MAX_DECIDER_NAME,
@@ -26,6 +27,7 @@ export {
   type DecisionAct,
   type DecisionAnswer,
   type DecisionBasis,
+  type DecisionSource,
   type DecisionStanding,
   type DecisionStatus,
 } from './vocabulary'
@@ -64,6 +66,9 @@ const decider = {
 }
 
 const oneDecider = (value: { decidedByUserId?: string | null; decidedByName?: string | null }) => !value.decidedByUserId || !value.decidedByName
+/** How it is known is asked only of somebody who cannot answer here themselves. */
+const basisFits = (value: { decidedByUserId?: string | null; basis?: string | null }) => !value.decidedByUserId || !value.basis
+const BASIS_FITS = '`basis` goes with somebody without an account, not with `decidedByUserId`.'
 const ONE_DECIDER = 'Name who decided once: `decidedByUserId` or `decidedByName`.'
 
 const replacedSchema = z
@@ -107,12 +112,13 @@ export const recordDecisionSchema = z
     internal: z
       .boolean()
       .optional()
-      .describe('True: only the people it names read it. Must be said, true or false, when the source document lies in a restricted folder.'),
+      .describe('True: only the people it names read it, and whoever may open the restricted folder its source document lies in. Must be said, true or false, when the source document lies in a restricted folder.'),
     teamStatement: teamStatement.optional(),
     replaces: replaces.optional(),
   })
   .strict()
   .refine(oneDecider, ONE_DECIDER)
+  .refine(basisFits, BASIS_FITS)
   .refine((value) => !value.teamStatement || value.internal === true, '`teamStatement` goes with `internal: true`.')
 export type RecordDecisionRequest = z.infer<typeof recordDecisionSchema>
 
@@ -134,6 +140,7 @@ export const decideQuestionSchema = z
   .object({ revision, statement: sentence.describe('What was decided. The question stays on record.'), ...decider, reason: reason.optional() })
   .strict()
   .refine(oneDecider, ONE_DECIDER)
+  .refine(basisFits, BASIS_FITS)
 export type DecideQuestionRequest = z.infer<typeof decideQuestionSchema>
 
 export const setReplacedSchema = z.object({ revision, replaces }).strict()
@@ -149,12 +156,18 @@ export const answerDecisionsSchema = z
             revision,
             answer: z
               .enum(DECISION_ANSWERS)
-              .describe('`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that, it leaves the log.'),
+              .describe('`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log.'),
             statement: sentence.optional().describe('With `yes`: the wording as it was decided, where it differs.'),
             ...decider,
           })
           .strict()
           .refine(oneDecider, ONE_DECIDER)
+  .refine(basisFits, BASIS_FITS)
+          .refine((value) => value.answer === 'someone_else' || !(value.decidedByUserId || value.decidedByName), 'Who decided it goes with `someone_else`.')
+          .refine(
+            ({ decisionId: _id, revision: _read, answer, ...rest }) => answer !== 'no' || Object.values(rest).every((value) => value === undefined),
+            '`no` takes nothing beside it.'
+          )
           .refine((value) => value.answer !== 'someone_else' || Boolean(value.decidedByUserId || value.decidedByName), 'Say who decided it.')
       )
       .min(1)
@@ -207,10 +220,17 @@ export const decisionViewSchema = z.object({
   createdByName: z.string().nullable(),
   byAgent: z.boolean(),
   createdAt: z.string(),
-  may: z.object({ answer: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean() }),
+  may: z.object({ answer: z.boolean(), withdraw: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean() }),
   waitsForMe: z.boolean(),
 })
 export type DecisionView = z.infer<typeof decisionViewSchema>
+
+/** A decision as the card of a change to it shows it. */
+export const namedDecisionSchema = decisionViewSchema.pick({
+  id: true, number: true, statement: true, question: true, standing: true, topic: true, reason: true, decidedByName: true, decidedOn: true, basis: true,
+  teamStatement: true, replaces: true, revision: true,
+})
+export type NamedDecision = z.infer<typeof namedDecisionSchema>
 
 /** What somebody who may not read an internal decision is told of it. */
 export const decisionHintSchema = z.object({ topic: z.string().nullable(), teamStatement: z.string().nullable(), askName: z.string().nullable() })
@@ -236,6 +256,8 @@ export const decisionDetailSchema = z.object({
       documentName: z.string().nullable(),
       /** Set only while this reader may open the document. */
       documentId: z.string().nullable(),
+      /** Why the words are missing: the reader may not open the document, or it is gone. */
+      withheld: z.enum(['no-access', 'deleted']).nullable(),
     })
   ),
   history: z.array(
@@ -243,8 +265,12 @@ export const decisionDetailSchema = z.object({
       act: z.enum(DECISION_ACTS),
       byName: z.string().nullable(),
       byAgent: z.boolean(),
+      /** `elicitation`: the person said yes to an agent outside, not here. */
+      source: z.enum(DECISION_SOURCES),
       at: z.string(),
       before: z.record(z.string(), z.string().nullable()),
+      /** For `replaces_set`: what it replaced until then. */
+      replacedBefore: z.array(linkedDecisionSchema),
     })
   ),
 })
@@ -264,5 +290,8 @@ export type AnsweredDecisions = z.infer<typeof answeredDecisionsSchema>
 
 export const DECISION_PARAM = 'decision'
 export const decisionsHref = (projectId: string): string => `/app/projects/${encodeURIComponent(projectId)}/files/decisions`
+/** Only what waits for the reader, to be answered one after the other. */
+export const DECISIONS_WAITING_PARAM = 'waiting'
+export const decisionsWaitingHref = (projectId: string): string => `${decisionsHref(projectId)}?${DECISIONS_WAITING_PARAM}=me`
 export const decisionHref = (projectId: string, decisionId: string): string =>
   `${decisionsHref(projectId)}?${DECISION_PARAM}=${encodeURIComponent(decisionId)}`

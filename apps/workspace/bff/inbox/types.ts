@@ -36,6 +36,8 @@ export interface InboxItemView {
   marksRevision?: number | null
   changes?: number | null
   guarded?: number | null
+  /** How many wait behind a row that stands for all of them. */
+  waiting?: number | null
   snoozedUntil?: string | null
   doneAt?: string | null
   category?: PushCategory | null

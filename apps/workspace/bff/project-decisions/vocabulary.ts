@@ -3,13 +3,13 @@ import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
 export const DECISION_STATUSES = ['open', 'unconfirmed', 'confirmed', 'not_decided'] as const
 export type DecisionStatus = (typeof DECISION_STATUSES)[number]
 
-export const DECISION_LIFECYCLE = defineLifecycle<DecisionStatus, 'decide' | 'record' | 'confirm' | 'deny'>({
+export const DECISION_LIFECYCLE = defineLifecycle<DecisionStatus, 'decide' | 'record' | 'confirm' | 'reopen' | 'deny'>({
   id: 'project-decision',
   initial: 'unconfirmed',
   bornAs: ['open', 'confirmed'],
   states: {
     open: { on: { decide: 'confirmed', record: 'unconfirmed', deny: 'not_decided' } },
-    unconfirmed: { on: { confirm: 'confirmed', deny: 'not_decided' } },
+    unconfirmed: { on: { confirm: 'confirmed', reopen: 'open', deny: 'not_decided' } },
     confirmed: { type: 'final' },
     not_decided: { type: 'final' },
   },
@@ -27,6 +27,10 @@ export type DecisionAct = (typeof DECISION_ACTS)[number]
 
 export const DECISION_ANSWERS = ['yes', 'someone_else', 'no'] as const
 export type DecisionAnswer = (typeof DECISION_ANSWERS)[number]
+
+/** Whose hand it was: a press here, a yes the person gave to an agent outside, or the agent on its own. */
+export const DECISION_SOURCES = ['app', 'elicitation', 'agent'] as const
+export type DecisionSource = (typeof DECISION_SOURCES)[number]
 
 export const MAX_DECISION_STATEMENT = 1000
 export const MAX_DECISION_REASON = 2000

@@ -1,34 +1,49 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn(), resolveInboxItemsFor: vi.fn() }))
+vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn(), resolveInboxItemsFor: vi.fn(), rewriteInboxPayloadsAnchoredOn: vi.fn() }))
 vi.mock('@/lib/inbox/best-effort', () => ({ bestEffortInbox: (_what: string, _org: string, run: () => Promise<void>) => run() }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn(async () => ({ name: 'Lindengasse' })) }))
-vi.mock('./repository', () => ({ countWaitingFor: vi.fn() }))
+vi.mock('./repository', () => ({ waitingDecisionsOf: vi.fn() }))
 
 import { namespaceRoot, translatorFor } from '@/i18n/namespace'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { inboxItemCopy } from '@/lib/inbox/item-copy'
-import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
+import { emitInboxItems, resolveInboxItemsFor, rewriteInboxPayloadsAnchoredOn } from '@/lib/inbox/service'
 import type { InboxItemView } from '@/lib/inbox/types'
-import { onConfirmationAsked, onDecisionAnswered, settleAskedOf } from './notices'
-import { countWaitingFor } from './repository'
+import { onConfirmationAsked, onDecisionAnswered, keepAskedOf } from './notices'
+import { waitingDecisionsOf } from './repository'
 
-const DECISION = { id: 'd1', organizationId: 'org', projectId: 'p1', statement: 'Fenster in Holz-Alu', askedUserId: 'nora', createdBy: 'timo' }
+const DECISION = { id: 'd1', organizationId: 'org', projectId: 'p1', statement: 'Fenster in Holz-Alu', askedUserId: 'nora', createdBy: 'timo', internal: false }
 const sent = () => vi.mocked(emitInboxItems).mock.calls.flatMap(([items]) => items)
-const said = (locale: 'de' | 'en'): string => {
+const waits = (waiting: number, statement = 'Fenster in Holz-Alu', internal = false) =>
+  vi.mocked(waitingDecisionsOf).mockResolvedValue({ waiting, newest: waiting === 0 ? null : { statement, internal } })
+const copyOf = (locale: 'de' | 'en') => {
   const [emission] = sent()
-  const item = { ...emission, href: '/x', count: 1, actorName: 'Nora', related: null, mentions: [], state: 'unread', subject: 'Lindengasse', variant: emission!.payload?.variant }
-  return inboxItemCopy(item as unknown as InboxItemView, translatorFor(collaborationCopy, locale), namespaceRoot(collaborationCopy, locale), locale).title
+  const item = { ...emission, href: '/x', count: 1, actorName: 'Nora', waiting: emission!.payload?.waiting, excerpt: emission!.payload?.excerpt ?? null, related: null, mentions: [], state: 'unread', subject: 'Lindengasse', variant: emission!.payload?.variant }
+  return inboxItemCopy(item as unknown as InboxItemView, translatorFor(collaborationCopy, locale), namespaceRoot(collaborationCopy, locale), locale)
 }
+const said = (locale: 'de' | 'en'): string => copyOf(locale).title
 
 beforeEach(() => vi.clearAllMocks())
 
 describe('being asked to confirm', () => {
-  it('is one entry per project, whichever decision came last', async () => {
+  it('is one entry per project: by its sentence for one, by their number and nobody’s name for several', async () => {
+    waits(1)
     await onConfirmationAsked(DECISION, 'timo')
+    expect(sent()[0]).toMatchObject({ recipientUserId: 'nora', actorUserId: 'timo' })
+    expect([copyOf('de'), copyOf('en')]).toMatchSnapshot()
+    const [first] = sent()
+    vi.mocked(emitInboxItems).mockClear()
+    waits(7)
     await onConfirmationAsked({ ...DECISION, id: 'd2' }, 'timo')
-    expect(new Set(sent().map((item) => item.groupKey)).size).toBe(1)
-    expect(sent()[0]).toMatchObject({ recipientUserId: 'nora', anchorId: null, payload: { excerpt: 'Fenster in Holz-Alu' } })
+    expect(sent()[0]).toMatchObject({ groupKey: first!.groupKey, actorUserId: null })
+    expect([copyOf('de'), copyOf('en')]).toMatchSnapshot()
+  })
+
+  it('keeps the words of an internal decision out of the entry and its push', async () => {
+    waits(1, 'Preisgrenze 1,2 Mio.', true)
+    await onConfirmationAsked({ ...DECISION, internal: true }, 'timo')
+    expect(sent()[0]!.payload).toMatchObject({ subject: 'Lindengasse', excerpt: null })
   })
 
   it('tells nobody about their own', async () => {
@@ -36,14 +51,17 @@ describe('being asked to confirm', () => {
     expect(sent()).toEqual([])
   })
 
-  it('settles once nothing waits for the person any more', async () => {
+  it('counts down without calling again, and settles once nothing waits any more', async () => {
     const scope = { organizationId: 'org', projectId: 'p1' }
-    vi.mocked(countWaitingFor).mockResolvedValueOnce(2).mockResolvedValueOnce(0)
-    await settleAskedOf(scope, 'nora')
-    expect(resolveInboxItemsFor).not.toHaveBeenCalled()
-    await onConfirmationAsked(DECISION, 'timo')
-    await settleAskedOf(scope, 'nora')
-    expect(resolveInboxItemsFor).toHaveBeenCalledWith([{ organizationId: 'org', recipientUserId: 'nora', groupKey: sent()[0]!.groupKey }])
+    waits(1)
+    await keepAskedOf(scope, 'nora')
+    expect(rewriteInboxPayloadsAnchoredOn).toHaveBeenCalledWith(
+      expect.objectContaining({ anchorId: 'p1', recipientUserId: 'nora', facts: { waiting: 1, variant: 'one', excerpt: 'Fenster in Holz-Alu' } })
+    )
+    expect([sent(), vi.mocked(resolveInboxItemsFor).mock.calls]).toEqual([[], []])
+    waits(0)
+    await keepAskedOf(scope, 'nora')
+    expect(resolveInboxItemsFor).toHaveBeenCalledTimes(1)
   })
 })
 

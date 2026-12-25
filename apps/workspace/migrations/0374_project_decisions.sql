@@ -92,7 +92,6 @@ CREATE TABLE IF NOT EXISTS "project_decision_sources" (
   "quote" text,
   "document_id" uuid,
   "document_name" text,
-  "restricted_folder_id" uuid,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT project_decision_sources_decision_fk
     FOREIGN KEY ("decision_id") REFERENCES "project_decisions"("id") ON DELETE CASCADE,
@@ -119,15 +118,16 @@ CREATE TABLE IF NOT EXISTS "project_decision_events" (
   "revision" integer NOT NULL,
   "act" text NOT NULL,
   "actor_user_id" text NOT NULL,
-  "by_agent" boolean NOT NULL,
+  "decision_source" text NOT NULL,
   "before" jsonb,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT project_decision_events_decision_fk
     FOREIGN KEY ("decision_id") REFERENCES "project_decisions"("id") ON DELETE CASCADE,
   CONSTRAINT project_decision_events_act_known
     CHECK ("act" IN ('recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'replaces_set')),
+  CONSTRAINT project_decision_events_source_known CHECK ("decision_source" IN ('app', 'elicitation', 'agent')),
   CONSTRAINT project_decision_events_agent_never_answers
-    CHECK (NOT ("by_agent" AND "act" IN ('confirmed', 'passed_on', 'denied')))
+    CHECK (NOT ("decision_source" = 'agent' AND "act" IN ('confirmed', 'passed_on', 'denied')))
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "uniq_project_decision_events_revision" ON "project_decision_events" ("decision_id", "revision");

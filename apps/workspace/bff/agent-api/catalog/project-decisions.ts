@@ -7,10 +7,18 @@ import {
   recordDecisionSchema,
   setReplacedSchema,
 } from '@/lib/project-decisions/wire'
+import { DECISION_OPERATIONS, type DecisionOperation } from '@/lib/project-decisions/operations'
 import type { AgentOperation } from '../operation'
 
 const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
-const decisionParams = projectParams.extend({ decisionId: z.guid().describe('The decision id, from decision-get `view: list`.') })
+const decisionParams = projectParams.extend({ decisionId: z.guid().describe('The decision id, from project-get `view: decisions`.') })
+
+const inWords =
+  (operation: DecisionOperation): NonNullable<AgentOperation['askedInWords']> =>
+  async (session, input) =>
+    (await import('@/lib/project-decisions/asked-in-words')).decisionChangeInWords(session, operation, input)
+/** Read before the person is asked as well: a decision that moved on, or that they may not read, is refused and not put to them. */
+const readFirst = (operation: DecisionOperation) => ({ askedInWords: inWords(operation), checkBeforeAsking: inWords(operation) })
 
 export const projectDecisionOperations = [
   {
@@ -44,11 +52,12 @@ export const projectDecisionOperations = [
     description:
       'Puts one sentence into the project’s decision log. It holds at once when the person decided it themselves; anybody else who decided is asked ' +
       'to confirm it first. Everyone in the project reads it unless `internal`. What you found in a document or a mail rather than were told goes in ' +
-      'with `source.quote`. Look at decision-get `view: list` first: the same decision is not recorded twice.',
+      'with `source.quote`. Look at project-get `view: decisions` first: the same decision is not recorded twice.',
     method: 'POST',
     path: '/api/projects/[id]/decisions',
     params: projectParams,
     body: recordDecisionSchema,
+    askedInWords: inWords(DECISION_OPERATIONS.record),
     load: () => import('@/app/api/projects/[id]/decisions/route'),
   },
   {
@@ -61,6 +70,7 @@ export const projectDecisionOperations = [
     path: '/api/projects/[id]/decisions/[decisionId]',
     params: decisionParams,
     body: correctDecisionSchema,
+    ...readFirst(DECISION_OPERATIONS.correct),
     load: () => import('@/app/api/projects/[id]/decisions/[decisionId]/route'),
   },
   {
@@ -72,6 +82,7 @@ export const projectDecisionOperations = [
     path: '/api/projects/[id]/decisions/[decisionId]/decide',
     params: decisionParams,
     body: decideQuestionSchema,
+    askedInWords: inWords(DECISION_OPERATIONS.decide),
     load: () => import('@/app/api/projects/[id]/decisions/[decisionId]/decide/route'),
   },
   {
@@ -85,6 +96,7 @@ export const projectDecisionOperations = [
     path: '/api/projects/[id]/decisions/[decisionId]/replaces',
     params: decisionParams,
     body: setReplacedSchema,
+    ...readFirst(DECISION_OPERATIONS.replaces),
     load: () => import('@/app/api/projects/[id]/decisions/[decisionId]/replaces/route'),
   },
   {
@@ -92,13 +104,14 @@ export const projectDecisionOperations = [
     domain: 'projects',
     summary: 'Confirm, pass on or deny decisions the person is asked about',
     description:
-      'The person’s own answer to decisions waiting for them (decision-get `view: list`, `waitingForMe: true`), many at once. ' +
+      'The person’s own answer to decisions waiting for them (project-get `view: decisions`, `waitingForMe: true`), many at once. ' +
       'Never answer for them: only what they said. A project lead may answer in the place of a colleague.',
     method: 'POST',
     path: '/api/projects/[id]/decisions/answers',
     params: projectParams,
     body: answerDecisionsSchema,
     personDecides: true,
+    ...readFirst(DECISION_OPERATIONS.answer),
     load: () => import('@/app/api/projects/[id]/decisions/answers/route'),
   },
 ] as const satisfies readonly AgentOperation[]
