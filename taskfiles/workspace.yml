@@ -55,11 +55,6 @@ tasks:
   workspace:test:
     desc: Run the UI test suite
     dir: '{{.UI}}'
-    env:
-      UI_WORKERS: '{{.UI_WORKERS}}'
-    vars:
-      UI_WORKERS:
-        sh: echo "${PYTEST_XDIST_AUTO_NUM_WORKERS:-}"
     cmds:
       - bun run test
 
@@ -105,7 +100,7 @@ tasks:
       vars: [SHARD]
     vars:
       WORKERS:
-        sh: echo "${PYTEST_XDIST_AUTO_NUM_WORKERS:-$(nproc)}"
+        sh: node {{.UI}}/scripts/spec-workers.mjs
     cmds:
       - bun run test:specs --parallel={{.WORKERS}} --shard={{.SHARD}} --timings=tests/test-timings.json
       - cmd: bun run test:rules
@@ -119,7 +114,7 @@ tasks:
       - for: ['1', '2', '3', '4']
         cmd: >-
           echo '{"version":1,"files":{}}' > .timings/{{.ITEM}}.json &&
-          bun run test:specs --parallel --shard={{.ITEM}}/4
+          bun run test:specs --parallel="$(node scripts/spec-workers.mjs)" --shard={{.ITEM}}/4
           --timings=.timings/{{.ITEM}}.json --timings=tests/test-timings.json --update-timings
       - node scripts/merge-test-timings.mjs .timings tests/test-timings.json
       - rm -rf .timings
@@ -131,7 +126,7 @@ tasks:
       vars: [BASE]
     vars:
       WORKERS:
-        sh: echo "${PYTEST_XDIST_AUTO_NUM_WORKERS:-$(nproc)}"
+        sh: node {{.UI}}/scripts/spec-workers.mjs
     cmds:
       - bun run test:specs --parallel={{.WORKERS}} --shard={{.SHARD | default "1/1"}} --changed={{shellQuote .BASE}} --pass-with-no-tests --timings=tests/test-timings.json
       - cmd: bun run test:specs --parallel={{.WORKERS}} --shard={{.SHARD | default "1/1"}} --pass-with-no-tests --timings=tests/test-timings.json {{range splitList " " (.SPECS | default "")}}{{shellQuote (print "./" .)}} {{end}}

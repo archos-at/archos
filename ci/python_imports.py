@@ -28,6 +28,13 @@ def module_name(path: str, roots: list[str]) -> str | None:
     return None
 
 
+def module_file(module: str, roots: list[str], root: Path = ROOT) -> str | None:
+    base = module.replace(".", "/")
+    places = [f"{base}.py" if at == "." else f"{at}/{base}.py" for at in roots]
+    files = [file for place in places for file in (place, f"{place.removesuffix('.py')}/__init__.py")]
+    return next((file for file in files if (root / file).is_file()), None)
+
+
 def _prefixes(dotted: str) -> list[str]:
     parts = dotted.split(".")
     return [".".join(parts[: index + 1]) for index in range(len(parts))]
@@ -54,7 +61,7 @@ def _split(tree: ast.Module) -> tuple[list[ast.AST], list[ast.AST]]:
     return now, later
 
 
-def _target(node: ast.ImportFrom, package: str) -> str:
+def import_target(node: ast.ImportFrom, package: str) -> str:
     if not node.level:
         return node.module or ""
     base = package.split(".")[: len(package.split(".")) - node.level + 1] if package else []
@@ -65,7 +72,7 @@ def _named(node: ast.AST, package: str) -> set[str]:
     if isinstance(node, ast.Import):
         return {prefix for alias in node.names for prefix in _prefixes(alias.name)}
     if isinstance(node, ast.ImportFrom):
-        target = _target(node, package)
+        target = import_target(node, package)
         return {*_prefixes(target), *(f"{target}.{alias.name}" for alias in node.names)}
     return set()
 
