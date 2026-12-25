@@ -592,9 +592,7 @@ function ShelfListing({
         open={shelfUpload.decision.open}
         onOpenChange={shelfUpload.decision.setOpen}
         plan={shelfUpload.decision.plan}
-        currentFolderName={
-          selectedFolderId ? (folders.find((folder) => folder.id === selectedFolderId)?.name ?? null) : null
-        }
+        currentFolderName={shelfUpload.plannedFolderName}
         onConfirm={shelfUpload.applyFolderPlan}
         pending={shelfUpload.decision.pending}
         kind={shelfUpload.decision.kind}
