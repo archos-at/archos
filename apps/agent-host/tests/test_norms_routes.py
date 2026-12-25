@@ -110,6 +110,18 @@ async def test_put_version_conflict_is_409(app, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_a_put_the_database_refused_is_503_not_a_conflict(app, configured_store, monkeypatch):
+    monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
+    with configured_store._sync_engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TRIGGER refuse BEFORE UPDATE ON norm_registry BEGIN SELECT RAISE(ABORT, 'refused'); END"
+        )
+    async with _client(app) as client:
+        resp = await client.put("/v1/admin/norms", json=_valid_body())
+    assert resp.status_code == 503
+
+
+@pytest.mark.asyncio
 async def test_put_get_roundtrips_profile_overrides(app, monkeypatch):
     monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
     body = _valid_body(entry_id="fed-overrides")

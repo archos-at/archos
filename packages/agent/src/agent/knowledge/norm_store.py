@@ -24,6 +24,9 @@ DEFAULT_COUNTRY = "at"
 NORM_STORE_CACHE_TTL_SECONDS = 30
 
 
+class NormStoreUnavailable(RuntimeError): ...
+
+
 class NormRegistryStore:
     _sync_engine_cache: dict[str, tuple[Any, float]] = {}
     _cache_lock = threading.Lock()
@@ -236,7 +239,7 @@ class NormRegistryStore:
             return new_version
         except Exception as e:
             logger.warning("Failed to write norm_registry for %s: %s", country, e)
-            return None
+            raise NormStoreUnavailable(f"The norm registry of '{country}' could not be written") from e
 
     def seed_from_yaml_if_empty(self, country: str = DEFAULT_COUNTRY) -> bool:
         existing, _ = self.get(country)
@@ -251,7 +254,10 @@ class NormRegistryStore:
             _warn_of_unused_entries(existing, norms_file, seed_file)
             return False
 
-        new_version = self.put(norms_file, country=country, expected_version=None)
+        try:
+            new_version = self.put(norms_file, country=country, expected_version=0)
+        except NormStoreUnavailable:
+            return False
         if new_version is None:
             return False
         logger.info("Seeded norm_registry for '%s' from %s (version %d)", country, seed_file, new_version)
