@@ -979,6 +979,10 @@ export const collaboration: typeof en.collaboration = {
             titleNoActor: 'Eine Entscheidung in „{subject}“ gilt vielleicht nicht mehr',
             bodyNoExcerpt: 'Bis Sie antworten, gilt sie weiter.',
           },
+          whether_over: {
+            title: 'Sie werden gefragt, ob eine Entscheidung in „{subject}“ noch gilt',
+            bodyNoExcerpt: 'Bis Sie antworten, gilt sie weiter.',
+          },
           returned: {
             title: '{actor} weiß nichts von einer Entscheidung, die Sie in „{subject}“ festgehalten haben',
             titleNoActor: 'Von einer Entscheidung, die Sie in „{subject}“ festgehalten haben, weiß die gefragte Person nichts',

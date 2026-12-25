@@ -972,6 +972,10 @@ export const collaboration = {
             titleNoActor: 'A decision in “{subject}” may no longer hold',
             bodyNoExcerpt: 'Until you answer, it goes on holding.',
           },
+          whether_over: {
+            title: 'You are asked whether a decision in “{subject}” still holds',
+            bodyNoExcerpt: 'Until you answer, it goes on holding.',
+          },
           returned: {
             title: '{actor} knows nothing of a decision you recorded in “{subject}”',
             titleNoActor: 'The person asked knows nothing of a decision you recorded in “{subject}”',

@@ -16,7 +16,7 @@ import { waitingDecisionsOf } from './waiting-repository'
 const DECISION = { id: 'd1', organizationId: 'org', projectId: 'p1', statement: 'Fenster in Holz-Alu', askedUserId: 'nora', writtenBy: 'timo', confirmedBy: null, overSaidBy: null, internal: false }
 const sent = () => vi.mocked(emitInboxItems).mock.calls.flatMap(([items]) => items)
 const waits = (waiting: number, statement = 'Fenster in Holz-Alu', internal = false) =>
-  vi.mocked(waitingDecisionsOf).mockResolvedValue({ waiting, newest: waiting === 0 ? [] : [{ statement, internal }] })
+  vi.mocked(waitingDecisionsOf).mockResolvedValue({ waiting, newest: waiting === 0 ? [] : [{ statement, internal, overNote: null, asksIfOver: false }] })
 const copyOf = (locale: 'de' | 'en') => {
   const [emission] = sent()
   const item = { ...emission, href: '/x', count: 1, actorName: 'Nora', waiting: emission!.payload?.waiting, excerpt: emission!.payload?.excerpt ?? null, related: null, mentions: [], state: 'unread', subject: 'Lindengasse', variant: emission!.payload?.variant }
@@ -35,7 +35,7 @@ describe('being asked to confirm', () => {
     expect(copyOf('en')).toEqual({ title: 'A decision in “Lindengasse” is waiting for your answer', body: 'Fenster in Holz-Alu' })
     const [first] = sent()
     vi.mocked(emitInboxItems).mockClear()
-    const newest = [{ statement: 'Sockel in Beton', internal: false }, { statement: 'Preisgrenze 1,2 Mio.', internal: true }, { statement: 'Tür '.repeat(40), internal: false }]
+    const newest = [{ statement: 'Sockel in Beton', internal: false }, { statement: 'Preisgrenze 1,2 Mio.', internal: true }, { statement: 'Tür '.repeat(40), internal: false }].map((one) => ({ ...one, overNote: null, asksIfOver: false }))
     vi.mocked(waitingDecisionsOf).mockResolvedValue({ waiting: 7, newest })
     await onConfirmationAsked({ ...DECISION, id: 'd2' }, 'timo')
     expect(sent()[0]).toMatchObject({ groupKey: first!.groupKey, actorUserId: null })
@@ -84,6 +84,18 @@ describe('being asked to confirm', () => {
     vi.mocked(emitInboxItems).mockClear()
     await onSaidOver({ ...DECISION, internal: true }, 'lena', 'nora', 'Zu teuer')
     expect(copyOf('de').body).toBe('Bis Sie antworten, gilt sie weiter.')
+  })
+
+  it('goes on asking whether it is over, not for a confirmation, once the others are answered', async () => {
+    const left = { statement: 'Fenster in Holz-Alu', internal: false, overNote: 'Zu teuer', asksIfOver: true }
+    vi.mocked(waitingDecisionsOf).mockResolvedValue({ waiting: 1, newest: [left] })
+    await keepAskedOf({ organizationId: 'org', projectId: 'p1' }, 'nora')
+    const facts = { waiting: 1, variant: 'whether_over', excerpt: '"Zu teuer" · Fenster in Holz-Alu' }
+    expect(rewriteInboxPayloadsAnchoredOn).toHaveBeenCalledWith(expect.objectContaining({ facts }))
+    vi.mocked(waitingDecisionsOf).mockResolvedValue({ waiting: 1, newest: [{ ...left, internal: true }] })
+    await onConfirmationAsked(DECISION, 'timo')
+    expect(copyOf('de')).toEqual({ title: 'Sie werden gefragt, ob eine Entscheidung in „Lindengasse“ noch gilt', body: 'Bis Sie antworten, gilt sie weiter.' })
+    expect(said('en')).toBe('You are asked whether a decision in “Lindengasse” still holds')
   })
 
   it('keeps the words of an internal decision out of the entry and its push', async () => {

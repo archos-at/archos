@@ -68,6 +68,7 @@ import { applierOrigin } from '@/lib/proposals/applier-origin'
 import { everyClearedField, everyDecidedField, everyRecordedField, yesTo } from '@/app/dev/_fixtures/decision-fields'
 import { decisionChangeInWords } from './asked-in-words'
 import { keepAskedOf, onConfirmationAsked, onDecisionAnswered, onReminded, onReturned, onSaidOver } from './notices'
+import { waitingDecisionsOf } from './waiting-repository'
 import { decisionsAwaitedBy, remindOfDecision } from './reminders'
 import { listDecisions, readDecision } from './reading'
 import { answerDecisions, correctDecision, decideQuestion, recordDecision, setAttached, setReplaced } from './service'
@@ -980,6 +981,7 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       expect(decision).toMatchObject({ standing: 'confirmed', askedName: null, waitsForMe: false, saidOver: { byName: 'Timo', askedName: 'Nora', note: 'Der Bauherr will Metall' }, may: { sayOver: false, stillHolds: true, outdate: false } })
       expect(onSaidOver).toHaveBeenCalledWith(expect.objectContaining({ id: held.id }), 'nora', 'timo', 'Der Bauherr will Metall')
       expect(await seenBy('nora', held.id)).toMatchObject({ waitsForMe: true, may: { answer: false, outdate: true, stillHolds: true } })
+      expect((await waitingDecisionsOf({ organizationId: ORG, projectId: context.projectId }, 'nora')).newest[0]).toMatchObject({ statement: 'Zaun in Lärche', asksIfOver: true, overNote: 'Der Bauherr will Metall' })
       expect([(await waitingFor('nora')).includes(held.id), (await waitingFor('timo')).includes(held.id)]).toEqual([true, false])
       await expect(answer('vera', decision!, { answer: 'still_holds' })).rejects.toMatchObject(refusedWith('not-yours-to-answer'))
     })

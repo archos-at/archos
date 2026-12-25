@@ -80,14 +80,20 @@ export async function askedWhetherOver(scope: DecisionScope): Promise<string[]> 
 
 export interface WaitingDecisions {
   readonly waiting: number
-  readonly newest: readonly Pick<ProjectDecisionRow, 'statement' | 'internal'>[]
+  readonly newest: readonly (Pick<ProjectDecisionRow, 'statement' | 'internal' | 'overNote'> & { asksIfOver: boolean })[]
 }
 const NEWEST_SHOWN = 3
 
 export async function waitingDecisionsOf(scope: DecisionScope, userId: string): Promise<WaitingDecisions> {
   const rows = await withTenant({ organizationId: scope.organizationId }, () =>
     getDb()
-      .select({ statement: projectDecisions.statement, internal: projectDecisions.internal, waiting: sql<number>`count(*) over ()` })
+      .select({
+        statement: projectDecisions.statement,
+        internal: projectDecisions.internal,
+        overNote: projectDecisions.overNote,
+        asksIfOver: sql<boolean>`${projectDecisions.overAskedUserId} IS NOT NULL`,
+        waiting: sql<number>`count(*) over ()`,
+      })
       .from(projectDecisions)
       .where(and(within(scope), waitingFor(userId)))
       .orderBy(desc(projectDecisions.number))
