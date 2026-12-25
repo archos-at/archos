@@ -104,7 +104,6 @@ export const skills = {
     originClone: 'Cloned from “{name}”',
     goneTitle: 'Not found',
     gone: 'This skill is not on this page. The link may be stale, or the skill was deleted.',
-    loadingTitle: 'Loading',
   },
 
   curated: {

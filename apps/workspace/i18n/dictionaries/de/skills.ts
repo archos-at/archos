@@ -106,7 +106,6 @@ export const skills: typeof en.skills = {
     originClone: 'Geklont von „{name}“',
       goneTitle: 'Nicht gefunden',
       gone: 'Dieser Skill steht nicht auf dieser Seite. Der Link ist möglicherweise veraltet, oder der Skill wurde gelöscht.',
-      loadingTitle: 'Wird geladen',
   },
 
   curated: {
