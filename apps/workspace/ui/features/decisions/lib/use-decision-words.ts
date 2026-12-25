@@ -10,10 +10,10 @@ import { successors } from './log'
 
 export interface DecisionWords {
   day: (iso: string) => string
-  /** Who decided and when, in one sentence. */
-  decided: (decision: DecisionView) => string
-  /** Everything about where a decision comes from that is not said by its own words, one sentence each. */
+  /** Who, when and why. Who wrote it down and who confirmed it stands in the history. */
   told: (decision: DecisionView) => string[]
+  /** What somebody needs to know before they say that it is right. */
+  asked: (decision: DecisionView) => string[]
   /** What it takes the place of. */
   replaces: (decision: DecisionView) => string[]
 }
@@ -30,10 +30,11 @@ export function useDecisionWords(): DecisionWords {
   )
   return useMemo(() => {
     const someone = t('told.someone')
-    const decided = ({ decidedByName, decidedOn, basis }: DecisionView): string => {
+    const decided = ({ decidedByName, decidedOn, basis }: DecisionView, writtenOn: string | null = null): string => {
       const shape = decidedByName ? (decidedOn ? 'byOn' : 'by') : decidedOn ? 'on' : 'unknown'
       const clause = t(DECIDED[shape], { name: decidedByName ?? '', date: decidedOn ? formatCalendarDay(decidedOn, locale) : '' })
-      return basis ? t(`told.${basis}`, { clause }) : t('told.sentence', { clause })
+      const further = [basis && t(`fields.${basis}`), !decidedOn && writtenOn && t('told.writtenOn', { date: day(writtenOn) })].filter(Boolean)
+      return `${[clause, ...further].join(', ')}.`
     }
     const recorded = ({ byAgent, createdByName, createdAt }: DecisionView): string =>
       byAgent ? t('told.recordedByAgent', { date: day(createdAt) }) : t('told.recordedBy', { name: createdByName ?? someone, date: day(createdAt) })
@@ -50,14 +51,12 @@ export function useDecisionWords(): DecisionWords {
     const told = (decision: DecisionView): string[] => {
       const reason = decision.reason ? [decision.reason] : []
       if (decision.standing === 'open') return [t('told.asked', { name: decision.createdByName ?? someone, date: day(decision.createdAt) }), ...reason]
-      const wroteItself = !decision.byAgent && decision.createdByName === decision.decidedByName
-      const recorder = wroteItself ? (decision.decidedOn ? [] : [t('told.recordedOn', { date: day(decision.createdAt) })]) : [recorded(decision)]
-      const lines = [decided(decision), ...reason, ...recorder]
+      const lines = [decided(decision, decision.createdAt), ...reason]
       if (decision.standing === 'unconfirmed') return [...lines, waits(decision)]
       if (decision.standing === 'not_decided') return [...lines, t('told.denied')]
-      const confirmed = decision.confirmedByName && decision.confirmedByName !== decision.decidedByName ? [t('told.confirmedBy', { name: decision.confirmedByName })] : []
-      return [...lines, ...confirmed, ...successors(decision).map(replacedBy)]
+      return [...lines, ...successors(decision).map(replacedBy)]
     }
-    return { day, decided, told, replaces }
+    const asked = (decision: DecisionView): string[] => [decided(decision), ...(decision.reason ? [decision.reason] : []), recorded(decision)]
+    return { day, told, asked, replaces }
   }, [t, day, locale])
 }

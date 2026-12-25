@@ -106,7 +106,7 @@ function Question({
           </p>
         ))}
         <DialogDescription className="text-sm leading-5">
-          {words.told({ ...decision, waitsForMe: true }).slice(0, -1).join(' ')} {!decision.waitsForMe && decision.askedName && t('answer.forOther', { name: decision.askedName })}
+          {words.asked(decision).join(' ')} {!decision.waitsForMe && decision.askedName && t('answer.forOther', { name: decision.askedName })}
         </DialogDescription>
       </div>
       <Arrival>{refused && <FieldError className="pb-4">{t(`refused.${refused}`)}</FieldError>}</Arrival>

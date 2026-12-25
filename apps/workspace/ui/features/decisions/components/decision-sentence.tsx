@@ -72,7 +72,7 @@ export function DecisionSentence({
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="flex items-end gap-3 pb-2" data-testid="decision-told">
-          <p className="text-muted-foreground min-w-0 text-sm leading-5 break-words">{[...words.told(decision), ...(decision.internal ? [decision.teamStatement ? t('told.teamReads', { statement: decision.teamStatement }) : t('told.internal')] : []), ...(decision.question && standing !== 'open' ? [t('told.question', { question: decision.question })] : [])].join(' ')}</p>
+          <p className="text-muted-foreground min-w-0 text-sm leading-5 break-words">{[...words.told(decision), ...(decision.internal ? [decision.teamStatement ? t('told.teamReads', { statement: decision.teamStatement }) : t('told.internal')] : [])].join(' ')}</p>
           <ActionMenu
             mode="dropdown"
             subject={decision.statement}

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { AlertTriangle, ChevronRight, RefreshCw } from 'lucide-react'
+import { AlertTriangle, ChevronRight, RefreshCw, Search } from 'lucide-react'
+import { PhoneBarSearch } from '@/components/shell/phone-bar-actions'
 import { ProjectSectionActions } from '@/components/shell/project-section-frame'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -13,7 +14,6 @@ import { usePhoneLayout } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import { DECISIONS_WAITING_PARAM, DECISION_PARAM, decisionsHref, type DecisionList, type DecisionView } from '@/lib/project-decisions/wire'
-import { cn } from '@/lib/utils'
 import { useDecisions } from '../hooks/use-decisions'
 import { countRead, logTopics, namesOutside, waitingForReader } from '../lib/log'
 import { AnswerDialog } from './answer-dialog'
@@ -42,6 +42,12 @@ export function DecisionsPanel({ projectId, initial }: { projectId: string; init
   const phone = usePhoneLayout()
   const log = useDecisions(projectId, initial)
   const [query, setQuery] = useState('')
+  const [seeking, setSeeking] = useState(false)
+  const seek = useCallback(() => setSeeking(true), [])
+  const leaveSearch = useCallback(() => {
+    setSeeking(false)
+    setQuery('')
+  }, [])
   const [opened, show] = useOpenedDecision(projectId)
   const [showing, setShowing] = useState<Showing | null>(null)
   const waiting = waitingForReader(log.decisions)
@@ -54,19 +60,25 @@ export function DecisionsPanel({ projectId, initial }: { projectId: string; init
   const close = (): void => setShowing(null)
   const written = (decision: DecisionView): void => {
     log.put(decision)
-    setQuery('')
+    leaveSearch()
     show(decision.id)
     void log.refresh()
   }
   const record = (): void => setShowing({ window: 'record', recording: { kind: 'new' } })
-  const search = !nothing && log.load === 'ready' ? <DecisionsSearch value={query} onChange={setQuery} folds={phone} /> : null
+  const searchable = !nothing && log.load === 'ready'
+  const search = seeking ? <DecisionsSearch value={query} onChange={setQuery} onClose={leaveSearch} /> : null
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="decisions">
       {!phone && (
-        <ProjectSectionActions>
-          <div className="flex min-w-0 flex-1 items-center justify-between gap-4">
-            <div className="min-w-0 flex-1">{search}</div>
+        <ProjectSectionActions onTitleLine>
+          <div className="flex items-center gap-2">
+            {search && <div className="flex w-56">{search}</div>}
+            {searchable && !seeking && (
+              <Button variant="ghost" size="icon" aria-label={t('search.label')} onClick={seek} data-attr="decisions-search-open" data-testid="decisions-search-open">
+                <Search aria-hidden />
+              </Button>
+            )}
             {log.mayRecord && (
               <Button size="sm" onClick={record} data-attr="decision-new" data-testid="decision-new">
                 {t('record.start')}
@@ -76,11 +88,12 @@ export function DecisionsPanel({ projectId, initial }: { projectId: string; init
         </ProjectSectionActions>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className={cn('relative flex max-w-4xl flex-col gap-8 px-4 pt-4 pb-10 md:gap-10 md:px-8 md:pt-8', phone && unsorted && waiting.length === 0 && 'pt-14')}>
+        <div className="flex max-w-5xl flex-col gap-8 px-4 pt-4 pb-10 md:gap-10 md:px-8 md:pt-8">
           <p role="status" className="sr-only">
             {searching && log.load === 'ready' ? t('search.results', { count: countRead(topics) }) : ''}
           </p>
           {phone && search}
+          {phone && searchable && <PhoneBarSearch label={t('search.label')} onOpen={seek} />}
           {log.load === 'loading' && (
             <div className="flex justify-center py-12" role="status" aria-label={t('loading')}>
               <Spinner size="sm" />

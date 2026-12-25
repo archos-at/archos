@@ -4,7 +4,7 @@ import type { JSX, ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ChevronDown, ChevronLeft, Menu, SquarePen } from 'lucide-react'
+import { ChevronDown, ChevronLeft, Menu, Search, SquarePen } from 'lucide-react'
 
 import { ActionMenu } from '@/components/ui/action-menu'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
@@ -18,7 +18,7 @@ import { TOUR_ANCHORS } from '@/lib/onboarding/product-tour'
 import { cn } from '@/lib/utils'
 import { BackLink } from './back-link'
 import { ConnectionBand } from './connection-band'
-import { PhoneBarActionsSlot, usePhoneBarPlace } from './phone-bar-actions'
+import { PhoneBarActionsSlot, usePhoneBarPlace, usePhoneBarSearch } from './phone-bar-actions'
 import { phonePageTitle, returnsToLastPage } from './phone-page'
 import { useShellOverlays } from './shell-overlays'
 import type { SectionPlace } from './section-place'
@@ -54,6 +54,7 @@ export function PhoneFloatingBar({
   const tCommon = useTranslations(commonCopy)
   const pathname = usePathname() ?? ''
   const place = usePhoneBarPlace()
+  const search = usePhoneBarSearch()
   const returns = !back && !place && returnsToLastPage(pathname)
   const inside = back !== null || place !== null || returns
   const menuOpen = useShellOverlays((s) => s.menuOpen)
@@ -130,7 +131,11 @@ export function PhoneFloatingBar({
             >
               <SquarePen className="size-5" aria-hidden />
             </Link>
-          ) : place ? null : (
+          ) : place ? null : search ? (
+            <button type="button" onClick={search.onOpen} aria-label={search.label} data-testid="phone-page-search" className={cn(PHONE_BAR_BUTTON, 'pointer-events-auto')}>
+              <Search className="size-5" aria-hidden />
+            </button>
+          ) : (
             <ShellSearchButton
               className={cn(
                 PHONE_BAR_BUTTON,

@@ -30,7 +30,7 @@ export function DecisionTopic({
   )
   return (
     <section aria-labelledby={id} className="flex min-w-0 flex-col md:flex-row" data-testid="decision-topic-section">
-      <h2 id={id} className={untitled ? 'sr-only' : 'shrink-0 pr-12 pb-0.5 text-[15px] leading-6 font-semibold break-words md:w-40 md:py-1.5 md:pr-4'}>
+      <h2 id={id} className={untitled ? 'sr-only' : 'shrink-0 pb-0.5 text-[15px] leading-6 font-semibold break-words md:w-40 md:py-1.5 md:pr-4'}>
         {topic ?? t('noTopic')}
       </h2>
       <ul className={`flex min-w-0 flex-1 flex-col ${untitled ? 'md:ml-40' : ''}`}>

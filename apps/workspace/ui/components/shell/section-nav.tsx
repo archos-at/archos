@@ -38,6 +38,7 @@ export interface SectionNavProps {
   track?: boolean
   words?: boolean
   wordsOnPhone?: boolean
+  asTitle?: boolean
   'data-testid'?: string
 }
 
@@ -57,6 +58,7 @@ export function SectionNav({
   track = false,
   words = false,
   wordsOnPhone = false,
+  asTitle = false,
   'data-testid': testId,
 }: SectionNavProps): JSX.Element {
   const currentPathname = usePathname()
@@ -78,6 +80,7 @@ export function SectionNav({
         track={track}
         words={words}
         wordsOnPhone={wordsOnPhone}
+        asTitle={asTitle}
       />
 
       {/* Desktop: a sticky rail beside the content. */}
@@ -108,6 +111,7 @@ export function SectionStrip({
   track = false,
   words = false,
   wordsOnPhone = false,
+  asTitle = false,
 }: {
   label: string
   items: readonly SectionNavItem[]
@@ -117,6 +121,7 @@ export function SectionStrip({
   track?: boolean
   words?: boolean
   wordsOnPhone?: boolean
+  asTitle?: boolean
 }): JSX.Element {
   const pathname = usePathname()
   const stripRef = useRef<HTMLDivElement>(null)
@@ -142,6 +147,7 @@ export function SectionStrip({
                 pillId={pillId}
                 variant={words ? 'words' : track ? 'track' : 'strip'}
                 wordsOnPhone={wordsOnPhone}
+                asTitle={asTitle}
               />
             </li>
           ))}
@@ -157,15 +163,17 @@ function SectionNavLink({
   pillId,
   variant,
   wordsOnPhone = false,
+  asTitle = false,
 }: {
   item: SectionNavItem
   active: boolean
   pillId: string
   wordsOnPhone?: boolean
+  asTitle?: boolean
   variant: 'strip' | 'track' | 'rail' | 'words'
 }): JSX.Element {
   const Icon = item.icon
-  if (variant === 'words') return <SectionNavWord item={item} active={active} pillId={pillId} wordsOnPhone={wordsOnPhone} />
+  if (variant === 'words') return <SectionNavWord item={item} active={active} pillId={pillId} wordsOnPhone={wordsOnPhone} asTitle={asTitle} />
   const onTrack = variant === 'track'
   return (
     <Link
@@ -208,11 +216,13 @@ function SectionNavWord({
   active,
   pillId,
   wordsOnPhone,
+  asTitle,
 }: {
   item: SectionNavItem
   active: boolean
   pillId: string
   wordsOnPhone: boolean
+  asTitle: boolean
 }): JSX.Element {
   const Icon = item.icon
   return (
@@ -222,6 +232,7 @@ function SectionNavWord({
       aria-current={active ? 'page' : undefined}
       className={cn(
         'duration-quick focus-visible:ring-ring/60 relative inline-flex h-10 items-center justify-center gap-2 border-b-2 border-transparent text-sm transition-colors ease-out focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-11 before:absolute before:-inset-x-2 before:inset-y-0',
+        asTitle && 'md:text-page-title md:border-b-0',
         active ? 'text-foreground font-medium' : 'text-muted-foreground hover:text-foreground'
       )}
     >
@@ -230,11 +241,11 @@ function SectionNavWord({
           layoutId={pillId}
           aria-hidden
           data-slot="section-nav-word-rule"
-          className="bg-foreground absolute inset-x-0 -bottom-0.5 h-0.5"
+          className={cn('bg-foreground absolute inset-x-0 -bottom-0.5 h-0.5', asTitle && 'md:hidden')}
           transition={springGlide}
         />
       )}
-      <Icon className={cn('size-4 shrink-0', wordsOnPhone && 'phone:hidden')} aria-hidden />
+      <Icon className={cn('size-4 shrink-0', wordsOnPhone && 'phone:hidden', asTitle && 'md:hidden')} aria-hidden />
       <span>{item.label}</span>
       {item.count === null && (
         <CountPill tone="muted" aria-hidden>

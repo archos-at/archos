@@ -21,6 +21,24 @@ export function PhoneBarActions({ children }: { children: ReactNode }): ReactNod
   return slot ? createPortal(children, slot) : children
 }
 
+interface PageSearch {
+  label: string
+  onOpen: () => void
+}
+const useSearchInBar = create<{ search: PageSearch | null }>(() => ({ search: null }))
+
+export const usePhoneBarSearch = (): PageSearch | null => useSearchInBar((state) => state.search)
+
+/** A phone shows one glass: on a page with a search of its own it searches that page, and the menu keeps the other. */
+export function PhoneBarSearch({ label, onOpen }: PageSearch): null {
+  useLayoutEffect(() => {
+    const search = { label, onOpen }
+    useSearchInBar.setState({ search })
+    return () => useSearchInBar.setState((state) => (state.search === search ? { search: null } : state))
+  }, [label, onOpen])
+  return null
+}
+
 const usePlaceInBar = create<{ place: SectionPlace | null }>(() => ({ place: null }))
 
 export const usePhoneBarPlace = (): SectionPlace | null => usePlaceInBar((state) => state.place)
