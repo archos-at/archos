@@ -23,6 +23,10 @@
 [data-picture="sources"] .app-peek { left: var(--peek-left, 32px); top: var(--peek-top, 60px); width: 262px; transform-origin: 0 0; }
 [data-picture="sources"] [data-crop="wide"] .app-peek { width: 340px; }
 [data-crop="wide"] .sources-foot .app-source { padding: 0 7px; }
+[data-picture="sources"] [data-crop="wide"] .app-window { padding-top: 14px; }
+[data-crop="wide"] .sources-head { margin-block: 8px; }
+[data-crop="wide"] .sources-answer > p { padding-top: 12px; }
+[data-crop="wide"] .sources-answer > ul { padding-block: 4px 12px; }
 
 [data-picture="sources"] [data-crop="middle"] .app-window { left: 20px; padding: 28px 34px 0 20px; }
 [data-crop="middle"] .sources-foot:not([data-all]) .app-source:nth-of-type(n + 3) { display: none; }

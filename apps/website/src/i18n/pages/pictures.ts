@@ -75,14 +75,14 @@ const de = {
     lead: 'Drei Punkte sind offen:',
     points: [
       { title: 'Abluft:', parts: [{ text: 'Die Küche braucht eine Be- oder Entlüftung', sources: [0] }, { text: '. Der Weg der Abluft ist noch nicht festgelegt.', sources: [] }] },
-      { title: 'Ausgabe:', parts: [{ text: 'Wo sie liegt, ist mit dem Küchenplaner zu klären', sources: [1] }, { text: '. Im Schulbau Simmering liegen Ausgabe und Rückgabe getrennt', sources: [2] }, { text: '.', sources: [] }] },
+      { title: 'Ausgabe:', parts: [{ text: 'Wo sie liegt, ist mit dem Küchenplaner zu klären', sources: [1] }, { text: '. Im Schulbau Simmering liegt die Rückgabe getrennt', sources: [2] }, { text: '.', sources: [] }] },
       { title: 'Sitzplätze:', parts: [{ text: 'Das Raumprogramm nennt 60 bis 80 Plätze', sources: [3] }, { text: '. Die genaue Zahl fehlt noch.', sources: [] }] },
     ],
     sources: sources(
-      { shelf: 'law', title: 'OIB-Richtlinie 3, Ausgabe Mai 2023', page: 'S. 10', quote: 'In Räumen … (insbesondere in Küchen …) ist eine natürliche oder mechanische Be- oder Entlüftung einzurichten.' },
+      { shelf: 'law', title: 'OIB-Richtlinie 3', page: 'Ausgabe Mai 2023, S. 10', quote: 'In Räumen … (insbesondere in Küchen …) ist eine natürliche oder mechanische Be- oder Entlüftung einzurichten.' },
       { shelf: 'project', title: 'Protokoll Nr. 14, Jour fixe Küche', page: 'S. 1, 2', quote: 'Lage der Ausgabe mit dem Küchenplaner klären.' },
       { shelf: 'office', title: 'Schulbau Simmering, Küche', page: 'S. 3', quote: 'Ausgabe und Geschirrrückgabe liegen getrennt.' },
-      { shelf: 'project', title: 'Raumprogramm 2024‑118', page: 'S. 6', quote: 'Cafeteria mit 60 bis 80 Sitzplätzen.' },
+      { shelf: 'project', title: 'Raumprogramm', page: 'S. 6', quote: 'Cafeteria mit 60 bis 80 Sitzplätzen.' },
     ),
   },
   clearance: {
@@ -124,6 +124,9 @@ const de = {
   },
   /** What the pictures say on a phone, where only one thing fits in view. */
   phone: {
+    greeting: 'Guten Morgen, Jonathan.',
+    ask: 'Frage stellen …',
+    changes: { asks: 'Was ist neu seit Rev. C?', follows: 'Zeig mir den Einbauschrank.', leads: ['Drei Änderungen im Modul:', 'Er steht jetzt beim Eingang:'] },
     asks: 'Was ist zur Cafeteria noch offen?',
     answer: [
       { text: 'Zwei Punkte: der Weg der Abluft', sources: [0] },
@@ -210,14 +213,14 @@ const en: typeof de = {
     lead: 'Three points are open:',
     points: [
       { title: 'Exhaust air:', parts: [{ text: 'The kitchen needs ventilation', sources: [0] }, { text: '. Where the exhaust air goes is not settled yet.', sources: [] }] },
-      { title: 'Serving counter:', parts: [{ text: 'Settle its position with the kitchen planner', sources: [1] }, { text: '. The Simmering school keeps it apart from tray return', sources: [2] }, { text: '.', sources: [] }] },
+      { title: 'Serving counter:', parts: [{ text: 'Settle its position with the kitchen planner', sources: [1] }, { text: '. The Simmering school keeps tray return apart', sources: [2] }, { text: '.', sources: [] }] },
       { title: 'Seats:', parts: [{ text: 'The room schedule says 60 to 80 seats', sources: [3] }, { text: '. The exact number is still missing.', sources: [] }] },
     ],
     sources: sources(
-      { shelf: 'law', title: 'OIB Guideline 3, May 2023 edition', page: 'p. 10', quote: 'Rooms with much moisture, kitchens above all, need natural or mechanical ventilation.' },
+      { shelf: 'law', title: 'OIB Guideline 3', page: 'May 2023 edition, p. 10', quote: 'Rooms with much moisture, kitchens above all, need natural or mechanical ventilation.' },
       { shelf: 'project', title: 'Minutes no. 14, kitchen meeting', page: 'pp. 1, 2', quote: 'Settle the position of the serving counter with the kitchen planner.' },
       { shelf: 'office', title: 'Simmering school, kitchen', page: 'p. 3', quote: 'Serving counter and tray return are kept apart.' },
-      { shelf: 'project', title: 'Room schedule 2024‑118', page: 'p. 6', quote: 'Cafeteria with 60 to 80 seats.' },
+      { shelf: 'project', title: 'Room schedule', page: 'p. 6', quote: 'Cafeteria with 60 to 80 seats.' },
     ),
   },
   clearance: {
@@ -258,6 +261,9 @@ const en: typeof de = {
     checks: ['Every element has a storey', 'No clashes in the structure', 'Rooms and areas complete'],
   },
   phone: {
+    greeting: 'Good morning, Jonathan.',
+    ask: 'Ask a question …',
+    changes: { asks: 'What is new since Rev. C?', follows: 'Show me the wardrobe.', leads: ['Three changes in the module:', 'It now stands at the entrance:'] },
     asks: 'What is still open for the cafeteria?',
     answer: [
       { text: 'Two points: where the exhaust air goes', sources: [0] },

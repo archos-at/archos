@@ -1,3 +1,4 @@
+import { asksAgain, chatOf } from './chat'
 import { toggle, type Player, type Scene } from '../player'
 
 const READ_MS = 2800
@@ -6,7 +7,12 @@ export function directSources(player: Player, takePart: () => void): Scene {
   const { one, all, wait } = player
   const [numbers, passages, parts] = [all('[data-shows]'), all('[data-passage]'), all('[data-part]')]
 
-  const works = (on: boolean): void => toggle(one('[data-working-line]'), on)
+  const chat = chatOf(player)
+
+  const works = (on: boolean): void => {
+    if (on) toggle(one('[data-agent]'), true)
+    toggle(one('[data-working-line]'), on)
+  }
   const show = (index: number | null): void => {
     numbers.forEach((number, at) => number.setAttribute('aria-pressed', String(at === index)))
     passages.forEach((passage, at) => {
@@ -16,7 +22,9 @@ export function directSources(player: Player, takePart: () => void): Scene {
   }
   const shows = (on: boolean): void => {
     works(false)
-    toggle(one('[data-question]'), true)
+    toggle(one('[data-agent]'), on)
+    chat.rest()
+    chat.stands(on ? 0 : null)
     for (const part of parts) toggle(part, on)
     show(on ? 0 : null)
   }
@@ -28,31 +36,36 @@ export function directSources(player: Player, takePart: () => void): Scene {
   numbers.forEach((number, index) => number.addEventListener('click', () => picks(index)))
   passages.forEach((passage, index) => passage.addEventListener('click', () => picks((index + 1) % passages.length)))
 
+  const reset = (): void => shows(false)
+  const story = async (): Promise<void> => {
+    await chat.sends(0)
+    works(true)
+    await wait(1200)
+    works(false)
+    await wait(120)
+    for (const part of parts) {
+      toggle(part, true)
+      await wait(420)
+    }
+    show(0)
+  }
+  asksAgain(player, () => {
+    takePart()
+    reset()
+    return story()
+  })
+
   return {
-    lookMs: 3200,
+    lookMs: 2600,
     finish: () => shows(true),
-    reset: () => {
-      shows(false)
-      works(true)
-    },
-    story: async () => {
-      await wait(1200)
-      works(false)
-      await wait(120)
-      for (const part of parts) {
-        toggle(part, true)
-        for (const number of part.querySelectorAll<HTMLElement>('[data-shows]')) {
-          await wait(300)
-          show(Number(number.dataset.shows))
-          await wait(READ_MS)
-        }
-      }
-    },
+    reset,
+    story,
     tour: async () => {
-      for (const index of passages.keys()) {
+      for (const index of [...passages.keys()].slice(1)) {
         show(index)
         await wait(READ_MS)
       }
+      show(0)
     },
   }
 }

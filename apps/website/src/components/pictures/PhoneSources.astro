@@ -4,6 +4,8 @@ import copy from '../../i18n/pages/pictures';
 import type { Locale } from '../../i18n/paths';
 import { sourceIcon } from '../../lib/pictures';
 import Icon from './Icon.astro';
+import PhoneAgent from './PhoneAgent.astro';
+import PhoneComposer from './PhoneComposer.astro';
 
 interface Props {
   locale: Locale;
@@ -15,17 +17,17 @@ const cited = phone.answer.flatMap((part) => part.sources);
 ---
 
 <div class="phone-page">
-  <p class="app-bubble app-pops" data-question>{phone.asks}</p>
-  <div class="takes-turns phone-answer">
-    <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.reading}</span></p>
-    <p>{phone.answer.map((part) => {
+  <p class="phone-greeting fades" data-greeting>{phone.greeting}</p>
+  <p class="app-bubble phone-message" data-message>{phone.asks}</p>
+  <PhoneAgent working={c.reading}>
+    <p class="phone-answer">{phone.answer.map((part) => {
       const [, before, last] = part.text.match(/^(.*?)(\S+)$/) ?? [];
       return <span class="fades" data-part>{before}<span class="phone-kept">{last}{part.sources.map((source) => {
         const index = cited.indexOf(source);
         return <button type="button" class="app-number" data-shows={index} data-shelf={c.sources[source].shelf} aria-pressed="false">{index + 1}</button>;
       })}</span></span>;
     })}</p>
-  </div>
+  </PhoneAgent>
   <div class="takes-turns phone-passages">
     {cited.map((source, i) => {
       const { shelf, title, page, quote } = c.sources[source];
@@ -38,4 +40,5 @@ const cited = phone.answer.flatMap((part) => part.sources);
       );
     })}
   </div>
+  <PhoneComposer placeholder={phone.ask} />
 </div>

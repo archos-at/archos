@@ -3,10 +3,12 @@ import '../../styles/pictures/phone.css';
 import plan from '../../assets/pictures/plan.webp';
 import copy from '../../i18n/pages/pictures';
 import type { Locale } from '../../i18n/paths';
+import identity, { withName } from '../../lib/identity';
 import Cursor from './Cursor.astro';
 import Face from './Face.astro';
 import Icon from './Icon.astro';
 import Peek from './Peek.astro';
+import PhoneComposer from './PhoneComposer.astro';
 import PhonePlace from './PhonePlace.astro';
 import Source from './Source.astro';
 
@@ -15,7 +17,7 @@ interface Props {
 }
 
 const { locale } = Astro.props;
-const { notes: c, phone } = copy[locale];
+const { notes: c, phone } = withName(copy[locale]);
 const source = c.sources[1];
 const writer = c.people.jonathan;
 const initials = writer.split(' ').map((part) => part[0]).join('');
@@ -31,14 +33,15 @@ const initials = writer.split(' ').map((part) => part[0]).join('');
     <Cursor person="lena" name={c.people.lena} />
   </div>
 </div>
-<div class="phone-sheet">
-  <div class="phone-said is-note fades" data-note>
+<div class="phone-sheet" data-sheet>
+  <div class="phone-said is-note phone-message" data-note data-message={`${c.askHere} ${c.agent.question}`}>
     <Face name={writer} person="jonathan" />
-    <div><small>{writer}</small><p data-asked>{c.agent.question}</p></div>
+    <div><small>{writer}</small><p><b class="phone-mention">{c.askHere}</b> {c.agent.question}</p></div>
   </div>
   <div class="phone-said fades" data-agent>
     <span class="app-glyph"><Icon name="sparkles" /></span>
     <div>
+      <small>{identity.name}</small>
       <div class="takes-turns">
         <p class="app-status fades" data-working-line><span class="app-shimmer">{c.agent.working}</span></p>
         <p class="phone-title" data-spoken data-text={phone.required}>{phone.required}</p>
@@ -46,5 +49,6 @@ const initials = writer.split(' ').map((part) => part[0]).join('');
       <p class="app-sources fades" data-sources><Source index={0} source={source} /></p>
     </div>
   </div>
+  <PhoneComposer placeholder={c.reply} />
 </div>
 <Peek index={0} source={source} locale={locale} />

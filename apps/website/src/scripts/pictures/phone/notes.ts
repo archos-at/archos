@@ -2,13 +2,14 @@ import { cursorOf, type Point } from '../cursors'
 import { peeksOf } from '../peeks'
 import { say, toggle, type Player, type Scene } from '../player'
 import { cameraOf, type View } from './camera'
+import { asksAgain, chatOf } from './chat'
 
-const PLAN: View = { at: [1215, 270], zoom: 0.72, lift: 34 }
-const STAIRS: View = { at: [1215, 330], zoom: 0.95 }
+const PLAN: View = { at: [1215, 270], zoom: 1.1 }
+const STAIRS: View = { at: [1215, 270], zoom: 1.1, lift: 226 }
 const BY_DROP: Point = [1290, 402]
-const HOMES = { jonathan: [1290, 402], lena: [1060, 170] } as const satisfies Record<string, Point>
+const HOMES = { jonathan: [1262, 356], lena: [1092, 250] } as const satisfies Record<string, Point>
 const ASIDE: Point = [1286, 300]
-const SPEAKS: Point = [1050, 236]
+const SPEAKS: Point = [1092, 262]
 
 export function directNotes(player: Player, takePart: () => void): Scene {
   const { one, all, wait, tween, speak } = player
@@ -16,8 +17,7 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   const look = cameraOf(player)
   const [jonathan, lena] = [cursorOf(player, 'jonathan'), cursorOf(player, 'lena')]
   const [area, place, spoken] = [one('[data-area]'), one('[data-place]'), one('[data-spoken]')]
-  const asked = one('[data-asked]')
-  const question = asked.textContent ?? ''
+  const chat = chatOf(player)
   const answer = spoken.dataset.text ?? ''
 
   const pin = one('[data-pin]')
@@ -42,11 +42,13 @@ export function directNotes(player: Player, takePart: () => void): Scene {
     peek(null)
     points(false)
     lena.says(null)
-    say(asked, question)
+    chat.rest()
+    chat.stands(on ? 0 : null)
+    one('[data-sheet]').toggleAttribute('data-open', on)
     look(on ? STAIRS : PLAN)
     toggle(area, on)
     say(spoken, on ? answer : '')
-    for (const part of ['[data-place] > .app-mark', '[data-pin]', '[data-note]', '[data-agent]', '[data-sources]']) toggle(one(part), on)
+    for (const part of ['[data-place] > .app-mark', '[data-pin]', '[data-agent]', '[data-sources]']) toggle(one(part), on)
     says(on)
   }
 
@@ -67,6 +69,37 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   }))
   for (const card of all('[data-peek]')) card.addEventListener('click', takePart)
 
+  const reset = (): void => {
+    shows(false)
+    draw(0)
+    rest(false)
+    toggle(pin, true)
+  }
+  const story = async (): Promise<void> => {
+    await chat.sends(0, () => {
+      one('[data-sheet]').toggleAttribute('data-open', true)
+      look(STAIRS)
+    })
+    await jonathan.go(ASIDE)
+    works(true)
+    toggle(one('[data-agent]'), true)
+    await wait(1500)
+    toggle(area, true)
+    await tween(700, (share) => draw(1 - (1 - share) ** 3))
+    works(false)
+    toggle(one('[data-place] > .app-mark'), true)
+    await wait(300)
+    says(true)
+    await speak(spoken, answer)
+    await wait(300)
+    toggle(one('[data-sources]'), true)
+  }
+  asksAgain(player, () => {
+    takePart()
+    reset()
+    return story()
+  })
+
   return {
     lookMs: 3200,
     finish: () => {
@@ -74,32 +107,8 @@ export function directNotes(player: Player, takePart: () => void): Scene {
       shows(true)
       rest(true)
     },
-    reset: () => {
-      shows(false)
-      draw(0)
-      rest(false)
-      toggle(pin, true)
-      toggle(one('[data-note]'), true)
-      say(asked, '')
-    },
-    story: async () => {
-      await speak(asked, question)
-      await wait(200)
-      await jonathan.go(ASIDE)
-      works(true)
-      toggle(one('[data-agent]'), true)
-      look(STAIRS)
-      await wait(1500)
-      toggle(area, true)
-      await tween(700, (share) => draw(1 - (1 - share) ** 3))
-      works(false)
-      toggle(one('[data-place] > .app-mark'), true)
-      await wait(300)
-      says(true)
-      await speak(spoken, answer)
-      await wait(300)
-      toggle(one('[data-sources]'), true)
-    },
+    reset,
+    story,
     tour: async () => {
       await lena.go(BY_DROP)
       await lena.press()
@@ -110,7 +119,6 @@ export function directNotes(player: Player, takePart: () => void): Scene {
       lena.says(thanks)
       await wait(2200)
       lena.says(null)
-    say(asked, question)
       await lena.go(HOMES.lena)
     },
   }

@@ -21,7 +21,6 @@ export interface Player {
 
 export interface Scene {
   lookMs?: number
-  /** Everything there is to see: the still picture under the scene, and what a visitor who takes part stands in. */
   finish: () => void
   /** The first frame of the story, set while nobody sees the picture. */
   reset: () => void
@@ -44,14 +43,12 @@ export const toggle = (element: Element, on: boolean): void => {
 
 type Direct = (player: Player, takePart: () => void) => Scene
 
-/** A phone has a picture of its own, composed for it; every wider screen shares one. */
 export interface Directors {
   desk: () => Promise<Direct>
   phone: () => Promise<Direct>
 }
 
-/** A picture in a row that scrolls sideways is made ready with the row, so it can begin when it slides in. */
-const rowOf = (root: HTMLElement): HTMLElement => {
+const rowScrollingSideways = (root: HTMLElement): HTMLElement => {
   for (let around = root.parentElement; around && around !== document.body; around = around.parentElement) {
     if (around.scrollWidth > around.clientWidth && getComputedStyle(around).overflowX === 'auto') return around
   }
@@ -80,7 +77,7 @@ export function mountPicture(root: HTMLElement, directors: Directors): void {
       if (query.matches) void build(crop)
     }
   }, { rootMargin: '300px' })
-  near.observe(rowOf(root))
+  near.observe(rowScrollingSideways(root))
 }
 
 function play(
