@@ -554,6 +554,8 @@ export const files: typeof en.files = {
     movedBack: '„{name}“ ist wieder in „{folder}“.',
     moveRefusedReadOnly: 'Verschoben wurde nichts: Einen der beiden Ordner dürfen Sie nur lesen.',
     moveUndoMovedSince: 'Nicht zurückgeholt: Die Datei wurde inzwischen in einen anderen Ordner verschoben.',
+    moveRefusedNameTaken: 'Verschoben wurde nichts: In „{folder}“ gibt es schon ein Dokument „{name}“.',
+    moveRefusedLegalHold: 'Verschoben wurde nichts: „{name}“ unterliegt einer rechtlichen Sperre und kann nicht zur Fassung eines anderen Dokuments werden.',
     moveRefusedGone: 'Verschoben wurde nichts: Diesen Ordner gibt es nicht mehr.',
     nameTaken: 'In „{parent}“ gibt es schon einen Ordner „{name}“.',
     allFiles: 'Alle Dateien',

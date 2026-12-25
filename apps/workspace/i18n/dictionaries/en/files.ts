@@ -547,6 +547,8 @@ export const files = {
     movedBack: '“{name}” is back in “{folder}”.',
     moveRefusedReadOnly: 'Nothing was moved: you may only read one of the two folders.',
     moveUndoMovedSince: 'Not moved back: the file has been moved to another folder in the meantime.',
+    moveRefusedNameTaken: 'Nothing was moved: “{folder}” already has a document named “{name}”.',
+    moveRefusedLegalHold: 'Nothing was moved: “{name}” is under a legal hold and cannot become a revision of another document.',
     moveRefusedGone: 'Nothing was moved: that folder no longer exists.',
     nameTaken: '“{parent}” already has a folder named “{name}”.',
     allFiles: 'All Files',

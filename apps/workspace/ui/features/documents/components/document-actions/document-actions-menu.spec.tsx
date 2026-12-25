@@ -280,6 +280,19 @@ describe('the document menu — moving between folders', () => {
     expect(screen.getByTestId('folder-picker-root')).toBeEnabled()
   })
 
+  const nameHeld = {
+    error: 'taken',
+    code: 'CONFLICT',
+    details: {
+      reason: 'name_conflict',
+      name: DOCUMENT.filename,
+      folderId: 'f-statik',
+      existingDocumentId: 'doc-2',
+      existingName: DOCUMENT.filename,
+      suggestedName: 'Einreichplan_EG 2.pdf',
+    },
+  }
+
   it('asks what to do with a name the target folder holds, and moves under the answer', async () => {
     const bodies: Array<Record<string, unknown>> = []
     server.use(
@@ -287,21 +300,7 @@ describe('the document menu — moving between folders', () => {
         const body = (await request.json()) as Record<string, unknown>
         bodies.push(body)
         if (body.onConflict) return HttpResponse.json({ id: 'doc-1' })
-        return HttpResponse.json(
-          {
-            error: 'taken',
-            code: 'CONFLICT',
-            details: {
-              reason: 'name_conflict',
-              name: DOCUMENT.filename,
-              folderId: 'f-statik',
-              existingDocumentId: 'doc-2',
-              existingName: DOCUMENT.filename,
-              suggestedName: 'Einreichplan_EG 2.pdf',
-            },
-          },
-          { status: 409 }
-        )
+        return HttpResponse.json(nameHeld, { status: 409 })
       })
     )
     const ask = vi.fn(async () => new Map([['doc-1', 'keep_both' as const]]))
@@ -322,6 +321,27 @@ describe('the document menu — moving between folders', () => {
       expect.objectContaining({ operation: 'move', folderName: 'Statik', rows: [expect.objectContaining({ keepBothAs: 'Einreichplan_EG 2.pdf' })] })
     )
     expect(bodies).toEqual([{ folderId: 'f-statik' }, { folderId: 'f-statik', onConflict: 'keep_both' }])
+  })
+
+  it.each([
+    ['the host hands over the destinations', { destinations: sortedFolderDestinations(FOLDERS) }],
+    ['the shelf is read when asked', { shelf: { scope: 'project' as const, projectId: 'proj-1' } }],
+  ])('names the folder the file lies in when the name is taken and %s', async (_case, folders) => {
+    server.use(
+      http.get('/api/projects/proj-1/folders', () => HttpResponse.json({ folders: FOLDERS })),
+      http.patch('/api/documents/:id/folder', () => HttpResponse.json(nameHeld, { status: 409 }))
+    )
+    const ask = vi.fn(async () => null)
+    const user = userEvent.setup()
+    render(
+      <NameConflictAskContext.Provider value={ask}>
+        <MenuOf document={{ ...DOCUMENT, folderId: 'f-flucht' }} scope="files" {...folders} />
+      </NameConflictAskContext.Provider>
+    )
+    await openMove(user)
+    await user.click(await screen.findByTestId('folder-picker-f-statik'))
+
+    await waitFor(() => expect(ask).toHaveBeenCalledWith(expect.objectContaining({ rows: [expect.objectContaining({ path: 'Brandschutz/Fluchtwege/Einreichplan_EG.pdf' })] })))
   })
 })
 

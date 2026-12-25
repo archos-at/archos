@@ -20,7 +20,7 @@ import {
 } from './action-entries'
 import { useDocumentActions, type ActionableDocument, type DocumentActions } from './use-document-actions'
 import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
-import { documentPathIn, sortedFolderDestinations, type FolderDestination, type PathFolder } from '../../lib/folder-path-label'
+import { sortedFolderDestinations, type FolderDestination, type PathFolder } from '../../lib/folder-path-label'
 import { FolderPickerSheet } from '../folder-picker-sheet'
 import { CopyPickerSheet } from '../copy-picker-sheet'
 import { ShelfFolderPickerSheet } from '../shelf-folder-picker-sheet'
@@ -133,7 +133,6 @@ export function useDocumentActionMenu({
     onReingested,
     onCancelled,
     onMoved,
-    folderPath: (folderId, name) => documentPathIn(folders ?? [], folderId, name),
   })
   const fetching = downloads ?? documentActions
   const isPage = isPageFile(document)
@@ -282,9 +281,9 @@ export function useDocumentActionMenu({
     currentFolderId: document.folderId ?? null,
     pending: documentActions.isMoving,
     onCloseAutoFocus: returnFocus,
-    onPick: (folderId: string | null, folderName: string) => {
+    onPick: (folderId: string | null, folderName: string, shelfFolders?: readonly PathFolder[]) => {
       setMoveOpen(false)
-      void documentActions.move(folderId, folderName)
+      void documentActions.move(folderId, folderName, shelfFolders ?? folders ?? destinations?.map(({ folder }) => folder))
     },
   }
 
