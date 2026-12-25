@@ -137,15 +137,6 @@ export const research: typeof en.research = {
     },
   },
 
-
-
-
-
-  fileCard: {
-    lines: '{count, plural, one {# Zeile} other {# Zeilen}}',
-    content: 'Inhalt',
-  },
-
   fileSourceCard: {
     statusUploading: 'Wird hochgeladen...',
     statusIngesting: 'Wird gelesen',

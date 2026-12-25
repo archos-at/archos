@@ -131,15 +131,6 @@ export const research = {
     },
   },
 
-
-
-
-
-  fileCard: {
-    lines: '{count, plural, one {# line} other {# lines}}',
-    content: 'Content',
-  },
-
   fileSourceCard: {
     statusUploading: 'Uploading...',
     statusIngesting: 'Reading',

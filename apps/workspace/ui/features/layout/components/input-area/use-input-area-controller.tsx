@@ -71,7 +71,7 @@ import type { TrackedFile } from '@/features/documents/types'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { useFilePeekBesideChat } from '@/features/documents/components/file-preview-host'
 
-export type ConnectionMode = 'sse' | 'websocket'
+type ConnectionMode = 'sse' | 'websocket'
 
 export interface InputAreaProps {
   placeholder?: string
