@@ -46,7 +46,7 @@ export function installWeb(
         template: {
           metadata: { labels, annotations: webMailPodAnnotations(cfg) },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             imagePullSecrets,
             terminationGracePeriodSeconds: shutdown.terminationGracePeriodSeconds,
             securityContext: { runAsNonRoot: true, runAsUser: UID.web, runAsGroup: UID.web },

@@ -101,7 +101,7 @@ export function buildOnlineIndexes(
         template: {
           metadata: { labels: commonLabels(name) },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             restartPolicy: "OnFailure",
             ...onNodeGroup(cfg.nodeGroups.app),
             containers: [

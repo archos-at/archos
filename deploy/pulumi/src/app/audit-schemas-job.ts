@@ -27,7 +27,7 @@ export function reconcileAuditSchemas(
         template: {
           metadata: { labels: commonLabels(logicalName("grid-app-audit-schemas")) },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             imagePullSecrets: w.imagePullSecrets,
             restartPolicy: "OnFailure",
             securityContext: { runAsNonRoot: true, runAsUser: UID.frontend, runAsGroup: UID.frontend },

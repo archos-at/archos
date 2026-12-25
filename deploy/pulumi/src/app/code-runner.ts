@@ -80,7 +80,7 @@ export function installCodeRunner(
         template: {
           metadata: { labels },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             automountServiceAccountToken: false,
             imagePullSecrets,
             terminationGracePeriodSeconds: shutdown.terminationGracePeriodSeconds,
