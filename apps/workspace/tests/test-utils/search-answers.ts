@@ -15,6 +15,7 @@ export function fileSearchHit(file: FileItem, passage: { text: string; page: num
     folderPath: '',
     status: file.status ?? 'completed',
     contentType: file.contentType,
+    isPage: file.filename.endsWith('.md'),
     uploadedAt: file.createdAt,
     uploadedBy: null,
     documentType: null,

@@ -8,6 +8,9 @@ improvements:
   - >
     Folding the sidebar away and bringing it back is now one smooth movement, and every icon stays exactly where it was.
   - >
+    When you switch between Personal and Project, the page now moves along with the switch, like a swipe. Before, it was
+    replaced in one jump.
+  - >
     Press G and wait a moment: the sidebar shows the key for each place, also on your personal side.
 fixes:
   - >

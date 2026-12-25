@@ -36,7 +36,7 @@ export const chatActivityOf = (
   if (contentLocked) return null
   const said = messages.filter((message) => SAID_MESSAGE_TYPES.has(message.messageType ?? ''))
   const running = runningTurnIn(turns, id)
-  if (running && !endedElsewhere(said, running.turnId, attention)) return running.interaction ? 'waiting' : 'working'
+  if (running && !endedElsewhere(said, running.turnId, attention)) return 'working'
 
   const last = said.at(-1)
   const listed = attention && !listingIsBehind(said, attention) ? attention : null

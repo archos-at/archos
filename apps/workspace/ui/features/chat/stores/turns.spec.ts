@@ -438,37 +438,17 @@ describe('a turn that fails mid-answer', () => {
   })
 })
 
-describe('a question for the asker, then the answer', () => {
+describe('a turn that ends on a question for the asker', () => {
   const hitl = wireEvents('turn-hitl.jsonl')
 
-  it('opens a prompt card and the pending question, and closes the question when it is resolved', async () => {
-    const { turnId } = ask(hitl)
-    useChatStore.getState().applyTurnEvents(upTo(hitl, 4))
-
-    const prompt = messages().find((message) => message.messageType === 'prompt')!
-    expect(prompt).toMatchObject({ promptId: 'ask_01J9Z6', promptParentId: turnId, promptInputType: 'choice' })
-    expect(prompt.promptOptions?.[0]).toEqual({ id: '1', label: expect.any(String) })
-    expect(useChatStore.getState().pendingInteraction).toEqual({
-      turnId,
-      interactionId: 'ask_01J9Z6',
-      input: 'choice',
-    })
-    expect(useChatStore.getState().isStreaming).toBe(false)
-    await vi.waitFor(() =>
-      expect(client.createMessage).toHaveBeenCalledWith(CONVERSATION_OF(hitl), expect.objectContaining({ id: prompt.id }))
-    )
-
-    useChatStore.getState().applyTurnEvents(from(upTo(hitl, 6), 5))
-    expect(useChatStore.getState().pendingInteraction).toBeNull()
-    expect(useChatStore.getState().isStreaming).toBe(true)
-  })
-
-  it('draws the answer once the turn ends', () => {
+  it('draws it as a prompt in the answer’s place and ends the stream', () => {
     ask(hitl)
     useChatStore.getState().applyTurnEvents(hitl)
-    const responses = messages().filter((message) => message.messageType === 'agent_response')
-    expect(responses).toHaveLength(1)
-    expect(responses[0]!.content).toBeTruthy()
+
+    const prompt = messages().find((message) => message.messageType === 'prompt')!
+    expect(prompt).toMatchObject({ promptId: 'ask_01J9Z6', promptInputType: 'choice' })
+    expect(prompt.promptOptions?.[0]).toEqual({ id: '1', label: expect.any(String) })
+    expect(messages().some((message) => message.messageType === 'agent_response')).toBe(false)
     expect(useChatStore.getState().isStreaming).toBe(false)
   })
 })
@@ -542,22 +522,15 @@ describe('a turn in a chat the reader left', () => {
     expect(activity(CONVERSATION)).toBe('answered')
   })
 
-  it('files a question for the asker in its own thread and reads as waiting, not working', async () => {
-    const { turnId, conversationId } = ask(hitl)
+  it('files a question for the asker in its own thread, not the one now open, and reads as waiting', () => {
+    const { conversationId } = ask(hitl)
     leave()
-    useChatStore.getState().applyTurnEvents(upTo(hitl, 4))
+    useChatStore.getState().applyTurnEvents(hitl)
 
     const prompt = left(conversationId).messages.find((message) => message.messageType === 'prompt')!
-    expect(prompt).toMatchObject({ promptParentId: turnId })
+    expect(prompt).toMatchObject({ promptId: 'ask_01J9Z6' })
     expect(messages()).toEqual([])
-    expect(useChatStore.getState().pendingInteraction).toBeNull()
     expect(activity(conversationId)).toBe('waiting')
-    await vi.waitFor(() =>
-      expect(client.createMessage).toHaveBeenCalledWith(conversationId, expect.objectContaining({ id: prompt.id }))
-    )
-
-    useChatStore.getState().selectConversation(conversationId)
-    expect(useChatStore.getState().pendingInteraction).toMatchObject({ turnId })
   })
 
   it('is marked as failed, not as answered, when it fails, and its error card lands in its own thread', async () => {

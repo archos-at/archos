@@ -106,13 +106,13 @@ export function RailModeSwitch({
               className={cn(
                 'relative',
                 RAIL_TRACK_TILE,
-                personal ? RAIL_THUMB : 'text-muted-foreground hover:text-foreground'
+                personal ? RAIL_THUMB.personal : 'text-muted-foreground hover:text-foreground'
               )}
             >
               <UserRound className="size-4" aria-hidden />
               {callingThere > 0 && (
                 <>
-                  <YourTurnDot className="absolute right-1 top-1" />
+                  <YourTurnDot onInk={personal} className="absolute right-0.5 top-0.5" />
                   <span className="sr-only">{t('chatsWaiting', { count: callingThere })}</span>
                 </>
               )}
@@ -133,7 +133,7 @@ export function RailModeSwitch({
         aria-current={shown ? 'true' : undefined}
         className={cn(
           'relative z-10 flex h-7 min-w-0 items-center justify-center rounded-inline px-2 text-[13px] transition-colors duration-quick ease-out hover:duration-0 motion-reduce:transition-none pointer-coarse:h-11',
-          shown ? 'text-foreground font-medium' : 'text-muted-foreground hover:text-foreground'
+          shown ? cn('font-medium', value === 'personal' ? 'text-primary-foreground' : 'text-foreground') : 'text-muted-foreground hover:text-foreground'
         )}
       >
         <span className="truncate">{labels[value]}</span>
@@ -160,8 +160,8 @@ export function RailModeSwitch({
         aria-hidden
         data-slot="rail-mode-thumb"
         className={cn(
-          RAIL_THUMB,
-          'absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] transition-[translate] duration-quick ease-entrance motion-reduce:transition-none',
+          RAIL_THUMB[mode],
+          'absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] transition-[translate,background-color,box-shadow] duration-quick ease-entrance motion-reduce:transition-none',
           mode === 'project' && 'translate-x-full'
         )}
       />

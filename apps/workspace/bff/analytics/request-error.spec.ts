@@ -72,7 +72,7 @@ describe('request errors through @posthog/next', () => {
     expect(second).toBe(first)
     expect(createOnRequestError).toHaveBeenCalledTimes(1)
     expect(createOnRequestError.mock.calls[0]?.[0]).toMatchObject({
-      apiKey: 'phc_test',
+      projectToken: 'phc_test',
       host: 'https://eu.i.posthog.com',
       serverOptions: { disableGeoip: true, before_send: scrubServerEvent },
       beforeCapture,

@@ -37,6 +37,17 @@ beforeEach(() => {
 })
 
 describe('the Persönlich | Projekt switch moves at once (the rail’s transition)', () => {
+  test('the person’s own side is ink and a project is paper, open and folded', () => {
+    const { unmount } = show('project')
+    expect(thumb()).toHaveClass('bg-sheet')
+    fireEvent.click(screen.getByTestId('rail-mode-personal'))
+    expect(thumb()).toHaveClass('bg-primary')
+    expect(screen.getByTestId('rail-mode-personal')).toHaveClass('text-primary-foreground')
+    unmount()
+    show('personal', ['p1'], true)
+    expect(screen.getByTestId('rail-mode-project')).toHaveClass('bg-primary')
+  })
+
   test('a click slides the thumb before the route lands, and navigates once', async () => {
     const user = userEvent.setup()
     show()
@@ -143,5 +154,15 @@ describe('a chat that waits on the other side', () => {
     unmount()
     showCalling('project', 1, true)
     expect(document.querySelector('[data-slot="your-turn-dot"]')?.closest('a')).toHaveAttribute('href', '/app/personal/chat')
+  })
+
+  test('folded, the person’s own tile is ink, so the dot on it is the one drawn for ink', () => {
+    const dot = () => document.querySelector('[data-slot="your-turn-dot"]')
+    const { unmount } = showCalling('personal', 1, true)
+    expect(dot()).toHaveClass('bg-your-turn-on-ink')
+    expect(dot()?.closest('a')).toHaveClass('bg-primary')
+    unmount()
+    showCalling('project', 1, true)
+    expect(dot()).toHaveClass('bg-your-turn')
   })
 })

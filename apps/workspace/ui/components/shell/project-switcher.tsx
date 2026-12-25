@@ -184,7 +184,7 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOf
         data-project-selector=""
         data-focus-inset=""
         aria-label={triggerLabel}
-        className={collapsed ? cn(RAIL_TRACK_TILE, RAIL_THUMB) : TRIGGER}
+        className={collapsed ? cn(RAIL_TRACK_TILE, RAIL_THUMB.project) : TRIGGER}
       >
         {collapsed ? (
           <span

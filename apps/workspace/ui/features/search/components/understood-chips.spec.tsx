@@ -66,6 +66,7 @@ describe('the similar-in-meaning hits', () => {
       id,
       name: `${id}.pdf`,
       filename: `${id}.pdf`,
+      isPage: false,
       shelf: 'project',
       projectId: null,
       projectName: null,

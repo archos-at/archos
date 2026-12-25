@@ -4,8 +4,14 @@ import { cn } from '@/lib/utils'
 import { isYourTurn, type ConversationActivity } from '@/lib/turns/conversation-activity'
 
 /** „Your turn“: the one dot of the chat lists, and the only colour in them. */
-export function YourTurnDot({ className }: { className?: string }): JSX.Element {
-  return <span aria-hidden data-slot="your-turn-dot" className={cn('bg-your-turn block size-1.5 shrink-0 rounded-full', className)} />
+export function YourTurnDot({ onInk = false, className }: { onInk?: boolean; className?: string }): JSX.Element {
+  return (
+    <span
+      aria-hidden
+      data-slot="your-turn-dot"
+      className={cn(onInk ? 'bg-your-turn-on-ink' : 'bg-your-turn', 'block size-1.5 shrink-0 rounded-full', className)}
+    />
+  )
 }
 
 /** An unread answer has no mark, its name stands in ink. The caller says the state in words. */

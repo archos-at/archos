@@ -47,11 +47,10 @@ import { RailModeSwitch } from './rail-mode-switch'
 import { RailNavItem } from './rail-nav-item'
 import { moveTo, shownSide, useRailSide } from './rail-side'
 import { RAIL_TRACK_BOTTOM } from './rail-track'
-import { NEW_PERSONAL_CHAT_HREF, PERSONAL_CHAT_PATH, PERSONAL_SHELF_PATH, type RailMode } from './rail-mode'
+import { NEW_PERSONAL_CHAT_HREF, PERSONAL_CHAT_PATH, PERSONAL_SHELF_PATH, SIDE_DIRECTION, type RailMode } from './rail-mode'
 import { ConnectionBand } from './connection-band'
 import { TOUR_ANCHORS, sectionAnchor } from '@/lib/onboarding/product-tour'
 
-const SIDE_DIRECTION: Record<RailMode, number> = { personal: -1, project: 1 }
 const SIDE_SLIDE_PX = 10
 
 /** The side that goes is gone before the one that comes can be read, so no two lists lie over each other. */

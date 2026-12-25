@@ -68,7 +68,6 @@ run          bff/project-issues/repository.integration.spec.ts
 run          bff/annotations/site-photo-repository.integration.spec.ts
 run          bff/annotations/set-aside-repository.integration.spec.ts
 run          bff/annotations/view-frame.integration.spec.ts
-run          bff/annotations/narrowing-backfill.integration.spec.ts
 run          bff/drawing-reviews/repository.integration.spec.ts
 run          bff/drawing-reviews/revision-changes-repository.integration.spec.ts
 run          bff/review-meetings/repository.integration.spec.ts

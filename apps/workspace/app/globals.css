@@ -838,9 +838,12 @@ body {
 }
 
 /* „Sie sind dran“ as a small dot: between the ochre that fills and the ochre that is read, bright enough to be
-   seen as a colour at 6px and 3:1 on the rail. */
+   seen as a colour at 6px and 3:1 on the rail. Ink is the other theme's paper, so on ink it is that theme's dot. */
 @utility bg-your-turn {
   background-color: var(--your-turn);
+}
+@utility bg-your-turn-on-ink {
+  background-color: var(--your-turn-on-ink);
 }
 
 @utility bg-input-background {
@@ -1159,6 +1162,13 @@ body {
   &:nth-child(3) {
     animation-delay: calc(var(--motion-ambient) / 5);
   }
+}
+
+/* The page a side change takes away, as it last stood (`PageSwipe`): nothing in it starts over. */
+[data-still],
+[data-still] * {
+  animation: none !important;
+  transition: none !important;
 }
 
 /* The rail folding and unfolding. Its width moves; what is drawn in it does not, because every icon stands at the

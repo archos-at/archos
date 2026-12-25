@@ -1,5 +1,0 @@
-{"expires": "drop after release 2027-W02",
-  "kind": "workspace",
-  "phase": "after-switch",
-  "command": ["node", "workers/frame-camera-less-views.js"]
-}

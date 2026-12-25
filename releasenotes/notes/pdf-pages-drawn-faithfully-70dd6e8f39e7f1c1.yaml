@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-25
+improvements:
+  - >
+    Pages of a PDF are drawn more faithfully, above all shadings, hatchings made of repeated patterns and thin dashed
+    lines.

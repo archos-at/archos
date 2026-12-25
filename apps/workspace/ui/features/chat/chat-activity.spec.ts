@@ -17,7 +17,7 @@ const question = said('q', 'user', 10)
 const answer = said('a', 'agent_response', 9)
 const prompt = said('p', 'prompt', 9, { promptId: 'p1' })
 const listedAs = (messageId: string, minutesAgo: number, over: Partial<ChatAttention> = {}): ChatAttention => ({ messageId, saidAt: at(minutesAgo).toISOString(), waits: false, unread: null, ...over })
-const turn = (over: Partial<TurnView> = {}): Record<string, TurnView> => ({ q: { turnId: 'q', conversationId: 'c', phase: 'running', lastSeq: 1, ...over } as TurnView })
+const RUNNING: Record<string, TurnView> = { q: { turnId: 'q', conversationId: 'c', phase: 'running', lastSeq: 1 } as TurnView }
 
 const activity = (
   messages: ChatMessage[],
@@ -27,15 +27,14 @@ const activity = (
 ) => chatActivityOf({ id: 'c', messages, attention, contentLocked }, { turns: {}, unseenAnswers: {}, currentUserId: 'me', chatOnScreen: null, ...known })
 
 describe('what a chat is doing, from what this browser saw and what the server lists', () => {
-  test('a turn running here works, and waits while it asks', () => {
-    expect(activity([question], null, { turns: turn() })).toBe('working')
-    expect(activity([question], null, { turns: turn({ interaction: { interaction_id: 'p1' } as TurnView['interaction'] }) })).toBe('waiting')
+  test('a turn running here works', () => {
+    expect(activity([question], null, { turns: RUNNING })).toBe('working')
   })
 
   test('a turn this browser lost sight of has ended once the server lists what came after its question', () => {
-    expect(activity([question], listedAs('a', 9, { unread: 'answered' }), { turns: turn() })).toBe('answered')
-    expect(activity([question], listedAs('q', 10), { turns: turn() })).toBe('working')
-    expect(activity([question], listedAs('older', 60, { unread: 'answered' }), { turns: turn() })).toBe('working')
+    expect(activity([question], listedAs('a', 9, { unread: 'answered' }), { turns: RUNNING })).toBe('answered')
+    expect(activity([question], listedAs('q', 10), { turns: RUNNING })).toBe('working')
+    expect(activity([question], listedAs('older', 60, { unread: 'answered' }), { turns: RUNNING })).toBe('working')
   })
 
   test('a chat never opened here says what the server lists', () => {
