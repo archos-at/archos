@@ -655,7 +655,7 @@ export function useInputAreaController({
     reportDictationError,
     explainDictation,
     threadAwaitsHuman,
-    activeMentions,
+    addressee,
     mentionPickerOpen,
     sendScreenedMasked,
     editScreened,

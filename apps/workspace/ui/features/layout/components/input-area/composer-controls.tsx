@@ -264,8 +264,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
         {controller.canMention && (
           <AddresseeIndicator
             className={LEAVES_AT_REST}
-            mentions={controller.activeMentions}
-            awaitingHuman={controller.threadAwaitsHuman}
+            addressee={controller.addressee}
             onMentionSomeone={
               controller.cannotContribute ? undefined : controller.handleMentionSomeone
             }
