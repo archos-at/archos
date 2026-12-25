@@ -33,6 +33,11 @@ describe('the lines of a subject', () => {
     ])
   })
 
+  it('counts the lines with dots through, before the crowds that show none yet', () => {
+    const crowd = subject({ readings: [line('0,70 m', 'a'), line('0,90 m', ...'bcdefgh'), line('1,00 m', 'i')] })
+    expect(readingLines(crowd).map(({ number, value }) => [number, value])).toEqual([[1, '0,70 m'], [3, '0,90 m'], [2, '1,00 m']])
+  })
+
   it('names the element and its value on the dot, and passes no verdict', () => {
     const found = subjectFindings(doors, 'fehlt')
     expect(found.map(({ number, words }) => [number, words])).toEqual([

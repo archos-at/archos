@@ -42,13 +42,17 @@ export function valueRange(first: string, last: string): [string, string] {
   return [unit && first.endsWith(unit) ? first.slice(0, -unit.length) : first, last]
 }
 
+export const isDottedAtOnce = ({ total }: Pick<ReadingLine, 'total'>): boolean => total <= MOST_DOTTED_BEFORE_CHOSEN
+
 export function readingLines(subject: BimConfirmedReadings): ReadingLine[] {
   const gaps = Map.groupBy(subject.unknowns, ({ reading }) => reading)
   const unlisted = subject.unread - subject.unknowns.length
-  return [
+  const lines = [
     ...subject.readings,
     ...[...gaps].map(([reading, elements], index) => ({ reading, value: null, total: elements.length + (index === 0 ? unlisted : 0), elements })),
-  ].map((line, index) => ({ ...line, number: index + 1 }))
+  ]
+  const numbered = [...lines.filter(isDottedAtOnce), ...lines.filter((line) => !isDottedAtOnce(line))]
+  return lines.map((line) => ({ ...line, number: numbered.indexOf(line) + 1 }))
 }
 
 /** Lines without a value always stay in view, and of the values both ends. */
@@ -75,7 +79,7 @@ export function subjectFindings(subject: BimConfirmedReadings, missing: string):
   const lines = readingLines(subject)
   const { low, high } = listedLines(lines)
   const listed = new Set([...low, ...high].map(({ number }) => number))
-  return lines.flatMap((line) => lineFindings(subject.ruleId, line, missing, listed.has(line.number) && line.total <= MOST_DOTTED_BEFORE_CHOSEN))
+  return lines.flatMap((line) => lineFindings(subject.ruleId, line, missing, listed.has(line.number) && isDottedAtOnce(line)))
 }
 
 const valuesOf = (subjects: readonly BimConfirmedReadings[], ruleId: string | null): ReadonlyMap<string, string> =>

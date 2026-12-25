@@ -132,7 +132,7 @@ export function IfcCompliancePanel({
               {/* `download` without a value: the response names the file, since only it knows the revision. */}
               <a href={bcfHref} download title={t('compliance.export.hint')} aria-label={gaps === 1 ? t('compliance.export.actionOne') : t('compliance.export.action', { count: gaps })}>
                 <Download className="size-3.5" aria-hidden="true" />
-                BCF
+                {t('compliance.export.short')}
               </a>
             </Button>
           )}

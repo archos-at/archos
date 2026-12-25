@@ -16,7 +16,7 @@ import type { BimReadElement } from '@/lib/bim/reading-types'
 import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
 import { cn } from '@/lib/utils'
 import type { CheckStage } from '../hooks/use-model-check'
-import { lineFindings, listedLines, nameOf, readingLines, topicName, valueRange, type CheckFinding, type ReadingLine } from '../lib/check-stage'
+import { isDottedAtOnce, lineFindings, listedLines, nameOf, readingLines, topicName, valueRange, type CheckFinding, type ReadingLine } from '../lib/check-stage'
 import type { JudgedGroup } from '../lib/judgement'
 import type { BimHighlightStatus } from '../lib/model-index'
 import { ShowLink } from './show-in-program'
@@ -231,7 +231,7 @@ function LineRow({ topic, line, check, onChoose }: { topic: string; line: Readin
           check.show(lineFindings(topic, line, t('compliance.walk.missing'), true), null)
         }}
       >
-        {mark}
+        {isDottedAtOnce(line) || unfolded ? mark : <span className="size-5 shrink-0" />}
         <span className="shrink-0 font-medium">{t('compliance.elements', { count: line.total })}</span>
         <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">{storeysOf(line)}</span>
         <span className="min-w-12 shrink-0 text-right font-medium tabular-nums">{value}</span>

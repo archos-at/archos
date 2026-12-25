@@ -162,15 +162,15 @@ describe('IfcCompliancePanel', () => {
 
     it('lands the reader in the note field they just asked for', async () => {
       panel({ rules: [subject({ ruleId: 'oib2-fire-resistance-load-bearing', unread: 34 })], onConfirm: vi.fn() })
-      await userEvent.click(screen.getByRole('button', { name: 'Confirm manually' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Confirm as met yourself' }))
       expect(document.activeElement).toBe(screen.getByLabelText('Why this is settled (optional)'))
     })
 
     it('gives focus back to the button that opened the form when it is cancelled', async () => {
       panel({ rules: [subject({ ruleId: 'oib2-fire-resistance-load-bearing', unread: 34 })], onConfirm: vi.fn() })
-      await userEvent.click(screen.getByRole('button', { name: 'Confirm manually' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Confirm as met yourself' }))
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confirm manually' }))
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confirm as met yourself' }))
     })
 
     it('asks before deleting a signed record', async () => {
@@ -199,7 +199,7 @@ describe('IfcCompliancePanel', () => {
       const onConfirm = vi.fn().mockRejectedValue(new Error('403'))
       panel({ rules: [subject({ ruleId: 'oib2-fire-resistance-load-bearing', unread: 34 })], onConfirm })
 
-      await userEvent.click(screen.getByRole('button', { name: 'Confirm manually' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Confirm as met yourself' }))
       await userEvent.type(screen.getByLabelText('Why this is settled (optional)'), 'Geprüft')
       await userEvent.click(screen.getByRole('button', { name: 'Save confirmation' }))
 
@@ -210,7 +210,7 @@ describe('IfcCompliancePanel', () => {
 
     it('offers nothing to confirm where the model holds no such element', () => {
       panel({ rules: [EMPTY], onConfirm: vi.fn() })
-      expect(screen.queryByRole('button', { name: 'Confirm manually' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Confirm as met yourself' })).not.toBeInTheDocument()
     })
 
     it('shows a confirmation to a viewer who cannot add one', () => {

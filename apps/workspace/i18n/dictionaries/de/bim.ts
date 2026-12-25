@@ -200,7 +200,7 @@ export const bim: typeof en.bim = {
         'Die zu diesem Projekt erfassten Bestätigungen konnten nicht gelesen werden — vorhandene werden hier daher nicht angezeigt. Eine Anforderung unten kann bereits bestätigt sein.',
       denied:
         'Sie haben Lesezugriff auf dieses Projekt — Bestätigungen werden angezeigt, können aber nicht hinterlegt oder zurückgezogen werden. Jemand mit Bearbeitungsrecht kann das eintragen.',
-      confirm: 'Manuell bestätigen',
+      confirm: 'Selbst als erfüllt bestätigen',
       reconfirm: 'Für diese Fassung erneut bestätigen',
       withdraw: 'Zurückziehen',
       withdrawConfirm: 'Diese Bestätigung samt Notiz löschen?',
@@ -219,6 +219,7 @@ export const bim: typeof en.bim = {
       title: 'Was dem Modell fehlt',
     },
     export: {
+      short: 'Lücken als BCF',
       action: 'Fehlende Angaben als BCF ({count})',
       actionOne: 'Fehlende Angabe als BCF',
       hint: 'BCF 2.1 — öffnet in ArchiCAD, Revit, Solibri oder BIMcollab als Aufgabenliste und markiert die betroffenen Bauteile im Modell. Bereits bestätigte Anforderungen sind darin als erledigt markiert.',

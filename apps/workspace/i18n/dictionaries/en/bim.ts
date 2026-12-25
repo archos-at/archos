@@ -196,7 +196,7 @@ export const bim = {
         'The confirmations recorded for this project could not be read, so any that exist are not shown here. A rule below may already have been signed off.',
       denied:
         'You have read access to this project, so confirmations are shown but cannot be added or withdrawn. Someone with edit access can record this one.',
-      confirm: 'Confirm manually',
+      confirm: 'Confirm as met yourself',
       reconfirm: 'Confirm again for this revision',
       withdraw: 'Withdraw',
       withdrawConfirm: 'Delete this confirmation and its note?',
@@ -215,6 +215,7 @@ export const bim = {
       title: 'What the model is missing',
     },
     export: {
+      short: 'Gaps as BCF',
       action: 'Missing values as BCF ({count})',
       actionOne: 'Missing value as BCF',
       hint: 'BCF 2.1 — opens in ArchiCAD, Revit, Solibri or BIMcollab as a task list and selects the affected elements in the model. Requirements you have confirmed arrive marked done.',
