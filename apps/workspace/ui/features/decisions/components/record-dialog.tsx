@@ -121,7 +121,8 @@ export function RecordDialog({
   const decided = { ...deciderFields(decider), ...(draft.decidedOn && { decidedOn: draft.decidedOn }) }
 
   const typed = useDeferredValue(statement)
-  const holding = useMemo(() => decisions.filter(({ standing }) => standing === 'confirmed'), [decisions])
+  const ended = recording.kind === 'new' && recording.after?.confirmedByUserId ? recording.after : null
+  const holding = useMemo(() => decisions.filter(({ id, standing }) => standing === 'confirmed' && id !== ended?.id), [decisions, ended?.id])
   const folderToAskAbout = recording.kind === 'new' && recording.after ? null : draft.folder
   const aModelMayRead = recording.kind === 'new' && !recording.after && !isQuestion && !draft.internal
   const hint = useDecisionSuggestion(projectId, aModelMayRead ? statement : '')
@@ -141,7 +142,6 @@ export function RecordDialog({
   }, [recording.kind, typed, holding, matters, draft.changes, folderToAskAbout])
   const candidates = (earlier ? [earlier] : beside).filter((one) => coversAll(draft, one))
   const changes = candidates.find(({ id }) => id === draft.changes)?.id ?? null
-  const ended = recording.kind === 'new' && recording.after?.confirmedByUserId ? recording.after : null
   const write = async (replaced: string | null, place: Pick<Draft, 'folder' | 'appliesTo'>, besides: readonly SameMatter[] = []): Promise<DecisionView> => {
     if (question) return decideQuestion(projectId, question.id, { revision: question.revision, statement, ...decided, ...reason })
     const appliesTo = place.appliesTo?.trim()
