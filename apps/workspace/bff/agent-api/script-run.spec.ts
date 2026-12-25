@@ -40,6 +40,7 @@ vi.mock('./script-run-design', async (importOriginal) => ({
 }))
 
 const { offersScriptRun, runScript } = await import('./script-run')
+const { runFile, withRunFiles } = await import('./run-files')
 
 type Received = { type: string; tools?: string[]; input?: unknown; timeoutMs?: number }
 
@@ -122,7 +123,7 @@ describe('script-run, code mode for an outside agent', () => {
     const result = await runScript(outside, { source: 'export default async () => 1', operations: ['project-list'], input: { a: 1 } })
 
     expect(received[0]).toMatchObject({ type: 'run', tools: ['project_list'], input: { a: 1 }, timeoutMs: 60_000 })
-    expect(callOperationTool).toHaveBeenCalledWith({ ...budgeted, codeRun: true }, { name: 'project-list', input: { query: { nameContains: 'Holz' } } })
+    expect(callOperationTool).toHaveBeenCalledWith({ ...budgeted, codeRun: true, takesFiles: expect.anything() }, { name: 'project-list', input: { query: { nameContains: 'Holz' } } })
     expect(result.isError).toBeUndefined()
     expect(result.structuredContent).toMatchObject({ status: 'ok', value: { projects: [{ id: 'p1' }] }, calls: [{ operation: 'project-list', ok: true }] })
   })
@@ -131,7 +132,7 @@ describe('script-run, code mode for an outside agent', () => {
     callOperationTool.mockResolvedValue({ content: [{ type: 'text', text: 'passages' }] })
     script = callsThen([{ name: 'knowledge_search', args: { query: 'Brandabschottung' } }], (replies) => ({ status: 'ok', value: replies, files: [] }))
     await runScript(outside, { source: 'x', operations: ['knowledge-search'] })
-    expect(callOperationTool).toHaveBeenCalledWith({ ...budgeted, codeRun: true }, { name: 'knowledge-search', input: { query: 'Brandabschottung' } })
+    expect(callOperationTool).toHaveBeenCalledWith({ ...budgeted, codeRun: true, takesFiles: expect.anything() }, { name: 'knowledge-search', input: { query: 'Brandabschottung' } })
   })
 
   it('refuses inside a script what needs the person, and an operation it did not declare, without running either', async () => {
@@ -181,7 +182,36 @@ describe('script-run, code mode for an outside agent', () => {
     await runScript(outside, { source })
 
     expect(received[0]).toMatchObject({ tools: ['project_list', 'document_get'] })
-    expect(callOperationTool).toHaveBeenCalledWith({ ...budgeted, codeRun: true }, { name: 'project-list', input: {} })
+    expect(callOperationTool).toHaveBeenCalledWith({ ...budgeted, codeRun: true, takesFiles: expect.anything() }, { name: 'project-list', input: {} })
+  })
+
+  const answersAFile = (cancel: () => void) =>
+    withRunFiles({ content: [] }, [runFile('plan', 'plan.pdf', 'application/pdf', 3, new ReadableStream({ cancel }))])
+
+  it('says so where the runner cannot take a file, as one still to be updated', async () => {
+    const cancel = vi.fn()
+    callOperationTool.mockResolvedValue(answersAFile(cancel))
+    script = callsThen([{ name: 'project_list', args: {} }], (replies) => ({ status: 'ok', value: replies, files: [] }))
+
+    const result = await runScript(outside, { source: 'x', operations: ['project-list'] })
+
+    expect((result.structuredContent as { value: unknown[] }).value[0]).toMatchObject({ ok: false, error: expect.stringContaining('could not be handed to the script') })
+    expect(cancel).toHaveBeenCalled()
+  })
+
+  it('lets go of a file that arrives after the run has ended', async () => {
+    const cancel = vi.fn()
+    let arrive = () => {}
+    callOperationTool.mockReturnValue(new Promise((resolve) => (arrive = () => resolve(answersAFile(cancel)))))
+    script = (socket) => {
+      socket.send(JSON.stringify({ type: 'tool_call', id: 1, name: 'project_list', args: {}, takesFiles: true }))
+      socket.send(JSON.stringify({ type: 'result', status: 200, body: { status: 'ok', value: null, files: [] } }))
+    }
+
+    await runScript(outside, { source: 'x', operations: ['project-list'] })
+    arrive()
+
+    await vi.waitFor(() => expect(cancel).toHaveBeenCalled())
   })
 
   it('answers a name that is no operation with the way to the right one', async () => {

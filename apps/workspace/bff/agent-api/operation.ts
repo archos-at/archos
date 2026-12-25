@@ -50,6 +50,8 @@ export interface AgentOperation {
   readonly shownOnce?: readonly string[]
   readonly bodyEncoding?: BodyEncoding
   readonly binaryResponse?: readonly string[]
+  /** What a script-run call leaves out means here, where it differs from a direct call. */
+  readonly scriptDefaults?: OperationExample
   readonly readOnly?: boolean
   readonly destructive?: boolean
   readonly personDecides?: true

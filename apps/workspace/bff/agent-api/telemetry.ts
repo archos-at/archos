@@ -1,3 +1,4 @@
+import type { FileAllowance } from './run-files'
 import 'server-only'
 
 import { captureServer } from '@/lib/analytics/posthog-server'
@@ -21,6 +22,8 @@ export interface McpCallContext {
   via?: CallVia
   askPath?: AskPath
   codeRun?: true
+  /** The caller puts a file answer on disk, so it is streamed rather than sent in the result, within what the run may still read. */
+  takesFiles?: FileAllowance
   /** The one class of operation the tool or script this call came through may run. */
   only?: OperationClass
   answersRunsAsTasks?: boolean

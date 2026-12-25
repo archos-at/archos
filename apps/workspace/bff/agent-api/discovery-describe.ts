@@ -37,6 +37,7 @@ import { renamedTo } from './catalog'
 import { takesOneCallTool } from './discovery-meta-tools'
 import { CLASS_TOOLS, classOf, classesOfVariant, toolsOf } from './operation-class'
 import type { AgentPrincipal } from './principal'
+import { RUN_FILES_IN_A_SCRIPT } from './run-files'
 import { offersScriptRun } from './script-run-offer'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
@@ -72,16 +73,15 @@ function backendAnswer(principal: AgentPrincipal, op: BackendOperation): string 
       ? `${SCRIPT_TEXT} }, the same text.`
       : `${SCRIPT_TEXT}, ${keys.join(', ')} }: result is the same text, uncut, and the other keys are what the operation read ` +
         `as records (only those it has)${op.answersWithSources ? '; sources are the passages, in the order the text numbers them' : ''}.`
-  return `Text to read. ${script} ${IMAGE_ANSWER}`
+  return `Text to read. ${script} ${IMAGE_ANSWER} ${RUN_FILES_IN_A_SCRIPT}`
 }
 
 function answerOf(principal: AgentPrincipal, routes: readonly AgentOperation[]): string {
-  if (routes.every((route) => route.binaryResponse)) return FILE_ANSWER
-  return [
-    TEXT_ANSWER,
-    ...(offersScriptRun(principal) ? [IN_A_SCRIPT] : []),
-    ...(routes.some((route) => route.binaryResponse) ? [`A variant that answers a file: ${FILE_ANSWER}`] : []),
-  ].join(' ')
+  const inScript = offersScriptRun(principal)
+  const answersFiles = routes.some((route) => route.binaryResponse)
+  const file = inScript ? `${FILE_ANSWER} ${RUN_FILES_IN_A_SCRIPT}` : FILE_ANSWER
+  if (routes.every((route) => route.binaryResponse)) return file
+  return [TEXT_ANSWER, ...(inScript ? [IN_A_SCRIPT] : []), ...(answersFiles ? [`A variant that answers a file: ${file}`] : [])].join(' ')
 }
 
 type Described = { described: Record<string, unknown> } | { refusal: CallToolResult }

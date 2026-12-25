@@ -5,7 +5,6 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import WebSocket from 'ws'
 import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
-import { mimeTypeForFileName } from '@/shared/config/file-upload'
 import { needsThePerson } from './confirmation'
 import { callOperationTool, catalogCallOf } from './discovery-call'
 import { isRecord } from './json-record'
@@ -15,7 +14,9 @@ import { findCallableOperation, findVisibleBackendOperation, retiredNameRefusal 
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { RUN_PROPOSAL_CAP } from './proposal-budget'
+import { FileAllowance, RUN_FILE_LIMITS_WORDS, mediaTypeOfRunFile, runFilesOf } from './run-files'
 import { RUN_FILE_LINK_SECONDS, linkRunFile } from './script-run-link'
+import { type ToolReply, discardReply, sendReply } from './script-run-reply'
 import { SCRIPT_READ, SCRIPT_RUN, codeRunnerUrl, offersScriptRun } from './script-run-offer'
 import { toolForCall } from './call-text'
 import { notInAReadingScript, reads } from './script-read'
@@ -58,6 +59,8 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     'runs them side by side. A call resolves to the answer uncut: the operation’s JSON object, or `{ result }` for a list, ' +
     'a text or any other value (`(await tools.project_list({})).result`), with its records beside a text (`sources` of a ' +
     'search). The default export receives `input`; what it returns comes back as `value`. ' +
+    'A call that answers a file or a picture (a document’s file, a page picture) writes it under /workspace and resolves ' +
+    `with \`files: [{ path, name, mimeType, size }]\` (node:fs reads them as Uint8Array), ${RUN_FILE_LIMITS_WORDS}. ` +
     'A refused call throws its reason. Destructive operations and decisions ' +
     'only the person makes are refused inside a script: call them on their own. A script that only reads belongs in script-read. Give each write an `idempotencyKey` in ' +
     'its input, so running the script again repeats none of them. To make a file (Word, Excel, PowerPoint, PDF), ' +
@@ -132,7 +135,6 @@ interface RunnerBody {
   durationMs: number
 }
 
-type ToolReply = { ok: true; value: unknown } | { ok: false; error: string }
 
 type CallAnswer = (operation: string, args: unknown) => Promise<ToolReply>
 
@@ -196,7 +198,9 @@ function answerer(ctx: McpCallContext, declared: ReadonlyMap<string, string>, ca
     calls.push(call)
     const result = await callOperationTool({ ...ctx, codeRun: true }, scriptCall(operation, args)).finally(() => delete call.unfinished)
     call.ok = !result.isError
-    return result.isError ? { ok: false, error: refusalText(result) } : { ok: true, value: valueOf(result) }
+    if (result.isError) return { ok: false, error: refusalText(result) }
+    const files = runFilesOf(result)
+    return files.length === 0 ? { ok: true, value: valueOf(result) } : { ok: true, value: isRecord(result.structuredContent) ? result.structuredContent : {}, files }
   }
 }
 
@@ -205,17 +209,11 @@ export function progressOf(calls: readonly ScriptCall[]): string {
   return `The script is running; ${done} of ${calls.length} call${calls.length === 1 ? '' : 's'} so far finished.`
 }
 
-function toolResultMessage(id: unknown, reply: ToolReply): string {
-  const body = JSON.stringify({ type: 'tool_result', id, ...reply })
-  if (Buffer.byteLength(body) <= SCRIPT_LIMITS.maxToolResultBytes) return body
-  const error = `The answer was larger than ${SCRIPT_LIMITS.maxToolResultBytes} bytes. Ask for less per call.`
-  return JSON.stringify({ type: 'tool_result', id, ok: false, error })
-}
-
 function exchange(
   url: string,
   payload: Record<string, unknown>,
   answer: CallAnswer,
+  allowance: FileAllowance,
   deadlineMs: number,
   signal: AbortSignal | undefined,
 ): Promise<{ status: number; body: unknown }> {
@@ -262,9 +260,7 @@ function exchange(
         const id = message.id
         void answer(String(message.name ?? ''), message.args)
           .catch((): ToolReply => ({ ok: false, error: `the call to ${String(message.name)} failed on the server` }))
-          .then((reply) => {
-            if (!settled && ws.readyState === WebSocket.OPEN) ws.send(toolResultMessage(id, reply))
-          })
+          .then((reply) => (settled ? discardReply(reply) : sendReply(ws, id, reply, { allowance, maxBytes: SCRIPT_LIMITS.maxToolResultBytes, takesFiles: message.takesFiles === true })))
       }
     })
     ws.on('error', (error) => settle(() => reject(new RunnerUnavailable(error.message))))
@@ -279,11 +275,12 @@ async function runUntilFree(
   deadlineMs: number,
   signal: AbortSignal | undefined,
   calls: readonly ScriptCall[],
+  allowance: FileAllowance,
 ) {
-  let answered = await exchange(url, payload, answer, deadlineMs, signal)
+  let answered = await exchange(url, payload, answer, allowance, deadlineMs, signal)
   for (let attempt = 0; attempt < BUSY_RETRIES && answered.status === 503 && calls.length === 0; attempt++) {
     await new Promise((done) => setTimeout(done, BUSY_BACKOFF_MS * (attempt + 1)))
-    answered = await exchange(url, payload, answer, deadlineMs, signal)
+    answered = await exchange(url, payload, answer, allowance, deadlineMs, signal)
   }
   return answered
 }
@@ -305,19 +302,6 @@ function runnerBody(body: unknown): RunnerBody {
     files,
     durationMs: typeof record.durationMs === 'number' ? record.durationMs : 0,
   }
-}
-
-const MEDIA_TYPES_BEYOND_UPLOADS: Readonly<Record<string, string>> = {
-  '.svg': 'image/svg+xml',
-  '.gif': 'image/gif',
-  '.zip': 'application/zip',
-  '.xml': 'application/xml',
-}
-
-export function mediaTypeOfRunFile(path: string): string {
-  const dot = path.lastIndexOf('.')
-  const extension = dot < 0 ? '' : path.slice(dot).toLowerCase()
-  return mimeTypeForFileName(path) || MEDIA_TYPES_BEYOND_UPLOADS[extension] || 'application/octet-stream'
 }
 
 const WORKSPACE_PREFIX = /^\/?workspace\//
@@ -550,8 +534,9 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
   try {
     const design = await designForRun(ctx.principal, runInputBudget(parsed.data))
     const mounted = await skillsForRun(ctx.principal, parsed.data.source, runInputBudget(parsed.data) - bytesOf(design.files))
-    const answer = answerer({ ...ctx, proposals: { left: RUN_PROPOSAL_CAP } }, declared, calls)
-    const answered = await run(url, parsed.data, [...design.files, ...mounted.files], declared, answer, signal, calls)
+    const allowance = new FileAllowance()
+    const answer = answerer({ ...ctx, proposals: { left: RUN_PROPOSAL_CAP }, takesFiles: allowance }, declared, calls)
+    const answered = await run(url, parsed.data, [...design.files, ...mounted.files], declared, answer, signal, calls, allowance)
     if (answered.status === 400) {
       record(400)
       const error = isRecord(answered.body) && typeof answered.body.error === 'string' ? answered.body.error : 'bad request'
@@ -596,6 +581,7 @@ function run(
   answer: CallAnswer,
   signal: AbortSignal | undefined,
   calls: readonly ScriptCall[],
+  allowance: FileAllowance,
 ) {
   const timeoutMs = (input.timeoutSeconds ?? SCRIPT_LIMITS.defaultSeconds) * 1000
   const payload = {
@@ -606,5 +592,5 @@ function run(
     timeoutMs,
     tools: [...declared.keys()],
   }
-  return runUntilFree(socketUrl(url), payload, answer, timeoutMs + 30_000, signal, calls)
+  return runUntilFree(socketUrl(url), payload, answer, timeoutMs + 30_000, signal, calls, allowance)
 }

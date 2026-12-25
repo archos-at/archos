@@ -132,6 +132,7 @@ run          bff/agent-api/synthetic-country-door.integration.spec.ts
 run          bff/agent-api/pdf-source-door.integration.spec.ts
 run          bff/agent-api/jurisdiction-door.integration.spec.ts
 run          bff/agent-api/inbox-events.integration.spec.ts
+run          bff/agent-api/script-run-files.integration.spec.ts
 run          bff/base-knowledge/platform/release-transfer.integration.spec.ts
 run          bff/base-knowledge/platform/carry.integration.spec.ts
 run          bff/jobs-queue/enqueue.integration.spec.ts
