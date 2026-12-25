@@ -125,6 +125,7 @@ export function mail(overrides: Partial<InboundMailView> & { key?: string; readi
     ifMatch: `if-${key ?? 'default'}`,
     subject: 'AW: Stellplatznachweis – Nachreichung Statik',
     sender: DEFAULT_SENDER,
+    senderParty: null,
     participants: [
       { role: 'from', name: 'DI Petra Weber', address: 'p.weber@statik-weber.at' },
       { role: 'to', name: 'Miriam Huber', address: 'm.huber@huber-architektur.at' },

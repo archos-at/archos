@@ -1,4 +1,4 @@
--- 0375: what a project decided, as a record of its own (ADR-0234).
+-- 0378: what a project decided, as a record of its own (ADR-0234).
 --
 -- A decision lived in `project_memory`, which merges and rewords notes, or in
 -- the record of a review meeting, which goes with its document. Neither can
