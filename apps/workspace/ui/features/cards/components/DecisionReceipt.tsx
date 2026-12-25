@@ -14,6 +14,8 @@ import type { OperationReceiptProps } from './operation-receipts'
 import { FailureReasons } from './FailureReasons'
 import { ProposalReceipt } from './ProposalReceipt'
 
+const inOneRow = (sentences: readonly string[]) => sentences.join('; ').replaceAll('.; ', '; ')
+
 type OperationProposal = Extract<ProposedChangeView, { kind: 'operation' }>
 type Answer = Extract<ProposedDecisionChange, { act: 'answer' }>['answers'][number]
 
@@ -144,7 +146,7 @@ function Change({ change, stored, proposal }: { change: ProposedDecisionChange; 
           <Facts
             rows={[
               ['replaces', namesOf(t, change.replaces, stored) || t('cards.decisionProposal.nothing')],
-              ['replacedUntilNow', (decision?.replaces ?? []).map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link))).join(', ') || null],
+              ['replacedUntilNow', inOneRow((decision?.replaces ?? []).map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link)))) || null],
             ]}
           />
         </>
@@ -177,7 +179,7 @@ type Translate = ReturnType<typeof useTranslations>
 const named = (t: Translate, { number, statement, appliesTo }: { number: number | null; statement: string | null; appliesTo?: string | null }): string =>
   t(appliesTo ? 'cards.decisionProposal.namedPart' : 'cards.decisionProposal.named', { number: number ?? '', statement: statement ?? '', part: appliesTo ?? '' })
 const namesOf = (t: Translate, ids: readonly string[], stored: ReadonlyMap<string, NamedDecision>): string =>
-  ids.flatMap((id) => stored.get(id) ?? []).map((decision) => named(t, decision)).join(', ')
+  inOneRow(ids.flatMap((id) => stored.get(id) ?? []).map((decision) => named(t, decision)))
 
 const lying = (t: Translate, { documentName, state }: NamedDecision['sources'][number]): string => {
   if (documentName === null) return t('cards.decisionProposal.unseenDocument')
@@ -221,10 +223,10 @@ function Answered({ answer, stored, decider, day }: { answer: Answer; stored: Re
           [
             'replaces',
             stands
-              ? [...decision.replaces.map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link))), ...added.map((one) => named(t, one))].join(', ') || null
+              ? inOneRow([...decision.replaces.map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link))), ...added.map((one) => named(t, one))]) || null
               : null,
           ],
-          ['alongside', stands ? decision.alongside.filter(({ decisionId }) => !added.some(({ id }) => id === decisionId)).map((one) => named(t, one)).join(', ') : null],
+          ['alongside', stands ? inOneRow(decision.alongside.filter(({ decisionId }) => !added.some(({ id }) => id === decisionId)).map((one) => named(t, one))) : null],
           ['documents', stands ? documents.map((source) => lying(t, source)).join(', ') : null],
         ]}
       />

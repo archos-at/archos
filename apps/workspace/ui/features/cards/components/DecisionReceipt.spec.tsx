@@ -85,7 +85,7 @@ describe('a proposed change to the decision log, in the chat', () => {
     )
     const [yes, no] = await screen.findAllByRole('listitem')
     expect(yes).toHaveTextContent('Yes, it was decided soNo. 7: Die Fassade wird mit Lärche verkleidet.')
-    expect(yes).toHaveTextContent('ReplacesNo. 4: Die Fassade wird mit Klinker verkleidet., No. 6: Der Sockel wird in Faserzement verkleidet.Already holdsNo. 5')
+    expect(yes).toHaveTextContent('ReplacesNo. 4: Die Fassade wird mit Klinker verkleidet; No. 6: Der Sockel wird in Faserzement verkleidet.Already holdsNo. 5')
     expect(no).toHaveTextContent('No, this was not decidedNo. 8: Geheizt wird mit einer Wärmepumpe.')
     expect(no).toHaveTextContent('The question is then open again: Womit wird geheizt?')
     await userEvent.setup().click(await apply())
