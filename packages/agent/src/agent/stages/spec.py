@@ -39,7 +39,6 @@ class TurnFacts:
 
     routing_decision: str | None = None
     research_truncated: bool = False
-    refused_calls: tuple[str, ...] = ()
     confidence: Any = field(default=None, repr=False)
 
     enabled_stages: frozenset[str] | None = None

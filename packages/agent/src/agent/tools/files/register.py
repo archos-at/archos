@@ -36,7 +36,7 @@ _PROPOSED = (
 )
 
 _NOT_PROPOSED = (
-    "Error: The proposal could not be created (it could not be shown, or the server did not accept it), "
+    "Error: The proposal could not be created (no card channel, or the server did not accept it), "
     "so nobody can accept anything. Nothing was changed. Say so; the person can make the change "
     "themselves in the project files or ask you to propose it again. "
     "Do not retry in this turn."
@@ -201,7 +201,7 @@ async def _assign(document: str, member: str, reason: str = "") -> str:
 
 
 _DESCRIPTION = (
-    "Proposes one change to the project's files, which the person accepts or dismisses; nothing changes until "
+    "Proposes one change to the project's files as a card the person accepts or dismisses; nothing changes until "
     "they accept, and then it runs in their session. Propose only what the person asked for („leg die "
     "Einreichunterlagen in einen Ordner“, „benenn das um“, „gib das Anna“) or a name that is demonstrably wrong. "
     "One call is one change; several files are several calls.\n"
@@ -214,7 +214,7 @@ _DESCRIPTION = (
     "Files can be moved into it in the same turn; accepting such a move makes the folder too.\n"
     "- `assign`: `document` to `member`, taken over exactly as the person named them (name or email) and resolved "
     "against the project members on acceptance; only someone the person named, not one you inferred.\n"
-    "`reason`: one sentence of at most 200 characters, shown in the proposal and kept with the decision for later "
+    "`reason`: one sentence of at most 200 characters, shown on the card and kept with the decision for later "
     "turns: why exactly this change („gehört zum Bescheid vom 12. März“), resting only on the file name, its "
     "content or the conversation.\n"
     "`document`: the file name as the inventory or a listing shows it; for two files of one name, its folder path "
