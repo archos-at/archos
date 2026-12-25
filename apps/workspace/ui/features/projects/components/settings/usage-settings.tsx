@@ -16,10 +16,12 @@ import { organizationCopy } from '@/i18n/namespaces/organization'
 import { settingsCopy } from '@/i18n/namespaces/settings'
 import { formatCredits, formatTokens } from '@/lib/format'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { ActivityPanel, type ProjectActivityView } from '../overview/activity-panel'
 
 export interface UsageSettingsProps {
   projectId: string
   usage: ProjectUsage
+  activity: ProjectActivityView
   canEditLimit: boolean
 }
 
@@ -29,7 +31,7 @@ export function effectiveLimit(project: number | null, org: number | null): numb
   return Math.min(project, org)
 }
 
-export function UsageSettings({ projectId, usage, canEditLimit }: UsageSettingsProps): JSX.Element {
+export function UsageSettings({ projectId, usage, activity, canEditLimit }: UsageSettingsProps): JSX.Element {
   const t = useTranslations(settingsCopy)
   const tOrg = useTranslations(organizationCopy)
   const { locale } = useLocale()
@@ -113,6 +115,8 @@ export function UsageSettings({ projectId, usage, canEditLimit }: UsageSettingsP
           </div>
         </div>
       </SettingsPanel>
+
+      <ActivityPanel activity={activity} />
 
       <SettingsPanel
         title={t('project.usage.limitTitle')}

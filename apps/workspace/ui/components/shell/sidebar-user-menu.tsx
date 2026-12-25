@@ -15,6 +15,7 @@ import {
   useFeedbackUpdatedCount,
   useOpenFeedbackThreads,
 } from '@/features/product-feedback/components'
+import { useUnseenNews } from '@/features/whats-new/components'
 import { useTranslations } from '@/i18n'
 import { feedbackCopy } from '@/i18n/namespaces/feedback'
 import { navCopy } from '@/i18n/namespaces/nav'
@@ -65,6 +66,7 @@ export function SidebarUserMenu({
   const openFeedbackThreads = useOpenFeedbackThreads()
   const feedbackAvailable = useFeedbackAvailable()
   const feedbackUpdatedCount = useFeedbackUpdatedCount()
+  const unseenNews = useUnseenNews()
   const tFeedback = useTranslations(feedbackCopy)
 
   const displayName = user?.name || user?.email || t('userMenu.defaultUser')
@@ -139,6 +141,7 @@ export function SidebarUserMenu({
           theme={theme}
           onThemeChange={setTheme}
           onStartTour={startTour}
+          unseenNews={unseenNews}
           feedback={feedbackAvailable ? { updatedCount: feedbackUpdatedCount, onOpen: openFeedbackThreads } : null}
         />
       </DropdownMenuContent>
