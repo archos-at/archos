@@ -342,6 +342,7 @@ function SidebarRail({
 
   const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>): void => {
     onPointerDown?.(event)
+    suppressClickRef.current = false
     if (event.button !== 0 || event.defaultPrevented) return
     const startWidth = state === 'collapsed' && !peek ? SIDEBAR_WIDTH_ICON : width
     dragRef.current = {
@@ -366,6 +367,7 @@ function SidebarRail({
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>): void => {
     onKeyDown?.(event)
+    suppressClickRef.current = false
     if (event.defaultPrevented) return
 
     const side = railSide(event.currentTarget)

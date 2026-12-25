@@ -160,6 +160,22 @@ describe('SidebarRail - pointer', () => {
     expect(publishedWidth()).toBe('352px')
   })
 
+  test('takes the next press after a drag that ended off the rail', () => {
+    render(<Fixture />)
+    drag(272, 120)
+    expect(sidebarState()).toBe('collapsed')
+
+    fireEvent.pointerDown(rail(), { button: 0, clientX: 64 })
+    fireEvent.pointerUp(window, { clientX: 64 })
+    fireEvent.click(rail())
+    expect(sidebarState()).toBe('expanded')
+
+    drag(272, 900)
+    fireEvent.keyDown(rail(), { key: 'Enter' })
+    fireEvent.click(rail())
+    expect(sidebarState()).toBe('collapsed')
+  })
+
   test('releases the cursor and the selection lock it takes for the drag', () => {
     render(<Fixture />)
 
