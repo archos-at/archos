@@ -64,7 +64,6 @@ const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
   'bff/documents/repository/lookup-by-ref.ts: documents.status': 'a SELECT projection, not a write',
   'bff/documents/repository/name-lookup.ts: documents.status': 'a SELECT projection, not a write',
   'bff/documents/repository/storage.ts: documents.status': 'a SELECT projection, not a write',
-  'bff/session-documents/repository.ts: documents.status': 'a SELECT projection, not a write',
   'bff/office-shelf/project-norms/repository.ts: documents.status': 'a SELECT projection, not a write',
   'bff/documents/name-probe-types.ts: z.string()':
     "the name probe's wire schema, carrying the status the probe read to the upload planner; never a write",

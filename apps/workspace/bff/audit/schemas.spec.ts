@@ -30,7 +30,7 @@ function carriesAction(node: ts.Node): node is ActionCarrier {
   return named && ts.isIdentifier(node.name) && node.name.text === 'action'
 }
 
-const AUDITING_SOURCES = sourcesNaming(['recordAuditEvent'], SOURCE_ROOT).map((file) => parseSource(file, SOURCE_ROOT))
+const AUDITING_SOURCES = sourcesNaming(['recordAuditEvent', 'recordPlatformAuditEvent'], SOURCE_ROOT).map((file) => parseSource(file, SOURCE_ROOT))
 
 function emittedAuditActions(): string[] {
   return AUDITING_SOURCES.flatMap((source) => {
