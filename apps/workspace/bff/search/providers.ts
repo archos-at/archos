@@ -7,6 +7,8 @@ import { CONVERSATION_TAG_KEYS, LEGACY_CONVERSATION_TAG_KEYS } from '@/lib/conve
 import { withTenant } from '@/lib/db/tenant-context'
 import { documentTitle } from '@/lib/documents/display-name'
 import { platformCopy } from '@/i18n/namespaces/platform'
+import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
+import { searchDecisionLog } from '@/lib/project-decisions/search'
 import { excerptAround } from '@/lib/text/excerpt'
 import {
   findsAnnotationOnSuperseded,
@@ -26,6 +28,7 @@ import {
   type AnnotationFilters,
   type AnnotationHit,
   type ConversationHit,
+  type DecisionHit,
   type FolderHit,
   type ProjectHit,
   searchShelfOf,
@@ -90,6 +93,33 @@ export async function searchAnnotations(
     }
   })
   return { hits, ...counted, ...(olderHidden ? { olderHidden } : {}) }
+}
+
+function foundBeside({ statement, question, reason }: { statement: string; question: string | null; reason: string | null }, text: string): string | null {
+  const [unseen] = text.split(/\s+/).filter((word) => word && !fold(statement).includes(fold(word)))
+  if (!unseen) return null
+  const beside = [question, reason].find((words) => words && fold(words).includes(fold(unseen)))
+  return beside ? excerptAround(beside, unseen, EXCERPT_MAX) : null
+}
+
+export async function searchDecisions(session: AuthorizedSession, reach: SearchReach, text: string, page: ProviderPage): Promise<Found<DecisionHit>> {
+  if (reach.folderIds) return { hits: [], total: 0 }
+  const { nearProjectId, ...at } = pageOf(page)
+  const { rows, total } = await searchDecisionLog(session, { projectIds: reach.projects.map(({ project }) => project.id), nearProjectId, words: text }, at)
+  const hits = rows.map((row): DecisionHit => ({
+    kind: 'decision',
+    id: row.id,
+    projectId: row.projectId,
+    projectName: row.projectName,
+    number: row.number,
+    statement: row.statement,
+    standing: row.standing,
+    topic: row.topic,
+    appliesTo: row.appliesTo,
+    day: row.decidedOn ?? calendarDayIn(reach.timeZone ?? OFFICE_TIME_ZONE, row.createdAt),
+    excerpt: foundBeside(row, text),
+  }))
+  return { hits, total }
 }
 
 export async function searchFolders(

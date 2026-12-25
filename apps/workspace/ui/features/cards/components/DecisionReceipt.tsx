@@ -7,7 +7,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { formatDayRange } from '@/lib/format'
 import type { ProposedChangeView } from '@/lib/proposals/types'
-import type { DecisionBasis, NamedDecision } from '@/lib/project-decisions/wire'
+import { partTaken, type DecisionBasis, type NamedDecision } from '@/lib/project-decisions/wire'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { proposedDecisionChange, type ProposedDecisionChange } from '../lib/decision-proposal'
 import type { OperationReceiptProps } from './operation-receipts'
@@ -102,7 +102,7 @@ function Change({ change, stored, proposal }: { change: ProposedDecisionChange; 
               ['source', change.source?.label],
               ['quote', change.source?.quote && t('cards.decisionProposal.quoted', { text: change.source.quote })],
               ['documents', documentNames([...(change.source?.documentId ? [change.source.documentId] : []), ...(change.documentIds ?? [])])],
-              ['replaces', <Replaced key="replaces" links={change.replaces} stored={stored} />, change.replaces.length > 0],
+              ['replaces', <Replaced key="replaces" links={change.replaces} stored={stored} appliesTo={change.appliesTo} />, change.replaces.length > 0],
             ]}
           />
           {change.internal && <Note>{change.teamStatement ? t('cards.decisionProposal.internalWith', { text: change.teamStatement }) : t('cards.decisionProposal.internal')}</Note>}
@@ -148,7 +148,7 @@ function Change({ change, stored, proposal }: { change: ProposedDecisionChange; 
             rows={[
               [
                 'replaces',
-                change.replaces.length > 0 ? <Replaced links={change.replaces} stored={stored} /> : t('cards.decisionProposal.nothing'),
+                change.replaces.length > 0 ? <Replaced links={change.replaces} stored={stored} appliesTo={decision?.appliesTo} /> : t('cards.decisionProposal.nothing'),
               ],
               ['replacedUntilNow', (decision?.replaces ?? []).map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link))).join(', ') || null],
             ]}
@@ -225,6 +225,7 @@ function Answered({ answer, decision, decider, day }: { answer: Answer; decision
               ? decision.replaces.map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link))).join(', ') || null
               : null,
           ],
+          ['alongside', yes ? decision.alongside.map((one) => named(t, { ...one, onlyFor: one.appliesTo })).join(', ') : null],
           ['documents', yes ? decision.sources.filter((source) => source.state !== null).map((source) => lying(t, source)).join(', ') : null],
         ]}
       />
@@ -248,15 +249,15 @@ function Before({ label, decision }: { label: 'question' | 'now' | 'decision'; d
   )
 }
 
-function Replaced({ links, stored }: { links: Earlier; stored: ReadonlyMap<string, NamedDecision> }) {
+function Replaced({ links, stored, appliesTo }: { links: Earlier; stored: ReadonlyMap<string, NamedDecision>; appliesTo: string | null | undefined }) {
   const t = useTranslations(chatCopy)
   return links.flatMap(({ decisionId, onlyFor }) => {
     const earlier = stored.get(decisionId)
-    return earlier ? [named(t, { ...earlier, onlyFor })] : []
+    return earlier ? [named(t, { ...earlier, onlyFor: partTaken(onlyFor, appliesTo, earlier) })] : []
   }).join(', ')
 }
 
-type FactKey = 'appliesTo' | 'documents' | 'attached' | 'takenOff' | 'decidedBy' | 'decidedOn' | 'basis' | 'topic' | 'reason' | 'source' | 'quote' | 'replaces' | 'replacedUntilNow' | 'newStatement' | 'teamStatement'
+type FactKey = 'alongside' | 'appliesTo' | 'documents' | 'attached' | 'takenOff' | 'decidedBy' | 'decidedOn' | 'basis' | 'topic' | 'reason' | 'source' | 'quote' | 'replaces' | 'replacedUntilNow' | 'newStatement' | 'teamStatement'
 
 function Facts({ rows }: { rows: readonly (readonly [key: FactKey, value: ReactNode, shown?: boolean])[] }) {
   const t = useTranslations(chatCopy)

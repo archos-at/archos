@@ -53,6 +53,9 @@ export const MAX_DECISIONS_PER_PROJECT = 5000
 export const DECISION_REFUSAL = {
   moved: 'decision-moved-on',
   notYours: 'not-yours-to-answer',
+  notYoursToRemind: 'not-yours-to-remind',
+  answerPromised: 'answer-promised',
+  remindedToday: 'reminded-today',
   notCorrectable: 'not-yours-to-correct',
   nobodyConfirms: 'nobody-can-confirm',
   notOpen: 'not-an-open-question',

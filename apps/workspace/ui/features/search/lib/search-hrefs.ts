@@ -3,6 +3,7 @@ import { BACK_PARAM, reviewFilesHref, withBack, withReviewBack } from '@/feature
 import { PERSONAL_SHELF_PATH } from '@/components/shell/rail-mode'
 import { appReturnPath } from '@/lib/utils/same-origin-path'
 import { documentHref } from '@/features/uploads/lib/upload-summary'
+import { decisionHref } from '@/lib/project-decisions/wire'
 import { pageForReader } from '@/lib/documents/text-file-name'
 import type { SavedSearchView } from '@/lib/search/saved-search-client'
 import type { SavedSearchDisplay } from '@/lib/search/saved-search-wire'
@@ -141,6 +142,8 @@ export function hitHref(hit: SearchHit, from: HitReturn = {}): string {
   switch (hit.kind) {
     case 'document':
       return documentHitHref(hit, from)
+    case 'decision':
+      return decisionHref(hit.projectId, hit.id)
     case 'annotation':
       return annotationHitHref(hit, from)
     case 'folder':

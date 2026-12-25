@@ -136,6 +136,8 @@ const DECISION_COLUMNS = [
   column('applies to', 'appliesTo'),
   column('reason'),
   column('replaces', 'replaces', (row) => replacing(row.replaces)),
+  column('already holds beside it', 'alongside', (row) => replacing(recordsIn(row.alongside).map((one) => ({ ...one, onlyFor: one.appliesTo, confirmed: true })))),
+  column('may be reminded of', 'may', (row) => (isRecord(row.may) && row.may.remind === true ? 'yes' : '')),
   column('replaced by', 'replacedBy', (row) => replacing(row.replacedBy)),
   column('with it', 'sources', (row) => recordsIn(row.sources).filter((source) => source.state).map(lyingWith).join(', ')),
   column('revision'),

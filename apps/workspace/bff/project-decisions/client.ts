@@ -63,3 +63,7 @@ export const readDecisionTopics = (projectId: string): Promise<DecisionTopics> =
 /** Answers how many of the decisions this person reads moved; each has a new `revision` then. */
 export const renameDecisionTopic = (projectId: string, input: RenameDecisionTopicRequest): Promise<number> =>
   request(run, `${decisionsPath(projectId)}/topics`, sending('PATCH', input), (value) => z.object({ moved: z.number() }).parse(value).moved)
+
+/** Asks the person it waits for again; `may.remind` says whether that is possible today. */
+export const remindOfDecision = (decisionId: string): Promise<void> =>
+  request(run, `/api/inbox/waiting/${encodeURIComponent(decisionId)}/remind`, { method: 'POST' }, () => undefined)

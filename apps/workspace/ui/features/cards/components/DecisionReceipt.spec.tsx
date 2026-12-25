@@ -99,6 +99,13 @@ describe('a proposed change to the decision log, in the chat', () => {
     expect(yes).toHaveTextContent('With itFassadenansicht Süd.pdf (changed since), a document you may not open')
   })
 
+  it('names what already holds for the same matter before a yes, and that it stays internal', async () => {
+    show('answer')
+    const [yes] = await screen.findAllByRole('listitem')
+    expect(yes).toHaveTextContent('Already holdsNo. 5: Das Hofgebäude wird verputzt. (only for Hofgebäude)')
+    expect(yes).toHaveTextContent('Internal: only the people named read it.')
+  })
+
   it('names what is attached and what is taken off', async () => {
     show('attach')
     expect((await screen.findByText('Added')).parentElement).toHaveTextContent('Variantenvergleich Fassade')
