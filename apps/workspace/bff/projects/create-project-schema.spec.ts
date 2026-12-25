@@ -37,17 +37,6 @@ describe('createProjectSchema', () => {
     expect(renameProjectSchema.parse({ name: ` ${'a'.repeat(255)} ` })).toEqual({ name: 'a'.repeat(255) })
   })
 
-  it('still reads `bundesland` from a tab that has not reloaded (remove after one release)', () => {
-    expect(createProjectSchema.parse({ name: 'Haus', bundesland: 'tirol' })).toEqual({
-      name: 'Haus',
-      setup: 'agent',
-      federalState: 'tyrol',
-    })
-    expect(createProjectSchema.parse({ name: 'Haus', bundesland: 'tirol', federalState: 'vienna' })).toMatchObject({
-      federalState: 'vienna',
-    })
-  })
-
   it('refuses an unknown setup, a location outside Austria, an unknown Bundesland and stray fields', () => {
     expect(createProjectSchema.safeParse({ name: 'Haus', setup: 'wizard' }).success).toBe(false)
     expect(createProjectSchema.safeParse({ name: 'Haus', location: { ...location, country: 'de' } }).success).toBe(false)

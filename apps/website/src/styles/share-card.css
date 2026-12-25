@@ -5,3 +5,8 @@
 .flow-stopped { stroke: var(--markup); stroke-width: 2; }
 .flow-gate { stroke-width: 3; }
 .flow-end { fill: var(--markup); }
+
+.fan-searched, .fan-named, .fan-found { fill: none; stroke: var(--line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.fan-named { stroke: var(--ink); stroke-width: 1.8; }
+.fan-found { stroke: var(--markup); stroke-width: 4; }
+.fan-end { fill: var(--markup); }

@@ -386,14 +386,15 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
 
     it('pages on from a proposal that was withdrawn since the last page', async () => {
       const move = (document: string): FileOperationPayload => ({ operation: 'move', operations: [{ document, source: 'office', target_folder: 'Normen' }], basis: 'name' })
-      const older = (await shelved(ORG, move('erstes.pdf'))).row
-      const newer = (await shelved(ORG, move('zweites.pdf'))).row
-      const after = proposalCursorOf(newer)
-      expect(await repo.deleteUndecidedProposedChange(ORG, newer.id, stale())).toBe(true)
+      const pair = [(await shelved(ORG, move('erstes.pdf'))).row.id, (await shelved(ORG, move('zweites.pdf'))).row.id]
+      const open = { statuses: ['proposed' as const], limit: 50 }
+      const listed = await repo.listShelfProposals(ORG, [{ scope: 'office_shelf' }], open)
+      const [first, second] = listed.filter((entry) => pair.includes(entry.id))
+      expect(await repo.deleteUndecidedProposedChange(ORG, first.id, stale())).toBe(true)
 
-      const next = await repo.listShelfProposals(ORG, [{ scope: 'office_shelf' }], { statuses: ['proposed'], after, limit: 50 })
+      const next = await repo.listShelfProposals(ORG, [{ scope: 'office_shelf' }], { ...open, after: proposalCursorOf(first) })
 
-      expect(next.map((entry) => entry.id)).toContain(older.id)
+      expect(next.map((entry) => entry.id)).toContain(second.id)
     })
 
     it('shows another organization none of it', async () => {

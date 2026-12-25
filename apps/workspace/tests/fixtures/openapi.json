@@ -4,7 +4,7 @@
   "info": {
     "title": "ARCHOS workspace API",
     "version": "1",
-    "description": "ARCHOS is the workspace for architects: a planning office runs its projects, documents and processes in it, and ARCHOS, the agent, works in that office as a colleague. This document describes what an agent or a script can do there, acting as a signed-in person: every operation is a route the ARCHOS app itself calls, under the same permissions. These paths accept the app’s signed-in session; an agent reaches them over MCP at /api/mcp with an OAuth token, finds them with search-operations and runs them with call-operation."
+    "description": "ARCHOS is the workspace for architects: a planning office runs its projects, documents and processes in it, and ARCHOS, the agent, works in that office as a colleague. This document describes what an agent or a script can do there, acting as a signed-in person: every operation is a route the ARCHOS app itself calls, under the same permissions. These paths accept the app’s signed-in session; an agent reaches them over MCP at /api/mcp with an OAuth token, finds them with search-operations and runs them with read-operation, change-operation or delete-operation."
   },
   "servers": [
     {
@@ -3834,7 +3834,7 @@
         "x-mcp-annotations": {
           "title": "Change a person on the project record",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": true,
           "openWorldHint": false
         }
@@ -4965,7 +4965,7 @@
         "x-mcp-annotations": {
           "title": "Replace a project’s whole profile",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": true,
           "openWorldHint": false
         }
@@ -5519,7 +5519,7 @@
         "x-mcp-annotations": {
           "title": "Write the project’s AI summary",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": true,
           "openWorldHint": false
         }
@@ -21209,7 +21209,7 @@
         "x-mcp-annotations": {
           "title": "Replace the file of a draft version",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": false
         }
@@ -25852,7 +25852,7 @@
         "x-mcp-annotations": {
           "title": "Take back a vote on an answer",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": true,
           "openWorldHint": false
         }
@@ -28141,7 +28141,7 @@
       "get": {
         "operationId": "feedback-thread-get",
         "summary": "Read the conversation on one feedback report",
-        "description": "The thread on one feedback report, oldest first: the report as written, the ARCHOS team’s replies (`author: team`) and the reporter’s answers (`author: reporter`). The person’s own report, or, with `org:settings:manage`, a colleague’s (read-only, `report.mine: false`). Reading one’s own marks it as read. `live: false` means the ticket could not be read and only the report is shown.",
+        "description": "The thread on one feedback report, oldest first: the report as written, the ARCHOS team’s replies (`author: team`) and the reporter’s answers (`author: reporter`). The person’s own report, or, with `org:settings:manage`, a colleague’s (read-only, `report.mine: false`). Reading it here does not mark it as read: opening it in the app does. `live: false` means the ticket could not be read and only the report is shown.",
         "tags": [
           "conversations"
         ],
@@ -28560,7 +28560,7 @@
         "x-mcp-annotations": {
           "title": "Undo a change ARCHOS made",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": false
         }
@@ -31288,16 +31288,8 @@
             "required": false,
             "schema": {
               "description": "The previous `nextCursor`.",
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "string",
-                  "pattern": "^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z)_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$"
-                }
-              ]
+              "type": "string",
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z)_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$"
             },
             "description": "The previous `nextCursor`."
           }
@@ -34573,7 +34565,7 @@
         "x-mcp-annotations": {
           "title": "Change a skill",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": true,
           "openWorldHint": false
         }
@@ -36785,7 +36777,7 @@
         "x-mcp-annotations": {
           "title": "Take a document off the base knowledge and keep its file",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": false
         }
@@ -40748,7 +40740,7 @@
         "x-mcp-annotations": {
           "title": "Change a design system’s slots, design language or words",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": true,
           "openWorldHint": false
         }
@@ -41003,7 +40995,7 @@
         "x-mcp-annotations": {
           "title": "Add or replace a font, logo or template of a design system",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": true,
           "openWorldHint": false
         }
@@ -42336,7 +42328,7 @@
         "x-mcp-annotations": {
           "title": "Replace the standing instructions",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": true,
           "openWorldHint": false
         }
@@ -44269,7 +44261,7 @@
         "x-mcp-annotations": {
           "title": "Give a project a design system of its own, or the office’s",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": true,
           "openWorldHint": false
         }

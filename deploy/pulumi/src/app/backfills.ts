@@ -9,14 +9,17 @@ import { commonLabels } from "../platform/namespaces";
 import { onNodeGroup } from "../platform/scheduling";
 import { hardenedContainerSecurityContext, hardenedJobSecurityContext } from "../platform/security";
 import { BACKFILL_POD, BOOTSTRAP_JOB_RESOURCES, JOB_DEFAULTS, LIGHT_WORKER_RESOURCES, UID } from "../constants";
+import { bffJobsEnv } from "./bff-jobs-env";
 import { AppSecrets, AppWiring, backendEnv, backendQdrantEnv, filesCallerEnv } from "./config";
 import { backfillDatabaseEnv } from "./job-env";
 import { scaledCpuRequest } from "../config/cpu-requests";
+import { toResourceRequirements } from "../config/resources";
 
 type Container = k8s.types.input.core.v1.Container;
 
 export const BACKFILLS_DIR = resolve(__dirname, "../../../../apps/workspace/backfills");
 export const SQL_RUNNER = "run-sql.sh";
+export const COUNT_RUNNER = "run-count.sh";
 export const BACKFILL_PHASES = ["before-readers", "after-switch"] as const;
 export type BackfillPhase = (typeof BACKFILL_PHASES)[number];
 export const BACKFILL_JOB: Record<BackfillPhase, string> = {
@@ -25,8 +28,10 @@ export const BACKFILL_JOB: Record<BackfillPhase, string> = {
 };
 export const BACKFILL_SESSION = "-c statement_timeout=0 -c lock_timeout=30s";
 export const BACKFILL_DEADLINE_MINUTES = 60;
-export const BACKFILL_DATABASES = ["app", "jobs"] as const;
+export const BACKFILL_DATABASES = ["app", "jobs", "files"] as const;
 export type BackfillDatabase = (typeof BACKFILL_DATABASES)[number];
+export const COUNT_DATABASES = [...BACKFILL_DATABASES, "checkpoints"] as const;
+export type CountDatabase = (typeof COUNT_DATABASES)[number];
 
 const PSQL_IMAGE = "postgres:17-alpine";
 const MOUNT = "/backfills";
@@ -52,7 +57,16 @@ export interface BackendBackfill extends Common {
   kind: "backend";
   command: string[];
 }
-export type Backfill = SqlBackfill | QdrantBackfill | BackendBackfill;
+export interface WorkspaceBackfill extends Common {
+  kind: "workspace";
+  command: string[];
+}
+export interface StoredCount extends Common {
+  kind: "count";
+  database: CountDatabase;
+  count: string;
+}
+export type Backfill = SqlBackfill | QdrantBackfill | BackendBackfill | WorkspaceBackfill | StoredCount;
 
 export const BACKEND_BACKFILL_ENV = [
   "QDRANT_URL",
@@ -63,13 +77,23 @@ export const BACKEND_BACKFILL_ENV = [
   "FRONTEND_INTERNAL_URL",
   "INTERNAL_API_TOKEN",
   "FILES_URL",
-  "FILES_TOKEN",
   "FILES_GRANT_TOKEN",
   "FILES_ACTOR",
 ] as const;
 
 function invalid(name: string, why: string): never {
   throw new Error(`backfill ${name}: ${why}`);
+}
+
+function databaseOf<D extends string>(name: string, raw: Record<string, unknown>, known: readonly D[]): D {
+  const database = (raw.database ?? "app") as D;
+  return known.includes(database) ? database : invalid(name, `database must be one of ${known.join(", ")}, got ${JSON.stringify(database)}`);
+}
+
+function sqlFileOf(dir: string, name: string, raw: Record<string, unknown>, key: string): string {
+  const file = raw[key];
+  if (typeof file === "string" && file.endsWith(".sql") && existsSync(resolve(dir, name, file))) return file;
+  return invalid(name, `${key} must name a .sql file beside backfill.json, got ${JSON.stringify(file)}`);
 }
 
 function readManifest(dir: string, name: string): Backfill {
@@ -88,32 +112,25 @@ function readManifest(dir: string, name: string): Backfill {
   }
   const common = { name, expires, phase: phase as BackfillPhase };
   if (kind === "sql") {
-    for (const key of ["dryRun", "apply"] as const) {
-      const file = raw[key];
-      if (typeof file !== "string" || !file.endsWith(".sql") || !existsSync(resolve(dir, name, file))) {
-        invalid(name, `${key} must name a .sql file beside backfill.json, got ${JSON.stringify(file)}`);
-      }
-    }
-    const database = raw.database ?? "app";
-    if (!BACKFILL_DATABASES.includes(database as BackfillDatabase)) {
-      invalid(name, `database must be one of ${BACKFILL_DATABASES.join(", ")}, got ${JSON.stringify(database)}`);
-    }
     return {
       ...common,
       kind,
-      database: database as BackfillDatabase,
-      dryRun: raw.dryRun as string,
-      apply: raw.apply as string,
+      dryRun: sqlFileOf(dir, name, raw, "dryRun"),
+      apply: sqlFileOf(dir, name, raw, "apply"),
+      database: databaseOf(name, raw, BACKFILL_DATABASES),
     };
   }
-  if (kind === "qdrant" || kind === "backend") {
+  if (kind === "count") {
+    return { ...common, kind, count: sqlFileOf(dir, name, raw, "count"), database: databaseOf(name, raw, COUNT_DATABASES) };
+  }
+  if (kind === "qdrant" || kind === "backend" || kind === "workspace") {
     const { command } = raw;
     if (!Array.isArray(command) || command.length === 0 || !command.every((c) => typeof c === "string" && c)) {
-      invalid(name, "command must be the dry run's argv in the backend image");
+      invalid(name, "command must be the argv to run in the image (qdrant, backend: the dry run's)");
     }
     return { ...common, kind, command: command as string[] };
   }
-  return invalid(name, `kind must be sql, qdrant or backend, got ${JSON.stringify(kind)}`);
+  return invalid(name, `kind must be sql, count, qdrant, backend or workspace, got ${JSON.stringify(kind)}`);
 }
 
 export function loadBackfills(dir = BACKFILLS_DIR): Backfill[] {
@@ -125,8 +142,10 @@ export function loadBackfills(dir = BACKFILLS_DIR): Backfill[] {
 }
 
 export function sqlFiles(backfills: Backfill[], dir = BACKFILLS_DIR): Record<string, string> {
-  const files: Record<string, string> = { [SQL_RUNNER]: readFileSync(resolve(dir, SQL_RUNNER), "utf8") };
+  const runners = [SQL_RUNNER, COUNT_RUNNER].map((runner) => [runner, readFileSync(resolve(dir, runner), "utf8")]);
+  const files: Record<string, string> = Object.fromEntries(runners);
   for (const b of backfills) {
+    if (b.kind === "count") files[`${b.name}.count.sql`] = readFileSync(resolve(dir, b.name, b.count), "utf8");
     if (b.kind !== "sql") continue;
     files[`${b.name}.dry-run.sql`] = readFileSync(resolve(dir, b.name, b.dryRun), "utf8");
     files[`${b.name}.apply.sql`] = readFileSync(resolve(dir, b.name, b.apply), "utf8");
@@ -134,23 +153,33 @@ export function sqlFiles(backfills: Backfill[], dir = BACKFILLS_DIR): Record<str
   return files;
 }
 
-function sqlContainer(b: SqlBackfill): Container {
+function psqlContainer(name: string, database: CountDatabase, command: string[]): Container {
+  // The checkpoints are reached through PgBouncer, which refuses startup options.
+  const session = database === "checkpoints" ? [] : [{ name: "PGOPTIONS", value: BACKFILL_SESSION }];
   return {
-    name: b.name,
+    name,
     image: PSQL_IMAGE,
     securityContext: hardenedJobSecurityContext(),
     resources: scaledCpuRequest(BOOTSTRAP_JOB_RESOURCES),
-    env: [...backfillDatabaseEnv(b.database), { name: "PGOPTIONS", value: BACKFILL_SESSION }],
-    command: [
-      "sh",
-      `${MOUNT}/${SQL_RUNNER}`,
-      b.name,
-      b.phase,
-      `${MOUNT}/${b.name}.dry-run.sql`,
-      `${MOUNT}/${b.name}.apply.sql`,
-    ],
+    env: [...backfillDatabaseEnv(database), ...session],
+    command,
     volumeMounts: [{ name: "backfills", mountPath: MOUNT, readOnly: true }],
   };
+}
+
+function sqlContainer(b: SqlBackfill): Container {
+  return psqlContainer(b.name, b.database, [
+    "sh",
+    `${MOUNT}/${SQL_RUNNER}`,
+    b.name,
+    b.phase,
+    `${MOUNT}/${b.name}.dry-run.sql`,
+    `${MOUNT}/${b.name}.apply.sql`,
+  ]);
+}
+
+function countContainer(b: StoredCount): Container {
+  return psqlContainer(b.name, b.database, ["sh", `${MOUNT}/${COUNT_RUNNER}`, b.name, b.phase, `${MOUNT}/${b.name}.count.sql`]);
 }
 
 export const QDRANT_SEQUENCE = 'set -e; "$@"; "$@" --apply; "$@" --check';
@@ -175,6 +204,30 @@ function backendImageContainer(w: AppWiring, cfg: DeployConfig, b: QdrantBackfil
     env: b.kind === "qdrant" ? backendQdrantEnv(w) : backendBackfillEnv(w),
     command: ["sh", "-c", QDRANT_SEQUENCE, b.name, ...b.command],
   };
+}
+
+function workspaceContainer(w: AppWiring, cfg: DeployConfig, b: WorkspaceBackfill): Container {
+  return {
+    name: b.name,
+    image: frontendImage(cfg),
+    imagePullPolicy: appPullPolicy(cfg, frontendImage(cfg)),
+    securityContext: {
+      ...hardenedContainerSecurityContext(),
+      runAsNonRoot: true,
+      runAsUser: UID.frontend,
+      runAsGroup: UID.frontend,
+    },
+    resources: toResourceRequirements(cfg.bffJobs.resources),
+    env: bffJobsEnv(w),
+    command: b.command,
+  };
+}
+
+function containerFor(w: AppWiring, cfg: DeployConfig, b: Backfill): Container {
+  if (b.kind === "sql") return sqlContainer(b);
+  if (b.kind === "count") return countContainer(b);
+  if (b.kind === "workspace") return workspaceContainer(w, cfg, b);
+  return backendImageContainer(w, cfg, b);
 }
 
 export function installBackfills(
@@ -215,7 +268,7 @@ export function installBackfills(
             restartPolicy: "Never",
             ...onNodeGroup(cfg.nodeGroups.app),
             volumes: [{ name: "backfills", configMap: { name: scripts.metadata.name } }],
-            initContainers: due.map((b) => (b.kind === "sql" ? sqlContainer(b) : backendImageContainer(w, cfg, b))),
+            initContainers: due.map((b) => containerFor(w, cfg, b)),
             containers: [
               {
                 name: "done",

@@ -14,10 +14,12 @@ import { PhonePlaceProvider, PhoneProjectProvider } from './phone-floating-bar'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { useRecordLastPlace } from './last-place'
+import { PageSwipe } from './page-swipe'
 import { useRailSide, type RailSide } from './rail-side'
-import { onSideChat, sideOffRoute, sideOfPath } from './shell-side'
+import { onSideChat } from './shell-side'
 import { OpenSetupsProvider, type OpenSetups } from './setup-progress'
 import { useKeyboardUp } from './use-keyboard-up'
+import { useStandingSide } from './use-standing-side'
 import { ProjectOverviewWindow } from './project-overview-window'
 import { shellAccount } from './shell-account'
 import type { OverviewProject } from '@/lib/projects/overview-project'
@@ -65,21 +67,18 @@ export function AppShellChrome({
   const settleSide = useRailSide((state) => state.settle)
   React.useEffect(() => settleSide(), [pathname, settleSide])
 
-  const routeSide = sideOfPath(pathname)
-  const [remembered, setRemembered] = React.useState<RailSide | null>(null)
-  const routeMode = routeSide?.mode
-  const routeProjectId = routeSide?.projectId ?? null
-  React.useEffect(() => {
-    if (routeMode) setRemembered({ mode: routeMode, projectId: routeProjectId })
-  }, [routeMode, routeProjectId])
   const projectIds = React.useMemo(() => chrome.projects.map((project) => project.id), [chrome.projects])
-  const side = routeSide ?? sideOffRoute(remembered, chrome.lastSide, projectIds)
-  const projectId = side.projectId
+  const { side, onSide } = useStandingSide(pathname, chrome.lastSide, projectIds)
+  const { mode, projectId } = side
+  const stand = useRailSide((state) => state.stand)
+  React.useEffect(() => {
+    stand({ mode, projectId })
+    return () => stand(null)
+  }, [stand, mode, projectId])
 
   useVisualViewport()
   const account = shellAccount(chrome)
 
-  const onSide = routeSide !== null
   const keyboardUp = useKeyboardUp()
   const phonePage = onSideChat(pathname, projectId, onSide) ? 'chat' : 'page'
   const t = useTranslations(navCopy)
@@ -99,7 +98,7 @@ export function AppShellChrome({
       data-phone-page={phonePage}
       data-keyboard={keyboardUp ? 'up' : undefined}
       className={cn(
-        'bg-background text-foreground flex h-[var(--visual-viewport-bottom,100dvh)] overflow-hidden',
+        'bg-background text-foreground relative flex h-[var(--visual-viewport-bottom,100dvh)] overflow-hidden',
         'flex-col md:flex-row',
         '[--shell-inset-bottom:env(safe-area-inset-bottom)] data-[keyboard=up]:[--shell-inset-bottom:0px]',
         '[--phone-top-room:calc(max(0.5rem,env(safe-area-inset-top))+3.5rem)] max-md:data-[phone-page=page]:[--phone-main-top:var(--phone-top-room)]',
@@ -120,6 +119,7 @@ export function AppShellChrome({
         phoneMenuMark={chrome.phoneMenuMark}
       />
       {children}
+      <PageSwipe side={mode} />
       </PhoneProjectProvider>
       </PhonePlaceProvider>
       <React.Suspense fallback={null}>

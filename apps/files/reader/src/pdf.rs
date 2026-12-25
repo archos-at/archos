@@ -256,6 +256,6 @@ impl<'a> Device<'a> for Seen {
         self.clips.pop();
     }
 
-    fn push_transparency_group(&mut self, _: f32, _: Option<SoftMask<'a>>, _: BlendMode) {}
+    fn push_transparency_group(&mut self, _: f32, _: Option<SoftMask<'a>>, _: BlendMode, _: bool, _: bool) {}
     fn pop_transparency_group(&mut self) {}
 }

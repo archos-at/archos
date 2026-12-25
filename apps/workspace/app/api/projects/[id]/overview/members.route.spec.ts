@@ -162,7 +162,7 @@ describe('project-get view overview through the door', () => {
     expect(text).toContain('Person 19')
     expect(text).not.toContain('Person 20')
 
-    const line = /^More: call-operation (\{.*\})$/m.exec(text)?.[1] ?? ''
+    const line = /^More: (?:read|change|delete)-operation (\{.*\})$/m.exec(text)?.[1] ?? ''
     const call = JSON.parse(line) as { name: string; input: Record<string, unknown> }
     expect(call).toEqual({ name: 'people-list', input: { of: 'project-members', projectId: PROJECT, cursor: '20' } })
     const rest = await told(call.name, call.input)
@@ -180,6 +180,6 @@ describe('project-get view overview through the door', () => {
     const text = await told('project-get', { ...asked, include: ['members'] })
     expect(text).toContain('Project overview "Haus am Hang".')
     expect(text).toMatch(/^The members are left out: .*\.$/m)
-    expect(text).toContain(`The people on its record: call-operation {"name":"project-get","input":{"view":"record","projectId":"${PROJECT}"}}`)
+    expect(text).toContain(`The people on its record: read-operation {"name":"project-get","input":{"view":"record","projectId":"${PROJECT}"}}`)
   })
 })

@@ -237,9 +237,7 @@ const listedAt = sql`date_trunc('milliseconds', ${proposedChanges.createdAt})`
 
 function afterProposal(cursor: string) {
   const [, at, id] = PROPOSAL_CURSOR.exec(cursor) ?? []
-  return at
-    ? sql`(${listedAt}, ${proposedChanges.id}) < (${at}::timestamptz, ${id}::uuid)`
-    : sql`(${listedAt}, ${proposedChanges.id}) < (select date_trunc('milliseconds', p.created_at), p.id from proposed_changes p where p.id = ${cursor}::uuid)`
+  return sql`(${listedAt}, ${proposedChanges.id}) < (${at}::timestamptz, ${id}::uuid)`
 }
 
 export async function listShelfProposals(

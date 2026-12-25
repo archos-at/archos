@@ -115,7 +115,7 @@ export const requestErrorOptions = (): OnRequestErrorOptions | null => {
   const settings = posthogServerSettings()
   if (!settings) return null
   return {
-    apiKey: settings.projectToken,
+    projectToken: settings.projectToken,
     host: settings.host,
     serverOptions: { disableGeoip: true, before_send: scrubServerEvent },
     beforeCapture,

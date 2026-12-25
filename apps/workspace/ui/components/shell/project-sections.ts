@@ -7,8 +7,8 @@ import {
   Bell,
   Folder,
   MessageSquare,
-  LayoutDashboard,
   Search,
+  Settings,
   Zap,
 } from 'lucide-react'
 
@@ -88,6 +88,18 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
     group: 'work',
   },
   {
+    key: 'inbox',
+    segment: null,
+    href: '/app/inbox',
+    icon: Bell,
+    i18nKey: 'inbox',
+    label: { namespace: 'collaboration', key: 'inbox.navLabel' },
+    gate: 'canAccessInbox',
+    inRail: true,
+    shortcutKey: 'i',
+    group: 'org',
+  },
+  {
     key: 'officeShelf',
     segment: null,
     href: '/app/office-shelf',
@@ -121,18 +133,6 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
     group: 'org',
   },
   {
-    key: 'inbox',
-    segment: null,
-    href: '/app/inbox',
-    icon: Bell,
-    i18nKey: 'inbox',
-    label: { namespace: 'collaboration', key: 'inbox.navLabel' },
-    gate: 'canAccessInbox',
-    inRail: false,
-    shortcutKey: 'i',
-    group: 'org',
-  },
-  {
     key: 'intake',
     segment: 'intake',
     icon: ClipboardList,
@@ -144,7 +144,7 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
 export const PROJECT_SETTINGS_SECTION: ProjectSection = {
   key: 'settings',
   segment: 'settings',
-  icon: LayoutDashboard,
+  icon: Settings,
   i18nKey: 'settings',
   inRail: true,
   shortcutKey: 's',

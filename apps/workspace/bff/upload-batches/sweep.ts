@@ -9,7 +9,7 @@ import {
   listOpenBatchesBetween,
   sealAbandonedBatch,
 } from './repository'
-import { ABANDONED_AFTER_MS, tookAFileLately } from './activity'
+import { ABANDONED_AFTER_MS } from './activity'
 import { sendOwedQuarantineNotices, settleUploadBatches } from './settle'
 
 const SETTLE_GRACE_MS = 60_000
@@ -59,7 +59,7 @@ export async function sweepUploadBatches(now: Date = new Date()): Promise<Upload
     }
   }
   try {
-    result.reviewersTold = await sendOwedQuarantineNotices()
+    result.reviewersTold = await sendOwedQuarantineNotices(now)
   } catch (error) {
     console.warn('[upload-batches] sweep could not list the reviewers still to be told:', error)
   }
@@ -79,7 +79,7 @@ export async function sweepUploadBatches(now: Date = new Date()): Promise<Upload
 async function isAbandoned(batch: UploadBatch, now: Date): Promise<boolean> {
   const idleSince = (at: Date) => now.getTime() - at.getTime() > ABANDONED_AFTER_MS
   if (!idleSince(new Date(batch.createdAt))) return false
+  if (batch.lastActivityAt && !idleSince(new Date(batch.lastActivityAt))) return false
   const latest = await latestBatchDocumentAt(batch.organizationId, batch.id)
-  if (latest !== null && !idleSince(latest)) return false
-  return !(await tookAFileLately(batch))
+  return latest === null || idleSince(latest)
 }

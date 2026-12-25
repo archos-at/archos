@@ -77,7 +77,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   },
   "platform-answer-feedback-digest-get": {
    "kind": "catalog",
@@ -1948,7 +1948,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat",
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat",
    "routes": [
     "document-measure"
    ]
@@ -8198,7 +8198,7 @@
    "platform": false,
    "withheld": null,
    "licensedText": "signed-turn",
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
   },
   "passage-read": {
    "kind": "backend",
@@ -8210,7 +8210,7 @@
    "platform": false,
    "withheld": null,
    "licensedText": "signed-turn",
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
   },
   "files-browse": {
    "kind": "backend",
@@ -8222,7 +8222,7 @@
    "platform": false,
    "withheld": null,
    "licensedText": "signed-turn",
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
   },
   "document-look": {
    "kind": "backend",
@@ -8233,7 +8233,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   },
   "ifc-measure": {
    "kind": "backend",
@@ -8244,7 +8244,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   },
   "drawing-measure": {
    "kind": "backend",
@@ -8255,7 +8255,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   },
   "dxf-measure": {
    "kind": "backend",
@@ -8266,7 +8266,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   },
   "law-lookup": {
    "kind": "backend",
@@ -8277,7 +8277,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   }
  },
  "appTools": {

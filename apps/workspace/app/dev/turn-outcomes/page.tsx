@@ -96,7 +96,7 @@ export default function TurnOutcomesPage() {
           ...(typeof body.name === 'string' ? { name: body.name } : {}),
         })
         const asks =
-          body.name === 'interaction_request' || (body.name === 'card' && id === 'proposal_accept')
+          body.outcome === 'awaiting_input' || (body.name === 'card' && id === 'proposal_accept')
         if (auto && asks) at(1500, () => autoAnswer(id))
       },
     })

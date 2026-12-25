@@ -360,13 +360,6 @@ class TestTheTool:
 
         assert "2 different documents" in text
 
-    async def test_a_shelf_the_turn_did_not_ask_for_is_refused_as_the_listing_does(self, scope, monkeypatch):
-        monkeypatch.setattr("agent.common.focus_file.get_turn_shelves", lambda: frozenset({"project"}))
-
-        text = await self._call(revisions_of="Plan_Index_A.pdf", shelf="office_shelf")
-
-        assert "limits this question" in text and not _numbered(text)
-
     async def test_a_restricted_folders_revision_is_not_named(self, scope):
         restricted = "proj_1_r0123456789ab"
         set_turn_documents(

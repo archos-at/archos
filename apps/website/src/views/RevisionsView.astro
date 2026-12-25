@@ -8,6 +8,7 @@ import Compare from '../components/blocks/Compare.astro';
 import Hero from '../components/Hero.astro';
 import InfoList from '../components/InfoList.astro';
 import SectionIntro from '../components/SectionIntro.astro';
+import TextLink from '../components/TextLink.astro';
 import { navigation } from '../i18n/nav';
 import blocks from '../i18n/pages/blog-blocks';
 import copy from '../i18n/pages/revisions';
@@ -60,7 +61,9 @@ const security = { label: ui.navSecurity, href: localePath('security', locale), 
 
   <section class="ui-band">
     <div class="ui-container ui-section">
-      <SectionIntro title={c.requirements.title} text={c.requirements.text} />
+      <SectionIntro title={c.requirements.title} text={c.requirements.text}>
+        <TextLink href={localePath('buildingLaw', locale)} arrow>{c.requirements.lawLink}</TextLink>
+      </SectionIntro>
       <Image
         src={productImages.compareClearance}
         widths={SCREENSHOT_WIDTHS}

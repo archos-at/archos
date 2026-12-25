@@ -25,7 +25,7 @@ import {
 } from "./mcp-gateway-config";
 import { cpuRequest } from "../config/cpu-requests";
 
-const RATE_PER_MINUTE = 300;
+const RATE_PER_MINUTE = 3000;
 const DRAIN_SECONDS = 5;
 
 const SESSION_KEY = "session-key"; // pragma: allowlist secret (Secret key name, not a credential)

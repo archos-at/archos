@@ -112,7 +112,7 @@ export default function AppRailPreview(): JSX.Element {
           <span className="md:hidden"> · phone: the rail is the menu’s drawer</span>
         </p>
       </main>
-      <KeyboardShortcuts authRequired />
+      <KeyboardShortcuts authRequired canAccessInbox canAccessOfficeShelf={!viewer} canAccessOfficeStandards={!viewer} showAutomation={!viewer} />
     </div>
     </DevRailChats>
   )

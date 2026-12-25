@@ -1,52 +1,65 @@
 ---
-import { DRAFTING_TOOLS, type DraftingTool } from '../lib/drafting-tools';
-import { HEIGHT, heightOf, lines, NAMED, WIDTH } from '../lib/fan';
+import { FOUND, HEIGHT, heightOf, lines, NAMED, WIDTH } from '../lib/fan';
 
 interface Props {
-  from: string;
-  words: Record<DraftingTool, string>;
+  words: { question: string; sources: string[]; answer: string; place: string };
 }
 
-const { from, words } = Astro.props;
-const names = (Object.keys(DRAFTING_TOOLS) as DraftingTool[]).map((tool) => words[tool]);
+const { words } = Astro.props;
+const top = (line: number) => `top:${((heightOf(line) / HEIGHT) * 100).toFixed(2)}%`;
+const sources = NAMED.filter((line) => line !== FOUND);
 ---
 
-<div class="fan">
-  <div class="fan-lines">
+<figure class="fan heading-3">
+  <p class="fan-question">{words.question}</p>
+  <div class="fan-lines" style={`--found:${((heightOf(FOUND) / HEIGHT) * 100).toFixed(2)}%`}>
     <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
-      {lines().map(({ d, named }, i) => <path class:list={{ named }} style={`--i:${i}`} pathLength="1" d={d} />)}
+      {lines().map(({ line, kind, d }) => <path class={`fan-${kind}`} style={`--i:${line}`} pathLength="1" d={d} />)}
     </svg>
-    <span class="fan-from small">{from}</span>
   </div>
-  <ul class="heading-3" role="list">
-    {NAMED.map((line, i) => <li style={`top:${((heightOf(line) / HEIGHT) * 100).toFixed(2)}%;--i:${line}`}>{names[i]}</li>)}
-  </ul>
-</div>
+  <figcaption>
+    <ul role="list">
+      {words.sources.map((source, i) => <li style={`${top(sources[i])};--i:${sources[i]}`}>{source}</li>)}
+    </ul>
+    <p class="fan-answer" style={top(FOUND)}>{words.answer} <span class="small">{words.place}</span></p>
+  </figcaption>
+</figure>
 
 <style>
-  .fan { display: grid; grid-template-columns: minmax(0, 1fr) 270px; height: 520px; }
+  .fan { display: grid; grid-template-columns: 190px minmax(0, 1fr) 330px; height: clamp(420px, 100svh - 440px, 520px); margin: 0; }
+  .fan p, .fan ul { margin: 0; padding: 0; }
+  .fan .fan-question { align-self: center; padding-right: var(--space-6); text-wrap: balance; }
   .fan-lines { position: relative; }
   .fan svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .fan path { fill: none; stroke: var(--line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
-  .fan .named { stroke: var(--ink); stroke-width: 1.5; }
-  .fan-lines::after { content: ''; position: absolute; left: 0; top: 50%; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); translate: 0 -13px; }
-  .fan-from { position: absolute; left: 0; top: calc(50% + 24px); color: var(--ink-muted); }
-  .fan ul { position: relative; list-style: none; margin: 0; padding: 0; }
-  .fan li { position: absolute; left: var(--space-4); translate: 0 -50%; white-space: nowrap; }
+  .fan .fan-named { stroke: var(--ink); stroke-width: 1.5; }
+  .fan .fan-found { stroke: var(--markup); stroke-width: 2.5; }
+  .fan-lines::before, .fan-lines::after { content: ''; position: absolute; border-radius: 50%; translate: -50% -50%; }
+  .fan-lines::before { left: 13px; top: 50%; width: 26px; height: 26px; background: var(--ink); }
+  .fan-lines::after { left: 100%; top: var(--found); width: 14px; height: 14px; background: var(--markup); }
+  .fan figcaption { position: relative; }
+  .fan ul { list-style: none; color: var(--ink-muted); }
+  .fan li, .fan-answer { position: absolute; left: var(--space-6); translate: 0 -50%; }
+  .fan-answer span { display: block; margin-top: var(--space-1); color: var(--markup); }
 
   @media (prefers-reduced-motion: no-preference) {
-    .fan path { stroke-dasharray: 1; animation: fan-out 1500ms var(--ease-settle) calc(250ms + var(--i) * 9ms) backwards; }
-    .fan li { animation: fan-name var(--duration-slow) var(--ease-settle) calc(850ms + var(--i) * 9ms) backwards; }
+    .fan path { stroke-dasharray: 1; animation: fan-out 700ms var(--ease-settle) calc(100ms + var(--i) * 3ms) backwards; }
+    .fan .fan-found { animation: fan-out 600ms var(--ease-settle) 650ms backwards; }
+    .fan li { animation: fan-appear var(--duration-slow) var(--ease-settle) calc(300ms + var(--i) * 3ms) backwards; }
+    .fan-answer, .fan-lines::after { animation: fan-appear var(--duration-slow) var(--ease-settle) 1000ms backwards; }
   }
   @keyframes fan-out { from { stroke-dashoffset: 1; } }
-  @keyframes fan-name { from { opacity: 0; } }
+  @keyframes fan-appear { from { opacity: 0; } }
 
   @media (max-width: 903px) {
-    .fan { grid-template-columns: minmax(0, 1fr) 176px; height: 360px; }
-    .fan ul { font: var(--text-small); }
+    .fan { grid-template-columns: minmax(0, 1fr) 196px; height: auto; font: var(--text-small); }
+    .fan .fan-question { grid-column: 1 / -1; padding: 0 0 var(--space-6); font: var(--text-heading-2); }
+    .fan-lines, .fan figcaption { height: 360px; }
     .fan path { stroke-width: 0.7; }
-    .fan .named { stroke-width: 1.2; }
-    .fan-lines::after { width: 16px; height: 16px; translate: 0 -8px; }
-    .fan-from { top: calc(-1 * var(--space-6)); }
+    .fan .fan-named { stroke-width: 1.2; }
+    .fan .fan-found { stroke-width: 2; }
+    .fan-lines::before { left: 8px; width: 16px; height: 16px; }
+    .fan-lines::after { width: 10px; height: 10px; }
+    .fan li, .fan-answer { left: var(--space-4); }
   }
 </style>

@@ -60,6 +60,9 @@ def _search_preamble(
     lines = [
         f"Hits from other projects: {found} from {projects} project(s); {searched} of {in_scope} projects searched."
     ]
+    unread = [name for name in map(plain_text, body.get("projectsUnread") or []) if name]
+    if unread:
+        lines.append(f"[Could not be read, so nothing from them is here: {', '.join(unread)}.]")
     if facts:
         lines.append(facts_line(facts))
     next_offset = body.get("nextOffset")

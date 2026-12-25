@@ -2,7 +2,6 @@ import 'server-only'
 import { ConflictError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireWritableDocument } from '@/lib/annotations/annotation-access'
-import type { RevisionChangeRow } from '@/lib/db/schema/revision-changes'
 import type { RevisionComparisonRow } from '@/lib/db/schema/revision-comparisons'
 import type { Document } from '@/lib/db/schema/documents'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -30,7 +29,7 @@ import {
   type RevisionFactsView,
 } from './changes-wire'
 import { findComparison, findCurrentPair, listPairComparisons, listShownPages, pickComparisonPoints, releasePickedPages, type ComparisonPair } from './comparisons-repository'
-import { listChanges } from './revision-changes-repository'
+import { listChanges, type ListedChange } from './revision-changes-repository'
 import { listBulkNotes } from './repository'
 import { bulkNoteView } from './service'
 
@@ -63,7 +62,7 @@ export function comparisonView(row: RevisionComparisonRow): ComparisonView {
   }
 }
 
-export function changeView(row: RevisionChangeRow, comparison: RevisionComparisonRow): ChangeView {
+export function changeView(row: ListedChange, comparison: RevisionComparisonRow): ChangeView {
   return {
     id: row.id,
     comparisonId: row.comparisonId,

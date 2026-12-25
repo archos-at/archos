@@ -187,7 +187,7 @@ describe('editionAsOfForSession', () => {
     )
     await expect(refusal).rejects.toThrow(
       'No work work:at-oib-rl-2 that this office reads. Closest: work:oib-rl-2. The works it reads: ' +
-        'call-operation {"name":"knowledge-get","input":{"view":"works","territoryId":"AT-6"}}'
+        'read-operation {"name":"knowledge-get","input":{"view":"works","territoryId":"AT-6"}}'
     )
   })
 
@@ -195,7 +195,7 @@ describe('editionAsOfForSession', () => {
     vi.mocked(readWorkInTime).mockResolvedValue(null)
     vi.mocked(readableWorkIds).mockResolvedValue(['work:wbtv'])
     await expect(ask(MEMBER, { asOf: '2020-01-01' })).rejects.toThrow(
-      /^No work work:fixture-noe-bo that this office reads\. The works it reads: call-operation /
+      /^No work work:fixture-noe-bo that this office reads\. The works it reads: read-operation /
     )
   })
 })

@@ -9,7 +9,6 @@ from qdrant_client import models
 
 from agent.common.source_kinds import LEGACY_BASE_CORPUS_COLLECTION
 from agent.common.source_kinds import current_collection
-from agent.profile_names import legacy_profile_token
 
 from .payload import coerce_field
 from .schema import BASE_CORPUS_SCOPE
@@ -18,10 +17,7 @@ from .schema import FOLDER_KIND
 from .schema import INDEXED_FIELDS
 from .schema import INTEGER_FIELDS
 from .schema import KIND_FIELD
-from .schema import LEGACY_CHUNKING
-from .schema import LEGACY_FIELDS
 from .schema import OFFICE_FIELD
-from .schema import PROJECT_FACTS_FIELD
 from .schema import RELEASED_FIELD
 from .schema import SCOPE_FIELD
 from .schema import TENANT_PREFIXES
@@ -63,39 +59,7 @@ def _match_any(field: str, values: Any) -> models.FieldCondition:
     return models.FieldCondition(key=field, match=models.MatchAny(any=unique))
 
 
-def _legacy_value(field: str, value: Any) -> Any:
-    if isinstance(value, (list, tuple, set)):
-        return [_legacy_value(field, item) for item in value]
-    if field == "chunking":
-        return LEGACY_CHUNKING.get(value, value)
-    if field.startswith(f"{PROJECT_FACTS_FIELD}.") and isinstance(value, str):
-        return legacy_profile_token(field.removeprefix(f"{PROJECT_FACTS_FIELD}."), value)
-    return value
-
-
-def _legacy_condition(field: str, condition: Any) -> tuple[str, Any] | None:
-    old_field = LEGACY_FIELDS.get(field, field)
-    if isinstance(condition, dict) and len(condition) == 1:
-        op, value = next(iter(condition.items()))
-        old: Any = {op: _legacy_value(field, value)}
-    else:
-        old = _legacy_value(field, condition)
-    if old_field == field and old == condition:
-        return None
-    return old_field, old
-
-
 def _field(field: str, condition: Any) -> models.Filter:
-    primary = _field_exact(field, condition)
-    legacy = _legacy_condition(field, condition)
-    if legacy is None:
-        return primary
-    old = _field_exact(*legacy)
-    negative = isinstance(condition, dict) and next(iter(condition), None) in {"$ne", "$nin"}
-    return models.Filter(must=[primary, old]) if negative else models.Filter(should=[primary, old])
-
-
-def _field_exact(field: str, condition: Any) -> models.Filter:
     if field not in INDEXED_FIELDS or field in TEXT_FIELDS:
         raise ValueError(
             f"Filter on {field!r}: not an indexed payload field; a filter needs its index, so add the field to the "
