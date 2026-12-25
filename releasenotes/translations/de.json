@@ -3172,6 +3172,10 @@
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, liest jetzt im Leitfaden, den er zuerst öffnet, die wenigen Schritte für sieben alltägliche Aufgaben: einen Plansatz prüfen, eine Frage zum Baurecht mit Quellen beantworten, Dokumente ablegen, finden und lesen, eine Prüfrunde mit Besprechung und Protokoll durchführen, Arbeit einer Aufgabe zuweisen, ein Dokument entwerfen und ablegen sowie Fragen zum Gebäudemodell stellen."
   },
   {
+    "en": "An agent you connect to the workspace now sees which fields each step answers before it runs it, so it gets to the result with fewer tries.",
+    "de": "Ein Agent, den Sie mit dem Workspace verbinden, sieht jetzt vor der Ausführung, welche Felder jeder Schritt ausfüllt, und kommt so mit weniger Versuchen zum Ergebnis."
+  },
+  {
     "en": "An annotation can now be a finding of a check: a deviation, undecidable, met, or an area that could not be read. Each state has its own line and sign on the sheet, so it reads in a black-and-white print too, and the list shows the evidence under it.",
     "de": "Eine Annotation kann jetzt ein Prüfergebnis sein: Abweichung, nicht entscheidbar, erfüllt oder ein nicht lesbarer Bereich. Jeder Status hat auf dem Plan eine eigene Linie und ein eigenes Zeichen, sodass er auch im Schwarz-Weiß-Ausdruck erkennbar ist. Die Liste zeigt darunter die Belege."
   },
