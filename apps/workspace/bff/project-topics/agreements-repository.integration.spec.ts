@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * Topic agreements (migration 0371) against a REAL Postgres, through the restricted runtime role.
+ * Topic agreements against a REAL Postgres, through the restricted runtime role.
  */
 
 import { createHash } from 'node:crypto'

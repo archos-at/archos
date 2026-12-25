@@ -1,4 +1,4 @@
--- Reverse 0376. ORDER: roll the frontend back first; the newer builds read the
+-- Reverse 0377. ORDER: roll the frontend back first; the newer builds read the
 -- agreed state of every topic page they show.
 --
 -- LOSSY: every agreed state, confirmation and revocation of a topic is deleted.
