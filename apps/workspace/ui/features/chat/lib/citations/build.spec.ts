@@ -4,7 +4,7 @@ import type { ReportSourceEntry } from '@/features/layout/lib/report-citations'
 import type { TraceLaneCard } from '@/lib/conversations/message-provenance'
 import type { CitationSource } from '../../types'
 import { buildCitationModel } from './build'
-import { answerDocuments, referencesByNumber, splitAnswerBody } from './views'
+import { answerDocuments, bibliographyRows, referencesByNumber, splitAnswerBody } from './views'
 import { CitationAccumulator, citationNumbers, citedPages, isCited, type CitedDocument } from './model'
 
 const OIB_FILE = 'oib-rl_2.1_ausgabe_mai_2023.pdf'
@@ -34,11 +34,6 @@ const writtenEntry = (number: number, page: number): ReportSourceEntry => ({
 })
 
 const unread = (docs: CitedDocument[]): CitedDocument[] => docs.filter((doc) => doc.loci.length > 0 && !isCited(doc))
-
-const writtenPlaces = (docs: CitedDocument[]) =>
-  [...referencesByNumber(docs)]
-    .sort(([a], [b]) => a - b)
-    .map(([number, ref]) => ({ number, locus: ref.locus! }))
 
 describe('buildCitationModel', () => {
   it('folds one document cited at four pages into ONE document with four loci', () => {
@@ -79,7 +74,7 @@ describe('buildCitationModel', () => {
     expect(byNumber.get(1)?.locus?.page).toBe(12)
     expect(byNumber.get(2)?.locus?.page).toBe(5)
     expect(byNumber.get(3)?.locus?.page).toBe(5)
-    expect(writtenPlaces(docs).map((row) => [row.number, row.locus.page])).toEqual([
+    expect(bibliographyRows(docs).map((row) => [row.number, row.locus.page])).toEqual([
       [1, 12],
       [2, 5],
       [3, 5],
@@ -106,7 +101,7 @@ describe('buildCitationModel', () => {
 
     expect(docs).toHaveLength(1)
     expect(docs[0]!.loci).toHaveLength(3)
-    expect(writtenPlaces(docs).map((row) => [row.number, row.locus.clause, row.locus.page])).toEqual([
+    expect(bibliographyRows(docs).map((row) => [row.number, row.locus.clause, row.locus.page])).toEqual([
       [1, '11.2.2', 11],
       [3, '11.2.3', 11],
       [4, '11.2.4', 11],
@@ -143,7 +138,7 @@ describe('buildCitationModel', () => {
       entries: [writtenEntry(1, 5), writtenEntry(2, 12)],
     })
     expect(answerDocuments(docs)).toHaveLength(1)
-    expect(writtenPlaces(docs).map((row) => row.number)).toEqual([1, 2])
+    expect(bibliographyRows(docs).map((row) => row.number)).toEqual([1, 2])
   })
 
   it('gives a written entry with no structured match the same identity as one with', () => {

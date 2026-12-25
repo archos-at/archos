@@ -299,6 +299,9 @@ export const refPage = (ref: CitationRef): number | undefined => {
   return pages.length === 1 ? pages[0] : undefined
 }
 
+export const refPages = (ref: CitationRef): number[] =>
+  ref.locus?.page != null ? [ref.locus.page] : documentPages(ref.document)
+
 export const refHost = (ref: CitationRef): string | undefined =>
   ref.document.url && isHttpUrl(ref.document.url)
     ? (hostnameOf(ref.document.url) ?? undefined)
