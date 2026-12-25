@@ -1,13 +1,11 @@
 ---
-import '../styles/brand/blocks.css';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import CopyField from '../components/CopyField.astro';
 import CTABand from '../components/CTABand.astro';
-import Echo from '../components/Echo.astro';
 import Fan from '../components/Fan.astro';
 import FAQ from '../components/FAQ.astro';
 import Hero from '../components/Hero.astro';
 import InfoList from '../components/InfoList.astro';
+import Outcomes from '../components/Outcomes.astro';
 import SectionIntro from '../components/SectionIntro.astro';
 import TextLink from '../components/TextLink.astro';
 import { navigation } from '../i18n/nav';
@@ -15,7 +13,9 @@ import copy from '../i18n/pages/assistants';
 import { localePath, type Locale } from '../i18n/paths';
 import { t } from '../i18n/ui';
 import { MCP_ADDRESS } from '../lib/app-address';
-import identity, { withName } from '../lib/identity';
+import { WORK, type Work } from '../lib/assistant-work';
+import { withName } from '../lib/identity';
+import { shareCardPath } from '../lib/share-card-path';
 
 interface Props {
   locale: Locale;
@@ -25,62 +25,28 @@ const { locale } = Astro.props;
 const c = withName(copy[locale]);
 const nav = navigation(locale);
 const security = { label: t(locale).navSecurity, href: localePath('security', locale), key: 'security' };
-const serverName = identity.name.toLowerCase();
-const CODE: Record<string, string> = {
-  'Claude Code': `claude mcp add --transport http ${serverName} ${MCP_ADDRESS}`,
-  Cursor: `{ "mcpServers": { "${serverName}": { "url": "${MCP_ADDRESS}" } } }`,
-};
+const outcomes = (Object.keys(WORK) as Work[]).map((work) => c.work[work]);
+const faq = c.faq.map(({ q, a }) => ({ q, a: a.replace('{address}', MCP_ADDRESS) }));
 ---
 
-<BaseLayout locale={locale} title={c.title} description={c.description} faq={c.faq}>
+<BaseLayout locale={locale} title={c.title} description={c.description} faq={faq} image={{ path: shareCardPath('assistants', locale), alt: c.fan.drawing }}>
   <Hero title={c.hero.title} text={c.hero.text} />
 
   <div class="ui-container">
-    <Fan from={c.toolbox.from} words={c.toolbox.tools} />
+    <Fan words={c.fan} />
   </div>
 
   <section class="ui-container ui-section">
-    <SectionIntro layout="split" title={c.toolbox.title} text={c.toolbox.text} />
-  </section>
-
-  <section class="ui-container page-section">
-    <Echo words={c.echo} />
-  </section>
-
-  <section class="ui-container page-section" id="mcp">
-    <SectionIntro layout="split" title={c.connect.title} text={c.connect.text} />
+    <SectionIntro layout="split" title={c.onePlace.title} lead={c.onePlace.text} />
     <div class="page-gap">
-      <CopyField id="mcp-address" label={c.connect.address} value={MCP_ADDRESS} words={c.connect} />
-    </div>
-    <ul class="connect-ways" role="list">
-      {c.connect.ways.map(({ name, how, source }) => (
-        <li>
-          <h3 class="heading-2">{name}</h3>
-          <p class="body">{how}</p>
-          <p class="small"><a class="ui-link" href={source.href} rel="noopener">{source.text}</a></p>
-        </li>
-      ))}
-    </ul>
-    <div class="ui-faq body">
-      <details>
-        <summary>{c.technical.label}</summary>
-        <div class="connect-technical">
-          {Object.entries(CODE).map(([name, code]) => (
-            <div>
-              <h3 class="body">{name}</h3>
-              <pre class="ui-code" tabindex="0"><code>{code}</code></pre>
-            </div>
-          ))}
-          <InfoList items={c.technical.items} />
-        </div>
-      </details>
+      <Outcomes items={outcomes} />
     </div>
   </section>
 
   <section class="ui-band">
     <div class="ui-container ui-section">
-      <SectionIntro size="display" align="center" title={c.model.title} text={c.model.text}>
-        <TextLink href={localePath('buildingModel', locale)} arrow cta="assistants_model" ctaLabel="building_model">{c.model.link}</TextLink>
+      <SectionIntro size="display" title={c.memory.title} lead={c.memory.text}>
+        <TextLink href={localePath('firms', locale)} arrow cta="assistants_memory" ctaLabel="firms">{c.memory.link}</TextLink>
       </SectionIntro>
     </div>
   </section>
@@ -90,24 +56,15 @@ const CODE: Record<string, string> = {
   </section>
 
   <section class="ui-container page-section">
-    <FAQ title={c.faqTitle} items={c.faq} open={-1} />
+    <FAQ title={c.faqTitle} items={faq} open={-1} />
   </section>
 
   <section class="ui-container page-section">
     <CTABand title={c.cta.title} text={c.cta.text} primary={nav.demo} secondary={security} area="assistants_cta" />
-    <p class="connect-trademarks small">{c.trademarks}</p>
+    <p class="assistants-trademarks small">{c.trademarks}</p>
   </section>
 </BaseLayout>
 
 <style>
-  .connect-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--space-8) var(--space-16); margin: 0; padding: var(--space-12) 0; list-style: none; }
-  .connect-ways h3, .connect-ways p { margin: 0; }
-  .connect-ways .body { max-width: 420px; margin-block: var(--space-3); color: var(--ink-muted); text-wrap: pretty; }
-  .connect-technical { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding: var(--space-4) 0 var(--space-12); }
-  .connect-technical :global(.ui-info > li) { border-bottom: 0; }
-  .connect-technical :global(.ui-info p) { max-width: none; padding: 0; }
-  .connect-technical :global(.ui-info .ui-info-k) { color: var(--ink); }
-  .connect-technical h3 { margin: 0 0 var(--space-2); }
-  .connect-technical pre { margin: 0; }
-  .connect-trademarks { margin: var(--space-6) 0 0; color: var(--ink-muted); }
+  .assistants-trademarks { margin: var(--space-6) 0 0; color: var(--ink-muted); }
 </style>
