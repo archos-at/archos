@@ -6,11 +6,9 @@ import { moveDocumentToFolder, type MoveDocumentOutcomeResult } from '@/lib/docu
 import { FOLDER_NAME_TAKEN } from '@/lib/documents/shelf-folders'
 import type { DocumentMoveRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
 import { IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
+import { sliceOf } from '@/lib/projects/run-slice'
 import { findDocumentMoveRun, updateDocumentMoveRun } from './repository'
 import type { MoveConflict, MovedItem, MoveItem, MoveRefusal, MoveRefusalReason } from './types'
-
-export const MOVE_SLICE_ITEMS = 10
-export const MOVE_SLICE_BUDGET_MS = 120_000
 
 type DocumentOutcome =
   | { moved: MovedItem; placeIn: string | null }
@@ -124,19 +122,6 @@ async function ownWorkingRun(
 ): Promise<DocumentMoveRun | null> {
   const run = await findDocumentMoveRun(session.organizationId, runId)
   return run && run.status === status && run.requestedBy === session.userId ? run : null
-}
-
-function sliceOf<T>(items: readonly T[], from: number): { take: () => T | undefined; next: () => number } {
-  const started = Date.now()
-  let at = from
-  return {
-    take: () => {
-      if (at >= items.length || at - from >= MOVE_SLICE_ITEMS || Date.now() - started > MOVE_SLICE_BUDGET_MS) return undefined
-      at += 1
-      return items[at - 1]
-    },
-    next: () => at,
-  }
 }
 
 export async function runMoveItemsSlice(

@@ -20,7 +20,8 @@ import { assertMoveKeepsOutOfStandards } from '@/lib/office-shelf/service'
 import { updateOfficeShelfFolder } from '@/lib/office-shelf/folder-service'
 import { placeProjectDocuments } from '@/lib/projects/collection-placement'
 import { updateProjectFolder } from '@/lib/projects/folder-service'
-import { MOVE_SLICE_ITEMS, runMoveItemsSlice, runReturnMovedItemsSlice } from './job'
+import { RUN_SLICE_ITEMS } from '@/lib/projects/run-slice'
+import { runMoveItemsSlice, runReturnMovedItemsSlice } from './job'
 import { findDocumentMoveRun, updateDocumentMoveRun } from './repository'
 
 const session = {
@@ -165,11 +166,11 @@ describe('runMoveItemsSlice', () => {
   })
 
   it('works a bounded slice and asks for the next', async () => {
-    const items = Array.from({ length: MOVE_SLICE_ITEMS + 2 }, (_, index) => ({ kind: 'document' as const, id: `d${index}`, from: null }))
+    const items = Array.from({ length: RUN_SLICE_ITEMS + 2 }, (_, index) => ({ kind: 'document' as const, id: `d${index}`, from: null }))
     vi.mocked(findDocumentMoveRun).mockResolvedValue(runRow({ items }))
     vi.mocked(moveDocumentToFolder).mockResolvedValue(movedDocument('x'))
     expect((await runMoveItemsSlice(session, payload)).done).toBe(false)
-    expect(moveDocumentToFolder).toHaveBeenCalledTimes(MOVE_SLICE_ITEMS)
+    expect(moveDocumentToFolder).toHaveBeenCalledTimes(RUN_SLICE_ITEMS)
     expect(vi.mocked(updateDocumentMoveRun).mock.calls[0][3]).not.toHaveProperty('status')
   })
 

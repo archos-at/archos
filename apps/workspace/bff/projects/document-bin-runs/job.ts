@@ -7,13 +7,11 @@ import { findDocumentForSession } from '@/lib/documents/access'
 import type { DocumentBinRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
 import { binnedWithDocument, moveDocumentToBin, restoreDocumentFromBin } from '@/lib/projects/document-bin'
 import { DOCUMENT_NOT_IN_BIN_REASON } from '@/lib/projects/folder-bin-wire'
+import { sliceOf } from '@/lib/projects/run-slice'
 import { findDocumentBinRun, updateDocumentBinRun } from './repository'
 import { OFFICE_SHELF, personalShelf, projectShelf, type DocumentShelf } from '@/lib/documents/shelf'
 import { asBinRequester } from '@/lib/projects/bin-requester'
 import type { DocumentBinRefusal, DocumentBinRefusalReason, FolderBinRefusal } from './types'
-
-export const BIN_SLICE_DOCUMENTS = 10
-export const BIN_SLICE_BUDGET_MS = 120_000
 
 type Outcome = { purgeAfter: Date | null } | { reason: DocumentBinRefusalReason }
 
@@ -69,19 +67,6 @@ async function ownWorkingRun(
 ): Promise<DocumentBinRun | null> {
   const run = await findDocumentBinRun(session.organizationId, runId)
   return run && run.status === status && run.requestedBy === session.userId ? run : null
-}
-
-function sliceOf<T>(items: readonly T[], from: number): { take: () => T | undefined; next: () => number } {
-  const started = Date.now()
-  let at = from
-  return {
-    take: () => {
-      if (at >= items.length || at - from >= BIN_SLICE_DOCUMENTS || Date.now() - started > BIN_SLICE_BUDGET_MS) return undefined
-      at += 1
-      return items[at - 1]
-    },
-    next: () => at,
-  }
 }
 
 type BinItem = { kind: 'folder' | 'document'; id: string }

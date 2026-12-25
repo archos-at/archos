@@ -21,7 +21,8 @@ import { binnedWithDocument, moveDocumentToBin, restoreDocumentFromBin } from '@
 import { restoreFolderFromBin } from '@/lib/projects/folder-bin'
 import { deleteProjectFolder } from '@/lib/projects/folder-service'
 import { deletePersonalShelfFolder } from '@/lib/personal-shelf/folder-service'
-import { BIN_SLICE_DOCUMENTS, runBinDocumentsSlice, runRestoreBinnedDocumentsSlice } from './job'
+import { RUN_SLICE_ITEMS } from '@/lib/projects/run-slice'
+import { runBinDocumentsSlice, runRestoreBinnedDocumentsSlice } from './job'
 import { findDocumentBinRun, updateDocumentBinRun } from './repository'
 
 const session = {
@@ -116,16 +117,16 @@ describe('runBinDocumentsSlice', () => {
   })
 
   it('works a bounded slice and asks for the next', async () => {
-    const ids = Array.from({ length: BIN_SLICE_DOCUMENTS + 3 }, (_, index) => `d${index}`)
+    const ids = Array.from({ length: RUN_SLICE_ITEMS + 3 }, (_, index) => `d${index}`)
     vi.mocked(findDocumentBinRun).mockResolvedValue(runRow({ documentIds: ids }))
     vi.mocked(moveDocumentToBin).mockResolvedValue({ documentId: 'x', binEntryId: 'h', purgeAfter: '2026-12-16T09:00:00.000Z', subpages: 0, stayed: [] })
 
     const result = await runBinDocumentsSlice(session, payload)
 
     expect(result.done).toBe(false)
-    expect(moveDocumentToBin).toHaveBeenCalledTimes(BIN_SLICE_DOCUMENTS)
+    expect(moveDocumentToBin).toHaveBeenCalledTimes(RUN_SLICE_ITEMS)
     const patch = vi.mocked(updateDocumentBinRun).mock.calls[0][3]
-    expect(patch).toMatchObject({ cursor: BIN_SLICE_DOCUMENTS })
+    expect(patch).toMatchObject({ cursor: RUN_SLICE_ITEMS })
     expect(patch).not.toHaveProperty('status')
   })
 

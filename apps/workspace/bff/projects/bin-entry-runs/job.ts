@@ -13,11 +13,9 @@ import { shelfOfRun } from '@/lib/projects/document-bin-runs/job'
 import { purgeFolderFromBinNow, restoreFolderFromBin } from '@/lib/projects/folder-bin'
 import { FOLDER_NAME_TAKEN_REASON } from '@/lib/projects/folder-bin-codes'
 import { findActiveBinEntry, type FolderBinPayload } from '@/lib/projects/folder-bin-repository'
+import { sliceOf } from '@/lib/projects/run-slice'
 import { findBinEntryRun, updateBinEntryRun } from './repository'
 import type { BinEntryRefusal, BinEntryRefusalReason, BinEntryRunKind } from './types'
-
-export const BIN_ENTRY_SLICE = 10
-export const BIN_ENTRY_SLICE_BUDGET_MS = 120_000
 
 export function binEntryRefusalOf(error: unknown): BinEntryRefusalReason {
   if (!isApiError(error)) return 'failed'
@@ -61,17 +59,15 @@ async function workSlice(
   shelf: DocumentShelf,
   payload: BinEntryRunPayload
 ): Promise<JobSliceResult<BinEntryRunPayload>> {
-  const started = Date.now()
   const doneIds = [...run.doneIds]
   const refusals: BinEntryRefusal[] = [...run.refusals]
-  let cursor = run.cursor
-  while (cursor < run.entryIds.length && cursor - run.cursor < BIN_ENTRY_SLICE && Date.now() - started <= BIN_ENTRY_SLICE_BUDGET_MS) {
-    const folderId = run.entryIds[cursor]
-    cursor += 1
+  const slice = sliceOf(run.entryIds, run.cursor)
+  for (let folderId = slice.take(); folderId !== undefined; folderId = slice.take()) {
     const reason = await workEntry(session, shelf, run.kind, folderId)
     if (reason) refusals.push({ folderId, reason })
     else doneIds.push(folderId)
   }
+  const cursor = slice.next()
   const finished = cursor >= run.entryIds.length
   const saved = await updateBinEntryRun(
     session.organizationId,

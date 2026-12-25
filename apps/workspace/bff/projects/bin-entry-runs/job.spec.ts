@@ -27,7 +27,8 @@ import { restoreDocumentFromBin } from '@/lib/projects/document-bin'
 import { purgeFolderFromBinNow, restoreFolderFromBin } from '@/lib/projects/folder-bin'
 import { FOLDER_NAME_TAKEN_REASON } from '@/lib/projects/folder-bin-codes'
 import { findActiveBinEntry } from '@/lib/projects/folder-bin-repository'
-import { BIN_ENTRY_SLICE, runPurgeBinEntriesSlice, runRestoreBinEntriesSlice } from './job'
+import { RUN_SLICE_ITEMS } from '@/lib/projects/run-slice'
+import { runPurgeBinEntriesSlice, runRestoreBinEntriesSlice } from './job'
 import { findBinEntryRun, updateBinEntryRun } from './repository'
 
 const session = {
@@ -96,10 +97,10 @@ describe('purge_bin_entries', () => {
   })
 
   it('works a bounded slice and leaves the rest for the next', async () => {
-    const ids = Array.from({ length: BIN_ENTRY_SLICE + 2 }, (_, index) => `e${index}`)
+    const ids = Array.from({ length: RUN_SLICE_ITEMS + 2 }, (_, index) => `e${index}`)
     vi.mocked(findBinEntryRun).mockResolvedValue(runRow({ entryIds: ids }))
     expect((await runPurgeBinEntriesSlice(session, payload)).done).toBe(false)
-    expect(purgeFolderFromBinNow).toHaveBeenCalledTimes(BIN_ENTRY_SLICE)
+    expect(purgeFolderFromBinNow).toHaveBeenCalledTimes(RUN_SLICE_ITEMS)
     expect(vi.mocked(updateBinEntryRun).mock.calls[0][3]).not.toHaveProperty('status')
   })
 

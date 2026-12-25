@@ -12,6 +12,7 @@ import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { joinOfficePages } from '@/lib/office-shelf/office-pages'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, requesterOf, type DocumentCopyRunPayload } from '@/lib/jobs-queue/types'
+import type { RunPatch } from '@/lib/projects/run-store'
 import { planFolderCopies, readableFolders, subtreeOf } from './folders'
 import { copyNameOf } from './naming'
 import { copyTargetOf, shelfOfTarget, targetShelfOf } from './shelves'
@@ -24,7 +25,6 @@ import {
   insertDocumentCopyRun,
   updateDocumentCopyRun,
   type CopyCandidate,
-  type DocumentCopyRunPatch,
 } from './repository'
 import {
   DOCUMENT_COPY_RUN_LIFECYCLE,
@@ -243,7 +243,7 @@ export async function resolveDocumentCopyRun(
     if (!saved) throw new ConflictError('This copy changed while it was answered.')
     return documentCopyRunView(saved)
   }
-  const patch: DocumentCopyRunPatch = {
+  const patch: RunPatch<DocumentCopyRun> = {
     status: 'copying',
     items: [...run.items, ...resent],
     conflicts,
