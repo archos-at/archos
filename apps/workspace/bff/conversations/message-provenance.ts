@@ -275,7 +275,7 @@ const stringList = (value: unknown, maxItems: number, maxChars: number): string[
 
 const alignedDetailList = (value: unknown): string[] | undefined => {
   if (!Array.isArray(value)) return undefined
-  const items = value.slice(0, MAX_DETAIL_LIST_ITEMS).map((item) => cap(item, MAX_DETAIL_VALUE_CHARS) ?? '')
+  const items = value.slice(0, MAX_DETAIL_LIST_ITEMS).map((item) => cappedText(item, MAX_DETAIL_VALUE_CHARS) ?? '')
   return items.some(Boolean) ? items : undefined
 }
 
