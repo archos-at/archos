@@ -41,9 +41,11 @@ export function judgeDoorPassage(element: BimElement, lengthScale: number | null
   const meets = meetsLength((width) => width >= minimum)
   const published = toMetres(quantity(element, ['ClearWidth']) ?? dimensionProperty(element, ['ClearWidth']), lengthScale)
   if (published !== null) {
+    const measured = `${measure(published, meets)} m`
     return {
       status: meets(published) ? ('pass' as const) : ('fail' as const),
-      reading: `Lichte Durchgangsbreite ${measure(published, meets)} m — Schwellwert ≥ ${threshold}`,
+      measured,
+      reading: `Lichte Durchgangsbreite ${measured} — Schwellwert ≥ ${threshold}`,
     }
   }
 

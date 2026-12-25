@@ -1,0 +1,130 @@
+'use client'
+
+import type { JSX } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { cn } from '@/lib/utils'
+import { placeDots, spotOf, type MarkPlacement, type PixelBox, type SheetInk, type SheetSize } from './dot-places'
+import { FRAME_WIDTH, placeFrame } from './place-frame'
+import { PlaceMarker } from './place-marker'
+import { useSettled } from './use-settled'
+
+/** A place ARCHOS points at, in shares of the sheet. */
+export interface PlaceMark {
+  key: string
+  sign: number | string
+  /** What the pill says; left out, the place shows its dot and its frame only. */
+  words?: string
+  /** How the place is announced. */
+  name: string
+  box: { x: number; y: number; w: number; h: number }
+  quiet?: boolean
+  active: boolean
+  pressed?: boolean
+  preview?: (on: boolean) => void
+  press?: () => void
+  data?: Record<`data-${string}`, string | number>
+}
+
+export interface PlaceMarksProps {
+  marks: readonly PlaceMark[]
+  /** The sheet as it is drawn, in pixels; the parent is positioned and exactly this large. */
+  size: SheetSize
+  /** What is drawn where, so that dots and words keep off it (`sheetInk`). */
+  ink: SheetInk
+  /** False until the sheet was read: the dots appear once they know where they stand. */
+  ready?: boolean
+  /** A second copy of marks that stand elsewhere already: only a pointer reaches it. */
+  repeated?: boolean
+}
+
+const share = (value: number): number => (Number.isFinite(value) ? Math.min(Math.max(value, 0), 1) : 0)
+
+const boxOn = ({ x, y, w, h }: PlaceMark['box'], { width, height }: SheetSize): PixelBox => ({
+  left: share(x) * width,
+  top: share(y) * height,
+  width: Math.min(share(w), 1 - share(x)) * width,
+  height: Math.min(share(h), 1 - share(y)) * height,
+})
+
+const NO_WIDTHS: ReadonlyMap<string, number> = new Map()
+const NO_DOTS: readonly MarkPlacement[] = []
+
+/** Each place shows its dot. Its words and its frame appear only while someone looks at it, so the drawing stays readable. */
+export function PlaceMarks({ marks, size, ink, ready = true, repeated = false }: PlaceMarksProps): JSX.Element {
+  const [widths, setWidths] = useState(NO_WIDTHS)
+  const measured = useCallback((words: string, width: number) => {
+    setWidths((known) => (known.get(words) === width ? known : new Map(known).set(words, width)))
+  }, [])
+  const shape = JSON.stringify(marks.map(({ key, box: { x, y, w, h }, words }) => [key, x, y, w, h, words ?? '']))
+  const stood = useRef({ shape: '', dots: NO_DOTS })
+  const width = useSettled(size.width)
+  const height = width * (size.height / size.width)
+  const dots = useMemo(() => {
+    const sheet = { width, height }
+    const places = JSON.parse(shape) as Array<[string, number, number, number, number, string]>
+    return placeDots(
+      places.map(([, x, y, w, h]) => boxOn({ x, y, w, h }, sheet)),
+      sheet,
+      (at, half) => ink(at, half, width),
+      places.map(([, , , , , words]) => widths.get(words) ?? 0),
+      stood.current.shape === shape ? stood.current.dots : NO_DOTS,
+    )
+  }, [shape, width, height, ink, widths])
+  useLayoutEffect(() => {
+    if (ready) stood.current = { shape, dots }
+  }, [shape, dots, ready])
+  return (
+    <>
+      {marks.map((mark, index) => {
+        const box = boxOn(mark.box, size)
+        const { spot, opens } = dots[index]
+        const { x, y } = spotOf(box, spot)
+        const frame = {
+          ...mark.data,
+          'data-active': mark.active || undefined,
+          'aria-label': mark.name,
+          className: cn(placeFrame(mark.active), !ready && 'opacity-0'),
+          style: { left: box.left, top: box.top, width: box.width, height: box.height },
+        }
+        const marker = (
+          <PlaceMarker
+            mark={mark.sign}
+            label={mark.words}
+            open={mark.active}
+            opens={opens}
+            quiet={mark.quiet}
+            glides={width === size.width}
+            onMeasure={measured}
+            style={{ left: x - box.left - FRAME_WIDTH, top: y - box.top - FRAME_WIDTH }}
+          />
+        )
+        if (!mark.press) {
+          return (
+            <div key={mark.key} role="img" aria-hidden={repeated || undefined} {...frame}>
+              {marker}
+            </div>
+          )
+        }
+        return (
+          // eslint-disable-next-line grid/click-label -- `data` carries the name
+          <button
+            key={mark.key}
+            type="button"
+            aria-hidden={repeated || undefined}
+            tabIndex={repeated ? -1 : undefined}
+            aria-pressed={mark.pressed}
+            onPointerEnter={() => mark.preview?.(true)}
+            onPointerLeave={() => mark.preview?.(false)}
+            onFocus={() => mark.preview?.(true)}
+            onBlur={() => mark.preview?.(false)}
+            onClick={mark.press}
+            {...frame}
+            className={cn(frame.className, 'cursor-pointer outline-none!')}
+          >
+            {marker}
+          </button>
+        )
+      })}
+    </>
+  )
+}

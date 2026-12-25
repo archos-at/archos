@@ -35,9 +35,9 @@ afterEach(() => restore())
 const props = { olderId: card.older_id, newerId: card.newer_id, page: card.page, changes: card.changes, summary: card.summary }
 
 describe('RevisionCompareCard', () => {
-  test('leads with the change that matters and folds the minor ones into one quiet line', () => {
+  test('leads with the change that matters and folds many minor ones into one quiet line', () => {
     const changes = [
-      { region: [0.6, 0.1, 0.2, 0.1], label: 'Plankopf: Index B statt A', triage: { kind: 'sheet', sure: 0.9, matters: 0.1 } },
+      ...[0.6, 0.7, 0.8, 0.9].map((y) => ({ region: [0.6, y, 0.2, 0.05], label: `Plankopf ${y}`, triage: { kind: 'sheet', sure: 0.9, matters: 0.1 } })),
       { region: [0.1, 0.5, 0.3, 0.2], label: 'Laufbreite 1,10 m statt 1,00 m', triage: { kind: 'dimension', sure: 0.9, matters: 0.9 } },
       { region: [0.1, 0.1, 0.1, 0.1], label: 'Neue Tür' },
     ] as const
@@ -45,10 +45,10 @@ describe('RevisionCompareCard', () => {
     render(<RevisionCompareCard {...props} changes={parsed} />)
     const lines = within(screen.getByTestId('revision-compare-summary')).getAllByRole('listitem')
     expect(lines.map((line) => line.textContent)).toEqual(['1Neue Tür', '2Laufbreite 1,10 m statt 1,00 m'])
-    expect(screen.getByTestId('revision-compare-minor')).toHaveTextContent('and 1 minor change')
+    expect(screen.getByTestId('revision-compare-minor')).toHaveTextContent('and 4 minor changes')
   })
 
-  test('numbers a change as the comparison it opens does, and boxes no minor one', () => {
+  test('marks and numbers every change as the comparison it opens does, a minor one quietly', () => {
     const changes = revisionCompareCardSchema.parse({
       ...card,
       changes: [
@@ -58,9 +58,11 @@ describe('RevisionCompareCard', () => {
       ],
     }).changes
     const inWindow = new Map(numberRegions(compareOverlays(changes, 2)).map(({ number, region }) => [region.label, number]))
-    const { shown } = numberedChanges(changes, 2)
-    expect(shown.map(({ region }) => region.label)).toEqual(['Neue Tür', 'Laufbreite'])
-    for (const { number, region } of shown) expect(number).toBe(inWindow.get(region.label))
+    const { marked, listed } = numberedChanges(changes, 2)
+    expect(marked.map(({ region }) => region.label)).toEqual(['Neue Tür', 'Laufbreite', 'Plankopf'])
+    expect(listed).toEqual(marked)
+    expect(changeRegions(marked).map(({ quiet }) => quiet)).toEqual([false, false, true])
+    for (const { number, region } of marked) expect(number).toBe(inWindow.get(region.label))
   })
 
   test('lists minor changes rather than fold them all away', () => {
@@ -68,8 +70,8 @@ describe('RevisionCompareCard', () => {
       ...card,
       changes: [{ region: [0.6, 0.1, 0.2, 0.1], label: 'Plankopf', triage: { kind: 'sheet', sure: 0.9, matters: 0.1 } }],
     }).changes
-    const { shown, folded } = numberedChanges(minor, card.page)
-    expect(shown.map(({ number, region }) => [number, region.label])).toEqual([[1, 'Plankopf']])
+    const { listed, folded } = numberedChanges(minor, card.page)
+    expect(listed.map(({ number, region }) => [number, region.label])).toEqual([[1, 'Plankopf']])
     expect(folded).toBe(0)
   })
 
@@ -94,9 +96,9 @@ describe('RevisionCompareCard', () => {
   })
 
   test('a change is a corner pair for the viewer, and each side is an address of its own document', () => {
-    expect(changeRegions(numberedChanges(card.changes, 2).shown)).toEqual([
-      { box: [0.6, 0.1, 0.8, 0.2], number: 1 },
-      { box: [0.1, 0.5, 0.4, 0.7], number: 2 },
+    expect(changeRegions(numberedChanges(card.changes, 2).marked)).toEqual([
+      { box: [0.6, 0.1, 0.8, 0.2], number: 1, quiet: false },
+      { box: [0.1, 0.5, 0.4, 0.7], number: 2, quiet: false },
     ])
     expect(sidePlace(OLDER, 'Older revision', 2)).toEqual({
       document: { id: OLDER, name: 'Older revision', shelf: 'stored' },
@@ -148,7 +150,7 @@ describe('the older side of a comparison read from the drawings', () => {
 
   test('keeps the boxes where they are without a placement', () => {
     const marks = [{ box: [0.1, 0.1, 0.2, 0.2] as [number, number, number, number] }]
-    expect(olderRegions(marks, null)).toBe(marks)
-    expect(olderRegions(marks, [0, 0, 0, 0, 0, 0])).toBe(marks)
+    expect(olderRegions(marks, null)).toEqual(marks)
+    expect(olderRegions(marks, [0, 0, 0, 0, 0, 0])).toEqual(marks)
   })
 })

@@ -148,8 +148,10 @@ export const bim: typeof en.bim = {
   },
   compliance: {
     title: 'Anforderungsprüfung',
-    description:
-      'Orientierung, kein Nachweis und keine Rechtsauskunft. Geprüft werden nur Werte, die im Modell stehen, nicht die Geometrie: Fluchtweglängen, Geländerhöhen und Brandabschnittsgrößen fehlen hier.',
+    description: 'Orientierung, kein Nachweis und keine Rechtsauskunft.',
+    scopeQuestion: 'Was wird geprüft?',
+    scope:
+      'Nur Werte aus dem Modell, nicht die Geometrie: Fluchtweglängen, Geländerhöhen und Brandabschnittsgrößen fehlen hier. Nicht entscheidbar heißt, dass der Wert fehlt oder nicht lesbar ist, nicht dass das Gebäude die Anforderung verfehlt.',
     failed: 'Die Anforderungsprüfung konnte nicht durchgeführt werden.',
     truncatedModel:
       'Dieses Modell ist zu groß, um vollständig geprüft zu werden — der Katalog hat nur einen Teil gesehen. Alle Zahlen unten beziehen sich auf diesen Teil, nicht auf das Gebäude.',
@@ -158,20 +160,26 @@ export const bim: typeof en.bim = {
     counts: '{passed} erfüllt · {failed} nicht erfüllt · {undecidable} nicht entscheidbar',
     notApplicable: 'Nicht einschlägig',
     noElements: 'Keine betroffenen Bauteile in diesem Modell.',
-    showInModel: 'im Modell zeigen',
+    showInModel: 'Im Modell zeigen',
     more: '{count} weitere Bauteile',
     moreOne: 'Ein weiteres Bauteil',
-    truncated: 'Weitere Bauteile betroffen — siehe Anzahl oben.',
-    missingFacts:
-      'Einige Regeln hängen an Angaben, die das Projekt-Briefing nicht führt: {facts}. Diese Regeln wurden nicht angewendet, statt zu raten.',
+    missingFacts: '{facts} fehlt in den Projektangaben. Manche Regeln sind deshalb nicht geprüft.',
     setFacts: 'Über den Assistenten ergänzen',
+    setFactsShort: 'Ergänzen',
     factName: {
       buildingClass: 'Gebäudeklasse',
       mainUse: 'Hauptnutzung',
     },
     factsFailed:
       'Das Projekt-Briefing konnte nicht gelesen werden — die davon abhängigen Regeln wurden daher nicht angewendet. Über das Briefing selbst sagt das nichts aus.',
-    group: {
+    tally: {
+      open: '{count} offen',
+      hint: '{count} als Hinweis',
+      confirmed: '{count} bestätigt',
+      passing: '{count} erfüllt',
+      unchecked: '{count} nicht geprüft',
+    },
+    standing: {
       failing: 'Nicht erfüllt',
       undecidable: 'Nicht entscheidbar',
       hint: 'Nur als Hinweis',
@@ -181,11 +189,11 @@ export const bim: typeof en.bim = {
       noElements: 'Keine Bauteile im Modell',
     },
     count: {
-      failed: '{count} nicht erfüllt',
-      undecidable: '{count} nicht entscheidbar',
-      passed: '{count} erfüllt',
+      failed: '{count} von {total} nicht erfüllt',
+      undecidable: '{count} von {total} nicht entscheidbar',
+      passed: 'Bei {count} Bauteilen erfüllt',
     },
-    undecidableMeans: 'Der Wert fehlt im Modell oder ist nicht lesbar. Das heißt nicht, dass das Gebäude die Anforderung verfehlt.',
+    required: 'Gefordert: {threshold}',
     confirmed: {
       by: 'Bestätigt von {who} am {when}',
       byUnknown: 'Bestätigt am {when}',
@@ -204,7 +212,7 @@ export const bim: typeof en.bim = {
       withdrawConfirm: 'Diese Bestätigung samt Notiz löschen?',
       save: 'Bestätigung speichern',
       cancel: 'Abbrechen',
-      noteLabel: 'Warum das geklärt ist',
+      noteLabel: 'Warum das geklärt ist (optional)',
       notePlaceholder: 'z. B. anhand der Zeichnung geprüft, mit dem Brandschutzplaner abgestimmt …',
     },
     card: {
@@ -214,9 +222,7 @@ export const bim: typeof en.bim = {
       none: 'Keine der angeforderten Anforderungen ist im Katalog.',
     },
     shoppingList: {
-      title: 'Diese Werte im CAD ergänzen',
-      count: 'an {count} Bauteilen',
-      countOne: 'an einem Bauteil',
+      title: 'Im CAD ergänzen',
     },
     export: {
       action: 'Als BCF exportieren',
