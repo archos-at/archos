@@ -131,7 +131,7 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
       projectId: view.projectId,
       titles: new Map([...view.links, ...view.linkedFrom, ...(view.parent ? [view.parent] : [])].map(({ id, title: name }) => [id, name])),
       icons: new Map([...view.links, ...view.linkedFrom, ...(view.parent ? [view.parent] : [])].flatMap(({ id, icon: sign }) => (sign ? [[id, sign] as const] : []))),
-      known: saving === 'saved' && view.contentHash === page.contentHash,
+      known: saving === 'saved' && view.contentHash === page.contentHash && !view.linksCut,
       openDocument,
     }),
     [openDocument, page.contentHash, saving, view]

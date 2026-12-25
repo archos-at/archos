@@ -705,6 +705,16 @@ describe.skipIf(!url)('a page, against Postgres', () => {
       expect((await read(target.id)).linkedFrom).toEqual([])
     })
 
+    it('are said to be cut where a page holds more of them than are read', async () => {
+      const { listLinkedDocumentIds } = await import('./repository')
+      const targets = [await create('Keller'), await create('Dachboden')]
+      const source = await create('Übersicht')
+      await save(source.id, targets.map(({ id }) => `[Seite](/app/projects/${projectId}/files?doc=${id})`).join(' '))
+      expect(await listLinkedDocumentIds(source.id, ORG, 1)).toMatchObject({ links: [expect.any(String)], linksCut: true })
+      expect(await listLinkedDocumentIds(source.id, ORG, 2)).toMatchObject({ linksCut: false })
+      expect((await read(source.id)).linksCut).toBe(false)
+    })
+
     it('count a document the page cites, whose source each reader sees with their own rights', async () => {
       const { readCitedSources } = await import('./cited-sources')
       const target = await create('Messprotokoll', { markdown: 'Die Laufbreite beträgt 1,20 m.' })

@@ -176,6 +176,7 @@ export async function readWikiPage(session: AuthorizedSession, documentId: strin
     siblings: parent ? inOrder(siblingIds, refs) : [],
     children: inOrder(childIds, refs),
     links: inOrder(linked.links, refs),
+    linksCut: linked.linksCut,
     linkedFrom: inOrder(linked.linkedFrom, refs),
   }
 }
