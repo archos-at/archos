@@ -14,6 +14,11 @@ export function decimal(value: number, minDigits: number): string {
   return value.toFixed(Math.max(minDigits, decimalsOf(value))).replace('.', ',')
 }
 
+/** A limit on a length or a height holds to the millimetre: 0,95 − 2 × 0,075 m is 0,80 m. */
+export function meetsLength(satisfies: (metres: number) => boolean): (metres: number) => boolean {
+  return (metres) => satisfies(round(metres, 3))
+}
+
 export function measure(
   value: number,
   satisfies: (candidate: number) => boolean,

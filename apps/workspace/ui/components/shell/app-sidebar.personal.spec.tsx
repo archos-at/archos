@@ -99,7 +99,7 @@ describe('the rail switches between Persönlich and Projekt (ADR-0193)', () => {
 
     test('the rail shows the side the switch chose at once, the project’s sections and selector before the route lands', () => {
       render(<AppSidebar {...props} projectId={null} />)
-      act(() => useRailSide.getState().begin({ mode: 'project', projectId: 'p1' }))
+      act(() => useRailSide.getState().begin({ mode: 'project', projectId: 'p1', path: '/app/projects/p1/chat' }))
 
       const entering = document.querySelector('[data-slot="rail-side"][data-side="project"]')!
       expect(entering).toContainElement(screen.getByTestId('project-switcher'))

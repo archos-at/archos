@@ -50,8 +50,23 @@ def test_a_directory_that_only_shares_the_prefix_is_not_held(mod):
 )
 def test_the_cli_prints_the_lines_the_workflow_appends_to_its_outputs(update_type, expected):
     lines = run_cli(update_type, "/").splitlines()
-    assert lines[0] == expected
-    assert lines[1].startswith("reason=")
+    assert lines[:2] == [expected, "ask=false"]
+    assert lines[2].startswith("reason=")
+
+
+@pytest.mark.parametrize(
+    ("update_type", "group", "expected"),
+    [
+        ("version-update:semver-major", "workspace-security", "ask=true"),
+        ("version-update:semver-major", "dependabot/bun/apps/workspace/workspace-security-1f2e", "ask=true"),
+        ("version-update:semver-major", "dependabot/bun/apps/cms/graphql-17.1.0", "ask=false"),
+        ("version-update:semver-major", "workspace-to-read", "ask=false"),
+        ("version-update:semver-major", "", "ask=false"),
+        ("version-update:semver-patch", "workspace-security", "ask=false"),
+    ],
+)
+def test_only_a_held_security_fix_is_worth_a_message(update_type, group, expected):
+    assert run_cli(update_type, "/apps/workspace", "undici", group).splitlines()[1] == expected
 
 
 def run_cli(*args: str, stdin: str | None = None) -> str:
@@ -122,7 +137,15 @@ def test_no_version_update_comes_as_a_pull_request_of_its_own(update):
     groups = [group for group in update["groups"].values() if group["applies-to"] == "version-updates"]
     assert groups[-1] == {"applies-to": "version-updates", "patterns": ["*"]}
     assert update["open-pull-requests-limit"] == 2
-    assert update["schedule"]["interval"] == "monthly"
+    assert update["schedule"]["interval"] == (
+        "quarterly" if update["package-ecosystem"] == "github-actions" else "monthly"
+    )
+
+
+def test_every_security_group_is_named_as_the_policy_reads_it():
+    for update in UPDATES:
+        security = [name for name, group in update["groups"].items() if group["applies-to"] == "security-updates"]
+        assert security and all(name.endswith("-security") for name in security), directories(update)
 
 
 def test_a_package_we_patch_ourselves_stays_out_of_the_groups():

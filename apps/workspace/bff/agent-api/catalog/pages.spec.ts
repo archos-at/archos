@@ -198,6 +198,6 @@ describe('what an agent hears after a change', () => {
   it('names the new page and the call that takes it back', () => {
     const text = printed('wiki-add', 201, { page: PAGE }, { body: { title: 'Dach', scope: 'office_shelf' } })
     expect(text).toContain(`href: ${PAGE.href}`)
-    expect(text).toContain(`Undo: call-operation {"name":"document-update","input":{"act":"bin","id":"${ID}"}}`)
+    expect(text).toContain(`Undo: delete-operation {"name":"document-update","input":{"act":"bin","id":"${ID}"}}`)
   })
 })

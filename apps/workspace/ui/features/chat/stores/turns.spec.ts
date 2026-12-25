@@ -30,7 +30,8 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 import { useChatStore } from '../store'
 import { startSavingChats } from '../save-chats'
 import { resetUnsaved } from '../lib/unsaved-chats'
-import { conversationActivity, registerStopStreamingHandler } from './messages-store'
+import { chatActivityOf } from '../chat-activity'
+import { registerStopStreamingHandler } from './messages-store'
 import { endFailedTurn } from '../lib/turn-endings'
 import { registerShownText } from './answer-reveal-store'
 import type { ChatMessage, Conversation } from '../types'
@@ -88,6 +89,7 @@ beforeEach(() => {
     currentConversation: null,
     turns: {},
     unseenAnswers: {},
+    chatOnScreen: null,
     isStreaming: false,
     isLoading: false,
     pendingInteraction: null,
@@ -466,12 +468,12 @@ describe('a turn in a chat the reader left', () => {
     }
     useChatStore.setState((state) => ({ conversations: [...state.conversations, other] }))
     useChatStore.getState().selectConversation(OTHER)
+    useChatStore.getState().showChat(OTHER)
   }
   const left = (conversationId: string) =>
     useChatStore.getState().conversations.find((conversation) => conversation.id === conversationId)!
   const activity = (conversationId: string) => {
-    const { turns, unseenAnswers } = useChatStore.getState()
-    return conversationActivity(turns, unseenAnswers, conversationId)
+    return chatActivityOf(left(conversationId), useChatStore.getState())
   }
 
   it('keeps folding into its own thread, settles there whole, and is stored under its own conversation', async () => {
@@ -496,7 +498,7 @@ describe('a turn in a chat the reader left', () => {
     }
   })
 
-  it('is marked as answered until the reader opens that chat, and never for the chat that is open', () => {
+  it('is marked as answered until the reader sees that chat, and never for the chat on the screen', () => {
     ask(answered)
     leave()
     useChatStore.getState().applyTurnEvents(answered)
@@ -504,6 +506,7 @@ describe('a turn in a chat the reader left', () => {
     expect(activity(OTHER)).toBeNull()
 
     useChatStore.getState().selectConversation(CONVERSATION)
+    useChatStore.getState().showChat(CONVERSATION)
     expect(activity(CONVERSATION)).toBeNull()
 
     useChatStore.setState({ turns: {} })
@@ -512,7 +515,14 @@ describe('a turn in a chat the reader left', () => {
     expect(activity(CONVERSATION)).toBeNull()
   })
 
-  it('files a question for the asker in its own thread, not the one now open', () => {
+  it('is marked in the open chat too when nobody is looking: the person is on another page or in another tab', () => {
+    ask(answered)
+    useChatStore.getState().showChat(null)
+    useChatStore.getState().applyTurnEvents(answered)
+    expect(activity(CONVERSATION)).toBe('answered')
+  })
+
+  it('files a question for the asker in its own thread, not the one now open, and reads as waiting', () => {
     const { conversationId } = ask(hitl)
     leave()
     useChatStore.getState().applyTurnEvents(hitl)
@@ -520,6 +530,7 @@ describe('a turn in a chat the reader left', () => {
     const prompt = left(conversationId).messages.find((message) => message.messageType === 'prompt')!
     expect(prompt).toMatchObject({ promptId: 'ask_01J9Z6' })
     expect(messages()).toEqual([])
+    expect(activity(conversationId)).toBe('waiting')
   })
 
   it('is marked as failed, not as answered, when it fails, and its error card lands in its own thread', async () => {

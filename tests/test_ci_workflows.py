@@ -230,6 +230,16 @@ def test_the_last_green_lookup_runs_on_push_and_may_not_fail_quietly():
     assert green["run"] == "python3 ci/last_green.py"
 
 
+def test_nothing_a_release_waits_for_commits_the_translations():
+    script = "ci/commit_release_note_translations.sh"
+    kept = load("release-note-translations.yml")
+
+    assert not [name for name, job in JOBS.items() if any(script in step.get("run", "") for step in job["steps"])]
+    assert kept["on"]["workflow_run"]["branches"] == ["develop"]
+    assert "workflow_run.event == 'push'" in kept["jobs"]["keep"]["if"]
+    assert script in kept["jobs"]["keep"]["steps"][-1]["run"]
+
+
 def test_a_branch_coalesces_its_pushes_and_a_pull_request_cancels_its_older_run():
     concurrency = CI["concurrency"]
 
@@ -1073,8 +1083,10 @@ def test_dependabot_auto_merge_waits_for_ci_ok_and_starts_the_push_run():
     assert enable["if"] == "steps.decide.outputs.merge == 'true'"
     disable = steps["Turn off auto-merge on an update a person must read"]
     assert disable["if"] == "always() && steps.decide.outputs.merge != 'true'"
-    assert disable["run"].splitlines()[-1] == 'bash -c "$ASK_THE_OWNER"'
     assert "gh pr merge --disable-auto" in disable["run"]
+    assert "ASK_THE_OWNER" not in disable["run"]
+    ask = steps["Ask the owner about a security fix that does not merge itself"]
+    assert ask["if"] == "steps.decide.outputs.ask == 'true'"
 
 
 def test_a_failed_update_is_tried_again_before_it_asks_a_person():
@@ -1085,7 +1097,8 @@ def test_a_failed_update_is_tried_again_before_it_asks_a_person():
     checkout, again, ask = job["steps"]
     assert "ref" not in checkout["with"]
     assert "gh run rerun" in again["run"] and "--failed" in again["run"]
-    assert "steps.again.outputs.conclusion != 'success'" in ask["if"]
+    assert '["success", "cancelled", "held"]' in ask["if"]
+    assert again["run"].index("conclusion=held") < again["run"].index("gh run rerun")
     assert ask["run"] == 'bash -c "$ASK_THE_OWNER"'
 
 
