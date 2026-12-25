@@ -720,6 +720,56 @@
         "memory": "64Mi"
       }
     },
+    "ccb95a014828a18a": {
+      "limits": {
+        "cpu": "250m",
+        "memory": "256Mi"
+      },
+      "requests": {
+        "cpu": "10m",
+        "memory": "64Mi"
+      }
+    },
+    "ce47a309fbea24e0": {
+      "limits": {
+        "cpu": "250m",
+        "memory": "256Mi"
+      },
+      "requests": {
+        "cpu": "10m",
+        "memory": "64Mi"
+      }
+    },
+    "a9e099c1b78a4071": {
+      "limits": {
+        "cpu": "250m",
+        "memory": "256Mi"
+      },
+      "requests": {
+        "cpu": "10m",
+        "memory": "64Mi"
+      }
+    },
+    "ee0f5802f31ead82": {
+      "limits": {
+        "cpu": "250m",
+        "memory": "256Mi"
+      },
+      "requests": {
+        "cpu": "10m",
+        "memory": "64Mi"
+      }
+    },
+    "bb57489ff4d94ed6": {
+      "limits": {
+        "cpu": "250m",
+        "memory": "256Mi"
+      },
+      "requests": {
+        "cpu": "10m",
+        "memory": "64Mi"
+      }
+    },
     "448e15dfa96a87a8": {
       "limits": {
         "cpu": "500m",
@@ -741,6 +791,36 @@
       }
     },
     "2756522f4bbbafe6": {
+      "limits": {
+        "cpu": "500m",
+        "memory": "512Mi"
+      },
+      "requests": {
+        "cpu": "13m",
+        "memory": "128Mi"
+      }
+    },
+    "ac7be31871e46f7d": {
+      "limits": {
+        "cpu": "1",
+        "memory": "2Gi"
+      },
+      "requests": {
+        "cpu": "63m",
+        "memory": "512Mi"
+      }
+    },
+    "f7c83981d43cad6a": {
+      "limits": {
+        "cpu": "1",
+        "memory": "2Gi"
+      },
+      "requests": {
+        "cpu": "63m",
+        "memory": "512Mi"
+      }
+    },
+    "39c4120f0e8fd196": {
       "limits": {
         "cpu": "500m",
         "memory": "512Mi"
