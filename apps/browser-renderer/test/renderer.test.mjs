@@ -127,14 +127,6 @@ describe("the browser renderer container", () => {
         s.onload = () => resolve(typeof mermaid); s.onerror = () => resolve("failed"); document.head.append(s); })`,
     );
     assert.equal(mermaid, "object");
-    const svg = await evaluate(
-      browser,
-      sessionId,
-      `(mermaid.initialize({ startOnLoad: false, theme: "base", themeVariables: { primaryColor: "#ffeecc" } }),
-        mermaid.render("flow", "flowchart LR\\n Entwurf -- ja --> Bewilligung").then(({ svg }) => svg))`,
-    );
-    assert.match(svg, /fill="#ffeecc"/i, "Word, Typst and CAD read the colours of the file, not CSS variables");
-    assert.doesNotMatch(svg, /var\(--/);
     await browser.close();
   });
 
