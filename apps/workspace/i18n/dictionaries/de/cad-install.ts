@@ -89,7 +89,7 @@ export const cadInstall: typeof en = {
       invite: 'Personen einladen',
       send: 'Diesen fertigen Text an Ihre IT schicken. Der Link zur Datei steht darin.',
       updates:
-        'Später, neue Versionen: Sie kommen in der Regel von selbst, sobald an dem Rechner jemand bei {productName} angemeldet ist. Ihre IT braucht dafür nichts zu tun. Ab wann, wählt das Büro unter {choice}.',
+        'Später, neue Versionen: Sie kommen von selbst, sobald an dem Rechner jemand bei {productName} angemeldet ist. Ihre IT braucht dafür nichts zu tun. Ab wann, wählt das Büro unter {choice}.',
     },
     its: {
       title: 'Das macht Ihre IT',
@@ -134,7 +134,7 @@ export const cadInstall: typeof en = {
         macos: 'Mac: Tapir sieht in jedem Benutzerkonto einmal am Tag bei GitHub nach einer neuen Version und bietet sie an. Bringt die Installation Tapir mit, stellt sie das nur für die Person am Bildschirm auf „nur auf Nachfrage“ um („onlineChecks“: „onRequest“ in Dokumente/Tapir/config.json). Für jedes andere Konto bei dessen Anmeldung ausführen:',
       },
       later: 'Später:',
-      update: 'Aktualisieren: Neue Versionen kommen in der Regel von selbst, sobald an dem Rechner jemand angemeldet ist. Das Verbindungsprogramm wechselt, sobald es gerade keine Aufgabe von {productName} ausführt; Archicad darf dabei offen bleiben. Ein Aktualisierungsprogramm mit Administratorrechten ersetzt das Fenster in Archicad und das mitgebrachte Tapir erst, wenn Archicad geschlossen ist. Von Hand denselben Befehl mit der neuen Datei ausführen nur, wenn Sie unten „notify“ oder „off“ einstellen, wenn später eine weitere Archicad-Version dazukommt oder wenn eine neue Version auf einem Rechner nicht ankommt. Welcher Rechner welche Version hat: {address}',
+      update: 'Aktualisieren: Neue Versionen kommen von selbst, sobald an dem Rechner jemand angemeldet ist. Das Verbindungsprogramm wechselt, sobald es gerade keine Aufgabe von {productName} ausführt; Archicad darf dabei offen bleiben. Ein Aktualisierungsprogramm mit Administratorrechten ersetzt das Fenster in Archicad und das mitgebrachte Tapir erst, wenn Archicad geschlossen ist. Von Hand denselben Befehl mit der neuen Datei ausführen nur, wenn Sie unten „notify“ oder „off“ einstellen, wenn später eine weitere Archicad-Version dazukommt oder wenn eine neue Version auf einem Rechner nicht ankommt. Welcher Rechner welche Version hat: {address}',
       hold: 'Neue Versionen zurückhalten oder abschalten, je Rechner; von dieser Einstellung und der Wahl des Büros gilt, was länger wartet. Einstellung „Updates“: „automatic“ (Voreinstellung), „notify“ (nichts wird von selbst geladen oder installiert, das Büro bekommt eine Nachricht, und Sie installieren die neue Datei) oder „off“ (nichts wird geladen und niemand benachrichtigt). „UpdateDelayDays“ (0 bis 365) wartet so viele Tage nach dem Erscheinen; danach kommt die Version weiter von selbst.',
       holdWith: {
         windows: 'Windows, abschalten, als Administrator (statt off auch notify möglich). Für Gruppenrichtlinie oder Intune liegt die Vorlage nach der Installation in {folder}',

@@ -87,7 +87,7 @@ export const cadInstall = {
       invite: 'Invite people',
       send: 'Send your IT this finished text. The link to the file is in it.',
       updates:
-        'Later, new versions: they usually arrive by themselves as soon as someone on the computer is signed in to {productName}. Your IT has nothing to do for that. The office chooses from when, under {choice}.',
+        'Later, new versions: they arrive by themselves as soon as someone on the computer is signed in to {productName}. Your IT has nothing to do for that. The office chooses from when, under {choice}.',
     },
     its: {
       title: 'What your IT does',
@@ -132,7 +132,7 @@ export const cadInstall = {
         macos: 'Mac: in every user account Tapir looks on GitHub once a day for a new version and offers it. Where the installation brings Tapir, it switches that to “only on request” for the person at the screen alone (“onlineChecks”: “onRequest” in Documents/Tapir/config.json). For every other account, run at its sign-in:',
       },
       later: 'Later:',
-      update: 'Updating: new versions usually arrive by themselves as soon as someone on the computer is signed in. The connection program switches as soon as it is not carrying out a task for {productName}; Archicad can stay open. An updater with administrator rights replaces the window inside Archicad and the Tapir that came with it only once Archicad is closed. Run the same command with the new file by hand only if you set “notify” or “off” below, if another Archicad version is added later, or if a new version does not arrive on a computer. Which computer has which version: {address}',
+      update: 'Updating: new versions arrive by themselves as soon as someone on the computer is signed in. The connection program switches as soon as it is not carrying out a task for {productName}; Archicad can stay open. An updater with administrator rights replaces the window inside Archicad and the Tapir that came with it only once Archicad is closed. Run the same command with the new file by hand only if you set “notify” or “off” below, if another Archicad version is added later, or if a new version does not arrive on a computer. Which computer has which version: {address}',
       hold: 'Holding new versions back or switching them off, per computer; of this setting and the office’s choice, whichever waits longer holds. Setting “Updates”: “automatic” (the default), “notify” (nothing is fetched or installed by itself, the office gets a message, and you install the new file) or “off” (nothing is fetched and nobody is told). “UpdateDelayDays” (0 to 365) waits that many days after a version came out; after that it still arrives by itself.',
       holdWith: {
         windows: 'Windows, switching off, as administrator (notify instead of off also works). For Group Policy or Intune, the template is after the installation in {folder}',

@@ -18,13 +18,12 @@ export const DEVICES_PATH = CAD_PLACES.ownComputers.path
 export const modelFileHref = (projectId: string, documentId: string): string =>
   `/app/projects/${encodeURIComponent(projectId)}/files?doc=${encodeURIComponent(documentId)}`
 export const MODELS_PATH = '/app/organization/models'
-export { COMPUTERS_ANCHOR, COPIES_ANCHOR, OWN_COPYING_ANCHOR, OWN_INSTALLATION_ANCHOR, ROLLOUT_ANCHOR } from '@/components/shell/cad-places'
+export { COMPUTERS_ANCHOR, COPIES_ANCHOR, OFFICE_UPDATES_ANCHOR, OWN_COPYING_ANCHOR, OWN_INSTALLATION_ANCHOR, ROLLOUT_ANCHOR } from '@/components/shell/cad-places'
 export const ROLLOUT_PATH = CAD_PLACES.officeRollout.path
 export const OFFICE_COMPUTERS_PATH = CAD_PLACES.officeComputers.path
 export const OFFICE_COPIES_PATH = CAD_PLACES.officeCopies.path
 export const PEOPLE_PATH = '/app/organization/access'
 export const INBOX_PATH = '/app/inbox'
-export const OFFICE_UPDATES_ANCHOR = 'office-updates'
 export const OFFICE_REPORTS_ANCHOR = 'office-reports'
 export const IT_TEXT_ANCHOR = 'office-it-text'
 /** Where a person ends their own sign-ins in browsers. */

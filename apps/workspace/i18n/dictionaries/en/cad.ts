@@ -509,7 +509,7 @@ export const cad = {
         text: '“{productName} in Archicad”: the window in Archicad, a connection program that runs in the background while Archicad is open, and an update program that looks for new versions when the computer starts and every hour. Plus Tapir, the free, open-source extension {productName} uses to talk to Archicad. That is why Archicad has the menus “{productName}” and “Tapir”.',
       },
       version: { label: 'Version', on: '{version} on “{computer}”' },
-      updates: { label: 'New versions', text: 'They usually arrive by themselves while you are signed in on the computer, the window inside Archicad only once Archicad is closed, and nothing in your model changes.' },
+      updates: { label: 'Updates', text: 'They arrive by themselves while you are signed in on the computer. When is your office’s choice, under “{place}”: at once, some days later, or only once it approves a version, say after a deadline. Your IT can also hold a computer back. The window inside Archicad switches only once Archicad is closed, and nothing in your model changes.' },
       removal: {
         label: 'Removing',
         windows: 'In the Windows settings under “Installed apps”, uninstall “{productName} in Archicad”. If Tapir came with it, it goes with it, and your sign-in on this computer is deleted.',
@@ -656,6 +656,7 @@ export const cad = {
     officeRollout: 'Set up for the whole office',
     officeComputers: 'Connected computers of the office',
     officeCopies: 'What is copied from Archicad to the project',
+    officeUpdates: 'New versions',
   },
   setup: {
     lead: 'Ask, check and change, right in your open model. Only what you confirm is changed.',

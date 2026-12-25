@@ -8,7 +8,6 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { useArrival, useOpenedByArrival } from '@/hooks/use-arrival'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import { cadUpdatesCopy } from '@/i18n/namespaces/cad-updates'
 import { CONTACT_EMAIL } from '@/lib/brand'
 import type { CadInstaller, CadSystem, OfficeFacts } from '@/lib/cad/setup-wire'
 import { useOfficeCopying } from '../hooks/office-copying'
@@ -51,7 +50,7 @@ function ItText({ text, unbroken, mark }: { text: string; unbroken: readonly str
 /** What the office manager does, and the one text their IT can work from. */
 function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const tUpdates = useTranslations(cadUpdatesCopy)
+  const nameOf = usePlaceName()
   const [copied, setCopied] = useState<'yes' | 'refused' | null>(null)
   const [reads, setReads] = useOpenedByArrival(IT_TEXT_ANCHOR)
   const written = (): string => rolloutText(installers, window.location.origin, t)
@@ -110,7 +109,7 @@ function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.El
             <LinkInSentence
               say={(choice) => t('install.office.mine.updates', { choice })}
               href={`#${OFFICE_UPDATES_ANCHOR}`}
-              label={tUpdates('card.title')}
+              label={nameOf('officeUpdates')}
               data-attr="cad-rollout-updates-choice"
             />
           </span>

@@ -117,7 +117,7 @@ namespace PanelSetup
             Removed = "{productName} ist entfernt",
             RemovedBody = "Ihr Archicad ist wieder, wie es vorher war.",
             RemoveOpenBody = "Speichern Sie in Ruhe und schließen Sie Archicad. Danach wird {productName} von selbst entfernt.",
-            UpdatesByThemselves = "Neue Versionen kommen nach der Anmeldung meist von selbst; wann, wählt Ihr Büro.",
+            UpdatesByThemselves = "Neue Versionen kommen nach der Anmeldung von selbst. Ab wann, entscheidet Ihr Büro in {productName}; Ihre IT kann sie zurückhalten.",
         }.WithName();
 
         public static readonly Texts English = new Texts
@@ -194,7 +194,7 @@ namespace PanelSetup
             Removed = "{productName} is removed",
             RemovedBody = "Your Archicad is back to how it was.",
             RemoveOpenBody = "Take your time to save, then close Archicad. {productName} is then removed by itself.",
-            UpdatesByThemselves = "Once you sign in, new versions usually arrive by themselves; your office chooses when.",
+            UpdatesByThemselves = "Once you sign in, new versions arrive by themselves. Your office chooses when in {productName}; your IT can hold them back.",
         }.WithName();
 
         private Texts WithName()

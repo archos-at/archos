@@ -16,3 +16,5 @@ improvements:
     The usage reports now also say what is never in them: what is in the models, names and texts from projects, your questions and the answers.
   - >
     Someone who is not an administrator no longer meets a link to the text for your IT that leads nowhere: the page says that the office's administrators see that text here.
+  - >
+    The installer, the window in Archicad and the office's page now say the same about new versions: they arrive by themselves, the office chooses from when under „Neue Versionen“, for example only once it approves one after a deadline, and your IT can hold a computer back.

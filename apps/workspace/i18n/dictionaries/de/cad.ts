@@ -523,7 +523,7 @@ export const cad: typeof en.cad = {
         text: '„{productName} in Archicad“: das Fenster in Archicad, ein Verbindungsprogramm, das im Hintergrund läuft, solange Archicad offen ist, und ein Programm für neue Versionen, das beim Start des Rechners und stündlich nachsieht. Dazu Tapir, die kostenlose, quelloffene Erweiterung, über die {productName} mit Archicad spricht. Daher stehen in Archicad die Menüs „{productName}“ und „Tapir“.',
       },
       version: { label: 'Version', on: '{version} auf „{computer}“' },
-      updates: { label: 'Neue Versionen', text: 'Sie kommen in der Regel von selbst, sobald Sie an dem Rechner angemeldet sind, das Fenster in Archicad erst, wenn Archicad geschlossen ist, und am Modell ändert sich dabei nichts.' },
+      updates: { label: 'Updates', text: 'Sie kommen von selbst, sobald Sie an dem Rechner angemeldet sind. Ab wann, entscheidet Ihr Büro unter „{place}“: sofort, einige Tage später oder erst, wenn es eine Version freigibt, etwa nach einer Abgabe. Ihre IT kann einen Rechner zusätzlich zurückhalten. Das Fenster in Archicad wechselt erst, wenn Archicad geschlossen ist, und am Modell ändert sich dabei nichts.' },
       removal: {
         label: 'Entfernen',
         windows: 'In den Windows-Einstellungen unter „Installierte Apps“ den Eintrag „{productName} in Archicad“ deinstallieren. Kam Tapir mit {productName}, geht es mit, und Ihre Anmeldung auf diesem Rechner wird gelöscht.',
@@ -673,6 +673,7 @@ export const cad: typeof en.cad = {
     officeRollout: 'Für das ganze Büro einrichten',
     officeComputers: 'Verbundene Rechner des Büros',
     officeCopies: 'Was aus Archicad ins Projekt kopiert wird',
+    officeUpdates: 'Neue Versionen',
   },
   setup: {
     lead: 'Fragen, prüfen und ändern, direkt an Ihrem offenen Modell. Geändert wird nur, was Sie bestätigen.',

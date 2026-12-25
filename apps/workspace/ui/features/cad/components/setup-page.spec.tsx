@@ -437,7 +437,8 @@ describe('the connection in the profile', () => {
     const about = await screen.findByTestId('cad-about')
     expect(about).toHaveTextContent('Version1.0.0')
     expect(about).not.toHaveTextContent('Dell Precision 3660')
-    expect(about).toHaveTextContent('Sie kommen in der Regel von selbst')
+    expect(about).toHaveTextContent('Sie kommen von selbst, sobald Sie an dem Rechner angemeldet sind. Ab wann, entscheidet Ihr Büro unter „Neue Versionen“: sofort, einige Tage später oder erst, wenn es eine Version freigibt, etwa nach einer Abgabe.')
+    expect(within(about).getByRole('link', { name: 'Neue Versionen' })).toHaveAttribute('href', '/app/organization/cad#office-updates')
   })
 
   it('names the computers beside their versions only where they run different ones', async () => {

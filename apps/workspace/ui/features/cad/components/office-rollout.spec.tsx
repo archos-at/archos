@@ -114,7 +114,7 @@ describe('what the office sends its IT', () => {
       'Der Befehl endet mit 0',
       'Jede Person meldet sich dort einmal',
       `holt sich die Person den unter ${window.location.origin}/app/cad, bei „Archicad fragt nach einem Code“`,
-      `Aktualisieren: Neue Versionen kommen in der Regel von selbst`,
+      `Aktualisieren: Neue Versionen kommen von selbst`,
       `Welcher Rechner welche Version hat: ${window.location.origin}/app/organization/cad#office-computers`,
       'Die Dateien kommen von https://files.example.test.',
       'in Archicad\\remove.exe" /VERYSILENT',
@@ -309,7 +309,7 @@ describe('new versions, later', () => {
   it('tells the office in one line they arrive by themselves, and leads to where it chooses from when', () => {
     card(WINDOWS)
     const updates = screen.getByTestId('cad-rollout-updates')
-    expect(updates).toHaveTextContent('Sie kommen in der Regel von selbst')
+    expect(updates).toHaveTextContent('Sie kommen von selbst')
     expect(updates).not.toHaveTextContent('keine E-Mail')
     expect(within(updates).getByRole('link', { name: 'Neue Versionen' })).toHaveAttribute('href', '#office-updates')
     expect(leadsTo('Verbundene Rechner des Büros')).toBe('/app/organization/cad#office-computers')

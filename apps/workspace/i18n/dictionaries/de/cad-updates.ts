@@ -2,8 +2,7 @@ import type { cadUpdates as en } from '../en/cad-updates'
 
 export const cadUpdates: typeof en = {
   card: {
-    title: 'Neue Versionen',
-    description: 'Neue Versionen kommen in der Regel von selbst. Hier wählt das Büro, ab wann die Rechner sie nehmen.',
+    description: 'Neue Versionen kommen von selbst, sobald an einem Rechner jemand angemeldet ist. Hier wählt das Büro, ab wann die Rechner sie nehmen.',
     how: 'Was dabei geschieht',
     howText:
       'Eine neue Version von {productName} in Archicad kommt, sobald an einem Rechner jemand angemeldet ist. Das Verbindungsprogramm im Hintergrund wechselt, sobald es gerade keine Aufgabe von {productName} ausführt: Archicad darf offen bleiben, am Modell ändert sich nichts. Das Fenster in Archicad und das mitgebrachte Tapir werden erst ersetzt, wenn Archicad geschlossen ist.',

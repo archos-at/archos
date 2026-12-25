@@ -3,6 +3,7 @@
 import { useState, type JSX } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, Laptop, MonitorOff } from 'lucide-react'
+import { CAD_PLACES } from '@/components/shell/cad-places'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { LoadError } from '@/components/ui/load-error'
@@ -24,6 +25,7 @@ import { isDesk, useThisComputer } from '../hooks/use-this-computer'
 import { problemOf, type CadProblem } from '../lib/client'
 import { DOORWAY_PATH, INSTALLATION_PATH, OWN_COPYING_ANCHOR, OWN_INSTALLATION_ANCHOR } from '../lib/office'
 import { EndConnectionDialog, type Leaving } from './end-connection'
+import { LinkInSentence } from './link-in-sentence'
 import { LinkedModelRow } from './linked-model-row'
 import { HostPairing } from './pairing'
 import { PlaceLink, usePlaceName } from './place-link'
@@ -164,7 +166,7 @@ function OnThisComputer({ systems, versions }: { systems: ReadonlySet<string | n
     { key: 'model', text: t('connect.about.model.text') },
     { key: 'installed', text: t('connect.about.installed.text') },
     ...(versionText ? [{ key: 'version', text: versionText } as const] : []),
-    { key: 'updates', text: t('connect.about.updates.text') },
+    { key: 'updates', text: <LinkInSentence say={(place) => t('connect.about.updates.text', { place })} href={CAD_PLACES.officeUpdates.path} label={nameOf('officeUpdates')} data-attr="cad-about-office-updates" /> },
     { key: 'removal', text: [systems.has('windows') && t('connect.about.removal.windows'), systems.has('macos') && t('connect.about.removal.macos'), t('connect.about.removal.text')].filter(Boolean).join(' ') },
   ] as const
   return (

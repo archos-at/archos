@@ -1,7 +1,6 @@
 export const cadUpdates = {
   card: {
-    title: 'New versions',
-    description: 'New versions usually arrive by themselves. Here the office chooses from when the computers take them.',
+    description: 'New versions arrive by themselves while someone is signed in on a computer. Here the office chooses from when the computers take them.',
     how: 'What happens then',
     howText:
       'A new version of {productName} in Archicad arrives as soon as someone on a computer is signed in. The connection program in the background switches as soon as it is not carrying out a task for {productName}: Archicad can stay open, and nothing in the model changes. The window inside Archicad and the Tapir that came with it are only replaced once Archicad is closed.',

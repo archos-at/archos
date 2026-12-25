@@ -23,6 +23,7 @@ import { OFFICE_UPDATES_ANCHOR } from '../lib/office'
 import { InboxSentence, ItTextSentence } from './link-in-sentence'
 import { FirstComputers, type FirstComputersClient } from './office-first-computers'
 import { MoreInPlace } from './more-in-place'
+import { usePlaceName } from './place-link'
 
 const FIRST_DELAY_DAYS = 7
 
@@ -54,6 +55,7 @@ const boundedDays = (typed: string): number =>
 export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates, seesComputers, computers }: OfficeUpdatesCardProps): JSX.Element {
   const t = useTranslations(cadUpdatesCopy)
   const { locale } = useLocale()
+  const nameOf = usePlaceName()
   const [standing, setStanding] = useState(initial)
   const [mode, setMode] = useState<CadOfficeUpdateMode>(initial.choice.mode)
   const [delayDays, setDelayDays] = useState(initial.choice.mode === 'delayed' ? initial.choice.delayDays : FIRST_DELAY_DAYS)
@@ -77,11 +79,11 @@ export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates, 
   return (
     <Card id={OFFICE_UPDATES_ANCHOR} className="scroll-mt-6" data-testid="office-updates">
       <CardHeader>
-        <CardTitle>{t('card.title')}</CardTitle>
+        <CardTitle>{nameOf('officeUpdates')}</CardTitle>
         <CardDescription className="text-pretty">{t('card.description')}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <RadioGroup value={mode} onValueChange={(value) => setMode(value as CadOfficeUpdateMode)} disabled={!canEdit || saving} aria-label={t('card.title')}>
+        <RadioGroup value={mode} onValueChange={(value) => setMode(value as CadOfficeUpdateMode)} disabled={!canEdit || saving} aria-label={nameOf('officeUpdates')}>
           {CAD_OFFICE_UPDATE_MODES.map((value) => (
             <div key={value} className="flex items-start gap-3">
               <RadioGroupItem value={value} id={`office-updates-${value}`} data-attr={`office-updates-${value}`} className="mt-0.5" />
