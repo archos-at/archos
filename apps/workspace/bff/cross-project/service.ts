@@ -10,7 +10,9 @@ import type { Project } from '@/lib/db/schema/projects'
 import type { ListedDocument } from '@/lib/documents/document-listing'
 import { BACKEND_SEARCH_MAX_COLLECTIONS, fetchGroupedSemanticHits, hydrateProjectHits, planProjectSearch, projectsWithinCollectionCap, type GroupedSearchFilters, type ProjectSearchPlan, type SearchedDocument } from '@/lib/documents/semantic-search'
 import { similarityBoostOf } from './project-facts-mirror'
+import { factKey } from '@/lib/project-intake/fact-keys'
 import { withoutSettledSpellings } from '@/lib/project-intake/same-statement'
+import { PROCEDURE_IDS } from '@/lib/project-profile/intake-stages/project-basis'
 import { buildProjectPromptView } from '@/lib/project-profile/prompt-view'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { askedInProject, audienceReach, personReach, type AudienceReach } from './audience-reach'
@@ -119,12 +121,15 @@ function projectRefOf(project: Project): CrossProjectRef {
   }
 }
 
-export function oibEditionOf(profile: Project['profile'] | null): CrossProjectListed['oibEdition'] {
-  const fact = profile?.facts?.oib_edition?.value
-  if (typeof fact === 'string' && fact.trim()) return { value: fact.trim(), confirmed: true }
-  const suggestion = profile?.assumptions?.oib_edition
-  if (suggestion?.source === 'agent_suggested' && typeof suggestion.value === 'string' && suggestion.value.trim()) {
-    return { value: suggestion.value.trim(), confirmed: false }
+const FILED_ON = factKey('filed_on', { procedure: PROCEDURE_IDS[0] })
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+export function filedOnOf(profile: Project['profile'] | null): CrossProjectListed['filedOn'] {
+  const fact = profile?.facts?.[FILED_ON]?.value
+  if (typeof fact === 'string' && DAY.test(fact)) return { value: fact, confirmed: true }
+  const suggestion = profile?.assumptions?.[FILED_ON]
+  if (suggestion?.source === 'agent_suggested' && typeof suggestion.value === 'string' && DAY.test(suggestion.value)) {
+    return { value: suggestion.value, confirmed: false }
   }
   return null
 }
@@ -135,7 +140,7 @@ function listed(project: Project, currentProjectId: string | null): CrossProject
     collection: project.collectionName,
     address: projectAddressOf(project),
     period: projectPeriodOf(project),
-    oibEdition: oibEditionOf(project.profile),
+    filedOn: filedOnOf(project.profile),
     current: project.id === currentProjectId,
   }
 }

@@ -212,7 +212,7 @@ class TestBffTurnContext:
         ]
         calls = []
 
-        def fetch(request, *, query):
+        def fetch(request, *, query, asked_on_computer):
             calls.append((request.envelope_header, request.envelope_signature, query))
             return blocks[len(calls) - 1]
 
@@ -414,7 +414,9 @@ class TestRestrictedMemoryOnTheCompactHandshake:
         monkeypatch.setattr(
             context_mod,
             "fetch_turn_context",
-            lambda request, *, query: ContextBlocks("PROFILE", "OPEN", "POLICY", recalled_memory="OPEN"),
+            lambda request, *, query, asked_on_computer: ContextBlocks(
+                "PROFILE", "OPEN", "POLICY", recalled_memory="OPEN"
+            ),
         )
         with decided():
             context = await load_turn_context(
@@ -430,7 +432,9 @@ class TestRestrictedMemoryOnTheCompactHandshake:
         monkeypatch.setattr(
             context_mod,
             "fetch_turn_context",
-            lambda request, *, query: ContextBlocks("PROFILE", "OPEN", "POLICY", recalled_memory="OPEN"),
+            lambda request, *, query, asked_on_computer: ContextBlocks(
+                "PROFILE", "OPEN", "POLICY", recalled_memory="OPEN"
+            ),
         )
         stubs["digest"] = RuntimeError("down")
         context = await load_turn_context(
@@ -450,7 +454,9 @@ class TestRestrictedMemoryOnTheCompactHandshake:
         monkeypatch.setattr(
             context_mod,
             "fetch_turn_context",
-            lambda request, *, query: ContextBlocks("PROFILE", "OPEN", "POLICY", recalled_memory="OPEN"),
+            lambda request, *, query, asked_on_computer: ContextBlocks(
+                "PROFILE", "OPEN", "POLICY", recalled_memory="OPEN"
+            ),
         )
         context = await load_turn_context(
             self._bff_request(collection_scope=["proj_p1"]),

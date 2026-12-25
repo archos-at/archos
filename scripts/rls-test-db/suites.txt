@@ -8,9 +8,17 @@ run          bff/bim/query.aggregate.integration.spec.ts
 run          bff/bim/query.compliance.integration.spec.ts
 run          bff/bim/query.confirmations.integration.spec.ts
 run          bff/bim/extraction-repository.integration.spec.ts
+run          bff/bim/filed-state.integration.spec.ts
 run          bff/bim/model-picture-store.integration.spec.ts
 run          bff/bim/model-shelf.integration.spec.ts
 run          bff/bim/model-kinds-repository.integration.spec.ts
+run          bff/cad/cad.integration.spec.ts
+run          bff/cad/office-computers.integration.spec.ts
+run          bff/cad/update-outcomes.integration.spec.ts
+run          bff/cad/change-approval.integration.spec.ts
+run          bff/cad/states/states.integration.spec.ts
+run          bff/cad/states/issued-states.integration.spec.ts
+run          bff/documents/model-facts.integration.spec.ts
 run          bff/projects/memory-service.integration.spec.ts
 run          bff/projects/memory-restricted.integration.spec.ts
 run          bff/personal-memory/personal-memory.integration.spec.ts
@@ -33,6 +41,7 @@ run          bff/documents/shelf-folders.integration.spec.ts
 run          bff/documents/name-per-folder.integration.spec.ts
 run          bff/documents/agent-document-next-version.integration.spec.ts
 run          bff/documents/retry-policy.integration.spec.ts
+run          bff/documents/stuck-processing.integration.spec.ts
 run          bff/project-profile/profile-bindings.integration.spec.ts
 run          bff/compliance/legal-hold.integration.spec.ts
 run          bff/conversations/erasure-queue.integration.spec.ts
@@ -77,6 +86,7 @@ run          bff/review-meetings/repository.integration.spec.ts
 run          bff/annotation-photos/repository.integration.spec.ts
 run          bff/guest-review/guest-api.integration.spec.ts
 run          bff/proposals/repository.integration.spec.ts
+run          bff/proposals/accepted-profile-fact.integration.spec.ts
 run          bff/agent-api/operation-proposals.integration.spec.ts
 run          bff/agent-api/read-gate.integration.spec.ts
 run          bff/project-intake/repository.integration.spec.ts

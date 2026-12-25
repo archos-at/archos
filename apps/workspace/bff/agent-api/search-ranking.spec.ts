@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import { searchOperations, searchableValues } from './discovery'
-import { NO_DRAWING_EDIT_NOTE, type SearchScope, asksToEditADrawing, asksToMakeAFile } from './discovery-search'
+import { LIVE_MODEL_NOTE, NO_DRAWING_EDIT_NOTE, type SearchScope, asksToEditADrawing, asksToMakeAFile } from './discovery-search'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { operationScorer } from '@/lib/text/operation-search'
 import { DOOR_OPERATIONS } from './catalog'
@@ -31,6 +31,10 @@ const session = {
 }
 const agent: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'eval', scopes: [] }
 const flagged: AgentPrincipal = { ...agent, session: { ...session, featureFlags: [...REGISTRY_FLAG_SLUGS] } }
+const withoutLiveModel: AgentPrincipal = {
+  ...agent,
+  session: { ...session, featureFlags: REGISTRY_FLAG_SLUGS.filter((slug) => slug !== 'cad-connector') },
+}
 const inProduct: AgentPrincipal = { actor: AGENT_KIND, credential: 'turn', session, clientId: null, scopes: [] }
 const inProductFlagged: AgentPrincipal = { ...inProduct, session: flagged.session }
 
@@ -257,13 +261,21 @@ describe('search-operations for the requests agents typed', () => {
   })
 
   describe('a request to change what a drawing draws', () => {
-    const answer = (query: string) =>
-      searchOperations({ principal: flagged }, { query, limit: 3 }).structuredContent as { operations: { name: string }[]; next: string }
+    beforeAll(() => vi.stubEnv('REQUIRE_AUTH', 'true'))
+    afterAll(() => vi.unstubAllEnvs())
+    const answer = (query: string, principal: AgentPrincipal) =>
+      searchOperations({ principal }, { query, limit: 3 }).structuredContent as { operations: { name: string }[]; next: string }
 
-    it.each(EDITS_A_DRAWING)('says plainly that no operation does it, and points at what exists: %s', (query) => {
-      const { operations, next } = answer(query)
+    it.each(EDITS_A_DRAWING)('points at the model open in the CAD program first: %s', (query) => {
+      const { operations, next } = answer(query, flagged)
+      expect(next).toBe(LIVE_MODEL_NOTE)
+      expect(operations.map((op) => op.name)).toEqual(['cad-change', 'document-look', 'drawing-measure', 'annotation-create'])
+    })
+
+    it.each(EDITS_A_DRAWING)('says plainly that no operation does it where no CAD program can be connected: %s', (query) => {
+      const { operations, next } = answer(query, withoutLiveModel)
       expect(next).toBe(NO_DRAWING_EDIT_NOTE)
-      expect(operations.map((op) => op.name)).toEqual(['document-look', 'annotation-create'])
+      expect(operations.map((op) => op.name)).toEqual(['document-look', 'drawing-measure', 'annotation-create'])
     })
 
     it.each(['Dokument verschieben', 'move a document to another folder', 'list the windows of the building model', 'Plan ansehen', 'delete the plan', 'delete the annotation on the door in the floor plan', 'resolve annotation wall section drawing', 'remove window schedule drawing from folder'])(
@@ -277,14 +289,6 @@ describe('search-operations for the requests agents typed', () => {
     afterAll(() => vi.unstubAllEnvs())
     it.each(FOUND_FIRST_WITH_DRAWING_MEASURE_ON)('finds %s → %s first', (query, wanted) => {
       expect(topNames(query, 3, flagged)[0]).toBe(wanted)
-    })
-    it('points a request to change a drawing at look, measure and annotate', () => {
-      const result = searchOperations({ principal: flagged }, { query: 'Wand im Grundriss verschieben', limit: 3 })
-      expect((result.structuredContent as { operations: { name: string }[] }).operations.map((op) => op.name)).toEqual([
-        'document-look',
-        'drawing-measure',
-        'annotation-create',
-      ])
     })
   })
 

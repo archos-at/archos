@@ -4,6 +4,7 @@ import { Boxes, MonitorX } from 'lucide-react'
 
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
+import { cn } from '@/lib/utils'
 
 import { useModelViewport } from '../hooks/use-model-viewport'
 import type { ViewerBridge } from '../lib/viewpoint-bridge'
@@ -12,6 +13,7 @@ import type { IfcViewerCanvasProps } from './ifc-viewer-canvas-contract'
 import {
   IfcViewerCanvasLazy,
   ModelViewportProgress,
+  SeeElements,
   ViewerRetry,
   viewportNotice,
 } from './ifc-model-viewer'
@@ -22,22 +24,27 @@ export function StageCanvas({
   isLoading,
   error,
   onRetry,
+  onSeeElements,
   hasModels,
   model,
   source,
   viewport,
   bridge,
   canvasOverride = null,
+  isVeiled = false,
 }: {
   isLoading: boolean
   error: string | null
   onRetry: () => void
+  onSeeElements?: () => void
   hasModels: boolean
   model: { status: string; errorMessage: string | null } | null
   source: { data: string | null; error: string | null; reload: () => void }
   viewport: ReturnType<typeof useModelViewport>
   bridge?: ViewerBridge
   canvasOverride?: Partial<IfcViewerCanvasProps> | null
+  /** The building is drawn, but not yet in the view the reader is to see first. */
+  isVeiled?: boolean
 }): JSX.Element {
   const t = useTranslations(bimCopy)
 
@@ -75,7 +82,7 @@ export function StageCanvas({
       />
     )
   }
-  const notice = viewportNotice(viewport, t)
+  const notice = viewportNotice(viewport, t, onSeeElements)
   if (notice) return notice
   if (source.error) {
     return (
@@ -83,7 +90,13 @@ export function StageCanvas({
         icon={MonitorX}
         title={t('viewer.unavailable.title')}
         description={t('viewer.unavailable.description')}
-        action={<ViewerRetry onClick={source.reload} />}
+        detail={t('viewer.unavailable.cause.download')}
+        action={
+          <div className="flex flex-wrap justify-center gap-2">
+            <ViewerRetry onClick={source.reload} />
+            {onSeeElements && <SeeElements onSee={onSeeElements} />}
+          </div>
+        }
       />
     )
   }
@@ -96,7 +109,7 @@ export function StageCanvas({
         {...viewport.canvasProps}
         {...canvasOverride}
         bridge={bridge}
-        className="size-full"
+        className={cn('duration-base ease-entrance size-full transition-opacity motion-reduce:transition-none', isVeiled && 'opacity-0')}
       />
       <ModelViewportProgress
         phase={viewport.status.phase}

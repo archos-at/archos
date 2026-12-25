@@ -20,11 +20,11 @@ describe('tidying the address of a page a person may already be leaving', () => 
 
   it('never happens once the tap made before it has landed', () => {
     const replace = vi.fn()
-    onRouterTransitionStart('/app/projects/p1/files/open-points?assignee=me', 'push')
+    onRouterTransitionStart('/app/projects/p1/open-points?assignee=me', 'push')
     settleAddress(replace)
     vi.advanceTimersByTime(5_000)
     expect(replace).not.toHaveBeenCalled()
-    at('/app/projects/p1/files/open-points?assignee=me')
+    at('/app/projects/p1/open-points?assignee=me')
     vi.advanceTimersByTime(120_000)
     expect(replace).not.toHaveBeenCalled()
   })

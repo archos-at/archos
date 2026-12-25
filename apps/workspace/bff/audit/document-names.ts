@@ -15,6 +15,7 @@ export type DocumentNameAction = (typeof DOCUMENT_NAME_ACTIONS)[number]
 
 export const UNRESTRICTED_NAME_ACTIONS: Partial<Record<AuditAction, string>> = {
   'org.created': 'an organization name; nothing above a folder is restricted',
+  'cad.device.ended': 'the network name of a computer; it is filed nowhere',
   'project.created': 'a project name; projects are not folder-restricted',
   'project.deleted': 'a project name; projects are not folder-restricted',
   'project.closed': 'a project name; projects are not folder-restricted',

@@ -866,6 +866,11 @@
                       "itemId": {
                         "type": "string"
                       },
+                      "keptAnswer": {
+                        "description": "The answer of an operation that keeps it on its proposal, such as filing the open CAD model.",
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
                       "scope": {
                         "type": "string",
                         "enum": [
@@ -1263,6 +1268,11 @@
                       "itemId": {
                         "type": "string"
                       },
+                      "keptAnswer": {
+                        "description": "The answer of an operation that keeps it on its proposal, such as filing the open CAD model.",
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
                       "scope": {
                         "type": "string",
                         "enum": [
@@ -1521,6 +1531,11 @@
                       "itemId": {
                         "type": "string"
                       },
+                      "keptAnswer": {
+                        "description": "The answer of an operation that keeps it on its proposal, such as filing the open CAD model.",
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
                       "scope": {
                         "type": "string",
                         "enum": [
@@ -1765,6 +1780,11 @@
                       },
                       "itemId": {
                         "type": "string"
+                      },
+                      "keptAnswer": {
+                        "description": "The answer of an operation that keeps it on its proposal, such as filing the open CAD model.",
+                        "type": "object",
+                        "additionalProperties": {}
                       },
                       "scope": {
                         "type": "string",
@@ -2340,6 +2360,11 @@
                       "itemId": {
                         "type": "string"
                       },
+                      "keptAnswer": {
+                        "description": "The answer of an operation that keeps it on its proposal, such as filing the open CAD model.",
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
                       "scope": {
                         "type": "string",
                         "enum": [
@@ -2608,6 +2633,11 @@
                           },
                           "itemId": {
                             "type": "string"
+                          },
+                          "keptAnswer": {
+                            "description": "The answer of an operation that keeps it on its proposal, such as filing the open CAD model.",
+                            "type": "object",
+                            "additionalProperties": {}
                           },
                           "scope": {
                             "type": "string",
@@ -3006,6 +3036,11 @@
                           "itemId": {
                             "type": "string"
                           },
+                          "keptAnswer": {
+                            "description": "The answer of an operation that keeps it on its proposal, such as filing the open CAD model.",
+                            "type": "object",
+                            "additionalProperties": {}
+                          },
                           "scope": {
                             "type": "string",
                             "enum": [
@@ -3264,6 +3299,11 @@
                           "itemId": {
                             "type": "string"
                           },
+                          "keptAnswer": {
+                            "description": "The answer of an operation that keeps it on its proposal, such as filing the open CAD model.",
+                            "type": "object",
+                            "additionalProperties": {}
+                          },
                           "scope": {
                             "type": "string",
                             "enum": [
@@ -3508,6 +3548,11 @@
                           },
                           "itemId": {
                             "type": "string"
+                          },
+                          "keptAnswer": {
+                            "description": "The answer of an operation that keeps it on its proposal, such as filing the open CAD model.",
+                            "type": "object",
+                            "additionalProperties": {}
                           },
                           "scope": {
                             "type": "string",
@@ -4082,6 +4127,11 @@
                           },
                           "itemId": {
                             "type": "string"
+                          },
+                          "keptAnswer": {
+                            "description": "The answer of an operation that keeps it on its proposal, such as filing the open CAD model.",
+                            "type": "object",
+                            "additionalProperties": {}
                           },
                           "scope": {
                             "type": "string",

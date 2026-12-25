@@ -13,6 +13,13 @@ it('names what holds in nearly the same words, the nearest first, and the rest o
   expect(near('Attika Haus B 1,00 m', holding)).toEqual(['h1', 'h3'])
 })
 
+it('names what only lies in the same folder until something there shares a word', () => {
+  const doors = [holds(1, 'Alle Türen im Kindergarten in Buche massiv', 'Türen'), holds(2, 'Panikstange am Ausgang', 'Türen')]
+  expect(near('Innentüren weiß lackiert statt furniert.', doors)).toEqual([])
+  expect(near('Innentüren weiß lackiert statt furniert.', doors, { folder: 'Türen' })).toEqual(['h1'])
+  expect(near('Beschläge aus Edelstahl', doors, { folder: 'Türen' })).toEqual(['h2', 'h1'])
+})
+
 it('leaves out what it takes the place of, and what it has nothing to do with', () => {
   const holding = [holds(1, 'Fensterfarbe außen RAL 7016', 'Fenster'), holds(2, 'Aufzug wird 2027 bestellt')]
   expect(near('Fensterfarbe außen RAL 8014', holding, { replaces: ['h1'] })).toEqual([])

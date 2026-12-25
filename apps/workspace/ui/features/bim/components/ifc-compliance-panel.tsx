@@ -19,6 +19,7 @@ import { bimCopy } from '@/i18n/namespaces/bim'
 import { rulesWithOpenWork } from '@/lib/bim/rules'
 import type { BimComplianceSummary, BimRuleResultWithConfirmation } from '@/lib/bim/rules'
 import type { BimRuleFactKey } from '../hooks/use-bim-model'
+import { ShowLink } from './show-in-program'
 import { Confirmation } from './ifc-compliance-confirmation'
 
 export interface IfcCompliancePanelProps {
@@ -357,7 +358,11 @@ function VerdictList({
           verdicts.map((verdict) => verdict.globalId),
           t('compliance.showInModel'),
           `font-normal underline underline-offset-2 ${TOUCH_LINK}`
-        )}
+        )}{' '}
+        <ShowLink
+          globalIds={verdicts.map((verdict) => verdict.globalId)}
+          className={`font-normal underline underline-offset-2 ${TOUCH_LINK}`}
+        />
       </p>
       <ul className="space-y-0.5">
         {shown.map((verdict) => (

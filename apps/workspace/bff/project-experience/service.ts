@@ -29,6 +29,7 @@ import {
   type ProjectExperienceResult,
 } from './types'
 import { extractableFileNames } from './readable-files'
+import { debriefFactKey } from './fact-place'
 import { experienceVocabulary } from './vocabulary'
 
 const EXTRACTION_TIMEOUT_MS = 90_000
@@ -79,6 +80,7 @@ async function evidenceOf(organizationId: string, evidence: ExperienceEvidence) 
 
 async function fingerprintOperations(
   organizationId: string,
+  profile: ProjectProfile,
   fingerprint: ExperienceFingerprintItem[],
   vocabulary: ExperienceVocabulary,
   knownKeys: ReadonlySet<string>,
@@ -88,6 +90,8 @@ async function fingerprintOperations(
   for (const item of fingerprint) {
     const entry = entryOf(vocabulary, item.key)
     if (!entry || item.evidence.length === 0 || knownKeys.has(item.key) || operations.has(item.key)) continue
+    const key = debriefFactKey(profile, item.key)
+    if (key === null || profile.assumptions[key]) continue
     const value = storedValue(item.key, entry, item.value)
     if (value === null) continue
     const evidence = await Promise.all(
@@ -95,7 +99,7 @@ async function fingerprintOperations(
     )
     operations.set(item.key, {
       op: 'add',
-      path: `/assumptions/${item.key}`,
+      path: `/assumptions/${key}`,
       value: {
         value,
         status: 'unconfirmed',
@@ -199,6 +203,7 @@ export async function extractProjectExperience(
 
   const operations = await fingerprintOperations(
     session.organizationId,
+    profile,
     readFrom(response.fingerprint, readable),
     vocabulary,
     knownKeys,

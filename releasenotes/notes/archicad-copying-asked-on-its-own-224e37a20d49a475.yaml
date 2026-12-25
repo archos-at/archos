@@ -1,0 +1,11 @@
+---
+# area: bim
+# date: 2026-12-24
+improvements:
+  - >
+    Connecting Archicad now only asks who you are; whether versions of your model are copied into the project is asked afterwards, with both answers side by side and neither chosen for you.
+    Where your office or the project has already switched copying off, you are told so instead of asked.
+fixes:
+  - >
+    The link „Was ins Projekt kommt“ in the palette used to land in the middle of your profile, under the bar at the top.
+    It now lands on its own section, with that heading in view.

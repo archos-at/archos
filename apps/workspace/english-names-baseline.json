@@ -6,7 +6,6 @@
   "app/dev/bim-cards/page.tsx": 2,
   "app/dev/bim-compliance/page.tsx": 6,
   "app/dev/bim-confirmation-failed/page.tsx": 1,
-  "app/dev/settings/[[...section]]/page.tsx": 2,
   "bff/annotations/export-request.ts": 3,
   "bff/bim/bcf.spec.ts": 1,
   "bff/bim/bcf.ts": 3,

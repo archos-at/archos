@@ -1,0 +1,19 @@
+---
+# area: bim
+# date: 2026-12-23
+improvements:
+  - >
+    When copying is switched off for a model from Archicad, its file, the 3D viewer and the start of the project chat
+    now call its version the last one, and say since when copying is off and who switched it off.
+  - >
+    "Ask ARCHOS" on such a model now offers first questions about it, and says that the answers come from the version
+    in the project and not from the Archicad open right now.
+  - >
+    A model from Archicad has the same name everywhere in the project. Its file name stands in the details.
+fixes:
+  - >
+    A building opens on its floor plan straight away, without showing the 3D view first, and says the height of the cut
+    in one place only.
+  - >
+    Versions that came by themselves from Archicad are no longer called published, and long storey names no longer
+    break in the middle of a word.

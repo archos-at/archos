@@ -89,6 +89,7 @@ class TestTheEvidenceIsData:
             build_messages(
                 _evidence(
                     records=["tasks-list (read): ..."],
+                    offers=["cad-change-preview (proposed): ..."],
                     refused_calls=["issue-get: needs a project"],
                     lookup_notes=["§ 63, version of 2026-07-15"],
                     measurements=["2,70 m"],
@@ -100,6 +101,7 @@ class TestTheEvidenceIsData:
         )
 
         assert data["records"] == ["tasks-list (read): ..."] and data["measurements"] == ["2,70 m"]
+        assert data["offers"] == ["cad-change-preview (proposed): ..."]
         assert data["readings_off_drawings"] == ["Gangbreite 1,10 m"]
         assert data["refused_calls"] == ["issue-get: needs a project"]
         assert data["lookup_notes"] == ["§ 63, version of 2026-07-15"]
@@ -394,6 +396,43 @@ class TestTheReply:
         [read] = parse_reply(json.dumps({"findings": [finding]}), self.READ).findings
 
         assert read.source == "[1]"
+
+    @pytest.mark.parametrize("held_against", ["turn_context", "lookup_notes", "none"])
+    def test_a_contradiction_held_against_nothing_a_reader_could_open_is_dropped(self, held_against):
+        finding = {"statement": "Sie haben das schon abgelehnt.", "problem": "contradicted", "citation": "none"}
+
+        check = parse_reply(json.dumps({"findings": [{**finding, "reason": "r", "source": held_against}]}), self.READ)
+
+        assert check.findings == ()
+
+    OFFER = (
+        'cad-change-preview (proposed): Change c1, "Wand verschieben": previewed. It is ready for the person to '
+        "accept or decline; until then nothing in the model has changed."
+    )
+
+    @pytest.mark.parametrize("held_against", ["offers", "cad-change-preview", "cad-change-preview (proposed)"])
+    def test_the_assistants_own_offer_never_contradicts_the_answer(self, held_against):
+        finding = {
+            "statement": "Die Verschiebung wartet auf der Karte auf Ihre Bestätigung.",
+            "problem": "contradicted",
+            "citation": "none",
+            "evidence_says": "It is ready for the person to accept or decline",
+            "reason": "r",
+            "source": held_against,
+        }
+
+        check = parse_reply(json.dumps({"findings": [finding]}), replace(self.READ, offers=[self.OFFER]))
+
+        assert (check.findings, check.level) == ((), "high")
+
+    def test_an_offer_covers_an_absence_it_was_read_for(self):
+        absence = {"statement": "Nur diese Wand ändert sich.", "read_in": ["cad-change-preview"], "not_read": "none"}
+
+        check = parse_reply(
+            json.dumps({"findings": [], "absences": [absence]}), replace(self.READ, offers=[self.OFFER])
+        )
+
+        assert check.findings == ()
 
     def test_a_record_a_finding_was_held_against_counts_as_checked(self):
         finding = {"statement": "s", "problem": "contradicted", "citation": "none", "reason": "r"}

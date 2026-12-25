@@ -22,6 +22,7 @@ PROTOCOL_VERSION = "2025-11-25"
 ANSWER_MESSAGE_HEADER = "X-Answer-Message-Id"
 
 RUN_PROPOSALS_LEFT_HEADER = "X-Run-Proposals-Left"
+RUN_PROPOSAL_CAP = 20
 RUN_ID_HEADER = "X-Run-Id"
 
 run_proposals_left: ContextVar[int | None] = ContextVar("run_proposals_left", default=None)

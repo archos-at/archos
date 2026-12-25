@@ -2,10 +2,11 @@ import 'server-only'
 import { bestEffortInBackground } from '@/lib/best-effort'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { defaultLocale, type Locale } from '@/i18n/config'
-import { ConflictError, ForbiddenError, isApiError, NotFoundError } from '@/lib/api/errors'
+import { ConflictError, ForbiddenError, isApiError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { requireProjectAccess } from '@/lib/authz/projects'
+import { dismissOperation, onlyAskerDecides, takesWithout } from './operation-applier'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import { personalUseChatsHiddenFromAgent } from '@/lib/conversations/shelf-titles'
 import { actingDecision, actingTurn } from '@/lib/agent-api/acting-session'
@@ -39,8 +40,10 @@ import { publishProposalDecided } from './live'
 import {
   claimProposedChange,
   deleteUndecidedProposedChange,
+  type OperationCallsAbout,
   dismissProposedChange,
   findOpenOperationProposal,
+  findOpenProposalsAbout,
   findProposedChange,
   insertProposedChange,
   listShelfProposals,
@@ -245,6 +248,9 @@ async function requireTargetsOfOperationReadable(session: AuthorizedSession, row
   if (row.kind !== 'operation') return
   const typed = parseKindPayload(row.kind, row.payload)
   if (typed.kind !== 'operation') return
+  if (onlyAskerDecides(typed.payload) && !askedFor(session, row)) {
+    throw new ForbiddenError('Only the person this was proposed to can decide it: it runs on their own machine', { reason: 'proposal-asker-decides' })
+  }
   const op = findOperation(typed.payload.operation)
   if (!op) return
   try {
@@ -341,6 +347,17 @@ export interface ApplyProposalOptions extends ApplyProposalBody {
   locale?: Locale
 }
 
+function requireTakesWithout(row: ProposedChangeRow): void {
+  const typed = parseKindPayload(row.kind, row.payload)
+  if (typed.kind === 'operation' && takesWithout(typed.payload)) return
+  throw new UnprocessableError('Nothing can be left out of this proposal', { reason: 'proposal-takes-no-selection' })
+}
+
+async function tellOperationDismissed(session: AuthorizedSession, row: ProposedChangeRow): Promise<void> {
+  const typed = parseKindPayload(row.kind, row.payload)
+  if (typed.kind === 'operation') await dismissOperation(typed.payload, session)
+}
+
 /** A program the person connected shows neither what is sent nor may it read what a service answers. */
 const sendsOutside = (row: ProposedChangeRow): boolean => {
   const payload = operationPayloadSchema.safeParse(row.payload)
@@ -364,6 +381,7 @@ export async function applyProposal(
   if (actingDecision() && sendsOutside(row)) throw decidedOnItsCard()
   await requireDecider(session, row)
   await requireTargetsOfOperationReadable(session, row)
+  if (options.without) requireTakesWithout(row)
   const claim = await claimProposedChange(session.organizationId, id, session.userId, staleBefore())
   if (!claim) {
     const now = await findProposedChange(session.organizationId, id)
@@ -379,6 +397,7 @@ export async function applyProposal(
       locale: options.locale ?? defaultLocale,
       memoryScope: options.memoryScope,
       norms: options.norms,
+      without: options.without,
       proposalId: claim.id,
       onBehalfOf: claim.onBehalfOf,
       ownShelfOf: claim.ownShelfOf,
@@ -404,6 +423,7 @@ export async function dismissProposal(session: AuthorizedSession, id: string): P
     const now = await findProposedChange(session.organizationId, id)
     throw now && now.status === 'proposed' ? beingApplied() : alreadyDecided(now ?? row)
   }
+  await tellOperationDismissed(session, dismissed)
   afterDecision(session, dismissed)
   return toView(session, dismissed)
 }
@@ -520,4 +540,9 @@ export async function withdrawProposal(organizationId: string, id: string): Prom
   const withdrawn = await deleteUndecidedProposedChange(organizationId, id, staleBefore())
   if (withdrawn) bestEffortInBackground('attention (withdrawn)', () => onProposalDecided({ organizationId, proposalId: id }))
   return withdrawn
+}
+
+/** What they would run is off the table. Nobody decided them, so they do not count as dismissed. */
+export async function withdrawOperationProposals(owner: { organizationId: string; userId: string }, about: OperationCallsAbout): Promise<void> {
+  for (const id of await findOpenProposalsAbout(owner, about)) await withdrawProposal(owner.organizationId, id)
 }

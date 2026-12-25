@@ -736,6 +736,10 @@
     "de": "Ein Dokument, das nicht mehr als Baubewilligung gilt, zeigt die zuvor daraus ausgelesenen Bewilligungsauflagen nicht mehr an."
   },
   {
+    "en": "A document that is not found where the viewer looks for it is now said to be missing, no longer that it may be damaged.",
+    "de": "Ein Dokument, das der Viewer am erwarteten Speicherort nicht findet, gilt jetzt als fehlend und nicht mehr als möglicherweise beschädigt."
+  },
+  {
     "en": "A document that never became citable no longer carries the green badge that marks it as citable. It now shows a failure with a retry option, or a neutral status for documents filed before this change.",
     "de": "Ein Dokument, das nie zitierfähig wurde, trägt nicht mehr das grüne Abzeichen, das es als zitierfähig ausweist. Stattdessen zeigt es einen Fehler mit der Möglichkeit, es erneut zu versuchen, oder einen neutralen Status für Dokumente, die vor dieser Änderung abgelegt wurden."
   },
@@ -1508,6 +1512,10 @@
     "de": "Eine Modellfrage, die in mehreren Berechnungen hintereinander beantwortet wird, endet nicht mehr mit „Es wurde nichts ausgeführt“, wenn die erste Berechnung viele Elemente abgefragt hat: Diese Abfragen verdrängen frühere Modellergebnisse nicht mehr."
   },
   {
+    "en": "A model whose reading never started no longer shows \"Being read\" for ever: after 15 minutes it says that reading could not be started, so you can try again.",
+    "de": "Ein Modell, dessen Einlesen nie gestartet wurde, wird nicht mehr dauerhaft als „Wird gelesen“ angezeigt: Nach 15 Minuten erscheint die Meldung, dass das Einlesen nicht gestartet werden konnte, damit Sie es erneut versuchen können."
+  },
+  {
     "en": "A model you have picked but not saved yet stays picked when you turn „AI providers keep nothing“ on or off. The search for a model always shows the results for what you typed last.",
     "de": "Ein Modell, das Sie ausgewählt, aber noch nicht gespeichert haben, bleibt ausgewählt, wenn Sie „KI-Anbieter speichern nichts“ ein- oder ausschalten. Die Suche nach einem Modell zeigt immer die Ergebnisse für Ihre letzte Eingabe."
   },
@@ -2022,6 +2030,10 @@
   {
     "en": "A question asked in English, or another language, in a project whose documents are German is now answered in the language you asked in. Short replies such as \"ok\" or a name still get a German answer.",
     "de": "Fragen, die Sie in einem Projekt mit deutschen Dokumenten auf Englisch oder in einer anderen Sprache stellen, werden jetzt in der jeweiligen Sprache beantwortet. Auf kurze Antworten wie „ok“ oder einen Namen erhalten Sie weiterhin eine Antwort auf Deutsch."
+  },
+  {
+    "en": "A question asked just after midnight now counts on that day in the project's activity, by your office's time zone, and the month there starts at midnight too.",
+    "de": "Eine kurz nach Mitternacht gestellte Frage zählt in der Projektaktivität jetzt nach der Zeitzone Ihres Büros zu diesem Tag; auch der Monat beginnt in dieser Zeitzone um Mitternacht."
   },
   {
     "en": "A question in the chat no longer keeps showing „Denkt nach“ when no answer comes. It ends with an error that you can retry.",
@@ -2740,6 +2752,10 @@
     "de": "Eine wartende E-Mail zeigt, welcher Partei ihr Absender zugeordnet ist. Ist ein Absender noch niemandem zugeordnet, fragt sie „Wer ist das?“: Mit einem Klick ordnen Sie ihn dieser Adresse oder der gesamten Domain zu (niemals einer öffentlichen wie gmx.de). Jede spätere E-Mail von dort wird dann ohne Nachfrage erkannt."
   },
   {
+    "en": "A warning that a statement of an answer contradicts its source now names the statement and what the source says, when you open the steps of the answer, and the document it contradicts when the source is a document. A contradiction held against nothing you could open yourself is no longer counted.",
+    "de": "Eine Warnung, dass eine Aussage in einer Antwort ihrer Quelle widerspricht, nennt jetzt beim Öffnen der Antwortschritte die Aussage und den Inhalt der Quelle sowie das widersprochene Dokument, wenn die Quelle ein Dokument ist. Ein Widerspruch zu etwas, das Sie selbst nicht öffnen können, wird nicht mehr gewertet."
+  },
+  {
     "en": "A wide view shows every page down its left edge, so a page in a long document is found by how it looks rather than by its number.",
     "de": "In der Breitansicht sehen Sie alle Seiten am linken Rand, sodass Sie eine Seite in einem langen Dokument anhand ihres Aussehens statt anhand ihrer Nummer finden."
   },
@@ -2778,6 +2794,14 @@
   {
     "en": "ARCHOS can read the pages of an OIB guideline and the other laws and standards it knows again. Since yesterday such a read was refused with \"may not be read in this conversation\", and the answer had to rely on search hits alone.",
     "de": "ARCHOS kann die Seiten einer OIB-Richtlinie sowie der anderen ihm bekannten Gesetze und Standards wieder lesen. Seit gestern erscheint bei einem solchen Leseversuch die Meldung „Darf in dieser Unterhaltung nicht gelesen werden“, sodass sich die Antwort allein auf Suchtreffer stützen muss."
+  },
+  {
+    "en": "ARCHOS could call a change it offered a \"Karte\". It now calls it a suggestion, as you see it.",
+    "de": "ARCHOS bezeichnet eine angebotene Änderung als „Karte“. Jetzt nennt es sie, wie Sie sehen, einen Vorschlag."
+  },
+  {
+    "en": "ARCHOS could promise checks against building law that your office cannot run yet, and could tell an administrator to ask their administrator. It now says from the start when no building law is available to your office, and that the provider of your ARCHOS workspace releases it, with how to reach them, not anyone in the office.",
+    "de": "ARCHOS konnte Baurechtsprüfungen versprechen, die Ihr Büro noch nicht durchführen kann, und Administratoren auffordern, ihren Administrator zu fragen. Jetzt weist ARCHOS von Anfang an darauf hin, wenn für Ihr Büro kein Baurecht verfügbar ist, und dass der Anbieter Ihres ARCHOS-Workspace es freischaltet – samt Kontaktdaten statt Verweis auf jemanden im Büro."
   },
   {
     "en": "ARCHOS finds the right function for a request with less computing, so it gets to work on your request a little sooner.",
@@ -3252,6 +3276,10 @@
     "de": "Eine Antwort mit Zeichnung oder Codeblock erscheint nicht mehr als roher Text."
   },
   {
+    "en": "An answer could point to a suggestion below it that never appeared. ARCHOS now hears in the same turn that the suggestion could not be shown, and either fixes it or no longer mentions it.",
+    "de": "Eine Antwort konnte auf einen Vorschlag darunter verweisen, der nie angezeigt wurde. ARCHOS erkennt jetzt noch im selben Durchgang, wenn ein Vorschlag nicht angezeigt werden konnte, und behebt das Problem oder erwähnt ihn nicht mehr."
+  },
+  {
     "en": "An answer from ARCHOS to an outside agent can no longer be read by someone who has lost access to the project or has left the office.",
     "de": "Eine Antwort von ARCHOS an eine externe Person ist für Personen, die keinen Zugriff mehr auf das Projekt haben oder das Büro verlassen haben, nicht mehr lesbar."
   },
@@ -3330,6 +3358,10 @@
   {
     "en": "An answer that itself says something it relies on is still open or not checked, such as which edition binds at the site, no longer shows high confidence beside that remark: it shows medium, and the chip says why.",
     "de": "Eine Antwort, die selbst darauf hinweist, dass eine ihrer Grundlagen noch offen oder ungeprüft ist – etwa welche Fassung am Standort maßgeblich ist –, wird neben diesem Hinweis nicht mehr mit hoher, sondern mit mittlerer Konfidenz angezeigt; der Chip nennt den Grund."
+  },
+  {
+    "en": "An answer that looked nothing up no longer claims to rest on general expertise; its line now says only that nothing was looked up and no source is cited.",
+    "de": "Eine Antwort, bei der nichts nachgeschlagen wurde, beruft sich nicht mehr auf allgemeine Expertise; in ihrer Zeile steht nun nur noch, dass nichts nachgeschlagen wurde, und es wird keine Quelle angeführt."
   },
   {
     "en": "An answer that names its law in square brackets in the text, with an unnumbered line under Sources, now keeps that law as its source instead of showing the answer without one.",
@@ -3666,6 +3698,10 @@
   {
     "en": "Answers are easier to scan: the first line gives the value in bold, checks by building class appear as tables with references, procedures as numbered steps, and open items as a task list.",
     "de": "Antworten lassen sich schneller überfliegen: Die erste Zeile nennt den Wert fett, Prüfungen je Gebäudeklasse stehen in Tabellen mit Verweisen, Abläufe als nummerierte Schritte und offene Punkte als Aufgabenliste."
+  },
+  {
+    "en": "Answers are sized by your question: a short question gets a short answer, without a table or a block it does not need, and an answer no longer ends with a list of sources of its own beside the one ARCHOS adds. ARCHOS also keeps the formal address when you write casually.",
+    "de": "Die Antworten richten sich nach dem Umfang Ihrer Frage: Auf eine kurze Frage folgt eine kurze Antwort – ohne unnötige Tabelle oder Textblock. Außerdem endet eine Antwort nicht mehr mit einer eigenen Quellenliste zusätzlich zu jener, die ARCHOS hinzufügt. ARCHOS verwendet auch dann die formelle Anrede, wenn Sie informell schreiben."
   },
   {
     "en": "Answers can now quote the edition of an OIB guideline that actually binds in your Land: the April 2019 guidelines in Burgenland, Steiermark and Vorarlberg, and the 2019, 2025 and 2015 editions of OIB-RL 6 where a Land still applies them.",
@@ -5460,6 +5496,10 @@
     "de": "Von und Bis im Download-Log beziehen sich jetzt auf die Tage an Ihrem Bürostandort. Bisher wurde ein Download kurz nach Mitternacht dem Vortag zugerechnet."
   },
   {
+    "en": "From midnight until five in the morning, the greeting of a new chat says hello instead of good evening or good morning.",
+    "de": "Von Mitternacht bis fünf Uhr morgens lautet die Begrüßung in einem neuen Chat „Hallo“ statt „Guten Abend“ oder „Guten Morgen“."
+  },
+  {
     "en": "Give a callout any emoji you like.",
     "de": "Versehen Sie einen Callout mit einem beliebigen Emoji."
   },
@@ -5932,6 +5972,10 @@
     "de": "In einem Projekt, dessen Standort noch nicht festgelegt ist, durchsucht der Assistent jetzt die in Ihrem Büro hinterlegten baurechtlichen Texte, zitiert sie als Information und fragt nach dem Standort, bevor er die geltende Fassung nennt. Er behauptet nicht mehr, der Text einer Richtlinie sei nicht lesbar, wenn er vorliegt."
   },
   {
+    "en": "In a project without a site, the agent no longer reads the building law of your office's own state as if it applied. It asks where the project is, naming the states your office has building law for, or reads the law of the state you name.",
+    "de": "Bei einem Projekt ohne Standort geht der Agent nicht mehr davon aus, dass die Landesbauordnung des Bundeslands Ihres Büros gilt. Er fragt nach dem Projektstandort und nennt die Bundesländer, für die Ihr Büro Landesbauordnungen hinterlegt hat, oder liest die Landesbauordnung des von Ihnen genannten Bundeslands."
+  },
+  {
     "en": "In a project without saved notes, Piloti starts answering up to a second sooner, because it no longer waits to compare your question with notes that are not there.",
     "de": "In einem Projekt ohne gespeicherte Notizen antwortet Piloti bis zu einer Sekunde schneller, weil es nicht mehr darauf wartet, Ihre Frage mit nicht vorhandenen Notizen abzugleichen."
   },
@@ -6253,7 +6297,7 @@
   },
   {
     "en": "Invite colleagues to the office in your own language, under People & access or directly from the members of a project. Open invitations are listed there.",
-    "de": "Laden Sie Kolleginnen und Kollegen in Ihrer eigenen Sprache ins Büro ein – unter People & access oder direkt bei den Projektmitgliedern. Offene Einladungen werden dort aufgelistet."
+    "de": "Laden Sie Kolleginnen und Kollegen in Ihrer eigenen Sprache ins Büro ein – unter „Personen & Zugriff“ oder direkt bei den Projektmitgliedern. Offene Einladungen werden dort aufgelistet."
   },
   {
     "en": "It also reads the law sources your office is entitled to, as ARCHOS does, and its description says how to ask and how to retry once after a miss.",
@@ -6646,6 +6690,10 @@
   {
     "en": "On a computer, the title of every page stands in the same place, and the organization pages use the full width.",
     "de": "Am Computer befindet sich der Titel jeder Seite an derselben Stelle, und Organisationsseiten nutzen die volle Breite."
+  },
+  {
+    "en": "On a long page of your office's settings, the menu on the left now stays in view while you scroll, instead of scrolling away and leaving an empty strip.",
+    "de": "Auf einer langen Seite mit den Einstellungen Ihres Büros bleibt das Menü links jetzt beim Scrollen sichtbar, statt mitzuscrollen und einen leeren Streifen zu hinterlassen."
   },
   {
     "en": "On a model placed at its real height above sea level, the cut of a storey now lands a metre above that storey's floor instead of somewhere else in the building.",
@@ -7086,6 +7134,10 @@
   {
     "en": "Open points and the Bin keep the same page edges as All files, without boxes or lines, and in the inbox a picked set of mails is filed from the bar alone while the group buttons step back.",
     "de": "Offene Punkte und Papierkorb übernehmen die Seitenränder von Alle Dateien, ohne Kästen oder Linien; im Posteingang lassen sich ausgewählte E-Mails nur über die Leiste ablegen, während die Gruppen-Schaltflächen in den Hintergrund treten."
+  },
+  {
+    "en": "Open points have a place of their own in the project's side bar, with everything that still needs an answer. They are no longer a tab of the Ablage, and links to them lead to the new place.",
+    "de": "Offene Punkte haben jetzt einen eigenen Bereich in der Projektseitenleiste, in dem alles zu finden ist, was noch eine Antwort braucht. Sie sind kein Tab der Ablage mehr, und Links zu ihnen führen zum neuen Bereich."
   },
   {
     "en": "Open points mark a point in colour only when it is yours or overdue, and the filters are one row of rounded chips with „Alle“ to clear them. Who has a point and by when stand in their own column on the right.",
@@ -8078,6 +8130,10 @@
   {
     "en": "Searching the documents from outside a project, for example \"OIB 2\", now works without naming a shelf: it reads the office shelf and the OIB guidelines, as the description of the search says, instead of asking for a shelf first.",
     "de": "Die Suche nach Dokumenten außerhalb eines Projekts, zum Beispiel nach „OIB 2“, funktioniert jetzt ohne Angabe einer Ablage: Wie in der Suchbeschreibung angegeben, durchsucht sie die Büroablage und die OIB-Richtlinien, statt zuerst nach einer Ablage zu fragen."
+  },
+  {
+    "en": "Searching the documents now finds a word that a page splits at the end of a line, such as \"Gän-ge\", or that carries a hidden hyphen; quotes and citations still show the text as the page prints it, and a compound such as \"Brand- und Schallschutz\" stays two words.",
+    "de": "Bei der Suche in Dokumenten werden jetzt auch Wörter gefunden, die am Zeilenende getrennt sind, etwa „Gän-ge“, oder einen unsichtbaren Trennstrich enthalten; Zitate und Quellenangaben geben weiterhin den Text so wieder, wie er auf der Seite gedruckt ist, und eine Zusammensetzung wie „Brand- und Schallschutz“ bleibt aus zwei Wörtern bestehen."
   },
   {
     "en": "Searching the law by a word now gives you the text of the provisions that use it. Before, you got the table of contents of each law and had to ask again for the right one.",
@@ -9128,6 +9184,10 @@
     "de": "Die lichte Höhe eines Raums mit einer Treppe, Rampe oder einem Geländer wird jetzt bis zur Decke gemessen. Ein Bodenaufbau, in den der Raum hineinreicht, gilt nicht mehr als Decke. Ein Wohnzimmer mit Treppe wurde mit 1,53 m statt 2,50 m Höhe angegeben."
   },
   {
+    "en": "The closing debrief of a project with one building now suggests its building class, construction method and uses for that building, where the project profile and the search for similar projects read them; before, they were stored where nothing read them.",
+    "de": "Die Abschlussbesprechung eines Projekts mit einem Gebäude schlägt nun dessen Gebäudeklasse, Bauweise und Nutzungen dort vor, wo Projektprofil und Suche nach ähnlichen Projekten sie auslesen; zuvor waren sie an einer Stelle gespeichert, auf die nichts zugegriffen hat."
+  },
+  {
     "en": "The closing line that offers to read on now says which passage and page it opens.",
     "de": "Die abschließende Zeile zum Weiterlesen gibt jetzt an, zu welcher Passage und Seite sie führt."
   },
@@ -9552,6 +9612,10 @@
     "de": "Die Oberfläche wirkt ruhiger und reagiert schneller: Buttons geben bei jedem Klick dezent nach, beim Kopieren einer Antwort erscheint ein Häkchen, und Ladeplatzhalter schimmern, statt grau aufzublitzen."
   },
   {
+    "en": "The key value or title that ARCHOS sometimes wrote below the first sentence of an answer no longer shows there as raw text. It now appears as the header of the answer.",
+    "de": "Den entscheidenden Wert oder den Titel, den ARCHOS manchmal erst unter dem ersten Satz einer Antwort geschrieben hat, sehen Sie dort nicht mehr als Rohtext. Er steht jetzt im Kopf der Antwort."
+  },
+  {
     "en": "The keyboard shortcuts overview lists the model viewer's own gestures, among them Shift-click to select more components and Command-drag to select everything inside a box.",
     "de": "Die Übersicht der Tastenkombinationen führt auch die eigenen Gesten des Modell-Viewers auf, darunter Shift-Klick zum Auswählen weiterer Komponenten und Command-Ziehen zum Auswählen aller Komponenten innerhalb eines Auswahlrahmens."
   },
@@ -9644,12 +9708,20 @@
     "de": "Die Liste der Passagen in einer geöffneten Quelle ist jetzt eine einfache Zeilenliste mit den Zitiernummern, der Seite und den ersten beiden Zeilen jeder Passage; die Passage, die Sie gerade lesen, ist schattiert."
   },
   {
+    "en": "The list of people names each role in words alone, without its code under the name, and the AI settings speak of your office's own account with the AI provider instead of a \"provider key\".",
+    "de": "In der Personenliste wird jede Rolle ausgeschrieben und ohne Code unter dem Namen angezeigt; in den KI-Einstellungen ist statt von einem „Provider Key“ nun von Ihrem eigenen Konto beim KI-Anbieter die Rede."
+  },
+  {
     "en": "The list of references now always sits beside the document and shows which passage you are reading, and the toolbar shows the page you are on.",
     "de": "Die Fundstellenliste steht jetzt immer neben dem Dokument und zeigt, welche Stelle Sie gerade lesen, und die Werkzeugleiste zeigt die aktuelle Seite."
   },
   {
     "en": "The list of sheets in a folder names the storey of a floor plan in your language, for example \"Ground floor\" or \"1st floor\" in English and \"Erdgeschoss\" or \"1. Obergeschoss\" in German, instead of a German abbreviation such as \"EG\". Storeys printed in German or English on the drawing are still recognised.",
     "de": "Die Blattliste in einem Ordner gibt das Geschoss eines Grundrisses in Ihrer Sprache an, zum Beispiel „Ground floor“ oder „1st floor“ auf Englisch und „Erdgeschoss“ oder „1. Obergeschoss“ auf Deutsch, statt einer deutschen Abkürzung wie „EG“. Geschosse, die auf der Zeichnung auf Deutsch oder Englisch angegeben sind, werden weiterhin erkannt."
+  },
+  {
+    "en": "The list of similar projects names the day each project was filed, from which its rules can be read, instead of an edition of the guidelines the debrief guessed.",
+    "de": "Die Liste ähnlicher Projekte zeigt das Einreichungsdatum jedes Projekts, anhand dessen sich die geltenden Vorschriften ermitteln lassen, statt einer im Debrief vermuteten Fassung der Richtlinien."
   },
   {
     "en": "The list of skills behind \"/\" opens again after an interrupted or failed first attempt. In a task it now also offers the skills of the task's project.",
@@ -9844,6 +9916,10 @@
     "de": "Die Seite bleibt flüssig, während eine Antwort erscheint, auch in einem langen Verlauf; bisher stockte sie und reagierte verzögert auf Eingaben."
   },
   {
+    "en": "The page that creates your office and the minutes of a meeting open again when you go to them directly, instead of saying the page does not exist.",
+    "de": "Die Seite zur Erstellung Ihres Büros und das Besprechungsprotokoll lassen sich wieder direkt öffnen, statt anzuzeigen, dass die Seite nicht existiert."
+  },
+  {
     "en": "The page that says a sign-in expired now leads on to the workspace once you are signed in, instead of staying on the error.",
     "de": "Die Seite, die meldet, dass Ihr Login abgelaufen ist, leitet Sie nach dem Login nun in den Workspace weiter, statt bei der Fehlermeldung zu bleiben."
   },
@@ -9920,12 +9996,24 @@
     "de": "Der Projektbrief verliert keine Antworten mehr, wenn er nicht geladen werden kann, ein Kollege inzwischen gespeichert hat oder Sie ein Gebäude entfernen. Eine Notiz, die nicht gespeichert werden konnte, bleibt im Editor."
   },
   {
+    "en": "The project brief now lists the facts asked per use and the procedure dates under their stage, with the use named, instead of under \"Additional context\".",
+    "de": "Im Projektbrief werden die je Nutzung abgefragten Angaben und die Verfahrensdaten nun unter der jeweiligen Phase und mit der Nutzungsbezeichnung statt unter „Zusätzlicher Kontext“ aufgeführt."
+  },
+  {
     "en": "The project brief starts with its first question near the top. Before, two headings stood above it.",
     "de": "Das Projektbriefing beginnt nahe am oberen Rand mit seiner ersten Frage. Zuvor stehen zwei Überschriften darüber."
   },
   {
     "en": "The project details stay open to changes on any day: contradictions stand first, at most three, and what is not known yet is a short list below.",
     "de": "Die Projektdetails können jederzeit geändert werden: Widersprüche werden zuerst angezeigt, höchstens drei, und noch Unbekanntes darunter kurz aufgelistet."
+  },
+  {
+    "en": "The project facts ARCHOS proposes now use the questions of your project setup, per building where a question is asked per building, so a fact you accept shows under its question and counts towards the building class. Before, some were filed under names the project never reads.",
+    "de": "Die von ARCHOS vorgeschlagenen Projektangaben orientieren sich jetzt an den Fragen Ihrer Projekteinstellungen – bei Fragen pro Gebäude jeweils für jedes Gebäude. Eine übernommene Angabe wird dadurch unter der zugehörigen Frage angezeigt und für die Gebäudeklasse berücksichtigt. Bisher waren einige Angaben unter Bezeichnungen abgelegt, die das Projekt nicht ausliest."
+  },
+  {
+    "en": "The project facts read from a model are now offered under the questions of your project setup: the escape level in metres and the uses of the building. The room count is no longer offered as the number of use units.",
+    "de": "Die aus einem Modell ausgelesenen Projektfakten werden jetzt bei den Fragen zur Projektanlage angeboten: das Fluchtniveau in Metern und die Gebäudenutzungen. Die Raumanzahl wird nicht mehr als Anzahl der Nutzungseinheiten angeboten."
   },
   {
     "en": "The project file list now arrives with the page instead of loading folder by folder behind grey placeholders.",
@@ -10040,6 +10128,10 @@
     "de": "Die Seitenleiste wechselt jetzt zwischen „Persönlich“ und „Projekt“: Unter „Persönlich“ finden Sie Ihre Chats ohne Projekt und Ihre eigenen Dateien in „Meine Ablage“, die nur Sie sehen."
   },
   {
+    "en": "The reasoning line above an answer now counts the same steps its opened list shows, and a step done several times says its count once. Its warning names what went wrong in a narrow window too, not only a number.",
+    "de": "Die Begründungszeile über einer Antwort zählt jetzt dieselben Schritte wie die aufgeklappte Liste darunter. Mehrfach ausgeführte Schritte werden einmal mit ihrer Anzahl angezeigt. Auch in schmalen Fenstern nennt die Warnung nun den Fehler statt nur eine Zahl."
+  },
+  {
     "en": "The register goes on past its first 100 rows when you scroll while a new search still loads.",
     "de": "Beim Scrollen zeigt das Register mehr als die ersten 100 Zeilen an, während eine neue Suche noch lädt."
   },
@@ -10054,6 +10146,10 @@
   {
     "en": "The reply field of a comment stays in view while answers arrive.",
     "de": "Das Antwortfeld eines Kommentars bleibt sichtbar, während Antworten eingehen."
+  },
+  {
+    "en": "The requirements check of a model in the model view now takes the building class and the main use from your project's buildings. Before, it looked for them under names the project setup never writes, so they always showed as missing.",
+    "de": "Die Anforderungsprüfung eines Modells in der Modellansicht übernimmt jetzt Gebäudeklasse und Hauptnutzung aus den Gebäuden Ihres Projekts. Zuvor suchte sie nach Bezeichnungen, die bei der Projekteinstellung nie verwendet werden, weshalb diese Angaben immer als fehlend angezeigt wurden."
   },
   {
     "en": "The research plan is now a checklist: you can remove and add sections and choose the kind of report, such as Prüfbericht, Aktenvermerk or Vergleich, and its depth.",
@@ -10282,6 +10378,10 @@
   {
     "en": "The subprocessor page in the legal section now names everyone who receives your data, including address search, voice dictation and our team's Slack notices, with the legal basis for each transfer, and says plainly that the AI reads whole pages of a document when a question needs them.",
     "de": "Die Seite zu den Unterauftragsverarbeitern im Rechtsbereich nennt jetzt alle, die Ihre Daten erhalten – darunter die Adresssuche, die Spracheingabe und die Slack-Mitteilungen unseres Teams – samt Rechtsgrundlage für jede Übermittlung und hält klar fest, dass die KI ganze Dokumentseiten liest, wenn eine Frage dies erfordert."
+  },
+  {
+    "en": "The suggested next questions could ask ARCHOS for what it had just said it cannot do, or for details only you know. They now leave those out.",
+    "de": "Die vorgeschlagenen Folgefragen konnten ARCHOS nach Dingen fragen, die es gerade als nicht möglich bezeichnet hatte, oder nach Details, die nur Sie kennen. Solche Fragen werden nun nicht mehr vorgeschlagen."
   },
   {
     "en": "The summary of an image no longer starts with a stray text marker.",
@@ -10832,6 +10932,10 @@
     "de": "Wenn ARCHOS Ihnen im Chat eine Frage stellt, läuft die Herleitung jetzt unter Ihrer Antwort weiter, statt stehen zu bleiben. Wenn Sie die Seite zwischenzeitlich neu laden, wird die Arbeit fortgesetzt und nicht mehr als unterbrochen angezeigt."
   },
   {
+    "en": "When ARCHOS cannot be reached, the page that says so is now in the language you see ARCHOS in, also on a computer set to another language.",
+    "de": "Wenn ARCHOS nicht erreichbar ist, wird die entsprechende Seite jetzt in der Sprache angezeigt, in der Sie ARCHOS verwenden – auch wenn Ihr Computer auf eine andere Sprache eingestellt ist."
+  },
+  {
     "en": "When ARCHOS cannot check your access for a moment, that no longer stops an answer ARCHOS is working on for an outside agent.",
     "de": "Wenn ARCHOS Ihren Zugriff kurzzeitig nicht überprüfen kann, wird eine Antwort, die ARCHOS gerade für einen externen Agenten erstellt, nicht mehr unterbrochen."
   },
@@ -11026,6 +11130,10 @@
   {
     "en": "When a draft is submitted for approval, you can now name who should look at it. Leave it as it is and everyone who may release files in the project is asked, so a draft nobody has taken on still reaches somebody.",
     "de": "Wenn Sie einen Entwurf zur Freigabe einreichen, können Sie jetzt festlegen, wer ihn prüfen soll. Wenn Sie nichts ändern, werden alle Personen angefragt, die im Projekt Dateien freigeben dürfen. So erreicht auch ein Entwurf, den niemand übernommen hat, jemanden."
+  },
+  {
+    "en": "When a feature is not switched on for your office or its storage is full, ARCHOS now says that the provider of your workspace decides it, and how to reach them.",
+    "de": "Wenn eine Funktion für Ihr Büro nicht aktiviert ist oder der Speicher voll ist, informiert ARCHOS Sie jetzt darüber, dass der Anbieter Ihres Workspace darüber entscheidet und wie Sie ihn erreichen."
   },
   {
     "en": "When a file cannot be deleted, for example under a legal hold, the message now says why.",
@@ -11298,6 +11406,10 @@
   {
     "en": "When colleagues have added documents since you last wrote in a project, or open points are waiting for you, its empty chat offers a short button for each. With nothing new, it stays empty.",
     "de": "Wenn Kolleginnen und Kollegen seit Ihrem letzten Beitrag in einem Projekt Dokumente hinzugefügt haben oder offene Punkte auf Sie warten, zeigt der leere Chat jeweils eine kompakte Schaltfläche. Gibt es nichts Neues, bleibt er leer."
+  },
+  {
+    "en": "When every step of an answer failed, the answer's header showed a green tick. It now shows a warning sign.",
+    "de": "Wenn alle Schritte einer Antwort fehlschlagen, wird im Header der Antwort jetzt ein Warnzeichen statt eines grünen Häkchens angezeigt."
   },
   {
     "en": "When everything an upload brought in has been read, your inbox tells you, with a summary of what arrived, where it was filed, what each file is, and what was held back or failed. Project settings list every upload with its outcome and who uploaded it.",
@@ -11598,6 +11710,10 @@
   {
     "en": "When two sources contradict each other, Piloti now shows the difference, names both with their reference and says which rule decides, or that the sources cannot settle it.",
     "de": "Widersprechen sich zwei Quellen, zeigt Piloti den Unterschied jetzt an, nennt beide mit Fundstelle und sagt, welche Regel den Vorrang entscheidet, oder dass sich der Widerspruch aus den Quellen nicht auflösen lässt."
+  },
+  {
+    "en": "When you accept a project fact ARCHOS proposes, such as a building's escape level, it now goes into the project's facts as confirmed by you. Before, some of these changes failed on accepting or were filed under a name the project does not read.",
+    "de": "Wenn Sie einen von ARCHOS vorgeschlagenen Projektfakt wie das Fluchtniveau eines Gebäudes übernehmen, wird er jetzt als von Ihnen bestätigt in die Projektfakten übernommen. Bisher schlug die Übernahme mancher dieser Änderungen fehl oder sie wurden unter einem Namen gespeichert, den das Projekt nicht erkennt."
   },
   {
     "en": "When you add a member, the form shows what the chosen role can and cannot do, above all that a viewer cannot ask ARCHOS.",
@@ -12164,6 +12280,10 @@
     "de": "Solange ein Upload noch von der Inhaltsprüfung des Büros zurückgehalten wird, können nur Sie und Personen, die zurückgehaltene Dateien prüfen, dafür verantwortlich sein oder darin erwähnt werden. Kolleginnen und Kollegen erhalten keinen Postfach-Eintrag mehr zu einer Datei, die sie noch nicht öffnen können."
   },
   {
+    "en": "While every document of a folder is being read, its headline says so instead of \"not read yet\".",
+    "de": "Während ein Dokument in einem Ordner gelesen wird, lautet seine Überschrift „wird gelesen“ statt „noch nicht gelesen“."
+  },
+  {
     "en": "While files or mails are picked, the bar at the foot is a grey band with the main action last, the same in Files and in the inbox. Checkboxes and option buttons have a clearer edge.",
     "de": "Wenn Dateien oder Mails ausgewählt sind, erscheint die Leiste am unteren Rand als graues Band; die Hauptaktion steht ganz rechts – sowohl in Dateien als auch im Posteingang. Checkboxen und Optionsfelder haben eine deutlichere Umrandung."
   },
@@ -12174,6 +12294,10 @@
   {
     "en": "While research runs, its block shows the evidence gathered so far in each round. Jetzt schreiben ends the research after the current round and writes the report from what has been found.",
     "de": "Während die Recherche läuft, zeigt ihr Block je Runde die bisher gesammelten Belege. „Jetzt schreiben“ beendet die Recherche nach der laufenden Runde und schreibt den Bericht aus dem, was bisher gefunden wurde."
+  },
+  {
+    "en": "While the agent rereads what it already knows about your project, the status no longer says it is searching your documents. It names a search only when one runs.",
+    "de": "Während der Agent erneut durchgeht, was er bereits über Ihr Projekt weiß, zeigt der Status nicht mehr an, dass er Ihre Dokumente durchsucht. Eine Suche wird nur angezeigt, wenn tatsächlich eine läuft."
   },
   {
     "en": "While the model is cut, each component fades from the colour covering most of its surface, so a blue couch no longer turns white and a wooden door no longer turns dark from its handle.",
@@ -12286,6 +12410,10 @@
   {
     "en": "You can annotate a building model on the view you are looking at: the camera, the section and the selected elements stay with the annotation, which works like one on a drawing, with its inbox row, Frist and thread. \"Go to view\" brings that view back.",
     "de": "Sie können ein Gebäudemodell in der aktuellen Ansicht annotieren: Kamera, Schnitt und ausgewählte Elemente bleiben mit der Annotation verknüpft. Diese funktioniert wie eine Annotation auf einer Zeichnung – mit Eintrag im Posteingang, Frist und Thread. „Zur Ansicht wechseln“ öffnet die Ansicht erneut."
+  },
+  {
+    "en": "You can ask ARCHOS what was decided in a project, or have it write down a decision, which it never confirms for you.",
+    "de": "Sie können ARCHOS fragen, was in einem Projekt beschlossen wurde, oder ARCHOS eine Entscheidung festhalten lassen, die es Ihnen nie bestätigt."
   },
   {
     "en": "You can ask the agent about a specific version of a file, for example \"Plan.pdf@v2\". Each time it reads a file, it says which version it read and whether a newer version or an open draft exists.",
@@ -12554,6 +12682,10 @@
   {
     "en": "Your phone's keyboard finally knows what each field is for: the key that sends a message says \"send\", the one that runs a search says \"search\", and a search box stops capitalising and autocorrecting what you type — so looking for a file by its exact name finds it.",
     "de": "Die Tastatur Ihres Smartphones erkennt endlich, wofür die einzelnen Felder gedacht sind: Die Taste zum Senden einer Nachricht heißt „Senden“, jene für eine Suche „Suchen“, und in einem Suchfeld werden Ihre Eingaben weder automatisch großgeschrieben noch korrigiert – so finden Sie Dateien über ihren exakten Namen."
+  },
+  {
+    "en": "Your project's Ablage now has a place for decisions: write down in one sentence what was decided, sort it into folders, and attach the files or pages it rests on. A decision holds once whoever made it has confirmed it, and one that was replaced can still be found.",
+    "de": "Die Ablage Ihres Projekts bietet jetzt einen Platz für Entscheidungen: Halten Sie in einem Satz fest, was entschieden wurde, ordnen Sie die Entscheidung in Ordner ein und hängen Sie die Dateien oder Seiten an, auf denen sie beruht. Eine Entscheidung gilt, sobald sie von der Person bestätigt wurde, die sie getroffen hat, und auch ersetzte Entscheidungen bleiben auffindbar."
   },
   {
     "en": "Your question stays at the top while the answer arrives, and a short answer no longer jumps down at the end.",

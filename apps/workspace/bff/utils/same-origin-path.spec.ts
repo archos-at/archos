@@ -18,8 +18,8 @@ describe('same-origin paths', () => {
 
 describe('a path to return to inside the app', () => {
   it('keeps a page of the app with its filters and anchor', () => {
-    expect(appReturnPath('/app/projects/p1/files/open-points?assignee=me&due=overdue#doc-2')).toBe(
-      '/app/projects/p1/files/open-points?assignee=me&due=overdue#doc-2'
+    expect(appReturnPath('/app/projects/p1/open-points?assignee=me&due=overdue#doc-2')).toBe(
+      '/app/projects/p1/open-points?assignee=me&due=overdue#doc-2'
     )
   })
 

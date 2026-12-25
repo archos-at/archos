@@ -178,12 +178,12 @@ describe('the effort dial in a narrow card', () => {
     useChatStore.setState({ isStreaming: false })
   })
 
-  test('leaves the row while a phone rests its composer, else only inside a touch card under 18.5rem, a screen under 352px, so a 360 or 375px phone keeps it', () => {
+  test('leaves the row while a phone rests its composer, else on a touch screen only inside a card under 18.5rem, a screen under 352px, so a 360 or 375px phone keeps it, and with a mouse in any narrow card', () => {
     pointer(true)
     render(<InputArea isAuthenticated={true} />)
 
     const hides = [...dial().classList].filter((name) => /(^|:)hidden$/.test(name) && !name.includes('[&'))
-    expect(hides).toEqual(['@max-[18.5rem]:pointer-coarse:hidden', 'phone:group-data-resting/composer:hidden'])
+    expect(hides).toEqual(['@max-sm:pointer-fine:hidden', '@max-[18.5rem]:pointer-coarse:hidden', 'phone:group-data-resting/composer:hidden'])
   })
 
   test('is then the last entry of the paperclip\'s menu, „Effort: Medium“, and opens the same slider from there', async () => {
@@ -247,6 +247,17 @@ describe('the effort dial in a narrow card', () => {
     expect(attach()).not.toHaveAttribute('aria-describedby')
     await openAttachMenu()
     expect(screen.queryByTestId('composer-attach-effort')).not.toBeInTheDocument()
+  })
+
+  test('with a mouse in a narrow card the paperclip opens a menu of files and effort, without a camera', async () => {
+    pointer(false)
+    outOfTheRow()
+    render(<InputArea isAuthenticated={true} />)
+
+    const menu = await openAttachMenu()
+    expect(within(menu).getByTestId('composer-attach-file')).toBeInTheDocument()
+    expect(within(menu).getByTestId('composer-attach-effort')).toHaveTextContent('Effort: Medium')
+    expect(within(menu).queryByTestId('composer-attach-camera')).not.toBeInTheDocument()
   })
 
   test('with a mouse the paperclip opens the file picker and the dial stays in the row', async () => {

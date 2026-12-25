@@ -13,9 +13,13 @@ import type { IfcViewerCanvasProps } from '../components/ifc-viewer-canvas-contr
 export function useIfcViewerState(props: IfcViewerCanvasProps) {
   const {
     sourceUrl,
+    newerSourceUrl = null,
+    onNewerShown,
+    onNewerFailed,
     elements,
     colorOverrides,
     isolatedExpressIds = null,
+    framedExpressIds = isolatedExpressIds,
     hiddenExpressIds = null,
     boxedExpressId = null,
     selectedExpressId = null,
@@ -54,12 +58,22 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   const overlayBaseRef = useRef<OverlayTheme | null>(null)
   const openingsRef = useRef<PlanOpenings | null>(null)
   const [ready, setReady] = useState(false)
+  const [drawnVersion, setDrawnVersion] = useState(0)
+  const drawnUrlRef = useRef<string | null>(null)
+  const newerSourceUrlRef = useRef(newerSourceUrl)
+  newerSourceUrlRef.current = newerSourceUrl
+  const onNewerShownRef = useRef(onNewerShown)
+  onNewerShownRef.current = onNewerShown
+  const onNewerFailedRef = useRef(onNewerFailed)
+  onNewerFailedRef.current = onNewerFailed
   const [trueNorth, setTrueNorth] = useState<TrueNorth | null>(null)
   const [axes, setAxes] = useState<readonly AxisLine[]>([])
   const [hovering, setHovering] = useState(false)
   const [dragging, setDragging] = useState(false)
 
   const isolatedRef = useRef(isolatedExpressIds)
+  const framedRef = useRef(framedExpressIds)
+  framedRef.current = framedExpressIds
   const hiddenRef = useRef(hiddenExpressIds)
   const boxedRef = useRef(boxedExpressId)
   boxedRef.current = boxedExpressId
@@ -119,6 +133,13 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
 
   return {
     sourceUrl,
+    newerSourceUrl,
+    newerSourceUrlRef,
+    onNewerShownRef,
+    onNewerFailedRef,
+    drawnUrlRef,
+    drawnVersion,
+    setDrawnVersion,
     colorOverrides,
     isolatedExpressIds,
     hiddenExpressIds,
@@ -158,6 +179,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     dragging,
     setDragging,
     isolatedRef,
+    framedRef,
     hiddenRef,
     boxedRef,
     selectedRef,

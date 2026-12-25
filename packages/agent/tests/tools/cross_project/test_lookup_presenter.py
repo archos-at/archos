@@ -65,7 +65,7 @@ def _listed_project(**extra: Any) -> dict[str, Any]:
         "collection": OTHER_COLLECTION,
         "address": None,
         "period": {"start": "2019-03-01", "end": "2021-06-30"},
-        "oibEdition": None,
+        "filedOn": None,
         "current": False,
         **extra,
     }
@@ -381,6 +381,16 @@ class TestFindAndBrief:
         assert "this chat's own project" in result
         assert turn.admitted == {OTHER_COLLECTION}
         assert not turn.drew_on_others
+
+    async def test_find_names_the_day_a_project_was_filed_and_whether_a_person_confirmed_it(self, door, turn) -> None:
+        read = _listed_project(filedOn={"value": "2019-03-14", "confirmed": False})
+        confirmed = _listed_project(id="b", name="Halle Wels", filedOn={"value": "2015-09-02", "confirmed": True})
+        door.answers({"projects": [read, confirmed], "total": 2, "handOut": _hand_out(OTHER_COLLECTION)})
+
+        result = await _lookup("find", query="Graz")
+
+        assert "Steiermark · filed 2019-03-14 (from the documents, unconfirmed) (project_id" in result
+        assert "Steiermark · filed 2015-09-02 (project_id" in result
 
     async def test_find_naming_a_running_project_shuts_the_doors(self, door, turn) -> None:
         running = _listed_project(status="active")
