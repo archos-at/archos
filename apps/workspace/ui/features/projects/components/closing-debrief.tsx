@@ -74,6 +74,7 @@ export function ClosingDebrief({ projectId, profile, canWriteMemory }: ClosingDe
   const loadMemory = useCallback(async () => {
     const loaded = await collectPages<DebriefItem>((cursor) => listProjectMemory(projectId, { limit: 200, cursor }))
     setItems(loaded.filter((item) => KEPT_KINDS.has(item.kind) && item.status === 'active'))
+    setFailed(false)
   }, [projectId])
 
   useEffect(() => {
