@@ -1,4 +1,5 @@
 import 'server-only'
+import { admitHandOver } from '@/lib/agent-api/acting-session'
 import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { recordDocumentAccess } from '@/lib/download-log/service'
@@ -17,6 +18,7 @@ const noSuchPage = (page: number) => () => new NotFoundError(`This document has 
 export async function storedPagePicture(session: AuthorizedSession, documentId: string, page: number, longSide?: number): Promise<Response> {
   const doc = await getAccessibleDocument(session, documentId)
   const drawn = await answered(files.picture(doc.organizationId, fileOf(doc), page, longSide), noSuchPage(page))
+  admitHandOver(doc.filename, drawn)
   await recordDocumentAccess(session, doc, 'preview')
   return pictureResponse(drawn, 'private, max-age=300')
 }

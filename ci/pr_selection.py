@@ -95,6 +95,8 @@ RLS_FULL = (
     "deploy/postgres/**",
     "scripts/rls-test-db.sh",
     "scripts/rls-test-db/**",
+    # A suite starts the code runner, which `bun test --changed` cannot see through the process boundary.
+    "apps/code-runner/**",
 )
 
 UI_INPUTS = (

@@ -15,6 +15,7 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/documents/document-delivery.ts::getDocumentDownload': { logged: ['download'] },
   'lib/documents/document-delivery.ts::getDocumentPreview': { logged: ['preview'] },
   'lib/documents/document-delivery.ts::streamDocumentFile': { logged: ['preview', 'pdf'] },
+  'lib/documents/document-delivery.ts::streamOriginalFile': { logged: ['download'] },
   'lib/documents/document-delivery.ts::getDocumentTextPreview': { logged: ['text'] },
   'lib/documents/document-html-view.ts::viewDocumentHtml': { logged: ['preview'] },
   'lib/documents/page-picture.ts::storedPagePicture': { logged: ['preview'] },

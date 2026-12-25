@@ -19,6 +19,7 @@ import {
 import { refusalResult } from './door-problem'
 import { EVIDENCE_KEY, MAX_EVIDENCE_CHARS, evidenceOf } from './evidence-record'
 import { isRecord } from './json-record'
+import { runFile, withRunFiles } from './run-files'
 import { withLinks } from './links'
 import { type AgentOperation, annotationsOf } from './operation'
 import { RECORDS_META_KEY } from './records-meta'
@@ -53,6 +54,7 @@ function operationUri(opName: string, name: string): string {
 function binaryResult(opName: string, file: BinaryBody): CallToolResult {
   const mimeType = file.contentType?.split(';')[0]?.trim() || 'application/octet-stream'
   const label = file.filename ? `"${file.filename}", ` : ''
+  if (file.stream) return withRunFiles({ content: [] }, [runFile(opName, file.filename, mimeType, file.bytes, file.stream, file.admitted)])
   if (file.tooLarge || file.base64 === undefined) {
     return {
       content: [
