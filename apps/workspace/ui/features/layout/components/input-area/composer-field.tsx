@@ -87,9 +87,6 @@ export function ComposerField({ controller, resting = false }: { controller: Inp
         }
       />
 
-      {/* „Sensible Daten" (ADR-0086): what the screen found in the message
-                that was not sent, and the only two ways on. Under the textarea, which
-                still holds the text as typed. */}
       {/* A chat that drew on another project (ADR-0094): which, and what that
                 closes, where the reader is about to share or ask for more. */}
       <Arrival>
@@ -98,6 +95,9 @@ export function ComposerField({ controller, resting = false }: { controller: Inp
         )}
       </Arrival>
 
+      {/* „Sensible Daten" (ADR-0086): what the screen found in the message
+                that was not sent, and the only two ways on. Under the textarea, which
+                still holds the text as typed. */}
       <Arrival>
         {controller.screeningHold && (
           <ChatScreeningNotice
@@ -181,14 +181,6 @@ export function ComposerField({ controller, resting = false }: { controller: Inp
           </HeightArrival>
         )}
       </AnimatePresence>
-
-      {/* Bottom control row, spaced from the textarea, no rule between:
-                the controls pushed right. */}
-      {/* On a phone: the hold (when there is one), then ONE row of controls
-                that never wraps, so Send cannot be orphaned on a line of its own,
-                then the addressee line. From `sm` the two wrappers dissolve
-                (`contents`) and the pieces sit in one wrapping row: the
-                statements, the buttons pushed right. */}
     </>
   )
 }
