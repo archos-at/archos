@@ -43,8 +43,6 @@ export interface InternalConfig {
   adminToken: pulumi.Output<string>;
   corpusExportToken: pulumi.Output<string>;
   jobPayloadKek: pulumi.Output<string>;
-  filesWebToken: pulumi.Output<string>;
-  filesAgentToken: pulumi.Output<string>;
   filesCallerKeys: SigningKeyPair;
   filesGrantToken: pulumi.Output<string>;
   filesCallbackToken: pulumi.Output<string>;
@@ -112,8 +110,6 @@ export function loadAppServices(
       adminToken: cfg.requireSecret("gridAdminToken"),
       corpusExportToken: cfg.getSecret("gridCorpusExportToken") ?? pulumi.output(""),
       jobPayloadKek: jobPayloadKek ?? pulumi.output(""),
-      filesWebToken: cfg.getSecret("filesWebToken") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-web"),
-      filesAgentToken: cfg.getSecret("filesAgentToken") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-agent"),
       filesCallerKeys: ed25519KeyPair(
         cfg.getSecret("filesSigningKey") ?? derivedEd25519Key(cfg.requireSecret("pgAppPassword"), "files-caller"),
         cfg.getSecret("filesAcceptedSigningKey"),
