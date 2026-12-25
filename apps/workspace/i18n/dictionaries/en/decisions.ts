@@ -117,6 +117,7 @@ export const decisions = {
     waiting: '{count, plural, one {# still waits.} other {# still wait.}}',
     holds: 'This now holds side by side.',
     new: 'new',
+    end: 'End',
     done: 'Done',
   },
   noFolder: 'No folder',

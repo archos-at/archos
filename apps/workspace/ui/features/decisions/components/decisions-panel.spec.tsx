@@ -242,7 +242,7 @@ describe('answering', () => {
     expect(sent[0].body.answers?.[0]).toEqual({ decisionId: log[0].id, revision: 1, answer: 'yes', replaces: [holds.id] })
   })
 
-  it('asks about what the card lists from the same folder, unless it is only the folder that is the same', async () => {
+  it('asks about everything the card lists, also where only the folder is the same', async () => {
     const beech = decision(1, 'Alle Türen im Kindergarten in Buche massiv', { folder: 'Türen' })
     const bar = decision(2, 'Panikstange am Ausgang', { folder: 'Türen' })
     const white = waits(3, 'Innentüren weiß lackiert statt furniert.', { folder: 'Türen', decidedOn: '2026-11-01', alongside: [besides(beech), besides(bar)] })
@@ -258,6 +258,8 @@ describe('answering', () => {
     await user.click(screen.getByTestId('decision-which-both'))
     expect(await screen.findByRole('heading', { name: handles.statement })).toBeInTheDocument()
     await user.click(screen.getByTestId('decision-answer-yes'))
+    expect(screen.getByTestId('decision-which-holds')).toHaveTextContent('Panikstange')
+    await user.click(screen.getByTestId('decision-which-both'))
     await waitFor(() => expect(sent).toHaveLength(2))
   })
 
@@ -462,12 +464,13 @@ describe('answering', () => {
     const user = show()
     await user.click(screen.getByTestId('decisions-waiting'))
     await user.click(screen.getByTestId('decision-answer-yes'))
+    await user.click(screen.getByTestId('decision-which-both'))
     await user.click(await screen.findByTestId('decision-answer-later'))
     const end = await screen.findByTestId('decision-after-answers')
     expect(end).toHaveTextContent('1 answered')
     expect(end).toHaveTextContent('1 still waits.')
     const folder = await within(end).findByTestId('decision-after-folder')
-    expect(within(folder).getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual(['Gaskessel bleibt.No longer holds', 'Wärmepumpe aus dem Mühlbachnew'])
+    expect(within(folder).getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual(['Gaskessel bleibt.End', 'Wärmepumpe aus dem Mühlbachnew'])
     await user.click(within(folder).getByTestId('decision-after-end'))
     expect(screen.getByTestId('decision-end')).toHaveTextContent('Gaskessel bleibt.')
     expect(toast.success).not.toHaveBeenCalled()
@@ -583,6 +586,7 @@ it('records one sentence in the opened folder, with nothing else to fill in', as
   await user.click(screen.getByRole('button', { name: /Open.*Dach/ }))
   await user.click(screen.getByTestId('decision-new'))
   await user.type(screen.getByTestId('decision-statement'), 'Rinne außen{Enter}')
+  await user.click(await screen.findByTestId('decision-which-both'))
   await waitFor(() => expect(sent).toHaveLength(1))
   expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Rinne außen', decidedByUserId: 'me', folder: 'Dach' })
 })

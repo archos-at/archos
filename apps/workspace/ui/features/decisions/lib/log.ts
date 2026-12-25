@@ -44,9 +44,9 @@ export const coversAll = (newer: Reach, earlier: Reach): boolean =>
 
 export type SameMatter = Holding
 
-export function sameMatter(decisions: readonly DecisionView[], said: Reach & Pick<DecisionView, 'id' | 'statement' | 'folder'>, { folderAlone = false }: { folderAlone?: boolean } = {}): SameMatter[] {
+export function sameMatter(decisions: readonly DecisionView[], said: Reach & Pick<DecisionView, 'id' | 'statement' | 'folder'>): SameMatter[] {
   const holding = decisions.filter(({ standing }) => standing === 'confirmed')
-  const near = holdingAlongside([{ id: said.id, statement: said.statement, appliesTo: said.appliesTo, folder: said.folder, replaces: [] }], holding, { folderAlone }).get(said.id) ?? []
+  const near = holdingAlongside([{ id: said.id, statement: said.statement, appliesTo: said.appliesTo, folder: said.folder, replaces: [] }], holding).get(said.id) ?? []
   return near.filter((one) => coversAll(said, one))
 }
 

@@ -119,6 +119,7 @@ export const decisions: typeof en = {
     waiting: '{count, plural, one {# wartet noch.} other {# warten noch.}}',
     holds: 'Das gilt jetzt nebeneinander.',
     new: 'neu',
+    end: 'Beenden',
     done: 'Fertig',
   },
   noFolder: 'Ohne Ordner',
