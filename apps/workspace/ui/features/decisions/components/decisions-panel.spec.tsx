@@ -818,6 +818,19 @@ describe('reminding', () => {
     expect(sent[0].path).toContain(`${log[0].id}/remind`)
   })
 
+  it('shows that it was sent back meanwhile instead of reminding', async () => {
+    log = [waits(1, 'Blech', { waitsForMe: false, may: { remind: true } })]
+    const user = show(log[0])
+    write = () => {
+      log = [{ ...log[0], returnedAt: '2026-12-25T10:00:00.000Z', createdByName: 'Ben', may: { ...log[0].may, remind: false } }]
+      return refuse(409, 'decision-moved-on')
+    }
+    await press(user, 'remind')
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Somebody changed this a moment ago. The current state is shown now.'))
+    await waitFor(() => expect(screen.getByTestId('decision-told')).toHaveTextContent('Anna knows nothing of it'))
+    expect(screen.queryByTestId('decision-page-remind')).toBeNull()
+  })
+
   it('says why nobody was reminded', async () => {
     log = [waits(1, 'Blech', { waitsForMe: false, may: { remind: true } })]
     const user = show(log[0])
