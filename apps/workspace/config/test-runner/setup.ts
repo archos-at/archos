@@ -5,6 +5,7 @@ import { endCase, startCase } from './case-reset'
 import { runClockAhead } from './clock-ahead'
 import { refuseNetwork } from './network-guard'
 import { closeThePageWhileItsGlobalsStand } from './page-close'
+import { printThePageOnceReadWhilePolling } from './poll-errors'
 import { resetHoverPopovers } from '../../ui/hooks/use-hover-popover'
 import { draftsLeftOpen } from '../../ui/features/documents/lib/drafts-left-open'
 
@@ -12,8 +13,11 @@ const hasDom = typeof document !== 'undefined'
 if (hasDom) {
   matchBrowserEvents()
   await import('@testing-library/jest-dom/vitest')
-  const { configure } = await import('@testing-library/dom')
-  configure({ asyncUtilTimeout: 15_000 })
+  const { configure, getConfig } = await import('@testing-library/dom')
+  configure(({ getElementError }) => ({
+    asyncUtilTimeout: 15_000,
+    getElementError: printThePageOnceReadWhilePolling(getElementError, getConfig),
+  }))
 }
 
 vi.mock('@workos-inc/authkit-nextjs/components', () => ({

@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { nodesOf, parseSource, sourcesNaming, ts } from '@/test-utils/source-ast'
 
 const CURRENT_BYTES = new Set(['documentFileUrl', 'documentViewUrl'])
 
@@ -32,7 +32,7 @@ function readersIn(path: string): boolean {
 }
 
 describe("the readers of a document's current bytes (#2183)", () => {
-  const readers = productionSources()
+  const readers = sourcesNaming([...CURRENT_BYTES])
     .filter((path) => path.startsWith('ui/') || path.startsWith('app/'))
     .filter(readersIn)
 
