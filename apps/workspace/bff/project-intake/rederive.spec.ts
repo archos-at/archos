@@ -9,7 +9,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyProjectProfile } from '@/lib/project-profile/patch-engine'
-import { isOfficeDefault, withAssumedSite } from '@/lib/project-profile/site'
+import { isOfficeDefault } from '@/lib/project-profile/site'
 import { factDefinitionsSchema } from '@/lib/base-knowledge/wire/setup-facts'
 import type { ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
 import { AT_FACT_DEFINITIONS_VALUES, AT_SETUP_RECORDS } from './at-setup.fixtures'
@@ -112,7 +112,8 @@ describe('the site a re-derivation records', () => {
     const recorded = emptyProjectProfile()
     recorded.facts.federal_state = { value: 'tyrol', confidence: 'confirmed', source: 'onboarding', updatedAt: '' }
     expect(withPlacementRecorded(recorded, office, NOW)).toBe(recorded)
-    const defaulted = withAssumedSite(emptyProjectProfile(), office.assumed)
+    const defaulted = emptyProjectProfile()
+    defaulted.assumptions.federal_state = { value: 'vienna', status: 'unconfirmed', reason: 'default', source: 'onboarding_default', updatedAt: '' }
     expect(withPlacementRecorded(defaulted, office, NOW)).toBe(defaulted)
   })
 })
