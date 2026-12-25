@@ -74,29 +74,6 @@ OFFICE_REMOVED = (
 )
 TURN_NOTE_TAG = "turn_note"
 
-SYSTEM_VALUES = frozenset({"org_instructions"})
-
-NOTE_VALUES = frozenset(
-    {
-        "current_datetime",
-        "user_info",
-        "focus_file_name",
-        "focus_shelf_label",
-        "focus_file_path",
-        "attached_files",
-        "focus_region_block",
-        "focus_element_block",
-        "focus_passage_block",
-        "trigger_block",
-        "answer_excerpt_block",
-        "workspace_block",
-        "in_flight_documents",
-        "still_reading_documents",
-        "recalled_memory",
-        "law_base_update",
-    }
-)
-
 
 def sentinel_system_message() -> SystemMessage:
     return SystemMessage(content=[{"type": "text", "text": SENTINEL}])

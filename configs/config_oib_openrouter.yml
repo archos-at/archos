@@ -256,7 +256,6 @@ functions:
     card_repair_llm: card_llm
     claim_judge_llm: follow_ups_llm
     skills_enabled: true
-    skill_allowlist: []
 
   project_intake_agent:
     _type: project_intake_agent
@@ -270,7 +269,6 @@ functions:
 
 workflow:
   _type: chat_deepresearcher_agent
-  verbose: true
   checkpoint_db: ${CHECKPOINT_DB:-./checkpoints.db}
   memory_reflection_llm: card_llm
   follow_ups_llm: follow_ups_llm

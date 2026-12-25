@@ -53,7 +53,7 @@ class DeepChatJob:
         callbacks: list[Any] | None = None,
         research_config: Any = None,
     ) -> None:
-        graph, bound, backend = compose_deep_chat(
+        graph, bound = compose_deep_chat(
             model=llm_provider.get(LLMRole.RESEARCHER),
             tools=list(tools),
             store=InMemoryStore(),
@@ -61,7 +61,7 @@ class DeepChatJob:
             research_config=research_config,
         )
         self.harness = DeepChatHarness(
-            DeepChat(graph=graph, provider=llm_provider, tools=bound, backend=backend, research_config=research_config),
+            DeepChat(graph=graph, provider=llm_provider, tools=bound, research_config=research_config),
             raises_failures=True,
         )
 

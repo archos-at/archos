@@ -80,12 +80,12 @@ def at_turn_start(messages: Sequence[AnyMessage]) -> bool:
     return bool(messages) and isinstance(messages[-1], HumanMessage)
 
 
-def cache_cold(messages: Sequence[AnyMessage], now: float | None = None) -> bool:
+def cache_cold(messages: Sequence[AnyMessage]) -> bool:
     last = _last_answer(messages)
     called_at = (getattr(last, "response_metadata", None) or {}).get(CALLED_AT_KEY)
     if not isinstance(called_at, int | float):
         return False
-    return (now if now is not None else time.time()) - called_at > CACHE_TTL_SECONDS
+    return time.time() - called_at > CACHE_TTL_SECONDS
 
 
 def turn_boundaries(messages: Sequence[AnyMessage]) -> list[int]:
