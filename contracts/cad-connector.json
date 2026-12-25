@@ -1,0 +1,931 @@
+{
+  "protocol": 1,
+  "about": "The wire between the connector on a person's machine (apps/cad-connector) and the workspace (apps/workspace/app/api/cad/connector). Both suites parse every example. All requests are HTTPS from the connector outward; the workspace never dials the machine.",
+  "limits": {
+    "waitSeconds": 25,
+    "liveSeconds": 60,
+    "resultBytes": 2000000,
+    "rows": 500,
+    "steps": 25,
+    "propertyValues": 500
+  },
+  "endpoints": {
+    "enroll": {
+      "method": "POST",
+      "path": "/api/cad/connector/enroll",
+      "auth": "none, the code is the credential: single use, ten minutes"
+    },
+    "sync": {
+      "method": "POST",
+      "path": "/api/cad/connector/sync",
+      "auth": "Authorization: Bearer <token>"
+    },
+    "result": {
+      "method": "POST",
+      "path": "/api/cad/connector/calls/{callId}/result",
+      "auth": "Authorization: Bearer <token>"
+    },
+    "file": {
+      "method": "POST",
+      "path": "/api/cad/connector/calls/{callId}/file",
+      "auth": "Authorization: Bearer <token>, raw bytes, Content-Type application/x-step"
+    },
+    "statePieces": {
+      "method": "POST",
+      "path": "/api/cad/connector/states/pieces",
+      "auth": "Authorization: Bearer <token>"
+    },
+    "stateMissing": {
+      "method": "POST",
+      "path": "/api/cad/connector/states/missing",
+      "auth": "Authorization: Bearer <token>"
+    },
+    "state": {
+      "method": "POST",
+      "path": "/api/cad/connector/states",
+      "auth": "Authorization: Bearer <token>"
+    },
+    "leave": {
+      "method": "DELETE",
+      "path": "/api/cad/connector/enroll",
+      "auth": "Authorization: Bearer <token>"
+    },
+    "report": {
+      "method": "POST",
+      "path": "/api/cad/connector/reports",
+      "auth": "Authorization: Bearer <token>"
+    }
+  },
+  "examples": {
+    "enrollRequest": {
+      "code": "Jm3kQ0c1T2u5v8xYzA1b2C9f8E7d6C5b4A3z2Y1x0W9v8U7t6S5r4Q3p2O1n0M9l8",
+      "deviceName": "ARBEITSPLATZ-07",
+      "platform": "windows",
+      "deviceModel": "Lenovo ThinkPad X1 Carbon Gen 10",
+      "connectorVersion": "0.1.0",
+      "telemetry": "on"
+    },
+    "enrollResponse": {
+      "token": "Jm3kQ0c1T2u5v8xYzA1b2C0a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0u1",
+      "personName": "Anna Berger",
+      "organizationName": "Berger Architekten"
+    },
+    "syncRequest": {
+      "protocol": 1,
+      "connectorVersion": "0.1.0",
+      "busy": false,
+      "workingOn": [
+        "0b5a7f52-1c55-4c0e-9d0a-2f7a1e6b9c34"
+      ],
+      "waitSeconds": 25,
+      "instances": [
+        {
+          "instanceId": "4b0f3f0e-6f0e-4f43-9a51-0a5f6c2f7e11",
+          "projectName": "Wohnhaus Lindengasse",
+          "projectKey": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+          "projectKind": "solo",
+          "archicadVersion": "29",
+          "tapirVersion": "3.0.0",
+          "warning": null,
+          "modelRevision": "4711",
+          "selection": {
+            "count": 1,
+            "guids": [
+              "A1B2C3D4-0000-4000-8000-000000000001"
+            ],
+            "types": {
+              "Wall": 1
+            }
+          },
+          "waiting": null,
+          "highlighted": true,
+          "stateHash": "7755380b5fef6b15316f98e5dfeb457a5849799a2d6dc8f3addd6f4641b76051"
+        }
+      ],
+      "problems": [
+        {
+          "reason": "missing_tapir",
+          "message": "Archicad was detected, but the Tapir Add-On is not installed.",
+          "instanceId": null
+        }
+      ],
+      "accepts": [
+        "show.bringsIntoView",
+        "update"
+      ],
+      "telemetry": "on",
+      "machineUpdates": "automatic",
+      "updates": [
+        {
+          "version": "0.1.0.148",
+          "part": "connector",
+          "outcome": "staged",
+          "reason": null,
+          "at": "2026-12-24T22:00:00Z"
+        }
+      ],
+      "addonVersion": "0.1.0.147"
+    },
+    "syncResponse": {
+      "call": {
+        "id": "0c4d4c1e-7a3b-4c55-8b0e-2f3b7c9d1a22",
+        "instanceId": "4b0f3f0e-6f0e-4f43-9a51-0a5f6c2f7e11",
+        "kind": "elements",
+        "input": {
+          "types": [
+            "Door"
+          ],
+          "stories": [
+            0
+          ],
+          "columns": [
+            "General_Width",
+            "Brandschutz/Feuerwiderstand"
+          ],
+          "limit": 200,
+          "offset": 0
+        },
+        "deadlineAt": "2026-12-21T10:01:30.000Z"
+      },
+      "bindings": [
+        {
+          "projectKey": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+          "projectId": "7a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+          "projectName": "Lindengasse 12",
+          "share": true
+        }
+      ],
+      "update": {
+        "release": {
+          "keyId": "cad-release-example",
+          "payload": "ewogICJzY2hlbWEiOiAxLAogICJ2ZXJzaW9uIjogIjAuMS4wLjE0OCIsCiAgImNvbW1pdCI6ICI4YWZkM2Y0YTY2YzBjN2YxZTJkM2I0YTU5Njg3Nzg2OTVhNGIzYzJkIiwKICAicHVibGlzaGVkQXQiOiAiMjAyNi0xMi0yNFQyMjowMDowMFoiLAogICJhZGRvblBpcGUiOiAxLAogICJhcnRpZmFjdHMiOiBbCiAgICB7CiAgICAgICJraW5kIjogImluc3RhbGxlciIsCiAgICAgICJzeXN0ZW0iOiAid2luZG93cyIsCiAgICAgICJmaWxlIjogIldvcmtzcGFjZS1pbi1BcmNoaWNhZC0wLjEuMC4xNDguZXhlIiwKICAgICAgInNoYTI1NiI6ICIzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmIiwKICAgICAgImJ5dGVzIjogMTg3NjU0MzIxCiAgICB9LAogICAgewogICAgICAia2luZCI6ICJjb25uZWN0b3IiLAogICAgICAic3lzdGVtIjogIndpbmRvd3MiLAogICAgICAiZmlsZSI6ICJjYWQtY29ubmVjdG9yLXdpbmRvd3MtMC4xLjAuMTQ4LnppcCIsCiAgICAgICJzaGEyNTYiOiAiYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMSIsCiAgICAgICJieXRlcyI6IDYxMjM0NTY3CiAgICB9LAogICAgewogICAgICAia2luZCI6ICJpbnN0YWxsZXIiLAogICAgICAic3lzdGVtIjogIm1hY29zIiwKICAgICAgImZpbGUiOiAiV29ya3NwYWNlLWluLUFyY2hpY2FkLTAuMS4wLjE0OC5wa2ciLAogICAgICAic2hhMjU2IjogIjVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWMiLAogICAgICAiYnl0ZXMiOiAyMTIzNDU2NzgKICAgIH0sCiAgICB7CiAgICAgICJraW5kIjogImNvbm5lY3RvciIsCiAgICAgICJzeXN0ZW0iOiAibWFjb3MiLAogICAgICAiZmlsZSI6ICJjYWQtY29ubmVjdG9yLW1hY29zLTAuMS4wLjE0OC56aXAiLAogICAgICAic2hhMjU2IjogImU3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTciLAogICAgICAiYnl0ZXMiOiA5ODc2NTQzMgogICAgfQogIF0KfQ==",
+          "signature": "SM0e5NphdquM7FvWJV50guvxBR7/qSWV6hb3ZVmPAOpb3sFMP7lJSv6gSUDtRrPiymrP9xImk7+W7K4hBKkEdg=="
+        },
+        "connector": "https://downloads.example.com/cad/cad-connector-windows-0.1.0.148.zip",
+        "installer": "https://downloads.example.com/cad/Workspace-in-Archicad-0.1.0.148.exe",
+        "withdrawn": [
+          "0.1.0.145"
+        ]
+      }
+    },
+    "resultCompleted": {
+      "outcome": "completed",
+      "result": {
+        "rows": [],
+        "total": 0,
+        "columns": [],
+        "unknownColumns": []
+      }
+    },
+    "resultFailed": {
+      "outcome": "failed",
+      "error": {
+        "code": "drift",
+        "message": "2 of 8 values changed in Archicad since the preview.",
+        "changed": "none"
+      }
+    },
+    "stateMissing": {
+      "projectKey": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+      "hashes": [
+        "acae6bdf68e39d26d463e9ade45f5d00589e4d992b21b2141e7c4c2159c516f8"
+      ]
+    },
+    "statePieces": {
+      "projectKey": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+      "pieces": [
+        "{\"attributes\":{\"Name\":\"Außenwand\"},\"bodies\":[{\"faces\":[{\"rings\":[[0,1,2,3]],\"surface\":0}],\"points\":[0,0,0,50000,0,0,50000,3000,0,0,3000,0]}],\"elementId\":\"AW_01\",\"format\":1,\"guid\":\"A1B2C3D4-0000-4000-8000-000000000001\",\"host\":null,\"ifcType\":\"IfcWall\",\"materials\":[\"Ziegel\"],\"properties\":[{\"enumerated\":false,\"name\":\"Feuerwiderstand\",\"set\":\"Brandschutz\",\"value\":\"REI 90\",\"valueType\":\"IfcLabel\"}],\"quantities\":{\"Length\":5},\"story\":0,\"surfaces\":[\"A8563212-8992-8E41-9157-7EE527D315A4\"],\"type\":\"Wall\"}"
+      ]
+    },
+    "state": {
+      "projectKey": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+      "frame": "{\"building\":null,\"format\":1,\"hidden\":[],\"north\":1.5708,\"project\":null,\"projectName\":\"Wohnhaus Lindengasse\",\"site\":null,\"storeys\":[{\"elevation\":0,\"globalId\":null,\"index\":0,\"name\":\"Erdgeschoß\"}],\"surfaces\":{\"A8563212-8992-8E41-9157-7EE527D315A4\":{\"color\":[0.9,0.9,0.9],\"name\":\"Putz weiß\",\"transparency\":0}}}",
+      "elements": {
+        "A1B2C3D4-0000-4000-8000-000000000001": "acae6bdf68e39d26d463e9ade45f5d00589e4d992b21b2141e7c4c2159c516f8",
+        "0A000000-0000-4000-8000-000000000002": "16367aacb67a4a017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4"
+      },
+      "occasion": "change",
+      "message": "Fenster in der Südwand"
+    },
+    "stateAnswer": {
+      "status": "kept",
+      "contentHash": "7755380b5fef6b15316f98e5dfeb457a5849799a2d6dc8f3addd6f4641b76051"
+    },
+    "reportRequest": {
+      "protocol": 1,
+      "connectorVersion": "0.1.0.148",
+      "telemetry": "on",
+      "addonVersion": "0.1.0.148",
+      "archicadLanguage": "AUT",
+      "installs": [
+        {
+          "schema": 1,
+          "version": "0.1.0.148",
+          "action": "install",
+          "outcome": "done",
+          "installed": "0.1.0.148",
+          "quiet": false,
+          "at": "2026-12-24T22:00:00Z",
+          "install": "0b5c3f0e-8d1a-4f6e-9c2b-7a4d1e6f3b20"
+        }
+      ],
+      "failures": [
+        {
+          "kind": "KeyError",
+          "place": "element_reads.py:212 < calls.py:131",
+          "during": "elements",
+          "archicadVersion": "29",
+          "count": 2,
+          "firstAt": "2026-12-24T22:01:00Z",
+          "lastAt": "2026-12-24T22:03:10Z"
+        }
+      ]
+    }
+  },
+  "errorCodes": {
+    "drift": "the model is not what the preview saw; nothing was written",
+    "refused": "the command is not on the list for this kind; nothing ran",
+    "invalid": "the input does not fit the command; nothing ran",
+    "archicad": "Archicad or Tapir answered an error; `changed` says whether anything may have been written",
+    "unavailable": "the instance closed, or a dialog in Archicad blocks it",
+    "drawing": "the person was in the middle of an input until the deadline, which makes Archicad refuse everything; nothing was changed",
+    "timeout": "the deadline passed; `changed` is `unknown` for an apply that was already sent",
+    "unlicensed": "Archicad runs in demo mode and does not export the entire model; nothing was exported",
+    "internal": "a fault in the connector"
+  },
+  "changedValues": [
+    "none",
+    "unknown",
+    "all"
+  ],
+  "kinds": {
+    "overview": {
+      "writes": false,
+      "input": {},
+      "result": {
+        "projectName": "Wohnhaus Lindengasse",
+        "stories": [
+          {
+            "index": 0,
+            "name": "Erdgeschoss",
+            "elevation": 0.0
+          }
+        ],
+        "elementCounts": {
+          "Wall": 42,
+          "Door": 14
+        },
+        "selection": {
+          "count": 1,
+          "rows": [
+            {
+              "guid": "A1B2C3D4-0000-4000-8000-000000000001",
+              "type": "Door",
+              "elementId": "T-01",
+              "story": 0,
+              "values": {}
+            }
+          ]
+        },
+        "composites": [
+          "AW 38 Ziegel verputzt",
+          "IW 12 Ziegel"
+        ],
+        "layers": [
+          {
+            "name": "Wände",
+            "elements": 42
+          }
+        ],
+        "zoneCategories": [
+          "Wohnen",
+          "Sanitär"
+        ],
+        "choices": {
+          "Category_Position": [
+            "Außen",
+            "Innen"
+          ]
+        }
+      },
+      "note": "Names as the model has them, so a change can name one without a further read. `choices` holds the options of the classifying built-in properties. A list is empty when the machine may not read it."
+    },
+    "elements": {
+      "writes": false,
+      "input": {
+        "types": [
+          "Door"
+        ],
+        "stories": [
+          0
+        ],
+        "selected": false,
+        "guids": [],
+        "ifcGlobalIds": [],
+        "where": [
+          {
+            "property": "General_Width",
+            "operator": "lt",
+            "value": 0.9
+          }
+        ],
+        "columns": [
+          "General_Width",
+          "Brandschutz/Feuerwiderstand"
+        ],
+        "limit": 200,
+        "offset": 0,
+        "walk": {
+          "startAt": "A1B2C3D4-0000-4000-8000-000000000001",
+          "direction": "clockwise"
+        }
+      },
+      "operators": [
+        "eq",
+        "ne",
+        "lt",
+        "lte",
+        "gt",
+        "gte",
+        "contains",
+        "empty",
+        "notEmpty"
+      ],
+      "result": {
+        "rows": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000001",
+            "type": "Door",
+            "elementId": "T-01",
+            "story": 0,
+            "values": {
+              "General_Width": 0.8,
+              "Brandschutz/Feuerwiderstand": null
+            }
+          }
+        ],
+        "total": 1,
+        "columns": [
+          {
+            "key": "General_Width",
+            "type": "length",
+            "unit": "m",
+            "editable": false,
+            "calculated": false
+          },
+          {
+            "key": "Brandschutz/Feuerwiderstand",
+            "type": "string",
+            "unit": null,
+            "editable": true,
+            "calculated": false
+          }
+        ],
+        "unknownColumns": [],
+        "groups": [
+          {
+            "type": "Door",
+            "idPrefix": "T",
+            "composite": null,
+            "thickness": null,
+            "count": 1
+          }
+        ]
+      },
+      "note": "A property key is the non-localized built-in name (General_Width) or Group/Name of a user-defined one. Numbers are SI (m, m2, m3), angles are degrees. An unavailable or undefined value is null. An unknown column or `where` property is refused as `invalid` naming near matches when nothing matches it; omitted filters do not filter. `groups` counts all matched elements, not only the page, by what they are now, so that odd ones stand out; it is empty above `limits.rows` matches. `calculated` says that a formula gives the value until an element gets its own. The column Place_Clockwise is where an element lies round the middle of its story, in degrees from the top; rows then come in that order. `walk` orders all matches story by story, at most `limits.rows`: the start first, then what lies beside it, then once round in `direction`. The start is either `startAt`, the GUID of an element, or `startRoom`, the name of a room that each story has exactly once. `walk` is optional."
+    },
+    "properties": {
+      "writes": false,
+      "input": {
+        "search": "feuer",
+        "limit": 50
+      },
+      "result": {
+        "properties": [
+          {
+            "key": "Brandschutz/Feuerwiderstand",
+            "label": "Feuerwiderstand",
+            "type": "string",
+            "unit": null,
+            "editable": true,
+            "options": null,
+            "calculated": false
+          }
+        ],
+        "total": 1
+      }
+    },
+    "commands": {
+      "writes": false,
+      "input": {
+        "keywords": [
+          "stairs"
+        ]
+      },
+      "result": {
+        "commands": [
+          {
+            "name": "elements_get_details_of_elements",
+            "access": "read",
+            "description": "Gets the details of elements."
+          },
+          {
+            "name": "elements_create_labels",
+            "access": "refused",
+            "description": "why it cannot run"
+          }
+        ]
+      },
+      "note": "A command that cannot run is listed with access `refused` and the reason as its description."
+    },
+    "command": {
+      "writes": false,
+      "input": {
+        "name": "elements_get_details_of_elements"
+      },
+      "result": {
+        "name": "elements_get_details_of_elements",
+        "access": "read",
+        "schema": {}
+      },
+      "note": "For access `change` the schema is that of one step's `params`."
+    },
+    "call": {
+      "writes": false,
+      "input": {
+        "name": "project_get_stories",
+        "params": {},
+        "pageToken": null
+      },
+      "result": {
+        "answer": {},
+        "units": {
+          "length": "m",
+          "area": "m2",
+          "volume": "m3",
+          "angle": "rad"
+        },
+        "nextPageToken": null
+      },
+      "note": "Access `read` and `screen`; anything else is `refused`. `screen` in the result is true where the command changed what the person sees. A list comes whole, up to what may be sent; `nextPageToken` then asks for the rest. Pictures are `images` in the answer, each a `mimeType` and its `base64`. `units` are what Archicad answers a plain number in, by what it measures, where the command's schema names no other. A value of the answer that says what it measures has its `unit` beside it: a typed property value, a library part's Length or Angle parameter, and a property Archicad answers as the text it shows, in the units of the project or, with `useSIUnits`, in SI with angles in degrees."
+    },
+    "rehearse": {
+      "writes": false,
+      "input": {
+        "title": "Türen EG auf EI2 30-C setzen",
+        "properties": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000001",
+            "property": "Brandschutz/Feuerwiderstand",
+            "value": "EI2 30-C"
+          }
+        ],
+        "steps": [
+          {
+            "command": "elements_move_elements",
+            "params": {}
+          },
+          {
+            "command": "favorites_import_favorites",
+            "params": {
+              "path": "\\\\buero-server\\favoriten\\Türen.prf"
+            },
+            "note": "Die Türfavoriten des Büros kommen dazu."
+          }
+        ]
+      },
+      "result": {
+        "basis": "sha256 hex over the canonical JSON of what the preview would do and what it read of each element",
+        "changes": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000001",
+            "type": "Door",
+            "elementId": "T-01",
+            "story": 0,
+            "action": "set",
+            "field": "Brandschutz/Feuerwiderstand",
+            "before": null,
+            "after": "EI2 30-C",
+            "beforeStatus": "default",
+            "afterStatus": "own"
+          }
+        ],
+        "unchanged": 0,
+        "elements": 1,
+        "rehearsed": false,
+        "unrehearsed": [
+          {
+            "step": 1,
+            "command": "favorites_import_favorites",
+            "note": "Die Türfavoriten des Büros kommen dazu.",
+            "reason": "Archicad cannot rehearse this command.",
+            "touches": [
+              {
+                "does": "reads",
+                "what": "\\\\buero-server\\favoriten\\Türen.prf"
+              }
+            ]
+          }
+        ],
+        "plan": {
+          "story": 0,
+          "storyName": "Erdgeschoss",
+          "shapes": [
+            {
+              "guid": "A1B2C3D4-0000-4000-8000-000000000002",
+              "type": "Wall",
+              "points": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  4,
+                  0
+                ],
+                [
+                  4,
+                  0.45
+                ],
+                [
+                  0,
+                  0.45
+                ]
+              ],
+              "closed": true,
+              "role": "context",
+              "base": 0,
+              "height": 2.8
+            },
+            {
+              "guid": "A1B2C3D4-0000-4000-8000-000000000001",
+              "type": "Door",
+              "points": [
+                [
+                  1.5,
+                  0
+                ],
+                [
+                  2.5,
+                  0
+                ],
+                [
+                  2.5,
+                  0.45
+                ],
+                [
+                  1.5,
+                  0.45
+                ]
+              ],
+              "closed": true,
+              "role": "changed",
+              "base": 0,
+              "height": 2.1
+            }
+          ],
+          "height": 3,
+          "below": [
+            {
+              "base": -3,
+              "height": 3,
+              "outlines": [
+                [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    4,
+                    0
+                  ],
+                  [
+                    4,
+                    5
+                  ],
+                  [
+                    0,
+                    5
+                  ]
+                ]
+              ]
+            }
+          ]
+        },
+        "composites": {
+          "AW 38 HLZ + 14 WDVS": {
+            "thickness": 0.52,
+            "layers": [
+              {
+                "name": "Mineralwolle",
+                "thickness": 0.14,
+                "core": false
+              },
+              {
+                "name": "Hochlochziegel",
+                "thickness": 0.38,
+                "core": true
+              }
+            ]
+          }
+        },
+        "outdatedZones": [],
+        "unlike": [],
+        "takeBack": "partly",
+        "stays": [
+          "Die Türfavoriten des Büros kommen dazu."
+        ]
+      },
+      "note": "Exactly what an apply would do, run by Archicad and rolled back (dryRun). `action` is set, create, modify or delete; A step answers one row per field it changes: `field` is the property key where one exists (Construction_CompositeName), else the name of the detail (height, position.x, story); attributes are named, lengths are metres, angles degrees. A created element, a copy too, has its story and in `after` an object with what is known of its size, its hostWall what it is a copyOf, and in `fromToolSettings` the fields the step does not name, which Archicad takes from the last setting of its tool. A new construction element without a favorite or a build-up (composite, profile, or building material with its thickness) is refused as `invalid`. field, before and after are null where they are not known. A single item Archicad refuses fails the whole rehearsal as `archicad`, naming the item. In `properties`, `useDefault: true` instead of `value` takes an element's own value away, so that its formula or default gives it again; a connector before it refuses the key. `unit` names what `before` and `after` are in where they measure something: the unit of a property (`m`, `m2`, `m3`, `deg`), the unit Archicad shows a text in, `deg` for an angle of the details; left out where nothing is measured or the unit is not known. `beforeStatus` and `afterStatus` of a property row say where the value comes from: `own`, `default` or `calculated` (a formula). A `before` that is not `own` is given back with `useDefault`, never by writing it. `calculated: true` beside a `value` is taken as `useDefault`, and the value is not written. `section`, on the row that changes the build of an element, holds `before` and `after` with `thickness` and, for a wall, `outerFace` and `innerFace`, the distance of each face from the reference line in metres; the faces are left out where they cannot be told. Rows with `follows: true` are what Archicad itself computed for the change: at the end of the rehearsal every editable property of the elements the change names, and of the openings in them, is put to Archicad with its own value as a property dry run, and each one Archicad then shows otherwise is a row, `field` its key, `before` and `after` the text Archicad shows. They stand after the rows the change asks for, leave out what those already tell, are not counted in `elements` and are read back the same way after an apply. `part` names the library part of an element as Archicad gives it. `identities` holds per guid what the single-choice properties Archicad has of its own (Category_StructuralFunction and the like) say of each element before the change. `fields` names each property the rows and `identities` show as Archicad calls it, with what it measures, null for none. `valuesRead` is there only where Archicad's own values were not read for every element the change reaches: for how many `elements` they were, `of` how many; the read-back takes as many elements whole as fit about two seconds. `elements` counts the elements the rows are about. `plan` is the story with most of them, at most 1500 shapes in metres and in the order to paint them, changed ones kept before context. `unlike` names the changed elements, on every story, that differ from most of the changed ones of their type in composite, thickness or the letters of their name. `composites` holds the ones the rows name, layers from outside to inside. `outdatedZones` are the zones that border a face that will move and that Archicad only follows once zones are updated; applying the change updates them. Each of these keys is left out where it could not be read. What Archicad cannot rehearse stands in `unrehearsed` with the `note` of its step, and the result carries `rehearsed: false`. `touches` names there what such a step reaches outside the elements, in the words of its parameters and of Archicad and never of the note: `does` is one of `reaches`. The person sees all of them before the click, nothing touches them earlier, and another place at the apply is `drift`. `takeBack` says how much of the change Archicad's own undo gives back as long as it is the last step: `whole`, `partly` or `not`. `stays` names in words what would remain; both follow from the `undo` of each command in `command_policy.json`, which was measured.",
+      "reaches": {
+        "reads": "a file or a folder, by its whole path",
+        "writes": "a new file, never over one that is there",
+        "stores": "a name or a place in the project",
+        "removes": "a name or a place in the project",
+        "unloads": "a library, from the list of loaded ones",
+        "changes": "a loaded library part, by the path of its file from Archicad 28 on",
+        "publishes": "a publisher set and where it is set up to go"
+      }
+    },
+    "apply": {
+      "writes": true,
+      "input": {
+        "title": "Türen EG auf EI2 30-C setzen",
+        "properties": [],
+        "steps": [],
+        "basis": "the basis of the preview the person accepted"
+      },
+      "result": {
+        "changes": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000001",
+            "type": "Door",
+            "elementId": "T-01",
+            "story": 0,
+            "action": "set",
+            "field": "Brandschutz/Feuerwiderstand",
+            "before": null,
+            "after": "EI2 30-C",
+            "beforeStatus": "default",
+            "afterStatus": "own"
+          },
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000003",
+            "type": "Door",
+            "elementId": "T-02",
+            "story": 0,
+            "action": "set",
+            "field": "Brandschutz/Feuerwiderstand",
+            "before": "EI 30",
+            "after": "EI2 30-C",
+            "beforeStatus": "calculated",
+            "afterStatus": "own"
+          }
+        ],
+        "verified": 1,
+        "unverified": 1,
+        "undoName": "{productName}: Türen EG auf EI2 30-C setzen · 14:03:22",
+        "alsoChanged": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000002",
+            "type": "Wall",
+            "elementId": "AW-07",
+            "story": 0,
+            "action": "modify",
+            "field": "thickness",
+            "before": 0.38,
+            "after": 0.52
+          }
+        ],
+        "elements": 2,
+        "confirmedElements": 1,
+        "notConfirmed": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000003",
+            "type": "Door",
+            "elementId": "T-02",
+            "story": 0,
+            "action": "set",
+            "field": "Brandschutz/Feuerwiderstand",
+            "before": "EI 30",
+            "after": "EI2 30-C",
+            "beforeStatus": "calculated",
+            "afterStatus": "own",
+            "found": "EI 30"
+          }
+        ],
+        "outdatedZones": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000004",
+            "elementId": "R-01",
+            "story": 0,
+            "name": "Zimmer",
+            "number": "01"
+          }
+        ],
+        "zonesFollow": true,
+        "trail": {
+          "name": "{productName}: Türen EG auf EI2 30-C setzen · 14:03:22",
+          "steps": [
+            "Rückgängig {productName}: Türen EG auf EI2 30-C setzen · 14:03:22 / ERDGESCHOSS"
+          ],
+          "below": "Rückgängig Tür-Einstellungen ändern / ERDGESCHOSS",
+          "before": {
+            "A1B2C3D4-0000-4000-8000-000000000001": "2f6c1b0e9a7d4c55",
+            "A1B2C3D4-0000-4000-8000-000000000001 Brandschutz/Feuerwiderstand": "90b1d2f3a4c5e6f7"
+          },
+          "after": {
+            "A1B2C3D4-0000-4000-8000-000000000001": "2f6c1b0e9a7d4c55",
+            "A1B2C3D4-0000-4000-8000-000000000001 Brandschutz/Feuerwiderstand": "0c4e8a2b6d1f3759"
+          }
+        },
+        "takeBack": "whole",
+        "stays": []
+      },
+      "note": "Reads the elements again and refuses as `drift`, naming them, when they differ from what the preview saw. Rehearses again only what is not exactly the previewed change, or deletes something. With the basis of a preview, fewer of its elements may be applied, never anything it did not show. Runs everything as one undo step and reads back; steps that Archicad cannot batch are undo steps of their own, under the name Archicad gives them. `verified` counts changes whose read-back equals `after`. `alsoChanged` holds, in the same row shape, what else changed on these elements and the openings in them, and what was created or deleted without being in `changes`; a connector before it leaves the key out. Never retried. `confirmedElements` of `elements` took every value announced for them. `notConfirmed` holds each row that was not read back as announced, with what was `found` instead, null where nothing could be read; a step whose outcome cannot be read back is in it too. `section.after` is measured, `outdatedZones` are the zones that border a face that moved. With `zonesFollow` they are not worked out again yet, so that the person has the answer first: ask `zones` for them next. With a step that could not be rehearsed the result also has `rehearsed: false`, and `missed` (guid, field and message) names what was not written; `undoName` is empty when Archicad keeps no undo step. `takeBack` and `stays` are said again, now with what ran: a change that left no step on the undo list is `not`. `trail` is there where `undo` can take the change back, with its `steps` on the undo list and the one `below` them; keep it as it is and hand it to `zones` and `undo`."
+    },
+    "show": {
+      "writes": false,
+      "input": {
+        "mode": "highlight",
+        "groups": [
+          {
+            "color": "#d92d20",
+            "guids": [],
+            "ifcGlobalIds": [
+              "2O2Fr$t4X7Zf8NOew3FL9r"
+            ]
+          }
+        ],
+        "zoom": true,
+        "window": "current",
+        "bringsIntoView": true
+      },
+      "windows": [
+        "current",
+        "plan",
+        "3d"
+      ],
+      "modes": [
+        "highlight",
+        "select",
+        "clear"
+      ],
+      "result": {
+        "shown": 1,
+        "found": 1,
+        "notFound": [],
+        "window": "plan",
+        "zoomed": true,
+        "plan": {
+          "story": 0,
+          "storyName": "Erdgeschoss",
+          "shapes": [
+            {
+              "guid": "A1B2C3D4-0000-4000-8000-000000000002",
+              "type": "Wall",
+              "points": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  4,
+                  0
+                ],
+                [
+                  4,
+                  0.45
+                ],
+                [
+                  0,
+                  0.45
+                ]
+              ],
+              "closed": true,
+              "role": "changed",
+              "color": "#d92d20",
+              "base": 0,
+              "height": 2.8
+            }
+          ]
+        }
+      },
+      "note": "Highlighting replaces the earlier highlight and dims the rest; select uses the union of the groups and changes the selection only where the person sees any of them; clear ignores them. The model is not changed, and a highlight never touches the selection. Without `bringsIntoView` the window, the story and the zoom the person has open stay as they are: what is seen there is painted, and nothing at all when none of them is seen there. `bringsIntoView` is the person's own press or an agent's `zoom: true`, and takes them to the elements: with `current` the window the person looks at stays, plan or 3D; a floor plan keeps its story when it holds any of the elements, else it turns to the story with the most of them. `plan` opens that story, `3d` the 3D window. `shown` counts what the person sees, `found` every element the groups name in the model; an element that is found and not shown is on another story than the one open, hidden or cut away. `onOtherStories` counts them by story when a floor plan is open. `window` says where they were shown: plan, 3d or other. `zoomed` is false when that window shows none of them; it is left out when no zoom was asked or the view stayed. `plan` is as in a rehearsal, with the shown elements as `changed`, in the `color` of their group; it is left out where it could not be read."
+    },
+    "zones": {
+      "writes": true,
+      "input": {
+        "zones": [
+          "A1B2C3D4-0000-4000-8000-000000000004",
+          "A1B2C3D4-0000-4000-8000-000000000005"
+        ],
+        "trail": {
+          "name": "{productName}: Türen EG auf EI2 30-C setzen · 14:03:22",
+          "steps": [
+            "Rückgängig {productName}: Türen EG auf EI2 30-C setzen · 14:03:22 / ERDGESCHOSS"
+          ],
+          "below": "Rückgängig Tür-Einstellungen ändern / ERDGESCHOSS",
+          "before": {
+            "A1B2C3D4-0000-4000-8000-000000000001": "2f6c1b0e9a7d4c55",
+            "A1B2C3D4-0000-4000-8000-000000000001 Brandschutz/Feuerwiderstand": "90b1d2f3a4c5e6f7"
+          },
+          "after": {
+            "A1B2C3D4-0000-4000-8000-000000000001": "2f6c1b0e9a7d4c55",
+            "A1B2C3D4-0000-4000-8000-000000000001 Brandschutz/Feuerwiderstand": "0c4e8a2b6d1f3759"
+          }
+        }
+      },
+      "result": {
+        "updatedZones": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000005",
+            "elementId": "R-02",
+            "story": 0,
+            "name": "Bad",
+            "number": "02"
+          }
+        ],
+        "outdatedZones": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000004",
+            "elementId": "R-01",
+            "story": 0,
+            "name": "Zimmer",
+            "number": "01"
+          }
+        ],
+        "trail": {
+          "name": "{productName}: Türen EG auf EI2 30-C setzen · 14:03:22",
+          "steps": [
+            "Rückgängig {productName}: Türen EG auf EI2 30-C setzen · 14:03:22 / ERDGESCHOSS"
+          ],
+          "below": "Rückgängig Tür-Einstellungen ändern / ERDGESCHOSS",
+          "before": {
+            "A1B2C3D4-0000-4000-8000-000000000001": "2f6c1b0e9a7d4c55",
+            "A1B2C3D4-0000-4000-8000-000000000001 Brandschutz/Feuerwiderstand": "90b1d2f3a4c5e6f7"
+          },
+          "after": {
+            "A1B2C3D4-0000-4000-8000-000000000001": "2f6c1b0e9a7d4c55",
+            "A1B2C3D4-0000-4000-8000-000000000001 Brandschutz/Feuerwiderstand": "0c4e8a2b6d1f3759"
+          }
+        }
+      },
+      "note": "Asked by the workspace itself after an apply that answered `zonesFollow`. Archicad works the zones out again, a step of its own on the undo list; `outdatedZones` still have their old outline. The person's window and selection come back afterwards. With the `trail` of the change, the answer has the longer one that takes the zones back as well."
+    },
+    "undo": {
+      "writes": true,
+      "input": {
+        "trail": {
+          "name": "{productName}: Türen EG auf EI2 30-C setzen · 14:03:22",
+          "steps": [
+            "Rückgängig {productName}: Türen EG auf EI2 30-C setzen · 14:03:22 / ERDGESCHOSS"
+          ],
+          "below": "Rückgängig Tür-Einstellungen ändern / ERDGESCHOSS",
+          "before": {
+            "A1B2C3D4-0000-4000-8000-000000000001": "2f6c1b0e9a7d4c55",
+            "A1B2C3D4-0000-4000-8000-000000000001 Brandschutz/Feuerwiderstand": "90b1d2f3a4c5e6f7"
+          },
+          "after": {
+            "A1B2C3D4-0000-4000-8000-000000000001": "2f6c1b0e9a7d4c55",
+            "A1B2C3D4-0000-4000-8000-000000000001 Brandschutz/Feuerwiderstand": "0c4e8a2b6d1f3759"
+          }
+        }
+      },
+      "result": {
+        "takenBack": false,
+        "why": "not_last",
+        "elements": [
+          "A1B2C3D4-0000-4000-8000-000000000001"
+        ]
+      },
+      "why": [
+        "not_last",
+        "differs"
+      ],
+      "note": "Has Archicad undo the steps of a change by their exact names, from the last to the first. Unless the step `below` them is then on top and the elements are no longer as the change left them, a step was another one's: Archicad does all of them again, and the answer is `not_last`. `takenBack` is measured: every element and value the change touched reads as before it, also when the person undid it already. `not_last`: nothing is undone, the person or another change worked on since; `elements` are the ones of this change that are no longer as it left them. `differs`: it was undone, and `elements` are still not as before."
+    },
+    "publish": {
+      "writes": false,
+      "input": {
+        "fileName": "Wohnhaus Lindengasse.ifc",
+        "translator": null
+      },
+      "result": {
+        "bytes": 1048576,
+        "sha256": "hex"
+      },
+      "note": "Exports IFC to a temporary file, posts its bytes to the call's `file` endpoint, deletes it, then answers. The workspace files it as a revision or checks it and keeps nothing, as the call was made for; the connector does not know which."
+    }
+  },
+  "updates": {
+    "parts": ["connector", "installer"],
+    "outcomes": ["staged", "started", "installed", "failed", "rolled_back", "withdrawn"],
+    "reasonPattern": "^[a-z][a-z0-9_]{0,39}$",
+    "connectorReasons": ["key", "signature", "manifest", "no_archive", "not_later", "pipe", "download", "size", "sha256", "unpack", "no_status", "exits"],
+    "machineUpdates": ["automatic", "notify", "off"],
+    "mostPerSync": 20
+  },
+  "syncNotes": "busy is true while Archicad works on a call, and such a sync brings no other. workingOn names every call that was received and whose result was not accepted yet (2xx, or a 404 that says the call is gone): a running call it leaves out while busy is false is settled as lost, an apply as `unknown`. While an exported file is on its way, its call is in workingOn, busy is false and the next call can come. modelRevision is opaque and changes when elements changed since the last sync; null when unknown. selection.guids holds the first 50. A changed selection arrives within a second in a second sync beside the open long poll, which stays open so that a call on its way is not lost; that sync says busy so that it is answered at once and brings no call. accepts names the optional input fields this connector reads, as `<kind>.<field>`: a call carries such a field only to a connector that names it, and one without it does what a connector before that field did. `update` in accepts names the answer's field `update`: only such a connector gets it, `null` when there is nothing to take, else the signed release of contracts/cad-release.json with the absolute addresses of this computer's connector archive and installer, when the office's choice and the platform's rollout let this computer take it, and `withdrawn`, the versions no computer may run any more; with nothing to take but versions withdrawn, release, connector and installer are null. machineUpdates is what the office's IT set for this computer (contracts/cad-machine-policy.json `Updates`); a connector without it takes no update by itself. updates lists the outcomes of updates not yet told: each is sent again until a sync is accepted. part is `connector` (the connector replaced itself) or `installer` (the machine's updater ran the whole installer), outcome one of staged, started, installed, failed, rolled_back, withdrawn, and reason a short code, never a text. addonVersion is the version the computer’s installer last brought, as its record says (contracts/cad-install-outcome.json), null where it says none: the connector updates itself, the add-on beside it only through the installer, so the computer counts as running the older of addonVersion and connectorVersion, and `update` keeps coming until the installer has brought the release too.",
+  "reportNotes": "telemetry is what the computer's IT set (contracts/cad-machine-policy.json `Telemetry`): the enroll and every sync carry it, so the workspace keeps to it in everything it records about this computer, also what it learns from the connection itself. A report carries only what that setting lets leave the computer: with `on` how it is used and what failed, with `errors` only what failed (an install whose outcome is not `done`, and failures); with `off` no report is sent at all. `addonVersion` is the version the installer last put on the computer and `archicadLanguage` the language code Archicad gives (such as `AUT` or `INT`), each null while unknown; with `on` a report that carries only these is sent once a run. An install is the installer's record (contracts/cad-install-outcome.json) as it is, sent until a report with it is accepted; its `install` id, null in the record of an installer before it, is the one the installer's own report carried, so the two join. A failure is the connector's own, counted by kind (the exception's type), place (file and line, innermost first, never its message: a message can quote the model) and during (the call kind, `sharing` or `connection`), with the first and last time it happened since the report before. At most one report a minute, at most 20 failures in it; a computer that sends more is refused with 429 and sends the rest later."
+}

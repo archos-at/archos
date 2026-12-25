@@ -2,7 +2,11 @@ import type { OperationName } from '../catalog'
 import { isRecord } from '../json-record'
 import { bimElement, bimModels } from './bim-layouts'
 import { callOfRoute } from './call'
+import { cadChange, cadCheck, cadRead, cadShow } from './cad'
+import { officeReports } from './cad-reports'
+import { cadReleases, officeUpdates } from './cad-updates'
 import { isEmpty, quotedWord, type Row } from './cell'
+import { connectedComputers, modelCopies, modelSharing } from './connected-models'
 import { connector, connectorDirectory, connectors, connectorsInChat, foundTools, memberConnectors } from './connector-layouts'
 import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, type Layout, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
 import { revisionCompare } from './revision-layouts'
@@ -414,6 +418,11 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'classification-evaluate': classification,
   'project-requirement-check': judgedValues,
   'project-list': projects,
+  'cad-read': cadRead,
+  'cad-change-preview': cadChange,
+  'cad-change-withdraw': cadChange,
+  'cad-check': cadCheck,
+  'cad-show': cadShow,
   'conversation-list': list('conversations', 'conversations', CONVERSATION_COLUMNS),
   'inbox-list': list('items', 'inbox items', INBOX_COLUMNS, (body) => ({
     facts: [...onlyFrom(body, 'items that came or changed'), ...(factLine('In the whole inbox', [...counted({ pending: body.pending }), ...counted(body.counts)]).facts ?? [])],
@@ -446,6 +455,12 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-issue-chat-list': list('issues', 'issues', [column('messageId'), ...MARK_COLUMNS]),
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
+  'organization-model-sharing-get': modelSharing,
+  'organization-computers-get': connectedComputers,
+  'organization-cad-updates-get': officeUpdates,
+  'organization-cad-reports-get': officeReports,
+  'platform-cad-releases-get': cadReleases,
+  'organization-model-copies-get': modelCopies,
   'project-parties-get': list('parties', 'parties', PARTY_COLUMNS, partyRulesAndRoles),
   'project-topics-get': list('topics', 'topics', TOPIC_COLUMNS, (body) => ({ facts: topicsReadOnly(body) })),
   'project-topic-get': list('mails', 'e-mails', TOPIC_MAIL_COLUMNS, topicPage),

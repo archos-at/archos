@@ -5,7 +5,7 @@ import type { BcfComment, BcfTopic, BcfViewpoint } from '@/lib/bcf/model'
 import { isoDate, writeBcf } from '@/lib/bcf/write'
 import { fileSlug } from '@/lib/text/latinize'
 import { revisionSeriesKey } from './revision-series'
-import { ruleSource, rulesWithOpenWork } from './rules'
+import { citationOfRule, rulesWithOpenWork } from './rules'
 import type { BimElementVerdict, BimRuleResultWithConfirmation } from './rules'
 
 const BCF_NAMESPACE = '8f3d6a1e-5c47-4b9e-9a2d-7e1c0b4f8a53'
@@ -52,7 +52,7 @@ function verdictLines(verdicts: readonly BimElementVerdict[], total: number, cap
 export function bcfDescription(result: BimRuleResultWithConfirmation, model: BcfModelRef): string {
   const sections: string[] = [
     `Anforderung: ${result.thresholdDe}`,
-    `Quelle: ${ruleSource(result)}`,
+    `Quelle: ${citationOfRule(result)}`,
     `Revision: ${model.filename} (${isoDate(model.updatedAt).slice(0, 10)})`,
     '',
     `Ergebnis: ${result.passed} erfüllt, ${result.failed} nicht erfüllt, ${result.undecidable} nicht entscheidbar.`,
@@ -85,7 +85,7 @@ export function bcfDescription(result: BimRuleResultWithConfirmation, model: Bcf
 
 function topicTitle(result: BimRuleResultWithConfirmation): string {
   const verdict = result.failed > 0 ? 'nicht erfüllt' : 'nicht entscheidbar'
-  return `${ruleSource(result)} — ${result.titleDe} (${verdict})`
+  return `${citationOfRule(result)} — ${result.titleDe} (${verdict})`
 }
 
 function flaggedElements(result: BimRuleResultWithConfirmation): string[] {

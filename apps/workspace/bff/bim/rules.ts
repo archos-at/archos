@@ -34,7 +34,7 @@ export {
   type BimRuleResultWithConfirmation,
 } from './rule-confirmations'
 export { hasOpenWork, rulesWithOpenWork } from './open-work'
-export { renderBimRules, ruleSource } from './rule-report'
+export { renderBimRules, citationOfRule } from './rule-report'
 export { diffBimCompliance, renderBimComplianceDiff, type BimComplianceChange, type BimComplianceTrend } from './compliance-diff'
 
 const VISIBLE_VERDICTS = 25

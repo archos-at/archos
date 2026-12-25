@@ -9,6 +9,7 @@ import {
   saveBimRuleInputs,
   type BimModelHeader,
 } from './repository'
+import { askOnlyForCarried, notCarriedBy } from './not-carried'
 import { buildStoredRuleInputs, readStoredRuleInputs } from './rule-inputs'
 import { basisKey } from './rule-basis'
 import { rulesAtSite, type SiteRules } from './site-rules'
@@ -60,7 +61,7 @@ export async function complianceRun(
 
   const truncated = loaded.truncated || header.summary?.truncatedAt != null
 
-  const compliance = runBimRules(
+  const results = runBimRules(
     loaded.elements,
     {
       ...facts,
@@ -70,6 +71,7 @@ export async function complianceRun(
     },
     site.rules
   )
+  const compliance = askOnlyForCarried(results, notCarriedBy(header.summary?.header))
   const computed: CachedCompliance = {
     truncated,
     compliance,

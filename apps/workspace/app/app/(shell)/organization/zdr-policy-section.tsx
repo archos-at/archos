@@ -4,16 +4,17 @@ import { type FC, useState } from 'react'
 import { ShieldAlert, ShieldCheck, ShieldOff } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Arrival } from '@/components/motion/height-arrival'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+import { modelName } from '@/lib/model-config/model-makers'
+import { keepingStatus, keepingTone, providerKeeping } from '@/lib/model-config/provider-keeping'
 import type { ZdrBlockedGroup, ZdrCoverage } from '@/lib/model-config/zdr-coverage'
 import { isKnownProvider } from '@/lib/llm-credentials/providers'
 
@@ -21,13 +22,14 @@ export type { ZdrBlockedGroup, ZdrCoverage }
 
 export const ZdrPolicySection: FC<{
   zdrOnly: boolean
-  zdrApplicable: boolean
+  zdrApplicable: boolean | null
   provider: string | null
   coverage: ZdrCoverage | null
   onChanged: () => Promise<void>
 }> = ({ zdrOnly, zdrApplicable, provider, coverage, onChanged }) => {
   const t = useTranslations(organizationCopy)
   const tc = useTranslations(commonCopy)
+  const { locale } = useLocale()
   const providerLabel = (id: string | null): string =>
     id !== null && isKnownProvider(id) ? t(`byok.providers.${id}`) : (id ?? 'BYOK')
   const [saving, setSaving] = useState(false)
@@ -64,8 +66,9 @@ export const ZdrPolicySection: FC<{
     setDisableOpen(true)
   }
 
-  const enforced = zdrOnly && zdrApplicable
-  const blockedCount = coverage ? new Set(coverage.blockedGroups.map((entry) => entry.group)).size : 0
+  const reaches = zdrApplicable !== false
+  const enforced = zdrOnly && reaches
+  const keeping = providerKeeping({ zdrOnly, zdrApplicable, zdrCoverage: coverage }, modelName)
 
   return (
     <div className="flex flex-col gap-3">
@@ -100,7 +103,7 @@ export const ZdrPolicySection: FC<{
           <div className="min-w-0">
             <FieldLabel htmlFor="zdr-only-toggle">{t('models.zdrTitle')}</FieldLabel>
             <FieldDescription className="mt-0.5 text-pretty">
-              {zdrApplicable ? (
+              {reaches ? (
                 <>
                   {t('models.zdrHint')} <ZdrDetails />
                 </>
@@ -113,37 +116,16 @@ export const ZdrPolicySection: FC<{
         <Switch
           id="zdr-only-toggle"
           checked={enforced}
-          disabled={saving || !zdrApplicable}
+          disabled={saving || !reaches}
           onCheckedChange={onToggle}
           aria-label={t('models.zdrTitle')}
         />
       </Field>
 
-      <Arrival>
-        {zdrApplicable && !zdrOnly && (
-          <Alert variant="destructive" data-testid="zdr-off-banner">
-            <ShieldOff />
-            <AlertTitle>{t('models.zdrOffTitle')}</AlertTitle>
-            <AlertDescription>{t('models.zdrOffBody')}</AlertDescription>
-          </Alert>
-        )}
-      </Arrival>
-      <Arrival>
-        {enforced && coverage?.status === 'unknown' && (
-          <Alert variant="warning" data-testid="zdr-coverage-unknown">
-            <ShieldAlert />
-            <AlertDescription>{t('models.zdrCoverageUnknown')}</AlertDescription>
-          </Alert>
-        )}
-      </Arrival>
-      <Arrival>
-        {enforced && blockedCount > 0 && (
-          <Alert variant="warning" data-testid="zdr-blocked-summary">
-            <ShieldAlert />
-            <AlertDescription>{t('models.zdrBlockedSummary', { count: blockedCount })}</AlertDescription>
-          </Alert>
-        )}
-      </Arrival>
+      <Alert variant={keepingTone(keeping)} data-testid="zdr-standing" data-standing={keeping.kind}>
+        {keeping.kind === 'met' ? <ShieldCheck /> : keeping.kind === 'allowed' ? <ShieldOff /> : <ShieldAlert />}
+        <AlertDescription>{keepingStatus(keeping, t, locale)}</AlertDescription>
+      </Alert>
     </div>
   )
 }

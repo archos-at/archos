@@ -4,7 +4,7 @@ import { requirementSchema, type RequirementInput } from '@/lib/base-knowledge/w
 import { judgeRequirement } from '@/lib/requirements/judge'
 import { requirementRule } from './requirement-rules'
 import { REQUIREMENT_RULES } from './rules'
-import { ruleSource } from './rule-report'
+import { citationOfRule } from './rule-report'
 import { INVENTED_STAIRS } from './rule-basis.fixtures'
 import { element, ruleOf, runBimRules } from './rules.fixtures'
 
@@ -19,7 +19,7 @@ describe('a stair against the requirement the record states', () => {
   it('passes a stair that every kind allows, and prints the limits of the record', () => {
     const rule = judged(0.16, 0.3)
     expect(rule).toMatchObject({ passed: 1 })
-    expect(ruleSource(rule)).toBe('Stair guideline, Edition 7, Punkt 7.1')
+    expect(citationOfRule(rule)).toBe('Stair guideline, Edition 7, Punkt 7.1')
     expect(rule.thresholdDe).toBe('2h + b 56–64 cm; Public stairs: h ≤ 16 cm, b ≥ 30 cm; Private stairs: h ≤ 19,5 cm, b ≥ 22 cm')
   })
 

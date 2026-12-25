@@ -130,6 +130,8 @@ function model(overrides: Partial<BimModelHeader> & Pick<BimModelHeader, 'id' | 
     errorMessage: null,
     summary: null,
     searchKeysIndexed: true,
+    extractedAt: null,
+    newerVersion: null,
     arrivedAt: new Date('2026-05-04T09:30:15.400Z'),
     updatedAt: new Date('2026-05-04T09:30:15.400Z'),
     ...overrides,

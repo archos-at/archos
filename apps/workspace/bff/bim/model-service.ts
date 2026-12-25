@@ -39,6 +39,8 @@ import {
   type BimModelHeader,
   type BimStoredConfirmation,
 } from './repository'
+import { renderSummary } from './query-summary'
+import { notCarriedBy, notCarriedCaveat } from './not-carried'
 import { runBimQuery, type BimMainUse, type BimQuery, type BimQueryResult } from './query'
 
 const MODEL_LINK_SECONDS = 600
@@ -106,7 +108,7 @@ export async function getModelForDocument(
   return findBimModelByDocument(documentId, session.organizationId, internalRead('reloaded'))
 }
 
-async function modelListReader(session: AuthorizedSession, projectId: string): Promise<DocumentReader> {
+export async function modelListReader(session: AuthorizedSession, projectId: string): Promise<DocumentReader> {
   const [project, officeShelf] = await Promise.all([
     shelfReaderFor(session, { scope: 'project', projectId }),
     shelfReaderFor(session, { scope: 'office_shelf', projectId: null }),
@@ -163,6 +165,7 @@ export async function queryAccessibleModel(
   if (typeof baseModelId === 'string' && baseModelId !== model.id) {
     await getAccessibleModel(session, baseModelId)
   }
+  if (request.op === 'compare' && request.baseStateId) return comparedWithState(session, model, request, request.baseStateId)
   const result = await runBimQueryAnnounced(request, { modelId: model.id, organizationId: session.organizationId })
   if (request.op === 'compliance' && result.complianceSummary) {
     const summary = result.complianceSummary
@@ -179,6 +182,17 @@ export async function queryAccessibleModel(
     })
   }
   return result
+}
+
+async function comparedWithState(session: AuthorizedSession, model: BimModelHeader, request: BimQuery, baseStateId: string): Promise<BimQueryResult> {
+  const { compareWithState } = await import('@/lib/cad/states/state-views')
+  const result = {
+    op: request.op,
+    model: { id: model.id, filename: model.filename, schema: model.schemaVersion, elementCount: model.elementCount },
+    caveat: notCarriedCaveat(notCarriedBy(model.summary?.header)),
+    comparison: await compareWithState(session, model.documentId, baseStateId),
+  }
+  return { ...result, summary: renderSummary(request, result) }
 }
 
 export interface BimModelSource {

@@ -214,6 +214,7 @@ packages:
     - 'rs:image'
     - 'rs:jpeg-decoder'
     - 'rs:jsonschema'
+    - 'py:jsonschema'
     - 'rs:jsonwebtoken'
     - 'rs:kamadak-exif'
     - 'rs:lazy-regex'
@@ -394,6 +395,12 @@ packages:
     - 'py:striprtf'
     - 'py:uvicorn'
     - 'py:validators'
+  'the Archicad connector on the office''s computer: Tapir talks to Archicad on that computer, the MCP SDK runs it over stdio, the keychain of the system keeps the sign-in, TLS checks against the trust store of the system; it reaches only our own host':
+    - 'py:certifi'
+    - 'py:keyring'
+    - 'py:mcp'
+    - 'py:tapir-archicad-mcp'
+    - 'py:truststore'
   'assets it would fetch are self-hosted: Excalidraw fonts (EXCALIDRAW_ASSET_PATH), pdf.js cmaps and fonts (public/pdfjs), PDF fonts from local files, Geist from the package':
     - 'js:@excalidraw/excalidraw'
     - 'js:pdfjs-dist'

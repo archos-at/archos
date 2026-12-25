@@ -1,0 +1,8 @@
+---
+# area: bim
+# date: 2026-12-23
+fixes:
+  - >
+    The Archicad palette now says that only a changed state of the model goes to the project's files as a new version,
+    and a long notice there wraps instead of being cut off. While an answer looks at which documents exist, it no
+    longer claims to search them.

@@ -5,14 +5,17 @@ import {
   DOCUMENT_VERSION_TRANSITIONS,
   type DocumentVersionStanding,
 } from '@/lib/documents/lifecycle-types'
+import type { ModelCopy } from '@/lib/documents/model-copy'
 import { standingPosition } from '@/lib/documents/version-standing'
 import {
   DELEGATE_REVISION,
   availableLifecycleActions,
   availableLifecycleGestures,
   availableReviewOps,
+  badgeStateAlways,
   LIFECYCLE_STAGES,
   canArchiveDocument,
+  decidedOf,
   documentBadgeState,
   lifecycleNeedsReader,
   lifecycleProgress,
@@ -44,7 +47,7 @@ describe('showsVersionStateBadge', () => {
       }),
     ).toBe(true)
     expect(
-      documentBadgeState({ versionState: 'published', versionCount: 1, lifecycle: 'archived' }),
+      documentBadgeState({ modelCopy: null, versionState: 'published', versionCount: 1, lifecycle: 'archived' }),
     ).toBe('archived')
   })
 
@@ -52,6 +55,25 @@ describe('showsVersionStateBadge', () => {
     const page = { versionCount: 9, authoredBy: 'user', isPage: true } as const
     const said = (['draft', 'published', 'in_review', 'changes_requested'] as const).filter((versionState) => showsVersionStateBadge({ ...page, versionState }))
     expect(said).toEqual(['in_review', 'changes_requested'])
+  })
+})
+
+describe('a model\'s copy', () => {
+  const copy: ModelCopy = {
+    name: 'Haus',
+    standing: { newest: { at: '2026-12-22T14:20:00.000Z', by: 'Anna' }, copying: { kind: 'on', since: '2026-12-01T08:00:00.000Z' }, answers: { kind: 'newest' } },
+  }
+
+  it('is never called published or a draft, while a decision somebody took on it is said', () => {
+    const said = DOCUMENT_VERSION_STANDINGS.map((state) => documentBadgeState({ modelCopy: copy, decided: decidedOf(state) }))
+    expect(said.filter((state) => state !== null)).toEqual(['in_review', 'changes_requested', 'rejected'])
+    expect(badgeStateAlways({ modelCopy: copy, decided: decidedOf('published') })).toBeNull()
+    expect(documentBadgeState({ modelCopy: copy, decided: null, lifecycle: 'archived' })).toBe('archived')
+  })
+
+  it('has no way to carry an approval state', () => {
+    // @ts-expect-error a model's copy names no version state
+    expect(documentBadgeState({ modelCopy: copy, decided: null, versionState: 'published' })).toBeNull()
   })
 })
 

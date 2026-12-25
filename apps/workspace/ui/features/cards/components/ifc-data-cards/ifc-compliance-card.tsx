@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
-import { canonicalBimRuleId, ruleSource, rulesWithOpenWork } from '@/lib/bim/rules'
+import { canonicalBimRuleId, citationOfRule, rulesWithOpenWork } from '@/lib/bim/rules'
 import { ModelOpenLink } from '../model-open-link'
 import { useProjectRuleFacts } from '@/features/bim/hooks/use-bim-model'
 import { selectCompliance, useModelQuery } from '@/features/bim/chat-card-queries'
@@ -127,7 +127,7 @@ export function IfcComplianceCard({
                   <p className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{rule.titleDe}</span>
                     <span className="text-xs text-muted-foreground">
-                      {ruleSource(rule)}
+                      {citationOfRule(rule)}
                     </span>
                   </p>
                   <p className="text-xs text-muted-foreground">

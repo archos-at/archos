@@ -13,9 +13,9 @@ import { problemFailure } from './door-problem'
 import { findCallableOperation, findVisibleBackendOperation, retiredNameRefusal } from './policy'
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
+import { RUN_PROPOSAL_CAP } from '@/lib/agent-host-contract.generated'
 import { type Why, whyIssues } from './refusal-reason'
 import { outcomeOfRun, recordScriptRefusal, refusedInScript, scriptCall } from './script-run-refusal'
-import { RUN_PROPOSAL_CAP } from './proposal-budget'
 import { FileAllowance, RUN_FILE_LIMITS_WORDS, mediaTypeOfRunFile, runFilesOf } from './run-files'
 import { RUN_FILE_LINK_SECONDS, linkRunFile } from './script-run-link'
 import { type ToolReply, discardReply, sendReply } from './script-run-reply'
@@ -77,7 +77,8 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     `resource_link, a download link valid ${RUN_FILE_LINK_SECONDS / 60} minutes; the text names each. ` +
     'What the default export returns is printed as text, a list of objects as a table. A linked file is kept unfiled for the person: ' +
     'document-upload `as: file` with `fields.stagedFileId` and `name` files it without sending it again. ' +
-    'At most 50 calls and 180 s, and two runs at a time per person.',
+    `At most 50 calls, ${RUN_PROPOSAL_CAP} proposals and 180 s per run, and two runs at a time per person: a call ` +
+    'that would file one more proposal is refused and proposes nothing.',
   inputSchema: {
     type: 'object',
     properties: {

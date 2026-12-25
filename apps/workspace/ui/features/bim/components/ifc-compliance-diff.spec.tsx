@@ -15,6 +15,8 @@ const BASE: BimModelHeaderView = {
   elementCount: 120,
   errorMessage: null,
   summary: null,
+  extractedAt: null,
+  newerVersion: null,
   arrivedAt: '2026-02-11T09:00:00.000Z',
 }
 

@@ -13,7 +13,7 @@ import { contextUse } from '@/lib/base-knowledge/context/wire.fixtures'
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 import { contextAt, INVENTED_STAIRS, requirementRuleset, STAIR_DESIGNATION, STAIR_EDITION } from './rule-basis.fixtures'
 import type { BimElement } from './types'
-import { ruleSource } from './rule-report'
+import { citationOfRule } from './rule-report'
 
 const contextForPage = vi.fn<(organizationId: string, projectId: string) => Promise<KnowledgeContext>>()
 const loadBimElementsForSchedule = vi.fn<() => Promise<{ elements: BimElement[]; truncated: boolean }>>()
@@ -80,7 +80,7 @@ describe('the rule catalogue over one model', () => {
     readRequirementsInForce.mockResolvedValue({ ...READ, rulesets: [requirementRuleset()] })
     const rule = await stairRule()
     expect(rule).toMatchObject({ passed: 1 })
-    expect(ruleSource(rule!)).toContain('Stair guideline, Edition 7')
+    expect(citationOfRule(rule!)).toContain('Stair guideline, Edition 7')
     readRequirementsInForce.mockResolvedValue({ ...READ, rulesets: [requirementRuleset({ ...INVENTED_STAIRS, statements: [{ clause: '7.2', force: 'required', quote: 'The going is at least 31 cm.', limits: [{ of: { stair_going_cm: 1 }, min: 31 }] }] })] })
     expect(await stairRule()).toMatchObject({ failed: 1 })
     expect(readRequirementsInForce).toHaveBeenCalledWith('org-1', [`edition:${STAIR_DESIGNATION}:${STAIR_EDITION}`])

@@ -1,0 +1,14 @@
+---
+# area: bim
+# date: 2026-12-24
+improvements:
+  - >
+    The ARCHOS menu in Archicad now has "Installation and Removal", which opens the palette where it says what was
+    installed and how you remove it. The menu at your name in the palette leads there too.
+fixes:
+  - >
+    A preview installer now names its start menu entry, such as "ARCHOS in Archicad 30 (Demo)", on its last screen
+    as the start menu shows it, as its first screen already did.
+  - >
+    While elements are highlighted in Archicad, the bar above the message field stays one line in the narrow
+    palette: where its label does not fit whole, only the button to end the highlight shows.

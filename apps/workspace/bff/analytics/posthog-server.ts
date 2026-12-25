@@ -31,6 +31,22 @@ export type ServerEvent =
   | 'document_revision_linked'
   | 'document_revision_likely'
   | 'bim_query_executed'
+  | 'cad_installer_downloaded'
+  | 'cad_install_finished'
+  | 'cad_installer_finished'
+  | 'cad_computer_connected'
+  | 'cad_computer_online'
+  | 'cad_connection_ended'
+  | 'cad_project_linked'
+  | 'cad_copy_answered'
+  | 'cad_call_finished'
+  | 'cad_change_previewed'
+  | 'cad_change_approved'
+  | 'cad_change_applied'
+  | 'cad_change_read_back'
+  | 'cad_change_taken_back'
+  | 'cad_change_refused'
+  | 'cad_change_dismissed'
   | 'budget_blocked'
   | 'budget_threshold_crossed'
   | 'push_device_registered'
@@ -87,6 +103,13 @@ export type ServerEvent =
   | 'personal_memory_changed'
   | 'dictation_used'
   | 'document_release_changed'
+  // A computer's connector or installer telling how an update went (ADR-0230).
+  | 'cad_update_staged'
+  | 'cad_update_started'
+  | 'cad_update_installed'
+  | 'cad_update_failed'
+  | 'cad_update_rolled_back'
+  | 'cad_update_withdrawn'
 
 let client: PostHog | null = null
 let resolved = false
@@ -165,15 +188,20 @@ export interface ServerCapture {
   distinctId: string | null
   organizationId?: string | null
   properties?: ServerEventProperties
+  timestamp?: Date
+  uuid?: string
+  /** The id stands for something, not someone: PostHog makes no person of it. */
+  personless?: boolean
 }
 
-export const captureServer = ({ event, distinctId, organizationId, properties }: ServerCapture): boolean => {
+export const captureServer = ({ event, distinctId, organizationId, properties, timestamp, uuid, personless }: ServerCapture): boolean => {
   const posthog = getPosthogServer()
   if (!posthog) return false
   const identity = serverEventIdentity(distinctId, organizationId)
   const props: ServerProperties = { ...properties, ...identity.properties }
+  const options: EventOptions = personless ? { ...identity.options, process_person_profile: false } : identity.options
   try {
-    posthog.capture({ event, distinctId: identity.distinctId, properties: props, options: identity.options })
+    posthog.capture({ event, distinctId: identity.distinctId, properties: props, options, ...(timestamp ? { timestamp } : {}), ...(uuid ? { uuid } : {}) })
     return true
   } catch (error) {
     console.debug('[posthog] could not queue event', event, error)

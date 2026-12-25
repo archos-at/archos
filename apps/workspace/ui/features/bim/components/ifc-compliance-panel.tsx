@@ -16,9 +16,10 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
-import { ruleSource, rulesWithOpenWork } from '@/lib/bim/rules'
+import { citationOfRule, rulesWithOpenWork } from '@/lib/bim/rules'
 import type { BimComplianceSummary, BimRuleResultWithConfirmation } from '@/lib/bim/rules'
 import type { BimRuleFactKey } from '../hooks/use-bim-model'
+import { ShowLink } from './show-in-program'
 import { Confirmation } from './ifc-compliance-confirmation'
 
 export interface IfcCompliancePanelProps {
@@ -274,7 +275,7 @@ function RuleRow({
           <p className="text-sm font-medium">
             {rule.titleDe}{' '}
             <span className="font-normal text-muted-foreground">
-              ({ruleSource(rule)})
+              ({citationOfRule(rule)})
             </span>
           </p>
           {/* The threshold, always — the architect checks the rule, not only
@@ -357,7 +358,11 @@ function VerdictList({
           verdicts.map((verdict) => verdict.globalId),
           t('compliance.showInModel'),
           `font-normal underline underline-offset-2 ${TOUCH_LINK}`
-        )}
+        )}{' '}
+        <ShowLink
+          globalIds={verdicts.map((verdict) => verdict.globalId)}
+          className={`font-normal underline underline-offset-2 ${TOUCH_LINK}`}
+        />
       </p>
       <ul className="space-y-0.5">
         {shown.map((verdict) => (
