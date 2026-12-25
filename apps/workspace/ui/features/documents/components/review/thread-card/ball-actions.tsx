@@ -114,7 +114,7 @@ function agentLookedAfterDone(annotation: AnnotationView): boolean {
 async function splitRest(review: DocumentReview, annotation: AnnotationView, title: string): Promise<void> {
   await review.create(
     {
-      kind: annotation.kind,
+      kind: annotation.kind === 'change' ? 'defect' : annotation.kind,
       body: title,
       assigneeUserId: annotation.assigneeUserId ?? annotation.doneBy ?? null,
       dueOn: annotation.dueOn,
