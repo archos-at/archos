@@ -209,14 +209,40 @@ const TOPIC_MAIL_COLUMNS = [
 
 const topicsReadOnly = (body: Row): string[] => (body.canEdit === false ? ['The person may read the topics but not change them.'] : [])
 
-const topicPage = (body: Row): Partial<Layout> => ({
-  facts: [
-    ...(isRecord(body.topic) ? [`Topic: ${String(body.topic.name)} (id ${String(body.topic.id)}).`] : []),
-    ...(isRecord(body.topic) && body.topic.definition ? [String(body.topic.definition)] : []),
-    ...(body.truncated === true ? ['More mails than this page holds; the newest are shown.'] : []),
-    ...topicsReadOnly(body),
-  ],
-})
+const AGREEMENT_COLUMNS = [
+  column('id'),
+  column('state', 'status'),
+  column('quote'),
+  column('mail sent', 'mail', ({ mail }) => String(at(mail, 'sentAt') ?? '').slice(0, 10) || null),
+  column('written by', 'mail', ({ mail }) => at(mail, 'sender')),
+  column('entryId', 'mail', ({ mail }) => at(mail, 'entryId')),
+  column('quoted by', 'marked', ({ marked }) => at(marked, 'name')),
+  column('confirmed by', 'confirmed', ({ confirmed }) => at(confirmed, 'name')),
+  column('revoked because', 'revoked', ({ revoked }) => at(revoked, 'reason')),
+]
+
+const agreementsOf = (body: Row): Partial<Layout> => {
+  const all = recordsIn(at(body.agreements, 'all'))
+  const current = at(at(body.agreements, 'current'), 'id')
+  return {
+    facts: [current ? `The agreed state is agreement ${String(current)}.` : 'Nothing is agreed on this topic yet.'],
+    sections: all.length > 0 ? [titled(all, AGREEMENT_COLUMNS, 'Agreed states and proposals')] : [],
+  }
+}
+
+const topicPage = (body: Row): Partial<Layout> => {
+  const agreed = agreementsOf(body)
+  return {
+    facts: [
+      ...(isRecord(body.topic) ? [`Topic: ${String(body.topic.name)} (id ${String(body.topic.id)}).`] : []),
+      ...(isRecord(body.topic) && body.topic.definition ? [String(body.topic.definition)] : []),
+      ...(body.truncated === true ? ['More mails than this page holds; the newest are shown.'] : []),
+      ...(agreed.facts ?? []),
+      ...topicsReadOnly(body),
+    ],
+    sections: agreed.sections,
+  }
+}
 
 const UPLOADED_FILE_COLUMNS = [column('id'), column('name'), column('folder'), dayColumn('added', 'uploadedAt'), column('by')]
 

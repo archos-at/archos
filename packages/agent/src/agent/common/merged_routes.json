@@ -656,7 +656,10 @@
         "thread-add": "project-topic-thread-add",
         "thread-detach": "project-topic-thread-remove",
         "mail-add": "project-topic-mail-add",
-        "mail-detach": "project-topic-mail-remove"
+        "mail-detach": "project-topic-mail-remove",
+        "agreement-propose": "project-topic-agreement-propose",
+        "agreement-confirm": "project-topic-agreement-confirm",
+        "agreement-revoke": "project-topic-agreement-revoke"
       }
     },
     "mail-topic-get": {
@@ -664,7 +667,8 @@
       "defaultValue": null,
       "routes": {
         "topics": "project-topics-get",
-        "topic": "project-topic-get"
+        "topic": "project-topic-get",
+        "mail-text": "project-topic-mail-text-get"
       }
     },
     "memory-change": {
@@ -2121,6 +2125,34 @@
         "projectId": "params.id"
       }
     },
+    "project-topic-agreement-confirm": {
+      "params": [
+        "topicId",
+        "agreementId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-agreement-propose": {
+      "params": [
+        "topicId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-agreement-revoke": {
+      "params": [
+        "topicId",
+        "agreementId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
     "project-topic-create": {
       "body": true,
       "renamed": {
@@ -2153,6 +2185,15 @@
       }
     },
     "project-topic-mail-remove": {
+      "params": [
+        "topicId",
+        "entryId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-mail-text-get": {
       "params": [
         "topicId",
         "entryId"
@@ -4736,6 +4777,7 @@
     "project-sheet-list",
     "project-task-run-list",
     "project-topic-get",
+    "project-topic-mail-text-get",
     "project-topics-get",
     "project-upload-list",
     "project-upload-screening-get",

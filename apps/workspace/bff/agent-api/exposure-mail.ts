@@ -55,4 +55,14 @@ export const MAIL_EXPOSURE = {
   'mail-topic-change#thread-detach': OFFERED,
   'mail-topic-change#mail-add': OFFERED,
   'mail-topic-change#mail-detach': OFFERED,
+  'mail-topic-get#mail-text': OFFERED,
+  'mail-topic-change#agreement-confirm': withheldAs(
+    'evidence',
+    'a person confirms what was agreed after reading the mail; the agreed state counts as a record of the project, so no agent confirms it',
+  ),
+  'mail-topic-change#agreement-propose': OFFERED,
+  'mail-topic-change#agreement-revoke': withheldAs(
+    'evidence',
+    'withdrawing an agreed state is the project lead’s decision on the record; no agent takes it',
+  ),
 } as const satisfies Record<string, Exposure>

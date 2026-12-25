@@ -38,4 +38,16 @@ export const PROJECT_TOPIC_AUDIT_SCHEMAS = /** @type {const} */ ({
     targets: [{ type: 'project' }],
     metadata: { topicId: 'string', threadId: 'string', entryId: 'string' },
   },
+  'project.topic.agreement_marked': {
+    targets: [{ type: 'project' }],
+    metadata: { topicId: 'string', agreementId: 'string', entryId: 'string', confirmed: 'boolean' },
+  },
+  'project.topic.agreement_confirmed': {
+    targets: [{ type: 'project' }],
+    metadata: { topicId: 'string', agreementId: 'string', entryId: 'string' },
+  },
+  'project.topic.agreement_revoked': {
+    targets: [{ type: 'project' }],
+    metadata: { topicId: 'string', agreementId: 'string', entryId: 'string', wasAgreed: 'boolean' },
+  },
 })

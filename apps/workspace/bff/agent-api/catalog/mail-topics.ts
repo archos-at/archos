@@ -4,6 +4,8 @@ import {
   projectTopicMergeSchema,
   projectTopicSplitSchema,
   projectTopicUpdateSchema,
+  topicAgreementCreateSchema,
+  topicAgreementRevokeSchema,
 } from '@/lib/project-topics/project-topics-wire'
 import type { AgentOperation } from '../operation'
 
@@ -11,6 +13,8 @@ const projectParams = z.object({ id: z.string().describe('The project id, from p
 const topicParams = projectParams.extend({ topicId: z.string().describe('From mail-topic-get `view: topics`.') })
 const topicThreadParams = topicParams.extend({ threadId: z.string().describe('From mail-get `view: threads`.') })
 const topicMailParams = topicParams.extend({ entryId: z.string().describe('A mail of a thread, from mail-get `view: thread`.') })
+const agreementParams = topicParams.extend({ agreementId: z.string().describe('From mail-topic-get `view: topic`, `agreements`.') })
+const agreementProposalSchema = topicAgreementCreateSchema.omit({ confirm: true })
 
 export const mailTopicOperations = [
   {
@@ -27,7 +31,7 @@ export const mailTopicOperations = [
     name: 'project-topic-get',
     domain: 'mail',
     summary: 'Read one topic and its mails in time order',
-    description: 'Every mail of the topic across mail threads, oldest first; `via: thread` when its whole thread is under the topic.',
+    description: 'Every mail of the topic across mail threads, oldest first (`via: thread` when its whole thread is under the topic), and `agreements`: the agreed state quoted from a mail and its history.',
     method: 'GET',
     path: '/api/projects/[id]/topics/[topicId]',
     params: topicParams,
@@ -60,7 +64,7 @@ export const mailTopicOperations = [
     name: 'project-topic-delete',
     domain: 'mail',
     summary: 'Remove a topic from a project',
-    description: 'Removes the topic and which mail is under it. The mail itself is kept.',
+    description: 'Removes the topic and which mail is under it; the mail itself is kept. 409 `topic-has-agreed-state` while it holds an agreed state.',
     method: 'DELETE',
     path: '/api/projects/[id]/topics/[topicId]',
     params: topicParams,
@@ -71,7 +75,7 @@ export const mailTopicOperations = [
     name: 'project-topic-merge',
     domain: 'mail',
     summary: 'Merge a topic into another',
-    description: 'Its mail threads and mails move to `into`, which keeps its name and gains the tags; this topic is removed.',
+    description: 'Its mail threads, mails and agreed states move to `into`, which keeps its name and gains the tags; this topic is removed.',
     method: 'POST',
     path: '/api/projects/[id]/topics/[topicId]/merge',
     params: topicParams,
@@ -133,5 +137,48 @@ export const mailTopicOperations = [
     params: topicMailParams,
     destructive: false,
     load: () => import('@/app/api/projects/[id]/topics/[topicId]/mails/[entryId]/route'),
+  },
+  {
+    name: 'project-topic-mail-text-get',
+    domain: 'mail',
+    summary: 'Read the own text of one mail of a topic, to quote from',
+    description: 'The mail’s own text without the quoted earlier mails, masked where screening masked it. 404 if the mail is not under the topic.',
+    method: 'GET',
+    path: '/api/projects/[id]/topics/[topicId]/mails/[entryId]',
+    params: topicMailParams,
+    load: () => import('@/app/api/projects/[id]/topics/[topicId]/mails/[entryId]/route'),
+  },
+  {
+    name: 'project-topic-agreement-propose',
+    domain: 'mail',
+    summary: 'Propose a passage of a mail as a topic’s agreed state',
+    description:
+      'Quote the passage word for word from mail-topic-get `view: mail-text`; 400 `quote-not-in-mail` otherwise. It stays a proposal until a person confirms it in the app.',
+    method: 'POST',
+    path: '/api/projects/[id]/topics/[topicId]/agreements',
+    params: topicParams,
+    body: agreementProposalSchema,
+    load: () => import('@/app/api/projects/[id]/topics/[topicId]/agreements/route'),
+  },
+  {
+    name: 'project-topic-agreement-confirm',
+    domain: 'mail',
+    summary: 'Confirm a proposed agreed state of a topic',
+    description: 'A person confirms that the quoted passage is what was agreed; from then on it counts as the topic’s agreed state.',
+    method: 'POST',
+    path: '/api/projects/[id]/topics/[topicId]/agreements/[agreementId]/confirm',
+    params: agreementParams,
+    load: () => import('@/app/api/projects/[id]/topics/[topicId]/agreements/[agreementId]/confirm/route'),
+  },
+  {
+    name: 'project-topic-agreement-revoke',
+    domain: 'mail',
+    summary: 'Revoke a proposed or agreed state of a topic',
+    description: 'Any writer withdraws a proposal; only the project lead revokes an agreed state (403 `agreement-revoke-lead-only`). The record stays.',
+    method: 'POST',
+    path: '/api/projects/[id]/topics/[topicId]/agreements/[agreementId]/revoke',
+    params: agreementParams,
+    body: topicAgreementRevokeSchema,
+    load: () => import('@/app/api/projects/[id]/topics/[topicId]/agreements/[agreementId]/revoke/route'),
   },
 ] as const satisfies readonly AgentOperation[]
