@@ -136,6 +136,11 @@ const getClientKey = (req) => {
 const sessionKey = (req) =>
   crypto.createHash('sha256').update(req.headers.cookie || getClientKey(req)).digest('hex')
 
+const refuseUpgrade = (socket, status, headers = '') => {
+  socket.write(`HTTP/1.1 ${status}\r\n${headers}Connection: close\r\n\r\n`)
+  socket.destroy()
+}
+
 async function wsUpgradeAllowed(clientKey) {
   if (!upgradeLimiter) return true
   const outcome = await consumeLimiter(upgradeLimiter, clientKey)
@@ -235,8 +240,7 @@ backendProxy.on('proxyReqWs', (proxyReq, req, socket) => {
   const oversized = findOversizedWsHeader(proxyReq.getHeaders())
   if (oversized) {
     console.warn('[WS Proxy] Header exceeds upstream line budget: %s (%d bytes)', oversized.name, oversized.bytes)
-    socket.write('HTTP/1.1 431 Request Header Fields Too Large\r\nConnection: close\r\n\r\n')
-    socket.destroy()
+    refuseUpgrade(socket, '431 Request Header Fields Too Large')
     proxyReq.destroy()
     return
   }
@@ -415,17 +419,13 @@ const startServer = async () => {
     const pathname = parsedUrl.pathname || '/'
 
     if (draining) {
-      socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n')
-      socket.destroy()
+      refuseUpgrade(socket, '503 Service Unavailable')
       return
     }
 
     if (pathname === '/websocket' || pathname.startsWith('/websocket')) {
       if (!(await wsUpgradeAllowed(getClientKey(req)))) {
-        socket.write(
-          'HTTP/1.1 429 Too Many Requests\r\nRetry-After: 60\r\nConnection: close\r\n\r\n'
-        )
-        socket.destroy()
+        refuseUpgrade(socket, '429 Too Many Requests', 'Retry-After: 60\r\n')
         return
       }
 
@@ -437,19 +437,13 @@ const startServer = async () => {
       try {
         const result = await resolveUpgradeTurnContext(req, projectId, conversationId)
         if (result.rejected) {
-          try {
-            socket.write(
-              'HTTP/1.1 503 Service Unavailable\r\nRetry-After: 5\r\nConnection: close\r\n\r\n'
-            )
-          } catch {}
-          socket.destroy()
+          refuseUpgrade(socket, '503 Service Unavailable', 'Retry-After: 5\r\n')
           return
         }
         if (result.ok && result.data) {
           if (result.data?.organizationId && result.data?.userId && !process.env.INTERNAL_API_TOKEN) {
             console.warn('[WS Proxy] Signed turn context unavailable: internal service token is not configured')
-            socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n')
-            socket.destroy()
+            refuseUpgrade(socket, '503 Service Unavailable')
             return
           }
           // nosemgrep: javascript.express.security.express-data-exfiltration.express-data-exfiltration
@@ -461,37 +455,26 @@ const startServer = async () => {
             })
           )
         } else if (result.status === 401 || result.status === 403) {
-          const statusText = result.status === 401 ? 'Unauthorized' : 'Forbidden'
-          try {
-            socket.write(`HTTP/1.1 ${result.status} ${statusText}\r\n\r\n`)
-          } catch {}
-          socket.destroy()
+          refuseUpgrade(socket, result.status === 401 ? '401 Unauthorized' : '403 Forbidden')
           return
         } else {
           console.warn(
             '[WS Proxy] Turn context unavailable (status: %s), rejecting upgrade',
             result.status
           )
-          try {
-            socket.write('HTTP/1.1 502 Bad Gateway\r\n\r\n')
-          } catch {}
-          socket.destroy()
+          refuseUpgrade(socket, '502 Bad Gateway')
           return
         }
       } catch (err) {
         console.warn('[WS Proxy] Turn context lookup failed:', err.message)
-        try {
-          socket.write('HTTP/1.1 500 Internal Server Error\r\n\r\n')
-        } catch {}
-        socket.destroy()
+        refuseUpgrade(socket, '500 Internal Server Error')
         return
       }
 
       const oversized = findOversizedWsHeader(req.headers)
       if (oversized) {
         console.warn('[WS Proxy] Header exceeds upstream line budget: %s (%d bytes)', oversized.name, oversized.bytes)
-        socket.write('HTTP/1.1 431 Request Header Fields Too Large\r\nConnection: close\r\n\r\n')
-        socket.destroy()
+        refuseUpgrade(socket, '431 Request Header Fields Too Large')
         return
       }
 
@@ -511,10 +494,7 @@ const startServer = async () => {
         )
       } catch (err) {
         console.error('[WS Proxy] Upgrade failed synchronously:', err.message)
-        try {
-          socket.write('HTTP/1.1 502 Bad Gateway\r\n\r\n')
-        } catch {}
-        socket.destroy()
+        refuseUpgrade(socket, '502 Bad Gateway')
       }
       return
     }
