@@ -43,15 +43,23 @@ const ends = BEATS.map((_, i) => (i + 1) / BEATS.length);
 </div>
 
 <style>
-  .story { height: calc(100svh - var(--header-height) + var(--length) * 78svh); margin-block: var(--space-8) var(--space-24); }
-  .story-stage { position: sticky; top: var(--header-height); height: calc(100svh - var(--header-height)); overflow: clip; }
-  .story canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .story { margin-block: var(--space-8) var(--space-24); }
+  .story canvas, .story-labels, .story-told { display: none; }
+  .story-words { display: grid; align-content: center; gap: var(--space-8); }
+  .story-words ol { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; text-wrap: balance; white-space: pre-line; }
 
-  .story-words { position: relative; display: grid; align-content: center; gap: var(--space-8); height: 100%; pointer-events: none; }
-  .story-words ol { display: grid; max-width: 9em; margin: 0; padding: 0; list-style: none; text-wrap: balance; white-space: pre-line; }
-  .story-words li { grid-area: 1 / 1; align-self: end; opacity: 0; }
-  .story-words li.is-shown { opacity: 1; }
-  .story-told { display: flex; gap: var(--space-1); width: 168px; }
+  @media screen {
+    .story:where(.is-told) { height: calc(100svh - var(--header-height) + var(--length) * 78svh); }
+    :where(.is-told) .story-stage { position: sticky; top: var(--header-height); height: calc(100svh - var(--header-height)); overflow: clip; }
+    .story:where(.is-told) canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+    :where(.is-told) .story-labels { display: block; }
+    :where(.is-told) .story-told { display: flex; gap: var(--space-1); width: 168px; }
+    :where(.is-told) .story-words { position: relative; height: 100%; pointer-events: none; }
+    :where(.is-told) .story-words ol { max-width: 9em; }
+    :where(.is-told) .story-words li { grid-area: 1 / 1; align-self: end; opacity: 0; }
+    :where(.is-told) .story-words li.is-shown { opacity: 1; }
+  }
+
   .story-told span { position: relative; flex: 1; height: var(--stroke-strong); overflow: clip; background: var(--line); }
   .story-told span::after { content: ""; position: absolute; inset: 0; background: var(--ink); transform: scaleX(clamp(0, (var(--told, 0) - var(--end)) * 7 + 1, 1)); transform-origin: left; }
 
@@ -68,7 +76,7 @@ const ends = BEATS.map((_, i) => (i + 1) / BEATS.length);
   .story-work { color: var(--ink-muted); }
 
   @media screen and (prefers-reduced-motion: no-preference) {
-    .story-words li { transform: translateY(var(--space-6)); transition: opacity var(--duration-tick) var(--ease-settle), transform 0s var(--duration-tick); }
+    :where(.is-told) .story-words li { transform: translateY(var(--space-6)); transition: opacity var(--duration-tick) var(--ease-settle), transform 0s var(--duration-tick); }
     .story-words li.is-past { transform: translateY(calc(-1 * var(--space-6))); }
     .story-words li.is-shown { transform: none; transition: opacity var(--duration-slow) var(--ease-settle) var(--duration-tick), transform var(--duration-reveal) var(--ease-settle) var(--duration-tick); }
     .story-labels > span { transition: opacity var(--duration-tick) var(--ease-settle); }
@@ -89,14 +97,6 @@ const ends = BEATS.map((_, i) => (i + 1) / BEATS.length);
     .story-words ol { max-width: none; white-space: normal; }
     .story-words li { align-self: start; }
     .story-told { order: -1; }
-  }
-
-  @media (scripting: none), print {
-    .story { height: auto; }
-    .story-stage { position: static; height: auto; }
-    .story canvas, .story-labels, .story-told { display: none; }
-    .story-words ol { max-width: none; gap: var(--space-4); }
-    .story-words li { grid-area: auto; opacity: 1; transform: none; }
   }
 </style>
 

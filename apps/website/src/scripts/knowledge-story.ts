@@ -342,4 +342,5 @@ export function tellKnowledgeStory(root: HTMLElement): void {
   new ResizeObserver(go).observe(canvas)
   still.addEventListener('change', go)
   addEventListener('scroll', go, { passive: true })
+  root.classList.add('is-told')
 }
