@@ -10060,6 +10060,10 @@
     "de": "Die Seitenleiste wechselt jetzt zwischen „Persönlich“ und „Projekt“: Unter „Persönlich“ finden Sie Ihre Chats ohne Projekt und Ihre eigenen Dateien in „Meine Ablage“, die nur Sie sehen."
   },
   {
+    "en": "The reasoning line above an answer now counts the same steps its opened list shows, and a step done several times says its count once. Its warning names what went wrong in a narrow window too, not only a number.",
+    "de": "Die Begründungszeile über einer Antwort zählt jetzt dieselben Schritte wie die aufgeklappte Liste darunter. Mehrfach ausgeführte Schritte werden einmal mit ihrer Anzahl angezeigt. Auch in schmalen Fenstern nennt die Warnung nun den Fehler statt nur eine Zahl."
+  },
+  {
     "en": "The register goes on past its first 100 rows when you scroll while a new search still loads.",
     "de": "Beim Scrollen zeigt das Register mehr als die ersten 100 Zeilen an, während eine neue Suche noch lädt."
   },
@@ -11318,6 +11322,10 @@
   {
     "en": "When colleagues have added documents since you last wrote in a project, or open points are waiting for you, its empty chat offers a short button for each. With nothing new, it stays empty.",
     "de": "Wenn Kolleginnen und Kollegen seit Ihrem letzten Beitrag in einem Projekt Dokumente hinzugefügt haben oder offene Punkte auf Sie warten, zeigt der leere Chat jeweils eine kompakte Schaltfläche. Gibt es nichts Neues, bleibt er leer."
+  },
+  {
+    "en": "When every step of an answer failed, the answer's header showed a green tick. It now shows a warning sign.",
+    "de": "Wenn alle Schritte einer Antwort fehlschlagen, wird im Header der Antwort jetzt ein Warnzeichen statt eines grünen Häkchens angezeigt."
   },
   {
     "en": "When everything an upload brought in has been read, your inbox tells you, with a summary of what arrived, where it was filed, what each file is, and what was held back or failed. Project settings list every upload with its outcome and who uploaded it.",
