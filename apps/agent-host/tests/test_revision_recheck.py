@@ -72,10 +72,11 @@ def stored(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def looked(monkeypatch):
-    calls: dict = {"states": [], "answers": []}
+    calls: dict = {"states": [], "answers": [], "offices": []}
 
     async def decide_many(states, questions, **kwargs):
         calls["states"].append(states)
+        calls["offices"].append(kwargs.get("organization_id"))
         return calls["answers"][: len(states)] or [None] * len(states)
 
     monkeypatch.setattr("agent.knowledge.revision_recheck.decisions.decide_many", decide_many)
@@ -98,13 +99,28 @@ def _marks(stored) -> list[dict]:
     ]
 
 
-async def _post(body: dict):
+def _marks_on_a_blank_sheet() -> list[dict]:
+    return [{"id": "m-lost", "page": 1, "x": 0.4, "y": 0.4, "w": 0.05, "h": 0.05, "text": "Tür?"}]
+
+
+async def _post(body: dict, office: str | None = None):
     app = FastAPI()
     router = APIRouter()
     add_revision_recheck_routes(router)
     app.include_router(router)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        return await client.post(URL, json=body)
+        return await client.post(URL, json=body, headers={"x-organization-id": office} if office else {})
+
+
+async def test_the_marks_are_judged_for_the_office_that_asks(stored, looked):
+    from knowledge_layer_testing.sheet_fixtures import SheetPage
+    from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
+
+    await _post({"older": OLDER, "newer": NEWER, "marks": _marks(stored)}, office="org_1")
+    stored[OLDER] = stored[NEWER] = build_sheet_pdf([SheetPage()])
+    await _post({"older": OLDER, "newer": NEWER, "marks": _marks_on_a_blank_sheet()}, office="org_1")
+
+    assert looked["offices"] == ["org_1", "org_1"]
 
 
 async def test_each_mark_comes_back_with_its_place_and_what_became_of_it(stored, looked):

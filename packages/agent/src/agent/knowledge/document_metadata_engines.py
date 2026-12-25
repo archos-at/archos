@@ -2,15 +2,10 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import TYPE_CHECKING
 from typing import Any
 
 from agent.common.db_utils import normalize_db_url as _normalize_db_url
 from agent.common.db_utils import redact_db_url
-
-if TYPE_CHECKING:
-    pass
-
 from agent.knowledge.document_metadata_constants import ENGINE_CACHE_MAX_SIZE
 from agent.knowledge.document_metadata_constants import ENGINE_CACHE_TTL_SECONDS
 from agent.knowledge.document_metadata_constants import logger
@@ -107,23 +102,6 @@ def _cleanup_stale_engines(cls, cache: dict[str, tuple[Any, float]]):
                     pass
 
 
-async def dispose_engine_async(cls, db_url: str):
-    with cls._cache_lock:
-        engine = cls._sync_engine_cache.pop(db_url, (None,))[0]
-        if engine:
-            try:
-                engine.dispose()
-            except RuntimeError, OSError:
-                pass
-
-        engine = cls._async_engine_cache.pop(db_url, (None,))[0]
-        if engine:
-            try:
-                await engine.dispose()
-            except RuntimeError, OSError:
-                pass
-
-
 def dispose_engine(cls, db_url: str):
     with cls._cache_lock:
         engine = cls._sync_engine_cache.pop(db_url, (None,))[0]
@@ -139,22 +117,3 @@ def dispose_engine(cls, db_url: str):
                 _dispose(engine)
             except RuntimeError, OSError:
                 pass
-
-
-def dispose_all_engines(cls):
-    with cls._cache_lock:
-        for key, (engine, _) in list(cls._sync_engine_cache.items()):
-            try:
-                engine.dispose()
-            except RuntimeError, OSError:
-                pass
-        cls._sync_engine_cache.clear()
-
-        for key, (engine, _) in list(cls._async_engine_cache.items()):
-            try:
-                _dispose(engine)
-            except RuntimeError, OSError:
-                pass
-        cls._async_engine_cache.clear()
-
-        cls._tables_initialized.clear()

@@ -66,15 +66,6 @@ class TestHooks:
 
         assert _paths() == ["Alt"]
 
-    def test_a_folder_rewrite_marks_the_old_and_the_new_path(self, agent_db):
-        _file("Bescheid.pdf", "Alt/Sub")
-        for path in ("Alt", "Alt/Sub"):
-            queue.drop("proj", path)
-
-        factory.rewrite_document_folder_paths("proj", "Alt", "Neu")
-
-        assert _paths() == ["Alt", "Neu", "Neu/Sub"]
-
     def test_an_ingest_names_the_organization(self, agent_db, quiet):
         from agent.common.cost_tracking import BudgetSnapshot
         from agent.common.cost_tracking import track_llm_costs

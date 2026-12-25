@@ -2,25 +2,30 @@ import importlib
 from types import SimpleNamespace
 
 rp = importlib.import_module("knowledge_layer.read_passage.tool")
+targets = importlib.import_module("knowledge_layer.read_passage.targets")
 
 
 def _doc(file_name: str, display_title: str | None = None) -> SimpleNamespace:
     return SimpleNamespace(file_name=file_name, display_title=display_title)
 
 
-class TestMatchPathUntouched:
+def _names(document: SimpleNamespace) -> set[str]:
+    return {name.strip().casefold() for name in targets._document_names(document)}
+
+
+class TestTheNamesOfADocument:
     def test_exact_and_case_insensitive_names_resolve(self):
         doc = _doc("oib-rl_2_ausgabe_mai_2023.pdf")
 
-        assert rp._matches(doc, "oib-rl_2_ausgabe_mai_2023.pdf".casefold())
-        assert rp._matches(doc, "OIB-RL_2_AUSGABE_MAI_2023.PDF".casefold())
+        assert "oib-rl_2_ausgabe_mai_2023.pdf" in _names(doc)
+        assert "OIB-RL_2_AUSGABE_MAI_2023.PDF".casefold() in _names(doc)
 
     def test_a_fragment_is_not_a_match(self):
         doc = _doc("oib-rl_2_ausgabe_mai_2023.pdf")
 
-        assert not rp._matches(doc, "oib-rl_2.pdf".casefold())
-        assert rp._matches(doc, "oib-richtlinie 2".casefold())
-        assert not rp._matches(_doc("oib-rl_2.3_ausgabe_mai_2023.pdf"), "oib-richtlinie 2".casefold())
+        assert "oib-rl_2.pdf" not in _names(doc)
+        assert "oib-richtlinie 2" in _names(doc)
+        assert "oib-richtlinie 2" not in _names(_doc("oib-rl_2.3_ausgabe_mai_2023.pdf"))
 
 
 class TestSuggestions:
@@ -43,7 +48,7 @@ class TestSuggestions:
         assert guesses
         for guess in guesses:
             folded = guess.strip().casefold()
-            assert any(rp._matches(doc, folded) for doc in docs), f"{guess!r} resolves to nothing in scope"
+            assert any(folded in _names(doc) for doc in docs), f"{guess!r} resolves to nothing in scope"
 
     def test_scope_restricted(self):
         in_scope = [_doc("Fremder_Bericht.pdf")]

@@ -23,11 +23,6 @@ from .factory_reads import get_document_doc_class  # noqa: F401 - the facade's n
 from .factory_reads import get_document_doc_class_suggestions  # noqa: F401 - the facade's name
 from .factory_reads import get_document_doc_classes  # noqa: F401 - the facade's name
 from .factory_reads import get_document_folder_paths  # noqa: F401 - the facade's name
-from .factory_reads import get_document_person_tags  # noqa: F401 - the facade's name
-from .factory_reads import get_document_person_topics  # noqa: F401 - the facade's name
-from .factory_reads import get_document_provenance  # noqa: F401 - the facade's name
-from .factory_reads import get_document_revision_suggestions  # noqa: F401 - the facade's name
-from .factory_reads import get_document_superseded_by  # noqa: F401 - the facade's name
 from .factory_reads import get_documents  # noqa: F401 - the facade's name
 from .factory_reads import get_superseded_files  # noqa: F401 - the facade's name
 from .factory_reads import get_superseded_ids  # noqa: F401 - the facade's name
@@ -147,14 +142,6 @@ def get_ingestor(
     logger.info(f"Created singleton ingestor instance for backend: {backend}")
 
     return instance
-
-
-def list_retrievers() -> list[str]:
-    return list(_RETRIEVER_REGISTRY.keys())
-
-
-def list_ingestors() -> list[str]:
-    return list(_INGESTOR_REGISTRY.keys())
 
 
 def set_active_ingestor(ingestor: BaseIngestor) -> None:
@@ -293,15 +280,6 @@ def adopt_document_id(collection: str, filename: str, document_id: str) -> bool:
     return _get_document_metadata_store().adopt_document_id(collection, filename, document_id)
 
 
-def update_document_tags(
-    collection: str, filename: str, tags: list[str] | None, *, document_id: str | None = None
-) -> bool:
-    changed = _get_document_metadata_store().update_tags(collection, filename, tags, document_id=document_id)
-    if changed:
-        _mark_document(collection, filename, document_id)
-    return changed
-
-
 def set_document_tags_by_person(
     collection: str, filename: str, tags: list[str] | None, *, document_id: str | None = None
 ) -> bool:
@@ -355,17 +333,6 @@ def set_document_page_count(
     collection: str, filename: str, page_count: int | None, *, document_id: str | None = None
 ) -> bool:
     return _get_document_metadata_store().set_page_count(collection, filename, page_count, document_id=document_id)
-
-
-def set_document_file_name(
-    collection: str, document_id: str, file_name: str, *, previous_file_name: str | None = None
-) -> bool:
-    changed = _get_document_metadata_store().set_file_name(
-        collection, document_id, file_name, previous_file_name=previous_file_name
-    )
-    if changed:
-        _mark_changed(collection, document_ids=[document_id])
-    return changed
 
 
 def set_document_superseded_by(
@@ -482,16 +449,6 @@ def set_document_provenance(
     )
 
 
-def rewrite_document_folder_paths(collection: str, from_path: str, to_path: str | None) -> int:
-    count, moved = _get_document_metadata_store().rewrite_folder_paths_moved(collection, from_path, to_path)
-    if moved:
-        from .folder_cards import mark_folders
-
-        mark_folders(collection, [from_path])
-        _mark_documents(collection, moved)
-    return count
-
-
 def unregister_summary(
     collection: str, filename: str, *, permanent: bool = False, document_id: str | None = None
 ) -> None:
@@ -512,39 +469,6 @@ def unregister_summary(
 
 def clear_collection_summaries(collection: str) -> None:
     _get_document_metadata_store().clear_collection(collection)
-
-
-def clear_all_summaries() -> None:
-    _get_document_metadata_store().clear_all()
-
-
-def is_retriever_registered(name: str) -> bool:
-    return name in _RETRIEVER_REGISTRY
-
-
-def is_ingestor_registered(name: str) -> bool:
-    return name in _INGESTOR_REGISTRY
-
-
-def get_default_retriever_backend() -> str:
-    return DEFAULT_RETRIEVER_BACKEND
-
-
-def get_default_ingestor_backend() -> str:
-    return DEFAULT_INGESTOR_BACKEND
-
-
-def get_knowledge_layer_config() -> dict[str, Any]:
-    return {
-        "retriever": {
-            "default_backend": DEFAULT_RETRIEVER_BACKEND,
-            "available_backends": list(_RETRIEVER_REGISTRY.keys()),
-        },
-        "ingestor": {
-            "default_backend": DEFAULT_INGESTOR_BACKEND,
-            "available_backends": list(_INGESTOR_REGISTRY.keys()),
-        },
-    }
 
 
 _SEARCH_RETRIEVER: BaseRetriever | None = None

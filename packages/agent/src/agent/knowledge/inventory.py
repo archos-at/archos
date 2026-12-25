@@ -10,8 +10,6 @@ from agent.common.source_kinds import SHELF_QUALIFIERS
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import parse_shelf
 from agent.knowledge.inventory_notes import INVENTORY_ORDER as _INVENTORY_ORDER
-from agent.knowledge.inventory_notes import focus_paragraph
-from agent.knowledge.inventory_notes import in_flight_paragraph
 from agent.knowledge.turn_inventory import get_inventory_drops
 from agent.knowledge.turn_inventory import get_norm_families
 from agent.knowledge.turn_inventory import get_turn_documents
@@ -275,10 +273,6 @@ def _sort_key(doc: Any) -> str:
     return _file_name_of(doc).lower()
 
 
-def _is_user_priority(shelf: Shelf | None) -> bool:
-    return shelf is None or shelf in _USER_SHELF_ORDER
-
-
 def allocate_inventory(docs: Sequence[Any], max_documents: int | None) -> list[Any]:
     return allocate_inventory_detailed(docs, max_documents)[0]
 
@@ -461,8 +455,6 @@ def render_inventory_block(
     docs: Sequence[Any],
     *,
     in_scope_shelves: Sequence[Any] | None = None,
-    focus_shelf: Shelf | str | None = None,
-    in_flight: Sequence[str] | None = None,
 ) -> str:
     groups: dict[Shelf, list[Any]] = {shelf: [] for shelf in _INVENTORY_ORDER}
     unknown: list[Any] = []
@@ -478,20 +470,10 @@ def render_inventory_block(
     scoped = _parse_scope_shelves(in_scope_shelves)
     if not scoped:
         scoped = _implied_shelves(groups)
-    focused = parse_shelf(focus_shelf)
 
-    show: list[Shelf] = []
-    for shelf in _INVENTORY_ORDER:
-        if focused is not None:
-            if shelf == focused:
-                show.append(shelf)
-            continue
-        if shelf in scoped or groups[shelf]:
-            show.append(shelf)
-    if not show and not unknown and not (in_flight or []):
+    show = [shelf for shelf in _INVENTORY_ORDER if shelf in scoped or groups[shelf]]
+    if not show and not unknown:
         return ""
-    if focused is not None:
-        unknown = []
 
     lines = [
         "## Knowledge-base inventory (index — NOT sources)",
@@ -523,17 +505,13 @@ def render_inventory_block(
     if shared:
         lines.extend((_SHARED_NAMES_NOTE, ""))
 
-    for paragraph in (in_flight_paragraph(in_flight), focus_paragraph(focused)):
-        if paragraph:
-            lines.extend((paragraph, ""))
-
     dropped = get_inventory_drops()
     for shelf in show:
         rows = groups.get(shelf, [])
         lines.append(f"### {_heading(shelf)}")
         lines.append(_SHELF_BLURBS[shelf])
         base_total = len(rows) + dropped.get(Shelf.BASE, 0)
-        if shelf == Shelf.BASE and focused != Shelf.BASE and base_total:
+        if shelf == Shelf.BASE and base_total:
             lines.extend(_folded_base_lines(base_total))
             lines.append("")
             continue

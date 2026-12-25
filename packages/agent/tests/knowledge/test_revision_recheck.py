@@ -189,7 +189,7 @@ class TestTheDrawings:
         ]
         looked["answers"].append(_said("fixed", {"fixed": 0.9}))
 
-        said = await recheck.recheck(older, newer, marks, look=True)
+        said = await recheck.recheck(older, newer, marks, look=True, organization_id=None)
 
         (states,) = looked["states"]
         assert looked["slot"] == "revision:recheck"
@@ -213,7 +213,7 @@ class TestTheDrawings:
         marks = [recheck.mark("door", 1, *_door_place(1.5), "Tür schlägt gegen den Waschtisch, nach Osten versetzen")]
         looked["answers"].append(_said("fixed", {"fixed": 0.9}))
 
-        said = await recheck.recheck(older, newer, marks, look=True)
+        said = await recheck.recheck(older, newer, marks, look=True, organization_id=None)
 
         ((state,),) = looked["states"]
         assert "drawn again, the same, 11.0 mm to the right on the sheet" in state[0]["text"]
@@ -230,7 +230,7 @@ class TestTheDrawings:
         region = recheck_page(older, newer).regions[0]
         marks = [recheck.mark("dim", 1, region["x"], region["y"], region["w"], region["h"], "")]
 
-        await recheck.recheck(older, newer, marks, look=True)
+        await recheck.recheck(older, newer, marks, look=True, organization_id=None)
 
         ((state,),) = looked["states"]
         assert "Measured from the files" not in state[0]["text"]
@@ -248,7 +248,7 @@ class TestTheDrawings:
         region = recheck_page(older, newer).regions[0]
         marks = [recheck.mark("dim", 1, region["x"], region["y"], region["w"], region["h"], "")]
 
-        said = await recheck.recheck(older, newer, marks, look=True)
+        said = await recheck.recheck(older, newer, marks, look=True, organization_id=None)
 
         assert said[0]["verdict"] == "changed" and said[0]["sure"] is None and said[0]["method"] == "geometry"
 
@@ -257,7 +257,7 @@ class TestTheDrawings:
         region = recheck_page(older, newer).regions[0]
         marks = [recheck.mark("dim", 1, region["x"], region["y"], region["w"], region["h"], "")]
 
-        said = await recheck.recheck(older, newer, marks, look=False)
+        said = await recheck.recheck(older, newer, marks, look=False, organization_id=None)
 
         assert looked["states"] == [] and said[0]["verdict"] == "changed"
 
@@ -265,15 +265,19 @@ class TestTheDrawings:
         older = _floor_plan()
         marks = [recheck.mark("p2", 2, 0.1, 0.1, 0.1, 0.1, "")]
 
-        assert (await recheck.recheck(older, older, marks, look=True))[0]["reason"] == "page_missing"
-        assert (await recheck.recheck(b"no pdf", older, marks, look=True))[0]["reason"] == "not_a_drawing"
+        (missing,) = await recheck.recheck(older, older, marks, look=True, organization_id=None)
+        (unread,) = await recheck.recheck(b"no pdf", older, marks, look=True, organization_id=None)
+
+        assert (missing["reason"], unread["reason"]) == ("page_missing", "not_a_drawing")
 
     async def test_sheets_that_cannot_be_laid_on_one_another_have_no_verdict(self, looked):
         from knowledge_layer_testing.sheet_fixtures import SheetPage
         from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 
         empty = build_sheet_pdf([SheetPage()])
-        said = await recheck.recheck(empty, empty, [recheck.mark("a", 1, 0.1, 0.1, 0.1, 0.1, "")], look=True)
+        said = await recheck.recheck(
+            empty, empty, [recheck.mark("a", 1, 0.1, 0.1, 0.1, 0.1, "")], look=True, organization_id=None
+        )
 
         assert said[0]["verdict"] is None and said[0]["reason"] == "not_aligned" and said[0]["placed"] is None
 
@@ -393,7 +397,7 @@ class TestSheetsThatCannotBeLaid:
         by_slot["answers"][recheck.SLOT] = _said("still", {"still": 0.7})
         marks = [recheck.mark("a", 1, 0.4, 0.4, 0.05, 0.05, "Tür?")]
 
-        (said,) = await recheck.recheck(unaligned, unaligned, marks, look=True)
+        (said,) = await recheck.recheck(unaligned, unaligned, marks, look=True, organization_id=None)
 
         ((states, questions),) = by_slot["place"]
         assert [part["type"] for part in states[0]] == ["text", "image_url"]
@@ -409,7 +413,7 @@ class TestSheetsThatCannotBeLaid:
         by_slot["answers"][revision_place.SLOT] = _choice("place", "none", 0.9)
         marks = [recheck.mark("a", 1, 0.4, 0.4, 0.05, 0.05, "")]
 
-        (said,) = await recheck.recheck(unaligned, unaligned, marks, look=True)
+        (said,) = await recheck.recheck(unaligned, unaligned, marks, look=True, organization_id=None)
 
         assert (said["verdict"], said["reason"], said["placed"]) == (None, "not_aligned", None)
         assert by_slot["verdict"] == []
@@ -417,7 +421,7 @@ class TestSheetsThatCannotBeLaid:
     async def test_without_leave_to_look_nothing_is_searched(self, unaligned, by_slot):
         marks = [recheck.mark("a", 1, 0.4, 0.4, 0.05, 0.05, "")]
 
-        (said,) = await recheck.recheck(unaligned, unaligned, marks, look=False)
+        (said,) = await recheck.recheck(unaligned, unaligned, marks, look=False, organization_id=None)
 
         assert by_slot["place"] == [] and said["reason"] == "not_aligned"
 
@@ -425,6 +429,6 @@ class TestSheetsThatCannotBeLaid:
         by_slot["answers"][revision_place.SLOT] = _choice("place", "c3", 0.8)
         marks = [recheck.mark("a", 1, 0.4, 0.4, 0.05, 0.05, "")]
 
-        (said,) = await recheck.recheck(unaligned, unaligned, marks, look=True)
+        (said,) = await recheck.recheck(unaligned, unaligned, marks, look=True, organization_id=None)
 
         assert (said["verdict"], said["method"]) == ("changed", "decision") and said["placed"] is not None

@@ -19,7 +19,6 @@ from knowledge_layer.embedding import EMBED_BATCH_SIZE
 from knowledge_layer.embedding import EMBED_MAX_RETRIES
 from knowledge_layer.embedding import QUERY_EMBED_TIMEOUT_SECONDS
 from knowledge_layer.embedding import embed_fingerprint_metadata
-from knowledge_layer.env import env_int
 
 from .lexical_query import lexical_inputs
 from .query_embeddings import QueryEmbeddingCache
@@ -45,7 +44,6 @@ def _filters_fingerprint(filters: dict[str, Any] | None) -> str:
 class LlamaIndexRetriever(BaseRetriever):
     DEFAULT_EMBED_MODEL = os.environ.get("EMBED_MODEL", "openai/text-embedding-3-large")
     DEFAULT_EMBED_BASE_URL = os.environ.get("EMBED_BASE_URL", "https://openrouter.ai/api/v1")
-    DEFAULT_TOP_K = env_int("RETRIEVER_TOP_K", 10)
     DEFAULT_HYBRID_SEARCH = os.environ.get("HYBRID_RETRIEVAL", "true").strip().lower() not in {
         "0",
         "false",
@@ -60,7 +58,6 @@ class LlamaIndexRetriever(BaseRetriever):
 
         self.embed_model_name = self.config.get("embed_model", self.DEFAULT_EMBED_MODEL)
         self.embed_base_url = self.config.get("embed_base_url", self.DEFAULT_EMBED_BASE_URL)
-        self.default_top_k = self.config.get("top_k", self.DEFAULT_TOP_K)
         self.hybrid_search = bool(self.config.get("hybrid_search", self.DEFAULT_HYBRID_SEARCH))
 
         self._embed_model = None
@@ -407,8 +404,3 @@ class LlamaIndexRetriever(BaseRetriever):
 
     def normalize(self, raw_result: Any) -> Chunk:
         return chunk_from_node(raw_result)
-
-    async def health_check(self) -> bool:
-        from knowledge_layer.vector_store import healthy as qdrant_healthy
-
-        return await asyncio.to_thread(qdrant_healthy)

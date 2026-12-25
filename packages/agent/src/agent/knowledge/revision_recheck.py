@@ -239,12 +239,13 @@ async def _placed(
     marks: Sequence[Mark],
     answers: list[dict[str, Any]],
     pages: dict[int, revision_geometry.GeometricChanges],
+    organization_id: str | None,
 ) -> list[dict[str, Any]]:
     lost = [index for index, found in enumerate(answers) if _lost(found)]
     if not lost:
         return answers
     searches = [search_for(marks[index], pages.get(marks[index].page)) for index in lost]
-    found = await revision_place.place(*pdfs, searches)
+    found = await revision_place.place(*pdfs, searches, organization_id=organization_id)
     out = list(answers)
     for index, where in zip(lost, found, strict=True):
         if where is not None:
@@ -260,6 +261,7 @@ async def _looked(
     marks: Sequence[Mark],
     answers: list[dict[str, Any]],
     pages: dict[int, revision_geometry.GeometricChanges],
+    organization_id: str | None,
 ) -> list[dict[str, Any]]:
     asked: dict[int, list[int]] = {}
     for index, found in enumerate(answers):
@@ -273,7 +275,9 @@ async def _looked(
         order.extend(zip(indices, entries, strict=True))
     if not shown:
         return answers
-    decided = await decisions.decide_many(shown, QUESTIONS, slot=SLOT, timeout=TIMEOUT_S)
+    decided = await decisions.decide_many(
+        shown, QUESTIONS, slot=SLOT, timeout=TIMEOUT_S, organization_id=organization_id
+    )
     out = list(answers)
     for (index, entry), decision in zip(order, decided, strict=True):
         out[index] = _followed(judged(out[index], decision), entry)
@@ -312,7 +316,9 @@ def _first(found: Mark, read: set[int], last: int, pages: dict[int, Any]) -> dic
     return answer(found, reason="not_aligned") if changes is None else geometric(found, changes)
 
 
-async def recheck(older_pdf: bytes, newer_pdf: bytes, marks: Sequence[Mark], *, look: bool) -> list[dict[str, Any]]:
+async def recheck(
+    older_pdf: bytes, newer_pdf: bytes, marks: Sequence[Mark], *, look: bool, organization_id: str | None
+) -> list[dict[str, Any]]:
     try:
         last = min(await asyncio.to_thread(page_counts, older_pdf, newer_pdf))
     except Exception:  # noqa: BLE001 - a file pdfium cannot open is no drawing to recheck on
@@ -325,11 +331,11 @@ async def recheck(older_pdf: bytes, newer_pdf: bytes, marks: Sequence[Mark], *, 
     if not look:
         return answers
     try:
-        answers = await _placed((older_pdf, newer_pdf), marks, answers, pages)
+        answers = await _placed((older_pdf, newer_pdf), marks, answers, pages, organization_id)
     except Exception:  # noqa: BLE001 - a mark the model could not find again keeps what geometry said
         logger.info("The decision model did not place the marks geometry lost", exc_info=True)
     try:
-        return await _looked((older_pdf, newer_pdf), marks, answers, pages)
+        return await _looked((older_pdf, newer_pdf), marks, answers, pages, organization_id)
     except Exception:  # noqa: BLE001 - a place the model did not look at stays "changed, check it"
         logger.info("The decision model did not look at the rechecked marks", exc_info=True)
         return answers

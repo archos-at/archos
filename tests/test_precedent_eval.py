@@ -174,7 +174,7 @@ def test_the_fixture_permit_records_are_of_documents_the_office_holds_and_the_in
         document_id for document_id, document in documents.items() if "Bescheid" in (document.get("tags") or [])
     }
 
-    assert permits["records"], "no record at all: render_fixture_permits.py has not been run"
+    assert permits["records"]
     assert set(permits["records"]) <= set(documents)
     assert set(permits["records"]) <= permit_decisions
     assert set(permits["records"]) == permit_decisions

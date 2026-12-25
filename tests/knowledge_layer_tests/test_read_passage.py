@@ -9,7 +9,6 @@ from knowledge_layer.read_passage import PassageTarget
 from knowledge_layer.read_passage import ReadPassageConfig
 from knowledge_layer.read_passage import _clause_sort_key
 from knowledge_layer.read_passage import _document_names
-from knowledge_layer.read_passage import _matches
 from knowledge_layer.read_passage import _page_clauses
 from knowledge_layer.read_passage import _passage_filters
 from knowledge_layer.read_passage import read_passage
@@ -27,6 +26,10 @@ OIB_TARGET = PassageTarget(collection="base_corpus", file_name=OIB, shelf=None)
 
 def _document(file_name: str, display_title: str | None = None) -> SimpleNamespace:
     return SimpleNamespace(file_name=file_name, display_title=display_title, summary=None, tags=None)
+
+
+def _answers_to(document: SimpleNamespace, wanted: str) -> bool:
+    return any(name.strip().casefold() == wanted for name in _document_names(document))
 
 
 def _chunk(*, clause: str | None = None, page: int | None = None, content: str = "Text", chunk_id: str = "c1") -> Chunk:
@@ -110,19 +113,19 @@ class TestResolution:
         document = _document("oib-rl-2-3-text-b0617800e09a.pdf", "OIB-Richtlinie 2.3, Ausgabe 2023")
         names = _document_names(document)
         assert {"OIB-Richtlinie 2.3, Ausgabe 2023", "OIB-Richtlinie 2.3", "OIB 2.3", "OIB-RL 2.3"} <= set(names)
-        assert _matches(document, "oib 2.3")
-        assert not _matches(document, "oib 2")
+        assert _answers_to(document, "oib 2.3")
+        assert not _answers_to(document, "oib 2")
 
     @pytest.mark.parametrize(
         "wanted",
         ["OIB 2.1", "OIB-RL 2.1", "OIB-Richtlinie 2.1", "oib-richtlinie 2.1"],
     )
     def test_a_member_answers_to_the_names_the_family_line_uses(self, wanted: str):
-        assert _matches(_document("oib-rl_2.1_ausgabe_mai_2023.pdf"), wanted.strip().casefold())
+        assert _answers_to(_document("oib-rl_2.1_ausgabe_mai_2023.pdf"), wanted.strip().casefold())
 
     @pytest.mark.parametrize("wanted", ["OIB 2", "OIB-RL 2", "OIB-Richtlinie 2"])
     def test_a_parts_alias_never_opens_its_sibling(self, wanted: str):
-        assert not _matches(_document("oib-rl_2.1_ausgabe_mai_2023.pdf"), wanted.casefold())
+        assert not _answers_to(_document("oib-rl_2.1_ausgabe_mai_2023.pdf"), wanted.casefold())
 
     def test_a_guide_gets_no_member_alias(self):
         names = _document_names(_document("oib-rl_2_leitfaden_ausgabe_mai_2023.pdf"))
@@ -133,15 +136,15 @@ class TestResolution:
         [OIB, OIB.upper(), "  OIB-Richtlinie 2, Ausgabe Mai 2023  "],
     )
     def test_any_of_its_names_resolves_it(self, wanted: str):
-        assert _matches(_document(OIB), wanted.strip().casefold())
+        assert _answers_to(_document(OIB), wanted.strip().casefold())
 
     def test_a_near_name_does_not(self):
-        assert not _matches(_document("oib-rl_2.3_ausgabe_mai_2023.pdf"), "oib-richtlinie 2, ausgabe mai 2023")
+        assert not _answers_to(_document("oib-rl_2.3_ausgabe_mai_2023.pdf"), "oib-richtlinie 2, ausgabe mai 2023")
 
     def test_an_edition_title_also_answers_to_the_work_it_is_an_edition_of(self):
         guideline = _document("oib-rl-3-2023-text-192f7d863f80.pdf", "OIB-Richtlinie 3, Ausgabe Mai 2023")
 
-        assert _matches(guideline, "oib-richtlinie 3")
+        assert _answers_to(guideline, "oib-richtlinie 3")
 
     def test_an_amendment_or_a_guide_never_answers_to_the_guideline_name(self):
         amendment = _document(
@@ -152,8 +155,8 @@ class TestResolution:
         )
 
         for document in (amendment, notes):
-            assert not _matches(document, "oib-richtlinie 3")
-        assert _matches(notes, "oib-richtlinie 3 - erläuterungen")
+            assert not _answers_to(document, "oib-richtlinie 3")
+        assert _answers_to(notes, "oib-richtlinie 3 - erläuterungen")
 
     def test_a_title_without_an_edition_keeps_its_whole_name(self):
         assert _document_names(_document("Plan.pdf", "Lageplan, Bauteil A")) == ["Plan.pdf", "Lageplan, Bauteil A"]

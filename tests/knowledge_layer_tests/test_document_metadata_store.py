@@ -391,11 +391,11 @@ class TestDocumentMetadataStore:
             assert "tags_set_by" in {c["name"] for c in inspect(engine).get_columns("document_metadata")}
 
             assert store.get_all("c")[0].tags == ["Grundriss"]
-            assert store.get_person_tags_batch("c", ["old.pdf"]) == {}
+            store.register("c", "old.pdf", "Read again.", tags=["Ansicht"])
+            assert store.get_all("c")[0].tags == ["Ansicht"], "nobody had set the tags of the old row"
 
             assert store.set_tags_by_person("c", "old.pdf", ["Schnitt"]) is True
             store.register("c", "old.pdf", "Newer.", tags=["Bescheid"])
-            assert store.get_person_tags_batch("c", ["old.pdf"]) == {"old.pdf": ["Schnitt"]}
             assert store.get_all("c")[0].tags == ["Schnitt"]
 
             engine.dispose()
@@ -540,45 +540,6 @@ class TestDocumentMetadataStore:
         with pytest.raises(Exception, match="refused"):
             delete(store)
 
-    def test_clear_all(self, store):
-        store.register("collection1", "doc1.pdf", "Summary 1")
-        store.register("collection2", "doc2.pdf", "Summary 2")
-
-        store.clear_all()
-
-        assert store.get_all("collection1") == []
-        assert store.get_all("collection2") == []
-
-    def test_update_tags_roundtrip(self, store):
-        store.register("coll", "plan.pdf", "A floor plan.", tags=["Grundriss"])
-
-        assert store.update_tags("coll", "plan.pdf", ["Schnitt", "Brandschutz"]) is True
-
-        docs = {d.file_name: d for d in store.get_all("coll")}
-        assert docs["plan.pdf"].tags == ["Schnitt", "Brandschutz"]
-        assert docs["plan.pdf"].summary == "A floor plan."
-
-    def test_update_tags_empty_clears(self, store):
-        store.register("coll", "plan.pdf", "A floor plan.", tags=["Grundriss"])
-
-        assert store.update_tags("coll", "plan.pdf", []) is True
-
-        docs = {d.file_name: d for d in store.get_all("coll")}
-        assert docs["plan.pdf"].tags is None
-
-    def test_update_tags_missing_row_returns_false(self, store):
-        assert store.update_tags("coll", "ghost.pdf", ["Grundriss"]) is False
-        assert store.get_all("coll") == []
-
-    def test_update_tags_overwrites_machine_tags_and_returns_true(self, store):
-        store.register("coll", "plan.pdf", "A floor plan.", tags=["Grundriss"])
-        store.register("coll", "plan.pdf", "A floor plan.", tags=["Grundriss"])  # re-ingest, still machine
-
-        assert store.update_tags("coll", "plan.pdf", ["Schnitt"]) is True
-
-        assert store.get_all("coll")[0].tags == ["Schnitt"]
-        assert store.get_person_tags_batch("coll", ["plan.pdf"]) == {}
-
     def test_a_re_register_keeps_the_tags_a_person_set(self, store):
         store.register("coll", "plan.pdf", "First summary.", tags=["Grundriss"])
         assert store.set_tags_by_person("coll", "plan.pdf", ["Schnitt", "Brandschutz"]) is True
@@ -596,37 +557,6 @@ class TestDocumentMetadataStore:
         store.register("coll", "plan.pdf", "A plan.", tags=["Schnitt"])
 
         assert store.get_all("coll")[0].tags is None
-
-    def test_update_tags_leaves_person_tags_alone_and_returns_false(self, store):
-        store.register("coll", "plan.pdf", "A floor plan.", tags=["Grundriss"])
-        store.set_tags_by_person("coll", "plan.pdf", ["Schnitt"])
-
-        assert store.update_tags("coll", "plan.pdf", ["Bescheid"]) is False
-
-        doc = store.get_all("coll")[0]
-        assert doc.tags == ["Schnitt"]
-        assert doc.summary == "A floor plan."
-
-    def test_person_tags_batch_returns_only_rows_a_person_set(self, store):
-        store.register("coll", "machine.pdf", "M.", tags=["Grundriss"])
-        store.register("coll", "person.pdf", "P.", tags=["Schnitt"])
-        store.register("coll", "untagged.pdf", "U.")
-        store.register("coll", "cleared.pdf", "C.", tags=["Bescheid"])
-        store.set_tags_by_person("coll", "person.pdf", ["Brandschutz"])
-        store.set_tags_by_person("coll", "cleared.pdf", [])
-
-        result = store.get_person_tags_batch(
-            "coll", ["machine.pdf", "person.pdf", "untagged.pdf", "cleared.pdf", "ghost.pdf"]
-        )
-
-        assert result == {"person.pdf": ["Brandschutz"], "cleared.pdf": []}
-
-    def test_person_tags_batch_empty_input_and_other_collection(self, store):
-        store.register("coll_a", "plan.pdf", "A.", tags=["Grundriss"])
-        store.set_tags_by_person("coll_a", "plan.pdf", ["Schnitt"])
-
-        assert store.get_person_tags_batch("coll_a", []) == {}
-        assert store.get_person_tags_batch("coll_b", ["plan.pdf"]) == {}
 
     def test_set_tags_by_person_missing_row_returns_false(self, store):
         assert store.set_tags_by_person("coll", "ghost.pdf", ["Grundriss"]) is False
@@ -813,7 +743,7 @@ class TestMigrationFailureNotCached:
                 assert "tags" in self._columns(engine)
             finally:
                 engine.dispose()
-                await DocumentMetadataStore.dispose_engine_async(db_url)
+                DocumentMetadataStore.dispose_engine(db_url)
                 DocumentMetadataStore._tables_initialized.discard(db_url)
 
 
@@ -880,19 +810,6 @@ class TestTopicsAndCapture:
         doc = store.get_all("coll")[0]
         assert doc.tags == ["Grundriss"]
         assert doc.topics == ["Fluchtweg"]
-
-    def test_person_topics_batch_returns_only_rows_a_person_set(self, store):
-        store.register("coll", "machine.pdf", "M.", topics=["Attika"])
-        store.register("coll", "person.pdf", "P.", topics=["Attika"])
-        store.register("coll", "cleared.pdf", "C.", topics=["Attika"])
-        store.set_topics_by_person("coll", "person.pdf", ["Fluchtweg"])
-        store.set_topics_by_person("coll", "cleared.pdf", [])
-
-        result = store.get_person_topics_batch("coll", ["machine.pdf", "person.pdf", "cleared.pdf", "ghost.pdf"])
-
-        assert result == {"person.pdf": ["Fluchtweg"], "cleared.pdf": []}
-        assert store.get_person_topics_batch("coll", []) == {}
-        assert store.get_person_topics_batch("other", ["person.pdf"]) == {}
 
     def test_vocabulary_orders_by_documents_then_alphabetically(self, store):
         store.register("coll", "a.pdf", "A.", topics=["Attika", "Fluchtweg"])
@@ -1096,7 +1013,6 @@ class TestPageCount:
     def test_set_and_read_back_through_the_listing(self, store):
         store.register("oib", "plan.pdf", "Grundriss.")
         assert store.set_page_count("oib", "plan.pdf", 14) is True
-        assert store.get_page_count("oib", "plan.pdf") == 14
         (doc,) = store.get_all("oib")
         assert doc.page_count == 14
         (batch,) = store.get_many("oib", ["plan.pdf"])
@@ -1106,27 +1022,27 @@ class TestPageCount:
         store.register("oib", "plan.pdf", "Grundriss.")
         store.set_page_count("oib", "plan.pdf", 4)
         store.register("oib", "plan.pdf", "Grundriss, neu gelesen.")
-        assert store.get_page_count("oib", "plan.pdf") == 4
+        assert store.get_all("oib")[0].page_count == 4
         store.set_page_count("oib", "plan.pdf", 6)
-        assert store.get_page_count("oib", "plan.pdf") == 6
+        assert store.get_all("oib")[0].page_count == 6
 
     def test_none_clears_the_count(self, store):
         store.register("oib", "plan.pdf", "Grundriss.")
         store.set_page_count("oib", "plan.pdf", 4)
         store.set_page_count("oib", "plan.pdf", None)
-        assert store.get_page_count("oib", "plan.pdf") is None
+        assert store.get_all("oib")[0].page_count is None
 
     def test_a_text_file_has_no_count(self, store):
         store.register("oib", "notiz.txt", "Notiz.")
         assert store.set_page_count("oib", "notiz.txt", 0) is True
-        assert store.get_page_count("oib", "notiz.txt") is None
+        assert store.get_all("oib")[0].page_count is None
 
     def test_set_is_update_only(self, store):
         assert store.set_page_count("oib", "missing.pdf", 3) is False
-        assert store.get_page_count("oib", "missing.pdf") is None
+        assert store.get_all("oib") == []
 
     def test_invalid_values_are_not_stored(self, store):
         store.register("oib", "plan.pdf", "Grundriss.")
         for bad in (True, -2, "7"):
             store.set_page_count("oib", "plan.pdf", bad)
-            assert store.get_page_count("oib", "plan.pdf") is None
+            assert store.get_all("oib")[0].page_count is None

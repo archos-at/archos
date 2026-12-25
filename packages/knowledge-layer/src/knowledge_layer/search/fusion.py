@@ -1,5 +1,4 @@
 import logging
-from contextlib import suppress
 
 from .chunk_noise import without_noise
 from .document_groups import document_key
@@ -135,11 +134,8 @@ def merge_results(results, query: str, top_k: int, backend_name: str, max_per_do
         detail = "; ".join([*mismatches, *failures])
         return RetrievalResult(success=False, chunks=[], query=query, backend=backend, error_message=detail)
 
-    merged_chunks = []
-    for chunk, _fused_rank, fused_score in _fuse_channels([_rank_channel(result.chunks) for result in answered]):
-        with suppress(Exception):
-            chunk.fusion_score = fused_score
-        merged_chunks.append(chunk)
+    channels = [_rank_channel(result.chunks) for result in answered]
+    merged_chunks = [chunk for chunk, _fused_rank, _fused_score in _fuse_channels(channels)]
 
     merged_chunks = open_file_first(merged_chunks, max_per_document)
     merged_top_k = apply_diversity_cap(merged_chunks, top_k, max_per_document)

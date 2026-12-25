@@ -7,6 +7,7 @@ from agent.knowledge.inventory import document_identity
 from agent.knowledge.inventory import render_inventory_block
 from agent.knowledge.inventory import shelf_hint_from_query
 from agent.knowledge.inventory import stamp_document
+from agent.knowledge.inventory_notes import in_flight_paragraph
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.scoping import ScopedCollection
 from agent.knowledge.turn_inventory import set_inventory_drops
@@ -200,20 +201,6 @@ class TestRenderInventoryBlock:
         text = render_inventory_block([_doc("oib-rl_2.pdf", collection="base_corpus", shelf="base")])
         assert "### Bürobibliothek" not in text
 
-    def test_listing_focus_hides_other_shelves(self):
-        docs = [
-            _doc("oib-rl_2.pdf", collection="base_corpus", shelf="base"),
-            _doc("Lacknergasse.pdf", collection="proj_1", shelf="project"),
-            _doc("Buero-Standard.pdf", collection="archiv_org", shelf="office_shelf"),
-        ]
-        text = render_inventory_block(docs, focus_shelf=Shelf.OFFICE_SHELF)
-        assert "Buero-Standard.pdf" in text
-        assert "oib-rl_2.pdf" not in text
-        assert "Lacknergasse.pdf" not in text
-        assert "### Bürobibliothek" in text
-        assert "### Basiswissen" not in text
-        assert "other shelves" in text.lower()
-
 
 class TestShelfHintFromQuery:
     def test_office_shelf_typos_and_german(self):
@@ -327,13 +314,6 @@ class TestBaseShelfIsFolded:
         assert "oib-rl_7.pdf" not in text
         assert "39 files" in text
 
-    def test_a_listing_turn_about_base_still_gets_every_name(self):
-        docs = [_doc(f"oib-rl_{i}.pdf", collection="base_corpus", shelf="base") for i in range(39)]
-        text = render_inventory_block(docs, focus_shelf=Shelf.BASE)
-
-        assert "oib-rl_7.pdf" in text
-        assert "39 files" not in text
-
     def test_the_count_includes_what_the_cap_dropped(self):
         docs = [_doc(f"oib-rl_{i:02d}.pdf", collection="base_corpus", shelf="base") for i in range(39)]
         kept, dropped = allocate_inventory_detailed(docs, max_documents=10)
@@ -374,32 +354,21 @@ class TestTruncationEdgesTheFirstPassMissed:
 
 class TestFilesStillBeingRead:
     def test_it_names_a_file_that_is_still_being_read(self):
-        block = render_inventory_block(
-            [_doc("oib-rl_2.pdf", collection="base_corpus")],
-            in_scope_shelves=[ScopedCollection("base_corpus", Shelf.BASE)],
-            in_flight=["grundriss_eg.pdf"],
-        )
+        block = in_flight_paragraph(["grundriss_eg.pdf"])
 
         assert "grundriss_eg.pdf" in block
         assert "NOT in the inventory above" in block
         assert "still being processed" in block
 
     def test_a_bulk_upload_carries_the_shape_and_not_the_list(self):
-        block = render_inventory_block(
-            [_doc("oib-rl_2.pdf", collection="base_corpus")],
-            in_scope_shelves=[ScopedCollection("base_corpus", Shelf.BASE)],
-            in_flight=[f"plan_{i}.pdf" for i in range(40)],
-        )
+        block = in_flight_paragraph([f"plan_{i}.pdf" for i in range(40)])
 
         assert "plan_0.pdf" in block
         assert "plan_39.pdf" not in block
         assert "35 weitere" in block
 
-    def test_a_first_upload_still_gets_a_block(self):
-        block = render_inventory_block([], in_flight=["erste_datei.pdf"])
-
-        assert block != ""
-        assert "erste_datei.pdf" in block
+    def test_nothing_is_said_when_every_file_is_read(self):
+        assert in_flight_paragraph([]) is None
 
 
 class TestTheFamiliesAreNamed:
@@ -427,17 +396,6 @@ class TestTheFamiliesAreNamed:
         assert "OIB-Richtlinie 2: 2, 2.1, 2.2, 2.3" in text
         assert "OIB-Richtlinie 4: 4" in text
         assert "oib-rl_2.3_ausgabe_mai_2023.pdf" not in text
-
-    def test_a_listing_turn_about_base_prints_names_rather_than_families(self):
-        from agent.common.norm_registry import oib_families
-
-        names = ["oib-rl_2_x.pdf", "oib-rl_2.3_x.pdf"]
-        set_norm_families(oib_families(names))
-
-        text = render_inventory_block(self._base(*names), focus_shelf=Shelf.BASE)
-
-        assert "oib-rl_2.3_x.pdf" in text
-        assert "Richtlinien-Familien" not in text
 
 
 class TestTopicsAndCaptureInTheInventory:

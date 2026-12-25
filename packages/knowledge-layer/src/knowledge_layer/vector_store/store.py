@@ -441,13 +441,6 @@ class QdrantStore:
         self._sound_text.add(physical)
         return True
 
-    def health(self) -> bool:
-        try:
-            self.client.get_aliases()
-            return True
-        except Exception:  # noqa: BLE001 - a health probe reports, it does not raise
-            return False
-
 
 _store: QdrantStore | None = None
 _store_lock = threading.Lock()

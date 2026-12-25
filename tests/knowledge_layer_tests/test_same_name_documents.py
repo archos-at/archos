@@ -101,14 +101,6 @@ class TestTwoDocumentsThatShareAName:
         assert listed["doc-eg"].file_id != listed["doc-og"].file_id
         assert {info.file_name for info in listed.values()} == {PLAN}
 
-    def test_deleting_by_a_listed_id_deletes_that_document_only(self, two_plans):
-        (listed,) = [info for info in two_plans.list_files(SCOPE) if info.document_id == "doc-og"]
-
-        assert two_plans.delete_file(listed.file_id, SCOPE) is True
-
-        assert _points("doc-og") == {}
-        assert _points("doc-eg")
-
 
 class TestADocumentHalfGivenItsId:
     def test_is_listed_once_under_its_id(self, ingestor):
@@ -138,17 +130,6 @@ class TestTheNamesOfADocument:
         write(SCOPE, [record("OG", PLAN, chunk_id="og-1")], {"document_id": "doc-og"})
         write(SCOPE, [record("vor den Ids", PLAN, chunk_id="legacy-1")])
         return ingestor
-
-    def test_while_names_still_reach_identified_points_a_job_without_an_id_finds_every_point_of_its_name(
-        self, seeded, monkeypatch
-    ):
-        from knowledge_layer.vector_store import name_scope
-
-        monkeypatch.setattr(name_scope, "NAMES_SKIP_IDENTIFIED_POINTS", False)
-
-        found = seeded._chunk_ids_of(SCOPE, [PLAN])
-
-        assert sorted(chunk_id for chunk_id, _stored in found) == ["eg-1", "eg-2", "legacy-1", "og-1"]
 
     def test_a_delete_by_id_reads_only_the_names_of_points_without_an_id(self, seeded, monkeypatch):
         write(SCOPE, [record("hochgeladen", "tmpab12cd34_Plan.txt", chunk_id="tmp-1")])

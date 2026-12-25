@@ -3,12 +3,10 @@ import threading
 import time
 from abc import ABC
 from abc import abstractmethod
-from collections.abc import Callable
 from collections.abc import Mapping
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
-from functools import partial
 from typing import Any
 
 from .schema import Chunk
@@ -209,9 +207,6 @@ class BaseRetriever(ABC):
     @abstractmethod
     def backend_name(self) -> str: ...
 
-    async def health_check(self) -> bool:
-        return True  # NOSONAR
-
 
 class BaseIngestor(ABC):
     def __init__(self, config: dict[str, Any] | None = None):
@@ -239,8 +234,6 @@ class BaseIngestor(ABC):
     def get_collection(self, name: str) -> CollectionInfo | None: ...
 
     @abstractmethod
-    def delete_file(self, file_id: str, collection_name: str, *, permanent: bool = False) -> bool: ...
-
     def delete_document(
         self,
         document_id: str,
@@ -248,96 +241,12 @@ class BaseIngestor(ABC):
         collection_name: str,
         *,
         permanent: bool = False,
-        by_id_only: bool = False,
-    ) -> bool:
-        if by_id_only:
-            return False
-        return self.delete_file(file_name, collection_name, permanent=permanent)
-
-    def delete_documents(
-        self,
-        documents: list[tuple[str, str]],
-        collection_name: str,
-        *,
-        permanent: bool = False,
-        by_id_only: bool = False,
-    ) -> dict[str, Any]:
-        return _delete_each(
-            [
-                (
-                    name,
-                    document_id,
-                    partial(
-                        self.delete_document,
-                        document_id,
-                        name,
-                        collection_name,
-                        permanent=permanent,
-                        by_id_only=by_id_only,
-                    ),
-                )
-                for document_id, name in documents
-            ]
-        )
-
-    def delete_files(
-        self,
-        file_ids: list[str],
-        collection_name: str,
-        *,
-        permanent: bool = False,
-    ) -> dict[str, Any]:
-        return _delete_each(
-            [
-                (file_id, None, partial(self.delete_file, file_id, collection_name, permanent=permanent))
-                for file_id in file_ids
-            ]
-        )
+    ) -> bool: ...
 
     @abstractmethod
     def list_files(self, collection_name: str) -> list[FileInfo]: ...
-
-    @abstractmethod
-    def get_file_status(self, file_id: str, collection_name: str) -> FileInfo | None: ...
-
-    def select_sources(self, source_names: list[str]) -> bool:
-        raise NotImplementedError(
-            f"{self.backend_name} does not support source selection. Override this method if your backend supports it."
-        )
-
-    def get_selected_sources(self) -> list[str]:
-        raise NotImplementedError(
-            f"{self.backend_name} does not support source selection. Override this method if your backend supports it."
-        )
 
     def get_document_visual_details(
         self, collection_name: str, file_name: str, *, document_id: str | None = None
     ) -> list[dict[str, Any]]:
         return []
-
-    async def health_check(self) -> bool:
-        return True  # NOSONAR
-
-
-def _delete_each(attempts: list[tuple[str, str | None, Callable[[], bool]]]) -> dict[str, Any]:
-    successful, not_found, failed = [], [], []
-    by_id: dict[str, list[str]] = {"successful": [], "not_found": [], "failed": []}
-    for name, document_id, delete in attempts:
-        try:
-            outcome = "successful" if delete() else "not_found"
-            (successful if outcome == "successful" else not_found).append(name)
-        except Exception as e:
-            outcome = "failed"
-            failed.append({"file_id": name, "error": str(e), **({"document_id": document_id} if document_id else {})})
-        if document_id:
-            by_id[outcome].append(document_id)
-    result: dict[str, Any] = {
-        "message": f"Deleted {len(successful)} of {len(attempts)} files",
-        "successful": successful,
-        "not_found": not_found,
-        "failed": failed,
-        "total_deleted": len(successful),
-    }
-    if any(document_id for _name, document_id, _delete in attempts):
-        result["documents"] = by_id
-    return result
