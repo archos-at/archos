@@ -102,15 +102,18 @@ async function backendFailure(res: Response): Promise<UpstreamError> {
   return new UpstreamError(reason ? `Knowledge backend returned ${res.status}: ${reason}` : `Knowledge backend returned ${res.status}`)
 }
 
-export async function getKnowledgeBaseStatus(): Promise<KnowledgeBaseStatus> {
-  let res: Response
+export async function askKnowledgeBackend(url: string, init: RequestInit): Promise<Response> {
   try {
-    res = await fetch(`${getBackendUrl()}/v1/oib/status`, {
-      signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
-    })
+    return await fetch(url, init)
   } catch (error) {
     throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
   }
+}
+
+export async function getKnowledgeBaseStatus(): Promise<KnowledgeBaseStatus> {
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/oib/status`, {
+    signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
+  })
   if (!res.ok) throw await backendFailure(res)
 
   const body = await res.json().catch(() => {
@@ -213,17 +216,12 @@ export async function uploadKnowledgeBaseDocument(
     form.append('doc_class', options.docClass)
   }
 
-  let res: Response
-  try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/oib/documents`, {
-      method: 'POST',
-      headers: adminHeaders(),
-      body: form,
-      signal: AbortSignal.timeout(660_000),
-    })
-  } catch (error) {
-    throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
-  }
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/admin/oib/documents`, {
+    method: 'POST',
+    headers: adminHeaders(),
+    body: form,
+    signal: AbortSignal.timeout(660_000),
+  })
   if (res.status === 409) {
     throw new ApiError(409, 'NAME_TAKEN', `The base corpus keeps other bytes as ${name}; nothing is replaced.`, {
       hint: 'Remove that file from the base corpus first if no record names it, or upload it under another name.',
@@ -263,17 +261,12 @@ export async function uploadKnowledgeBaseDocument(
 
 export async function updateKnowledgeBaseDocClass(fileName: string, docClass: string): Promise<void> {
   const name = requirePdfBasename(fileName)
-  let res: Response
-  try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/oib/documents/${encodeURIComponent(name)}/doc-class`, {
-      method: 'PATCH',
-      headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ doc_class: docClass }),
-      signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
-    })
-  } catch (error) {
-    throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
-  }
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/admin/oib/documents/${encodeURIComponent(name)}/doc-class`, {
+    method: 'PATCH',
+    headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ doc_class: docClass }),
+    signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
+  })
   if (res.status === 400) {
     const detail = await res.text().catch(() => '')
     throw new BadRequestError(detail.slice(0, 500) || 'Invalid doc_class')
@@ -289,17 +282,12 @@ export async function updateKnowledgeBaseDisplayTitle(
   displayTitle: string | null,
 ): Promise<void> {
   const name = requirePdfBasename(fileName)
-  let res: Response
-  try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/oib/documents/${encodeURIComponent(name)}/display-title`, {
-      method: 'PATCH',
-      headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ display_title: displayTitle }),
-      signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
-    })
-  } catch (error) {
-    throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
-  }
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/admin/oib/documents/${encodeURIComponent(name)}/display-title`, {
+    method: 'PATCH',
+    headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ display_title: displayTitle }),
+    signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
+  })
   if (res.status === 404) {
     throw new NotFoundError('No summary found for that document')
   }
@@ -308,16 +296,11 @@ export async function updateKnowledgeBaseDisplayTitle(
 
 export async function deleteKnowledgeBaseDocument(fileName: string): Promise<void> {
   const name = requirePdfBasename(fileName)
-  let res: Response
-  try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/oib/documents/${encodeURIComponent(name)}`, {
-      method: 'DELETE',
-      headers: adminHeaders(),
-      signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
-    })
-  } catch (error) {
-    throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
-  }
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/admin/oib/documents/${encodeURIComponent(name)}`, {
+    method: 'DELETE',
+    headers: adminHeaders(),
+    signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
+  })
   if (res.status === 404) {
     throw new NotFoundError('No base-corpus document with that name')
   }
@@ -331,16 +314,11 @@ export interface KnowledgeSyncResult {
 }
 
 export async function syncKnowledgeBase(): Promise<KnowledgeSyncResult> {
-  let res: Response
-  try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/oib/sync`, {
-      method: 'POST',
-      headers: adminHeaders(),
-      signal: AbortSignal.timeout(660_000),
-    })
-  } catch (error) {
-    throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
-  }
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/admin/oib/sync`, {
+    method: 'POST',
+    headers: adminHeaders(),
+    signal: AbortSignal.timeout(660_000),
+  })
   if (!res.ok) throw await backendFailure(res)
   const body = await res.json().catch(() => ({}))
   return {
@@ -370,22 +348,17 @@ export async function reingestKnowledgeBaseDocuments(
   if (names.length === 0) {
     throw new BadRequestError('Select at least one document to re-ingest')
   }
-  let res: Response
-  try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/oib/reingest`, {
-      method: 'POST',
-      headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        file_names: names,
-        ...(Object.keys(marks).length > 0
-          ? { marks: Object.fromEntries(Object.entries(marks).map(([name, mark]) => [name, { country_id: mark.countryId, edition_id: mark.editionId }])) }
-          : {}),
-      }),
-      signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
-    })
-  } catch (error) {
-    throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
-  }
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/admin/oib/reingest`, {
+    method: 'POST',
+    headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      file_names: names,
+      ...(Object.keys(marks).length > 0
+        ? { marks: Object.fromEntries(Object.entries(marks).map(([name, mark]) => [name, { country_id: mark.countryId, edition_id: mark.editionId }])) }
+        : {}),
+    }),
+    signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
+  })
   if (!res.ok) throw await backendFailure(res)
   const body = await res.json().catch(() => ({}))
   const queued: string[] = Array.isArray(body?.queued) ? body.queued.map(String) : []
@@ -401,15 +374,10 @@ export async function reingestKnowledgeBaseDocuments(
 }
 
 export async function streamKnowledgeBaseCorpus(): Promise<Response> {
-  let res: Response
-  try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/oib/corpus.tar.gz`, {
-      headers: adminHeaders(),
-      signal: AbortSignal.timeout(600_000),
-    })
-  } catch (error) {
-    throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
-  }
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/admin/oib/corpus.tar.gz`, {
+    headers: adminHeaders(),
+    signal: AbortSignal.timeout(600_000),
+  })
   if (!res.ok || !res.body) {
     throw new UpstreamError(`Knowledge backend returned ${res.status}`)
   }
@@ -427,7 +395,7 @@ export async function withdrawCorpusFile(fileName: string): Promise<void> {
   const name = requirePdfBasename(fileName)
   const backendUrl = getBackendUrl()
   const collection = BASE_CORPUS_COLLECTION
-  const res = await fetch(`${backendUrl}/v1/collections/${encodeURIComponent(collection)}/knowledge-mark`, {
+  const res = await askKnowledgeBackend(`${backendUrl}/v1/collections/${encodeURIComponent(collection)}/knowledge-mark`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...internalServiceHeaders(backendUrl) },
     body: JSON.stringify({ file_name: name, released: false }),
