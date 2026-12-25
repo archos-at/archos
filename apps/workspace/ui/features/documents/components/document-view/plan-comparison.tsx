@@ -21,7 +21,7 @@ import { isMinor, worthALook, type CompareRegion } from '@/lib/documents/revisio
 import { cn } from '@/lib/utils'
 import type { PlanRevision } from '@/shared/cards/answer-places'
 import { comparedOnPlan, type ComparedOnPlan } from '@/shared/cards/compared-on-plan'
-import { useIsSheetOnItsWay } from '../../lib/sheet-flight'
+import { useIsSheetOnItsWay } from '../../sheet-flight'
 import { useElementSize } from '../../hooks/use-element-size'
 import { SwatchLabel } from '../revision-compare/compare-atoms'
 import { overlaySource } from '../revision-compare/lib/overlay-source'

@@ -6,7 +6,7 @@ import { fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { numberRegions } from '@/lib/documents/revision-compare-types'
 import { comparedRegions, comparisonKey } from '@/shared/cards/compared-on-plan'
 import { drawComparisonOn, useComparedOnPlan } from '@/features/chat/compared-on-plan'
-import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
+import { useFilePreviewStore } from '@/features/documents/file-preview'
 import { revisionCompareCardSchema } from '@/shared/cards/generated'
 import { RevisionCompareCard, changeRegions, numberedChanges, sidePlace } from './RevisionCompareCard'
 
