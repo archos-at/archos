@@ -96,7 +96,6 @@ const de = {
     text: 'Das Raumprogramm verlangt 2,60 m lichte Höhe, im Schnitt sind 2,50 m eingetragen.',
     label: '2,50 m, gefordert 2,60 m',
     fine: '11 weitere Punkte stimmen, zum Beispiel:',
-    show: 'im Schnitt zeigen',
     checks: [
       { title: 'Geschoßhöhe', value: '3,00 m' },
       { title: 'Geländerhöhe', value: '1,00 m' },
@@ -121,7 +120,6 @@ const de = {
     working: 'Modell wird geprüft …',
     finding: 'Feuerwiderstand fehlt',
     where: 'Modul M2: FireRating bei 4 Wänden leer.',
-    show: 'im Modell zeigen',
     walls: ['Außenwand Nord', 'Außenwand Ost', 'Außenwand Süd', 'Außenwand West'],
     empty: 'leer',
     checks: ['Geschoßzuordnung vollständig', 'Keine Kollisionen im Tragwerk', 'Räume und Flächen vollständig'],
@@ -222,7 +220,6 @@ const en: typeof de = {
     text: 'The room schedule asks for a clear height of 2.60 m; the section shows 2.50 m.',
     label: '2.50 m, required 2.60 m',
     fine: '11 other points match, for example:',
-    show: 'show on the section',
     checks: [
       { title: 'Storey height', value: '3.00 m' },
       { title: 'Railing height', value: '1.00 m' },
@@ -247,7 +244,6 @@ const en: typeof de = {
     working: 'Checking the model …',
     finding: 'Fire resistance is missing',
     where: 'Module M2: 4 walls lack FireRating.',
-    show: 'show in the model',
     walls: ['North wall', 'East wall', 'South wall', 'West wall'],
     empty: 'empty',
     checks: ['Every element has a storey', 'No clashes in the structure', 'Rooms and areas complete'],

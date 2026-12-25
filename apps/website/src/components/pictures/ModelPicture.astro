@@ -51,7 +51,7 @@ const WALLS = [
     <div class="app-card model-storeys">
       <p>{c.storeys}</p>
       <button type="button" data-storey="all" aria-pressed="true">{c.all}</button>
-      {c.levels.map((level, i) => <button type="button" data-storey={i} aria-pressed="false">{level.title}<span>{level.height}</span></button>)}
+      {c.levels.map((level, i) => <button type="button" data-storey={i} aria-pressed="false">{level.title}{' '}<span>{level.height}</span></button>)}
     </div>
     <div class="app-card model-check">
       <p class="model-check-title"><strong>{c.name}</strong><small>{scopeBefore}<span data-elements={ELEMENTS} data-locale={locale}>{ELEMENTS.toLocaleString(locale)}</span>{scopeAfter}</small></p>
@@ -61,7 +61,7 @@ const WALLS = [
           <button type="button" class="model-finding fades" data-finding={c.finding} aria-expanded="false"><span class="app-dot" aria-hidden="true">1</span><strong>{c.finding}</strong><Icon name="chevron-right" /><span>{c.where}</span></button>
         </div>
         <div class="grows" data-walls>
-          <div class="model-walls">{c.walls.map((wall, i) => <button type="button" data-wall={i} aria-pressed="false" aria-label={`${wall}, ${c.show}`} tabindex="-1">{wall}<span>{c.empty}</span></button>)}</div>
+          <div class="model-walls">{c.walls.map((wall, i) => <button type="button" data-wall={i} aria-pressed="false" tabindex="-1">{wall}{' '}<span>{c.empty}</span></button>)}</div>
         </div>
       </div>
       <div class="model-passed"><ul>{c.checks.map((check) => <li class="fades" data-check><Icon name="circle-check" />{check}</li>)}</ul></div>

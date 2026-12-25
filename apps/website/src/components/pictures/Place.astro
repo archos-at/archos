@@ -14,4 +14,4 @@ interface Props {
 const { index, words, fine = false, left = false } = Astro.props;
 ---
 
-<button type="button" class:list={['picture-place', { 'is-fine': fine, 'is-left': left }]} data-place={index} aria-label={words}><Mark number={fine ? undefined : index + 1} label={words} /></button>
+<button type="button" class:list={['picture-place', { 'is-fine': fine, 'is-left': left }]} data-place={index}><Mark number={fine ? undefined : index + 1} label={words} /></button>

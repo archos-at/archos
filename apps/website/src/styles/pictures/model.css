@@ -25,7 +25,7 @@
 .model-check-title { display: flex; align-items: baseline; justify-content: space-between; }
 .model-check-title small { color: var(--app-muted); font-size: 11px; font-feature-settings: "tnum"; }
 .model-result { margin: 7px 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--app-line); transition: border-color 200ms, margin 320ms var(--app-settle), padding 320ms var(--app-settle); }
-.model-check .app-status { align-self: center; pointer-events: none; }
+.model-check .app-status { align-self: center; }
 .model-finding { display: grid; grid-template-columns: 20px 1fr 14px; align-items: center; gap: 0 9px; width: calc(100% + 16px); margin: 0 -8px; padding: 6px 8px !important; border-radius: 8px; text-align: left; }
 .model-finding.fades { transition: opacity 200ms ease-out, background-color 160ms; }
 .model-finding:is(:hover, [data-under]) { background: color-mix(in oklch, var(--app-desk) 60%, var(--app-paper)); }
@@ -42,12 +42,12 @@
 .model-check li { display: flex; align-items: center; gap: 8px; height: 24px; font-size: 12.5px; }
 .model-check li svg { color: var(--app-muted); }
 
-[data-picture="model"] [data-crop="middle"] .app-window { left: 20px; --k: 0.5; --pan: 660; }
+[data-picture="model"] [data-crop="middle"] .app-window { left: 20px; --k: 0.524; --pan: 690; }
 [data-crop="middle"] .model-storeys { width: 178px; }
 [data-crop="middle"] .model-check { top: auto; right: 32px; bottom: 30px; width: 282px; }
 [data-picture="model"] [data-crop="narrow"] .app-window { left: 12px; right: 12px; --k: 0.35; --pan: 770; }
 [data-crop="narrow"] .model-space { top: 40px; }
-[data-crop="narrow"] .model-space > img:first-child { mask-image: linear-gradient(#000 78%, transparent 96%); }
+[data-crop="narrow"] .model-space > img:first-child { mask-image: linear-gradient(var(--app-ink) 78%, transparent 96%); }
 [data-crop="narrow"] .model-storeys { z-index: 6; display: flex; left: 10px; right: 10px; top: 10px; width: auto; padding: 4px; border-radius: 10px; }
 [data-crop="narrow"] .model-storeys > p, [data-crop="narrow"] .model-storeys > button > span { display: none; }
 [data-crop="narrow"] .model-storeys > button { flex: 1 0 auto; justify-content: center; width: auto; font-size: 12px; }

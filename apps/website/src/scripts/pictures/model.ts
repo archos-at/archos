@@ -7,8 +7,6 @@ const [UPPER, LOWER, GROUND] = ['0', '1', '2']
 const MARK = 0
 const [NORTH, SOUTH, WEST] = [0, 2, 3]
 const CHECK_MS = 850
-/** The finished picture stands this much longer before the story starts, so that it can be read. */
-const READ_MS = 1600
 const TURN_MS = 160
 
 const MODULE: Spot = { at: [1275.5, 298], left: true }
@@ -70,7 +68,7 @@ export function directModel(player: Player, takePart: () => void): Scene {
     for (const shape of all('[data-wall-shape]')) toggle(shape, shape.dataset.wallShape === String(shown))
     for (const row of all('[data-wall]')) row.setAttribute('aria-pressed', String(row.dataset.wall === String(shown)))
     if (shown === null) move(MARK, home, walls.hasAttribute('data-on') ? finding.dataset.finding : undefined)
-    else move(MARK, beside(shown), button('wall', shown).firstChild?.textContent ?? '')
+    else move(MARK, beside(shown), button('wall', shown).firstChild?.textContent?.trim() ?? '')
   }
   const open = (on: boolean): void => {
     toggle(walls, on)
@@ -110,6 +108,7 @@ export function directModel(player: Player, takePart: () => void): Scene {
   }
 
   return {
+    lookMs: 3000,
     finish: () => {
       if (settled) return
       settled = true
@@ -132,7 +131,6 @@ export function directModel(player: Player, takePart: () => void): Scene {
       scan(GROUND)
     },
     leave: async () => {
-      await wait(READ_MS)
       settled = false
       open(false)
       storey(ALL)

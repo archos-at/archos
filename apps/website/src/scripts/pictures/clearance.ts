@@ -10,8 +10,6 @@ const COMPARED = [
   [2, 8],
   [3, 11],
 ] as const
-/** The finished picture stands this much longer before the story starts, so that it can be read. */
-const READ_MS = 1600
 const TURN_MS = 160
 
 export function directClearance(player: Player, takePart: () => void): Scene {
@@ -73,6 +71,7 @@ export function directClearance(player: Player, takePart: () => void): Scene {
   }
 
   return {
+    lookMs: 3000,
     finish: () => {
       if (settled) return
       settled = true
@@ -94,7 +93,6 @@ export function directClearance(player: Player, takePart: () => void): Scene {
       compared(0)
     },
     leave: async () => {
-      await wait(READ_MS)
       settled = false
       peek(null)
       measure(null)

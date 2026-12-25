@@ -63,5 +63,4 @@
 [data-crop="narrow"] .clearance-sheet > [data-place="3"] { --at-x: 560; --at-y: 590; }
 [data-picture="clearance"] [data-crop="narrow"] .app-peek { left: 10px; top: 329px; width: 336px; padding: 9px 10px; transform-origin: 20% 0; }
 [data-picture="clearance"] [data-crop="narrow"] .app-peek[data-peek="1"] { left: 10px; transform-origin: 55% 0; }
-[data-crop="narrow"] .app-window .app-peek blockquote { margin: 5px 0 6px; padding: 6px 8px; }
-[data-crop="narrow"] .clearance-pane ~ .app-peek small { display: none; }
+[data-crop="narrow"] .app-window .app-peek blockquote { margin: 6px 0 0; padding: 6px 8px; }
