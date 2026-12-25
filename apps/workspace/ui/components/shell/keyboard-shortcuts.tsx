@@ -4,7 +4,8 @@ import * as React from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 
 import { useShortcutsPreference } from '@/hooks/use-shortcuts-preference'
-import { CommandPalette, projectIdFromPathname } from './command-palette'
+import { CommandPalette } from './command-palette'
+import { projectIdFromPathname } from './org-sections'
 import { useShellOverlays } from './shell-overlays'
 import { ShortcutsCheatsheet } from './shortcuts-cheatsheet'
 import {

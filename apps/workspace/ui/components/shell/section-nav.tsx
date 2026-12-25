@@ -196,8 +196,7 @@ function SectionNavLink({
           transition={springGlide}
         />
       )}
-      {/* Beside the rail in a narrow section (a tablet) the places keep their names and give up their glyphs: glyphs
-          alone were four boxes to guess, and a strip that scrolled cut „Papierkorb“ off (review of 2026-11-10, finding 2). */}
+      {/* In a narrow section the places keep their names and give up their glyphs. */}
       <Icon className={cn('size-4 shrink-0', variant !== 'rail' && 'phone:hidden', onTrack && 'md:@max-[52rem]/section:hidden')} aria-hidden />
       <span>{item.label}</span>
       {/* `null` is a count still on its way: its width is held (an invisible pill), so the tabs after it do not move

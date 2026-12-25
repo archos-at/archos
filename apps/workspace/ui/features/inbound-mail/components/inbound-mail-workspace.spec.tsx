@@ -32,7 +32,7 @@ import {
 } from '@/app/dev/inbound-mail/fixtures'
 import { refreshInboundMailWaiting, resetInboundMailWaitingForTests } from '@/hooks/use-inbound-mail-waiting'
 import { SHORTCUTS_PREFERENCE_KEY } from '@/hooks/use-shortcuts-preference'
-import { SectionActionsInline } from '@/components/shell/project-section-frame'
+import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import { TOOL_ROW_SEARCH_CLASS } from '@/features/documents'
 import { resetHeldFilingsForTests } from '../lib/use-held-filings'
 import { InboundMailWorkspace } from './inbound-mail-workspace'
@@ -722,7 +722,7 @@ describe('InboundMailWorkspace', () => {
     const inRow = (overrides: Partial<Parameters<typeof InboundMailWorkspace>[0]> = {}) => {
       const fixture = LIST_VARIANTS.many
       return render(
-        <SectionActionsInline>
+        <ProjectSectionFrame projectId={PROJECT_ID} projectName={PROJECT_NAME} pathname={`/app/projects/${PROJECT_ID}/files/mail`}>
           <InboundMailWorkspace
             projectId={PROJECT_ID}
             projectName={PROJECT_NAME}
@@ -738,7 +738,7 @@ describe('InboundMailWorkspace', () => {
             now={FIXTURE_NOW}
             {...overrides}
           />
-        </SectionActionsInline>
+        </ProjectSectionFrame>
       )
     }
     const field = () => within(screen.getByTestId('inbound-mail-tools')).getByRole('textbox', { name: 'Filter mail by sender, subject or attachment' })

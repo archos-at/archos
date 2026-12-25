@@ -28,7 +28,7 @@ export function landingPath(lastPlace: string | undefined): string {
   return projectId && PROJECT_ID.test(projectId) ? `/app/projects/${projectId}/chat?new=1` : FIRST_PLACE
 }
 
-function safeDecode(value: string): string | null {
+export function safeDecode(value: string): string | null {
   try {
     return decodeURIComponent(value)
   } catch {

@@ -45,7 +45,6 @@ export interface ProjectSection {
   label?: { namespace: 'collaboration'; key: string }
   gate?: keyof ProjectSectionFlags
   inRail: boolean
-  phoneOnly?: boolean
   shortcutKey?: string
   group?: ProjectNavGroup
   alsoActiveOn?: readonly string[]
@@ -118,8 +117,7 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
     href: '/app/search',
     icon: Search,
     i18nKey: 'search',
-    inRail: true,
-    phoneOnly: true,
+    inRail: false,
     shortcutKey: 'u',
     group: 'org',
   },
@@ -166,10 +164,6 @@ export function sectionLinkHref(section: ProjectSection, base: string): string {
   return section.key === 'chat' ? `${href}?new=1` : href
 }
 
-export function projectSection(key: ProjectSectionKey): ProjectSection | undefined {
-  return key === 'settings' ? PROJECT_SETTINGS_SECTION : PROJECT_SECTIONS.find((section) => section.key === key)
-}
-
 function isVisible(section: ProjectSection, flags: ProjectSectionFlags): boolean {
   return section.gate ? Boolean(flags[section.gate]) : true
 }
@@ -182,7 +176,7 @@ export function railGroups(flags: ProjectSectionFlags): { group: ProjectNavGroup
   const groups: { group: ProjectNavGroup; items: ProjectSection[] }[] = []
   for (const item of railSections(flags)) {
     const { group } = item
-    if (!group || item.phoneOnly) continue
+    if (!group) continue
     const last = groups.at(-1)
     if (last?.group === group) {
       last.items.push(item)
