@@ -18,7 +18,7 @@ import { documentReviewOf } from '../../../lib/document-review-ask'
 export function AgentReview({ review, onWalk }: { review: ReviewState; onWalk: () => void }): JSX.Element {
   const t = useTranslations(filesCopy)
   const tChat = useTranslations(chatCopy)
-  const { piloti: agent } = review
+  const { agent } = review
   const run = documentReviewOf(agent.asks)
   if (!run) {
     const button = (

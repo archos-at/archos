@@ -45,16 +45,16 @@ export function DraftCard({
   const card = useRef<HTMLDivElement | null>(null)
   const share = useShareMentioned()
   const guest = useGuestAccess()
-  const { piloti } = review
+  const { agent } = review
   const answer = draft.answer ?? null
   const hasPhotos = photos.drafts.length > 0
   useReportDraftWritten(review.documentId, hasPhotos || (answer ? edited : written))
   const given = draft.body?.trim() ?? ''
-  const askAgent = piloti.available
+  const askAgent = agent.available
     ? (body: string) => {
         const region = regionAround(draft)
-        if (body) piloti.ask({ text: body, region })
-        else piloti.compose(region)
+        if (body) agent.ask({ text: body, region })
+        else agent.compose(region)
       }
     : undefined
   const onDraftChange = useCallback(

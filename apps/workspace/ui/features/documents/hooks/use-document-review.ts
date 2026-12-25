@@ -61,7 +61,7 @@ export function useDocumentReview(
   {
     enabled,
     transport,
-    piloti: agentOptions,
+    agent: agentOptions,
     viewerUserId,
     revision,
     inbox = inboxClient,
@@ -74,7 +74,7 @@ export function useDocumentReview(
     changeItems?: boolean
     transport?: RoomTransport
     inbox?: ReviewInbox
-    piloti?: Omit<UseCanvasAskOptions, 'documentId' | 'enabled'>
+    agent?: Omit<UseCanvasAskOptions, 'documentId' | 'enabled'>
     viewerUserId?: string | null
     revision?: ReviewRevision | null
   }
@@ -143,7 +143,7 @@ export function useDocumentReview(
     },
     [closeAskCard, setDraft]
   )
-  const piloti = useAskBesideDraft({ canvas, setDraft, askedWith, setSelectedId, setTool: setToolState })
+  const agent = useAskBesideDraft({ canvas, setDraft, askedWith, setSelectedId, setTool: setToolState })
 
   const setTool = useCallback((next: ReviewTool) => {
     setToolState(next)
@@ -451,7 +451,7 @@ export function useDocumentReview(
     () => ({
       documentId,
       room,
-      piloti,
+      agent,
       load: shownLoad,
       retry,
       annotations,
@@ -514,7 +514,7 @@ export function useDocumentReview(
     [
       documentId,
       room,
-      piloti,
+      agent,
       shownLoad,
       retry,
       annotations,

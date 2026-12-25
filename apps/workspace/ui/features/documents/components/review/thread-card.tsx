@@ -84,9 +84,9 @@ export function ThreadCard({
   const proposed = annotation.status === 'proposed'
   const live = isLive(annotation)
   const resolvable = annotation.canEdit && annotation.status === 'open' && !measured
-  const { piloti } = review
+  const { agent } = review
   const agentReplies = annotation.replies.filter((reply) => isAgentKind(reply.authorKind)).length
-  const threadAsk = piloti.asks.find(
+  const threadAsk = agent.asks.find(
     (ask) =>
       ask.replyInThread &&
       ask.annotationId === annotation.id &&
@@ -110,8 +110,8 @@ export function ThreadCard({
       photoIds,
     })
     const kept = after.replies.find((reply) => reply.id === replyId)?.mentions
-    if (wake !== 'off' || !piloti.available) return kept
-    piloti.ask({
+    if (wake !== 'off' || !agent.available) return kept
+    agent.ask({
       text: body.trim(),
       region: regionAround(annotation),
       annotationId: annotation.id,
@@ -172,14 +172,14 @@ export function ThreadCard({
           },
         ]
       : []),
-    ...(piloti.available && annotation.onCurrentRevision
+    ...(agent.available && annotation.onCurrentRevision
       ? [
           {
             type: 'item' as const,
             id: 'ask',
             label: t('review.askAgent'),
             icon: Sparkles,
-            onSelect: () => void piloti.compose(regionAround(annotation), { annotationId: annotation.id }),
+            onSelect: () => void agent.compose(regionAround(annotation), { annotationId: annotation.id }),
           },
         ]
       : []),
@@ -480,7 +480,7 @@ export function ThreadCard({
             testId="thread-reply"
             placeholder={t('review.replyPlaceholder')}
             submitLabel={t('review.send')}
-            mentionAgent={piloti.available}
+            mentionAgent={agent.available}
             documentId={review.canMention ? review.documentId : undefined}
             photos={replyPhotos}
             round={guest ? undefined : { people: review.round.review?.people ?? [], namesAssignee: false }}

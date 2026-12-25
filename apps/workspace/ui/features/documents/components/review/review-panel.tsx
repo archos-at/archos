@@ -249,7 +249,7 @@ export function ReviewPanel({
         ) : (
           <>
             <Arrival>
-              {!review.tape.available && <EarlierBar review={review} agent={review.piloti} onCheckFixed={onCheckFixed} />}
+              {!review.tape.available && <EarlierBar review={review} onCheckFixed={onCheckFixed} />}
             </Arrival>
             {empty && (review.findingFilter === 'all' ? <EmptyList review={review} /> : <NoSuchFindings />)}
             {empty && review.findingFilter === 'all' && review.round.loaded && !review.round.review && review.canAnnotate && (
@@ -294,7 +294,7 @@ export function ReviewPanel({
               />
             )}
             {review.carried.map((group) => (
-              <CarriedFrom key={group.from.id} review={review} agent={review.piloti} group={group} onCheckFixed={onCheckFixed} />
+              <CarriedFrom key={group.from.id} review={review} group={group} onCheckFixed={onCheckFixed} />
             ))}
             {balls.also.length > 0 && <AlsoInReview people={balls.also} />}
             {measurements.length > 0 && (

@@ -81,7 +81,7 @@ export function DocumentReviewMode({
   }, [calibration.calibrations, refresh])
   const [focus, setFocus] = useState<{ page: number; x?: number; y: number; key: string; instant?: boolean; anchor?: number } | null>(null)
   const [following, setFollowing] = useState<string | null>(null)
-  const { annotations, select, setTool, tool, selectedId, draft, setDraft, room, piloti: agent } = review
+  const { annotations, select, setTool, tool, selectedId, draft, setDraft, room, agent } = review
   const [viewPage, setViewPage] = useState<number | null>(null)
   const viewAt = useRef<{ page: number; y: number } | null>(null)
   const { sendViewport } = room
@@ -426,7 +426,6 @@ export function DocumentReviewMode({
           sheetMore={
             <SheetMoreMenu
               review={review}
-              agent={agent}
               sheet={sheet}
               agentOffered={agent.available && review.canAnnotate}
               exportMenu={exportMenuIn(true)}

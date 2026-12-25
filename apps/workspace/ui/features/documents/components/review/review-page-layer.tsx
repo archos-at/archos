@@ -95,7 +95,7 @@ export function ReviewPageLayer({
     start: null,
     cancelled: false,
   })
-  const { annotations, tool, draft, selectedId, hoveredId, room, focus, listed, findingFilter, piloti: agent, select, setDraft, hover, unread } = review
+  const { annotations, tool, draft, selectedId, hoveredId, room, focus, listed, findingFilter, agent, select, setDraft, hover, unread } = review
   const { sendCursor, sendDraft } = room
   const selfUserId = room.self?.userId ?? null
   const highlights = useStoreSelector(

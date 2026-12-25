@@ -45,7 +45,7 @@ function reviewWith(peers: RoomPeerState[]): DocumentReview {
     sendCursor: () => {},
     sendDraft: () => {},
   }
-  const agent: Partial<DocumentReview['piloti']> = { asks: [], openId: null, compose: () => 'ask_1', open: () => {} }
+  const agent: Partial<DocumentReview['agent']> = { asks: [], openId: null, compose: () => 'ask_1', open: () => {} }
   const review: Partial<DocumentReview> = {
     annotations: [],
     tool: 'select',
@@ -54,7 +54,7 @@ function reviewWith(peers: RoomPeerState[]): DocumentReview {
     hoveredId: null,
     focus: null,
     room: room as DocumentReview['room'],
-    piloti: agent as DocumentReview['piloti'],
+    agent: agent as DocumentReview['agent'],
     select: () => {},
     setDraft: () => {},
     hover: () => {},
@@ -188,7 +188,7 @@ function reviewOf(annotations: AnnotationView[]): DocumentReview {
     load: 'ready',
     documentId: 'doc_1',
     agentWakes: false,
-    piloti: { asks: [], dismiss: () => {}, available: false } as unknown as DocumentReview['piloti'],
+    agent: { asks: [], dismiss: () => {}, available: false } as unknown as DocumentReview['agent'],
     select: () => {},
     revision: null,
     carried: [],
