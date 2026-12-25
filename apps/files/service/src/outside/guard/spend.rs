@@ -174,7 +174,13 @@ impl Booker {
                     }
                     booking.booked(&spent.iter().map(|one| one.id).collect::<Vec<_>>()).await?;
                 }
-                Err(refused) => first_refusal = first_refusal.or(Some(refused.without_url())),
+                Err(refused) => {
+                    let unanswered = refused.status().is_none();
+                    first_refusal = first_refusal.or(Some(refused.without_url()));
+                    if unanswered {
+                        break;
+                    }
+                }
             }
         }
         booking.done().await?;
