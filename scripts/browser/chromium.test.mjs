@@ -37,6 +37,19 @@ test('an arm64 machine finds the arm64 folder', () => {
   assert.equal(find(), arm)
 })
 
+test('a Mac finds the binaries Playwright installs there', () => {
+  for (const binary of [
+    'chromium-1/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+    'chromium-1/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+    'chromium_headless_shell-1/chrome-headless-shell-mac-arm64/chrome-headless-shell',
+    'chromium_headless_shell-1/chrome-headless-shell-mac-x64/chrome-headless-shell',
+  ]) {
+    rmSync(root, { recursive: true, force: true })
+    const installed = install(binary)
+    assert.equal(find(), installed)
+  }
+})
+
 test('a named binary wins over everything found', () => {
   install('chromium-1/chrome-linux64/chrome')
   assert.equal(find({ env: { CHROMIUM_PATH: '/named/by/env' } }), '/named/by/env')
