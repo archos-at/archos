@@ -15,13 +15,13 @@ import {
   useFeedbackUpdatedCount,
   useOpenFeedbackThreads,
 } from '@/features/product-feedback/components'
-import { useUnseenNews } from '@/features/whats-new/components'
 import { useTranslations } from '@/i18n'
 import { feedbackCopy } from '@/i18n/namespaces/feedback'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { cn } from '@/lib/utils'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 import { AccountMenu } from './account-menu'
+import { useUnseenNews } from './unseen-news'
 
 export interface SidebarUser {
   name?: string | null
