@@ -171,7 +171,7 @@ export function BaseKnowledge(): JSX.Element {
                 <Clock aria-hidden />
                 <AlertDescription className="text-current">
                   {t('knowledgeAdmin.reingestSlow')}
-                  <Button variant="secondary" size="sm" onClick={() => ingest.watch([])}>
+                  <Button data-attr="platform-reingest-check-again" variant="secondary" size="sm" onClick={() => ingest.watch([])}>
                     {t('knowledgeAdmin.reingestCheckAgain')}
                   </Button>
                 </AlertDescription>
@@ -206,7 +206,7 @@ export function BaseKnowledge(): JSX.Element {
               icon={FileText}
               title={t('knowledge.noMatch')}
               action={
-                <Button variant="secondary" size="sm" onClick={clearFilters}>
+                <Button data-attr="platform-knowledge-clear-filters" variant="secondary" size="sm" onClick={clearFilters}>
                   {t('knowledge.clearFilters')}
                 </Button>
               }

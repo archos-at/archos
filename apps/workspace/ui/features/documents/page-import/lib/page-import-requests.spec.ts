@@ -3,7 +3,6 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PageView } from '@/lib/pages/page-wire'
-import { PageRequestError } from '../../pages/lib/page-client'
 import { pageImportRequests } from './page-import-requests'
 import type { PageImportRequests } from './run-page-import'
 
