@@ -19,7 +19,9 @@ const inReadingOrder = (a: DecisionView, b: DecisionView): number => READING_ORD
 export const isPast = ({ standing }: DecisionView): boolean => standing === 'replaced' || standing === 'outdated' || standing === 'not_decided'
 
 export const waitingForReader = (decisions: readonly DecisionView[]): DecisionView[] =>
-  decisions.filter((decision) => decision.waitsForMe).sort((a, b) => Number(b.replaces.length > 0) - Number(a.replaces.length > 0) || a.number - b.number)
+  decisions.filter((decision) => decision.waitsForMe && decision.returnedAt === null).sort((a, b) => Number(b.replaces.length > 0) - Number(a.replaces.length > 0) || a.number - b.number)
+
+export const sentBackToReader = (decisions: readonly DecisionView[]): DecisionView[] => decisions.filter(({ waitsForMe, returnedAt }) => waitsForMe && returnedAt !== null)
 
 export const inForce = (decisions: readonly DecisionView[], folder: string | null): DecisionView[] =>
   decisions.filter((decision) => decision.standing === 'confirmed' && decision.folder === folder).sort(inReadingOrder)
@@ -39,7 +41,7 @@ export type SameMatter = Holding
 
 export function sameMatter(decisions: readonly DecisionView[], said: Reach & Pick<DecisionView, 'id' | 'statement'>): SameMatter[] {
   const holding = decisions.filter(({ standing }) => standing === 'confirmed')
-  const near = holdingAlongside([{ id: said.id, statement: said.statement, folder: null, replaces: [] }], holding).get(said.id) ?? []
+  const near = holdingAlongside([{ id: said.id, statement: said.statement, appliesTo: said.appliesTo, folder: null, replaces: [] }], holding).get(said.id) ?? []
   return near.filter((one) => coversAll(said, one))
 }
 
@@ -63,24 +65,11 @@ export interface DecisionLink {
   link: LinkedDecision
 }
 
-const holdingInstead = (link: LinkedDecision, log: readonly DecisionView[], passed: readonly (string | null)[] = []): LinkedDecision | null => {
-  if (link.holds) return link
-  const next = passed.includes(link.decisionId) ? undefined : log.find(({ id }) => id === link.decisionId)
-  for (const later of next ? successors(next) : []) {
-    const found = holdingInstead(later, log, [...passed, link.decisionId])
-    if (found) return found
-  }
-  return null
-}
-
-export function linksAround(decision: DecisionView, log: readonly DecisionView[]): DecisionLink[] {
-  const instead = successors(decision).map((link): DecisionLink => {
-    const now = holdingInstead(link, log)
-    return now ? { role: 'nowHolds', link: now } : { role: 'replacedBy', link }
-  })
+export function linksAround(decision: DecisionView): DecisionLink[] {
+  const instead = decision.nowHolds.length > 0 ? decision.nowHolds.map((link) => ({ role: 'nowHolds', link }) as const) : successors(decision).map((link) => ({ role: 'replacedBy', link }) as const)
   const holds = decision.standing === 'confirmed'
   return [
-    ...instead.filter(({ link }, at) => link.decisionId === null || instead.findIndex((one) => one.link.decisionId === link.decisionId) === at),
+    ...instead,
     ...(holds ? decision.replacedBy.filter(({ confirmed }) => !confirmed).map((link) => ({ role: 'mayGiveWayTo', link }) as const) : []),
     ...decision.replaces.filter(({ confirmed }) => confirmed || decision.standing !== 'unconfirmed').map((link) => ({ role: holds || decision.standing === 'replaced' ? 'replaced' : 'wouldReplace', link }) as const),
   ]

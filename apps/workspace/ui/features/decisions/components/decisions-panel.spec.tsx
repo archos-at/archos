@@ -657,6 +657,44 @@ it('says who reads an internal decision once it is passed on, and leaves it', as
   expect(screen.queryByText(/does not exist any more/)).toBeNull()
 })
 
+describe('knowing nothing of it', () => {
+  const client = { decidedByUserId: null, decidedByName: 'Fam. Steindl', askedName: 'Mia', createdByName: 'Ben' }
+
+  it('hands it back from the card to whoever wrote it down, and goes on', async () => {
+    log = [waits(1, 'Holz an der Fassade', { ...client, may: { unsure: true } }), waits(2, 'Zink')]
+    const user = show()
+    await user.click(screen.getByTestId('decisions-waiting'))
+    write = () => answered(waits(1, 'Holz an der Fassade', { ...client, waitsForMe: false, returnedAt: '2026-12-25T10:00:00.000Z' }))
+    await user.click(screen.getByTestId('decision-answer-unsure'))
+    expect(await screen.findByRole('heading', { name: 'Zink' })).toBeInTheDocument()
+    expect(sent[0].body.answers).toEqual([{ decisionId: log[0].id, revision: 1, answer: 'unsure' }])
+    expect(toast.success).toHaveBeenCalledWith('Ben is asked where it comes from.')
+    expect(screen.queryByTestId('decision-answer-unsure')).toBeNull()
+  })
+
+  it('lets the writer say where it comes from, and asks again', async () => {
+    log = [waits(1, 'Holz an der Fassade', { ...client, askedName: 'Anna', returnedAt: '2026-12-25T10:00:00.000Z', may: { answer: false, remind: true } })]
+    write = () => ok({ reminded: 1 })
+    const user = show()
+    expect(screen.queryByTestId('decisions-waiting')).toBeNull()
+    await user.click(screen.getByTestId('decisions-sent-back'))
+    expect(screen.getByTestId('decision-told')).toHaveTextContent(/Anna knows nothing of it and sent it back to you/)
+    await press(user, 'askAgain')
+    await user.type(screen.getByTestId('decision-ask-again-note'), 'Mail vom 3. Dezember{Enter}')
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ path: expect.stringContaining(`${log[0].id}/remind`), body: { note: 'Mail vom 3. Dezember' } })
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Anna was asked.'))
+  })
+})
+
+it('names what holds today, not what took its place first', () => {
+  const [first, second, third] = [decision(1, 'Keine Kühlung', { standing: 'replaced' }), decision(2, 'Kühlung im Boden', { standing: 'replaced' }), decision(3, 'Doch keine Kühlung')]
+  log = [{ ...first, replacedBy: [{ ...linkTo(second), holds: false }], nowHolds: [linkTo(third)] }, second, third]
+  show(log[0])
+  expect(screen.getByTestId('decision-around')).toHaveTextContent('Doch keine Kühlung')
+  expect(screen.getByTestId('decision-around')).not.toHaveTextContent('Kühlung im Boden')
+})
+
 it('says who was asked once a sentence is saved that somebody else decided', async () => {
   log = [decision(1, 'Zink')]
   write = () => ok({ decision: waits(2, 'Tor in Lärche', { waitsForMe: false, askedName: 'Ben' }) })

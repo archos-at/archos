@@ -2,7 +2,7 @@ import type { DecisionView } from '@/lib/project-decisions/view'
 
 const idOf = (number: number): string => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`
 
-const MAY_NOTHING: DecisionView['may'] = { remind: false, answer: false, takeBack: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false }
+const MAY_NOTHING: DecisionView['may'] = { remind: false, answer: false, unsure: false, takeBack: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false }
 
 type Said = Partial<Omit<DecisionView, 'may'>> & { may?: Partial<DecisionView['may']> }
 
@@ -31,6 +31,8 @@ export function decisionFixture(number: number, statement: string, { may, ...sai
     replacedBy: [],
     sources: [],
     alongside: [],
+    nowHolds: [],
+    returnedAt: null,
     remindedAt: null,
     promisedFor: null,
     revision: 1,

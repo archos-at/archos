@@ -27,10 +27,11 @@ const opensHere = (event: MouseEvent): boolean => event.button === 0 && !event.m
 export function DecisionRow({ projectId, decision, onOpen }: { projectId: string; decision: DecisionView; onOpen: (decision: DecisionView) => void }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   const words = useDecisionWords()
-  const { standing, waitsForMe, askedName } = decision
+  const { standing, waitsForMe } = decision
+  const waitsFor = decision.returnedAt ? decision.createdByName : decision.askedName
   const who = standing === 'open' ? decision.createdByName : decision.decidedByName
   const when = words.calendarDay(dayOf(decision))
-  const waits = standing === 'unconfirmed' && !waitsForMe && askedName !== null && t('mark.waitsFor', { name: askedName })
+  const waits = standing === 'unconfirmed' && !waitsForMe && waitsFor !== null && t('mark.waitsFor', { name: waitsFor })
   const state = [decision.internal && t('mark.internal'), t(`mark.${standing}`), isContested(decision) && t('mark.contested'), waits].filter((word) => word !== false)
   return (
     <Link

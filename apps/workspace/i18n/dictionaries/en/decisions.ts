@@ -65,6 +65,8 @@ export const decisions = {
     outdated: 'No longer holds',
     not_decided: 'Not decided',
     do: {
+      unsure: 'I don’t know',
+      askAgain: 'Ask again',
       yes: 'That is right',
       wrong: 'Not right',
       decide: 'Answer',
@@ -105,6 +107,13 @@ export const decisions = {
   takenBack: 'The confirmation is taken back. It waits for an answer again.',
   takenBackAndHolds: 'The confirmation is taken back. {count, plural, one {{statements} holds again.} other {{statements} hold again.}}',
   quoted: '“{statement}”',
+  askAgain: {
+    title: 'Ask {name} again',
+    where: 'How do you know?',
+    reads: '{name} reads this and can then confirm.',
+    send: 'Ask',
+  },
+  sentBack: '{count, plural, one {One came back to you} other {# came back to you}}',
   nowAsked: '{name} was asked.',
   reminded: '{name} was reminded.',
   waiting: '{count, plural, one {One waits for your answer} other {# wait for your answer}}',
@@ -151,6 +160,8 @@ export const decisions = {
     internal: 'Internal',
   },
   told: {
+    returned: '{name} knows nothing of it. Waits for {writer}.',
+    returnedToYou: '{name} knows nothing of it and sent it back to you on {date}. Where does it come from?',
     withoutProof: 'No document that shows this lies with it.',
     claimed: '{name} was named.',
     quote: 'Found: “{quote}”',
@@ -183,6 +194,7 @@ export const decisions = {
     someone: 'Unknown',
   },
   menu: {
+    answerAfterAll: 'Answer after all …',
     attach: 'Attach a file or page …',
     takeOff: 'Remove “{name}” …',
     label: 'More about this decision',
@@ -193,6 +205,8 @@ export const decisions = {
     history: 'History',
   },
   answer: {
+    unsure: 'I don’t know',
+    sentBack: '{name} is asked where it comes from.',
     alreadyHolds: 'This already holds:',
     replace: 'Replace',
     keep: 'Keep it after all',
@@ -278,6 +292,7 @@ export const decisions = {
     before: '{field} before: {value}',
   },
   acts: {
+    returned: 'Sent back',
     attachments_set: 'Attachments changed',
     elsewhere: '{act} by {name}, through another application',
     recorded: 'Recorded',

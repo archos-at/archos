@@ -67,6 +67,8 @@ export const decisions: typeof en = {
     outdated: 'Gilt nicht mehr',
     not_decided: 'Nicht entschieden',
     do: {
+      unsure: 'Weiß ich nicht',
+      askAgain: 'Noch einmal fragen',
       yes: 'Stimmt',
       wrong: 'Stimmt nicht',
       decide: 'Beantworten',
@@ -107,6 +109,13 @@ export const decisions: typeof en = {
   takenBack: 'Die Bestätigung ist zurückgenommen. Es wartet wieder auf eine Antwort.',
   takenBackAndHolds: 'Die Bestätigung ist zurückgenommen. {count, plural, one {{statements} gilt wieder.} other {{statements} gelten wieder.}}',
   quoted: '„{statement}“',
+  askAgain: {
+    title: '{name} noch einmal fragen',
+    where: 'Woher wissen Sie es?',
+    reads: '{name} liest das und kann dann bestätigen.',
+    send: 'Fragen',
+  },
+  sentBack: '{count, plural, one {Eine kam zu Ihnen zurück} other {# kamen zu Ihnen zurück}}',
   nowAsked: '{name} wurde gefragt.',
   reminded: '{name} wurde erinnert.',
   waiting: '{count, plural, one {Eine wartet auf Ihre Antwort} other {# warten auf Ihre Antwort}}',
@@ -153,6 +162,8 @@ export const decisions: typeof en = {
     internal: 'Intern',
   },
   told: {
+    returned: '{name} weiß davon nichts. Wartet auf {writer}.',
+    returnedToYou: '{name} weiß davon nichts und hat es Ihnen am {date} zurückgegeben. Woher kommt es?',
     withoutProof: 'Es liegt kein Dokument dabei, das das belegt.',
     claimed: 'Angegeben war {name}.',
     quote: 'Gefunden: „{quote}“',
@@ -185,6 +196,7 @@ export const decisions: typeof en = {
     someone: 'Unbekannt',
   },
   menu: {
+    answerAfterAll: 'Doch beantworten …',
     attach: 'Datei oder Seite anhängen …',
     takeOff: '„{name}“ entfernen …',
     label: 'Mehr zu dieser Entscheidung',
@@ -195,6 +207,8 @@ export const decisions: typeof en = {
     history: 'Verlauf',
   },
   answer: {
+    unsure: 'Weiß ich nicht',
+    sentBack: '{name} wird gefragt, woher das kommt.',
     alreadyHolds: 'Das gilt schon:',
     replace: 'Ersetzen',
     keep: 'Doch behalten',
@@ -280,6 +294,7 @@ export const decisions: typeof en = {
     before: '{field} vorher: {value}',
   },
   acts: {
+    returned: 'Zurückgegeben',
     attachments_set: 'Anhang geändert',
     elsewhere: '{act} von {name}, über eine andere Anwendung',
     recorded: 'Aufgeschrieben',

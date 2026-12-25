@@ -18,13 +18,14 @@ import { AttachedDocuments } from './attached-documents'
 import { StandingGlyph } from './decision-row'
 import { Statement } from './statement'
 
-const TO_WINDOW: ReadonlySet<DecisionAction> = new Set(['answer', 'change', 'withdraw'])
+const TO_WINDOW: ReadonlySet<DecisionAction> = new Set(['answer', 'answerAfterAll', 'change', 'withdraw'])
+
+const NEVER_FIRST: ReadonlySet<DecisionAction> = new Set(['change', 'remind'])
 
 /** One decision by itself, like an opened file: what it says, whether it holds, and what one can do with it. */
 export function DecisionPage({
   projectId,
   decision,
-  decisions,
   sending,
   mayRecord,
   onAction,
@@ -33,7 +34,6 @@ export function DecisionPage({
 }: {
   projectId: string
   decision: DecisionView
-  decisions: readonly DecisionView[]
   sending: DecisionAction | null
   mayRecord: boolean
   onAction: (action: DecisionAction, decision: DecisionView) => void
@@ -58,7 +58,7 @@ export function DecisionPage({
     attr: `decision-menu-${action}`,
   }))
   const beside = decision.waitsForMe ? decision.alongside.map(({ decisionId, statement, appliesTo }) => ({ role: 'alongside' as const, link: { decisionId, statement, appliesTo } })) : []
-  const around = [...linksAround(decision, decisions).map(({ role, link }) => ({ role, link: { ...link, appliesTo: null } })), ...beside]
+  const around = [...linksAround(decision).map(({ role, link }) => ({ role, link: { ...link, appliesTo: null } })), ...beside]
   return (
     <article className="flex max-w-2xl min-w-0 flex-col" aria-labelledby="decision-heading" data-testid="decision-page" data-decision={decision.id}>
       <p className="flex items-center gap-2 text-[15px] font-medium" data-testid="decision-standing">
@@ -75,7 +75,7 @@ export function DecisionPage({
       {next.length + entries.length > 0 && (
         <div className="mt-6 flex flex-wrap items-center gap-2" data-testid="decision-actions">
           {next.map((action, at) => (
-            <BusyButton key={action} busy={sending === action} blocked={sending !== null} busyLabel={t('saving')} variant={at === 0 && action !== 'change' && action !== 'remind' ? 'default' : 'secondary'} className="phone:h-12 phone:flex-1 phone:text-base" onClick={() => onAction(action, decision)} data-attr={`decision-page-${action}`} data-testid={`decision-page-${action}`}>
+            <BusyButton key={action} busy={sending === action} blocked={sending !== null} busyLabel={t('saving')} variant={at === 0 && !NEVER_FIRST.has(action) ? 'default' : 'secondary'} className={cn('phone:h-12 phone:flex-1 phone:px-3 phone:text-base', at === 0 && next.length > 2 && 'phone:basis-full')} onClick={() => onAction(action, decision)} data-attr={`decision-page-${action}`} data-testid={`decision-page-${action}`}>
               {t(`page.do.${action}`, named)}
             </BusyButton>
           ))}

@@ -7,7 +7,7 @@ import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { findProjectInOrg } from '@/lib/projects/repository'
-import { listDecisions } from '@/lib/project-decisions/service'
+import { listDecisions } from '@/lib/project-decisions/reading'
 
 interface DecisionsPageProps {
   params: Promise<{ id: string }>

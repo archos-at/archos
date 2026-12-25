@@ -102,6 +102,7 @@ export function AnswerDialog({
     confirmed.current.push(...done.answered.flatMap((one) => (one.decision?.may.takeBack ? [one.decision] : [])))
     const [after] = done.answered
     if (given.answer === 'someone_else' && after?.decision?.standing === 'unconfirmed' && after.decision.askedName) toast.success(t('nowAsked', { name: after.decision.askedName }))
+    if (given.answer === 'unsure') toast.success(t('answer.sentBack', { name: decision.createdByName ?? t('told.someone') }))
     outdated.current.push(...done.answered.flatMap((one) => (one.decision?.standing === 'outdated' ? [{ over: one.decision, holdOn: decision.replaces.filter(({ holds }) => holds) }] : [])))
     setAnswered((was) => new Set(was).add(decision.id))
     next()
@@ -205,7 +206,7 @@ function Question({
             </p>
           ))}
           <DialogDescription className="text-sm leading-5">
-            {words.asked(decision).join(' ')} {!decision.waitsForMe && decision.askedName && t('answer.forOther', { name: decision.askedName })}
+            {words.asked(decision).join(' ')} {!decision.waitsForMe && !decision.returnedAt && decision.askedName && t('answer.forOther', { name: decision.askedName })}
           </DialogDescription>
           <AttachedDocuments projectId={projectId} sources={decision.sources} back={null} />
           <AlreadyHolds beside={decision.alongside} appliesTo={decision.appliesTo} mayReplace={decision.may.replace} replaced={instead} onReplace={choose} />
@@ -217,13 +218,18 @@ function Question({
           </BusyButton>
           <div className="flex flex-1 items-center justify-between gap-2 phone:justify-around">
             {onLater ? (
-              <Button variant="ghost" className="sm:-ml-5" disabled={busy} onClick={onLater} data-attr="decision-answer-later" data-testid="decision-answer-later">
+              <Button variant="ghost" className="sm:-ml-5 phone:px-2" disabled={busy} onClick={onLater} data-attr="decision-answer-later" data-testid="decision-answer-later">
                 {t('answer.later')}
               </Button>
             ) : (
               <span className="phone:hidden" />
             )}
-            <Button variant="ghost" disabled={busy} onClick={() => setWrong(true)} data-attr="decision-answer-wrong" data-testid="decision-answer-wrong">
+            {decision.may.unsure && (
+              <Button variant="ghost" className="phone:px-2" disabled={busy} onClick={() => void onAnswer({ revision: decision.revision, answer: 'unsure' })} data-attr="decision-answer-unsure" data-testid="decision-answer-unsure">
+                {t('answer.unsure')}
+              </Button>
+            )}
+            <Button variant="ghost" className="phone:px-2" disabled={busy} onClick={() => setWrong(true)} data-attr="decision-answer-wrong" data-testid="decision-answer-wrong">
               {t('answer.wrong')}
             </Button>
           </div>

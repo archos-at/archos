@@ -40,7 +40,8 @@ export function useDecisionWords(): DecisionWords {
     const unproven = ({ withoutProof }: DecisionView): string[] => (withoutProof ? [t('told.withoutProof')] : [])
     const recorded = ({ byAgent, createdByName, createdAt }: DecisionView): string =>
       byAgent ? t('told.recordedByAgent', { date: day(createdAt) }) : t('told.recordedBy', { name: createdByName ?? someone, date: day(createdAt) })
-    const waits = ({ waitsForMe, askedName, remindedAt, promisedFor }: DecisionView): string => {
+    const waits = ({ waitsForMe, askedName, createdByName, returnedAt, remindedAt, promisedFor }: DecisionView): string => {
+      if (returnedAt) return t(waitsForMe ? 'told.returnedToYou' : 'told.returned', { name: askedName ?? someone, writer: createdByName ?? someone, date: day(returnedAt) })
       if (waitsForMe) return t('told.waitsForYou')
       if (!askedName) return t('told.waitsForNobody')
       if (promisedFor) return t('told.promised', { name: askedName, date: day(promisedFor) })
@@ -54,21 +55,22 @@ export function useDecisionWords(): DecisionWords {
     }
     const replaces = (decision: DecisionView): string[] =>
       decision.replaces.filter(({ confirmed }) => confirmed).map(({ statement }) => (statement === null ? t('told.replacesInternal') : t('told.replaces', { statement })))
+    const found = ({ label, quote, documentName }: DecisionView['sources'][number]): string[] => {
+      const place = label ?? documentName
+      if (quote) return [place ? t('told.quoteFrom', { quote, place }) : t('told.quote', { quote })]
+      return label ? [t('told.saidIn', { place: label })] : []
+    }
     const told = (decision: DecisionView): string[] => {
       const reason = decision.reason ? [decision.reason] : []
       if (decision.standing === 'open') return [decision.byAgent ? recorded(decision) : t('told.asked', { name: decision.createdByName ?? someone, date: day(decision.createdAt) }), ...reason]
       if (decision.standing === 'not_decided') return [...(decision.decidedByName ? [t('told.claimed', { name: decision.decidedByName })] : []), t('told.denied')]
       const { question, questionByName, questionAt } = decision
       const answers = question && questionAt ? [t('told.answers', { question, name: questionByName ?? someone, date: day(questionAt) })] : []
-      if (claims(decision)) return [claimed(decision), ...unproven(decision), ...reason, ...answers, waits(decision)]
-      const lines = [decided(decision, decision.createdAt), ...unproven(decision), ...reason, ...answers]
+      const from = decision.sources.flatMap(found)
+      if (claims(decision)) return [claimed(decision), ...unproven(decision), ...reason, ...from, ...answers, waits(decision)]
+      const lines = [decided(decision, decision.createdAt), ...unproven(decision), ...reason, ...from, ...answers]
       if (decision.standing === 'unconfirmed') return [...lines, waits(decision)]
       return lines
-    }
-    const found = ({ label, quote, documentName }: DecisionView['sources'][number]): string[] => {
-      const place = label ?? documentName
-      if (quote) return [place ? t('told.quoteFrom', { quote, place }) : t('told.quote', { quote })]
-      return label ? [t('told.saidIn', { place: label })] : []
     }
     const asked = (decision: DecisionView): string[] => {
       const rest = [...unproven(decision), ...(decision.reason ? [decision.reason] : []), ...decision.sources.flatMap(found)]

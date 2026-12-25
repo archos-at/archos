@@ -9,7 +9,7 @@ import { PROJECT_MARKS_PAGE_SIZE } from '@/lib/annotations/project-types'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { getTranslations } from '@/i18n/server'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { listDecisions } from '@/lib/project-decisions/service'
+import { listDecisions } from '@/lib/project-decisions/reading'
 import { UndecidedLine } from '@/features/decisions/components/undecided-line'
 import { OpenPointsPanel } from '@/features/documents/components/open-points/open-points-panel'
 
