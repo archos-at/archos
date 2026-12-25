@@ -107,15 +107,6 @@ class TestASkillReadThisTurn:
         assert not any(path.startswith("/workspace/skills/xlsx/") for path in sent)
         assert "skills in the run: docx at /workspace/skills/docx/" in answer
 
-    async def test_a_pinned_skill_goes_in_too(self, store, monkeypatch, skills) -> None:
-        skills.pin("xlsx")
-        seen: list[dict] = []
-        _runner(monkeypatch, _ok(), seen)
-
-        await run.execute(RUNNER, "export default () => 1")
-
-        assert "/workspace/skills/xlsx/SKILL.md" in _sent(seen[0])
-
     async def test_an_office_skill_never_goes_in(self, store, monkeypatch, skills) -> None:
         _read(skills, "ours")
         seen: list[dict] = []

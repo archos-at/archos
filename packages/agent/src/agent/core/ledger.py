@@ -132,7 +132,6 @@ def answer_fields(
         "answer_law_unsettled": law_unsettled(source.entry for source in final.cited) or bool(claims),
         "source_lookup_attempted": final.source_lookup_attempted,
         "answer_meta": final.answer_meta,
-        "skills_applied": list(final.skills_applied) or None,
         "verified_sources": (wire + measurement_sources_to_wire(list(turn_measurements))) or None,
         "read_sources": read_but_uncited(turn_sources, final.cited),
     }
