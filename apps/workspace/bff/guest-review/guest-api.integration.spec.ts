@@ -14,21 +14,40 @@
  *   - the guest sees what is shared with them and nothing of an office-only item:
  *     not in the list, not by id, not to change and not to answer;
  *   - an item of another document is not there for them, even shared with every guest;
+ *   - they add photos to what they raise and answer, see those of the items they see, and take back their own;
  *   - a write without the page's origin is refused;
  *   - a withdrawn link, or a guest taken out of the round, ends the session at once;
  *   - with review-invites off no link is minted, and those already out can still be ended;
  *   - a sheet filed in a folder opens, the folder's bin ends the session, and a closed round takes no note.
  */
 
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { PHOTO_BYTES } from '@/lib/annotation-photos/photo-bytes.fixtures'
 
 const invites = vi.hoisted(() => ({ on: true }))
 vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/authz/feature-flags')>()),
   isReviewInvitesEnabled: () => invites.on,
+}))
+const stored = vi.hoisted(() => new Map<string, Uint8Array>())
+vi.mock('@/lib/files/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/files/client')>()),
+  files: {
+    upload: async (_org: string, id: string, upload: { body: BodyInit }) => {
+      stored.set(id, new Uint8Array(await new Response(upload.body).arrayBuffer()))
+    },
+    bytes: async (_org: string, id: string) => new Response(stored.get(id) as BodyInit),
+    forgetFile: async (_org: string, id: string) => void stored.delete(id),
+  },
+}))
+vi.mock('@/lib/malware-scan/client', () => ({
+  scanForMalware: async () => ({
+    status: 'clean',
+    engine: { version: 'ClamAV 1.5.4', signatures: 28157, signaturesPublishedAt: new Date('2026-12-04T06:00:00Z') },
+  }),
 }))
 vi.mock('@/lib/realtime/document-channel', () => ({ publishToDocumentRoom: vi.fn(async () => undefined) }))
 vi.mock('@/lib/annotations/annotation-events', () => ({ announce: vi.fn() }))
@@ -78,6 +97,8 @@ describe.skipIf(!url)('a guest by link against live Postgres', () => {
   let item: typeof import('@/app/api/guest/review/items/[annotationId]/route')
   let replies: typeof import('@/app/api/guest/review/items/[annotationId]/replies/route')
   let round: typeof import('@/app/api/guest/review/route')
+  let photos: typeof import('@/app/api/guest/review/photos/route')
+  let photo: typeof import('@/app/api/guest/review/photos/[photoId]/route')
 
   const ids = { project: '', document: '', other: '', review: '', guest: '', link: '', shared: '', hidden: '', elsewhere: '' }
   const state = { token: '', cookie: '' }
@@ -127,6 +148,23 @@ describe.skipIf(!url)('a guest by link against live Postgres', () => {
     return String(row?.id)
   }
 
+  async function officeDraft(): Promise<string> {
+    const { insertDraftPhoto } = await import('@/lib/annotation-photos/repository')
+    const draft = await insertDraftPhoto(
+      { organizationId: ORG, documentId: ids.document, addedBy: OFFICE, fileId: randomUUID(), contentType: 'image/jpeg', bytes: 1, scan: 'not_required' },
+      12
+    )
+    stored.set(draft.fileId, PHOTO_BYTES.jpeg)
+    return draft.id
+  }
+
+  async function sendPhoto(photoId: string, annotationId: string): Promise<void> {
+    const { attachDraftPhotos } = await import('@/lib/annotation-photos/repository')
+    await inOrg(() =>
+      attachDraftPhotos(db, { organizationId: ORG, documentId: ids.document, addedBy: OFFICE, photoIds: [photoId], annotationId, replyId: null })
+    )
+  }
+
   const entry = (token: string, from = nextClient()) =>
     enter.GET(new Request(`${APP}/api/guest/enter/${token}`, { headers: { 'x-forwarded-for': from } }), {
       params: Promise.resolve({ token }),
@@ -161,6 +199,8 @@ describe.skipIf(!url)('a guest by link against live Postgres', () => {
     item = await import('@/app/api/guest/review/items/[annotationId]/route')
     replies = await import('@/app/api/guest/review/items/[annotationId]/replies/route')
     round = await import('@/app/api/guest/review/route')
+    photos = await import('@/app/api/guest/review/photos/route')
+    photo = await import('@/app/api/guest/review/photos/[photoId]/route')
 
     ids.project = first(
       await inOrg(() =>
@@ -385,6 +425,64 @@ describe.skipIf(!url)('a guest by link against live Postgres', () => {
       })
     )
     expect(forAnna.status).toBe(403)
+  })
+
+  it('sends photos with what they raise and answer, and shows them the photos of the items they see', async () => {
+    const add = async (): Promise<string> => {
+      const form = new FormData()
+      form.append('file', new File([PHOTO_BYTES.jpeg as BlobPart], 'shaft.jpg'))
+      const request = new Request(`${APP}/api/guest/review/photos`, { method: 'POST', body: form, headers: { cookie: state.cookie, origin: APP } })
+      const response = await photos.POST(request)
+      expect(response.status).toBe(201)
+      return ((await response.json()) as { photo: { id: string } }).photo.id
+    }
+    const see = (photoId: string) => photo.GET(asGuest(`/api/guest/review/photos/${photoId}?size=thumbnail`), params({ photoId }))
+
+    const [onItem, onReply, unsent] = [await add(), await add(), await add()]
+    const raised = await items.POST(
+      asGuest('/api/guest/review/items', {
+        method: 'POST',
+        body: JSON.stringify({ page: 1, shape: 'point', x: 0.2, y: 0.3, kind: 'question', body: 'Is this right?', photoIds: [onItem] }),
+      })
+    )
+    expect(raised.status).toBe(201)
+    const { annotation } = (await raised.json()) as { annotation: { id: string; photos: { id: string }[] } }
+    expect(annotation.photos.map(({ id }) => id)).toEqual([onItem])
+
+    const answered = await replies.POST(
+      asGuest(`/api/guest/review/items/${ids.shared}/replies`, {
+        method: 'POST',
+        body: JSON.stringify({ body: 'Like this on site', photoIds: [onReply] }),
+      }),
+      params({ annotationId: ids.shared })
+    )
+    expect(answered.status).toBe(201)
+    const thread = (await answered.json()) as { annotation: { replies: { photos?: { id: string }[] }[] } }
+    expect(thread.annotation.replies.at(-1)?.photos?.map(({ id }) => id)).toEqual([onReply])
+
+    const [shown, kept] = [await officeDraft(), await officeDraft()]
+    await sendPhoto(shown, ids.shared)
+    await sendPhoto(kept, ids.hidden)
+    for (const photoId of [onItem, onReply, unsent, shown]) {
+      const response = await see(photoId)
+      expect(response.status, photoId).toBe(200)
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(PHOTO_BYTES.jpeg)
+    }
+    expect((await see(kept)).status).toBe(404)
+
+    const remove = (photoId: string) =>
+      photo.DELETE(asGuest(`/api/guest/review/photos/${photoId}`, { method: 'DELETE' }), params({ photoId }))
+    expect((await remove(shown)).status).toBe(403)
+    expect((await remove(unsent)).status).toBe(204)
+    expect((await see(unsent)).status).toBe(404)
+  })
+
+  it('refuses to send a photo somebody else is still writing with', async () => {
+    const response = await replies.POST(
+      asGuest(`/api/guest/review/items/${ids.shared}/replies`, { method: 'POST', body: JSON.stringify({ body: 'Mine', photoIds: [await officeDraft()] }) }),
+      params({ annotationId: ids.shared })
+    )
+    expect(response.status).toBe(422)
   })
 
   it('shows the round with themselves and who holds what they see, never the rest', async () => {
