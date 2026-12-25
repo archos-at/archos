@@ -14,6 +14,7 @@ apps/workspace/bff/documents/status-writers.spec.ts
 apps/workspace/bff/download-log/coverage.fixtures.ts
 apps/workspace/bff/inbound-mail/review-first.spec.ts
 apps/workspace/bff/internal-auth.spec.ts
+apps/workspace/bff/project-intake/fact-names-in-code.spec.ts
 apps/workspace/bff/request-context.spec.ts
 apps/workspace/tests/browser-work-loops.spec.ts
 apps/workspace/tests/english-names.spec.ts

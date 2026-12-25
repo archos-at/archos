@@ -6,7 +6,7 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import { inItsWords } from '@/lib/project-decisions/in-its-words'
 import { sharedDecisions, type SharedDecision } from '@/lib/project-decisions/shared-log'
 import { memoryOriginOf } from '@/lib/cross-project/decision-origin'
-import { oibEditionOf, projectPeriodOf } from '@/lib/cross-project/service'
+import { filedOnOf, projectPeriodOf } from '@/lib/cross-project/service'
 import { factLabel, fingerprintOf, sharedTraitLabel } from '@/lib/cross-project/fingerprint'
 import {
   federalStateOf,
@@ -125,7 +125,7 @@ async function referenceOf(
     name: project.name,
     period: periodOf(project),
     federal_state: federalStateOfProject(project.profile),
-    oibEdition: oibEditionOf(project.profile),
+    filedOn: filedOnOf(project.profile),
     alike: similarity(current.facts, similarityFacts(project.profile)) > 0,
     sharedTraits: sharedTraitsOf(current, project.profile),
     decisions: decisions.slice(0, SIMILAR_DECISIONS_MAX),

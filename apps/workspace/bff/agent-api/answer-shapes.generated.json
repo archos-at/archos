@@ -1090,7 +1090,8 @@
   ],
   "bim-model-query#BimProfileSuggestion": [
     "BimProfileSuggestion = {",
-    "  confidence: \"high\" | \"low\" | \"medium\"; evidence: string; key: string; value: number | string;",
+    "  confidence: \"high\" | \"low\" | \"medium\"; evidence: string; key: string; name: string;",
+    "  value: string[] | number | string;",
     "}"
   ],
   "bim-model-query#BimPropertyCatalogEntry": [
@@ -1524,7 +1525,7 @@
     "HandOut = { collections: string[]; restricting: boolean }",
     "Project = {",
     "  id: string; address: string | null; collection: string; current: boolean; federal_state: string | null;",
-    "  name: string; oibEdition: { confirmed: boolean; value: string } | null; period: Period;",
+    "  filedOn: { confirmed: boolean; value: string } | null; name: string; period: Period;",
     "  status: \"active\" | \"closed\" | \"paused\";",
     "}",
     "Period = { end: string | null; start: string }"
@@ -1534,7 +1535,7 @@
     "HandOut = { collections: string[]; restricting: boolean }",
     "Project = {",
     "  id: string; address: string | null; collection: string; current: boolean; federal_state: string | null;",
-    "  name: string; oibEdition: { confirmed: boolean; value: string } | null; period: Period;",
+    "  filedOn: { confirmed: boolean; value: string } | null; name: string; period: Period;",
     "  status: \"active\" | \"closed\" | \"paused\";",
     "}",
     "Period = { end: string | null; start: string }"

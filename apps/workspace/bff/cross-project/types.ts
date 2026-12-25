@@ -189,7 +189,10 @@ export const crossProjectListedSchema = crossProjectRefSchema.extend({
   collection: z.string(),
   address: z.string().nullable(),
   period: z.object({ start: z.string(), end: z.string().nullable() }),
-  oibEdition: z.object({ value: z.string(), confirmed: z.boolean() }).nullable(),
+  filedOn: z
+    .object({ value: z.string(), confirmed: z.boolean() })
+    .nullable()
+    .describe('The day the project was filed: the day its base knowledge reads the editions that applied (`project-base-get` with `asOf`).'),
   current: z.boolean(),
 })
 export type CrossProjectListed = z.infer<typeof crossProjectListedSchema>
