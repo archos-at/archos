@@ -6,6 +6,7 @@ from typing import Any
 
 import httpx
 import pytest
+from agent_testing.code_run import run_report
 from langgraph.store.memory import InMemoryStore
 
 from agent.tools.bim import model_query
@@ -115,7 +116,7 @@ async def test_execute_stages_an_offloaded_result_into_in(store, monkeypatch):
     path = f"{LARGE_RESULTS_ROOT}call_abc123"
     await write_scratch(store, CONVERSATION, path, '{"rows": [1, 2, 3]}')
 
-    report = await run.execute(RUNNER, "export default () => 1", data=[path])
+    report = await run_report(RUNNER, "export default () => 1", data=[path])
 
     [body] = seen
     assert _sent(body)["/workspace/in/call_abc123"] == b'{"rows": [1, 2, 3]}'
@@ -128,7 +129,7 @@ async def test_execute_refuses_a_path_this_conversation_does_not_hold(store, mon
     other = InMemoryStore()
     await write_scratch(other, "conv-other", f"{LARGE_RESULTS_ROOT}call_x", "{}")
 
-    report = await run.execute(RUNNER, "export default () => 1", data=[f"{LARGE_RESULTS_ROOT}call_x"])
+    report = await run_report(RUNNER, "export default () => 1", data=[f"{LARGE_RESULTS_ROOT}call_x"])
 
     assert seen == []
     assert report.startswith("Nothing was run. No result at /large_tool_results/call_x")

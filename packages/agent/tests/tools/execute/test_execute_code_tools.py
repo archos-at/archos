@@ -5,6 +5,7 @@ import json
 from typing import Any
 
 import pytest
+from agent_testing.code_run import run_report
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
 
@@ -213,7 +214,7 @@ class TestExecuteHandsTheToolsToTheRunner:
         monkeypatch.setattr(run, "run_code", run_code)
         monkeypatch.setattr(run, "in_turn_scope", lambda tools: tools)
 
-        report = await run.execute(
+        report = await run_report(
             "http://code-runner:8080",
             "export default () => 3",
             tools={
@@ -381,8 +382,8 @@ class TestTheTurnDecidesWhatARunMayCall:
             return runner_client.RunResult(status="ok")
 
         monkeypatch.setattr(run, "run_code", run_code)
-        await run.execute("http://code-runner:8080", "export default () => 1")
-        await run.execute(
+        await run_report("http://code-runner:8080", "export default () => 1")
+        await run_report(
             "http://code-runner:8080", "export default () => 1", tools={"ifc_query": _tool("ifc_query", "")}
         )
 
@@ -411,7 +412,7 @@ class TestARunThatBreaksOff:
             raise runner_client.RunnerUnavailable("the code runner could not be reached", "unreachable")
 
         monkeypatch.setattr(run, "run_code", run_code)
-        report = await run.execute(
+        report = await run_report(
             "http://code-runner:8080",
             "export default () => 1",
             tools={"call_operation": _tool("call_operation", _renames)},

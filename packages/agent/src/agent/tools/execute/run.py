@@ -45,6 +45,7 @@ from .runner_client import RunResult
 from .runner_client import run_code
 from .shown import shown_log
 from .shown import shown_value
+from .tool_data import INPUT_DIR
 from .tool_data import is_erased
 from .tool_data import keep_cut_text
 from .trace import KeptFile
@@ -61,8 +62,6 @@ from .workspace_files import size_text
 
 logger = logging.getLogger(__name__)
 
-INPUT_DIR = f"{WORKSPACE}in/"
-
 SKILLS_DIR = RUN_SKILLS_ROOT
 
 READ_ONLY_DIRS = (INPUT_DIR, SKILLS_DIR, DESIGN_DIR)
@@ -77,9 +76,7 @@ UNNAMED_INPUT = "document"
 
 DEFAULT_TIMEOUT_S = 60
 
-MAX_TIMEOUT_S = 180
-
-TOOL_RUN_TIMEOUT_S = MAX_TIMEOUT_S
+TOOL_RUN_TIMEOUT_S = 180
 
 
 @dataclass
@@ -311,10 +308,6 @@ def _dropped_input(path: str, was_input: bool) -> str:
     return f"{path} was dropped: nothing written under {INPUT_DIR} is kept. Write it elsewhere under {WORKSPACE}."
 
 
-def _size(count: int) -> str:
-    return f"{count / 1024:.1f} KB" if count < 1024 * 1024 else f"{count / (1024 * 1024):.1f} MB"
-
-
 async def _value_lines(result: RunResult, tools: CodeTools) -> list[str]:
     if result.value is None:
         return []
@@ -369,7 +362,7 @@ def _report(
     if result.stderr:
         lines.append("stderr:\n" + shown_log(result.stderr))
     lines.extend(tools.cited())
-    written = ", ".join(f"{file.path} ({_size(file.size)})" for file in kept)
+    written = ", ".join(f"{file.path} ({size_text(file.size)})" for file in kept)
     lines.append("files written: " + (written or "none"))
     lines.extend(f"not kept: {reason}" for reason in refused.values())
     lines.extend(f"not kept: {reason}" for reason in dropped_inputs(sent.files, result))
@@ -381,21 +374,6 @@ def _report(
             "when asked."
         )
     return "\n".join(lines)
-
-
-async def execute(
-    runner_url: str,
-    code: str,
-    *,
-    documents: list[str] | None = None,
-    data: list[str] | None = None,
-    timeout_seconds: int = 0,
-    tools: dict[str, Any] | None = None,
-) -> str:
-    report, _ = await execute_reported(
-        runner_url, code, documents=documents, data=data, timeout_seconds=timeout_seconds, tools=tools
-    )
-    return report
 
 
 FAILED_RUNS = frozenset({"error", "timeout"})
@@ -414,14 +392,11 @@ async def execute_reported(
     *,
     documents: list[str] | None = None,
     data: list[str] | None = None,
-    timeout_seconds: int = 0,
     tools: dict[str, Any] | None = None,
 ) -> tuple[str, bool]:
     facts = RunFacts.of(code, documents, data)
     try:
-        report = await _execute(
-            facts, runner_url, code, list(documents or []), list(data or []), timeout_seconds, dict(tools or {})
-        )
+        report = await _execute(facts, runner_url, code, list(documents or []), list(data or []), dict(tools or {}))
     finally:
         record_run(facts)
     return report, facts.status in FAILED_RUNS
@@ -543,7 +518,6 @@ async def _execute(
     code: str,
     documents: list[str],
     data: list[str],
-    timeout_seconds: int,
     tools: dict[str, Any],
 ) -> str:
     if not runner_url:
@@ -554,7 +528,7 @@ async def _execute(
         facts.stop("refused", "no_conversation")
         return NO_CONVERSATION
     tools = in_turn_scope(tools) if tools else tools
-    timeout_s = min(max(timeout_seconds or (TOOL_RUN_TIMEOUT_S if tools else DEFAULT_TIMEOUT_S), 1), MAX_TIMEOUT_S)
+    timeout_s = TOOL_RUN_TIMEOUT_S if tools else DEFAULT_TIMEOUT_S
     async with _lock(conversation_id):
         backend = await get_draft_backend(conversation_id)
         try:
