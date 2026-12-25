@@ -207,14 +207,12 @@ def test_int_and_string_spellings_meet(store):
     assert store.count("base_corpus", {"page_label": {"$in": [4]}}) == 1
 
 
-def test_deletes_address_scope_file_and_chunk(store):
+def test_deletes_address_scope_and_chunk(store):
     a1, a2 = _record("eins", "a.pdf"), _record("zwei", "a.pdf")
     store.upsert("proj_a", [a1, a2, _record("drei", "b.pdf")])
     store.upsert("proj_b", [_record("eins", "a.pdf")])
     store.delete_chunks("proj_a", [a1.chunk_id])
-    assert store.count("proj_a") == 2
-    store.delete_file("proj_a", "a.pdf")
-    assert store.count("proj_a") == 1 and store.count("proj_b") == 1
+    assert store.count("proj_a") == 2 and store.count("proj_b") == 1
     store.delete_scope("proj_a")
     assert store.count("proj_a") == 0 and store.count("proj_b") == 1
 
@@ -293,10 +291,10 @@ def test_a_document_filter_reaches_the_points_written_without_a_document_id(stor
     assert files({"$or": [by_id, {"file_name": {"$in": ["alt.png"]}}]}) == {"neu.pdf", "alt.png"}
 
 
-def test_file_names_facet_one_scope_only(store):
+def test_file_counts_facet_one_scope_only(store):
     store.upsert("proj_a", [_record("x", "a.pdf"), _record("y", "a.pdf"), _record("z", "b.pdf")])
     store.upsert("proj_b", [_record("w", "c.pdf")])
-    assert sorted(store.file_names("proj_a")) == ["a.pdf", "b.pdf"]
+    assert store.file_counts("proj_a") == {"a.pdf": 2, "b.pdf": 1}
 
 
 def test_strict_mode_refuses_an_unindexed_filter_at_the_server(store):

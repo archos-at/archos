@@ -5,7 +5,6 @@ from types import SimpleNamespace
 import pytest
 from knowledge_layer.vector_store import QdrantStore
 from knowledge_layer.vector_store import facts_by_file
-from knowledge_layer.vector_store import name_scope
 from knowledge_layer.vector_store import write_chunks
 from knowledge_layer_testing.vector_store import IDENTITY
 from knowledge_layer_testing.vector_store import record
@@ -74,25 +73,6 @@ class TestFactsOfTwoDocumentsThatShareAName:
 
         assert _payloads(local_qdrant_store)["b2"]["folder_path"] == "Ausführung/OG"
         assert two_plans == [([], ["doc-b"])]
-
-    def test_while_names_still_reach_identified_points_a_write_takes_the_facts_of_a_row_without_an_id(
-        self, local_qdrant_store, monkeypatch
-    ):
-        from agent import knowledge
-
-        monkeypatch.setattr(name_scope, "NAMES_SKIP_IDENTIFIED_POINTS", False)
-        legacy_row = _document(PLAN, None, "Einreichung")
-        monkeypatch.setattr(
-            knowledge,
-            "get_documents",
-            lambda collection, filenames, *, document_ids=None: [] if document_ids else [legacy_row],
-        )
-
-        write_chunks(
-            SCOPE, PLAN, [record("EG", PLAN, chunk_id="a3")], identity=IDENTITY, config={"document_id": "doc-a"}
-        )
-
-        assert _payloads(local_qdrant_store)["a3"]["folder_path"] == "Einreichung"
 
 
 def _similar_point(chunk_id: str, document_id: str | None) -> SimpleNamespace:

@@ -11,6 +11,7 @@ from knowledge_layer.vector_store import folders
 from knowledge_layer.vector_store import hybrid_search
 from knowledge_layer.vector_store import rebuild
 from knowledge_layer.vector_store import schema
+from knowledge_layer_testing.vector_store import folder_cards
 
 pytestmark = pytest.mark.usefixtures("few_payload_indexes")
 
@@ -170,4 +171,4 @@ class TestOnQdrant:
         rebuild.switch_alias(store.client, schema.Physical.OFFICE, alias + "_v2")
 
         assert report.complete and report.relexed
-        assert [card["folder_path"] for card in folders.folder_cards(store, [SCOPE])] == ["Gutachten"]
+        assert [card["folder_path"] for card in folder_cards(store, SCOPE)] == ["Gutachten"]

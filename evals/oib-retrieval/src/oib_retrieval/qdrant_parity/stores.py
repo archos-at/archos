@@ -92,7 +92,7 @@ def fill_qdrant(chunks: Sequence[IndexedChunk], vectors: np.ndarray, fingerprint
     with _no_person_facts():
         for file_name, records in by_file.items():
             write_chunks(SCOPE, file_name, records, identity=fingerprint)
-    stored = set(get_store(fingerprint).chunk_ids(SCOPE))
+    stored = {str(point.payload["chunk_id"]) for point in get_store(fingerprint).scroll(SCOPE, fields=["chunk_id"])}
     expected = {chunk.chunk_id for chunk in chunks}
     if stored != expected:
         raise RuntimeError(

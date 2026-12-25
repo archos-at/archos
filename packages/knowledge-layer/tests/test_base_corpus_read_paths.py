@@ -63,7 +63,6 @@ def test_a_scroll_reads_only_the_gates_countries(corpus, monkeypatch, dropped):
 @WITH_AND_WITHOUT
 def test_the_inventory_lists_only_the_gates_countries(corpus, monkeypatch, dropped):
     _drop(monkeypatch, dropped)
-    _expect(set(corpus.file_names(CORPUS)), dropped)
     _expect(set(corpus.file_counts(CORPUS)), dropped)
     _expect(set(corpus.facet_counts(CORPUS, "file_name")), dropped)
 

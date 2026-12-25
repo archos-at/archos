@@ -6,7 +6,6 @@ import re
 import threading
 import time
 from collections.abc import Callable
-from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Mapping
 from collections.abc import Sequence
@@ -196,7 +195,7 @@ class QdrantStore:
     def _ensure_indexes(self, alias: str) -> None:
         try:
             ensure_payload_indexes(self.client, alias)
-        except Exception:  # noqa: BLE001 - see the docstring; the refusal surfaces on the query
+        except Exception:  # noqa: BLE001 - the query that needs a missing index is the one refused
             logger.error("Qdrant %s: could not create missing payload indexes", alias, exc_info=True)
 
     def bm25_length(self, scope: str) -> dict[str, float]:
@@ -265,12 +264,6 @@ class QdrantStore:
             batch = ids[start : start + DELETE_BATCH]
             self._delete(scope, models.FieldCondition(key=CHUNK_ID_FIELD, match=models.MatchAny(any=batch)))
 
-    def delete_file(self, scope: str, file_name: str, matches: Callable[[str], bool] | None = None) -> None:
-        names = {file_name}
-        if matches is not None:
-            names.update(name for name in self.file_names(scope) if matches(name))
-        self._delete(scope, models.FieldCondition(key="file_name", match=models.MatchAny(any=sorted(names))))
-
     def delete_scope(self, scope: str) -> None:
         self._delete(scope)
 
@@ -279,14 +272,6 @@ class QdrantStore:
         if len(response.hits) >= FACET_LIMIT:
             logger.warning("Qdrant %s: more than %d values of %s; the list is truncated", alias, FACET_LIMIT, key)
         return {str(hit.value): int(hit.count) for hit in response.hits}
-
-    def _facet(self, alias: str, key: str, facet_filter: models.Filter | None) -> list[str]:
-        return list(self._facet_counts(alias, key, facet_filter))
-
-    def file_names(self, scope: str) -> list[str]:
-        if not self.exists(scope):
-            return []
-        return self._facet(self.alias(scope), "file_name", scope_filter([scope]))
 
     def file_counts(self, scope: str) -> dict[str, int]:
         if not self.exists(scope):
@@ -297,35 +282,13 @@ class QdrantStore:
         if not self.exists(scope):
             return []
         unclaimed = models.IsEmptyCondition(is_empty=models.PayloadField(key=DOCUMENT_ID_FIELD))
-        return self._facet(self.alias(scope), "file_name", scope_filter([scope], None, unclaimed))
-
-    def scopes(self, physical: Physical) -> list[str]:
-        return list(self.scope_counts(physical))
+        return list(self._facet_counts(self.alias(scope), "file_name", scope_filter([scope], None, unclaimed)))
 
     def scope_counts(self, physical: Physical) -> dict[str, int]:
         alias = ALIASES[physical]
         if not any(entry.alias_name == alias for entry in self.client.get_aliases().aliases):
             return {}
         return self._facet_counts(alias, SCOPE_FIELD, kind_filter("chunk"))
-
-    def chunk_ids(self, scope: str) -> Iterable[str]:
-        if not self.exists(scope):
-            return
-        query_filter = scope_filter([scope])
-        offset: Any = None
-        while True:
-            page, offset = self.client.scroll(
-                self.alias(scope),
-                scroll_filter=query_filter,
-                limit=SCROLL_PAGE * 8,
-                offset=offset,
-                with_payload=[CHUNK_ID_FIELD],
-                with_vectors=False,
-            )
-            for record in page:
-                yield str((record.payload or {}).get(CHUNK_ID_FIELD) or record.id)
-            if offset is None:
-                return
 
     def facet_counts(
         self, scope: str, key: str, filters: dict[str, Any] | None = None, *extra: models.Condition | models.Filter

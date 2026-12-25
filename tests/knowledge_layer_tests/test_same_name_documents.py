@@ -139,17 +139,6 @@ class TestTheNamesOfADocument:
         write(SCOPE, [record("vor den Ids", PLAN, chunk_id="legacy-1")])
         return ingestor
 
-    def test_while_names_still_reach_identified_points_a_job_without_an_id_finds_every_point_of_its_name(
-        self, seeded, monkeypatch
-    ):
-        from knowledge_layer.vector_store import name_scope
-
-        monkeypatch.setattr(name_scope, "NAMES_SKIP_IDENTIFIED_POINTS", False)
-
-        found = seeded._chunk_ids_of(SCOPE, [PLAN])
-
-        assert sorted(chunk_id for chunk_id, _stored in found) == ["eg-1", "eg-2", "legacy-1", "og-1"]
-
     def test_a_delete_by_id_reads_only_the_names_of_points_without_an_id(self, seeded, monkeypatch):
         write(SCOPE, [record("hochgeladen", "tmpab12cd34_Plan.txt", chunk_id="tmp-1")])
 
@@ -356,19 +345,6 @@ class TestHitFactsOfNamesakes:
         assert [hit_metadata.hit_folder_path(hit, resolved) for hit in hits] == ["Einreichung", "Ausführung/OG"]
         assert [ids for _names, ids in asked] == [["doc-eg", "doc-og"]]
 
-    def test_while_names_still_reach_identified_points_a_hit_takes_its_unkeyed_rows_facts(self, monkeypatch):
-        from knowledge_layer.vector_store import name_scope
-
-        from agent.knowledge import factory
-
-        monkeypatch.setattr(name_scope, "NAMES_SKIP_IDENTIFIED_POINTS", False)
-        monkeypatch.setattr(
-            factory, "get_document_folder_paths", lambda collection, filenames, *, document_ids=None: {PLAN: "Archiv"}
-        )
-        hits = [_chunk("doc-eg", "Erdgeschoss")]
-
-        assert hit_metadata.hit_folder_path(hits[0], hit_metadata.resolve_folder_paths(hits)) == "Archiv"
-
     def test_a_folder_filter_keeps_only_the_namesake_in_that_folder(self, monkeypatch):
         from agent.knowledge import factory
 
@@ -423,11 +399,3 @@ class TestAReplacedNamesake:
 
         assert max(asked) <= 500 and sum(asked) == 1200
         assert len(replaced.older_names()) == 600
-
-    def test_while_names_still_reach_identified_points_a_replaced_name_still_hides(self, monkeypatch):
-        from knowledge_layer.vector_store import name_scope
-
-        monkeypatch.setattr(name_scope, "NAMES_SKIP_IDENTIFIED_POINTS", False)
-        replaced = superseded.Replaced(by_name={PLAN: "Plan Index B.txt"})
-
-        assert superseded.without_replaced([_chunk("doc-eg", "alt")], replaced) == []

@@ -12,6 +12,7 @@ from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import store as store_module
 from knowledge_layer.vector_store import writes
 from knowledge_layer_testing.vector_store import TEST_OFFICE
+from knowledge_layer_testing.vector_store import chunk_texts
 from knowledge_layer_testing.vector_store import record as _record
 from knowledge_layer_testing.vector_store import vector as _vector
 
@@ -174,15 +175,13 @@ def test_a_rewrite_of_the_same_records_overwrites_and_never_duplicates(retriever
     assert store_module.get_store().count("proj_a") == 2
 
 
-def test_deletes_go_by_chunk_file_and_scope(retriever):
+def test_deletes_go_by_chunk_and_scope(retriever):
     rows = [_row("eins", "a.pdf"), _row("zwei", "a.pdf"), _row("drei", "b.pdf")]
     _ingest(retriever, "proj_a", rows)
     _ingest(retriever, "proj_b", [_row("vier", "a.pdf")])
     store = store_module.get_store()
     store.delete_chunks("proj_a", [rows[0].chunk_id, "no-such-chunk"])
     assert store.count("proj_a") == 2
-    store.delete_file("proj_a", "a.pdf")
-    assert store.count("proj_a") == 1
     store.delete_scope("proj_a")
     assert store.count("proj_a") == 0
     assert store.count("proj_b") == 1, "a delete names its scope and never reaches another"
@@ -196,7 +195,7 @@ def test_removing_an_office_copy_leaves_no_point_of_it(retriever):
     store = store_module.get_store()
     assert store.count(scope, {"file_name": "OENORM.pdf"}) == 2, "the control: the copy was indexed"
 
-    store.delete_file(scope, "OENORM.pdf")
+    store.delete_chunks(scope, list(chunk_texts(scope, {"file_name": "OENORM.pdf"})))
 
     assert store.count(scope, {"file_name": "OENORM.pdf"}) == 0
     assert store.count(scope, {"knowledge_edition_id": "ed-1"}) == 0
