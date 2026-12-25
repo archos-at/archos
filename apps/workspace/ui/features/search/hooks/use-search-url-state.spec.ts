@@ -19,7 +19,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(entries.at(-1)),
 }))
 
-const debounced = (): Promise<void> => act(() => new Promise((resolve) => setTimeout(resolve, SEARCH_TEXT_DEBOUNCE_MS + 50)))
+const debounced = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, SEARCH_TEXT_DEBOUNCE_MS + 50)))
 
 describe('the search field and the browser’s Back', () => {
   beforeEach(() => {
