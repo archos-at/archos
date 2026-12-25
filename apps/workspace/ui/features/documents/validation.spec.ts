@@ -50,10 +50,8 @@ describe('validation', () => {
         const german = validateFileUpload(files, createEmptyValidationContext(), undefined, 'de')
         const english = validateFileUpload(files, createEmptyValidationContext(), undefined, 'en-US')
 
-        expect(german.fileErrors[0].message).toContain('100,5 MB')
-        expect(english.fileErrors[0].message).toContain('100.5 MB')
-        expect(german.fileErrors[0].message).toContain('100 MB')
-        expect(english.fileErrors[0].message).toContain('100 MB')
+        expect(german.fileErrors[0].params).toMatchObject({ size: expect.stringContaining('100,5 MB'), limit: expect.stringContaining('100 MB') })
+        expect(english.fileErrors[0].params).toMatchObject({ size: expect.stringContaining('100.5 MB'), limit: expect.stringContaining('100 MB') })
       })
     })
 
@@ -129,7 +127,6 @@ describe('validation', () => {
 
         const result = validateFileUpload(files)
 
-        expect(result.valid).toBe(false)
         expect(result.validFiles).toHaveLength(1)
         expect(result.validFiles[0].name).toBe('valid.pdf')
         expect(result.fileErrors).toHaveLength(1)
@@ -155,7 +152,6 @@ describe('validation', () => {
 
         const result = validateFileUpload(files)
 
-        expect(result.valid).toBe(false)
         expect(result.validFiles).toHaveLength(1)
         expect(result.validFiles[0].name).toBe('small.pdf')
         expect(result.fileErrors).toHaveLength(1)
@@ -167,7 +163,6 @@ describe('validation', () => {
 
         const result = validateFileUpload(files)
 
-        expect(result.canUpload).toBe(true)
         expect(result.validFiles.map((file) => file.name)).toEqual(['plan.pdf'])
         expect(result.fileErrors.map((error) => [error.file.name, error.code, error.params])).toEqual([
           ['leer.pdf', 'FILE_EMPTY', { name: 'leer.pdf' }],
@@ -201,7 +196,7 @@ describe('validation', () => {
 
         const result = validateFileUpload(files, context)
 
-        expect(result.valid).toBe(true)
+        expect(result.validFiles).toHaveLength(1)
         expect(result.batchErrors).toHaveLength(0)
       })
 
@@ -215,7 +210,6 @@ describe('validation', () => {
 
         const result = validateFileUpload(files, context)
 
-        expect(result.valid).toBe(false)
         expect(result.validFiles).toHaveLength(0)
         expect(result.batchErrors).toHaveLength(1)
         expect(result.batchErrors[0].code).toBe('MAX_FILES_EXCEEDED')
@@ -268,11 +262,10 @@ describe('validation', () => {
 
         const smallFile = createFile('small.pdf', 500 * 1024)
         const smallResult = validateFileUpload([smallFile], createEmptyValidationContext(), smallSizeConfig)
-        expect(smallResult.valid).toBe(true)
+        expect(smallResult.validFiles).toEqual([smallFile])
 
         const largeFile = createFile('large.pdf', 2 * 1024 * 1024)
         const largeResult = validateFileUpload([largeFile], createEmptyValidationContext(), smallSizeConfig)
-        expect(largeResult.valid).toBe(false)
         expect(largeResult.fileErrors[0].code).toBe('FILE_TOO_LARGE')
       })
 
@@ -290,12 +283,11 @@ describe('validation', () => {
 
         const threeFiles = [createFile('a.pdf'), createFile('b.pdf'), createFile('c.pdf')]
         const passResult = validateFileUpload(threeFiles, createEmptyValidationContext(), limitedConfig)
-        expect(passResult.valid).toBe(true)
+        expect(passResult.batchErrors).toEqual([])
         expect(passResult.validFiles).toHaveLength(3)
 
         const fourFiles = [createFile('a.pdf'), createFile('b.pdf'), createFile('c.pdf'), createFile('d.pdf')]
         const failResult = validateFileUpload(fourFiles, createEmptyValidationContext(), limitedConfig)
-        expect(failResult.valid).toBe(false)
         expect(failResult.batchErrors[0].code).toBe('MAX_FILES_EXCEEDED')
       })
 
@@ -313,11 +305,10 @@ describe('validation', () => {
 
         const smallFiles = [createFile('a.pdf', 400 * 1024), createFile('b.pdf', 400 * 1024)]
         const passResult = validateFileUpload(smallFiles, createEmptyValidationContext(), smallTotalConfig)
-        expect(passResult.valid).toBe(true)
+        expect(passResult.validFiles).toHaveLength(2)
 
         const largeFiles = [createFile('a.pdf', 600 * 1024), createFile('b.pdf', 600 * 1024)]
         const failResult = validateFileUpload(largeFiles, createEmptyValidationContext(), smallTotalConfig)
-        expect(failResult.valid).toBe(false)
         expect(failResult.batchErrors[0].code).toBe('TOTAL_SIZE_EXCEEDED')
       })
 
@@ -336,9 +327,8 @@ describe('validation', () => {
         const files = [createFile('data.pdf')]
         const result = validateFileUpload(files, createEmptyValidationContext(), customConfig)
 
-        expect(result.valid).toBe(false)
         expect(result.fileErrors[0].code).toBe('INVALID_TYPE')
-        expect(result.fileErrors[0].message).toContain('.csv,.json')
+        expect(result.fileErrors[0].params.accepted).toBe('.csv,.json')
       })
     })
 

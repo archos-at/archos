@@ -113,7 +113,6 @@ vi.mock('../validation', () => ({
     validFiles: files,
     batchErrors: [],
     fileErrors: [],
-    summary: '',
   })),
 }))
 
