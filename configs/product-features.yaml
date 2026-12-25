@@ -481,7 +481,6 @@ features:
     label: Neuigkeiten
     uses:
       - event: whats_new_opened
-      - event: whats_new_dismissed
     visits: [/app/whats-new]
   - id: person.onboarding
     capability: The person
@@ -537,7 +536,6 @@ not_a_use:
     - {event: ifc_model_load_failed, reason: failure}
     - {event: ifc_model_load_stopped, reason: failure}
     - {event: usage_notice_shown, reason: exposure, not action}
-    - {event: whats_new_shown, reason: exposure, not action}
     - {event: norm_dialog_shown, reason: exposure, not action; its settling is counted}
     - {event: document_uploaded, reason: source web_batch is the browser's copy of the server's upload event}
     - {event: agent_operation_called, reason: every door but mcp and a2a is the in-product agent's own plumbing}

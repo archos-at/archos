@@ -18,6 +18,9 @@ export interface PlanFocus {
   key: string
   box?: [x0: number, y0: number, x1: number, y1: number]
   fill?: boolean
+  back?: 'home' | 'stay'
+  alone?: boolean
+  whole?: boolean
 }
 
 export interface PlanMarks {
