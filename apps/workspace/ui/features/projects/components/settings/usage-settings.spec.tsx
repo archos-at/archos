@@ -16,9 +16,11 @@ const usage = (overrides: Partial<ProjectUsage> = {}): ProjectUsage => ({
   ...overrides,
 })
 
+const ACTIVITY = { questionsThisMonth: 84, peopleThisMonth: 5, daily: [{ day: '2026-10-08', questions: 6 }] }
+
 describe('UsageSettings', () => {
   test('without a project limit, says only the organization’s applies', () => {
-    render(<UsageSettings projectId="p1" usage={usage()} canEditLimit />)
+    render(<UsageSettings projectId="p1" usage={usage()} activity={ACTIVITY} canEditLimit />)
 
     expect(screen.getByTestId('project-limit')).toHaveTextContent(
       'No project limit. Only the organization’s limit applies.'
@@ -33,11 +35,17 @@ describe('UsageSettings', () => {
     expect(screen.queryByText('anthropic/claude-sonnet-5.5')).toBeNull()
   })
 
+  test('an activity that could not be read leaves the limit to set', () => {
+    render(<UsageSettings projectId="p1" usage={usage()} activity={null} canEditLimit />)
+    expect(screen.getByRole('button', { name: 'Set limit' })).toBeInTheDocument()
+  })
+
   test('meters against the tighter of the project and organization limits', () => {
     render(
       <UsageSettings
         projectId="p1"
         usage={usage({ projectLimit: { unit: 'credit', dailyLimit: 5, monthlyLimit: null } })}
+        activity={ACTIVITY}
         canEditLimit
       />
     )
@@ -47,7 +55,7 @@ describe('UsageSettings', () => {
   })
 
   test('says which limit has stopped the project', () => {
-    render(<UsageSettings projectId="p1" usage={usage({ blockedScope: 'project' })} canEditLimit />)
+    render(<UsageSettings projectId="p1" usage={usage({ blockedScope: 'project' })} activity={ACTIVITY} canEditLimit />)
 
     expect(
       screen.getByText('This project’s limit is exhausted. New requests here are blocked.')
@@ -55,8 +63,14 @@ describe('UsageSettings', () => {
   })
 
   test('offers no editor to a reader who may not set the limit', () => {
-    render(<UsageSettings projectId="p1" usage={usage()} canEditLimit={false} />)
+    render(<UsageSettings projectId="p1" usage={usage()} activity={ACTIVITY} canEditLimit={false} />)
 
     expect(screen.queryByRole('button', { name: 'Set limit' })).not.toBeInTheDocument()
+  })
+
+  test('shows how much is asked in the project beside what it costs', () => {
+    render(<UsageSettings projectId="p1" usage={usage()} activity={ACTIVITY} canEditLimit />)
+
+    expect(screen.getByTestId('usage-activity')).toHaveTextContent('This month: 84 questions · 5 people')
   })
 })

@@ -64,6 +64,7 @@ export interface AccountMenuProps {
   theme: Theme
   onThemeChange: (theme: Theme) => void
   onStartTour: () => void
+  unseenNews?: boolean
   /** Null where the office has no feedback to come back to. */
   feedback: { updatedCount: number; onOpen: () => void } | null
 }
@@ -79,6 +80,7 @@ export function AccountMenu({
   theme,
   onThemeChange,
   onStartTour,
+  unseenNews = false,
   feedback,
 }: AccountMenuProps): JSX.Element {
   const t = useTranslations(navCopy)
@@ -122,7 +124,7 @@ export function AccountMenu({
       />
 
       <Divider />
-      <Place href="/app/whats-new" icon={Sparkles} label={t('userMenu.whatsNew')} />
+      <Place href="/app/whats-new" icon={Sparkles} label={t('userMenu.whatsNew')} mark={unseenNews ? t('userMenu.whatsNewUnseen') : undefined} />
       <DropdownMenuItem onSelect={() => onStartTour()} className={ACCOUNT_MENU_ROW}>
         <Compass aria-hidden />
         {t('userMenu.productTour')}
@@ -195,12 +197,14 @@ function Place({
   href,
   icon: Icon,
   label,
+  mark,
   testId,
   attr,
 }: {
   href: string
   icon: LucideIcon
   label: string
+  mark?: string
   testId?: string
   attr?: string
 }): JSX.Element {
@@ -212,6 +216,7 @@ function Place({
       <Link href={href} aria-current={isHere ? 'page' : undefined} data-testid={testId} data-attr={attr}>
         <Icon aria-hidden />
         <span className="flex-1 truncate">{label}</span>
+        {mark && <CountPill tone="muted">{mark}</CountPill>}
         {jumpKey && (
           <DropdownMenuShortcut aria-hidden className="tracking-normal">
             {[LEADER_KEY, jumpKey].join(' ').toUpperCase()}

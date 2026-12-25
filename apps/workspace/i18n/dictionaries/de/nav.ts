@@ -153,6 +153,7 @@ export const nav: typeof en.nav = {
     switchOrganizationFailed: 'Wechsel fehlgeschlagen. Bitte erneut versuchen.',
     settings: 'Einstellungen',
     whatsNew: 'Neuerungen',
+    whatsNewUnseen: 'Neu',
     productTour: 'Produkttour',
   },
 }

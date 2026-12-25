@@ -4045,40 +4045,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/projects/components/overview/similar-projects-tile.tsx",
-    "to": "ui/features/references/components/reference-atoms.tsx",
-    "unresolvedTo": "@/features/references/components/reference-atoms",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/projects/components/overview/usage-tile.tsx",
-    "to": "ui/features/budgets/components/budget-meter.tsx",
-    "unresolvedTo": "@/features/budgets/components/budget-meter",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/projects/components/settings/documents-settings.tsx",
     "to": "ui/features/uploads/components/upload-history.tsx",
     "unresolvedTo": "@/features/uploads/components/upload-history",

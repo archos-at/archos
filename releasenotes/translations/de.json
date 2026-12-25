@@ -6404,6 +6404,10 @@
     "de": "Das Messen auf einer PDF-Zeichnung funktioniert jetzt überall auf dem Blatt, sodass Sie mehrere Bereiche hintereinander messen können. Punkte rasten weiterhin in der Nähe von Ecken und Linien ein. Wenn Sie Strg (Cmd auf einem Mac) gedrückt halten, setzen Sie einen Punkt genau an der Position des Mauszeigers."
   },
   {
+    "en": "Measuring rooms and walls on a plan with very dense hatching or thousands of dimensions is now several times faster.",
+    "de": "Das Messen von Räumen und Wänden auf Plänen mit sehr dichter Schraffur oder Tausenden von Maßangaben ist jetzt um ein Vielfaches schneller."
+  },
+  {
     "en": "Measuring snaps to the lines of a plan again when the drawing runs past the edge of its page.",
     "de": "Beim Messen rastet die Messung wieder an den Planlinien ein, wenn die Zeichnung über den Seitenrand hinausragt."
   },
@@ -9912,6 +9916,10 @@
     "de": "Die Projektauswahl oben in der Seitenleiste ist eine einzelne Schaltfläche mit dem Projektnamen in einer Zeile, und die Projektliste öffnet sich direkt darunter."
   },
   {
+    "en": "The project settings open on three short lists, each line with its current value and one tap from the page behind it. Members shows the people first, and similar projects list only what is known about them.",
+    "de": "Die Projekteinstellungen öffnen sich mit drei kurzen Listen: Jede Zeile zeigt den aktuellen Wert und ist mit einem Tippen erreichbar. Unter „Mitglieder“ werden zuerst die Personen angezeigt; ähnliche Projekte führen nur die dazu bekannten Informationen auf."
+  },
+  {
     "en": "The project setup asks for the Bundesland right away, before a country is chosen, and hides it only when the project is outside Austria.",
     "de": "Bei der Projekteinrichtung wird sofort nach dem Bundesland gefragt, noch bevor ein Land ausgewählt wurde, und das Feld wird nur bei Projekten außerhalb Österreichs ausgeblendet."
   },
@@ -10370,6 +10378,10 @@
   {
     "en": "The weekly news and the right-click menu in the building view no longer take the cursor away from where you are working, and long file names, the pop-up on selected text and the sidebar edge behave on the first try.",
     "de": "Die wöchentlichen News und das Rechtsklick-Menü in der Gebäudeansicht lassen den Cursor dort, wo Sie arbeiten; lange Dateinamen, das Pop-up bei markiertem Text und die Kante der Seitenleiste funktionieren auf Anhieb."
+  },
+  {
+    "en": "The weekly summary of what is new no longer opens over the page and covers the send button. A small mark in your account menu shows when there is one you have not read.",
+    "de": "Die wöchentliche Zusammenfassung der Neuigkeiten öffnet sich nicht mehr als Overlay über der Seite, das den Senden-Button verdeckt. Eine kleine Markierung in Ihrem Kontomenü zeigt an, wenn Sie eine ungelesene Zusammenfassung haben."
   },
   {
     "en": "The welcome and project tours show the app as it is today: the Persönlich | Projekt switch, your projects, the Bürobibliothek, the Postfach, search and your account with the switch to another office. On a phone they point at the switch at the top of the chat, the tab bar and „Mehr“.",
