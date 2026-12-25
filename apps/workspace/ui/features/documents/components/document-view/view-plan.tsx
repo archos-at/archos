@@ -23,6 +23,7 @@ import { useSheetMenuHost } from './use-sheet-menu-host'
 import { DeskMenu, type DeskSpot } from './desk-menu'
 import { ChangeMarks, markPins } from './change-marks'
 import { PlanComparisonLayer, PlanComparisonLine } from './plan-comparison'
+import { receiveSheet, useIsSheetOnItsWay } from '../../lib/sheet-flight'
 import { IndexChip } from './index-chip'
 import { hasUnconfirmedNewer } from '../revision-badge'
 import { LinkQuestionLine } from './link-question-line'
@@ -51,6 +52,7 @@ export function ViewPlan({ state, meeting, fileMenu }: { state: DocumentViewStat
   const isModel = surface.kind === 'model'
   const fillsWell = isModel || pagesInWell
   const [well, setWell] = useState<HTMLDivElement | null>(null)
+  const awaitsSheet = useIsSheetOnItsWay(state.file.id)
   const holdWell = useCallback(
     (node: HTMLDivElement | null) => {
       wellRef(node)
@@ -62,15 +64,17 @@ export function ViewPlan({ state, meeting, fileMenu }: { state: DocumentViewStat
     <div
       ref={holdWell}
       data-testid="file-preview-well"
+      data-sheet-stage={state.file.id}
       tabIndex={0}
       className={cn(
+        awaitsSheet && '[&_[data-page-keys]]:opacity-0',
         'bg-desk focus-visible:ring-ring/60 relative flex min-h-0 min-w-0 flex-1 justify-center focus-visible:ring-2 focus-visible:ring-inset',
         fillsWell
           ? 'overflow-hidden'
           : 'overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] [&>*]:my-auto',
       )}
     >
-      {isModel ? (
+      {awaitsSheet && isLoading ? null : isModel ? (
         <ModelView model={state.model} narrow={state.layout.width === 'narrow'} />
       ) : (
         <PlanContent
@@ -234,7 +238,8 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
     idle: sentTo === null && !viewerTarget && !plan.focus && !rooms.focus,
     look: plan.look,
   })
-  if (!state.wellSeen) return <PageMock skeleton />
+  const awaitsSheet = useIsSheetOnItsWay(file.id)
+  if (!state.wellSeen) return awaitsSheet ? <></> : <PageMock skeleton />
   return (
     <ReviewStageContext.Provider value={stage}>
       <PdfDocumentView
@@ -250,7 +255,8 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         highlightColor={viewerTarget?.regions?.length ? CITED_PLACE_TINT : undefined}
         focus={rooms.focus ?? plan.focus}
         onViewport={(viewport) => state.reportPage(viewport.page)}
-        onPainted={(paint) =>
+        onPainted={(paint) => {
+          receiveSheet(file.id)
           capturePosthog('document_page_painted', {
             ...paint,
             document_id: file.id,
@@ -258,7 +264,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
             placement: state.layout.placement,
             device: state.layout.device,
           })
-        }
+        }}
         onFindSimilar={state.findSimilar}
         onLoadError={state.handlePdfFailed}
         bleed={state.layout.device === 'phone'}
@@ -305,7 +311,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
             <PlanMeasure review={review} page={viewPage} calibration={calibration} lead={<ScaleSuggestion doubt={rooms.doubtOn(viewPage)} />} />
           ) : asking ? (
             <LinkQuestionLine state={state.linkQuestion} file={file} onOpenDocument={state.onOpenDocument} />
-          ) : state.comparison ? (
+          ) : state.comparison && !awaitsSheet ? (
             <PlanComparisonLine comparison={state.comparison} narrow={narrow} />
           ) : (
             <RoomsScaleLine

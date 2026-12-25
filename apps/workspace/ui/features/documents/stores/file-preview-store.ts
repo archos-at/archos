@@ -27,6 +27,8 @@ export const FILE_PEEK_CHAT_MIN = 360
 
 const FILE_PEEK_LANDSCAPE_SHARE = 0.45
 const FILE_PEEK_DRAWING_SHARE = 0.42
+/** A page of text beside the chat, wide enough that its words can be read. */
+const FILE_PEEK_PAGE_SHARE = 0.36
 
 export function defaultPeekWidth(): number {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -63,9 +65,9 @@ function persistPeekWidth(width: number): void {
 
 export function peekWidthFor(file: Pick<FileItem, 'filename' | 'contentType' | 'tags'>, width: number): number {
   const drawing = isDrawingKind(inferDocumentKind({ filename: file.filename, contentType: file.contentType, tags: file.tags }))
-  if (!drawing) return width
-  const roomy = readStoredPeekWidth() === null && typeof window !== 'undefined' ? window.innerWidth * FILE_PEEK_DRAWING_SHARE : 0
-  return clampPeekWidth(Math.max(width, FILE_PEEK_WIDTH_DRAWING, roomy))
+  const share = readStoredPeekWidth() === null && typeof window !== 'undefined' ? window.innerWidth : 0
+  if (drawing) return clampPeekWidth(Math.max(width, FILE_PEEK_WIDTH_DRAWING, share * FILE_PEEK_DRAWING_SHARE))
+  return share > 0 ? clampPeekWidth(Math.max(width, share * FILE_PEEK_PAGE_SHARE)) : width
 }
 
 export function isFilePeekVisible(state?: {

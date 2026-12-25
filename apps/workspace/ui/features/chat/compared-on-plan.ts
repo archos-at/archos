@@ -52,9 +52,15 @@ export function drawComparisonOn(documentId: string, comparison: string): () => 
     })
 }
 
-/** The change someone looks at: the pointer goes before the press. */
-export function useLitChange(comparison: string): number | null {
-  return useComparedOnPlan(({ hovered, pointed }) =>
-    hovered?.comparison === comparison ? hovered.number : pointed?.comparison === comparison ? pointed.number : null,
-  )
+export interface LookedAtChange {
+  /** The change someone opened; it stays until another is opened. */
+  pressed: number | null
+  /** The change the pointer or the keys are on. */
+  hovered: number | null
+}
+
+export function useLookedAtChange(comparison: string): LookedAtChange {
+  const pressed = useComparedOnPlan(({ pointed }) => (pointed?.comparison === comparison ? pointed.number : null))
+  const hovered = useComparedOnPlan((state) => (state.hovered?.comparison === comparison ? state.hovered.number : null))
+  return { pressed, hovered }
 }

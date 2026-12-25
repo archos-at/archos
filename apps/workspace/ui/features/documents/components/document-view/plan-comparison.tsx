@@ -11,7 +11,7 @@ import {
   pointChange,
   takeComparisonOff,
   useComparedOnPlan,
-  useLitChange,
+  useLookedAtChange,
 } from '@/features/chat/compared-on-plan'
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
@@ -20,6 +20,7 @@ import { isMinor, type CompareRegion } from '@/lib/documents/revision-compare-ty
 import { cn } from '@/lib/utils'
 import type { PlanRevision } from '@/shared/cards/answer-places'
 import { comparedOnPlan, type ComparedOnPlan } from '@/shared/cards/compared-on-plan'
+import { useIsSheetOnItsWay } from '../../lib/sheet-flight'
 import { useElementSize } from '../../hooks/use-element-size'
 import { SwatchLabel } from '../revision-compare/compare-atoms'
 import { overlaySource } from '../revision-compare/lib/overlay-source'
@@ -34,7 +35,9 @@ import type { PlanMarks } from './use-plan-marks'
 /** The least share of the sheet a glide to a change keeps in view, so the change is seen in its room. */
 const LEAST_VIEW = 0.5
 const CUT_OUT_MARGIN = 0.004
-const ARRIVAL_STEP_MS = 140
+const ARRIVAL_STEP_MS = 90
+/** How long the whole sheet stands with its changes before it goes to the one that was pressed to open it. */
+const OVERVIEW_MS = 700
 
 const viewOf = ({ x, y, w, h }: CompareRegion): [number, number, number, number] => {
   const around = (from: number, length: number): [number, number] => {
@@ -61,6 +64,8 @@ export function usePlanComparison(
   )
   const comparison = found && found.key !== dismissed ? found : null
   const shown = comparison?.key ?? null
+  const isOnItsWay = useIsSheetOnItsWay(documentId)
+  const cameByAir = useRef(false)
   const latest = useRef(comparison)
   useEffect(() => {
     latest.current = comparison
@@ -68,20 +73,26 @@ export function usePlanComparison(
   useEffect(() => (shown ? drawComparisonOn(documentId, shown) : undefined), [documentId, shown])
   useEffect(() => {
     const current = latest.current
-    if (!current || pointed?.comparison === current.key) return
+    if (!current || (pointed?.comparison === current.key && !isOnItsWay)) return
     look({ page: current.page, x: 0.5, y: 0.5, box: [0, 0, 1, 1], fill: true }, `comparison:${current.key}`)
   }, [shown, look]) // eslint-disable-line react-hooks/exhaustive-deps -- only a comparison that arrives moves the sheet
   useEffect(() => {
     const current = latest.current
-    if (!current || pointed?.comparison !== current.key) return
+    if (isOnItsWay) cameByAir.current = true
+    if (isOnItsWay || !current || pointed?.comparison !== current.key) return
     const change = current.changes.find(({ number }) => number === pointed.number)
     const box = change ? viewOf(change.region) : ([0, 0, 1, 1] as [number, number, number, number])
-    look({ page: current.page, x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, box, fill: true }, `change:${pointed.stamp}`)
-  }, [pointed, shown, look])
+    const go = (): void => look({ page: current.page, x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, box, fill: true }, `change:${pointed.stamp}`)
+    if (!cameByAir.current) return go()
+    cameByAir.current = false
+    if (!change) return
+    const timer = window.setTimeout(go, OVERVIEW_MS)
+    return () => window.clearTimeout(timer)
+  }, [pointed, shown, look, isOnItsWay])
   return comparison
 }
 
-function ChangedInk({ source, page, region, width, height, scale, order }: {
+function ChangedInk({ source, page, region, width, height, scale, order, shown, onDrawn }: {
   source: PageSource
   page: number
   region: CompareRegion
@@ -89,9 +100,13 @@ function ChangedInk({ source, page, region, width, height, scale, order }: {
   height: number
   scale: number
   order: number
+  shown: boolean
+  onDrawn: () => void
 }): JSX.Element {
   const canvas = useRef<HTMLCanvasElement | null>(null)
   const [drawn, setDrawn] = useState(false)
+  const told = useRef(onDrawn)
+  told.current = onDrawn
   const left = Math.max(0, region.x - CUT_OUT_MARGIN)
   const top = Math.max(0, region.y - CUT_OUT_MARGIN)
   const right = Math.min(1, region.x + region.w + CUT_OUT_MARGIN)
@@ -113,6 +128,7 @@ function ChangedInk({ source, page, region, width, height, scale, order }: {
         target.height = fresh.height
         target.getContext('2d')?.drawImage(fresh, 0, 0)
         setDrawn(true)
+        told.current()
       })
       .catch(() => {})
       .finally(() => {
@@ -129,13 +145,13 @@ function ChangedInk({ source, page, region, width, height, scale, order }: {
       ref={canvas}
       aria-hidden
       data-testid="plan-change-ink"
-      className={cn('duration-deliberate absolute transition-opacity ease-out motion-reduce:transition-none', !drawn && 'opacity-0')}
+      className={cn('duration-deliberate absolute transition-opacity ease-out motion-reduce:transition-none', !(drawn && shown) && 'opacity-0')}
       style={{
         left: `${left * 100}%`,
         top: `${top * 100}%`,
         width: `${(right - left) * 100}%`,
         height: `${(bottom - top) * 100}%`,
-        transitionDelay: drawn ? `${order * ARRIVAL_STEP_MS}ms` : undefined,
+        transitionDelay: drawn && shown ? `${order * ARRIVAL_STEP_MS}ms` : undefined,
       }}
     />
   )
@@ -168,6 +184,9 @@ function ComparisonOnPage({ comparison, newer, inert, loadSource }: {
   const t = useTranslations(filesCopy)
   const { key, page, changes, alignment } = comparison
   const root = useRef<HTMLDivElement | null>(null)
+  const hasLanded = !useIsSheetOnItsWay(newer.id)
+  const [hasInk, setHasInk] = useState(false)
+  const hasColour = hasInk && hasLanded
   const size = useElementSize(root)
   const olderFile = useMemo<CompareFile>(() => ({ id: comparison.older.id, filename: comparison.older.name ?? newer.filename }), [comparison.older.id, comparison.older.name, newer.filename])
   const older = usePageSource(olderFile, loadSource)
@@ -187,8 +206,8 @@ function ComparisonOnPage({ comparison, newer, inert, loadSource }: {
   const scale = newerSize && width > 0 ? width / newerSize.width : 0
   const { ink, read } = useInkUnder(newerSource ?? NO_SOURCE, page, newerSize?.width ?? 0, key, newerSource !== null)
   const unreadable = now.status === 'failed' || now.status === 'not-comparable'
-  const lit = useLitChange(key)
-  const pressed = useComparedOnPlan(({ pointed }) => (pointed?.comparison === key ? pointed.number : null))
+  const { pressed, hovered } = useLookedAtChange(key)
+  const opened = pressed ?? hovered
   const marks: PlaceMark[] = changes.map(({ number, region }) => ({
     key: `${number}`,
     sign: number,
@@ -196,7 +215,8 @@ function ComparisonOnPage({ comparison, newer, inert, loadSource }: {
     name: t('compare.changeTag', { number, label: region.label }),
     box: region,
     quiet: isMinor(region),
-    active: lit === number,
+    active: opened === number,
+    outlined: hovered === number,
     pressed: pressed === number,
     preview: (on: boolean) => hoverChange(key, number, on),
     press: () => pointChange(key, pressed === number ? null : number),
@@ -207,12 +227,12 @@ function ComparisonOnPage({ comparison, newer, inert, loadSource }: {
       <span
         aria-hidden
         className={cn('duration-deliberate pointer-events-none absolute inset-0 transition-opacity ease-out starting:opacity-0! motion-reduce:transition-none')}
-        style={{ backgroundColor: rgbCss(PAPER), opacity: inks ? SHEET_VEIL : 0 }}
+        style={{ backgroundColor: rgbCss(PAPER), opacity: hasColour ? SHEET_VEIL : 0 }}
       />
       {inks && changes.map(({ number, region }, order) => (
-        <ChangedInk key={number} source={inks} page={page} region={region} width={width} height={newerSize ? newerSize.height * scale : 0} scale={scale} order={order} />
+        <ChangedInk key={number} source={inks} page={page} region={region} width={width} height={newerSize ? newerSize.height * scale : 0} scale={scale} order={order} shown={hasColour} onDrawn={() => setHasInk(true)} />
       ))}
-      {size.width > 0 && <PlaceMarks marks={marks} size={size} ink={ink} ready={read || unreadable} />}
+      {size.width > 0 && <PlaceMarks marks={marks} size={size} ink={ink} ready={(hasColour || unreadable) && (read || unreadable)} />}
     </div>
   )
 }

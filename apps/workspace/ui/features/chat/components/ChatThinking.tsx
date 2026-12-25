@@ -490,7 +490,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
           {hasTray && (
             <HeightArrival key="sources">
               <HeightExpand open={!open}>
-                <SourceTray documents={sourceCards} anchorPrefix={anchorPrefix} live={isThinking} onShowAll={() => handleOpenChange(true)} />
+                <SourceTray documents={sourceCards} anchorPrefix={anchorPrefix} live={isThinking} />
               </HeightExpand>
             </HeightArrival>
           )}

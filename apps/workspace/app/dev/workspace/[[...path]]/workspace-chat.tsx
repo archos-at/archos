@@ -14,7 +14,7 @@ import { ViewerActionHost } from '@/features/documents/components/viewer-action-
 import { FloatingThread } from '../../_fixtures/floating-thread'
 import { COMPARED_PLAN_CARD } from '../../_fixtures/compared-floor-plan'
 import { playSourcedTurn, sourcedTurn } from './play-turn'
-import { installComparedPlansFake } from '../../_fixtures/compared-floor-plan-api'
+import { installSampleDocumentsFake } from '../../_fixtures/sample-documents-api'
 
 const MESSAGES: ChatMessage[] = [
   {
@@ -78,7 +78,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
   const plays = named === 'sources' && search?.get('play') === '1'
   const [ready, setReady] = useState(false)
   useEffect(() => {
-    installComparedPlansFake(projectId)
+    installSampleDocumentsFake(projectId)
     const conversation = {
       id: 'ws-conv',
       userId: NO_SIGN_IN_USER_ID,
@@ -88,7 +88,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
       createdAt: new Date('2026-12-08T09:12:00+01:00'),
       updatedAt: new Date('2026-12-08T09:12:40+01:00'),
     }
-    useChatStore.setState({ conversations: [conversation], currentConversation: conversation, hasHydrated: true })
+    useChatStore.setState({ projectId, conversations: [conversation], currentConversation: conversation, hasHydrated: true })
     setReady(true)
     return plays ? playSourcedTurn() : undefined
   }, [projectId, fresh, scene, plays])
@@ -99,6 +99,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
     <FilePreviewBridge side={projectId}>
       <ViewerActionHost />
       <FloatingThread
+        className="h-full"
         ready={ready}
         toolbar={<ChatToolbar onDeleteSession={() => undefined} isChatStarted={!isThreadEmpty} sessionTitle={isThreadEmpty ? '' : scene.title} />}
         composer={<InputArea isAuthenticated connectionMode="sse" />}

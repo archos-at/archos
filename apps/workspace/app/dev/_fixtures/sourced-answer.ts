@@ -1,5 +1,6 @@
 import type { ChatMessage, CitationSource } from '@/features/chat/types'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
+import { passageRegion, SAMPLE_SOURCES, type SampleSource } from './sourced-files'
 
 const ASKED_AT = new Date('2026-12-08T10:02:00+01:00')
 const ANSWERED_AT = new Date('2026-12-08T10:02:41+01:00')
@@ -10,9 +11,7 @@ interface ReadSource {
   signal: Signal
   lane: string
   laneLabel: string
-  fileName: string
-  title: string
-  pages: readonly number[]
+  file: SampleSource
   number?: number
 }
 
@@ -21,14 +20,14 @@ const project = { signal: 'project', lane: 'project', laneLabel: 'Projektwissen'
 const office = { signal: 'office', lane: 'office', laneLabel: 'Bürobibliothek' } as const
 
 const READ: readonly ReadSource[] = [
-  { ...law, fileName: 'OIB-RL_3_Ausgabe_Mai_2023.pdf', title: 'OIB-Richtlinie 3', pages: [10], number: 1 },
-  { ...project, fileName: 'Protokoll_14_Jour_fixe_Kueche.pdf', title: 'Protokoll 14, Jour fixe Küche', pages: [1, 2], number: 2 },
-  { ...project, fileName: 'Brandschutzkonzept_Entwurf.pdf', title: 'Brandschutzkonzept, Entwurf', pages: [7] },
-  { ...project, fileName: 'Baubewilligung_Auszug.pdf', title: 'Baubewilligung, Auszug', pages: [3], number: 3 },
-  { ...project, fileName: 'Raumprogramm_2024-118.pdf', title: 'Raumprogramm 2024-118', pages: [6], number: 4 },
-  { ...office, fileName: 'Terminplan_KW_48.pdf', title: 'Terminplan KW 48', pages: [1] },
-  { ...office, fileName: 'Schulbau_Kueche_Referenz.pdf', title: 'Schulbau, Küche und Ausgabe', pages: [3], number: 5 },
-  { ...project, fileName: 'Mail_Kuechenplaner_1911.pdf', title: 'Mail Küchenplaner, 19.11.', pages: [1] },
+  { ...law, file: SAMPLE_SOURCES.hygiene, number: 1 },
+  { ...project, file: SAMPLE_SOURCES.minutes, number: 2 },
+  { ...project, file: SAMPLE_SOURCES.fireSafety },
+  { ...project, file: SAMPLE_SOURCES.permit, number: 3 },
+  { ...project, file: SAMPLE_SOURCES.programme, number: 4 },
+  { ...office, file: SAMPLE_SOURCES.schedule },
+  { ...office, file: SAMPLE_SOURCES.reference, number: 5 },
+  { ...project, file: SAMPLE_SOURCES.mail },
 ]
 
 const lanesOf = (sources: readonly ReadSource[]): NonNullable<StoredThinkingStep['traceLanes']> =>
@@ -41,7 +40,7 @@ const lanesOf = (sources: readonly ReadSource[]): NonNullable<StoredThinkingStep
         label: laneLabel,
         hitCount: found.length,
         signal,
-        sources: found.flatMap(({ fileName, pages }) => pages.map((page) => ({ name: fileName, detail: `p.${page}` }))),
+        sources: found.flatMap(({ file }) => file.passages.map(({ page }) => ({ name: file.fileName, detail: `p.${page}` }))),
       },
     ]
   })
@@ -74,22 +73,23 @@ export const stepsAfter = (count: number, isComplete: boolean): StoredThinkingSt
   ...(count > 0 ? [readingStep(count, isComplete)] : []),
 ]
 
-const CITATIONS: CitationSource[] = READ.flatMap(({ number, signal, lane, laneLabel, fileName, title, pages }) =>
+const CITATIONS: CitationSource[] = READ.flatMap(({ number, signal, lane, laneLabel, file }) =>
   number === undefined
     ? []
-    : pages.map((page) => ({
-        id: `ws-s-${number}-${page}`,
-        content: `[KB] ${fileName}, p.${page}`,
-        citationKey: `${fileName}, p.${page}`,
-        fileName,
-        title,
+    : file.passages.map((passage) => ({
+        id: `ws-s-${number}-${passage.page}`,
+        content: `[KB] ${file.fileName}, p.${passage.page}`,
+        citationKey: `${file.fileName}, p.${passage.page}`,
+        fileName: file.fileName,
         origin: 'kb' as const,
         timestamp: ANSWERED_AT,
         kind: signal === 'law' ? ('building_law' as const) : signal,
         lane,
         laneLabel,
-        page,
+        page: passage.page,
         number,
+        snippet: passage.words.join(' '),
+        regions: [passageRegion(passage)],
         isCited: true,
       })),
 )

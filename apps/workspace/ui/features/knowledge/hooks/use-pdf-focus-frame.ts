@@ -67,15 +67,20 @@ export function usePdfFocusFrame(args: {
     const settle = (): void => {
       const node = pageRefs.current.get(focus.page)
       if (!node) return
-      centreOn(frameNode, node, box, foot())
+      frames += 1
       const stack = glides ? glide.stackRef.current : null
-      if (stack && glide && Math.abs(node.offsetWidth - arrives) <= WIDTH_TOLERANCE_PX) {
+      const hasArrived = Math.abs(node.offsetWidth - arrives) <= WIDTH_TOLERANCE_PX
+      if (stack && !hasArrived && frames < MAX_FRAMES) {
+        raf.current = requestAnimationFrame(settle)
+        return
+      }
+      centreOn(frameNode, node, box, foot())
+      if (stack && glide && hasArrived) {
         glide.transform.settle(travelFrom(from, node.getBoundingClientRect(), stack.getBoundingClientRect()), { animate: true, travel: true })
         return
       }
       still = node.offsetWidth === width ? still + 1 : 0
       width = node.offsetWidth
-      frames += 1
       if (still < SETTLE_FRAMES && frames < MAX_FRAMES) raf.current = requestAnimationFrame(settle)
     }
     raf.current = requestAnimationFrame(settle)

@@ -17,6 +17,8 @@ export interface PlaceMark {
   box: { x: number; y: number; w: number; h: number }
   quiet?: boolean
   active: boolean
+  /** Shows the outline alone, for a glance at a place while another one is open. */
+  outlined?: boolean
   pressed?: boolean
   preview?: (on: boolean) => void
   press?: () => void
@@ -78,7 +80,7 @@ export function PlaceMarks({ marks, size, ink, ready = true, repeated = false }:
           ...mark.data,
           'data-active': mark.active || undefined,
           'aria-label': mark.name,
-          className: cn(placeFrame(mark.active), !ready && 'opacity-0'),
+          className: cn(placeFrame(mark.active || Boolean(mark.outlined)), !ready && 'opacity-0'),
           style: { left: box.left, top: box.top, width: box.width, height: box.height },
         }
         const marker = (

@@ -164,14 +164,15 @@ type ChipFaceButtonProps = Omit<CitationFaceProps, 'variant'> & {
 export const ChipFaceButton: FC<ChipFaceButtonProps> = ({ className, peek, onOpen, resolving, ...face }) => {
   const t = useTranslations(chatCopy)
   const name = t('sourcePreview.chipAria', { label: face.label })
+  const { ref, onClick: pin } = peek.triggerProps
+  const opens = face.detail === 'title' ? { ref, onClick: onOpen ?? pin } : { ...peek.triggerProps, onClick: onOpen }
   return (
     <button
       data-attr={onOpen ? 'chat-open' : undefined}
       type="button"
       className={cn(faceClasses(face.variant), className)}
       style={faceStyle(face.variant, face.signal)}
-      {...peek.triggerProps}
-      onClick={onOpen}
+      {...opens}
       aria-busy={resolving || undefined}
       aria-label={name}
       title={onOpen && !face.citation ? name : undefined}

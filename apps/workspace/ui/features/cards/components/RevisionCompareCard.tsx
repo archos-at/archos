@@ -1,18 +1,19 @@
 'use client'
 
-import type { FC } from 'react'
+import { useRef, type FC } from 'react'
 import { Check, ChevronRight } from 'lucide-react'
 import { HeightExpand } from '@/components/motion/height-arrival'
 import { Card } from '@/components/ui/card'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { PlaceDot } from '@/components/ui/place-dot'
 import { showCitedInView } from '@/features/chat/cited-in-view'
-import { hoverChange, pointChange, useComparedOnPlan, useLitChange } from '@/features/chat/compared-on-plan'
+import { hoverChange, pointChange, useComparedOnPlan, useLookedAtChange } from '@/features/chat/compared-on-plan'
 import { MARK_INK, rgbCss } from '@/features/documents/components/revision-compare/lib/tint'
 import { PageRegionThumbnail, type NumberedPageRegion } from '@/features/knowledge'
 import type { PagePlace } from '@/features/knowledge/lib/page-place'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { sendSheet, useIsSheetOnItsWay, useSheetFlight } from '@/features/documents/lib/sheet-flight'
 import { requestRevisionCompare } from '@/lib/documents/compare-request'
 import { NO_VISIBLE_CHANGE, isMinor, numberRegions, type NumberedRegion } from '@/lib/documents/revision-compare-types'
 import { sharedSheetName } from '@/lib/documents/sheet-name'
@@ -72,8 +73,10 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
   const key = comparisonKey(olderId, newerId, page)
   const { marked, listed, folded } = numberedChanges(changes, page)
   const onPlan = useComparedOnPlan((state) => state.drawnOn[newerId] === key)
-  const pressed = useComparedOnPlan(({ pointed }) => (pointed?.comparison === key ? pointed.number : null))
-  const lit = useLitChange(key)
+  const picture = useRef<HTMLButtonElement | null>(null)
+  const isOnItsWay = useIsSheetOnItsWay(newerId)
+  const hasLeft = useSheetFlight((state) => state.hasLeft)
+  const { pressed, hovered } = useLookedAtChange(key)
   const sheet = sharedSheetName(olderName, newerName)
   const title = sheet ? t('cards.revisionCompare.title', { sheet, page }) : t('cards.revisionCompare.page', { page })
   const older = olderName ?? t('cards.revisionCompare.older')
@@ -94,6 +97,7 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
       return
     }
     pointChange(key, number)
+    sendSheet(picture.current?.querySelector<HTMLElement>('[data-slot=page-sheet]') ?? null, { documentId: newerId, page })
     void showCitedInView({ documentId: newerId, documentName: newer, page }).then(({ outcome }) => {
       if (outcome === 'refused' || outcome === 'failed') openCompare()
     })
@@ -101,8 +105,9 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
 
   return (
     <Card data-testid="revision-compare-card" className="bg-card border-base gap-0 overflow-hidden border p-0 shadow-none">
-      <HeightExpand open={!onPlan} testId="revision-compare-picture">
+      <HeightExpand open={!(isOnItsWay ? hasLeft : onPlan)} testId="revision-compare-picture">
         <button
+          ref={picture}
           type="button"
           data-testid="revision-compare-show"
           data-attr="revision-compare-show"
@@ -116,6 +121,7 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
             color={MARK_COLOR}
             maxHeight={THUMBNAIL_MAX_HEIGHT}
             clip={false}
+            className={cn(isOnItsWay && 'invisible')}
             marks={changeRegions(marked)}
             lazy={!eager}
             label={t('cards.revisionCompare.side', { side: newer, page })}
@@ -137,14 +143,14 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
               <button
                 type="button"
                 data-attr="revision-compare-change"
-                data-lit={lit === number || undefined}
+                data-lit={hovered === number || undefined}
                 aria-pressed={onPlan && pressed === number}
                 onPointerEnter={() => hoverChange(key, number, true)}
                 onPointerLeave={() => hoverChange(key, number, false)}
                 onFocus={() => hoverChange(key, number, true)}
                 onBlur={() => hoverChange(key, number, false)}
                 onClick={() => show(number)}
-                className={cn(ROW, 'data-lit:bg-hover pointer-coarse:min-h-11', FOCUS_RING_INSET)}
+                className={cn(ROW, 'data-lit:bg-hover aria-pressed:bg-selected pointer-coarse:min-h-11', FOCUS_RING_INSET)}
               >
                 <PlaceDot mark={number} quiet={isMinor(region)} />
                 <span className={cn('min-w-0', isMinor(region) ? 'text-muted-foreground' : 'text-foreground font-medium')}>{region.label}</span>

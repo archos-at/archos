@@ -1,7 +1,7 @@
 import type { CompareAlignment, PageSize, PageSource, RenderHandle } from '../types'
 import { alignmentMatrix, commonStage, IDENTITY, type Matrix } from './pages'
 import { pageRaster, regionRaster } from './page-source'
-import { overlayInks, PAPER, rgbCss } from './tint'
+import { overlayInks, PAPER, rgbCss, type InkRaster } from './tint'
 
 interface Sheet {
   source: PageSource
@@ -41,7 +41,7 @@ export function overlaySource(
   older: Sheet | null,
   newer: Sheet | null,
   alignment: CompareAlignment | null | undefined,
-  inks: (older: Uint8ClampedArray, newer: Uint8ClampedArray) => void = overlayInks,
+  inks: (older: Uint8ClampedArray, newer: Uint8ClampedArray, raster: InkRaster) => void = overlayInks,
 ): PageSource {
   const both = commonStage([older, newer].filter((sheet): sheet is Sheet => sheet !== null).map(({ size }) => size)) ?? { width: 0, height: 0 }
   return {
@@ -91,7 +91,7 @@ export function overlaySource(
           : null
       const promise = Promise.all([layDown(older, onNewer ?? IDENTITY), layDown(newer, IDENTITY)]).then(([before, after]) => {
         if (cancelled || !before || !after) return
-        inks(before.data, after.data)
+        inks(before.data, after.data, { width: raster.width, height: raster.height, perUnit: scale * (raster.width / view.width) })
         canvas.width = raster.width
         canvas.height = raster.height
         canvas.getContext('2d')?.putImageData(after, 0, 0)

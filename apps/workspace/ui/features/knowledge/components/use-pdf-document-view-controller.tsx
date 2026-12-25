@@ -197,6 +197,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     pageRefs,
     pageWidths,
     foundRef,
+    fitWidth: baseWidth,
   })
 
   usePdfRegionFrame({
