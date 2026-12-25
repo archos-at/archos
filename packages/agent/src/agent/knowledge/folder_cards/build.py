@@ -340,15 +340,19 @@ async def generate(
 
 
 _ABBREVIATIONS = re.compile(
-    r"\b(z\. ?B|u\. ?a|d\. ?h|bzw|ca|inkl|vgl|gem|lt|Nr|Abs|Art|Pkt|Hr|Fr|Dipl|Ing|Mag|Dr|bspw|ggf|evtl)\.",
+    r"\b(z\. ?B|u\. ?a|d\. ?h|bzw|ca|inkl|vgl|gem|lt|Nr|Abs|Art|Pkt|Hr|Fr|Fa|St|Str|Dipl|Ing|Mag|Dr|"
+    r"bspw|insb|sog|max|min|ggf|evtl)\.",
     re.IGNORECASE,
 )
+_ORDINAL = re.compile(r"\b\d{1,2}\.(?=\s)")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 _PLACEHOLDER = "\u0000"
 
 
 def _sentences(text: str) -> list[str]:
-    protected = _ABBREVIATIONS.sub(lambda match: match.group(0).replace(".", _PLACEHOLDER), text)
+    protected = text
+    for inner_stop in (_ABBREVIATIONS, _ORDINAL):
+        protected = inner_stop.sub(lambda match: match.group(0).replace(".", _PLACEHOLDER), protected)
     return [part.replace(_PLACEHOLDER, ".") for part in _SENTENCE_END.split(protected) if part.strip()]
 
 

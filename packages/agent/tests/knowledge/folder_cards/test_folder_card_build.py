@@ -82,6 +82,20 @@ class TestValidate:
 
         assert draft.abstract == "Gutachten z. B. zum Brandschutz. Zweiter Satz. Dritter Satz!"
 
+    @pytest.mark.parametrize(
+        "sentence",
+        [
+            "Pläne für das 1. Obergeschoss, das 2. Obergeschoss und das 3. Obergeschoss des Schulbaus.",
+            "Bescheide vom 12. Mai 2024, vom 3. Juni 2024 und vom 21. Juni 2024 der Baubehörde.",
+            "Angebote für die Fa. Huber, die Fa. Maier und die Fa. Gruber.",
+        ],
+        ids=["ordinals", "dates", "companies"],
+    )
+    def test_a_full_stop_inside_a_sentence_does_not_end_it(self, sentence):
+        draft = build.validate(_reply(abstract=f"{sentence} Stand 2024. Dritter Satz. Vierter Satz."), INPUTS)
+
+        assert draft.abstract == f"{sentence} Stand 2024. Dritter Satz."
+
     def test_the_abstract_and_a_statement_stay_inside_the_contracts_bounds(self):
         draft = build.validate(_reply(abstract="Wort " * 400, facts=[_fact("lang " * 200, "Statik.pdf")]), INPUTS)
 
