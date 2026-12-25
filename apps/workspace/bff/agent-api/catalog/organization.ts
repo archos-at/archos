@@ -10,13 +10,12 @@ import {
   modelSearchQuerySchema,
   orgInstructionsSchema,
   orgSettingsPutSchema,
-  patchOrgMemorySchema,
   usageNoticeQuerySchema,
   usageQuerySchema,
   webSearchPutSchema,
   zdrPutSchema,
 } from '@/lib/organizations/organization-wire'
-import { listOrganizationMemoryQuerySchema } from '@/lib/projects/project-memory-wire'
+import { listOrganizationMemoryQuerySchema, patchMemorySchema } from '@/lib/projects/project-memory-wire'
 import { decideConventionBodySchema } from '@/lib/office-conventions/office-conventions-wire'
 import { createRoleSchema, updateRoleSchema } from '@/lib/authz/role-wire'
 import { createCredentialSchema, providerModeSchema } from '@/lib/llm-credentials/credential-wire'
@@ -231,7 +230,7 @@ export const organizationOperations = [
     method: 'PATCH',
     path: '/api/organization/memory/[itemId]',
     params: memoryParams,
-    body: patchOrgMemorySchema,
+    body: patchMemorySchema,
     idempotent: true,
     load: () => import('@/app/api/organization/memory/[itemId]/route'),
   },
