@@ -3,6 +3,7 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -38,13 +39,16 @@ def write_all(folder: Path, files: dict[str, bytes]) -> None:
         (folder / name).write_bytes(contents)
 
 
+REPORT_ANNOUNCED = "Reporting to "
+
+
 class ScriptedMachine:
     """The scripts of the package, run on a stand-in disk with stand-ins for the tools only macOS has."""
 
     def __init__(self, scratch: Path):
         self.root, self.tools, self.built = scratch / "disk", scratch / "tools", scratch / "built"
         self.later = scratch / "later"
-        self.tapir, self.log = scratch / "tapir", ""
+        self.tapir, self.log, self.reports_sent = scratch / "tapir", "", 0
         self.root.mkdir()
         self.tools.mkdir()
         for name in STAND_INS:
@@ -73,7 +77,18 @@ class ScriptedMachine:
             command, check=False, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
         )
         self.log += ended.stdout
+        self.reports_sent += ended.stdout.count(REPORT_ANNOUNCED)
         return ended.returncode
+
+    def reports_landed(self, within_seconds: float = 15) -> None:
+        waited = 0.0
+        while self._reports_received() < self.reports_sent and waited < within_seconds:
+            time.sleep(0.05)
+            waited += 0.05
+
+    def _reports_received(self) -> int:
+        log = self.tools / "curl.log"
+        return len(log.read_text().splitlines()) if log.exists() else 0
 
     def install(self, built: Path | None = None, **more: str) -> int:
         stage = (built or self.built) / "stage"

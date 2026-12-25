@@ -421,7 +421,9 @@ def main() -> None:
             scenario.release_keys = args.release_keys
             scenario.run(args.with_connector)
         else:
-            ScriptedScenario(ScriptedMachine(Path(folder))).run()
+            scripted = ScriptedMachine(Path(folder))
+            ScriptedScenario(scripted).run()
+            scripted.reports_landed()
     print("installer: passed")
 
 
