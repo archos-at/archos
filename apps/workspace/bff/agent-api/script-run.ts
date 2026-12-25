@@ -13,7 +13,7 @@ import { problemFailure } from './door-problem'
 import { findCallableOperation, findVisibleBackendOperation, retiredNameRefusal } from './policy'
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
-import { type Why, whyFaults } from './refusal-reason'
+import { type Why, whyIssues } from './refusal-reason'
 import { outcomeOfRun, recordScriptRefusal, refusedInScript, scriptCall } from './script-run-refusal'
 import { RUN_PROPOSAL_CAP } from './proposal-budget'
 import { RUN_FILE_LINK_SECONDS, linkRunFile } from './script-run-link'
@@ -511,7 +511,7 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
   }
   const parsed = scriptInput.safeParse(args)
   if (!parsed.success) {
-    record(400, whyFaults(parsed.error.issues.map((issue) => ({ kind: 'wrong' as const, path: issue.path as PropertyKey[] }))))
+    record(400, whyIssues(parsed.error.issues))
     return problemFailure(`${SCRIPT_RUN} needs { source, language?, input?, operations?, timeoutSeconds? }: ${parsed.error.message}`, 400, 'VALIDATION_ERROR')
   }
   const declared = declaredOperations(ctx.principal, parsed.data.operations ?? [])

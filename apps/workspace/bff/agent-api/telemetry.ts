@@ -113,7 +113,7 @@ export function recordOperationCalled(
       decision: call.decision,
       ...(ctx.decisionSource ? { decision_source: ctx.decisionSource } : {}),
       status: call.status,
-      ...(call.status < 400 ? {} : { reason: reasonOf({ ...call, ...why }), ...(why.fields ? { fields: why.fields } : {}) }),
+      ...(call.status < 400 ? {} : { reason: reasonOf({ ...call, ...why }), ...(why.fields?.length ? { fields: why.fields.join(',') } : {}) }),
       duration_ms: endedAt - call.startedAt,
       client_id: principal.clientId,
       ...protocolProperties(ctx),

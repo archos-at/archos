@@ -91,10 +91,12 @@ const OF_FAULT: Readonly<Record<Fault['kind'], DoorReason>> = {
 
 const WORST_FIRST: readonly Fault['kind'][] = ['unknown', 'misplaced', 'missing', 'wrong']
 
-export function whyFaults(faults: readonly Pick<Fault, 'kind' | 'path'>[]): Why {
+export function whyFaults(faults: readonly { readonly kind: Fault['kind']; readonly path: readonly PropertyKey[] }[]): Why {
   const worst = WORST_FIRST.find((kind) => faults.some((fault) => fault.kind === kind))
   return { reason: worst ? OF_FAULT[worst] : 'wrong_value', fields: fieldNames(faults.map((fault) => fault.path)) }
 }
+
+export const whyIssues = (issues: readonly { readonly path: readonly PropertyKey[] }[]): Why => whyFaults(issues.map(({ path }) => ({ kind: 'wrong', path })))
 
 /** The fields a route or a backend named in its own refusal of the input: Zod issues or FastAPI's. */
 export function whyAnswered(body: unknown): Why {

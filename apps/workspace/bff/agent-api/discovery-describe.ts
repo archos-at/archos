@@ -11,7 +11,7 @@ import { flatInputSchemaOf, flatVariantSchemaOf, outlineSchemaOf, routeDescripti
 import type { BackendOperation } from './backend-operations'
 import { flatWords } from './input-words'
 import { isRecord } from './json-record'
-import { whyFaults } from './refusal-reason'
+import { whyIssues } from './refusal-reason'
 import { failure, RECORD_KEYS, SOURCES_KEY, said } from './discovery-results'
 import { describedText } from './print'
 import {
@@ -206,7 +206,7 @@ export function describeOperation(ctx: McpCallContext, args: unknown): CallToolR
   const startedAt = Date.now()
   const parsed = describeInput.safeParse(args)
   if (!parsed.success) {
-    const why = whyFaults(parsed.error.issues.map((issue) => ({ kind: 'wrong' as const, path: issue.path })))
+    const why = whyIssues(parsed.error.issues)
     recordOperationCalled(ctx, { operation: 'describe-operation', domain: null, decision: 'refused', status: 400, startedAt, why })
     return failure('describe-operation needs { name, field?, variant? }.')
   }

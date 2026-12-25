@@ -13,7 +13,7 @@ import { describedForSearch } from './discovery-describe'
 import { flatInputSchemaOf, flatVariantSchemaOf, routeDescription } from './discovery-input-schema'
 import { failure, said } from './discovery-results'
 import { choiceLine, inputLine } from './input-line'
-import { whyFaults } from './refusal-reason'
+import { whyIssues } from './refusal-reason'
 import { foundText } from './print'
 import {
   type AgentOperation,
@@ -489,7 +489,7 @@ export function searchOperations(ctx: McpCallContext, args: unknown): CallToolRe
   const startedAt = Date.now()
   const parsed = searchInput(ctx.principal).safeParse(args)
   if (!parsed.success) {
-    const why = whyFaults(parsed.error.issues.map((issue) => ({ kind: 'wrong' as const, path: issue.path })))
+    const why = whyIssues(parsed.error.issues)
     recordOperationCalled(ctx, { operation: 'search-operations', domain: null, decision: 'refused', status: 400, startedAt, why })
     return failure(`search-operations: ${parsed.error.issues.map((i) => i.message).join('; ')}`)
   }

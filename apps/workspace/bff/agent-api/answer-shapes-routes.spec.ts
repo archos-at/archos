@@ -44,7 +44,7 @@ const FIXTURES = vi.hoisted(() => {
   }
   const skill = {
     id: 's1', name: 'pdf', description: 'PDF files', body: '#', metadata: { a: 'b' }, origin: 'platform' as const, scope: 'platform' as const,
-    projectId: null, shadowedBy: null, canEdit: false, enabled: true, clonedFrom: null, categoryId: null, createdAt: at, updatedAt: null,
+    projectId: null, shadowedBy: null, canEdit: false, enabled: true, clonedFrom: null, categoryId: null, createdAt: AT, updatedAt: null,
   }
   const inboxItem = {
     id: 'i1', type: 'agent.work_done' as const, state: 'unread' as const, archived: false, read: false, actionable: true,
