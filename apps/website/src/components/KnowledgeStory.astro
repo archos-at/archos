@@ -1,0 +1,107 @@
+---
+import { BEATS, LENGTH } from '../lib/knowledge-story/story';
+
+interface Props {
+  words: {
+    drawing: string;
+    beats: string[];
+    documents: string[];
+    places: string[];
+    roles: { role: string; work: string }[];
+    steps: string[];
+  };
+}
+
+const { words } = Astro.props;
+const labels = [
+  ...words.documents.map((text, index) => ({ kind: 'name', index, text })),
+  ...words.places.map((text, index) => ({ kind: 'place', index, text })),
+  ...words.documents.map((text, index) => ({ kind: 'stack', index, text })),
+  ...words.steps.map((text, index) => ({ kind: 'step', index, text })),
+];
+const ends = BEATS.map((_, i) => (i + 1) / BEATS.length);
+---
+
+<div class="story" style={`--length: ${LENGTH}`} data-knowledge-story>
+  <div class="story-stage" data-stage>
+    <canvas role="img" aria-label={words.drawing}></canvas>
+    <div class="story-labels small" aria-hidden="true">
+      {labels.map(({ kind, index, text }) => <span class={`is-${kind}`} data-label={kind} data-index={index}><span>{text}</span></span>)}
+      {words.roles.map(({ role, work }, index) => (
+        <span class="is-role" data-label="role" data-index={index}><span>{role}<br /><span class="story-work">{work}</span></span></span>
+      ))}
+    </div>
+    <div class="story-words ui-container">
+      <ol class="heading-1">
+        {words.beats.map((beat) => <li data-caption>{beat}</li>)}
+      </ol>
+      <div class="story-told" aria-hidden="true">
+        {ends.map((end) => <span style={`--end: ${end}`} />)}
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .story { height: calc(100svh - var(--header-height) + var(--length) * 78svh); margin-block: var(--space-8) var(--space-24); }
+  .story-stage { position: sticky; top: var(--header-height); height: calc(100svh - var(--header-height)); overflow: clip; }
+  .story canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .story-words { position: relative; display: grid; align-content: center; gap: var(--space-8); height: 100%; pointer-events: none; }
+  .story-words ol { display: grid; max-width: 9em; margin: 0; padding: 0; list-style: none; text-wrap: balance; white-space: pre-line; }
+  .story-words li { grid-area: 1 / 1; align-self: end; opacity: 0; }
+  .story-words li.is-shown { opacity: 1; }
+  .story-told { display: flex; gap: var(--space-1); width: 168px; }
+  .story-told span { position: relative; flex: 1; height: var(--stroke-strong); overflow: clip; background: var(--line); }
+  .story-told span::after { content: ""; position: absolute; inset: 0; background: var(--ink); transform: scaleX(clamp(0, (var(--told, 0) - var(--end)) * 7 + 1, 1)); transform-origin: left; }
+
+  .story-labels > span { position: absolute; left: 0; top: 0; opacity: 0; white-space: nowrap; }
+  .story-labels > span.is-shown { opacity: 1; }
+  .story-labels > span > span { display: block; padding: 0 var(--space-1); background: var(--surface); }
+  .story-labels :is(.is-name, .is-place) > span { transform: translateX(-50%); }
+  .story-labels :is(.is-stack, .is-role) > span { transform: translateY(-50%); }
+  .story-labels .is-step > span { margin-top: var(--space-2); }
+  .story-labels .is-step[data-index="1"] > span { margin-top: 0; transform: translate(-100%, calc(-100% - var(--space-2))); }
+  .story-labels .is-step[data-index="2"] > span { margin: 0 0 0 var(--space-2); color: var(--markup); transform: translateY(-50%); }
+  .story-labels .is-step[data-index="3"] > span { margin-top: var(--space-3); transform: translateX(-50%); }
+  .story-labels :is(.is-role, [data-label="step"][data-index="2"]) { width: max-content; white-space: normal; }
+  .story-work { color: var(--ink-muted); }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .story-words li { transform: translateY(var(--space-6)); transition: opacity var(--duration-tick) var(--ease-settle), transform 0s var(--duration-tick); }
+    .story-words li.is-past { transform: translateY(calc(-1 * var(--space-6))); }
+    .story-words li.is-shown { transform: none; transition: opacity var(--duration-slow) var(--ease-settle) var(--duration-tick), transform var(--duration-reveal) var(--ease-settle) var(--duration-tick); }
+    .story-labels > span { transition: opacity var(--duration-tick) var(--ease-settle); }
+    .story-labels > span.is-shown { transition-duration: var(--duration-base); }
+  }
+
+  @media (max-width: 1023px) {
+    .story-words ol { font: var(--text-heading-2); }
+  }
+
+  @media (max-height: 480px) {
+    .story-labels { font: var(--text-caption); }
+    .story-work { display: none; }
+  }
+
+  @media (max-width: 1023px) and (max-aspect-ratio: 4/3) {
+    .story-words { align-content: start; gap: var(--space-4); padding-top: var(--space-8); }
+    .story-words ol { max-width: none; white-space: normal; }
+    .story-words li { align-self: start; }
+    .story-told { order: -1; }
+  }
+
+  @media (scripting: none), print {
+    .story { height: auto; }
+    .story-stage { position: static; height: auto; }
+    .story canvas, .story-labels, .story-told { display: none; }
+    .story-words ol { max-width: none; gap: var(--space-4); }
+    .story-words li { grid-area: auto; opacity: 1; transform: none; }
+  }
+</style>
+
+<script>
+  import { tellKnowledgeStory } from '../scripts/knowledge-story';
+
+  document.querySelectorAll<HTMLElement>('[data-knowledge-story]').forEach(tellKnowledgeStory);
+</script>
