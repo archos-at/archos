@@ -60,16 +60,23 @@ const frame = { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'none' }
     .flow-gates li, .flow-gate { animation: flow-appear var(--duration-slow) var(--ease-settle) calc(var(--gate) * var(--stagger-row)) backwards; }
     .flow-gate { transform-box: view-box; transform-origin: 0 0; animation-name: flow-stand; }
     .flow .flow-strand { animation: flow-draw var(--for) var(--pace) var(--from) backwards; }
+    .flow .flow-strand.flow-stopped { animation: flow-draw var(--for) var(--pace) var(--from) backwards, flow-caught var(--duration-slow) var(--ease-settle) calc(var(--from) + var(--for)) backwards; }
     .flow-mark { animation: flow-appear var(--duration-quick) var(--ease-settle) var(--at) backwards; }
     .flow-ends span:last-child { animation: flow-appear var(--duration-slow) var(--ease-settle) var(--arrived) backwards; }
     .flow.is-pending *, .flow.is-instant * { animation: none; }
     .flow.is-pending { opacity: 0; }
   }
+  @keyframes flow-caught { from { stroke: var(--ink); } }
   @keyframes flow-appear { from { opacity: 0; } }
   @keyframes flow-stand { from { transform: scaleY(0); } }
   @keyframes flow-draw { from { clip-path: inset(-20px 100% -20px -20px); } to { clip-path: inset(-20px); } }
 
   @media (max-width: 767px) {
     .flow-name { display: none; }
+    .flow path { stroke-width: 0.8; }
+    .flow .flow-stopped { stroke-width: 1.2; }
+    .flow .flow-gate { stroke-width: 1.5; }
+    .flow .flow-end, .flow .flow-hint { stroke-width: 9; }
+    .flow .flow-hint-core { stroke-width: 6; }
   }
 </style>
