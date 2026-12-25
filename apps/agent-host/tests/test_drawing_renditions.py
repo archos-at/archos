@@ -20,6 +20,7 @@ from agent_host.drawings import dxf_pdf
 from agent_host.drawings.dxf_pdf import render_pdf
 from agent_host.drawings.sheet import choose_sheet
 from agent_host.drawings.sheet import scale_bar_metres
+from agent_host.drawings.text_layer import placed_texts
 from agent_host.routes import drawing_renditions
 from agent_host.routes.drawing_renditions import DXF_RENDITION_PATH
 from agent_host.routes.drawing_renditions import add_drawing_rendition_routes
@@ -91,6 +92,35 @@ def test_the_page_carries_the_drawing_text_and_the_cadastre_warning():
         assert expected in text
     assert "Grundsteuerkataster: Die Grenzen sind graphisch ermittelt und nicht rechtsverbindlich." in text
     assert "7856F103" not in text  # the sheet marker is not page text
+
+
+def test_the_page_carries_no_text_the_sheet_does_not_show():
+    doc = ezdxf.new("R2010")
+    doc.header["$INSUNITS"] = 6
+    doc.layers.add("OLD").freeze()
+    doc.layers.add("OFF").off()
+    doc.blocks.new("TAG")
+    sheet = doc.modelspace()
+    sheet.add_lwpolyline([(0, 0), (20, 0), (20, 15), (0, 15)], close=True)
+    sheet.add_text("SHOWN", dxfattribs={"insert": (1, 1)})
+    sheet.add_text("FROZEN", dxfattribs={"insert": (1, 3), "layer": "OLD"})
+    sheet.add_mtext("SWITCHED", dxfattribs={"insert": (1, 5), "layer": "OFF"})
+    sheet.add_text("INVISIBLE", dxfattribs={"insert": (1, 7), "invisible": 1})
+    tag = sheet.add_blockref("TAG", (10, 10), dxfattribs={"layer": "OLD"})
+    tag.add_attrib("NO", "TAGGED", (10, 10))
+    tag.add_attrib("NAME", "NAMED", (10, 12), dxfattribs={"layer": "ROOMS"})
+    hidden = sheet.add_blockref("TAG", (15, 10), dxfattribs={"invisible": 1})
+    hidden.add_attrib("NO", "UNSEEN", (15, 10))
+
+    assert [placed.text for placed in placed_texts(read_dxf(_dxf_bytes(doc)))] == ["SHOWN", "NAMED"]
+
+
+def test_a_paragraph_turned_by_its_direction_is_placed_turned():
+    doc = ezdxf.new("R2010")
+    doc.modelspace().add_mtext("UPRIGHT", dxfattribs={"text_direction": (0, 1, 0)})
+    doc.modelspace().add_mtext("SLANTED", dxfattribs={"rotation": 30})
+
+    assert [round(placed.rotation) for placed in placed_texts(read_dxf(_dxf_bytes(doc)))] == [90, 30]
 
 
 def test_the_parcels_are_rebuilt_from_the_boundary_network_with_their_areas_and_neighbours():
