@@ -5,21 +5,20 @@
 .revision-talk { flex: 1; min-height: 0; padding: 14px 20px 0; }
 .revision-talk > .app-bubble { width: fit-content; max-width: 340px; margin-left: auto; transform-origin: 100% 100%; }
 .revision-talk > .takes-turns { margin-top: 14px; }
-.revision-list { margin-top: 12px; }
-.revision-item { position: relative; padding: 10px 14px 11px 42px; border: solid var(--app-line); border-width: 0 1px 1px; background: var(--app-paper); transition: background-color 200ms; }
-.revision-list > :first-child .revision-item { border-top-width: 1px; border-radius: 10px 10px 0 0; }
+.revision-talk > * { transition: opacity 250ms; }
+[data-leaving] .revision-talk > * { opacity: 0; }
+.revision-words { font-size: 14px; line-height: 22px; }
+.revision-list { margin-top: 14px !important; border-radius: 10px; }
+.revision-item { display: flex; align-items: center; gap: 12px; width: 100%; height: 48px; padding: 0 14px !important; border: solid var(--app-line); border-width: 0 1px 1px !important; background: var(--app-paper) !important; font-size: 14px !important; text-align: left; transition: background-color 200ms; }
+.revision-list > :first-child .revision-item { border-top-width: 1px !important; border-radius: 10px 10px 0 0; }
 .revision-list > :last-child .revision-item { border-radius: 0 0 10px 10px; }
-.revision-item > button { display: block; text-align: left; }
-.revision-item > button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-.revision-item > button:focus-visible { outline: 0; }
-.revision-item > button:focus-visible::after { outline: 2px solid var(--app-ink); outline-offset: -2px; }
-.revision-item > button > .app-dot { position: absolute; left: 13px; top: 10px; }
-.revision-item strong { font-weight: 500; }
-.revision-item > p { color: var(--app-muted); font-size: 12px; line-height: 17px; }
-.revision-item > .app-sources { position: relative; z-index: 1; width: fit-content; padding-top: 7px; }
-.revision-item:hover, .revision-item:has(> [aria-pressed="true"]) { background: color-mix(in oklch, var(--app-desk) 60%, var(--app-paper)); }
-.revision-done { margin-top: 10px; font-size: 11px; line-height: 16px; }
-.revision-chat > .app-peek { left: 62px; top: var(--peek-top, 120px); transform-origin: 20% 100%; }
+.revision-item strong { flex: 1; font-weight: 500; }
+.revision-item > svg { color: var(--app-muted); opacity: 0; transition: opacity 160ms; }
+.revision-item:is(:hover, [aria-pressed="true"]) { background: color-mix(in oklch, var(--app-desk) 90%, var(--app-ink) 3%) !important; }
+.revision-item:is(:hover, [aria-pressed="true"]) > svg { opacity: 1; }
+.revision-end { display: grid; gap: 14px; margin-top: 14px; }
+.revision-end > .app-button { width: fit-content; }
+.revision-chat > .app-peek { left: var(--peek-left, 62px); top: var(--peek-top, 120px); transform-origin: 20% 0; }
 
 .revision-plan { display: flex; flex-direction: column; min-width: 0; background: var(--app-paper); }
 .revision-pane { position: relative; flex: 1; overflow: clip; background: var(--app-paper); }
@@ -28,6 +27,8 @@
 [data-new="0"] { clip-path: inset(32.4% 56.6% 62.4% 26.8%); }
 [data-new="1"] { clip-path: inset(48.2% 50.6% 44.8% 35.8%); }
 [data-new="2"] { clip-path: inset(48.2% 44.8% 30.4% 47.7%); }
+.revision-sheet > img:first-child { transition: opacity 600ms; }
+.revision-pane:has([data-legend][data-on]) .revision-sheet > img:first-child { opacity: 0.74; }
 .revision-sheet > img { display: block; width: 100%; height: auto; }
 .app-region { position: absolute; left: calc(var(--x) / 1376 * 100%); top: calc(var(--y) / 1656 * 100%); width: calc(var(--w) / 1376 * 100%); height: calc(var(--h) / 1656 * 100%); }
 .app-region > i { position: absolute; inset: 0; border: calc(1.25px / var(--z)) solid var(--app-mark); border-radius: calc(4px / var(--z)); background: none; opacity: 0; transition: opacity 260ms ease-out; }
@@ -37,20 +38,21 @@
 .app-region::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: calc(44px / var(--z)); height: calc(44px / var(--z)); translate: -50% 30%; }
 [data-mark="0"] { --x: 366; --y: 534; --w: 232; --h: 92; }
 [data-mark="1"] { --x: 492; --y: 798; --w: 188; --h: 118; }
-[data-mark="2"] { --x: 656; --y: 922; --w: 38; --h: 230; }
+[data-mark="2"] { --x: 650; --y: 922; --w: 94; --h: 228; }
 [data-picture="revision"] .app-cursor { --k: 1; }
 [data-picture="revision"] [data-crop="narrow"] .app-cursor { display: none; }
-.revision-pane > .app-pager { left: 50%; bottom: 14px; translate: -50%; }
+.app-region[data-mark="2"] > .app-mark { left: 100%; bottom: 50%; margin: 0 0 -12px calc(6px / var(--z)); transform-origin: 0 50%; }
+.app-region[data-mark="2"]::before { left: 100%; bottom: 50%; translate: -10% 50%; }
+.revision-pane > .app-legend { left: 50%; bottom: 14px; translate: -50%; }
 
 [data-crop="middle"] .app-rail { display: none; }
 [data-picture="revision"] [data-crop="middle"] .app-window { grid-template-columns: 1fr 392px; inset: 24px 28px; }
 [data-picture="revision"] [data-crop="narrow"] .app-window { display: flex; flex-direction: column; inset: 14px 14px -14px; border-radius: 14px 14px 0 0; }
-[data-crop="narrow"] :is(.app-rail, .revision-chat > .app-bar, .app-composer, .revision-pane > .app-pager, .revision-item > p:not(.app-sources), .revision-done) { display: none; }
+[data-crop="narrow"] :is(.app-rail, .revision-chat > .app-bar, .app-composer, .app-legend > span, .revision-end > .app-button) { display: none; }
+[data-crop="narrow"] .revision-pane > .app-legend { left: 8px; right: auto; bottom: 8px; height: 26px; padding: 0 10px; translate: none; font-size: 11px; }
 [data-crop="narrow"] .revision-plan { flex: none; height: 262px; border-bottom: 1px solid var(--app-line); }
 [data-crop="narrow"] .revision-plan > .app-bar { height: 42px; }
 [data-crop="narrow"] .revision-chat { order: 1; flex: 1; border: 0; }
 [data-crop="narrow"] .revision-talk { padding: 12px 12px 0; }
-[data-crop="narrow"] .revision-short { font-size: 12px; line-height: 17px; }
-[data-crop="narrow"] .revision-item { padding: 9px 10px 10px 40px; }
-[data-crop="narrow"] .revision-item > .app-sources { width: auto; padding-top: 5px; }
-[data-crop="narrow"] .revision-chat > .app-peek { left: 34px; }
+[data-crop="narrow"] .revision-words { font-size: 13px; line-height: 20px; }
+[data-crop="narrow"] .revision-item { gap: 10px; height: 44px; padding: 0 10px !important; font-size: 13px !important; }

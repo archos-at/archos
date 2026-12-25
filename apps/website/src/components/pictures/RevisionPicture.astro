@@ -3,10 +3,12 @@ import '../../styles/pictures/revision.css';
 import { getImage } from 'astro:assets';
 import photo from '../../assets/media/demo-panel-background.webp';
 import added from '../../assets/pictures/module-plan-new.webp';
+import dropped from '../../assets/pictures/module-plan-dropped.webp';
 import plan from '../../assets/pictures/module-plan.webp';
 import copy from '../../i18n/pages/pictures';
 import type { Locale } from '../../i18n/paths';
 import identity, { withName } from '../../lib/identity';
+import Answer from './Answer.astro';
 import Cursor from './Cursor.astro';
 import Face from './Face.astro';
 import Icon from './Icon.astro';
@@ -50,21 +52,16 @@ const person = notes.people.jonathan;
         <div class="takes-turns">
           <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.working}</span></p>
           <div>
-            <p class="revision-short fades" data-short data-text={c.short}>{c.short}</p>
+            <p class="revision-words"><Answer parts={c.answer} sources={c.sources} /></p>
             <ol class="revision-list">
               {c.items.map((item, i) => (
-                <li class="grows" data-item={i}>
-                  <div>
-                    <div class="revision-item">
-                      <button type="button" data-shows={i} aria-pressed="false" aria-label={`${item.title}, ${c.shows}`}><span class="app-dot" aria-hidden="true">{i + 1}</span><strong>{item.title}</strong></button>
-                      <p>{item.text}</p>
-                      <p class="app-sources">{item.sources.map((s) => <Source index={s} source={c.sources[s]} />)}</p>
-                    </div>
-                  </div>
-                </li>
+                <li class="grows" data-item={i}><div><button type="button" class="revision-item" data-shows={i} aria-pressed="false" aria-label={`${item.title}, ${c.shows}`}><span class="app-dot" aria-hidden="true">{i + 1}</span><strong>{item.title}</strong><Icon name="chevron-right" /></button></div></li>
               ))}
             </ol>
-            <p class="app-status revision-done fades" data-done><Icon name="circle-check" />{c.done}</p>
+            <div class="revision-end fades" data-done>
+              <p class="app-evidence">{c.evidence}{c.sources.map((source, i) => <Source index={i} source={source} number={i + 1} />)}</p>
+              <span class="app-button" aria-hidden="true"><Icon name="layers" />{c.open}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -76,12 +73,13 @@ const person = notes.people.jonathan;
       <div class="revision-pane" data-pane>
         <div class="revision-sheet" data-sheet>
           <img src={plan.src} width={plan.width} height={plan.height} alt={c.drawing} draggable="false" />
+          <img class="revision-new fades" data-dropped src={dropped.src} width={dropped.width} height={dropped.height} alt="" draggable="false" />
           {c.items.map((_, i) => <img class="revision-new fades" data-new={i} src={added.src} width={added.width} height={added.height} alt="" draggable="false" />)}
           {c.items.map((item, i) => (
             <button type="button" class="app-region" data-mark={i} aria-label={item.title}><i></i><Mark number={i + 1} label={item.mark} /></button>
           ))}
         </div>
-        <span class="app-pager" aria-hidden="true"><Icon name="chevron-left" /><b>1</b><span>/ 1</span><Icon name="chevron-right" /><i></i><Icon name="minus" /><Icon name="plus" /></span>
+        <p class="app-legend fades" data-legend><span>{c.compared}</span><i>{c.added}</i><i class="is-dropped">{c.dropped}</i></p>
       </div>
     </section>
     <Cursor />

@@ -11,12 +11,11 @@ interface Props {
 }
 
 const { index, source, locale } = Astro.props;
-const { shelves, openAtPage } = copy[locale];
+const { shelves } = copy[locale];
 ---
 
 <div class="app-card app-pops app-peek" data-peek={index}>
   <p data-shelf={source.shelf}><Icon name={sourceIcon(source)} />{shelves[source.shelf]}</p>
   <strong>{source.title}</strong><small>{source.page}</small>
   <blockquote>{source.quote}</blockquote>
-  <p aria-hidden="true">{openAtPage}<Icon name="chevron-right" /></p>
 </div>

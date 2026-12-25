@@ -7,11 +7,12 @@ const AREA_SIZE = [170, 66] as const
 const HOMES = {
   wide: { lena: [250, 395], jonathan: [1420, 335] },
   middle: { lena: [560, 398], jonathan: [1350, 335] },
-  narrow: { lena: [622, 330], jonathan: [716, 392] },
+  narrow: { lena: [622, 330], jonathan: [780, 396] },
 } as const satisfies Record<string, Record<'lena' | 'jonathan', Point>>
 const CARD_WIDTH = 272
 const CARD_HEIGHT = 100
 const TYPED_MS = 26
+const SHORT = 32
 
 export function directNotes(player: Player, takePart: () => void): Scene {
   const { one, all, wait, tween, speak, crop, scene } = player
@@ -29,6 +30,7 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   const answer = spoken.dataset.text ?? ''
   const words = frame.dataset
   const homes = HOMES[crop]
+  const clearOfSecond: Point = { wide: [330, 345], middle: [560, 420], narrow: [470, 352] }[crop] as unknown as Point
   const aside: Point = crop === 'narrow' ? [622, 330] : [560, 420]
   const cursors = all('[data-cursor]')
 
@@ -39,7 +41,10 @@ export function directNotes(player: Player, takePart: () => void): Scene {
     if (crop === 'narrow' && number !== null && number < 3) frame.classList.toggle('is-panned', number === 2)
   }
   const { peek, isOpen } = peeksOf(player)
-  const draw = (share: number): void => area.style.setProperty('--drawn', String(share))
+  const draw = (share: number): void => {
+    delete area.dataset.leaving
+    area.style.setProperty('--drawn', String(share))
+  }
   const works = (on: boolean): void => {
     agent.toggleAttribute('data-working', on)
     toggle(one('[data-working-line]'), on)
@@ -51,6 +56,7 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   }
   const types = (text: string | null): void => {
     entry.toggleAttribute('data-typing', text !== null)
+    entry.toggleAttribute('data-short', (text ?? '').length < SHORT)
     say(entryText, text ?? placeholder)
   }
   const quiet = (): void => {
@@ -80,18 +86,19 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   const asks = async (): Promise<void> => {
     const [x, y] = AREA[crop]
     const [w, h] = AREA_SIZE
-    await jonathan.go([x, y])
+    const [from, to]: [Point, Point] = crop === 'narrow' ? [[x + w, y + h], [x, y]] : [[x, y], [x + w, y + h]]
+    await jonathan.go(from)
     await jonathan.press()
     await tween(700, (share) => {
       const along = 1 - (1 - share) ** 3
       draw(along)
-      jonathan.place([x + w * along, y + h * along])
+      jonathan.place([from[0] + (to[0] - from[0]) * along, from[1] + (to[1] - from[1]) * along])
     })
     await wait(200)
     works(true)
     toggle(agent, true)
     await wait(300)
-    await jonathan.go([x + w * 0.45, y + h + 14])
+    await jonathan.go(crop === 'narrow' ? [x - 40, y + 20] : [x + w * 0.45, y + h + 14])
     await wait(1100)
     works(false)
     answers(true)
@@ -101,7 +108,7 @@ export function directNotes(player: Player, takePart: () => void): Scene {
     await wait(900)
     await jonathan.go(homes.jonathan)
     jonathan.says(words.thanks ?? null)
-    await wait(1900)
+    await wait(1500)
     jonathan.says(null)
   }
   const replies = async (): Promise<void> => {
@@ -116,7 +123,7 @@ export function directNotes(player: Player, takePart: () => void): Scene {
     await lena.press()
     void lena.go(aside).catch(() => undefined)
     for (let typed = 1; typed <= reply.length; typed += 1) {
-      types(reply.slice(Math.max(0, typed - 22), typed))
+      types(reply.slice(0, typed))
       await wait(TYPED_MS)
     }
     await wait(350)
@@ -132,11 +139,11 @@ export function directNotes(player: Player, takePart: () => void): Scene {
     }
     await lena.go([450, 252])
     await lena.press()
-    void lena.go(crop === 'narrow' ? [430, 345] : [330, 345]).catch(() => undefined)
+    void lena.go(clearOfSecond).catch(() => undefined)
     open(2)
-    await wait(1500)
+    await wait(900)
     lena.says(words.soon ?? null)
-    await wait(2000)
+    await wait(1700)
     lena.says(null)
   }
 
@@ -146,6 +153,7 @@ export function directNotes(player: Player, takePart: () => void): Scene {
       const was = pin.getAttribute('aria-expanded') === 'true'
       takePart()
       open(was ? null : Number(pin.dataset.pin))
+      if (pin.dataset.pin === '2') lena.place(clearOfSecond)
     })
   }
   for (const card of [...all('.app-card'), area]) card.addEventListener('click', (event) => event.stopPropagation())
@@ -255,13 +263,15 @@ export function directNotes(player: Player, takePart: () => void): Scene {
       toggle(agent, false)
       mark.removeAttribute('data-open')
       toggle(mark, false)
+      area.dataset.leaving = ''
       frame.classList.remove('is-panned')
       await wait(700)
     },
     story: async () => {
       await wait(500)
-      await Promise.all([asks(), replies()])
-      await wait(700)
+      await asks()
+      await replies()
+      await wait(900)
       await picksUp()
       await wait(900)
     },

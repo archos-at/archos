@@ -84,8 +84,8 @@ const threads = [
     </section>
   </div>
   <template data-mine>
-    <button type="button" class="app-pin" data-pin="3" data-person="visitor" aria-expanded="true" aria-label={notes.mine.label}>3</button>
-    <div class="app-card app-pops" data-card="3" data-person="visitor">
+    <button type="button" class="app-pin" data-pin="3" data-person="guest" aria-expanded="true" aria-label={notes.mine.label}>3</button>
+    <div class="app-card app-pops" data-card="3" data-person="guest">
       <div class="app-head"><span class="app-pin is-filled" aria-hidden="true">3</span>{notes.note}<button type="button" class="app-button is-icon is-bare" data-close aria-label={c.close}><Icon name="x" /></button></div>
       <form class="app-entry"><input aria-label={notes.mine.label} placeholder={notes.mine.placeholder} maxlength="80" autocomplete="off" /><button class="app-send" aria-label={notes.mine.send}><Icon name="arrow-up" /></button></form>
       <div class="app-thread" hidden><div class="app-message"><div><strong>{c.you}</strong> <small>{c.now}</small><p data-body></p></div></div></div>

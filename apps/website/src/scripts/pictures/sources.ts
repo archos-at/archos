@@ -1,19 +1,22 @@
 import { cursorOf, over } from './cursors'
 import { peeksOf } from './peeks'
-import { say, toggle, type Player, type Scene } from './player'
+import { toggle, type Player, type Scene } from './player'
 
-const PEEK_WIDTH = 268
-const CARDS_MS = 170
+const CARDS_MS = 260
+const EDGE = 8
 
 export function directSources(player: Player, takePart: () => void): Scene {
-  const { one, all, wait, tween, speak, crop } = player
+  const { one, all, wait, tween, crop } = player
   const hand = cursorOf(player, 'visitor')
   const { peek, isOpen } = peeksOf(player)
   const question = one('[data-question]')
-  const asked = question.dataset.text ?? ''
   const line = one('[data-line]')
   const frame = one('.app-window')
-  const cards = all('.sources-card')
+  const panel = one('[data-panel]')
+  const answer = one('[data-answer]')
+  const passing = one('[data-passing]')
+  const unused = one('[data-unused]')
+  const cards = all('.sources-card[data-source]')
   const parts = all('[data-part]')
 
   const draw = (share: number): void => line.style.setProperty('--drawn', String(share))
@@ -28,17 +31,16 @@ export function directSources(player: Player, takePart: () => void): Scene {
   }
   const opensPassage = (index: number): void => {
     const [card, passage] = [cards[index], one(`[data-peek="${index}"]`)]
-    const holder = card.offsetParent as HTMLElement
-    const middle = holder.offsetLeft + card.offsetLeft + card.offsetWidth / 2
-    const top = holder.offsetTop + card.offsetTop + card.offsetHeight / 2 - passage.offsetHeight / 2
-    passage.style.setProperty('--peek-left', `${Math.max(10, Math.min(middle - PEEK_WIDTH / 2, frame.offsetWidth - PEEK_WIDTH - 24))}px`)
-    passage.style.setProperty('--peek-top', `${Math.max(10, Math.min(top, frame.offsetHeight - passage.offsetHeight - 24))}px`)
+    const [left, top] = over(card, frame, [0.5, 0.5])
+    const lowest = answer.offsetTop - passage.offsetHeight - EDGE
+    const right = frame.offsetWidth - passage.offsetWidth - (crop === 'wide' ? 24 : EDGE)
+    passage.style.setProperty('--peek-left', `${Math.max(crop === 'narrow' ? EDGE : panel.offsetLeft, Math.min(left - passage.offsetWidth / 2, right))}px`)
+    passage.style.setProperty('--peek-top', `${Math.max(panel.offsetTop, Math.min(top - passage.offsetHeight / 2, lowest))}px`)
     cites([index])
     peek(index)
   }
   const looksUp = async (index: number): Promise<void> => {
-    const answer = one('.sources-answer')
-    hand.place(over(answer, frame, [0.86, 1.5]))
+    hand.place(over(answer, frame, [0.9, 1.25]))
     hand.away(false)
     if (crop !== 'narrow') {
       await hand.go(over(one(`[data-cites="${index}"]`), frame, [0.5, 0.6]))
@@ -47,7 +49,7 @@ export function directSources(player: Player, takePart: () => void): Scene {
       await hand.press()
     }
     opensPassage(index)
-    if (crop !== 'narrow') await hand.go(over(answer, frame, [0.62, 1.4]))
+    if (crop !== 'narrow') await hand.go(over(answer, frame, [0.7, 1.15]))
     await wait(2600)
     peek(null)
     cites([])
@@ -62,50 +64,43 @@ export function directSources(player: Player, takePart: () => void): Scene {
   }
   for (const passage of all('[data-peek]')) passage.addEventListener('click', () => opens(Number(passage.dataset.peek)))
 
+  const calm = (): void => {
+    hand.away(true)
+    works(false)
+    cites([])
+    peek(null)
+    toggle(passing, false)
+  }
+  const shows = (on: boolean): void => {
+    for (const shown of [question, unused, answer, ...cards, ...parts]) toggle(shown, on)
+    done(on)
+    draw(on ? 1 : 0)
+  }
+
   return {
+    lookMs: 2800,
     finish: () => {
-      hand.away(true)
-      say(question, asked)
-      works(false)
-      done(true)
-      draw(1)
-      cites([])
-      peek(null)
-      for (const shown of [...cards, ...parts]) toggle(shown, true)
+      calm()
+      shows(true)
     },
     reset: () => {
-      hand.away(true)
-      question.replaceChildren()
-      works(false)
-      done(false)
-      draw(0)
-      cites([])
-      peek(null)
-      for (const shown of [...cards, ...parts]) toggle(shown, false)
+      calm()
+      shows(false)
     },
     leave: async () => {
-      peek(null)
-      cites([])
-      for (const part of parts) toggle(part, false)
-      await wait(200)
-      for (const card of [...cards].reverse()) {
-        toggle(card, false)
-        await wait(60)
-      }
-      await tween(350, (share) => draw(1 - share))
-      done(false)
-      await wait(250)
+      calm()
+      shows(false)
+      await wait(400)
     },
     story: async () => {
-      await wait(200)
-      await speak(question, asked)
-      await wait(400)
-      works(true)
+      toggle(question, true)
       await wait(600)
+      works(true)
+      await wait(500)
       await Promise.all([
         tween(cards.length * CARDS_MS + 500, (share) => draw(1 - (1 - share) ** 2)),
         (async () => {
-          for (const card of cards) {
+          for (const card of [...cards, passing]) {
             await wait(CARDS_MS)
             toggle(card, true)
           }
@@ -114,17 +109,21 @@ export function directSources(player: Player, takePart: () => void): Scene {
       await wait(700)
       works(false)
       done(true)
-      await wait(400)
+      toggle(passing, false)
+      await wait(180)
+      toggle(unused, true)
+      toggle(answer, true)
+      await wait(300)
       for (const part of parts) {
         toggle(part, true)
         if (citedIn(part).length === 0) continue
         cites(citedIn(part))
-        await wait(1100)
+        await wait(1200)
       }
       cites([])
       await wait(900)
-      await looksUp(2)
-      await wait(4500)
+      await looksUp(3)
+      await wait(3000)
     },
   }
 }
