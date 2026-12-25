@@ -1,11 +1,17 @@
 import type { CompareAlignment, PageSize, PageSource, RenderHandle } from '../types'
 import { alignmentMatrix, commonStage, IDENTITY, type Matrix } from './pages'
 import { pageRaster, regionRaster } from './page-source'
-import { overlayInks, PAPER, rgbCss } from './tint'
+import { NEWER_INK, OLDER_INK, openingInks, overlayInks, PAPER, rgbCss } from './tint'
 
 interface Sheet {
   source: PageSource
   size: PageSize
+}
+
+/** A door or window only one revision has, in shares of the newer sheet. */
+export interface LoneOpening {
+  side: 'older' | 'newer'
+  box: { x: number; y: number; w: number; h: number }
 }
 
 interface Region {
@@ -37,7 +43,7 @@ const release = (canvas: HTMLCanvasElement): void => {
 }
 
 /** Both revisions as one drawing, read pixel by pixel: blending two tinted sheets could never tell shared ink from changed ink. */
-export function overlaySource(older: Sheet | null, newer: Sheet | null, alignment: CompareAlignment | null | undefined): PageSource {
+export function overlaySource(older: Sheet | null, newer: Sheet | null, alignment: CompareAlignment | null | undefined, lone: readonly LoneOpening[] = []): PageSource {
   const both = commonStage([older, newer].filter((sheet): sheet is Sheet => sheet !== null).map(({ size }) => size)) ?? { width: 0, height: 0 }
   return {
     pageCount: Math.max(older?.source.pageCount ?? 0, newer?.source.pageCount ?? 0),
@@ -86,7 +92,15 @@ export function overlaySource(older: Sheet | null, newer: Sheet | null, alignmen
           : null
       const promise = Promise.all([layDown(older, onNewer ?? IDENTITY), layDown(newer, IDENTITY)]).then(([before, after]) => {
         if (cancelled || !before || !after) return
+        const drawn = lone.length > 0 ? after.data.slice() : null
         overlayInks(before.data, after.data)
+        const sheet = newer ?? older
+        if (drawn && sheet) {
+          const across = (share: number) => ((share * sheet.size.width * scale - view.x) * raster.width) / view.width
+          const down = (share: number) => ((share * sheet.size.height * scale - view.y) * raster.height) / view.height
+          const areas = lone.map(({ side, box }) => ({ left: across(box.x), top: down(box.y), right: across(box.x + box.w), bottom: down(box.y + box.h), ink: side === 'older' ? OLDER_INK : NEWER_INK }))
+          openingInks(before.data, drawn, after.data, raster.width, areas)
+        }
         canvas.width = raster.width
         canvas.height = raster.height
         canvas.getContext('2d')?.putImageData(after, 0, 0)

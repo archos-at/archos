@@ -172,13 +172,14 @@ function SingleSheet({
   const newerClip: CSSProperties = { clipPath: `inset(0 0 0 ${divider}%)` }
 
   const { older, newer } = sides
+  const lone = findings?.lone
   const overlaid = useMemo(() => {
     const drawn = [older, newer].map(({ source, size }) => (source && size && hasPage(source.pageCount, page) ? { source, size } : null))
     return {
-      source: overlaySource(drawn[0], drawn[1], alignment),
+      source: overlaySource(drawn[0], drawn[1], alignment, lone),
       size: commonStage(drawn.flatMap((side) => (side ? [side.size] : []))),
     }
-  }, [older.source, older.size, newer.source, newer.size, page, alignment])
+  }, [older.source, older.size, newer.source, newer.size, page, alignment, lone])
 
   const sheet = (key: 'older' | 'newer', label: string, clip?: CSSProperties): ReactNode => {
     const side = sides[key]
