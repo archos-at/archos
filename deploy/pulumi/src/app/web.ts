@@ -7,11 +7,10 @@ import { webPosthogEnv } from "./posthog-env";
 import { webCmsEnv } from "../platform/cms";
 import { webMailEnv, webMailPodAnnotations } from "./web-mail";
 import { commonLabels } from "../platform/namespaces";
-import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
+import { installCpuHpa, installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
 import { hardenedContainerSecurityContext } from "../platform/security";
 import { ROLLOUT, gracefulShutdown, surgeRollout } from "../platform/rollout";
 import { PORT, UID } from "../constants";
-import { cpuUtilizationTarget } from "../config/cpu-requests";
 
 export const WEB_HEALTH_PATH = "/healthz";
 
@@ -109,34 +108,7 @@ export function installWeb(
     { provider, dependsOn: deployment },
   );
 
-  const hpa = new k8s.autoscaling.v2.HorizontalPodAutoscaler(
-    "web",
-    {
-      metadata: { name: "web", namespace, labels },
-      spec: {
-        scaleTargetRef: {
-          apiVersion: "apps/v1",
-          kind: "Deployment",
-          name: deployment.metadata.name,
-        },
-        minReplicas: cfg.web.minReplicas,
-        maxReplicas: cfg.web.maxReplicas,
-        metrics: [
-          {
-            type: "Resource",
-            resource: {
-              name: "cpu",
-              target: {
-                type: "Utilization",
-                averageUtilization: cpuUtilizationTarget(cfg.web.hpaCpuTargetPercent),
-              },
-            },
-          },
-        ],
-      },
-    },
-    { provider, dependsOn: deployment },
-  );
+  const hpa = installCpuHpa("web", namespace, provider, labels, deployment, cfg.web);
 
   const pdb = installPdb("web", namespace, provider, labels, [deployment]);
 

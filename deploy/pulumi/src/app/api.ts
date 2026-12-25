@@ -4,7 +4,7 @@ import { DeployConfig } from '../config'
 import { appPullPolicy, backendImage } from '../config/images'
 import { assertHpaTargetIsProportional, assertMemoryFitsLimit, toResourceRequirements } from '../config/resources'
 import { commonLabels } from "../platform/namespaces";
-import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
+import { installCpuHpa, installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
 import { hardenedContainerSecurityContext } from "../platform/security";
 import {
   ROLLOUT,
@@ -18,7 +18,6 @@ import { withLangfuseKeysChecksum } from "../platform/langfuse";
 import { AppSecrets, AppWiring, apiEnv } from "./config";
 import { PORT, UID } from "../constants";
 import { API_TIER } from "./tier-names";
-import { cpuUtilizationTarget } from "../config/cpu-requests";
 
 export interface Api {
   deployment: k8s.apps.v1.Deployment;
@@ -120,31 +119,7 @@ export function installApi(
     { provider: w.provider, dependsOn: deployment },
   );
 
-  const hpa = new k8s.autoscaling.v2.HorizontalPodAutoscaler(
-    name,
-    {
-      metadata: { name, namespace: w.namespace, labels },
-      spec: {
-        scaleTargetRef: {
-          apiVersion: "apps/v1",
-          kind: "Deployment",
-          name: deployment.metadata.name,
-        },
-        minReplicas: cfg.api.minReplicas,
-        maxReplicas: cfg.api.maxReplicas,
-        metrics: [
-          {
-            type: "Resource",
-            resource: {
-              name: "cpu",
-              target: { type: "Utilization", averageUtilization: cpuUtilizationTarget(cfg.api.hpaCpuTargetPercent) },
-            },
-          },
-        ],
-      },
-    },
-    { provider: w.provider, dependsOn: deployment },
-  );
+  const hpa = installCpuHpa(name, w.namespace, w.provider, labels, deployment, cfg.api);
 
   const pdb = installPdb(name, w.namespace, w.provider, labels, [deployment]);
 
