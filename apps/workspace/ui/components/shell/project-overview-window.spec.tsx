@@ -52,12 +52,11 @@ const shell = (over: Partial<AppShellChromeProps> = {}): JSX.Element => (
     projectOverviewAfter={<div data-testid="recently-deleted" />}
     authRequired={false}
     canManageOrganization={false}
-    canViewOrganization={false}
     canManagePlatform={false}
     canAccessOfficeShelf={false}
     canAccessInbox={false}
     showAutomation={false}
-    showModels={false}
+
     tours={{ welcome: false, project: false }}
     overlay={null}
     {...over}
@@ -173,4 +172,14 @@ describe('the project overview is a window of the shell, as search is', () => {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(push).toHaveBeenCalledWith('/app/projects/p1/chat?new=1'))
   })
+
+  test('closing it after the last project is gone opens the first place, not that project’s 404', async () => {
+    document.cookie = `last_place=${encodeURIComponent('/app/projects/deleted/settings')}; path=/app`
+    pathname = '/app/projects'
+    render(shell())
+    await screen.findByTestId('project-overview')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(push).toHaveBeenCalledWith(FIRST_PLACE))
+  })
+
 })

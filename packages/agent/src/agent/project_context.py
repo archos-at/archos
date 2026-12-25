@@ -10,6 +10,7 @@ from functools import cache
 from typing import Any
 from typing import Literal
 
+from agent.common.bff_http import SignedEnvelope
 from agent.common.tool_declaration import Needs
 from agent.common.tool_declaration import declared_tools
 from agent.profile_names import normalize_profile_token
@@ -188,6 +189,10 @@ def _as_epoch_millis(value: Any) -> int | None:
     return int(value)
 
 
+def _signed(header: str | None, signature: str | None) -> SignedEnvelope | None:
+    return SignedEnvelope(header=header, signature=signature) if header and signature else None
+
+
 @dataclass(frozen=True)
 class RequestContext:
     organization_id: str | None = None
@@ -209,6 +214,10 @@ class RequestContext:
     envelope_signature: str | None = None
     context_transport: Literal["bff"] | None = None
     requester: dict[str, str | None] | None = None
+
+    @property
+    def signed_envelope(self) -> SignedEnvelope | None:
+        return _signed(self.envelope_header, self.envelope_signature)
 
     @classmethod
     def from_context(cls) -> RequestContext:
@@ -362,6 +371,10 @@ def get_signed_request_context() -> RequestContext | None:
 def get_request_envelope_from_context() -> tuple[str | None, str | None]:
     ctx = RequestContext.from_context()
     return ctx.envelope_header, ctx.envelope_signature
+
+
+def get_signed_envelope_from_context() -> SignedEnvelope | None:
+    return _signed(*get_request_envelope_from_context())
 
 
 def get_conversation_id_from_context() -> str | None:

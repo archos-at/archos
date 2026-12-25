@@ -181,8 +181,25 @@ describe('FilingStep', () => {
       const sent = (onFiles.mock.calls[0]?.[0] as File[]).map((file) => file.webkitRelativePath)
       expect(sent).toHaveLength(13)
       expect(sent.some((path) => path.includes('/02_Bestand/') || path.includes('/Backup/') || path.includes('/_alt/'))).toBe(false)
+    })
+
+    it('keeps the choice until the upload runs, so a cancelled dialog loses nothing', async () => {
+      const user = userEvent.setup()
+      const client = fakeFilingClient(FILING_SCREENING, [])
+      const props = { initialChoice: FILING_PROJECT_FOLDER, client }
+      const { rerender } = setup(INTAKE_WAITING, props, client)
+      const framed = (uploading: boolean) => (
+        <Framed
+          view={INTAKE_WAITING} projectId={INTAKE_WAITING.projectId} busy={false} canDecide canUpload uploading={uploading}
+          onDecide={async () => true} onFiles={onFiles} onReread={() => undefined} onNext={onNext} onGoTo={onGoTo} {...props}
+        />
+      )
+      await user.click(await within(footer()).findByRole('button', { name: 'Upload 15 files' }))
+      rerender(framed(false))
+      expect(screen.getByTestId('filing-choice')).toBeInTheDocument()
+      rerender(framed(true))
       expect(screen.queryByTestId('filing-choice')).toBeNull()
-      expect(screen.getByTestId('filing-sent')).toBeInTheDocument()
+      expect(screen.getByTestId('filing-uploading')).toBeInTheDocument()
     })
 
     it('discards a choice without sending anything', async () => {

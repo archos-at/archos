@@ -11,10 +11,9 @@ import { TASK_RUN_LIFECYCLE, type TaskKind } from './task-vocabulary'
 import { projects } from '@/lib/db/schema/projects'
 import { documents } from '@/lib/db/schema/documents'
 import { taskDefinitions, taskRuns, type NewTaskDefinition, type NewTaskRun, type TaskDefinition, type TaskRun, type TaskRunStatus } from '@/lib/db/schema/task-model'
+import { isUuid } from '@/lib/ids'
 
 export const REJECTED_REVIEWS_CARRIED = 3
-
-export const RUN_LIST_LIMIT = 100
 
 export async function insertDefinition(values: NewTaskDefinition): Promise<TaskDefinition> {
   const db = getDb()
@@ -258,13 +257,11 @@ export interface SubjectDocumentPlace {
 
 const SUBJECT_LOOKUP_LIMIT = 500
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 export async function findSubjectDocumentPlaces(
   organizationId: string,
   documentIds: readonly string[],
 ): Promise<Map<string, SubjectDocumentPlace>> {
-  const uuids = [...new Set(documentIds)].filter((id) => UUID_PATTERN.test(id)).slice(0, SUBJECT_LOOKUP_LIMIT)
+  const uuids = [...new Set(documentIds)].filter((id) => isUuid(id)).slice(0, SUBJECT_LOOKUP_LIMIT)
   if (uuids.length === 0) return new Map()
   const db = getDb()
   const rows = await db
@@ -276,7 +273,7 @@ export async function findSubjectDocumentPlaces(
 }
 
 export async function listRunsByIds(organizationId: string, runIds: readonly string[]): Promise<TaskRun[]> {
-  const uuids = [...new Set(runIds)].filter((id) => UUID_PATTERN.test(id)).slice(0, SUBJECT_LOOKUP_LIMIT)
+  const uuids = [...new Set(runIds)].filter((id) => isUuid(id)).slice(0, SUBJECT_LOOKUP_LIMIT)
   if (uuids.length === 0) return []
   const db = getDb()
   return db
@@ -310,22 +307,6 @@ export async function findRunInProject(
     )
     .limit(1)
   return row ?? null
-}
-
-export async function listRunsInProject(
-  projectId: string,
-  organizationId: string,
-  limit = RUN_LIST_LIMIT,
-): Promise<TaskRun[]> {
-  const db = getDb()
-  return db
-    .select()
-    .from(taskRuns)
-    .where(
-      and(eq(taskRuns.projectId, projectId), eq(taskRuns.organizationId, organizationId)),
-    )
-    .orderBy(desc(taskRuns.createdAt))
-    .limit(limit)
 }
 
 export async function countActiveRunsInProject(projectId: string, organizationId: string): Promise<number> {

@@ -12,14 +12,13 @@ import {
 } from './shortcuts'
 
 const ALL: ShortcutFlags = {
-  canViewOrganization: true,
   showKnowledge: true,
   canAccessOfficeShelf: true,
   canCollaborate: true,
   canAccessInbox: true,
 }
 
-const MINIMAL: ShortcutFlags = { canViewOrganization: false }
+const MINIMAL: ShortcutFlags = {}
 
 describe('jumpTargets', () => {
   test('every leader key is unique under every flag combination', () => {
@@ -37,7 +36,7 @@ describe('jumpTargets', () => {
   test('flag-gated destinations appear only with their flag', () => {
     const minimal = jumpTargets(MINIMAL).map((target) => target.key)
     expect(minimal).toContain('p') // the projects list is always reachable
-    expect(minimal).not.toContain('o') // organization
+    expect(minimal).toContain('o') // organization, everybody's
     expect(minimal).not.toContain('a') // archiv
     expect(minimal).not.toContain('i') // inbox
     expect(minimal).not.toContain('k') // knowledge

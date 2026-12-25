@@ -150,7 +150,8 @@ interface FilePreviewState {
   endHandoff: () => void
   setPeekWidth: (width: number) => void
   restorePeekWidth: () => number | null
-  patchFile: (patch: Partial<FileItem>) => void
+  /** Changes the held file only while it still is the one the change is about: answers come late. */
+  patchFile: (fileId: string, patch: Partial<FileItem>) => void
 }
 
 export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
@@ -177,7 +178,7 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
       keepsSubject: false,
       viewerTarget: null,
       peekWidth: mode === 'peek' ? peekWidthFor(file, get().peekWidth) : get().peekWidth,
-      context: { ...get().context, ...context },
+      context: context ?? {},
     }),
 
   reveal: (file, context) => {
@@ -255,9 +256,9 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
     return stored
   },
 
-  patchFile: (patch) => {
+  patchFile: (fileId, patch) => {
     const current = get().file
-    if (!current) return
+    if (current?.id !== fileId) return
     set({ file: { ...current, ...patch } })
   },
 }))

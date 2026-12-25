@@ -199,11 +199,6 @@ export function QuestionHeader({ question, domId }: { question: ProjectIntakeQue
         {question.optional && (
           <span className="text-muted-foreground text-xs font-normal">{t('intake.optional')}</span>
         )}
-        {/* The rationale rides ON the label row as a glyph rather than under it
-            as its own "Warum fragen wir das?" line. Nearly every question in the
-            catalog carries a `why`, so a per-field row put a second, louder
-            control beside every label — an accordion the length of the form
-            competing with the questions it annotates. */}
         {question.why && (
           <CollapsibleTrigger data-attr="project-why-open"
             aria-label={t('intake.why')}

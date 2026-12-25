@@ -1,6 +1,6 @@
 import 'server-only'
 import { ApiError, isAuthzRefusal } from '@/lib/api/errors'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { insertMessages } from '@/lib/conversations/repository'
 import { getDb } from '@/lib/db'
@@ -211,7 +211,7 @@ export async function runAgentWake(
     return done
   }
 
-  const session = await resolvePinnedRequesterSession({
+  const session = await resolvePinnedRequesterSessionStrict({
     userId: payload.actor.userId,
     email: payload.actor.email,
     organizationId,

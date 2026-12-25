@@ -78,6 +78,54 @@ describe('RichTextEditor', () => {
     expect(screen.getByTestId('editor').querySelector('img')).toBeNull()
   })
 
+  test('keeps an image that lands after the person emptied the text themselves', async () => {
+    let finish: (value: { src: string }) => void = () => undefined
+    const uploadImage = vi.fn(() => new Promise<{ src: string }>((resolve) => (finish = resolve)))
+    function Controlled(): React.JSX.Element {
+      const [value, setValue] = React.useState('Text')
+      return <RichTextEditor value={value} onChange={setValue} testId="editor" uploadImage={uploadImage} />
+    }
+    render(<Controlled />)
+    const user = userEvent.setup()
+    await screen.findByTestId('editor')
+
+    fireEvent.change(screen.getByTestId('editor-image-input'), {
+      target: { files: [new File(['png'], 'a.png', { type: 'image/png' })] },
+    })
+    await user.click(screen.getByTestId('editor'))
+    await user.keyboard('{Control>}a{/Control}{Backspace}')
+    await waitFor(() => expect(screen.getByTestId('editor')).toHaveTextContent(''))
+    finish({ src: '/api/feedback/images/0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70' })
+
+    await waitFor(() => expect(screen.getByTestId('editor').querySelector('img[src]')).not.toBeNull())
+  })
+
+  test('puts in the address itself when a link is applied with nothing selected', async () => {
+    const { onChange, user } = setup({ value: 'Plan ' })
+    await screen.findByTestId('editor')
+
+    await user.click(screen.getByRole('button', { name: 'Link' }))
+    await user.type(screen.getByRole('textbox', { name: 'Link' }), 'example.com')
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+
+    expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('[example.com](https://example.com)'))
+  })
+
+  test('says that an address cannot be linked, and leaves the text as it was', async () => {
+    const { onChange, user } = setup({ value: '[Plan](https://example.com)' })
+    await screen.findByTestId('editor')
+
+    await user.click(screen.getByRole('button', { name: 'Link' }))
+    await user.clear(screen.getByRole('textbox', { name: 'Link' }))
+    await user.type(screen.getByRole('textbox', { name: 'Link' }), 'ftp://example.com')
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+
+    expect(screen.getByRole('textbox', { name: 'Link' })).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(onChange).not.toHaveBeenCalled()
+    expect(screen.getByTestId('editor').querySelector('a')).toHaveAttribute('href', 'https://example.com')
+  })
+
   test('refuses a file of another type or over the size bound before uploading it', async () => {
     const uploadImage = vi.fn(async () => ({ src: '/x' }))
     const onImageRefused = vi.fn()

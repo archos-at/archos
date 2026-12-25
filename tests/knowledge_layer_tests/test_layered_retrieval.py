@@ -201,26 +201,6 @@ class TestMergeResults:
         merged = merge_results([r1], query="q", top_k=5, backend_name="llamaindex", max_per_document=0)
         assert [(c.file_name, c.score) for c in merged.chunks] == [("a.pdf", 0.5), ("b.pdf", 0.9)]
 
-    def test_tolerates_failed_layer(self):
-        ok = _result([_chunk(0.6)])
-        failed = _result([], success=False, error="Collection not found")
-        merged = merge_results([ok, failed], query="q", top_k=5, backend_name="llamaindex")
-        assert merged.success is True
-        assert [c.score for c in merged.chunks] == [0.6]
-
-    def test_tolerates_exception_layer(self):
-        ok = _result([_chunk(0.6)])
-        merged = merge_results([ok, RuntimeError("boom")], query="q", top_k=5, backend_name="llamaindex")
-        assert merged.success is True
-        assert [c.score for c in merged.chunks] == [0.6]
-
-    def test_a_collection_that_does_not_exist_yet_is_an_empty_success(self):
-        absent = _result([], success=False, error="Collection not found")
-        merged = merge_results([absent], query="q", top_k=5, backend_name="llamaindex")
-        assert merged.success is True
-        assert merged.chunks == []
-        assert merged.error_message is None
-
     def test_nothing_answered_is_a_failed_search_that_names_why(self):
         absent = _result([], success=False, error="Collection not found")
         merged = merge_results([absent, RuntimeError("boom")], query="q", top_k=5, backend_name="llamaindex")

@@ -4,32 +4,12 @@ import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import get_args
-
-from pydantic import BaseModel
 
 OUT_PATH = Path(__file__).resolve().parents[2] / "apps" / "workspace" / "bff" / "agent-host-contract.generated.ts"
 
 DEPLOY_OVERRIDES = ("CHAT_TURN_DEADLINE_SECONDS",)
 
 TURN_RECORD = "`apps/agent-host/src/agent_host/turn_record.py`"
-
-
-def _forbids_extra(annotation: object) -> bool:
-    return (
-        isinstance(annotation, type)
-        and issubclass(annotation, BaseModel)
-        and annotation.model_config.get("extra") == "forbid"
-    )
-
-
-def _strict_records(model: type[BaseModel]) -> dict[str, list[str]]:
-    return {
-        name: list(member.model_fields)
-        for name, field in model.model_fields.items()
-        for member in (field.annotation, *get_args(field.annotation))
-        if _forbids_extra(member)
-    }
 
 
 def _request_contract() -> tuple[tuple[str, object, str], ...]:

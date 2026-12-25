@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/documents/repository', () => ({ findDocumentInOrg: vi.fn() }))
 vi.mock('@/lib/documents/version-repository', () => ({
   latestRoundOf: vi.fn().mockResolvedValue(null),
@@ -36,7 +36,7 @@ import { announce } from '@/lib/annotations/annotation-events'
 import { carryOnArrival } from '@/lib/annotations/carry-on-arrival'
 import { tellNewRevision } from '@/lib/documents/revision-told'
 import { insertDocumentAnnotations, listDocumentAnnotations, type AnnotationRecord } from '@/lib/annotations/repository'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
@@ -98,7 +98,7 @@ const savedRow = (state: 'aligned' | 'failed') => ({ id: 'cmp-1', state }) as Re
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(SESSION)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(SESSION)
   vi.mocked(listPairComparisons).mockResolvedValue([])
   vi.mocked(writtenFindings).mockResolvedValue(new Set())
   vi.mocked(listDocumentAnnotations).mockResolvedValue([])
@@ -327,7 +327,7 @@ describe('a run for the points a person picked on one page', () => {
   })
 
   it('hands the page back for points when the run is skipped', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(null)
 
     await runRevisionChanges('org-1', payload, { last: false })
 

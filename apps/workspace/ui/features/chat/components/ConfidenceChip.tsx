@@ -49,51 +49,23 @@ export const ConfidenceChip: FC<ConfidenceChipProps> = ({
 
   if (pending && !check) {
     return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Chip asChild variant="muted" size="sm" interactive>
-            <button type="button" data-testid="confidence-check-pending" aria-busy="true">
-              <Gauge aria-hidden="true" />
-              {t('confidence.checked.pending')}
-            </button>
-          </Chip>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-xs">
-          {t('confidence.checked.pendingTooltip')}
-        </TooltipContent>
-      </Tooltip>
+      <GaugeChip label={t('confidence.checked.pending')} testId="confidence-check-pending" busy>
+        {t('confidence.checked.pendingTooltip')}
+      </GaugeChip>
     )
   }
   if (check?.status === 'unavailable') {
     return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Chip asChild variant="muted" size="sm" interactive>
-            <button data-attr="confidence-check-unavailable" type="button" data-testid="confidence-check-unavailable">
-              <Gauge aria-hidden="true" />
-              {t('confidence.checked.unavailable')}
-            </button>
-          </Chip>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-xs">{t('confidence.checked.unavailableTooltip')}</TooltipContent>
-      </Tooltip>
+      <GaugeChip label={t('confidence.checked.unavailable')} testId="confidence-check-unavailable" attr="confidence-check-unavailable">
+        {t('confidence.checked.unavailableTooltip')}
+      </GaugeChip>
     )
   }
   if (!levelStands(check, cappedReason)) {
     return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Chip asChild variant="muted" size="sm" interactive>
-            <button data-attr="confidence-not-checked" type="button" data-testid="confidence-not-checked">
-              <Gauge aria-hidden="true" />
-              {t('confidence.againstRead.notChecked')}
-            </button>
-          </Chip>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-xs text-pretty">
-          {t('confidence.againstRead.notCheckedTooltip')}
-        </TooltipContent>
-      </Tooltip>
+      <GaugeChip label={t('confidence.againstRead.notChecked')} testId="confidence-not-checked" attr="confidence-not-checked">
+        {t('confidence.againstRead.notCheckedTooltip')}
+      </GaugeChip>
     )
   }
   if (confidence !== 'low' && confidence !== 'medium' && confidence !== 'high') {
@@ -107,9 +79,6 @@ export const ConfidenceChip: FC<ConfidenceChipProps> = ({
   }
 
   const byClaim = version === 2
-  const levelLabel = t(`confidence.levels.${confidence}`)
-  const label = t('confidence.label', { level: levelLabel })
-  const variant = confidence === 'low' ? 'warning' : 'muted'
   const cappedReasonText = cappedReason
     ? t(
         `${byClaim ? 'confidence.byClaim.cappedReasons' : 'confidence.cappedReasons'}.${CAPPED_REASON_KEYS[cappedReason]}`
@@ -118,41 +87,28 @@ export const ConfidenceChip: FC<ConfidenceChipProps> = ({
   const displayReason = reason?.trim() ? reason : undefined
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Chip
-          asChild
-          variant={variant}
-          size="sm"
-          interactive
-          aria-label={t('confidence.ariaLabel', { level: levelLabel })}
-        >
-          <button type="button">
-            <Gauge aria-hidden="true" />
-            {label}
-          </button>
-        </Chip>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-xs">
-        <span className="block">
-          {t(
-            `${byClaim ? 'confidence.byClaim.levelMeanings' : 'confidence.levelMeanings'}.${confidence}`
-          )}
-        </span>
-        {displayReason ? (
-          <span className="mt-1 block">
-            <span className="font-medium">
-              {t(cappedReason ? 'confidence.reasonLabelBeforeCap' : 'confidence.reasonLabel')}:
-            </span>{' '}
-            {displayReason}
-          </span>
-        ) : null}
+    <LevelChip
+      confidence={confidence}
+      ariaLabel={t('confidence.ariaLabel', { level: t(`confidence.levels.${confidence}`) })}
+    >
+      <span className="block">
+        {t(
+          `${byClaim ? 'confidence.byClaim.levelMeanings' : 'confidence.levelMeanings'}.${confidence}`
+        )}
+      </span>
+      {displayReason ? (
         <span className="mt-1 block">
-          {t(byClaim ? 'confidence.byClaim.tooltip' : 'confidence.tooltip')}
+          <span className="font-medium">
+            {t(cappedReason ? 'confidence.reasonLabelBeforeCap' : 'confidence.reasonLabel')}:
+          </span>{' '}
+          {displayReason}
         </span>
-        {cappedReasonText ? <span className="mt-1 block">{cappedReasonText}</span> : null}
-      </TooltipContent>
-    </Tooltip>
+      ) : null}
+      <span className="mt-1 block">
+        {t(byClaim ? 'confidence.byClaim.tooltip' : 'confidence.tooltip')}
+      </span>
+      {cappedReasonText ? <span className="mt-1 block">{cappedReasonText}</span> : null}
+    </LevelChip>
   )
 }
 
@@ -176,25 +132,37 @@ const LevelChip: FC<{ confidence: AnswerConfidence; ariaLabel: string; children:
 }) => {
   const t = useTranslations(chatCopy)
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Chip
-          asChild
-          variant={confidence === 'low' ? 'warning' : 'muted'}
-          size="sm"
-          interactive
-          aria-label={ariaLabel}
-        >
-          <button type="button">
-            <Gauge aria-hidden="true" />
-            {t('confidence.label', { level: t(`confidence.levels.${confidence}`) })}
-          </button>
-        </Chip>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-xs text-pretty">{children}</TooltipContent>
-    </Tooltip>
+    <GaugeChip
+      label={t('confidence.label', { level: t(`confidence.levels.${confidence}`) })}
+      variant={confidence === 'low' ? 'warning' : 'muted'}
+      ariaLabel={ariaLabel}
+    >
+      {children}
+    </GaugeChip>
   )
 }
+
+const GaugeChip: FC<{
+  label: string
+  variant?: 'warning' | 'muted'
+  ariaLabel?: string
+  testId?: string
+  attr?: string
+  busy?: boolean
+  children: ReactNode
+}> = ({ label, variant = 'muted', ariaLabel, testId, attr, busy, children }) => (
+  <Tooltip>
+    <TooltipTrigger asChild>
+      <Chip asChild variant={variant} size="sm" interactive aria-label={ariaLabel}>
+        <button type="button" data-attr={attr} data-testid={testId} aria-busy={busy}>
+          <Gauge aria-hidden="true" />
+          {label}
+        </button>
+      </Chip>
+    </TooltipTrigger>
+    <TooltipContent className="max-w-xs text-pretty">{children}</TooltipContent>
+  </Tooltip>
+)
 
 const RECORD_NAMES = /^[a-z]+(?:[-_][a-z]+)*(?: \([^)]*\))?(?:, [a-z]+(?:[-_][a-z]+)*(?: \([^)]*\))?)*$/
 

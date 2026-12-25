@@ -61,7 +61,7 @@ export function InboxRulesView({ push, pointedAt = null }: { push: UsePushNotifi
         <DialogDescription>{t('rules.description')}</DialogDescription>
       </DialogHeader>
       <InboxRuleRows push={push} pointedAt={pointedAt} />
-      {push.phase === 'ready' && !push.thisDeviceOn && (
+      {push.phase === 'ready' && push.deviceList === 'ready' && !push.thisDeviceOn && (
         <div className="bg-muted flex flex-wrap items-center justify-between gap-3 rounded-surface px-4 py-3">
           <p className="text-muted-foreground min-w-0 flex-1 text-sm">{t('rules.noDevice')}</p>
           <Button size="sm" variant="secondary" disabled={push.busy} onClick={() => void push.enable()} data-attr="push-enable">

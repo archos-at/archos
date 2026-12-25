@@ -25,6 +25,8 @@ export interface UsePushNotificationsResult {
   phase: PushPhase
   thisDeviceOn: boolean
   devices: PushDeviceView[]
+  /** Until it is `ready`, `devices` and `thisDeviceOn` say nothing about this person. */
+  deviceList: 'loading' | 'ready' | 'failed'
   thisDeviceId: string | null
   preferences: PushPreferences
   /** False until they were read: what `preferences` holds before that is a default and not the person's own. */
@@ -45,6 +47,7 @@ function phaseOf(support: PushSupport): PushPhase {
 export function usePushNotifications(client: PushClient = pushClient): UsePushNotificationsResult {
   const [phase, setPhase] = useState<PushPhase>('loading')
   const [devices, setDevices] = useState<PushDeviceView[]>([])
+  const [deviceList, setDeviceList] = useState<UsePushNotificationsResult['deviceList']>('loading')
   const [endpoint, setEndpoint] = useState<string | null>(null)
   const [preferences, setPreferences] = useState<PushPreferences>(DEFAULT_PUSH_PREFERENCES)
   const [preferencesKnown, setPreferencesKnown] = useState(false)
@@ -52,6 +55,9 @@ export function usePushNotifications(client: PushClient = pushClient): UsePushNo
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<PushActionError>(null)
   const alive = useRef(true)
+  const savedPreferences = useRef<PushPreferences>(DEFAULT_PUSH_PREFERENCES)
+  const rulesQueue = useRef<Promise<unknown>>(Promise.resolve())
+  const rulesPending = useRef(0)
 
   useEffect(() => {
     alive.current = true
@@ -64,6 +70,7 @@ export function usePushNotifications(client: PushClient = pushClient): UsePushNo
     try {
       const [config, prefs] = await Promise.all([client.config(), client.getPreferences()])
       if (!alive.current) return
+      savedPreferences.current = prefs
       setPreferences(prefs)
       setPreferencesKnown(true)
       if (!config.enabled) {
@@ -80,8 +87,11 @@ export function usePushNotifications(client: PushClient = pushClient): UsePushNo
       if (!alive.current) return
       setDevices(list)
       setEndpoint(subscription?.endpoint ?? null)
+      setDeviceList('ready')
     } catch {
-      if (alive.current) setPhase((current) => (current === 'loading' ? 'off' : current))
+      if (!alive.current) return
+      setPhase((current) => (current === 'loading' ? 'off' : current))
+      setDeviceList('failed')
     }
   }, [client])
 
@@ -149,24 +159,29 @@ export function usePushNotifications(client: PushClient = pushClient): UsePushNo
     [client, devices, run]
   )
 
+  // One request at a time, and the answer is shown once none is waiting: an earlier one must not undo a later click.
   const updatePreferences = useCallback(
     (patch: PushPreferencesPatch) =>
       run('preferences', async () => {
-        setPreferences(applyPushPreferencesPatch(preferences, patch))
+        setPreferences((current) => applyPushPreferencesPatch(current, patch))
+        rulesPending.current += 1
+        const request = rulesQueue.current.then(() => client.updatePreferences(patch))
+        rulesQueue.current = request.catch(() => undefined)
         try {
-          setPreferences(await client.updatePreferences(patch))
-        } catch (cause) {
-          setPreferences(preferences)
-          throw cause
+          savedPreferences.current = await request
+        } finally {
+          rulesPending.current -= 1
+          if (rulesPending.current === 0 && alive.current) setPreferences(savedPreferences.current)
         }
       }),
-    [client, preferences, run]
+    [client, run]
   )
 
   return {
     phase,
     thisDeviceOn: thisDevice !== null,
     devices,
+    deviceList,
     thisDeviceId: thisDevice?.id ?? null,
     preferences,
     preferencesKnown,

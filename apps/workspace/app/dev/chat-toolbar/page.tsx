@@ -244,7 +244,7 @@ export default function ChatToolbarPreviewPage(): JSX.Element {
   }, [])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
         <main
           className="bg-background flex min-h-dvh flex-col gap-8 p-6"

@@ -6,7 +6,7 @@ import { MeasureHelp } from './measure/measure-help'
 
 const help = (touch = false, onSheet = false) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <MeasureHelp touch={touch} onSheet={onSheet} />
     </I18nProvider>
   )

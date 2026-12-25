@@ -9,10 +9,7 @@ import {
   updateReviewRequestSchema,
 } from '@/lib/drawing-reviews/wire'
 import type { AgentOperation } from '../operation'
-
-const documentParams = z.object({
-  id: z.string().describe('The document id, from a project document listing or workspace-search.'),
-})
+import { documentParams } from './document-params'
 
 export const drawingReviewOperations = [
   {

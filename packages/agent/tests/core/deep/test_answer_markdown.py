@@ -78,15 +78,14 @@ def test_work_is_what_the_turn_proposed():
     assert proposed_work([_ran(ToolFacts()), _ran(proposed, status="error")]) is None
 
 
-def test_the_kind_is_derived_in_order_handoff_work_ruling_direct_walkthrough():
+def test_the_kind_is_derived_in_order_work_ruling_direct_walkthrough():
     ruling = AnswerMeta(verdict=AnswerMetaVerdict(value="1,00 m", subject="Höhe"))
 
-    assert derive_answer_kind(ruling, handed_off=True, proposed=True, retrieved=True) == "handoff"
-    assert derive_answer_kind(ruling, handed_off=False, proposed=True, retrieved=True) == "work"
-    assert derive_answer_kind(ruling, handed_off=False, proposed=False, retrieved=False) == "ruling"
-    assert derive_answer_kind(None, handed_off=False, proposed=False, retrieved=False) == "direct"
-    assert derive_answer_kind(AnswerMeta(topic="T"), handed_off=False, proposed=False, retrieved=False) == "walkthrough"
-    assert derive_answer_kind(None, handed_off=False, proposed=False, retrieved=True) == "walkthrough"
+    assert derive_answer_kind(ruling, proposed=True, retrieved=True) == "work"
+    assert derive_answer_kind(ruling, proposed=False, retrieved=False) == "ruling"
+    assert derive_answer_kind(None, proposed=False, retrieved=False) == "direct"
+    assert derive_answer_kind(AnswerMeta(topic="T"), proposed=False, retrieved=False) == "walkthrough"
+    assert derive_answer_kind(None, proposed=False, retrieved=True) == "walkthrough"
 
 
 def test_the_header_between_its_delimiters_is_read_as_the_prompt_teaches_it():

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -61,8 +62,8 @@ def test_the_runner_image_toolchains_are_the_ones_the_setup_steps_pin():
     assert runner_arg("TASK_VERSION") == action_default("setup-task")
     python = one(r'^\s+default: "(3\.\d+)"$', ".github/actions/setup-python-env/action.yml")
     assert runner_arg("PYTHON_VERSION").startswith(f"{python}.")
-    playwright = set(re.findall(r"playwright@([0-9.]+) install-deps", read(".github/workflows/ci.yml")))
-    assert {runner_arg("PLAYWRIGHT_VERSION")} == playwright
+    playwright = json.loads(read("apps/website/package.json"))["devDependencies"]["playwright"]
+    assert runner_arg("PLAYWRIGHT_VERSION") == playwright
 
 
 def test_every_base_image_in_the_runner_image_is_pinned_by_digest():

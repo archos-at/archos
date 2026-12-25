@@ -1,10 +1,13 @@
 'use client'
 
 import type { JSX } from 'react'
+import { toast } from 'sonner'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { motion, motionEntrance, motionInstant } from '@/components/motion'
 import type { ChatMessage } from '@/features/chat/types'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useTranslations } from '@/i18n'
+import { runsCopy } from '@/i18n/namespaces/runs'
 import type { RunStatus } from '@/lib/runs/run-ledger-types'
 import { runDisplayStatus } from '@/lib/runs/run-vocabulary'
 import { useRunLedger } from '../hooks/use-run-ledger'
@@ -36,8 +39,13 @@ export function RunBlockMessage({
   })
   const reduced = useReducedMotion()
   const [wantsInventory, setWantsInventory] = useState(false)
-  const inventory = useProjectInventory(projectId ?? null, wantsInventory)
   const [pendingDoc, setPendingDoc] = useState<RunLedgerDoc | null>(null)
+  const t = useTranslations(runsCopy)
+  const inventory = useProjectInventory(projectId ?? null, wantsInventory, () => {
+    setWantsInventory(false)
+    setPendingDoc(null)
+    toast.error(t('documents.listFailed'))
+  })
   const openDocument = useCallback((doc: RunLedgerDoc): void => {
     setWantsInventory(true)
     setPendingDoc(doc)

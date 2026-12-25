@@ -146,11 +146,6 @@ class TestFromTheStore:
     def test_a_caption_without_structure_is_not_compared(self) -> None:
         assert chunk_from_store("Ein Foto der Fassade.", {"page_label": "1", "content_type": "image"}) is None
 
-    def test_the_page_marker_is_not_a_line(self) -> None:
-        older = [chunk_from_store("[TEXT from page 1]\nA", {"page_label": "1", "content_type": "text"})]
-        newer = [chunk_from_store("[TEXT from page 1]\nA", {"page_label": "1", "content_type": "text"})]
-        assert diff_revisions([c for c in older if c], [c for c in newer if c]).pages == ()
-
 
 class TestRendering:
     def test_the_report_leads_with_the_title_block_and_says_what_it_did_not_compare(self) -> None:

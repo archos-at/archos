@@ -16,21 +16,40 @@ function focusIsInShell(): boolean {
   return !(focused instanceof Element && focused.closest(OVERLAY_SELECTOR) !== null)
 }
 
+const isOccluded = (viewport: VisualViewport): boolean =>
+  Math.abs(viewport.scale - 1) < ZOOM_EPSILON &&
+  document.documentElement.clientHeight - viewport.height > OCCLUSION_THRESHOLD_PX
+
+/** Applies now and once a frame while the visual viewport moves; `clear` undoes it. */
+function followViewport(viewport: VisualViewport, apply: () => void, clear: () => void): () => void {
+  let frame = 0
+  const schedule = (): void => {
+    if (frame !== 0) return
+    frame = requestAnimationFrame(() => {
+      frame = 0
+      apply()
+    })
+  }
+
+  apply()
+  viewport.addEventListener('resize', schedule)
+  viewport.addEventListener('scroll', schedule)
+  return () => {
+    viewport.removeEventListener('resize', schedule)
+    viewport.removeEventListener('scroll', schedule)
+    if (frame !== 0) cancelAnimationFrame(frame)
+    clear()
+  }
+}
+
 export function useVisualViewport(): void {
   useEffect(() => {
     const viewport = window.visualViewport
     if (!viewport) return
 
     const root = document.documentElement
-    let frame = 0
-
     const apply = (): void => {
-      frame = 0
-      const layoutHeight = root.clientHeight
-      const occluded =
-        Math.abs(viewport.scale - 1) < ZOOM_EPSILON &&
-        layoutHeight - viewport.height > OCCLUSION_THRESHOLD_PX
-      if (!occluded) {
+      if (!isOccluded(viewport)) {
         root.style.removeProperty(VISUAL_VIEWPORT_BOTTOM_VAR)
         return
       }
@@ -43,19 +62,7 @@ export function useVisualViewport(): void {
         window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
     }
 
-    const schedule = (): void => {
-      if (frame === 0) frame = requestAnimationFrame(apply)
-    }
-
-    apply()
-    viewport.addEventListener('resize', schedule)
-    viewport.addEventListener('scroll', schedule)
-    return () => {
-      viewport.removeEventListener('resize', schedule)
-      viewport.removeEventListener('scroll', schedule)
-      if (frame !== 0) cancelAnimationFrame(frame)
-      root.style.removeProperty(VISUAL_VIEWPORT_BOTTOM_VAR)
-    }
+    return followViewport(viewport, apply, () => root.style.removeProperty(VISUAL_VIEWPORT_BOTTOM_VAR))
   }, [])
 }
 
@@ -66,18 +73,13 @@ export function useFitToVisualViewport(node: HTMLElement | null): void {
     const viewport = window.visualViewport
     if (!viewport || !node) return
 
-    let frame = 0
     const clear = (): void => {
       node.style.removeProperty('top')
       node.style.removeProperty('height')
       node.style.removeProperty(OVERLAY_INSET_BOTTOM_VAR)
     }
     const apply = (): void => {
-      frame = 0
-      const occluded =
-        Math.abs(viewport.scale - 1) < ZOOM_EPSILON &&
-        document.documentElement.clientHeight - viewport.height > OCCLUSION_THRESHOLD_PX
-      if (!occluded) {
+      if (!isOccluded(viewport)) {
         clear()
         return
       }
@@ -85,18 +87,6 @@ export function useFitToVisualViewport(node: HTMLElement | null): void {
       node.style.height = `${viewport.height}px`
       node.style.setProperty(OVERLAY_INSET_BOTTOM_VAR, '0px')
     }
-    const schedule = (): void => {
-      if (frame === 0) frame = requestAnimationFrame(apply)
-    }
-
-    apply()
-    viewport.addEventListener('resize', schedule)
-    viewport.addEventListener('scroll', schedule)
-    return () => {
-      viewport.removeEventListener('resize', schedule)
-      viewport.removeEventListener('scroll', schedule)
-      if (frame !== 0) cancelAnimationFrame(frame)
-      clear()
-    }
+    return followViewport(viewport, apply, clear)
   }, [node])
 }

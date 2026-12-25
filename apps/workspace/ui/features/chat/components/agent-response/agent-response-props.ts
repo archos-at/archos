@@ -14,7 +14,6 @@ export interface AgentResponseProps {
   content: string
   timestamp?: Date | string
   answerDurationMs?: number
-  variant?: 'default' | 'inline'
   cards?: (AnswerCard | undefined)[]
   citations?: CitationSource[]
   conversationId?: string | null

@@ -4,7 +4,7 @@
   "info": {
     "title": "ARCHOS workspace API",
     "version": "1",
-    "description": "ARCHOS is the workspace for architects: a planning office runs its projects, documents and processes in it, and ARCHOS, the agent, works in that office as a colleague. This document describes what an agent or a script can do there, acting as a signed-in person: every operation is a route the ARCHOS app itself calls, under the same permissions. These paths accept the app’s signed-in session; an agent calls every operation as an MCP tool at /api/mcp, by the same name as its operationId, with an OAuth token."
+    "description": "ARCHOS is the workspace for architects: a planning office runs its projects, documents and processes in it, and ARCHOS, the agent, works in that office as a colleague. This document describes what an agent or a script can do there, acting as a signed-in person: every operation is a route the ARCHOS app itself calls, under the same permissions. These paths accept the app’s signed-in session; an agent reaches them over MCP at /api/mcp with an OAuth token, finds them with search-operations and runs them with call-operation."
   },
   "servers": [
     {
@@ -7087,7 +7087,7 @@
       "get": {
         "operationId": "document-model-get",
         "summary": "Read the building model of an IFC document",
-        "description": "The model record behind an IFC document (processing state and summary), or null when the document is not a model or the IFC feature is off. For model contents use the bim operations.",
+        "description": "The model record behind an IFC document (processing state and summary), or null when the document is not a model. Needs the ifc-models feature. For model contents use the bim operations.",
         "tags": [
           "documents"
         ],
@@ -12810,7 +12810,7 @@
       "get": {
         "operationId": "project-folder-access-get",
         "summary": "Read who may open a project folder",
-        "description": "The folder’s access as it is now: `{ mode: \"inherit\" }`, or `{ mode: \"custom\", everyoneReads, people: [{ userId, level }] }`. Needs manage rights on the project and write access on the folder, as a change would. Change it with project-folder-access-set. Folder ids come from folder-list.",
+        "description": "The folder’s access as it is now: `{ mode: \"inherit\" }`, or `{ mode: \"custom\", everyoneReads, people: [{ userId, level }] }`. Needs manage rights on the project and write access on the folder, as a change would. Change it with access-change `act: folder-access`. Folder ids come from folder-list.",
         "tags": [
           "folders"
         ],
@@ -14314,7 +14314,7 @@
       "post": {
         "operationId": "inbound-mail-dismiss",
         "summary": "Dismiss held email",
-        "description": "Restorable for seven days with inbound-mail-change `act: restore`, except mail from an unconfirmed domain outside the office, which is erased. Any reviewer may dismiss, mail that claims another member included. Runs only on the person’s own yes.",
+        "description": "Restorable for seven days with inbound-mail-change `act: restore`. Any reviewer may dismiss, mail that claims another member included. Runs only on the person’s own yes.",
         "tags": [
           "mail"
         ],
@@ -15095,7 +15095,7 @@
       "post": {
         "operationId": "inbound-mail-restore",
         "summary": "Restore dismissed or expired email",
-        "description": "Its dismissed or expired parts wait again, within seven days of their end; else 409 `not_restorable`. An outsider’s expired mail never returns. An impersonation of a member only they restore (`sender_only`).",
+        "description": "Its dismissed or expired parts wait again, within seven days of their end; else 409 `not_restorable`. An impersonation of a member only they restore (`sender_only`).",
         "tags": [
           "mail"
         ],
@@ -29420,10 +29420,6 @@
                       "high"
                     ]
                   },
-                  "pinned": {
-                    "description": "A pinned note reaches every turn first.",
-                    "type": "boolean"
-                  },
                   "topic": {
                     "anyOf": [
                       {
@@ -30664,8 +30660,16 @@
             "required": false,
             "schema": {
               "description": "The previous `nextCursor`.",
-              "type": "string",
-              "format": "uuid"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z)_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$"
+                }
+              ]
             },
             "description": "The previous `nextCursor`."
           }
@@ -32216,7 +32220,7 @@
       "post": {
         "operationId": "task-delegate",
         "summary": "Hand a piece of work to a task",
-        "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (check the project against building law and norms), `submission_check` (is a permit submission complete), `document` (write a document, such as a report or a letter, and file it as a draft), `revision` (revise a draft a reviewer sent back; takes the version it revises). Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `runId` (task-get `view: run`; null for a schedule), `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
+        "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (check the project against building law and norms), `submission_check` (is a permit submission complete), `document` (write a document, such as a report or a letter, and file it as a draft). A draft a reviewer sends back is revised by a task of its own, which starts by itself. Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `runId` (task-get `view: run`; null for a schedule), `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
         "tags": [
           "tasks"
         ],
@@ -32245,8 +32249,7 @@
                     "enum": [
                       "compliance_check",
                       "submission_check",
-                      "document",
-                      "revision"
+                      "document"
                     ]
                   },
                   "goal": {
@@ -37571,9 +37574,9 @@
             "schema": {
               "type": "string",
               "maxLength": 255,
-              "description": "The BIM model: its (revision) id from bim-model-get `view: list`, or a file name (a part of it is enough). Leave `params` out when the project holds exactly one model of its own. A model on the office shelf is read only when named."
+              "description": "The BIM model (revision) id, from bim-model-get `view: list`."
             },
-            "description": "The BIM model: its (revision) id from bim-model-get `view: list`, or a file name (a part of it is enough). Leave `params` out when the project holds exactly one model of its own. A model on the office shelf is read only when named."
+            "description": "The BIM model (revision) id, from bim-model-get `view: list`."
           }
         ],
         "requestBody": {
@@ -51405,10 +51408,19 @@
         ],
         "responses": {
           "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/gzip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },
@@ -52862,7 +52874,7 @@
       "get": {
         "operationId": "platform-norm-registry-get",
         "summary": "Read the norm registry",
-        "description": "The registry of building-law norms the agent cites, with its version number. Read it before platform-norm-registry-update, which writes the whole registry back at the next version.",
+        "description": "The registry of building-law norms the agent cites, with its version number. It takes no edits: norms change through a change request (platform-knowledge-change-request-create).",
         "tags": [
           "platform"
         ],
@@ -52895,210 +52907,6 @@
           "title": "Read the norm registry",
           "readOnlyHint": true,
           "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      },
-      "put": {
-        "operationId": "platform-norm-registry-update",
-        "summary": "Replace the norm registry",
-        "description": "Writes the complete norm registry (`{ version, registry }`) as read from platform-norm-registry-get; a stale version, or any write once platform knowledge is on (use platform-knowledge-change-request-create), is refused (409). Audited.",
-        "tags": [
-          "platform"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "version": {
-                    "type": "number"
-                  },
-                  "registry": {
-                    "type": "object",
-                    "properties": {
-                      "version": {
-                        "const": 1
-                      },
-                      "states": {
-                        "default": {},
-                        "type": "object",
-                        "additionalProperties": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        }
-                      },
-                      "entries": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "title": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "short": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "rank": {
-                              "type": "string",
-                              "enum": [
-                                "federal_law",
-                                "state_law",
-                                "ordinance",
-                                "authority_info",
-                                "external_standard"
-                              ]
-                            },
-                            "federal_state": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "topics": {
-                              "default": [],
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
-                            },
-                            "relevance": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "application": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "document_number": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "source_url": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "citation_url": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "full_law_url": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "aliases": {
-                              "default": [],
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
-                            },
-                            "binding_note": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "review_note": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "verify": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "title_query": {
-                                      "default": "",
-                                      "type": "string"
-                                    },
-                                    "expect": {
-                                      "type": "string"
-                                    },
-                                    "exclude": {
-                                      "default": [],
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string"
-                                      }
-                                    },
-                                    "statute_number": {
-                                      "type": "string"
-                                    }
-                                  }
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "verified_at": {
-                              "default": "",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "title",
-                            "short",
-                            "rank"
-                          ]
-                        }
-                      }
-                    },
-                    "required": [
-                      "version",
-                      "entries"
-                    ]
-                  }
-                },
-                "required": [
-                  "version",
-                  "registry"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Replace the norm registry",
-          "readOnlyHint": false,
-          "destructiveHint": true,
           "idempotentHint": true,
           "openWorldHint": false
         }

@@ -157,16 +157,6 @@ describe('the addressee ruling (spec MN-1, MN-2, MN-7)', () => {
     stubConversation({ createdBy: 'user_me', visibility: 'project' })
   })
 
-  it('asks the agent again once the wait has cleared', async () => {
-    vi.mocked(threadIsAwaitingHuman).mockResolvedValue(false)
-
-    const [persisted] = await createConversationMessages(session, CONVERSATION_ID, [
-      { id: 'msg_1', role: 'user', content: 'Und wie sieht es im EG aus?' },
-    ])
-
-    expect(persisted.addressees).toEqual({ agent: true, users: [] })
-  })
-
   it('sends a plain message to the chat, not to the agent, in a mention-mode thread', async () => {
     vi.mocked(resolveEngagementFor).mockResolvedValue({
       mode: 'mention',

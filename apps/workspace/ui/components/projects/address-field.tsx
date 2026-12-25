@@ -221,6 +221,7 @@ export function AddressField({
   const searching = status === 'waiting' || status === 'searching'
   const chosen = value.place
   const checked = value.site ?? null
+  const located: { label: string; lat?: number; lon?: number } | null = chosen ?? (checked ? { label: checked.label } : null)
   const fromRegister = results.some((option) => option.kind !== 'map')
   const fromMap = results.some((option) => option.kind === 'map')
   const mark: SiteCheckKind | null = checked ? 'register' : chosen ? 'map' : touched && siteClient && !registerOff && value.text.trim() !== '' ? 'typed' : null
@@ -322,7 +323,7 @@ export function AddressField({
           <FieldDescription data-testid="create-project-address-add-number">{t('form.address.addNumber')}</FieldDescription>
         )}
       </Arrival>
-      {chosen && <SameAddressNotice place={chosen} client={sameAddress.current} />}
+      {located && <SameAddressNotice place={located} client={sameAddress.current} />}
     </Field>
   )
 }

@@ -76,3 +76,36 @@ describe('the backend address has one resolver', () => {
     expect(backendUrlReads(path.join(UI_ROOT, RESOLVER))).toBe(1)
   })
 })
+
+const AGENT_ADDRESSES = new Set(['getBackendUrl', 'getChatBackendUrl', 'buildProxyUrl'])
+// Both probe `/health`, which asks for no proof.
+const PUBLIC_PROBES = ['app/api/health/route.ts']
+
+/** How often a file that addresses the agent host calls the bare `fetch`, past the service headers. */
+function barefootCalls(file: string): number {
+  const text = readFileSync(file, 'utf8')
+  if (![...AGENT_ADDRESSES].some((name) => text.includes(name))) return 0
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  let addresses = false
+  let calls = 0
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportSpecifier(node) && AGENT_ADDRESSES.has(node.name.text)) addresses = true
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'fetch') calls += 1
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return addresses ? calls : 0
+}
+
+describe('every call to the agent host carries the service headers', () => {
+  it('goes through agentHostFetch wherever a file has the agent host’s address', () => {
+    const offenders = SOURCE_DIRS.flatMap((dir) => sourceFiles(path.join(UI_ROOT, dir)))
+      .map((file) => path.relative(UI_ROOT, file).split(path.sep).join('/'))
+      .filter((file) => !PUBLIC_PROBES.includes(file) && barefootCalls(path.join(UI_ROOT, file)) > 0)
+    expect(offenders, 'Call agentHostFetch from @/lib/agent-host-fetch, not fetch.').toEqual([])
+  })
+
+  it('the scan sees the probes it exempts', () => {
+    expect(PUBLIC_PROBES.map((file) => barefootCalls(path.join(UI_ROOT, file)))).toEqual([1])
+  })
+})

@@ -1,13 +1,17 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { SearchUrlState } from '../lib/search-url'
 
 import { SEARCH_TEXT_DEBOUNCE_MS, useSearchUrlState } from './use-search-url-state'
 
 let entries: string[] = ['']
 const queryOf = (href: string): string => href.split('?')[1] ?? ''
+let held: string[] | null = null
 const router = {
   push: (href: string) => {
-    entries = [...entries, queryOf(href)]
+    if (held) held.push(queryOf(href))
+    else entries = [...entries, queryOf(href)]
   },
   replace: (href: string) => {
     entries = [...entries.slice(0, -1), queryOf(href)]
@@ -53,5 +57,39 @@ describe('the search field and the browser’s Back', () => {
     rerender()
     expect(result.current.state.text).toBe('Flucht')
     expect(result.current.fieldValue).toBe('Fluchtweg')
+  })
+})
+
+const PROJECT = '11111111-1111-4111-8111-111111111111'
+
+describe('two choices made before the address has moved', () => {
+  beforeEach(() => {
+    entries = ['']
+    held = []
+  })
+  afterEach(() => {
+    held = null
+  })
+
+  it('keeps both, also while only the first has arrived', () => {
+    const { result, rerender } = renderHook(() => useSearchUrlState())
+    const choose = (next: Partial<SearchUrlState>) => act(() => result.current.setState({ ...result.current.state, ...next }))
+
+    choose({ view: 'register' })
+    choose({ projectId: PROJECT })
+    expect(held?.at(-1)).toBe('view=register&project=' + PROJECT)
+
+    entries = [...entries, held![0]]
+    rerender()
+    choose({ kinds: ['document'] })
+    expect(result.current.state).toMatchObject({ view: 'register', projectId: PROJECT, kinds: ['document'] })
+
+    entries = [...entries, held!.at(-1)!]
+    rerender()
+    expect(result.current.state).toMatchObject({ view: 'register', projectId: PROJECT, kinds: ['document'] })
+
+    entries = entries.slice(0, 1)
+    rerender()
+    expect(result.current.state).toMatchObject({ view: 'list', projectId: null, kinds: null })
   })
 })

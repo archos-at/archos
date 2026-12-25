@@ -16,12 +16,9 @@ async function violations(container: HTMLElement): Promise<string[]> {
 }
 
 describe('brand surfaces, accessibility', () => {
-  it('the logo in each kind has an accessible name', async () => {
-    for (const kind of ['wordmark', 'icon'] as const) {
-      const { container, unmount } = render(<Logo kind={kind} />)
-      expect(await violations(container)).toEqual([])
-      unmount()
-    }
+  it('the logo has an accessible name', async () => {
+    const { container } = render(<Logo />)
+    expect(await violations(container)).toEqual([])
   })
 
   it('a status screen has one heading and reachable actions', async () => {

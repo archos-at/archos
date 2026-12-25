@@ -39,7 +39,7 @@ export default function DiagramAnswerPreview() {
   if (process.env.NODE_ENV !== 'development') notFound()
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <div
         data-testid="diagram-answer-preview"
         className="flex min-h-screen flex-col items-center gap-10 bg-background p-10"

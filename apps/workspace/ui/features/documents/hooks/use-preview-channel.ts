@@ -66,10 +66,10 @@ export function usePreviewChannel(
 
   const drop = useCallback((fileId: string) => useFilePreviewStore.getState().drop(fileId), [])
 
-  const patchHeld = useCallback((fileId: string, patch: Partial<FileItem>) => {
-    const store = useFilePreviewStore.getState()
-    if (store.file?.id === fileId) store.patchFile(patch)
-  }, [])
+  const patchHeld = useCallback(
+    (fileId: string, patch: Partial<FileItem>) => useFilePreviewStore.getState().patchFile(fileId, patch),
+    []
+  )
 
   useEffect(() => {
     const store = useFilePreviewStore.getState()
@@ -77,7 +77,7 @@ export function usePreviewChannel(
     const fresh = held && files.find((f) => f.id === held.id)
     if (!held || !fresh) return
     const patch = refreshedFileFields(held, fresh)
-    if (patch) store.patchFile(patch)
+    if (patch) store.patchFile(held.id, patch)
   }, [files])
 
   return { openId, parkedId, open, show, close, drop, patchHeld }

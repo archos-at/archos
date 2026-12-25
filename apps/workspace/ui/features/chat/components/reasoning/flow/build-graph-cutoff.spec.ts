@@ -14,7 +14,7 @@ describe('a turn that was CUT OFF says so where the fan converges', () => {
 
   const findings = (g: ReturnType<typeof buildGraph>) =>
     g.nodes.find((n) => n.id === 'findings')?.data as
-      | { truncation?: { before: string; step?: string; after: string; mono: boolean } }
+      | { truncation?: { before: string; step?: string; after: string } }
       | undefined
 
   test('a truncated turn with nothing found still gets an assessment node', () => {
@@ -30,12 +30,11 @@ describe('a turn that was CUT OFF says so where the fan converges', () => {
     expect(findings(g)?.truncation).toEqual({
       before: 'thinking.node.findingsTruncated',
       after: '',
-      mono: false,
     })
   })
 
   test('a turn that finished its research carries no truncation line', () => {
-    const props: ReasoningFlowProps = { ...base, answerConfidence: 'high' }
+    const props: ReasoningFlowProps = { ...base }
     const g = buildGraph(props, t, planFan(DESKTOP_W, 0), [])
     expect(findings(g)?.truncation).toBeUndefined()
   })
@@ -111,7 +110,7 @@ describe('a deep run that was cut off or degraded says so under the assessment',
   })
 
   test('a clean turn carries no limits block — there is no "all clear" row', () => {
-    const g = buildGraph({ ...base, answerConfidence: 'high' }, t, planFan(DESKTOP_W, 0), [])
+    const g = buildGraph({ ...base }, t, planFan(DESKTOP_W, 0), [])
     expect(limits(g)).toBeUndefined()
   })
 

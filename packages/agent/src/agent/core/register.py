@@ -75,8 +75,9 @@ class ResearchAgentConfig(FunctionBaseConfig, name="research_agent"):
     card_repair_llm: LLMRef | None = Field(
         default=None,
         description=(
-            "The small model that fixes ONE envelope card the validator refused (`cards/repair.py`) in a "
-            "few thousand tokens. Unset drops such a card, and records it, and turns off `repair_pass`."
+            "The small model for two corrections after the answer: it rewrites one card the validator refused "
+            "(`cards/repair.py`) and, with `repair_pass`, a misremembered quotation. Unset drops such a card, "
+            "and records it, and ships the marked quotation."
         ),
     )
     claim_judge_llm: LLMRef | None = Field(

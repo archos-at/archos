@@ -15,19 +15,6 @@ export interface ActingTurn {
   readonly kind: ContextKind | null
 }
 
-interface ActingCall {
-  readonly session: AuthorizedSession
-  readonly reader: ActingReader
-  readonly proposalId?: string
-  readonly decisionSource?: ActingDecisionSource
-  readonly clientId?: string
-  readonly door?: CallDoor
-  readonly sessionSource?: SessionSource
-  readonly ownShelfReadable?: boolean
-  readonly ownShelfApplier?: string
-  readonly turn?: ActingTurn
-}
-
 export type ActingDecisionSource = 'elicitation' | 'app' | 'app-unverified'
 
 export interface ActingOrigin {
@@ -41,6 +28,11 @@ export interface ActingOrigin {
   readonly turn?: ActingTurn
 }
 
+interface ActingCall extends ActingOrigin {
+  readonly session: AuthorizedSession
+  readonly reader: ActingReader
+}
+
 const acting = new AsyncLocalStorage<ActingCall>()
 
 export function runAsActingSession<T>(
@@ -49,21 +41,7 @@ export function runAsActingSession<T>(
   reader: ActingReader = 'person',
   origin: ActingOrigin = {},
 ): Promise<T> {
-  return acting.run(
-    {
-      session,
-      reader,
-      ...(origin.proposalId ? { proposalId: origin.proposalId } : {}),
-      ...(origin.decisionSource ? { decisionSource: origin.decisionSource } : {}),
-      ...(origin.clientId ? { clientId: origin.clientId } : {}),
-      ...(origin.door ? { door: origin.door } : {}),
-      ...(origin.sessionSource ? { sessionSource: origin.sessionSource } : {}),
-      ...(origin.ownShelfReadable ? { ownShelfReadable: true } : {}),
-      ...(origin.ownShelfApplier ? { ownShelfApplier: origin.ownShelfApplier } : {}),
-      ...(origin.turn ? { turn: origin.turn } : {}),
-    },
-    fn,
-  )
+  return acting.run({ ...origin, session, reader }, fn)
 }
 
 export function currentActingSession(): AuthorizedSession | undefined {

@@ -51,7 +51,7 @@ export function isBffJobKind(value: string): value is BffJobKind {
 export { BFF_JOB_PRIORITY }
 export type { BffJobPriority }
 
-export { requesterOf, requesterSchema, sessionOf, type JobRequester } from './requester'
+export { requesterOf, requesterSchema, type JobRequester } from './requester'
 
 const cursorSchema = z.object({ createdAt: z.string(), id: z.string() })
 
@@ -210,6 +210,8 @@ export const inboxPushPayloadSchema = z.object({
   itemId: z.guid(),
   recipientUserId: z.string().min(1),
   stamp: z.string().min(1),
+  pending: z.array(z.string()).optional(),
+  tries: z.number().int().nonnegative().optional(),
 })
 export const inboxReturnPayloadSchema = z.object({
   itemId: z.guid(),

@@ -66,7 +66,7 @@ tasks:
       - task --list
 
   verify:
-    desc: 'Full merge gate: everything CI runs. Passing here means passing in CI.'
+    desc: 'Lint, types, tests and builds of backend, workspace, website, CMS, infra, file service and tenant isolation. CI also runs browser, runner and package suites, security scans and the release-note and migration gates'
     cmds:
       - 'SKIP={{.VERIFY_SKIP}} {{.TASK_EXE}} lint:repo'
       - '{{.TASK_EXE}} --parallel --output=group be:verify verify:workspace verify:website verify:cms infra:types infra:test files:verify:if-rust db:test:rls:if-postgres'
@@ -78,14 +78,10 @@ tasks:
 
   verify:workspace:
     cmds:
-      - task: verify:workspace:fast
-      - task: workspace:build
-
-  verify:workspace:fast:
-    cmds:
       - task: workspace:lint
       - task: workspace:types
       - task: workspace:test
+      - task: workspace:build
 
   verify:website:
     cmds:

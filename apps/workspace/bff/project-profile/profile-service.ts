@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import { contextForPage } from '@/lib/base-knowledge/context/service'
 import { profileAsTheLawShows } from '@/lib/project-intake/derivation-view'
@@ -218,7 +219,7 @@ export async function checkProjectConsistency(
   await requireProjectAccess(session, projectId, PROFILE_WRITE)
 
   try {
-    const backendRes = await fetch(`${getBackendUrl()}/v1/consistency-check`, {
+    const backendRes = await agentHostFetch(`${getBackendUrl()}/v1/consistency-check`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -272,7 +273,7 @@ export async function generateProjectSummary(
 
   let backendRes: Response
   try {
-    backendRes = await fetch(`${getBackendUrl()}/v1/generate-summary`, {
+    backendRes = await agentHostFetch(`${getBackendUrl()}/v1/generate-summary`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

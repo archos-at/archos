@@ -24,7 +24,7 @@ describe(':::callout', () => {
 
   it('names its tone in the reader’s language', () => {
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <MarkdownRenderer content={':::callout{tone="warning"}\nx\n:::'} />
       </I18nProvider>
     )

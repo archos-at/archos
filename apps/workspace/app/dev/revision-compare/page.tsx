@@ -224,7 +224,7 @@ export default function RevisionCompareDevPage(): JSX.Element {
     notFound()
   }
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Preview />
     </I18nProvider>
   )

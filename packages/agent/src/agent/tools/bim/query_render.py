@@ -47,8 +47,6 @@ def _bcf_link(
     return f"/api/projects/{quote(project_id, safe='')}/bim/checks/export?{query}"
 
 
-_clipped = clipped
-
 _Lines = list[str | None]
 
 

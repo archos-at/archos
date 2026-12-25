@@ -27,6 +27,7 @@ import { ensureProjectFolderPaths } from '@/lib/projects/folder-service'
 import { isProjectClosedError } from '@/lib/projects/project-status'
 import { findSpans, maskText, type ContentScreenRules } from '@/lib/upload-screening/content-screen'
 import { ScreenedUploadError } from '@/lib/upload-screening/service'
+import { forwardedAuthor } from '@/lib/inbound-mail/subject'
 import { attachmentRowsOf, cut, readableWithThread, sectionLineOf, type AttachmentFact } from './attachment-rows'
 import { mailThreadIngestFacts, type MailThreadIngestFacts } from './ingest-facts'
 import { clampSentAt, domainOf } from './mail-threading'
@@ -168,10 +169,11 @@ export function inboundEntryOf(input: {
 }
 
 function authorOf(mail: InboundMailRow): Pick<NewMailThreadEntryRow, 'authorAddress' | 'authorName' | 'authorSentAt' | 'authorMessageId'> {
-  if (!mail.originalAuthorAddress && !mail.originalAuthorName) return {}
+  const author = forwardedAuthor(mail)
+  if (!author) return {}
   return {
-    authorAddress: mail.originalAuthorAddress,
-    authorName: mail.originalAuthorName,
+    authorAddress: author.address,
+    authorName: author.name,
     authorSentAt: mail.originalSentAt,
     authorMessageId: mail.originalMessageId,
   }

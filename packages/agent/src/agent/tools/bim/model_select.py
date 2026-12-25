@@ -126,20 +126,32 @@ def _not_ready(model: dict[str, Any]) -> dict[str, Any]:
     return unresolved("not_ready", message, [model])
 
 
-def _named(ready: list[dict[str, Any]], name: str) -> Selected | dict[str, Any]:
-    scoped, bare = _scoped(ready, name)
-    needle = bare.lower()
-    exact = [model for model in scoped if _filename(model) == needle]
-    if len(exact) > 1:
-        return unresolved("ambiguous", _choice_message(bare, exact), exact)
+def _matching(models: list[dict[str, Any]], name: str) -> tuple[list[dict[str, Any]], bool]:
+    needle = name.lower()
+    exact = [model for model in models if _filename(model) == needle]
     if exact:
-        return _selected(exact[0], ready, _others(scoped, needle) - 1)
-    matches = [model for model in scoped if needle in _filename(model)]
+        return exact, True
+    return [model for model in models if needle in _filename(model)], False
+
+
+def _unready(
+    models: list[dict[str, Any]], name: str, matches: list[dict[str, Any]], exact: bool
+) -> dict[str, Any] | None:
+    held, held_exact = _matching([model for model in models if model.get("status") != READY], name)
+    return _not_ready(held[0]) if held and (not matches or held_exact and not exact) else None
+
+
+def _named(models: list[dict[str, Any]], ready: list[dict[str, Any]], name: str) -> Selected | dict[str, Any]:
+    scoped, bare = _scoped(ready, name)
+    matches, exact = _matching(scoped, bare)
+    unready = _unready(_scoped(models, name)[0], bare, matches, exact)
+    if unready:
+        return unready
     if not matches:
         return unresolved("no_match", f"Kein Modell mit dem Namen „{bare}“ gefunden.", ready)
     if len(matches) > 1:
         return unresolved("ambiguous", _choice_message(bare, matches), matches)
-    return _selected(matches[0], ready)
+    return _selected(matches[0], ready, _others(scoped, bare.lower()) - 1 if exact else 0)
 
 
 def _without_own_model(models: list[dict[str, Any]], ready: list[dict[str, Any]]) -> dict[str, Any]:
@@ -173,20 +185,25 @@ def pick(models: list[dict[str, Any]], requested: str) -> Selected | dict[str, A
         if found is None:
             return Selected(name, None, None)
         return _selected(found, ready) if found.get("status") == READY else _not_ready(found)
-    return _named(ready, name) if name else _default(models, ready)
+    return _named(models, ready, name) if name else _default(models, ready)
+
+
+def _base_choice_message(name: str, matches: list[dict[str, Any]]) -> str:
+    listed = "; ".join(_candidate(model) for model in matches[:10])
+    return (
+        f"Mehrere Revisionen passen auf „{name}“: {listed}. Bitte eindeutig benennen. Next call: repeat with "
+        "`body.baseModelId` set to one of these ids, or to `project:<file name>` or `office:<file name>`."
+    )
 
 
 def pick_base(models: list[dict[str, Any]], selected_id: str, name: str) -> str | dict[str, Any]:
-    others = [model for model in ready_models(models) if model.get("id") != selected_id]
-    needle = name.strip().lower()
-    exact = [model for model in others if _filename(model) == needle]
-    if exact:
-        return str(exact[0]["id"])
-    matches = [model for model in others if needle in _filename(model)]
-    if len(matches) == 1:
-        return str(matches[0]["id"])
+    scoped, bare = _scoped([model for model in models if model.get("id") != selected_id], name.strip())
+    matches, exact = _matching(ready_models(scoped), bare)
+    unready = _unready(scoped, bare, matches, exact)
+    if unready:
+        return unready
     if not matches:
-        return unresolved("no_match", f"Keine zweite Revision mit dem Namen „{name}“ gefunden.", ready_models(models))
-    return unresolved(
-        "ambiguous", f"Mehrere Revisionen passen auf „{name}“. Bitte eindeutig benennen.", ready_models(models)
-    )
+        return unresolved("no_match", f"Keine zweite Revision mit dem Namen „{bare}“ gefunden.", ready_models(models))
+    if len(matches) > 1:
+        return unresolved("ambiguous", _base_choice_message(bare, matches), matches)
+    return str(matches[0]["id"])

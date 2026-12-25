@@ -14,6 +14,7 @@ import { ASK_WAIT_SECONDS, type AskState, type AskView, isTerminalAskState } fro
 import { findOperation } from './catalog'
 import { placeFields } from './flat-input'
 import { executeOperation, fromOperationResult, runOperation } from './discovery'
+import { ANSWER_PAGE } from './print'
 import { type OperationInput, type OperationResult, OperationInputError, validateOperationInput } from './dispatch'
 import type { AgentOperation } from './operation'
 import { callDecision, findVisibleRouteOperation } from './policy'
@@ -36,7 +37,7 @@ const ASK = 'agent-ask'
 
 export function askCreateInputOf(name: unknown, input: unknown): OperationInput | null {
   if (input !== undefined && !isRecord(input)) return null
-  if (name !== ASK) return null
+  if (name !== ASK || (isRecord(input) && ANSWER_PAGE in input)) return null
   const { act, ...rest } = (input ?? {}) as Record<string, unknown>
   if (act !== undefined && act !== 'ask') return null
   const create = findOperation(ASK_CREATE)

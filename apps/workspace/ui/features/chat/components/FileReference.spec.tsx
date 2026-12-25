@@ -46,7 +46,7 @@ const renderReference = (options: {
   resolve?: (name: string) => StoredFile | null
 }) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <FileReferenceProvider resolve={options.resolve ?? (() => stored())}>
         <FileReferenceLink href={options.href} fallback={<a href={options.href}>fallback</a>}>
           {options.label ?? 'pd8280-2.pdf'}

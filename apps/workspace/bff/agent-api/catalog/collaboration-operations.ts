@@ -9,7 +9,7 @@ import { projectsOperations } from './projects'
 import { reviewOperations } from './review'
 import { reviewGuestOperations } from './review-guests'
 import { projectIssueOperations } from './project-issues'
-import { routeNamed } from './route-named'
+import { routesNamed } from './route-named'
 
 const ROUTES = [
   ...collaborationOperations,
@@ -22,20 +22,6 @@ const ROUTES = [
   ...reviewOperations,
   ...reviewGuestOperations,
 ] as const
-
-type CollaborationRouteName = (typeof ROUTES)[number]['name']
-
-const route = <const N extends CollaborationRouteName>(name: N) => routeNamed(ROUTES, name)
-
-const PROPOSAL_GET = MERGED_ROUTES['proposal-get']
-const PROPOSAL_CHANGE = MERGED_ROUTES['proposal-change']
-const PEOPLE_LIST = MERGED_ROUTES['people-list']
-const ASSIGNMENT_CHANGE = MERGED_ROUTES['assignment-change']
-const INBOX_GET = MERGED_ROUTES['inbox-get']
-const INBOX_CHANGE = MERGED_ROUTES['inbox-change']
-const MEMORY_GET = MERGED_ROUTES['memory-get']
-const MEMORY_CHANGE = MERGED_ROUTES['memory-change']
-const PERSONAL_MEMORY_CHANGE = MERGED_ROUTES['personal-memory-change']
 
 const RESOURCE = '`resourceType` and `resourceId` name a conversation, document or issue'
 
@@ -51,10 +37,7 @@ export const proposalGet = mergeOperations({
     'Decide one with proposal-change.',
   discriminator: 'view',
   defaultValue: 'one',
-  variants: {
-    list: route(PROPOSAL_GET.list),
-    one: route(PROPOSAL_GET.one),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['proposal-get']),
 })
 
 export const proposalChange = mergeOperations({
@@ -66,12 +49,7 @@ export const proposalChange = mergeOperations({
     'Each `act` says in its own description what it does and who may run it; every one needs the right its change ' +
     'requires, and a proposal decided already is 409. Read proposals with proposal-get.',
   discriminator: 'act',
-  variants: {
-    create: route(PROPOSAL_CHANGE.create),
-    apply: route(PROPOSAL_CHANGE.apply),
-    dismiss: route(PROPOSAL_CHANGE.dismiss),
-    'undo-change': route(PROPOSAL_CHANGE['undo-change']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['proposal-change']),
 })
 
 export const peopleList = mergeOperations({
@@ -90,21 +68,7 @@ export const peopleList = mergeOperations({
     'of a project (`projectId`). Assign with ' +
     'assignment-change; change who has access with access-change.',
   discriminator: 'of',
-  variants: {
-    'project-members': route(PEOPLE_LIST['project-members']),
-    'folder-access': route(PEOPLE_LIST['folder-access']),
-    shares: route(PEOPLE_LIST.shares),
-    'share-candidates': route(PEOPLE_LIST['share-candidates']),
-    assignees: route(PEOPLE_LIST.assignees),
-    'assignee-candidates': route(PEOPLE_LIST['assignee-candidates']),
-    'mention-candidates': route(PEOPLE_LIST['mention-candidates']),
-    organization: route(PEOPLE_LIST.organization),
-    invitations: route(PEOPLE_LIST.invitations),
-    roles: route(PEOPLE_LIST.roles),
-    reviewers: route(PEOPLE_LIST.reviewers),
-    'review-guests': route(PEOPLE_LIST['review-guests']),
-    'issue-assignees': route(PEOPLE_LIST['issue-assignees']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['people-list']),
 })
 
 export const assignmentChange = mergeOperations({
@@ -116,11 +80,7 @@ export const assignmentChange = mergeOperations({
     'people-list `of: assignee-candidates`), which needs the collaborator role and gives no access; `remove` releases ' +
     '`userId` (from `of: assignees`). Both answer the assignees. `remind` asks again for what the person asked of others (`id` from inbox-get `view: waiting-on`).',
   discriminator: 'act',
-  variants: {
-    add: route(ASSIGNMENT_CHANGE.add),
-    remove: route(ASSIGNMENT_CHANGE.remove),
-    remind: route(ASSIGNMENT_CHANGE.remind),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['assignment-change']),
 })
 
 export const inboxGet = mergeOperations({
@@ -138,11 +98,7 @@ export const inboxGet = mergeOperations({
     '`waiting-on` what the person asked of others and has no answer to yet.',
   discriminator: 'view',
   defaultValue: 'list',
-  variants: {
-    list: route(INBOX_GET.list),
-    summary: route(INBOX_GET.summary),
-    'waiting-on': route(INBOX_GET['waiting-on']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['inbox-get']),
 })
 
 export const inboxChange = mergeOperations({
@@ -153,16 +109,7 @@ export const inboxChange = mergeOperations({
     'Changes what the person’s own inbox shows: archive an item or all of them, bring them back, postpone one (`snooze`) or end that (`unsnooze`), mark them read or ' +
     'unread. The rows they point to stay as they are.',
   discriminator: 'act',
-  variants: {
-    archive: route(INBOX_CHANGE.archive),
-    restore: route(INBOX_CHANGE.restore),
-    snooze: route(INBOX_CHANGE.snooze),
-    unsnooze: route(INBOX_CHANGE.unsnooze),
-    'archive-all': route(INBOX_CHANGE['archive-all']),
-    'restore-all': route(INBOX_CHANGE['restore-all']),
-    'mark-read': route(INBOX_CHANGE['mark-read']),
-    'mark-unread': route(INBOX_CHANGE['mark-unread']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['inbox-change']),
 })
 
 export const memoryGet = mergeOperations({
@@ -176,11 +123,7 @@ export const memoryGet = mergeOperations({
     'which only they read; `organization` knowledge every project of the office carries. Change them with ' +
     'memory-change, the personal ones with personal-memory-change.',
   discriminator: 'scope',
-  variants: {
-    project: route(MEMORY_GET.project),
-    personal: route(MEMORY_GET.personal),
-    organization: route(MEMORY_GET.organization),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['memory-get']),
 })
 
 export const memoryChange = mergeOperations({
@@ -198,15 +141,7 @@ export const memoryChange = mergeOperations({
     'memory-get): `organization-update`, `organization-delete` (for good). Edit or forget the person’s own notes ' +
     'with personal-memory-change.',
   discriminator: 'act',
-  variants: {
-    create: route(MEMORY_CHANGE.create),
-    'project-update': route(MEMORY_CHANGE['project-update']),
-    'project-delete': route(MEMORY_CHANGE['project-delete']),
-    'project-topic-rename': route(MEMORY_CHANGE['project-topic-rename']),
-    'organization-update': route(MEMORY_CHANGE['organization-update']),
-    'organization-delete': route(MEMORY_CHANGE['organization-delete']),
-    'extract-experience': route(MEMORY_CHANGE['extract-experience']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['memory-change']),
 })
 
 export const personalMemoryChange = mergeOperations({
@@ -221,14 +156,7 @@ export const personalMemoryChange = mergeOperations({
     'all of them for good, project and organization memory untouched. Keep a new note with memory-change ' +
     '`act: create`, `scope: personal`.',
   discriminator: 'act',
-  variants: {
-    update: route(PERSONAL_MEMORY_CHANGE.update),
-    delete: route(PERSONAL_MEMORY_CHANGE.delete),
-    forget: route(PERSONAL_MEMORY_CHANGE.forget),
-    'topic-rename': route(PERSONAL_MEMORY_CHANGE['topic-rename']),
-    'topic-delete': route(PERSONAL_MEMORY_CHANGE['topic-delete']),
-    clear: route(PERSONAL_MEMORY_CHANGE.clear),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['personal-memory-change']),
 })
 
 export const collaborationMergedOperations = [

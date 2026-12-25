@@ -61,7 +61,6 @@ const sendFromComposer = (question: string): boolean => {
 const autoAnswer = (id: ScenarioId): void => {
   const respond = useChatStore.getState().respondToInteractionFn
   if (id === 'hitl_choice') respond?.('gk4')
-  if (id === 'hitl_plan') respond?.('approve')
   if (id === 'proposal_accept') {
     const accept = [...document.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('Übernehmen')
@@ -138,7 +137,7 @@ export default function TurnOutcomesPage() {
   }, [id, auto, scenario])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
         <div className="bg-background flex h-screen flex-col">
           <nav

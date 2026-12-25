@@ -16,7 +16,7 @@ import type { CoverFact } from '@/lib/pdf/branding'
 import { DOCX_MEDIA_TYPE, renderDocx } from '@/lib/answer-export/docx'
 import { aiProvenanceMarking, type AiProvenance } from '@/lib/ai-provenance'
 import { withAiProvenanceXmp } from '@/lib/pdf/xmp-metadata'
-import { labelled, paragraph, type DocBlock, type DocRun } from '@/lib/answer-export/blocks'
+import { labelled, paragraph, type DocRun } from '@/lib/answer-export/blocks'
 import { getLocale, getTranslations } from '@/i18n/server'
 import type { Translator } from '@/i18n/translate'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -293,7 +293,7 @@ export function buildProtocol(
   }
 }
 
-const withHeader = (protocol: Protocol): DocBlock[] => [
+const withHeader = (protocol: Protocol): PdfBlock[] => [
   { kind: 'heading', level: 1, text: protocol.title },
   ...protocol.facts.map((fact) => labelled(fact.label, fact.value)),
   ...protocol.body,
@@ -314,7 +314,7 @@ function runsToMarkdown(runs: readonly DocRun[]): string {
 
 const hardBreaks = (text: string, indent = ''): string => text.replace(/\n/g, `  \n${indent}`)
 
-function blockToMarkdown(block: DocBlock): string {
+function blockToMarkdown(block: PdfBlock): string {
   switch (block.kind) {
     case 'heading':
       return `${'#'.repeat(block.level)} ${escapeMarkdown(block.text).replace(/\n/g, ' ')}`
@@ -326,22 +326,12 @@ function blockToMarkdown(block: DocBlock): string {
     }
     case 'bullets':
       return block.items.map((item) => `- ${hardBreaks(escapeLineStarts(runsToMarkdown(item)), '  ')}`).join('\n')
-    case 'table': {
-      const cellText = (runs: DocRun[]) => runsToMarkdown(runs).replace(/\n/g, ' ')
-      const width = block.head?.length ?? block.rows[0]?.length ?? 0
-      const head = block.head ?? Array.from({ length: width }, () => ' ')
-      return [
-        `| ${head.map(escapeMarkdown).join(' | ')} |`,
-        `| ${head.map(() => '---').join(' | ')} |`,
-        ...block.rows.map((row) => `| ${row.map(cellText).join(' | ')} |`),
-      ].join('\n')
-    }
     case 'rule':
       return '---'
   }
 }
 
-export function blocksToMarkdown(blocks: readonly DocBlock[]): string {
+export function blocksToMarkdown(blocks: readonly PdfBlock[]): string {
   return `${blocks.map(blockToMarkdown).join('\n\n')}\n`
 }
 

@@ -206,12 +206,12 @@ def _model_kinds(value: object) -> frozenset[str] | None:
 def fetch_turn_context(request: RequestContext, *, query: str | None = None) -> ContextBlocks:
     if not bff_http.internal_token():
         raise TurnContextError("INTERNAL_API_TOKEN is not configured for turn context")
-    if not request.envelope_header or not request.envelope_signature:
+    envelope = request.signed_envelope
+    if envelope is None:
         raise TurnContextError("signed requester credentials are required for turn context")
     payload: dict[str, str] = {}
     if query and query.strip():
         payload["query"] = query.strip()[:2000]
-    envelope = bff_http.SignedEnvelope(header=request.envelope_header, signature=request.envelope_signature)
     try:
         response = bff_http.send(
             "POST",

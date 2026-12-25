@@ -71,7 +71,7 @@ describe('a control answers to the words it shows (WCAG 2.5.3)', () => {
   for (const kind of ['a folder card', 'a folder in the list']) {
     test(`${kind} is opened by the folder's name, and its tooltip holds the whole path`, () => {
       const { container } = render(
-        <I18nProvider initialLocale="de" fixedLocale>
+        <I18nProvider initialLocale="de">
           <TooltipProvider>
             {kind === 'a folder card' ? (
               <FolderCard {...FOLDER} where="Pläne / Ausführung" />
@@ -95,7 +95,7 @@ describe('a control answers to the words it shows (WCAG 2.5.3)', () => {
     for (const [name, control] of Object.entries(CONTROLS)) {
       test(`${name}, ${locale}`, () => {
         const { container } = render(
-          <I18nProvider initialLocale={locale} fixedLocale>
+          <I18nProvider initialLocale={locale}>
             <TooltipProvider>{control}</TooltipProvider>
           </I18nProvider>
         )

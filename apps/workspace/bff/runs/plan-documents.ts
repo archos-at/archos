@@ -25,9 +25,6 @@ export interface PlanDocuments {
 
 export const planDocumentLabel = (doc: PlanDocument): string => doc.title ?? doc.name
 
-export const isEmptyPlanDocuments = (docs: PlanDocuments | null | undefined): boolean =>
-  !docs || (docs.basis.length === 0 && docs.excluded.length === 0)
-
 export function sanitizePlanDocuments(input: unknown): PlanDocuments | null {
   const parsed = z
     .object({ basis: z.array(z.unknown()).optional(), excluded: z.array(z.unknown()).optional() })

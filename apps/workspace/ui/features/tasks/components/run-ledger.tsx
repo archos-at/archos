@@ -2,8 +2,7 @@
 
 import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, ChevronRight, RotateCcw, XCircle } from 'lucide-react'
-import { Spinner } from '@/components/ui/spinner'
+import { ChevronRight, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/ui/load-error'
@@ -16,10 +15,10 @@ import { formatAbsoluteTime, formatShortDay, localCalendarDay } from '@/lib/form
 import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import type { GroundingSnapshot, GroundingSnapshotView, TaskGroundingView } from '@/lib/tasks/grounding'
 import type { TaskRunView } from '@/lib/tasks/task-wire'
-import type { TaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import { listJobRuns } from '@/adapters/api/jobs-client'
 import { HiddenBasis } from './hidden-basis'
-import { groundingChange, newerSinceRun, versionsAsOf, type GroundingChange, type NewerDocument } from '../lib/grounding-diff'
+import { RunState } from './run-state'
+import { groundingChange, latestGrounded, newerSinceRun, versionsAsOf, type GroundingChange, type NewerDocument } from '../lib/grounding-diff'
 
 const RUN_LIMIT = 20
 const ACTIVE_POLL_MS = 10_000
@@ -34,12 +33,14 @@ interface RunLedgerProps {
   onRepeat: (run: TaskRunView) => void
   onOpen: (run: TaskRunView) => void
   onLoaded?: (runs: TaskRunView[]) => void
+  latestKnown: TaskRunView | null
 }
 
-export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, shownId, onRepeat, onOpen, onLoaded }: RunLedgerProps): JSX.Element {
+export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, shownId, onRepeat, onOpen, onLoaded, latestKnown }: RunLedgerProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const [runs, setRuns] = useState<TaskRunView[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const [missedPolls, setMissedPolls] = useState(0)
 
   const load = useCallback(
     (quiet: boolean) => {
@@ -47,13 +48,14 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
         setRuns(null)
         setFailed(false)
       }
-      listJobRuns(projectId, taskId, { limit: RUN_LIMIT })
+      listJobRuns(projectId, taskId, { limit: RUN_LIMIT + 1 })
         .then((rows) => {
           setRuns(rows)
           onLoaded?.(rows)
         })
         .catch(() => {
-          if (!quiet) setFailed(true)
+          if (quiet) setMissedPolls((count) => count + 1)
+          else setFailed(true)
         })
     },
     [projectId, taskId, onLoaded],
@@ -71,7 +73,14 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
     if (!anyActive) return
     const timer = setTimeout(() => load(true), ACTIVE_POLL_MS)
     return () => clearTimeout(timer)
-  }, [anyActive, runs, load])
+  }, [anyActive, runs, missedPolls, load])
+
+  const runsRef = useRef(runs)
+  runsRef.current = runs
+  useEffect(() => {
+    const known = runsRef.current
+    if (latestKnown && known && !known.some((run) => run.id === latestKnown.id)) load(true)
+  }, [latestKnown, load])
 
   if (failed) return <div ref={frameRef}><LoadError title={t('runs.loadError')} onRetry={() => load(false)} /></div>
   if (runs === null) {
@@ -93,11 +102,11 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
   return (
     <div ref={frameRef}>
       <ul className="@container/runs bg-sheet overflow-hidden rounded-lg shadow-sm" data-testid="run-ledger">
-        {runs.map((run, index) => (
+        {runs.slice(0, RUN_LIMIT).map((run, index) => (
           <RunRow
             key={run.id}
             run={run}
-            change={groundingChange(runs[index + 1]?.grounding ?? null, run.grounding ?? null)}
+            change={changeSince(runs, index)}
             newer={newerSinceRun(current, run.grounding ?? null)}
             canRepeat={canRepeat && run.grounding != null && !isActiveTaskRunStatus(run.status)}
             shown={run.id === shownId}
@@ -110,6 +119,13 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
   )
 }
 
+/** Null when the run to compare with lies further back than the rows that were loaded. */
+function changeSince(runs: readonly TaskRunView[], index: number): GroundingChange | null {
+  const before = latestGrounded(runs.slice(index + 1))?.grounding ?? null
+  if (!before && runs.length > RUN_LIMIT) return null
+  return groundingChange(before, runs[index].grounding ?? null)
+}
+
 function RunRow({
   run,
   change,
@@ -120,7 +136,7 @@ function RunRow({
   onOpen,
 }: {
   run: TaskRunView
-  change: GroundingChange
+  change: GroundingChange | null
   newer: NewerDocument[]
   canRepeat: boolean
   shown: boolean
@@ -188,7 +204,9 @@ function RunRow({
             <span className="truncate">{basisLine(t, grounding, asOfDay)}</span>
           )}
         </span>
-        <RunVerdict status={run.status} />
+        {run.status !== 'succeeded' && (
+          <RunState status={run.status} testId="run-ledger-verdict" className="shrink-0" />
+        )}
         <span
           className="text-meta text-muted-foreground hidden @2xl/runs:block w-44 shrink-0 truncate"
           title={pinned ? t('runs.pinnedTitle', { date: asOfDay }) : changeLine(t, change, grounding)}
@@ -246,34 +264,6 @@ function RunRow({
   )
 }
 
-function RunVerdict({ status }: { status: TaskRunStatus }): JSX.Element | null {
-  const t = useTranslations(tasksCopy)
-  if (status === 'succeeded') return null
-  const word = t(`status.${status}`)
-  if (status === 'failed' || status === 'error') {
-    return (
-      <span className="text-meta text-error inline-flex shrink-0 items-center gap-1" data-testid="run-ledger-verdict">
-        <XCircle className="size-3.5" aria-hidden />
-        {word}
-      </span>
-    )
-  }
-  if (status === 'skipped') {
-    return (
-      <span className="text-meta text-warning inline-flex shrink-0 items-center gap-1" data-testid="run-ledger-verdict">
-        <AlertTriangle className="size-3.5" aria-hidden />
-        {word}
-      </span>
-    )
-  }
-  return (
-    <span className="text-meta text-muted-foreground inline-flex shrink-0 items-center gap-1" data-testid="run-ledger-verdict">
-      {isActiveTaskRunStatus(status) && <Spinner size="sm" aria-hidden />}
-      {word}
-    </span>
-  )
-}
-
 type T = Translator
 
 function basisLine(t: T, grounding: GroundingSnapshotView | null, asOfDay: string): string {
@@ -288,8 +278,8 @@ function basisLine(t: T, grounding: GroundingSnapshotView | null, asOfDay: strin
   return `${files} · ${guidelines}`
 }
 
-function changeLine(t: T, change: GroundingChange, grounding: GroundingSnapshot | null): string {
-  if (!grounding) return '–'
+function changeLine(t: T, change: GroundingChange | null, grounding: GroundingSnapshot | null): string {
+  if (!grounding || !change) return '–'
   if (change.first) return t('runs.first')
   if (change.same) return t('runs.same')
   const parts: string[] = []

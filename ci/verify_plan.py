@@ -204,7 +204,7 @@ def changed_paths(base: str) -> list[str] | None:
     merge_base = merge_base_of(base)
     if merge_base is None:
         return None
-    diff = _git("diff", "--name-only", merge_base)
+    diff = _git("diff", "--name-only", "--no-renames", merge_base)
     untracked = _git("ls-files", "--others", "--exclude-standard")
     if diff is None or untracked is None:
         return None

@@ -56,11 +56,6 @@ export const springSnapSettleSeconds = 0.44
 
 export const springSnapLinearDuration = `${springSnapSettleSeconds * 1000}ms`
 
-export const springDrawerLinear =
-  'linear(0, 0.0505, 0.167, 0.3102, 0.4555, 0.5885, 0.7023, 0.7945, 0.866, 0.9191, 0.9568, 0.9822, 0.9984, 1.0077, 1.0123, 1.0138, 1.0134, 1.0119, 1.0099, 1.0079, 1.006, 1.0044, 1.0031, 1.002, 1)'
-
-export const springDrawerLinearDuration = '520ms'
-
 export const motionSnap: Transition = { duration: 0.12, ease: EASE_OUT }
 
 export const motionQuick: Transition = { duration: 0.18, ease: EASE_OUT }
@@ -118,52 +113,18 @@ export const staggerStepSeconds = 0.04
 
 export const staggerMaxSteps = 5
 
-export const staggerParent: Variants = {
-  hidden: {},
-  visible: {
-    transition: {
-      delayChildren: (index: number) => Math.min(index, staggerMaxSteps) * staggerStepSeconds,
-    },
-  },
-}
-
 interface FadeInProps extends HTMLMotionProps<'div'> {
   children?: ReactNode
-  delay?: number
   distance?: number
 }
 
-export const FadeIn = ({ children, delay = 0, distance = 8, ...props }: FadeInProps): ReactNode => (
+export const FadeIn = ({ children, distance = 8, ...props }: FadeInProps): ReactNode => (
   <motion.div
     initial={{ opacity: 0, y: distance }}
     animate={{ opacity: 1, y: 0 }}
-    transition={{ ...motionEntrance, delay }}
+    transition={motionEntrance}
     {...props}
   >
-    {children}
-  </motion.div>
-)
-
-interface StaggerProps extends HTMLMotionProps<'div'> {
-  children?: ReactNode
-  inView?: boolean
-}
-
-export const Stagger = ({ children, inView = false, ...props }: StaggerProps): ReactNode => (
-  <motion.div
-    variants={staggerParent}
-    initial="hidden"
-    {...(inView
-      ? { whileInView: 'visible', viewport: { once: true, margin: '-64px' } }
-      : { animate: 'visible' })}
-    {...props}
-  >
-    {children}
-  </motion.div>
-)
-
-export const StaggerItem = ({ children, ...props }: HTMLMotionProps<'div'>): ReactNode => (
-  <motion.div variants={fadeRise} transition={motionEntrance} {...props}>
     {children}
   </motion.div>
 )

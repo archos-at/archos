@@ -26,7 +26,7 @@ const scope: AuthorizedJobScope = {
 }
 
 function signed(jobScope: AuthorizedJobScope) {
-  const headers = signJobRequestContext(session, jobScope, {}, NOW)
+  const headers = signJobRequestContext(session, jobScope, NOW)
   const verified = verifyRequestContextEnvelope(
     headers[REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT],
     headers[REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG],
@@ -57,7 +57,7 @@ describe('signJobRequestContext', () => {
 
   it('signs who the caller is, by name, for the agent to address them', () => {
     const named = { ...session, name: 'Anna Weber', email: 'anna@example.test', organizationName: 'Atelier Nord' }
-    const headers = signJobRequestContext(named, scope, {}, NOW)
+    const headers = signJobRequestContext(named, scope, NOW)
     const payload = JSON.parse(Buffer.from(headers[REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT], 'base64url').toString('utf8'))
 
     expect(payload.requester).toEqual({ name: 'Anna Weber', email: 'anna@example.test', organizationName: 'Atelier Nord' })

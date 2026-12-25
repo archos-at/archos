@@ -4,7 +4,7 @@ import { pruneMessageForStorage } from '../lib/prune-message-for-storage'
 import { hasLiveRun } from '../lib/session-activity'
 import { startsTurn } from '../lib/turn-row'
 import {
-  logStorageAvailability,
+  logStorageUnavailable,
   logStorageEviction,
   logStorageFailure,
   logStorageMigration,
@@ -142,26 +142,6 @@ const asStoredIndex = (value: unknown): StoredIndex | null => {
   if (!state || typeof state !== 'object') return null
   const conversations = (state as { conversations?: unknown }).conversations
   return Array.isArray(conversations) ? (value as StoredIndex) : null
-}
-
-export const readStoredChat = (name: string): PersistedChatStorageValue | null => {
-  const index = asStoredIndex(parseJson(localStorage.getItem(chatIndexKey(name))))
-  if (!index) return null
-  const conversations = index.state.conversations.map((entry) => {
-    const messages = parseJson(localStorage.getItem(chatMessagesKey(name, entry.id)))
-    return { ...entry, messages: Array.isArray(messages) ? (messages as ChatMessage[]) : [] }
-  })
-  return {
-    version: index.version,
-    state: {
-      currentUserId: index.state.currentUserId ?? null,
-      conversations: conversations as Conversation[],
-      currentConversation: (index.state.currentConversation ?? null) as unknown as Conversation | null,
-      composerDrafts: index.state.composerDrafts ?? {},
-      composerMentions: index.state.composerMentions ?? {},
-      lastChatBySide: index.state.lastChatBySide ?? {},
-    },
-  }
 }
 
 type StoredMessages = {
@@ -414,7 +394,7 @@ export const createResilientStorage = (): PersistStorage<PersistedChatState> | u
     if (typeof localStorage === 'undefined') throw new Error('no localStorage')
     localStorage.getItem('')
   } catch {
-    logStorageAvailability(false)
+    logStorageUnavailable()
     return undefined
   }
 

@@ -52,14 +52,13 @@ export const UNDO: NextTable = {
   'project-create': ({ body }) => ({ route: 'project-delete', input: { params: { id: String(body.id) }, body: { confirmName: body.name } } }),
   'project-delete': 'project-restore',
   'project-person-add': 'project-person-delete',
-  'project-member-add': 'project-member-remove',
   'document-archive': 'document-unarchive',
   'document-unarchive': 'document-archive',
   'document-bin': 'document-restore',
   'document-restore': 'document-bin',
   'document-upload': uploaded,
   'wiki-add': 'document-bin',
-  'wiki-duplicate': 'document-bin',
+  'wiki-duplicate': ({ body }) => (isRecord(body.page) ? { route: 'document-bin', input: { params: { id: String(body.page.id) } } } : null),
   'document-bin-run-start': 'document-bin-run-restore',
   'document-copy-run-start': 'document-copy-run-undo',
   'document-move-run-start': 'document-move-run-undo',
@@ -100,8 +99,10 @@ export const UNDO: NextTable = {
   'inbox-item-mark-unread': ({ sent }) => ({ route: 'inbox-item-mark-read', input: { body: { itemIds: sent.itemIds } } }),
   'memory-note-create': noteWritten,
   'task-create': 'task-delete',
-  'task-delegate': ({ body, params }) =>
-    isRecord(body.definition) ? { route: 'task-delete', input: { params: { ...params, taskId: String(body.definition.id) } } } : null,
+  'task-delegate': ({ body, params }) => {
+    const taskId = text(body.taskId)
+    return taskId ? { route: 'task-delete', input: { params: { ...params, taskId } } } : null
+  },
   'task-run-start': 'task-run-cancel',
   'skill-category-create': 'skill-category-delete',
   'skill-create': 'skill-delete',
@@ -115,7 +116,7 @@ export const UNDO: NextTable = {
 /** What only the person takes back, and where. */
 export const UNDONE_BY_THE_PERSON: Partial<Record<OperationName, string>> = { 'wiki-edit': 'on the page, beside when it was saved' }
 
-export const REPLACES_WITHOUT_SAYING: ReadonlySet<string> = new Set<OperationName>(['sharing-grant-add'])
+export const REPLACES_WITHOUT_SAYING: ReadonlySet<string> = new Set<OperationName>(['sharing-grant-add', 'project-member-add'])
 
 export const FOLLOW: NextTable = {
   'document-bin-run-start': 'document-bin-run-get',
@@ -127,8 +128,10 @@ export const FOLLOW: NextTable = {
   'root-sort-run-apply': 'root-sort-run-get',
   'agent-ask-create': ({ body }) => (isOver(body) ? null : { route: 'agent-ask-get' }),
   'task-run-start': 'task-run-get',
-  'task-delegate': ({ body, params }) =>
-    isRecord(body.run) ? { route: 'task-run-get', input: { params: { ...params, runId: String(body.run.id) } } } : null,
+  'task-delegate': ({ body, params }) => {
+    const runId = text(body.runId)
+    return runId ? { route: 'task-run-get', input: { params: { ...params, runId } } } : null
+  },
 }
 
 function discardOf(body: Row): OperationInput {

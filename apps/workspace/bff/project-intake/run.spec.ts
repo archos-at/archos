@@ -45,6 +45,7 @@ const CONTEXT: RunContext = {
   memoryReflectionEnabled: true,
   orgInstructions: null,
   requester: null,
+  disabledSources: null,
 }
 
 const input = {

@@ -20,6 +20,7 @@ vi.mock('./dispatch', async (importOriginal) => {
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import { AGENT_OPERATIONS, findOperation } from './catalog'
+import { callOperation, validateOperationInput } from './dispatch'
 import { callOperationTool } from './discovery'
 import { flatFieldsOf } from './flat-input'
 import { annotationsOf } from './operation'
@@ -34,7 +35,7 @@ const session = {
   organizationMembershipId: 'om_1',
   role: 'admin' as const,
   permissions: [],
-  featureFlags: [],
+  featureFlags: ['drawing-measure'],
 }
 const ctx = { principal: { actor: 'external_agent', credential: 'person', session, clientId: 'c', scopes: [] } } as Parameters<typeof callOperationTool>[0]
 
@@ -74,6 +75,26 @@ describe('a save against an older version', () => {
     const saved = await callOperationTool(ctx, printed)
     expect(saved.isError).toBeFalsy()
     expect(sent.at(-1)?.name).toBe('project-profile-replace')
+  })
+
+  it('finds a changed room on a later page of the room list', async () => {
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    const roomId = '22222222-2222-4222-8222-222222222222'
+    answers.set('document-room-update', { status: 409, ok: false, body: { error: 'Somebody changed this room', code: 'CONFLICT' } })
+    const real = vi.mocked(callOperation).getMockImplementation()!
+    vi.mocked(callOperation).mockImplementation(async (op, input, ...rest) => {
+      if (op.name !== 'document-rooms-list') return real(op, input, ...rest)
+      validateOperationInput(op, input)
+      const later = input.query?.cursor === 'MjA'
+      const pages = later ? [{ rooms: [{ id: roomId, revision: 4 }] }] : []
+      return { status: 200, ok: true, body: { pages, nextCursor: later ? null : 'MjA' } }
+    })
+
+    const call = { name: 'drawing-change', input: { act: 'room-correct', id: PROJECT, roomId, expectedRevision: 2, points: [[0, 0], [1, 0], [1, 1]] } }
+    const text = textOf(await callOperationTool(ctx, call))
+
+    expect(text).toMatch(/^Not saved: the room is at 4, you sent 2\./)
+    vi.mocked(callOperation).mockImplementation(real)
   })
 
   it('answers the refusal as it came when the version now cannot be read', async () => {

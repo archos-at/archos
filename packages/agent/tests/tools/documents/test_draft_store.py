@@ -33,85 +33,85 @@ def stored(backend: DraftBackend, path: str = DRAFT) -> dict:
 
 
 class TestNfc:
-    def test_stored_content_is_composed(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, f"# Vermerk\n\n{DECOMPOSED}\n")
+    async def test_stored_content_is_composed(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, f"# Vermerk\n\n{DECOMPOSED}\n")
         assert stored(backend)["content"] == f"# Vermerk\n\n{COMPOSED}\n"
 
-    def test_a_decomposed_old_string_still_finds_composed_text(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, f"# Vermerk\n\n{COMPOSED}\n")
-        result = backend.edit(DRAFT, DECOMPOSED, "Gebäudeklasse 5")
+    async def test_a_decomposed_old_string_still_finds_composed_text(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, f"# Vermerk\n\n{COMPOSED}\n")
+        result = await backend.aedit(DRAFT, DECOMPOSED, "Gebäudeklasse 5")
         assert result.error is None
         assert result.occurrences == 1
         assert "Gebäudeklasse 5" in stored(backend)["content"]
 
-    def test_a_decomposed_new_string_lands_composed(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n\nPlatzhalter\n")
-        backend.edit(DRAFT, "Platzhalter", DECOMPOSED)
+    async def test_a_decomposed_new_string_lands_composed(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n\nPlatzhalter\n")
+        await backend.aedit(DRAFT, "Platzhalter", DECOMPOSED)
         assert stored(backend)["content"].endswith(f"{COMPOSED}\n")
 
 
 class TestTheCeiling:
-    def test_a_write_past_the_ceiling_is_refused_with_a_readable_reason(self, backend: DraftBackend) -> None:
-        result = backend.write(DRAFT, "x" * (MAX_DRAFT_BYTES + 1))
+    async def test_a_write_past_the_ceiling_is_refused_with_a_readable_reason(self, backend: DraftBackend) -> None:
+        result = await backend.awrite(DRAFT, "x" * (MAX_DRAFT_BYTES + 1))
         assert result.error is not None
         assert f"{MAX_DRAFT_BYTES // 1024} KB" in result.error
         assert "Shorten the document" in result.error
         assert "edit the existing file" in result.error
 
-    def test_a_refused_write_stores_nothing(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "x" * (MAX_DRAFT_BYTES + 1))
+    async def test_a_refused_write_stores_nothing(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "x" * (MAX_DRAFT_BYTES + 1))
         assert backend._get_store().get(draft_namespace("conv-1"), DRAFT) is None
 
-    def test_the_ceiling_is_the_whole_conversation_not_one_file(self, backend: DraftBackend) -> None:
+    async def test_the_ceiling_is_the_whole_conversation_not_one_file(self, backend: DraftBackend) -> None:
         half = "x" * (MAX_DRAFT_BYTES // 2)
-        assert backend.write(f"{DRAFT_ROOT}a.md", half).error is None
-        assert backend.write(f"{DRAFT_ROOT}b.md", half).error is None
-        assert backend.write(f"{DRAFT_ROOT}c.md", half).error is not None
+        assert (await backend.awrite(f"{DRAFT_ROOT}a.md", half)).error is None
+        assert (await backend.awrite(f"{DRAFT_ROOT}b.md", half)).error is None
+        assert (await backend.awrite(f"{DRAFT_ROOT}c.md", half)).error is not None
 
-    def test_replacing_a_file_counts_only_the_difference(self, backend: DraftBackend) -> None:
+    async def test_replacing_a_file_counts_only_the_difference(self, backend: DraftBackend) -> None:
         big = "x" * (MAX_DRAFT_BYTES - 10)
-        assert backend.write(f"{DRAFT_ROOT}a.md", big).error is None
-        assert backend.edit(f"{DRAFT_ROOT}a.md", big, "y" * (MAX_DRAFT_BYTES - 10)).error is None
+        assert (await backend.awrite(f"{DRAFT_ROOT}a.md", big)).error is None
+        assert (await backend.aedit(f"{DRAFT_ROOT}a.md", big, "y" * (MAX_DRAFT_BYTES - 10))).error is None
 
-    def test_an_edit_that_would_grow_past_the_ceiling_is_refused(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "x" * (MAX_DRAFT_BYTES - 100))
-        result = backend.edit(DRAFT, "x" * 50, "y" * 200)
+    async def test_an_edit_that_would_grow_past_the_ceiling_is_refused(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "x" * (MAX_DRAFT_BYTES - 100))
+        result = await backend.aedit(DRAFT, "x" * 50, "y" * 200)
         assert result.error is not None
         assert "would exceed its" in result.error
 
-    def test_an_edit_that_shrinks_is_never_refused(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n\n" + "x" * (MAX_DRAFT_BYTES - 100))
-        assert backend.edit(DRAFT, "# Vermerk", "# V").error is None
+    async def test_an_edit_that_shrinks_is_never_refused(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n\n" + "x" * (MAX_DRAFT_BYTES - 100))
+        assert (await backend.aedit(DRAFT, "# Vermerk", "# V")).error is None
 
-    def test_a_multibyte_draft_is_measured_in_bytes(self, backend: DraftBackend) -> None:
-        result = backend.write(DRAFT, "ä" * (MAX_DRAFT_BYTES // 2 + 1))
+    async def test_a_multibyte_draft_is_measured_in_bytes(self, backend: DraftBackend) -> None:
+        result = await backend.awrite(DRAFT, "ä" * (MAX_DRAFT_BYTES // 2 + 1))
         assert result.error is not None
 
 
 class TestThePathRoot:
-    def test_a_write_outside_the_root_is_refused(self, backend: DraftBackend) -> None:
-        result = backend.write("/etc/passwd", "x")
+    async def test_a_write_outside_the_root_is_refused(self, backend: DraftBackend) -> None:
+        result = await backend.awrite("/etc/passwd", "x")
         assert result.error is not None
         assert DRAFT_ROOT in result.error
 
-    def test_traversal_out_of_the_root_is_refused(self, backend: DraftBackend) -> None:
-        assert backend.write(f"{DRAFT_ROOT}../secrets.md", "x").error is not None
+    async def test_traversal_out_of_the_root_is_refused(self, backend: DraftBackend) -> None:
+        assert (await backend.awrite(f"{DRAFT_ROOT}../secrets.md", "x")).error is not None
 
-    def test_a_write_to_the_root_itself_is_refused(self, backend: DraftBackend) -> None:
+    async def test_a_write_to_the_root_itself_is_refused(self, backend: DraftBackend) -> None:
         for root in (DRAFT_ROOT, DRAFT_ROOT.rstrip("/")):
-            result = backend.write(root, "# Vermerk\n")
+            result = await backend.awrite(root, "# Vermerk\n")
             assert result.error is not None
             assert f"{DRAFT_ROOT}<name>.md" in result.error
 
-    def test_listing_the_bare_root_lists_the_drafts(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n")
+    async def test_listing_the_bare_root_lists_the_drafts(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n")
         assert [entry["path"] for entry in backend.ls(DRAFT_ROOT.rstrip("/")).entries] == [DRAFT]
 
 
 class TestTheStockContract:
-    def test_write_is_create_only(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n")
-        result = backend.write(DRAFT, "# Anderer Vermerk\n")
+    async def test_write_is_create_only(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n")
+        result = await backend.awrite(DRAFT, "# Anderer Vermerk\n")
         assert result.error is not None
         assert "already exists" in result.error
         assert "edit_file" in result.error
@@ -124,61 +124,61 @@ class TestTheStockContract:
         assert "already exists" in result.error
         assert (await backend.aread(DRAFT)).file_data["content"] == "# Vermerk\n"
 
-    def test_an_ambiguous_edit_reports_the_count(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "Frist\nFrist\nFrist\n")
-        result = backend.edit(DRAFT, "Frist", "Termin")
+    async def test_an_ambiguous_edit_reports_the_count(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "Frist\nFrist\nFrist\n")
+        result = await backend.aedit(DRAFT, "Frist", "Termin")
         assert result.error is not None
         assert "appears 3 times" in result.error
 
-    def test_a_missing_string_says_so(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n")
-        assert "String not found in file" in (backend.edit(DRAFT, "Frist", "Termin").error or "")
+    async def test_a_missing_string_says_so(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n")
+        assert "String not found in file" in ((await backend.aedit(DRAFT, "Frist", "Termin")).error or "")
 
-    def test_editing_a_file_that_does_not_exist_says_so(self, backend: DraftBackend) -> None:
-        assert "not found" in (backend.edit(DRAFT, "a", "b").error or "")
+    async def test_editing_a_file_that_does_not_exist_says_so(self, backend: DraftBackend) -> None:
+        assert "not found" in ((await backend.aedit(DRAFT, "a", "b")).error or "")
 
 
 class TestNamespaceIsolation:
-    def test_two_conversations_never_see_each_other(self) -> None:
+    async def test_two_conversations_never_see_each_other(self) -> None:
         store = InMemoryStore()
         first = DraftBackend(store=store, conversation_id="conv-1")
         second = DraftBackend(store=store, conversation_id="conv-2")
 
-        first.write(DRAFT, "# Vermerk aus Unterhaltung 1\n")
+        await first.awrite(DRAFT, "# Vermerk aus Unterhaltung 1\n")
 
         assert second.read(DRAFT).error is not None
         assert second.ls(DRAFT_ROOT).entries == []
         assert first.ls(DRAFT_ROOT).entries != []
 
-    def test_the_same_path_in_two_conversations_holds_two_documents(self) -> None:
+    async def test_the_same_path_in_two_conversations_holds_two_documents(self) -> None:
         store = InMemoryStore()
         first = DraftBackend(store=store, conversation_id="conv-1")
         second = DraftBackend(store=store, conversation_id="conv-2")
 
-        first.write(DRAFT, "# Eins\n")
-        assert second.write(DRAFT, "# Zwei\n").error is None
+        await first.awrite(DRAFT, "# Eins\n")
+        assert (await second.awrite(DRAFT, "# Zwei\n")).error is None
         assert stored(first)["content"] == "# Eins\n"
         assert stored(second)["content"] == "# Zwei\n"
 
 
 class TestTheVersionCounter:
-    def test_a_first_write_is_version_one(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n")
+    async def test_a_first_write_is_version_one(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n")
         assert stored(backend)[VERSION_KEY] == 1
 
-    def test_every_edit_advances_it(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n\nPunkt 3\n")
-        backend.edit(DRAFT, "Punkt 3", "Punkt 3 (gekürzt)")
-        backend.edit(DRAFT, "gekürzt", "gestrichen")
+    async def test_every_edit_advances_it(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n\nPunkt 3\n")
+        await backend.aedit(DRAFT, "Punkt 3", "Punkt 3 (gekürzt)")
+        await backend.aedit(DRAFT, "gekürzt", "gestrichen")
         assert stored(backend)[VERSION_KEY] == 3
 
-    def test_a_refused_edit_does_not_advance_it(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n")
-        backend.edit(DRAFT, "gibt es nicht", "x")
+    async def test_a_refused_edit_does_not_advance_it(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n")
+        await backend.aedit(DRAFT, "gibt es nicht", "x")
         assert stored(backend)[VERSION_KEY] == 1
 
-    def test_the_counter_does_not_reach_the_file_tools(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n")
+    async def test_the_counter_does_not_reach_the_file_tools(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n")
         result = backend.read(DRAFT)
         assert result.error is None
         assert result.file_data["content"] == "# Vermerk\n"

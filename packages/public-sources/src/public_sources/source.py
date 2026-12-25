@@ -287,7 +287,7 @@ def parse_source(raw: dict[str, Any], directory: Path | None = None) -> Source:
 
 
 def parse_inline_source(raw: dict[str, Any]) -> Source:
-    source = parse_source(raw)
+    source = parse_source(_without_retired_keys(raw))
     if source.terms.licence == "licensed":
         raise SourceError(
             f"source {source.id!r} is licensed: its text may not be kept in a configured record (ADR-0164)"
@@ -306,7 +306,7 @@ def parse_inline_source(raw: dict[str, Any]) -> Source:
     return source
 
 
-# drop after release 2027-W02: released revisions are append-only and may still carry these
+# drop after release 2027-W02: stored revisions are append-only and may still carry these
 _RETIRED_LOOKUP_KEYS = ("case_law_signals", "search_guidance")
 _RETIRED_COLLECTION_KEYS = ("plannable", "guide")
 _RETIRED_TERRITORY_KEYS = ("fact_keys", "fact_values")

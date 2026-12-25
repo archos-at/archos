@@ -48,7 +48,7 @@ function entryFor(projectId: string): Entry {
 function read(projectId: string, client: InboundMailListReader, force = false): Promise<void> {
   const entry = entryFor(projectId)
   if (entry.denied) return Promise.resolve()
-  if (entry.inflight) return entry.inflight
+  if (entry.inflight) return force ? entry.inflight.then(() => read(projectId, client, true)) : entry.inflight
   if (!force && Date.now() - entry.readAt < FRESH_MS) return Promise.resolve()
   entry.inflight = client
     .list(projectId, { status: 'waiting', limit: INBOUND_MAIL_LIST_MAX_LIMIT })
@@ -88,17 +88,7 @@ export function useInboundMailWaiting(
   client: InboundMailListReader = listReader,
 ): InboundMailWaiting {
   const active = enabled && projectId !== null
-  const subscribe = useCallback(
-    (listener: () => void) => {
-      if (!active || !projectId) return () => {}
-      const entry = entryFor(projectId)
-      entry.listeners.add(listener)
-      return () => entry.listeners.delete(listener)
-    },
-    [active, projectId],
-  )
-  const snapshot = useCallback(() => (active && projectId ? entryFor(projectId).state : UNKNOWN), [active, projectId])
-  const state = useSyncExternalStore(subscribe, snapshot, () => UNKNOWN)
+  const state = useInboundMailWaitingShown(active ? projectId : null)
 
   useEffect(() => {
     if (!active || !projectId) return

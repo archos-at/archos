@@ -1,10 +1,7 @@
-const listeners = new Set<() => void>()
+import { createListeners } from '@/shared/utils/listeners'
 
-export function onSignOut(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => void listeners.delete(listener)
-}
+const { subscribe, emit } = createListeners()
 
-export function announceSignOut(): void {
-  for (const listener of listeners) listener()
-}
+export const onSignOut = subscribe
+
+export const announceSignOut = emit

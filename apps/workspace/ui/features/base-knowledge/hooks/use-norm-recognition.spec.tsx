@@ -16,7 +16,7 @@ vi.mock('@/adapters/api/base-knowledge-client', () => ({
 }))
 
 const wrapper = ({ children }: { children: ReactNode }) => (
-  <I18nProvider initialLocale="de" fixedLocale>
+  <I18nProvider initialLocale="de">
     {children}
   </I18nProvider>
 )

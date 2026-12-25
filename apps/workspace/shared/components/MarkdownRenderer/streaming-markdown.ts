@@ -1,3 +1,4 @@
+import { stretchesOf } from '@/lib/text/code-fence'
 import { isDelimiterRow } from '@/lib/text/markdown-table'
 import { LEAF_DIRECTIVES, PERSON_DIRECTIVE } from '@/lib/text/page-directives'
 
@@ -18,7 +19,7 @@ export function stabilizeStreamingMarkdown(raw: string): string {
   while (end > 0 && lines[end - 1].trim() === '') end--
   let start = end
   while (start > 0 && lines[start - 1].trim().startsWith('|')) start--
-  if (end - start >= 1) {
+  if (end - start >= 1 && !stretchesOf(lines.slice(0, end).join('\n')).at(-1)?.code) {
     const tableLines = lines.slice(start, end)
     const hasDelimiterRow = tableLines.some(isDelimiterRow)
     if (!hasDelimiterRow) {

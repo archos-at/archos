@@ -14,17 +14,7 @@ const out = need('LOCAL_STACK_CHECK_DIR')
 const readsPdfs = need('LOCAL_STACK_FILES_KIND') !== 'fake'
 const sampleProject = need('LOCAL_STACK_SAMPLE_PROJECT')
 const standInModel = need('LOCAL_STACK_LLM') === 'fake'
-
-function loadPlaywright() {
-  for (const candidate of [process.env.PLAYWRIGHT_MODULE, 'playwright', path.join(uiDir, 'node_modules/playwright-core')].filter(Boolean)) {
-    try {
-      return require(candidate)
-    } catch {
-      continue
-    }
-  }
-  throw new Error('no Playwright found; run task setup, or set PLAYWRIGHT_MODULE')
-}
+const onlyFlags = process.argv[2]
 
 const TABS = 4
 const QUIET_MS = 400
@@ -200,21 +190,27 @@ async function captureWhatIsOnTheScreen(browser) {
   }
 }
 
+async function theUsualOfficeWorks(browser) {
+  const usual = await signIn(browser)
+  step('a person signs in by picking a name')
+  const name = `Check ${new Date().toISOString()}`
+  const { id } = await call(usual, 'POST', '/api/projects', { data: { name, setup: 'self' } })
+  await documentIsReadAndFound(browser, usual, id)
+  await call(usual, 'DELETE', `/api/projects/${id}`, { data: { confirmName: name } })
+  if (standInModel) await chatIsAnswered(usual)
+  else step('not checked: the text of an answer, since a real model writes it')
+  step(`pages with the flags every office has: ${await walk(usual, sampleProject)}`)
+}
+
 async function main() {
-  const { chromium } = loadPlaywright()
+  const { chromium } = require('./playwright.cjs')
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {})
   try {
-    const usual = await signIn(browser)
-    step('a person signs in by picking a name')
-    const name = `Check ${new Date().toISOString()}`
-    const { id } = await call(usual, 'POST', '/api/projects', { data: { name, setup: 'self' } })
-    await documentIsReadAndFound(browser, usual, id)
-    await call(usual, 'DELETE', `/api/projects/${id}`, { data: { confirmName: name } })
-    if (standInModel) await chatIsAnswered(usual)
-    else step('not checked: the text of an answer, since a real model writes it')
-    step(`pages with the flags every office has: ${await walk(usual, sampleProject)}`)
-    const everything = await signIn(browser, 'all')
-    step(`pages with every flag on: ${await walk(everything, sampleProject, true)}`)
+    if (onlyFlags !== 'all') await theUsualOfficeWorks(browser)
+    if (onlyFlags !== 'usual') {
+      const everything = await signIn(browser, 'all')
+      step(`pages with every flag on: ${await walk(everything, sampleProject, true)}`)
+    }
   } catch (error) {
     await captureWhatIsOnTheScreen(browser)
     throw error

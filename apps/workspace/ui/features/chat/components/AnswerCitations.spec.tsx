@@ -89,6 +89,22 @@ describe('an answer arriving on a shared citation link', () => {
     expect(screen.queryByTestId('document-dialog')).toBeNull()
   })
 
+  test('following the link again after leaving the page opens the source again', async () => {
+    const answer = (
+      <AnswerCitations documents={first} anchorPrefix="src-m1-">
+        <p>Erste Antwort</p>
+      </AnswerCitations>
+    )
+    const visit = render(answer)
+    await userEvent.click(screen.getByRole('button', { name: 'schließen' }))
+    visit.unmount()
+    await Promise.resolve()
+
+    render(answer)
+
+    expect(screen.getByTestId('document-dialog')).toBeInTheDocument()
+  })
+
   test('an answer that does not hold the linked document opens nothing', () => {
     const other = buildCitationModel({
       citations: [{ ...locus(1, 1), fileName: 'Andere.pdf', citationKey: 'Andere.pdf, p.1' }],

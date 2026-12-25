@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { StorageValue } from 'zustand/middleware'
 import type { ChatMessage, Conversation } from '../types'
-import { PERSISTED_CHAT_FIELDS, chatMessagesKey, createResilientStorage, readStoredChat, type PersistedChatState } from './chat-storage'
+import { PERSISTED_CHAT_FIELDS, chatMessagesKey, createResilientStorage, type PersistedChatState } from './chat-storage'
+import { readStoredChat } from '@/test-utils/stored-chat'
 import { spyableStorage } from '@/test-utils/spyable-storage'
 
 vi.stubGlobal('localStorage', spyableStorage())

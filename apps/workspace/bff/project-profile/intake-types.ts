@@ -11,7 +11,6 @@ export type ProjectIntakeQuestionType =
   | 'textarea'
   | 'number_tri'
   | 'yes_no_open'
-  | 'upload'
   | 'document_role'
   | 'info_placeholder'
 

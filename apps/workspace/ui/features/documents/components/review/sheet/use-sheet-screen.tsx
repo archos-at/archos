@@ -21,7 +21,7 @@ import {
   exampleCorners,
   hitsWithin,
   holds,
-  roomAt,
+  roomIndexAt,
   symbolAt,
   symbolCountOf,
   toCheck,
@@ -252,7 +252,7 @@ export function useSheetScreen({
       }
       review.select(null)
       if (draft) review.setDraft(null)
-      const roomHere = rooms.page === at ? roomAt(rooms.found, raw) : null
+      const roomHere = rooms.page === at && rooms.found ? roomIndexAt(rooms.found.rooms, raw) : null
       const here = tape.targetsOf(at)
       const symbol = here ? symbolAt(here.segments, raw, size) : null
       const pointOnly = !symbol && (scan || (here !== null && here.segments.length === 0))
@@ -318,7 +318,7 @@ export function useSheetScreen({
 
   const spotAt = (at: number, raw: PagePoint, size: PageSize): SpotFacts => {
     if (!drawing) return { room: null, countAlike: null }
-    const index = rooms.page === at ? roomAt(rooms.found, raw) : null
+    const index = rooms.page === at && rooms.found ? roomIndexAt(rooms.found.rooms, raw) : null
     const room = index === null ? null : roomOf(index)
     const here = tape.targetsOf(at)
     const symbol = here ? symbolAt(here.segments, raw, size) : null

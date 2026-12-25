@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { devtools, persist } from 'zustand/middleware'
 import type { LayoutState, LayoutStore, ThemeMode } from './types'
-import { createDataSourcesClient } from '@/adapters/api'
+import { createDataSourcesClient } from '@/adapters/api/data-sources-client'
 
 const initialState: LayoutState = {
   isSessionsPanelOpen: false,
@@ -31,11 +31,11 @@ export const useLayoutStore = create<LayoutStore>()(
       setShowTechnicalReasoning: (on: boolean) =>
         set({ showTechnicalReasoning: on }, false, 'setShowTechnicalReasoning'),
 
-      fetchDataSources: async (authToken?: string) => {
+      fetchDataSources: async () => {
         set({ sourceCatalog: { phase: 'loading' } }, false, 'fetchDataSources/start')
 
         try {
-          const client = createDataSourcesClient({ authToken })
+          const client = createDataSourcesClient()
           const response = await client.getDataSources()
 
           const enabledIds = response.data_sources.map((source) => source.id)

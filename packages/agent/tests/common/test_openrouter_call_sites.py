@@ -9,7 +9,6 @@ ROOT = Path(__file__).resolve().parents[4]
 SCANNED = [
     ROOT / "packages" / "agent" / "src",
     ROOT / "packages" / "knowledge-layer",
-    ROOT / "packages" / "ris-adapter",
     ROOT / "packages" / "tavily-web-search",
     ROOT / "apps" / "agent-host" / "src",
     ROOT / "scripts",

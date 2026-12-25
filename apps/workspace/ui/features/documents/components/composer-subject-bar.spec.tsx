@@ -16,7 +16,7 @@ const STATUS_BODY = {
 
 function renderBar(subject: ComposerSubject, onResolved = vi.fn()) {
   const view = render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <ComposerSubjectBar
         subject={subject}
         projectId="proj-1"
@@ -27,7 +27,7 @@ function renderBar(subject: ComposerSubject, onResolved = vi.fn()) {
   )
   const rerenderWithFreshHandler = (): void => {
     view.rerender(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <ComposerSubjectBar
           subject={subject}
           projectId="proj-1"

@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, test } from 'vitest'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { Findings } from '@/lib/conversations/message-findings'
+import { buildCitationModel } from '../lib/citations'
+import { AnswerCitations } from './AnswerCitations'
 import { FindingsMatrix } from './FindingsMatrix'
 
 const findings: Findings = {
@@ -23,7 +25,7 @@ const findings: Findings = {
 
 describe('FindingsMatrix', () => {
   test('one row per finding, the status in words and the count line in numbers', () => {
-    render(<FindingsMatrix findings={findings} anchorPrefix="src-" />)
+    render(<FindingsMatrix findings={findings} />)
     expect(screen.getAllByTestId('finding-row')).toHaveLength(2)
     expect(screen.getByText(chatCopy.messages.en.findings.status.met)).toBeInTheDocument()
     expect(screen.getByText(chatCopy.messages.en.findings.status.open)).toBeInTheDocument()
@@ -35,7 +37,7 @@ describe('FindingsMatrix', () => {
 
   test('a reference to a text file names its section and no page', () => {
     const items = [{ requirement: 'Frist', grounding: 'sourced' as const, reference: { document: 'Baubesprechung.md', section: 'Fristen', page: 2 }, citations: [1] }]
-    render(<FindingsMatrix findings={{ v: 1, items }} anchorPrefix="src-" />)
+    render(<FindingsMatrix findings={{ v: 1, items }} />)
     expect(screen.getByText('Baubesprechung.md · Fristen')).toBeInTheDocument()
   })
 
@@ -47,7 +49,7 @@ describe('FindingsMatrix', () => {
         { requirement: 'Variante B', value: '15 m', grounding: 'sourced', citations: [2] },
       ],
     }
-    render(<FindingsMatrix findings={results} anchorPrefix="src-" />)
+    render(<FindingsMatrix findings={results} />)
     expect(screen.getByTestId('findings-matrix')).toHaveAttribute('data-judged', 'false')
     expect(screen.getByText(chatCopy.messages.en.findings.labelResults)).toBeInTheDocument()
     expect(screen.queryByText(chatCopy.messages.en.findings.columns.status)).not.toBeInTheDocument()
@@ -55,9 +57,22 @@ describe('FindingsMatrix', () => {
     expect(screen.queryByText(chatCopy.messages.en.findings.status.open)).not.toBeInTheDocument()
   })
 
-  test('the [N] jumps to the answer’s own sources row', () => {
-    render(<FindingsMatrix findings={findings} anchorPrefix="src-" />)
-    expect(screen.getByText('[1]').closest('a')).toHaveAttribute('href', '#src-1')
+  test('the [N] opens the source it names, on every screen, and leaves the row shut', async () => {
+    const user = userEvent.setup()
+    const documents = buildCitationModel({
+      citations: [{ id: 'c1', content: '', timestamp: new Date(), isCited: true, fileName: 'oib-rl_2.pdf', title: 'OIB-Richtlinie 2', page: 12, number: 1 }],
+    })
+    render(
+      <AnswerCitations documents={documents} anchorPrefix="src-">
+        <FindingsMatrix findings={findings} />
+      </AnswerCitations>
+    )
+    const marker = screen.getByRole('button', { name: /OIB-Richtlinie 2/ })
+
+    await user.click(marker)
+
+    expect(marker).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.queryByTestId('finding-detail')).not.toBeInTheDocument()
   })
 
   test('marks what changed against the previous report and names what was dropped', () => {
@@ -87,7 +102,7 @@ describe('FindingsMatrix', () => {
 
   test('a row with a comment is opened by a real control, reachable by keyboard', async () => {
     const user = userEvent.setup()
-    render(<FindingsMatrix findings={findings} anchorPrefix="src-" />)
+    render(<FindingsMatrix findings={findings} />)
     const toggle = screen.getByRole('button', { name: /Feuerwiderstand tragender Bauteile/ })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
 

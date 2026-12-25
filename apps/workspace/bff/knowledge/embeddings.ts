@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { sql, type SQL } from 'drizzle-orm'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { internalServiceHeaders } from '@/lib/internal-auth'
@@ -32,7 +33,7 @@ export async function embedNotes(
 
   let response: Response
   try {
-    response = await fetch(`${getBackendUrl()}/v1/note-embeddings`, {
+    response = await agentHostFetch(`${getBackendUrl()}/v1/note-embeddings`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -208,6 +208,13 @@ export function ActionMenu({
   subject,
 }: ActionMenuProps): ReactNode {
   const handedOff = useRef(false)
+  const handOff = (): void => {
+    handedOff.current = true
+  }
+  const keepHandedOffFocus = (event: Event): void => {
+    if (handedOff.current) event.preventDefault()
+    handedOff.current = false
+  }
   if (entries.length === 0 && !(mode === 'context' && keepHost)) {
     return mode === 'context' ? (children ?? null) : null
   }
@@ -221,15 +228,10 @@ export function ActionMenu({
           align={align}
           side={side}
           className={contentClassName}
-          onCloseAutoFocus={(event) => {
-            if (handedOff.current) event.preventDefault()
-            handedOff.current = false
-          }}
+          onCloseAutoFocus={keepHandedOffFocus}
         >
           {subject && <DropdownMenuLabel className={SUBJECT}>{subject}</DropdownMenuLabel>}
-          {renderEntries(entries, DROPDOWN_PARTS, () => {
-            handedOff.current = true
-          })}
+          {renderEntries(entries, DROPDOWN_PARTS, handOff)}
         </DropdownMenuContent>
       </DropdownMenu>
     )
@@ -240,9 +242,9 @@ export function ActionMenu({
       <ContextMenuTrigger asChild>
         {asChild ? children : <div className="h-full min-w-0">{children}</div>}
       </ContextMenuTrigger>
-      <ContextMenuContent className={contentClassName}>
+      <ContextMenuContent className={contentClassName} onCloseAutoFocus={keepHandedOffFocus}>
         {subject && <ContextMenuLabel className={SUBJECT}>{subject}</ContextMenuLabel>}
-        {renderEntries(entries, CONTEXT_PARTS)}
+        {renderEntries(entries, CONTEXT_PARTS, handOff)}
       </ContextMenuContent>
     </ContextMenu>
   )

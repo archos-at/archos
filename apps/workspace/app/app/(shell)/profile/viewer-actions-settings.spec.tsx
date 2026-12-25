@@ -6,7 +6,7 @@ import { I18nProvider } from '@/i18n'
 import { ViewerActionsSettings } from './viewer-actions-settings'
 
 const settings = (): ReactElement => (
-  <I18nProvider initialLocale="de" fixedLocale>
+  <I18nProvider initialLocale="de">
     <ViewerActionsSettings />
   </I18nProvider>
 )

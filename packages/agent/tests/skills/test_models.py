@@ -32,7 +32,7 @@ Schritte:
 
 
 def test_parse_valid_skill_md() -> None:
-    skill = parse_skill_md(VALID_MD, expected_dir_name="forecast-analysis")
+    skill = parse_skill_md(VALID_MD)
     assert skill.name == "forecast-analysis"
     assert skill.description.startswith("Prognose der baurechtlichen Entwicklung")
     assert len(skill.description) > 10
@@ -47,11 +47,6 @@ def test_parse_valid_skill_md() -> None:
 def test_missing_frontmatter_is_a_strict_error() -> None:
     with pytest.raises(SkillValidationError, match="frontmatter"):
         parse_skill_md("# Nur Inhalt\n\nohne Metadaten")
-
-
-def test_name_must_match_directory() -> None:
-    with pytest.raises(SkillValidationError, match="directory name"):
-        parse_skill_md(VALID_MD, expected_dir_name="other-name")
 
 
 def test_name_pattern_is_enforced() -> None:
@@ -186,9 +181,6 @@ def test_unquoted_yaml_bool_metadata_is_coerced_to_a_string() -> None:
     assert skill_hidden(parse_skill_md(hidden).metadata) is True
     assert parse_skill_md(hidden).metadata["grid-hidden"] == "true"
 
-    off = VALID_MD.replace("  grid-agents: researcher", "  grid-auto-invoke: false")
-    assert parse_skill_md(off).metadata["grid-auto-invoke"] == "false"
-
 
 def test_hidden_truthy_tokens_mark_a_skill_hidden() -> None:
     for token in ("true", "1", "yes", "TRUE", "  Yes  "):
@@ -222,41 +214,6 @@ def test_org_row_drops_a_bad_hidden_flag_instead_of_dying() -> None:
     assert "grid-hidden" not in skill.metadata
     assert skill.metadata["grid-agents"] == "researcher"
     assert skill_hidden(skill.metadata) is False
-
-
-def _with_auto_invoke(value: str) -> str:
-    return VALID_MD.replace("  grid-agents: researcher", f'  grid-auto-invoke: "{value}"')
-
-
-def test_auto_invoke_falsy_tokens_are_kept_verbatim_and_read_by_nobody() -> None:
-    for token in ("false", "0", "no", "FALSE", "  No  "):
-        skill = parse_skill_md(_with_auto_invoke(token))
-        assert skill.metadata["grid-auto-invoke"] == "false"
-
-
-def test_auto_invoke_truthy_tokens_drop_the_key() -> None:
-    for token in ("true", "1", "yes", ""):
-        skill = parse_skill_md(_with_auto_invoke(token))
-        assert "grid-auto-invoke" not in skill.metadata, token
-
-
-def test_garbage_legacy_auto_invoke_is_a_strict_error_for_a_file_skill() -> None:
-    with pytest.raises(SkillValidationError, match="grid-auto-invoke"):
-        parse_skill_md(_with_auto_invoke("maybe"))
-
-
-def test_org_row_drops_a_bad_auto_invoke_flag_instead_of_dying() -> None:
-    skill = build_skill_from_payload(
-        {
-            "name": "org-skill",
-            "description": "Ein Org-Skill.",
-            "body": "Body",
-            "metadata": {"grid-auto-invoke": "sometimes", "grid-agents": "researcher"},
-        },
-        origin="org",
-    )
-    assert "grid-auto-invoke" not in skill.metadata
-    assert skill.metadata["grid-agents"] == "researcher"
 
 
 def _with_cards(value: str) -> str:

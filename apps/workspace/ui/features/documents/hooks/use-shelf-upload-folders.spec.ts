@@ -6,14 +6,6 @@ vi.mock('sonner', () => ({
   toast: { info: vi.fn(), warning: vi.fn(), error: vi.fn(), success: vi.fn(), loading: vi.fn(), dismiss: vi.fn() },
 }))
 vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ idToken: 'test-token' }) }))
-vi.mock('@/adapters/api', () => ({
-  createDocumentsClient: () => ({
-    getCollection: vi.fn(async () => ({ name: 'proj-collection' })),
-    createCollection: vi.fn(),
-    deleteFiles: vi.fn(),
-    listFiles: vi.fn(),
-  }),
-}))
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
     authRequired: true,

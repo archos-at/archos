@@ -21,7 +21,7 @@ export default function InboxShellPreviewPage(): JSX.Element {
   if (at === null) return <></>
   const onPage = at === 'inbox'
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <NormDialogProvider dialog={NormDialog}>
         <DevRailShell projectId="dev" projectName="Wohnbau Seestadt Baufeld D12" pathname={onPage ? '/app/inbox' : '/app/projects/dev/files'}>
           {onPage ? (

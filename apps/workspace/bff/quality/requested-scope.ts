@@ -1,9 +1,8 @@
 import { BadRequestError } from '@/lib/api/errors'
 import { parseQualityScopeStrict, type QualityScope, type QualityScopeError } from './scope'
+import { isUuid } from '@/lib/ids'
 
 const MAX_SCOPE_IDS = 200
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export interface RefusedQualityScope {
   error: QualityScopeError | 'too_many_values' | 'invalid_value'
@@ -13,7 +12,7 @@ export interface RefusedQualityScope {
 function refusedIds(scope: QualityScope): RefusedQualityScope | null {
   if (scope.organizationIds.length > MAX_SCOPE_IDS) return { error: 'too_many_values', param: 'org' }
   if (scope.projectIds.length > MAX_SCOPE_IDS) return { error: 'too_many_values', param: 'project' }
-  if (scope.projectIds.some((id) => !UUID.test(id))) return { error: 'invalid_value', param: 'project' }
+  if (scope.projectIds.some((id) => !isUuid(id))) return { error: 'invalid_value', param: 'project' }
   return null
 }
 

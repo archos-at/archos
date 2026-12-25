@@ -2,18 +2,7 @@ import type { en } from '../en'
 
 export const intakeProfileStep: typeof en.intakeProfileStep = {
   heading: 'Steckbrief',
-  confidence: {
-    confirmed: 'Bestätigt',
-    ownAnswer: 'Ihre Angabe',
-    contested: '{count} verschiedene Werte gefunden',
-    corroborated: 'Vorschlag, {count} Quellen stimmen überein',
-    single: 'Vorschlag aus einer Quelle',
-    unsupported: 'Vorschlag ohne Beleg',
-  },
   excerpt: {
-    show: 'Ausschnitt',
-    showAria: 'Ausschnitt aus {name}, Seite {page} zeigen',
-    hideAria: 'Ausschnitt aus {name}, Seite {page} ausblenden',
     figure: 'Ausschnitt aus {name}, Seite {page}',
     loading: 'Die Seite wird geladen …',
     wholePage: 'Die Stelle lässt sich auf der Seite nicht markieren. Sie sehen die ganze Seite.',

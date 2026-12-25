@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from agent import project_context
 from agent.tools.bim import measure_register as measure
 
 
@@ -17,7 +18,9 @@ def _rows(emitted):
 def context(monkeypatch):
     monkeypatch.setattr(measure, "get_organization_id_from_context", lambda: "org")
     monkeypatch.setattr(measure, "get_project_id_from_context", lambda: "proj")
-    monkeypatch.setattr(measure, "get_request_envelope_from_context", lambda: ("envelope-header", "envelope-sig"))
+    monkeypatch.setattr(
+        project_context, "get_request_envelope_from_context", lambda: ("envelope-header", "envelope-sig")
+    )
 
 
 class TestIfcMeasureRow:

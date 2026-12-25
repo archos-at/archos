@@ -8,24 +8,17 @@ import { useLocale, useTranslations } from '@/i18n'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { settingsCopy } from '@/i18n/namespaces/settings'
 import { formatCredits, formatTokens } from '@/lib/format'
-import type { ProjectUsageView } from '../settings/usage-settings'
+import type { ProjectUsage } from '@/lib/budgets/project-usage'
+import { effectiveLimit } from '../settings/usage-settings'
 
 const TOP_MODELS = 3
-
-function monthlyCeiling(usage: ProjectUsageView): number | null {
-  const project = usage.projectLimit?.monthlyLimit ?? null
-  const org = usage.orgLimit.monthlyLimit
-  if (project === null) return org
-  if (org === null) return project
-  return Math.min(project, org)
-}
 
 export function UsageTile({
   usage,
   href,
   span = 'major',
 }: {
-  usage: ProjectUsageView
+  usage: ProjectUsage
   href: string
   span?: BentoSpan
 }): JSX.Element {
@@ -38,7 +31,7 @@ export function UsageTile({
     onOwnKey ? formatTokens(value, locale) : formatCredits(value, locale)
   const withUnit = (value: number): string =>
     tOrg(onOwnKey ? 'budgets.tokensValue' : 'budgets.creditsValue', { value: bare(value) })
-  const ceiling = monthlyCeiling(usage)
+  const ceiling = effectiveLimit(usage.projectLimit?.monthlyLimit ?? null, usage.orgLimit.monthlyLimit)
 
   return (
     <BentoTile

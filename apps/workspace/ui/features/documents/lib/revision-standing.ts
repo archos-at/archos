@@ -45,15 +45,6 @@ export interface StandingInput {
   newestRead?: DocumentReadFamily
 }
 
-const WALKED_STATES: ReadonlySet<DocumentVersionView['state']> = new Set([
-  'draft',
-  'in_review',
-  'changes_requested',
-  'published',
-  'rejected',
-  'discarded',
-])
-
 export function revisionStanding({
   rows,
   newest,
@@ -65,7 +56,7 @@ export function revisionStanding({
   const own = ownNewestRow(rows)
   const newer = rows.find((row) => row.kind === 'newer') ?? null
   const state = headerState(newest, lifecycle, newer !== null)
-  const tracked = newest !== null && state !== null && state !== 'archived' && state !== 'superseded' && WALKED_STATES.has(newest.state)
+  const tracked = newest !== null && state !== null && state !== 'archived' && state !== 'superseded'
   const progress = tracked ? lifecycleProgress(newest, lifecycle) : null
   return {
     number: own?.number ?? null,

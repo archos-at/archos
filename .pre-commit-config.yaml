@@ -70,7 +70,7 @@ repos:
           else echo "skipping the Zod stage, apps/workspace/node_modules is absent"; fi'
         language: system
         pass_filenames: false
-        files: ^(packages/agent/src/agent/common/wire_(v2|v2_schema|model)\.py|contracts/wire/v2\.schema\.json|scripts/generate/wire_schema\.py|apps/workspace/scripts/generate-(wire|card)-schemas\.mjs|apps/workspace/ui/adapters/api/wire-v2\.generated\.ts)$
+        files: ^(packages/agent/src/agent/common/(wire_(v2|v2_schema|model|steps|action|interaction|confidence)|focus_(element|passage|region)|reply_in_thread|source_kinds|brand)\.py|contracts/wire/v2\.schema\.json|scripts/generate/wire_schema\.py|apps/workspace/scripts/generate-(wire|card)-schemas\.mjs|apps/workspace/ui/adapters/api/wire-v2\.generated\.ts)$
 
       - id: vocabularies
         priority: 10
@@ -96,6 +96,14 @@ repos:
         pass_filenames: false
         files: ^(apps/files/openapi\.json|pyproject\.toml|scripts/generate/files_contract\.py|packages/agent/src/agent/common/files_contract\.py|apps/files/clients/(package\.json|bun\.lock|openapi-ts\.config\.ts)|apps/workspace/bff/files-contract/.*)$
 
+      - id: coverage-lines
+        priority: 10
+        name: the website's country lines are generated from the coverage the country packs state
+        entry: bash scripts/checkout.sh run python scripts/generate/coverage_copy.py
+        language: system
+        pass_filenames: false
+        files: ^(configs/knowledge-packs/|apps/website/src/i18n/pages/coverage\.generated\.ts$|ci/checks/check_coverage_copy\.py$|scripts/generate/coverage_copy\.py$)
+
       - id: tool-declarations
         priority: 10
         name: the tool declaration index and the UI's step kinds are generated from each tool's declaration
@@ -118,7 +126,7 @@ repos:
         entry: bash scripts/checkout.sh run bash -c 'python ci/checks/check_data_flow_register.py "$@" && python scripts/generate/subprocessor_pages.py' --
         require_serial: true
         language: system
-        files: ^(pyproject\.toml$|apps/|packages/|deploy/|configs/|docs/compliance/dpa-subprocessor-annex\.md$|ci/checks/check_data_flow_register\.py$|ci/checks/repo_files\.py$|scripts/generate/subprocessor_pages\.py$)
+        files: ^(pyproject\.toml$|apps/|packages/|deploy/|configs/|docs/compliance/dpa-subprocessor-annex\.md$|ci/checks/(check_data_flow_register|declared_dependencies)\.py$|ci/checks/repo_files\.py$|scripts/generate/subprocessor_pages\.py$)
 
       - id: hidden-unicode
         priority: 20
@@ -165,7 +173,7 @@ repos:
         entry: bash scripts/checkout.sh run python ci/checks/check_file_size.py
         language: system
         require_serial: true
-        files: \.(py|tsx?|jsx?|mjs|cjs)$|^ci/size_baseline\.json$|^ci/checks/check_file_size\.py$|^ci/checks/repo_files\.py$
+        files: \.(py|tsx?|jsx?|mjs|cjs)$|^ci/size_baseline\.json$|^ci/checks/(check_file_size|ratchet)\.py$|^ci/checks/repo_files\.py$
 
       - id: spec-source-reads
         priority: 20
@@ -196,7 +204,7 @@ repos:
         entry: bash scripts/checkout.sh run python ci/checks/check_nesting.py
         language: system
         pass_filenames: false
-        files: ^(packages/[^/]+/src|apps/agent-host/src)/.*\.py$|^ci/nesting_baseline\.json$|^ci/checks/check_nesting\.py$
+        files: ^(packages/[^/]+/src|apps/agent-host/src)/.*\.py$|^ci/nesting_baseline\.json$|^ci/checks/(check_nesting|ratchet)\.py$
 
       - id: brand-names
         priority: 20
@@ -218,7 +226,7 @@ repos:
         entry: bash scripts/checkout.sh run python ci/checks/check_country_in_code.py
         language: system
         require_serial: true
-        files: ^(apps|packages)/.*\.(py|tsx?|jsx?|mjs|cjs|j2|md)$|^ci/country_(in_code_baseline|tokens)\.json$|^ci/checks/check_country_in_code\.py$|^ci/checks/repo_files\.py$
+        files: ^(apps|packages)/.*\.(py|tsx?|jsx?|mjs|cjs|j2|md)$|^ci/country_(in_code_baseline|tokens)\.json$|^ci/checks/(check_country_in_code|ratchet)\.py$|^ci/checks/repo_files\.py$
 
       - id: coverage-copy
         priority: 20

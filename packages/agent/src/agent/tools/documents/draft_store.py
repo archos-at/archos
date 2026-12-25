@@ -49,8 +49,6 @@ FILED_AT_DRAFT_VERSION_KEY = "grid_filed_at_draft_version"
 
 FILED_KIND_KEY = "filed_kind"
 
-FILED_AS_REVISION = "revision"
-
 MADE_BY_KEY = "made_by"
 
 PRESENTED_KEY = "presented"
@@ -66,6 +64,8 @@ _DRAFT_ROOT_BARE = DRAFT_ROOT.rstrip("/")
 _PAGE_SIZE = 100
 
 _DSN_ENV = "CHECKPOINT_DB"
+
+ASYNC_ONLY = "Drafts are written through awrite and aedit, which hold the size limit and count versions."
 
 _stores: dict[str, BaseStore] = {}
 _store_lock = asyncio.Lock()
@@ -109,7 +109,6 @@ class DraftUsage:
     file_bytes: int = 0
     made_by: str = ""
     derived_from: dict[str, str] = field(default_factory=dict)
-    filed_kind: str = ""
 
     @property
     def is_binary(self) -> bool:
@@ -182,7 +181,6 @@ def usage_from_items(items: list[Item], file_path: str) -> DraftUsage:
     filed_at_version = 0
     made_by = ""
     derived_from: dict[str, str] = {}
-    filed_kind = ""
     for item in items:
         raw = item.value.get("content")
         text = "\n".join(raw) if isinstance(raw, list) else str(raw or "")
@@ -198,7 +196,6 @@ def usage_from_items(items: list[Item], file_path: str) -> DraftUsage:
             filed_at_version = int(item.value.get(FILED_AT_DRAFT_VERSION_KEY) or 0)
             made_by = str(item.value.get(MADE_BY_KEY) or "")
             derived_from = derived_from_value(item.value)
-            filed_kind = str(item.value.get(FILED_KIND_KEY) or "")
     return DraftUsage(
         total_bytes=total,
         content=content,
@@ -209,7 +206,6 @@ def usage_from_items(items: list[Item], file_path: str) -> DraftUsage:
         file_bytes=file_bytes,
         made_by=made_by,
         derived_from=derived_from,
-        filed_kind=filed_kind,
     )
 
 
@@ -306,12 +302,6 @@ class DraftBackend(StoreBackend):
         super().__init__(store=store, namespace=lambda _runtime: draft_namespace(conversation_id))
         self.conversation_id = conversation_id
 
-    def _usage(self, file_path: str) -> DraftUsage:
-        store = self._get_store()
-        namespace = self._get_namespace()
-        items = self._search_store_paginated(store, namespace, page_size=_PAGE_SIZE)
-        return usage_from_items(items, file_path)
-
     async def ausage(self, file_path: str) -> DraftUsage:
         store = self._get_store()
         namespace = self._get_namespace()
@@ -325,23 +315,9 @@ class DraftBackend(StoreBackend):
             offset += _PAGE_SIZE
         return usage_from_items(items, file_path)
 
-    def _own(self, file_path: str) -> dict:
-        item = self._get_store().get(self._get_namespace(), file_path)
-        return own_keys(item.value) if item is not None else {}
-
     async def _aown(self, file_path: str) -> dict:
         item = await self._get_store().aget(self._get_namespace(), file_path)
         return own_keys(item.value) if item is not None else {}
-
-    def _record(self, file_path: str, version: int, own: dict) -> None:
-        store = self._get_store()
-        namespace = self._get_namespace()
-        item = store.get(namespace, file_path)
-        if item is None:
-            return
-        value = {**item.value, **own, VERSION_KEY: version}
-        store.put(namespace, file_path, value)
-        show_draft(file_path, value)
 
     async def _arecord(self, file_path: str, version: int, own: dict) -> None:
         store = self._get_store()
@@ -375,16 +351,7 @@ class DraftBackend(StoreBackend):
         await store.aput(namespace, file_path, value)
 
     def write(self, file_path: str, content: str) -> WriteResult:
-        text = normalize_draft_text(content)
-        usage = self._usage(file_path)
-        refusal = write_refusal(usage, file_path, text)
-        if refusal is not None:
-            return WriteResult(error=refusal)
-        own = self._own(file_path)
-        result = super().write(file_path, text)
-        if result.error is None:
-            self._record(file_path, usage.version + 1, own)
-        return result
+        raise NotImplementedError(ASYNC_ONLY)
 
     async def awrite(self, file_path: str, content: str) -> WriteResult:
         text = normalize_draft_text(content)
@@ -405,17 +372,7 @@ class DraftBackend(StoreBackend):
         new_string: str,
         replace_all: bool = False,  # noqa: FBT001, FBT002 - positional, to match the backend protocol
     ) -> EditResult:
-        old_text = normalize_draft_text(old_string)
-        new_text = normalize_draft_text(new_string)
-        usage = self._usage(file_path)
-        refusal = edit_refusal(usage, file_path, old_text, new_text, replace_all=replace_all)
-        if refusal is not None:
-            return EditResult(error=refusal)
-        own = self._own(file_path)
-        result = super().edit(file_path, old_text, new_text, replace_all)
-        if result.error is None:
-            self._record(file_path, usage.version + 1, own)
-        return result
+        raise NotImplementedError(ASYNC_ONLY)
 
     async def aedit(
         self,
@@ -436,14 +393,16 @@ class DraftBackend(StoreBackend):
             await self._arecord(file_path, usage.version + 1, own)
         return result
 
-    async def afiles(self) -> list[tuple[str, bytes]]:
+    async def afiles(self) -> list[tuple[str, bytes, int]]:
         store = self._get_store()
         namespace = self._get_namespace()
-        files: list[tuple[str, bytes]] = []
+        files: list[tuple[str, bytes, int]] = []
         offset = 0
         while True:
             page = await store.asearch(namespace, limit=_PAGE_SIZE, offset=offset)
-            files.extend((str(item.key), stored_bytes(item.value)) for item in page)
+            files.extend(
+                (str(item.key), stored_bytes(item.value), int(item.value.get(VERSION_KEY) or 0)) for item in page
+            )
             if len(page) < _PAGE_SIZE:
                 break
             offset += _PAGE_SIZE
@@ -452,13 +411,6 @@ class DraftBackend(StoreBackend):
     async def aread_file(self, file_path: str) -> bytes | None:
         item = await self._get_store().aget(self._get_namespace(), file_path)
         return stored_bytes(item.value) if item is not None else None
-
-    async def aread_bytes(self, file_path: str) -> tuple[bytes, DraftUsage] | None:
-        usage = await self.ausage(file_path)
-        if usage.content is None:
-            return None
-        data = base64.b64decode(usage.content) if usage.is_binary else usage.content.encode("utf-8")
-        return data, usage
 
     async def awrite_run_file(
         self,
@@ -548,12 +500,6 @@ class DraftBackend(StoreBackend):
         await store.adelete(namespace, file_path)
         show_draft(file_path, existing.value, removed=True)
         return True
-
-    async def aversions(self, paths: list[str]) -> dict[str, int]:
-        store = self._get_store()
-        namespace = self._get_namespace()
-        items = [(path, await store.aget(namespace, path)) for path in paths]
-        return {path: int(item.value.get(VERSION_KEY) or 0) for path, item in items if item is not None}
 
     async def afilings(self, paths: list[str]) -> dict[str, dict[str, str]]:
         store = self._get_store()

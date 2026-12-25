@@ -4,12 +4,6 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createDataSourcesClient } from './data-sources-client'
 
-vi.mock('./config', () => ({
-  apiConfig: {
-    baseUrl: '',
-  },
-}))
-
 describe('createDataSourcesClient', () => {
   let mockFetch: ReturnType<typeof vi.fn>
 
@@ -23,43 +17,6 @@ describe('createDataSourcesClient', () => {
   })
 
   describe('getDataSources', () => {
-    test('includes auth token in headers when provided', async () => {
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ data_sources: [] }),
-      })
-
-      const client = createDataSourcesClient({ authToken: 'test-token' })
-      await client.getDataSources()
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: 'Bearer test-token',
-          },
-        })
-      )
-    })
-
-    test('handles array response format', async () => {
-      const mockDataSources = [
-        { id: 'web', name: 'Web Search' },
-        { id: 'docs', name: 'Documents' },
-      ]
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve(mockDataSources),
-      })
-
-      const client = createDataSourcesClient()
-      const result = await client.getDataSources()
-
-      expect(result.data_sources).toEqual(mockDataSources)
-    })
-
     test('detects knowledge_layer availability', async () => {
       const mockDataSources = [
         { id: 'web', name: 'Web Search' },

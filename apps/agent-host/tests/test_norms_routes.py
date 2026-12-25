@@ -46,25 +46,6 @@ def _client(app):
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
 
 
-def _valid_body(entry_id: str = "custom-fed", version: int = 1) -> dict:
-    return {
-        "version": version,
-        "registry": {
-            "version": 1,
-            "entries": [
-                {
-                    "id": entry_id,
-                    "title": "Custom Federal Law",
-                    "short": "CFL",
-                    "rank": "federal_law",
-                    "application": "BrKons",
-                    "document_number": "NOR00000001",
-                }
-            ],
-        },
-    }
-
-
 @pytest.mark.asyncio
 async def test_get_open_when_admin_token_unset(app, monkeypatch):
     monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
@@ -87,71 +68,6 @@ async def test_get_accepts_correct_admin_token(app, monkeypatch):
     async with _client(app) as client:
         resp = await client.get("/v1/admin/norms", headers={"X-Admin-Token": "secret"})
     assert resp.status_code == 200
-
-
-@pytest.mark.asyncio
-async def test_put_unknown_application_is_400(app, monkeypatch):
-    monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
-    body = _valid_body()
-    body["registry"]["entries"][0]["application"] = "NotAnApp"
-    async with _client(app) as client:
-        resp = await client.put("/v1/admin/norms", json=body)
-    assert resp.status_code == 400
-    assert any("NotAnApp" in reason for reason in resp.json()["detail"])
-
-
-@pytest.mark.asyncio
-async def test_put_version_conflict_is_409(app, monkeypatch):
-    monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
-    body = _valid_body(version=0)  # stale: seed is already at version 1
-    async with _client(app) as client:
-        resp = await client.put("/v1/admin/norms", json=body)
-    assert resp.status_code == 409
-
-
-@pytest.mark.asyncio
-async def test_a_put_the_database_refused_is_503_not_a_conflict(app, configured_store, monkeypatch):
-    monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
-    with configured_store._sync_engine.begin() as conn:
-        conn.exec_driver_sql(
-            "CREATE TRIGGER refuse BEFORE UPDATE ON norm_registry BEGIN SELECT RAISE(ABORT, 'refused'); END"
-        )
-    async with _client(app) as client:
-        resp = await client.put("/v1/admin/norms", json=_valid_body())
-    assert resp.status_code == 503
-
-
-@pytest.mark.asyncio
-async def test_put_get_roundtrips_the_states(app, monkeypatch):
-    monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
-    body = _valid_body(entry_id="fed-overrides")
-    body["registry"]["states"] = {"vienna": "Wien", "outside_austria": None}
-
-    async with _client(app) as client:
-        put = await client.put("/v1/admin/norms", json=body)
-        assert put.status_code == 200
-        get = await client.get("/v1/admin/norms")
-
-    assert get.status_code == 200
-    assert get.json()["registry"]["states"] == {"vienna": "Wien", "outside_austria": None}
-
-
-@pytest.mark.asyncio
-async def test_put_success_writes_and_resets_cache(app, configured_store, monkeypatch):
-    monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
-    reset = MagicMock(wraps=norm_registry.reset_registry_cache)
-    monkeypatch.setattr(norms_module.norm_registry, "reset_registry_cache", reset)
-
-    body = _valid_body(entry_id="brand-new")
-    async with _client(app) as client:
-        resp = await client.put("/v1/admin/norms", json=body)
-
-    assert resp.status_code == 200
-    assert resp.json()["version"] == 2  # seed was 1
-    reset.assert_called_once()
-    stored, version = configured_store.get()
-    assert version == 2
-    assert any(e.id == "brand-new" for e in stored.entries)
 
 
 def _fake_hit(**kwargs):

@@ -124,7 +124,7 @@ const Preview: FC = () => {
 export default function AnswerTablesPreviewPage() {
   if (process.env.NODE_ENV !== 'development') notFound()
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Suspense>
         <Preview />
       </Suspense>

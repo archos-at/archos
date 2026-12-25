@@ -74,7 +74,7 @@ def render(levels: dict[str, str]) -> str:
     out = [
         "/**",
         " * The building-law page's country lines, generated from the coverage the country packs state",
-        " * (configs/knowledge-packs/, ADR-0173) by ci/checks/check_coverage_copy.py --write. Do not edit:",
+        " * (configs/knowledge-packs/, ADR-0173) by scripts/generate/coverage_copy.py. Do not edit:",
         " * the check fails copy that claims a country's law before its pack states a coverage.",
         " */",
         "",
@@ -105,7 +105,7 @@ def main(argv: list[str]) -> int:
         return 0
     problems: list[str] = []
     if not GENERATED.exists() or GENERATED.read_text(encoding="utf-8") != expected:
-        problems.append(f"{GENERATED.relative_to(ROOT)} is not what the packs' coverage gives; run with --write")
+        problems.append(f"{GENERATED.relative_to(ROOT)} is not what the packs' coverage gives; run task generate")
     problems += [
         f"{PAGE.relative_to(ROOT)} names a country outside the generated lines: {line}"
         for line in hand_written_claims(PAGE.read_text(encoding="utf-8"))

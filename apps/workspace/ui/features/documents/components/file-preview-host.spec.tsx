@@ -831,4 +831,21 @@ describe('FilePreviewHost', () => {
       expect(answer()).toBe('false')
     })
   })
+  it('keeps a late answer about one document off the document that is open now', () => {
+    useFilePreviewStore.setState({ file: FILE, mode: 'modal', hidden: false })
+    render(<FilePreviewHost />)
+    const before = view.props as {
+      onRenamed: (id: string, name: string) => void
+      onAssigneesChanged: (assignees: FileItem['assignees']) => void
+    }
+
+    act(() => useFilePreviewStore.setState({ file: { ...FILE, id: 'doc-2' } }))
+    act(() => {
+      before.onRenamed('doc-1', 'Undone name')
+      before.onAssigneesChanged([])
+    })
+
+    expect(useFilePreviewStore.getState().file).toEqual({ ...FILE, id: 'doc-2' })
+  })
+
 })

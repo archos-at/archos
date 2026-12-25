@@ -234,6 +234,9 @@ describe.skipIf(!DATABASE)('blog posts on Postgres', () => {
     const { seedPosts } = await import('../../src/seed/posts');
     await seedPosts(payload, () => {});
     expect((await payload.count({ collection: 'posts', where: { importHash: { exists: true } } })).totalDocs).toBe(records.length - 1);
+    await payload.delete({ collection: 'posts', where: { importHash: { exists: true } } });
+    await seedPosts(payload, () => {});
+    expect((await payload.count({ collection: 'posts', where: { importHash: { exists: true } } })).totalDocs).toBe(0);
   });
 
   test('the address follows the title until the post is live, in each language', async () => {

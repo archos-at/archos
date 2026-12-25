@@ -73,7 +73,7 @@ describe('sheetRoom', () => {
 describe('the planned width', () => {
   test('follows the panel and is not widened to the fallback by a zero reading', () => {
     reportedWidth = 648
-    render(<ReasoningFlow steps={steps} userQuestion="Frage?" answerConfidence="high" />)
+    render(<ReasoningFlow steps={steps} userQuestion="Frage?" />)
     expect(plannedWidth()).toBe(`${sheetRoom(648)}px`)
 
     reflowTo(0)
@@ -85,7 +85,7 @@ describe('the planned width', () => {
   })
 
   test('falls back to a desktop column only until the first real measurement', () => {
-    render(<ReasoningFlow steps={steps} userQuestion="Frage?" answerConfidence="high" />)
+    render(<ReasoningFlow steps={steps} userQuestion="Frage?" />)
     expect(plannedWidth()).toBe(`${sheetRoom(FALLBACK_W)}px`)
 
     reflowTo(262)

@@ -60,8 +60,14 @@ export function StartReviewDialog({
   const [note, setNote] = useState('')
   const [state, setState] = useState<'idle' | 'sending' | 'failed'>('idle')
 
+  const filledFor = useRef<boolean | null>(null)
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      filledFor.current = null
+      return
+    }
+    if (filledFor.current === editing) return
+    filledFor.current = editing
     const current = editing ? fromRound(round.review) : []
     const withMe = me && !current.some((person) => person.personId === me.userId)
       ? [{ personId: me.userId, name: me.name, role: 'reviews' as const, label: null, external: false }, ...current]

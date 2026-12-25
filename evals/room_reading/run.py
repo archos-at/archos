@@ -33,11 +33,12 @@ MODEL_SWITCH = "DECISIONS_ENABLED"
 
 
 def _today(sheet: Sheet, request: Request) -> list[Found] | str:
-    from agent.drawings import sheet_rooms
+    from agent.drawings import page_rooms
+    from agent.drawings import rooms_found
     from agent.drawings.sheet_answers import Measurement
 
-    found = sheet_rooms.detect_rooms(sheet, request)
-    if not isinstance(found, sheet_rooms.RoomsFound):
+    found = page_rooms.read_rooms(sheet, request)
+    if not isinstance(found, rooms_found.RoomsFound):
         return found.cause or found.reason
     rooms = []
     for room in found.rooms:

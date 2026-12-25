@@ -11,22 +11,20 @@ import { liveLine } from '@/features/chat'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { sheetReviewCopy } from '@/i18n/namespaces/sheet-review'
 import { stepsOf } from '../../../hooks/use-canvas-ask'
 import type { DocumentReview as ReviewState } from '../../../hooks/use-document-review'
 import { documentReviewOf } from '../../../lib/document-review-ask'
 
-export function AgentReview({ review, onWalk, primary = false }: { review: ReviewState; onWalk: () => void; primary?: boolean }): JSX.Element {
+export function AgentReview({ review, onWalk }: { review: ReviewState; onWalk: () => void }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const sheet = useTranslations(sheetReviewCopy)
   const tChat = useTranslations(chatCopy)
-  const { piloti: agent } = review
+  const { agent } = review
   const run = documentReviewOf(agent.asks)
   if (!run) {
     const button = (
       <Button
         type="button"
-        variant={primary ? 'default' : 'secondary'}
+        variant="secondary"
         size="sm"
         className="h-8 gap-1.5 pointer-coarse:h-11"
         data-testid="review-with-agent"
@@ -36,7 +34,7 @@ export function AgentReview({ review, onWalk, primary = false }: { review: Revie
       >
         <Sparkles className="size-3.5" aria-hidden />
         {/* On a phone the glyph carries it; the words stay for a screen reader. */}
-        <span className="max-sm:sr-only">{primary ? sheet('check') : t('review.reviewWithAgent')}</span>
+        <span className="max-sm:sr-only">{t('review.reviewWithAgent')}</span>
       </Button>
     )
     if (!agent.busy) return button

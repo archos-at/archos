@@ -107,27 +107,8 @@ UI_INPUTS = (
     "ci/*.json",
 )
 
-_SOURCE_DIRS = ("app", "bff", "ui", "i18n", "shared", "types", "config")
-_SPEC_INCLUDE = (
-    *(f"{root}/**/*.{kind}.{ext}" for root in _SOURCE_DIRS for kind in ("spec", "test") for ext in ("ts", "tsx")),
-    "*.spec.ts",
-    "*.spec.tsx",
-    "*.test.ts",
-    "*.test.tsx",
-    "tests/**/*.spec.ts",
-    "tests/**/*.spec.tsx",
-    "tests/**/*.test.ts",
-    "tests/**/*.test.tsx",
-    "purger/**/*.spec.mjs",
-    "observability/**/*.spec.mjs",
-    "workers/**/*.spec.mjs",
-    "scripts/**/*.spec.mjs",
-    "config/**/*.spec.mjs",
-    "eslint-rules/**/*.spec.mjs",
-)
-UI_SPECS = _SPEC_INCLUDE + tuple(glob.replace("/**/", "/") for glob in _SPEC_INCLUDE)
+UI_SPECS = ("*.spec.ts", "*.spec.tsx", "*.test.ts", "*.test.tsx", "*.spec.mjs")
 
-# declares them in a `// @disk-inputs:` line (globs relative to apps/workspace),
 READS_DISK = re.compile(
     r"""from ['"](?:node:)?fs(?:/promises)?['"]|require\(['"](?:node:)?fs|readdirSync|readFileSync|globSync"""
 )
@@ -393,9 +374,7 @@ def decide_rls(changed: list[str], disk_readers: DiskReaders, code: Code | None 
 SUITE_ROOTS = {
     "core": ("tests/", "evals/", "packages/agent/tests/"),
     "api": ("apps/agent-host/tests/",),
-    "sources": tuple(
-        f"packages/{n}/" for n in ("knowledge-layer", "public-sources", "ris-adapter", "tavily-web-search")
-    ),
+    "sources": tuple(f"packages/{n}/" for n in ("knowledge-layer", "public-sources", "tavily-web-search")),
 }
 CLAIM_QUEUES = ("deploy/postgres/**", UI + "migrations/**")
 

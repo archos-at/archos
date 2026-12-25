@@ -61,13 +61,14 @@ export function ParticipantsSection({ projectId, client, peopleRecord, roster, l
 
   const roleLabel = (role: ProjectMemberRoleSlug): string => tMembers(`roles.${role}`)
 
-  const run = async (key: string, work: () => Promise<void>, done: string): Promise<boolean> => {
+  const run = async (key: string, work: () => Promise<string | void>, done: string): Promise<boolean> => {
     setPending(key)
     let ok = false
     try {
-      await work()
+      const shortfall = await work()
       ok = true
-      toast.success(done)
+      if (shortfall) toast.warning(shortfall)
+      else toast.success(done)
     } catch (error) {
       toast.error(error instanceof RequestError && error.reason === 'last-admin' ? t('people.lastAdmin') : t('people.error'))
     }
@@ -113,13 +114,13 @@ export function ParticipantsSection({ projectId, client, peopleRecord, roster, l
       'colleague',
       async () => {
         await client.setRole(projectId, choice.member.organizationMembershipId, choice.role)
-        if (choice.function.trim()) {
-          await client.savePerson(
-            projectId,
-            personInput({ startedOn: null, endedOn: null, userId: choice.member.userId }, { name: choice.member.name, function: choice.function, company: '' }),
-            null
-          )
-        }
+        if (!choice.function.trim()) return
+        const person = personInput({ startedOn: null, endedOn: null, userId: choice.member.userId }, { name: choice.member.name, function: choice.function, company: '' })
+        // The access is granted by now, so a failure here is not a failed add.
+        return client.savePerson(projectId, person, null).then(
+          () => undefined,
+          () => t('people.functionNotSaved', { name: choice.member.name })
+        )
       },
       t('people.addedColleague', { name: choice.member.name })
     ).then((ok) => ok && close())

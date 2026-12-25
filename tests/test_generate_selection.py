@@ -23,6 +23,7 @@ SUBPROCESSORS = "scripts/generate/subprocessor_pages.py"
 TOOLS = "scripts/generate/tool_declarations.py"
 VOCABULARIES = "scripts/generate/vocabularies.py"
 WIRE = "scripts/generate/wire_schema.py"
+COVERAGE = "scripts/generate/coverage_copy.py"
 DOOR = "packages/agent/tests/tools/workspace/test_workspace_mcp_contract.py"
 DOOR_IN_THE_UI = "apps/workspace/app/api/mcp/workspace-contract.spec.ts"
 OPENAPI = "apps/workspace/bff/agent-api/openapi.spec.ts"
@@ -72,6 +73,7 @@ def test_a_test_that_only_names_the_helper_is_no_step(programs) -> None:
         ("tests/test_never_is_none.py", set(), {CARDS, READ_TOOLS, TOOLS, MODEL_TEXT, DOOR}),
         ("scripts/checkout/venv_state.py", {TOOLS}, {CARDS, READ_TOOLS}),
         ("configs/config_oib_openrouter.yml", {READ_TOOLS, MODEL_TEXT}, {FEATURES, OPENAPI}),
+        ("configs/knowledge-packs/at.json", {COVERAGE}, {FEATURES}),
         ("configs/product-features.yaml", {FEATURES}, {FILE_SERVICE}),
         ("configs/subprocessors/attio.yaml", {SUBPROCESSORS}, {FEATURES}),
         ("apps/files/openapi.json", {FILE_SERVICE}, {READ_TOOLS, MODEL_TEXT}),

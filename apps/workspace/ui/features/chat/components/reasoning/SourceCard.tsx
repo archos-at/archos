@@ -213,8 +213,8 @@ export const SourceCard: FC<{
         {!brief && markers}
         {brief && !allRepeat && markers}
         {/* "abgerufen, nicht zitiert" is a claim about the FINISHED answer, so
-            it waits for the turn to land. Said to a screen reader; the dashed
-            hairline says it to the eye. */}
+            it waits for the turn to land. Said to a screen reader; the plain
+            outline and the dimming say it to the eye. */}
         {!used && !live && <span className="sr-only">{t('thinking.readNotUsed')}</span>}
       </div>
     </div>

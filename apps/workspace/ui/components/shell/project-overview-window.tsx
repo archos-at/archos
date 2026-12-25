@@ -14,6 +14,7 @@ import type { OverviewProject } from '@/lib/projects/overview-project'
 import { isOverviewPath, landingPath } from './landing'
 import { lastPlace } from './last-place'
 import { useProjectOverview } from './project-overview-entry'
+import { isPlainClick } from '@/shared/utils/plain-click'
 
 export interface ProjectOverviewWindowProps {
   projects: OverviewProject[]
@@ -60,15 +61,14 @@ export function ProjectOverviewWindow({
       setAsked(false)
       if (!onItsOwnPage) return
       setLeaving(true)
-      router.push(landingPath(lastPlace()))
+      router.push(landingPath(lastPlace(), projects.map((project) => project.id)))
     },
-    [onItsOwnPage, router, setAsked]
+    [onItsOwnPage, projects, router, setAsked]
   )
 
   const closeOnLink = useCallback(
     (event: MouseEvent) => {
-      const plain = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
-      if (plain && (event.target as Element).closest('a[href]')) setAsked(false)
+      if (isPlainClick(event) && (event.target as Element).closest('a[href]')) setAsked(false)
     },
     [setAsked]
   )
