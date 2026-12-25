@@ -268,8 +268,9 @@ const RULE_SQL = 'not feedback_restricted_use(f.organization_id, f.message_id, f
 const renderSql = (fragment: SQL) => new PgDialect().sqlToQuery(fragment).sql
 
 describe('the restricted-use rule, as the readers send it to the database', () => {
-  it('voteScope adds the rule only for content-bearing reads', () => {
+  it('voteScope adds the rule for content-bearing reads and for a word search, which even a count would answer', () => {
     expect(renderSql(voteScope(ALL, { contentBearing: true }))).toContain(RULE_SQL)
+    expect(renderSql(voteScope({ ...ALL, ratings: { ...NO_RATINGS_FILTERS, query: 'Honorar' } }))).toContain(RULE_SQL)
     expect(renderSql(voteScope(ALL))).not.toContain(RULE_SQL)
   })
 
