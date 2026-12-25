@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 import base64
-import os
-import tempfile
+import hashlib
 import time
 from collections.abc import Callable
 from functools import partial
@@ -12,7 +11,6 @@ from ifc_spatial.tools_constants import ENVELOPE_ASPECTS
 from ifc_spatial.tools_constants import FIRE_ASPECTS
 from ifc_spatial.tools_helpers import _jsonable
 from ifc_spatial.tools_helpers import _require
-from ifc_spatial.tools_helpers import _short
 from ifc_spatial.tools_session import run
 from ifc_spatial.tools_types import ToolDef
 from ifc_spatial.tools_types import ToolError
@@ -22,7 +20,6 @@ from . import daylight as dl
 from . import envelope_geometry as env
 from . import fire as fi
 from . import operators as op
-from .briefing import content_hash
 from .model import SpatialModel
 
 
@@ -134,19 +131,15 @@ def draw(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> Any:
     data = drawing.main(settings, [model.file])
     seconds = time.perf_counter() - started
 
-    directory = tempfile.mkdtemp(prefix="ifc-spatial-")
-    path = os.path.join(directory, f"plan-{_short(content_hash(model))}.svg")
-    with open(path, "wb") as handle:
-        handle.write(data)
-
     return {
-        "path": path,
+        "file": {
+            "name": f"plan-{hashlib.sha256(data).hexdigest()[:8]}.svg",
+            "mediaType": "image/svg+xml",
+            "text": data.decode("utf-8"),
+        },
         "bytes": len(data),
         "seconds": round(seconds, 2),
-        "note": (
-            "Die Zeichnung liegt als Datei vor und kann dem Nutzer gezeigt werden. "
-            "Maße nicht aus dem Bild ablesen — dafür measure/distance verwenden."
-        ),
+        "note": "Maße nicht aus dem Bild ablesen — dafür measure/distance verwenden.",
     }
 
 

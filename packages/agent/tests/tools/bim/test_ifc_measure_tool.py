@@ -459,8 +459,8 @@ class TestRendering:
         assert "More hits exist" in rendered
 
     def test_a_drawing_forbids_reading_numbers_off_it(self):
-        rendered = _render("draw", {"path": "/tmp/plan.svg", "bytes": 120_000, "seconds": 5.1})
-        assert "/tmp/plan.svg" in rendered
+        rendered = _render("draw", {"file": {"name": "plan-1.svg", "text": "<svg/>"}, "bytes": 120_000, "seconds": 5.1})
+        assert "plan-1.svg" in rendered
         assert "Do NOT read dimensions off the image" in rendered
 
     def test_a_unit_goes_after_a_number_and_beside_a_set_of_them(self):
@@ -682,8 +682,13 @@ class TestTheTrailerOnlyAppearsWhereAMeasurementCould:
         "briefing": {"briefing": "Zwei Geschoße, 14 Räume."},
         "find_elements": {"elements": [], "total": 0},
         "element": {"element": {"ifcType": "IfcSpace", "name": "Küche", "globalId": "1kTv"}},
-        "draw": {"path": "/tmp/plan.svg", "bytes": 4096, "seconds": 0.4},
-        "shopping_list": {"summary": "3 Spezifikationen.", "path": "/tmp/x.ids", "specifications": 3, "bytes": 900},
+        "draw": {"file": {"name": "plan.svg", "text": "<svg/>"}, "bytes": 4096, "seconds": 0.4},
+        "shopping_list": {
+            "summary": "3 Spezifikationen.",
+            "file": {"name": "x.ids", "text": "<ids/>"},
+            "specifications": 3,
+            "bytes": 900,
+        },
     }
 
     @pytest.mark.parametrize("operation", sorted(PAYLOADS))

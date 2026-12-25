@@ -174,8 +174,7 @@ def shopping_list(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) 
         title=(str(args["title"]).strip() if args.get("title") else None),
         author=(str(args["author"]).strip() if args.get("author") else None),
     )
-    written = ids.write_ids(document)
-    return {**written, "summary": document.summary()}
+    return {**ids.ids_file(document), "summary": document.summary()}
 
 
 def room_inventory(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> Any:

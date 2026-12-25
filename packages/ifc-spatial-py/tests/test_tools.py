@@ -150,13 +150,13 @@ def test_clear_height_measures_under_the_suspended_ceiling(tools: list, house: s
     assert "Möblierung" in answer["caveat"]
 
 
-def test_draw_writes_a_file_and_does_not_return_the_svg(tools: list, house: str) -> None:
+def test_draw_answers_with_the_drawing_as_a_named_file(tools: list, house: str) -> None:
     result = call(tools, "draw", {"model": house})
-    path = Path(result["path"])
-    assert path.exists() and path.suffix == ".svg"
-    assert result["bytes"] == path.stat().st_size > 1000
-    assert path.read_text(encoding="utf-8", errors="replace").lstrip().startswith("<?xml")
-    assert "svg" not in result
+    file = result["file"]
+    assert file["name"].startswith("plan-") and file["name"].endswith(".svg")
+    assert file["mediaType"] == "image/svg+xml"
+    assert file["text"].lstrip().startswith("<?xml")
+    assert result["bytes"] == len(file["text"].encode("utf-8")) > 1000
     assert "Maße nicht aus dem Bild ablesen" in result["note"]
 
 
@@ -445,16 +445,9 @@ NOT_ON_THE_SURFACE = {
         "about a ray nobody cast. Its three real uses are wired as relations/above, relations/below "
         "and light_incidence, which build the geometry themselves."
     ),
-    "ids_export.answers_as_ids": (
-        "Needs the ANSWERS of a whole conversation, and this surface keeps none: every handler is one "
-        "call in and one result out, by design (see the module docstring on why nothing is retained "
-        "beyond the model handle). Wiring it would mean an answer ledger inside the tool layer, which "
-        "is a host's job. `shopping_list` covers the model-wide half from the briefing's blind spots."
-    ),
     "ids_export.to_xml": (
-        "Reached, but through `write_ids`, which `shopping_list` calls — the XML is validated against "
-        "the bundled XSD on the way to the file. Exposing the string separately would offer an IDS "
-        "that skipped the file the checker actually opens."
+        "Reached, but through `ids_file`, which `shopping_list` calls — the XML is validated against "
+        "the bundled XSD on the way to the file."
     ),
 }
 
