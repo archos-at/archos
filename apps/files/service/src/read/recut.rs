@@ -26,7 +26,7 @@ struct Tally {
 }
 
 impl Tally {
-    fn count(&mut self, recut: Recut) {
+    fn count(&mut self, recut: &Recut) {
         match recut {
             Recut::Cut { .. } => self.cut += 1,
             Recut::Skipped(_) => self.skipped += 1,
@@ -80,8 +80,8 @@ impl Sweep {
         let mut tally = Tally::default();
         for document in leased {
             let recut = if *stop.borrow() || tally.later > 0 { Recut::Later } else { self.cut_again(&document, stop.clone()).await };
-            tally.count(recut);
-            match self.hands.db.recut(&document, recut).await {
+            tally.count(&recut);
+            match self.hands.db.recut(&document, &recut).await {
                 Ok(true) => {}
                 Ok(false) => info!(document = %document.id.0, "a document cut again was taken over by another claim"),
                 Err(error) => warn!(document = %document.id.0, %error, "a document cut again keeps its lease until it lapses"),
@@ -115,7 +115,7 @@ impl Sweep {
 
 fn settled(document: &Document, outcome: Option<Outcome>) -> Recut {
     match outcome {
-        Some(Outcome::Searchable { pages, passages, .. }) => Recut::Cut { pages, passages },
+        Some(Outcome::Searchable { pages, passages, learned, .. }) => Recut::Cut { pages, passages, learned },
         Some(Outcome::Later(_) | Outcome::Released { .. }) => Recut::Later,
         unfit => {
             let why = if unfit.is_some() { NotRecut::Failed } else { NotRecut::KeptReadsMissing };

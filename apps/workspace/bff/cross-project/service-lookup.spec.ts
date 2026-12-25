@@ -14,8 +14,8 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('./audience-reach', () => ({
-  audienceReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: state.restrictedFolders, version: 7, ownProjectId: null })),
-  personReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: true, version: null, ownProjectId: null })),
+  audienceReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: state.restrictedFolders, version: 7 })),
+  personReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: true, version: null })),
 }))
 vi.mock('@/lib/conversations/cross-project-use', () => ({
   recordCrossProjectHandOut: vi.fn(

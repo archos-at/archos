@@ -8,7 +8,8 @@ import { resolveOrgInstructions } from '@/lib/org-instructions/service'
 import { loadProjectFederalState } from '@/lib/project-profile/prompt-view'
 import { loadProjectPromptView } from '@/lib/project-profile/prompt-view-load'
 import { buildProjectMemoryDigest } from '@/lib/projects/memory-service'
-import { requesterOf, type BudgetSnapshot, type RequestContextInput } from '@/lib/request-context'
+import type { BudgetSnapshot, RequestContextInput } from '@/lib/request-context'
+import { requesterOf } from '@/lib/turns/turn-headers.js'
 import { isMemoryReflectionEnabled } from '@/lib/workos/feature-flags'
 
 export interface RunSubject {

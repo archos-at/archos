@@ -127,12 +127,6 @@ export function getRetrievalSettingDefinition(key: string): RetrievalSettingDefi
   return BY_KEY.get(key)
 }
 
-export function retrievalSettingDefaults(): Record<string, number> {
-  const defaults: Record<string, number> = {}
-  for (const setting of RETRIEVAL_SETTINGS) defaults[setting.key] = setting.defaultValue
-  return defaults
-}
-
 export function validateRetrievalSettingValue(key: string, value: number): string | null {
   const definition = getRetrievalSettingDefinition(key)
   if (!definition) return `Unbekannte Einstellung: ${key}`

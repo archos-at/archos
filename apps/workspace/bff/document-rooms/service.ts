@@ -141,16 +141,16 @@ async function listed(
     canWriteDocument(session, opened.doc.id),
   ])
   const { rows: pages, nextCursor } = pageOfList(all, window)
-  const [rooms, keys] = await Promise.all([
+  const [rooms, calibrations] = await Promise.all([
     listRoomsOfPages(opened.version, pages, opened.reader),
-    Promise.all(pages.map((row) => calibrationKey(opened, row.page))),
+    listActiveCalibrationsOfPages(opened.version, pages.map((row) => row.page), opened.reader),
   ])
   const names = await namesOf(session, rooms)
   return {
     versionId: opened.version.versionId,
     nextCursor,
     canCorrect: writable,
-    pages: pages.map((row, index) => pageView(row, rooms, keys[index], names)),
+    pages: pages.map((row) => pageView(row, rooms, keyOf(calibrations, row.page), names)),
   }
 }
 

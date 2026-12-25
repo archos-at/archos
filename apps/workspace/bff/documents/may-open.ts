@@ -1,5 +1,6 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { userHoldsAnyProjectPermission } from '@/lib/authz/any-project-permission'
 import { filterUsersWhoMayReadFolder, filterUsersWhoMayWriteFolder } from '@/lib/authz/folder-access'
 import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
 import { rolesHoldPermission } from '@/lib/authz/org-role-permissions'
@@ -82,12 +83,9 @@ export async function mayWriteDocument(
   }
   if (doc.scope !== 'project' || !doc.projectId) return new Set()
   const projectId = doc.projectId
-  const writers = await inPool(people, PERMISSION_CHECKS_AT_ONCE, async (userId) => {
-    for (const permission of DOCUMENT_WRITE_PERMISSIONS) {
-      if (await userHoldsProjectPermission({ organizationId }, projectId, userId, permission)) return userId
-    }
-    return null
-  })
+  const writers = await inPool(people, PERMISSION_CHECKS_AT_ONCE, async (userId) =>
+    (await userHoldsAnyProjectPermission({ organizationId }, projectId, userId, DOCUMENT_WRITE_PERMISSIONS)) ? userId : null
+  )
   return filterUsersWhoMayWriteFolder(
     organizationId,
     projectId,

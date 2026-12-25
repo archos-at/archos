@@ -488,7 +488,6 @@ class FixtureWorkspace:
                 "projectMemory": None,
                 "orgInstructions": None,
                 "drewOnOtherProjects": False,
-                "referenceProjects": None,
                 **({"workspace": block.replace("{conversation}", conversation or "none")} if block else {}),
             }
         }

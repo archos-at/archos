@@ -5,6 +5,7 @@ import { PROVENANCE_WIRE_KEYS, sanitizeProvenance, type MessageProvenance } from
 import { sanitizeAnswerMeta } from './message-answer-meta'
 import { sanitizeFindings } from './message-findings'
 import { sanitizePromptDetail } from './message-prompt'
+import { isRecord } from '@/lib/agent-api/json-record'
 
 const BACKEND_ANSWER_KEYS: readonly string[] = [
   ...Object.values(PROVENANCE_WIRE_KEYS),
@@ -18,9 +19,6 @@ const BACKEND_ANSWER_KEYS: readonly string[] = [
 ]
 
 const MAX_SOURCES = 200
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const PLACED_BY = ['url', 'file_name', 'document_id', 'citation_key', 'title']
 const IDENTIFYING = ['url', 'fileName', 'documentId', 'citationKey', 'title', 'content'] as const

@@ -4,6 +4,9 @@ import { findFolderPathsInProject, listUnreadableProjectDocuments } from '@/lib/
 
 export const MAX_UNREADABLE_LINES = 20
 
+export const UNREADABLE_UNKNOWN =
+  'documents_unreadable:\n- (gerade nicht abrufbar: ob Dateien dieses Projekts nicht lesbar sind, ist für diese Frage offen)'
+
 export interface UnreadableDocument {
   filename: string
   displayName: string | null
@@ -38,7 +41,8 @@ export async function loadUnreadableDocumentsSection(
       })),
       rows.length > MAX_UNREADABLE_LINES
     )
-  } catch {
-    return ''
+  } catch (error) {
+    console.warn('[project-context] The files nobody could read were not loaded:', error)
+    return UNREADABLE_UNKNOWN
   }
 }

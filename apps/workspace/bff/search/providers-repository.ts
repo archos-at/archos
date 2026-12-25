@@ -32,6 +32,15 @@ const bounded = (page: ProviderPage) => ({
   offset: Math.max(0, Math.trunc(page.offset)),
 })
 
+const countCeiling = ({ limit, offset }: { limit: number; offset: number }): number => Math.max(SEARCH_TOTAL_CAP, offset + limit + 1)
+
+export interface CountedTotal {
+  total: number
+  totalIsLowerBound?: boolean
+}
+
+const countedTotal = (counted: number, ceiling: number): CountedTotal => (counted < ceiling ? { total: counted } : { total: ceiling, totalIsLowerBound: true })
+
 export interface AnnotationQuery {
   text: string | null
   statuses: readonly AnnotationStatus[]
@@ -100,8 +109,9 @@ export async function searchAnnotationRows(
   reach: SearchReach,
   query: AnnotationQuery,
   page: ProviderPage
-): Promise<{ rows: AnnotationSearchRow[]; total: number }> {
+): Promise<{ rows: AnnotationSearchRow[] } & CountedTotal> {
   const { limit, offset } = bounded(page)
+  const ceiling = countCeiling({ limit, offset })
   if (query.statuses.length === 0) return { rows: [], total: 0 }
   const db = getDb()
   const where = annotationWhere(reach, query)
@@ -111,7 +121,7 @@ export async function searchAnnotationRows(
     .innerJoin(documents, eq(documents.id, documentAnnotations.documentId))
     .leftJoin(documentSearchFacets, eq(documentSearchFacets.documentId, documents.id))
     .where(where)
-    .limit(SEARCH_TOTAL_CAP)
+    .limit(ceiling)
     .as('capped')
   const [rows, [{ total }]] = await withTenant({ organizationId: reach.organizationId }, () =>
     Promise.all([
@@ -150,7 +160,7 @@ export async function searchAnnotationRows(
       matchedReply: row.matchedReply === null ? null : String(row.matchedReply),
       createdAt: new Date(row.createdAt),
     })),
-    total: Number(total),
+    ...countedTotal(Number(total), ceiling),
   }
 }
 
@@ -207,8 +217,9 @@ export async function searchFolderRows(
   reach: SearchReach,
   text: string,
   page: ProviderPage
-): Promise<{ rows: FolderSearchRow[]; total: number }> {
+): Promise<{ rows: FolderSearchRow[] } & CountedTotal> {
   const { limit, offset } = bounded(page)
+  const ceiling = countCeiling({ limit, offset })
   const db = getDb()
   const pattern = likeContains(text)
   const where = and(
@@ -222,7 +233,7 @@ export async function searchFolderRows(
     .select({ one: sql`1` })
     .from(projectFolders)
     .where(where)
-    .limit(SEARCH_TOTAL_CAP)
+    .limit(ceiling)
     .as('capped')
   const [rows, [{ total }]] = await withTenant({ organizationId: reach.organizationId }, () =>
     Promise.all([
@@ -249,7 +260,7 @@ export async function searchFolderRows(
       ...row,
       scope: searchShelfOf(row.scope),
     })),
-    total: Number(total),
+    ...countedTotal(Number(total), ceiling),
   }
 }
 

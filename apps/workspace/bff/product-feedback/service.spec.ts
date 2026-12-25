@@ -468,6 +468,7 @@ describe('the triage list reads PostHog', () => {
       limit: 2,
       offset: 0,
     })
+    expect(countFeedbackTicketsByStatus).toHaveBeenCalledWith(config, expect.any(Function), { kind: 'bug' })
     expect(list.source).toBe('posthog')
     expect(list.counts).toEqual(counts)
     expect(list.viewerNotInPosthog).toBe(false)

@@ -1,0 +1,20 @@
+---
+# area: office-knowledge
+# date: 2026-12-25
+fixes:
+  - >
+    A notice that a norm is no longer the binding edition names only the projects
+    you may see. It no longer turns unread again every day after someone else took
+    over the Bürobibliothek.
+  - >
+    A folder of the Bürobibliothek with more than 500 files offers all the norms
+    in it, not only those among the first 500.
+  - >
+    The office overview shows a dash when the number of members, the open
+    invitations or the domains could not be read, where it used to say 0 or none.
+  - >
+    An assistant that asks for a project's mail address no longer offers to switch
+    off the one the project already had.
+  - >
+    A law stays among the project's rules when a newer edition of it replaces an
+    earlier one.

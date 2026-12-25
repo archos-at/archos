@@ -8,7 +8,7 @@ import { DocumentFindingsSection } from '@/features/documents/components/documen
 import type { FileItem } from '@/features/documents/file-types'
 import { deriveDocumentFindings, referencedBy, resolveReferences, toFindingsDocument } from '@/lib/documents/findings'
 import type { DocumentFindingsResponse, DocumentLinks } from '@/lib/documents/findings-wire'
-import type { ProfileFacts } from '@/lib/documents/profile-contradictions'
+import type { ProfileFacts } from '@/lib/project-profile/fact-values'
 import { UploadReportLines } from '@/features/uploads/components/upload-report'
 import { uploadReport, type UploadReport } from '@/lib/upload-batches/upload-report'
 

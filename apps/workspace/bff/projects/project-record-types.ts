@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { isMonth, isOrderedPeriod, type Month } from './month'
+import { isMonth, isOrderedPeriod, monthSchema, type Month } from './month'
 
 const monthField = z
   .string()
@@ -34,26 +34,27 @@ export const projectPersonSchema = z
   })
 export type ProjectPersonInput = z.infer<typeof projectPersonSchema>
 
-export type ProjectPersonKind = 'member' | 'former' | 'added'
+const projectPersonViewSchema = z.object({
+  id: z.string().nullable(),
+  kind: z.enum(['member', 'former', 'added']),
+  userId: z.string().nullable(),
+  name: z.string(),
+  function: z.string().nullable(),
+  company: z.string().nullable(),
+  startedOn: monthSchema.nullable(),
+  endedOn: monthSchema.nullable(),
+})
+export type ProjectPersonView = z.infer<typeof projectPersonViewSchema>
+export type ProjectPersonKind = ProjectPersonView['kind']
 
-export interface ProjectPersonView {
-  id: string | null
-  kind: ProjectPersonKind
-  userId: string | null
-  name: string
-  function: string | null
-  company: string | null
-  startedOn: Month | null
-  endedOn: Month | null
-}
-
-export interface ProjectRecordView {
-  address: string | null
-  startedOn: Month | null
-  startedOnIsDefault: boolean
-  endedOn: Month | null
-  people: ProjectPersonView[]
-  rosterKnown: boolean
-  canEdit: boolean
-  canErase: boolean
-}
+export const projectRecordViewSchema = z.object({
+  address: z.string().nullable(),
+  startedOn: monthSchema.nullable(),
+  startedOnIsDefault: z.boolean(),
+  endedOn: monthSchema.nullable(),
+  people: z.array(projectPersonViewSchema),
+  rosterKnown: z.boolean(),
+  canEdit: z.boolean(),
+  canErase: z.boolean(),
+})
+export type ProjectRecordView = z.infer<typeof projectRecordViewSchema>

@@ -1,8 +1,7 @@
 import { z } from 'zod'
 import { BadRequestError } from '@/lib/api/errors'
 import { CONVERSATION_TAG_KEYS } from '@/lib/conversations/tags'
-import { parseQualityScopeStrict } from '@/lib/quality/scope'
-import { scopeIdsError } from '@/lib/quality/scope-ids'
+import { parseRequestedQualityScope } from '@/lib/quality/requested-scope'
 import {
   FEEDBACK_CONFIDENCE_FILTERS,
   FEEDBACK_MODE_FILTERS,
@@ -34,11 +33,9 @@ export type FeedbackQueryParse =
 const optional = (params: URLSearchParams, key: string): string | undefined => params.get(key) ?? undefined
 
 export function parseFeedbackQuery(params: URLSearchParams, now: Date = new Date()): FeedbackQueryParse {
-  const scoped = parseQualityScopeStrict(params, now)
-  if (!scoped.ok) return { ok: false, error: scoped.error, param: scoped.error === 'invalid_to' ? 'to' : 'from' }
+  const scoped = parseRequestedQualityScope(params, now)
+  if (!scoped.ok) return scoped
   const { scope } = scoped
-  const idsError = scopeIdsError(scope)
-  if (idsError) return { ok: false, ...idsError }
 
   const parsed = ratingsSchema.safeParse({
     [P.verdict]: optional(params, P.verdict),

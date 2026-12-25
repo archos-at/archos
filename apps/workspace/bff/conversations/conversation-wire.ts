@@ -130,6 +130,7 @@ const createMessageSchema = z.object({
   messageType: z.string().min(1).max(64).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   createdAt: z.string().optional(),
+  sentAt: z.string().optional().describe('The sender’s own clock while sending; `createdAt` is read against it.'),
   mentions: z.array(mentionSchema).max(MAX_MENTIONS_PER_MESSAGE).optional(),
   mentionNote: z.string().max(500).nullable().optional(),
 })

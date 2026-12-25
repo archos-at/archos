@@ -3,18 +3,15 @@ import { randomUUID } from 'node:crypto'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { BinEntryRun } from '@/lib/db/schema/bin-entry-runs'
-import { DELETION_LIFECYCLE } from '@/lib/db/schema/deletion-queue'
 import { OFFICE_SHELF, personalShelf, projectShelf, shelfProjectId, type DocumentShelf } from '@/lib/documents/shelf'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, requesterOf, type BinEntryRunPayload } from '@/lib/jobs-queue/types'
 import { binPolicyOf } from '@/lib/projects/bin-shelf'
-import { listPurgeableBinEntries, listReadableBinEntries } from '@/lib/projects/folder-bin'
+import { listPurgeableBinEntries, listRestorableBinEntries } from '@/lib/projects/folder-bin'
 import { failStalledBinEntryRun, findBinEntryRun, insertBinEntryRun, updateBinEntryRun } from './repository'
 import { isBinEntryRunWorking, type BinEntryRefusal, type BinEntryRunView, type StartBinEntryRun } from './types'
 
 export const BIN_EMPTY_REASON = 'bin-empty'
-
-const RESTORABLE: readonly string[] = DELETION_LIFECYCLE.sourcesOf('restore')
 
 export function binEntryRunView(run: BinEntryRun): BinEntryRunView {
   const listed = new Set(run.entryIds)
@@ -57,7 +54,7 @@ async function entriesOf(
   }
   if (!(await access.mayRestore({ isPage: true }))) throw new ForbiddenError('You may not restore from this bin.')
   const restorable = new Set(
-    (await listReadableBinEntries(session.organizationId, shelf, access, RESTORABLE)).map((entry) => entry.folderId)
+    (await listRestorableBinEntries(session.organizationId, shelf, access)).map((entry) => entry.folderId)
   )
   const requested = [...new Set(input.folderIds ?? [])]
   const entryIds = requested.filter((id) => restorable.has(id))

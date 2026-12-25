@@ -7,6 +7,9 @@ export const answerExport = {
   },
   diagramPlaceholder:
     'Diagram — not reproduced in this file. The answer in {productName} shows it as a drawing.',
+  sketchPlaceholder:
+    'Sketch — not reproduced in this file. The answer in {productName} shows it as a drawing.',
+  diagramSource: 'Diagram ({language}) — here as source text, in the original as a drawing.',
   question: 'Question',
   answer: 'Answer',
   project: 'Project',

@@ -38,6 +38,7 @@ export default async function AppShellLayout({
     <ShellNormDialog>
     <AppShellChrome
       projects={chrome.projects}
+      projectsFailed={chrome.projectsFailed}
       projectActivity={chrome.projectActivity}
       openSetups={chrome.openSetups}
       projectOverviewAfter={<RecentlyDeleted canManageCompliance={chrome.navFlags.canManageCompliance} />}

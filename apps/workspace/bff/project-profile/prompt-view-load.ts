@@ -15,23 +15,28 @@ export async function loadProjectPromptView(
 ): Promise<string | null> {
   if (!projectId) return null
 
-  const build = async (): Promise<string | null> => {
-    const [stored, documents] = await Promise.all([
-      storedViewAsShown(projectId, organizationId),
-      loadDocumentRolesPromptSection(projectId, organizationId),
-    ])
-    const combined = [stored ? normalizeLegacyPromptView(stored).trim() : null, documents]
-      .filter(Boolean)
-      .join('\n\n')
-      .trim()
-    return combined || null
-  }
-
   const [view, unreadable] = await Promise.all([
-    cachedProjectPromptView(projectId, organizationId, build),
+    viewWithDocuments(projectId, organizationId),
     loadUnreadableDocumentsSection(projectId, organizationId),
   ])
   return [view, unreadable].filter(Boolean).join('\n\n') || null
+}
+
+/** Without the documents when they cannot be read, and then for this one call only: what lacks a part is never kept. */
+async function viewWithDocuments(projectId: string, organizationId: string | null | undefined): Promise<string | null> {
+  const profileView = async () => {
+    const stored = await storedViewAsShown(projectId, organizationId)
+    return stored ? normalizeLegacyPromptView(stored).trim() : null
+  }
+  try {
+    return await cachedProjectPromptView(projectId, organizationId, async () => {
+      const parts = await Promise.all([profileView(), loadDocumentRolesPromptSection(projectId, organizationId)])
+      return parts.filter(Boolean).join('\n\n').trim() || null
+    })
+  } catch (error) {
+    console.warn(`[prompt view] the documents of project ${projectId} were not read:`, error)
+    return profileView()
+  }
 }
 
 async function profileAndGate(projectId: string, organizationId: string | null | undefined) {

@@ -14,8 +14,8 @@ import {
   ensureTargetFolder,
   RENDER_LEASE_RETRY_MS,
   uploadOrFailure,
-  type AttachmentFact,
 } from '@/lib/mail-thread/append'
+import type { AttachmentFact } from '@/lib/mail-thread/attachment-rows'
 import { mailOriginIngestFacts } from '@/lib/mail-thread/ingest-facts'
 import { domainOf } from '@/lib/mail-thread/mail-threading'
 import type { MailThreadLocale } from '@/lib/mail-thread/mail-thread-vocabulary'

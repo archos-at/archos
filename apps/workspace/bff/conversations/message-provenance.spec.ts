@@ -3,7 +3,6 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { LEGACY_AGENT_AUTHORED_LANE } from '@/lib/legacy-lane-names'
 import {
   boundSteps,
   MAX_THINKING_STEPS,
@@ -297,6 +296,16 @@ describe('a stored step is the wire v2 shape and nothing else', () => {
     expect(Object.keys(result!.thinkingSteps![0].detail!)).toHaveLength(16)
     expect(result!.thinkingSteps![1]).not.toHaveProperty('detail')
   })
+
+  it('keeps each document of a file run whole and beside its own id', () => {
+    const name = `${'Leistungsverzeichnis Baumeisterarbeiten '.repeat(2)}Haus A.docx`
+    const other = name.replace('Haus A', 'Haus B')
+    const detail = { documents: [name, other, 'Raumliste.xlsx'], document_ids: ['doc-1', '', 'doc-3'], editing: [''] }
+
+    const result = sanitizeProvenance({ thinkingSteps: [step({ kind: 'status', slot: 'file-run:1', detail })] })
+
+    expect(result!.thinkingSteps![0].detail).toEqual({ documents: detail.documents, document_ids: detail.document_ids })
+  })
 })
 
 describe('a stopped answer says so after a reload', () => {
@@ -309,6 +318,7 @@ describe('a stopped answer says so after a reload', () => {
 
 describe('a step stored before the English names', () => {
   it('reads its lanes, its locator event and its degraded reason in English', () => {
+    const formerAgentLane = 'office_piloti'
     const result = sanitizeProvenance({
       degradedReasons: ['grundlage_unread'],
       thinkingSteps: [
@@ -317,8 +327,8 @@ describe('a step stored before the English names', () => {
           traceLanes: [
             { key: 'building_law_ris', label: 'Rechtsquelle', hitCount: 1, sources: [], signal: 'law', kind: 'building_law' },
             {
-              key: LEGACY_AGENT_AUTHORED_LANE,
-              label: 'Piloti-Dokument',
+              key: formerAgentLane,
+              label: 'Dokument',
               hitCount: 1,
               sources: [],
               signal: 'office',
@@ -343,7 +353,7 @@ describe('a step stored before the English names', () => {
     expect(result!.degradedReasons).toEqual(['basis_unread'])
     expect(result!.thinkingSteps![0].traceLanes!.map((lane) => [lane.key, lane.kind])).toEqual([
       ['building_law_ris', 'building_law'],
-      [LEGACY_AGENT_AUTHORED_LANE, 'office'],
+      [formerAgentLane, 'office'],
       ['office_agent', 'office'],
     ])
     expect(result!.thinkingSteps![1].turnEvent).toEqual({

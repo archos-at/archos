@@ -23,7 +23,6 @@ vi.mock('./version-repository', () => ({
   findPublishedVersion: vi.fn().mockResolvedValue(null),
   findOpenVersion: vi.fn().mockResolvedValue(null),
   listDocumentVersionSummaries: vi.fn().mockResolvedValue([]),
-  nextVersionNumber: vi.fn().mockResolvedValue(2),
   compareAndSwapVersionState: vi.fn().mockResolvedValue(null),
   promoteVersionToPublished: vi.fn().mockResolvedValue(null),
   setDocumentLifecycle: vi.fn(),
@@ -664,6 +663,7 @@ describe('deleteDocument', () => {
       expect.objectContaining({
         action: 'document.deleted',
         organizationId: 'org-1',
+        targetId: 'doc-1',
         filedIn: { projectId: projectDoc.projectId, folderId: projectDoc.folderId },
       })
     )
@@ -1062,6 +1062,17 @@ describe('the authorship gate on the (collection, filename) join', () => {
       expect(String(documentCalls()[0]?.[0])).toBe(
         'http://backend:8000/v1/collections/proj_abc/documents/by-id/doc-1/visual-details'
       )
+    })
+
+    it.each<[string, () => Promise<unknown>]>([
+      ['cannot be reached', async () => { throw new Error('connect ECONNREFUSED') }],
+      ['refuses', async () => ({ ok: false, status: 500, json: async () => ({ detail: 'boom' }) })],
+      ['answers something unreadable', async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('no JSON') } })],
+    ])('says so when the service %s, instead of showing a file without described pages', async (_label, answer) => {
+      vi.mocked(findDocumentInOrg).mockResolvedValue(humanDoc)
+      mockFetch.mockImplementation(answer)
+
+      await expect(getDocumentVisualDetails(session, 'doc-1')).rejects.toBeInstanceOf(UpstreamError)
     })
   })
 

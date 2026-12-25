@@ -10,7 +10,8 @@ import {
   type CachedCompliance,
 } from './compliance-cache'
 import { basisKey, ruleBases } from './rule-basis'
-import { contextAt, contextUse } from './rule-basis.fixtures'
+import { contextUse } from '@/lib/base-knowledge/context/wire.fixtures'
+import { contextAt } from './rule-basis.fixtures'
 import { BIM_RULES } from './rules'
 
 const value = (label: string): CachedCompliance => ({

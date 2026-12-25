@@ -88,4 +88,12 @@ describe('the live stream of a turn (ADR-0088)', () => {
     readers(session.userId) // and given back
     await expect(stillMayWatchConversation(session, 'conv_1')).resolves.toBe(true)
   })
+
+  it('keeps an open stream when the re-check itself fails, because the access was not refused', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.mocked(findConversationTenancy).mockRejectedValueOnce(new Error('connection terminated'))
+
+    await expect(stillMayWatchConversation(session, 'conv_1')).resolves.toBe(true)
+    expect(warned).toHaveBeenCalled()
+  })
 })

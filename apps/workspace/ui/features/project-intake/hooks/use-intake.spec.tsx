@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { INTAKE_READING, INTAKE_READY, INTAKE_WAITING } from '@/app/dev/_fixtures/project-intake'
 import type { ProjectIntakeClient } from '@/lib/project-intake/client'
+import { intakeDecisionsRequestSchema, MAX_INTAKE_DECISIONS } from '@/lib/project-intake/types'
 import { INTAKE_POLL_MS, useIntake } from './use-intake'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
@@ -60,6 +61,25 @@ describe('useIntake', () => {
     expect(ok).toBe(false)
     expect(result.current.view).toBe(INTAKE_WAITING)
     expect(toast.error).toHaveBeenCalledWith('2 decisions were not taken.')
+  })
+
+  it('sends more decisions than one call takes in several, one after the other', async () => {
+    client.decide.mockImplementation(async (_project, decisions) => {
+      intakeDecisionsRequestSchema.parse({ decisions })
+      return { results: decisions.map(({ key }) => ({ key, ok: key !== 'key_70' })), intake: INTAKE_WAITING }
+    })
+    const { result } = mount()
+    const decisions = Array.from({ length: MAX_INTAKE_DECISIONS * 2 + 5 }, (_, index) => ({ key: `key_${index}`, action: 'confirm' as const }))
+
+    let ok = true
+    await act(async () => {
+      ok = await result.current.decide(decisions)
+    })
+
+    expect(client.decide.mock.calls.flatMap(([, sent]) => sent)).toEqual(decisions)
+    expect(result.current.view).toBe(INTAKE_WAITING)
+    expect(ok).toBe(false)
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('1 decision was not taken.')
   })
 
   it('says a failed call failed, and leaves the view alone', async () => {

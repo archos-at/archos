@@ -1,6 +1,10 @@
+use crate::read::understanding::document::DocumentType;
 use caseless::default_case_fold_str;
 use fancy_regex::{Captures, Regex};
+use passages::Passage;
+use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
+use utoipa::ToSchema;
 
 const MOST: usize = 60;
 const PART: &str = r"\d{1,5}(?:[-‑]\d{1,4})*(?:\s?[A-Z](?![A-Za-z]))?";
@@ -19,6 +23,38 @@ const DOCUMENT_WORDS: [(&str, &str); 11] = [
     (r"(?:Bau)?[Bb]escheid", "permit"),
     (r"(?:Besprechungs|Bau)?[Pp]rotokoll", "meeting_minutes"),
 ];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, strum::IntoStaticStr)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+pub(crate) enum ReferenceKind {
+    Norm,
+    Law,
+    Plan,
+    Document,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub(crate) struct Reference {
+    pub(crate) kind: ReferenceKind,
+    pub(crate) key: String,
+    pub(crate) label: String,
+    pub(crate) pages: Vec<u32>,
+}
+
+impl Reference {
+    pub(crate) fn indexed(&self) -> String {
+        let kind: &str = self.kind.into();
+        format!("{kind}:{}", self.key)
+    }
+}
+
+struct Hit {
+    at: usize,
+    kind: ReferenceKind,
+    key: String,
+    label: String,
+}
 
 struct Patterns {
     norms: Regex,
@@ -83,16 +119,18 @@ fn each<'r, 't>(pattern: &'r Regex, text: &'t str) -> impl Iterator<Item = Captu
     pattern.captures_iter(text).map_while(Result::ok)
 }
 
-fn found(patterns: &Patterns, text: &str) -> Vec<(&'static str, String)> {
-    let mut hits: Vec<(usize, &'static str, String)> = Vec::new();
+fn found(patterns: &Patterns, text: &str) -> Vec<Hit> {
+    let mut hits: Vec<Hit> = Vec::new();
     for hit in each(&patterns.norms, text) {
         if let Some(designation) = hit.name("designation") {
-            hits.push((designation.start(), "norm", norm_key(patterns, &spaced(designation.as_str()))));
+            let label = spaced(designation.as_str());
+            hits.push(Hit { at: designation.start(), kind: ReferenceKind::Norm, key: norm_key(patterns, &label), label });
         }
     }
     for hit in each(&patterns.laws, text) {
         if let (Some(whole), Some(number), Some(law)) = (hit.get(0), hit.name("number"), hit.name("law")) {
-            hits.push((whole.start(), "law", default_case_fold_str(&format!("§ {} {}", number.as_str(), spaced(law.as_str())))));
+            let label = format!("§ {} {}", number.as_str(), spaced(law.as_str()));
+            hits.push(Hit { at: whole.start(), kind: ReferenceKind::Law, key: default_case_fold_str(&label), label });
         }
     }
     let mut plan_spans: Vec<(usize, usize)> = Vec::new();
@@ -107,45 +145,59 @@ fn found(patterns: &Patterns, text: &str) -> Vec<(&'static str, String)> {
                 continue;
             }
             plan_spans.push((token.start(), token.end()));
-            hits.push((token.start(), "plan", plan_key(patterns, trimmed)));
+            hits.push(Hit { at: token.start(), kind: ReferenceKind::Plan, key: plan_key(patterns, trimmed), label: spaced(trimmed) });
         }
     }
     for hit in each(&patterns.documents, text) {
         if let Some(word) = hit.name("word")
             && let Some(key) = document_type(patterns, word.as_str())
         {
-            hits.push((word.start(), "document", key.to_owned()));
+            hits.push(Hit { at: word.start(), kind: ReferenceKind::Document, key: key.to_owned(), label: spaced(word.as_str()) });
         }
     }
-    hits.sort_by_key(|(at, _, _)| *at);
-    hits.into_iter().map(|(_, kind, key)| (kind, key)).collect()
+    hits.sort_by_key(|hit| hit.at);
+    hits
 }
 
-pub(crate) fn references<'a>(texts: impl IntoIterator<Item = &'a str>, own_type: Option<&str>) -> Vec<String> {
+fn names(key: &str, document_type: DocumentType) -> bool {
+    serde_json::to_value(document_type).is_ok_and(|named| named == *key)
+}
+
+pub(crate) fn references(passages: &[Passage], own_type: Option<DocumentType>) -> Vec<Reference> {
     let Some(patterns) = PATTERNS.as_ref() else { return Vec::new() };
-    let mut seen: Vec<(&'static str, String)> = Vec::new();
-    for text in texts {
-        for (kind, key) in found(patterns, text) {
-            if kind == "document" && Some(key.as_str()) == own_type {
+    let mut seen: Vec<Reference> = Vec::new();
+    for passage in passages {
+        for Hit { kind, key, label, .. } in found(patterns, &passage.text) {
+            if kind == ReferenceKind::Document && own_type.is_some_and(|own| names(&key, own)) {
                 continue;
             }
-            if seen.len() < MOST && !seen.iter().any(|(known_kind, known)| *known_kind == kind && *known == key) {
-                seen.push((kind, key));
+            if let Some(known) = seen.iter_mut().find(|known| known.kind == kind && known.key == key) {
+                if !known.pages.contains(&passage.page) {
+                    known.pages.push(passage.page);
+                }
+            } else if seen.len() < MOST {
+                seen.push(Reference { kind, key, label, pages: vec![passage.page] });
             }
         }
     }
-    let mut values: Vec<String> = Vec::new();
-    for value in seen.into_iter().map(|(kind, key)| default_case_fold_str(&format!("{kind}:{key}"))) {
-        if !values.contains(&value) {
-            values.push(value);
-        }
+    for reference in &mut seen {
+        reference.pages.sort_unstable();
     }
-    values
+    seen
 }
 
 #[cfg(test)]
 mod reference_rules {
     use super::*;
+    use passages::Place;
+
+    fn passage(page: u32, text: &str) -> Passage {
+        Passage { text: text.to_owned(), page, place: Place::Page { page }, changes: None }
+    }
+
+    fn found_in(text: &str, own_type: Option<DocumentType>) -> Vec<String> {
+        references(&[passage(1, text)], own_type).iter().map(Reference::indexed).collect()
+    }
 
     #[test]
     fn the_patterns_compile() {
@@ -157,7 +209,7 @@ mod reference_rules {
         let text = "Gemäß ÖNORM B 1800 und OIB-Richtlinie 2 sowie § 81 Abs. 2 BauO für Wien, siehe Plan A-101 \
                     und lt. Brandschutzkonzept. Das Detail: EP-03 zeigt nach ONORM EN 1991-1-1.";
         assert_eq!(
-            references([text], None),
+            found_in(text, None),
             [
                 "norm:önorm b 1800",
                 "norm:oib-rl 2",
@@ -172,13 +224,21 @@ mod reference_rules {
 
     #[test]
     fn a_documents_own_type_is_not_a_reference() {
-        assert_eq!(references(["siehe Brandschutzkonzept"], Some("fire_safety_concept")), Vec::<String>::new());
-        assert_eq!(references(["siehe Brandschutzkonzept"], Some("permit")), ["document:fire_safety_concept"]);
+        assert_eq!(found_in("siehe Brandschutzkonzept", Some(DocumentType::FireSafetyConcept)), Vec::<String>::new());
+        assert_eq!(found_in("siehe Brandschutzkonzept", Some(DocumentType::Permit)), ["document:fire_safety_concept"]);
     }
 
     #[test]
     fn a_letter_after_a_norm_number_belongs_to_it_only_alone() {
-        assert_eq!(references(["DIN 4102 B und DIN 4102 Brandschutz"], None), ["norm:din 4102 b", "norm:din 4102"]);
-        assert_eq!(references(["Plan A-12:3 und Plan B-4"], None), ["plan:b-4"]);
+        assert_eq!(found_in("DIN 4102 B und DIN 4102 Brandschutz", None), ["norm:din 4102 b", "norm:din 4102"]);
+        assert_eq!(found_in("Plan A-12:3 und Plan B-4", None), ["plan:b-4"]);
+    }
+
+    #[test]
+    fn a_reference_keeps_the_words_it_first_stands_in_and_every_page_it_stands_on_once() {
+        let read = [passage(4, "gemäß OIB-Richtlinie  2 und OIB-RL 2"), passage(2, "laut OIB-RL 2, siehe Baubeschreibung"), passage(4, "OIB-RL 2")];
+        let found = references(&read, None);
+        let told: Vec<_> = found.iter().map(|reference| (reference.key.as_str(), reference.label.as_str(), reference.pages.as_slice())).collect();
+        assert_eq!(told, [("oib-rl 2", "OIB-Richtlinie 2", &[2, 4][..]), ("building_description", "Baubeschreibung", &[2][..])]);
     }
 }

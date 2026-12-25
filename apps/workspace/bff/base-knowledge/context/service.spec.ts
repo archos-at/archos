@@ -8,8 +8,6 @@
  * built from nothing.
  */
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import type { EditionBindings } from './resolve'
@@ -47,7 +45,7 @@ vi.mock('./last-answer', async (original) => ({ ...(await original<typeof import
 
 import { graphFromProposals } from '../chain/from-proposals'
 import { editionBindingsOf } from './resolve'
-import { proposedRecordSchema } from '../platform/wire'
+import { packRecords, readPack } from '../platform/testing/packs'
 import { contextCacheKey, contextDigest, contextForPage, knowledgeContextForJurisdiction, knowledgeContextForStatedSite, knowledgeContextForTurn, referenceDateOf, shapeOf } from './service'
 import { knowledgeContextSchema } from './wire'
 
@@ -151,10 +149,8 @@ describe('contextDigest', () => {
   })
 })
 
-const packs = join(process.cwd(), '..', '..', 'configs', 'knowledge-packs')
-const records = (name: string) => (JSON.parse(readFileSync(join(packs, name), 'utf8')) as { records: Record<string, unknown>[] }).records
-const AUSTRIA_PACKS = graphFromProposals(proposedRecordSchema.array().parse([...records('eu.json'), ...records('at.json')]))
-const A8 = records('at-golden-cases.json').find((record) => record.key === 'at-a8-edition-on-filing-day-with-interval') as {
+const AUSTRIA_PACKS = graphFromProposals([...packRecords('eu.json'), ...packRecords('at.json')])
+const A8 = readPack('at-golden-cases.json').records.find((record) => record.key === 'at-a8-edition-on-filing-day-with-interval') as {
   context: { territoryId: string; referenceDate: string }
   expected: { edition: { editionKey: string; role: string }; citations: { alsoKnownAs: string[] }[] }
 }

@@ -44,4 +44,3 @@ export const taskTemplates = pgTable(
 )
 
 export type TaskTemplateRow = typeof taskTemplates.$inferSelect
-export type NewTaskTemplateRow = typeof taskTemplates.$inferInsert

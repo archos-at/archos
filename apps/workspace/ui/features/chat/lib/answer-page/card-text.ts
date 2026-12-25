@@ -1,4 +1,4 @@
-import type { ListItem, Paragraph, PhrasingContent, RootContent, Table } from 'mdast'
+import type { List, ListItem, Paragraph, PhrasingContent, RootContent, Table } from 'mdast'
 import { writeMarkdown } from '@/features/documents/pages/lib/page-syntax'
 import type { Translator } from '@/i18n/translate'
 import type { DocBlock, DocRun } from '@/lib/answer-export/blocks'
@@ -16,7 +16,7 @@ function phrasing({ text, bold, italic, mono }: DocRun): PhrasingContent[] {
 const inOneLine = (runs: readonly DocRun[]): PhrasingContent[] => runs.flatMap((run) => phrasing({ ...run, text: run.text.split(LINE_BREAK).join(' ') }))
 
 const paragraph = (children: PhrasingContent[]): Paragraph => ({ type: 'paragraph', children })
-const list = (items: PhrasingContent[][], start: number | null = null): RootContent => ({
+const list = (items: PhrasingContent[][], start: number | null = null): List => ({
   type: 'list',
   ordered: start !== null,
   start,
@@ -26,10 +26,17 @@ const list = (items: PhrasingContent[][], start: number | null = null): RootCont
 
 const COUNTED = /^(\d+)\. $/
 
-function bullets(items: readonly DocRun[][]): RootContent {
-  const counts = items.map(([lead]) => COUNTED.exec(lead?.text ?? '')?.[1])
+function bullets(items: readonly DocRun[][], levels: readonly number[] = items.map(() => 0)): List {
+  const tops = items.flatMap((_, at) => (levels[at] === levels[0] ? [at] : []))
+  const counts = tops.map((at) => COUNTED.exec(items[at][0]?.text ?? '')?.[1])
   const isCounted = counts.every((count) => count !== undefined)
-  return isCounted ? list(items.map((runs) => inOneLine(runs.slice(1))), Number(counts[0])) : list(items.map(inOneLine))
+  const points = list(tops.map((at) => inOneLine(isCounted ? items[at].slice(1) : items[at])), isCounted ? Number(counts[0]) : null)
+  points.children.forEach((point, nth) => {
+    const [from, to] = [tops[nth] + 1, tops[nth + 1]]
+    const below = items.slice(from, to)
+    if (below.length > 0) point.children.push(bullets(below, levels.slice(from, to)))
+  })
+  return points
 }
 
 const isLabelAndValue = (row: readonly DocRun[][]): boolean => row.length === 2
@@ -57,7 +64,7 @@ function blockOf(block: DocBlock): RootContent {
       return block.style === 'quote' ? { type: 'blockquote', children: [words] } : words
     }
     case 'bullets':
-      return bullets(block.items)
+      return bullets(block.items, block.levels)
     case 'table':
       return table(block.head, block.rows)
     case 'rule':

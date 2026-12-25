@@ -42,5 +42,3 @@ export const folderCards = pgTable(
     statusCheck: check('folder_cards_status_check', sql`${table.status} IN ('fresh', 'stale', 'failed')`),
   }),
 )
-
-export type FolderCardRow = typeof folderCards.$inferSelect

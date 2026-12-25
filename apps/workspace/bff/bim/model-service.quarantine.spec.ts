@@ -87,7 +87,7 @@ const quarantinedOfficeShelfIfc = (): Document =>
     filename: 'Haus-A.ifc',
     createdBy: 'uploader-1',
     status: 'quarantined',
-    errorMessage: 'quarantined:{"reasons":[{"kind":"term","term":"Honorar"}]}',
+    quarantine: { reasons: [{ kind: 'term', term: 'Honorar' }] },
   })
 
 beforeEach(() => {

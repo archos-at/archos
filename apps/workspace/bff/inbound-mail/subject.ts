@@ -1,13 +1,12 @@
-const LEADER = /^(?:re|aw|antw|antwort|wg|fw|fwd|wtr|tr|sv|vs|rif|r|rv|enc|odp|pd|doorst|vl|ynt)(?:\[\d+\]|\(\d+\))?\s*[:：]\s*/iu
-const GATEWAY = /^(?:\[\s*(?:extern|external|ext|extern\s*e-mail|caution)\s*\]|(?:extern|external|caution)\s*[:\-–])\s*/iu
-const TRAILER = /\s*\((?:fwd|fw)\)\s*$/iu
+import { SUBJECT_GATEWAY, SUBJECT_LEADER, SUBJECT_TRAILER } from '@/lib/mail-thread/mail-threading'
+
 const FORWARD_LEADER = /^(?:wg|fw|fwd|wtr|tr|vl|enc|pd|doorst|rv|ynt)(?:\[\d+\]|\(\d+\))?\s*[:：]/iu
 
 export function displaySubject(subject: string | null | undefined): string | null {
   let current = (subject ?? '').replace(/\s+/gu, ' ').trim()
   for (let previous = ''; previous !== current; ) {
     previous = current
-    current = current.replace(TRAILER, '').replace(LEADER, '').replace(GATEWAY, '').trim()
+    current = current.replace(SUBJECT_TRAILER, '').replace(SUBJECT_LEADER, '').replace(SUBJECT_GATEWAY, '').trim()
   }
   return current === '' ? null : current
 }
@@ -17,7 +16,7 @@ export function isForwardSubject(subject: string | null | undefined): boolean {
   for (let previous = ''; previous !== current; ) {
     if (FORWARD_LEADER.test(current)) return true
     previous = current
-    current = current.replace(LEADER, '').replace(GATEWAY, '').trim()
+    current = current.replace(SUBJECT_LEADER, '').replace(SUBJECT_GATEWAY, '').trim()
   }
   return false
 }

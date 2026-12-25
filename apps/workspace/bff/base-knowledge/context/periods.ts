@@ -1,3 +1,4 @@
+import { addCalendarDays } from '@/lib/format'
 import { inInterval } from '../chain/territory-chain'
 import { nameOf, provisionAddressOf } from '../chain/text'
 import type { Deviation, EditionBinding, EditionBindings } from './resolve'
@@ -8,12 +9,6 @@ interface Period {
   until: string | null
   deviations: readonly string[]
   started: EditionBinding
-}
-
-export function dayBefore(day: string): string {
-  const date = new Date(`${day}T00:00:00Z`)
-  date.setUTCDate(date.getUTCDate() - 1)
-  return date.toISOString().slice(0, 10)
 }
 
 function named(deviations: readonly Deviation[]): string[] {
@@ -97,10 +92,10 @@ export function periodsOf(held: EditionBindings, date: string): Map<string, Edit
     for (const territoryId of binding.territoryIds) {
       if (onTheDay) {
         const run = runOf(held, binding, territoryId)
-        const until = run.to ? dayBefore(run.to) : null
+        const until = run.to ? addCalendarDays(run.to, -1) : null
         entry.bindings.push(stated(held, binding, territoryId, { since: run.from, until, deviations: deviationsOn(deviations, date), started: run.first }))
       } else {
-        const until = validTo ? dayBefore(validTo) : null
+        const until = validTo ? addCalendarDays(validTo, -1) : null
         entry.periods.push(stated(held, binding, territoryId, { since: validFrom, until, deviations: deviationsWithin(deviations, validFrom, validTo), started: binding }))
       }
     }

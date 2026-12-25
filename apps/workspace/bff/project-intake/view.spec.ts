@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import type { ProjectProfile } from '@/lib/project-profile/types'
 import type { ProjectIntakeRow } from '@/lib/db/schema/project-intakes'
-import type { Need } from './types'
+import { MAX_DISPLAY_LENGTH, suggestionGroupSchema, type Need } from './types'
 import { buildIntakeView, readingDocumentProgress, readingSite } from './view'
 import { AT_SETUP_RECORDS } from './at-setup.fixtures'
 
@@ -108,6 +108,18 @@ describe('buildIntakeView', () => {
       ])
     )
     expect(JSON.stringify(groups)).not.toContain('nicht_im_assistenten')
+  })
+
+  it('shows a long answer cut, within what the view may carry, and keeps the value whole', () => {
+    const value = 'Ein Zubau zum Bestand. '.repeat(60)
+    const fact = { value, confidence: 'confirmed' as const, source: 'onboarding' as const, updatedAt: NOW }
+    const { groups } = buildIntakeView({ ...input(), profile: { ...profile, facts: { context_description: fact } } })
+    const item = groups.flatMap((group) => group.items).find((entry) => entry.key === 'context_description')
+
+    expect(item?.value).toBe(value)
+    expect(item?.display).toMatch(/^Ein Zubau.*…$/)
+    expect(item?.display).toHaveLength(MAX_DISPLAY_LENGTH)
+    expect(groups.map((group) => suggestionGroupSchema.safeParse(group).success)).not.toContain(false)
   })
 
   it('says who confirmed a value: the reader, a colleague by name, or nobody known', () => {

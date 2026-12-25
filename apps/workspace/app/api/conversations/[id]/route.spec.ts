@@ -40,6 +40,8 @@ vi.mock('@/lib/session-documents/cleanup', async (importOriginal) => ({
   deleteSessionCollection: vi.fn(async () => ({ ok: true })),
 }))
 vi.mock('@/lib/inbox/repository', () => ({ deleteItemsForResource: vi.fn() }))
+vi.mock('@/lib/conversations/working-directory', () => ({ discardConversationDrafts: vi.fn(async () => true) }))
+
 vi.mock('@/lib/conversations/repository', () => ({
   deleteConversationInOrg: vi.fn(),
   findConversationInOrg: vi.fn(),

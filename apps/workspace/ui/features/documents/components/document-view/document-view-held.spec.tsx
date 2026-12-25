@@ -9,8 +9,7 @@ describe('DocumentView', () => {
     const HELD = {
       ...mockFile,
       status: 'quarantined',
-      errorMessage:
-        'quarantined:{"reasons":[{"kind":"term","term":"Lohnzettel","count":2,"pages":[2,5]}],"checked":"full"}',
+      quarantine: { reasons: [{ kind: 'term' as const, term: 'Lohnzettel', count: 2, pages: [2, 5] }], checked: 'full' as const },
     }
 
     const stubHeld = (access: { canReview: boolean; canAskForReview: boolean }) => {

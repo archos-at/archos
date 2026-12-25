@@ -13,9 +13,9 @@ import {
   countByFolder,
   countEntries,
   matchesQuery,
-  subtreeOf,
 } from '@/lib/base-knowledge/office/listing'
 import type { BaseKnowledgeEntry, BaseKnowledgeList, ListEntriesQuery } from '@/lib/base-knowledge/wire'
+import { subtreeOf } from '@/lib/projects/folders'
 import { BASE_KNOWLEDGE_ENTRIES, BASE_KNOWLEDGE_FOLDERS, BASE_KNOWLEDGE_TERRITORIES, NORM_RECOGNITION } from '../_fixtures/base-knowledge'
 import { buildPdf, type PdfLine } from '../_fixtures/sample-pdf'
 import { FilePreviewBridge } from '@/features/documents/components/file-preview-host'

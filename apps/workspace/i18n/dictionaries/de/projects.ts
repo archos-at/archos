@@ -30,6 +30,7 @@ export const projects: typeof en.projects = {
       description: 'Weder Name noch Adresse oder Bauherr entspricht Ihrer Suche.',
       clear: 'Suche löschen',
     },
+    loadError: 'Ihre Projekte konnten nicht geladen werden.',
     empty: {
       title: 'Sie sind noch in keinem Projekt',
       description:
@@ -493,7 +494,6 @@ export const projects: typeof en.projects = {
       takePhoto: 'Foto aufnehmen',
       loading: 'Zuordnungen werden geladen …',
       boundAria: 'Zugeordnet als {role}',
-      suggested: 'vorgeschlagen',
       unbindAria: '{name} nicht mehr als {role} führen',
       heldUntilSave: 'wird beim Speichern zugeordnet',
       discardAria: '{name} nicht als {role} führen',

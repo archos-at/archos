@@ -22,7 +22,6 @@ export interface PlaceAsked {
 }
 
 const PAGES_AT_ONCE = 100
-const MOST_PAGES = 1_000
 
 export const kindOfStored = ({ scope }: Pick<Document, 'scope'>): SourceKind => (scope === 'office_shelf' ? 'office' : 'project')
 
@@ -50,14 +49,13 @@ export function placeFinder(): (file: StoredFile, asked: PlaceAsked) => Promise<
 
   async function pageHolding(organizationId: string, fileId: string, quote: string): Promise<number | 'absent' | 'unread'> {
     let withText = 0
-    for (let from = 1; from <= MOST_PAGES; from += PAGES_AT_ONCE) {
+    for (let from = 1; ; from += PAGES_AT_ONCE) {
       const pages = await once(`pages ${fileId} ${from}`, () => files.pages(organizationId, fileId, { from, limit: PAGES_AT_ONCE }))
       withText += pages.filter((page) => page.text.trim() !== '').length
       const holding = pages.find((page) => standsIn(page.text, quote))
       if (holding) return holding.number
-      if (pages.length < PAGES_AT_ONCE) break
+      if (pages.length < PAGES_AT_ONCE) return withText === 0 ? 'unread' : 'absent'
     }
-    return withText === 0 ? 'unread' : 'absent'
   }
 
   return async ({ organizationId, fileId }, { page, quote }) => {

@@ -9,6 +9,7 @@ import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import { AnnotationRequestError } from '@/lib/annotations/client'
 import { useAnnotationPhotos, type PhotoTransport } from '../../../hooks/use-annotation-photos'
 import { Composer, type ComposerSend } from '../composer'
+import { GuestAccessProvider } from '../guests/guest-access'
 import { MessagePhotos } from './message-photos'
 
 const jpeg = (name = 'site.jpg'): File => new File([new Uint8Array(64)], name, { type: 'image/jpeg' })
@@ -69,6 +70,13 @@ describe('a photo in the reply composer', () => {
   })
 })
 
+const guestSession = {
+  guest: { id: 'guest_lena', name: 'Lena Gruber', label: null },
+  document: { id: 'doc_1', name: 'Ground floor', picture: false },
+  reviewOpen: true,
+  expiresAt: '2026-12-05T09:00:00.000Z',
+}
+
 describe('the photos of a sent message', () => {
   const photos = [
     { id: 'p1', addedBy: 'user_anna', addedAt: '2026-12-04T09:00:00.000Z' },
@@ -89,5 +97,18 @@ describe('the photos of a sent message', () => {
 
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByTestId('review-photo-viewer')).not.toBeInTheDocument())
+  })
+
+  it('asks a guest’s own photo route on the page their link opened', async () => {
+    render(
+      <GuestAccessProvider session={guestSession}>
+        <MessagePhotos documentId="doc_1" photos={photos} />
+      </GuestAccessProvider>
+    )
+
+    const thumbnails = screen.getAllByTestId('review-photos-open')
+    expect(thumbnails[0]?.querySelector('img')).toHaveAttribute('src', '/api/guest/review/photos/p1?size=thumbnail')
+    await userEvent.click(thumbnails[0] as HTMLElement)
+    expect(await screen.findByTestId('review-photo-viewer-image')).toHaveAttribute('src', '/api/guest/review/photos/p1')
   })
 })

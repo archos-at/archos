@@ -1,8 +1,7 @@
 import type { JSX } from 'react'
-import { ShieldAlert } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { isOrgAdmin } from '@/lib/authz/organizations'
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { NoAccessCard } from '@/components/settings/no-access-card'
 import { PageHeader } from '@/components/ui/page-header'
 import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
@@ -26,7 +25,6 @@ export default async function OrganizationEnterprisePage(): Promise<JSX.Element>
         {admin ? (
           <>
             <OrgWidgets
-              canManageUsers={false}
               canManageSso={perms.includes('widgets:sso:manage')}
               canManageDirectory={perms.includes('widgets:dsync:manage')}
               canManageDomains={perms.includes('widgets:domain-verification:manage')}
@@ -35,15 +33,7 @@ export default async function OrganizationEnterprisePage(): Promise<JSX.Element>
             <OrgReingestFailedCard />
           </>
         ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ShieldAlert className="size-4 text-muted-foreground" aria-hidden />
-                {t('notAdmin.title')}
-              </CardTitle>
-              <CardDescription>{t('notAdmin.description')}</CardDescription>
-            </CardHeader>
-          </Card>
+          <NoAccessCard title={t('notAdmin.title')} description={t('notAdmin.description')} />
         )}
       </div>
     )

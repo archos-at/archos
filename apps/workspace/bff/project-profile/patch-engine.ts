@@ -1,3 +1,4 @@
+import { decodePointerSegment } from './json-pointer'
 import { normalizeProfilePatchOperation } from './legacy-names'
 import {
   ProjectPrimitiveValueSchema,
@@ -33,7 +34,7 @@ function applyPatchOperation(
   profile: ProjectProfile,
   operation: ProjectProfilePatchOperation
 ): void {
-  const parts = operation.path.split('/').slice(1).map(decodeJsonPointerSegment)
+  const parts = operation.path.split('/').slice(1).map(decodePointerSegment)
   parts.forEach((part) => assertSafePointerSegment(part, operation.path))
   const key = parts.at(-1)
   if (!key) {
@@ -197,7 +198,7 @@ export function pruneResolvedAssumptions(profile: ProjectProfile): ProjectProfil
 function matchTopLevelKey(path: string, section: 'facts' | 'assumptions'): string | null {
   const parts = path.split('/')
   if (parts.length !== 3 || parts[1] !== section || !parts[2] || parts[2] === '-') return null
-  return decodeJsonPointerSegment(parts[2])
+  return decodePointerSegment(parts[2])
 }
 
 function isBareValue(value: unknown): boolean {
@@ -208,10 +209,6 @@ function assertSafePath(path: string): void {
   if (!safePatchPath.test(path)) {
     throw new Error(`Unsafe project profile patch path: ${path}`)
   }
-}
-
-function decodeJsonPointerSegment(segment: string): string {
-  return segment.replaceAll('~1', '/').replaceAll('~0', '~')
 }
 
 function assertSafePointerSegment(segment: string, path: string): void {

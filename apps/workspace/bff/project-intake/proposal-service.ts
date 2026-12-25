@@ -16,6 +16,7 @@ import {
   proposalValueRefusal,
   type ScreenedProposalValue,
 } from './proposals'
+import { isBeingRead } from './reading-state'
 import { findIntakeProposals, replaceIntakeProposals, type ProposalsChange } from './repository'
 import {
   buildingRefused,
@@ -168,7 +169,7 @@ export async function proposeIntakeBuilding(
   const buildings = buildingsOf(profile, definition)
   const planned: { result?: InternalIntakeProposeResponse } = {}
   await changeProposals(organizationId, projectId, (row) => {
-    if (row.status !== 'reading' || row.jobId !== jobId) throw staleReading()
+    if (!isBeingRead(row) || row.jobId !== jobId) throw staleReading()
     const plan = planProposal(row.proposedBuildings, buildings, row.dismissed, { name: input.name, evidence, values: screened }, {
       readingId: jobId,
       newId: () => `proposal-${randomUUID()}`,

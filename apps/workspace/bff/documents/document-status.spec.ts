@@ -20,7 +20,7 @@ import {
   isDocumentStatus,
   isKnownDocumentStatus,
 } from './document-status'
-import { SURFACE_STATES, SURFACE_STATE_LABEL_KEYS, surfaceStateOf } from './surface-state'
+import { SURFACE_STATE_LABEL_KEYS, surfaceStateOf } from './surface-state'
 
 const WRITER_DIRS = ['bff/documents', 'bff/files', 'bff/session-documents', 'bff/office-shelf', 'bff/pages']
 
@@ -64,7 +64,6 @@ const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
   'bff/documents/repository/lookup-by-ref.ts: documents.status': 'a SELECT projection, not a write',
   'bff/documents/repository/name-lookup.ts: documents.status': 'a SELECT projection, not a write',
   'bff/documents/repository/storage.ts: documents.status': 'a SELECT projection, not a write',
-  'bff/session-documents/repository.ts: documents.status': 'a SELECT projection, not a write',
   'bff/office-shelf/project-norms/repository.ts: documents.status': 'a SELECT projection, not a write',
   'bff/documents/name-probe-types.ts: z.string()':
     "the name probe's wire schema, carrying the status the probe read to the upload planner; never a write",
@@ -205,7 +204,7 @@ describe('every status a writer emits is declared', () => {
 
   it('finds the writers at all', () => {
     const found = new Set(literals.map((write) => write.value))
-    expect([...found].sort()).toContain('pending')
+    expect([...found].sort()).toContain('processing')
     expect([...found].sort()).toContain('completed')
     expect([...found].sort()).toContain('stored')
   })
@@ -342,8 +341,7 @@ describe('the declaration answers about values, not about prototypes', () => {
 })
 
 describe('every surface state has a label in both locales', () => {
-  it.each(SURFACE_STATES)('%s', (state) => {
-    const key = SURFACE_STATE_LABEL_KEYS[state]
+  it.each(Object.entries(SURFACE_STATE_LABEL_KEYS))('%s', (_state, key) => {
     expect(typeof getByPath(filesCopy.messages.en, key), `filesCopy.messages.en.${key}`).toBe('string')
     expect(typeof getByPath(filesCopy.messages.de, key), `filesCopy.messages.de.${key}`).toBe('string')
   })

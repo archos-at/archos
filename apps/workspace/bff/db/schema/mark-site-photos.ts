@@ -31,5 +31,3 @@ export const markSitePhotos = pgTable(
     index('mark_site_photos_photo_idx').on(table.organizationId, table.photoDocumentId),
   ]
 )
-
-export type MarkSitePhotoRow = typeof markSitePhotos.$inferSelect

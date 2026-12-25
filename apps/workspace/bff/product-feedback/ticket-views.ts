@@ -7,6 +7,7 @@ import {
   type PosthogSupportConfig,
   type SupportTicket,
 } from '@/lib/posthog-support/types'
+import { inPool } from '@/lib/utils/in-pool'
 import type { ProductFeedbackAssigneeView, ProductFeedbackAwaiting, ProductFeedbackTicketView } from './types'
 
 export interface ViewerContext {
@@ -55,20 +56,12 @@ async function awaitingOf(config: PosthogSupportConfig, ticket: SupportTicket): 
 
 const THREAD_READ_CONCURRENCY = 8
 
-async function inBatches<T, R>(items: readonly T[], size: number, map: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = []
-  for (let start = 0; start < items.length; start += size) {
-    out.push(...(await Promise.all(items.slice(start, start + size).map(map))))
-  }
-  return out
-}
-
 export async function ticketViews(
   config: PosthogSupportConfig,
   tickets: readonly SupportTicket[],
   context: ViewerContext
 ): Promise<Map<string, ProductFeedbackTicketView>> {
-  const awaiting = await inBatches(tickets, THREAD_READ_CONCURRENCY, (ticket) => awaitingOf(config, ticket))
+  const awaiting = await inPool(tickets, THREAD_READ_CONCURRENCY, (ticket) => awaitingOf(config, ticket))
   return new Map(
     tickets.map((ticket, index) => [
       ticket.id,

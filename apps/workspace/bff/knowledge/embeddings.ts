@@ -100,17 +100,3 @@ export function toVectorLiteral(vector: number[]): string {
   })
   return `{${parts.join(',')}}`
 }
-
-export function cosineSimilarity(a: number[], b: number[]): number | null {
-  if (a.length === 0 || a.length !== b.length) return null
-  let dot = 0
-  let normA = 0
-  let normB = 0
-  for (let index = 0; index < a.length; index++) {
-    dot += a[index] * b[index]
-    normA += a[index] * a[index]
-    normB += b[index] * b[index]
-  }
-  if (normA === 0 || normB === 0) return null
-  return dot / (Math.sqrt(normA) * Math.sqrt(normB))
-}

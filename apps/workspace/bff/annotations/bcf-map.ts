@@ -63,15 +63,9 @@ export function clip(text: string, max: number): { text: string; cut: boolean } 
 export function textOf(title: string | null, description: string | null, untitled: string): { title: string | null; body: string; cut: boolean } {
   const heading = title?.trim() || null
   const said = description?.trim() || null
-  const clippedTitle = heading ? clip(heading, MAX_ANNOTATION_TITLE) : null
-  const bodySource = said ?? heading ?? untitled
-  const body = clip(bodySource, MAX_ANNOTATION_BODY)
-  const titleIsBody = heading !== null && said !== null && said.startsWith(heading)
-  return {
-    title: heading && said && !titleIsBody ? (clippedTitle?.text ?? null) : null,
-    body: body.text,
-    cut: body.cut || Boolean(clippedTitle?.cut),
-  }
+  const body = clip(said ?? heading ?? untitled, MAX_ANNOTATION_BODY)
+  const ownTitle = heading && said && !said.startsWith(heading) ? clip(heading, MAX_ANNOTATION_TITLE) : null
+  return { title: ownTitle?.text ?? null, body: body.text, cut: body.cut || Boolean(ownTitle?.cut) }
 }
 
 export function titleOf(mark: { title: string | null; body: string }): string {

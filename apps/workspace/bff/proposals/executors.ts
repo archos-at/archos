@@ -8,6 +8,7 @@ import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
 import { renameDocument } from '@/lib/documents/document-edits'
 import { NameConflictError } from '@/lib/documents/name-conflict'
 import { nameConflictMessage } from '@/lib/documents/name-conflict-wire'
+import { documentNameMatchKey } from '@/lib/documents/name-match'
 import { resolveProjectDocumentsByName, type ListedDocument } from '@/lib/documents/document-listing'
 import { resolveShelfDocumentsById } from '@/lib/documents/resolve-by-id'
 import { OFFICE_SHELF, projectShelf, type DocumentShelf } from '@/lib/documents/shelf'
@@ -35,8 +36,6 @@ export interface ExecutionContext {
 
 type Executor = (item: FileOperationItem, context: ExecutionContext) => Promise<void>
 
-const nameKey = (name: string): string => name.normalize('NFC').trim().toLowerCase()
-
 const pathKey = folderPathKey
 
 const shelfOf = (item: FileOperationItem): Shelf => (item.source === 'office' ? 'office' : 'project')
@@ -62,8 +61,8 @@ function resolveByName(session: AuthorizedSession, shelf: Shelf, projectId: stri
 type NameMatch = { kind: 'found'; id: string } | { kind: 'missing' } | { kind: 'ambiguous' }
 
 function onlyNamed(rows: readonly ListedDocument[], name: string): NameMatch {
-  const wanted = nameKey(name)
-  const matches = [...new Set(rows.filter((row) => nameKey(row.filename) === wanted).map((row) => row.id))]
+  const wanted = documentNameMatchKey(name)
+  const matches = [...new Set(rows.filter((row) => documentNameMatchKey(row.filename) === wanted).map((row) => row.id))]
   if (matches.length === 0) return { kind: 'missing' }
   return matches.length === 1 ? { kind: 'found', id: matches[0] } : { kind: 'ambiguous' }
 }

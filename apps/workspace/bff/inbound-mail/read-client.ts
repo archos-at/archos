@@ -85,6 +85,12 @@ export class MailReadRefusedError extends Error {
   }
 }
 
+const READER_FAULT_REASONS: ReadonlySet<MailRead['unreadableReasons'][number]> = new Set(['timeout', 'failed'])
+
+export function isReaderFault(read: MailRead): boolean {
+  return read.unreadableReasons.some((reason) => READER_FAULT_REASONS.has(reason))
+}
+
 export interface MailFileRef {
   organizationId: string
   fileId: string

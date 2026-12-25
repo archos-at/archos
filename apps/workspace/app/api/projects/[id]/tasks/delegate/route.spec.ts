@@ -142,6 +142,7 @@ describe('POST /api/projects/[id]/tasks/delegate', () => {
     for (const body of [
       { ...CREATE, kind: 'deep-research' },
       { ...CREATE, goal: '   ' },
+      { ...CREATE, goal: 'x'.repeat(501) },
       { ...CREATE, cadence: '   ' },
       { ...CREATE, projectId: '99999999-9999-4999-8999-999999999999' },
     ]) {

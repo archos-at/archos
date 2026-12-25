@@ -170,7 +170,7 @@
                   "projectId": {
                     "type": "string",
                     "format": "uuid",
-                    "description": "The project to read: an id from project-list `list: other-projects`, a hit or the reference projects."
+                    "description": "The project to read: an id from project-list `list: other-projects` or a hit."
                   }
                 },
                 "required": [
@@ -8747,7 +8747,7 @@
       "post": {
         "operationId": "hold-create",
         "summary": "Place a legal hold",
-        "description": "Preserves an entity (`entityType` project, document, conversation, organization, user or folder, and its `entityId`) and blocks its purge, with a `reason`. Needs the compliance permission. Returns the hold. Lifting it is a separate, sensitive decision.",
+        "description": "Preserves an entity (`entityType` project, document, conversation, organization, user or folder, and its `entityId`) and blocks its purge, with a `reason`. An id the organization does not have is refused (400), as it would hold nothing. Needs the compliance permission. Returns the hold. Lifting it is a separate, sensitive decision.",
         "tags": [
           "documents"
         ],
@@ -17692,7 +17692,7 @@
       "post": {
         "operationId": "annotation-remind",
         "summary": "Remind whoever holds an item to move it",
-        "description": "Tells the person the item waits on now. Refused when it waits on nobody else.",
+        "description": "Tells the person the item waits on now. Refused when it waits on nobody else, or on a guest of the review, who has no inbox.",
         "tags": [
           "review"
         ],
@@ -23696,7 +23696,7 @@
       "post": {
         "operationId": "review-minutes-save",
         "summary": "Keep the minutes of the ended meeting",
-        "description": "Keeps the minutes with the chosen `contents`; with `send`, each person in `distribution` gets them.",
+        "description": "Keeps the minutes with the chosen `contents`; with `send`, each colleague in `distribution` finds them in the inbox; guests get nothing.",
         "tags": [
           "review"
         ],
@@ -26471,6 +26471,10 @@
                       "createdAt": {
                         "type": "string"
                       },
+                      "sentAt": {
+                        "description": "The sender’s own clock while sending; `createdAt` is read against it.",
+                        "type": "string"
+                      },
                       "mentions": {
                         "maxItems": 10,
                         "type": "array",
@@ -26540,6 +26544,10 @@
                           "additionalProperties": {}
                         },
                         "createdAt": {
+                          "type": "string"
+                        },
+                        "sentAt": {
+                          "description": "The sender’s own clock while sending; `createdAt` is read against it.",
                           "type": "string"
                         },
                         "mentions": {
@@ -29027,6 +29035,7 @@
                 "project.role_changed",
                 "drawing_review.response_requested",
                 "drawing_review.responded",
+                "drawing_review.minutes_sent",
                 "document.review_decided",
                 "document.mentioned"
               ]
@@ -40925,7 +40934,7 @@
       "get": {
         "operationId": "organization-budget-get",
         "summary": "Read the LLM budgets",
-        "description": "Daily and monthly limits (credits, or tokens for an organization on its own key) for the organization and the caller; budget admins also get every member and project limit. Change with organization-change `act: budget-set`, remove a member or project limit with organization-change `act: budget-remove`.",
+        "description": "Daily and monthly limits (credits, or tokens for an organization on its own key) for the organization and the caller; budget admins also get every member and project limit, and the id and name of each project a limit can be set for. Change with organization-change `act: budget-set`, remove a member or project limit with organization-change `act: budget-remove`.",
         "tags": [
           "organization"
         ],
@@ -41068,7 +41077,8 @@
                     "anyOf": [
                       {
                         "type": "number",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 99999999.9999
                       },
                       {
                         "type": "null"
@@ -41079,7 +41089,8 @@
                     "anyOf": [
                       {
                         "type": "number",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 99999999.9999
                       },
                       {
                         "type": "null"
@@ -42255,7 +42266,7 @@
       "get": {
         "operationId": "organization-member-list",
         "summary": "List the organization’s members",
-        "description": "Every active member of the organization with user id, email and display name, read from the identity provider. Organization admins only. Use the user ids for the userId filter of organization-get `view: download-log`.",
+        "description": "Every active member of the organization with user id, email and display name, read from the identity provider. Organization and budget admins only. Use the user ids for the userId filter of organization-get `view: download-log`.",
         "tags": [
           "organization"
         ],
@@ -49583,7 +49594,7 @@
                                                   "decline"
                                                 ]
                                               },
-                                              "description": "Per topic, what an answer may do: assert, hedge, decline (strictest last)."
+                                              "description": "Per topic, what an answer may do: assert, hedge, decline (strictest last). A record only; no answer reads it yet."
                                             }
                                           },
                                           "required": [
@@ -49641,7 +49652,8 @@
                                                   "gloss"
                                                 ],
                                                 "additionalProperties": false
-                                              }
+                                              },
+                                              "description": "A record only; no answer reads it yet."
                                             }
                                           },
                                           "required": [
@@ -53039,14 +53051,6 @@
                       "version": {
                         "const": 1
                       },
-                      "corpus_collection": {
-                        "default": "base_corpus",
-                        "type": "string"
-                      },
-                      "language": {
-                        "default": "",
-                        "type": "string"
-                      },
                       "states": {
                         "default": {},
                         "type": "object",
@@ -53055,21 +53059,6 @@
                             "string",
                             "null"
                           ]
-                        }
-                      },
-                      "corpus_note": {
-                        "default": "",
-                        "type": "string"
-                      },
-                      "doctrine": {
-                        "default": "",
-                        "type": "string"
-                      },
-                      "parcel_tags": {
-                        "default": [],
-                        "type": "array",
-                        "items": {
-                          "type": "string"
                         }
                       },
                       "entries": {

@@ -18,6 +18,7 @@ import { contentDigest } from '@/lib/documents/content-digest'
 import { memberReader } from '@/lib/documents/document-reader'
 import { documentNameKey } from '@/lib/documents/name-match'
 import { uploadDocument, type UploadPriority } from '@/lib/documents/shelf-upload'
+import { ReplacedDocumentGoneError } from '@/lib/documents/unique-conflicts'
 import { THREAD_DOCUMENT_TYPE } from '@/lib/inbound-mail/decision'
 import type { InboundMailFilingFailure } from '@/lib/inbound-mail/inbound-mail-vocabulary'
 import type { MailRead } from '@/lib/inbound-mail/read-client'
@@ -62,14 +63,6 @@ import {
   releaseRenderLease,
   type WritableThread,
 } from './write-repository'
-
-export {
-  attachmentRowsOf,
-  readableWithThread,
-  readRestrictionsAt,
-  sectionLineOf,
-  type AttachmentFact,
-} from './attachment-rows'
 
 export const RENDER_LEASE_MS = 5 * 60 * 1000
 
@@ -297,7 +290,7 @@ export async function uploadThreadVersion(upload: ThreadVersionUpload): Promise<
       {
         projectId: upload.projectId,
         folderId: upload.folderId,
-        onConflict: 'replace',
+        onConflict: documentId ? { replaces: documentId } : 'replace',
         file: new File([bytes], upload.filename, { type: 'text/markdown' }),
         screeningRelease: upload.screeningRelease,
         uploadBatchId: upload.uploadBatchId,
@@ -332,6 +325,7 @@ export async function uploadOrFailure<T>(
 export function filingFailureOf(error: unknown): InboundMailFilingFailure | null {
   if (!(error instanceof ApiError)) return null
   if (error instanceof ScreenedUploadError) return 'screened'
+  if (error instanceof ReplacedDocumentGoneError) return 'thread_document_gone'
   if (error instanceof FileTooLargeError) return 'size'
   if (error instanceof InsufficientStorageError) return 'quota'
   if (isProjectClosedError(error)) return 'project_closed'
@@ -478,7 +472,6 @@ async function appendTo(request: AppendRequest, target: AppendTarget): Promise<A
   const rendition = renderMailThread({
     title: threadTitleOf(filename),
     locale,
-    continues: null,
     entries,
   })
   if (rendition.bytes > MAIL_THREAD_MAX_RENDERED_BYTES) return { kind: 'failed', failure: 'size' }

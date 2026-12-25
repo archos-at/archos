@@ -36,6 +36,7 @@ vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 vi.mock('@/lib/inbox/service', () => ({
   emitInboxItems: vi.fn().mockResolvedValue(1),
   resolveInboxItemsAnchoredOn: vi.fn().mockResolvedValue(1),
+  reopenInboxItemsAnchoredOn: vi.fn().mockResolvedValue(1),
   markInboxItemsInertAnchoredOn: vi.fn().mockResolvedValue(1),
 }))
 vi.mock('@/lib/annotations/carry-place', () => ({
@@ -94,7 +95,7 @@ import type { RevisionLinks } from '@/lib/documents/revision-links'
 import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
 import { mayOpenDocument, mayWriteDocument } from '@/lib/documents/may-open'
 import type { InboxEmission } from '@/lib/inbox/service'
-import { emitInboxItems, resolveInboxItemsAnchoredOn } from '@/lib/inbox/service'
+import { emitInboxItems, reopenInboxItemsAnchoredOn, resolveInboxItemsAnchoredOn } from '@/lib/inbox/service'
 import { publishToDocumentRoom } from '@/lib/realtime/document-channel'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 
@@ -331,6 +332,17 @@ describe('carrying a mark of a document another one replaced', () => {
     expect(resolveInboxItemsAnchoredOn).toHaveBeenCalledWith(
       expect.objectContaining({ anchorId: 'ann_b', types: expect.arrayContaining(['annotation.assigned_to_you']) })
     )
+  })
+
+  it('asks who raised it to confirm there, not its Zuständige, once it was sent back done', async () => {
+    const sent = { doneBy: 'user_anna', doneAt: new Date('2026-10-20T08:00:00Z'), sentAt: new Date('2026-10-21T08:00:00Z') }
+    vi.mocked(carryAnnotationToDocument).mockResolvedValue({ ...ON_C, ...sent } as DocumentAnnotationRow)
+
+    await carry('doc_b', 'ann_b')
+
+    expect((await rows()).map((row) => [row.type, row.recipientUserId, row.anchorId, row.payload?.variant])).toEqual([
+      ['annotation.assigned_to_you', 'user_ben', 'ann_c', 'done'],
+    ])
   })
 
   it('lands where the recheck found it on the replacing sheet, and keeps its old place when nothing was found', async () => {
@@ -635,6 +647,20 @@ describe('„Rückgängig“ on an Anmerkung a new Fassung carried', () => {
     expect(undoAcross).toHaveBeenCalledWith(CARRIED_TO_C, 'ann_b', 'user_me')
     expect(annotation).toMatchObject({ id: 'ann_b', documentId: 'doc_b' })
     expect(publishToDocumentRoom).toHaveBeenCalledWith('doc_c', expect.objectContaining({ annotationIds: ['ann_c'], change: 'updated' }))
+  })
+
+  it('asks again on the original what the carry had settled there, and settles what was asked on the copy', async () => {
+    const carriedAt = new Date('2026-10-22T08:00:00Z')
+    const settled: AnnotationRecord = { ...ON_B, status: 'resolved', closedBy: 'user_me', closedAt: carriedAt }
+    vi.mocked(findDocumentAnnotation).mockImplementation(async (_org, _doc, id) => (id === 'ann_c' ? CARRIED_TO_C : settled))
+
+    await undo('doc_c', 'ann_c')
+
+    await vi.waitFor(() => expect(reopenInboxItemsAnchoredOn).toHaveBeenCalledTimes(1))
+    expect(reopenInboxItemsAnchoredOn).toHaveBeenCalledWith(
+      expect.objectContaining({ anchorId: 'ann_b', resolvedSince: carriedAt, types: expect.arrayContaining(['annotation.assigned_to_you', 'annotation.mentioned']) })
+    )
+    expect(vi.mocked(resolveInboxItemsAnchoredOn).mock.calls.map(([settling]) => settling.anchorId)).toEqual(['ann_c'])
   })
 
   it('takes back a copy someone answered on the newer Fassung too, and refuses a mark no Fassung carried', async () => {

@@ -26,6 +26,7 @@ vi.mock('@/lib/conversations/draft-preview', () => ({
 
 vi.mock('@/lib/conversations/draft-backend', () => ({
   recordDraftFilingInBackend: vi.fn(async () => undefined),
+  listDraftPathsInBackend: vi.fn(async () => []),
 }))
 
 vi.mock('@/lib/documents/agent-file-revision', () => ({
@@ -77,7 +78,7 @@ vi.mock('@/lib/projects/folder-service', () => ({
 import { findRootProjectFolderByName } from '@/lib/projects/folder-service'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import { readConversationDraft, readDraftFacts, type DraftFacts } from '@/lib/conversations/draft-preview'
-import { recordDraftFilingInBackend } from '@/lib/conversations/draft-backend'
+import { listDraftPathsInBackend, recordDraftFilingInBackend } from '@/lib/conversations/draft-backend'
 import { reviseWithAgentWork } from '@/lib/documents/agent-file-revision'
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import { findOpenVersion, listDocumentVersions } from '@/lib/documents/version-repository'
@@ -167,7 +168,7 @@ describe('fileConversationDraft — one normalized path for read, title and ref'
 
     expect(vi.mocked(fileAgentDocumentDraft).mock.calls[0][0]).toMatchObject({
       title: 'Notiz.md',
-      ref: 'conv-1-notiz',
+      ref: filingReference('conv-1', '/entwuerfe/Notiz.md'),
     })
   })
 
@@ -296,12 +297,20 @@ describe('fileConversationDraft — a file a script made', () => {
     expect(vi.mocked(fileAgentFileDraft).mock.calls[0][0]).toMatchObject({ contentType: 'image/svg+xml' })
   })
 
-  it('refuses a CSV before reading anything, and says why', async () => {
-    const failure = await fileConversationDraft(session, 'conv-1', { path: '/drafts/tabelle.csv' }).catch(
+  it.each([
+    ['tabelle.csv', 'csv', 'Excel workbook'],
+    ['plan.jpg', 'image', 'PNG'],
+    ['plan.jpeg', 'image', 'PNG'],
+  ])('refuses %s before reading anything, and says what to make instead', async (name, format, instead) => {
+    const failure = await fileConversationDraft(session, 'conv-1', { path: `/drafts/${name}` }).catch(
       (error: unknown) => error,
     )
 
-    expect(failure).toMatchObject({ status: 422, details: { reason: 'not-fileable', format: 'csv' } })
+    expect(failure).toMatchObject({
+      status: 422,
+      message: expect.stringContaining(instead),
+      details: { reason: 'not-fileable', format },
+    })
     expect(readConversationDraftBytes).not.toHaveBeenCalled()
     expect(fileAgentFileDraft).not.toHaveBeenCalled()
   })
@@ -394,6 +403,42 @@ describe('fileConversationDraft — one filing truth for the card and the agent'
       documentId: 'doc-filed',
       ifMatch: 'sha256:agent',
       ownVersionId: 'ver-1',
+    })
+  })
+
+  describe('beside another draft of the chat with the same file name', () => {
+    const NAMED_ALIKE = ['/drafts/haus-a/raumbuch.xlsx', '/drafts/haus-b/raumbuch.xlsx']
+    const authoredBy = (documents: Record<string, string>) =>
+      vi.mocked(findDocumentAuthoredByRef).mockImplementation(async (ref) =>
+        documents[ref] ? { id: documents[ref], filename: 'raumbuch.xlsx', folderId: null } : null,
+      )
+
+    beforeEach(() => {
+      vi.mocked(listDocumentVersions).mockResolvedValue([
+        { id: 'ver-1', state: 'draft', contentHash: 'sha256:agent', originConversationId: 'conv-1' },
+      ] as DocumentVersion[])
+    })
+
+    it('files the second as a document of its own, never as a version of the first', async () => {
+      await fileConversationDraft(session, 'conv-1', { path: NAMED_ALIKE[0] })
+      authoredBy({ [vi.mocked(fileAgentFileDraft).mock.calls[0][0].ref]: 'doc-haus-a' })
+
+      const second = await fileConversationDraft(session, 'conv-1', { path: NAMED_ALIKE[1], name: 'Raumbuch Haus B' })
+
+      expect(second.outcome).toBe('filed')
+      expect(vi.mocked(fileAgentFileDraft).mock.calls[1][0]).toMatchObject({ filename: 'Raumbuch Haus B.xlsx' })
+      expect(reviseWithAgentWork).not.toHaveBeenCalled()
+    })
+
+    it('takes a document filed when the file name alone was the reference only while the name tells them apart', async () => {
+      authoredBy({ 'conv-1-raumbuch-xlsx': 'doc-filed' })
+
+      vi.mocked(listDraftPathsInBackend).mockResolvedValue([NAMED_ALIKE[0], '/drafts/plan.pdf'])
+      expect((await fileConversationDraft(session, 'conv-1', { path: NAMED_ALIKE[0] })).outcome).toBe('updated')
+
+      vi.mocked(listDraftPathsInBackend).mockResolvedValue(NAMED_ALIKE)
+      expect((await fileConversationDraft(session, 'conv-1', { path: NAMED_ALIKE[1] })).outcome).toBe('filed')
+      expect(reviseWithAgentWork).toHaveBeenCalledTimes(1)
     })
   })
 

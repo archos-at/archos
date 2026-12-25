@@ -92,7 +92,6 @@ export function thread(overrides: Partial<MailThreadView> = {}): MailThreadView 
     lastEntryAt: entries.at(-1)?.sentAt ?? null,
     followed: false,
     participantDomains: ['ma37.wien.gv.at', 'statik-weber.at', 'huber-architektur.at'],
-    continuesThreadId: null,
     follows: [],
     managesFollows: false,
     waitingCount: 0,

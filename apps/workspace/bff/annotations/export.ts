@@ -11,9 +11,8 @@ import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
 import { listDocumentVersions } from '@/lib/documents/version-repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { escapeInline, escapeLineStarts, escapeMarkdown } from '@/lib/text/markdown-escape'
-import { BlocksDocument } from '@/lib/pdf/blocks-to-pdf'
+import { BlocksDocument, type PdfBlock } from '@/lib/pdf/blocks-to-pdf'
 import type { CoverFact } from '@/lib/pdf/branding'
-import { MAX_MARKDOWN_PDF_CHARS, PDF_MEDIA_TYPE, TABLE_CELL_COST_CHARS } from '@/lib/pdf/markdown-pdf'
 import { DOCX_MEDIA_TYPE, renderDocx } from '@/lib/answer-export/docx'
 import { aiProvenanceMarking, type AiProvenance } from '@/lib/ai-provenance'
 import { withAiProvenanceXmp } from '@/lib/pdf/xmp-metadata'
@@ -28,6 +27,9 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import { isAgentKind } from '@/lib/agent-kind'
 
 export const MARKDOWN_MEDIA_TYPE = 'text/markdown; charset=utf-8'
+const PDF_MEDIA_TYPE = 'application/pdf'
+const MAX_PDF_COST_CHARS = 440 * 1024
+const BULLET_COST_CHARS = 64
 
 export interface ExportedProtocol {
   filename: string
@@ -57,7 +59,7 @@ export interface ProtocolSelection {
 export interface Protocol {
   title: string
   facts: CoverFact[]
-  body: DocBlock[]
+  body: PdfBlock[]
   aiProvenance: AiProvenance | null
 }
 
@@ -148,8 +150,8 @@ function attributionLines(annotation: AnnotationView, t: Translator, f: Formatte
   return lines
 }
 
-function factLines(annotation: AnnotationView, t: Translator, f: Formatters): DocBlock[] {
-  const blocks: DocBlock[] = []
+function factLines(annotation: AnnotationView, t: Translator, f: Formatters): PdfBlock[] {
+  const blocks: PdfBlock[] = []
   if (annotation.basis) {
     blocks.push(labelled(t(annotation.finding ? 'review.export.document.evidence' : 'review.export.document.basis'), annotation.basis))
   }
@@ -181,7 +183,7 @@ function factLines(annotation: AnnotationView, t: Translator, f: Formatters): Do
   return blocks
 }
 
-function threadBlocks(annotation: AnnotationView, t: Translator, f: Formatters): DocBlock[] {
+function threadBlocks(annotation: AnnotationView, t: Translator, f: Formatters): PdfBlock[] {
   if (annotation.replies.length === 0) return []
   const items: DocRun[][] = annotation.replies.map((reply) => {
     const author =
@@ -191,7 +193,7 @@ function threadBlocks(annotation: AnnotationView, t: Translator, f: Formatters):
   return [{ kind: 'paragraph', runs: [{ text: t('review.export.document.thread'), bold: true }] }, { kind: 'bullets', items }]
 }
 
-export function entryBlocks(annotation: AnnotationView, t: Translator, f: Formatters): DocBlock[] {
+export function entryBlocks(annotation: AnnotationView, t: Translator, f: Formatters): PdfBlock[] {
   const entry = t(annotation.passage ? 'review.export.document.entryOnPassage' : 'review.export.document.entry', {
     number: annotation.number,
     page: annotation.page,
@@ -270,11 +272,11 @@ export function buildProtocol(
 ): Protocol {
   const f = formatters(locale, header.exportedAt)
   const { stem } = splitDocumentName(header.documentName)
-  const marks: DocBlock[] =
+  const marks: PdfBlock[] =
     selection.marks.length > 0
       ? selection.marks.flatMap((annotation) => entryBlocks(annotation, t, f))
       : [paragraph(t('review.export.document.none'))]
-  const proposals: DocBlock[] =
+  const proposals: PdfBlock[] =
     selection.proposals.length > 0
       ? [
           { kind: 'rule' },
@@ -343,7 +345,7 @@ export function blocksToMarkdown(blocks: readonly DocBlock[]): string {
   return `${blocks.map(blockToMarkdown).join('\n\n')}\n`
 }
 
-function pdfRenderCost(blocks: readonly DocBlock[]): number {
+function pdfRenderCost(blocks: readonly PdfBlock[]): number {
   const runsLength = (runs: readonly DocRun[]) => runs.reduce((sum, run) => sum + run.text.length, 0)
   return blocks.reduce((sum, block) => {
     switch (block.kind) {
@@ -352,9 +354,7 @@ function pdfRenderCost(blocks: readonly DocBlock[]): number {
       case 'paragraph':
         return sum + runsLength(block.runs)
       case 'bullets':
-        return sum + block.items.reduce((items, item) => items + runsLength(item) + TABLE_CELL_COST_CHARS, 0)
-      case 'table':
-        return sum + block.rows.flat().reduce((cells, cell) => cells + runsLength(cell) + TABLE_CELL_COST_CHARS, 0)
+        return sum + block.items.reduce((items, item) => items + runsLength(item) + BULLET_COST_CHARS, 0)
       case 'rule':
         return sum
     }
@@ -364,7 +364,7 @@ function pdfRenderCost(blocks: readonly DocBlock[]): number {
 type PdfDocumentElement = Parameters<typeof renderToBuffer>[0]
 
 async function renderPdf(protocol: Protocol): Promise<Uint8Array> {
-  if (pdfRenderCost(protocol.body) > MAX_MARKDOWN_PDF_CHARS) {
+  if (pdfRenderCost(protocol.body) > MAX_PDF_COST_CHARS) {
     throw new UnprocessableError('This Protokoll is too long for a PDF; export it as Word or Markdown.', {
       reason: 'too-long-for-pdf',
     })

@@ -1,0 +1,22 @@
+---
+# area: projects
+# date: 2026-12-25
+fixes:
+  - >
+    What you decide in the project setup now stays. Until now a building class you had dismissed was suggested again,
+    a contradiction stayed after its figures were corrected, and in older projects a site risk or a text you had taken
+    out came back.
+  - >
+    Saving the project profile no longer turns a figure ARCHOS read from a document into an estimate of yours: its
+    file, page and quote stay with it. Two entries made at the same moment no longer overwrite each other.
+  - >
+    When you add files after the setup, ARCHOS can again propose a further building it finds in them, and a reading
+    you asked for while another one was stuck now starts.
+  - >
+    The project setup opens again when a free-text answer is longer than 1,000 characters.
+  - >
+    The project overview now names the use beside its figures, such as „Fläche der Zone (BGF) · BW1 · Wohnen: 400 m²“,
+    and a suggested change to a building shows its answers in words. Until now both showed internal English names.
+  - >
+    The project setup no longer says that it checks whether an environmental impact assessment is needed, or that its
+    answers are prefilled. It did neither.

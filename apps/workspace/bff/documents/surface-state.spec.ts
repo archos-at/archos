@@ -1,18 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { DOCUMENT_READ_FAMILIES, KNOWN_DOCUMENT_STATUSES, documentReadFamily, documentStatusFacts } from './document-status'
-import {
-  readFamilyOfState,
-  stateOfReadFamily,
-  surfaceStateOf,
-  surfaceStateVariant,
-} from './surface-state'
+import { KNOWN_DOCUMENT_STATUSES, documentReadFamily, documentStatusFacts } from './document-status'
+import { surfaceStateOf, surfaceStateVariant } from './surface-state'
 
 describe('surfaceStateOf', () => {
-  it.each(KNOWN_DOCUMENT_STATUSES)('%s is counted in the family its state names', (status) => {
-    expect(readFamilyOfState(surfaceStateOf(status))).toBe(documentReadFamily(status))
-  })
-
   it.each(KNOWN_DOCUMENT_STATUSES)('%s is drawn in the colour it declares', (status) => {
     expect(surfaceStateVariant(surfaceStateOf(status))).toBe(documentStatusFacts(status)?.variant)
   })
@@ -20,7 +11,6 @@ describe('surfaceStateOf', () => {
   it('says the bytes are still arriving, not that they are being read', () => {
     expect(surfaceStateOf('uploading')).toBe('uploading')
     expect(surfaceStateOf('UPLOADING')).toBe('uploading')
-    expect(readFamilyOfState('uploading')).toBe('reading')
     expect(surfaceStateVariant('uploading')).toBe('info')
   })
 
@@ -47,14 +37,8 @@ describe('surfaceStateOf', () => {
   })
 })
 
-describe('families and states', () => {
-  it.each(DOCUMENT_READ_FAMILIES)('the %s family round-trips through its state', (family) => {
-    expect(readFamilyOfState(stateOfReadFamily(family))).toBe(family)
-  })
-
+describe('documentReadFamily', () => {
   it('folds unknown and uploading into reading, as the SQL counts them', () => {
-    expect(readFamilyOfState('unknown')).toBe('reading')
-    expect(readFamilyOfState('uploading')).toBe('reading')
     expect(documentReadFamily('uploading')).toBe('reading')
     expect(documentReadFamily('quasi-ready')).toBe('reading')
   })

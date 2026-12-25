@@ -30,7 +30,7 @@ const request = new Request('http://localhost/api/base-knowledge/bulk')
 
 const REMOVED: Awaited<ReturnType<typeof removeBaseKnowledge>> = {
   removed: true,
-  stores: { database: 'removed', search: 'removed', objects: 'removed', records: 'removed', caches: 'removed' },
+  stores: { database: 'removed', search: 'queued', objects: 'queued', records: 'removed', caches: 'removed' },
 }
 
 const ENTRY = {
@@ -84,13 +84,6 @@ describe('bulk', () => {
     expect(removeBaseKnowledge).toHaveBeenCalledWith(MANAGER, 'work_1', request)
     expect(answer.results).toEqual([{ entryId: 'work_1', ok: true, error: null }])
   })
-
-  it('reports a removal some store could not finish as failed, naming the store', async () => {
-    vi.mocked(removeBaseKnowledge).mockResolvedValue({ removed: false, stores: { ...REMOVED.stores, objects: 'partial' } })
-    const answer = await bulkBaseKnowledge(MANAGER, { entryIds: ['work_1'], action: { type: 'remove' } }, request)
-    expect(answer.results[0]).toMatchObject({ entryId: 'work_1', ok: false })
-    expect(answer.results[0].error).toContain('objects')
-  })
 })
 
 describe('a newer edition', () => {
@@ -110,5 +103,17 @@ describe('a newer edition', () => {
     expect(uploadBaseKnowledge).toHaveBeenCalledWith(MANAGER, file, request, { folderId: 'folder-brandschutz', editionOf: stored })
     expect(recordBaseKnowledgeCheck).toHaveBeenCalledWith(MANAGER, 'work_1', { result: 'newer_known', note: 'ÖNORM B 1600_2023.pdf' })
     expect(removeBaseKnowledge).not.toHaveBeenCalled()
+  })
+
+  it('is stored with the values it was given beside its work', async () => {
+    const stored = { workId: 'work_1', editionId: 'work_1' }
+    vi.mocked(storedEntryOf).mockResolvedValue({ stored, entry: ENTRY } as unknown as Awaited<ReturnType<typeof storedEntryOf>>)
+    const file = new File(['%PDF'], 'ÖNORM B 1600.pdf')
+    await addBaseKnowledgeEdition(MANAGER, 'work_1', file, request, { editionLabel: '2023-02-01' })
+    expect(uploadBaseKnowledge).toHaveBeenCalledWith(MANAGER, file, request, {
+      editionLabel: '2023-02-01',
+      folderId: 'folder-brandschutz',
+      editionOf: stored,
+    })
   })
 })

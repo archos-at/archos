@@ -400,6 +400,26 @@ describe('the open Anmerkungen of the older Fassung', () => {
     expect(carryOnArrival).toHaveBeenCalledWith(SESSION, arrival, null)
   })
 
+  it('go on unchecked when the older Fassung has no file to compare with', async () => {
+    vi.mocked(findPreviousVersion).mockResolvedValue(null)
+
+    await compareRevisions('org-1', { ...payload, olderVersionId: null })
+
+    expect(vi.mocked(saveComparison).mock.calls[0][3]).toMatchObject({ reasons: [{ reason: 'older_missing' }] })
+    expect(carryOnArrival).toHaveBeenCalledWith(SESSION, { ...arrival, olderVersionId: null }, null)
+  })
+
+  it('go on unchecked when the comparison broke off, and only after its last try', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.mocked(revisionChangesOf).mockRejectedValue(new Error('the backend is down'))
+
+    await expect(runRevisionChanges('org-1', payload, { last: false })).rejects.toThrow('the backend is down')
+    expect(carryOnArrival).not.toHaveBeenCalled()
+
+    await runRevisionChanges('org-1', payload, { last: true })
+    expect(carryOnArrival).toHaveBeenCalledWith(SESSION, arrival, null)
+  })
+
   it('stay where they are on a run for the points a person picked', async () => {
     vi.mocked(revisionChangesOf).mockResolvedValue(compared([alignedPage([])]))
 
@@ -442,6 +462,15 @@ describe('telling people after the comparison', () => {
     vi.mocked(revisionChangesOf).mockResolvedValue({ ...compared([]), unreadable: true })
 
     await compareRevisions('org-1', payload)
+
+    expect(tellNewRevision).toHaveBeenCalledWith('org-1', 'doc-a', 'doc-a', tell, null)
+  })
+
+  it('tells without numbers when the comparison broke off', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.mocked(revisionChangesOf).mockRejectedValue(new Error('the backend is down'))
+
+    await runRevisionChanges('org-1', payload, { last: true })
 
     expect(tellNewRevision).toHaveBeenCalledWith('org-1', 'doc-a', 'doc-a', tell, null)
   })

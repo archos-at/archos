@@ -167,6 +167,8 @@ mod tests {
     use crate::api::wire::{Changed, DeclaredTold, Document, Priority, Reading, Screened, Screening, State};
     use crate::domain::{DocumentId, Failure, FileId, Scope, Waiting, Wanted};
     use crate::outside::index::Facts;
+    use crate::read::capture::{Capture, Position};
+    use crate::read::references::{Reference, ReferenceKind};
     use crate::read::understanding::{Coverage, Learned, Progress};
     use screening::{Checked, Detector, Found, Policy, Reason, Verdict};
     use time::OffsetDateTime;
@@ -309,6 +311,12 @@ mod tests {
             sheet: None,
             document: None,
             permit: None,
+            references: vec![Reference { kind: ReferenceKind::Norm, key: "oib-rl 2".to_owned(), label: "OIB-Richtlinie 2".to_owned(), pages: vec![1, 3] }],
+            capture: Some(Capture {
+                captured_at: Some("2026-08-27T10:15:30+02:00".to_owned()),
+                position: Some(Position { latitude: 48.208_367, longitude: 16.366_667 }),
+                camera: Some("Apple iPhone 15".to_owned()),
+            }),
         };
         let states = [
             (State::Queued, Screening::Off),

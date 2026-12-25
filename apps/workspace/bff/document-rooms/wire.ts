@@ -106,7 +106,6 @@ export const roomCorrectionViewSchema = z.object({
   at: z.string(),
   carried: z.boolean().describe('Carried from an earlier read of the page, not drawn on this one.'),
 })
-export type RoomCorrectionView = z.infer<typeof roomCorrectionViewSchema>
 
 export const roomViewSchema = z.object({
   id: z.string(),

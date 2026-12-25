@@ -3,39 +3,7 @@
  */
 import { describe, expect, test, vi } from 'vitest'
 
-import { SENSITIVE_PARAMS, scrubServerEvent, scrubUrlString } from './scrub-server-event'
-
-describe('scrubUrlString', () => {
-  test.each(SENSITIVE_PARAMS)('removes the %s parameter and keeps the rest of the URL', (name) => {
-    expect(scrubUrlString(`https://app.example/img/1?${name}=abc123&page=3`)).toBe(
-      'https://app.example/img/1?page=3',
-    )
-    expect(scrubUrlString(`https://app.example/img/1?page=3&${name}=abc123`)).toBe(
-      'https://app.example/img/1?page=3',
-    )
-  })
-
-  test('matches names case-insensitively and after percent-decoding', () => {
-    expect(scrubUrlString('https://x.example/a?SIG=1&%74oken=2&Page=4')).toBe('https://x.example/a?Page=4')
-  })
-
-  test('scrubs a fragment that carries parameters', () => {
-    expect(scrubUrlString('https://x.example/cb#access_token=abc&token=def&view=2')).toBe(
-      'https://x.example/cb#access_token=abc&view=2',
-    )
-    expect(scrubUrlString('https://x.example/cb#token=def')).toBe('https://x.example/cb')
-  })
-
-  test('scrubs URLs quoted inside a longer message', () => {
-    expect(
-      scrubUrlString('GET https://x.example/img?sig=deadbeef&w=200 failed with 403 (see https://x.example/y?key=1)'),
-    ).toBe('GET https://x.example/img?w=200 failed with 403 (see https://x.example/y)')
-  })
-
-  test('survives a malformed percent escape in a parameter name', () => {
-    expect(scrubUrlString('https://x.example/a?%E0%A4%A=1&code=2')).toBe('https://x.example/a?%E0%A4%A=1')
-  })
-})
+import { scrubServerEvent } from './scrub-server-event'
 
 describe('scrubServerEvent', () => {
   test('scrubs nested properties, arrays and the person bags', () => {
@@ -43,7 +11,7 @@ describe('scrubServerEvent', () => {
       event: '$exception',
       properties: {
         $current_url: 'https://app.example/cb?code=abc&state=def',
-        nested: { href: 'https://x.example/i?sig=1&w=2', list: ['/a?token=1', 'fine'] },
+        nested: { href: 'https://x.example/i?sig=1&w=2', list: ['/a?token=1', '/cb#access_token=1&view=2', 'fine'] },
         count: 3,
         flag: true,
         nothing: null,
@@ -56,7 +24,7 @@ describe('scrubServerEvent', () => {
 
     expect(scrubbed.properties).toEqual({
       $current_url: 'https://app.example/cb',
-      nested: { href: 'https://x.example/i?w=2', list: ['/a', 'fine'] },
+      nested: { href: 'https://x.example/i?w=2', list: ['/a', '/cb#view=2', 'fine'] },
       count: 3,
       flag: true,
       nothing: null,

@@ -1,5 +1,5 @@
 import 'server-only'
-import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { filedInOf } from '@/lib/audit/document-names'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -105,7 +105,7 @@ async function settleReviewersWithNothingHeld(organizationId: string): Promise<v
   if (held.length === QUARANTINE_LIST_LIMIT) return
   const finished: string[] = []
   for (const userId of told) {
-    const theirs = await Promise.all(held.map((document) => isQuarantineReviewer(organizationId, document, userId)))
+    const theirs = await Promise.all(held.map((document) => isQuarantineReviewer(organizationId, document, userId, { strict: true })))
     if (!theirs.includes(true)) finished.push(userId)
   }
   await resolveInboxItemsFor(finished.map((recipientUserId) => ({ organizationId, recipientUserId, groupKey })))
@@ -126,9 +126,7 @@ export async function requestQuarantineRelease(
     throw new ConflictError('Only a held document can be asked for', { status: doc.status })
   }
 
-  const reviewers = (await quarantineReviewersOf(session.organizationId, doc)).filter(
-    (userId) => userId !== session.userId
-  )
+  const reviewers = (await reviewersToAsk(session.organizationId, doc)).filter((userId) => userId !== session.userId)
   await emitInboxItems(
     reviewers.map((reviewer) => ({
       organizationId: session.organizationId,
@@ -145,6 +143,15 @@ export async function requestQuarantineRelease(
   return { id: doc.id, notified: reviewers.length }
 }
 
+async function reviewersToAsk(organizationId: string, doc: Document): Promise<string[]> {
+  try {
+    return await quarantineReviewersOf(organizationId, doc)
+  } catch (error) {
+    console.warn(`[upload-screening] the reviewers of ${doc.id} could not be looked up:`, error)
+    throw new ServiceUnavailableError('Who may review this document could not be looked up. Try again shortly.')
+  }
+}
+
 export interface QuarantineReviewAccess {
   canReview: boolean
   canAskForReview: boolean
@@ -159,7 +166,7 @@ export async function quarantineReviewAccess(
   const canReview =
     (await mayReviewQuarantine(session, doc)) &&
     (doc.scope !== 'project' || !doc.projectId || (await canWriteFolder(session, doc.projectId, doc.folderId)))
-  return { canReview, canAskForReview: !canReview && doc.createdBy === session.userId }
+  return { canReview, canAskForReview: !canReview && doc.scope !== 'personal' && doc.createdBy === session.userId }
 }
 
 export interface QuarantineQueueItem {

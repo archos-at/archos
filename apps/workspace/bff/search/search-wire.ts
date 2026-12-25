@@ -356,30 +356,24 @@ export const searchExportQuerySchema = searchScopeQuerySchema.extend({
   format: z.enum(['csv', 'xlsx']).describe('csv for a spreadsheet in a German locale (semicolon), xlsx for Excel.'),
 })
 
-export const searchBodyInputSchema = z
-  .record(z.string(), z.unknown())
-  .transform((value, ctx) => {
-    const parsed = searchBodySchema.safeParse(value)
+export const openRecordOf = <Schema extends z.ZodType>(schema: Schema) =>
+  z.record(z.string(), z.unknown()).transform((value, ctx): z.output<Schema> => {
+    const parsed = schema.safeParse(value)
     if (parsed.success) return parsed.data
     for (const issue of parsed.error.issues) ctx.addIssue({ ...issue })
     return z.NEVER
   })
-  .describe('The question: the body of workspace-search (text, kinds, filters, sort, dir); kinds and paging are ignored.')
+
+export const searchBodyInputSchema = openRecordOf(searchBodySchema).describe(
+  'The question: the body of workspace-search (text, kinds, filters, sort, dir); kinds and paging are ignored.'
+)
 
 export const SUGGEST_DIMENSIONS = ['party', 'place', 'cites', 'scale', 'planNumber', 'planIndex', 'fact'] as const
 export type SuggestDimension = (typeof SUGGEST_DIMENSIONS)[number]
 
 export const SUGGEST_LIMIT = 10
 
-export const documentFiltersInputSchema = z
-  .record(z.string(), z.unknown())
-  .transform((value, ctx) => {
-    const parsed = documentFiltersSchema.safeParse(value)
-    if (parsed.success) return parsed.data
-    for (const issue of parsed.error.issues) ctx.addIssue({ ...issue })
-    return z.NEVER
-  })
-  .describe('workspace-search filters; the dimension’s own is ignored.')
+export const documentFiltersInputSchema = openRecordOf(documentFiltersSchema).describe('workspace-search filters; the dimension’s own is ignored.')
 
 export const suggestBodySchema = z
   .object({

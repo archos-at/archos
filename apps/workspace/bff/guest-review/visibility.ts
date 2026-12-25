@@ -11,7 +11,7 @@ import type { ReviewView } from '@/lib/drawing-reviews/wire'
 /** `item` in full, `change` only the change the revision made there, null not even that it exists (ADR-0214). */
 export type GuestSight = 'item' | 'change' | null
 
-type SightFacts = Pick<
+export type SightFacts = Pick<
   AnnotationRecord,
   'status' | 'kind' | 'shape' | 'sharedWith' | 'authorKind' | 'createdBy' | 'acceptedBy' | 'assigneeUserId' | 'sentAt' | 'doneBy' | 'change'
 >
@@ -101,6 +101,7 @@ function onlyTheChange(record: AnnotationRecord, guestId: string): AnnotationRec
     closedBy: null,
     closedAt: null,
     replies: [],
+    photos: [],
   }
 }
 

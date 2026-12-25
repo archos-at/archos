@@ -1,4 +1,5 @@
 import { findProjectCollectionName } from '@/lib/projects/repository'
+import { isAuthRequired } from '@/lib/auth/auth-required'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { findConversationTenancy, personalConversationHidden } from '@/lib/conversations/repository'
@@ -30,12 +31,6 @@ export interface RequestContext {
 }
 
 export type { CollectionShelf, ScopedCollection } from '@/lib/retrieval-scope/collection-scope'
-
-export { encodeCollectionScopeHeader } from '@/lib/retrieval-scope/collection-scope'
-
-function isAuthRequired(): boolean {
-  return process.env.REQUIRE_AUTH?.toLowerCase() === 'true'
-}
 
 export async function authorizeConversationScope(
   session: AuthorizedSession,

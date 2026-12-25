@@ -1,4 +1,5 @@
 pub(crate) mod attempt;
+pub(crate) mod capture;
 pub(crate) mod form;
 mod kind;
 pub(crate) mod picture;

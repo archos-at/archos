@@ -1,6 +1,6 @@
 import 'server-only'
 
-export { DOCUMENT_VERSION_LIST_LIMIT, listDocumentVersions, listVersionsToServe, findDocumentVersion, findPreviousVersion, findDocumentVersionInOrg, findPublishedVersion, findOpenVersion, listDocumentVersionSummaries, nextVersionNumber, listRefusedVersionsForConversation } from './version-repository/lookup'
+export { DOCUMENT_VERSION_LIST_LIMIT, listDocumentVersions, listVersionsToServe, findDocumentVersion, findPreviousVersion, findDocumentVersionInOrg, findPublishedVersion, findOpenVersion, listDocumentVersionSummaries, listRefusedVersionsForConversation } from './version-repository/lookup'
 export type { DocumentVersionSummary, VersionPick } from './version-repository/lookup'
 export { allocateVersionNumber, insertDocumentVersion, insertPublishedVersion } from './version-repository/insert'
 export type { NewDocumentVersionValues } from './version-repository/insert'

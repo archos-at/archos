@@ -35,7 +35,6 @@ export const cardCatalogSchema = z.object({
 })
 
 export type CardCatalog = z.infer<typeof cardCatalogSchema>
-export type CardCatalogEntry = z.infer<typeof cardSchema>
 
 export async function getCardCatalog(): Promise<CardCatalog> {
   let response: Response
