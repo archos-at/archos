@@ -1162,7 +1162,7 @@ jobs:
 
   publish:
     name: Tag images for this commit
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, packages, runners, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image-push]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, packages, runners, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image-push]
     if: >-
       always() && github.event_name == 'push' && needs.changes.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')

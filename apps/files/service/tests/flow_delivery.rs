@@ -5,8 +5,8 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use qdrant_client::Qdrant;
-use qdrant_client::qdrant::{Condition, Filter, ScrollPointsBuilder};
+use qdrant_client::qdrant::{Condition, Filter, ScrollPointsBuilder, SetPayloadPointsBuilder};
+use qdrant_client::{Payload, Qdrant};
 use reader::Raster;
 use reqwest::{Client, Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
@@ -694,6 +694,9 @@ async fn flow_delivery_a_base_corpus_read_and_its_cut_again_book_every_model_cal
     let read_calls = generations(&read);
     world.until("every model call of the base corpus read is booked to the platform", async || Ok(booked_to_the_platform() == read_calls)).await?;
 
+    let otherwise_cut = Payload::try_from(json!({ "text": "Derselbe Absatz, wie ihn ein älterer Schnitt ließ." }))?;
+    let of_document = Filter::must([Condition::matches("document_id", document.to_string())]);
+    qdrant.set_payload(SetPayloadPointsBuilder::new(Collection::Corpus.alias(), otherwise_cut).points_selector(of_document).wait(true)).await?;
     let cut: (Option<i32>,) = sqlx::query_as(SHOWN_CUT).bind(document).fetch_one(&world.database).await?;
     let older: (Option<i32>,) = sqlx::query_as(OLDER_CUT).bind(document).fetch_one(&world.database).await?;
     assert_ne!(older.0, cut.0, "the document is marked as cut by an older version");

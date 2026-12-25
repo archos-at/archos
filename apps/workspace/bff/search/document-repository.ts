@@ -15,6 +15,7 @@ import { squashDrawingNumber } from '@/lib/documents/findings'
 import { nameContains, nameWordsOf, readFamilyWhere } from '@/lib/documents/repository'
 import { documentVisibleTo } from '@/lib/documents/visibility'
 import { likeContains } from '@/lib/text/like-pattern'
+import { lowerLikeJs } from '@/lib/text/sql-case'
 import { factToken } from './facets'
 import { isNameStopWord, nameKey, namePatternLike } from './query-syntax'
 import { reachHiddenFolderIds, reachReader, type SearchReach } from './reach'
@@ -174,14 +175,14 @@ function citesWhere(entry: string): SQL {
   const squashed = squashDrawingNumber(lowered)
   return or(
     sql`EXISTS (SELECT 1 FROM unnest(${f.referenceTokens}) AS token WHERE regexp_replace(token, '[\\s\\-_]+', '', 'g') LIKE ${likeContains(squashed)})`,
-    sql`EXISTS (SELECT 1 FROM jsonb_each_text(${f.referenceLabels}) AS label WHERE lower(label.value) LIKE ${likeContains(lowered)})`
+    sql`EXISTS (SELECT 1 FROM jsonb_each_text(${f.referenceLabels}) AS label WHERE ${lowerLikeJs(sql`label.value`)} LIKE ${likeContains(lowered)})`
   ) as SQL
 }
 
 function partyWhere(party: NonNullable<DocumentFilters['parties']>[number]): SQL {
   if (!party.name) return sql`${f.partyRoles} @> ARRAY[${party.role}]::text[]`
   return sql`EXISTS (SELECT 1 FROM jsonb_array_elements(${f.parties}) AS party
-    WHERE lower(party->>'name') LIKE ${likeContains(party.name.toLowerCase())}
+    WHERE ${lowerLikeJs(sql`(party->>'name')`)} LIKE ${likeContains(party.name.toLowerCase())}
     ${party.role ? sql`AND party->>'role' = ${party.role}` : sql``})`
 }
 
@@ -215,10 +216,10 @@ export function filtersWhere(filters: DocumentFilters, timeZone: string = OFFICE
   if (filters.currentOnly) where.push(sql`coalesce(${f.superseded}, false) = false`)
   for (const party of filters.parties ?? []) where.push(partyWhere(party))
   if (filters.place) {
-    where.push(sql`lower(concat_ws(' ', ${f.address}, ${f.municipality}, ${f.federalState})) LIKE ${likeContains(filters.place.toLowerCase())}`)
+    where.push(sql`${lowerLikeJs(sql`concat_ws(' ', ${f.address}, ${f.municipality}, ${f.federalState})`)} LIKE ${likeContains(filters.place.toLowerCase())}`)
   }
   if (filters.municipalities?.length) {
-    where.push(inArray(sql`lower(${f.municipality})`, filters.municipalities.map((name) => name.toLowerCase())))
+    where.push(inArray(lowerLikeJs(f.municipality), filters.municipalities.map((name) => name.toLowerCase())))
   }
   if (filters.projectIds?.length) where.push(inArray(documents.projectId, filters.projectIds))
   for (const fact of filters.facts ?? []) where.push(factWhere(fact))

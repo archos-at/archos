@@ -3,10 +3,11 @@
  * @vitest-environment node
  */
 
+import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { closeDb } from '@/lib/db'
 import { BimModelNotReadyError, buildBimPredicate, runBimQuery } from './query'
-import { seedQueryFixture, type QueryFixture } from './query.fixtures'
+import { platform, seedQueryFixture, type QueryFixture } from './query.fixtures'
 
 vi.mock('@/lib/base-knowledge/context/service', async () => {
   const { settledContext } = await import('./rule-basis.fixtures')
@@ -82,6 +83,25 @@ describe.skipIf(!url)('BIM queries against live Postgres: overview and element f
       offset: 0,
     })
     expect(byId.total).toBe(3)
+  })
+
+  it.each([
+    ['Übergeschoss', 'Übergeschoss'],
+    ['Übergeschoss', 'ÜBERGESCHOSS'],
+    ['Übergeschoss', 'übergeschoss'],
+    ['LÜFTUNGSZENTRALE', 'Lüftungszentrale'],
+    ['LÜFTUNGSZENTRALE', 'lüftungszentrale'],
+    ['Räume im Übergeschoss', 'räume im übergeschoss'],
+  ])('finds the storey %s asked for as %s', async (named, storey) => {
+    await platform(
+      'name a storey with a capital umlaut',
+      sql`UPDATE bim_elements SET storey_name = ${named} WHERE model_id = ${fx.revisionModelId}::uuid AND name = 'Fluchttuer OG'`
+    )
+    const result = await runBimQuery(
+      { op: 'elements', filter: { storeys: [storey] }, limit: 25, offset: 0 },
+      { modelId: fx.revisionModelId, organizationId: fx.ORG }
+    )
+    expect(result.elements?.map((element) => element.name)).toEqual(['Fluchttuer OG'])
   })
 
   it('matches IFC type names case-insensitively', async () => {

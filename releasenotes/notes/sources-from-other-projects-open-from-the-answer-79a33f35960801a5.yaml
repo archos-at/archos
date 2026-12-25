@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-25
+fixes:
+  - >
+    A source from another project now opens from its number in the answer. Until now the answer said that no file was
+    available for it.

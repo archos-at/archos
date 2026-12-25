@@ -18,6 +18,7 @@ import {
 } from './repository'
 import { answerSetOnce } from './answer-annotation-repository'
 import { findingChanges, toMark } from './mark-values'
+import { NOT_DONE } from './not-done'
 import { keptReadingFor } from '@/lib/drawing-tape/kept-reading'
 import { hasPages } from '@/lib/documents/file-surface'
 import { isCollaborationEnabled, isDrawingMeasureEnabled, isReviewInvitesEnabled, isReviewMeetingsEnabled } from '@/lib/authz/feature-flags'
@@ -283,11 +284,10 @@ export function transition(
   if (!ANNOTATION_LIFECYCLE.canTransition(from, to) || (to === 'dismissed' && !dismissesByUpdate(from))) {
     throw new ConflictError(`An Anmerkung cannot go from ${from} to ${to}.`)
   }
-  const undone = { doneBy: null, doneAt: null, doneHow: null, doneIn: null, sentAt: null }
   if (to === 'resolved') return { status: to, ...closed }
-  if (to === 'dismissed') return { status: to, ...closed, ...undone }
+  if (to === 'dismissed') return { status: to, ...closed, ...NOT_DONE }
   const accepts = from === 'proposed' || (from === 'dismissed' && isAgentKind(record.authorKind))
-  return { status: 'open', ...reopened, ...undone, ...(accepts ? acceptance : {}) }
+  return { status: 'open', ...reopened, ...NOT_DONE, ...(accepts ? acceptance : {}) }
 }
 
 const ANMERKUNG_FIELDS = ['kind', 'assigneeUserId', 'dueOn'] as const
@@ -341,7 +341,7 @@ export async function updateAnnotation(
     ...(parsed.done !== undefined && {
       done: parsed.done
         ? { doneBy: session.userId, doneAt: now, doneHow: parsed.done.how, doneIn: parsed.done.in ?? null, sentAt: null }
-        : { doneBy: null, doneAt: null, doneHow: null, doneIn: null, sentAt: null },
+        : NOT_DONE,
     }),
     ...(parsed.body !== undefined && { body: parsed.body }),
     ...(mentions !== undefined && { mentions }),

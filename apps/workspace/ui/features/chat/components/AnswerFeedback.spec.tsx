@@ -15,6 +15,9 @@ vi.mock('../store', () => ({
 
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 
+const toastError = vi.hoisted(() => vi.fn())
+vi.mock('sonner', () => ({ toast: { error: toastError } }))
+
 const okJson = (body: unknown): Response =>
   ({ ok: true, status: 200, json: async () => body }) as unknown as Response
 
@@ -388,6 +391,42 @@ describe('AnswerFeedback', () => {
 
       await waitFor(() => expect(upThumb()).toHaveAttribute('aria-pressed', 'false'))
       expect(screen.getByRole('status')).toHaveTextContent('')
+    })
+
+    test('keeps the written note, and says so, when the server rejects it', async () => {
+      const user = userEvent.setup()
+      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
+      await user.click(downThumb())
+      await waitFor(() => expect(postCalls()).toHaveLength(1))
+
+      mockFetch.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) } as unknown as Response)
+      await user.type(screen.getByLabelText('Anything else?'), 'Brüstungshöhe nicht gefunden.')
+      await user.type(screen.getByLabelText('What should a good answer have contained?'), '1,00 m')
+      await user.click(screen.getByRole('button', { name: 'Send note' }))
+
+      await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1))
+      expect(await screen.findByLabelText('Anything else?')).toHaveValue('Brüstungshöhe nicht gefunden.')
+      expect(screen.getByLabelText('What should a good answer have contained?')).toHaveValue('1,00 m')
+    })
+
+    test('keeps the written note open when a reason is pressed while it is being sent and the server rejects both', async () => {
+      const user = userEvent.setup()
+      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
+      await user.click(downThumb())
+      await waitFor(() => expect(postCalls()).toHaveLength(1))
+
+      let reject = (): void => undefined
+      const refused = { ok: false, status: 500, json: async () => ({}) } as unknown as Response
+      mockFetch.mockImplementationOnce(() => new Promise<Response>((resolve) => { reject = () => resolve(refused) }))
+      mockFetch.mockResolvedValue(refused)
+      await user.type(screen.getByLabelText('Anything else?'), 'Brüstungshöhe nicht gefunden.')
+      await user.click(screen.getByRole('button', { name: 'Send note' }))
+      await user.click(screen.getAllByRole('radio')[0]!)
+      reject()
+
+      await waitFor(() => expect(postCalls()).toHaveLength(3))
+      await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1))
+      expect(await screen.findByLabelText('Anything else?')).toHaveValue('Brüstungshöhe nicht gefunden.')
     })
 
     test('hydrates an existing vote from the conversation GET', async () => {

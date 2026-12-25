@@ -2576,6 +2576,7 @@ export const chat: typeof en.chat = {
     expectedLabel: 'Was hätte in einer guten Antwort stehen sollen?',
     expectedPlaceholder: 'z. B. Brüstungshöhe 1,00 m laut OIB-RL 4',
     commentSubmit: 'Hinweis senden',
+    noteNotSaved: 'Ihr Hinweis konnte nicht gespeichert werden. Der Text steht noch da, bitte senden Sie ihn erneut.',
   },
   retryThorough: {
     action: 'Gründlicher neu beantworten',
