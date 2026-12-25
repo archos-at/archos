@@ -40,7 +40,7 @@ namespace PanelSetup
             DottedVersion version = offer.Manifest.Version;
             DateTime allowed = policy.TakenFrom(offer.Manifest.PublishedAt);
             DateTime again = book.NextTry(version);
-            if (now < allowed) Log.Write(version + " comes to this computer from " + allowed.ToString("u") + ", as IT set");
+            if (policy.HoldsBack(offer.Manifest.PublishedAt, now)) Log.Write(version + " comes to this computer from " + allowed.ToString("u") + ", as IT set");
             else if (now < again) Log.Write(version + " is tried again from " + again.ToString("u"));
             else Take(offer, installed, book);
         }

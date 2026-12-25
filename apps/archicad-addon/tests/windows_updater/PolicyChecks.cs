@@ -35,6 +35,13 @@ namespace PanelSetup
             {
                 var published = new DateTime(2026, 12, 24, 22, 0, 0, DateTimeKind.Utc);
                 Checks.Equal(published.AddDays(14), Delay(14).TakenFrom(published), "taken from");
+                Checks.Equal(true, Delay(14).HoldsBack(published, published.AddDays(13)), "a day early");
+                Checks.Equal(false, Delay(14).HoldsBack(published, published.AddDays(14)), "on the day");
+            });
+            Checks.Add("only a delay IT set holds a release back, so a computer whose clock runs late takes one at once", () =>
+            {
+                var published = new DateTime(2026, 12, 24, 22, 0, 0, DateTimeKind.Utc);
+                Checks.Equal(false, ItPolicy.Defaults.HoldsBack(published, published.AddHours(-3)), "three hours behind");
             });
             Checks.Add("an installer's exit code becomes an outcome and reason of the contract", () =>
             {

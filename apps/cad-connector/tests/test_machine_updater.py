@@ -145,6 +145,20 @@ def test_where_it_set_updates_off_or_notify_nothing_is_installed(tmp_path, key, 
     assert outcomes(update) == []
 
 
+def test_a_release_published_after_what_this_computer_s_clock_says_is_installed_where_it_set_no_delay(
+    tmp_path, key, mac, server
+):
+    update = computer(tmp_path, key, mac)
+    offer(
+        update,
+        "person",
+        key.sign(manifest("0.1.0.8", PACKAGE, publishedAt="2026-12-25T12:00:00Z")),
+        f"{server}/installer.pkg",
+    )
+    with pytest.raises(Finished):
+        update.once()
+
+
 def test_a_release_waits_the_days_it_set(tmp_path, key, mac, server):
     update = computer(tmp_path, key, mac, policy=MachinePolicy(update_delay_days=1))
     offer(update, "person", key.sign(manifest("0.1.0.8", PACKAGE)), f"{server}/installer.pkg")

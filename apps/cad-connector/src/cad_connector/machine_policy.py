@@ -6,6 +6,7 @@ import plistlib
 import sys
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -29,6 +30,9 @@ class MachinePolicy:
     updates: Updates = "automatic"
     update_delay_days: int = 0
     telemetry: Telemetry = "on"
+
+    def holds_back(self, published_at: datetime, now: datetime) -> bool:
+        return self.update_delay_days > 0 and now < published_at + timedelta(days=self.update_delay_days)
 
 
 def policy_from(places: Iterable[Mapping[str, object]]) -> MachinePolicy:

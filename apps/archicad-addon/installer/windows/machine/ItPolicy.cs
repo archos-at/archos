@@ -62,5 +62,8 @@ namespace PanelSetup
 
         /// <summary>When a version published at <paramref name="published"/> may come to this computer by itself.</summary>
         public DateTime TakenFrom(DateTime published) => published.AddDays(DelayDays);
+
+        /// <summary>Only a delay IT set holds a release back, so a computer whose clock runs late still takes one at once.</summary>
+        public bool HoldsBack(DateTime published, DateTime now) => DelayDays > 0 && now < TakenFrom(published);
     }
 }

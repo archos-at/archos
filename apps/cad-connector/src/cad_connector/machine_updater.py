@@ -133,7 +133,7 @@ class MachineUpdate:
             clean(self.downloads, None)
             return "no later release is offered"
         version = offered.release.version
-        if self.now() < offered.release.published_at + timedelta(days=policy.update_delay_days):
+        if policy.holds_back(offered.release.published_at, self.now()):
             return f"{version} waits for the delay IT set"
         if self.now() < book.next_try(version):
             return f"{version} failed before and is tried again later"

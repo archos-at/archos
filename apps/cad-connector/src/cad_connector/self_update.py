@@ -168,7 +168,7 @@ class SelfUpdate:
         if refusal is not None or archive is None:
             self._failed(version, refusal or "no_archive")
             return None
-        if now < manifest.published_at + timedelta(days=policy.update_delay_days):
+        if policy.holds_back(manifest.published_at, now):
             return None
         return Offer(manifest, archive, update.connector)
 

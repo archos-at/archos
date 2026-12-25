@@ -4,6 +4,7 @@ import json
 import stat
 import sys
 import zipfile
+from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import get_args
 
@@ -345,6 +346,13 @@ def test_a_genuine_later_offer_is_taken(tmp_path, key):
     found = updater(tmp_path, key)._offer_of(offer(tmp_path, key))
     assert found is not None
     assert (found.manifest.version, found.archive.system) == ("0.1.0.148", "linux")
+
+
+def test_a_release_published_after_what_this_computer_s_clock_says_is_taken_where_it_set_no_delay(tmp_path, key):
+    ahead = (datetime.now(UTC) + timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert updater(tmp_path, key)._offer_of(offer(tmp_path / "now", key, publishedAt=ahead)) is not None
+    held = updater(tmp_path, key, MachinePolicy(update_delay_days=1))
+    assert held._offer_of(offer(tmp_path / "held", key, publishedAt=ahead)) is None
 
 
 def test_a_withdrawn_version_that_runs_goes_back_to_the_installed_connector(tmp_path, key):
