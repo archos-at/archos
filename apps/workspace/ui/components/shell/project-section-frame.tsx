@@ -148,7 +148,7 @@ export function ProjectSectionBack({ href, to }: SectionBack): null {
 
 
 
-function FilesTabs({ projectId, inboundMail, pathname }: { projectId: string; inboundMail: boolean; pathname: string }): JSX.Element {
+function FilesTabs({ projectId, inboundMail, decisions, pathname }: { projectId: string; inboundMail: boolean; decisions: boolean; pathname: string }): JSX.Element {
   const t = useTranslations(navCopy)
   const tFiles = useTranslations(filesCopy)
   const waiting = useInboundMailWaitingShown(inboundMail ? projectId : null)
@@ -168,7 +168,7 @@ function FilesTabs({ projectId, inboundMail, pathname }: { projectId: string; in
           },
         ]
       : []),
-    { key: 'decisions', href: `${base}/decisions`, icon: Milestone, label: t('subpages.files/decisions.title') },
+    ...(decisions ? [{ key: 'decisions', href: `${base}/decisions`, icon: Milestone, label: t('subpages.files/decisions.title') }] : []),
   ]
   return (
     <SectionNav
@@ -191,12 +191,14 @@ export function ProjectSectionFrame({
   children,
   pathname: pathnameOverride,
   inboundMail = false,
+  decisions = false,
 }: {
   projectId: string
   projectName: string
   children: ReactNode
   pathname?: string
   inboundMail?: boolean
+  decisions?: boolean
 }): JSX.Element {
   const currentPathname = usePathname()
   const pathname = pathnameOverride ?? currentPathname ?? ''
@@ -259,7 +261,7 @@ export function ProjectSectionFrame({
             tools={actions}
             toolsPending={allFiles}
             toolsAtEnd={actionsOnTitle}
-            places={files ? <FilesTabs projectId={projectId} inboundMail={inboundMail} pathname={pathname} /> : undefined}
+            places={files && (inboundMail || decisions) ? <FilesTabs projectId={projectId} inboundMail={inboundMail} decisions={decisions} pathname={pathname} /> : undefined}
             placesOnPhone={!opened}
             titleStart={backLink}
           />

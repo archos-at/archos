@@ -32,7 +32,7 @@ export default function DecisionsPreview(): JSX.Element {
   return (
     <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv({}) }}>
       <div className="bg-background h-dvh">
-        <ProjectSectionFrame projectId="dev-project" projectName="Wohnhaus Lend" pathname="/app/projects/dev-project/files/decisions">
+        <ProjectSectionFrame projectId="dev-project" projectName="Wohnhaus Lend" pathname="/app/projects/dev-project/files/decisions" decisions>
           <DecisionsPanel projectId="dev-project" collectionName={undefined} initial={{ decisions: DECISIONS, nextCursor: null, folders: [folder('Dach', 2, 1, 1), folder('Fassade', 1, 1, 0)], mayRecord: true, leads: true }} />
         </ProjectSectionFrame>
       </div>

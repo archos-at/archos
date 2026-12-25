@@ -70,8 +70,8 @@ export interface DecisionLink {
   link: LinkedDecision
 }
 
-const roleOfEarlier = ({ standing }: DecisionView, { holds }: LinkedDecision): LinkRole => {
-  if (standing === 'confirmed' || standing === 'replaced') return 'replaced'
+const roleOfEarlier = ({ standing, confirmedByName }: DecisionView, { holds }: LinkedDecision): LinkRole => {
+  if (standing === 'confirmed' || standing === 'replaced' || (standing === 'outdated' && confirmedByName !== null)) return 'replaced'
   return standing === 'unconfirmed' && holds ? 'holdsUntilThen' : 'wouldReplace'
 }
 

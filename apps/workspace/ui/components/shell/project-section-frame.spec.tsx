@@ -81,7 +81,7 @@ describe('ProjectSectionFrame', () => {
   test("the Ablage's places are words: the E-Mail-Eingang only for whoever may decide the project's mail, the open one current, the bin no place", () => {
     pathname = '/app/projects/p1/files/mail'
     const { unmount } = render(
-      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" inboundMail>
+      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" inboundMail decisions>
         <p>mail body</p>
       </ProjectSectionFrame>,
     )
@@ -100,11 +100,16 @@ describe('ProjectSectionFrame', () => {
         <p>files body</p>
       </ProjectSectionFrame>,
     )
-    expect(screen.queryByRole('link', { name: 'Project mail' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Files' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByTestId('files-tabs')).toBeNull()
     expect(screen.getByRole('heading', { level: 1, name: 'Documents' })).toBeInTheDocument()
     expect(screen.getByTestId('page-header-crumb')).toHaveTextContent(/^Stadthaus Wien·Project team$/)
-    expect(screen.getByRole('link', { name: 'Files' })).toHaveAttribute('href', '/app/projects/p1/files')
+    cleanup()
+    render(
+      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" decisions>
+        <p>files body</p>
+      </ProjectSectionFrame>,
+    )
+    expect(Array.from(screen.getByTestId('files-tabs').querySelectorAll('a')).map((link) => link.getAttribute('href'))).toEqual(['/app/projects/p1/files', '/app/projects/p1/files/decisions'])
   })
 
   test('the E-Mail-Eingang tab writes its count as the list and the rail do, „50+“ when the read stopped at a page', () => {
@@ -133,7 +138,7 @@ describe('ProjectSectionFrame', () => {
     for (const path of ['/app/projects/p1/files', '/app/projects/p1/files/mail', '/app/projects/p1/files/mail/m1', '/app/projects/p1/files/decisions']) {
       pathname = path
       const { unmount } = render(
-        <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" inboundMail>
+        <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" inboundMail decisions>
           <p>body</p>
         </ProjectSectionFrame>,
       )

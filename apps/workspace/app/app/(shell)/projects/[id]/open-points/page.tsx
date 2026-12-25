@@ -2,6 +2,7 @@ import type { JSX } from 'react'
 import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { withPageSession } from '@/lib/auth/require-auth'
+import { isDecisionLogEnabled } from '@/lib/authz/feature-flags'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { canWriteFolder } from '@/lib/authz/folder-access'
 import { listIssues } from '@/lib/annotations/project-marks'
@@ -36,7 +37,7 @@ export default async function OpenPointsPage({ params }: OpenPointsPageProps): P
         ({ decisions }) => decisions.length,
         () => 0
       )
-    const undecided = Promise.all([count('open'), count('unconfirmed')])
+    const undecided = isDecisionLogEnabled(session) ? Promise.all([count('open'), count('unconfirmed')]) : [0, 0]
     const initial = await listIssues(session, {
       projectId: id,
       status: 'open',

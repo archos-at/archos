@@ -85,7 +85,7 @@ afterEach(() => {
 const open = (): ReturnType<typeof render> =>
   render(
     <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv({}) }}>
-      <ProjectSectionFrame projectId="p1" projectName="Wohnbau">
+      <ProjectSectionFrame projectId="p1" projectName="Wohnbau" decisions>
         <DecisionsPanel projectId="p1" collectionName={undefined} initial={list()} />
       </ProjectSectionFrame>
     </AppConfigProvider>
@@ -259,6 +259,20 @@ describe('answering', () => {
     expect(await screen.findByRole('heading', { name: handles.statement })).toBeInTheDocument()
     await user.click(screen.getByTestId('decision-answer-yes'))
     await waitFor(() => expect(sent).toHaveLength(2))
+  })
+
+  it('lists once it asks also what the card lists only for its folder', async () => {
+    const boiler = decision(1, 'Gaskessel bleibt.', { folder: 'Heizung' })
+    const brook = decision(2, 'Mühlbach bleibt offen.', { folder: 'Außenraum' })
+    log = [boiler, brook, waits(3, 'Wärmepumpe aus dem Mühlbach', { folder: 'Heizung', alongside: [besides(boiler), besides(brook)] })]
+    write = () => answered(decision(3, 'Wärmepumpe aus dem Mühlbach', { folder: 'Heizung' }))
+    const user = show()
+    await user.click(screen.getByTestId('decisions-waiting'))
+    await user.click(screen.getByTestId('decision-answer-yes'))
+    expect(screen.getByTestId('decision-which-holds')).toHaveTextContent('Mühlbach bleibt offen.')
+    await user.click(within(within(screen.getByTestId('decision-which-holds')).getByText('Gaskessel bleibt.').closest('li')!).getByTestId('decision-which-replaces'))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body.answers?.[0]).toMatchObject({ answer: 'yes', replaces: [boiler.id] })
   })
 
   it('says who had decided what gives way', async () => {
@@ -618,8 +632,10 @@ it('ends one that holds without a new sentence, names what took its place, and t
 
 it('says on one that was ended what holds instead, and then asks for no new sentence', () => {
   const pump = decision(2, 'Wärmepumpe')
-  log = [decision(1, 'Gaskessel', { standing: 'outdated', nowHolds: [linkTo(pump)], may: { takeBack: true } }), pump]
+  const oil = decision(3, 'Ölkessel', { standing: 'replaced' })
+  log = [decision(1, 'Gaskessel', { standing: 'outdated', nowHolds: [linkTo(pump)], replaces: [linkTo(oil)], may: { takeBack: true } }), pump, oil]
   show(log[0])
+  expect(screen.getByTestId('decision-around')).toHaveTextContent('Replaces')
   expect(screen.getByTestId('decision-around')).toHaveTextContent('Wärmepumpe')
   expect(screen.queryByTestId('decision-page-instead')).toBeNull()
 })
