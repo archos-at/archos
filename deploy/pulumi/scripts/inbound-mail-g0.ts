@@ -22,8 +22,6 @@ export interface RoutingSettings {
   support_subaddress?: boolean;
 }
 
-export { RFC2142_LOCAL_PARTS };
-
 export interface DestinationAddress {
   email?: string;
   verified?: string | null;

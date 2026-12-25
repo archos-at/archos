@@ -352,8 +352,6 @@ export function loadConfig(): DeployConfig {
   };
 }
 
-export const PUBLIC_GEOCODER_URL = "https://photon.komoot.io";
-
 function loadGeocoderUrl(cfg: pulumi.Config): string {
   const url = (cfg.get("geocoderUrl") ?? "").trim();
   if (url !== "" && !/^https?:\/\/[^\s/]+/.test(url)) {
