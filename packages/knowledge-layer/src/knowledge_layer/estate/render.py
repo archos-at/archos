@@ -186,16 +186,7 @@ def document_licence(collection: str, file_name: str, *, unindexed: Any = None, 
 
 
 def file_licence(row: Any) -> Any:
-    from agent.common.licensed_text import licence_from_metadata
-
-    stated = licence_from_metadata(
-        {
-            "licence_class": row.licence_class,
-            "quote_max_chars": row.quote_max_chars,
-            "ai_processing_attested": row.ai_processing_attested,
-        }
-    )
-    return stated or document_licence(row.collection, row.file_name, document_id=row.document_id)
+    return document_licence(row.collection, row.file_name, document_id=row.document_id)
 
 
 _RECALL_POINTS = 4000

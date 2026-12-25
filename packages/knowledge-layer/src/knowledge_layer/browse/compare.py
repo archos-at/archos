@@ -139,16 +139,9 @@ def _stored_chunks(
 
 
 def _licensed(row: FileRow) -> bool:
-    from agent.common.licensed_text import licence_from_metadata
     from knowledge_layer.estate import document_licence
 
-    terms = licence_from_metadata(
-        {
-            "licence_class": row.licence_class,
-            "quote_max_chars": row.quote_max_chars,
-            "ai_processing_attested": row.ai_processing_attested,
-        }
-    ) or document_licence(row.collection, row.file_name, document_id=row.document_id)
+    terms = document_licence(row.collection, row.file_name, document_id=row.document_id)
     return terms is not None and terms.licensed
 
 
