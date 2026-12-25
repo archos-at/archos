@@ -346,7 +346,7 @@ export const FILES: FileItem[] = [
   doc({
     id: 'd-05-01', filename: 'Honorarnote_2026-09.pdf', folderId: 'f-05',
     status: 'quarantined', createdAt: '2026-10-02T08:00:00Z', fileSize: 230_000,
-    errorMessage: 'quarantined:{"reasons":[{"kind":"iban","count":1,"pages":[2]}],"checked":"full"}',
+    quarantine: { reasons: [{ kind: 'iban', count: 1, pages: [2] }], checked: 'full' },
   }),
   doc({
     id: 'd-05-02', filename: 'Schreiben_Bauleitung_2026-10-02.pdf', folderId: 'f-05',
