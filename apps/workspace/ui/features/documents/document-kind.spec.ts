@@ -57,6 +57,12 @@ describe('inferDocumentKind', () => {
   })
 
   describe('filename heuristics', () => {
+    it('reads no section into a construction phase or an average', () => {
+      expect(inferDocumentKind({ filename: 'Bauabschnitt_2_Vertrag.pdf' })).not.toBe('section')
+      expect(inferDocumentKind({ filename: 'Durchschnittswerte_U-Wert.pdf' })).not.toBe('section')
+      expect(inferDocumentKind({ filename: 'Querschnitt_A-A.pdf' })).toBe('section')
+    })
+
     it('detects floor plans', () => {
       expect(inferDocumentKind({ filename: 'Grundriss_EG.pdf' })).toBe('floorplan')
       expect(inferDocumentKind({ filename: 'floor-plan-L2.pdf' })).toBe('floorplan')
