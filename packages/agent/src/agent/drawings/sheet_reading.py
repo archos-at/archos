@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import io
+import itertools
 import re
+import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from collections.abc import Iterator
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 from typing import Literal
 from typing import get_args
 
@@ -35,6 +39,10 @@ TAG_COLOUR = (220, 30, 30)
 NONE = "none"
 PAGE_RENDER = "page_render"
 FONTS = ("DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "FreeSans.ttf")
+MAX_PAGE_BYTES = 256 * 1024 * 1024
+_PAGES: OrderedDict[tuple[int, int], Any] = OrderedDict()
+_PAGES_LOCK = threading.Lock()
+_SHEET_NUMBERS = itertools.count()
 
 Use = Literal[
     "living",
@@ -267,17 +275,28 @@ def _drawn_page(sheet: Sheet, factor: float):
 
 
 def page_image(sheet: Sheet, long_side: int):
-    key = ("page_image", long_side)
-    if key not in sheet.memo:
-        sheet.memo[key] = _page_image(sheet, long_side)
-    return sheet.memo[key]
+    key = (sheet.memo.setdefault("page_images", next(_SHEET_NUMBERS)), long_side)
+    with _PAGES_LOCK:
+        if key in _PAGES:
+            _PAGES.move_to_end(key)
+            return _PAGES[key]
+    image = _page_image(sheet, long_side)
+    with _PAGES_LOCK:
+        _PAGES[key] = image
+        while len(_PAGES) > 1 and sum(map(_weight, _PAGES.values())) > MAX_PAGE_BYTES:
+            _PAGES.popitem(last=False)
+    return image
+
+
+def _weight(image) -> int:
+    return image.width * image.height * len(image.getbands())
 
 
 def _page_image(sheet: Sheet, long_side: int):
     render = sheet.memo.get(PAGE_RENDER)
     if render is not None:
         try:
-            return render(long_side).convert("RGB")
+            return render(long_side)
         except Exception:  # noqa: BLE001 - the page's own linework draws it instead
             pass
     return _drawn_page(sheet, long_side / max(sheet.width_pt, sheet.height_pt))
@@ -292,7 +311,7 @@ def page_png(
 ) -> bytes:
     from PIL import ImageDraw
 
-    image = page_image(sheet, long_side).copy()
+    image = page_image(sheet, long_side).convert("RGB")
     factor = factor_of(sheet, image)
     draw = ImageDraw.Draw(image)
     font = _font(14)

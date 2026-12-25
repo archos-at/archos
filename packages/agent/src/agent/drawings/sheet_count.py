@@ -68,6 +68,7 @@ class Count:
     on_sheet: tuple[Suggestion, ...] = ()
     samples: int = 0
     unread: tuple[ShareBox, ...] = ()
+    unchecked: int = 0
 
     def __post_init__(self) -> None:
         if self.read and self.unread:
@@ -130,7 +131,7 @@ def count(
 ) -> Count | NoNumber:
     if not _valid(region, at):
         return off_page(request)
-    what = " ".join(what.split()) if what and what.strip() else None
+    what = inert(what, MAX_WHAT_CHARS) if what and what.strip() else None
     exemplar, area = _example(sheet, _area(sheet, region), at, what)
     with kept_sorting.one_at_a_time(sheet):
         return _counted(sheet, request, what, namer, exemplar, area)
@@ -183,6 +184,7 @@ def _counted(
         _on_sheet(sheet, found, picked, kinds),
         len(placed) - len(sure),
         tuple(share(box) for box in places.unread),
+        sheet_kinds.unchecked_samples(sheet, placed),
     )
 
 
@@ -373,6 +375,11 @@ def _short_lines(found: Count) -> list[str]:
         )
     if found.not_looked_at:
         lines.append(f"{found.not_looked_at} place(s) could not be looked at in time; they are among those to check.")
+    if found.unchecked:
+        lines.append(
+            f"{found.unchecked} place(s) were not checked for being a legend sample; they are counted as drawn on "
+            "the plan."
+        )
     if found.left_out:
         lines.append(
             f"The area holds more symbols than one count looks at: {found.left_out} were not looked at. Frame a "
