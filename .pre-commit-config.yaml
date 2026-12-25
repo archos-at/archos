@@ -70,7 +70,7 @@ repos:
           else echo "skipping the Zod stage, apps/workspace/node_modules is absent"; fi'
         language: system
         pass_filenames: false
-        files: ^(packages/agent/src/agent/common/wire_(v2|v2_schema|model)\.py|contracts/wire/v2\.schema\.json|scripts/generate/wire_schema\.py|apps/workspace/scripts/generate-(wire|card)-schemas\.mjs|apps/workspace/ui/adapters/api/wire-v2\.generated\.ts)$
+        files: ^(packages/agent/src/agent/common/(wire_(v2|v2_schema|model|steps|action|interaction|confidence)|focus_(element|passage|region)|reply_in_thread|source_kinds|brand)\.py|contracts/wire/v2\.schema\.json|scripts/generate/wire_schema\.py|apps/workspace/scripts/generate-(wire|card)-schemas\.mjs|apps/workspace/ui/adapters/api/wire-v2\.generated\.ts)$
 
       - id: vocabularies
         priority: 10

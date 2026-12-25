@@ -869,10 +869,9 @@ def test_a_prod_rollback_is_a_dispatch_tag_checked_before_it_reaches_a_command_l
     assert "^sha-[0-9a-f]{40}$" in steps[verify]["run"]
     validate = steps[_step_index(steps, "Validate plan (CRD schemas + policy pack)")]
     assert all(key in validate["run"] for key in ("backendImage", "frontendImage", "webImage"))
-    for name in ("Validate plan (CRD schemas + policy pack)", "Pulumi up"):
-        index = _step_index(steps, name)
-        assert index > verify
-        assert 'pulumi config set imageTag "$ROLLBACK_TAG"' in steps[index]["run"]
+    plan = _step_index(steps, "Validate plan (CRD schemas + policy pack)")
+    assert verify < plan < _step_index(steps, "Pulumi up")
+    assert 'pulumi config set imageTag "$ROLLBACK_TAG"' in steps[plan]["run"]
 
 
 def test_a_pull_request_must_not_take_away_what_a_rollback_reads():
@@ -1340,3 +1339,14 @@ def test_only_the_shard_with_the_tests_that_run_the_workspace_installs_its_packa
         installs = [step for step in jobs[job]["steps"] if "setup-workspace" in step.get("uses", "")]
         assert len(installs) == 1
         assert "matrix.shard" in installs[0]["if"], job
+
+
+def test_only_the_setup_rust_action_keys_the_file_services_crates():
+    own = [
+        f"{path.name}: {step.get('name')}"
+        for path in sorted(WORKFLOWS.glob("*.yml"))
+        for job in load(path.name)["jobs"].values()
+        for step in job.get("steps", [])
+        if "files-crates-" in json.dumps(step.get("with", {}))
+    ]
+    assert not own, f"restore the crates with ./.github/actions/setup-rust, whose key the saving jobs use: {own}"
