@@ -5,7 +5,6 @@ import { isVolume } from './plan-cut'
 import { extentOf } from './section-axis'
 import type { PlanOpenings } from './plan-openings'
 
-/** The plan at a cut height of what the viewer shows: cut, projection, door swings, window frames and stair arrows. */
 function drawnMeshes(renderer: RendererLike, hidden: ReadonlySet<number> | null | undefined, keep: (ifcType: string | undefined) => boolean): MeshData[] {
   const meshes: MeshData[] = []
   renderer.getScene().forEachMeshData((mesh) => {
@@ -14,6 +13,7 @@ function drawnMeshes(renderer: RendererLike, hidden: ReadonlySet<number> | null 
   return meshes
 }
 
+/** The plan at a cut height of what the viewer shows: cut, projection, door swings, window frames and stair arrows. */
 export async function drawPlan(
   renderer: RendererLike,
   cutMetres: number,

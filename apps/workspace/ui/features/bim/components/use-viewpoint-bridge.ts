@@ -14,7 +14,8 @@ import {
   type CaptureState,
 } from '../lib/viewpoint'
 import { finalizeCapture, snapshotPlace, type ViewerBridge } from '../lib/viewpoint-bridge'
-import { onFrameOf, pinPoints, placePins } from '../lib/viewpoint-pins'
+import { onCameraFrameOf } from '../lib/camera-frame'
+import { pinPoints, placePins } from '../lib/viewpoint-pins'
 import type { BimViewerElement } from '../lib/model-index'
 import type { IfcViewerCanvasController } from './use-ifc-viewer-canvas-controller'
 import type { RendererLike } from './ifc-viewer-canvas-helpers'
@@ -176,9 +177,9 @@ export function useViewpointBridge(
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    return onFrameOf(canvas, (project, size) => {
+    return onCameraFrameOf(canvas, ({ project }) => {
       const layer = pinLayerRef.current
-      if (layer) placePins(layer, pointsRef.current, project, size)
+      if (layer && project) placePins(layer, pointsRef.current, project, { width: canvas.clientWidth, height: canvas.clientHeight })
     })
   }, [canvasRef, pinLayerRef])
   useEffect(() => {

@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 import type { BimModelSummary } from '@/lib/bim/types'
 import {
   formatLevelElevation,
-  levelElevation,
   pickStageModel,
   stageLevels,
 } from './stage-model'
@@ -34,14 +33,6 @@ describe('stageLevels', () => {
   it('drops storeys the export left unnamed, which cannot be addressed in a link', () => {
     const levels = stageLevels(summary([storey(null, 0), storey('   ', 3), storey('EG', 0)]))
     expect(levels.map((level) => level.name)).toEqual(['EG'])
-  })
-})
-
-describe('levelElevation', () => {
-  const model = summary([storey('EG', 0), storey('OG1', 3.2)])
-
-  it('finds the height a cut should default to', () => {
-    expect(levelElevation(model, 'OG1')).toBe(3.2)
   })
 })
 

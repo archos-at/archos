@@ -1,5 +1,4 @@
 import { formatMetresIn } from './format-value'
-import { storeyKey } from './model-index'
 import type { BimModelSummary, BimStorey } from '@/lib/bim/types'
 
 export interface StageLevel {
@@ -25,19 +24,6 @@ export function stageLevels(summary: BimModelSummary | null | undefined): StageL
       if (b.elevation === null) return -1
       return b.elevation - a.elevation
     })
-}
-
-export function levelElevation(
-  summary: BimModelSummary | null | undefined,
-  name: string | null
-): number | null {
-  if (!name) return null
-  const match = stageLevels(summary).find((level) => storeyKey(level.name) === storeyKey(name))
-  return match?.elevation ?? null
-}
-
-export function stageModelLabel(filename: string): string {
-  return filename.replace(/\.(ifc|ifczip|ifcxml)$/i, '')
 }
 
 export function pickStageModel<T extends { filename: string; status: string; updatedAt: string }>(

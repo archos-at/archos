@@ -4,7 +4,7 @@ import type { Measured } from '../lib/viewer-measure'
 import type { LoadFailureCause } from '../lib/load-failure'
 import type { ViewerBridge } from '../lib/viewpoint-bridge'
 import type { StoreyLevel } from '../lib/elevation-marks'
-import type { ModelBox } from '../lib/section-axis'
+import type { WorldBox } from '@/lib/annotations/view-frame'
 import type { RoomStamp } from '../lib/room-stamps'
 import type { PlanExport } from '../lib/plan-export'
 
@@ -13,7 +13,7 @@ export interface ModelHeights {
   minMetres: number
   maxMetres: number
   storeyBaseMetres: number
-  box?: ModelBox
+  box?: WorldBox
 }
 
 export interface IfcViewerCanvasProps {

@@ -5,7 +5,6 @@ import { rendererSectionPlane } from '../lib/viewer-camera'
 import { sectionBoxAround } from '../lib/section-box'
 import { axisOf, extentOf } from '../lib/section-axis'
 import { capStyle, selectedCapHighlight } from '../lib/plan-cut'
-import { notifyFrame } from '../lib/viewpoint-pins'
 import { notifyCameraFrame, pixelsPerMetre } from '../lib/camera-frame'
 import { drawHiddenIds, pickHiddenIds, volumeIds } from '../lib/pick-through'
 import type { Vec3 } from '../lib/viewpoint'
@@ -99,7 +98,6 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
       const camera = renderer.getCamera()
       const project = (point: Vec3) => camera.projectToScreen(point, width, height)
       overlayRef.current?.update(project)
-      notifyFrame(canvas, project, { width, height })
       const pose = { position: camera.getPosition(), target: camera.getTarget(), up: camera.getUp() }
       notifyCameraFrame(canvas, { ...pose, pixelsPerMetre: pixelsPerMetre(pose, project), project })
     } catch {
