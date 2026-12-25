@@ -1,21 +1,26 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { FocusEvent, JSX, PointerEvent, ReactNode } from 'react'
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ChevronDown, CircleAlert, Loader2, MessageCircleDashed, MessageCircleQuestion, MoreHorizontal, PencilLine, Trash2, Users } from 'lucide-react'
+import { ChevronDown, MessageCircleDashed, MoreHorizontal, PencilLine, Trash2, Users } from 'lucide-react'
 
 import { useSwapFade } from '@/hooks/use-swap-fade'
-import { AnimatePresence, motion, motionSnap, springGlide, useIconSwapTransition, useMotionToken } from '@/components/motion'
+import { motion, motionSnap, springGlide, useMotionToken } from '@/components/motion'
+import { ChatStateMark, YourTurnDot } from '@/components/ui/chat-state-mark'
 import { FIELD_FOCUS_RING } from '@/components/ui/focus-ring'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { useTranslations } from '@/i18n'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useLocale, useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
+import { formatRelativeTime } from '@/lib/format'
+import { isYourTurn, type ConversationActivity } from '@/lib/turns/conversation-activity'
 import { cn } from '@/lib/utils'
 import { RailActivePill } from './rail-active-pill'
+import { keepPlaces } from './rail-chat-order'
 
-export const RAIL_CHAT_LIMIT = 8
+export const RAIL_CHAT_LIMIT = 5
 
 export interface RailChat {
   id: string
@@ -27,7 +32,8 @@ export interface RailChat {
   projectId?: string | null
   shared?: boolean
   locked?: boolean
-  activity?: 'working' | 'waiting' | 'answered' | 'failed' | null
+  activity?: ConversationActivity | null
+  lastAt?: string
 }
 
 export interface RailChats {
@@ -40,7 +46,7 @@ export interface RailChats {
   onRename?: (id: string, title: string) => void
   onDelete?: (id: string) => void
   onWarmOtherSide?: () => void
-  more?: boolean
+  callingOnOtherSide?: number
   loading?: boolean
 }
 
@@ -52,9 +58,9 @@ export function useRailChats(): RailChats | null {
   return useContext(RailChatsContext)
 }
 
-const ROW = 'relative flex h-8 min-w-0 items-center gap-2 rounded-control px-3 text-[13px] transition-colors duration-quick ease-out hover:duration-0 motion-reduce:transition-none pointer-coarse:h-11'
+const ROW = 'relative flex h-7 min-w-0 items-center gap-2.5 rounded-control px-3 text-[13px] transition-colors duration-quick ease-out hover:duration-0 motion-reduce:transition-none pointer-coarse:h-11'
 
-const QUIET = 'text-muted-foreground hover:text-foreground text-meta flex items-center gap-1 rounded-control px-3 font-medium transition-colors duration-quick ease-out motion-reduce:transition-none'
+const QUIET = 'text-muted-foreground hover:text-foreground text-meta flex items-center gap-1.5 rounded-control px-3 font-medium transition-colors duration-quick ease-out motion-reduce:transition-none'
 
 export const RECENT_CHATS_COLLAPSED_STORAGE_KEY = 'sidebar.recent-chats.collapsed'
 
@@ -80,40 +86,13 @@ function useRecentChatsCollapsed(): [boolean, () => void] {
   return [collapsed, toggle]
 }
 
-const ACTIVITY_LABEL = { working: 'chatWorking', waiting: 'chatWaiting', answered: 'chatAnswered', failed: 'chatFailed' } as const
+const UNDER_THE_MENU =
+  'group-hover/chat:[mask-image:linear-gradient(to_left,transparent_16px,black_40px)] group-focus-within/chat:[mask-image:linear-gradient(to_left,transparent_16px,black_40px)] group-has-[[data-state=open]]/chat:[mask-image:linear-gradient(to_left,transparent_16px,black_40px)] pointer-coarse:[mask-image:none]!'
 
-function RailChatActivity({ activity }: { activity: RailChat['activity'] }): JSX.Element {
-  const t = useTranslations(navCopy)
-  const swap = useIconSwapTransition()
-  const mark = 'size-3.5'
-  return (
-    <AnimatePresence initial={false}>
-      {activity && (
-        <motion.span
-          key="activity"
-          className="relative ml-auto flex size-3.5 shrink-0 items-center justify-end"
-          exit={{ opacity: 0, transition: swap.exit }}
-        >
-          <AnimatePresence initial={false} mode="popLayout">
-            <motion.span
-              key={activity}
-              className="flex items-center"
-              initial={{ opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-              exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
-            >
-              {activity === 'working' && <Loader2 className={cn(mark, 'text-accent-primary animate-spin motion-reduce:animate-none')} aria-hidden data-testid="rail-chat-working" />}
-              {activity === 'waiting' && <MessageCircleQuestion className={cn(mark, 'text-accent-primary')} aria-hidden data-testid="rail-chat-waiting" />}
-              {activity === 'answered' && <span className="bg-primary size-2 rounded-full" aria-hidden data-testid="rail-chat-answered" />}
-              {activity === 'failed' && <CircleAlert className={cn(mark, 'text-destructive')} aria-hidden data-testid="rail-chat-failed" />}
-            </motion.span>
-          </AnimatePresence>
-          <span className="sr-only">{t(ACTIVITY_LABEL[activity])}</span>
-        </motion.span>
-      )}
-    </AnimatePresence>
-  )
-}
+const GIVES_WAY_TO_THE_MENU =
+  'transition-opacity duration-quick ease-out group-hover/chat:opacity-0 group-focus-within/chat:opacity-0 group-has-[[data-state=open]]/chat:opacity-0 motion-reduce:transition-none pointer-coarse:opacity-100!'
+
+export const CHAT_STATE_LABEL = { working: 'chatWorking', waiting: 'chatWaiting', answered: 'chatAnswered', failed: 'chatFailed' } as const
 
 function RailChatMenu({ chat, chats, onRename }: { chat: RailChat; chats: RailChats; onRename: () => void }): JSX.Element | null {
   const t = useTranslations(navCopy)
@@ -159,7 +138,11 @@ function RailChatRename({ chat, onDone }: { chat: RailChat; onDone: (title: stri
       autoFocus
       value={title}
       onChange={(event) => setTitle(event.target.value)}
-      onFocus={(event) => event.target.select()}
+      onFocus={({ target }) => {
+        target.select()
+        // A long name is read from its start, although all of it is selected.
+        requestAnimationFrame(() => (target.scrollLeft = 0))
+      }}
       onBlur={() => onDone(typed, 'leaving')}
       onKeyDown={(event) => {
         if (event.key === 'Enter') onDone(typed, 'keys')
@@ -167,7 +150,7 @@ function RailChatRename({ chat, onDone }: { chat: RailChat; onDone: (title: stri
       }}
       aria-label={t('chatRenameInput')}
       data-testid="rail-chat-rename-input"
-      className={cn('bg-card text-foreground h-8 w-full rounded-control border px-3 text-[13px] pointer-coarse:h-11 pointer-coarse:text-base', FIELD_FOCUS_RING)}
+      className={cn('bg-card text-foreground h-7 w-full rounded-control border px-3 text-[13px] pointer-coarse:h-11 pointer-coarse:text-base', FIELD_FOCUS_RING)}
     />
   )
 }
@@ -178,10 +161,9 @@ function RailChatTitle({ chat }: { chat: RailChat }): JSX.Element {
   const t = useTranslations(navCopy)
   const [born] = useState({ provisional: chat.provisional === true, title: chat.title })
   const fade = useMotionToken(motionSnap)
-  const unseen = chat.activity === 'answered' || chat.activity === 'failed'
   if (chat.provisional && !chat.title) {
     return (
-      <span className="relative flex min-w-0 flex-1 items-center" data-testid="rail-chat-title-pending">
+      <span className="flex items-center" data-testid="rail-chat-title-pending">
         <Skeleton className="h-2.5 w-24 max-w-full" />
         <span className="sr-only">{t('newChat')}</span>
       </span>
@@ -194,11 +176,108 @@ function RailChatTitle({ chat }: { chat: RailChat }): JSX.Element {
       animate={{ opacity: 1 }}
       transition={fade}
       data-provisional={chat.provisional || undefined}
-      className={cn('relative min-w-0 flex-1 truncate', unseen && 'font-medium', chat.provisional ? 'text-subtle' : unseen && 'text-foreground')}
+      className={cn(
+        'block truncate',
+        chat.activity === 'answered' && 'font-medium',
+        chat.provisional ? 'text-subtle' : (chat.activity === 'answered' || isYourTurn(chat.activity)) && 'text-foreground'
+      )}
     >
       {chat.title}
     </motion.span>
   )
+}
+
+function RailChatPeek({ chat, children }: { chat: RailChat; children: ReactNode }): JSX.Element {
+  const t = useTranslations(navCopy)
+  const { locale } = useLocale()
+  const about = [
+    chat.activity && t(`chatState.${chat.activity}`),
+    chat.lastAt && t('chatLast', { when: formatRelativeTime(chat.lastAt, locale) }),
+  ].filter(Boolean)
+  return (
+    <Tooltip disableHoverableContent>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="right" sideOffset={8} className="max-w-72" data-testid="rail-chat-peek">
+        {chat.temporary ? t('temporaryChatTitle', { title: chat.title }) : chat.title}
+        {about.length > 0 && <span className="block font-normal opacity-70">{about.join(' · ')}</span>}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+function RailChatEntry({ chat, chats, pillId, onRename }: { chat: RailChat; chats: RailChats; pillId: string; onRename: () => void }): JSX.Element {
+  const t = useTranslations(navCopy)
+  const hasMenu = Boolean(chats.onRename || chats.onDelete)
+  const marked = Boolean(chat.shared || chat.temporary || chat.activity === 'working' || isYourTurn(chat.activity))
+  return (
+    <>
+      <RailChatPeek chat={chat}>
+        <Link
+          href={chat.href}
+          aria-current={chat.current ? 'page' : undefined}
+          onClick={() => chats.onOpen?.(chat.id)}
+          data-focus-inset
+          className={cn(
+            ROW,
+            hasMenu && 'pointer-coarse:pr-12',
+            chat.current
+              ? 'text-foreground font-medium'
+              : 'text-muted-foreground group-hover/chat:bg-selected group-hover/chat:text-foreground group-has-[[data-state=open]]/chat:bg-selected active:bg-pressed'
+          )}
+        >
+          {chat.current && <RailActivePill pillId={pillId} at={chat.id} />}
+          <span className={cn('relative min-w-0 flex-1', hasMenu && !marked && UNDER_THE_MENU)}>
+            <RailChatTitle chat={chat} />
+          </span>
+          {chat.activity && <span className="sr-only">{t(CHAT_STATE_LABEL[chat.activity])}</span>}
+          {marked && (
+            <span className={cn('relative flex shrink-0 items-center gap-1.5', hasMenu && GIVES_WAY_TO_THE_MENU)}>
+              {chat.shared && (
+                <>
+                  <Users className="text-subtle size-3.5" aria-hidden data-testid="rail-chat-shared" />
+                  <span className="sr-only">{t('sharedChat')}</span>
+                </>
+              )}
+              {chat.temporary && (
+                <>
+                  <MessageCircleDashed className="text-subtle size-3.5" aria-hidden data-testid="rail-chat-temporary" />
+                  <span className="sr-only">{t('temporaryChat')}</span>
+                </>
+              )}
+              <ChatStateMark state={chat.activity} still={chat.current} />
+            </span>
+          )}
+        </Link>
+      </RailChatPeek>
+      <RailChatMenu chat={chat} chats={chats} onRename={onRename} />
+    </>
+  )
+}
+
+function useSteadyRows(now: readonly RailChat[]): {
+  rows: readonly RailChat[]
+  steady: {
+    onPointerEnter: (event: PointerEvent) => void
+    onPointerLeave: () => void
+    onFocus: (event: FocusEvent) => void
+    onBlur: (event: FocusEvent) => void
+  }
+} {
+  const [stood, setStood] = useState<readonly string[] | null>(null)
+  const rows = stood ? keepPlaces(stood, now) : now
+  const hold = (): void => setStood((held) => held ?? now.map((chat) => chat.id))
+  const release = (): void => setStood(null)
+  return {
+    rows,
+    steady: {
+      onPointerEnter: (event) => event.pointerType === 'mouse' && hold(),
+      onPointerLeave: release,
+      onFocus: (event) => event.target.matches(':focus-visible') && hold(),
+      onBlur: (event) => {
+        if (!event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(':hover')) release()
+      },
+    },
+  }
 }
 
 export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | null {
@@ -210,7 +289,8 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
   const glide = useMotionToken(springGlide)
   const fade = useMotionToken(motionSnap)
   const [firstIds] = useState(() => new Set(chats.items.map((chat) => chat.id)))
-  const listRef = useRef<HTMLUListElement>(null)
+  const { rows, steady } = useSteadyRows(chats.items)
+  const listRef = useRef<HTMLDivElement>(null)
   useSwapFade(listRef, collapsed)
   const renamedByKeys = useRef<string | null>(null)
   useEffect(() => {
@@ -247,84 +327,63 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
             )}
             aria-hidden
           />
+          {collapsed && <FoldedNews chats={chats.items} />}
         </button>
       </h2>
-      {/* `p-px` (and `-mx-px`, so the rows keep their edge), because a scroll box clips on every side: with `py-px`
-          alone the current row's 1px edge was cut at its left and right. The foot fades while more lies below. */}
-      <motion.ul ref={listRef} layoutScroll id={listId} aria-label={t('recentChats')} hidden={collapsed} aria-busy={chats.loading || undefined} className="scroll-fade-bottom -mx-px flex min-h-0 flex-1 flex-col gap-px overflow-y-auto overscroll-contain p-px" data-testid="rail-chats">
-        {chats.items.map((chat) => (
-          <motion.li
-            key={chat.id}
-            data-chat-id={chat.id}
-            layout="position"
-            initial={firstIds.has(chat.id) ? false : { opacity: 0 }}
-            animate={{ opacity: 1, transition: fade }}
-            transition={glide}
-            className="group/chat relative shrink-0"
-          >
-            {renaming === chat.id ? (
-              <RailChatRename chat={chat} onDone={(title, by) => finishRename(chat, title, by)} />
-            ) : (
-            <>
-            <Link
-              href={chat.href}
-              title={chat.temporary ? t('temporaryChatTitle', { title: chat.title }) : chat.title}
-              aria-current={chat.current ? 'page' : undefined}
-              onClick={() => chats.onOpen?.(chat.id)}
-              data-focus-inset
-              className={cn(
-                ROW,
-                (chats.onRename || chats.onDelete) && 'group-hover/chat:pr-8 group-focus-within/chat:pr-8 pointer-coarse:pr-12',
-                chat.current
-                  ? 'text-foreground font-medium'
-                  : 'text-muted-foreground group-hover/chat:bg-selected group-hover/chat:text-foreground group-has-[[data-state=open]]/chat:bg-selected active:bg-pressed'
-              )}
+      <div ref={listRef} id={listId} hidden={collapsed} className={cn('min-h-0 flex-col', !collapsed && 'flex')}>
+        {/* `p-px` (and `-mx-px`, so the rows keep their edge), because a scroll box clips on every side: with `py-px`
+            alone the current row's 1px edge was cut at its left and right. The foot fades while more lies below. */}
+        <motion.ul layoutScroll aria-label={t('recentChats')} aria-busy={chats.loading || undefined} {...steady} className="supports-[animation-timeline:scroll()]:scroll-fade-bottom -mx-px flex min-h-0 flex-col gap-px overflow-y-auto overscroll-contain p-px" data-testid="rail-chats">
+          {rows.map((chat) => (
+            <motion.li
+              key={chat.id}
+              data-chat-id={chat.id}
+              layout="position"
+              initial={firstIds.has(chat.id) ? false : { opacity: 0 }}
+              animate={{ opacity: 1, transition: fade }}
+              transition={glide}
+              className="group/chat relative shrink-0"
             >
-              {chat.current && (
-                <RailActivePill pillId={pillId} at={chat.id} />
+              {renaming === chat.id ? (
+                <RailChatRename chat={chat} onDone={(title, by) => finishRename(chat, title, by)} />
+              ) : (
+                <RailChatEntry chat={chat} chats={chats} pillId={pillId} onRename={() => setRenaming(chat.id)} />
               )}
-              <RailChatTitle chat={chat} />
-              <RailChatActivity activity={chat.activity} />
-              {chat.shared && (
-                <>
-                  <Users className="relative size-3.5 shrink-0" aria-hidden data-testid="rail-chat-shared" />
-                  <span className="sr-only">{t('sharedChat')}</span>
-                </>
-              )}
-              {chat.temporary && (
-                <>
-                  <MessageCircleDashed className="text-muted-foreground relative size-3.5 shrink-0" aria-hidden data-testid="rail-chat-temporary" />
-                  <span className="sr-only">{t('temporaryChat')}</span>
-                </>
-              )}
-            </Link>
-            <RailChatMenu chat={chat} chats={chats} onRename={() => setRenaming(chat.id)} />
-            </>
-            )}
-          </motion.li>
-        ))}
-        {chats.loading &&
-          PENDING_ROW_WIDTHS.slice(chats.items.length).map((width) => (
-            <li key={width} aria-hidden className={cn(ROW, 'shrink-0')} data-testid="rail-chat-pending">
-              <Skeleton className={cn('h-2.5', width)} />
-            </li>
+            </motion.li>
           ))}
-        {/* After the last chat, as a chat app's „more“, only while there are more: in the heading's face. */}
-        {chats.more && (
-          <motion.li layout="position" transition={glide} className="shrink-0">
-            <Link
-              href={chats.allHref}
-              onClick={chats.onOpenAll}
-              onNavigate={(event) => chats.onAllHref && event.preventDefault()}
-              data-focus-inset
-              data-testid="rail-all-chats"
-              className={cn(QUIET, 'h-7 pointer-coarse:h-11')}
-            >
-              {t('allChats')}
-            </Link>
-          </motion.li>
-        )}
-      </motion.ul>
+          {chats.loading &&
+            PENDING_ROW_WIDTHS.slice(chats.items.length).map((width) => (
+              <li key={width} aria-hidden className={cn(ROW, 'shrink-0')} data-testid="rail-chat-pending">
+                <Skeleton className={cn('h-2.5', width)} />
+              </li>
+            ))}
+        </motion.ul>
+        {/* Always right below the last chat and never scrolled away, so the way to an older one has one place. */}
+        <motion.div layout="position" transition={glide} className="mt-1 shrink-0">
+          <Link
+            href={chats.allHref}
+            onClick={chats.onOpenAll}
+            onNavigate={(event) => chats.onAllHref && event.preventDefault()}
+            data-focus-inset
+            data-testid="rail-all-chats"
+            className={cn(QUIET, 'h-7 pointer-coarse:h-11')}
+          >
+            {t('allChats')}
+          </Link>
+        </motion.div>
+      </div>
     </section>
+  )
+}
+
+function FoldedNews({ chats }: { chats: readonly RailChat[] }): JSX.Element | null {
+  const t = useTranslations(navCopy)
+  const count = chats.filter((chat) => isYourTurn(chat.activity)).length
+  if (count === 0) return null
+  return (
+    <span className="ml-auto" data-testid="rail-chats-folded-news">
+      <YourTurnDot />
+      <span className="sr-only">{t('chatsWaiting', { count })}</span>
+    </span>
   )
 }

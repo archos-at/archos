@@ -74,7 +74,7 @@ export default function AppRailPreview(): JSX.Element {
   }, [open, setSheetOpen])
 
   return (
-    <DevRailChats pathname={previewPath} empty={params?.get('chats') === 'empty'}>
+    <DevRailChats pathname={previewPath} empty={params?.get('chats') === 'empty'} quiet={params?.get('chats') === 'quiet'}>
     <div
       className="bg-background text-foreground flex h-dvh flex-col overflow-hidden md:flex-row"
       data-testid="app-rail-preview"

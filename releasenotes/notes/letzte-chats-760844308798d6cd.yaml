@@ -1,0 +1,21 @@
+---
+# area: general
+# date: 2026-12-25
+improvements:
+  - >
+    The chat list in the sidebar is short and quiet: your five latest chats by name, and „All chats“ always as the
+    last line.
+  - >
+    A small ochre dot marks the chats that go no further without you, because ARCHOS asked you something or an
+    answer broke off. They stand on top, also after a reload and on your other devices, until you have answered.
+  - >
+    A chat with a new answer you have not read yet stands in bold, without a dot.
+  - >
+    The dot also shows when the sidebar is folded, on your phone's menu, and on the other half of the switch between
+    Personal and Project.
+  - >
+    Rest the pointer on a chat to see its full name, what it is waiting for and when it was last active.
+fixes:
+  - >
+    A chat in which ARCHOS asked something back before its first answer now gets a name too, and names are short
+    enough to fit the list.
