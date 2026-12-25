@@ -1596,7 +1596,6 @@
   "shared/components/MarkdownRenderer/table-columns.spec.tsx": 275,
   "shared/components/MarkdownRenderer/table-shape.spec.tsx": 730,
   "shared/hooks/use-connection-presence.spec.ts": 124,
-  "shared/hooks/use-escape-key.spec.ts": 54,
   "shared/hooks/use-route-focus.spec.tsx": 92,
   "shared/lifecycle/define-lifecycle.spec.ts": 24,
   "shared/page-region.spec.ts": 9,
