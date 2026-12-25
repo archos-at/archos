@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { createJobSchema, patchJobSchema } from '@/lib/jobs/types'
-import { planDocumentSchema } from '@/lib/runs/plan-documents'
 import {
   RUN_REPORT_MAX_CHARS,
   runViewQuerySchema,
@@ -185,31 +184,6 @@ export const tasksOperations = [
     params: runParams,
     destructive: true,
     load: () => import('@/app/api/projects/[id]/runs/[runId]/cancel/route'),
-  },
-  {
-    name: 'task-run-document-add',
-    domain: 'tasks',
-    summary: 'Add a document to a running run’s basis',
-    description:
-      'Give a running run one more document to read in full (`name` as listed, optional `title`, `shelf`). ' +
-      'Restricted-folder documents are refused. Answers the run view.',
-    method: 'POST',
-    path: '/api/projects/[id]/runs/[runId]/documents',
-    params: runParams,
-    body: planDocumentSchema,
-    load: () => import('@/app/api/projects/[id]/runs/[runId]/documents/route'),
-  },
-  {
-    name: 'task-run-write-now',
-    domain: 'tasks',
-    summary: 'Tell a task run to write its report now',
-    description:
-      'Make a research run stop gathering and write its report now. Answers the run view; task-get `view: run` shows ' +
-      'the report.',
-    method: 'POST',
-    path: '/api/projects/[id]/runs/[runId]/write-now',
-    params: runParams,
-    load: () => import('@/app/api/projects/[id]/runs/[runId]/write-now/route'),
   },
   {
     name: 'task-template-list',

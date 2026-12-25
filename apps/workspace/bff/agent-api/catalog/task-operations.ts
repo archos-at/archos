@@ -40,7 +40,7 @@ export const taskGet = mergeOperations({
 export const taskChange = mergeOperations({
   name: 'task-change',
   domain: 'tasks',
-  summary: 'Hand work to a task, create, change, pause, delete or run a task; stop, feed, hurry or review a task run',
+  summary: 'Hand work to a task, create, change, pause, delete or run a task; stop or review a task run',
   description:
     'Tasks of one project (`projectId`; `taskId` and `runId` from task-get), by `act`. ' +
     'Any other work is `create`: a task with its own prompt and, if one fits, a skill from skill-get. Only `delete`, ' +
@@ -55,8 +55,6 @@ export const taskChange = mergeOperations({
     delete: '`delete` deletes a task for good, its runs stay.',
     run: '`run` runs a task now.',
     'run-cancel': '`run-cancel` stops a running run.',
-    'run-add-document': '`run-add-document` gives a running run one more document to read.',
-    'run-write-now': '`run-write-now` makes a research run write its report now.',
     'run-review': '`run-review` accepts or rejects a finished run, a rejection’s reason going to the next run.',
     'template-save': '`template-save` saves a task as an office template: its prompt, skill, how many files it needs and cadence, none of its files.',
     'template-update': '`template-update` changes an office template’s name, description, category or prompt (`templateId` from `view: templates`).',
@@ -70,8 +68,6 @@ export const taskChange = mergeOperations({
     delete: route(TASK_CHANGE.delete),
     run: route(TASK_CHANGE.run),
     'run-cancel': route(TASK_CHANGE['run-cancel']),
-    'run-add-document': route(TASK_CHANGE['run-add-document']),
-    'run-write-now': route(TASK_CHANGE['run-write-now']),
     'run-review': route(TASK_CHANGE['run-review']),
     'template-save': route(TASK_CHANGE['template-save']),
     'template-update': route(TASK_CHANGE['template-update']),

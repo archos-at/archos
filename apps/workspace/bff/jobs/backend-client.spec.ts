@@ -3,7 +3,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  addDocumentToBackendJob,
   cancelBackendJob,
   fetchBackendJobOutcome,
   JobCancelError,
@@ -11,7 +10,6 @@ import {
   JobSubmitError,
   JobSubmitSkippedError,
   submitJob,
-  writeNowBackendJob,
   type JobControlCaller,
   type JobSubmitPayload,
 } from './backend-client'
@@ -133,12 +131,9 @@ describe('cancelBackendJob', () => {
   it('carries the signed envelope, which is what lets a teammate steer the run (ADR-0084)', async () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
     await cancelBackendJob('job-1', caller)
-    await writeNowBackendJob('job-1', caller)
-    for (const [, init] of fetchMock.mock.calls as [string, RequestInit][]) {
-      expect(headersOf(init)['X-Request-Context']).toBe('signed-scope')
-      expect(headersOf(init)['X-Request-Context-Sig']).toBe('sig')
-    }
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(headersOf(init)['X-Request-Context']).toBe('signed-scope')
+    expect(headersOf(init)['X-Request-Context-Sig']).toBe('sig')
   })
 
   it('sends no bearer when the session has none (REQUIRE_AUTH=false)', async () => {
@@ -159,22 +154,6 @@ describe('cancelBackendJob', () => {
     })
     fetchMock.mockRejectedValue(new TypeError('network down'))
     await expect(cancelBackendJob('job-1', caller)).rejects.toMatchObject({ status: 503 })
-  })
-})
-
-describe('addDocumentToBackendJob', () => {
-  it('posts the document as JSON to the job’s documents door, as the caller', async () => {
-    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
-    await expect(
-      addDocumentToBackendJob('job 1', { name: 'Einreichplan.pdf', shelf: 'project' }, caller),
-    ).resolves.toBeUndefined()
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(url).toBe('http://backend:8000/v1/jobs/async/job/job%201/documents')
-    expect(init.method).toBe('POST')
-    expect(headersOf(init).Authorization).toBe('Bearer tok')
-    expect(headersOf(init)['X-Request-Context']).toBe('signed-scope')
-    expect(headersOf(init)['Content-Type']).toBe('application/json')
-    expect(JSON.parse(init.body as string)).toEqual({ name: 'Einreichplan.pdf', shelf: 'project' })
   })
 })
 

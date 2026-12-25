@@ -303,10 +303,6 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:identity'],
     why: "Whether a role is taken, which the unique index answers over every row; returns no held document's facts.",
   },
-  'lib/conversations/restricted-egress.ts#requirePlanDocumentsOpen': {
-    makes: ['internal:identity'],
-    why: "Whether a run's Unterlagen name a file in a restricted folder: every row by that name, held ones included, and only ever a refusal.",
-  },
   'lib/documents/repository/lookup-by-ref.ts#findDocumentAuthoredByRef': {
     makes: ['internal:identity'],
     why: "Idempotency of the agent's filing by its run reference, which a unique index answers over every row.",
