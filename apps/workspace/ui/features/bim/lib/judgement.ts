@@ -1,7 +1,7 @@
 import type { BimHighlightStatus } from './model-index'
 import type { BimModelView } from './model-link'
 
-/** What ARCHOS said about a set of elements in an answer: its words and its verdict. */
+/** What the agent said about a set of elements in an answer: its words and its verdict. */
 export interface JudgedGroup {
   id: string
   label: string

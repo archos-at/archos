@@ -18,7 +18,7 @@ import { JudgedRow, SubjectRow } from './ifc-compliance-rule'
 
 export interface IfcCompliancePanelProps {
   rules: BimConfirmedReadings[] | null
-  /** What ARCHOS judged in the answer the model was opened from. */
+  /** What the agent judged in the answer the model was opened from. */
   judged?: readonly JudgedGroup[]
   elements?: readonly BimViewerElement[]
   isLoading: boolean

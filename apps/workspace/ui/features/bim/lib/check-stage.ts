@@ -37,6 +37,11 @@ export function topicName(title: string): { subject: string; read: string } {
   return { subject: title.slice(0, at), read: read.charAt(0).toLocaleUpperCase() + read.slice(1) }
 }
 
+export function valueRange(first: string, last: string): [string, string] {
+  const unit = / \D*$/.exec(last)?.[0]
+  return [unit && first.endsWith(unit) ? first.slice(0, -unit.length) : first, last]
+}
+
 export function readingLines(subject: BimConfirmedReadings): ReadingLine[] {
   const gaps = Map.groupBy(subject.unknowns, ({ reading }) => reading)
   const unlisted = subject.unread - subject.unknowns.length

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
-import { checkCut, judgedFindings, listedLines, readingLines, subjectFindings, topicName } from './check-stage'
+import { checkCut, judgedFindings, listedLines, readingLines, subjectFindings, topicName, valueRange } from './check-stage'
 import { judgementIn } from './judgement'
 
 const element = (globalId: string, storeyName = 'EG') => ({ globalId, name: globalId, storeyName })
@@ -80,6 +80,13 @@ describe('a judgement', () => {
 describe('topicName', () => {
   it('leads with what is read', () => {
     expect(topicName('Türen: lichte Durchgangsbreite')).toEqual({ subject: 'Türen', read: 'Lichte Durchgangsbreite' })
+  })
+})
+
+describe('valueRange', () => {
+  it('says a shared unit once', () => {
+    expect(valueRange('0,18 W/m²K', '0,42 W/m²K')).toEqual(['0,18', '0,42 W/m²K'])
+    expect(valueRange('REI 30', 'REI 90')).toEqual(['REI 30', 'REI 90'])
   })
 })
 

@@ -11,7 +11,7 @@ import { bimCopy } from '@/i18n/namespaces/bim'
 import type { CheckStage } from '../hooks/use-model-check'
 import type { CheckFinding } from '../lib/check-stage'
 
-/** Walks through every place ARCHOS judged, one after the other, and hands the element in view on. Before there is a judgement it is where to ask for one. */
+/** Walks through every place the agent judged, one after the other, and hands the element in view on. Before there is a judgement it is where to ask for one. */
 export function CheckWalk({
   findings,
   check,

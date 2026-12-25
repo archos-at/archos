@@ -16,7 +16,7 @@ import type { BimReadElement } from '@/lib/bim/reading-types'
 import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
 import { cn } from '@/lib/utils'
 import type { CheckStage } from '../hooks/use-model-check'
-import { lineFindings, listedLines, nameOf, readingLines, topicName, type CheckFinding, type ReadingLine } from '../lib/check-stage'
+import { lineFindings, listedLines, nameOf, readingLines, topicName, valueRange, type CheckFinding, type ReadingLine } from '../lib/check-stage'
 import type { JudgedGroup } from '../lib/judgement'
 import type { BimHighlightStatus } from '../lib/model-index'
 import { ShowLink } from './show-in-program'
@@ -101,7 +101,7 @@ interface TopicProps {
   onChoose: (globalId: string) => void
 }
 
-/** What ARCHOS said about a set of elements, with each of them under it. */
+/** What the agent said about a set of elements, with each of them under it. */
 export function JudgedRow({ group, findings, check, onChoose, ...row }: TopicProps & { group: JudgedGroup; findings: readonly CheckFinding[] }): JSX.Element {
   const t = useTranslations(bimCopy)
   const [all, setAll] = useState(false)
@@ -158,6 +158,7 @@ export function SubjectRow({
   const { low, between, high } = listedLines(lines)
   const isConfirmed = subject.confirmation !== null && !subject.confirmationStale
   const [first, last] = [subject.readings[0]?.value, subject.readings.at(-1)?.value]
+  const [from, to] = first && last ? valueRange(first, last) : []
   const line = (entry: ReadingLine): JSX.Element => <LineRow key={entry.number} topic={subject.ruleId} line={entry} check={check} onChoose={onChoose} />
   return (
     <Topic
@@ -166,7 +167,7 @@ export function SubjectRow({
       title={about}
       about={[
         read,
-        first && last && (first === last ? first : t('compliance.range', { first, last })),
+        from && to && (first === last ? to : t('compliance.range', { first: from, last: to })),
         subject.unread > 0 && t('compliance.gaps', { count: subject.unread }),
         isConfirmed && t('compliance.signed'),
       ]
