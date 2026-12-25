@@ -540,7 +540,8 @@ describe('outside a conversation', () => {
           {
             projectId: null,
             conversationId: more.conversationId ?? null,
-            document: { folderId: null, passedScreening: true, personal: more.personal === true, collectionName },
+            personal: more.personal === true,
+            document: { folderId: null, passedScreening: true, collectionName },
           },
         ])
       const read = (principal: AgentPrincipal) => runOperation(ctx(principal), ...doorCall('document-get', { params: { id: DOCUMENT } }))
