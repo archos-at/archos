@@ -2,7 +2,7 @@
 
 export type { BimModelHeaderView } from '../lib/model-header'
 export type { BimRuleFactKey } from './use-project-rule-facts'
-export type { BimElementDetail } from './use-bim-element-detail'
+export type { BimElementDetail } from '../lib/model-query-results'
 export type { BimHighlightSpec } from './use-bim-highlight-groups'
 export { EXTRACTION_FALLBACK_POLL_MS, useProjectBimModels } from './use-project-bim-models'
 export { useDocumentBimModel } from './use-document-bim-model'

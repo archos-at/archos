@@ -2,7 +2,25 @@ import type { BimProfileSuggestion } from '@/lib/bim/profile'
 import type { BimQuantityRow, BimRoomSchedule } from '@/lib/bim/schedule'
 import type { BimComplianceSummary, BimRuleResult, BimRuleResultWithConfirmation } from '@/lib/bim/rules'
 
+export interface BimElementDetail {
+  globalId: string
+  expressId: number
+  ifcType: string
+  name: string | null
+  description: string | null
+  predefinedType: string | null
+  objectType: string | null
+  tag: string | null
+  typeName: string | null
+  storeyName: string | null
+  materials: string[]
+  classifications: Array<{ system: string | null; identification: string | null; name: string | null }>
+  properties: Record<string, Record<string, string | number | boolean | null>>
+  quantities: Record<string, Record<string, number>>
+}
+
 export interface BimQueryResponse {
+  element?: BimElementDetail | null
   summary?: string
   caveat?: string | null
   truncated?: boolean
@@ -14,6 +32,7 @@ export interface BimQueryResponse {
   profileSuggestions?: BimProfileSuggestion[]
 }
 
+export const selectElement = (body: BimQueryResponse): BimElementDetail | null => body.element ?? null
 export const selectSchedule = (
   body: BimQueryResponse
 ): { schedule: BimRoomSchedule; truncated: boolean } | null =>
