@@ -1,5 +1,6 @@
 -- Contract half: the release before has to run everywhere before this is applied.
 -- Stops if a replaced source credential still names an external secret, which deleting the row would orphan.
+-- Its column stays: the release before still filters by it.
 -- Locks: brief ACCESS EXCLUSIVE on each altered table; a column drop rewrites nothing.
 ALTER TABLE "revision_changes" DROP CONSTRAINT IF EXISTS "revision_changes_annotation_fk";
 --> statement-breakpoint
@@ -12,22 +13,14 @@ DROP TABLE IF EXISTS "bff_job_lane_turns";
 DO $$
 BEGIN
   IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = current_schema() AND table_name = 'knowledge_source_credentials' AND column_name = 'replaced_at'
+    SELECT 1 FROM knowledge_source_credentials
+    WHERE replaced_at IS NOT NULL AND (secret_backend <> 'local-aes-gcm' OR vault_object_id IS NOT NULL)
   ) THEN
-    IF EXISTS (
-      SELECT 1 FROM knowledge_source_credentials
-      WHERE replaced_at IS NOT NULL AND (secret_backend <> 'local-aes-gcm' OR vault_object_id IS NOT NULL)
-    ) THEN
-      RAISE EXCEPTION 'a replaced source credential still names a secret in the external vault: delete that secret and its row, then migrate again';
-    END IF;
-    DELETE FROM knowledge_source_credentials WHERE replaced_at IS NOT NULL;
-    ALTER TABLE knowledge_source_credentials DROP COLUMN replaced_at;
+    RAISE EXCEPTION 'a replaced source credential still names a secret in the external vault: delete that secret and its row, then migrate again';
   END IF;
+  DELETE FROM knowledge_source_credentials WHERE replaced_at IS NOT NULL;
 END
 $$;
---> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS "knowledge_source_credentials_active" ON "knowledge_source_credentials" ("record_id");
 --> statement-breakpoint
 UPDATE "org_llm_credentials" SET "encrypted_key" = NULL WHERE "status" = 'revoked' AND "encrypted_key" IS NOT NULL;
 --> statement-breakpoint

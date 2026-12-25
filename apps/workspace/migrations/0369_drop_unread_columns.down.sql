@@ -18,13 +18,6 @@ CREATE TABLE IF NOT EXISTS "bff_job_lane_turns" (
 --> statement-breakpoint
 SELECT grid_secure_table('bff_job_lane_turns', 'lane = grid_current_org()');
 --> statement-breakpoint
-ALTER TABLE "knowledge_source_credentials" ADD COLUMN IF NOT EXISTS "replaced_at" timestamp with time zone;
---> statement-breakpoint
-DROP INDEX IF EXISTS "knowledge_source_credentials_active";
---> statement-breakpoint
-CREATE UNIQUE INDEX "knowledge_source_credentials_active"
-  ON "knowledge_source_credentials" ("record_id") WHERE "replaced_at" IS NULL;
---> statement-breakpoint
 UPDATE "budget_policies" SET "status" = 'superseded' WHERE "id" IN (
   SELECT "id" FROM (
     SELECT "id", row_number() OVER (PARTITION BY "organization_id", "scope", COALESCE("subject_id", '') ORDER BY "created_at" DESC, "id") AS place
