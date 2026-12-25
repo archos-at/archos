@@ -13,6 +13,7 @@ import { describedForSearch } from './discovery-describe'
 import { flatInputSchemaOf, flatVariantSchemaOf, routeDescription } from './discovery-input-schema'
 import { failure, said } from './discovery-results'
 import { choiceLine, inputLine } from './input-line'
+import { whyFaults } from './refusal-reason'
 import { foundText } from './print'
 import {
   type AgentOperation,
@@ -487,7 +488,11 @@ function unknownNote(unknown: readonly string[]): string {
 export function searchOperations(ctx: McpCallContext, args: unknown): CallToolResult {
   const startedAt = Date.now()
   const parsed = searchInput(ctx.principal).safeParse(args)
-  if (!parsed.success) return failure(`search-operations: ${parsed.error.issues.map((i) => i.message).join('; ')}`)
+  if (!parsed.success) {
+    const why = whyFaults(parsed.error.issues.map((issue) => ({ kind: 'wrong' as const, path: issue.path })))
+    recordOperationCalled(ctx, { operation: 'search-operations', domain: null, decision: 'refused', status: 400, startedAt, why })
+    return failure(`search-operations: ${parsed.error.issues.map((i) => i.message).join('; ')}`)
+  }
   const { query, domain, limit = DEFAULT_SEARCH_LIMIT, code = false } = parsed.data
   if (asksToEditADrawing(query)) return drawingEditMiss(ctx, startedAt, domain)
   const scope: SearchScope = { code, query }

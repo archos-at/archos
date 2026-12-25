@@ -158,7 +158,7 @@ function refusalWithoutThePerson(ctx: McpCallContext, call: PendingCall): CallTo
   const confirmation = op.requiresPersonConfirmation
   if (!confirmation && !op.personDecides && !op.personDecidesWhen?.(input)) return null
   const origin = configuredAppOrigin()
-  recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'person_required', status: 403, startedAt: Date.now() })
+  recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'person_required', status: 403, startedAt: Date.now(), why: { reason: 'needs_person' } })
   return personRequiredResult(call.operation, origin && confirmation ? `${origin}${confirmation.decideAt(input)}` : null)
 }
 
@@ -364,7 +364,7 @@ async function answered(
   const answer = inputResponse(req.mcpReq.inputResponses, CONFIRM_INPUT)
   if (answer.kind !== 'elicit') return ask(ctx, req, confirmation, judged, call)
   if (answer.action !== 'accept' || answer.content?.confirm !== true) {
-    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'declined', status: 403, startedAt: Date.now() })
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'declined', status: 403, startedAt: Date.now(), why: { reason: 'declined' } })
     auditDecision(ctx.principal, op, input, 'declined')
     return declinedResult(call.operation)
   }

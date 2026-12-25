@@ -6,14 +6,15 @@ import WebSocket from 'ws'
 import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { mimeTypeForFileName } from '@/shared/config/file-upload'
-import { needsThePerson } from './confirmation'
-import { callOperationTool, catalogCallOf } from './discovery-call'
+import { callOperationTool } from './discovery-call'
 import { isRecord } from './json-record'
 import { printValue, quoted } from './print'
 import { problemFailure } from './door-problem'
 import { findCallableOperation, findVisibleBackendOperation, retiredNameRefusal } from './policy'
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
+import { type Why, whyFaults } from './refusal-reason'
+import { outcomeOfRun, recordScriptRefusal, refusedInScript, scriptCall } from './script-run-refusal'
 import { RUN_PROPOSAL_CAP } from './proposal-budget'
 import { RUN_FILE_LINK_SECONDS, linkRunFile } from './script-run-link'
 import { SCRIPT_RUN, codeRunnerUrl, offersScriptRun } from './script-run-offer'
@@ -21,6 +22,7 @@ import { type MountedDesign, NO_DESIGN, RUN_DESIGN_ROOT, bytesOf, designForRun }
 import { type MountedSkills, RUN_SKILLS_ROOT, skillsForRun } from './script-run-skills'
 
 export { SCRIPT_RUN, codeRunnerUrl, offersScriptRun }
+export { scriptCallRefusal } from './script-run-refusal'
 
 export const SCRIPT_LIMITS = Object.freeze({
   maxSourceChars: 200_000,
@@ -167,28 +169,16 @@ function refusalText(result: CallToolResult): string {
   return textOf(result) || 'The operation was refused.'
 }
 
-const scriptCall = (name: string, args: unknown) => ({ name, input: isRecord(args) ? args : {} })
-
-export function scriptCallRefusal(principal: AgentPrincipal, operation: string, input: unknown): string | null {
-  const catalog = findCallableOperation(principal, operation)
-  if (!catalog && !findVisibleBackendOperation(principal, operation)) {
-    return retiredNameRefusal(principal, operation) ?? `${operation} is not an operation this connection may run. Use search-operations to find the right name.`
-  }
-  const call = catalogCallOf(principal, scriptCall(operation, input))
-  if (call && needsThePerson(principal, call)) {
-    return `${operation} is destructive or the person's decision, so it does not run inside a script. Call it on its own with call-operation.`
-  }
-  return null
-}
 
 function answerer(ctx: McpCallContext, declared: ReadonlyMap<string, string>, calls: ScriptCall[]): CallAnswer {
   return async (tool, args) => {
     const operation = declared.get(tool)
     if (!operation) return { ok: false, error: `${tool} is called under a name built at run time: name it in operations.` }
-    const refused = scriptCallRefusal(ctx.principal, operation, args)
+    const refused = refusedInScript(ctx.principal, operation, args)
     if (refused) {
       calls.push({ operation, ok: false })
-      return { ok: false, error: refused }
+      recordScriptRefusal(ctx, operation, refused)
+      return { ok: false, error: refused.text }
     }
     const call: ScriptCall = { operation, ok: false, unfinished: true }
     calls.push(call)
@@ -499,8 +489,6 @@ function operationsQuotedIn(principal: AgentPrincipal, source: string): string[]
   )
 }
 
-const RUN_STATUS: Readonly<Record<string, number>> = { ok: 200, timeout: 408 }
-
 function brokenOff(text: string, status: number, code: string, calls: readonly ScriptCall[]): CallToolResult {
   const failure = problemFailure(text, status, code)
   if (calls.length === 0) return failure
@@ -514,20 +502,21 @@ function personKey(principal: AgentPrincipal): string {
 
 export async function runScript(ctx: McpCallContext, args: unknown, signal?: AbortSignal, calls: ScriptCall[] = []): Promise<CallToolResult> {
   const startedAt = Date.now()
-  const record = (status: number) => recordOperationCalled(ctx, { operation: SCRIPT_RUN, domain: null, decision: 'run', status, startedAt })
+  const record = (status: number, why?: Why) =>
+    recordOperationCalled(ctx, { operation: SCRIPT_RUN, domain: null, decision: 'run', status, startedAt, ...(why ? { why } : {}) })
   const url = codeRunnerUrl()
   if (!url || !offersScriptRun(ctx.principal)) {
-    record(404)
+    recordOperationCalled(ctx, { operation: SCRIPT_RUN, domain: null, decision: 'refused', status: 404, startedAt, problemCode: 'UNKNOWN_OPERATION' })
     return problemFailure(`${SCRIPT_RUN} is not offered on this connection.`, 404, 'UNKNOWN_OPERATION')
   }
   const parsed = scriptInput.safeParse(args)
   if (!parsed.success) {
-    record(400)
+    record(400, whyFaults(parsed.error.issues.map((issue) => ({ kind: 'wrong' as const, path: issue.path as PropertyKey[] }))))
     return problemFailure(`${SCRIPT_RUN} needs { source, language?, input?, operations?, timeoutSeconds? }: ${parsed.error.message}`, 400, 'VALIDATION_ERROR')
   }
   const declared = declaredOperations(ctx.principal, parsed.data.operations ?? [])
   if (typeof declared === 'string') {
-    record(400)
+    record(400, { reason: 'wrong_value', fields: ['operations'] })
     return problemFailure(declared, 400, 'VALIDATION_ERROR')
   }
   const { source } = parsed.data
@@ -537,7 +526,7 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
   const key = personKey(ctx.principal)
   const running = runningFor.get(key) ?? 0
   if (running >= RUNS_PER_PERSON) {
-    record(429)
+    record(429, { reason: 'script_runs_limit' })
     return problemFailure(`${RUNS_PER_PERSON} scripts are already running for this person. Wait for one to finish.`, 429, 'RATE_LIMITED')
   }
   runningFor.set(key, running + 1)
@@ -547,28 +536,29 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
     const answer = answerer({ ...ctx, proposals: { left: RUN_PROPOSAL_CAP } }, declared, calls)
     const answered = await run(url, parsed.data, [...design.files, ...mounted.files], declared, answer, signal, calls)
     if (answered.status === 400) {
-      record(400)
+      record(400, { reason: 'script_error' })
       const error = isRecord(answered.body) && typeof answered.body.error === 'string' ? answered.body.error : 'bad request'
       return brokenOff(`The runner refused the script: ${error}`, 400, 'VALIDATION_ERROR', calls)
     }
     if (answered.status === 503) {
-      record(503)
+      record(503, { reason: 'runner_busy' })
       return brokenOff('The code runner is busy. Try again in a minute.', 503, 'UNAVAILABLE', calls)
     }
     if (answered.status !== 200) {
-      record(answered.status)
+      record(answered.status, { reason: 'runner_failed' })
       return brokenOff(`The code runner failed with status ${answered.status}.`, 502, 'UPSTREAM_ERROR', calls)
     }
     const body = runnerBody(answered.body)
-    record(RUN_STATUS[body.status] ?? 500)
+    const { status, why } = outcomeOfRun(body, calls)
+    record(status, why)
     return await scriptResult(ctx.principal, body, calls, mounted, design)
   } catch (error) {
     if (error instanceof RunCancelled) {
-      record(499)
+      record(499, { reason: 'cancelled' })
       return brokenOff('The run was cancelled.', 499, 'CANCELLED', calls)
     }
     if (!(error instanceof RunnerUnavailable)) console.error('[mcp] script-run failed', error)
-    record(503)
+    record(503, { reason: 'runner_unavailable' })
     return brokenOff('The code runner could not be reached or broke off the run.', 503, 'UNAVAILABLE', calls)
   } finally {
     const left = (runningFor.get(key) ?? 1) - 1

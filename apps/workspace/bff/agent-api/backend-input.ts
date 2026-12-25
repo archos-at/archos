@@ -43,12 +43,12 @@ export function backendCall(principal: AgentPrincipal, op: BackendOperation, giv
 
 const isMissingProject = (fault: Fault): boolean => fault.kind === 'missing' && fault.path.length === 1 && fault.path[0] === 'projectId'
 
-export function backendInputRefusal(principal: AgentPrincipal, op: BackendOperation, given: Flat, refusedByBackend = false): string | null {
+export function backendInputRefusal(principal: AgentPrincipal, op: BackendOperation, given: Flat, refusedByBackend = false): { text: string; faults: readonly Fault[] } | null {
   const route = routeLike(principal, op)
   const { idempotencyKey: _key, ...body } = given
   const faults = faultsOf(route, { body })
   const decisive = faults.filter((fault) => (refusedByBackend ? true : fault.kind !== 'wrong') && !isMissingProject(fault))
   if (decisive.length === 0) return null
   const { input, advice } = corrected(route, given)
-  return notRun(reasonsOf({ op: route }, route, { body }, faults, advice), input && sendLine(op.name, input))
+  return { text: notRun(reasonsOf({ op: route }, route, { body }, faults, advice), input && sendLine(op.name, input)), faults }
 }

@@ -5,11 +5,13 @@ import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { answerShapeOf } from './answer-shape'
 import { layerSchema, resolveField } from './layered-schema'
-import { featureValueResult, refusalStatusOf } from './discovery-call'
+import { featureValueResult, problemCodeOf, refusalStatusOf } from './discovery-call'
 import { unknownOperation } from './unknown-operation'
 import { flatInputSchemaOf, flatVariantSchemaOf, outlineSchemaOf, routeDescription } from './discovery-input-schema'
 import type { BackendOperation } from './backend-operations'
 import { flatWords } from './input-words'
+import { isRecord } from './json-record'
+import { whyFaults } from './refusal-reason'
 import { failure, RECORD_KEYS, SOURCES_KEY, said } from './discovery-results'
 import { describedText } from './print'
 import {
@@ -203,14 +205,24 @@ export function describedForSearch(ctx: McpCallContext, name: string, value: str
 export function describeOperation(ctx: McpCallContext, args: unknown): CallToolResult {
   const startedAt = Date.now()
   const parsed = describeInput.safeParse(args)
-  if (!parsed.success) return failure('describe-operation needs { name, field?, variant? }.')
+  if (!parsed.success) {
+    const why = whyFaults(parsed.error.issues.map((issue) => ({ kind: 'wrong' as const, path: issue.path })))
+    recordOperationCalled(ctx, { operation: 'describe-operation', domain: null, decision: 'refused', status: 400, startedAt, why })
+    return failure('describe-operation needs { name, field?, variant? }.')
+  }
   const found = described(ctx, parsed.data.name, parsed.data.field, parsed.data.variant)
   if (!found) {
     const refusal = unknownOperation(ctx, parsed.data.name)
     recordOperationCalled(ctx, { operation: 'describe-operation', domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt })
     return refusal
   }
-  if ('refusal' in found) return found.refusal
+  if ('refusal' in found) {
+    const reason = parsed.data.field === undefined && parsed.data.variant !== undefined ? 'unknown_variant' : 'wrong_value'
+    const fields = [reason === 'unknown_variant' ? 'variant' : 'field']
+    const status = isRecord(found.refusal.structuredContent) ? refusalStatusOf(found.refusal) : 400
+    recordOperationCalled(ctx, { operation: 'describe-operation', domain: null, decision: 'refused', status, startedAt, ...(status === 403 ? problemCodeOf(found.refusal) : { why: { reason, fields } }) })
+    return found.refusal
+  }
   const domain = typeof found.described.domain === 'string' ? found.described.domain : null
   recordOperationCalled(ctx, { operation: 'describe-operation', domain, decision: 'run', status: 200, startedAt })
   const to = renamedTo(parsed.data.name)

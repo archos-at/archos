@@ -117,7 +117,7 @@ test("a run calls tools at most 50 times", async () => {
   );
   assert.equal(body.status, "ok", body.stderr);
   assert.equal(body.value.done, 50);
-  assert.match(body.value.message, /at most 50 times/);
+  assert.match(body.value.message, /A run may call tools at most 50 times/);
   assert.equal(calls.length, 50);
 });
 
