@@ -210,7 +210,7 @@ def test_a_second_scale_on_the_page_loses_no_room(other):
     whole = Calibration((0.0, 0.0, *A3_LANDSCAPE), scale, 300.0, "a person's calibration", base=True)
     second = Calibration(other, scale * 1.2, 300.0, "a person's calibration")
 
-    found = sheet_rooms.detect_rooms(sheet, Request(calibrations=(whole, second)))
+    found = page_rooms.read_rooms(sheet, Request(calibrations=(whole, second)))
 
     assert len(found.rooms) == 2
 
