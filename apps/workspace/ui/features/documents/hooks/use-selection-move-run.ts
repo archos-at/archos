@@ -14,6 +14,7 @@ import {
   undoDocumentMoveRun,
 } from '@/lib/projects/document-move-runs/client'
 import { isMoveRunWorking, type DocumentMoveRunView, type MoveChoice } from '@/lib/projects/document-move-runs/types'
+import { followRun } from '@/lib/projects/follow-run'
 import type { FileItem, FolderItem } from '../file-types'
 import { documentPathIn } from '../lib/folder-path-label'
 import { moveConflictRow } from '../lib/name-conflict'
@@ -21,26 +22,7 @@ import { itemOf, type SelectionKey } from '../lib/selection-key'
 import { moveRefusalCopy } from '../lib/move-run-refusals'
 import type { AskNameConflicts } from './use-name-conflict-prompt'
 
-export const MOVE_RUN_POLL_MS = 1500
-const READ_FAILURES_TOLERATED = 5
-
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
-
-export async function followMoveRun(run: DocumentMoveRunView, wait: (ms: number) => Promise<void> = pause): Promise<DocumentMoveRunView> {
-  let current = run
-  let failures = 0
-  while (isMoveRunWorking(current)) {
-    await wait(MOVE_RUN_POLL_MS)
-    try {
-      current = await fetchDocumentMoveRun(current.id)
-      failures = 0
-    } catch (error) {
-      failures += 1
-      if (failures > READ_FAILURES_TOLERATED) throw error
-    }
-  }
-  return current
-}
+const followMoveRun = (run: DocumentMoveRunView) => followRun(run, { isWorking: isMoveRunWorking, read: fetchDocumentMoveRun })
 
 function isWithin(folders: readonly FolderItem[], target: string | null, folderId: string): boolean {
   for (let at = target; at !== null; at = folders.find((folder) => folder.id === at)?.parentId ?? null) {

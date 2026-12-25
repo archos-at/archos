@@ -14,12 +14,11 @@ vi.mock('@/lib/projects/document-move-runs/client', () => ({
 
 import { toast } from 'sonner'
 import {
-  fetchDocumentMoveRun,
   resolveDocumentMoveRun,
   startDocumentMoveRun,
   undoDocumentMoveRun,
 } from '@/lib/projects/document-move-runs/client'
-import { followMoveRun, useSelectionMoveRun } from './use-selection-move-run'
+import { useSelectionMoveRun } from './use-selection-move-run'
 
 const file = (id: string, folderId: string | null, filename = `${id}.pdf`): FileItem => ({
   id,
@@ -194,15 +193,5 @@ describe('useSelectionMoveRun', () => {
     expect(startDocumentMoveRun).toHaveBeenCalledWith([{ kind: 'document', id: 'a' }], 'site')
     expect(rows().map((row) => row.folderId)).toEqual(['plans', 'site'])
     expect(toast.error).toHaveBeenCalled()
-  })
-})
-
-describe('followMoveRun', () => {
-  it('reads the run until it stops working', async () => {
-    vi.mocked(fetchDocumentMoveRun).mockResolvedValueOnce(run({ status: 'moving' })).mockResolvedValueOnce(run({ status: 'moved' }))
-    const wait = vi.fn(async () => undefined)
-    const done = await followMoveRun(run({ status: 'moving' }), wait)
-    expect(done.status).toBe('moved')
-    expect(fetchDocumentMoveRun).toHaveBeenCalledTimes(2)
   })
 })
