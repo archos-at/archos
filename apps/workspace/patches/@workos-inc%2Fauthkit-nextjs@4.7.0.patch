@@ -136,7 +136,7 @@ index 0000000000000000000000000000000000000000..ad218c4494cc98f6d367f62516725e60
 +    }
 +}
 diff --git a/dist/esm/session.js b/dist/esm/session.js
-index e9d0003c93a33cfb0432dca6350a3dbd7488646f..125e717ba766003c75fbf3288e3c253f94eb340b 100644
+index 474615b5570574f7d42164a986c83a2112737db6..42cda56ef2d0fd6ac311396cc3ee3df2b20714de 100644
 --- a/dist/esm/session.js
 +++ b/dist/esm/session.js
 @@ -8,6 +8,7 @@ import { WORKOS_CLIENT_ID, WORKOS_COOKIE_NAME, WORKOS_COOKIE_PASSWORD, WORKOS_IS
@@ -147,7 +147,7 @@ index e9d0003c93a33cfb0432dca6350a3dbd7488646f..125e717ba766003c75fbf3288e3c253f
  import { getWorkOS } from './workos.js';
  import { parse, tokensToRegexp } from 'path-to-regexp';
  import { handleAuthkitHeaders } from './middleware-helpers.js';
-@@ -36,7 +37,7 @@ class AccessTokenVerificationError extends Error {
+@@ -40,7 +41,7 @@ class AccessTokenVerificationError extends Error {
  function applyCacheSecurityHeaders(headers, request, sessionData) {
      const cookieName = WORKOS_COOKIE_NAME || 'wos-session';
      // Only apply cache headers for authenticated requests
@@ -156,7 +156,7 @@ index e9d0003c93a33cfb0432dca6350a3dbd7488646f..125e717ba766003c75fbf3288e3c253f
          return;
      }
      const varyValues = new Set(['cookie']);
-@@ -176,13 +177,13 @@ async function updateSession(request, options = { debug: false }) {
+@@ -180,13 +181,13 @@ async function updateSession(request, options = { debug: false }) {
      const cookieName = WORKOS_COOKIE_NAME || 'wos-session';
      applyCacheSecurityHeaders(newRequestHeaders, request, session);
      const clearSessionCookies = () => {
@@ -172,7 +172,7 @@ index e9d0003c93a33cfb0432dca6350a3dbd7488646f..125e717ba766003c75fbf3288e3c253f
          const { sid: sessionId, org_id: organizationId, role, roles, permissions, entitlements, feature_flags: featureFlags, } = decodeJwt(session.accessToken);
          // Set JWT cookie if eagerAuth is enabled
          // Only set on document requests (initial page loads), not on API/RSC requests
-@@ -259,7 +260,7 @@ async function updateSession(request, options = { debug: false }) {
+@@ -263,7 +264,7 @@ async function updateSession(request, options = { debug: false }) {
              impersonator,
              authenticationMethod,
          });
@@ -181,7 +181,7 @@ index e9d0003c93a33cfb0432dca6350a3dbd7488646f..125e717ba766003c75fbf3288e3c253f
          if (verificationError) {
              throw verificationError;
          }
-@@ -358,7 +359,7 @@ async function refreshSession({ organizationId: nextOrganizationId, ensureSigned
+@@ -362,7 +363,7 @@ async function refreshSession({ organizationId: nextOrganizationId, ensureSigned
      }
      const { sealed, error } = await encryptRefreshedSession(session, refreshResult);
      const headersList = await headers();
@@ -190,7 +190,7 @@ index e9d0003c93a33cfb0432dca6350a3dbd7488646f..125e717ba766003c75fbf3288e3c253f
      if (error) {
          throw new TokenRefreshError(`Failed to refresh session: ${error.message}`, error, {
              ...getSessionErrorContext(session),
-@@ -614,16 +615,9 @@ export function isTransientRefreshError(error) {
+@@ -620,16 +621,9 @@ export function isTransientRefreshError(error) {
  }
  export async function getSessionFromCookie(request) {
      const cookieName = WORKOS_COOKIE_NAME || 'wos-session';
@@ -209,7 +209,7 @@ index e9d0003c93a33cfb0432dca6350a3dbd7488646f..125e717ba766003c75fbf3288e3c253f
              password: WORKOS_COOKIE_PASSWORD,
          }));
      }
-@@ -722,7 +716,7 @@ export async function setSessionCookie(sessionOrResponse, originUrls) {
+@@ -728,7 +722,7 @@ export async function setSessionCookie(sessionOrResponse, originUrls) {
      const cookieName = WORKOS_COOKIE_NAME || 'wos-session';
      const encryptedSession = await encryptSession(sessionOrResponse);
      const nextCookies = await cookies();

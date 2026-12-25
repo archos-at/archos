@@ -71,7 +71,7 @@ RUN ln -s bun /usr/local/bin/bunx \
 
 # What CI otherwise installs with sudo (Chromium's libraries for the website's accessibility
 # gate) or runs as a container (Semgrep, the scanners, Qdrant).
-ARG PLAYWRIGHT_VERSION=1.66.0
+ARG PLAYWRIGHT_VERSION=1.66.1
 RUN npx --yes "playwright@${PLAYWRIGHT_VERSION}" install-deps chromium && rm -rf /root/.npm /var/lib/apt/lists/*
 
 ARG SEMGREP_VERSION=1.177.0
