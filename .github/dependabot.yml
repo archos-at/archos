@@ -95,14 +95,10 @@ updates:
       # it in the change that adapts the setup.
       - dependency-name: "msw"
         update-types: ["version-update:semver-major"]
-      # From 20.12.0 (and in 21) happy-dom's `Animation.cancel()` rejects the
-      # `finished` promise without marking it handled, which the Web
-      # Animations spec requires and browsers do. `motion` cancels animations
-      # all the time, so every shard floods with "AbortError: The animation
-      # was canceled." and 9 motion specs fail. Our code is not at fault; lift
-      # this when a happy-dom release marks the rejection handled.
+      # `patches/happy-dom@*.patch` is bound to one version: a bump re-makes it,
+      # or a cookie deleted with max-age=0 stays readable in the specs.
       - dependency-name: "happy-dom"
-        versions: [">=20.12.0"]
+        versions: [">21.0.4"]
       # `typescript-api` is TypeScript 6 under an npm alias, for the specs that
       # parse source with the compiler API TypeScript 7.0 does not ship
       # (ADR-0103). Moving it to 7 removes that API. It goes when 7.1's lands.

@@ -5,7 +5,7 @@ import { useAuth } from '@/adapters/auth/use-auth'
 import { documentHitHref, openedOwner, postSearch, readRecentPages } from '@/features/search/found-documents'
 import { nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import type { CopyTarget } from '@/lib/projects/document-copy-runs/types'
-import { isPageHit, type DocumentHit, type SearchScopeQuery, type SearchShelf } from '@/lib/search/search-wire'
+import { type DocumentHit, type SearchScopeQuery, type SearchShelf } from '@/lib/search/search-wire'
 import { storedDocumentIn } from '../../open-linked'
 
 const PAUSE_MS = 150
@@ -75,7 +75,7 @@ async function findPages(query: string, scopes: readonly SearchScopeQuery[], nea
   }
   const answers = await Promise.allSettled(scopes.map((scope) => postSearch(scope, body, signal)))
   const hits = answers.flatMap((answer) => (answer.status === 'fulfilled' ? (answer.value.sections.document?.hits ?? []) : []))
-  return { query, pages: inOrder(hits.filter(isPageHit), query).slice(0, PAGES_ASKED).map(choiceOf), failed: answers.every(({ status }) => status === 'rejected') }
+  return { query, pages: inOrder(hits.filter((hit) => hit.isPage), query).slice(0, PAGES_ASKED).map(choiceOf), failed: answers.every(({ status }) => status === 'rejected') }
 }
 
 const holds = (title: string, query: string): boolean =>

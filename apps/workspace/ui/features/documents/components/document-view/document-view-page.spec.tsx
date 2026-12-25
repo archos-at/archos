@@ -44,6 +44,7 @@ const page: PageView = {
   siblings: [],
   children: [],
   links: [],
+  linksCut: false,
   linkedFrom: [],
 }
 
@@ -110,7 +111,7 @@ describe('a page in the document view', () => {
   })
 
   it.each([
-    [undefined, 'Not available to you'],
+    [false, 'Not available to you'],
     [true, null],
   ])('says a linked page is closed only where it holds every link (links cut: %s)', async (linksCut, said) => {
     serve({ over: { markdown: '::page[Brandschutz]{href="/app/projects/proj-1/files?doc=00000000-0000-4000-8000-000000000011"}\n', linksCut } })

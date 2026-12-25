@@ -189,9 +189,6 @@ const sliceState = (overrides: Partial<ReindexProjectPayload> = {}): ReindexProj
   requester: {
     userId: session.userId,
     email: session.email,
-    organizationMembershipId: session.organizationMembershipId,
-    role: session.role,
-    permissions: session.permissions,
   },
   cursor: null,
   counts: emptyCounts(),
@@ -1142,9 +1139,6 @@ describe('reindexProject', () => {
       requester: {
         userId: 'user-1',
         email: 'user@example.com',
-        organizationMembershipId: 'om-1',
-        role: 'member',
-        permissions: [],
       },
       cursor: null,
       counts: emptyCounts(),

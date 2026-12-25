@@ -411,15 +411,6 @@ def test_the_store_query_finds_every_spelling_and_honours_a_file_filter(qdrant_s
     assert retriever._find_text_sync("no_such_collection", "x", None, 5) == []
 
 
-@pytest.fixture
-def turn_shelves(monkeypatch):
-
-    def install(shelves):
-        monkeypatch.setattr("agent.common.focus_file.get_turn_shelves", lambda: frozenset(shelves))
-
-    return install
-
-
 def _store_retriever():
     from knowledge_layer.search import LlamaIndexRetriever
 
@@ -577,12 +568,6 @@ class TestNarrowingLikeTheMeaningMode:
         await _exact(query="Müller", file_name="brandschutzkonzept muellerstrasse")
         assert store.calls[0]["filters"] == {"file_name": {"$in": ["Brandschutzkonzept.pdf"]}}
 
-    async def test_a_narrowing_onto_a_shelf_the_turn_dropped_says_so(self, search_with, turn_shelves):
-        turn_shelves({"office_shelf", "session", "base"})
-        search_with(_TextStore([]))
-        text = await _exact(query="BA-03", file_name="Grundriss_EG.pdf")
-        assert "No file in scope matches that narrowing" in text
-
 
 class TestAShelfThatCouldNotBeRead:
     @pytest.fixture
@@ -631,24 +616,6 @@ class TestAShelfThatCouldNotBeRead:
         search_with(_TextStore([]))
         text = await _exact(query="BA-03", folder="Plaene")
         assert text.startswith("INCOMPLETE: Projektwissen could not be read")
-
-
-class TestListFilesHonoursTheTurn:
-    async def _call(self, **kwargs) -> str:
-        async with list_files(ListFilesConfig(), _builder()) as info:
-            return await info.single_fn(info.input_schema(**kwargs))
-
-    async def test_a_turn_restricted_to_the_office_lists_the_office(self, scope, turn_shelves):
-        turn_shelves({"office_shelf", "session", "base"})
-        text = await self._call()
-        assert "Leitfaden_Buero.pdf" in text
-        assert "Grundriss_EG.pdf" not in text
-        assert "1 file(s) on Bürobibliothek and Private Sitzung" in text
-
-    async def test_a_restriction_that_would_leave_nothing_keeps_everything(self, scope, turn_shelves):
-        set_turn_documents([_doc("Grundriss_EG.pdf", "Plaene")])
-        turn_shelves({"session"})
-        assert "Grundriss_EG.pdf" in await self._call()
 
 
 def test_the_pattern_reverses_the_transliteration_and_bounds_its_length():
@@ -750,20 +717,6 @@ async def test_a_query_too_long_for_one_pattern_is_refused(search_with):
     query = " | ".join(f"Müllerstraße Brandabschnitt Süd {index} " * 8 for index in range(6))
     assert "too long" in await _exact(query=query)
     assert store.calls == []
-
-
-class TestAShelfTheTurnRemoved:
-    async def _call(self, **kwargs) -> str:
-        async with list_files(ListFilesConfig(), _builder()) as info:
-            return await info.single_fn(info.input_schema(**kwargs))
-
-    async def test_an_explicit_shelf_outside_the_selection_says_so_instead_of_no_files(self, scope, turn_shelves):
-        turn_shelves({"office_shelf", "session", "base"})
-        text = await self._call(shelf="project")
-        assert "Keine Datei" not in text
-        assert "to Bürobibliothek, Private Sitzung and Basiswissen" in text
-        assert "so Projektwissen is not listed here" in text
-        assert "Grundriss_EG.pdf" not in text
 
 
 def _typed(*tag_sets: tuple[str, ...], folder: str = "Plaene"):

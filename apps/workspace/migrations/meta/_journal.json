@@ -2586,6 +2586,20 @@
       "breakpoints": true
     },
     {
+      "idx": 369,
+      "version": "7",
+      "when": 1797962400000,
+      "tag": "0369_drop_unread_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1797966000000,
+      "tag": "0370_drop_unread_restrictions",
+      "breakpoints": true
+    },
+    {
       "idx": 371,
       "version": "7",
       "when": 1797969600000,

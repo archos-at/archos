@@ -91,7 +91,7 @@ class TestAnswerTurn:
                 pass
 
             async def __aenter__(self):
-                raise TurnAdmissionError("Too many turns", retry_after_seconds=15)
+                raise TurnAdmissionError("Too many turns")
 
             async def __aexit__(self, *exc):
                 return False
@@ -101,12 +101,12 @@ class TestAnswerTurn:
         metadata: dict = {}
         bodies, outcome = await _answer(agent, "IN", thread_id="t1", organization_id=None, metadata=metadata)
         assert bodies == []
-        assert outcome.refusal == TurnRefusal("Too many turns", 15, outcome="admission_refused")
+        assert outcome.refusal == TurnRefusal("Too many turns", outcome="admission_refused")
         assert outcome.state is None
         assert metadata == {"outcome": "admission_refused"}
         assert agent.calls == [], "a refused turn starts nothing"
 
-    async def test_a_blown_budget_is_a_refusal_without_a_retry_hint(self, admitted):
+    async def test_a_blown_budget_is_a_refusal(self, admitted):
         metadata: dict = {}
         bodies, outcome = await _answer(
             _Agent(BudgetExceededError("Budget exhausted")),
@@ -117,7 +117,6 @@ class TestAnswerTurn:
         )
         assert bodies == [BODY], "what streamed before the budget stopped the turn stays streamed"
         assert outcome.refusal.outcome == "budget_exceeded"
-        assert outcome.refusal.retry_after_seconds is None
         assert "Budget exhausted" in outcome.refusal.message
         assert metadata == {"outcome": "budget_exceeded"}
 
@@ -148,9 +147,8 @@ class TestAnswerTurn:
 
 
 class TestRefused:
-    def test_carries_the_message_and_the_retry_hint(self):
-        body = refused(TurnRefusal("busy", 15), message_id="m1")
+    def test_carries_the_message(self):
+        body = refused(TurnRefusal("busy"), message_id="m1")
         assert body.outcome == "refused"
         assert body.result.message_id == "m1"
         assert body.result.text == "busy"
-        assert body.result.retry_after_seconds == 15

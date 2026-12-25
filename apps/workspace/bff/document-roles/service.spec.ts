@@ -91,8 +91,6 @@ function binding(overrides: Partial<DocumentRoleBinding> = {}): DocumentRoleBind
     documentId: 'doc-1',
     role: 'development_plan',
     scopeInstanceId: null,
-    confidence: 'declared',
-    source: 'user',
     createdBy: 'user-1',
     createdAt: new Date('2026-01-01T00:00:00Z'),
     filename: 'bplan.pdf',
@@ -167,8 +165,6 @@ describe('declareDocumentRole', () => {
       organizationId: 'org-1',
       createdBy: 'user-1',
       role: 'site_plan',
-      confidence: 'declared',
-      source: 'user',
     })
   })
 

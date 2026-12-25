@@ -113,8 +113,6 @@ export async function declareDocumentRole(
       documentId: input.documentId,
       role,
       scopeInstanceId,
-      confidence: 'declared',
-      source: 'user',
       createdBy: session.userId,
     },
     replaced.map((binding) => binding.id),
