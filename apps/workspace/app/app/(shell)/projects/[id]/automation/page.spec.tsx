@@ -12,8 +12,8 @@ vi.mock('@/lib/authz/decide', () => ({ can: may }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn(async () => ({ id: 'p1' })) }))
 vi.mock('@/lib/authz/feature-flags', () => ({ isAutomationEnabled: () => true, isSkillsEnabled: () => true }))
 vi.mock('@/i18n/server', () => ({ getTranslations: async () => (key: string) => key }))
-vi.mock('@/features/automation/components/automation-panel', () => ({
-  AutomationPanel: ({ canManageJobs }: { canManageJobs: boolean }) => <div data-testid="panel">{String(canManageJobs)}</div>,
+vi.mock('@/features/tasks/components/tasks-panel', () => ({
+  TasksPanel: ({ canManageJobs }: { canManageJobs: boolean }) => <div data-testid="panel">{String(canManageJobs)}</div>,
 }))
 vi.mock('@/features/automation/components/recommended-panel', () => ({
   RecommendedPanel: ({ canManageJobs }: { canManageJobs: boolean }) => <div data-testid="panel">{String(canManageJobs)}</div>,
