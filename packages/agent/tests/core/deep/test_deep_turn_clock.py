@@ -95,27 +95,34 @@ async def test_a_tool_that_outlasts_the_turn_is_stopped_and_the_answer_still_com
     assert run.messages[-1].content == _ANSWER.content
 
 
-def _door_call(operation: str, seconds: float, done: list[str]):
+def _door_call(operation: str, seconds: float, done: list[str], now: list[float] | None = None, asked_at: float = 0):
     @tool(description="Run an operation.")
     async def call_operation(name: str) -> str:
         await asyncio.sleep(seconds)
         done.append(name)
         return "Vorschlag angelegt"
 
+    class AsksAt(ScriptedChatModel):
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            if now is not None:
+                now[0] = max(now[0], asked_at)
+            return super()._generate(messages, stop, run_manager, **kwargs)
+
     asked = {"name": "call_operation", "args": {"name": operation}, "id": "c"}
-    model = ScriptedChatModel(script=[AIMessage(content="", tool_calls=[asked]), _ANSWER])
+    model = AsksAt(script=[AIMessage(content="", tool_calls=[asked]), _ANSWER])
     return DeepRounds(model, [call_operation])
 
 
-async def test_a_change_under_way_finishes_after_a_search_would_be_stopped():
+@pytest.mark.parametrize(("operation", "finishes"), [("something-that-writes", True), ("knowledge-search", False)])
+async def test_only_a_change_under_way_outlasts_the_time_for_looking_things_up(now, operation, finishes):
     done: list[str] = []
-    turn = _door_call("something-that-writes", 0.93, done)
+    turn = _door_call(operation, 0.5, done, now, asked_at=899.9)
 
-    with turn_clock.running(1.0):
+    with turn_clock.running(1000):
         run = await turn.turn()
 
-    assert done == ["something-that-writes"]
-    assert run.answer_for("c") == "Vorschlag angelegt"
+    assert done == ([operation] if finishes else [])
+    assert run.answer_for("c") == ("Vorschlag angelegt" if finishes else OUT_OF_TIME)
 
 
 async def test_a_change_the_turn_cannot_wait_for_may_be_waiting_for_the_person():
