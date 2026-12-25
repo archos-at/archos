@@ -18,7 +18,7 @@ function useHeadingId(node: ExtraProps['node'], children: ReactNode): string {
 
 type HeadingProps = React.ComponentPropsWithoutRef<'h1'> & ExtraProps
 
-function plainHeading(Tag: 'h1' | 'h3' | 'h4' | 'h5' | 'h6', className: string) {
+function plainHeading(Tag: 'h3' | 'h4' | 'h5' | 'h6', className: string) {
   return function PlainHeading({ children, node }: HeadingProps) {
     const id = useHeadingId(node, children)
     return (
@@ -29,7 +29,14 @@ function plainHeading(Tag: 'h1' | 'h3' | 'h4' | 'h5' | 'h6', className: string) 
   }
 }
 
-export const MarkdownH1 = plainHeading('h1', 'text-foreground mb-3 mt-8 block scroll-mt-4 text-xl font-medium')
+export function MarkdownH1({ children, node }: HeadingProps) {
+  const id = useHeadingId(node, children)
+  return (
+    <h1 id={id} className="text-foreground mb-3 mt-8 block scroll-mt-4 text-xl font-medium">
+      {children}
+    </h1>
+  )
+}
 
 export function MarkdownH2({ children, node, id: givenId, className: givenClass }: HeadingProps) {
   const derived = useHeadingId(node, children)
