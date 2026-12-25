@@ -1,0 +1,11 @@
+---
+# area: answers
+# date: 2026-12-24
+improvements:
+  - >
+    Answers are sized by your question: a short question gets a short answer, without a table or a block it does not
+    need, and an answer no longer ends with a list of sources of its own beside the one ARCHOS adds. ARCHOS also keeps
+    the formal address when you write casually.
+fixes:
+  - >
+    A heading ARCHOS writes below the first sentence of an answer now shows as a heading, not as raw text.
