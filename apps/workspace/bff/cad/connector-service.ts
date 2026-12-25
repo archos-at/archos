@@ -107,7 +107,7 @@ export async function sync(device: CadDevice, report: CadSyncRequest, signal: Ab
   const updating = await updateStanding(device, report, now)
   if (changes.connection) {
     await tellPerson(owner, { kind: 'cad.connection' })
-    await bestEffort('telling the office of a computer that runs an older version', () => tellOfOutdatedComputer(device, report.connectorVersion, updating))
+    await bestEffort('telling the office of a computer that runs an older version', () => tellOfOutdatedComputer(device, updating.runs, updating))
   }
   if (changes.selection) await tellPerson(owner, { kind: 'cad.selection' })
   if (changes.model) await tellPerson(owner, { kind: 'cad.model' })

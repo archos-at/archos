@@ -342,6 +342,12 @@ def test_the_computer_s_updater_is_handed_the_installer_and_what_it_installed_is
     ]
 
 
+def test_the_add_on_its_installer_brought_is_read_once_in_a_while_not_on_every_sync(tmp_path, key):
+    reads = iter(["0.1.0.139", "0.1.0.140"])
+    updating = updater(tmp_path, key, addon_read=lambda: next(reads))
+    assert [updating.addon_version(), updating.addon_version()] == ["0.1.0.139", "0.1.0.139"]
+
+
 def test_a_genuine_later_offer_is_taken(tmp_path, key):
     found = updater(tmp_path, key)._offer_of(offer(tmp_path, key))
     assert found is not None

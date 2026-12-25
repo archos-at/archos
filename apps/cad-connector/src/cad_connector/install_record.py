@@ -35,6 +35,11 @@ def last_install() -> InstallRecord | None:
         return None
 
 
+def installed_addon() -> str | None:
+    record = last_install()
+    return record.installed if record else None
+
+
 class InstallsReported:
     def __init__(self, origin: str) -> None:
         self.path = for_workspace(origin, REPORTED)

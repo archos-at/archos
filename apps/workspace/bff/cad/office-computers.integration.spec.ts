@@ -116,6 +116,15 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     expect(JSON.stringify(computers)).not.toContain('credential')
   })
 
+  it('shows a computer whose connector updated itself at the older version its installer brought', async () => {
+    const machine = await machineOf(BEN)
+    await machine.sync({ connectorVersion: '0.1.0.148', addonVersion: '0.1.0.140' })
+    const { computers } = await office.listOfficeComputers(ANNA)
+    expect(computers.find(({ id }) => id === machine.id)?.version).toBe('0.1.0.140')
+    await machine.sync({ connectorVersion: '0.1.0.148', addonVersion: '0.1.0.148' })
+    expect((await office.listOfficeComputers(ANNA)).computers.find(({ id }) => id === machine.id)?.version).toBe('0.1.0.148')
+  })
+
   it('counts a project the manager may not open instead of naming it', async () => {
     await machineOf(BEN)
     await connection.linkModel(BEN, projectId, KEY, { shares: true })

@@ -5,7 +5,7 @@ from typing import get_args
 import pytest
 
 from cad_connector import install_record
-from cad_connector.install_record import InstallsReported, install_record_path, last_install
+from cad_connector.install_record import InstallsReported, install_record_path, installed_addon, last_install
 from cad_connector.machine_reports import kept_installs
 from cad_connector.wire import InstallOutcome, InstallRecord
 from contract import REPOSITORY
@@ -47,6 +47,13 @@ def test_a_record_that_cannot_be_read_is_none(tmp_path, monkeypatch, written):
     (tmp_path / "record.json").write_text(written, encoding="utf-8")
     monkeypatch.setenv("CAD_CONNECTOR_INSTALL_RECORD", str(tmp_path / "record.json"))
     assert last_install() is None
+
+
+def test_the_add_on_installed_is_the_one_the_record_names_and_none_without_one(tmp_path, monkeypatch):
+    monkeypatch.setenv("CAD_CONNECTOR_INSTALL_RECORD", str(tmp_path / "record.json"))
+    assert installed_addon() is None
+    (tmp_path / "record.json").write_text(json.dumps(EXAMPLE), encoding="utf-8")
+    assert installed_addon() == EXAMPLE["installed"]
 
 
 def test_a_record_is_reported_once_to_each_workspace(tmp_path, monkeypatch):

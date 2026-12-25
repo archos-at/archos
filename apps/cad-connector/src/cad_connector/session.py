@@ -158,6 +158,7 @@ class Session:
             telemetry=machine_policy().telemetry,
             machine_updates=updating.machine_updates() if updating else None,
             updates=updating.outbox.pending() if updating else [],
+            addon_version=updating.addon_version() if updating else None,
         )
         self.watch.reported = reported
         return request

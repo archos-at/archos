@@ -27,6 +27,7 @@ export type CadUpdateTold = z.infer<typeof cadUpdateToldSchema>
 export const cadSyncUpdateFields = {
   machineUpdates: z.enum(CAD_MACHINE_UPDATES).nullish(),
   updates: z.array(cadUpdateToldSchema).max(CAD_OUTCOMES_A_SYNC).optional(),
+  addonVersion: z.string().trim().min(1).max(40).nullish(),
 }
 
 export interface CadReleaseEnvelope {
@@ -69,6 +70,10 @@ export const cadOfficeUpdatesSchema = z.discriminatedUnion('mode', [
   }),
 ])
 export type CadOfficeUpdates = z.infer<typeof cadOfficeUpdatesSchema>
+
+export function versionRun(connector: string, addon: string | null | undefined): string {
+  return addon && DOTTED_VERSION.test(addon) && DOTTED_VERSION.test(connector) && isLaterVersion(connector, addon) ? addon : connector
+}
 
 export function isLaterVersion(version: string, than: string): boolean {
   const [first, second] = [version, than].map((one) => one.split('.').map(Number))

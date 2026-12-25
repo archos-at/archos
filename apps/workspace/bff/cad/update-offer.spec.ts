@@ -7,7 +7,7 @@ import connector from '../../../../contracts/cad-connector.json'
 import type { CadRelease } from './release'
 import { NO_RULES, type CadReleaseRules } from './release-rules'
 import { inRollout, nextVersionFor, officeLets, updateAnswer, updatePath } from './update-offer'
-import { CAD_MACHINE_UPDATES, CAD_OUTCOMES_A_SYNC, CAD_UPDATE_OUTCOMES, CAD_UPDATE_PARTS, CAD_UPDATE_REASON, type CadOfficeUpdates } from './update-wire'
+import { CAD_MACHINE_UPDATES, CAD_OUTCOMES_A_SYNC, CAD_UPDATE_OUTCOMES, CAD_UPDATE_PARTS, CAD_UPDATE_REASON, versionRun, type CadOfficeUpdates } from './update-wire'
 
 const { manifest, envelope } = contract.example
 const RELEASE: CadRelease = {
@@ -109,6 +109,24 @@ describe('how a computer comes to a newer version', () => {
   it('lets a version through the office by its choice', () => {
     expect(officeLets(AT_ONCE, '0.1.0.148', manifest.publishedAt, days(0))).toBe(true)
     expect(officeLets({ mode: 'manual', approvedVersion: '0.1.0.149' }, '0.1.0.148', manifest.publishedAt, days(0))).toBe(true)
+  })
+})
+
+describe('what a computer runs', () => {
+  it('is the older of its connector and the add-on its installer brought', () => {
+    expect(versionRun('0.1.0.148', '0.1.0.140')).toBe('0.1.0.140')
+    expect(versionRun('0.1.0.140', '0.1.0.148')).toBe('0.1.0.140')
+    expect(versionRun('0.1.0.148', null)).toBe('0.1.0.148')
+    expect(versionRun('0.1.0.148', 'unknown')).toBe('0.1.0.148')
+  })
+
+  it('keeps the release coming to a computer whose connector took it, until its installer brought it too', () => {
+    const tookItItself = { ...COMPUTER, version: '0.1.0.148' }
+    expect(ask({ computer: tookItItself })).toBeNull()
+    expect(ask({ computer: { ...tookItItself, version: versionRun('0.1.0.148', '0.1.0.140') } })?.installer).toBe(
+      'https://downloads.example.test/Workspace-in-Archicad-0.1.0.148.exe'
+    )
+    expect(ask({ computer: { ...tookItItself, version: versionRun('0.1.0.148', '0.1.0.148') } })).toBeNull()
   })
 })
 

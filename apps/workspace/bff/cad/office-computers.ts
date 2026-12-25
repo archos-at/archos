@@ -12,7 +12,7 @@ import { endDevice } from './device-ending'
 import { liveSince } from './device-repository'
 import type { OfficeComputers, OfficeComputerUpdate } from './office-wire'
 import { currentOffer, versionStanding } from './release-offer'
-import type { CadMachineUpdates } from './update-wire'
+import { versionRun, type CadMachineUpdates } from './update-wire'
 
 interface OfficeDevice extends Record<string, unknown> {
   id: string
@@ -23,6 +23,7 @@ interface OfficeDevice extends Record<string, unknown> {
   connected_at: string
   last_seen_at: string | null
   version: string | null
+  addon_version: string | null
   project_ids: string[]
 }
 
@@ -42,7 +43,7 @@ type Manager = Pick<AuthorizedSession, 'organizationId' | 'userId' | 'role' | 'p
 const officeDevices = (manager: Manager, deviceId?: string): Promise<OfficeDevice[]> =>
   withTenant({ organizationId: manager.organizationId, userId: manager.userId }, async () => [
     ...(await getDb().execute<OfficeDevice>(sql`
-      SELECT id, user_id, name, platform, model, connected_at, last_seen_at, version, project_ids
+      SELECT id, user_id, name, platform, model, connected_at, last_seen_at, version, addon_version, project_ids
       FROM cad_office_devices(${canManageMembers(manager)})
       ${deviceId === undefined ? sql`` : sql`WHERE id = ${deviceId}`}
       ORDER BY last_seen_at DESC NULLS LAST, id`)),
@@ -79,6 +80,7 @@ export async function listOfficeComputers(session: AuthorizedSession, now = new 
   const worked = projects.filter(({ id }) => devices.some((device) => device.project_ids.includes(id)))
   const open = new Map((await projectsHolding(session, worked)).map((project) => [project.id, project]))
   const computers = devices.map((device) => {
+    const runs = device.version === null ? null : versionRun(device.version, device.addon_version)
     const seen = device.project_ids.flatMap((id) => open.get(id) ?? [])
     const lastSeenAt = device.last_seen_at === null ? null : new Date(device.last_seen_at)
     return {
@@ -91,8 +93,8 @@ export async function listOfficeComputers(session: AuthorizedSession, now = new 
       connectedAt: new Date(device.connected_at).toISOString(),
       lastSeenAt: lastSeenAt?.toISOString() ?? null,
       live: lastSeenAt !== null && lastSeenAt > liveSince(now),
-      version: device.version,
-      ...versionStanding(offer, device, device.version),
+      version: runs,
+      ...versionStanding(offer, device, runs),
       updatesBy: updates.get(device.id)?.updates_by ?? null,
       update: updateOf(updates.get(device.id)),
       projects: seen.map(({ id, name }) => ({ id, name })),

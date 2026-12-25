@@ -75,5 +75,8 @@ def test_with_telemetry_off_the_computer_sends_no_report_at_all(office_set):
         assert [line["telemetry"] for line in office.connector.seen if line["type"] == "status"][-1] == "off"
         assert reports_after_quiet(office) == []
         assert not any(path.endswith("/reports") for _, path in office.workspace.requests)
+        assert office.workspace.syncs[-1].request.addon_version == "0.1.0.148", (
+            "an update needs it, so every sync says it"
+        )
     finally:
         next(opened, None)

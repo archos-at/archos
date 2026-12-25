@@ -17,6 +17,7 @@ import truststore
 
 from cad_connector.connector_archive import Unpackable, folder_in_archive, this_processor, unpack_connector
 from cad_connector.download import DownloadFailed, download, may_fetch
+from cad_connector.install_record import installed_addon
 from cad_connector.machine_files import data_folder, place_of
 from cad_connector.machine_offer import MachineOffer, hand_over, installer_outcomes, offer_from
 from cad_connector.machine_outcomes import InstallerOutcome
@@ -67,6 +68,7 @@ class SelfUpdate:
     outbox: UpdateOutbox = field(default_factory=lambda: UpdateOutbox(data_folder() / "updates.json"))
     keys: Keys = field(default_factory=pinned_keys)
     policy_read: Callable[[], MachinePolicy] = machine_policy
+    addon_read: Callable[[], str | None] = installed_addon
     hand_to_computer: Callable[[MachineOffer | None, MachinePolicy], bool] = hand_over
     computer_outcomes: Callable[[], list[InstallerOutcome]] = installer_outcomes
     started_at: float = field(default_factory=time.time)
@@ -74,11 +76,17 @@ class SelfUpdate:
     news: asyncio.Event = field(default_factory=asyncio.Event)
     paused_until: dict[str, datetime] = field(default_factory=dict)
     _policy: tuple[float, MachinePolicy] | None = None
+    _addon: tuple[float, str | None] | None = None
 
     def policy(self) -> MachinePolicy:
         if self._policy is None or time.monotonic() - self._policy[0] > POLICY_SECONDS:
             self._policy = (time.monotonic(), self.policy_read())
         return self._policy[1]
+
+    def addon_version(self) -> str | None:
+        if self._addon is None or time.monotonic() - self._addon[0] > POLICY_SECONDS:
+            self._addon = (time.monotonic(), self.addon_read())
+        return self._addon[1]
 
     def machine_updates(self) -> MachineUpdates:
         return self.policy().updates

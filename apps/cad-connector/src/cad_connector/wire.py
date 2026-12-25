@@ -152,6 +152,7 @@ class SyncRequest(Wire):
     telemetry: Telemetry = "on"
     machine_updates: MachineUpdates | None = None
     updates: list[UpdateOutcome] = []
+    addon_version: str | None = None
 
 
 class InstallRecord(Wire):

@@ -203,7 +203,13 @@ export async function recordSync(device: CadDevice, report: CadSyncRequest, now:
     getDb().transaction(async (tx) => {
       await tx
         .update(cadDevices)
-        .set({ lastSeenAt: now, connectorVersion: report.connectorVersion, problem, updatesBy: report.machineUpdates ?? null })
+        .set({
+          lastSeenAt: now,
+          connectorVersion: report.connectorVersion,
+          ...(report.addonVersion ? { addonVersion: report.addonVersion } : {}),
+          problem,
+          updatesBy: report.machineUpdates ?? null,
+        })
         .where(and(devicesOf(owner), eq(cadDevices.id, device.id)))
       const ofDevice = and(instancesOf(owner), eq(cadInstances.deviceId, device.id))
       const before = await tx.select().from(cadInstances).where(ofDevice)
@@ -251,7 +257,8 @@ export async function recordSync(device: CadDevice, report: CadSyncRequest, now:
       }
       const wasAway = !device.lastSeenAt || device.lastSeenAt <= liveSince(now)
       const changes = differences(before, report.instances, liveSince(now))
-      const otherConnector = device.connectorVersion !== report.connectorVersion || device.updatesBy !== (report.machineUpdates ?? null)
+      const otherAddon = Boolean(report.addonVersion) && device.addonVersion !== report.addonVersion
+      const otherConnector = device.connectorVersion !== report.connectorVersion || otherAddon || device.updatesBy !== (report.machineUpdates ?? null)
       return { ...changes, connection: changes.connection || wasAway || otherConnector || device.problem !== problem }
     })
   )

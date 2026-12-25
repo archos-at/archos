@@ -6,7 +6,7 @@ import { currentRelease, fileOf, type CadRelease } from './release'
 import { NO_RULES, releaseRules, type CadReleaseRules } from './release-rules'
 import { CAD_SYSTEMS, type CadInstaller, type CadSystem } from './setup-wire'
 import { inRollout, releasedVersionFor, updateAnswer, updatePath, type CadUpdatePath } from './update-offer'
-import { isLaterVersion, type CadMachineUpdates, type CadUpdateAnswer } from './update-wire'
+import { isLaterVersion, versionRun, type CadMachineUpdates, type CadUpdateAnswer } from './update-wire'
 
 const VARIABLES: Readonly<Record<CadSystem, string>> = {
   windows: 'CAD_INSTALLER_WINDOWS_URL',
@@ -72,21 +72,24 @@ export interface UpdateReport {
   connectorVersion: string
   accepts: readonly string[]
   machineUpdates?: CadMachineUpdates | null
+  addonVersion?: string | null
 }
 
 export interface UpdateStanding {
   offer: CadOffer
   answer: CadUpdateAnswer | null
   path: CadUpdatePath
+  runs: string
 }
 
 export async function updateStanding(device: Pick<CadDevice, 'id' | 'organizationId' | 'platform'>, report: UpdateReport, now = new Date()): Promise<UpdateStanding> {
   const offer = await currentOffer()
-  const { newerVersion } = versionStanding(offer, device, report.connectorVersion)
+  const runs = versionRun(report.connectorVersion, report.addonVersion)
+  const { newerVersion } = versionStanding(offer, device, runs)
   const choice = offer.release && newerVersion ? await officeUpdates(device.organizationId) : AT_ONCE
-  const computer = { id: device.id, platform: device.platform, version: report.connectorVersion }
+  const computer = { id: device.id, platform: device.platform, version: runs }
   const answer = updateAnswer({ release: offer.release, rules: offer.rules, choice, computer, accepts: report.accepts, now })
-  if (report.machineUpdates === 'off') return { offer, answer, path: 'silent' }
+  if (report.machineUpdates === 'off') return { offer, answer, path: 'silent', runs }
   const path = offer.release && newerVersion ? updatePath(choice, newerVersion, report.accepts, report.machineUpdates) : 'tell'
-  return { offer, answer, path }
+  return { offer, answer, path, runs }
 }

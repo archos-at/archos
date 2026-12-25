@@ -2696,6 +2696,13 @@
       "when": 1797956220000,
       "tag": "0384_cad_updates",
       "breakpoints": true
+    },
+    {
+      "idx": 385,
+      "version": "7",
+      "when": 1797956280000,
+      "tag": "0385_cad_office_computer_addon",
+      "breakpoints": true
     }
   ]
 }
