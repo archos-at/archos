@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-25
+fixes:
+  - >
+    ARCHOS no longer says that a dismissed or expired email from outside the
+    office cannot be brought back. Every such email can be restored for seven
+    days.
