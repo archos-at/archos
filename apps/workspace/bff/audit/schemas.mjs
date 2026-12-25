@@ -1,42 +1,14 @@
 /**
- * The audit registry: every action the app may emit, WITH the WorkOS Audit Log
- * schema that action's events are validated against.
+ * Every action the app may emit, with the WorkOS Audit Log schema its events
+ * are validated against. WorkOS refuses an event whose action has no schema.
  *
- * ONE list, on purpose. WorkOS rejects an event whose action has no schema in
- * the environment ("event 'resource.shared', version '1' has not been
- * configured in this environment", issues #255/#256), and this list used to
- * exist twice: `AUDIT_ACTIONS` in `service.ts` and a hand-maintained `SCHEMAS`
- * array in `scripts/provision-workos-audit-schemas.mjs`. They drifted by nine
- * actions — the whole `resource.*` sharing family among them — and the only
- * symptom was one ERROR log per privileged mutation, on the side of the
- * emitter that deliberately never throws. Here `AUDIT_ACTIONS` is DERIVED from
- * the keys below, so an action without a schema is unrepresentable rather than
- * merely detectable.
+ * Plain ESM: the provisioning script loads this file under bare `node`.
  *
- * Plain ESM rather than TypeScript because both consumers must read this file
- * as-is: `service.ts` through the Next.js bundler, and the provisioning script
- * under bare `node` in the deploy Job (the runtime image ships no TypeScript
- * loader). Importing `service.ts` from the script is doubly impossible — it is
- * `import 'server-only'`.
+ * Metadata values are TYPE NAMES, never examples: WorkOS registers each one as
+ * `{ type: <value> }`.
  *
- * **Metadata values are TYPE NAMES, not examples.** The WorkOS API takes a
- * JSON-Schema-shaped `properties` map and `@workos-inc/node` passes each value
- * straight through as `{ type: <value> }`, so `'Example Org'` registers a
- * property whose type is the string "Example Org". And the KEYS must match
- * what the `recordAuditEvent` call site really sends: a schema with the wrong
- * keys rejects events exactly like a missing one. Every entry below was read
- * off its call site — when you change a `metadata:` object there, change it
- * here in the same commit.
- *
- * **Registering metadata makes it REQUIRED, actor metadata included.** WorkOS
- * generates the validator from what is registered here, and an entry with a
- * `metadata` map yields `required: [action, actor, context, occurred_at,
- * targets, metadata]` AND `actor: {required: [id, type, metadata]}` — the actor
- * clause appearing even though nothing here declares an actor schema. That is
- * why `recordAuditEvent` always sends both keys, `{}` when it has nothing to
- * put in them (issues #274/#277); do not "simplify" either one back to
- * `undefined`. Entries with no `metadata` map at all (`project.restored`) get
- * the permissive generic schema instead, and accept the empty objects too.
+ * A registered `metadata` map makes `metadata` required on the event and on its
+ * actor, so `recordAuditEvent` always sends both, `{}` when it has nothing.
  */
 
 import { INBOUND_MAIL_AUDIT_SCHEMAS } from './schemas-inbound-mail.mjs'
@@ -45,7 +17,6 @@ import { LEGACY_AGENT_AUDIT_SCHEMAS } from './schemas-legacy-agent.mjs'
 import { FOLDER_BIN_AUDIT_SCHEMAS } from './schemas-folder-bin.mjs'
 import { ORG_QUOTA_AUDIT_SCHEMAS } from './schemas-org-quotas.mjs'
 import { BCF_AUDIT_SCHEMAS } from './schemas-bcf.mjs'
-export { AWAITING_EMITTER_AUDIT_ACTIONS } from './schemas-inbound-mail.mjs'
 
 /**
  * @typedef {'string' | 'number' | 'boolean'} AuditMetadataType
@@ -657,9 +628,4 @@ export const RETIRED_AUDIT_ACTIONS = /** @type {const} */ ([
   ...Object.keys(LEGACY_AGENT_AUDIT_SCHEMAS),
 ])
 
-/**
- * Every action the app may emit — derived, never hand-maintained. `tsc` already
- * confines each `recordAuditEvent` call site to this union, so the compiler now
- * carries the guarantee end-to-end: call site → action → registered schema.
- */
 export const AUDIT_ACTIONS = /** @type {AuditAction[]} */ (Object.keys(AUDIT_SCHEMAS))
