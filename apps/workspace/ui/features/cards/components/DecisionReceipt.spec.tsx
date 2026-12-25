@@ -157,11 +157,15 @@ describe('a proposed change to the decision log, in the chat', () => {
   it('says who is asked when somebody says that one is over, and what the answer settles', async () => {
     const [{ decisionId, revision }] = (demo('answer').payload.input as { body: { answers: { decisionId: string; revision: number }[] } }).body.answers
     const said = { byName: 'Timo Kern', askedName: 'Anna Berger', at: '2026-10-12T09:00:00.000Z', note: 'Zu teuer' }
-    const stored = (saidOver: typeof said | null) => demo('answer').decisions!.map((one) => (one.id === decisionId ? { ...one, standing: 'confirmed' as const, confirmedByName: 'Anna Berger', saidOver } : one))
+    const stored = (saidOver: typeof said | null) => demo('answer').decisions!.map((one) => (one.id === decisionId ? { ...one, standing: 'confirmed' as const, asksIfOver: 'Anna Berger', saidOver } : one))
     const { container, unmount } = showBody('answer', { answers: [{ decisionId, revision, answer: 'says_over', note: 'Zu teuer' }] }, stored(null))
     expect(await screen.findByText('This no longer holds')).toBeInTheDocument()
     expect(container).toHaveTextContent('Reason givenZu teuerAnna Berger is asked. Until they answer, the decision goes on holding.')
+    expect(container).not.toHaveTextContent('It is internal.')
     unmount()
+    const toTheLead = showBody('answer', { answers: [{ decisionId, revision, answer: 'says_over' }] }, stored(null).map((one) => ({ ...one, asksIfOver: 'Lea Moser' })))
+    expect(await screen.findByText('It is internal. Lea Moser then reads it until they have answered.')).toBeInTheDocument()
+    toTheLead.unmount()
     const answered = showBody('answer', { answers: [{ decisionId, revision, answer: 'still_holds' }] }, stored(said))
     expect(await screen.findByText('This still holds')).toBeInTheDocument()
     expect(answered.container).toHaveTextContent('Reason givenZu teuerTimo Kern says it no longer holds. This answer settles that.')

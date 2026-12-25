@@ -37,6 +37,7 @@ export function decisionFixture(number: number, statement: string, { may, ...sai
     returnedAt: null,
     remindedAt: null,
     promisedFor: null,
+    asksIfOver: null,
     revision: 1,
     createdByName: 'Ben',
     byAgent: false,

@@ -125,6 +125,7 @@ export async function recordDecision(session: AuthorizedSession, projectId: stri
   const decided = input.open
     ? { status: 'open' as const, decidedByUserId: null, decidedByName: null, askedUserId: null, confirmedBy: null, confirmedAt: null }
     : await confirmingOf(session, projectId, input, { leads: desk.reader.leads, personSaysSo })
+  const askedBefore = input.replaces ? await askedWhetherOver(desk.scope) : []
   const { row, repeated } = await insertDecision(
     {
       id: input.newDecisionId?.toLowerCase(),
@@ -151,7 +152,7 @@ export async function recordDecision(session: AuthorizedSession, projectId: stri
   })
   void keepMeaningOf(session.organizationId, row.id)
   if (row.status === 'unconfirmed') await onConfirmationAsked(row, session.userId)
-  else if (input.replaces) await recountAskedWhetherOver(desk)
+  await recount(desk, askedBefore)
   return { decision: await viewOf(desk, row.id) }
 }
 
@@ -189,8 +190,8 @@ const keepWaiting = async ({ scope }: Desk, { askedUserId, writtenBy, returnedAt
   for (const userId of [askedUserId, returnedAt && writtenBy]) if (userId) await keepAskedOf(scope, userId)
 }
 
-const recountAskedWhetherOver = async ({ scope }: Desk, asked: string | null = null): Promise<void> => {
-  for (const userId of new Set([asked, ...(await askedWhetherOver(scope))])) if (userId) await keepAskedOf(scope, userId)
+const recount = async ({ scope }: Desk, asked: readonly string[]): Promise<void> => {
+  for (const userId of asked) await keepAskedOf(scope, userId)
 }
 
 interface With {
@@ -210,6 +211,7 @@ async function change(
 ): Promise<void> {
   const replaced = replaces && (replaces === 'nothing-any-more' ? replaces : { replaces, reader: desk.reader })
   const confirms = act === 'confirmed' ? { adds, reader: desk.reader } : undefined
+  const askedBefore = saidOver ? [] : await askedWhetherOver(desk.scope)
   const done = await changeDecision(row, act, actorOf(desk.session), changes, {
     replaced,
     confirms,
@@ -219,7 +221,7 @@ async function change(
     reader: desk.reader,
   }).catch(refuseReplacement)
   if (!done) throw movedOn()
-  if (!saidOver && (replaced || changes.status !== undefined || row.overAskedUserId !== null)) await recountAskedWhetherOver(desk, row.overAskedUserId)
+  await recount(desk, askedBefore)
   if (changes.statement !== undefined) void keepMeaningOf(row.organizationId, row.id)
 }
 
@@ -358,7 +360,7 @@ async function sendBack(desk: Desk, row: StandingDecision): Promise<void> {
 
 type AskedAnswer = Pick<DecisionAnswerRequest, 'answer' | 'replaces' | 'beside' | 'replacedBy'>
 
-export function requireMayAnswer({ may, standing }: Pick<DecisionView, 'standing'> & { may: Omit<DecisionView['may'], 'remind'> }, { answer, replaces, replacedBy }: AskedAnswer): void {
+export function requireMayAnswer({ may, standing }: Pick<DecisionView, 'standing'> & { may: Omit<DecisionView['may'], 'remind'> }, { answer, replaces, beside, replacedBy }: AskedAnswer): void {
   if (answer === 'take_back') {
     if (!may.takeBack) throw notYoursToAnswer()
     return
@@ -384,7 +386,7 @@ export function requireMayAnswer({ may, standing }: Pick<DecisionView, 'standing
   }
   const mayToo = { unsure: false, no: may.withdraw, someone_else: may.putRight, yes: false, outdated: false }[answer]
   if (answer === 'unsure' ? !may.unsure : !may.answer && !mayToo) throw notYoursToAnswer()
-  if (replaces && replaces.length > 0 && !may.replace) throw notYoursToCorrect()
+  if ((replaces?.length || beside?.length) && !may.replace) throw notYoursToCorrect()
 }
 
 async function takeBack(desk: Desk, row: StandingDecision): Promise<DecisionView> {
@@ -452,7 +454,7 @@ async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<Dec
     if (decided.status === 'unconfirmed') await onConfirmationAsked({ ...row, ...decided, statement: answer.statement ?? row.statement }, session.userId)
     await onDecisionAnswered(row, decided.status === 'confirmed' ? 'confirmed' : 'passed_on', session.userId)
   }
-  await keepWaiting(desk, row)
+  if (answer.answer !== 'says_over') await keepWaiting(desk, row)
   captureServer({
     event: 'project_decision_answered',
     distinctId: session.userId,

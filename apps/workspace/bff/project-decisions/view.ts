@@ -66,13 +66,14 @@ export const decisionViewSchema = z.object({
     .object({ byName: z.string().nullable(), askedName: z.string().nullable(), at: z.string(), note: z.string().nullable() })
     .nullable()
     .describe('Somebody said that it is over, and `askedName` is asked. It goes on holding until that person ends it or says that it still holds.'),
+  asksIfOver: z.string().nullable().describe('With `may.sayOver`: who is then asked, and reads it for as long as they are, also where it is internal.'),
   may: z.object({ remind: z.boolean(), answer: z.boolean(), unsure: z.boolean(), putRight: z.boolean(), takeBack: z.boolean(), outdate: z.boolean(), sayOver: z.boolean(), stillHolds: z.boolean(), withdraw: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean(), attach: z.boolean() }),
   waitsForMe: z.boolean(),
 })
 export type DecisionView = z.infer<typeof decisionViewSchema>
 
 export const namedDecisionSchema = decisionViewSchema.pick({
-  id: true, number: true, statement: true, question: true, standing: true, folder: true, appliesTo: true, reason: true, decidedByName: true, decidedOn: true, withoutProof: true, confirmedByName: true,
-  internal: true, readByNames: true, createdByName: true, questionByName: true, askedName: true, replaces: true, beside: true, alongside: true, saidOver: true, sources: true, revision: true,
+  id: true, number: true, statement: true, question: true, standing: true, folder: true, appliesTo: true, reason: true, decidedByName: true, decidedOn: true, withoutProof: true,
+  internal: true, readByNames: true, createdByName: true, questionByName: true, askedName: true, replaces: true, beside: true, alongside: true, saidOver: true, asksIfOver: true, sources: true, revision: true,
 })
 export type NamedDecision = z.infer<typeof namedDecisionSchema>

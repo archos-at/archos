@@ -40,6 +40,7 @@ const view = (given: Partial<DecisionView> = {}): DecisionView => ({
   returnedAt: null,
   promisedFor: null,
   saidOver: null,
+  asksIfOver: null,
   may: { remind: false, answer: false, unsure: false, putRight: false, takeBack: false, outdate: false, sayOver: false, stillHolds: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false },
   waitsForMe: false,
   ...given,

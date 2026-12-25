@@ -974,7 +974,9 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       const said = { answer: 'says_over', note: 'Der Bauherr will Metall' } as const
       for (const userId of ['nora', 'lena', 'vera']) await expect(answer(userId, held, said)).rejects.toMatchObject(refusedWith('not-yours-to-answer'))
       await expect(asAgentOf('timo', () => answer('timo', held, said))).rejects.toMatchObject({ code: 'PERSON_DECISION_REQUIRED' })
+      expect((await seenBy('timo', held.id)).asksIfOver).toBe('Nora')
       const [{ decision }] = (await answer('timo', held, said)).answered
+      expect(keepAskedOf).not.toHaveBeenCalled()
       expect(decision).toMatchObject({ standing: 'confirmed', askedName: null, waitsForMe: false, saidOver: { byName: 'Timo', askedName: 'Nora', note: 'Der Bauherr will Metall' }, may: { sayOver: false, stillHolds: true, outdate: false } })
       expect(onSaidOver).toHaveBeenCalledWith(expect.objectContaining({ id: held.id }), 'nora', 'timo', 'Der Bauherr will Metall')
       expect(await seenBy('nora', held.id)).toMatchObject({ waitsForMe: true, may: { answer: false, outdate: true, stillHolds: true } })
@@ -1001,21 +1003,31 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       expect((await answer('timo', mistake, { answer: 'still_holds' })).answered[0].decision?.saidOver).toBeNull()
       const old = await saidOver('Dach in Kupfer')
       vi.mocked(keepAskedOf).mockClear()
-      await record('timo', { statement: 'Dach in Zink', decidedByUserId: 'me', replaces: [old.id] })
+      const zinc = await record('timo', { statement: 'Dach in Zink', decidedByUserId: 'me', replaces: [old.id] })
       expect(keepAskedOf).toHaveBeenCalledWith(expect.anything(), 'nora')
       expect(await seenBy('nora', old.id)).toMatchObject({ standing: 'replaced', saidOver: null, waitsForMe: false, may: { stillHolds: false } })
       expect(await waitingFor('nora')).not.toContain(old.id)
+      await answer('timo', zinc, { answer: 'take_back' })
+      expect(await seenBy('nora', old.id)).toMatchObject({ standing: 'confirmed', saidOver: null, waitsForMe: false })
       const hasty = await saidOver('Boden in Kork')
       expect((await answer('nora', hasty, { answer: 'take_back' })).answered[0].decision).toMatchObject({ standing: 'unconfirmed', saidOver: null })
     })
 
     it('is put to a lead once whoever confirmed it has left the project', async () => {
       ROLES.gast = 'project-editor'
-      const held = await record('gast', { statement: 'Garage entfällt', decidedByUserId: 'me' })
+      const held = await record('timo', { statement: 'Garage entfällt', decidedByUserId: 'gast', internal: true })
+      await answer('gast', held, { answer: 'yes' })
       delete ROLES.gast
-      const [{ decision }] = (await answer('timo', held, { answer: 'says_over' })).answered
+      const stands = await seenBy('timo', held.id)
+      expect(stands.asksIfOver).toBe('Lena')
+      await expect(seenBy('lena', held.id)).rejects.toMatchObject({ status: 404 })
+      const words = await decisionChangeInWords(sessionOf('timo'), 'project-decision-answer', { params: { id: context.projectId }, body: { answers: [{ decisionId: held.id, revision: stands.revision, answer: 'says_over' }] } })
+      expect(words).toContain('Lena is asked, and it goes on holding until they end it. It is internal, and Lena reads it for as long as they are asked.')
+      const [{ decision }] = (await answer('timo', stands, { answer: 'says_over' })).answered
       expect(decision?.saidOver?.askedName).toBe('Lena')
-      expect(await seenBy('lena', held.id)).toMatchObject({ waitsForMe: true, may: { outdate: true, stillHolds: true } })
+      const forLena = await seenBy('lena', held.id)
+      expect(forLena).toMatchObject({ waitsForMe: true, may: { outdate: true, stillHolds: true } })
+      await expect(answer('lena', forLena, { answer: 'still_holds' })).resolves.toMatchObject({ answered: [{ decision: null }] })
     })
 
     it('says so in its file and before a yes outside', async () => {
@@ -1036,8 +1048,10 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
 
     it('name each other once the exception holds, and only while both do', async () => {
       const panels = await record('nora', { statement: 'Platten an der Fassade', decidedByUserId: 'me' })
-      const slats = await record('timo', { statement: 'Holzlatten im Erdgeschoß', decidedByUserId: 'vera' })
-      const [{ decision }] = (await answer('vera', await seenBy('vera', slats.id), { answer: 'yes', beside: [panels.id] })).answered
+      const forVera = await record('timo', { statement: 'Holzlatten im Hof', decidedByUserId: 'vera' })
+      await expect(answer('vera', forVera, { answer: 'yes', beside: [panels.id] })).rejects.toMatchObject(refusedWith('not-yours-to-correct'))
+      const slats = await record('timo', { statement: 'Holzlatten im Erdgeschoß', decidedByUserId: 'nora' })
+      const [{ decision }] = (await answer('nora', slats, { answer: 'yes', beside: [panels.id] })).answered
       expect(decision?.beside).toMatchObject([{ decisionId: panels.id, number: panels.number, statement: 'Platten an der Fassade', holds: true }])
       expect(await besideOf('timo', panels.id)).toEqual([slats.id])
       const [file] = (await listDecisions(sessionOf('timo'), context.projectId, { limit: 10, asFiles: 'true', query: 'Platten Fassade' })).decisions

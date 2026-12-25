@@ -246,7 +246,8 @@ function Answered({ answer, stored, decider, day }: { answer: Answer; stored: Re
       {yes && decision.readByNames && <Note>{t('cards.decisionProposal.internalTo', { names: decision.readByNames.join(', ') })}</Note>}
       {(yes ? decision.withoutProof : another && answer.decidedByName && documents.length === 0) && <Note>{t('cards.decisionProposal.withoutProof')}</Note>}
       {answer.answer === 'outdated' && <Note>{t(`cards.decisionProposal.${ends ? 'ended' : 'outdated'}`)}</Note>}
-      {answer.answer === 'says_over' && <Note>{decision.confirmedByName ? t('cards.decisionProposal.saysOver', { name: decision.confirmedByName }) : t('cards.decisionProposal.saysOverUnnamed')}</Note>}
+      {answer.answer === 'says_over' && <Note>{decision.asksIfOver ? t('cards.decisionProposal.saysOver', { name: decision.asksIfOver }) : t('cards.decisionProposal.saysOverUnnamed')}</Note>}
+      {answer.answer === 'says_over' && decision.asksIfOver && decision.readByNames && !decision.readByNames.includes(decision.asksIfOver) && <Note>{t('cards.decisionProposal.readsWhileAsked', { name: decision.asksIfOver })}</Note>}
       {answer.answer === 'still_holds' && <Note>{decision.saidOver?.byName ? t('cards.decisionProposal.stillHolds', { name: decision.saidOver.byName }) : t('cards.decisionProposal.stillHoldsUnnamed')}</Note>}
       {answer.answer === 'unsure' && <Note>{decision.createdByName ? t('cards.decisionProposal.unsure', { name: decision.createdByName }) : t('cards.decisionProposal.unsureUnnamed')}</Note>}
       {answer.answer === 'take_back' && <Note>{t(`cards.decisionProposal.${holdsAgain ? 'heldAgain' : 'takenBack'}`)}</Note>}

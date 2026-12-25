@@ -260,6 +260,7 @@ export async function insertDecision(
       if (replaces.length > 0) {
         await setReplacedIn(tx, scope, row.id, { replaces, reader })
         await requireSameReach(tx, scope, row.id)
+        await settleWhatIsReplacedBy(tx, scope, row)
       }
       if (beside.length > 0) await setBesideIn(tx, scope, row.id, { beside, reader, whole: true })
       await writeEvent(tx, row, 'recorded', actor)
@@ -292,6 +293,13 @@ const saidOverUntilAnswered = (act: DecisionAct, actor: DecisionActor, { status 
   if (said) return { overSaidBy: actor.userId, overSaidAt: new Date(), overNote: said.note ?? null, overAskedUserId: said.askedUserId }
   return act === 'still_holds' || status !== undefined ? NOT_OVER : {}
 }
+
+const settleWhatIsReplacedBy = (tx: DbTransaction, scope: DecisionScope, { id, status }: ProjectDecisionRow) =>
+  status === 'confirmed' &&
+  tx
+    .update(projectDecisions)
+    .set(NOT_OVER)
+    .where(and(within(scope), isNotNull(projectDecisions.overSaidBy), inArray(projectDecisions.id, tx.select({ id: projectDecisionReplacements.replacesId }).from(projectDecisionReplacements).where(eq(projectDecisionReplacements.decisionId, id)))))
 
 export interface EndedFor {
   readonly newerId: string
@@ -346,7 +354,10 @@ export async function changeDecision(
         ? await setReplacedIn(tx, scope, id, replaced === 'nothing-any-more' ? null : replaced)
         : confirms && (await settleReplacedIn(tx, scope, row, confirms))
       const besideBefore = beside && (await setBesideIn(tx, scope, id, beside))
-      if (reaches) await requireSameReach(tx, scope, id)
+      if (reaches) {
+        await requireSameReach(tx, scope, id)
+        await settleWhatIsReplacedBy(tx, scope, row)
+      }
       await writeEvent(tx, row, act, actor, {
         ...(Object.keys(fields).length > 0 && { fields }),
         ...(earlier && { replaces: earlier }),

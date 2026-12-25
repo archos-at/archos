@@ -1,12 +1,15 @@
 import 'server-only'
 import { nextOffsetCursor, offsetPageOf } from '@/lib/api/offset-page'
-import { NotFoundError } from '@/lib/api/errors'
+import { NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { PERMISSION_CHECKS_AT_ONCE } from '@/lib/authz/project-membership'
 import type { ProjectDecisionEventRow, ProjectDecisionSourceRow } from '@/lib/db/schema/project-decisions'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
+import { inPool } from '@/lib/utils/in-pool'
 import { decisionPath } from './address'
 import { holdingAlongside } from './alongside'
 import { decisionAsFile } from './as-file'
+import { confirmerOrLead } from './confirming'
 import { deskOf, everybodysDesk, mayOf, nameOf, onDay, waitedFor, waitsForAnother, type Desk, type Directory } from './desk'
 import { linkedDecisions, replacementsAround, type LinkedRow } from './linked-repository'
 import { promisesIn } from './notices'
@@ -30,6 +33,11 @@ const sourceReaderOf = ({ reader, writes }: Desk, directory: Directory): SourceR
   nameOf: (userId) => nameOf(directory, userId),
 })
 
+const nobodyLeads = (error: unknown): null => {
+  if (error instanceof UnprocessableError) return null
+  throw error
+}
+
 export async function viewsOf(desk: Desk, rows: readonly StandingDecision[], directory: Directory, { alongside = true }: { alongside?: boolean } = {}): Promise<DecisionView[]> {
   const ids = rows.map((row) => row.id)
   const [{ links, now, linked }, sources, pairs] = await Promise.all([replacementsAround(desk.scope, ids, desk.reader), listDecisionSources(desk.scope, ids), besideOf(desk.scope, ids)])
@@ -48,6 +56,10 @@ export async function viewsOf(desk: Desk, rows: readonly StandingDecision[], dir
   const beside = holdingAlongside(
     (alongside ? waiting : []).map((row) => ({ ...row, replaces: links.filter((link) => link.decisionId === row.id).map((link) => link.replacesId) })),
     holding
+  )
+  const mightSayOver = alongside ? rows.filter((row) => mayOf(row, desk).sayOver) : []
+  const wouldAsk = new Map(
+    await inPool([...new Set(mightSayOver.map((row) => row.confirmedBy))], PERMISSION_CHECKS_AT_ONCE, async (confirmedBy) => [confirmedBy, await confirmerOrLead(desk.session, desk.scope.projectId, confirmedBy).catch(nobodyLeads)] as const)
   )
   const today = onDay(new Date())
   const reminding = (row: StandingDecision): Pick<DecisionView, 'remindedAt' | 'promisedFor'> & { remind: boolean } => {
@@ -96,6 +108,7 @@ export async function viewsOf(desk: Desk, rows: readonly StandingDecision[], dir
       row.standing === 'confirmed' && row.overSaidAt !== null
         ? { byName: nameOf(directory, row.overSaidBy), askedName: nameOf(directory, row.overAskedUserId), at: row.overSaidAt.toISOString(), note: row.overNote }
         : null,
+    asksIfOver: mayOf(row, desk).sayOver ? nameOf(directory, wouldAsk.get(row.confirmedBy) ?? null) : null,
     may: { ...mayOf(row, desk), remind: reminding(row).remind },
     waitsForMe: desk.reader.userId !== null && waitedFor(row) === desk.reader.userId,
   }))

@@ -923,6 +923,7 @@ export const chat = {
       heldAgain: 'It then holds again, unless another decision replaces it.',
       saysOver: '{name} is asked. Until they answer, the decision goes on holding.',
       saysOverUnnamed: 'The project lead is asked. Until they answer, the decision goes on holding.',
+      readsWhileAsked: 'It is internal. {name} then reads it until they have answered.',
       stillHolds: '{name} says it no longer holds. This answer settles that.',
       stillHoldsUnnamed: 'Somebody says it no longer holds. This answer settles that.',
       unsure: '{name} is asked where it comes from. Until it is confirmed it does not hold.',
