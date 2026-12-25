@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -50,6 +51,11 @@ def real_specs(mod):
     return mod._disk_readers()
 
 
+@pytest.fixture(scope="module")
+def real_runners(mod):
+    return mod.script_reach.runners()
+
+
 def test_a_change_to_tested_python_selects(mod):
     mode, extra, _ = mod.decide_python(
         ["packages/agent/src/agent/common/llm_factory.py", "tests/test_x.py"], TESTS, recorded=True
@@ -94,6 +100,218 @@ def test_what_changes_how_every_python_test_runs_forces_the_full_suite(mod, path
 )
 def test_python_outside_the_tested_packages_forces_the_full_suite(mod, path):
     assert mod.decide_python([path], TESTS, recorded=True)[0] == "full"
+
+
+SCRIPT = "scripts/prices/convert.py"
+UNREACHED = {
+    "tests/test_converter.py": "from converter import run",
+    "tests/test_convert_page.py": "page = _load('convert', 'scripts/pages')",
+    "tests/test_deploys.py": "DEPLOYS = sorted((ROOT / 'deploy').rglob('*.py'))",
+}
+
+
+def _selected(mod, runners, tests, script=SCRIPT):
+    runners = {script: "def run(): ...", **runners}
+    return mod.decide_python([script], {**UNREACHED, **tests}, recorded=True, runners=runners)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "import convert",
+        "import json, prices.convert as convert",
+        "from scripts.prices import convert",
+        "from prices.convert import (\n    Price,  # noqa: F401\n    run,\n)",
+        "def test_run():\n    from convert import run",
+        "from convert import run\ntry:\n    run()\nexcept OSError, ValueError:\n    raise",
+        "subprocess.run([sys.executable, '-c', 'import convert; convert.run()'])",
+        "subprocess.run([sys.executable, '-m', 'scripts.prices.convert'])",
+        "monkeypatch.setattr('prices.convert.run', fake)",
+        "SCRIPT = ROOT / 'scripts' / 'prices' / 'convert.py'",
+        "subprocess.run(['python', f'{ROOT}/scripts/prices/convert.py'])",
+        "convert = _load('convert', 'scripts/prices')",
+    ],
+)
+def test_a_script_selects_the_tests_that_import_or_name_it(mod, text):
+    assert _selected(mod, {}, {"tests/test_prices.py": text})[:2] == ("select", ["tests/test_prices.py"])
+
+
+@pytest.mark.parametrize(
+    ("file", "text"),
+    [
+        ("scripts/prices/cli.py", "from convert import run"),
+        ("scripts/prices/cli.py", "from convert import run\ntry:\n    run()\nexcept OSError, ValueError:\n    raise"),
+        ("scripts/prices/cli.sh", 'python3 "$HERE/convert.py" "$@"'),
+        ("apps/workspace/backfills/prices.json", '{"run": "scripts/prices/convert.py"}'),
+        ("tests/helpers/cli.py", "from convert import run"),
+    ],
+)
+def test_a_script_selects_the_tests_that_hold_what_runs_it(mod, file, text):
+    runners = {file: text, "scripts/prices/nightly.sh": f"exec {file}"}
+    tests = {"tests/test_cli.py": f"CLI = '{file}'", "tests/test_nightly.py": "NIGHTLY = 'scripts/prices/nightly.sh'"}
+
+    assert _selected(mod, runners, tests)[:2] == ("select", ["tests/test_cli.py", "tests/test_nightly.py"])
+
+
+def test_a_package_of_scripts_selects_the_tests_that_import_any_of_it(mod):
+    tests = {"tests/test_prices.py": "from prices.convert import run"}
+
+    assert _selected(mod, {}, tests, "scripts/prices/__init__.py")[:2] == ("select", ["tests/test_prices.py"])
+
+
+RUN_BY_A_TASK = {"taskfiles/prices.yml": "cmds: [python scripts/prices/convert.py]"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "SCRIPTS = sorted((ROOT / 'scripts').rglob('*.py'))",
+        "SCRIPTS = sorted((ROOT / 'scripts' / 'prices').iterdir())",
+        "SCRIPTS = sorted(ROOT.glob('scripts/*/*.py'))",
+        "SCRIPTS = sorted(ROOT.rglob('*.py'))",
+    ],
+)
+def test_a_script_selects_the_tests_that_walk_over_it(mod, text):
+    assert _selected(mod, RUN_BY_A_TASK, {"tests/test_scripts.py": text})[:2] == ("select", ["tests/test_scripts.py"])
+
+
+def test_a_script_selects_the_tests_that_hold_a_check_of_the_whole_tree(mod):
+    runners = {**RUN_BY_A_TASK, "ci/checks/check_links.py": "files = subprocess.run(['git', 'ls-files'])"}
+    tests = {"tests/test_check_links.py": "check = ROOT / 'ci' / 'checks' / 'check_links.py'"}
+
+    assert _selected(mod, runners, tests)[:2] == ("select", ["tests/test_check_links.py"])
+
+
+def test_a_script_only_a_task_runs_selects_no_test_of_the_tasks(mod):
+    tests = {"tests/test_tasks.py": "yaml.safe_load('taskfiles/prices.yml')"}
+
+    assert _selected(mod, RUN_BY_A_TASK, tests)[:2] == ("select", [])
+
+
+def test_a_script_is_told_apart_from_its_namesake_by_the_directory(mod):
+    runners = {"scripts/pages/convert.py": "def run(): ..."}
+    tests = {
+        "tests/test_pages.py": "PAGES = ROOT / 'scripts/pages/convert.py'",
+        "tests/test_prices.py": "PRICES = ROOT / 'scripts/prices/convert.py'",
+        "tests/test_either.py": "SCRIPT = HERE / 'convert.py'",
+    }
+
+    assert _selected(mod, runners, tests)[:2] == ("select", ["tests/test_either.py", "tests/test_prices.py"])
+
+
+@pytest.mark.parametrize(
+    ("runners", "tests", "why"),
+    [
+        ({}, {}, "is named by no code"),
+        ({}, {"tests/test_scripts.py": "SCRIPTS = (ROOT / 'scripts').rglob('*.py')"}, "is named by no code"),
+        (
+            {},
+            {"tests/conftest.py": "from prices.convert import run"},
+            "is loaded with a whole directory of tests by tests/conftest.py",
+        ),
+        (
+            {"scripts/prices/cli.py": "import convert"},
+            {"tests/fixtures/prices.py": "import cli"},
+            "is loaded with a whole directory of tests by tests/fixtures/prices.py, through scripts/prices/cli.py",
+        ),
+        (
+            {"packages/agent/src/agent/prices.py": "raise SystemExit('run scripts/prices/convert.py first')"},
+            {},
+            "is named in what the product runs, packages/agent/src/agent/prices.py",
+        ),
+        (
+            {"ci/pr_selection.py": "from cli import run", "scripts/prices/cli.py": "import convert"},
+            {},
+            "decides which tests run, in ci/pr_selection.py, through scripts/prices/cli.py",
+        ),
+    ],
+    ids=["named nowhere", "only walked over", "a conftest", "a fixture", "the product", "the selection"],
+)
+def test_a_script_nothing_connects_to_its_tests_forces_the_full_suite(mod, runners, tests, why):
+    mode, extra, reason = _selected(mod, runners, tests)
+
+    assert (mode, extra) == ("full", [])
+    assert reason.startswith(f"{SCRIPT} {why}")
+
+
+def test_one_script_nothing_connects_forces_the_full_suite_for_all(mod):
+    unknown = "scripts/prices/forgotten.py"
+    runners = {SCRIPT: "", unknown: ""}
+    tests = {"tests/test_prices.py": "import convert"}
+
+    assert mod.decide_python([SCRIPT, unknown], tests, recorded=True, runners=runners)[0] == "full"
+
+
+def test_a_script_that_is_gone_forces_the_full_suite(mod):
+    tests = {"tests/test_prices.py": "import convert"}
+
+    mode, _, reason = mod.decide_python([SCRIPT], tests, recorded=True, runners={"scripts/other.py": ""})
+
+    assert (mode, reason) == ("full", f"{SCRIPT} is gone, so what ran it is unknown")
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("scripts/local-stack/sample-office.py", {"tests/test_local_stack_scripts.py", "tests/test_door_benchmark.py"}),
+        (
+            "scripts/backfills/files_adopt_stored_objects.py",
+            {
+                "packages/knowledge-layer/tests/test_registered_backend_backfills.py",
+                "tests/test_files_adopt_stored_objects.py",
+            },
+        ),
+        ("scripts/generate/feature_views.py", {"tests/test_feature_map.py"}),
+        ("scripts/release_notes/rules.py", {"tests/test_release_notes.py"}),
+        ("ci/checks/check_data_flow_register.py", {"tests/test_data_flow_register.py", "tests/test_check_docs.py"}),
+        ("ci/checks/repo_files.py", {"tests/test_check_comments.py", "tests/test_check_nesting.py"}),
+        ("apps/agent-host/entrypoint.py", {"tests/test_entrypoint_roles.py", "tests/test_image_inputs.py"}),
+    ],
+)
+def test_a_script_selects_its_tests_in_the_real_tree(mod, real_tests, real_runners, path, expected):
+    mode, extra, reason = mod.decide_python([path], real_tests, recorded=True, runners=real_runners)
+
+    assert mode == "select", reason
+    assert expected <= set(extra)
+    assert len(extra) < len(real_tests) / 10
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "ci/test_shard.py",
+        "scripts/checkout/venv_state.py",
+        "scripts/checkout/xdist_workers.py",
+        "scripts/generate/wire_schema.py",
+    ],
+)
+def test_a_script_every_test_loads_or_the_product_names_runs_every_suite_in_the_real_tree(
+    mod, real_tests, real_runners, path
+):
+    assert mod.decide_python([path], real_tests, recorded=True, runners=real_runners)[0] == "full"
+
+
+def _modules_the_selection_loads():
+    seen, pending = set(), ["pr_selection"]
+    while pending:
+        name = pending.pop()
+        if name in seen or not (ROOT / "ci" / f"{name}.py").exists():
+            continue
+        seen.add(name)
+        pending += re.findall(r"^\s*(?:from|import) (\w+)", (ROOT / "ci" / f"{name}.py").read_text(), re.MULTILINE)
+    return sorted(f"ci/{name}.py" for name in seen)
+
+
+def test_a_change_to_any_module_the_selection_loads_runs_every_python_suite(mod, real_tests, real_runners):
+    modules = _modules_the_selection_loads()
+
+    assert {*mod.PY_SELECTION, "ci/passed_tiers.py", "ci/github_api.py"} <= set(modules)
+    for path in modules:
+        assert mod.decide_python([path], real_tests, recorded=True, runners=real_runners)[0] == "full", path
+
+
+def test_a_change_inside_the_tested_packages_searches_for_no_runner(mod):
+    assert mod.runners_of(["packages/agent/src/agent/turn.py", "scripts/rls-test-db.sh", "tests/test_x.py"]) == {}
 
 
 PRICES = "configs/prices.yaml"

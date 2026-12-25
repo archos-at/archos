@@ -32,7 +32,7 @@ def is_input(path: str) -> bool:
     return "/" in path and _root(path) in INPUT_ROOTS
 
 
-def _matches(path: str, patterns: Iterable[str]) -> bool:
+def matches(path: str, patterns: Iterable[str]) -> bool:
     return any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
 
 
@@ -71,7 +71,7 @@ def may_read(text: str, path: str) -> bool:
 
 
 def is_test(path: str) -> bool:
-    return _matches(path, TESTS)
+    return matches(path, TESTS)
 
 
 def readers(path: str, code: dict[str, str]) -> set[str]:
@@ -86,7 +86,7 @@ def run_time_readers(path: str, code: dict[str, str], runs: tuple[str, ...]) -> 
     seen, pending = {path}, [path]
     while pending:
         found = {file for file in readers(pending.pop(), code) if not is_test(file)}
-        direct = {file for file in found if _matches(file, runs) and not _matches(file, NEVER_IN_THE_APP)}
+        direct = {file for file in found if matches(file, runs) and not matches(file, NEVER_IN_THE_APP)}
         if direct:
             return direct
         through = {file for file in found if is_input(file)} - seen
@@ -119,5 +119,5 @@ def code_naming(changed: Iterable[str], root: Path = ROOT) -> dict[str, str]:
         capture_output=True,
         text=True,
     ).stdout.split("\0")
-    kept = (path for path in listed if path and not _matches(path, NOT_CODE))
+    kept = (path for path in listed if path and not matches(path, NOT_CODE))
     return {path: (root / path).read_text(encoding="utf-8", errors="ignore") for path in kept}
