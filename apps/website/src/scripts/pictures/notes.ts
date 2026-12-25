@@ -1,4 +1,5 @@
 import { cursorOf, type Point } from './cursors'
+import { peeksOf } from './peeks'
 import { say, toggle, type Player, type Scene } from './player'
 
 const AREA = { wide: [1160, 376], middle: [1160, 376], narrow: [940, 376] } as const
@@ -37,10 +38,7 @@ export function directNotes(player: Player, takePart: () => void): Scene {
     for (const pin of all('[data-pin]')) pin.setAttribute('aria-expanded', String(pin.dataset.pin === String(number)))
     if (crop === 'narrow' && number !== null && number < 3) frame.classList.toggle('is-panned', number === 2)
   }
-  const peek = (index: number | null): void => {
-    for (const card of all('[data-peek]')) toggle(card, card.dataset.peek === String(index))
-    for (const chip of all('[data-source]')) chip.setAttribute('aria-expanded', String(chip.dataset.source === String(index)))
-  }
+  const { peek, isOpen } = peeksOf(player)
   const draw = (share: number): void => area.style.setProperty('--drawn', String(share))
   const works = (on: boolean): void => {
     agent.toggleAttribute('data-working', on)
@@ -157,7 +155,7 @@ export function directNotes(player: Player, takePart: () => void): Scene {
     })
   }
   const shows = (index: number): void => {
-    const was = one(`[data-peek="${index}"]`).hasAttribute('data-on')
+    const was = isOpen(index)
     takePart()
     open(null)
     peek(was ? null : index)

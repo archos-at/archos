@@ -3,6 +3,8 @@
 .picture {
   --app-paper: oklch(1 0 0);
   --app-desk: oklch(0.958 0.002 67.8);
+  --app-canvas: oklch(0.985 0.002 90);
+  --app-good: oklch(0.5 0.13 152);
   --app-ink: oklch(0.163 0.004 67.6);
   --app-muted: oklch(0.473 0.007 75.3);
   --app-line: color-mix(in oklch, var(--app-ink) 9%, transparent);
@@ -155,3 +157,43 @@ button.app-pin::before { content: ""; position: absolute; inset: -11px; }
 
 [data-instant] * { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .picture-scene, .picture-scene * { animation: none !important; transition: none !important; } }
+
+.app-rail { display: flex; flex-direction: column; padding: 8px 8px 10px; background: var(--app-desk); border-right: 1px solid var(--app-line); color: var(--app-muted); }
+.app-rail-head { display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 8px; }
+.app-rail-head strong { margin-right: auto; color: var(--app-ink); font-size: 14px; font-weight: 600; }
+.app-switch { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 8px 0; padding: 2px; border-radius: 8px; background: var(--app-line); font-size: 12px; line-height: 24px; text-align: center; }
+.app-switch > .is-on { border-radius: 6px; background: var(--app-paper); box-shadow: 0 0 0 1px var(--app-control); color: var(--app-ink); font-weight: 500; }
+.app-rail-project { display: flex; align-items: center; gap: 6px; padding: 4px 8px 10px; color: var(--app-ink); font-weight: 500; }
+.app-rail-item { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: 6px; font-size: 12.5px; }
+.app-rail-item.is-on { background: var(--app-paper); color: var(--app-ink); }
+.app-rail-item.is-last { margin-top: auto; }
+.app-rail-item b { margin-left: auto; padding: 0 7px; border-radius: 99px; background: var(--app-ink); color: var(--app-paper); font-size: 10px; font-weight: 600; line-height: 16px; }
+.app-rail-person { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 0 8px; color: var(--app-ink); font-size: 12px; line-height: 15px; }
+.app-rail-person > span:nth-child(2) { flex: 1; font-weight: 500; }
+.app-rail-person small { display: block; color: var(--app-muted); font-size: 11px; font-weight: 440; }
+
+.app-bubble { padding: 9px 13px; border-radius: 12px 12px 2px 12px; background: var(--app-paper); box-shadow: 0 0 0 1px var(--app-control); }
+.app-status { display: flex; align-items: center; gap: 8px; color: var(--app-muted); }
+.app-status > svg { color: var(--app-good); }
+.app-status strong { color: var(--app-ink); font-weight: 500; }
+.app-spinner { flex: none; width: 14px; height: 14px; border: 1.6px solid var(--app-muted); border-right-color: transparent; border-radius: 50%; animation: app-turn 900ms linear infinite; }
+@keyframes app-turn { to { rotate: 1turn; } }
+.app-composer { display: flex; align-items: center; gap: 12px; height: 46px; margin: 10px 16px 14px; padding: 0 9px 0 14px; border-radius: 12px; background: var(--app-paper); box-shadow: 0 0 0 1px var(--app-control); color: var(--app-muted); }
+.app-composer > :first-child { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+.app-composer[data-typing] > :first-child { color: var(--app-ink); }
+.app-composer > .app-send { width: 28px; height: 28px; color: var(--app-paper); background: var(--app-muted); border-radius: 8px; }
+.app-composer[data-typing] > .app-send { background: var(--app-ink); }
+.app-sources { display: flex; flex-wrap: wrap; gap: 6px; }
+.app-number { display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin-left: 4px; border-radius: 4px; background: var(--shelf); color: var(--shelf-text); font: 600 10px/1 var(--font-sans); vertical-align: 1px; transition: box-shadow 120ms; }
+.app-number:is(:hover, [aria-expanded="true"]) { box-shadow: inset 0 0 0 1px currentColor; }
+
+/* In a gallery card the picture stands on the card's floor, under the headline; in a hero it keeps its own shape. */
+.gallery-picture { position: absolute; left: 0; right: 0; bottom: 0; }
+.ui-gallery-card:has(> .gallery-picture) { background: oklch(0.958 0.002 67.8); }
+.ui-hero-media > .picture { aspect-ratio: var(--wide); background: none; }
+@media (max-width: 1103px) {
+  .ui-hero-media > .picture { aspect-ratio: var(--middle); }
+  .ui-gallery-card:has(> .gallery-picture) { display: flex; flex-direction: column-reverse; justify-content: space-between; gap: var(--space-6); aspect-ratio: auto; min-height: 0; }
+  .gallery-picture { position: relative; width: 100%; }
+}
+@media (max-width: 767px) { .ui-hero-media > .picture { aspect-ratio: var(--narrow); } }

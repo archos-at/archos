@@ -1,0 +1,60 @@
+---
+import '../../styles/pictures/model.css';
+import marked from '../../assets/pictures/model-marked.webp';
+import model from '../../assets/pictures/model.webp';
+import copy from '../../i18n/pages/pictures';
+import type { Locale } from '../../i18n/paths';
+import { withName } from '../../lib/identity';
+import Icon from './Icon.astro';
+import MovingPicture from './MovingPicture.astro';
+
+interface Props {
+  locale: Locale;
+  alt: string;
+  class?: string;
+}
+
+const { locale, alt, class: className } = Astro.props;
+const { model: c, close } = withName(copy[locale]);
+const AROUND = 'M0 0H3710V960H0Z';
+const STOREYS = [
+  'M1892 262 2247 61 2347 111 2358 126V236L2052 408 2006 394V424L1892 358Z',
+  'M1049 717 1403 515 1508 570 1514 585V676L1163 850V893L1062 838 1049 824ZM1515 448 1752 314 1858 370 1864 385V474L1630 610 1515 547Z',
+  'M1075 864 1190 922 1875 510 1890 522V632L1700 722 1600 772 1500 816 1405 840 1300 930 1312 960H1075Z',
+];
+---
+
+<MovingPicture name="model" locale={locale} alt={alt} class={className}>
+  <div class="app-window">
+    <div class="model-space">
+      <img src={model.src} width={model.width} height={model.height} alt={c.drawing} draggable="false" />
+      <img class="model-marked fades" data-marked src={marked.src} width={marked.width} height={marked.height} alt="" draggable="false" />
+      <svg class="model-veils" viewBox="0 0 3710 960" aria-hidden="true">{STOREYS.map((shape, i) => <path class="fades" data-veil={i} fill-rule="evenodd" d={AROUND + shape} />)}</svg>
+      <button type="button" class="model-dot app-dot app-pops" data-dot aria-label={`${c.finding}, ${c.module}`}>1</button>
+    </div>
+    <div class="app-card model-storeys">
+      <p>{c.storeys}</p>
+      <button type="button" data-storey="all" aria-pressed="true">{c.all}</button>
+      {c.levels.map((level, i) => <button type="button" data-storey={i} aria-pressed="false">{level.title}<span>{level.height}</span></button>)}
+    </div>
+    <div class="app-card model-check">
+      <p class="model-check-title"><strong>{c.title}</strong><small>{c.scope}</small></p>
+      <div class="takes-turns">
+        <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.working}</span></p>
+        <button type="button" class="model-finding fades" data-finding aria-label={`${c.finding}, ${c.show}`}><span class="app-dot" aria-hidden="true">1</span><strong>{c.finding}</strong><span>{c.where}</span></button>
+      </div>
+      <ul>{c.checks.map((check) => <li class="fades" data-check><Icon name="circle-check" />{check}</li>)}</ul>
+    </div>
+    <div class="app-card app-pops model-walls" data-walls>
+      <div class="app-head"><span class="app-dot" aria-hidden="true">1</span><strong>{c.module}</strong><button type="button" class="app-button is-icon is-bare" data-close aria-label={close}><Icon name="x" /></button></div>
+      <ul>{c.walls.map((wall) => <li>{wall}<code>FireRating</code><em>{c.empty}</em></li>)}</ul>
+    </div>
+  </div>
+</MovingPicture>
+
+<script>
+  import { mountPicture } from '../../scripts/pictures/player';
+  import { directModel } from '../../scripts/pictures/model';
+
+  document.querySelectorAll<HTMLElement>('[data-picture="model"]').forEach((root) => mountPicture(root, directModel));
+</script>

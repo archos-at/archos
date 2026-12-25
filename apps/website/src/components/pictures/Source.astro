@@ -1,0 +1,13 @@
+---
+import { sourceIcon, type PictureSource } from '../../lib/pictures';
+import Icon from './Icon.astro';
+
+interface Props {
+  index: number;
+  source: PictureSource;
+}
+
+const { index, source } = Astro.props;
+---
+
+<button type="button" class="app-source" data-source={index} data-shelf={source.shelf} aria-expanded="false"><Icon name={sourceIcon(source)} />{source.title}</button>

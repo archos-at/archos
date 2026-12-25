@@ -1,0 +1,50 @@
+---
+import '../../styles/pictures/sources.css';
+import copy from '../../i18n/pages/pictures';
+import type { Locale } from '../../i18n/paths';
+import { withName } from '../../lib/identity';
+import { sourceIcon } from '../../lib/pictures';
+import Icon from './Icon.astro';
+import MovingPicture from './MovingPicture.astro';
+import Peek from './Peek.astro';
+
+interface Props {
+  locale: Locale;
+  alt: string;
+  class?: string;
+}
+
+const { locale, alt, class: className } = Astro.props;
+const { derivation: c, shelves } = withName(copy[locale]);
+---
+
+<MovingPicture name="sources" locale={locale} alt={alt} class={className}>
+  <div class="app-window">
+    <p class="sources-question" data-question data-text={c.question}>{c.question}</p>
+    <div class="sources-panel">
+      <div class="takes-turns sources-head">
+        <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.reading}</span></p>
+        <p class="app-status fades" data-done><Icon name="circle-check" /><strong>{c.title} · {c.cited}</strong><Icon name="chevron-down" /></p>
+      </div>
+      <div class="sources-cards">
+        <i class="sources-line" data-line aria-hidden="true"></i>
+        {c.sources.map((source, i) => (
+          <button type="button" class="sources-card app-pops" data-source={i} data-shelf={source.shelf} aria-expanded="false">
+            <span class="sources-kind"><Icon name={sourceIcon(source)} />{shelves[source.shelf]}</span>
+            <strong>{source.title}</strong>
+            <span class="sources-page">{source.page}<b class="app-number">{i + 1}</b></span>
+          </button>
+        ))}
+      </div>
+    </div>
+    <p class="sources-answer">{c.answer.map((part) => <span class="word" data-part>{part.text}{part.sources.map((s) => <button type="button" class="app-number" data-cites={s} data-shelf={c.sources[s].shelf} aria-label={`${s + 1}, ${c.sources[s].title}`}>{s + 1}</button>)}</span>)}</p>
+    {c.sources.map((source, i) => <Peek index={i} source={source} locale={locale} />)}
+  </div>
+</MovingPicture>
+
+<script>
+  import { mountPicture } from '../../scripts/pictures/player';
+  import { directSources } from '../../scripts/pictures/sources';
+
+  document.querySelectorAll<HTMLElement>('[data-picture="sources"]').forEach((root) => mountPicture(root, directSources));
+</script>
