@@ -367,7 +367,7 @@ class TestTheClearanceReachesTheSurface:
     def test_one_element_twice_is_refused_with_the_operator_that_does_answer(self, tools: list, house: str) -> None:
         answer = call(tools, "clearance", {"model": house, "a": ROOF, "b": ROOF})
         assert answer["decidable"] is False
-        assert "clearOpeningWidth()" in answer["missing"]["remedy"]
+        assert "openingWidth bzw. passageWidth" in answer["missing"]["remedy"]
 
 
 class TestTheDoorGraphReachesTheSurface:
@@ -644,7 +644,7 @@ def test_an_unreadable_limit_is_refused_rather_than_floored_to_one(tools: list, 
 
 
 def test_measures_that_answer_with_a_dict_still_produce_a_spread(tools: list, house: str) -> None:
-    doors = call(tools, "survey", {"model": house, "measure": "clearWidth", "ifcType": "IfcDoor"})
+    doors = call(tools, "survey", {"model": house, "measure": "openingWidth", "ifcType": "IfcDoor"})
     summary = doors["summary"]
 
     assert summary["measured"] >= 2

@@ -282,8 +282,15 @@ body {
   outline: none;
 }
 
-[data-focus-inset]:focus-visible {
+[data-focus-inset]:focus-visible,
+[role^='menuitem']:focus-visible {
   outline-offset: -2px;
+}
+
+/* An open menu or select moves the focus to the row under the pointer, and the browser calls that focus visible too.
+   The outline is the keyboard's: the row a pointer rests on has its fill. */
+:is([role^='menuitem'], [role='option']):hover:focus-visible {
+  outline: none;
 }
 
 /* Bottom edge of a scrollable list, made legibly intentional.
@@ -326,6 +333,9 @@ body {
 }
 
 @keyframes scroll-fade-settle {
+  from {
+    --scroll-fade-size: 24px;
+  }
   to {
     --scroll-fade-size: 0px;
   }
@@ -344,6 +354,8 @@ body {
     transparent 100%
   );
   @supports (animation-timeline: scroll(self block)) {
+    /* Whole while nothing scrolls: the timeline is inactive then, and only the animation fades. */
+    --scroll-fade-size: 0px;
     animation: scroll-fade-settle linear both;
     animation-timeline: scroll(self block);
     /* The last 40px of travel, not a percentage: a percentage makes the release
@@ -830,6 +842,15 @@ body {
 
 @utility bg-info {
   background-color: var(--text-color-feedback-info);
+}
+
+/* „Sie sind dran“ as a small dot: between the ochre that fills and the ochre that is read, bright enough to be
+   seen as a colour at 6px and 3:1 on the rail. Ink is the other theme's paper, so on ink it is that theme's dot. */
+@utility bg-your-turn {
+  background-color: var(--your-turn);
+}
+@utility bg-your-turn-on-ink {
+  background-color: var(--your-turn-on-ink);
 }
 
 @utility bg-input-background {

@@ -37,6 +37,7 @@ run          bff/project-profile/profile-bindings.integration.spec.ts
 run          bff/compliance/legal-hold.integration.spec.ts
 run          bff/conversations/erasure-queue.integration.spec.ts
 run          bff/conversations/delete-own.integration.spec.ts
+run          bff/conversations/attention-repository.integration.spec.ts
 run          bff/conversations/conversation-side.integration.spec.ts
 run          bff/conversations/chat-moves-up.integration.spec.ts
 run          bff/scheduling/conversation-trace-erasure.integration.spec.ts
@@ -133,6 +134,7 @@ run          bff/agent-api/synthetic-country-door.integration.spec.ts
 run          bff/agent-api/pdf-source-door.integration.spec.ts
 run          bff/agent-api/jurisdiction-door.integration.spec.ts
 run          bff/agent-api/inbox-events.integration.spec.ts
+run          bff/agent-api/script-run-files.integration.spec.ts
 run          bff/base-knowledge/platform/release-transfer.integration.spec.ts
 run          bff/base-knowledge/platform/carry.integration.spec.ts
 run          bff/jobs-queue/enqueue.integration.spec.ts

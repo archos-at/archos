@@ -8,6 +8,7 @@ import { UserRound } from 'lucide-react'
 
 import { KEEPS_DRAWER_OPEN } from '@/components/ui/sidebar-drawer'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { YourTurnDot } from '@/components/ui/chat-state-mark'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { cn } from '@/lib/utils'
@@ -52,6 +53,7 @@ export function RailModeSwitch({
   useEffect(() => setLastId(readLastProjectId(projects.map((project) => project.id))), [projects, mode])
   const hrefs: Record<RailMode, string> = { personal: PERSONAL_CHAT_PATH, project: projectModeHref(lastId) }
   const labels: Record<RailMode, string> = { personal: t('railModePersonal'), project: t('railModeProject') }
+  const callingThere = railChats?.callingOnOtherSide ?? 0
   const lastName = projects.find((project) => project.id === lastId)?.name
 
   const go = (next: RailMode): void => {
@@ -108,6 +110,12 @@ export function RailModeSwitch({
               )}
             >
               <UserRound className="size-4" aria-hidden />
+              {callingThere > 0 && (
+                <>
+                  <YourTurnDot onInk={personal} className="absolute right-0.5 top-0.5" />
+                  <span className="sr-only">{t('chatsWaiting', { count: callingThere })}</span>
+                </>
+              )}
               {!personal && <RailKeyHint shortcutKey={PERSONAL_JUMP_KEY} />}
             </Link>
           </TooltipTrigger>
@@ -129,6 +137,12 @@ export function RailModeSwitch({
         )}
       >
         <span className="truncate">{labels[value]}</span>
+        {!shown && callingThere > 0 && (
+          <span className="relative w-0" data-testid="rail-mode-calling">
+            <YourTurnDot className="absolute left-1.5 top-1/2 -translate-y-1/2" />
+            <span className="sr-only">{t('chatsWaiting', { count: callingThere })}</span>
+          </span>
+        )}
         {value === 'personal' && !shown && <RailKeyHint shortcutKey={PERSONAL_JUMP_KEY} className="right-1 [&>kbd]:h-5 [&>kbd]:min-w-5" />}
       </Link>
     )

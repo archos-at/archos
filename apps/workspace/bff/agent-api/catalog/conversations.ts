@@ -53,7 +53,7 @@ export const conversationsOperations = [
     summary: 'List the conversations the person can see',
     description:
       'The conversations the person may open, their own and shared ones, most recently active first, with id, title, project and ' +
-      'unread state. Narrow with projectId (from project-list) and place; page with `nextCursor`. ' +
+      'what calls the person there: a question that waits for them, or an answer they have not read. Narrow with projectId (from project-list) and place; page with `nextCursor`. ' +
       'Its ids feed conversation-get `view: one` and `view: messages`.',
     method: 'GET',
     path: '/api/conversations',
@@ -494,7 +494,9 @@ export const conversationsOperations = [
     summary: 'Check that quotes stand in the documents they are taken from, and show the answer with them',
     description:
       'Compares each quote, character for character, with the text of its document: `verbatim` (with the page and where on it), ' +
-      '`absent`, `unread` (no text to compare yet, or a licensed copy) or `no-document`. Without `page` the whole document is ' +
+      '`absent`, `unread` (no text to compare yet, or a held copy), `no-document` or `not-checked` (a licensed copy’s daily checks are used up). Quotes from base knowledge found with knowledge-search ' +
+      'are checked by the same ids. Of a licensed copy of a standard an agent learns the verdict and page, never the place on it. ' +
+      'Without `page` the whole document is ' +
       'searched. Send your own answer along as `answer`, citing the quotes as [1], [2], before you give the person an answer ' +
       'drawn from their documents: correct what comes back `absent`. It compares words and does not judge whether they support ' +
       'the answer. Stores nothing.',

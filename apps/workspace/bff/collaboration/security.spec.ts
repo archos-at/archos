@@ -638,7 +638,7 @@ describe('a notification never outlives the access it describes (matrix F39, spe
 })
 
 describe('a single-player user cannot notice this feature exists (matrix F40, spec NF-8)', () => {
-  it('emits no events and no inbox items for a private conversation with no grants', async () => {
+  it('tells nobody but themselves, and files no inbox items, for a private conversation with no grants', async () => {
     stubConversation({ visibility: 'private', createdBy: session.userId })
     vi.mocked(countGrantsForResource).mockResolvedValue(0)
 
@@ -647,7 +647,10 @@ describe('a single-player user cannot notice this feature exists (matrix F40, sp
       { id: 'msg_2', role: 'assistant', content: 'Antwort' },
     ])
 
-    expect(publishToUsers).not.toHaveBeenCalled()
+    expect(vi.mocked(publishToUsers).mock.calls.map(([recipients, event]) => [recipients, event.kind])).toEqual([
+      [[session.userId], 'conversation.message'],
+      [[session.userId], 'conversation.message'],
+    ])
     expect(upsertInboxItems).not.toHaveBeenCalled()
     expect(listGrantsForResource).not.toHaveBeenCalled()
   })

@@ -560,6 +560,8 @@ jobs:
         run: |
           . ci/git_auth.sh
           git fetch --no-tags --quiet --depth=1 origin "$SINCE"
+      - name: The code runner a script-run suite starts
+        run: task runner:install runner:build
       - name: Tenant isolation (row-level security, real Postgres)
         run: task db:test:rls
         env:
@@ -1113,7 +1115,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ github.event_name == 'push' && secrets.RELEASE_PAT || github.token }}
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
@@ -1131,9 +1133,6 @@ jobs:
             apps/workspace/bff/release-notes/release-notes.generated.json
             apps/website/src/data/changelog.json
             releasenotes/translations/de.json
-      - name: Keep the new translations on develop
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-        run: bash ci/commit_release_note_translations.sh
 
   image-push:
     name: Image build + push (${{ matrix.name }})

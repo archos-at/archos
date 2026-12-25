@@ -13,14 +13,17 @@ logger = logging.getLogger(__name__)
 
 _MAX_CHARS_PER_MESSAGE = 1200
 _MAX_TITLE_CHARS = 80
+_FITS_A_ROW_CHARS = 32
 
 _MAX_COMPLETION_TOKENS = 300
 
 SYSTEM_PROMPT = (
     "You name chat conversations in an architecture office's workspace. Given the opening "
-    "messages of a conversation, produce a SHORT, specific title describing what the inquiry was about — like the "
-    "auto-generated titles in ChatGPT. Rules for the title: 3 to 6 words, no "
-    "trailing punctuation, no surrounding quotes, no markdown, Title Case is not "
+    "messages of a conversation, produce the title the person will find it by in a narrow list of chats. "
+    f"Rules for the title: 2 to 4 words and at most {_FITS_A_ROW_CHARS} characters, because the list cuts the rest "
+    "off. Start with the word that sets this chat apart from the others: the building part, the document, the rule "
+    "or the task, never 'Question about', 'Help with' or the name of the project. Leave out what every chat here is "
+    "about, such as building law. No trailing punctuation, no surrounding quotes, no markdown, Title Case is not "
     "required. Then choose 0 to 3 topic tags STRICTLY from the provided list that "
     "match the subject; if none clearly fit, return an empty tag list. "
     'Respond with ONLY a JSON object: {"title": string, "tags": string[]}.'

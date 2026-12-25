@@ -2617,7 +2617,14 @@
       "idx": 373,
       "version": "7",
       "when": 1797976800000,
-      "tag": "0373_project_parties",
+      "tag": "0373_door_width_measures_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 374,
+      "version": "7",
+      "when": 1797980400000,
+      "tag": "0374_project_parties",
       "breakpoints": true
     }
   ]

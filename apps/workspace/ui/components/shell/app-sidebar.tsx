@@ -42,6 +42,7 @@ import { useRecordRecentProject } from './recent-projects'
 import { PhoneFloatingBar } from './phone-floating-bar'
 import { useShellOverlays } from './shell-overlays'
 import { RailChatList, useRailChats } from './rail-chats'
+import { RailChatsStrip } from './rail-chats-strip'
 import { RailModeSwitch } from './rail-mode-switch'
 import { RailNavItem } from './rail-nav-item'
 import { moveTo, shownSide, useRailSide } from './rail-side'
@@ -270,8 +271,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
               </nav>
               {/* An unfinished setup waits here, one click from where it was left (KAN-82). */}
               {mode === 'project' && !iconRail && <SetupRailEntry projectId={sideProjectId} />}
-              {/* The icon rail has no room for the list's title: there the chat's toolbar names its door. */}
-              {railChats && !iconRail && <RailChatList key={sideProjectId ?? mode} chats={railChats} />}
+              {railChats && (iconRail ? <RailChatsStrip chats={railChats} pillId={pillId} /> : <RailChatList key={sideProjectId ?? mode} chats={railChats} />)}
             </motion.div>
           </AnimatePresence>
         </SidebarContent>

@@ -230,6 +230,16 @@ def test_the_last_green_lookup_runs_on_push_and_may_not_fail_quietly():
     assert green["run"] == "python3 ci/last_green.py"
 
 
+def test_nothing_a_release_waits_for_commits_the_translations():
+    script = "ci/commit_release_note_translations.sh"
+    kept = load("release-note-translations.yml")
+
+    assert not [name for name, job in JOBS.items() if any(script in step.get("run", "") for step in job["steps"])]
+    assert kept["on"]["workflow_run"]["branches"] == ["develop"]
+    assert "workflow_run.event == 'push'" in kept["jobs"]["keep"]["if"]
+    assert script in kept["jobs"]["keep"]["steps"][-1]["run"]
+
+
 def test_a_branch_coalesces_its_pushes_and_a_pull_request_cancels_its_older_run():
     concurrency = CI["concurrency"]
 

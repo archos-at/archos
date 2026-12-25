@@ -6740,7 +6740,7 @@
       "get": {
         "operationId": "document-file-get",
         "summary": "Read the file of a document or of one of its versions",
-        "description": "The document’s current pages (a stored PDF, the PDF rendition of an office document, or a PNG, JPEG or WebP as it is), or with `versionId` that version’s own bytes of any type, as an attached resource (base64 `blob`) up to 5 MiB. A larger file is not sent; `view: download` gives a link.",
+        "description": "The document’s current pages (a stored PDF, the PDF rendition of an office document, or a PNG, JPEG or WebP as it is), with `form: original` the stored file, or with `versionId` that version’s own bytes of any type, as an attached resource (base64 `blob`) up to 5 MiB. A larger file is not sent; `view: download` gives a link. A script-run script gets the stored file.",
         "tags": [
           "documents"
         ],
@@ -6773,6 +6773,20 @@
               "type": "string",
               "maxLength": 8
             }
+          },
+          {
+            "name": "form",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "pages: what the viewer draws, a PDF or a picture (the default of a direct call). original: the stored file itself, an .xlsx as .xlsx (the default in a script-run script). No effect with versionId.",
+              "type": "string",
+              "enum": [
+                "pages",
+                "original"
+              ]
+            },
+            "description": "pages: what the viewer draws, a PDF or a picture (the default of a direct call). original: the stored file itself, an .xlsx as .xlsx (the default in a script-run script). No effect with versionId."
           }
         ],
         "responses": {
@@ -26359,7 +26373,7 @@
       "get": {
         "operationId": "conversation-list",
         "summary": "List the conversations the person can see",
-        "description": "The conversations the person may open, their own and shared ones, most recently active first, with id, title, project and unread state. Narrow with projectId (from project-list) and place; page with `nextCursor`. Its ids feed conversation-get `view: one` and `view: messages`.",
+        "description": "The conversations the person may open, their own and shared ones, most recently active first, with id, title, project and what calls the person there: a question that waits for them, or an answer they have not read. Narrow with projectId (from project-list) and place; page with `nextCursor`. Its ids feed conversation-get `view: one` and `view: messages`.",
         "tags": [
           "conversations"
         ],
@@ -28269,7 +28283,7 @@
       "post": {
         "operationId": "passage-check",
         "summary": "Check that quotes stand in the documents they are taken from, and show the answer with them",
-        "description": "Compares each quote, character for character, with the text of its document: `verbatim` (with the page and where on it), `absent`, `unread` (no text to compare yet, or a licensed copy) or `no-document`. Without `page` the whole document is searched. Send your own answer along as `answer`, citing the quotes as [1], [2], before you give the person an answer drawn from their documents: correct what comes back `absent`. It compares words and does not judge whether they support the answer. Stores nothing.",
+        "description": "Compares each quote, character for character, with the text of its document: `verbatim` (with the page and where on it), `absent`, `unread` (no text to compare yet, or a held copy), `no-document` or `not-checked` (a licensed copy’s daily checks are used up). Quotes from base knowledge found with knowledge-search are checked by the same ids. Of a licensed copy of a standard an agent learns the verdict and page, never the place on it. Without `page` the whole document is searched. Send your own answer along as `answer`, citing the quotes as [1], [2], before you give the person an answer drawn from their documents: correct what comes back `absent`. It compares words and does not judge whether they support the answer. Stores nothing.",
         "tags": [
           "conversations"
         ],
@@ -28308,7 +28322,7 @@
                         "documentId": {
                           "type": "string",
                           "format": "uuid",
-                          "description": "The document it is quoted from: `id` from document-list, workspace-search or document-find."
+                          "description": "The document it is quoted from: `id` from document-list, workspace-search, document-find or knowledge-search (base knowledge included)."
                         },
                         "page": {
                           "description": "The page it stands on. Left out, the whole document is searched.",
