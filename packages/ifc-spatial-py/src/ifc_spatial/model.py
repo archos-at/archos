@@ -204,10 +204,8 @@ class SpatialModel:
     def __init__(self, path: str, *, max_bytes: int = MAX_FILE_BYTES) -> None:
         _preflight(path, max_bytes)
         self.path = path
-        t0 = time.perf_counter()
         try:
             self.file = ifcopenshell.open(path)
-            self.open_seconds = time.perf_counter() - t0
             self.unit_scale = project_unit_scale(self.file, path)
         except ModelUnreadableError, MemoryError, OSError:  # no memory or a failed read: no refusal of the file
             raise
@@ -221,12 +219,9 @@ class SpatialModel:
         self._geometry_failure: dict[str, str] = {}
         self.contacts_complete = True
         self.contacts_covered = 0
-        self._shapes: dict[str, Any] = {}
         self._space_contacts: dict[float, dict[str, set[str]]] = {}
         self._pass_done = False
         self.geometry_seconds = 0.0
-        self.contact_seconds = 0.0
-        self.tree_seconds = 0.0
 
     def by_id(self, global_id: str, method: str) -> Any:
         if not isinstance(global_id, str) or not global_id.strip():
@@ -349,14 +344,11 @@ class SpatialModel:
         if not getattr(element, "Representation", None) and not element.is_a("IfcSpace"):
             self._geometry_failure[global_id] = "no-representation"
             return None
-        shape = self._shapes.get(global_id)
-        if shape is None:
-            try:
-                shape = ifcopenshell.geom.create_shape(self._settings, element)
-            except Exception as error:
-                self._geometry_failure[global_id] = f"shape-failed: {error}"
-                return None
-            self._shapes[global_id] = shape
+        try:
+            shape = ifcopenshell.geom.create_shape(self._settings, element)
+        except Exception as error:
+            self._geometry_failure[global_id] = f"shape-failed: {error}"
+            return None
         geometry = self._from_shape(global_id, shape.geometry)
         if geometry is None:
             self._geometry_failure[global_id] = "empty-mesh"
@@ -383,17 +375,6 @@ class SpatialModel:
             box=(verts.min(axis=0), verts.max(axis=0)),
             centroid=centroid,
         )
-
-    def triangulation(self, global_id: str) -> Any | None:
-        shape = self._shapes.get(global_id)
-        if shape is None:
-            element = self.file.by_guid(global_id)
-            try:
-                shape = ifcopenshell.geom.create_shape(self._settings, element)
-            except Exception:
-                return None
-            self._shapes[global_id] = shape
-        return shape.geometry
 
     def geometry_pass(self) -> dict[str, ElementGeometry]:
         if self._pass_done:
@@ -456,7 +437,6 @@ class SpatialModel:
                 break
             contacts[space.GlobalId] = self._contacts_for(space, contact)
         self.contacts_covered = len(contacts)
-        self.contact_seconds = time.perf_counter() - t0
         return contacts
 
     @cached_property
@@ -477,10 +457,8 @@ class SpatialModel:
             return set()
         found = cached.get(space.GlobalId)
         if found is None:
-            t0 = time.perf_counter()
             found = self._contacts_for(space, contact)
             cached[space.GlobalId] = found
-            self.contact_seconds += time.perf_counter() - t0
         return found
 
     def _contacts_for(self, space: Any, contact: float) -> set[str]:
@@ -494,7 +472,6 @@ class SpatialModel:
     def tree(self) -> Any:
         import ifcopenshell.ifcopenshell_wrapper as wrapper
 
-        t0 = time.perf_counter()
         settings = ifcopenshell.geom.settings()
         settings.set("use-world-coords", True)
         settings.set("iterator-output", wrapper.NATIVE)
@@ -502,7 +479,6 @@ class SpatialModel:
         iterator = ifcopenshell.geom.iterator(settings, self.file, 8)
         if iterator.initialize():
             tree.add_iterator(iterator)
-        self.tree_seconds = time.perf_counter() - t0
         return tree
 
     def declared_property(self, element: Any, names: Iterable[str]) -> Any:

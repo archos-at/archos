@@ -9,14 +9,6 @@ from ifc_spatial.stairs_constants import FLIGHT_STRAIGHTNESS  # noqa: F401
 from ifc_spatial.stairs_constants import FLIGHT_TURN_DEGREES  # noqa: F401
 from ifc_spatial.stairs_constants import HEADROOM_LATERAL  # noqa: F401
 from ifc_spatial.stairs_constants import HEADROOM_REACH  # noqa: F401
-from ifc_spatial.stairs_constants import HEADROOM_SAMPLE_SPACING  # noqa: F401
-from ifc_spatial.stairs_constants import HEADROOM_TRANSPARENT  # noqa: F401
-from ifc_spatial.stairs_constants import LANDING_AREA_FACTOR  # noqa: F401
-from ifc_spatial.stairs_constants import PLAUSIBLE_RISER  # noqa: F401
-from ifc_spatial.stairs_constants import RAMP_TYPES  # noqa: F401
-from ifc_spatial.stairs_constants import STAIR_TYPES  # noqa: F401
-from ifc_spatial.stairs_constants import TREAD_FLATNESS  # noqa: F401
-from ifc_spatial.stairs_constants import TREAD_NORMAL_DOT  # noqa: F401
 from ifc_spatial.stairs_geometry import stair_geometry  # noqa: F401
 from ifc_spatial.stairs_headroom import headroom  # noqa: F401
 from ifc_spatial.stairs_ramp import ramp_slope  # noqa: F401
@@ -116,20 +108,7 @@ def steps_of(model: SpatialModel, global_id: str) -> Answer[dict[str, Any]]:
 
 
 __all__ = [
-    "BURIED_CLEARANCE",
-    "BURIED_OVERLAP_FRACTION",
-    "FLIGHT_STRAIGHTNESS",
-    "FLIGHT_TURN_DEGREES",
-    "HEADROOM_LATERAL",
     "HEADROOM_REACH",
-    "HEADROOM_SAMPLE_SPACING",
-    "HEADROOM_TRANSPARENT",
-    "LANDING_AREA_FACTOR",
-    "PLAUSIBLE_RISER",
-    "RAMP_TYPES",
-    "STAIR_TYPES",
-    "TREAD_FLATNESS",
-    "TREAD_NORMAL_DOT",
     "headroom",
     "ramp_slope",
     "stair_geometry",

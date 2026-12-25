@@ -70,7 +70,7 @@
     "packages/ifc-spatial-py/src/ifc_spatial/stairs_geometry.py::stair_geometry": 268,
     "packages/ifc-spatial-py/src/ifc_spatial/stairs_headroom.py::headroom": 152,
     "packages/ifc-spatial-py/src/ifc_spatial/stairs_ramp.py::ramp_slope": 135,
-    "packages/ifc-spatial-py/src/ifc_spatial/stairs_treads.py::_measure_run": 109,
+    "packages/ifc-spatial-py/src/ifc_spatial/stairs_treads.py::_measure_run": 104,
     "packages/knowledge-layer/src/knowledge_layer/browse/rows.py::select_files": 66,
     "packages/knowledge-layer/src/knowledge_layer/estate/grep.py::_candidates": 72,
     "packages/knowledge-layer/src/knowledge_layer/read_passage/tool.py::read_passage": 207,

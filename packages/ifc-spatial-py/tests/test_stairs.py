@@ -652,7 +652,6 @@ def test_measured_answers_carry_a_tolerance_and_declared_ones_do_not(stairs: Spa
 def test_a_body_with_no_horizontal_faces_is_a_finding_and_not_an_exception(stairs: SpatialModel) -> None:
     body = st._read_body(stairs, stairs.file.by_guid(RAMP_ENTRY_FLIGHT))
     assert body.flights == []
-    assert body.levels == 0
     assert body.refusals == []
 
     answer = st.stair_geometry(stairs, STAIR_WEDGE)
@@ -844,15 +843,14 @@ def test_a_riser_no_leg_could_climb_is_refused_and_not_reported() -> None:
         )
         return (z, 0.36, np.array([0.6, y + 0.15, z]), tris.reshape(-1, 3))
 
-    element = type("E", (), {"GlobalId": "1Treppe000000000000000"})()
     impossible = [level(0.065 * i, 0.3 * i) for i in range(1, 6)]
-    flight, refusal = st._measure_run(element, impossible, base_z=0.0, landing_below=None, landing_above=None)
+    flight, refusal = st._measure_run(impossible, base_z=0.0, landing_below=None, landing_above=None)
     assert flight is None
     assert refusal is not None and "0.065 m" in refusal
     assert "gibt es nicht" in refusal
 
     ordinary = [level(0.170 * i, 0.3 * i) for i in range(1, 6)]
-    flight, refusal = st._measure_run(element, ordinary, base_z=0.0, landing_below=None, landing_above=None)
+    flight, refusal = st._measure_run(ordinary, base_z=0.0, landing_below=None, landing_above=None)
     assert refusal is None
     assert flight is not None
     assert flight.risers == pytest.approx([0.170] * 5, abs=1e-9)
@@ -867,14 +865,13 @@ def test_one_tread_alone_is_a_blockstufe_and_one_between_two_turns_is_not() -> N
         ]
     )
     step = (0.15, 0.36, np.array([0.6, 0.15, 0.15]), tris.reshape(-1, 3))
-    element = type("E", (), {"GlobalId": "1Treppe000000000000000"})()
 
-    flight, refusal = st._measure_run(element, [step], base_z=0.0, landing_below=None, landing_above=None, alone=True)
+    flight, refusal = st._measure_run([step], base_z=0.0, landing_below=None, landing_above=None, alone=True)
     assert refusal is None
     assert flight is not None
     assert flight.clear_width == pytest.approx(1.2, abs=1e-9)
     assert flight.risers == pytest.approx([0.15], abs=1e-9)
 
-    flight, refusal = st._measure_run(element, [step], base_z=0.0, landing_below=None, landing_above=None, alone=False)
+    flight, refusal = st._measure_run([step], base_z=0.0, landing_below=None, landing_above=None, alone=False)
     assert flight is None
     assert refusal is not None and "gewendelten Stufe" in refusal

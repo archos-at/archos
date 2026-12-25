@@ -5,7 +5,6 @@ DIMENSION_TOLERANCE = 2 * COORDINATE_TOLERANCE
 AREA_RELATIVE_TOLERANCE = 0.01
 AZIMUTH_TOLERANCE_DEGREES = 3
 TESSELLATION_TOLERANCE = 0.005
-BOX_TOLERANCE = 0.05
 MIN_INTRUSION = 0.005
 COINCIDENT_FACES = 1e-6
 CONTACT = 0.05
@@ -28,10 +27,6 @@ CLEAR_HEIGHT_TRANSPARENT = (*FURNISHING, "IfcStair", "IfcStairFlight", "IfcRamp"
 _RELATIONS = {
     "voids": ("IfcRelVoidsElement", "Öffnungen und Füllungen mitexportieren"),
     "fills": ("IfcRelFillsElement", "Öffnungen und Füllungen mitexportieren"),
-    "interfaceOf": (
-        "IfcRelSpaceBoundary",
-        "Space Boundaries (2nd level) mitexportieren — in Revit/ArchiCAD eine Exporteinstellung",
-    ),
     "connects": (
         "IfcRelConnectsElements / IfcRelConnectsPathElements",
         "Bauteilverbindungen mitexportieren — viele Exporte lassen sie weg",

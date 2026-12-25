@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from functools import partial
 from typing import Any
 
 from ifc_spatial.tools_constants import _PROFILE_DROPS
@@ -19,7 +18,6 @@ from ifc_spatial.tools_helpers import _require
 from ifc_spatial.tools_helpers import _select
 from ifc_spatial.tools_measure import _compact
 from ifc_spatial.tools_session import run
-from ifc_spatial.tools_types import ToolDef
 from ifc_spatial.tools_types import ToolError
 
 from . import operators as op
@@ -51,12 +49,7 @@ def find_elements(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) 
 def element(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> Any:
     model = resolve(args.get("model"))
     global_id = str(args.get("globalId") or "")
-    try:
-        subject = model.file.by_guid(global_id)
-    except RuntimeError, KeyError:
-        raise ToolError(
-            f"Bauteil {global_id} ist in diesem Modell nicht enthalten — GlobalId mit find_elements prüfen"
-        ) from None
+    subject = model.by_id(global_id, f"element({global_id})")
 
     storey = model.storey_of(subject)
     container = run(lambda: op.container_of(model, global_id))
@@ -120,13 +113,7 @@ def _profile_measures(model: SpatialModel, global_id: str, applicable: list[str]
 def element_profile(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> Any:
     model = resolve(args.get("model"))
     global_id = _require(args, "globalId")
-    try:
-        subject = model.file.by_guid(global_id)
-    except RuntimeError, KeyError:
-        raise ToolError(
-            f"GlobalId {global_id} steht nicht in diesem Modell. "
-            "Mit find_elements suchen — GlobalIds sind exakt 22 Zeichen und gelten je Datei."
-        ) from None
+    subject = model.by_id(global_id, f"element_profile({global_id})")
 
     ifc_type = subject.is_a()
     applicable = [
@@ -188,27 +175,3 @@ def room_inventory(resolve: Callable[[Any], SpatialModel], args: dict[str, Any])
             else f"kind fehlt. Erlaubt: {', '.join(KIND_LABEL)}"
         )
     return inventory(model, kind)  # type: ignore[arg-type]
-
-
-def _find_elements_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="find_elements", handler=partial(find_elements, resolve))
-
-
-def _element_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="element", handler=partial(element, resolve))
-
-
-def _relations_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="relations", handler=partial(relations, resolve))
-
-
-def _element_profile_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="element_profile", handler=partial(element_profile, resolve))
-
-
-def _shopping_list_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="shopping_list", handler=partial(shopping_list, resolve))
-
-
-def _room_inventory_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="room_inventory", handler=partial(room_inventory, resolve))

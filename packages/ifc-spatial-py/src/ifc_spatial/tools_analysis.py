@@ -4,7 +4,6 @@ import base64
 import hashlib
 import time
 from collections.abc import Callable
-from functools import partial
 from typing import Any
 
 from ifc_spatial.tools_constants import ENVELOPE_ASPECTS
@@ -12,7 +11,6 @@ from ifc_spatial.tools_constants import FIRE_ASPECTS
 from ifc_spatial.tools_helpers import _jsonable
 from ifc_spatial.tools_helpers import _require
 from ifc_spatial.tools_session import run
-from ifc_spatial.tools_types import ToolDef
 from ifc_spatial.tools_types import ToolError
 
 from . import circulation as circ
@@ -154,40 +152,12 @@ def sun_position(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -
     return run(lambda: dl.sun_position(model, when.strip()))
 
 
-def _fire_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="fire", handler=partial(fire_op, resolve))
+def overhang(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> Any:
+    return op.overhang(resolve(args.get("model")), _require(args, "projecting"), _require(args, "facade"))
 
 
-def _envelope_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="envelope", handler=partial(envelope_op, resolve))
-
-
-def _view_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="view", handler=partial(view, resolve))
-
-
-def _draw_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="draw", handler=partial(draw, resolve))
-
-
-def _overhang_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(
-        name="overhang",
-        handler=lambda args: _jsonable(
-            op.overhang(resolve(args.get("model")), _require(args, "projecting"), _require(args, "facade"))
-        ),
-    )
-
-
-def _light_incidence_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="light_incidence", handler=lambda args: _light_incidence(resolve(args.get("model")), args))
-
-
-def _sun_position_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="sun_position", handler=partial(sun_position, resolve))
-
-
-def _light_incidence(model: SpatialModel, args: dict[str, Any]) -> Any:
+def light_incidence(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> Any:
+    model = resolve(args.get("model"))
     opening = _require(args, "globalId")
 
     angle = args.get("angle")

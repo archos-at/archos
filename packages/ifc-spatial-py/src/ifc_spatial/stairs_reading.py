@@ -30,10 +30,10 @@ def _sources(*ids: str | None) -> list[str]:
 def _read_body(model: SpatialModel, element: Any) -> _Body:
     geo = model.geometry(element.GlobalId)
     if geo is None:
-        return _Body(flights=[], landings=0, refusals=[], levels=0)
+        return _Body(flights=[], landings=0, refusals=[])
     clusters = _walking_surfaces(_tread_surfaces(geo))
     if not clusters:
-        return _Body(flights=[], landings=0, refusals=[], levels=0)
+        return _Body(flights=[], landings=0, refusals=[])
 
     landings = _landing_levels(clusters)
     groups = _runs(clusters, landings)
@@ -46,7 +46,6 @@ def _read_body(model: SpatialModel, element: Any) -> _Body:
         landing_under = next((clusters[i] for i in reversed(landing_positions) if i < first), None) if below else None
         landing_over = next((clusters[i] for i in landing_positions if i > last), None) if above else None
         flight, refusal = _measure_run(
-            element,
             [clusters[i] for i in indices],
             base_z=float(geo.box[0][2]),
             landing_below=landing_under,
@@ -58,7 +57,7 @@ def _read_body(model: SpatialModel, element: Any) -> _Body:
         elif refusal is not None and refusal not in refusals:
             refusals.append(refusal)
 
-    return _Body(flights=flights, landings=len(landing_positions), refusals=refusals, levels=len(clusters))
+    return _Body(flights=flights, landings=len(landing_positions), refusals=refusals)
 
 
 def _spread(values: list[float]) -> dict[str, float]:

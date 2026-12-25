@@ -221,8 +221,7 @@ def test_an_oversized_model_is_refused_before_any_offset_starts() -> None:
     assert not answer.decidable
     assert answer.missing.what == "IfcRelSpaceBoundary"
     assert str(model_module.DERIVED_BOUNDARY_MAX_PRODUCTS) in answer.missing.remedy
-    assert model.contact_seconds == 0.0
-    assert model.tree_seconds == 0.0
+    assert "tree" not in model.__dict__
 
 
 def test_a_truncated_contact_map_refuses_the_whole_graph(monkeypatch: pytest.MonkeyPatch) -> None:

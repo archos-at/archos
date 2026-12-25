@@ -13,22 +13,6 @@ from . import stairs as st
 from .envelope import Answer
 from .model import SpatialModel
 
-RELATIONS: tuple[str, ...] = (
-    "hostedIn",
-    "hosts",
-    "fillerOf",
-    "bounds",
-    "enclosedBy",
-    "opensTo",
-    "connects",
-    "contains",
-    "containerOf",
-    "adjacentSpaces",
-    "elementsOfStorey",
-    "above",
-    "below",
-)
-
 RELATION_FN: dict[str, Callable[[SpatialModel, str], Answer[Any]]] = {
     "hostedIn": op.hosted_in,
     "hosts": op.hosts,
@@ -45,6 +29,8 @@ RELATION_FN: dict[str, Callable[[SpatialModel, str], Answer[Any]]] = {
     "below": dl.below,
 }
 
+RELATIONS: tuple[str, ...] = tuple(RELATION_FN)
+
 GEOMETRIC_RELATIONS = frozenset(
     {
         "bounds",
@@ -54,29 +40,6 @@ GEOMETRIC_RELATIONS = frozenset(
         "above",
         "below",
     }
-)
-
-MEASURES: tuple[str, ...] = (
-    "extent",
-    "floorArea",
-    "sillAndHead",
-    "elevation",
-    "clearHeight",
-    "azimuth",
-    "lightEntryArea",
-    "egressPath",
-    "reachableFrom",
-    "clearWidth",
-    "orientedExtent",
-    "roomDepth",
-    "stairGeometry",
-    "rampSlope",
-    "headroom",
-    "stepsOf",
-    "turningCircle",
-    "thresholdHeight",
-    "balustrade",
-    "clearApproach",
 )
 
 MEASURE_FN: dict[str, Callable[[SpatialModel, str], Answer[Any]]] = {
@@ -101,6 +64,8 @@ MEASURE_FN: dict[str, Callable[[SpatialModel, str], Answer[Any]]] = {
     "balustrade": acc.balustrade_check,
     "clearApproach": acc.clear_approach,
 }
+
+MEASURES: tuple[str, ...] = tuple(MEASURE_FN)
 
 MEASURE_SUBJECT: dict[str, tuple[str, ...]] = {
     "extent": (),
