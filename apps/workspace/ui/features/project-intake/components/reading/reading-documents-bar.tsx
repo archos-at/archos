@@ -24,13 +24,11 @@ export interface DocumentTools {
 }
 
 export interface AddDocumentsProps {
-  projectId: string
   uploading: boolean
   onFiles: (files: File[]) => void
 }
 
 export function AddDocuments({
-  projectId,
   uploading,
   onFiles,
   className,
@@ -45,7 +43,6 @@ export function AddDocuments({
     <>
       <span className="hidden">
         <ProjectUppyUpload
-          projectId={projectId}
           onUpload={onFiles}
           isUploading={uploading}
           allowFolders

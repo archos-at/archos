@@ -247,7 +247,6 @@ function ShelfListing({
   const takesFiles = canManage && writableHere
   const uploader = (props: Partial<Parameters<typeof ProjectUppyUpload>[0]>) => (
     <ProjectUppyUpload
-      folderId={selectedFolderId}
       onUpload={handleUpload}
       isUploading={isUploading}
       onSendByMail={shelf.inboundMail?.openAddress}

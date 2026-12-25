@@ -21,8 +21,6 @@ import { documentsOnlyAccept, photoIntake, prepareSitePhotos } from '../lib/site
 import { AddMenu } from './add-menu'
 
 interface ProjectUppyUploadProps {
-  projectId?: string
-  folderId?: string | null
   onUpload: (files: File[], target?: { folderId: string | null }) => void
   isUploading: boolean
   variant?: 'default' | 'secondary'
