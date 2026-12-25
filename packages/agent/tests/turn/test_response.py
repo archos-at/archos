@@ -7,6 +7,7 @@ from langchain_core.messages import HumanMessage
 from langchain_core.messages import ToolMessage
 
 from agent.common.canned_replies import NO_RESPONSE_TEXT
+from agent.common.steering import HELD_FOR_STEER
 from agent.common.turn_decision import bind_turn_decision
 from agent.common.turn_decision import reset_turn_decision
 from agent.common.wire_v2 import card_key
@@ -131,6 +132,7 @@ class TestPostAnswerTurnFacts:
                 {"id": "c1", "name": "ris_lookup_tool", "args": {}},
                 {"id": "c2", "name": "web_search", "args": {}},
                 {"id": "c3", "name": "call_operation", "args": {"name": "bim-model-query", "input": {}}},
+                {"id": "c4", "name": "remember", "args": {}},
             ],
         )
         messages = [
@@ -143,6 +145,7 @@ class TestPostAnswerTurnFacts:
             ToolMessage(
                 "No model is open.", tool_call_id="c3", name="call_operation", artifact={"settled": {"status": "error"}}
             ),
+            ToolMessage(HELD_FOR_STEER, tool_call_id="c4", name="remember"),
             AIMessage(content="Die Treppe konnte ich nicht prüfen."),
         ]
         facts = self._facts(_state(messages=messages))

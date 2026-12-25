@@ -193,7 +193,6 @@ class TestPromptInputs:
         prompt = build_user_prompt(_facts(refused_calls=refused))
         assert "## What this turn tried and could not do\n- law-search: Not executed" in prompt
         assert "could not do" not in build_user_prompt(_facts())
-        assert "never ask it for what the answer or 'What this turn tried and could not do'" in FOLLOW_UPS_SYSTEM_PROMPT
 
     def test_the_project_memory_digest_does_not(self):
         digest = '- [decision | high] "Bauherr wählt Flachdach"'

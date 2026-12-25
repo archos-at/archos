@@ -8,16 +8,19 @@ from langchain_core.messages import ToolMessage
 from agent.common import content_to_text
 from agent.common.door_operations import operation_of
 from agent.common.door_operations import tool_calls_by_id
+from agent.common.steering import HELD_FOR_STEER
 from agent.common.tool_facts import settled_row_of
+from agent.knowledge.law_lookup.turn_source import WITHHELD_PREFIX
 
-NOT_EXECUTED = "Not executed:"
 MAX_REFUSAL_CHARS = 160
 MAX_REFUSALS = 4
 
 
 def _refused(message: ToolMessage, text: str) -> bool:
+    if text == HELD_FOR_STEER:
+        return False
     row = settled_row_of(message)
-    return message.status == "error" or (row is not None and row.status == "error") or text.startswith(NOT_EXECUTED)
+    return message.status == "error" or (row is not None and row.status == "error") or text.startswith(WITHHELD_PREFIX)
 
 
 def refused_calls(messages: Sequence[Any]) -> tuple[str, ...]:
