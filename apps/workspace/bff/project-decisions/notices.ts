@@ -84,10 +84,11 @@ export const onReminded = (decision: NoticedDecision, actorUserId: string, note?
 
 export const onReturned = (decision: NoticedDecision, actorUserId: string): Promise<void> => askAgain(decision, decision.writtenBy, actorUserId, 'returned', excerptOf(decision))
 
-export const onDecisionAnswered = (decision: NoticedDecision, outcome: 'confirmed' | 'passed_on' | 'denied' | 'outdated' | 'taken_back', actorUserId: string): Promise<void> =>
+export const onDecisionAnswered = (decision: NoticedDecision, outcome: 'confirmed' | 'passed_on' | 'denied' | 'outdated' | 'taken_back' | 'held_again' | 'replaces_another', actorUserId: string): Promise<void> =>
   bestEffortInbox(`answer to decision ${decision.id}`, decision.organizationId, async () => {
     const { id, organizationId, projectId, writtenBy, confirmedBy } = decision
-    const told = [...new Set([writtenBy, ...(outcome === 'outdated' && confirmedBy ? [confirmedBy] : [])])].filter((userId) => userId !== actorUserId)
+    const concerns = { outdated: [writtenBy, confirmedBy], held_again: [writtenBy, confirmedBy], replaces_another: [confirmedBy], confirmed: [writtenBy], passed_on: [writtenBy], denied: [writtenBy], taken_back: [writtenBy] }[outcome]
+    const told = [...new Set(concerns)].filter((userId) => userId !== null).filter((userId) => userId !== actorUserId)
     if (told.length === 0) return
     const project = await findProjectInOrg(projectId, organizationId)
     await emitInboxItems(

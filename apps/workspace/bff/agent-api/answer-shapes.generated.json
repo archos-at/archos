@@ -6115,7 +6115,7 @@
     "  waitsForMe: boolean; withoutProof: boolean;",
     "}",
     "History = {",
-    "  act: \"attachments_set\" | \"confirmed\" | \"corrected\" | \"decided\" | \"denied\" | \"outdated\" | (5 more values);",
+    "  act: \"attachments_set\" | \"confirmed\" | \"corrected\" | \"decided\" | \"denied\" | \"held_again\" | (6 more values);",
     "  at: string; attached: (string | null)[]; before: Record<string, string | null>; byAgent: boolean;",
     "  byName: string | null; replacedBefore: ReplacedBefore {…}[]; source: \"agent\" | \"app\" | \"elicitation\";",
     "  takenOff: (string | null)[];",

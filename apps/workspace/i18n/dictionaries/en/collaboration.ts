@@ -980,6 +980,8 @@ export const collaboration = {
           denied: { title: '{actor} says this was not decided', titleNoActor: 'This was not decided' },
           outdated: { title: '{actor} says this no longer holds', titleNoActor: 'This no longer holds' },
           taken_back: { title: '{actor} took the confirmation back', titleNoActor: 'The confirmation was taken back' },
+          held_again: { title: '{actor} says this holds after all', titleNoActor: 'This holds after all' },
+          replaces_another: { title: '{actor} says your decision replaces an earlier one', titleNoActor: 'Your decision replaces an earlier one' },
         },
       },
       rootSortReady: {

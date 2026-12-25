@@ -20,7 +20,7 @@ export const DECISION_LIFECYCLE = defineLifecycle<DecisionStatus, 'decide' | 're
 export const DECISION_STANDINGS = [...DECISION_STATUSES, 'replaced'] as const
 export type DecisionStanding = (typeof DECISION_STANDINGS)[number]
 
-export const DECISION_ACTS = ['recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'outdated', 'returned', 'taken_back', 'replaces_set', 'attachments_set'] as const
+export const DECISION_ACTS = ['recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'outdated', 'returned', 'taken_back', 'held_again', 'replaces_set', 'attachments_set'] as const
 export type DecisionAct = (typeof DECISION_ACTS)[number]
 
 export const DECISION_ANSWERS = ['yes', 'someone_else', 'outdated', 'unsure', 'no', 'take_back'] as const

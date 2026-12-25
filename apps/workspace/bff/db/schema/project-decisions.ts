@@ -112,6 +112,7 @@ export type ProjectDecisionReplacementRow = typeof projectDecisionReplacements.$
 export interface DecisionBefore {
   readonly fields?: Record<string, string | null>
   readonly replaces?: readonly string[]
+  readonly endedFor?: string
 }
 
 export const projectDecisionEvents = pgTable(
@@ -139,7 +140,7 @@ export const projectDecisionEvents = pgTable(
     sourceKnown: check('project_decision_events_source_known', sql`${table.decisionSource} IN (${list(DECISION_SOURCES)})`),
     agentNeverAnswers: check(
       'project_decision_events_agent_never_answers',
-      sql`NOT (${table.decisionSource} = 'agent' AND ${table.act} IN ('confirmed', 'passed_on', 'denied', 'outdated', 'returned', 'taken_back'))`
+      sql`NOT (${table.decisionSource} = 'agent' AND ${table.act} IN ('confirmed', 'passed_on', 'denied', 'outdated', 'returned', 'taken_back', 'held_again'))`
     ),
   })
 )

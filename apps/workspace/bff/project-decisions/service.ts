@@ -14,10 +14,12 @@ import { viewIfReadable, viewOf, viewsOf } from './reading'
 import {
   changeDecision,
   CoversMoreError,
+  endedFor,
   findDecision,
   insertDecision,
   NothingToReplaceError,
   ReplacedMovedOnError,
+  ReplacementNotHoldingError,
   NothingToTakeOffError,
   ReplacementCircleError,
   TooManyDecisionsError,
@@ -81,6 +83,9 @@ function refuseReplacement(error: unknown): never {
     throw new UnprocessableError('Only a confirmed decision of this project can be replaced.', { field: 'replaces', reason: DECISION_REFUSAL.nothingToReplace })
   }
   if (error instanceof ReplacedMovedOnError) throw replacedMovedOn()
+  if (error instanceof ReplacementNotHoldingError) {
+    throw new UnprocessableError('Only a decision of this project that holds takes the place of another.', { field: 'replacedBy', reason: DECISION_REFUSAL.replacementNotHolding })
+  }
   if (error instanceof ReplacementCircleError) {
     throw new UnprocessableError('That earlier decision already replaces this one.', { field: 'replaces', reason: DECISION_REFUSAL.circle })
   }
@@ -182,11 +187,11 @@ async function change(
   row: ProjectDecisionRow,
   act: DecisionAct,
   changes: DecisionChanges,
-  { replaces, adds }: { replaces?: readonly string[] | 'nothing-any-more'; adds?: readonly string[] } = {}
+  { replaces, adds, endedFor: newerId }: { replaces?: readonly string[] | 'nothing-any-more'; adds?: readonly string[]; endedFor?: string } = {}
 ): Promise<void> {
   const replaced = replaces && (replaces === 'nothing-any-more' ? replaces : { replaces, reader: desk.reader })
   const confirms = act === 'confirmed' ? { adds, reader: desk.reader } : undefined
-  const done = await changeDecision(row, act, actorOf(desk.session), changes, { replaced, confirms, reader: desk.reader }).catch(refuseReplacement)
+  const done = await changeDecision(row, act, actorOf(desk.session), changes, { replaced, confirms, endedFor: newerId ? { newerId, reader: desk.reader } : undefined, reader: desk.reader }).catch(refuseReplacement)
   if (!done) throw movedOn()
   if (changes.statement !== undefined) void keepMeaningOf(row.organizationId, row.id)
 }
@@ -308,13 +313,9 @@ async function deny(desk: Desk, row: StandingDecision): Promise<void> {
 
 async function outdate(desk: Desk, row: StandingDecision, replacedBy: string | undefined): Promise<void> {
   if (row.status !== 'confirmed') return change(desk, row, 'outdated', { status: 'outdated' }, { replaces: 'nothing-any-more' })
-  if (replacedBy === undefined) return change(desk, row, 'outdated', { status: 'outdated' })
-  const newer = await findDecision(desk.scope, replacedBy, desk.reader)
-  if (newer?.standing !== 'confirmed' || newer.id === row.id) {
-    throw new UnprocessableError('Only a decision of this project that holds takes the place of another.', { field: 'replacedBy', reason: DECISION_REFUSAL.replacementNotHolding })
-  }
-  const { replaces } = await viewOf(desk, newer.id)
-  await change(desk, newer, 'replaces_set', {}, { replaces: [...replaces.flatMap(({ decisionId }) => decisionId ?? []), row.id] })
+  await change(desk, row, 'outdated', { status: 'outdated' }, { endedFor: replacedBy })
+  const newer = replacedBy ? await findDecision(desk.scope, replacedBy, desk.reader) : null
+  if (newer) await onDecisionAnswered(newer, 'replaces_another', desk.session.userId)
 }
 
 export function refuseReplacesPassedOn({ replaces }: AskedAnswer): void {
@@ -336,6 +337,7 @@ export function requireMayAnswer({ may, standing }: Pick<DecisionView, 'standing
   }
   if (answer === 'outdated' && standing === 'confirmed') {
     if (!may.outdate) throw notYoursToAnswer()
+    if (replacedBy !== undefined && !may.sort) throw notYoursToCorrect()
     return
   }
   if (replacedBy !== undefined) {
@@ -351,8 +353,10 @@ export function requireMayAnswer({ may, standing }: Pick<DecisionView, 'standing
 
 async function takeBack(desk: Desk, row: StandingDecision): Promise<DecisionView> {
   if (row.status === 'outdated') {
-    await change(desk, row, 'taken_back', { status: 'confirmed' })
-    await onDecisionAnswered(row, 'confirmed', desk.session.userId)
+    const newerId = await endedFor(row.organizationId, row.id)
+    if (newerId && !desk.writes) throw notYoursToCorrect()
+    await change(desk, row, 'held_again', { status: 'confirmed' }, { endedFor: newerId })
+    await onDecisionAnswered(row, 'held_again', desk.session.userId)
     return viewOf(desk, row.id)
   }
   await change(desk, row, 'taken_back', { status: 'unconfirmed', confirmedBy: null, confirmedAt: null })
