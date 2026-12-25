@@ -71,7 +71,7 @@ async function sourcesOf(desk: Desk, { source, documentIds = [] }: Pick<RecordDe
 
 
 export const replacedMovedOn = () =>
-  new ConflictError('What it was to replace no longer holds itself: its confirmation was taken back. Answer again and say with `replaces` what it takes the place of now, an empty list for nothing.', {
+  new ConflictError('What it was to replace was never confirmed in the end: that yes was taken back. Answer again and say with `replaces` what it takes the place of now, an empty list for nothing.', {
     field: 'replaces',
     reason: DECISION_REFUSAL.replacedMovedOn,
   })
@@ -306,7 +306,16 @@ async function deny(desk: Desk, row: StandingDecision): Promise<void> {
   )
 }
 
-const outdate = (desk: Desk, row: StandingDecision): Promise<void> => change(desk, row, 'outdated', { status: 'outdated' }, { replaces: 'nothing-any-more' })
+async function outdate(desk: Desk, row: StandingDecision, replacedBy: string | undefined): Promise<void> {
+  if (row.status !== 'confirmed') return change(desk, row, 'outdated', { status: 'outdated' }, { replaces: 'nothing-any-more' })
+  if (replacedBy === undefined) return change(desk, row, 'outdated', { status: 'outdated' })
+  const newer = await findDecision(desk.scope, replacedBy, desk.reader)
+  if (newer?.standing !== 'confirmed' || newer.id === row.id) {
+    throw new UnprocessableError('Only a decision of this project that holds takes the place of another.', { field: 'replacedBy', reason: DECISION_REFUSAL.replacementNotHolding })
+  }
+  const { replaces } = await viewOf(desk, newer.id)
+  await change(desk, newer, 'replaces_set', {}, { replaces: [...replaces.flatMap(({ decisionId }) => decisionId ?? []), row.id] })
+}
 
 export function refuseReplacesPassedOn({ replaces }: AskedAnswer): void {
   if (replaces === undefined) return
@@ -318,12 +327,19 @@ async function sendBack(desk: Desk, row: StandingDecision): Promise<void> {
   await onReturned(row, desk.session.userId)
 }
 
-type AskedAnswer = Pick<DecisionAnswerRequest, 'answer' | 'replaces'>
+type AskedAnswer = Pick<DecisionAnswerRequest, 'answer' | 'replaces' | 'replacedBy'>
 
-export function requireMayAnswer({ may, standing }: Pick<DecisionView, 'standing'> & { may: Omit<DecisionView['may'], 'remind'> }, { answer, replaces }: AskedAnswer): void {
+export function requireMayAnswer({ may, standing }: Pick<DecisionView, 'standing'> & { may: Omit<DecisionView['may'], 'remind'> }, { answer, replaces, replacedBy }: AskedAnswer): void {
   if (answer === 'take_back') {
     if (!may.takeBack) throw notYoursToAnswer()
     return
+  }
+  if (answer === 'outdated' && standing === 'confirmed') {
+    if (!may.outdate) throw notYoursToAnswer()
+    return
+  }
+  if (replacedBy !== undefined) {
+    throw new UnprocessableError('Nothing takes the place of a decision that was never confirmed: leave `replacedBy` out.', { field: 'replacedBy', reason: DECISION_REFUSAL.nothingToReplace })
   }
   if (standing !== 'unconfirmed' && !(standing === 'open' && answer === 'no')) {
     throw new ConflictError('Nothing is asked about this decision any more.', { reason: DECISION_REFUSAL.notWaiting })
@@ -334,6 +350,11 @@ export function requireMayAnswer({ may, standing }: Pick<DecisionView, 'standing
 }
 
 async function takeBack(desk: Desk, row: StandingDecision): Promise<DecisionView> {
+  if (row.status === 'outdated') {
+    await change(desk, row, 'taken_back', { status: 'confirmed' })
+    await onDecisionAnswered(row, 'confirmed', desk.session.userId)
+    return viewOf(desk, row.id)
+  }
   await change(desk, row, 'taken_back', { status: 'unconfirmed', confirmedBy: null, confirmedAt: null })
   await onDecisionAnswered(row, 'taken_back', desk.session.userId)
   await onConfirmationAsked(row, desk.session.userId)
@@ -367,7 +388,7 @@ async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<Dec
   } else if (answer.answer === 'unsure') {
     await sendBack(desk, row)
   } else if (answer.answer === 'outdated') {
-    await outdate(desk, row)
+    await outdate(desk, row, answer.replacedBy)
     await onDecisionAnswered(row, 'outdated', session.userId)
   } else {
     const decided = await confirmingOf(session, scope.projectId, answer, { leads: desk.reader.leads, personSaysSo: true })

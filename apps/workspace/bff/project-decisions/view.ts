@@ -43,12 +43,12 @@ export const decisionViewSchema = z.object({
   askedUserId: z.string().nullable(),
   askedName: z.string().nullable(),
   confirmedByUserId: z.string().nullable(),
-  confirmedByName: z.string().nullable(),
+  confirmedByName: z.string().nullable().describe('Who stood behind it. On an `outdated` one: it held once and was ended; null there means that it was never confirmed.'),
   confirmedAt: z.string().nullable(),
   internal: z.boolean(),
   replaces: z.array(linkedDecisionSchema),
   replacedBy: z.array(linkedDecisionSchema),
-  nowHolds: z.array(linkedDecisionSchema).describe('For a `replaced` one: what holds in its place today, also where the one that replaced it was replaced since.'),
+  nowHolds: z.array(linkedDecisionSchema).describe('For one that something took the place of: what holds instead today, also where the one that replaced it was replaced since.'),
   sources: z.array(decisionSourceSchema),
   revision: z.number(),
   createdByName: z.string().nullable(),
@@ -61,7 +61,7 @@ export const decisionViewSchema = z.object({
   remindedAt: z.string().nullable(),
   returnedAt: z.string().nullable().describe('When the person asked said that they know nothing of it. It then waits for whoever wrote it down, until they remind that person again.'),
   promisedFor: z.string().nullable(),
-  may: z.object({ remind: z.boolean(), answer: z.boolean(), unsure: z.boolean(), putRight: z.boolean(), takeBack: z.boolean(), withdraw: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean(), attach: z.boolean() }),
+  may: z.object({ remind: z.boolean(), answer: z.boolean(), unsure: z.boolean(), putRight: z.boolean(), takeBack: z.boolean(), outdate: z.boolean(), withdraw: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean(), attach: z.boolean() }),
   waitsForMe: z.boolean(),
 })
 export type DecisionView = z.infer<typeof decisionViewSchema>

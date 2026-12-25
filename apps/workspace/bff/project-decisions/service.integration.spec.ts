@@ -248,7 +248,7 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
 
     it('may come from somebody who only reads the project', async () => {
       const waiting = await record('timo', { statement: 'Parkett geölt', decidedByUserId: 'vera' })
-      expect((await seenBy('vera', waiting.id)).may).toEqual({ answer: true, unsure: false, putRight: false, takeBack: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false, remind: false })
+      expect((await seenBy('vera', waiting.id)).may).toEqual({ answer: true, unsure: false, putRight: false, takeBack: false, outdate: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false, remind: false })
       const { answered } = await answer('vera', waiting, { answer: 'yes' })
       expect(answered[0].decision?.standing).toBe('confirmed')
     })
@@ -398,8 +398,77 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       expect(history.at(-1)).toMatchObject({ act: 'outdated', byName: 'Nora' })
       const { folders } = await listDecisions(sessionOf('timo'), context.projectId, { limit: 5 })
       expect(folders).toContainEqual({ name: 'Zimmertüren', holds: 1, unconfirmed: 0, open: 0, replaced: 0, outdated: 1 })
-      for (const one of [decision!, oak]) await expect(answer('nora', one, { answer: 'outdated' })).rejects.toMatchObject(refusedWith('not-waiting-for-an-answer'))
+      await expect(answer('nora', decision!, { answer: 'outdated' })).rejects.toMatchObject(refusedWith('not-waiting-for-an-answer'))
       await expect(record('nora', { statement: 'Zimmertüren in Esche', decidedByUserId: 'me', replaces: [spruce.id] })).rejects.toMatchObject(refusedWith('nothing-to-replace'))
+    })
+
+    describe('ends one that holds', () => {
+      const ending = (userId: string, { id, revision }: DecisionView, given: Pick<DecisionAnswerRequest, 'answer' | 'replacedBy'>) =>
+        decisionChangeInWords(sessionOf(userId), 'project-decision-answer', { params: { id: context.projectId }, body: { answers: [{ decisionId: id, revision, ...given }] } })
+      const chain = async (word: string) => {
+        const oil = await record('timo', { statement: `${word} Ölkessel`, decidedByUserId: 'me' })
+        return { oil, gas: await record('nora', { statement: `${word} Gaskessel`, decidedByUserId: 'me', replaces: [oil.id] }) }
+      }
+
+      it('without a new sentence: it stays as history with who confirmed it, and what it had replaced does not hold again', async () => {
+        const { oil, gas } = await chain('Heizhaus')
+        expect([gas.may.outdate, (await seenBy('lena', gas.id)).may.outdate, (await seenBy('timo', gas.id)).may.outdate]).toEqual([true, true, false])
+        const forNora = await record('timo', { statement: 'Heizhaus Ziegelboden', decidedByUserId: 'nora' })
+        expect((await answer('lena', forNora, { answer: 'yes' })).answered[0].decision?.confirmedByName).toBe('Lena')
+        expect((await seenBy('nora', forNora.id)).may).toMatchObject({ outdate: true, takeBack: false })
+        await expect(answer('timo', gas, { answer: 'outdated' })).rejects.toMatchObject(refusedWith('not-yours-to-answer'))
+        await expect(asAgentOf('nora', () => answer('nora', gas, { answer: 'outdated' }))).rejects.toMatchObject({ code: 'PERSON_DECISION_REQUIRED' })
+        expect(await ending('nora', gas, { answer: 'outdated' })).toContain('it holds today and no longer does from now on. Nothing recorded takes its place.')
+        const [{ decision }] = (await answer('lena', gas, { answer: 'outdated' })).answered
+        expect(decision).toMatchObject({ standing: 'outdated', confirmedByName: 'Nora', replaces: [{ decisionId: oil.id }], may: { outdate: false, takeBack: true, answer: false } })
+        expect(onDecisionAnswered).toHaveBeenCalledWith(expect.objectContaining({ id: gas.id, confirmedBy: 'nora' }), 'outdated', 'lena')
+        expect(await seenBy('timo', oil.id)).toMatchObject({ standing: 'replaced', nowHolds: [] })
+      })
+
+      it('and is undone by the people who may end it', async () => {
+        const { oil, gas } = await chain('Nebenhaus')
+        const [{ decision }] = (await answer('nora', gas, { answer: 'outdated' })).answered
+        await expect(answer('timo', decision!, { answer: 'take_back' })).rejects.toMatchObject(refusedWith('not-yours-to-answer'))
+        expect(await ending('nora', decision!, { answer: 'take_back' })).toContain('ending it was a mistake. It holds again.')
+        const [again] = (await answer('nora', decision!, { answer: 'take_back' })).answered
+        expect(again.decision).toMatchObject({ standing: 'confirmed', confirmedByName: 'Nora' })
+        expect((await seenBy('timo', oil.id)).nowHolds).toMatchObject([{ decisionId: gas.id }])
+        const { history } = await readDecision(sessionOf('timo'), context.projectId, gas.id)
+        expect(history.map(({ act, before }) => [act, before.status])).toEqual([['recorded', undefined], ['outdated', 'confirmed'], ['taken_back', 'outdated']])
+      })
+
+      it('in favour of one that holds already, which only somebody behind the ended one has to say', async () => {
+        const { oil, gas } = await chain('Mühle')
+        const shingles = await record('timo', { statement: 'Mühle Dachziegel', decidedByUserId: 'me' })
+        const pump = await record('timo', { statement: 'Mühle Wärmepumpe', decidedByUserId: 'me', replaces: [shingles.id] })
+        const proposed = await record('timo', { statement: 'Mühle Pellets', decidedByUserId: 'nora' })
+        for (const replacedBy of [proposed.id, gas.id, oil.id, randomUUID()]) {
+          await expect(answer('nora', gas, { answer: 'outdated', replacedBy })).rejects.toMatchObject(refusedWith('replacement-does-not-hold'))
+        }
+        await expect(answer('nora', proposed, { answer: 'outdated', replacedBy: pump.id })).rejects.toMatchObject(refusedWith('nothing-to-replace'))
+        expect(await ending('nora', gas, { answer: 'outdated', replacedBy: pump.id })).toContain(`no. ${pump.number} "Mühle Wärmepumpe" takes its place.`)
+        const [{ decision }] = (await answer('nora', gas, { answer: 'outdated', replacedBy: pump.id })).answered
+        expect(decision).toMatchObject({ standing: 'replaced', nowHolds: [{ decisionId: pump.id }], may: { outdate: false, takeBack: false } })
+        expect((await seenBy('timo', pump.id)).replaces.map(({ decisionId }) => decisionId).sort()).toEqual([shingles.id, gas.id].sort())
+      })
+
+      it('and lets a later one say what it took the place of, also when that one waited meanwhile', async () => {
+        const { oil, gas } = await chain('Scheune')
+        const pump = await record('timo', { statement: 'Scheune Wärmepumpe', decidedByUserId: 'nora', replaces: [gas.id] })
+        await answer('nora', gas, { answer: 'outdated' })
+        await answer('nora', pump, { answer: 'yes' })
+        expect(await seenBy('timo', gas.id)).toMatchObject({ standing: 'outdated', nowHolds: [{ decisionId: pump.id }], replacedBy: [{ decisionId: pump.id }] })
+        expect((await seenBy('timo', oil.id)).nowHolds).toMatchObject([{ decisionId: pump.id }])
+      })
+
+      it('never lets it hold beside the one that took its place, whichever is said first', async () => {
+        const { gas } = await chain('Stall')
+        const pump = await record('nora', { statement: 'Stall Wärmepumpe', decidedByUserId: 'me' })
+        await Promise.allSettled([answer('nora', gas, { answer: 'outdated' }), answer('lena', gas, { answer: 'outdated', replacedBy: pump.id })])
+        const ended = await seenBy('nora', gas.id)
+        expect(['outdated', 'replaced']).toContain(ended.standing)
+        expect((await seenBy('nora', pump.id)).standing).toBe('confirmed')
+      })
     })
 
     describe('taken back while a later one waits to replace it', () => {

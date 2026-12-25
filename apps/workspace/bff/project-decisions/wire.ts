@@ -184,9 +184,10 @@ export const answerDecisionsSchema = z
             revision,
             answer: z
               .enum(DECISION_ANSWERS)
-              .describe('`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds; it is never confirmed, replaces nothing and stays as history, and what holds instead is a decision of its own. `unsure`: the person asked cannot say whether somebody else decided that (`may.unsure`); whoever wrote it down is asked where it comes from, and it goes on not holding. They may then say with `someone_else` who did decide it, or the same person in the right words (`may.putRight`). `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. Not for a changed mind: that is a new decision.'),
+              .describe('`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds. One that waits is then never confirmed and replaces nothing; one that holds (`may.outdate`) is ended, and what it had replaced stays replaced. Both stay as history. `unsure`: the person asked cannot say whether somebody else decided that (`may.unsure`); whoever wrote it down is asked where it comes from, and it goes on not holding. They may then say with `someone_else` who did decide it, or the same person in the right words (`may.putRight`). `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. On one they ended: it holds again. Not for a changed mind: that is a new decision.'),
             statement: sentence.optional().describe('With `yes` or `someone_else`: the wording as it was decided, where it differs.'),
             replaces: replaces.optional().describe('With `yes`, or a `someone_else` that confirms it at once, as a project lead naming a client does: earlier decisions it takes the place of as well, beside those it names already. Both happen, or neither. Given, even empty, what it names that holds no longer falls away; left out, such a one refuses the yes with 409 replaced-no-longer-holds.'),
+            replacedBy: decisionId.optional().describe('With `outdated` on one that holds: the decision that took its place, if it is recorded and holds. The ended one then reads as replaced by it. Only where a person said so.'),
             ...decider,
           })
           .strict()
@@ -194,8 +195,8 @@ export const answerDecisionsSchema = z
           .refine((value) => value.answer === 'yes' || value.answer === 'someone_else' || value.replaces === undefined, 'What it replaces goes with an answer that confirms it.')
           .refine((value) => value.answer === 'someone_else' || !(value.decidedByUserId || value.decidedByName), 'Who decided it goes with `someone_else`.')
           .refine(
-            ({ decisionId: _id, revision: _read, answer, ...rest }) => (!ALONE.includes(answer)) || Object.values(rest).every((value) => value === undefined),
-            '`no`, `outdated`, `unsure` and `take_back` take nothing beside them.'
+            ({ decisionId: _id, revision: _read, answer, replacedBy, ...rest }) => (replacedBy === undefined || answer === 'outdated') && (!ALONE.includes(answer) || Object.values(rest).every((value) => value === undefined)),
+            '`no`, `outdated`, `unsure` and `take_back` take nothing beside them, only `outdated` a `replacedBy`.'
           )
           .refine((value) => value.answer !== 'someone_else' || Boolean(value.decidedByUserId || value.decidedByName), 'Say who decided it.')
       )

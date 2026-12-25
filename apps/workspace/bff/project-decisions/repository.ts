@@ -77,9 +77,12 @@ const readsInternal = (reader: DecisionReader): SQL =>
 export const readableBy = (reader: DecisionReader): SQL =>
   and(readsInternal(reader), reader.leads ? undefined : or(ne(projectDecisions.status, 'not_decided'), namedIn(reader.userId)))!
 
+/** One that held and was ended keeps who confirmed it: what it took the place of does not hold again. */
+export const wasConfirmed = isNotNull(projectDecisions.confirmedBy)
+
 export const isReplaced = sql<boolean>`(${projectDecisions.status} = 'confirmed' AND EXISTS (
   SELECT 1 FROM project_decision_replacements r JOIN project_decisions newer ON newer.id = r.decision_id
-  WHERE r.replaces_id = ${projectDecisions.id} AND newer.status = 'confirmed'))`
+  WHERE r.replaces_id = ${projectDecisions.id} AND newer.confirmed_by IS NOT NULL))`
 
 export type StandingDecision = ProjectDecisionRow & { standing: DecisionStanding }
 
@@ -144,7 +147,7 @@ async function setReplacedIn(
   const found = await tx
     .select({ id: projectDecisions.id })
     .from(projectDecisions)
-    .where(and(within(scope), inArray(projectDecisions.id, ids), eq(projectDecisions.status, 'confirmed'), readableBy(reader)))
+    .where(and(within(scope), inArray(projectDecisions.id, ids), wasConfirmed, readableBy(reader)))
   if (found.length !== new Set(ids).size || ids.includes(decisionId)) throw new NothingToReplaceError()
   const [circle] = await tx.execute<{ found: boolean }>(sql`
     WITH RECURSIVE earlier AS (
@@ -161,16 +164,16 @@ async function setReplacedIn(
 async function settleReplacedIn(tx: DbTransaction, scope: DecisionScope, row: ProjectDecisionRow, { adds, reader }: ConfirmedReplacing): Promise<string[] | undefined> {
   const table = projectDecisionReplacements
   const named = await tx
-    .select({ id: projectDecisions.id, status: projectDecisions.status, appliesTo: projectDecisions.appliesTo, readable: sql<boolean>`${readableBy(reader)}` })
+    .select({ id: projectDecisions.id, held: sql<boolean>`${wasConfirmed}`, appliesTo: projectDecisions.appliesTo, readable: sql<boolean>`${readableBy(reader)}` })
     .from(table)
     .innerJoin(projectDecisions, eq(projectDecisions.id, table.replacesId))
     .where(and(eq(table.organizationId, scope.organizationId), eq(table.decisionId, row.id)))
   if (adds === undefined) {
-    if (named.some(({ status }) => status !== 'confirmed')) throw new ReplacedMovedOnError()
+    if (named.some(({ held }) => !held)) throw new ReplacedMovedOnError()
     return undefined
   }
   const samePart = (part: string | null) => row.appliesTo === null || part?.toLowerCase() === row.appliesTo.toLowerCase()
-  const [stands, over] = [named.filter((one) => one.status === 'confirmed' && samePart(one.appliesTo)), named.filter((one) => one.status !== 'confirmed' || !samePart(one.appliesTo))]
+  const [stands, over] = [named.filter((one) => one.held && samePart(one.appliesTo)), named.filter((one) => !one.held || !samePart(one.appliesTo))]
   if (over.length > 0) {
     await tx.delete(table).where(and(eq(table.organizationId, scope.organizationId), eq(table.decisionId, row.id), inArray(table.replacesId, over.map(({ id }) => id))))
   }
@@ -183,9 +186,9 @@ async function requireSameReach(tx: DbTransaction, { organizationId }: DecisionS
     SELECT 1 FROM project_decision_replacements r
     JOIN project_decisions newer ON newer.id = r.decision_id AND newer.applies_to IS NOT NULL
     JOIN project_decisions older ON older.id = r.replaces_id
-    WHERE r.organization_id = ${organizationId} AND CASE newer.status
-        WHEN 'confirmed' THEN ${decisionId}::uuid IN (r.decision_id, r.replaces_id)
-        WHEN 'unconfirmed' THEN r.decision_id = ${decisionId}::uuid ELSE false END
+    WHERE r.organization_id = ${organizationId} AND CASE
+        WHEN newer.confirmed_by IS NOT NULL THEN ${decisionId}::uuid IN (r.decision_id, r.replaces_id)
+        WHEN newer.status = 'unconfirmed' THEN r.decision_id = ${decisionId}::uuid ELSE false END
       AND lower(older.applies_to) IS DISTINCT FROM lower(newer.applies_to)) AS found`)
   if (wider?.found) throw new CoversMoreError()
 }
@@ -320,8 +323,9 @@ export async function changeDecision(
   return withTenant({ organizationId }, () =>
     getDb().transaction(async (tx) => {
       const reaches = replaced !== undefined || asked.appliesTo !== undefined || asked.status === 'confirmed'
-      if (reaches || asked.folder !== undefined || act === 'taken_back') await lockLog(tx, projectId)
-      if (act === 'taken_back' && (await isReplacedNow(tx, id))) return false
+      const ends = act === 'taken_back' || act === 'outdated'
+      if (reaches || asked.folder !== undefined || ends) await lockLog(tx, projectId)
+      if (ends && (await isReplacedNow(tx, id))) return false
       const changes = reader ? await inKnownSpelling(tx, scope, reader, asked, id) : asked
       const fields = Object.fromEntries(
         (Object.keys(changes) as (keyof DecisionChanges)[]).flatMap((key) => (key === 'byAgent' || asText(existing[key]) === asText(changes[key]) ? [] : [[key, asText(existing[key])]]))

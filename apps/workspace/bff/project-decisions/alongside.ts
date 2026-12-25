@@ -130,7 +130,7 @@ export function holdingAlongside(waiting: readonly WaitingOne[], holding: readon
       const elsewhere = folderKnows ? ALIKE_THOUGH_THE_FOLDER_KNOWS : ALIKE_ANYWHERE
       const near = others.filter(({ inFolder, likeness }) => likeness >= (inFolder ? ALIKE_IN_ONE_FOLDER : elsewhere))
       const rest = replaces.length === 0 && !folderKnows ? others.filter(({ inFolder }) => inFolder) : []
-      return [id, [...rest.slice(0, near.length > 0 ? 1 : MOST_ALONGSIDE), ...near].slice(0, MOST_ALONGSIDE).map(({ one }) => one)]
+      return [id, [...rest.slice(0, near.length > 0 ? MOST_ALONGSIDE - 1 : MOST_ALONGSIDE), ...near].slice(0, MOST_ALONGSIDE).map(({ one }) => one)]
     })
   )
 }

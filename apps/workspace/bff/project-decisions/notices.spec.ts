@@ -13,7 +13,7 @@ import type { InboxItemView } from '@/lib/inbox/types'
 import { onConfirmationAsked, onDecisionAnswered, onReminded, onReturned, keepAskedOf } from './notices'
 import { waitingDecisionsOf } from './waiting-repository'
 
-const DECISION = { id: 'd1', organizationId: 'org', projectId: 'p1', statement: 'Fenster in Holz-Alu', askedUserId: 'nora', writtenBy: 'timo', internal: false }
+const DECISION = { id: 'd1', organizationId: 'org', projectId: 'p1', statement: 'Fenster in Holz-Alu', askedUserId: 'nora', writtenBy: 'timo', confirmedBy: null, internal: false }
 const sent = () => vi.mocked(emitInboxItems).mock.calls.flatMap(([items]) => items)
 const waits = (waiting: number, statement = 'Fenster in Holz-Alu', internal = false) =>
   vi.mocked(waitingDecisionsOf).mockResolvedValue({ waiting, newest: waiting === 0 ? [] : [{ statement, internal }] })
@@ -111,5 +111,13 @@ describe('what the author hears', () => {
     await onDecisionAnswered(DECISION, outcome, 'nora')
     expect(sent()[0]).toMatchObject({ recipientUserId: 'timo', anchorId: 'd1', payload: { variant: outcome } })
     expect([said('de'), said('en')]).toEqual([de, en])
+  })
+
+  it('says to whoever confirmed it as well that somebody ended it, and to nobody what they did themselves', async () => {
+    await onDecisionAnswered({ ...DECISION, confirmedBy: 'lena' }, 'outdated', 'nora')
+    expect(sent().map(({ recipientUserId }) => recipientUserId)).toEqual(['timo', 'lena'])
+    vi.mocked(emitInboxItems).mockClear()
+    await onDecisionAnswered({ ...DECISION, confirmedBy: 'timo' }, 'outdated', 'timo')
+    expect(sent()).toEqual([])
   })
 })
