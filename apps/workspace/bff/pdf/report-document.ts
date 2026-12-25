@@ -5,6 +5,7 @@ import { z } from 'zod'
 import {
   aiNoticeText,
   buildAnswerSections,
+  createdFact,
   EXPORTED_CAPPED_REASONS,
   referenceParagraph,
   type AnswerSections,
@@ -96,16 +97,7 @@ const reportSections = (
     notice: request.aiProvenance ? aiNoticeText(t) : null,
     facts: [
       ...(projectName ? [{ label: t('project'), value: projectName }] : []),
-      ...(created
-        ? [
-            {
-              label: t('createdAt'),
-              value: new Intl.DateTimeFormat(resolveLocale(request.locale), {
-                dateStyle: 'long',
-              }).format(created),
-            },
-          ]
-        : []),
+      ...(created ? [createdFact(created, t, resolveLocale(request.locale))] : []),
       ...(request.facts ?? []),
     ],
     body: [

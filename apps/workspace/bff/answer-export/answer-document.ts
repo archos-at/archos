@@ -7,6 +7,7 @@ import { cardsBlocks } from './cards'
 import { findingsBlocks } from './findings'
 import { answerReferences, type ReferenceEntry } from './citations'
 import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
+import { OFFICE_TIME_ZONE } from '@/lib/format'
 import { markdownToBlocks } from './markdown'
 
 const CAPPED_REASON_COPY = {
@@ -39,6 +40,7 @@ export interface AnswerDocumentInput {
   quoteStamps?: readonly QuoteStamp[]
   findings?: unknown
   confidence?: AnswerConfidence | null
+  timeZone?: string
   diagramPlaceholder?: string
 }
 
@@ -50,6 +52,11 @@ export interface AnswerSectionsInput extends AnswerDocumentInput {
 export const aiNoticeText = (t: Translator): { title: string; body: string } => ({
   title: t('aiNotice.title'),
   body: t('aiNotice.body'),
+})
+
+export const createdFact = (createdAt: Date, t: Translator, locale: Locale, timeZone: string = OFFICE_TIME_ZONE): DocumentFact => ({
+  label: t('createdAt'),
+  value: new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone }).format(createdAt),
 })
 
 export const referenceParagraph = (entry: ReferenceEntry): DocBlock => {
@@ -118,14 +125,7 @@ export function buildAnswerSections(
   const projectName = input.projectName?.trim()
   const facts: DocumentFact[] = [
     ...(projectName ? [{ label: t('project'), value: projectName }] : []),
-    ...(input.createdAt
-      ? [
-          {
-            label: t('createdAt'),
-            value: new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(input.createdAt),
-          },
-        ]
-      : []),
+    ...(input.createdAt ? [createdFact(input.createdAt, t, locale, input.timeZone)] : []),
   ]
 
   const question = input.question?.trim()

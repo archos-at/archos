@@ -77,6 +77,13 @@ describe('the document’s chrome', () => {
     expect(text(blocks)).toContain('Erster Punkt')
     expect(text(blocks)).not.toContain('## Ergebnis')
   })
+
+  it('dates the answer by the day in the office, not by the day at Greenwich', () => {
+    const createdAt = new Date('2026-12-24T23:30:00Z')
+
+    expect(text(buildAnswerDocument(input({ createdAt }), german, 'de'))).toContain('25. Dezember 2026')
+    expect(text(buildAnswerDocument(input({ createdAt, timeZone: 'America/New_York' }), german, 'de'))).toContain('24. Dezember 2026')
+  })
 })
 
 describe('citations', () => {
