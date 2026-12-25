@@ -271,16 +271,6 @@ class Source(_Strict):
                 f"{url!r} is not an https URL on a host of source {self.id!r} (hosts: {', '.join(self.hosts)})"
             )
 
-    def access_config(self):
-        from public_sources.access import access_type
-
-        return access_type(self.protocol).config_model.model_validate(self.access)
-
-    def engine_config(self):
-        from public_sources.engines import engine_type
-
-        return engine_type(self.format).config_model.model_validate(self.engine)
-
 
 def parse_source(raw: dict[str, Any], directory: Path | None = None) -> Source:
     try:

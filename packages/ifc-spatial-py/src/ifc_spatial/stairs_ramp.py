@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -25,7 +26,6 @@ from .envelope import computed
 from .envelope import declared
 from .envelope import undecidable
 from .geometry import triangle_normals_areas
-from .model import DeclaredQuantity
 from .model import SpatialModel
 from .operators import _geometry_or_answer
 from .operators import _require
@@ -173,15 +173,7 @@ def ramp_slope(model: SpatialModel, global_id: str) -> Answer[dict[str, Any]]:
 
     block, conflict = _reconcile(
         steepest["slopePercent"],
-        None
-        if declared_slope is None
-        else DeclaredQuantity(
-            path=declared_slope.path,
-            value=math.tan(declared_slope.value) * 100.0,
-            raw=declared_slope.raw,
-            scale=declared_slope.scale,
-            unit_label=declared_slope.unit_label,
-        ),
+        None if declared_slope is None else replace(declared_slope, value=math.tan(declared_slope.value) * 100.0),
         subject_id=global_id,
         declared_on=declared_on,
         method=method,
