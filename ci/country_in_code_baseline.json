@@ -67,7 +67,7 @@
   "apps/workspace/bff/geocoding/photon.ts": 9,
   "apps/workspace/bff/geocoding/types.ts": 7,
   "apps/workspace/bff/jobs/types.ts": 3,
-  "apps/workspace/bff/knowledge/doc-class.ts": 50,
+  "apps/workspace/bff/knowledge/doc-class.ts": 22,
   "apps/workspace/bff/knowledge/service.ts": 9,
   "apps/workspace/bff/law-text/hosts.ts": 3,
   "apps/workspace/bff/law-text/read.ts": 2,
