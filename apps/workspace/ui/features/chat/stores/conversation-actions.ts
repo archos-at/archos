@@ -1,17 +1,12 @@
 import { v4 as uuidv4 } from 'uuid'
 import type { CardDecision, CardInteractions } from '@/features/cards/card-decision'
 import type { AnswerExcerpt, ChatMessage, Conversation, ErrorCode } from '../types'
-import { useLayoutStore } from '@/features/layout/store'
 import { withErrorMessage } from './connection-errors'
 import { errorConcernsTheThread, getErrorMeta } from '../lib/error-registry'
 import { mergeRemoteMessages } from '../lib/remote-message-merge'
 import { withUnseenAnswer } from '../lib/turn-selectors'
 import { endsOnPrompt } from '../lib/turn-row'
-import {
-  createNewConversation,
-  updateConversationInList,
-  withConversation,
-} from '../lib/conversation-records'
+import { updateConversationInList, withConversation } from '../lib/conversation-records'
 import type { MessagesGet, MessagesSet, MessagesSlice } from './messages-slice-types'
 import { titledByFirstMessage } from '../lib/conversation-title'
 import { composerSubjectFor, subjectOnSide } from '../lib/composer-subject-side'
@@ -90,24 +85,15 @@ export const createConversationActions = (
       },
       conversationId?: string
     ) => {
-      const { currentConversation, conversations, currentUserId } = get()
       const elsewhere =
-        conversationId === undefined || conversationId === currentConversation?.id
+        conversationId === undefined || conversationId === get().currentConversation?.id
           ? undefined
-          : conversations.find((c) => c.id === conversationId)
+          : get().conversations.find((c) => c.id === conversationId)
+      if (!elsewhere) get().ensureSession()
 
-      let conversation = elsewhere ?? currentConversation
-      if (!conversation) {
-        if (!currentUserId) {
-          throw new Error('Cannot create conversation without authenticated user')
-        }
-        const layoutState = useLayoutStore.getState()
-        conversation = {
-          ...createNewConversation(currentUserId),
-          projectId: get().projectId ?? null,
-          enabledDataSourceIds: [...layoutState.enabledDataSourceIds],
-        }
-      }
+      const { currentConversation, conversations } = get()
+      const conversation = elsewhere ?? currentConversation
+      if (!conversation) throw new Error('Cannot create conversation without authenticated user')
 
       const newMessage: ChatMessage = {
         id: uuidv4(),
