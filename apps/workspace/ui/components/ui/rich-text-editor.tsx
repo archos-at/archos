@@ -408,7 +408,7 @@ function LinkButton({ editor, active, disabled }: { editor: Editor; active: bool
             aria-label={t('richText.link')}
           />
           {refused && (
-            <p id={refusalId} role="alert" className="text-destructive text-xs">
+            <p id={refusalId} role="alert" className="arrives text-destructive text-xs">
               {t('richText.linkRefused')}
             </p>
           )}
