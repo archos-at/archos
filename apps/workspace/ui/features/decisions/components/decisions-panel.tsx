@@ -133,32 +133,32 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
     written(decision)
     if (decision.standing === 'unconfirmed' && !decision.waitsForMe && decision.askedName) toast.success(t('nowAsked', { name: decision.askedName }))
   }
-  const sending = useRef(false)
-  const atOnce = async (write: () => Promise<unknown>, done: string): Promise<void> => {
-    if (sending.current) return
-    sending.current = true
+  const [sending, setSending] = useState<ReadonlyMap<string, DecisionAction>>(() => new Map())
+  const atOnce = async (action: DecisionAction, { id }: DecisionView, write: () => Promise<unknown>, done: string): Promise<void> => {
+    if (sending.has(id)) return
+    setSending((was) => new Map(was).set(id, action))
     try {
       await write()
       toast.success(done)
     } catch (error) {
       toast.error(t(`refused.${refusalOf(error)}`))
     }
-    await log.refresh().finally(() => (sending.current = false))
+    await log.refresh().finally(() => setSending((was) => new Map([...was].filter(([one]) => one !== id))))
   }
   const takeBack = async (decision: DecisionView): Promise<void> => {
     const again = holdingAgain(log.decisions, decision).map(({ statement }) => t('quoted', { statement }))
-    await atOnce(() => takeBackConfirmation(projectId, decision), again.length > 0 ? t('takenBackAndHolds', { count: again.length, statements: words.listed(again) }) : t('takenBack'))
+    await atOnce('takeBack', decision, () => takeBackConfirmation(projectId, decision), again.length > 0 ? t('takenBackAndHolds', { count: again.length, statements: words.listed(again) }) : t('takenBack'))
   }
   const sayYes = async (decision: DecisionView): Promise<void> => {
     const given = stillReplacing(decision)
     const settled = decision.replaces.some(({ confirmed }) => confirmed)
     if (!settled && decision.may.replace && sameMatter(log.decisions, decision).length > 0) return setShowing({ window: 'answer', ids: [decision.id], start: 'yes' })
-    await atOnce(() => answerDecisions(projectId, { answers: [{ decisionId: decision.id, revision: decision.revision, answer: 'yes', ...given }] }), t('answer.confirmed', { count: 1 }))
+    await atOnce('yes', decision, () => answerDecisions(projectId, { answers: [{ decisionId: decision.id, revision: decision.revision, answer: 'yes', ...given }] }), t('answer.confirmed', { count: 1 }))
   }
   const sayInstead = (after: DecisionView): void => setShowing({ window: 'record', recording: { kind: 'new', folder: after.folder, after } })
   const act = (action: DecisionAction, decision: DecisionView): void => {
     if (action === 'yes') void sayYes(decision)
-    else if (action === 'remind') void atOnce(() => remindOfDecision(decision.id), t('reminded', { name: decision.askedName ?? '' }))
+    else if (action === 'remind') void atOnce(action, decision, () => remindOfDecision(decision.id), t('reminded', { name: decision.askedName ?? '' }))
     else if (action === 'takeBack') void takeBack(decision)
     else if (action === 'instead') sayInstead(decision)
     else setShowing(windowOf(action, decision, log.mayRecord))
@@ -207,7 +207,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
               }
             />
           )}
-          {log.load === 'ready' && linked && <DecisionPage key={linked.id} projectId={projectId} decision={linked} decisions={log.decisions} mayRecord={log.mayRecord} onAction={act} onTakeOff={(source, decision) => setShowing({ window: 'take-off', source, decision })} onOpen={openById} />}
+          {log.load === 'ready' && linked && <DecisionPage key={linked.id} projectId={projectId} decision={linked} decisions={log.decisions} sending={sending.get(linked.id) ?? null} mayRecord={log.mayRecord} onAction={act} onTakeOff={(source, decision) => setShowing({ window: 'take-off', source, decision })} onOpen={openById} />}
           {log.load === 'ready' && !linked && (
             <>
               {log.rest === 'error' && <LoadError title={t('partial')} onRetry={log.refresh} />}

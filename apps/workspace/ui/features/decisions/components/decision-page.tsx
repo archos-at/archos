@@ -3,6 +3,7 @@
 import { useEffect, useRef, type JSX } from 'react'
 import { ChevronRight, Ellipsis, History, Paperclip } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
+import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useTranslations } from '@/i18n'
@@ -24,6 +25,7 @@ export function DecisionPage({
   projectId,
   decision,
   decisions,
+  sending,
   mayRecord,
   onAction,
   onTakeOff,
@@ -32,6 +34,7 @@ export function DecisionPage({
   projectId: string
   decision: DecisionView
   decisions: readonly DecisionView[]
+  sending: DecisionAction | null
   mayRecord: boolean
   onAction: (action: DecisionAction, decision: DecisionView) => void
   onTakeOff: (source: DecisionSourceView, decision: DecisionView) => void
@@ -72,9 +75,9 @@ export function DecisionPage({
       {next.length + entries.length > 0 && (
         <div className="mt-6 flex flex-wrap items-center gap-2" data-testid="decision-actions">
           {next.map((action, at) => (
-            <Button key={action} variant={at === 0 && action !== 'change' && action !== 'remind' ? 'default' : 'secondary'} className="phone:h-12 phone:flex-1 phone:text-base" onClick={() => onAction(action, decision)} data-attr={`decision-page-${action}`} data-testid={`decision-page-${action}`}>
+            <BusyButton key={action} busy={sending === action} blocked={sending !== null} busyLabel={t('saving')} variant={at === 0 && action !== 'change' && action !== 'remind' ? 'default' : 'secondary'} className="phone:h-12 phone:flex-1 phone:text-base" onClick={() => onAction(action, decision)} data-attr={`decision-page-${action}`} data-testid={`decision-page-${action}`}>
               {t(`page.do.${action}`, named)}
-            </Button>
+            </BusyButton>
           ))}
           {entries.length > 0 && (
             <ActionMenu

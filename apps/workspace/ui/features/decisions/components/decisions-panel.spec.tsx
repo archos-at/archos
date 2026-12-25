@@ -299,6 +299,28 @@ describe('answering', () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
+  it('holds the press on one decision only, so the next one can be answered meanwhile', async () => {
+    log = [waits(1, 'Zink'), waits(2, 'Eiche')]
+    let arrive = (): void => {}
+    const slow = new Promise<void>((done) => (arrive = done))
+    const quick = fetch
+    write = ({ body }) => answered(log.find(({ id }) => id === body.answers?.[0].decisionId)!)
+    vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+      if (!init?.method || init.method === 'GET') await slow
+      return quick(path, init)
+    })
+    const user = show(log[0])
+    await press(user, 'yes')
+    expect(screen.getByTestId('decision-page-yes')).toHaveTextContent('Saving')
+    expect(screen.getByTestId('decision-page-wrong')).toHaveAttribute('aria-disabled', 'true')
+    await user.click(screen.getByRole('button', { name: 'Back to “Decisions”' }))
+    await user.click(screen.getAllByTestId('decision')[1])
+    await press(user, 'yes')
+    await waitFor(() => expect(sent.map(({ body }) => body.answers?.[0].decisionId)).toEqual(log.map(({ id }) => id)))
+    arrive()
+    await waitFor(() => expect(screen.getByTestId('decision-page-yes')).not.toHaveAttribute('aria-disabled'))
+  })
+
   it('asks on the page too what becomes of the one that holds', async () => {
     const wood = decision(2, 'Schneefang als Rundholz')
     log = [waits(1, 'Schneefang aus Stahl statt Rundholz'), wood]
