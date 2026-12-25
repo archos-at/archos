@@ -21,6 +21,7 @@ import {
   type TriggerMenuController,
 } from '@/components/ui/trigger-menu'
 import { documentHitHref } from '@/features/search'
+import { Arrival } from '@/components/motion/height-arrival'
 import { useLocale, useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { readsAsFileName } from '@/lib/documents/display-name'
@@ -326,7 +327,7 @@ export function CaretMenu({
                   )}
                 </TriggerMenuList>
                 {busy && <p className="text-muted-foreground hidden px-2.5 py-2 text-sm peer-empty:block">{t('menu.searching')}</p>}
-                {failed && <p role="alert" className="text-muted-foreground px-2.5 py-2 text-sm">{t('picker.failed')}</p>}
+                <Arrival>{failed && <p role="alert" className="text-muted-foreground px-2.5 py-2 text-sm">{t('picker.failed')}</p>}</Arrival>
                 {trigger !== BLOCKS.char && !failed && <TriggerMenuEmpty>{t(as === 'date' ? 'menu.dateExamples' : query.trim() === '' ? 'filePicker.empty' : 'menu.empty')}</TriggerMenuEmpty>}
               </>
             )}

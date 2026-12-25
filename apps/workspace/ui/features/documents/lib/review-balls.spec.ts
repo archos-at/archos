@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { AnnotationView } from '@/lib/annotations/types'
-import { AGENT_KIND } from '@/lib/agent-kind'
 import { ballCount, ballGroups, ballOf, holderOf, nextStepOf, restingFocus, waitsOn } from './review-balls'
 
 const mark = (number: number, overrides: Partial<AnnotationView> = {}): AnnotationView =>
