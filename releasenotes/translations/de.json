@@ -2708,6 +2708,10 @@
     "de": "Eine Ansicht, die {productName} in einer Antwort darstellt, kann die naheliegende nächste Frage vorschlagen, etwa was ein ausgewähltes Geschoss bedeutet. Ein Klick fügt sie in Ihr Nachrichtenfeld ein, damit Sie sie senden können; sie wird niemals automatisch gesendet. Eine Ansicht, die mehr Platz benötigt, etwa ein 3D-Modell oder eine breite Tabelle, kann im Vollbild geöffnet werden."
   },
   {
+    "en": "A waiting mail names its sender's party, and for a sender nobody has assigned yet it asks \"Wer ist das?\": one click answers it for that address or its whole domain (never a public one such as gmx.de). Every later mail from there is then known without asking.",
+    "de": "Eine wartende E-Mail zeigt, welcher Partei ihr Absender zugeordnet ist. Ist ein Absender noch niemandem zugeordnet, fragt sie „Wer ist das?“: Mit einem Klick ordnen Sie ihn dieser Adresse oder der gesamten Domain zu (niemals einer öffentlichen wie gmx.de). Jede spätere E-Mail von dort wird dann ohne Nachfrage erkannt."
+  },
+  {
     "en": "A wide view shows every page down its left edge, so a page in a long document is found by how it looks rather than by its number.",
     "de": "In der Breitansicht sehen Sie alle Seiten am linken Rand, sodass Sie eine Seite in einem langen Dokument anhand ihres Aussehens statt anhand ihrer Nummer finden."
   },
@@ -4924,6 +4928,10 @@
     "de": "Jedes Projekt hat jetzt in seinen Einstellungen einen Steckbrief: die Adresse, den Zeitraum vom Beginn bis zur Fertigstellung und alle, die daran mitgearbeitet haben, auch ehemalige Mitarbeitende und externe Planerinnen und Planer ohne Piloti-Konto."
   },
   {
+    "en": "Each project now keeps its Parteien: who the office mails with, each in one role (Bauherr, Tragwerksplanung, Prüfingenieur, TGA, Bauphysik/Brandschutz, Vermessung, Behörde, Ausführende Firma, Intern, or a role the office adds).",
+    "de": "Jedes Projekt verwaltet jetzt seine Parteien: mit wem das Büro E-Mails austauscht, jeweils mit einer Rolle (Bauherr, Tragwerksplanung, Prüfingenieur, TGA, Bauphysik/Brandschutz, Vermessung, Behörde, Ausführende Firma, Intern oder einer vom Büro hinzugefügten Rolle)."
+  },
+  {
     "en": "Each project now opens its Overview on a dashboard: this month's activity, documents, memory, members and the most similar past projects at a glance, each one click from where you change it. Project admins can set a usage limit for the project.",
     "de": "Jedes Projekt öffnet seine Übersicht jetzt in einem Dashboard: Aktivitäten dieses Monats, Dokumente, Memory, Mitglieder und die ähnlichsten früheren Projekte auf einen Blick – jeweils mit einem Klick zur Bearbeitung. Projektadmins können ein Nutzungslimit für das Projekt festlegen."
   },
@@ -5770,6 +5778,10 @@
   {
     "en": "In Tabelle 1a of the OIB guidelines 2 and 2.3, the blocks of sub-items such as \"1.2.1 Gesamtsystem oder\", \"1.2.2 Einzelkomponenten\", \"Außenschicht\" and \"Unterkonstruktion\" now read one row per item, with each value in the row and column it belongs to. The curtain walls (1.3 Vorhangfassaden) now read the same way instead of as one run of text.",
     "de": "In Tabelle 1a der OIB-Richtlinien 2 und 2.3 werden Blöcke mit Unterpunkten wie „1.2.1 Gesamtsystem oder“, „1.2.2 Einzelkomponenten“, „Außenschicht“ und „Unterkonstruktion“ nun je Unterpunkt in einer eigenen Zeile dargestellt, wobei jeder Wert in der zugehörigen Zeile und Spalte steht. Auch Vorhangfassaden (1.3 Vorhangfassaden) werden nun so dargestellt statt als durchgehender Text."
+  },
+  {
+    "en": "In a Verlauf's \"E-Mails\" tab each e-mail names its writer's party, and the Verlauf carries one uniform name: the party on the other side, the day of its first e-mail and its name, such as \"Statik – 14.10.2026 – Träger DG Lastannahme\".",
+    "de": "Im Tab „E-Mails“ eines Verlaufs wird bei jeder E-Mail die Partei des Absenders angegeben. Der Verlauf erhält ein einheitliches Namensschema: Partei auf der anderen Seite – Datum ihrer ersten E-Mail – deren Bezeichnung, zum Beispiel „Statik – 14.10.2026 – Träger DG Lastannahme“."
   },
   {
     "en": "In a chat of your own the agent can look at the drawings and pages in Meine Ablage. Before, it was told it may not.",
