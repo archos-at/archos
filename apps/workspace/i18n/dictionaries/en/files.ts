@@ -667,11 +667,6 @@ export const files = {
     purging: 'being permanently deleted',
     failed: 'permanent deletion stopped, an admin is looking into it',
     restore: 'Restore',
-    restoreBlocked: {
-      folder_read_only: 'Cannot be restored: you may only read this folder.',
-      project_closed: 'Cannot be restored: the project is closed.',
-      no_write: 'Cannot be restored: you may not file in this project.',
-    },
     restoreBlockedShort: {
       folder_read_only: 'read only',
       project_closed: 'project closed',

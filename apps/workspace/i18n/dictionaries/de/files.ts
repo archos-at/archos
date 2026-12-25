@@ -675,11 +675,6 @@ export const files: typeof en.files = {
     purging: 'wird gerade endgültig gelöscht',
     failed: 'endgültige Löschung angehalten, ein Admin kümmert sich darum',
     restore: 'Wiederherstellen',
-    restoreBlocked: {
-      folder_read_only: 'Nicht wiederherstellbar: Sie dürfen diesen Ordner nur lesen.',
-      project_closed: 'Nicht wiederherstellbar: Das Projekt ist abgeschlossen.',
-      no_write: 'Nicht wiederherstellbar: Sie dürfen in diesem Projekt nicht ablegen.',
-    },
     restoreBlockedShort: {
       folder_read_only: 'nur lesbar',
       project_closed: 'Projekt abgeschlossen',
