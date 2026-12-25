@@ -61,9 +61,9 @@ export function DecisionPage({
         {t(`page.${decision.standing}`)}
         {decision.internal && <span className="text-muted-foreground font-normal">{t('mark.internal')}</span>}
       </p>
-      <h1 id="decision-heading" ref={heading} tabIndex={-1} className="mt-3 text-2xl leading-8 font-medium break-words outline-none!">
+      <h2 id="decision-heading" ref={heading} tabIndex={-1} className="mt-3 text-2xl leading-8 font-medium break-words outline-none!">
         <Statement of={decision} />
-      </h1>
+      </h2>
       <p className="text-muted-foreground mt-3 text-[15px] leading-6 break-words" data-testid="decision-told">
         {[...words.told(decision), ...words.readBy(decision)].join(' ')}
       </p>
