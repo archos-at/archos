@@ -111,7 +111,10 @@ def named_older_revision_notice(file_name: str | None, superseded: dict[str, Rep
 
 
 def hidden_revisions_notice(superseded: dict[str, Replaced]) -> str:
-    names = sorted({name for replaced in superseded.values() for name in replaced.older_names()})
+    from agent.knowledge.restricted_use import may_name
+
+    named_here = (replaced for collection, replaced in superseded.items() if may_name(collection))
+    names = sorted({name for replaced in named_here for name in replaced.older_names()})
     if not names:
         return ""
     shown = ", ".join(named(name) for name in names[:_HIDDEN_REVISIONS_NAMED])

@@ -233,20 +233,6 @@ class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
             "reaches this. Lower = fewer requeries; the decision eval sweeps it."
         ),
     )
-    hyde_enabled: bool = Field(
-        default=False,
-        description=(
-            "HyDE-as-channel experiment (backlog item 14), default OFF. When true, a "
-            "query with no exact identifier shape drafts a hypothetical norm-register "
-            "passage that is retrieved and fused as one extra RRF channel beside the "
-            "original query (which always stays in the mix and is what the reranker "
-            "judges). The draft reuses the resolved rerank_llm handle — greedy, "
-            "reasoning-free, already paid for — so enabling this adds no model "
-            "plumbing and re-points no model. Draft failure/slowness degrades to the "
-            "baseline silently. Ship as default behaviour only if the golden harness "
-            "shows an overview lift with no exact-id/paraphrase regression."
-        ),
-    )
     drop_ocr_noise: bool | None = Field(
         default=None,
         description=(
@@ -255,16 +241,6 @@ class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
             "pool, before the reranker and the per-document cap, so their slots go to real passages. "
             'Never touches `match="exact"`/`"regex"`. None = environment default DROP_OCR_NOISE '
             "(off). Switch it on only after the answer suite has measured it."
-        ),
-    )
-    hyde_timeout_seconds: float = Field(
-        default=8.0,
-        ge=1.0,
-        le=30.0,
-        description=(
-            "Upper bound on the HyDE draft call. It runs beside the first retrieval "
-            "fan-out, so a fast draft costs no latency; past this it reads as no "
-            "draft and the search is the baseline."
         ),
     )
 
@@ -533,8 +509,6 @@ async def knowledge_retrieval(config: KnowledgeRetrievalConfig, _builder: Builde
         summary_llm_obj = await _platform_llm(_builder, config.summary_model)
         logger.info("Resolved summary model: %s", config.summary_model)
     rerank_llm_obj, requery_llm_obj = await _judge_models(config, _builder)
-    hyde_armed = bool(config.hyde_enabled and rerank_llm_obj is not None)
-    logger.info("HyDE channel: %s", "armed (draft via rerank_llm)" if hyde_armed else "disabled")
     retriever = await _bound_retriever(config, summary_llm_obj)
     engine = KnowledgeSearch(
         config,

@@ -5,6 +5,7 @@ from knowledge_layer.browse import FileRow
 from knowledge_layer.estate import _chunk_hit
 from knowledge_layer.estate import _page_hit
 from knowledge_layer.estate import grep
+from knowledge_layer.estate.files import EstateFile
 from knowledge_layer.search import grounding_hits
 from knowledge_layer.stored_pages import Page
 
@@ -55,9 +56,11 @@ def test_an_office_or_project_hit_states_what_its_name_says_about_its_revision()
     assert named("guideline_2_2026-08-14.pdf", "base") is None
 
 
-def _file(file_name: str) -> SimpleNamespace:
-    return SimpleNamespace(
-        row=FileRow(file_name=file_name, shelf="office_shelf", collection="office-org-a"), path=f"/office/{file_name}"
+def _file(file_name: str) -> EstateFile:
+    return EstateFile(
+        row=FileRow(file_name=file_name, shelf="office_shelf", collection="office-org-a"),
+        mount="office",
+        path=f"/office/{file_name}",
     )
 
 

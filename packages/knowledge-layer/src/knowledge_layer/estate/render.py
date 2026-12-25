@@ -195,7 +195,7 @@ def document_licence(collection: str, file_name: str, *, unindexed: Any = None, 
     fields = [LICENCE_CLASS_KEY, QUOTE_MAX_CHARS_KEY, AI_PROCESSING_KEY, EDITION_KEY]
     try:
         records = list(get_store().scroll(collection, document_chunks(file_name, document_id), limit=1, fields=fields))
-    except Exception:  # noqa: BLE001 - fails closed, see the docstring
+    except Exception:  # noqa: BLE001 - fails closed: an unreadable licence counts as licensed
         return LicenceTerms(licence_class=LICENSED)
     return licence_from_metadata(records[0].payload or {}) if records else unindexed
 
@@ -258,7 +258,7 @@ def _page_hit(
         body=body[:budget] if truncated else body,
         body_truncated=truncated,
         path=file.path,
-        licence=file_licence(file.row),
+        licence=file.licence,
         version=version,
     )
 
@@ -297,7 +297,7 @@ def _chunk_hit(file: EstateFile, chunk: Any) -> Any:
         body=cut_at_word(content, _CHUNK_TRUNCATE_CHARS) if truncated else content,
         body_truncated=truncated,
         path=file.path,
-        licence=licence_from_metadata(chunk.metadata) or file_licence(file.row),
+        licence=licence_from_metadata(chunk.metadata) or file.licence,
         version=SourceVersion.indexed(chunk.metadata, shelf),
     )
 

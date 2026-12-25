@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib
 import random
 import re
 import uuid
@@ -10,6 +9,9 @@ from unittest.mock import MagicMock
 
 import pytest
 from agent_testing.passages import passages
+from knowledge_layer.read_passage import ReadPassageConfig
+from knowledge_layer.read_passage import read_passage
+from knowledge_layer.read_passage.ranges import _MAX_PASSAGE_CHUNKS
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.search import LlamaIndexRetriever
 from knowledge_layer.vector_store import ChunkRecord
@@ -25,8 +27,6 @@ from agent.common.source_kinds import Shelf
 from agent.knowledge.base import READING_ORDER
 from agent.knowledge.base import reading_order
 from agent.knowledge.scoping import ScopedCollection
-
-rp = importlib.import_module("knowledge_layer.read_passage.tool")
 
 DIM = 8
 SCOPE = "base_corpus"
@@ -200,7 +200,7 @@ def _builder() -> MagicMock:
 
 
 async def _read(**kwargs) -> str:
-    async with rp.read_passage(rp.ReadPassageConfig(), _builder()) as info:
+    async with read_passage(ReadPassageConfig(), _builder()) as info:
         return await info.single_fn(info.input_schema(**kwargs))
 
 
@@ -244,7 +244,7 @@ async def test_read_passage_answers_exactly_as_the_old_path_for_the_same_chunks(
 async def test_the_whole_document_fallback_opens_a_long_document_at_its_first_pages(corpus):
     out = await _read(document=LONG)
     pages = [int(passage.place.removeprefix("p.")) for passage in passages(out)]
-    assert pages == list(range(1, rp._MAX_PASSAGE_CHUNKS + 1))
+    assert pages == list(range(1, _MAX_PASSAGE_CHUNKS + 1))
 
 
 def _seed_pages(retriever: LlamaIndexRetriever, pages: list[int]) -> None:

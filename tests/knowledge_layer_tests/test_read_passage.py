@@ -14,6 +14,7 @@ from knowledge_layer.read_passage import _passage_filters
 from knowledge_layer.read_passage import read_passage
 from knowledge_layer.register import KnowledgeRetrievalConfig
 
+from agent.common.door_calls import door_call
 from agent.common.source_kinds import Shelf
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
@@ -245,7 +246,6 @@ class TestTheFilterIsTheAnswer:
 
         call = store.calls[0]
         assert call["collection"] == "base_corpus"
-        assert call["top_k"] == _MAX_PASSAGE_CHUNKS
         assert {"$or": [{"clause_id": {"$eq": "3.5.2"}}, {"clause_ids": {"$eq": "3.5.2"}}]} in call["filters"]["$and"]
 
     async def test_the_former_argument_name_still_opens_the_clause(self, store):
@@ -268,6 +268,29 @@ class TestTheFilterIsTheAnswer:
         assert not any(f"Teil {index}" in out for index in (0, 2, 3, 4, 5))
         (call,) = store.calls
         assert call["top_k"] > _MAX_PASSAGE_CHUNKS, "the window is fetched whole, then filtered"
+
+    async def test_a_page_of_many_short_clauses_comes_whole(self, store):
+        store.chunks = [
+            _chunk(clause=f"2.{index}", page=6, content=f"Punkt {index} von 19.", chunk_id=f"p{index}")
+            for index in range(1, 20)
+        ]
+
+        out = await _read(document=OIB, page=6)
+
+        assert [index for index in range(1, 20) if f"Punkt {index} von 19." in out] == list(range(1, 20))
+
+    async def test_a_page_past_the_answer_budget_says_what_it_left_out(self, store):
+        store.chunks = [
+            _chunk(clause=f"2.{index}", page=6, content=f"Punkt {index}. " + "x" * 8_000, chunk_id=f"p{index}")
+            for index in range(1, 7)
+        ]
+
+        out = await _read(document=OIB, page=6)
+
+        shown = sum(f"Punkt {index}. " in out for index in range(1, 7))
+        assert 0 < shown < 6
+        assert f"Page 6 goes on past the answer budget; {6 - shown} more passages not shown." in out
+        assert door_call("passage-read", document=OIB, pages="6") in out
 
     async def test_a_passage_read_says_it_read_a_locus_not_that_it_found_documents(self, store):
         out = await _read(document=OIB, page=13)
