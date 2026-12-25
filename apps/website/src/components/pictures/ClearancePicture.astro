@@ -52,10 +52,3 @@ const { clearance: c } = withName(copy[locale]);
   </div>
   <Cursor />
 </MovingPicture>
-
-<script>
-  import { mountPicture } from '../../scripts/pictures/player';
-  import { directClearance } from '../../scripts/pictures/clearance';
-
-  document.querySelectorAll<HTMLElement>('[data-picture="clearance"]').forEach((root) => mountPicture(root, directClearance));
-</script>

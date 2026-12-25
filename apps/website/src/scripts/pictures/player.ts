@@ -40,23 +40,27 @@ export const toggle = (element: Element, on: boolean): void => {
   element.toggleAttribute('data-on', on)
 }
 
-export function mountPicture(root: HTMLElement, direct: (player: Player, takePart: () => void) => Scene): void {
+type Direct = (player: Player, takePart: () => void) => Scene
+
+/** Mounts the scene over its still picture once it comes near; its script is loaded only then. */
+export function mountPicture(root: HTMLElement, director: () => Promise<Direct>): void {
   const template = root.querySelector('template')
   const name = root.dataset.picture as PictureName
   if (!template || !(name in PICTURES)) return
 
   let stop: () => void = () => undefined
-  const build = (crop: Crop): void => {
+  const build = (crop: Crop, direct: Direct): void => {
     stop()
     stop = play(root, template, name, crop, direct)
   }
-  const near = new IntersectionObserver(([entry]) => {
+  const near = new IntersectionObserver(async ([entry]) => {
     if (!entry?.isIntersecting) return
     near.disconnect()
+    const direct = await director()
     for (const [crop, media] of Object.entries(CROPS) as [Crop, string][]) {
       const query = matchMedia(media)
-      query.addEventListener('change', () => query.matches && build(crop))
-      if (query.matches) build(crop)
+      query.addEventListener('change', () => query.matches && build(crop, direct))
+      if (query.matches) build(crop, direct)
     }
   }, { rootMargin: '300px' })
   near.observe(root)
@@ -67,7 +71,7 @@ function play(
   template: HTMLTemplateElement,
   name: PictureName,
   crop: Crop,
-  direct: (player: Player, takePart: () => void) => Scene,
+  direct: Direct,
 ): () => void {
   const scene = document.createElement('div')
   scene.className = 'picture-scene'

@@ -44,10 +44,3 @@ const lastWord = (text: string) => text.lastIndexOf(' ') + 1;
     <Cursor />
   </div>
 </MovingPicture>
-
-<script>
-  import { mountPicture } from '../../scripts/pictures/player';
-  import { directSources } from '../../scripts/pictures/sources';
-
-  document.querySelectorAll<HTMLElement>('[data-picture="sources"]').forEach((root) => mountPicture(root, directSources));
-</script>
