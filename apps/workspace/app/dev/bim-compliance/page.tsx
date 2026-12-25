@@ -42,14 +42,16 @@ const RULES: BimRuleResultWithConfirmation[] = [
         name: 'T-14 Abstellraum',
         storeyName: 'Erdgeschoss',
         status: 'fail',
-        reading: 'Breite 0,7 m — Schwellwert ≥ 0,80 m',
+        measured: '0,70 m',
+        reading: 'Lichte Durchgangsbreite 0,70 m — Schwellwert ≥ 0,80 m',
       },
       {
         globalId: '0RSwXnbbzCWw8lcMd1dR9z',
         name: 'T-21 Technik',
         storeyName: 'Kellergeschoss',
         status: 'fail',
-        reading: 'Breite 0,75 m — Schwellwert ≥ 0,80 m',
+        measured: '0,75 m',
+        reading: 'Lichte Durchgangsbreite 0,75 m — Schwellwert ≥ 0,80 m',
       },
     ],
   }),
@@ -123,31 +125,19 @@ export default function BimCompliancePreviewPage(): JSX.Element {
   if (process.env.NODE_ENV !== 'development') notFound()
   return (
     <div data-testid="bim-compliance-preview" className="bg-background text-foreground min-h-dvh p-6">
-      <div className="mx-auto max-w-[820px]">
+      <div className="bg-card mx-auto w-[26rem] max-w-full rounded-panel border p-4" data-testid="bim-compliance-sheet">
         <IfcCompliancePanel
           rules={RULES}
-          shoppingList={[
-            {
-              path: 'Pset_WallCommon.FireRating',
-              elements: 34,
-              rules: ['oib2-fire-resistance-load-bearing'],
-            },
-            {
-              path: 'Qto_SpaceBaseQuantities.FinishCeilingHeight',
-              elements: 2,
-              rules: ['oib3-room-height'],
-            },
-          ]}
           isLoading={false}
           error={null}
           onShowElements={() => undefined}
           confirmationsFailed={false}
           onRetryConfirmations={() => undefined}
+          onConfirm={async () => undefined}
           missingFacts={['buildingClass']}
           askHref="/app/projects/p1/chat?ask=x"
           bcfHref="/api/projects/p1/bim/checks/export?modelId=m1&buildingClass=4"
         />
-
       </div>
     </div>
   )

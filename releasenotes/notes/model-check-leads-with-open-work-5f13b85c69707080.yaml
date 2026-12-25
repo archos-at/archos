@@ -3,6 +3,6 @@
 # date: 2026-12-25
 improvements:
   - >
-    The requirement check of a building model now opens with what is not met
-    and what cannot be decided. Rules that are met, confirmed by hand or not
-    applied fold into one line each, with their count.
+    The requirement check of a building model is redesigned. Each requirement
+    is one line, open ones first, and it opens to the elements concerned with
+    their measured values. What is met or not checked stays quiet below.

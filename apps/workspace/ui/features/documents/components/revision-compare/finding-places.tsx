@@ -15,10 +15,23 @@ export interface PlacedMove {
   label: string
 }
 
+export interface StageOpening {
+  key: string
+  box: CompareBox
+  words: string
+  name: string
+  apart: boolean
+  active: boolean
+  pressed: boolean
+}
+
+/** Moves are drawn from the old place to the new; an opening is marked with a dot, like any other place on the sheet. */
 export interface StageFindings {
   moves: readonly PlacedMove[]
-  opening: { key: string; box: CompareBox; label: string; apart: boolean } | null
+  openings: readonly StageOpening[]
   shown: string | null
+  preview: (key: string | null) => void
+  choose: (key: string | null) => void
 }
 
 const SMALLEST = 0.012
@@ -31,16 +44,14 @@ const visible = (box: CompareBox): CompareBox => {
 
 export function FindingPlaces({ findings, size }: { findings: StageFindings | null | undefined; size: PageSize }): JSX.Element | null {
   const arrowId = useId()
-  if (!findings || (findings.moves.length === 0 && !findings.opening)) return null
-  const { opening, shown } = findings
+  if (!findings || findings.moves.length === 0) return null
+  const { shown } = findings
   const point = (box: CompareBox): { x: number; y: number } => {
     const at = centre(box)
     return { x: at.x * size.width, y: at.y * size.height }
   }
-  const openingBox = opening ? regionToPixels(visible(opening.box), size) : null
   return (
     <>
-      {findings.moves.length > 0 && (
         <svg
           aria-hidden
           className="pointer-events-none absolute inset-0 z-[4] overflow-visible"
@@ -76,7 +87,6 @@ export function FindingPlaces({ findings, size }: { findings: StageFindings | nu
             )
           })}
         </svg>
-      )}
       {findings.moves.map((move) => {
         const after = regionToPixels(visible(move.after), size)
         return (
@@ -94,21 +104,6 @@ export function FindingPlaces({ findings, size }: { findings: StageFindings | nu
           />
         )
       })}
-      {opening && openingBox && (
-        <div
-          role="img"
-          aria-label={opening.label}
-          data-testid="compare-finding-place"
-          data-finding={opening.key}
-          className={cn(
-            'pointer-events-none absolute z-[4] rounded-control border-2 border-[var(--compare-paper-ink)]',
-            opening.apart
-              ? 'bg-[var(--compare-apart-fill)] shadow-[0_0_0_2px_var(--compare-paper),0_0_0_5px_var(--compare-apart)]'
-              : 'shadow-[0_0_0_2px_var(--compare-paper),0_0_0_5px_var(--compare-paper-ink)]',
-          )}
-          style={{ left: openingBox.left, top: openingBox.top, width: openingBox.width, height: openingBox.height }}
-        />
-      )}
     </>
   )
 }

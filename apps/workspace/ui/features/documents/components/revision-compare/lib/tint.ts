@@ -5,37 +5,37 @@ export const NEWER_INK: Rgb = [255, 90, 0]
 
 export const rgbCss = ([r, g, b]: Rgb): string => `rgb(${r} ${g} ${b})`
 
-export function tintCanvas(canvas: HTMLCanvasElement, ink: Rgb): void {
-  const context = canvas.getContext('2d')
-  if (!context || canvas.width === 0 || canvas.height === 0) return
-  context.save()
-  context.globalCompositeOperation = 'lighten'
-  context.fillStyle = rgbCss(ink)
-  context.fillRect(0, 0, canvas.width, canvas.height)
-  context.restore()
+/** What both revisions share steps back to a grey that still reads, so what changed is what the eye lands on. */
+export const UNCHANGED_INK: Rgb = [150, 152, 157]
+
+export const darkness = (pixels: Uint8ClampedArray, at: number): number =>
+  1 - (0.299 * pixels[at] + 0.587 * pixels[at + 1] + 0.114 * pixels[at + 2]) / 255
+
+/** Lays two drawings of one size over each other, in place on `newer`: ink both carry in grey, ink only one carries in its colour. */
+export function overlayInks(older: Uint8ClampedArray, newer: Uint8ClampedArray): void {
+  for (let at = 0; at < newer.length; at += 4) {
+    const before = darkness(older, at)
+    const after = darkness(newer, at)
+    const both = Math.min(before, after)
+    for (let channel = 0; channel < 3; channel += 1) {
+      newer[at + channel] =
+        255 -
+        both * (255 - UNCHANGED_INK[channel]) -
+        (before - both) * (255 - OLDER_INK[channel]) -
+        (after - both) * (255 - NEWER_INK[channel])
+    }
+    newer[at + 3] = 255
+  }
 }
-
-export const multiplyInks = (a: Rgb, b: Rgb): Rgb => [
-  Math.round((a[0] * b[0]) / 255),
-  Math.round((a[1] * b[1]) / 255),
-  Math.round((a[2] * b[2]) / 255),
-]
-
-export const UNCHANGED_INK: Rgb = multiplyInks(OLDER_INK, NEWER_INK)
 
 export const PAPER: Rgb = [255, 255, 255]
 export const PAPER_INK: Rgb = [31, 32, 35]
 export const MARK_INK: Rgb = PAPER_INK
-export const APART_INK: Rgb = [150, 105, 14]
 
 export function paperVariables(): Record<`--${string}`, string> {
   return {
     '--compare-paper': rgbCss(PAPER),
     '--compare-paper-ink': rgbCss(PAPER_INK),
     '--compare-mark': rgbCss(MARK_INK),
-    '--compare-apart': rgbCss(APART_INK),
-    '--compare-apart-fill': `rgb(${APART_INK.join(' ')} / 16%)`,
-    '--compare-mark-fill': `rgb(${MARK_INK.join(' ')} / 4%)`,
-    '--compare-mark-fill-active': `rgb(${MARK_INK.join(' ')} / 8%)`,
   }
 }

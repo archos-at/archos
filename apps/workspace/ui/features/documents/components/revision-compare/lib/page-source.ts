@@ -21,7 +21,7 @@ export function pageRaster(size: PageSize, scale: number, pixelRatio: number): R
   })
 }
 
-const regionRaster = (region: { width: number; height: number }, pixelRatio: number): Raster => {
+export const regionRaster = (region: { width: number; height: number }, pixelRatio: number): Raster => {
   return rasterFor({ width: region.width, height: region.height, dpr: pixelRatio, maxPixels: maxCanvasPixels(isCoarsePointer()) })
 }
 
