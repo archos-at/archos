@@ -18,7 +18,7 @@ import { DECISIONS_WAITING_PARAM, type DecisionList, type DecisionSourceView, ty
 import { useDecisions } from '../hooks/use-decisions'
 import { usePlace } from '../hooks/use-place'
 import { filterChoices, isFiltering, matchesFilters, NO_FILTERS } from '../lib/filters'
-import { foldersOf, type DecisionFolder } from '../lib/folders'
+import { emptyFolder, foldersOf, type DecisionFolder } from '../lib/folders'
 import { refusalOf } from '../lib/refusals'
 import { countRead, logTopics, namesOutside, waitingForReader } from '../lib/log'
 import { AnswerDialog } from './answer-dialog'
@@ -62,14 +62,15 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
   const waiting = waitingForReader(log.decisions)
   useWaitingLink(log.rest === 'complete', () => waiting.length > 0 && setShowing({ window: 'answer', ids: waiting.map(({ id }) => id) }))
 
-  const topics = logTopics(log.decisions, { query, openedId: opened, fits: filtering ? (decision) => matchesFilters(decision, filters) : null })
+  const topics = logTopics(log.decisions, { query, openedId: opened, fits: (decision) => matchesFilters(decision, filters), past: filters.standing.length > 0 })
   const found = countRead(topics)
   const choices = filterChoices(log.decisions)
   const searching = query.trim() !== ''
   const across = searching || filtering
   const folders = foldersOf(log.decisions)
   const linked = log.decisions.find(({ id }) => id === opened)
-  const folder = across ? null : (folders.find(({ name }) => name === (linked ? linked.topic : named)) ?? null)
+  const lies = linked ? linked.topic : named
+  const folder = across || lies === null ? null : (folders.find(({ name }) => name === lies) ?? (linked ? emptyFolder(lies) : null))
   const read = across ? topics : topics.filter(({ topic }) => topic === (folder?.name ?? null))
   const leaveFolder = useCallback(() => openFolder(null), [openFolder])
   const open = (decisionId: string | null): void => show(decisionId, log.decisions.find(({ id }) => id === (decisionId ?? opened))?.topic ?? null)

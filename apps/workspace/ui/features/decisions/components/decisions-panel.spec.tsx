@@ -10,9 +10,26 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => nav.params,
 }))
 
+const uploads = vi.hoisted(() => ({ finish: () => {}, started: 0 }))
+vi.mock('@/features/documents', async (original) => ({
+  ...(await original<typeof import('@/features/documents')>()),
+  useDocumentUpload: ({ onStored }: { onStored: (stored: { documentId: string; fileName: string }[]) => void }) => ({
+    isUploading: false,
+    error: null,
+    clearError: () => {},
+    uploadFiles: (files: File[]) => {
+      uploads.started += 1
+      uploads.finish = () => onStored(files.map(({ name }) => ({ documentId: `doc-${name}`, fileName: name })))
+      return Promise.resolve(files.length)
+    },
+  }),
+}))
+
 import { toast } from 'sonner'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import type { DecisionList, DecisionView } from '@/lib/project-decisions/wire'
+import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
+import { AppConfigProvider } from '@/shared/context'
 import { act, render, screen, waitFor, within } from '@/test-utils'
 import { decisionFixture as decision, linkTo, waitingFixture as waits } from '../lib/decision-fixture'
 import { DecisionsPanel } from './decisions-panel'
@@ -37,6 +54,7 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/app/projects/p1/files/decisions')
   leads = false
   sent = []
+  uploads.started = 0
   write = () => ok({ decision: log[0] })
   vi.stubGlobal(
     'fetch',
@@ -57,9 +75,11 @@ afterEach(() => {
 const show = (opened?: DecisionView): UserEvent => {
   if (opened) nav.params = new URLSearchParams({ decision: opened.id })
   render(
-    <ProjectSectionFrame projectId="p1" projectName="Wohnbau">
-      <DecisionsPanel projectId="p1" collectionName={undefined} initial={list()} />
-    </ProjectSectionFrame>
+    <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv({}) }}>
+      <ProjectSectionFrame projectId="p1" projectName="Wohnbau">
+        <DecisionsPanel projectId="p1" collectionName={undefined} initial={list()} />
+      </ProjectSectionFrame>
+    </AppConfigProvider>
   )
   return userEvent.setup()
 }
@@ -92,6 +112,12 @@ describe('folders', () => {
     show(log[2])
     expect(statements()).toHaveLength(1)
     expect(statements()[0]).toContain('Eiche')
+  })
+
+  it('opens a link to a replaced decision even where nothing else is left in its folder', () => {
+    log = [decision(1, 'Linoleum', { topic: 'Böden', standing: 'replaced' })]
+    show(log[0])
+    expect(statements()[0]).toContain('Linoleum')
   })
 
   it('searches across all folders and names the folder of each hit', async () => {
@@ -227,5 +253,41 @@ describe('reminding', () => {
     write = () => refuse(409, 'reminded-today')
     await choose(user, 'remind')
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('They were already reminded today.'))
+  })
+})
+
+describe('attaching', () => {
+  const plan = (name: string): File => new File(['x'], name, { type: 'application/pdf' })
+  const attachWindow = async (): Promise<UserEvent> => {
+    log = [decision(1, 'Zink', { may: { attach: true } })]
+    const user = show(log[0])
+    await choose(user, 'attach')
+    return user
+  }
+
+  it('attaches what was uploaded', async () => {
+    const user = await attachWindow()
+    await user.upload(await screen.findByTestId('decision-attach-input'), plan('Plan.pdf'))
+    act(() => uploads.finish())
+    await waitFor(() => expect(sent[0]?.body).toEqual({ revision: 1, documentIds: ['doc-Plan.pdf'] }))
+  })
+
+  it('attaches nothing once the window was closed', async () => {
+    const user = await attachWindow()
+    await user.upload(await screen.findByTestId('decision-attach-input'), plan('Plan.pdf'))
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByTestId('decision-attach')).toBeNull())
+    act(() => uploads.finish())
+    expect(sent).toEqual([])
+  })
+
+  it('says how many fit before it uploads any', async () => {
+    const user = await attachWindow()
+    await user.upload(
+      await screen.findByTestId('decision-attach-input'),
+      Array.from({ length: 11 }, (_, index) => plan(`${index}.pdf`))
+    )
+    expect(await screen.findByText('You can attach at most 10 at once.')).toBeInTheDocument()
+    expect(uploads.started).toBe(0)
   })
 })

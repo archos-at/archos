@@ -162,6 +162,7 @@ export const decisions: typeof en = {
     failed: 'Die Projektablage konnte nicht geladen werden.',
     nothingFound: 'Nichts gefunden',
     nothingThere: 'In der Projektablage liegt noch nichts.',
+    tooMany: 'Auf einmal lassen sich höchstens {count} anhängen.',
     upload: 'Hochladen …',
     uploading: 'Wird hochgeladen …',
     noAccess: 'Ein Dokument, das Sie nicht öffnen dürfen',

@@ -17,6 +17,7 @@ export function useFolderCount(): (folder: DecisionFolder) => string {
   const t = useTranslations(decisionsCopy)
   return (folder) => {
     const { holds, unconfirmed, open } = folder
+    if (holds + unconfirmed + open === 0) return ''
     if (unconfirmed + open === 0) return t('folders.count', { count: holds })
     return [holds > 0 && t('folders.holds', { count: holds }), unconfirmed > 0 && t('folders.unconfirmed', { count: unconfirmed }), open > 0 && t('folders.open', { count: open })].filter(Boolean).join(CLAUSE_JOIN)
   }

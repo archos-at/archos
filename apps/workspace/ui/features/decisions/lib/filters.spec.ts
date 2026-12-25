@@ -13,19 +13,15 @@ const shown = (filters: Partial<DecisionFilters>): number[] => log.filter((one) 
 
 describe('matchesFilters', () => {
   it('widens within a group and narrows across groups', () => {
-    expect(shown({ topic: ['Dach', 'Böden'] })).toEqual([1, 2, 3])
+    expect(shown({ topic: ['Dach', 'Böden'] })).toEqual([1, 2, 3, 4])
     expect(shown({ topic: ['Dach', 'Böden'], standing: ['unconfirmed'] })).toEqual([3])
   })
   it('shows for a part also what holds for the whole project', () => {
-    expect(shown({ part: ['Haus B'] })).toEqual([1, 2])
-  })
-  it('shows what is replaced only to somebody who asks for it', () => {
-    expect(shown({ topic: ['Dach'] })).toEqual([1, 2])
-    expect(shown({ standing: ['replaced'] })).toEqual([4])
+    expect(shown({ part: ['Haus B'] })).toEqual([1, 2, 4])
   })
   it('counts from the day of the decision, else from the day it was written down', () => {
     expect(shown({ when: ['last7'] })).toEqual([1, 3])
-    expect(shown({ when: ['2025'] })).toEqual([2])
+    expect(shown({ when: ['2025'] })).toEqual([2, 4])
   })
 })
 

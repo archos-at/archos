@@ -9,6 +9,7 @@ import { WhileOpen } from '@/components/ui/while-open'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import { decideQuestion, recordDecision } from '@/lib/project-decisions/client'
+import { MAX_ATTACHED_AT_ONCE } from '@/lib/project-decisions/vocabulary'
 import { DECISION_REFUSAL, MAX_DECISION_REASON, type DecisionView } from '@/lib/project-decisions/wire'
 import { useDecisionWrite } from '../hooks/use-decision-write'
 import { deciderFields, deciderMissing, UNSAID, type Decider } from '../lib/decider'
@@ -200,9 +201,10 @@ export function RecordDialog({
             open={showing}
             projectId={projectId}
             collectionName={collectionName}
+            room={MAX_ATTACHED_AT_ONCE - draft.attached.length}
             holding={new Set(draft.attached.map(({ id }) => id))}
             onPick={(picked) => {
-              set({ attached: [...draft.attached, ...picked] })
+              setDraft((was) => ({ ...was, attached: [...was.attached, ...picked] }))
               setAttaching(false)
             }}
             onClose={() => setAttaching(false)}

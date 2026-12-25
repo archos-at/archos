@@ -35,7 +35,7 @@ export const coversAll = (newer: Reach, earlier: Reach): boolean =>
   newer.appliesTo === null || newer.appliesTo.toLocaleLowerCase('de') === earlier.appliesTo?.toLocaleLowerCase('de')
 
 const isFound = (decision: DecisionView, query: string): boolean =>
-  matchesEveryWord([decision.statement, decision.question, decision.reason, decision.topic, decision.decidedByName, decision.askedName, decision.createdByName], query)
+  matchesEveryWord([decision.statement, decision.question, decision.reason, decision.topic, decision.appliesTo, decision.decidedByName, decision.askedName, decision.createdByName], query)
 
 const byName = (a: LogTopic, b: LogTopic): number => {
   if (a.topic === null || b.topic === null) return a.topic === b.topic ? 0 : a.topic === null ? 1 : -1
@@ -50,16 +50,16 @@ const spaced = (text: string): string => ` ${(text.toLocaleLowerCase('de').match
 /** The part a sentence holds for, unless its own words name it. */
 export const unsaidPart = ({ appliesTo, statement }: Pick<DecisionView, 'appliesTo' | 'statement'>): string | null => (appliesTo !== null && !spaced(statement).includes(spaced(appliesTo)) ? appliesTo : null)
 
-/** One that would take the place of a sentence in force stands under it until it is confirmed. */
-const sentenceAbove = ({ replaces }: DecisionView, byId: ReadonlyMap<string, DecisionView>): DecisionView | undefined =>
-  replaces.flatMap(({ decisionId }) => byId.get(decisionId ?? '') ?? []).find(({ standing }) => standing === 'confirmed')
+/** One that would take the place of a sentence in the same folder stands under it until it is confirmed. */
+const sentenceAbove = ({ topic, replaces }: DecisionView, byId: ReadonlyMap<string, DecisionView>): DecisionView | undefined =>
+  replaces.flatMap(({ decisionId }) => byId.get(decisionId ?? '') ?? []).find((earlier) => earlier.standing === 'confirmed' && earlier.topic === topic)
 
 export function logTopics(
   decisions: readonly DecisionView[],
-  { query, openedId, fits = null }: { query: string; openedId: string | null; fits?: ((decision: DecisionView) => boolean) | null }
+  { query, openedId, fits = () => true, past = false }: { query: string; openedId: string | null; fits?: (decision: DecisionView) => boolean; past?: boolean }
 ): LogTopic[] {
   const searching = query.trim() !== ''
-  const readable = decisions.filter((decision) => (fits ? fits(decision) : !isPast(decision) || searching) || decision.id === openedId)
+  const readable = decisions.filter((decision) => (fits(decision) && (past || searching || !isPast(decision))) || decision.id === openedId)
   const shown = new Set(readable.map(({ id }) => id))
   const byId = new Map(decisions.map((decision) => [decision.id, decision]))
   const entries = new Map<string, LogEntry>()

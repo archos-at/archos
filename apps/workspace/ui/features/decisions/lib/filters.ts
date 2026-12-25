@@ -1,6 +1,5 @@
 import { addCalendarDays, localCalendarDay, officeDay } from '@/lib/format'
 import type { DecisionStanding, DecisionView } from '@/lib/project-decisions/wire'
-import { isPast } from './log'
 
 export const FILTER_GROUPS = ['topic', 'standing', 'decider', 'part', 'when'] as const
 export type FilterGroup = (typeof FILTER_GROUPS)[number]
@@ -49,7 +48,6 @@ const isWithin = (day: string, span: string, today: string): boolean => {
 export function matchesFilters(decision: DecisionView, filters: DecisionFilters, today = localCalendarDay()): boolean {
   const any = (group: FilterGroup, fits: (value: string) => boolean): boolean => filters[group].length === 0 || filters[group].some(fits)
   return (
-    (!isPast(decision) || filters.standing.length > 0) &&
     any('topic', (topic) => decision.topic === topic) &&
     any('standing', (standing) => decision.standing === standing) &&
     any('decider', (name) => decision.decidedByName === name) &&

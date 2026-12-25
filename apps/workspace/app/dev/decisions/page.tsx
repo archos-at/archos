@@ -4,6 +4,8 @@ import type { JSX } from 'react'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import { decisionFixture, linkTo, waitingFixture } from '@/features/decisions/lib/decision-fixture'
 import { DecisionsPanel } from '@/features/decisions/components/decisions-panel'
+import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
+import { AppConfigProvider } from '@/shared/context'
 
 const MAY_ALL = { correct: true, sort: true, replace: true, attach: true }
 
@@ -27,10 +29,12 @@ const DECISIONS = [
 
 export default function DecisionsPreview(): JSX.Element {
   return (
-    <div className="bg-background h-dvh">
-      <ProjectSectionFrame projectId="dev-project" projectName="Wohnhaus Lend" pathname="/app/projects/dev-project/files/decisions">
-        <DecisionsPanel projectId="dev-project" collectionName={undefined} initial={{ decisions: DECISIONS, nextCursor: null, hints: [], topics: ['Dach', 'Fassade'], mayRecord: true, leads: true }} />
-      </ProjectSectionFrame>
-    </div>
+    <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv({}) }}>
+      <div className="bg-background h-dvh">
+        <ProjectSectionFrame projectId="dev-project" projectName="Wohnhaus Lend" pathname="/app/projects/dev-project/files/decisions">
+          <DecisionsPanel projectId="dev-project" collectionName={undefined} initial={{ decisions: DECISIONS, nextCursor: null, hints: [], topics: ['Dach', 'Fassade'], mayRecord: true, leads: true }} />
+        </ProjectSectionFrame>
+      </div>
+    </AppConfigProvider>
   )
 }

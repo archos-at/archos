@@ -12,6 +12,7 @@ import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import { searchDocuments, type PickableDocument } from '@/lib/documents/pick-client'
+import { MAX_ATTACHED_AT_ONCE } from '@/lib/project-decisions/vocabulary'
 import { cn } from '@/lib/utils'
 import { useAppConfig } from '@/shared/context'
 import { STANDS_STILL } from './decision-window'
@@ -33,6 +34,7 @@ export function AttachDialog({
   projectId,
   collectionName,
   holding,
+  room = MAX_ATTACHED_AT_ONCE,
   busy = false,
   refused = null,
   onPick,
@@ -43,6 +45,8 @@ export function AttachDialog({
   collectionName: string | undefined
   /** What lies with the decision already. */
   holding: ReadonlySet<string>
+  /** How many more one request may bring. */
+  room?: number
   busy?: boolean
   refused?: string | null
   onPick: (picked: Attachable[]) => void
@@ -51,17 +55,28 @@ export function AttachDialog({
   const t = useTranslations(decisionsCopy)
   const { fileUpload } = useAppConfig()
   const input = useRef<HTMLInputElement>(null)
+  const left = useRef(false)
+  const [tooMany, setTooMany] = useState(false)
   const [typed, setTyped] = useState('')
   const { found, failed } = useProjectDocuments(projectId, typed)
   const { uploadFiles, isUploading, error, clearError } = useDocumentUpload({
     projectId,
     collectionName,
-    onStored: (stored) => onPick(stored.map(({ documentId, fileName }) => ({ id: documentId, name: fileName, isPage: false }))),
+    onStored: (stored) => !left.current && onPick(stored.map(({ documentId, fileName }) => ({ id: documentId, name: fileName, isPage: false }))),
   })
   const waits = busy || isUploading
-  const wrong = refused ? t(`refused.${refused}`) : error
+  const wrong = refused ? t(`refused.${refused}`) : tooMany ? t('attach.tooMany', { count: MAX_ATTACHED_AT_ONCE }) : error
+  const pick = (count: number, attach: () => void): void => {
+    clearError()
+    setTooMany(count > room)
+    if (count > 0 && count <= room) attach()
+  }
+  const leave = (): void => {
+    left.current = true
+    onClose()
+  }
   return (
-    <Dialog open={open} onOpenChange={(stays) => !stays && onClose()}>
+    <Dialog open={open} onOpenChange={(stays) => !stays && leave()}>
       <DialogContent className={cn('flex flex-col gap-3 sm:max-w-md', STANDS_STILL)} data-testid="decision-attach">
         <DialogTitle className="pr-10 text-base leading-snug">{t('attach.title')}</DialogTitle>
         <DialogDescription className="sr-only">{t('attach.search')}</DialogDescription>
@@ -73,7 +88,7 @@ export function AttachDialog({
                 key={document.id}
                 value={document.id}
                 disabled={waits || holding.has(document.id)}
-                onSelect={() => onPick([document])}
+                onSelect={() => pick(1, () => onPick([document]))}
                 className="pointer-coarse:min-h-11"
                 data-attr="decision-attach-document"
                 data-testid="decision-attach-document"
@@ -99,8 +114,7 @@ export function AttachDialog({
           onChange={(event) => {
             const files = [...(event.target.files ?? [])]
             event.target.value = ''
-            clearError()
-            if (files.length > 0) void uploadFiles(files)
+            pick(files.length, () => void uploadFiles(files))
           }}
           data-testid="decision-attach-input"
         />

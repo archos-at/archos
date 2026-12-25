@@ -160,6 +160,7 @@ export const decisions = {
     failed: 'The project files could not be loaded.',
     nothingFound: 'Nothing found',
     nothingThere: 'There is nothing in the project files yet.',
+    tooMany: 'You can attach at most {count} at once.',
     upload: 'Upload …',
     uploading: 'Uploading …',
     noAccess: 'A document you may not open',

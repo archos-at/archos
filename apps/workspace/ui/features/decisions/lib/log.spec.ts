@@ -25,14 +25,30 @@ describe('logTopics', () => {
     expect(read([over, { ...next, standing: 'confirmed' }])).toEqual([[null, [[2, []]]]])
   })
 
+  it('keeps a decision in its own folder when it would replace one from another', () => {
+    const holds = decision(1, 'Holzfenster', { topic: 'Fenster' })
+    expect(read([holds, waitingFixture(2, 'Dachfenster aus Alu', { topic: 'Dach', replaces: [linkTo(holds)] })])).toEqual([
+      ['Dach', [[2, []]]],
+      ['Fenster', [[1, []]]],
+    ])
+  })
+
+  it('leaves out what is over unless somebody asks for it by word or by status', () => {
+    const past = decision(1, 'Kupfer', { standing: 'replaced', topic: 'Dach' })
+    const fits = (one: { topic: string | null }): boolean => one.topic === 'Dach'
+    expect(read([past], { fits })).toEqual([])
+    expect(read([past], { fits, query: 'kupfer' })).toHaveLength(1)
+    expect(read([past], { fits, past: true })).toHaveLength(1)
+  })
+
   it('sorts the folders by name and what lies in none last', () => {
     const log = [decision(1, 'a'), decision(2, 'b', { topic: 'Türen' }), decision(3, 'c', { topic: 'Dach' })]
     expect(read(log).map(([topic]) => topic)).toEqual(['Dach', 'Türen', null])
   })
 
-  it('finds what is over when somebody searches, by folder, reason or person as well', () => {
-    const log = [decision(1, 'Kupfer', { standing: 'replaced', topic: 'Dach' }), decision(2, 'Eiche', { reason: 'Pflege', decidedByName: 'Moser' })]
-    expect(countRead(logTopics(log, { query: 'dach kupf', openedId: null }))).toBe(1)
+  it('finds what is over when somebody searches, by folder, part, reason or person as well', () => {
+    const log = [decision(1, 'Kupfer', { standing: 'replaced', topic: 'Dach', appliesTo: 'Haus B' }), decision(2, 'Eiche', { reason: 'Pflege', decidedByName: 'Moser' })]
+    expect(countRead(logTopics(log, { query: 'haus dach kupf', openedId: null }))).toBe(1)
     expect(countRead(logTopics(log, { query: 'moser pflege', openedId: null }))).toBe(1)
     expect(countRead(logTopics(log, { query: 'zink', openedId: null }))).toBe(0)
   })
