@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, gte, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, eq, gte, isNotNull, isNull, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { budgetPolicies, llmUsageEvents, llmUsageRollups, INGEST_USAGE_ACTIVITY, UNBILLED_USAGE_ACTIVITIES, type BudgetPolicy, type BudgetScope, type BudgetUnit, type NewLlmUsageEvent } from '@/lib/db/schema/budgets'
 
@@ -49,16 +49,6 @@ export async function listActivePolicies(organizationId: string, unit: BudgetUni
       ),
     )
     .orderBy(budgetPolicies.scope, budgetPolicies.subjectId)
-}
-
-export async function listPolicyHistory(organizationId: string, limit = 100): Promise<BudgetPolicy[]> {
-  const db = getDb()
-  return db
-    .select()
-    .from(budgetPolicies)
-    .where(eq(budgetPolicies.organizationId, organizationId))
-    .orderBy(desc(budgetPolicies.createdAt))
-    .limit(limit)
 }
 
 export async function insertPolicySuperseding(values: {
