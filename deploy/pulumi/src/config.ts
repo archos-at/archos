@@ -1,8 +1,6 @@
 import * as pulumi from "@pulumi/pulumi";
 import { objectName } from "./names";
 import {
-  type AgentWorkerConfig,
-  type ApiConfig,
   type BackendConfig,
   loadChatTier,
 } from "./config/chat-tier";
@@ -31,7 +29,8 @@ import { bool, nodeGroup, num } from "./config/readers";
 import { cpuRequestScale } from "./config/cpu-requests";
 import { storageClass } from "./config/storage-class";
 import { type SeaweedfsConfig, loadSeaweedfs } from "./config/seaweedfs";
-import { type FrontendConfig, type WebConfig, loadWebTier } from "./config/web-tier";
+import { loadWebTier } from "./config/web-tier";
+import type { CpuScaledTier, QueueWorkerTier } from "./config/resources";
 import { type WebsiteMailConfig, loadWebsiteMail } from "./config/website-mail";
 import { malwareScanConfig } from "./config/malware-scan";
 import { publicSourceFetcherConfig } from "./config/public-source-fetcher";
@@ -39,7 +38,6 @@ import { type InboundMailConfig, inboundMailConfig } from "./config/inbound-mail
 import {
   type BffJobsConfig,
   type GotenbergConfig,
-  type FolderCardsWorkerConfig,
   type KedaConfig,
   type ProviderLimitsConfig,
   loadWorkers,
@@ -111,17 +109,17 @@ export interface DeployConfig {
 
   backend: BackendConfig;
 
-  api: ApiConfig;
+  api: CpuScaledTier;
 
-  frontend: FrontendConfig;
+  frontend: CpuScaledTier;
 
-  web: WebConfig;
+  web: CpuScaledTier;
   websiteMail: WebsiteMailConfig;
 
   conversationBus: boolean;
-  agentWorker: AgentWorkerConfig;
+  agentWorker: QueueWorkerTier;
 
-  folderCardsWorker: FolderCardsWorkerConfig;
+  folderCardsWorker: QueueWorkerTier;
 
   bffJobs: BffJobsConfig;
 
