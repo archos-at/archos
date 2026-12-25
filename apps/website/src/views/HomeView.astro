@@ -14,10 +14,8 @@ import SectionIntro from '../components/SectionIntro.astro';
 import TeamRow from '../components/TeamRow.astro';
 import TextLink from '../components/TextLink.astro';
 import Timeline from '../components/Timeline.astro';
-import ToolTable from '../components/ToolTable.astro';
 import Video from '../components/Video.astro';
 import { navigation } from '../i18n/nav';
-import assistants from '../i18n/pages/assistants';
 import buildingModel from '../i18n/pages/building-model';
 import firms from '../i18n/pages/firms';
 import copy from '../i18n/pages/home';
@@ -36,7 +34,6 @@ interface Props {
 const { locale } = Astro.props;
 const c = withName(copy[locale]);
 const { flow } = withName(buildingModel[locale]);
-const { toolbox } = withName(assistants[locale]);
 const { landscape } = firms[locale];
 const nav = navigation(locale);
 const site = Astro.site ?? new URL(`https://${identity.domain}`);
@@ -152,9 +149,6 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
     <SectionIntro layout="split" title={c.assistants.title} text={c.assistants.text}>
       <TextLink href={localePath('assistants', locale)} arrow cta="home_assistants" ctaLabel="assistants">{c.assistants.link}</TextLink>
     </SectionIntro>
-    <div class="page-gap">
-      <ToolTable words={toolbox.tools} />
-    </div>
   </section>
 
   <section class="ui-band">

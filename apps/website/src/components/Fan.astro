@@ -1,14 +1,14 @@
 ---
-import { DRAFTING_TOOLS, type DraftingTool } from '../lib/drafting-tools';
 import { HEIGHT, heightOf, lines, NAMED, WIDTH } from '../lib/fan';
+import { OPENS, type OpenTool } from '../lib/toolbox';
 
 interface Props {
   from: string;
-  words: Record<DraftingTool, string>;
+  words: Record<OpenTool, string>;
 }
 
 const { from, words } = Astro.props;
-const names = (Object.keys(DRAFTING_TOOLS) as DraftingTool[]).map((tool) => words[tool]);
+const names = (Object.keys(OPENS) as OpenTool[]).map((tool) => words[tool]);
 ---
 
 <div class="fan">
