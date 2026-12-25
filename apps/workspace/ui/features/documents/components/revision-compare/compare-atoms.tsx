@@ -5,7 +5,9 @@ import { forwardRef } from 'react'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { SectionLabel } from '@/components/ui/section-label'
 import { cn } from '@/lib/utils'
-import { rgbCss, type Rgb } from './lib/tint'
+import { useTranslations } from '@/i18n'
+import { filesCopy } from '@/i18n/namespaces/files'
+import { NEWER_INK, OLDER_INK, UNCHANGED_INK, rgbCss, type Rgb } from './lib/tint'
 
 export function Swatch({ ink }: { ink: Rgb }): JSX.Element {
   return <span aria-hidden className="ring-border size-3 shrink-0 rounded-[3px] ring-1" style={{ background: rgbCss(ink) }} />
@@ -72,5 +74,20 @@ export function StageBar({ children, className }: { children: ReactNode; classNa
     >
       {children}
     </div>
+  )
+}
+
+export function OverlayLegend({ older, newer }: { older: string; newer: string }): JSX.Element {
+  const t = useTranslations(filesCopy)
+  return (
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label={t('compare.legendLabel')} data-testid="compare-legend">
+      <SwatchLabel ink={OLDER_INK} title={older}>
+        {t('compare.legendOlder')}
+      </SwatchLabel>
+      <SwatchLabel ink={NEWER_INK} title={newer}>
+        {t('compare.legendNewer')}
+      </SwatchLabel>
+      <SwatchLabel ink={UNCHANGED_INK}>{t('compare.legendUnchanged')}</SwatchLabel>
+    </ul>
   )
 }

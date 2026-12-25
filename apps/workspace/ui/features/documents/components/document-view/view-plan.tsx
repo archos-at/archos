@@ -18,6 +18,7 @@ import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
 import { offersWords } from './plan-tools'
 import { TouchHint } from './plan-hint'
+import { PlaceOffView } from './place-off-view'
 import { PlanRail } from './plan-rail'
 import { useSheetMenuHost } from './use-sheet-menu-host'
 import { DeskMenu, type DeskSpot } from './desk-menu'
@@ -32,7 +33,7 @@ import { useMarkAboveSheet } from './mark-above-sheet'
 import { useExtentsFit, usePlanStage, useStageFoot } from './stage-fit'
 import { ReviewStageContext } from '../review/review-stage'
 import { RoomsScaleLine, ScaleSuggestion, scaleCheck } from './rooms-scale'
-import { PageMock } from './page-mock'
+import { PageAhead, PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
 import { PassagePill } from './passage-pill'
 import { PassageMenu } from './passage-menu'
@@ -69,6 +70,7 @@ export function ViewPlan({ state, meeting, fileMenu }: { state: DocumentViewStat
       tabIndex={0}
       className={cn(
         hasLifted && '[&_[data-page-keys]]:opacity-0',
+        (awaitsSheet || hasLifted) && '[&_[data-page-ahead]]:invisible',
         hasLifted && !awaitsSheet && '[&_[data-page-keys]]:duration-quick [&_[data-page-keys]]:transition-opacity [&_[data-page-keys]]:ease-out',
         'bg-desk focus-visible:ring-ring/60 relative flex min-h-0 min-w-0 flex-1 justify-center focus-visible:ring-2 focus-visible:ring-inset',
         fillsWell
@@ -136,8 +138,8 @@ function PlanContent({
   }
   if (state.opensAsPage) return <PlanPage state={state} well={well} />
   if (loading) {
-    const converting = surface.kind === 'pages' && surface.converted
-    return <PageMock skeleton caption={converting ? t('preview.renditionPending') : undefined} />
+    if (surface.kind === 'pages' && !surface.converted) return <PageAhead />
+    return <PageMock skeleton caption={surface.kind === 'pages' ? t('preview.renditionPending') : undefined} />
   }
   if (previewText) return <PlanText state={state} fileMenu={fileMenu} />
   if (shown) return state.pagesInWell ? <PlanPages state={state} meeting={meeting} well={well} fileMenu={fileMenu} /> : <PlanPicture state={state} />
@@ -242,7 +244,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
     look: plan.look,
   })
   const awaitsSheet = useIsSheetOnItsWay(file.id)
-  if (!state.wellSeen) return awaitsSheet ? <></> : <PageMock skeleton />
+  if (!state.wellSeen) return awaitsSheet ? <></> : <PageAhead />
   return (
     <ReviewStageContext.Provider value={stage}>
       <PdfDocumentView
@@ -301,6 +303,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         stageOverlay={
           <>
             {stepsThroughChanges && state.comparison && !awaitsSheet && <PlanComparisonSteps comparison={state.comparison} />}
+            {state.answer && interactive && <PlaceOffView answer={state.answer} />}
             {wordsShown && !stepsThroughChanges && <PlanRail state={state} footPx={wide ? 0 : coveredFoot} />}
             {desk && marks.menu && <DeskMenu at={desk} state={state} host={marks.menu} onClose={() => setDesk(null)} />}
           </>

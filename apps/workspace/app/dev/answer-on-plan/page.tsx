@@ -15,11 +15,16 @@ import '../annotations/install-fakes'
 
 const ANSWER = `Im Regelgeschoss passen drei Stellen nicht zum Fluchtweg.
 
-- Die Tür zu Wohnen 2 :place[A] schlägt in den Gang auf.
-- Das Bad :place[B] hat kein Fenster und keinen Lüftungsschacht.
-- Am Antritt der Stiege :place[C] fehlt die Laufbreite.
+- Die Tür zu Wohnen 2 :place[A]{name="Tür zu Wohnen 2"} schlägt in den Gang auf.
+- Das Bad :place[B]{name="Bad"} hat kein Fenster und keinen Lüftungsschacht.
+- Am Antritt der Stiege :place[C]{name="Antritt der Stiege"} fehlt die Laufbreite.
 
-Am dringendsten ist die Tür :place[A].`
+Am dringendsten ist die Tür :place[A]{name="Tür"}.
+
+| Stelle | Folge |
+|---|---|
+| :place[B] | Lüftung nachweisen |
+| :place[C] | Laufbreite eintragen |`
 
 const [, livingDoor] = DOORS
 const bath = region(334, 324, 446, 496)
@@ -83,9 +88,9 @@ export default function AnswerOnPlanPreview(): JSX.Element {
   }, [])
   return (
     <I18nProvider initialLocale="de">
-      <main className="bg-muted/40 grid h-dvh grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)] gap-4 p-4 phone:grid-cols-1 phone:grid-rows-[auto_minmax(0,1fr)]">
+      <main className="bg-muted/40 grid h-dvh grid-rows-[minmax(0,1fr)] grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)] gap-4 p-4 phone:grid-cols-1 phone:grid-rows-[auto_minmax(0,1fr)]">
         <PersonInks inks={INKS} />
-        <section className="min-w-0 self-center" data-testid="answer-on-plan-chat">
+        <section className="max-h-full min-h-0 min-w-0 self-center overflow-y-auto" data-testid="answer-on-plan-chat">
           {ready && <AgentResponse content={ANSWER} messageId={MESSAGE.id} timestamp={MESSAGE.timestamp} cards={CARDS} conversationId="dev-conversation" />}
         </section>
         <div className="bg-popover text-popover-foreground min-h-0 overflow-hidden rounded-2xl border shadow-lg">

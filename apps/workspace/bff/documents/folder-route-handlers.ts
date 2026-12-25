@@ -35,7 +35,7 @@ export function pageOfFolders<T>(folders: T[], query: { limit?: number; cursor?:
 }
 
 export function listFoldersHandler<P>(list: (params: P, session: AuthorizedSession) => Promise<FolderRow[]>) {
-  return async ({ session, params, request }: ApiContext<P>): Promise<unknown> => {
+  return async ({ session, params, request }: ApiContext<P>) => {
     const query = parseQuery(request, shelfFolderListQuerySchema)
     return pageOfFolders(await foldersForReader(session.organizationId, await list(params, session)), query)
   }
@@ -48,7 +48,7 @@ export function createFolderHandler<P>(
     input: { name: string; parentId: string | null },
   ) => Promise<Outcome<{ folder: FolderRow }>>,
 ) {
-  return async ({ session, params, request }: ApiContext<P>): Promise<unknown> => {
+  return async ({ session, params, request }: ApiContext<P>) => {
     const { name, parentId } = await parseJsonBody(request, createFolderSchema)
     const { folder } = unwrap(await create(params, session, { name, parentId: parentId ?? null }))
     return { folder }
@@ -63,7 +63,7 @@ export function updateFolderHandler<P extends { folderId: string }>(
     request: Request,
   ) => Promise<Outcome<{ folder: FolderRow }>>,
 ) {
-  return async ({ session, params, request }: ApiContext<P>): Promise<unknown> => {
+  return async ({ session, params, request }: ApiContext<P>) => {
     const body = await parseJsonBody(request, updateFolderSchema)
     const { folder } = unwrap(
       await update(params, session, {
@@ -79,7 +79,7 @@ export function updateFolderHandler<P extends { folderId: string }>(
 export function deleteFolderHandler<P extends { folderId: string }, R extends object = DeleteFolderResult>(
   remove: (params: P, session: AuthorizedSession, request: Request) => Promise<Outcome<{ result: R }>>,
 ) {
-  return async ({ session, params, request }: ApiContext<P>): Promise<unknown> =>
+  return async ({ session, params, request }: ApiContext<P>) =>
     unwrap(await remove(params, session, request)).result
 }
 
@@ -90,7 +90,7 @@ export function ensureFoldersHandler<P>(
     input: { parentId: string | null; paths: string[] },
   ) => Promise<Outcome<{ folders: FolderRow[]; folderIdByPath: Record<string, string> }>>,
 ) {
-  return async ({ session, params, request }: ApiContext<P>): Promise<unknown> => {
+  return async ({ session, params, request }: ApiContext<P>) => {
     const { parentId, paths } = await parseJsonBody(request, ensureFoldersSchema)
     const { folders, folderIdByPath } = unwrap(
       await ensure(params, session, { parentId: parentId ?? null, paths }),

@@ -25,6 +25,16 @@ describe('placeWords', () => {
     expect(wordsOf(`| Stelle | Bauteil |\n| --- | --- |\n| :place[B]${at} | Trennwand |`)).toEqual({ B: 'Trennwand' })
   })
 
+  it('says of a place in a table what the row says of it, with its name where both fit', () => {
+    const row = (cells: string) => wordsOf(`| Stelle | Befund |\n|---|---|\n| ${cells} |`)
+    expect(row(`Tür zum Bad :place[A]${at} | Lichte Breite **70 cm**. Nötig sind 80 cm.`)).toEqual({ A: 'Tür zum Bad · Lichte Breite 70 cm' })
+    expect(row(`Wand zwischen dem Gang und dem Stiegenhaus :place[A]${at} | Kein Durchgang ist eingezeichnet. Der Fluchtweg endet hier.`)).toEqual({
+      A: 'Kein Durchgang ist eingezeichnet',
+    })
+    const both = 'Beide schlagen in den Gang auf'
+    expect(row(`Tür zu Top 1 :place[C]${at} und Tür zu Top 2 :place[D]${at} | ${both}.`)).toEqual({ C: both, D: both })
+  })
+
   it('ends no sentence at an ordinal, an abbreviation or a decimal', () => {
     expect(wordsOf(`Im 1. OG misst die Tür :place[A]${at} z. B. 0.80 m.`)).toEqual({ A: 'Im 1. OG misst die Tür z. B. 0.80 m' })
   })

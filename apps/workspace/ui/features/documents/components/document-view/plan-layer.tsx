@@ -10,6 +10,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { useReviewCalibration, type ReviewCalibration } from '../../hooks/use-review-calibration'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { usePageInk } from '../../hooks/use-page-ink'
+import { useSheetView } from '../../hooks/use-sheet-view'
 import { usePlanTags } from '../../hooks/use-plan-tags'
 import { pageWideRatio } from '../../lib/sheet-snap'
 import { InlineMarkPeek } from '../inline-mark-peek'
@@ -81,6 +82,7 @@ export function PlanPageLayer({
   const { anchor, tags, size, taken } = usePlanTags({ page, review: { ...review, older: !review.revisions.isCurrent } })
   const answered = props.answer?.places.some((place) => place.page === page) ?? false
   const { ink, read } = usePageInk(anchor, { wanted: answered, taken, aspect: size.width > 0 ? size.height / size.width : 1 })
+  const view = useSheetView(anchor, { wanted: answered, size })
   return (
     <>
       <span ref={anchor} aria-hidden className="pointer-events-none absolute inset-0" />
@@ -102,7 +104,7 @@ export function PlanPageLayer({
           cardsBeside ? ({ placement }) => (review.draft && review.draft.page !== page ? null : card(placement)) : undefined
         }
       />
-      <AnswerPlacesLayer page={page} answer={props.answer} size={size} ink={ink} ready={read} />
+      <AnswerPlacesLayer page={page} answer={props.answer} size={size} ink={ink} ready={read} view={view} />
       <InlineMarkPeek page={page} review={review} />
     </>
   )

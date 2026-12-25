@@ -199,14 +199,14 @@ describe('an answer’s letters on the plan', () => {
     expect(letter('A')).not.toHaveAttribute('data-active')
   })
 
-  it('stay open at a press until pressed again, and give way to the one looked at', () => {
+  it('stay open at a press until pressed again, also while another is looked at', () => {
     render(<AnswerPlacesLayer page={1} answer={answer} size={SHEET} />)
     const open = () => screen.getAllByTestId('plan-answer-letter').filter((one) => one.dataset.active).map((one) => one.dataset.letter)
 
     fireEvent.click(letter('A'))
     expect(useAnswerOnPlan.getState().pointed).toMatchObject({ letter: 'A', from: 'plan' })
     act(() => hoverAnswerPlace('m1', 'B'))
-    expect(open()).toEqual(['B'])
+    expect(open()).toEqual(['A', 'B'])
     act(() => leaveAnswerPlace('m1', 'B'))
     expect(open()).toEqual(['A'])
     fireEvent.click(letter('A'))

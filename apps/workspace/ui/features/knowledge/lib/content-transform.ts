@@ -1,3 +1,5 @@
+import { asWebAnimation, motionBase, motionTravel } from '@/components/motion'
+
 export interface StackTransform {
   x: number
   y: number
@@ -9,8 +11,17 @@ const IDENTITY: StackTransform = { x: 0, y: 0, scale: 1 }
 const NEGLIGIBLE_SHIFT = 0.5
 const NEGLIGIBLE_SCALE = 1e-3
 
-const SETTLE_FALLBACK_MS = 400
-const TRAVEL_FALLBACK_MS = 900
+const STEPS = 24
+
+/** Said on the sheet while it travels to another place, so what would be in the way then can wait. */
+const MOVING = 'sheetMoving'
+
+/** Marks that lie on the stack and keep their own size while it is scaled. */
+const marksOn = (node: HTMLElement): HTMLElement[] => Array.from(node.querySelectorAll<HTMLElement>('[data-keeps-its-size]'))
+
+/** The inverse of a scale that runs evenly from `from` to 1. */
+export const sizeKept = (from: number): Keyframe[] =>
+  Array.from({ length: STEPS + 1 }, (_, step) => ({ scale: String(1 / (from + ((1 - from) * step) / STEPS)) }))
 
 export const isNegligible = (transform: StackTransform): boolean =>
   Math.abs(transform.x) < NEGLIGIBLE_SHIFT &&
@@ -20,34 +31,19 @@ export const isNegligible = (transform: StackTransform): boolean =>
 export const transformCss = (transform: StackTransform): string =>
   `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`
 
-/** How large the sheet is seen while it moves; what keeps its size on it, such as a place's dot, scales back by this. */
-const SHEET_SCALE = '--sheet-scale'
-
-/** Said on the sheet while it travels to another place, so what would be in the way then can wait. */
-const MOVING = 'sheetMoving'
-/** What keeps its size while the sheet grows or shrinks under it. */
-const KEEPS_SIZE = '[data-slot=place-marker]'
-const KEEP_STEPS = 24
-
-/** Holds the marks at their size through a transition of the sheet, on the same clock as the sheet, so they stay steady while a page is being drawn. */
-function keepSizes(node: HTMLElement, from: number): Animation[] {
-  const { transitionDuration, transitionTimingFunction } = getComputedStyle(node)
-  const duration = Number.parseFloat(transitionDuration) * (transitionDuration.includes('ms') ? 1 : 1000)
-  if (!(duration > 0)) return []
-  const frames = Array.from({ length: KEEP_STEPS + 1 }, (_, step) => ({ scale: String(1 / (from + ((1 - from) * step) / KEEP_STEPS)) }))
-  const easing = transitionTimingFunction.split(/,(?![^(]*\))/)[0]
-  return Array.from(node.querySelectorAll<HTMLElement>(KEEPS_SIZE), (mark) => mark.animate?.(frames, { duration, easing, fill: 'forwards' })).filter(Boolean)
+function show(node: HTMLElement, transform: StackTransform): void {
+  node.style.transform = transformCss(transform)
+  for (const mark of marksOn(node)) mark.style.scale = String(1 / transform.scale)
 }
 
-function place(node: HTMLElement, transform: StackTransform | null): void {
-  node.style.transform = transform ? transformCss(transform) : ''
-  if (transform) node.style.setProperty(SHEET_SCALE, String(transform.scale))
-  else node.style.removeProperty(SHEET_SCALE)
+function unset(node: HTMLElement): void {
+  for (const property of ['transform', 'transition', 'will-change']) node.style.removeProperty(property)
+  for (const mark of marksOn(node)) mark.style.removeProperty('scale')
 }
 
 export class ContentTransform {
   private node: HTMLElement | null = null
-  private settling: { timer: number; done: () => void } | null = null
+  private settling: { moves: readonly Animation[]; done: () => void } | null = null
   private live = false
   private readonly listeners = new Set<() => void>()
 
@@ -74,52 +70,47 @@ export class ContentTransform {
     node.style.transformOrigin = '0 0'
     node.style.willChange = 'transform'
     node.style.transition = 'none'
-    place(node, transform)
+    show(node, transform)
   }
 
   clear(): void {
     const node = this.node
     this.finish()
     this.live = false
-    if (!node) return
-    place(node, null)
-    node.style.transition = ''
-    node.style.willChange = ''
+    if (node) unset(node)
   }
 
-  settle(from: StackTransform, options: { animate: boolean; travel?: boolean }): void {
+  settle(from: StackTransform, options: { animate: boolean; travels?: boolean }): void {
     const node = this.node
     this.clear()
-    if (!node || isNegligible(from) || !options.animate) {
+    if (!node || isNegligible(from) || !options.animate || typeof node.animate !== 'function') {
       this.rest()
       return
     }
+    const timing = asWebAnimation(options.travels ? motionTravel : motionBase)
     node.style.transformOrigin = '0 0'
-    node.style.willChange = 'transform'
-    node.style.transition = 'none'
-    place(node, from)
-    void node.offsetWidth
-    if (options.travel) node.dataset[MOVING] = ''
-    node.style.transition = `transform ${options.travel ? 'var(--motion-travel) var(--ease-move)' : 'var(--motion-base) var(--ease-entrance)'}`
-    const kept = keepSizes(node, from.scale)
-    place(node, IDENTITY)
-    const done = (): void => {
-      node.removeEventListener('transitionend', onEnd)
-      if (!this.settling) return
-      window.clearTimeout(this.settling.timer)
-      this.settling = null
-      node.style.transition = ''
-      place(node, null)
-      for (const mark of kept) mark.cancel()
-      delete node.dataset[MOVING]
-      node.style.willChange = ''
-      this.rest()
+    if (options.travels) node.dataset[MOVING] = ''
+    const moves = [
+      node.animate([{ transform: transformCss(from) }, { transform: transformCss(IDENTITY) }], timing),
+      ...marksOn(node).map((mark) => mark.animate(sizeKept(from.scale), timing)),
+    ]
+    const settling = {
+      moves,
+      done: (): void => {
+        if (this.settling !== settling) return
+        this.settling = null
+        for (const move of moves) move.cancel()
+        delete node.dataset[MOVING]
+        this.rest()
+      },
     }
-    const onEnd = (event: TransitionEvent): void => {
-      if (event.target === node && event.propertyName === 'transform') done()
-    }
-    node.addEventListener('transitionend', onEnd)
-    this.settling = { timer: window.setTimeout(done, options.travel ? TRAVEL_FALLBACK_MS : SETTLE_FALLBACK_MS), done }
+    this.settling = settling
+    moves[0].onfinish = settling.done
+  }
+
+  /** Stops a movement where it is, for the next one to take over from there. */
+  hold(): void {
+    for (const move of this.settling?.moves ?? []) move.pause()
   }
 
   finish(): void {

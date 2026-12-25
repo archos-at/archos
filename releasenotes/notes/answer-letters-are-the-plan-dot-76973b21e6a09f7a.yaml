@@ -3,6 +3,10 @@
 # date: 2026-12-25
 improvements:
   - >
-    When an answer names places on a plan, pointing at a letter in the text
-    opens its dot on the plan with what ARCHOS says there, and pointing at
-    the dot lights up the letter. A click on the letter zooms to the place.
+    When an answer names places on a plan, their names in the text are now
+    buttons with the letter that stands on the plan. A click glides to the
+    place, and a second click or Escape glides back.
+  - >
+    Pointing at such a name opens its dot on the plan with what ARCHOS says
+    about it. If the place is out of view, the edge of the plan shows which
+    way it lies.

@@ -10,9 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
-import { ArrowRight, ListChecks } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { distinguishingTailLength } from '@/lib/text/middle-truncate'
 import { sharedSheetName } from '@/lib/documents/sheet-name'
@@ -23,6 +21,7 @@ import { useRevisionVisualChanges } from '../../hooks/use-revision-visual-change
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
+import { ChangesButton } from './changes-button'
 import { ChangeList, ChangesRail } from './change-list'
 import type { MarkPlaces } from './mark-place'
 import { RecheckList } from './recheck-list'
@@ -30,10 +29,11 @@ import { heldMoves } from './lib/findings'
 import { PlanFindingsList } from './plan-findings'
 import { usePlanFindings } from './use-plan-findings'
 import { useMarkRecheck } from './use-mark-recheck'
-import { StageBar, SwatchLabel } from './compare-atoms'
+import { OverlayLegend, StageBar } from './compare-atoms'
 import { Stage, StageNotice, type Side } from './compare-stage'
 import { MarkButton, ModeSwitch, PageNav, ZoomControl, type MarkState } from './compare-toolbar'
 import { captureRevisionCompared } from './lib/compare-analytics'
+import { findingSelector, markErrorKey, middleOf, regionSelector } from './lib/stage-places'
 import { compareKeyAction, keyBelongsToTarget } from './lib/keys'
 import { openPageSource } from './lib/page-source'
 import { readChangesFolded, readChosenMode, rememberChangesFolded, rememberChosenMode } from './lib/compare-memory'
@@ -57,7 +57,7 @@ import {
   regionsOnPage,
   type PageAnswer,
 } from './lib/regions'
-import { NEWER_INK, OLDER_INK, UNCHANGED_INK, paperVariables } from './lib/tint'
+import { paperVariables } from './lib/tint'
 import { factsWords, wordedRegions } from '@/lib/documents/revision-change-words'
 import { useActiveRegion } from './use-active-region'
 import { usePageSize, usePageSource } from './use-page-sources'
@@ -558,19 +558,7 @@ export function RevisionCompare({
             </div>
             {!blocked && (
               <StageBar className={cn(phone && mode !== 'overlay' && 'hidden')}>
-                {mode === 'overlay' && (
-                  <>
-                    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label={t('compare.legendLabel')} data-testid="compare-legend">
-                      <SwatchLabel ink={OLDER_INK} title={shownName(older)}>
-                        {t('compare.legendOlder')}
-                      </SwatchLabel>
-                      <SwatchLabel ink={NEWER_INK} title={shownName(newer)}>
-                        {t('compare.legendNewer')}
-                      </SwatchLabel>
-                      <SwatchLabel ink={UNCHANGED_INK}>{t('compare.legendUnchanged')}</SwatchLabel>
-                    </ul>
-                  </>
-                )}
+                {mode === 'overlay' && <OverlayLegend older={shownName(older)} newer={shownName(newer)} />}
                 {mode !== 'overlay' && (
                   <span className="text-muted-foreground hidden text-xs md:inline pointer-coarse:hidden" aria-hidden>
                     {t('compare.keysHintVisible')}
@@ -648,55 +636,5 @@ export function RevisionCompare({
         </div>
       </DialogContent>
     </Dialog>
-  )
-}
-
-const regionSelector = (number: number): string => `[data-testid="compare-region"][data-region="${number}"]`
-
-const middleOf = ({ x, w }: CompareRegion): number => Math.round((x + w / 2) * 100)
-
-const findingSelector = (key: string): string =>
-  `:is([data-testid="compare-finding-place"], [data-testid="compare-opening-place"])[data-finding="${key}"]`
-
-function markErrorKey(status: number | null): 'compare.markNotRead' | 'compare.markUnavailable' | 'compare.markFailed' {
-  if (status === 409) return 'compare.markNotRead'
-  if (status === 502 || status === 503) return 'compare.markUnavailable'
-  return 'compare.markFailed'
-}
-
-function ChangesButton({
-  label,
-  count,
-  busy,
-  open,
-  onOpen,
-  className,
-}: {
-  label: string
-  count: number
-  busy: boolean
-  open: boolean
-  onOpen: () => void
-  className?: string
-}): JSX.Element {
-  return (
-    <Button
-      type="button"
-      variant="secondary"
-      size="sm"
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      data-testid="compare-changes-open"
-      onClick={onOpen}
-      className={cn('shrink-0 gap-1.5 pointer-coarse:h-11', className)}
-    >
-      {busy ? <Spinner size="xs" aria-hidden /> : <ListChecks aria-hidden />}
-      {label}
-      {count > 0 && (
-        <span className="bg-foreground text-background rounded-full px-1.5 text-[11px] leading-4 font-semibold tabular-nums">
-          {count}
-        </span>
-      )}
-    </Button>
   )
 }

@@ -22,6 +22,7 @@ import { usePdfQuoteSelection } from '../hooks/use-pdf-quote-selection'
 import { usePdfTextSearch } from '../hooks/use-pdf-text-search'
 import { usePdfRegionFrame } from '../hooks/use-pdf-region-frame'
 import { usePdfFocusFrame } from '../hooks/use-pdf-focus-frame'
+import { usePdfGlide } from '../hooks/use-pdf-glide'
 import { useNamedPages } from '../hooks/use-named-pages'
 import { usePdfZoom } from '../hooks/use-pdf-zoom'
 
@@ -215,6 +216,8 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     setPing,
   })
 
+  const glide = usePdfGlide({ contentRef, pageRefs, zoomRef, setZoom, stackTransform, targetWidth })
+
   usePdfFocusFrame({
     focus,
     ready: Boolean(doc) && defaultAspect !== null && targetWidth > 0,
@@ -222,8 +225,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     pageRefs,
     zoomRef,
     maxZoomRef,
-    setZoom,
-    glide: { transform: stackTransform, stackRef: contentRef },
+    glide,
     foot: sheetIsAboutFocus ? coveredFootPx : 0,
   })
 

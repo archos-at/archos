@@ -52,6 +52,8 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
     )
   }
 
+  const isHere = Boolean(doc) && isInPlace
+
   return (
     <div
       className={cn('@container flex min-h-0 min-w-0 flex-1 flex-col', REPLAY_BLOCK_CLASS, className)}
@@ -78,6 +80,30 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
               data-testid="pdf-page-before"
               className={cn('duration-base pointer-events-none absolute inset-0 transition-opacity ease-out motion-reduce:transition-none', isInPlace && 'opacity-0')}
             />
+          )}
+          {!before.lingers && (
+            <div
+              aria-hidden={isHere || undefined}
+              data-page-ahead=""
+              className={cn(
+                'duration-base pointer-events-none absolute inset-0 flex justify-center overflow-hidden px-3 pt-4 transition-opacity ease-out motion-reduce:transition-none',
+                bleed && 'phone:pt-2 phone:px-1',
+                isHere && 'opacity-0',
+              )}
+            >
+              <PageSheet
+                data-testid={isHere ? undefined : 'pdf-page-placeholder'}
+                className="flex h-fit shrink-0 justify-center pt-16"
+                style={{ width: targetWidth || undefined, aspectRatio: `1 / ${PLACEHOLDER_PAGE_ASPECT}` }}
+              >
+                {!doc && (
+                  <span className="animate-in fade-in-0 fill-mode-backwards inline-flex items-center gap-2 self-start text-sm text-muted-foreground delay-700 motion-reduce:animate-none">
+                    <Spinner size="sm" />
+                    {t('viewer.loading')}
+                  </span>
+                )}
+              </PageSheet>
+            </div>
           )}
           {/* Focusable on purpose. A bare scrollable div is not reachable by
               keyboard in most engines, so without a tabindex a keyboard-only
@@ -109,26 +135,6 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
                 : undefined
             }
           >
-            {/* PAGE-SHAPED while it loads: the same sheet a page is drawn on,
-                at the width the first page will take and the ISO 216 proportion
-                most documents here have, so the document arrives INTO it. */}
-            {!doc && (
-              <div className="animate-in fade-in-0 fill-mode-backwards my-auto flex flex-col items-center delay-700 motion-reduce:animate-none">
-                <PageSheet
-                  data-testid="pdf-page-placeholder"
-                  className="flex w-full justify-center pt-16"
-                  style={{
-                    width: targetWidth || undefined,
-                    aspectRatio: `1 / ${PLACEHOLDER_PAGE_ASPECT}`,
-                  }}
-                >
-                  <span className="inline-flex items-center gap-2 self-start text-sm text-muted-foreground">
-                    <Spinner size="sm" />
-                    {t('viewer.loading')}
-                  </span>
-                </PageSheet>
-              </div>
-            )}
             {/* `relative`: the quote bar is positioned against this stack, so it
                 travels with the words it is offering to quote. `w-fit min-w-full`:
                 zoomed past the frame, the stack is as wide as its widest page and

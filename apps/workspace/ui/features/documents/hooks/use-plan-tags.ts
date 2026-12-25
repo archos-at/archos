@@ -1,5 +1,6 @@
 'use client'
 
+import { flushSync } from 'react-dom'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { drawnPins } from '../lib/drawn-pins'
 import { pinStacks } from '../lib/pin-stacks'
@@ -92,7 +93,7 @@ function usePageBoxes(anchor: RefObject<HTMLElement | null>): { size: Size; text
     if (typeof ResizeObserver !== 'undefined') {
       const resize = new ResizeObserver(([entry]) => {
         const { width, height } = entry.contentRect
-        setSize((current) => (current.width === width && current.height === (height || 0) ? current : { width, height: height || 0 }))
+        flushSync(() => setSize((current) => (current.width === width && current.height === (height || 0) ? current : { width, height: height || 0 })))
         soon()
       })
       resize.observe(node)
