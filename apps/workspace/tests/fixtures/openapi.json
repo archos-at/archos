@@ -53039,14 +53039,6 @@
                       "version": {
                         "const": 1
                       },
-                      "corpus_collection": {
-                        "default": "base_corpus",
-                        "type": "string"
-                      },
-                      "language": {
-                        "default": "",
-                        "type": "string"
-                      },
                       "states": {
                         "default": {},
                         "type": "object",
@@ -53055,21 +53047,6 @@
                             "string",
                             "null"
                           ]
-                        }
-                      },
-                      "corpus_note": {
-                        "default": "",
-                        "type": "string"
-                      },
-                      "doctrine": {
-                        "default": "",
-                        "type": "string"
-                      },
-                      "parcel_tags": {
-                        "default": [],
-                        "type": "array",
-                        "items": {
-                          "type": "string"
                         }
                       },
                       "entries": {
