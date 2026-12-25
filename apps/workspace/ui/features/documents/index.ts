@@ -10,18 +10,11 @@ export { FolderPickerList, FolderPickerSheet, PickerRow } from './components/fol
 export { NewFolderDialog } from './components/new-folder-dialog'
 export { FileExtChip } from './components/file-ext-chip'
 export { documentFilesHref } from './lib/document-question'
-export { openReviewAt, readReviewParams, reviewFilesHref } from './lib/open-review'
 export { FollowSwitch } from './components/mail-thread/follow-switch'
 export { InboundMailWaitingLine } from './components/inbound-mail-waiting-line'
-export { FolderBreadcrumbRow, FolderCard, FolderCardSkeleton } from './components/folder-navigation'
-export { FileGrid } from './components/file-grid'
+export { FolderBreadcrumbRow } from './components/folder-navigation'
 export { FolderAccessMark } from './components/folder-access-mark'
-export { SaveToProjectDialog, type SaveToProjectChoice } from './save-to-project'
-export {
-  OfficeShelfPlaces,
-  OFFICE_SHELF_FILES_HREF,
-  OFFICE_SHELF_NORMS_HREF,
-} from './components/office-shelf-places'
+export { OFFICE_SHELF_FILES_HREF } from './components/office-shelf-places'
 export {
   OfficeShelfHeader,
   OfficeShelfWorkspace,
@@ -36,7 +29,7 @@ export { ProjectUppyUpload as ShelfUploadControl } from './components/project-up
 export { FileDropOverlay } from './components/file-drop-overlay'
 export { Composer, type ComposerSend } from './components/review/composer'
 export { MarkBody } from './components/review/mark-body'
-export { MarkPlace, markRegion } from './components/review/mark-place'
+export { MarkPlace } from './components/review/mark-place'
 export {
   useDocumentReview,
   type DocumentReview,

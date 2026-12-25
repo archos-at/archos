@@ -5,7 +5,7 @@ import type { ComposerPrefill, ComposerSubject } from '@/features/chat/types'
 import type { DraftMention } from '@/lib/mentions/mention-text'
 import { InputArea } from './InputArea'
 import { emptyRunLedger, setRunStatus } from '@/lib/runs/run-ledger'
-import { publishThreadRole, publishThreadSharing, resetThreadSharing } from '@/shared/collaboration/thread-sharing'
+import { publishThreadRole, publishThreadSharing, publishTurnActor, resetThreadSharing } from '@/shared/collaboration/thread-sharing'
 import { useWebSocketChat, useIsCurrentSessionBusy } from '@/features/chat'
 import { useFileUpload, useFileDragDrop } from '@/features/documents'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -352,6 +352,18 @@ describe('InputArea', () => {
     await user.type(screen.getByRole('textbox'), 'approve')
     await user.click(sendButton)
     expect(mockRespondToInteraction).toHaveBeenCalledWith('approve')
+  })
+
+  test.each([
+    ['Anna Berger', { name: 'Anna Berger' }, 'Anna Berger’s question'],
+    ['somebody the member list does not name', { name: null }, 'another person’s question'],
+  ])('waits while the agent answers %s', (_, actor, whose) => {
+    publishThreadSharing('session-1', true)
+    publishThreadRole('session-1', 'owner')
+    publishTurnActor('session-1', actor)
+    render(<InputArea isAuthenticated canCollaborate connectionMode="sse" />)
+    expect(screen.getByRole('textbox')).toBeDisabled()
+    expect(screen.getByTestId('composer-busy-hint')).toHaveTextContent(whose)
   })
 
   describe('a viewer in a shared thread', () => {

@@ -167,7 +167,6 @@ export const collaboration: typeof en.collaboration = {
         'Alle in Ihrer Organisation können ebenfalls mitlesen und mitschreiben.',
       viaVisibilityPrivate: 'Nur die hier aufgeführten Personen.',
       namedHeading: 'Namentlich eingeladen',
-      derivedMore: 'und {count, plural, one {eine weitere} other {# weitere}}',
     },
   },
 
@@ -271,6 +270,7 @@ export const collaboration: typeof en.collaboration = {
       label: 'Weitergeben',
       done: '{name} hat es jetzt.',
       nobody: 'Hier kann sonst niemand antworten.',
+      failed: 'Die Personen konnten nicht geladen werden.',
     },
     shelf: {
       label: 'Weggelegtes',
@@ -316,12 +316,6 @@ export const collaboration: typeof en.collaboration = {
       position: '{at} von {of}',
       previous: 'Vorige',
       next: 'Nächste',
-    },
-    verb: {
-      answer: 'Antworten',
-      decide: 'Entscheiden',
-      settle: 'Erledigen',
-      look: 'Ansehen',
     },
     entryMore: '+ {count} weitere',
     bell: {
@@ -1203,6 +1197,8 @@ export const collaboration: typeof en.collaboration = {
     spectatorFailed: 'Diese Antwort endete mit einem Fehler.',
     composerBusy:
       '{productName} beantwortet gerade die Frage von {name} – Sie können senden, sobald das erledigt ist.',
+    composerBusyUnnamed:
+      '{productName} beantwortet gerade die Frage einer anderen Person – Sie können senden, sobald das erledigt ist.',
     accessLost:
       'Dieser Chat ist für Sie nicht mehr verfügbar. Was Sie hier sehen, ist eine lokale Kopie und wird nicht mehr aktualisiert.',
     viewerNotice:

@@ -92,10 +92,6 @@ export function subscribeToConnection(listener: (connected: boolean) => void): (
   }
 }
 
-export function isConnected(): boolean {
-  return connected
-}
-
 export function __resetEventHub(): void {
   listeners.clear()
   connectionListeners.clear()

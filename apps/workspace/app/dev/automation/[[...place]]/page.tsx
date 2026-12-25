@@ -5,8 +5,8 @@ import { use } from 'react'
 import { notFound } from 'next/navigation'
 import { I18nProvider } from '@/i18n'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
-import { AutomationPanel } from '@/features/automation/components/automation-panel'
 import { RecommendedPanel } from '@/features/automation/components/recommended-panel'
+import { TasksPanel } from '@/features/tasks/components/tasks-panel'
 import { AUTOMATION_PROJECT_ID, installAutomationShim } from '../../_fixtures/automation'
 
 const BASE = '/dev/automation'
@@ -31,7 +31,7 @@ export default function AutomationDevPage({ params }: { params: Promise<{ place?
           {recommended ? (
             <RecommendedPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs basePath={BASE} pathname={pathname} />
           ) : (
-            <AutomationPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs basePath={BASE} pathname={pathname} />
+            <TasksPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs basePath={BASE} pathname={pathname} />
           )}
         </ProjectSectionFrame>
       </main>

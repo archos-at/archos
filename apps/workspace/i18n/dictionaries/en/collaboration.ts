@@ -160,7 +160,6 @@ export const collaboration = {
       viaVisibilityOrganization: 'Everyone in your organization can also read and contribute.',
       viaVisibilityPrivate: 'Only the people listed here.',
       namedHeading: 'Invited by name',
-      derivedMore: 'and {count} more',
     },
   },
 
@@ -264,6 +263,7 @@ export const collaboration = {
       label: 'Pass on',
       done: '{name} has it now.',
       nobody: 'Nobody else can answer here.',
+      failed: 'The people could not be loaded.',
     },
     shelf: {
       label: 'Put away',
@@ -309,12 +309,6 @@ export const collaboration = {
       position: '{at} of {of}',
       previous: 'Previous',
       next: 'Next',
-    },
-    verb: {
-      answer: 'Answer',
-      decide: 'Decide',
-      settle: 'Settle',
-      look: 'Look',
     },
     entryMore: '+ {count} more',
     bell: {
@@ -1188,6 +1182,7 @@ export const collaboration = {
     spectatorApproval: '{productName} is waiting for permission to use “{call}”.',
     spectatorFailed: 'This turn ended with an error.',
     composerBusy: '{productName} is answering {name}’s question — you can send once it finishes.',
+    composerBusyUnnamed: '{productName} is answering another person’s question — you can send once it finishes.',
     accessLost:
       'This conversation is no longer available to you. What you see is a local copy and will not update.',
     viewerNotice: 'You can read along here. An owner can give you write access from the sharing dialog.',
