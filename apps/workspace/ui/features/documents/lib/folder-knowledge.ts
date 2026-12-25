@@ -182,10 +182,7 @@ export interface FolderBrief {
   contents: CountedLabel[]
   attention: {
     failed: BriefDocument[]
-    held: BriefDocument[]
-    unplaced: BriefDocument[]
   }
-  reading: FileItem[]
   hotspots: FolderLocation[]
   topics: CountedLabel[]
   photos: PhotoSpan | null
@@ -195,7 +192,6 @@ export interface PhotoSpan {
   count: number
   from: string
   to: string
-  located: number
 }
 
 export const MAX_HOTSPOTS = 4
@@ -240,19 +236,14 @@ export function buildFolderBrief(
   const contents = new Map<string, number>()
   const topics = new Map<string, number>()
   const captured: string[] = []
-  let located = 0
-  const attention: FolderBrief['attention'] = { failed: [], held: [], unplaced: [] }
-  const reading: FileItem[] = []
+  const attention: FolderBrief['attention'] = { failed: [] }
   const typeSet = new Set<string>(DOCUMENT_TYPE_TAGS)
   const disciplineSet = new Set<string>(DISCIPLINE_TAGS)
 
   for (const file of subtree) {
     const state = readStateOf(file.status)
     if (state === 'failed') attention.failed.push(file)
-    else if (state === 'held') attention.held.push(file)
-    else if (state === 'reading') reading.push(file)
     if (state !== 'readable') continue
-    if (documentTypeOf(file.tags) === undefined) attention.unplaced.push(file)
     for (const tag of new Set(file.tags ?? [])) {
       if (typeSet.has(tag)) types.set(tag, (types.get(tag) ?? 0) + 1)
       else if (disciplineSet.has(tag)) disciplines.set(tag, (disciplines.get(tag) ?? 0) + 1)
@@ -264,10 +255,7 @@ export function buildFolderBrief(
       topics.set(topic, (topics.get(topic) ?? 0) + 1)
     }
     const capturedAt = file.capture?.capturedAt
-    if (capturedAt) {
-      captured.push(capturedAt.slice(0, 10))
-      if (file.capture?.latitude !== undefined && file.capture?.longitude !== undefined) located += 1
-    }
+    if (capturedAt) captured.push(capturedAt.slice(0, 10))
   }
   captured.sort()
 
@@ -278,12 +266,11 @@ export function buildFolderBrief(
     disciplines: countLabels(disciplines, DISCIPLINE_TAGS),
     contents: countLabels(contents, CONTENT_ORDER),
     attention,
-    reading,
     hotspots: findHotspots(files, folders, folderId),
     topics: countLabels(topics, []).slice(0, MAX_BRIEF_TOPICS),
     photos:
       captured.length > 0
-        ? { count: captured.length, from: captured[0], to: captured[captured.length - 1], located }
+        ? { count: captured.length, from: captured[0], to: captured[captured.length - 1] }
         : null,
   }
 }
@@ -338,10 +325,7 @@ export function buildFolderBriefFromSummary(
     contents: [],
     attention: {
       failed: summary.failed.filter((document) => inSubtree(document.folderId)).map((document) => ({ id: document.id })),
-      held: [],
-      unplaced: [],
     },
-    reading: [],
     hotspots: hotspotsFrom(direct, folders, folderId),
     topics: [],
     photos: null,

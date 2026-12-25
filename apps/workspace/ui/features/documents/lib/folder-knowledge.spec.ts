@@ -286,12 +286,8 @@ describe('buildFolderBrief', () => {
     ])
   })
 
-  it('lists the documents that need a person, by why, and those still being read', () => {
-    const brief = buildFolderBrief(files, TREE, 'A')
-    expect(brief.attention.failed).toEqual([f1])
-    expect(brief.attention.held).toEqual([q1])
-    expect(brief.attention.unplaced).toEqual([u1])
-    expect(brief.reading).toEqual([p1])
+  it('lists the documents whose reading failed', () => {
+    expect(buildFolderBrief(files, TREE, 'A').attention.failed).toEqual([f1])
   })
 
   it('builds the shelf root from every document', () => {
@@ -437,9 +433,9 @@ describe('selectInBrief', () => {
     expect(brief.photos?.count).toBe(1)
   })
 
-  it('opens the readable documents in no document type, the set the brief lists as unplaced', () => {
+  it('opens the readable documents in no document type, as many as the brief counts as unplaced', () => {
     expect(ids({ kind: 'unplaced' })).toEqual(['untyped'])
-    expect(brief.attention.unplaced.map((f) => f.id)).toEqual(['untyped'])
+    expect(brief.tally.unplaced).toBe(1)
   })
 })
 
