@@ -5820,6 +5820,10 @@
     "de": "In einem Projekt ohne gespeicherte Notizen antwortet Piloti bis zu einer Sekunde schneller, weil es nicht mehr darauf wartet, Ihre Frage mit nicht vorhandenen Notizen abzugleichen."
   },
   {
+    "en": "In a project's mail inbox, the mails you loaded with \"Load more\" and the ones you ticked stay when you open another mail.",
+    "de": "Im Posteingang eines Projekts bleiben die mit „Weitere laden“ geladenen und die angehakten Mails erhalten, wenn Sie eine andere Mail öffnen."
+  },
+  {
     "en": "In a project, asking for a whole OIB-Richtlinie now lists the edition that binds in the project's Bundesland first in each part and marks it „gilt für dieses Projekt“. Without a project the newest edition stays first.",
     "de": "In einem Projekt wird bei der Suche nach einer ganzen OIB-Richtlinie jetzt in jedem Abschnitt zuerst die im Bundesland des Projekts maßgebliche Ausgabe angezeigt und mit „gilt für dieses Projekt“ gekennzeichnet. Ohne Projekt bleibt die neueste Ausgabe an erster Stelle."
   },

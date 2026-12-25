@@ -34,6 +34,7 @@ import { refreshInboundMailWaiting, resetInboundMailWaitingForTests } from '@/ho
 import { SHORTCUTS_PREFERENCE_KEY } from '@/hooks/use-shortcuts-preference'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import { TOOL_ROW_SEARCH_CLASS } from '@/features/documents'
+import { resetListMemoryForTests } from '../lib/list-memory'
 import { resetHeldFilingsForTests } from '../lib/use-held-filings'
 import { InboundMailWorkspace } from './inbound-mail-workspace'
 
@@ -78,6 +79,7 @@ async function landingReported(toastId = 'toast-1'): Promise<void> {
 beforeEach(() => {
   vi.clearAllMocks()
   resetHeldFilingsForTests()
+  resetListMemoryForTests()
   resetInboundMailWaitingForTests()
   media.phone = false
   window.localStorage.removeItem(SHORTCUTS_PREFERENCE_KEY)
@@ -655,6 +657,21 @@ describe('InboundMailWorkspace', () => {
       renderWorkspace('worst-case', { client, initialList: listPage(items.slice(0, 25), '25'), initialChecked: [items[1].id, items.at(-1)!.id] })
       return { client, list, items }
     }
+
+    it('still has them and the ticks after another mail is opened, which mounts the list again', async () => {
+      const { client, items } = pagedClient()
+      const first = listPage(items.slice(0, 25), '25')
+      const before = renderWorkspace('worst-case', { client, initialList: first, initialChecked: [items[1].id] })
+      await userEvent.click(screen.getByRole('button', { name: 'Load more' }))
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull())
+      const loaded = rows()
+      before.unmount()
+
+      renderWorkspace('worst-case', { client, initialList: first, mailId: items[2].id, initialChecked: undefined })
+
+      expect(rows()).toEqual(loaded)
+      expect(screen.getByTestId('inbound-mail-selection-bar')).toHaveAccessibleName('1 selected')
+    })
 
     it('keeps them and the ticks on them when the list is read again', async () => {
       const { client, items } = renderFirstPage()
