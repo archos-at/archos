@@ -45,6 +45,7 @@ export const PaperSheet = forwardRef<HTMLDivElement, { width: number; height: nu
     return (
       <div
         ref={ref}
+        data-compare-paper=""
         className="ring-border relative isolate m-auto shrink-0 bg-[var(--compare-paper)] shadow-sm ring-1"
         style={{ width, height }}
       >
@@ -56,7 +57,7 @@ export const PaperSheet = forwardRef<HTMLDivElement, { width: number; height: nu
 
 export function PaneCaption({ caption, name, tail }: { caption: string; name: string; tail?: number }): JSX.Element {
   return (
-    <div className="flex h-7 min-w-0 items-center gap-2 px-2">
+    <div className="flex h-7 min-w-0 items-center gap-2 px-4">
       <SectionLabel className="shrink-0">{caption}</SectionLabel>
       <MiddleTruncate text={name} tail={tail} className="text-foreground text-xs" />
     </div>

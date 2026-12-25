@@ -81,9 +81,6 @@ function panel(overrides: Partial<React.ComponentProps<typeof IfcCompliancePanel
   return render(
     <IfcCompliancePanel
       rules={[FAILING, UNDECIDABLE, STOOD_DOWN]}
-      shoppingList={[
-        { path: 'Pset_WallCommon.FireRating', elements: 34, rules: ['oib2-fire-resistance-load-bearing'] },
-      ]}
       isLoading={false}
       error={null}
       onShowElements={vi.fn()}
@@ -98,34 +95,38 @@ function panel(overrides: Partial<React.ComponentProps<typeof IfcCompliancePanel
 }
 
 describe('IfcCompliancePanel', () => {
-  it('leads with what needs the architect, open, and folds what is settled to its count', async () => {
-    const passing = rule({ ruleId: 'oib4-stair-rise-run-ratio', titleDe: 'Treppen', passed: 3 })
+  const listed = (testId: string) => within(screen.getByTestId(testId)).getAllByRole('button').filter((button) => button.dataset.rule).map((button) => button.dataset.rule)
+
+  it('lists what needs the architect first with the first one open, and what is settled in one line each', async () => {
+    const passing = rule({ ruleId: 'oib4-stair-rise-run-ratio', titleDe: 'Treppen — Steigungsverhältnis', passed: 3 })
     const empty = rule({ ruleId: 'oib5-sound-insulation-declared', titleDe: 'Trennbauteile' })
     panel({ rules: [passing, empty, STOOD_DOWN, UNDECIDABLE, FAILING] })
-    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
-      'Not met1',
-      'Not decidable1',
-      'Met1',
-      'Not applied1',
-      'No elements in the model1',
-    ])
+    expect(listed('model-check-open')).toEqual([FAILING.ruleId, UNDECIDABLE.ruleId])
+    expect(listed('model-check-settled')).toEqual([passing.ruleId, STOOD_DOWN.ruleId, empty.ruleId])
+    expect(screen.getByTestId('model-check-tally')).toHaveTextContent('2 open · 1 met · 2 not checked')
     expect(screen.getByText('T-14')).toBeVisible()
-    expect(screen.queryByText('Treppen')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /^Met/ }))
-    expect(screen.getByText('Treppen')).toBeInTheDocument()
-    expect(screen.getByText('3 met')).toBeInTheDocument()
+    expect(screen.queryByText('AW 38')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Treppen: Steigungsverhältnis/ }))
+    expect(screen.getByText('Met on 3 elements')).toBeInTheDocument()
   })
 
   it('keeps the undecidable elements of a rule that also fails', () => {
     panel({ rules: [{ ...FAILING, undecidable: 1, unknowns: UNDECIDABLE.unknowns }] })
-    expect(screen.getByText(/^2 not met/)).toBeInTheDocument()
-    expect(screen.getByText(/^1 not decidable/)).toBeInTheDocument()
-    expect(screen.getByText('12 met')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'AW 38' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /2 of 15 not met · 1 of 15 not decidable/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^AW 38/ })).toBeInTheDocument()
+  })
+
+  it('shows a measured value alone, and a reading once under the elements that share it', () => {
+    const shared = 'Kein U-Wert am Bauteil hinterlegt'
+    const element = (globalId: string) => ({ ...UNDECIDABLE.unknowns[0], globalId, name: globalId, reading: shared })
+    panel({ rules: [{ ...FAILING, failures: [{ ...FAILING.failures[0], measured: '0,70 m' }], undecidable: 2, unknowns: [element('a'), element('b')] }] })
+    expect(screen.getByText('0,70 m')).toBeInTheDocument()
+    expect(screen.queryByText(FAILING.failures[0].reading)).not.toBeInTheDocument()
+    expect(screen.getAllByText(`${shared}.`)).toHaveLength(1)
   })
 
   it('names what the model lacks only for a rule that still waits on it', () => {
-    const { unmount } = panel()
+    const { unmount } = panel({ rules: [UNDECIDABLE] })
     expect(screen.getByText('Pset_WallCommon.FireRating')).toBeInTheDocument()
     unmount()
     panel({ rules: [FAILING] })
@@ -149,11 +150,10 @@ describe('IfcCompliancePanel', () => {
   it('shows a failing element in the model, or every element the rule failed on', async () => {
     const onShowElements = vi.fn()
     panel({ onShowElements })
-    await userEvent.click(screen.getByRole('button', { name: 'T-14' }))
+    await userEvent.click(screen.getByRole('button', { name: /^T-14/ }))
     expect(onShowElements).toHaveBeenLastCalledWith(['g-door-1'], 'fail')
 
-    const group = screen.getByText(/^2 not met/).closest('p')
-    await userEvent.click(within(group!).getByRole('button'))
+    await userEvent.click(screen.getByRole('button', { name: 'Show in model' }))
     expect(onShowElements).toHaveBeenLastCalledWith(['g-door-1', 'g-door-2'], 'fail')
   })
 
@@ -166,7 +166,7 @@ describe('IfcCompliancePanel', () => {
   })
 
   it('reports a failed run instead of an empty check', () => {
-    panel({ rules: null, shoppingList: null, error: 'load-failed' })
+    panel({ rules: null, error: 'load-failed' })
     expect(screen.getByText('The requirement check could not be run.')).toBeInTheDocument()
     expect(screen.queryByText(/no legal advice/)).not.toBeInTheDocument()
   })
@@ -191,9 +191,9 @@ describe('IfcCompliancePanel', () => {
       expect(ruleStanding({ ...CONFIRMED, confirmationStale: true })).toBe('undecidable')
     })
 
-    it('takes the focus along when a signed rule moves to its new group', async () => {
+    it('takes the focus along when a signed rule moves to its new place', async () => {
       const open: BimRuleResultWithConfirmation = { ...CONFIRMED, confirmation: null }
-      const props = { shoppingList: null, isLoading: false, error: null, onShowElements: vi.fn(), confirmationsFailed: false, onRetryConfirmations: vi.fn(), missingFacts: [], askHref: null, bcfHref: null }
+      const props = { isLoading: false, error: null, onShowElements: vi.fn(), confirmationsFailed: false, onRetryConfirmations: vi.fn(), missingFacts: [], askHref: null, bcfHref: null }
       function Page() {
         const [rules, setRules] = useState([open])
         return <IfcCompliancePanel {...props} rules={rules} onConfirm={async () => setRules([CONFIRMED])} />
@@ -201,13 +201,13 @@ describe('IfcCompliancePanel', () => {
       render(<Page />)
       await userEvent.click(screen.getByRole('button', { name: 'Confirm manually' }))
       await userEvent.click(screen.getByRole('button', { name: 'Save confirmation' }))
-      await waitFor(() => expect(screen.getByRole('button', { name: /^Confirmed manually/ })).toHaveFocus())
+      await waitFor(() => expect(screen.getByRole('button', { name: /Confirmed manually/ })).toHaveFocus())
     })
 
     it('lands the reader in the note field they just asked for', async () => {
       panel({ rules: [rule({ ruleId: 'oib2-fire-resistance-load-bearing', undecidable: 34 })], onConfirm: vi.fn() })
       await userEvent.click(screen.getByRole('button', { name: 'Confirm manually' }))
-      expect(document.activeElement).toBe(screen.getByLabelText('Why this is settled'))
+      expect(document.activeElement).toBe(screen.getByLabelText('Why this is settled (optional)'))
     })
 
     it('gives focus back to the button that opened the form when it is cancelled', async () => {
@@ -220,7 +220,7 @@ describe('IfcCompliancePanel', () => {
     it('asks before deleting a signed record', async () => {
       const onWithdraw = vi.fn().mockResolvedValue(undefined)
       panel({ rules: [CONFIRMED], onConfirm: vi.fn(), onWithdraw })
-      await userEvent.click(screen.getByRole('button', { name: /^Confirmed manually/ }))
+      await userEvent.click(screen.getByRole('button', { name: /Confirmed manually/ }))
 
       await userEvent.click(screen.getByRole('button', { name: 'Withdraw' }))
       expect(onWithdraw).not.toHaveBeenCalled()
@@ -233,7 +233,7 @@ describe('IfcCompliancePanel', () => {
     it('lets the reader back out of the withdrawal', async () => {
       const onWithdraw = vi.fn().mockResolvedValue(undefined)
       panel({ rules: [CONFIRMED], onConfirm: vi.fn(), onWithdraw })
-      await userEvent.click(screen.getByRole('button', { name: /^Confirmed manually/ }))
+      await userEvent.click(screen.getByRole('button', { name: /Confirmed manually/ }))
 
       await userEvent.click(screen.getByRole('button', { name: 'Withdraw' }))
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -246,12 +246,12 @@ describe('IfcCompliancePanel', () => {
       panel({ rules: [rule({ ruleId: 'oib2-fire-resistance-load-bearing', undecidable: 34 })], onConfirm })
 
       await userEvent.click(screen.getByRole('button', { name: 'Confirm manually' }))
-      await userEvent.type(screen.getByLabelText('Why this is settled'), 'Geprüft')
+      await userEvent.type(screen.getByLabelText('Why this is settled (optional)'), 'Geprüft')
       await userEvent.click(screen.getByRole('button', { name: 'Save confirmation' }))
 
       expect(await screen.findByText(/cannot be added or withdrawn/)).toBeInTheDocument()
       expect(screen.queryByTestId('bim-confirmation-failed')).not.toBeInTheDocument()
-      expect(screen.getByLabelText('Why this is settled')).toHaveValue('Geprüft')
+      expect(screen.getByLabelText('Why this is settled (optional)')).toHaveValue('Geprüft')
     })
 
     it('says a brief it could not READ was not read, rather than naming gaps in it', () => {
@@ -261,7 +261,7 @@ describe('IfcCompliancePanel', () => {
         missingFacts: [],
       })
       expect(screen.getByText(/project brief could not be read/)).toBeInTheDocument()
-      expect(screen.queryByText(/Some rules depend on project data/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/is missing from the project data/)).not.toBeInTheDocument()
     })
 
     it('offers nothing to confirm on a rule the model settled cleanly', () => {
@@ -271,14 +271,14 @@ describe('IfcCompliancePanel', () => {
 
     it('shows a confirmation to a viewer who cannot add one', async () => {
       panel({ rules: [CONFIRMED] })
-      await userEvent.click(screen.getByRole('button', { name: /^Confirmed manually/ }))
+      await userEvent.click(screen.getByRole('button', { name: /Confirmed manually/ }))
       expect(screen.getByText(/Confirmed by Anna Muster on/)).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /^Confirm (manually|again)/ })).not.toBeInTheDocument()
     })
 
     it('gives the date alone when the person who confirmed has no name any more, never their id', async () => {
       panel({ rules: [{ ...CONFIRMED, confirmation: { ...CONFIRMED.confirmation!, confirmedByName: null } }] })
-      await userEvent.click(screen.getByRole('button', { name: /^Confirmed manually/ }))
+      await userEvent.click(screen.getByRole('button', { name: /Confirmed manually/ }))
       expect(screen.getByText(/^Confirmed on/)).toBeInTheDocument()
       expect(screen.queryByText(/user_01HZ/)).not.toBeInTheDocument()
     })
@@ -304,7 +304,6 @@ describe('a confirmation that could not be saved', () => {
     render(
       <IfcCompliancePanel
         rules={[unsettled]}
-        shoppingList={[]}
         isLoading={false}
         error={null}
         onShowElements={vi.fn()}
