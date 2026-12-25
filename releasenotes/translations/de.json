@@ -12522,5 +12522,9 @@
   {
     "en": "⋯ offers „In neuem Tab öffnen“ beside a conversation too, and „Anmerkungen exportieren“ once the document has Anmerkungen.",
     "de": "⋯ bietet neben einer Unterhaltung ebenfalls „In neuem Tab öffnen“ und, sobald das Dokument Anmerkungen enthält, „Anmerkungen exportieren“."
+  },
+  {
+    "en": "A mail in a project's inbox that could not be filed can now be discarded, and it leaves the inbox on its own when its time runs out. Before, it stayed there.",
+    "de": "Eine E-Mail im E-Mail-Eingang eines Projekts, die sich nicht ablegen ließ, lässt sich jetzt verwerfen und verschwindet von selbst, wenn ihre Frist abläuft. Bisher blieb sie liegen."
   }
 ]
