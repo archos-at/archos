@@ -193,6 +193,26 @@ def test_two_stamps_in_one_outline_are_named_as_a_possibly_missing_wall():
     assert any("2 room stamps lie inside this outline" in note for note in room.answer.notes)
 
 
+def _two_rooms() -> tuple[Sheet, float]:
+    page = SheetPage()
+    page.style(width=0.5)
+    per_metre = 72 / 0.0254 / 100
+    page.rect(100, 300, 4 * per_metre, 3 * per_metre)
+    page.rect(700, 300, 4 * per_metre, 3 * per_metre)
+    return sheet_of(page), 1 / per_metre
+
+
+@pytest.mark.parametrize("other", [(0.0, 0.0, *A3_LANDSCAPE), (600.0, 0.0, *A3_LANDSCAPE)], ids=["page", "detail"])
+def test_a_second_scale_on_the_page_loses_no_room(other):
+    sheet, scale = _two_rooms()
+    whole = Calibration((0.0, 0.0, *A3_LANDSCAPE), scale, 300.0, "a person's calibration", base=True)
+    second = Calibration(other, scale * 1.2, 300.0, "a person's calibration")
+
+    found = sheet_rooms.detect_rooms(sheet, Request(calibrations=(whole, second)))
+
+    assert len(found.rooms) == 2
+
+
 def test_a_scan_has_no_rooms_to_find():
     sheet = Sheet(100, 100, 35, 35, None, 0, 1.0, SegmentTable.of([]), (), (), True)
 

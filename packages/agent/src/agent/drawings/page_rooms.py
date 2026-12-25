@@ -163,12 +163,20 @@ def _too_dense(plan: TooDense, request: Request) -> NoNumber:
 
 
 def _passes(sheet: Sheet, request: Request, scales: list[GeometryScale]) -> list[GeometryScale]:
-    whole = [held for held in request.calibrations if _covers(sheet, held.box)]
+    whole = [(order, held) for order, held in enumerate(request.calibrations) if _covers(sheet, held.box)]
     if whole:
-        return [next(scale for scale in scales if scale_key(scale) == round(whole[0].metres_per_point, 9))]
+        _, page = min(whole, key=lambda found: (_area(found[1].box), -found[0]))
+        details = [held for held in request.calibrations if not _covers(sheet, held.box)]
+        holding = [round(held.metres_per_point, 9) for held in (page, *details)]
+        by_key = {scale_key(scale): scale for scale in scales}
+        return [by_key[key] for key in dict.fromkeys(holding)]
     if scale_key(ASSUMED) in {scale_key(scale) for scale in scales} or note_covers_page(sheet):
         return scales
     return [*scales, ASSUMED]
+
+
+def _area(box: tuple[float, float, float, float]) -> float:
+    return (box[2] - box[0]) * (box[3] - box[1])
 
 
 def _covers(sheet: Sheet, box: tuple[float, float, float, float]) -> bool:

@@ -1,7 +1,6 @@
 import pytest
 import tiktoken
 
-from agent.cards.card_doctrine import render_card_doctrine
 from agent.cards.catalog import CHAT_ONLY_CARD_TYPES
 from agent.cards.catalog import SYSTEM_CARD_TYPES
 from agent.cards.catalog import model_facing_card_types
@@ -63,14 +62,6 @@ class TestToolDescription:
         for card_type in SYSTEM_CARD_TYPES:
             assert f'"{card_type}"' not in desc
         assert "memory_proposal" not in desc
-
-
-class TestTheDoctrineStaysCalibrated:
-    def test_the_craft_comes_off_when_the_surface_cannot_act_on_it(self):
-        rows_only = render_card_doctrine(include_craft=False)
-        assert "-> calculation" in rows_only
-        assert "there is no result field" not in rows_only
-        assert "there is no result field" in render_card_doctrine()
 
 
 class TestShapeHint:

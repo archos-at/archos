@@ -66,18 +66,25 @@ def _same(a: Box, b: Box) -> bool:
     return all(abs(p - q) <= SAME_BOX_PT for p, q in zip(a, b, strict=True))
 
 
+def _cell(box: Box) -> tuple[int, int]:
+    return math.floor(box[0] / SAME_BOX_PT), math.floor(box[1] / SAME_BOX_PT)
+
+
 def crossed_boxes(sheet: Sheet) -> list[Box]:
     """Rectangles drawn with both diagonals: the usual symbol of a wall opening on a consultant's opening plan."""
     largest = MAX_SIDE_MM * _pt_per_mm(sheet)
     diagonals = [(box, rising) for box, rising in _diagonals(sheet) if max(box[2] - box[0], box[3] - box[1]) <= largest]
+    falling: dict[tuple[int, int], list[Box]] = {}
+    for box, rising in diagonals:
+        if not rising:
+            falling.setdefault(_cell(box), []).append(box)
     boxes: list[Box] = []
-    for position, (box, rising) in enumerate(diagonals):
+    for box, rising in diagonals:
         if not rising:
             continue
-        crossed = any(
-            not other and _same(box, partner) for partner, other in diagonals[:position] + diagonals[position + 1 :]
-        )
-        if crossed and not any(_same(box, kept) for kept in boxes):
+        x, y = _cell(box)
+        near = (partner for dx in (-1, 0, 1) for dy in (-1, 0, 1) for partner in falling.get((x + dx, y + dy), ()))
+        if any(_same(box, partner) for partner in near) and not any(_same(box, kept) for kept in boxes):
             boxes.append(box)
         if len(boxes) >= MAX_CROSSED_BOXES:
             break

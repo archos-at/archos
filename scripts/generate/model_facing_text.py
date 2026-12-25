@@ -164,16 +164,12 @@ def _prompt_texts(out: dict[str, dict[str, Any]]) -> None:
     from agent.cards.catalog import CHAT_ONLY_CARD_TYPES
     from agent.cards.catalog import SYSTEM_CARD_TYPES
     from agent.cards.catalog import _card_type_of
-    from agent.cards.catalog import card_index_entries
     from agent.cards.catalog import describe_card_catalog
     from agent.cards.catalog import render_card_catalog
     from agent.cards.catalog import render_card_details
     from agent.cards.catalog import render_card_index
     from agent.cards.models import AnswerCard
     from agent.cards.prompt import build_card_generation_prompt
-
-    def rows(entries: list[tuple[str, str]]) -> str:
-        return "\n".join(f"{card_type}: {line}" for card_type, line in entries)
 
     out["prompt:card_generation"] = _entry(build_card_generation_prompt())
     out["prompt:card_index"] = _entry(render_card_index())
@@ -182,8 +178,6 @@ def _prompt_texts(out: dict[str, dict[str, Any]]) -> None:
     out["prompt:card_catalog[post_hoc]"] = _entry(
         render_card_catalog(include_model_backed=False, exclude=CHAT_ONLY_CARD_TYPES)
     )
-    out["prompt:card_index_entries"] = _entry(rows(card_index_entries()))
-    out["prompt:card_index_entries[exclude_chat_only]"] = _entry(rows(card_index_entries(exclude=CHAT_ONLY_CARD_TYPES)))
     out["card_catalog:describe_card_catalog"] = _entry(None, describe_card_catalog())
     for card_cls in AnswerCard.__args__:
         card_type = _card_type_of(card_cls)

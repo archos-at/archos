@@ -5,6 +5,7 @@ from agent_testing import drawing_sheets
 from agent_testing.sheets import sheet_of
 from knowledge_layer_testing.sheet_fixtures import SheetPage
 
+from agent.drawings import sheet_openings
 from agent.drawings.sheet_diff import Alignment
 from agent.drawings.sheet_diff import align
 from agent.drawings.sheet_openings import reconcile
@@ -29,6 +30,24 @@ def _walled(older: bytes, newer: bytes) -> list[str]:
     alignment = align(first, second)
     assert isinstance(alignment, Alignment), alignment
     return [match.tag for match in reconcile(first, second, alignment) if match.counterpart == "wall"]
+
+
+def test_a_hatched_plan_compares_only_diagonals_that_start_at_the_same_place(monkeypatch):
+    page = SheetPage()
+    page.style(width=0.25)
+    for number in range(400):
+        x = 40 + number * 2
+        page.line(x, 100, x + 30, 130)
+        page.line(x, 300, x + 30, 270)
+    page.line(100, 500, 130, 530)
+    page.line(100, 530, 130, 500)
+    compared = []
+    same = sheet_openings._same
+    monkeypatch.setattr(sheet_openings, "_same", lambda a, b: compared.append(1) or same(a, b))
+
+    boxes = sheet_openings.crossed_boxes(sheet_of(page))
+
+    assert len(boxes) == 1 and len(compared) < 800
 
 
 class TestTheEngineersOpeningPlan:
