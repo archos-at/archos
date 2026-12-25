@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useId, useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useMachine } from '@xstate/react'
 import { answerFooterMachine, openPanel } from '../../lib/answer-footer-machine'
 import { useAnswerFeedback } from '../../hooks/use-answer-feedback'
@@ -71,11 +71,13 @@ export function AnswerFooter({
 
   const hasDetails = controller.hasDetailsContent
   const needsAttention = detailsNeedAttention(details)
+  const [standingSources, setStandingSources] = useState(Number.POSITIVE_INFINITY)
   const footer = useMemo(
-    () => ({ panel, send, drawerId, details: hasDetails ? { needsAttention } : undefined }),
-    [panel, send, drawerId, hasDetails, needsAttention]
+    () => ({ panel, send, drawerId, standingSources, setStandingSources, details: hasDetails ? { needsAttention } : undefined }),
+    [panel, send, drawerId, standingSources, hasDetails, needsAttention]
   )
   const inSheet = phone && (panel === 'sources' || panel === 'details') ? panel : null
+  const inDrawer = inSheet || (panel === 'sources' && standingSources === Number.POSITIVE_INFINITY) ? null : panel
   const returnFocus = (to: 'sources' | 'details'): void =>
     root.current
       ?.querySelector<HTMLElement>(to === 'sources' ? '[data-testid="answer-sources-open"]' : '[data-testid="answer-more"], [data-testid="answer-details-trigger"]')
@@ -131,10 +133,10 @@ export function AnswerFooter({
             <RetryThoroughButton messageId={messageId} conversationId={controller.conversationId} downVoted={vote?.verdict === 'down'} />
           )}
           <div className="min-w-0 @min-[44rem]/chat:flex-1">
-            <FooterDrawer id={drawerId} panel={inSheet ? null : panel}>
+            <FooterDrawer id={drawerId} panel={inDrawer}>
               {(shown) =>
                 shown === 'sources' ? (
-                  <AnswerSourcesRow documents={controller.documents} layout="list" />
+                  <AnswerSourcesRow documents={controller.documents} layout="list" from={standingSources} />
                 ) : shown === 'details' ? (
                   <AnswerDetailsBody {...details} />
                 ) : (
