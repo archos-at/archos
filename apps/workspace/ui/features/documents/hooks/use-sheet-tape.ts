@@ -4,7 +4,8 @@
 // and only the engine's measurement (asked when the shape is finished) becomes the reading shown at the line.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MeasureShape, PagePoint } from '@/lib/annotations/measure-shapes'
-import { measureOnSheet, TapeRequestError } from '@/lib/drawing-tape/client'
+import { RequestError } from '@/lib/api/json-client'
+import { measureOnSheet } from '@/lib/drawing-tape/client'
 import type {
   MeasureRequest,
   MeasureResponse,
@@ -311,7 +312,7 @@ export function useSheetTape({
       } catch (error) {
         if (ticket.current !== mine) return
         setAnswer(NO_ANSWER)
-        setPhase(error instanceof TapeRequestError && error.status === 422 ? 'refused' : 'failed')
+        setPhase(error instanceof RequestError && error.status === 422 ? 'refused' : 'failed')
       }
     },
     [documentId, measure, holdKinds, sheetOnly]
