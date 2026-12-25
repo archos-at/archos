@@ -19,7 +19,7 @@ export function registerCellEmpty(column: RegisterColumn, hit: DocumentHit): boo
     case 'author':
       return !hit.author
     case 'project':
-      return hit.shelf !== 'office_shelf' && !hit.projectName
+      return hit.shelf === 'project' && !hit.projectName
     case 'folder':
       return !hit.folderName
     case 'uploaded':
