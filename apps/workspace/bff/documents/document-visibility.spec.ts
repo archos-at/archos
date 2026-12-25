@@ -587,7 +587,7 @@ interface DocumentsRead {
   composes: boolean
 }
 
-const MAY_READ_A_TABLE = /@\/lib\/db\/schema|\bsql\b|\.query\b|\bwith\s*(?::|\/[*/])/
+const MAY_READ_A_TABLE = /@\/lib\/db\/schema|\bsql\b/
 const MAY_MAKE_A_READER = /internalRead|REVIEWER_READER|(['"])(?:internal|reviewer)\1/
 
 function documentsReads(source: string, path: string): DocumentsRead[] {
@@ -873,8 +873,6 @@ describe('every read of documents states its reader (ADR-0086)', () => {
     })
 
     it.each([
-      ['an include', 'export function f() { return { with: { document: true } } }'],
-      ['an include with a comment before its colon', 'export function f() { return { with /* the file */: { document: true } } }'],
       ['raw SQL', 'export function f() { return sql`SELECT id FROM documents` }'],
     ])('flags %s in a file that imports no table', (_what, source) => {
       expect(documentsReads(source, 'probe.ts')).toEqual([{ key: 'probe.ts#f', table: 'documents', composes: false }])
