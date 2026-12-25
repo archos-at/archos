@@ -1,7 +1,8 @@
 #!/bin/sh
 # Runs one registered SQL backfill: dry run, apply, dry run again. Prints one
 # JSON line per store and one for the backfill, and exits 1 while any count
-# stays above 0. The deploy's backfill Jobs run it as the database owner
+# stays above 0. An error is printed without its detail, which would quote a
+# row. The deploy's backfill Jobs run it as the database owner
 # (APP_MIGRATION_DATABASE_URL), and so does scripts/rls-test-db.sh, twice.
 #
 #   run-sql.sh <name> <phase> <dry-run.sql> <apply.sql>
@@ -12,10 +13,10 @@ url=${APP_MIGRATION_DATABASE_URL:?APP_MIGRATION_DATABASE_URL is the owner URL th
 
 until pg_isready -d "$url" >/dev/null 2>&1; do echo "waiting for postgres"; sleep 2; done
 
-counts() { psql "$url" -X -q -A -t -F '|' -v ON_ERROR_STOP=1 -f "$dry"; }
+counts() { psql "$url" -X -q -A -t -F '|' -v ON_ERROR_STOP=1 -v VERBOSITY=terse -f "$dry"; }
 
 before=$(counts)
-psql "$url" -X -q -v ON_ERROR_STOP=1 -f "$apply" >/dev/null
+psql "$url" -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=terse -f "$apply" >/dev/null
 after=$(counts)
 
 awk -v name="$name" -v phase="$phase" -v before="$before" -v after="$after" '

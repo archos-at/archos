@@ -63,7 +63,6 @@
   "ui/components/ui/data-toolbar.tsx": 1,
   "ui/components/ui/month-input.tsx": 1,
   "ui/components/ui/multi-select.tsx": 3,
-  "ui/components/ui/notice-card.tsx": 1,
   "ui/components/ui/page-sheet.tsx": 1,
   "ui/components/ui/pagination.tsx": 2,
   "ui/components/ui/rich-text-editor.tsx": 4,
@@ -281,16 +280,14 @@
   "ui/features/projects/components/close-project-dialog.tsx": 6,
   "ui/features/projects/components/closing-debrief.tsx": 6,
   "ui/features/projects/components/document-role-field.tsx": 4,
-  "ui/features/projects/components/overview/project-overview.tsx": 5,
   "ui/features/projects/components/project-intake-buildings.tsx": 1,
   "ui/features/projects/components/project-intake-modules.tsx": 1,
   "ui/features/projects/components/project-intake-review.tsx": 1,
   "ui/features/projects/components/project-intake-wizard-view.tsx": 3,
-  "ui/features/projects/components/project-lifecycle-card.tsx": 4,
   "ui/features/projects/components/project-memory-panel.tsx": 1,
   "ui/features/projects/components/project-memory-topic-groups.tsx": 4,
   "ui/features/projects/components/project-record-editor.tsx": 5,
-  "ui/features/projects/components/project-record.tsx": 2,
+  "ui/features/projects/components/project-record.tsx": 1,
   "ui/features/projects/components/project-reindex-card.tsx": 1,
   "ui/features/projects/components/project-rename-dialog.tsx": 2,
   "ui/features/projects/components/project-status-banner.tsx": 1,
@@ -313,6 +310,5 @@
   "ui/features/uploads/components/upload-history.tsx": 2,
   "ui/features/uploads/components/upload-report.tsx": 1,
   "ui/features/uploads/components/upload-summary.tsx": 1,
-  "ui/features/whats-new/components/whats-new-list.tsx": 2,
-  "ui/features/whats-new/components/whats-new-notice.tsx": 4
+  "ui/features/whats-new/components/whats-new-list.tsx": 2
 }
