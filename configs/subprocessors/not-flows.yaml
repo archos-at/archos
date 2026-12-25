@@ -47,6 +47,29 @@ hosts:
   feld72.at: a pilot office's site, linked from its logo on the website; the page loads nothing from it
   gernergernerplus.com: a pilot office's site, linked from its logo on the website; the page loads nothing from it
   arxiv.org: two research papers, linked where the website cites their figures; the page loads nothing from it
+  atlas.noe.gv.at: Lower Austria's online map; the website's building-law pages link it; the page loads nothing from it
+  atlas.vorarlberg.at: Vorarlberg's online map; the website's building-law pages link it; the page loads nothing from it
+  geodaten.bgld.gv.at: Burgenland's online map; the website's building-law pages link it; the page loads nothing from it
+  gis.ktn.gv.at: Carinthia's online map; the website's building-law pages link it; the page loads nothing from it
+  gis.stmk.gv.at: Styria's online map; the website's building-law pages link it; the page loads nothing from it
+  kagis.ktn.gv.at: Carinthia's online map; the website's building-law pages link it; the page loads nothing from it
+  maps.tirol.gv.at: Tyrol's online map; the website's building-law pages link it; the page loads nothing from it
+  noe.gv.at: Lower Austria's state government; the website's building-law pages link it; the page loads nothing from it
+  vorarlberg.at: Vorarlberg's state government; the website's building-law pages link it; the page loads nothing from it
+  www.bauberufe.eu: a teaching sheet on how plans are drawn; two glossary pages of the website link it; the page loads nothing from it
+  www.bmwet.gv.at: the Austrian economics ministry; the website's building-law pages link it; the page loads nothing from it
+  www.doris.at: Upper Austria's online map; the website's building-law pages link it; the page loads nothing from it
+  www.kommunikation.steiermark.at: Styria's state government; the website's building-law pages link it; the page loads nothing from it
+  www.landesentwicklung.steiermark.at: Styria's state government; the website's building-law pages link it; the page loads nothing from it
+  www.salzburg.gv.at: Salzburg's state government; the website's building-law pages link it; the page loads nothing from it
+  www.technik.steiermark.at: Styria's state government; the website's building-law pages link it; the page loads nothing from it
+  www.tirol.gv.at: Tyrol's state government; the website's building-law pages link it; the page loads nothing from it
+  bak.de: the German chamber of architects, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  huggingface.co: the published dataset of the Anthropic Economic Index, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  www.arching.at: the Austrian chamber of architects and engineers, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  www.dabonline.de: a German architecture journal, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  www.onetonline.org: the US occupation database, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  www.riba.org: the British institute of architects, linked where the website's page on AI in architecture cites it; the page loads nothing from it
   api.indexnow.org: an operator's script (apps/website/scripts/submit-to-search.mjs) sends it the public addresses of our own website; no product data
   eur-lex.europa.eu: a citation in the EU knowledge pack (configs/knowledge-packs/eu.json), a source a reviewer opens; nothing fetches it
   a1.net: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted

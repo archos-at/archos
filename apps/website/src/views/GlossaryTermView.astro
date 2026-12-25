@@ -1,0 +1,23 @@
+---
+import GuidelineMap from '../components/knowledge/GuidelineMap.astro';
+import SectionDrawing from '../components/knowledge/SectionDrawing.astro';
+import TopicPage from '../components/knowledge/TopicPage.astro';
+import type { GlossarySlug } from '../i18n/knowledge-paths';
+import type { Locale } from '../i18n/paths';
+import { topicCopy } from '../lib/topics';
+
+interface Props {
+  locale: Locale;
+  slug: GlossarySlug;
+}
+
+const { locale, slug } = Astro.props;
+const label = topicCopy(`glossary/${slug}`, locale).drawing;
+---
+
+<TopicPage locale={locale} topic={`glossary/${slug}`}>
+  <Fragment slot="drawing">
+    {slug === 'oib-richtlinien' ? <GuidelineMap locale={locale} label={label} />
+      : <SectionDrawing locale={locale} focus={slug} label={label} />}
+  </Fragment>
+</TopicPage>
