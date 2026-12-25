@@ -19,13 +19,11 @@ export const GET = apiRoute<Params>(
 export const PATCH = apiRoute<Params>(
   async ({ session, params, request }) => {
     const body = await parseJsonBody(request, updateConversationSchema)
-    const flagged =
-      body.temporary === undefined ? null : await setConversationTemporary(session, params.id, body.temporary)
-    if (flagged && !body.engagement && body.title === undefined) return flagged
-    if (body.engagement) {
-      return updateConversationEngagement(session, params.id, body.engagement)
-    }
-    return updateConversationTitle(session, params.id, body.title!)
+    let updated: Awaited<ReturnType<typeof setConversationTemporary>> | null = null
+    if (body.temporary !== undefined) updated = await setConversationTemporary(session, params.id, body.temporary)
+    if (body.title !== undefined) updated = await updateConversationTitle(session, params.id, body.title)
+    if (body.engagement) updated = await updateConversationEngagement(session, params.id, body.engagement)
+    return updated
   },
   {
     authz: {
