@@ -6,49 +6,17 @@ import argparse
 import json
 import logging
 import sys
+from collections.abc import Mapping
 
 from knowledge_layer.vector_store import INDEXED_FIELDS
+from knowledge_layer.vector_store import REMOVED_FIELDS
+from knowledge_layer.vector_store import delete_field_indexes
+from knowledge_layer.vector_store import find_removed_field_indexes
 from knowledge_layer.vector_store import make_client
-from qdrant_client import QdrantClient
-from qdrant_client.http.exceptions import UnexpectedResponse
 
 logger = logging.getLogger("qdrant_backfill_removed_field_indexes")
 
 BACKFILL = "qdrant-removed-field-indexes"
-REMOVED_FIELDS = frozenset(
-    {
-        "added_at",
-        "document_date",
-        "dossier_facts",
-        "folder_path",
-        "image_format",
-        "image_index",
-        "image_key",
-        "pages_not_read",
-        "parties",
-        "project_id",
-        "stored_image_index",
-    }
-)
-
-
-def _indexed(client: QdrantClient, collection: str) -> list[str]:
-    try:
-        schema = client.get_collection(collection).payload_schema or {}
-    except UnexpectedResponse as exc:
-        if exc.status_code == 404:
-            return []
-        raise
-    return sorted(REMOVED_FIELDS & set(schema))
-
-
-def _found(client: QdrantClient) -> dict[str, list[str]]:
-    names = sorted(entry.name for entry in client.get_collections().collections)
-    return {name: fields for name in names if (fields := _indexed(client, name))}
-
-
-def _total(found: dict[str, list[str]]) -> int:
-    return sum(map(len, found.values()))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -64,12 +32,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         client = make_client()
-        found = _found(client)
+        found = find_removed_field_indexes(client)
         if args.apply:
-            for collection, fields in found.items():
-                for field in fields:
-                    client.delete_payload_index(collection, field, wait=True)
-        left = _found(client) if args.apply else found
+            delete_field_indexes(client, found)
+        left = find_removed_field_indexes(client) if args.apply else found
     except Exception as exc:  # noqa: BLE001 - an unreachable or refusing Qdrant stops the deploy
         _emit({"event": "backfill.failed", "backfill": BACKFILL, "reason": str(exc)})
         return 2
@@ -85,6 +51,10 @@ def main(argv: list[str] | None = None) -> int:
         }
     )
     return 1 if left and (args.apply or args.check) else 0
+
+
+def _total(found: Mapping[str, list[str]]) -> int:
+    return sum(map(len, found.values()))
 
 
 def _emit(line: dict) -> None:
