@@ -3,6 +3,9 @@
 # date: 2026-12-25
 fixes:
   - >
+    A guest who opens a review link without an account now sees the plan
+    itself, not a message that the document could not be opened.
+  - >
     In a review, two quick ticks under "Visible to" now both count, the minutes
     name the same person as the plan for who has to act, a meeting no longer
     starts from a list that failed to load, and guest links that cannot be read
