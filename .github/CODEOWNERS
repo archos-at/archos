@@ -2,7 +2,7 @@
 * @matthiasbigl @thom-ba
 
 # What a dependency update edits names nobody: the update merges itself, and
-# dependabot-auto-merge.yml asks the first owner above when one needs a person.
+# dependabot-auto-merge.yml asks the first owner above when one breaks.
 package.json
 bun.lock
 pyproject.toml
