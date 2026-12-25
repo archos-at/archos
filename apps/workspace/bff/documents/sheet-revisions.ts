@@ -117,7 +117,7 @@ export async function uploadNextRevision(
   const doc = await getAccessibleDocument(session, documentId, 'write')
   if (doc.scope !== 'project' || !doc.projectId) throw new NotFoundError()
   const file = new File([upload], deliveredFilename(doc.filename), { type: upload.type })
-  const uploaded = await uploadDocument(session, { projectId: doc.projectId, folderId: doc.folderId, file, onConflict: { replaces: doc.id }, olderRevision }, request)
+  const uploaded = await uploadDocument(session, { projectId: doc.projectId, folderId: doc.folderId, file, onConflict: { replaces: doc.id }, olderRevision, arrivedAs: upload.name }, request)
   const revisions = revisionsOf(await readSheet(session, doc.id))
   return {
     documentId: doc.id,

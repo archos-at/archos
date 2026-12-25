@@ -626,14 +626,15 @@ describe('moveDocumentToFolder into a folder that holds the name', () => {
   })
 
   it('„Ersetzen“ files the moved document’s bytes as the next Fassung of the one there, and bins the moved one', async () => {
-    db.selects = [[DOCUMENT], [FOLDER]]
+    const metadata = { arrivedNameIndex: { index: 'B', contentHash: 'h' } }
+    db.selects = [[{ ...DOCUMENT, metadata }], [FOLDER]]
     const request = new Request('https://grid.test/api/documents/doc-1/folder')
 
     const result = await moveDocumentToFolder({ documentId: 'doc-1', folderId: 'folder-1', onConflict: 'replace' }, SESSION, { request })
 
     expect(vi.mocked(uploadToShelf).mock.calls[0]?.slice(1)).toEqual([
       { kind: 'project', projectId: 'proj-1' },
-      { file: expect.objectContaining({ name: 'fluchtwegplan.pdf', fileId: 'file-newest', size: 5, writtenBy: 'human', copyOf: expect.anything() }), folderId: 'folder-1', onConflict: { replaces: 'doc-there' } },
+      { file: expect.objectContaining({ name: 'fluchtwegplan.pdf', fileId: 'file-newest', size: 5, writtenBy: 'human', copyOf: { metadata } }), folderId: 'folder-1', onConflict: { replaces: 'doc-there' } },
       request,
     ])
     expect(moveDocumentToBin).toHaveBeenCalledWith(SESSION, 'doc-1', request, { leaveSubpages: { replacedBy: 'doc-there' } })

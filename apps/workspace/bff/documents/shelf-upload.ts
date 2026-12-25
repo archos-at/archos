@@ -70,6 +70,7 @@ export interface ShelfUploadInput {
   screeningRelease?: boolean
   uploadBatchId?: string | null
   revisionOf?: string | null
+  arrivedAs?: string
   priority?: UploadPriority
   documentType?: DocumentTypeTag
   mailThread?: MailThreadIngestFacts
@@ -157,6 +158,7 @@ interface PlaceUploadInput {
   folderId: string | null
   originPath: string | null
   file: UploadSource
+  arrivedAs: string | undefined
   metadata: Record<string, unknown> | null
   uploadBatchId: string | null
   revisionOfId: string | null
@@ -277,6 +279,14 @@ function placeUpload(session: AuthorizedSession, input: PlaceUploadInput, stored
   })
 }
 
+function rowMetadataOf(input: PlaceUploadInput, contentHash: string) {
+  const metadata = {
+    ...(input.metadata && { ...input.metadata, ingestContentHash: contentHash }),
+    ...deliveryOf(input.arrivedAs === undefined ? input.file : { name: input.arrivedAs }, contentHash),
+  }
+  return Object.keys(metadata).length > 0 ? metadata : null
+}
+
 async function writeRow(
   session: AuthorizedSession,
   input: PlaceUploadInput,
@@ -291,10 +301,7 @@ async function writeRow(
     folderId: input.folderId ?? null,
     createdBy: session.userId,
     uploadBatchId: input.uploadBatchId,
-    metadata: {
-      ...(input.metadata && { ...input.metadata, ingestContentHash: stored.contentHash }),
-      ...deliveryOf(input.file, stored.contentHash),
-    },
+    metadata: rowMetadataOf(input, stored.contentHash),
   }
   if (placed.superseded) {
     await replaceDocumentFile(session.organizationId, placed.documentId, bytes)
@@ -363,6 +370,7 @@ async function prepareUpload(
     folderId,
     originPath,
     file,
+    arrivedAs: input.arrivedAs,
     metadata: filingChoice ? { [FILING_CHOICE_METADATA_KEY]: filingChoice } : null,
     uploadBatchId,
     revisionOfId: revision.revisionOf ? (input.revisionOf ?? null) : null,

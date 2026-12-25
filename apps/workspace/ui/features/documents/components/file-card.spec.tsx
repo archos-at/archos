@@ -47,7 +47,7 @@ describe('the card of a page', () => {
 describe('the card of a file', () => {
   it('says that its name contradicts its title block', () => {
     card({ filename: 'Plan_Index_B.pdf', revisionFacts: { revision: 'C', fileNameSaysIndex: 'B' } })
-    expect(screen.getByRole('note')).toHaveTextContent('File name says B, title block C')
+    expect(screen.getByRole('note')).toHaveTextContent('File name says index B, title block index C')
   })
 
   it('still says that it is filed', () => {

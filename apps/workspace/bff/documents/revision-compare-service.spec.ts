@@ -9,9 +9,11 @@ import type { Document } from '@/lib/db/schema/documents'
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn() }))
+vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ shelfReaderFor: vi.fn() }))
+vi.mock('@/lib/sheets/drawn-documents', () => ({ documentsDrawnOnPageOne: vi.fn(async () => new Set(['doc-b', 'doc-a'])) }))
 
 import { getAccessibleDocument } from './access'
-import { deliveredAs } from './index-in-name'
+import { deliveryOf } from './index-in-name'
 import { reconcileDocumentStatuses } from './reconcile-status'
 import { compareRevisionVisually } from './revision-compare-service'
 import { NO_VISIBLE_CHANGE, parseRevisionVisualChanges } from './revision-compare-types'
@@ -71,14 +73,11 @@ describe('compareRevisionVisually', () => {
 
   it('says which of the two files is named with another index than its title block prints', async () => {
     documentsById(doc({ id: 'doc-b', filename: 'Plan_Index_B.pdf' }), doc({ id: 'doc-a', filename: 'Plan_Index_A.pdf' }))
-    vi.mocked(reconcileDocumentStatuses).mockImplementation(
-      async (rows) => rows.map((row) => ({
-          ...row,
-          pageCount: 1,
-          metadata: deliveredAs((row as Document).filename, 'h'),
-          revisionFacts: { revision: row.id === 'doc-b' ? 'C' : 'A' },
-        })) as never
-    )
+    const read = (row: unknown) => {
+      const { id, filename } = row as Document
+      return { id, filename, contentHash: 'h', pageCount: 1, metadata: deliveryOf({ name: filename }, 'h'), revisionFacts: { revision: id === 'doc-b' ? 'C' : 'A' } }
+    }
+    vi.mocked(reconcileDocumentStatuses).mockImplementation(async (rows) => rows.map(read) as never)
 
     const result = await compareRevisionVisually(session, 'doc-b', 'doc-a', 1)
 

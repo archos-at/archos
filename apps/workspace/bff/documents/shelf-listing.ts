@@ -11,7 +11,8 @@ import type { DocumentLevelPage, DocumentListRow } from './repository'
 import { keepReadable, type ListingReader, type ShelfReader } from './document-reader'
 import { canRetryRow } from './retry-policy'
 import { quarantineVerdictOf, type QuarantineVerdict } from '@/lib/upload-screening/quarantine'
-import { withIndexInName } from './index-in-name'
+import { indexDisagreement, withIndexInName } from './index-in-name'
+import { documentsDrawnOnPageOne } from '@/lib/sheets/drawn-documents'
 
 export type ListedDocument = Omit<
   DocumentListRow,
@@ -48,7 +49,9 @@ export async function toListedDocuments(
 ): Promise<ListedDocument[]> {
   const reconciled = keepReadable(await reconcileDocumentStatuses(rows, session.organizationId, 'read'), reader)
 
-  const [revision, marks] = await Promise.all([
+  const named = reconciled.filter((row) => indexDisagreement(row)).map((row) => row.id)
+  const [drawn, revision, marks] = await Promise.all([
+    documentsDrawnOnPageOne(session.organizationId, named, reader),
     loadRevisionLinks(session, reconciled, reader),
     tallyLiveMarks(
       session.organizationId,
@@ -71,7 +74,7 @@ export async function toListedDocuments(
       ...row
     }) => ({
       ...row,
-      revisionFacts: withIndexInName({ ...row, metadata }) ?? undefined,
+      revisionFacts: withIndexInName({ ...row, metadata }, drawn.has(row.id)) ?? undefined,
       quarantine: quarantineVerdictOf({ quarantine }),
       retryable: canRetryRow({
         status: row.status,

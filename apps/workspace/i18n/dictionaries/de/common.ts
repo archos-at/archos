@@ -207,6 +207,6 @@ export const common: typeof en.common = {
     erased: 'Inhalt entfernt: Quelle gelöscht',
   },
   indexInName: {
-    says: 'Dateiname sagt {inName}, Plankopf {titleBlock}',
+    says: 'Dateiname nennt Index {inName}, Plankopf Index {titleBlock}',
   },
 }

@@ -91,8 +91,8 @@ function Comparison({ app, first, pair, hostContext }: Pick<ViewProps, 'app' | '
           <EnlargeButton app={app} hostContext={hostContext} />
         </div>
       </header>
-      {compared.indexDisagreements.map((found) => (
-        <FileNameIndexNote key={found.name} fileName={found.name} inName={found.name_says_index} titleBlock={found.title_block_says_index} />
+      {compared.indexDisagreements.map((found, side) => (
+        <FileNameIndexNote key={side} fileName={found.name} inName={found.name_says_index} titleBlock={found.title_block_says_index} />
       ))}
       {missing !== null && <Notice testId="plan-compare-missing">{t('planCompare.noPage', { page: missing })}</Notice>}
       <div className={cn('grid gap-4', fullscreen && 'md:grid-cols-[minmax(0,1fr)_22rem]')}>

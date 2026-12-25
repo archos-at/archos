@@ -49,7 +49,10 @@ export function useFileWorkspacePreview({ shelf, state, copyItems }: { shelf: Fi
         dropRef.current(id)
         void reloadSummary()
       },
-      onRenamed: (id, displayName) => patchFile(id, { displayName }),
+      onRenamed: (id, displayName) => {
+        const facts = openableRef.current.find((file) => file.id === id)?.revisionFacts
+        patchFile(id, { displayName, ...(facts && { revisionFacts: { ...facts, fileNameSaysIndex: undefined } }) })
+      },
       onMoved: (id, folderId) => {
         patchFile(id, { folderId })
         reloadQuietly()

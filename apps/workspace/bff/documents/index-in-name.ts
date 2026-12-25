@@ -1,17 +1,17 @@
 import { documentDisplayName, readsAsFileName, splitDocumentName, type NamedDocument } from './display-name'
 import { printedRevisionCode, type RevisionFacts } from './revision-facts'
 
-const SEP = '[ _.\\-]'
-const STATED_INDEX = new RegExp(`(?<=^|${SEP})(?:index|idx|ind|rev|revision)\\.?${SEP}?([a-z]|\\d{1,3})(?=$|${SEP})`, 'gi')
+const SEP = '[ _.\\-()\\[\\]]'
+const STATED_INDEX = new RegExp(`(?<=^|${SEP})(?:(?:index|idx|rev|revision)\\.?${SEP}?([a-z]|\\d{1,3})|ind\\.?${SEP}?([a-z]))(?=$|${SEP})`, 'gi')
 const YEAR = '(?:19|20)\\d{2}'
 const MONTH = '(?:0?[1-9]|1[0-2])'
 const DAY = '(?:0?[1-9]|[12]\\d|3[01])'
 const DATE = `(?:${YEAR}${SEP}?(?:0[1-9]|1[0-2])${SEP}?(?:0[1-9]|[12]\\d|3[01])|${DAY}${SEP}${MONTH}${SEP}(?:${YEAR}|\\d{2})|\\d{6})`
-const SCALE = `(?:m${SEP}?)?1[:_\\-]\\d{2,4}`
-const ENDS_THE_NAME = new RegExp(`^(?:${SEP}+(?:${DATE}|${SCALE}))*$`, 'i')
-const HOLDS_DATE = new RegExp(DATE)
-const WORD_OF_A_SENTENCE = new RegExp(`(?:^|${SEP})\\p{Ll}+${SEP}+$`, 'u')
-const LOWER_CASE_LETTER = /^\p{Ll}$/u
+const SCALE = `(?:(?:m${SEP}?)?1(?:[:_\\-]|zu)\\d{2,4}|m\\d{2,4})`
+const PAPER_FORMAT = 'a[0-4]'
+const COPY_MARK = '(?: ?\\(\\d{1,2}\\)| \\d{1,2}| - (?:kopie|copy)(?: \\(\\d{1,2}\\))?)'
+const ENDS_THE_NAME = new RegExp(`^[)\\]]?(?:${SEP}+(?:(?:v\\.?${SEP}*)?${DATE}|${SCALE}|${PAPER_FORMAT}))*[)\\]]?${COPY_MARK}?[ _.\\-)\\]]*$`, 'i')
+const DATE_FOLLOWS = new RegExp(`^\\.?${SEP}*${DATE}`)
 const COMPARABLE = /^(?:[a-z]|\d{1,3})$/i
 
 export interface IndexDisagreement {
@@ -27,49 +27,47 @@ export interface ReadDocument extends NamedDocument {
   revisionFacts?: RevisionFacts | null
 }
 
-/** A replaced document keeps its old name, so the name a content came in under is recorded with the content. */
-export const deliveredAs = (name: string, contentHash: string) => ({ delivered: { name, contentHash } })
-
-export function deliveryOf(file: { name: string; copyOf?: { metadata: unknown } }, contentHash: string) {
-  if (!file.copyOf) return deliveredAs(file.name, contentHash)
-  const delivered = (file.copyOf.metadata as { delivered?: unknown } | null | undefined)?.delivered
-  return delivered ? { delivered } : {}
-}
-
-function deliveredName({ metadata, contentHash }: ReadDocument): string | null {
-  const delivered = (metadata as { delivered?: { name?: unknown; contentHash?: unknown } } | null | undefined)?.delivered
-  return typeof delivered?.name === 'string' && contentHash && delivered.contentHash === contentHash ? delivered.name : null
-}
-
 const kindOf = (code: string): 'number' | 'letter' => (/^\d/.test(code) ? 'number' : 'letter')
 const sameCode = (code: string): string => (kindOf(code) === 'number' ? String(Number(code)) : code.toUpperCase())
 
-/** Only an index that ends the name counts, and not after a word of a sentence: “changes since rev B” is about another plan. */
 function statedIndex(name: string): string | null {
   const text = name.normalize('NFC')
   const stem = readsAsFileName(text) ? splitDocumentName(text).stem : text
   const [only, second] = [...stem.matchAll(STATED_INDEX)]
-  if (!only || second || WORD_OF_A_SENTENCE.test(stem.slice(0, only.index))) return null
-  const code = only[1]
+  if (!only || second) return null
+  const code = only[1] ?? only[2]
   const after = stem.slice(only.index + only[0].length)
-  const isAbbreviationBeforeDate = LOWER_CASE_LETTER.test(code) && HOLDS_DATE.test(after)
-  return ENDS_THE_NAME.test(after) && !isAbbreviationBeforeDate ? sameCode(code) : null
+  const isShortForDatedFrom = /^v$/i.test(code) && DATE_FOLLOWS.test(after)
+  return ENDS_THE_NAME.test(after) && !isShortForDatedFrom ? code : null
 }
 
-/** One page, one title block, against a name that still says the index its content arrived under. */
+function recordedIn(metadata: unknown): { index: string; contentHash: string } | null {
+  const recorded = (metadata as { arrivedNameIndex?: { index?: unknown; contentHash?: unknown } } | null | undefined)?.arrivedNameIndex
+  return typeof recorded?.index === 'string' && typeof recorded.contentHash === 'string' ? { index: recorded.index, contentHash: recorded.contentHash } : null
+}
+
+/** A replaced document keeps its old name, so what the arriving name states is recorded with the content. */
+export function deliveryOf(file: { name: string; copyOf?: { metadata: unknown } }, contentHash: string) {
+  const index = file.copyOf ? null : statedIndex(file.name)
+  const recorded = file.copyOf ? recordedIn(file.copyOf.metadata) : index && { index, contentHash }
+  return recorded ? { arrivedNameIndex: recorded } : {}
+}
+
+/** One page, one title block, against a name that still states the index its content arrived under. */
 export function indexDisagreement(document: ReadDocument): IndexDisagreement | null {
-  const delivered = deliveredName(document)
+  const recorded = recordedIn(document.metadata)
   const printed = printedRevisionCode(document.revisionFacts?.revision)
-  if (!delivered || document.pageCount !== 1 || !printed || !COMPARABLE.test(printed)) return null
+  if (!recorded || recorded.contentHash !== document.contentHash || document.pageCount !== 1 || !printed || !COMPARABLE.test(printed)) return null
   const name = documentDisplayName(document)
-  const stated = statedIndex(delivered)
-  if (!stated || statedIndex(name) !== stated) return null
-  if (kindOf(stated) !== kindOf(printed) || stated === sameCode(printed)) return null
-  return { name, inName: stated, titleBlock: sameCode(printed) }
+  const stated = statedIndex(name)
+  if (!stated || sameCode(stated) !== sameCode(recorded.index)) return null
+  if (kindOf(stated) !== kindOf(printed) || sameCode(stated) === sameCode(printed)) return null
+  return { name, inName: stated, titleBlock: printed }
 }
 
-export function withIndexInName(document: ReadDocument): RevisionFacts | null {
+/** `onDrawing`: the reading classed the page as a drawing. A letter or a list naming an index is not the plan. */
+export function withIndexInName(document: ReadDocument, onDrawing: boolean): RevisionFacts | null {
   const facts = document.revisionFacts ?? null
-  const disagreement = indexDisagreement(document)
+  const disagreement = onDrawing ? indexDisagreement(document) : null
   return facts && disagreement ? { ...facts, fileNameSaysIndex: disagreement.inName } : facts
 }

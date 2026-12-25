@@ -445,8 +445,8 @@ export function RevisionCompare({
               {wide && !blocked && <div className="ml-auto">{markButton}</div>}
               {!wide && !phone && !blocked && <div className="ml-auto">{changesButton}</div>}
             </div>
-            {visual.indexDisagreements?.map((found) => (
-              <FileNameIndexNote key={found.name} fileName={found.name} inName={found.name_says_index} titleBlock={found.title_block_says_index} />
+            {visual.indexDisagreements?.map((found, side) => (
+              <FileNameIndexNote key={side} fileName={found.name} inName={found.name_says_index} titleBlock={found.title_block_says_index} />
             ))}
             {!blocked && span.differs && (
               <p className="text-warning text-xs" role="status" data-testid="compare-page-count-note">

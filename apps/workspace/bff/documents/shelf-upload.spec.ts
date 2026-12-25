@@ -465,7 +465,7 @@ describe('what the uploader chose is written on the row, for the declaration to 
 
     expect(files.upload).toHaveBeenCalledTimes(1)
     expect(result).toMatchObject({ revisionOfIgnored: reason })
-    expect(Object.keys(rowMetadata() ?? {})).toEqual(['delivered'])
+    expect(rowMetadata()).not.toHaveProperty('filingChoice')
     const metadata = vi.mocked(recordAuditEvent).mock.calls.find(([event]) => event.action === 'document.uploaded')?.[0].metadata
     expect(metadata).toMatchObject({ revisionOfIgnored: reason })
     expect(metadata).not.toHaveProperty('revisionOf')
@@ -474,13 +474,13 @@ describe('what the uploader chose is written on the row, for the declaration to 
   it('records the document type the uploader chose', async () => {
     await uploadDocument(session, { ...makeInput({ name: 'letter.pdf' }), documentType: 'correspondence' }, REQUEST)
 
-    expect(rowMetadata()).toMatchObject({ filingChoice: { documentType: 'correspondence' }, ingestContentHash: HASH })
+    expect(rowMetadata()).toEqual({ filingChoice: { documentType: 'correspondence' }, ingestContentHash: HASH })
   })
 
   it('records nothing for an upload that chose nothing', async () => {
     await uploadDocument(session, makeInput({ name: 'letter.pdf' }), REQUEST)
 
-    expect(Object.keys(rowMetadata() ?? {})).toEqual(['delivered'])
+    expect(rowMetadata()).toBeNull()
     expect(vi.mocked(recordAuditEvent).mock.calls.at(-1)?.[0].metadata).not.toHaveProperty('revisionOf')
   })
 
@@ -990,28 +990,13 @@ describe('restricted folders (ADR-0087)', () => {
   })
 })
 
-describe('uploadToShelf — the name a content arrived under', () => {
-  it('records it with the content, on a new document and on a replaced one that keeps its old name', async () => {
+describe('uploadToShelf — the index a content arrived under', () => {
+  it('records it for the name the file came in under, on a new document and on one that keeps its own name', async () => {
     await uploadDocument(session, makeInput({ name: 'Plan_Index_B.pdf' }), REQUEST)
-
-    expect(vi.mocked(insertDocument).mock.calls[0][0].metadata).toMatchObject({ delivered: { name: 'Plan_Index_B.pdf', contentHash: HASH } })
-
     vi.mocked(findLiveDocumentByFilename).mockResolvedValue(makeLiveDocumentMatch({ id: 'doc-1', filename: 'Plan_Index_B.pdf', contentHash: 'sha256:old' }))
-    await uploadDocument(session, makeInput({ name: 'plan_index_b.pdf' }), REQUEST)
+    await uploadDocument(session, { ...makeInput({ name: 'Plan_Index_B.pdf' }), arrivedAs: 'Plan_Index_C.pdf' }, REQUEST)
 
-    expect(vi.mocked(replaceDocumentFile).mock.calls[0][2].metadata).toMatchObject({ delivered: { name: 'plan_index_b.pdf', contentHash: HASH } })
-  })
-
-  it('records for a copy what its source recorded, and nothing where the source recorded nothing', async () => {
-    const delivered = { name: 'Plan_Index_B.pdf', contentHash: HASH }
-    const copy = { name: 'Plan_Index_C.pdf', type: 'application/pdf', size: 8, fileId: '00000000-0000-4000-8000-0000000000e1' }
-    const shelf = { kind: 'project', projectId: 'proj-2' } as const
-
-    await uploadToShelf(session, shelf, { file: { ...copy, copyOf: { metadata: { delivered } } }, folderId: null, onConflict: 'refuse' })
-    await uploadToShelf(session, shelf, { file: { ...copy, copyOf: { metadata: null } }, folderId: null, onConflict: 'refuse' })
-
-    const [carried, none] = vi.mocked(insertDocument).mock.calls.map(([row]) => row.metadata)
-    expect(carried).toMatchObject({ delivered })
-    expect(none).not.toHaveProperty('delivered')
+    expect(vi.mocked(insertDocument).mock.calls[0][0].metadata).toEqual({ arrivedNameIndex: { index: 'B', contentHash: HASH } })
+    expect(vi.mocked(replaceDocumentFile).mock.calls[0][2].metadata).toEqual({ arrivedNameIndex: { index: 'C', contentHash: HASH } })
   })
 })

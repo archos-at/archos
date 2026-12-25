@@ -15,6 +15,8 @@ import type { Document } from '@/lib/db/schema/documents'
 import { internalServiceHeaders } from '@/lib/internal-auth'
 import { collectionFileRef } from './collection-file-ref'
 import { indexDisagreement } from './index-in-name'
+import { documentsDrawnOnPageOne } from '@/lib/sheets/drawn-documents'
+import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { reconcileDocumentStatuses } from './reconcile-status'
 import { loadForRevisions } from './revision-access'
 import { parseRevisionVisualChanges, type NameAgainstTitleBlock, type RevisionVisualChanges } from './revision-compare-types'
@@ -78,10 +80,16 @@ export async function loadRevisionPair(session: AuthorizedSession, newerId: stri
 
 async function namesAgainstTitleBlocks(session: AuthorizedSession, documents: Document[]): Promise<NameAgainstTitleBlock[]> {
   const read = await reconcileDocumentStatuses(documents, session.organizationId, 'read').catch(() => [])
-  return read.flatMap((document) => {
+  const named = read.flatMap((document) => {
     const found = indexDisagreement(document)
-    return found ? [{ name: found.name, name_says_index: found.inName, title_block_says_index: found.titleBlock }] : []
+    return found ? [{ document, found }] : []
   })
+  if (named.length === 0) return []
+  const reader = await shelfReaderFor(session, named[0].document)
+  const drawn = await documentsDrawnOnPageOne(session.organizationId, named.map(({ document }) => document.id), reader)
+  return named.flatMap(({ document, found }) =>
+    drawn.has(document.id) ? [{ name: found.name, name_says_index: found.inName, title_block_says_index: found.titleBlock }] : [],
+  )
 }
 
 export async function compareRevisionVisually(

@@ -156,7 +156,7 @@ describe('uploadNextRevision', () => {
     const uploaded = await uploadNextRevision(session, 'doc_1', new File(['%PDF'], 'scan 12.pdf', { type: 'application/pdf' }), 'warn', request)
     expect(mocks.getAccessibleDocument).toHaveBeenCalledWith(session, 'doc_1', 'write')
     const [, input] = mocks.uploadDocument.mock.calls[0]
-    expect(input).toMatchObject({ projectId: 'p1', folderId: 'f1', onConflict: { replaces: 'doc_1' }, olderRevision: 'warn' })
+    expect(input).toMatchObject({ projectId: 'p1', folderId: 'f1', onConflict: { replaces: 'doc_1' }, olderRevision: 'warn', arrivedAs: 'scan 12.pdf' })
     expect(input.file.name).toBe('A-102.pdf')
     expect(uploaded).toMatchObject({ documentId: 'doc_1', unchanged: false, revision: { number: 4, current: true } })
   })

@@ -60,15 +60,10 @@ describe('the index chip', () => {
     expect(await chip()).toHaveAttribute('data-state', 'compared')
   })
 
-  it('says on the plan and in the change list that the file name says another index than the title block', async () => {
+  it('says beside the label that the file name names another index than the title block', async () => {
     serve()
     render(view({ file: { ...PLAN, revisionFacts: { ...PLAN.revisionFacts, fileNameSaysIndex: 'A' } } }))
-    expect(await screen.findByRole('note')).toHaveTextContent('File name says A, title block B')
-
-    await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
-    fireEvent.click(await chip())
-
-    expect(within(await screen.findByTestId('document-changes')).getByRole('note')).toHaveTextContent('File name says A, title block B')
+    expect(await screen.findByRole('note')).toHaveTextContent('File name says index A, title block index B')
   })
 
   it('opens the change list in words, page by page, and pressing one opens its card and counts the opening', async () => {

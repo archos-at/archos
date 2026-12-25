@@ -205,6 +205,6 @@ export const common = {
     erased: 'Content removed: source deleted',
   },
   indexInName: {
-    says: 'File name says {inName}, title block {titleBlock}',
+    says: 'File name says index {inName}, title block index {titleBlock}',
   },
 }

@@ -266,6 +266,7 @@ describe('an attachment', () => {
       projectId: PROJECT_ID,
       folderId: 'folder-tragwerk',
       revisionOf: 'earlier-doc',
+      arrivedAs: 'S-101_C.pdf',
       screeningRelease: false,
       uploadBatchId: 'batch-attachments',
       documentType: 'Bescheid',

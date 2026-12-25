@@ -53,7 +53,7 @@ describe('FileListView', () => {
 
   it('says on the row that the file name says another index than the title block, which keeps the column', () => {
     renderList([doc('Plan_Index_B.pdf', { revisionFacts: { revision: 'C', fileNameSaysIndex: 'B' } }), doc('Plan_Index_D.pdf', { revisionFacts: { revision: 'D' } })])
-    expect(screen.getByRole('note')).toHaveTextContent('File name says B, title block C')
+    expect(screen.getByRole('note')).toHaveTextContent('File name says index B, title block index C')
     expect(screen.getAllByTestId('file-list-index').map((cell) => cell.textContent)).toContain('C')
   })
 

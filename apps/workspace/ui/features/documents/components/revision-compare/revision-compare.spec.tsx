@@ -386,7 +386,7 @@ describe('RevisionCompare: the agent marks the changes', () => {
       indexDisagreements: [{ name: 'Grundriss_B.pdf', name_says_index: 'B', title_block_says_index: 'C' }],
     })
     await open(setup(1, 1))
-    expect(screen.getByRole('note')).toHaveTextContent('Grundriss_B.pdf: File name says B, title block C')
+    expect(screen.getByRole('note')).toHaveTextContent('Grundriss_B.pdf: File name says index B, title block index C')
   })
 
   it('keeps the facts about the whole page off the single changes, also when there are as many', async () => {

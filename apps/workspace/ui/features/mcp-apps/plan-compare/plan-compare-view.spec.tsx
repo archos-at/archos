@@ -67,7 +67,7 @@ describe('PlanCompareView', () => {
   it('says which file is named with another index than its title block prints', () => {
     const named = answerOf({ ...(compared(['New wall']).structuredContent as object), index_disagreements: [{ name: 'B.pdf', name_says_index: 'B', title_block_says_index: 'C' }] })
     render(<PlanCompareView app={specApp(() => picture).app} input={INPUT} result={named} hostContext={undefined} />)
-    expect(screen.getByRole('note')).toHaveTextContent('B.pdf: File name says B, title block C')
+    expect(screen.getByRole('note')).toHaveTextContent('B.pdf: File name says index B, title block index C')
   })
 
   it('counts the places the comparison does not mark, and says that they are not listed', () => {

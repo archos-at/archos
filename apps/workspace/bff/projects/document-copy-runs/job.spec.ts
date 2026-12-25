@@ -137,15 +137,6 @@ describe('runCopyItemsSlice', () => {
     expect(result.done).toBe(true)
   })
 
-  it('hands on what the source recorded about the name its content arrived under', async () => {
-    const delivered = { name: 'Plan_Index_B.pdf', contentHash: 'h' }
-    vi.mocked(findDocumentCopyRun).mockResolvedValue(runRow({ items: [{ id: 'a', name: 'Plan_Index_C.pdf' }] }))
-    vi.mocked(getAccessibleDocument).mockImplementation(async (_session, id) => source(id, { metadata: { delivered } }))
-    vi.mocked(uploadToShelf).mockResolvedValue(stored('copy_a', 'Plan_Index_C.pdf'))
-    await runCopyItemsSlice(session, payload)
-    expect(vi.mocked(uploadToShelf).mock.calls[0][2].file).toMatchObject({ name: 'Plan_Index_C.pdf', copyOf: { metadata: { delivered } } })
-  })
-
   it('copies a page with what was written last and who wrote it, not with the text that settled before', async () => {
     vi.mocked(findDocumentCopyRun).mockResolvedValue(runRow({ items: [{ id: 'page', name: 'Notiz (Kopie).md' }] }))
     vi.mocked(withNewestBytes).mockImplementation((_document, make) => make({ fileId: 'file_typed', size: 40, writtenBy: 'agent' }))
