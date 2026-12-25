@@ -173,7 +173,7 @@ async function answered({ name, params = {}, query, body }: Asked): Promise<unkn
     { params: Promise.resolve(params) },
   )
   expect(response.status, name).toBeLessThan(400)
-  const answer = { status: response.status, ok: true, body: await readResponseBody(response), replayed: false }
+  const answer = { status: response.status, ok: true, body: await readResponseBody(response) }
   return valueOf(fromOperationResult(op, answer, { params }, null))
 }
 
