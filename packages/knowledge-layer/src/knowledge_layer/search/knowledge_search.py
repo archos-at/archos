@@ -81,6 +81,29 @@ class SearchArgs:
     limit: int | None = None
 
 
+def _document_type_refusal(document_type: str) -> str | None:
+    from agent.knowledge.dossier import DOCUMENT_TYPES
+
+    if document_type in DOCUMENT_TYPES:
+        return None
+    return (
+        f"Invalid document_type {document_type!r}. Valid values: {', '.join(DOCUMENT_TYPES)}. "
+        "Omit `document_type` to search every kind of document."
+    )
+
+
+def _reference_refusal(refers_to: str) -> str | None:
+    from knowledge_layer.references import reference_keys_for
+
+    if reference_keys_for(refers_to):
+        return None
+    return (
+        f"`refers_to` does not recognise {refers_to!r}. It takes a norm by its number (`EN 1992`), a law by its "
+        "paragraph (`§ 5 BauO`), a plan number (`A-101`) or a kind of document in the documents' own words "
+        "(`Brandschutzkonzept`). For a law by its name, leave `refers_to` out and put the name in `query`."
+    )
+
+
 def parse_args(
     *,
     query: str,
@@ -117,14 +140,11 @@ def parse_args(
             )
         doc_class = current_doc_class
     document_type = (document_type or "").strip().casefold().replace(" ", "_") or None
-    if document_type is not None:
-        from agent.knowledge.dossier import DOCUMENT_TYPES
-
-        if document_type not in DOCUMENT_TYPES:
-            return (
-                f"Invalid document_type {document_type!r}. Valid values: {', '.join(DOCUMENT_TYPES)}. "
-                "Omit `document_type` to search every kind of document."
-            )
+    if document_type is not None and (refusal := _document_type_refusal(document_type)):
+        return refusal
+    refers_to = (refers_to or "").strip() or None
+    if refers_to is not None and (refusal := _reference_refusal(refers_to)):
+        return refusal
     return SearchArgs(
         query=query,
         filters=filters,
