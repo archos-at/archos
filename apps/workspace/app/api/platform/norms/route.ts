@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { parseJsonBody } from '@/lib/api/handler'
 import { platformApiRoute } from '@/lib/api/platform-handler'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { getNormRegistry, putNormRegistry } from '@/lib/norms/service'
@@ -14,16 +15,7 @@ export const GET = platformApiRoute(
 
 export const PUT = platformApiRoute(
   async ({ request, session }) => {
-    const json = await request.json().catch(() => null)
-    const parsed = putNormRegistryBodySchema.safeParse(json)
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Ungültige Registry', code: 'BAD_REQUEST', details: parsed.error.flatten() },
-        { status: 400 }
-      )
-    }
-
-    const result = await putNormRegistry(session, parsed.data, request)
+    const result = await putNormRegistry(session, await parseJsonBody(request, putNormRegistryBodySchema), request)
     return NextResponse.json(result)
   },
   { permission: PLATFORM_PERMISSIONS.settingsManage }
