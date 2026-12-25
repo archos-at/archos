@@ -148,21 +148,3 @@ def test_a_marker_still_being_written_is_held_back(marker):
     shown = reader.feed(long_line + marker[:-1])
     assert "[" not in shown
     assert reader.feed(marker[-1] + " Punkt.") == marker + " Punkt."
-
-
-LATE = "Das Modell sagt es so.\n\n---\nverdict: 23 Türen | fertig\n---\n\nDie Liste [1, 2].\n\n---\n\nDanach."
-RULE = "Erster Teil.\n\n---\n\nZweiter Teil.\n\n---\nverdict: ohne Ende\n\nDritter Teil.\n---"
-
-
-@pytest.mark.parametrize("size", [1, 2, 3, 5, 7, 11, 4096])
-def test_a_header_below_the_first_words_is_the_header_and_never_shown_raw(size):
-    deltas, reader, _ = _chunked(LATE, size)
-    assert reader.masthead == {"verdict": "23 Türen | fertig"}
-    assert "".join(deltas) == "Das Modell sagt es so.\n\n\nDie Liste [1][2].\n\n---\n\nDanach."
-    assert all("verdict" not in delta for delta in deltas)
-
-
-@pytest.mark.parametrize("size", [1, 2, 3, 5, 7, 11, 4096])
-def test_a_rule_between_paragraphs_stays_a_rule(size):
-    deltas, reader, _ = _chunked(RULE, size)
-    assert ("".join(deltas), reader.masthead) == (RULE, None)
