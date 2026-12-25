@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import ts from 'typescript-api'
 import { describe, expect, it } from 'vitest'
-import { SOURCE_DIRS, srcKey, srcPath } from '@/test-utils/source-tree'
+import { SOURCE_DIRS, srcKey } from '@/test-utils/source-tree'
 
 const PREDICATE = 'documentVisibleTo'
 
