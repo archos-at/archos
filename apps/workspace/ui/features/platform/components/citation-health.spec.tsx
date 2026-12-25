@@ -87,6 +87,8 @@ const snapshot = {
       documentNumber: 'NOR40021234',
     },
   ],
+  missingSourcesTotal: 2,
+  inventoryKnown: true,
   byKind: [{ kind: 'citations_removed', turns: 18, items: 61, share: 0.09 }],
   dailyTrend: [{ day: '2026-07-28', turns: 20, defectTurns: 3, byKind: { citations_removed: 3 } }],
   reasons: [
@@ -121,6 +123,7 @@ const snapshot = {
       defectRate: 0.075,
     },
   ],
+  organizationsTotal: 3,
   recent: [
     {
       id: 'evt-1',
