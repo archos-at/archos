@@ -5,7 +5,7 @@ import { AppShellChrome } from '@/components/shell/app-shell-chrome'
 import { RailChatsProvider } from '@/features/layout/components/rail-chats-provider'
 import { ChatResumeRecorder } from '@/features/chat/components/chat-resume-recorder'
 import { WaitingTextField } from '@/features/chat/components/WaitingTextField'
-import { WhatsNewNoticeInShell } from '@/features/whats-new/components'
+import { UnseenNewsProvider } from '@/components/shell/unseen-news'
 import { RouteFocus } from '@/shared/components/route-focus'
 import { LoadingHandover } from '@/components/shell/loading-handover'
 import { PageArrivals } from '@/components/shell/page-arrivals'
@@ -35,6 +35,7 @@ export default async function AppShellLayout({
   return (
     <RailChatsProvider projectIds={projectIds} lastSide={lastSide}>
     <OfficeLookProvider officeName={chrome.organizationName} rights={chrome.officeLook}>
+    <UnseenNewsProvider state={chrome.whatsNew}>
     <ShellNormDialog>
     <AppShellChrome
       projects={chrome.projects}
@@ -76,14 +77,13 @@ export default async function AppShellLayout({
         <MainScrollMemory />
         {children}
       </main>
-      {/* The newest weekly summary, once (ADR-0156): inside the chrome, so it can wait out a tour. */}
-      <WhatsNewNoticeInShell state={chrome.whatsNew} />
       <ChatResumeRecorder />
       <WaitingTextField />
       <OwnPageOffer />
       <PersonInks inks={chrome.personInks} />
     </AppShellChrome>
     </ShellNormDialog>
+    </UnseenNewsProvider>
     </OfficeLookProvider>
     </RailChatsProvider>
   )

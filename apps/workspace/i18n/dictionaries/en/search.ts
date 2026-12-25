@@ -24,6 +24,7 @@ export const search = {
   },
   kinds: {
     document: 'Documents',
+    decision: 'Decisions',
     annotation: 'Annotations',
     folder: 'Folders',
     project: 'Projects',
@@ -103,6 +104,10 @@ export const search = {
     personalShelf: 'My files',
     folder: 'Folder',
     separator: ' · ',
+  },
+  decision: {
+    appliesTo: 'Only for {part}',
+    standings: { open: 'Open', unconfirmed: 'Not confirmed', replaced: 'Replaced', outdated: 'No longer holds' },
   },
   document: {
     superseded: 'Replaced',
@@ -375,6 +380,7 @@ export const search = {
     allIn: 'In {project}',
     recentOpened: 'Opened last',
     opened: {
+      decision: 'Decision',
       annotation: 'Annotation',
       folder: 'Folder',
       project: 'Project',

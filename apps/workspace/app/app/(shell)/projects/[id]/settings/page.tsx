@@ -4,7 +4,7 @@ import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { withPageSession } from '@/lib/auth/require-auth'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { isInboundMailEnabled } from '@/lib/authz/feature-flags'
+import { isInboundMailEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { requireMailReviewer } from '@/lib/inbound-mail/access'
 import { getInboundMailAddress } from '@/lib/inbound-mail/address-service'
 import { requireProjectAccess } from '@/lib/authz/projects'
@@ -18,13 +18,11 @@ import { getProjectMemory } from '@/lib/projects/service'
 import { resolveProjectSettingsAccess } from '@/lib/projects/settings-access'
 import { getProjectRecord } from '@/lib/projects/project-record-service'
 import { getSimilarProjects } from '@/lib/references/service'
-import { BentoCell } from '@/components/ui/bento'
-import { Skeleton } from '@/components/ui/skeleton'
-import { InboundMailAddressTile } from '@/features/inbound-mail/components/inbound-mail-address'
+import { InboundMailAddressRow } from '@/features/inbound-mail/components/inbound-mail-address'
 import { ProjectOverview } from '@/features/projects/components/overview/project-overview'
 import { questionRound } from '@/features/project-intake/lib/question-round'
 import { startsWithAQuestion } from '@/features/project-intake/lib/start'
-import { SimilarProjectsTile } from '@/features/projects/components/overview/similar-projects-tile'
+import { SimilarProjectsRow } from '@/features/projects/components/overview/section-rows'
 import { memoryGlanceOf } from '@/features/projects/lib/memory-glance'
 import { settingsSectionHref } from '@/features/projects/lib/settings-sections'
 import { getTranslations } from '@/i18n/server'
@@ -83,17 +81,12 @@ export default async function ProjectOverviewPage({ params }: PageProps): Promis
             : undefined
         }
         similar={
-          <Suspense
-            fallback={
-              <BentoCell span="wide">
-                <Skeleton className="h-40 rounded-lg" />
-              </BentoCell>
-            }
-          >
+          <Suspense fallback={<SimilarProjectsRow page={null} href={settingsSectionHref(id, 'references')} />}>
             <SimilarProjectsSlot projectId={id} />
           </Suspense>
         }
-        inboundMailAddress={mailAddress ? <InboundMailAddressTile projectId={id} projectName={data.name} address={mailAddress} /> : undefined}
+        inboundMailAddress={mailAddress ? <InboundMailAddressRow projectId={id} projectName={data.name} address={mailAddress} /> : undefined}
+        showSkills={isSkillsEnabled(session)}
         access={{
           manage: access.manage,
           changeStatus: access.changeStatus,
@@ -120,10 +113,7 @@ async function SimilarProjectsSlot({ projectId }: { projectId: string }): Promis
   return withPageSession(async (session) => {
     const page = await getSimilarProjects(session, projectId)
     return (
-      <SimilarProjectsTile
-        page={page}
-        href={settingsSectionHref(projectId, 'references')}
-      />
+      <SimilarProjectsRow page={page} href={settingsSectionHref(projectId, 'references')} />
     )
   })
 }

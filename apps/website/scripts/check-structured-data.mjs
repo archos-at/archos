@@ -16,6 +16,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { TOPICS, topicPath } from '../src/i18n/knowledge-paths.ts'
 
 const CLIENT = fileURLToPath(new URL('../dist/client/', import.meta.url))
 const BLOG = fileURLToPath(new URL('../src/content/blog/', import.meta.url))
@@ -46,9 +47,17 @@ const REQUIRED = {
   BlogPosting: ['headline', 'datePublished', 'author', 'publisher', 'image', 'mainEntityOfPage'],
   Dataset: ['name', 'description', 'creator', 'distribution'],
   DataDownload: ['contentUrl', 'encodingFormat'],
+  DefinedTermSet: ['@id', 'name', 'url'],
+  DefinedTerm: ['@id', 'name', 'description', 'url', 'inDefinedTermSet'],
+  WebPage: ['@id', 'url', 'name', 'description', 'lastReviewed', 'publisher', 'citation'],
+  CreativeWork: ['name', 'url'],
   Person: ['name'],
   PostalAddress: ['streetAddress', 'postalCode', 'addressLocality', 'addressCountry'],
 }
+
+const TOPIC_TYPES = new Map(
+  TOPICS.flatMap((topic) => ['de', 'en'].map((locale) => [topicPath(topic, locale), ['WebPage', 'FAQPage', ...(topic.startsWith('glossary/') ? ['DefinedTerm'] : [])]])),
+)
 
 /** Fields that would claim what has no evidence (Belegpflicht). */
 const FORBIDDEN = { SoftwareApplication: ['offers', 'aggregateRating', 'review'] }
@@ -113,6 +122,7 @@ function checkPage(page, html) {
     for (const field of FORBIDDEN[node['@type']] ?? []) if (field in node) problems.push(`${page}: ${node['@type']} claims ${field}`)
   }
   const types = all.map((n) => n['@type'])
+  for (const type of TOPIC_TYPES.get(page) ?? []) if (!types.includes(type)) problems.push(`${page}: knowledge page without ${type}`)
   const noindex = /<meta name="robots" content="noindex"/.test(html)
   const isHome = page === '/' || page === '/en/'
   if (isHome && !types.includes('SoftwareApplication')) problems.push(`${page}: home without SoftwareApplication`)

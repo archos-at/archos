@@ -171,7 +171,7 @@ function PointRow({ app, point, current, saysPlace, onPick, onChanged }: PointRo
           onClick={onPick}
           className={cn('rounded-control flex min-w-0 flex-1 basis-64 items-start gap-3 text-left', FOCUS_RING)}
         >
-          <CommentPin as="span" led onPlan number={point.number} done={point.status === 'resolved'} proposed={point.status === 'proposed'} active={current} className="shrink-0" />
+          <CommentPin as="span" onPlan number={point.number} done={point.status === 'resolved'} proposed={point.status === 'proposed'} active={current} className="shrink-0" />
           <span className={cn('flex min-w-0 flex-col gap-0.5', closed && 'text-muted-foreground')}>
             {point.title && <strong className="text-sm font-medium">{point.title}</strong>}
             <span className="text-sm break-words text-pretty">{point.body}</span>

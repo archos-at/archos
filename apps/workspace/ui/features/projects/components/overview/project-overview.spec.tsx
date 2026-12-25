@@ -4,18 +4,13 @@ import userEvent from '@testing-library/user-event'
 import type { ProjectOverviewData } from '../../types'
 import type { ProjectUsage } from '@/lib/budgets/project-usage'
 import { memoryGlanceOf } from '../../lib/memory-glance'
+import { SIMILAR_PAGE, SIMILAR_PROJECTS } from '@/app/dev/_fixtures/similar-projects'
+import type { SimilarProjectsPage } from '@/lib/references/types'
 import { ProjectOverview } from './project-overview'
+import { SimilarProjectsRow } from './section-rows'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }))
-vi.mock('../project-lifecycle-card', () => ({
-  ProjectLifecycleCard: (props: { lifecycle: { status: string } }) => (
-    <div data-testid="project-lifecycle-card" data-status={props.lifecycle.status} />
-  ),
-}))
-vi.mock('../project-record', () => ({
-  ProjectRecord: () => <div data-testid="project-record" />,
-}))
 
 const ACTIVE: ProjectOverviewData['lifecycle'] = {
   status: 'active',
@@ -96,6 +91,7 @@ beforeEach(() => {
         members: [
           { userId: 'u1', name: 'Anna Berger', email: null, profilePictureUrl: null, role: 'project-admin' },
           { userId: 'u2', name: 'Markus Klein', email: null, profilePictureUrl: null, role: null },
+          { userId: 'u3', name: 'Lena Hofer', email: null, profilePictureUrl: null, role: null, officeAccess: true },
         ],
       })
     }
@@ -106,20 +102,18 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('ProjectOverview', () => {
-  test('a viewer gets no project menu, no briefing editor, no spend and no roster', () => {
+  test('a viewer reads the project and its contents, and gets nothing to change, no spend and no roster', () => {
     render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={VIEWER} />)
 
-    expect(screen.queryByRole('button', { name: 'Project actions' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Edit briefing/ })).not.toBeInTheDocument()
+    const about = screen.getByTestId('overview-about')
+    expect(about).toHaveTextContent('Alpine Tower')
+    expect(about).toHaveTextContent('Wohnbau GK4 in Wien.')
+    expect(within(about).queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(screen.queryByTestId('overview-usage')).not.toBeInTheDocument()
     expect(screen.queryByTestId('overview-members')).not.toBeInTheDocument()
-  })
-
-  test('a page among the newest documents goes by its title', () => {
-    const page = { ...DATA.recentDocuments[0], id: 'd2', filename: 'Bemusterung.md', displayName: 'Bemusterung Fassade.md', contentType: 'text/markdown' }
-    render(<ProjectOverview data={{ ...DATA, recentDocuments: [page] }} activity={ACTIVITY} memory={MEMORY} usage={null} access={VIEWER} />)
-    expect(screen.getByText('Bemusterung Fassade')).toBeInTheDocument()
-    expect(document.body).not.toHaveTextContent('.md')
+    expect(screen.queryByTestId('project-lifecycle')).not.toBeInTheDocument()
+    expect(screen.getByTestId('overview-activity')).toHaveTextContent('84 questions · 5 people')
   })
 
   test('an open setup is ONE way in, saying what waits, and the briefing waits until it is done', () => {
@@ -134,11 +128,10 @@ describe('ProjectOverview', () => {
       />
     )
 
-    const hero = screen.getByTestId('overview-hero')
-    const setup = within(hero).getByRole('link', { name: /Continue setup/ })
+    const setup = screen.getByRole('link', { name: /Continue setup/ })
     expect(setup).toHaveAttribute('href', '/app/projects/p1/setup')
     expect(setup).toHaveTextContent('3 questions open')
-    expect(within(hero).queryByRole('link', { name: /briefing/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Briefing/ })).not.toBeInTheDocument()
 
     rerender(
       <ProjectOverview
@@ -150,87 +143,74 @@ describe('ProjectOverview', () => {
         setupProgress={{ status: 'reading', counts: null, openQuestions: 0 }}
       />
     )
-    expect(within(hero).getByRole('link', { name: /Continue setup/ })).toHaveTextContent(`${PRODUCT_NAME} is still evaluating`)
+    expect(screen.getByRole('link', { name: /Continue setup/ })).toHaveTextContent(`${PRODUCT_NAME} is still evaluating`)
 
     rerender(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={ADMIN} />)
-    expect(within(hero).queryByRole('link', { name: /Continue setup/ })).not.toBeInTheDocument()
-    expect(within(hero).getByRole('link', { name: /briefing/i })).toHaveAttribute('href', '/app/projects/p1/intake')
+    expect(screen.queryByRole('link', { name: /Continue setup/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Briefing/ })).toHaveAttribute('href', '/app/projects/p1/intake')
+  })
+
+  test('an open setup without counts says nothing it does not know', () => {
+    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={ADMIN} setupOpen />)
+    expect(screen.getByTestId('overview-setup')).toHaveTextContent(/^Continue setup$/)
   })
 
   test('a finished setup is not open again, but its open questions stay one click away', () => {
     render(
       <ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={ADMIN} setupProgress={{ status: 'completed', counts: null, openQuestions: 3 }} />
     )
-    const hero = screen.getByTestId('overview-hero')
-    expect(within(hero).queryByRole('link', { name: /Continue setup/ })).not.toBeInTheDocument()
-    expect(within(hero).getByRole('link', { name: '3 questions open' })).toHaveAttribute('href', '/app/projects/p1/setup?step=questions')
+    expect(screen.queryByRole('link', { name: /Continue setup/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '3 questions open' })).toHaveAttribute('href', '/app/projects/p1/setup?step=questions')
   })
 
   test('the project details stay one click away on any day', () => {
     render(
       <ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={ADMIN} setupProgress={{ status: 'completed', counts: null, openQuestions: 3, profileStays: true }} />
     )
-    const hero = screen.getByTestId('overview-hero')
-    expect(within(hero).getByRole('link', { name: 'Project details' })).toHaveAttribute('href', '/app/projects/p1/setup?step=profile')
-    expect(within(hero).queryByRole('link', { name: '3 questions open' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Project details' })).toHaveAttribute('href', '/app/projects/p1/setup?step=profile')
+    expect(screen.queryByRole('link', { name: '3 questions open' })).not.toBeInTheDocument()
   })
 
-  test('an open setup without counts says nothing it does not know', () => {
-    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={ADMIN} setupOpen />)
-    expect(within(screen.getByTestId('overview-hero')).getByRole('link', { name: /Continue setup/ })).toBeInTheDocument()
-    expect(screen.queryByTestId('overview-setup-note')).not.toBeInTheDocument()
-  })
-
-  test('an admin gets the menu, the spend and the roster', async () => {
+  test('a manager sees who is on it and what it used, against the limit', async () => {
     render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={USAGE} access={ADMIN} />)
 
-    expect(screen.getByRole('button', { name: 'Project actions' })).toBeInTheDocument()
-    expect(screen.getByTestId('overview-usage')).toHaveTextContent('120 credits')
-    const members = screen.getByTestId('overview-members')
-    expect(await within(members).findByText('person')).toBeInTheDocument()
+    expect(screen.getByTestId('overview-usage')).toHaveTextContent('120 of 1,000 credits')
+    expect(screen.queryByTestId('overview-activity')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('overview-members')).toHaveTextContent('Anna Berger, Lena Hofer'))
+    expect(screen.getByTestId('overview-members')).not.toHaveTextContent('Markus Klein')
   })
 
-  test('the memory tile stands with the page: how many notes, what is left to review, the pinned one first', () => {
-    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={VIEWER} />)
-
-    const memory = screen.getByTestId('overview-memory')
-    expect(within(memory).getByText('3')).toBeInTheDocument()
-    expect(within(memory).getByText('1 to review')).toBeInTheDocument()
-    expect(within(memory).getAllByRole('listitem').map((note) => note.textContent)).toEqual(['Sichtbeton Nordfassade', 'Tiefgarage geplant'])
-    expect(globalThis.fetch).not.toHaveBeenCalled()
-  })
-
-  test('the memory tile says so where the notes could not be read', () => {
-    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={null} usage={null} access={VIEWER} />)
-    expect(screen.getByTestId('overview-memory')).toHaveTextContent('Memory could not be loaded.')
+  test('says a limit is reached, and no figure that may belong to another limit', () => {
+    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={{ ...USAGE, blockedScope: 'project' }} access={ADMIN} />)
+    expect(screen.getByTestId('overview-usage')).toHaveTextContent(/^Usage & budgetLimit reached$/)
   })
 
   test.each([
-    ['nobody is on it', () => Response.json({ members: [] }), 'Nobody is assigned to this project yet.'],
-    ['the roster cannot be read', () => new Response(null, { status: 500 }), 'The roster could not be loaded.'],
-    ['somebody is on it', () => Response.json({ members: [{ userId: 'u1', name: 'Anna Berger', email: null, profilePictureUrl: null, role: 'project-admin' }] }), 'person'],
-  ])('the members tile keeps the room it waited in when %s', async (_case, answer, said) => {
+    ['nobody is on it', () => Response.json({ members: [] }), 'Nobody assigned'],
+    ['the roster cannot be read', () => new Response(null, { status: 500 }), 'Not loaded'],
+  ])('the members line says so when %s', async (_case, answer, said) => {
     vi.mocked(globalThis.fetch).mockImplementation(async () => answer())
     render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={USAGE} access={ADMIN} />)
-
-    const body = screen.getByTestId('overview-members-body')
-    expect(body).toHaveClass('min-h-26')
-    await waitFor(() => expect(body).toHaveTextContent(said))
-    expect(screen.getByTestId('overview-members-body')).toBe(body)
-    expect(body).toHaveClass('min-h-26')
+    await waitFor(() => expect(screen.getByTestId('overview-members')).toHaveTextContent(said))
   })
 
-  test('everyone sees the activity counts, never the spend', () => {
-    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={VIEWER} />)
+  test('the memory line stands with the page: how many notes and what is left to review', () => {
+    const { rerender } = render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={VIEWER} />)
+    expect(screen.getByRole('link', { name: 'Project memory 3 notes · 1 to review' })).toHaveAttribute('href', '/app/projects/p1/settings/memory')
+    expect(globalThis.fetch).not.toHaveBeenCalled()
 
-    const activity = screen.getByTestId('overview-activity')
-    expect(within(activity).getByText('84')).toBeInTheDocument()
-    expect(within(activity).getByText('5')).toBeInTheDocument()
-    expect(screen.queryByText(/credits/)).not.toBeInTheDocument()
+    rerender(<ProjectOverview data={DATA} activity={ACTIVITY} memory={null} usage={null} access={VIEWER} />)
+    expect(screen.getByTestId('overview-memory')).toHaveTextContent('Not loaded')
   })
 
-  test('a closed project (ADR-0090): no rename, but the status control, reopening and deletion stay with the manager', async () => {
+  test('the name is where a project is renamed', async () => {
     const user = userEvent.setup()
+    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={ADMIN} />)
+    await user.click(screen.getByRole('button', { name: 'Name Alpine Tower' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  test('a closed project (ADR-0090): no rename, but deletion stays with the manager', () => {
     render(
       <ProjectOverview
         data={{
@@ -245,68 +225,25 @@ describe('ProjectOverview', () => {
       />
     )
 
-    expect(within(screen.getByTestId('overview-hero')).getByText('Closed')).toBeInTheDocument()
-    expect(screen.getByTestId('project-lifecycle-card')).toHaveAttribute('data-status', 'closed')
-    await user.click(screen.getByRole('button', { name: 'Project actions' }))
-    expect(await screen.findByRole('menuitem', { name: 'Delete project' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Reopen project' })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: 'Pause' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: 'Rename' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Delete project'])
+    expect(screen.queryByRole('button', { name: /^Name/ })).not.toBeInTheDocument()
   })
+})
 
-  test('an active project offers pausing and closing from the hero menu, and carries no status chip (ADR-0098)', async () => {
-    const user = userEvent.setup()
-    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={ADMIN} />)
+describe('SimilarProjectsRow', () => {
+  const value = (page: SimilarProjectsPage | null) => {
+    const { unmount } = render(<SimilarProjectsRow page={page} href="/references" />)
+    const said = screen.getByRole('link').textContent
+    unmount()
+    return said
+  }
 
-    expect(within(screen.getByTestId('overview-hero')).queryByText('Active')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Project actions' }))
-    expect(await screen.findByRole('menuitem', { name: 'Pause' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Close project' })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: 'Resume' })).not.toBeInTheDocument()
-  })
-
-  test('a paused project says so in the hero and offers resuming', async () => {
-    const user = userEvent.setup()
-    render(
-      <ProjectOverview
-        data={{ ...DATA, status: 'paused', lifecycle: { ...ACTIVE, status: 'paused', pausedAt: '2026-09-01T10:00:00Z' } }}
-        activity={ACTIVITY}
-        memory={MEMORY}
-        usage={null}
-        access={ADMIN}
-      />
-    )
-
-    expect(within(screen.getByTestId('overview-hero')).getByText('Paused')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Project actions' }))
-    expect(await screen.findByRole('menuitem', { name: 'Resume' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Close project' })).toBeInTheDocument()
-  })
-
-  test('viewers see no status control, but the project record and similar projects', () => {
-    render(
-      <ProjectOverview
-        data={DATA}
-        activity={ACTIVITY}
-        memory={MEMORY}
-        usage={null}
-        access={VIEWER}
-        projectRecord={{
-          address: null,
-          startedOn: null,
-          startedOnIsDefault: false,
-          endedOn: null,
-          people: [],
-          rosterKnown: true,
-          canEdit: false,
-          canErase: false,
-        }}
-        similar={<div data-testid="similar-slot" />}
-      />
-    )
-
-    expect(screen.queryByTestId('project-lifecycle-card')).not.toBeInTheDocument()
-    expect(screen.getByTestId('project-record')).toBeInTheDocument()
-    expect(screen.getByTestId('similar-slot')).toBeInTheDocument()
+  test('counts only the projects that share something, and claims no total it was not given', () => {
+    const alike = { ...SIMILAR_PAGE, projects: Array.from({ length: 5 }, (_, i) => ({ ...SIMILAR_PROJECTS[0], id: `p-${i}` })), more: 0 }
+    expect(value(alike)).toBe('Similar projects5')
+    expect(value({ ...alike, more: 4 })).toBe('Similar projects5+')
+    expect(value(SIMILAR_PAGE)).toBe('Similar projects2')
+    expect(value({ ...SIMILAR_PAGE, projects: SIMILAR_PROJECTS.filter((project) => !project.alike) })).toBe('Similar projectsNone')
+    expect(value(null)).toBe('Similar projects')
   })
 })

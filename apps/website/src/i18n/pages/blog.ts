@@ -2,6 +2,7 @@ import type { PageWithPost } from '../../lib/page-posts';
 
 const de = {
   title: 'Blog',
+  documentTitle: 'Blog zu Planung, KI und Baurecht',
   hero: {
     title: 'Aktuelles aus Planung und Technologie.',
     text: 'Neue Funktionen, Entwicklungen in KI und Planung und Erfahrungen aus führenden Planungsbüros.',
@@ -26,6 +27,7 @@ const de = {
 
 const en: typeof de = {
   title: 'Blog',
+  documentTitle: 'Blog on planning, AI and building law',
   hero: {
     title: 'News from planning and technology.',
     text: 'New features, developments in AI and planning, and experience from leading planning firms.',

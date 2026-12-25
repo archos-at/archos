@@ -14,6 +14,9 @@ const EASE_EXIT: Bezier = [0.23, 1, 0.32, 1]
 
 const EASE_MOVE: Bezier = [0.77, 0, 0.175, 1]
 
+/** Leaves at once, as an answer to a press, and lands long and soft. */
+const EASE_TRAVEL: Bezier = [0.32, 0.72, 0, 1]
+
 export interface SpringTransition {
   readonly type: 'spring'
   readonly stiffness: number
@@ -73,6 +76,9 @@ export const motionDeliberate: Transition = { duration: 0.32, ease: EASE_OUT }
 export const motionMove: Transition = { duration: 0.24, ease: EASE_MOVE }
 
 export const motionDeliberateMove: Transition = { duration: 0.32, ease: EASE_MOVE }
+
+/** The view itself moving over a sheet: it may have a whole plan to cross. */
+export const motionTravel: Transition = { duration: 0.45, ease: EASE_TRAVEL }
 
 export const motionInstant: Transition = { duration: 0, delay: 0 }
 

@@ -85,7 +85,7 @@ const region = (over: Partial<CompareRegion> = {}): CompareRegion => ({
 
 const open = async (
   environment: Setup,
-  props: Partial<Parameters<typeof RevisionCompare>[0]> = {},
+  { initialMode = 'side', ...props }: Partial<Parameters<typeof RevisionCompare>[0]> = {},
 ): Promise<void> => {
   render(
     <RevisionCompare
@@ -93,11 +93,12 @@ const open = async (
       newer={NEWER}
       onClose={environment.onClose}
       loadSource={environment.loader}
+      initialMode={initialMode}
       {...props}
     />,
   )
   await screen.findByTestId(
-    props.initialMode === 'swipe' ? 'stage-swipe' : 'stage-side',
+    `stage-${initialMode}`,
     undefined,
     { timeout: 10_000 },
   )
@@ -137,21 +138,19 @@ describe('RevisionCompare modes', () => {
     await open(setup(1, 1))
     fireEvent.click(screen.getByTestId('mode-overlay'))
     expect(screen.getByTestId('stage-overlay')).toBeInTheDocument()
-    expect(screen.getByTestId('compare-opacity')).toBeInTheDocument()
+    expect(screen.getByTestId('compare-legend')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('mode-swipe'))
     expect(screen.getByTestId('stage-swipe')).toBeInTheDocument()
     expect(screen.getByTestId('swipe-divider')).toBeInTheDocument()
-    expect(screen.queryByTestId('compare-opacity')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('compare-legend')).not.toBeInTheDocument()
   })
 
-  it('draws both Fassungen on one sheet in the overlay, the newer one multiplied', async () => {
+  it('draws both Fassungen as one sheet in the overlay', async () => {
     await open(setup(1, 1))
     fireEvent.click(screen.getByTestId('mode-overlay'))
-    const pages = screen.getAllByTestId('compare-page')
-    expect(pages).toHaveLength(2)
-    expect(pages[1]?.parentElement?.className).toContain('mix-blend-multiply')
-    fireEvent.change(screen.getByTestId('compare-opacity'), { target: { value: '40' } })
-    expect(pages[1]?.parentElement).toHaveStyle({ opacity: '0.4' })
+    const page = screen.getByTestId('compare-page')
+    expect(page.getAttribute('aria-label')).toContain(OLDER.filename)
+    expect(page.getAttribute('aria-label')).toContain(NEWER.filename)
   })
 
   it('moves the swipe divider with the arrows and clips the newer sheet to it', async () => {
@@ -230,11 +229,8 @@ describe('RevisionCompare keyboard', () => {
     expect(screen.getByTestId('compare-page-of')).toHaveTextContent('Page 2 of 3')
   })
 
-  it('leaves the arrows to the opacity slider and the swipe divider', async () => {
+  it('leaves the arrows to the swipe divider', async () => {
     await open(setup(3, 3))
-    fireEvent.keyDown(dialog(), { key: '2' })
-    fireEvent.keyDown(screen.getByTestId('compare-opacity'), { key: 'ArrowRight' })
-    expect(screen.getByTestId('compare-page-of')).toHaveTextContent('Page 1 of 3')
     fireEvent.keyDown(dialog(), { key: '3' })
     fireEvent.keyDown(screen.getByTestId('swipe-divider'), { key: 'ArrowRight' })
     expect(screen.getByTestId('compare-page-of')).toHaveTextContent('Page 1 of 3')
@@ -248,17 +244,19 @@ describe('RevisionCompare overlays', () => {
     const boxes = screen.getAllByTestId('compare-region')
     expect(boxes.map((box) => box.dataset.region)).toEqual(['1', '2'])
     const expected = regionToPixels(overlays[0] as CompareRegion, SIZE)
-    const scale = parseFloat(boxes[0]?.style.width ?? '0') / expected.width
-    expect(scale).toBeGreaterThan(0)
-    expect(parseFloat(boxes[0]?.style.left ?? '0')).toBeCloseTo(expected.left * scale)
-    expect(parseFloat(boxes[0]?.style.top ?? '0')).toBeCloseTo(expected.top * scale)
-    expect(parseFloat(boxes[0]?.style.height ?? '0')).toBeCloseTo(expected.height * scale)
+    const style = boxes[0]?.style
+    expect([style?.left, style?.top, style?.width, style?.height].map((share) => parseFloat(share ?? ''))).toEqual([
+      expect.closeTo((expected.left / SIZE.width) * 100),
+      expect.closeTo((expected.top / SIZE.height) * 100),
+      expect.closeTo((expected.width / SIZE.width) * 100),
+      expect.closeTo((expected.height / SIZE.height) * 100),
+    ])
   })
 
   it('draws the boxes on the newer sheet only', async () => {
     await open(setup(1, 1), { overlays: [region()] })
     expect(within(screen.getByTestId('pane-newer')).getAllByTestId('compare-region')).toHaveLength(1)
-    expect(within(screen.getByTestId('pane-older')).queryAllByTestId('compare-region')).toHaveLength(0)
+    expect(within(screen.getByTestId('pane-older')).getAllByTestId('compare-region-older')).toHaveLength(1)
   })
 
   it('lists every label and jumps to its page', async () => {
@@ -323,7 +321,7 @@ describe('RevisionCompare states', () => {
       destroy: () => destroyed.push(file.id),
     })
     const { unmount } = render(<RevisionCompare older={OLDER} newer={NEWER} onClose={() => {}} loadSource={loader} />)
-    await screen.findByTestId('stage-side', undefined, { timeout: 10_000 })
+    await screen.findByTestId('stage-overlay', undefined, { timeout: 10_000 })
     unmount()
     expect(destroyed.sort()).toEqual(['newer', 'older'])
   })
@@ -496,7 +494,22 @@ describe('RevisionCompare focus', () => {
     await act(async () => {
       fireEvent.click(retry)
     })
-    await screen.findByTestId('stage-side', undefined, { timeout: 10_000 })
+    await screen.findByTestId('stage-overlay', undefined, { timeout: 10_000 })
+  })
+})
+
+describe('RevisionCompare with changes it is opened with', () => {
+  it('starts on the overlay with the list in place, and lets go of a change on bare paper', async () => {
+    const { loader } = setup(1, 1)
+    render(<RevisionCompare older={OLDER} newer={NEWER} onClose={() => {}} loadSource={loader} overlays={[region()]} />)
+    expect(screen.getByTestId('compare-changes')).toBeInTheDocument()
+    expect(screen.getByTestId('mode-overlay')).toHaveAttribute('data-state', 'on')
+
+    const mark = await screen.findByTestId('compare-region', undefined, { timeout: 10_000 })
+    fireEvent.click(mark)
+    expect(mark).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByTestId('stage-overlay'))
+    expect(mark).toHaveAttribute('aria-pressed', 'false')
   })
 })
 
@@ -711,7 +724,7 @@ describe('RevisionCompare: openings named on a plan, and what moved', () => {
     })
 
     const list = await screen.findByTestId('compare-openings')
-    expect(within(list).getByRole('heading', { name: 'Openings (3)' })).toBeInTheDocument()
+    expect(within(list).getByRole('heading', { name: '3 openings' })).toBeInTheDocument()
     const [first] = within(list).getAllByTestId('compare-opening')
     expect(first).toHaveTextContent('WD 05 · 100/210')
     expect(first).toHaveTextContent('No opening in the newer revision: the wall is drawn through')
@@ -739,18 +752,20 @@ describe('RevisionCompare: openings named on a plan, and what moved', () => {
     expect(within(list).queryByRole('button', { name: /WD 01 · 80\/210/ })).not.toBeInTheDocument()
   })
 
-  it('draws the chosen opening on the newer sheet, and only that one', async () => {
+  it('marks an opening the other revision walls up on the sheet, and opens it from its row', async () => {
     await answered({ openings: [opening({ tag: 'WD 05', counterpart: 'wall' }), opening()] })
     fireEvent.click(screen.getByTestId('mode-overlay'))
-    expect(screen.queryByTestId('compare-finding-place')).not.toBeInTheDocument()
+    const place = screen.getByTestId('compare-opening-place')
+    expect(place).toHaveAccessibleName('Opening WD 05 · 80/210')
+    expect(place).not.toHaveAttribute('data-active')
 
     const row = screen.getByRole('button', { name: /WD 05 · 80\/210: No opening in the newer revision/ })
+    fireEvent.pointerEnter(row)
+    expect(place).toHaveAttribute('data-active')
+    fireEvent.pointerLeave(row)
     fireEvent.click(row)
-
-    const place = screen.getByTestId('compare-finding-place')
-    expect(place).toHaveAccessibleName('Opening WD 05 · 80/210')
+    expect(place).toHaveAttribute('aria-pressed', 'true')
     expect(row).toHaveAttribute('aria-pressed', 'true')
-    expect(parseFloat(place.style.width)).toBeGreaterThan(0)
   })
 
   it('says a move in the row of the change it falls in, in metres of the building, and draws it from the old place to the new', async () => {
@@ -807,7 +822,7 @@ describe('RevisionCompare: openings named on a plan, and what moved', () => {
       openings: [opening({ tag: 'WD 09', counterpart: 'wall' })],
     })
     fireEvent.click(mark())
-    fireEvent.click(await screen.findByRole('button', { name: /WD 09/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /WD 09.*No opening/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Previous page' }))
     await waitFor(() => expect(dimmed()).toBe(0))
   })
