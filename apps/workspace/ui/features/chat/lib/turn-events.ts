@@ -1,8 +1,4 @@
-import {
-  LEGACY_DEGRADED_REASON,
-  type StoredAction,
-  type StoredThinkingStep,
-} from '@/lib/conversations/message-provenance'
+import { type StoredAction, type StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { stepEventLiveText, type StepEventTranslator } from './turn-event-keys'
 import { workParts } from './work-sentence'
 import { isConnectorStep } from './workspace-operations'
@@ -100,12 +96,14 @@ export const ANSWER_DEGRADATIONS = [
 ] as const
 export type AnswerDegradation = (typeof ANSWER_DEGRADATIONS)[number]
 
+const STORED_STEP_REASON: Readonly<Record<string, AnswerDegradation>> = { grundlage_unread: 'basis_unread' }
+
 export const answerDegradations = (steps: readonly StatusRow[]): AnswerDegradation[] => {
   const detail = lastStatusDetail(steps, ['degraded'])
   if (detail?.degraded !== true) return []
   const out: AnswerDegradation[] = []
   for (const token of stringsOf(detail.reasons)) {
-    const reason = (LEGACY_DEGRADED_REASON[token] ?? token) as AnswerDegradation
+    const reason = (STORED_STEP_REASON[token] ?? token) as AnswerDegradation
     if (ANSWER_DEGRADATIONS.includes(reason) && !out.includes(reason)) out.push(reason)
   }
   return out
