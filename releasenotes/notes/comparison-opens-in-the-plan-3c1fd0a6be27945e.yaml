@@ -1,0 +1,15 @@
+---
+# area: documents
+# date: 2026-12-25
+features:
+  - >
+    A plan comparison in the chat now opens in the plan itself. Press a
+    change in the answer: the drawing moves from the card into the view
+    beside the chat, and the view goes to that change. What is new is orange,
+    what is gone is blue, everything else is grey.
+improvements:
+  - >
+    The comparison card shows one drawing and the changes that matter.
+    Smaller changes are counted and shown in the full comparison.
+  - >
+    On a phone, arrows step through the changes of a comparison one by one.

@@ -115,3 +115,17 @@ describe('AnswerSourcesRow precedents from another project (ADR-0094)', () => {
     expect(screen.queryByText(/Seestadt D12 · active/)).toBeNull()
   })
 })
+
+describe('AnswerSourcesRow beside a card that names its documents', () => {
+  const compared: CitedDocument = { ...oibDoc, id: 'plan-d', title: 'Grundriss D', fileName: 'Grundriss_D.pdf', isNamedByCard: true, loci: [] }
+
+  test('neither repeats them nor calls the answer unsourced', () => {
+    const { container } = render(<AnswerSourcesRow documents={[compared]} anchorPrefix="test-" />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  test('still names what else the answer cites', () => {
+    render(<AnswerSourcesRow documents={[oibDoc, compared]} anchorPrefix="test-" />)
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  })
+})

@@ -142,7 +142,7 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
         <p className="text-foreground text-sm font-medium" data-testid="revision-compare-title">
           {title}
         </p>
-        <p className="card-caption text-muted-foreground truncate" title={`${older} → ${newer}`}>
+        <p className="card-caption text-muted-foreground [overflow-wrap:anywhere]" title={`${older} → ${newer}`}>
           {t('cards.revisionCompare.against', { name: older })}
         </p>
       </div>

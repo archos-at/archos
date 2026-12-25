@@ -1,6 +1,6 @@
 import { animate } from 'motion/react'
 import { create } from 'zustand'
-import { asWebAnimation, motionBase, prefersReducedMotion } from '@/components/motion'
+import { asWebAnimation, motionBase, motionSnap, prefersReducedMotion } from '@/components/motion'
 
 /** A drawing on its way between the picture in an answer and the view beside it. */
 interface SheetFlight {
@@ -149,7 +149,7 @@ export function sendSheet(sheet: HTMLElement | null, { documentId, page }: { doc
   if (!copy) return
   current?.abandon()
   document.body.append(copy.node)
-  for (const mark of copy.marks) mark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' })
+  for (const mark of copy.marks) mark.animate([{ opacity: 1 }, { opacity: 0 }], { ...asWebAnimation(motionSnap), fill: 'forwards' })
   useSheetFlight.setState({ documentId, heading: 'view', hasLeft: false })
 
   const kept = document.querySelector<HTMLElement>(`[data-sheet-stage="${CSS.escape(documentId)}"]`)
