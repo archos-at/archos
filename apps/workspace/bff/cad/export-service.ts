@@ -7,10 +7,10 @@ import { storeyFacts } from '@/lib/bim/compliance-run'
 import { sourceOfRule } from '@/lib/bim/rule-report'
 import { ruleBases } from '@/lib/bim/rule-basis'
 import { BIM_RULES, missingPropertyShoppingList, runBimRules } from '@/lib/bim/rules'
-import { bimRuleFacts } from '@/lib/bim/rule-facts'
 import { BIM_ELEMENT_LIMIT } from '@/lib/bim/service'
 import type { CadCall } from '@/lib/db/schema/cad'
 import { forgetBlobs, readBlob } from '@/lib/files/blobs'
+import { buildingClassNumber } from '@/lib/project-profile/answer-bindings'
 import { getProjectProfile } from '@/lib/project-profile/profile-service'
 import { finishedCall, modelOf, personOf, place } from './ask'
 import { findCall, saveWork, withdrawQueuedCall } from './call-repository'
@@ -43,7 +43,9 @@ async function reportOn(session: AuthorizedSession, projectId: string, ifc: Uint
     throw error
   })
   const [{ profile }, context] = await Promise.all([getProjectProfile(session, projectId), contextForPage(session.organizationId, projectId)])
-  const { buildingClass, mainUse } = bimRuleFacts(profile.facts)
+  const buildingClass = buildingClassNumber(profile.facts.building_class?.value)
+  const use = profile.facts.main_use?.value
+  const mainUse = typeof use === 'string' && use.trim() !== '' ? use : null
   const results = runBimRules(model.elements, {
     buildingClass,
     mainUse,

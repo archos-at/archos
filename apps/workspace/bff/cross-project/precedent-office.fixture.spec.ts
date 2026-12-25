@@ -9,7 +9,6 @@ import { describe, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
 import type { Project } from '@/lib/db/schema/projects'
 
-import { profileFactNames } from '@/lib/project-intake/fact-names'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { buildProjectPromptView } from '@/lib/project-profile/prompt-view'
 import { rankBySimilarity } from './similarity'
@@ -40,9 +39,11 @@ interface FixtureOffice {
 }
 
 const PER_BUILDING: ReadonlySet<string> = new Set(
-  profileFactNames(projectIntakeDefinitionV1)
-    .facts.filter((fact) => fact.scope === 'building')
-    .map((fact) => fact.name)
+  projectIntakeDefinitionV1.stages
+    .filter((stage) => stage.scope === 'building')
+    .flatMap((stage) => stage.questions)
+    .map((question) => /^\/facts\/([a-z_]+)\/value$/.exec(question.writesTo ?? '')?.[1])
+    .filter((key): key is string => Boolean(key))
 )
 
 function asProject(office: FixtureOffice, fixture: FixtureProject): Project {

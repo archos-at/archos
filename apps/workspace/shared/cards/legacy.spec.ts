@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { modernizeDraftPath, modernizeAnswerCard } from './legacy'
-import { answerCardSchema, validateAnswerCards } from './schemas'
+import { validateAnswerCards } from './schemas'
 
 const REFERENCE = { document: 'OIB-Richtlinie 2', section: 'Pkt. 2' }
 const check = (limit: number) => ({ value: 2, unit: 'm', limit, op: '>=', status: 'ok' })
@@ -52,22 +52,6 @@ describe('cards stored before the English field names', () => {
     expect(
       modernizeAnswerCard({ type: 'file_operation_proposal', operations: [{ source: 'buero' }] })
     ).toMatchObject({ operations: [{ source: 'office' }] })
-  })
-
-  it('reads a profile change whose value was written as a whole fact as its plain value, which the card validates', () => {
-    const stored = {
-      type: 'project_profile_patch',
-      title: 'Fluchtniveau',
-      rationale: 'Laut Schnitt 25 m.',
-      patch: [
-        { op: 'add', path: '/facts/escape_level_m@bldg1', value: { value: 25, confidence: 'confirmed', source: 'onboarding' } },
-        { op: 'remove', path: '/unknowns/0' },
-      ],
-    }
-    const card = modernizeAnswerCard(stored)
-    expect(card).toMatchObject({ patch: [{ value: 25 }, { op: 'remove', path: '/unknowns/0' }] })
-    expect(answerCardSchema.safeParse(stored).success).toBe(false)
-    expect(answerCardSchema.safeParse(card).success).toBe(true)
   })
 
   it('leaves a card it has no rule for, and what is not an object, as it is', () => {

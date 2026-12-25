@@ -21,8 +21,8 @@ const FILE_ITEMS = [
 ]
 
 const PROFILE_PATCH = [
-  { op: 'add' as const, path: '/facts/heat_supply@bldg1', value: 'heat_pump' },
-  { op: 'add' as const, path: '/facts/escape_level_m@bldg1', value: 25 },
+  { op: 'add' as const, path: '/facts/heat_supply', value: 'heat_pump' },
+  { op: 'add' as const, path: '/facts/escape_level_m', value: 25 },
 ]
 
 export const DEMO = {

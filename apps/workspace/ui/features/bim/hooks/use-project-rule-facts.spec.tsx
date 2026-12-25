@@ -13,7 +13,7 @@ describe('useProjectRuleFacts', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('reads the facts the catalogue needs', async () => {
-    stubProfile({ facts: { 'building_class@bldg1': { value: 4 }, 'uses@bldg1': { value: ['residential'] } } })
+    stubProfile({ facts: { building_class: { value: 4 }, main_use: { value: 'residential' } } })
     const { result } = renderHook(() => useProjectRuleFacts('p1'))
     await waitFor(() => expect(result.current.buildingClass).toBe(4))
     expect(result.current.mainUse).toBe('residential')
@@ -21,13 +21,13 @@ describe('useProjectRuleFacts', () => {
   })
 
   it('accepts a Gebäudeklasse the profile stored as a string', async () => {
-    stubProfile({ facts: { 'building_class@bldg1': { value: '3' } } })
+    stubProfile({ facts: { building_class: { value: '3' } } })
     const { result } = renderHook(() => useProjectRuleFacts('p1'))
     await waitFor(() => expect(result.current.buildingClass).toBe(3))
   })
 
   it('refuses a Gebäudeklasse outside 1–5 rather than clamping it', async () => {
-    stubProfile({ facts: { 'building_class@bldg1': { value: 9 } } })
+    stubProfile({ facts: { building_class: { value: 9 } } })
     const { result } = renderHook(() => useProjectRuleFacts('p1'))
     await waitFor(() => expect(result.current.ready).toBe(true))
     expect(result.current.buildingClass).toBeNull()
@@ -35,22 +35,22 @@ describe('useProjectRuleFacts', () => {
   })
 
   it('reads the canonical GK form the brief actually stores', async () => {
-    stubProfile({ facts: { 'building_class@bldg1': { value: 'GK4' } } })
+    stubProfile({ facts: { building_class: { value: 'GK4' } } })
     const { result } = renderHook(() => useProjectRuleFacts('p1'))
     await waitFor(() => expect(result.current.buildingClass).toBe(4))
-    expect(result.current.missing).not.toContain('buildingClass')
+    expect(result.current.missing).not.toContain('Gebäudeklasse')
   })
 
   it('refuses a Gebäudeklasse it cannot read', async () => {
-    stubProfile({ facts: { 'building_class@bldg1': { value: 'Klasse vier' } } })
+    stubProfile({ facts: { building_class: { value: 'Klasse vier' } } })
     const { result } = renderHook(() => useProjectRuleFacts('p1'))
     await waitFor(() => expect(result.current.ready).toBe(true))
     expect(result.current.buildingClass).toBeNull()
     expect(result.current.missing).toContain('buildingClass')
   })
 
-  it('treats a building without uses as one whose main use is absent', async () => {
-    stubProfile({ facts: { 'uses@bldg1': { value: [] } } })
+  it('treats an empty Hauptnutzung as absent', async () => {
+    stubProfile({ facts: { main_use: { value: '  ' } } })
     const { result } = renderHook(() => useProjectRuleFacts('p1'))
     await waitFor(() => expect(result.current.ready).toBe(true))
     expect(result.current.mainUse).toBeNull()
@@ -58,7 +58,7 @@ describe('useProjectRuleFacts', () => {
   })
 
   it('names no gap at all until the brief has actually been read', async () => {
-    stubProfile({ facts: { 'building_class@bldg1': { value: 'GK4' }, 'uses@bldg1': { value: ['residential'] } } })
+    stubProfile({ facts: { building_class: { value: 'GK4' }, main_use: { value: 'residential' } } })
     const { result } = renderHook(() => useProjectRuleFacts('p1'))
 
     expect(result.current.ready).toBe(false)
@@ -66,13 +66,6 @@ describe('useProjectRuleFacts', () => {
 
     await waitFor(() => expect(result.current.ready).toBe(true))
     expect(result.current.missing).toEqual([])
-  })
-
-  it('reads no fact of a building from a name the intake does not write', async () => {
-    stubProfile({ facts: { building_class: { value: 4 }, main_use: { value: 'residential' } } })
-    const { result } = renderHook(() => useProjectRuleFacts('p1'))
-    await waitFor(() => expect(result.current.ready).toBe(true))
-    expect(result.current.missing).toEqual(['buildingClass', 'mainUse'])
   })
 
   it('names both gaps when the profile carries neither', async () => {
@@ -97,7 +90,7 @@ describe('useProjectRuleFacts', () => {
     const { result } = renderHook(() => useProjectRuleFacts('p1'))
     await waitFor(() => expect(result.current.failed).toBe(true))
 
-    stubProfile({ facts: { 'building_class@bldg1': { value: 'GK4' } } })
+    stubProfile({ facts: { building_class: { value: 'GK4' } } })
     act(() => result.current.reload())
     await waitFor(() => expect(result.current.buildingClass).toBe(4))
     expect(result.current.failed).toBe(false)

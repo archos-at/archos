@@ -475,12 +475,10 @@ export function IfcProfileSuggestions({
         <>
           <ul className="space-y-1.5">
             {suggestions.map((suggestion) => (
-              <li key={suggestion.name} className="rounded-lg border p-2">
+              <li key={suggestion.key} className="rounded-lg border p-2">
                 <p className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-medium">{t(`profile.key.${suggestion.name}`)}</span>
-                  <span className="tabular-nums">
-                    {Array.isArray(suggestion.value) ? suggestion.value.join(', ') : String(suggestion.value)}
-                  </span>
+                  <span className="font-medium">{t(`profile.key.${suggestion.key}`)}</span>
+                  <span className="tabular-nums">{String(suggestion.value)}</span>
                   <Badge variant={CONFIDENCE_VARIANT[suggestion.confidence]}>
                     {t(`profile.confidence.${suggestion.confidence}`)}
                   </Badge>

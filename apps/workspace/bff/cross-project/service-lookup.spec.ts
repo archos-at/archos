@@ -123,7 +123,7 @@ describe('readProjectBrief', () => {
   })
 })
 
-describe('the filing day a listed project carries, the day its base knowledge reads the editions that applied', () => {
+describe('the OIB edition a listed project carries', () => {
   const at = (value: string, source: 'agent_suggested' | 'onboarding_default' = 'agent_suggested') => ({
     value,
     status: 'unconfirmed' as const,
@@ -134,47 +134,46 @@ describe('the filing day a listed project carries, the day its base knowledge re
   const withFact = (value: string) => ({ value, confidence: 'confirmed' as const, source: 'user_confirmed' as const, updatedAt: '' })
 
   it('is confirmed when a person set it, on find and on the brief', async () => {
-    state.reachable = [project(1, { profile: { facts: { 'filed_on@p1': withFact('2019-03-14') }, goals: {}, unknowns: [], assumptions: {} } })]
+    state.reachable = [project(1, { profile: { facts: { oib_edition: withFact('2019') }, goals: {}, unknowns: [], assumptions: {} } })]
 
     const found = await listLookupProjects(caller(), crossProjectListRequestSchema.parse({}))
     const brief = await readProjectBrief(caller(), { projectId: state.reachable[0].id })
 
-    expect(found.projects[0].filedOn).toEqual({ value: '2019-03-14', confirmed: true })
-    expect(brief.project.filedOn).toEqual({ value: '2019-03-14', confirmed: true })
+    expect(found.projects[0].oibEdition).toEqual({ value: '2019', confirmed: true })
+    expect(brief.project.oibEdition).toEqual({ value: '2019', confirmed: true })
   })
 
   it('is unconfirmed when only the documents suggest it, and a fact still wins over a suggestion', async () => {
     state.reachable = [
-      project(1, { profile: { facts: {}, goals: {}, unknowns: [], assumptions: { 'filed_on@p1': at('2015-09-02') } } }),
+      project(1, { profile: { facts: {}, goals: {}, unknowns: [], assumptions: { oib_edition: at('2015') } } }),
       project(2, {
         profile: {
-          facts: { 'filed_on@p1': withFact('2019-03-14') },
+          facts: { oib_edition: withFact('2019') },
           goals: {},
           unknowns: [],
-          assumptions: { 'filed_on@p1': at('2015-09-02') },
+          assumptions: { oib_edition: at('2015') },
         },
       }),
     ]
 
     const found = await listLookupProjects(caller(), crossProjectListRequestSchema.parse({}))
 
-    expect(found.projects.map((listed) => listed.filedOn)).toEqual([
-      { value: '2015-09-02', confirmed: false },
-      { value: '2019-03-14', confirmed: true },
+    expect(found.projects.map((listed) => listed.oibEdition)).toEqual([
+      { value: '2015', confirmed: false },
+      { value: '2019', confirmed: true },
     ])
   })
 
-  it('is null when neither a person nor the documents give a day, and a wizard default is no evidence', async () => {
+  it('is null when neither a person nor the documents say it, and a wizard default is no evidence', async () => {
     state.reachable = [
-      project(1, { profile: { facts: { 'filed_on@p1': withFact('not_yet') }, goals: {}, unknowns: [], assumptions: {} } }),
-      project(2, { profile: { facts: {}, goals: {}, unknowns: [], assumptions: { 'filed_on@p1': at('2015-09-02', 'onboarding_default') } } }),
+      project(1, { profile: { facts: {}, goals: {}, unknowns: [], assumptions: { oib_edition: at('2015', 'onboarding_default') } } }),
     ]
 
     const found = await listLookupProjects(caller(), crossProjectListRequestSchema.parse({}))
-    const brief = await readProjectBrief(caller(), { projectId: state.reachable[1].id })
+    const brief = await readProjectBrief(caller(), { projectId: state.reachable[0].id })
 
-    expect(found.projects.map((listed) => listed.filedOn)).toEqual([null, null])
-    expect(brief.project.filedOn).toBeNull()
+    expect(found.projects[0].oibEdition).toBeNull()
+    expect(brief.project.oibEdition).toBeNull()
   })
 })
 

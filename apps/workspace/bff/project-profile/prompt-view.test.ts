@@ -70,7 +70,7 @@ describe('project profile prompt view', () => {
       { label: 'Protected zone', value: 'Yes' },
       { label: 'Use', value: 'lodging' },
     ])
-    expect(display.missingInfo).toEqual(['Gebäudeklasse'])
+    expect(display.missingInfo).toEqual(['Building class'])
   })
 
   it('applies safe add and replace patches only under profile paths', () => {

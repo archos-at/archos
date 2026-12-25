@@ -14,9 +14,8 @@ import { useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { isConfirmedMemory, memoryOriginOf } from '@/lib/cross-project/decision-origin'
 import { factLabel, fingerprintOf, type FingerprintKey } from '@/lib/cross-project/fingerprint'
-import { debriefSuggestion, type DebriefSuggestion } from '@/lib/project-experience/fact-place'
 import type { ProjectExperienceError } from '@/lib/project-experience/types'
-import type { ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
+import type { ProjectAssumption, ProjectFact, ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
 import {
   addProjectMemoryItem,
   extractProjectExperience,
@@ -37,6 +36,8 @@ type DebriefItem = ProjectMemoryEntry
 
 const KEPT_KINDS = new Set(['decision', 'constraint'])
 
+const OIB_KEY = 'oib_edition'
+
 const EXTRACTION_ERROR_KEY = {
   backend_unavailable: 'backendUnavailable',
   no_documents: 'noDocuments',
@@ -56,8 +57,10 @@ function hasConfirmedFact(profile: ProjectProfile | null, key: string): boolean 
   return Object.entries(profile?.facts ?? {}).some(([name, fact]) => name.split('@')[0] === key && fact.value !== null)
 }
 
-function suggestionFor(profile: ProjectProfile | null, key: string): DebriefSuggestion | null {
-  return hasConfirmedFact(profile, key) ? null : debriefSuggestion(profile, key)
+function suggestionFor(profile: ProjectProfile | null, key: string): ProjectAssumption | null {
+  if (hasConfirmedFact(profile, key)) return null
+  const assumption = profile?.assumptions[key]
+  return assumption?.source === 'agent_suggested' && assumption.value !== null ? assumption : null
 }
 
 export function ClosingDebrief({ projectId, profile, canWriteMemory }: ClosingDebriefProps): JSX.Element {
@@ -166,6 +169,7 @@ export function ClosingDebrief({ projectId, profile, canWriteMemory }: ClosingDe
   }, [lesson, projectId, t])
 
   const valueText = (key: string, value: ProjectPrimitiveValue): string => {
+    if (key === OIB_KEY) return t('lifecycle.debrief.fingerprint.oibEdition', { edition: String(value) })
     if (key === 'building_class') return `GK ${String(value)}`
     const tokens = Array.isArray(value) ? value : [String(value)]
     return tokens.map((token) => factLabel(key, token)).join('/')
@@ -176,6 +180,9 @@ export function ClosingDebrief({ projectId, profile, canWriteMemory }: ClosingDe
     (fact) => fact.applies && fact.editable && (fact.value === null || suggestionFor(profile, fact.key) !== null)
   )
   const missing = fillable.length
+  const oibFact: ProjectFact | undefined = profile?.facts[OIB_KEY]
+  const oibConfirmed = oibFact && oibFact.value !== null ? valueText(OIB_KEY, oibFact.value) : null
+  const oibSuggested = suggestionFor(profile, OIB_KEY)
 
   const renderRow = (key: string, label: string, confirmed: string | null, unset: string) => {
     const suggestion = suggestionFor(profile, key)
@@ -186,20 +193,20 @@ export function ClosingDebrief({ projectId, profile, canWriteMemory }: ClosingDe
           {suggestion && (
             <>
               <Badge variant="info">{t('lifecycle.debrief.fingerprint.suggested')}</Badge>
-              <p className="text-muted-foreground text-xs leading-snug">{suggestion.assumption.reason}</p>
+              <p className="text-muted-foreground text-xs leading-snug">{suggestion.reason}</p>
             </>
           )}
         </ItemContent>
         <ItemActions className={suggestion || confirmed ? 'text-foreground text-sm' : 'text-muted-foreground text-sm italic'}>
           {suggestion ? (
             <>
-              <span>{valueText(key, suggestion.assumption.value)}</span>
+              <span>{valueText(key, suggestion.value)}</span>
               {canWriteMemory && (
                 <Button
                   variant="secondary"
                   size="sm"
                   disabled={busy !== null}
-                  onClick={() => void accept(suggestion.key, suggestion.assumption.value)}
+                  onClick={() => void accept(key, suggestion.value)}
                 >
                   {t('lifecycle.debrief.fingerprint.accept')}
                 </Button>
@@ -269,6 +276,8 @@ export function ClosingDebrief({ projectId, profile, canWriteMemory }: ClosingDe
                   : t('lifecycle.debrief.fingerprint.derivedOpen')
             )
           )}
+          {(oibConfirmed !== null || oibSuggested !== null) &&
+            renderRow(OIB_KEY, t('lifecycle.debrief.fingerprint.labels.oibEdition'), oibConfirmed, '')}
         </ItemList>
         {fillable.length > 0 && (
           <Button asChild variant="link" size="sm" className="h-auto px-0">

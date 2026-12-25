@@ -63,7 +63,7 @@ const RAW_FIXTURES: CardInput[] = [
     title: 'Projektkontext aktualisieren: Fluchtniveau',
     rationale:
       'Sie haben angegeben, dass das oberste Fluchtniveau bei 25 m liegt — damit ist das Gebäude ein Hochhaus (> 22 m) und OIB-Richtlinie 2.3 wird anwendbar.',
-    patch: [{ op: 'add', path: '/facts/escape_level_m@bldg1', value: 25 }],
+    patch: [{ op: 'add', path: '/facts/escape_level', value: '>22m' }],
     preview: [{ label: 'Fluchtniveau', before: '11–22 m', after: '> 22 m' }],
   },
   {

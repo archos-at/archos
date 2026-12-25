@@ -29,7 +29,7 @@ PATCH = {
     "type": "project_profile_patch",
     "title": "Projektkontext aktualisieren",
     "rationale": "Laut Brief des anderen Projekts.",
-    "patch": [{"op": "add", "path": "/facts/building_class@bldg1", "value": 4}],
+    "patch": [{"op": "add", "path": "/facts/building_class", "value": "GK4"}],
 }
 
 

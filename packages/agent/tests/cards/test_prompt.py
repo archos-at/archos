@@ -4,7 +4,6 @@ from agent.cards.card_doctrine import render_card_doctrine
 from agent.cards.catalog import CHAT_ONLY_CARD_TYPES
 from agent.cards.catalog import MODEL_BACKED_CARD_TYPES
 from agent.cards.catalog import render_card_catalog
-from agent.cards.catalog import render_card_index
 from agent.cards.prompt import build_card_generation_prompt
 
 
@@ -18,17 +17,6 @@ class TestCatalogSharedAcrossSurfaces:
         for card_type in MODEL_BACKED_CARD_TYPES:
             assert f'"{card_type}"' not in prompt, card_type
             assert f"  {card_type}:" not in prompt, card_type
-
-    def test_a_card_that_asks_to_confirm_and_no_tool_files_comes_with_its_shape(self):
-        index = render_card_index()
-        assert (
-            '"project_profile_patch" = { title*: string, rationale*: string, patch*: [ProjectProfilePatchOperation]'
-            in index
-        )
-        assert (
-            'ProjectProfilePatchOperation = { op*: "add" | "replace" | "remove", path*: string, '
-            "value: string | integer | number | boolean | [string] }" in index
-        )
 
     def test_the_withheld_set_is_real(self):
         from agent.cards.models import AnswerCard

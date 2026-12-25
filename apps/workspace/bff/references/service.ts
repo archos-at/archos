@@ -4,7 +4,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { can } from '@/lib/authz/decide'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { memoryOriginOf } from '@/lib/cross-project/decision-origin'
-import { filedOnOf, projectPeriodOf } from '@/lib/cross-project/service'
+import { oibEditionOf, projectPeriodOf } from '@/lib/cross-project/service'
 import { factLabel, fingerprintOf, sharedTraitLabel } from '@/lib/cross-project/fingerprint'
 import {
   federalStateOf,
@@ -120,7 +120,7 @@ async function referenceOf(
     name: project.name,
     period: periodOf(project),
     federal_state: federalStateOfProject(project.profile),
-    filedOn: filedOnOf(project.profile),
+    oibEdition: oibEditionOf(project.profile),
     alike: similarity(current.facts, similarityFacts(project.profile)) > 0,
     sharedTraits: sharedTraitsOf(current, project.profile),
     decisions: decisions.slice(0, SIMILAR_DECISIONS_MAX),

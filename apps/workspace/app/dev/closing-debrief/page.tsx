@@ -79,7 +79,7 @@ const PROFILE: ProjectProfile = {
   }),
   assumptions: {
     work_type: suggested(['new_build'], 'Baubeschreibung.pdf, S. 2: „Neubau eines viergeschoßigen Wohnhauses“'),
-    'building_class@bldg1': suggested(4, 'Brandschutzkonzept.pdf, S. 3: „Gebäudeklasse 4“'),
+    oib_edition: suggested('2019', 'Einreichplan.pdf, S. 1: „Nachweis nach OIB-Richtlinien 2019“'),
   },
 }
 

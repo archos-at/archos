@@ -128,9 +128,8 @@ export const SUGGESTION_CLASS = suggestion('building_class@bldg1', 'Gebäudeklas
   ],
 })
 
-export const SUGGESTION_FILED = suggestion('filed_on@p1', 'Eingereicht am', '2023-04-12', '12.04.2023', {
-  buildingId: null,
-  evidence: [fromDocument('Bescheid.pdf', 1, 'Ihr Ansuchen vom 12. April 2023')],
+export const SUGGESTION_EDITION = suggestion('oib_edition', 'OIB-Ausgabe', '2023', '2023', {
+  evidence: [fromDocument('Bescheid.pdf', 1, 'nach den OIB-Richtlinien, Ausgabe 2023')],
 })
 
 export const SUGGESTION_PHASE = suggestion('project_phase', 'Aktuelle Projektphase', 'submission_planning', 'Einreichplanung', {
@@ -141,7 +140,7 @@ export const SUGGESTION_PHASE = suggestion('project_phase', 'Aktuelle Projektpha
 const GROUP_BASE: SuggestionGroup = {
   stage: 'A',
   title: 'Projektbasis',
-  items: [SUGGESTION_ADDRESS, SUGGESTION_FILED, SUGGESTION_PHASE],
+  items: [SUGGESTION_ADDRESS, SUGGESTION_EDITION, SUGGESTION_PHASE],
 }
 
 const GROUP_BUILDINGS: SuggestionGroup = {
@@ -201,8 +200,8 @@ export const OPEN_PROJECT_KIND: Need = {
 }
 
 export const OPEN_ZONING: Need = {
-  key: 'zoning',
-  baseKey: 'zoning',
+  key: 'land_designation',
+  baseKey: 'land_designation',
   buildingId: null,
   label: 'Flächenwidmung (Kategorie)',
   type: 'text',
@@ -334,7 +333,7 @@ export const INTAKE_READING: IntakeView = {
   readingStartedAt: '2026-10-14T08:31:00.000Z',
   readingProgress: { ...BASE.readingProgress, documentsOpened: 9, documentsTotal: 23 },
   groups: [
-    { ...GROUP_BASE, items: [SUGGESTION_ADDRESS, SUGGESTION_FILED] },
+    { ...GROUP_BASE, items: [SUGGESTION_ADDRESS, SUGGESTION_EDITION] },
     { ...GROUP_BUILDINGS, items: [SUGGESTION_TYPE, SUGGESTION_POSITION] },
   ],
 }

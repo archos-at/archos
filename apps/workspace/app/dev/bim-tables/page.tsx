@@ -108,32 +108,28 @@ const TAKEOFF: BimQuantityRow[] = [
 
 const SUGGESTIONS: BimProfileSuggestion[] = [
   {
-    name: 'storeys_above_ground',
-    key: 'storeys_above_ground@bldgN',
+    key: 'storeys_above_ground',
     value: 3,
     confidence: 'high',
     evidence: '3 Geschosse mit Höhenlage ≥ 0 im Modell: Erdgeschoss, 1. Obergeschoss, Dachgeschoss',
   },
   {
-    name: 'storeys_below_ground',
-    key: 'storeys_below_ground@bldgN',
+    key: 'storeys_below_ground',
     value: 1,
     confidence: 'high',
     evidence: '1 Geschosse mit negativer Höhenlage: Kellergeschoss (-2.85 m)',
   },
   {
-    name: 'escape_level_m',
-    key: 'escape_level_m@bldgN',
-    value: 6,
+    key: 'escape_level',
+    value: '<=7m',
     confidence: 'medium',
-    evidence: 'Oberstes belegtes Geschoss liegt bei 6 m (Dachgeschoss), gemessen vom Nullpunkt des Modells, nicht vom Gelände',
+    evidence: 'Oberstes belegtes Geschoss liegt bei 6 m (Dachgeschoss)',
   },
   {
-    name: 'uses',
-    key: 'uses@bldgN',
-    value: ['residential'],
+    key: 'main_use',
+    value: 'residential',
     confidence: 'medium',
-    evidence: 'Räume im Modell tragen Namen dieser Nutzungen: residential 7',
+    evidence: '7 Räume im Modell tragen Namen dieser Nutzung',
   },
 ]
 

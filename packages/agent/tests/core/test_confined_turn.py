@@ -17,7 +17,7 @@ PATCH = {
     "type": "project_profile_patch",
     "title": "Projektkontext aktualisieren: Honorar",
     "rationale": "Laut Honorarvertrag.",
-    "patch": [{"op": "add", "path": "/facts/building_class@bldg1", "value": 4}],
+    "patch": [{"op": "add", "path": "/facts/gebaeudeklasse", "value": "GK4"}],
 }
 
 

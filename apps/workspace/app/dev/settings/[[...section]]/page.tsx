@@ -39,7 +39,7 @@ const MAIL_ADDRESS = 'project+wohnbau-mariahilf.k3x7q2m5p4ab@inbox.example.org'
 
 const PROJECT_ID = FIXTURE_PROJECT_ID
 
-const fact = (value: string | number | string[]) => ({
+const fact = (value: string | number) => ({
   value,
   confidence: 'confirmed' as const,
   source: 'onboarding' as const,
@@ -48,10 +48,10 @@ const fact = (value: string | number | string[]) => ({
 
 const PROFILE: ProjectProfile = {
   facts: {
-    'uses@bldg1': fact(['residential']),
-    'building_class@bldg1': fact(4),
-    'escape_level_m@bldg1': fact(9.5),
-    'storeys_below_ground@bldg1': fact(1),
+    hauptnutzung: fact('residential'),
+    gebaeudeklasse: fact('GK4'),
+    escape_level: fact('<=11m'),
+    storeys_below_ground: fact(1),
   },
   goals: {},
   unknowns: ['Stellplatznachweis'],

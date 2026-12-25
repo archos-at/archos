@@ -344,7 +344,7 @@ export const projectsOperations = [
         params: { id: '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11' },
         body: {
           patch: [
-            { op: 'add', path: '/facts/escape_level_m@bldg1', value: 25 },
+            { op: 'replace', path: '/facts/building_class', value: 'GK4' },
             { op: 'remove', path: '/unknowns/0' },
           ],
         },

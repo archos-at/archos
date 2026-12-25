@@ -261,20 +261,22 @@ describe('ClosingDebrief', () => {
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
   })
 
-  test('a suggested Gebäudeklasse keeps its number, and Accept writes it on the building it was suggested for', async () => {
+  test('a suggested Gebäudeklasse keeps its number, and the OIB edition is shown beside the facts', async () => {
     const fetchMock = stubFetch()
     const withSuggestions = {
       ...profile,
       assumptions: {
-        'building_class@bldg1': suggestion(4, 'Baubeschreibung.pdf, S. 3: „Gebäudeklasse 4“'),
-        uses: suggestion(['office'], 'Baubeschreibung.pdf, S. 1: „Büros“'),
+        building_class: suggestion(4, 'Baubeschreibung.pdf, S. 3: „Gebäudeklasse 4“'),
+        oib_edition: suggestion('2019', 'Einreichplan.pdf, S. 1: „OIB-Richtlinien 2019“'),
       },
     }
     render(<ClosingDebrief projectId="p1" profile={withSuggestions} canWriteMemory />)
 
     const debrief = screen.getByTestId('closing-debrief')
-    expect(within(debrief).getAllByText('Suggestion from the documents')).toHaveLength(1)
-    expect(within(debrief).queryByText('Baubeschreibung.pdf, S. 1: „Büros“')).toBeNull()
+    expect(within(debrief).getAllByText('Suggestion from the documents')).toHaveLength(2)
+    const oibRow = within(debrief).getByText('Einreichplan.pdf, S. 1: „OIB-Richtlinien 2019“').closest('li') as HTMLElement
+    expect(within(oibRow).getByText('OIB edition')).toBeInTheDocument()
+    expect(within(oibRow).getByText('OIB guidelines 2019')).toBeInTheDocument()
 
     const classRow = within(debrief).getByText('Baubeschreibung.pdf, S. 3: „Gebäudeklasse 4“').closest('li') as HTMLElement
     expect(within(classRow).getByText('GK 4')).toBeInTheDocument()
@@ -283,7 +285,7 @@ describe('ClosingDebrief', () => {
       '/api/projects/p1/profile/patches',
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ patch: [{ op: 'add', path: '/facts/building_class@bldg1', value: 4 }] }),
+        body: JSON.stringify({ patch: [{ op: 'add', path: '/facts/building_class', value: 4 }] }),
       })
     )
   })

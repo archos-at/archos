@@ -42,9 +42,7 @@ export function buildingIdFromAnswerKey(answerKey: string): string | null {
   return buildingId ?? null
 }
 
-export const BUILDING_NAME_FACT = 'building_name'
-
-export const BUILDING_NAME_ANSWER_PREFIX = `__${BUILDING_NAME_FACT}@`
+export const BUILDING_NAME_ANSWER_PREFIX = '__building_name@'
 
 export function modeKeyFor(answerKey: string): string {
   return `${answerKey}__mode`

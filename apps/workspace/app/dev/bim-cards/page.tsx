@@ -42,7 +42,7 @@ const MODELS = {
 }
 
 const PROFILE = {
-  facts: { 'building_class@bldg1': { value: 4 }, 'uses@bldg1': { value: ['residential'] } },
+  facts: { building_class: { value: 4 }, main_use: { value: 'residential' } },
 }
 
 const SCHEDULE = {

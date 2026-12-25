@@ -388,7 +388,7 @@ describe('ProfileStep', () => {
         'use_units@bldg1',
         'building_type@bldg1',
         'building_position@bldg1',
-        'filed_on@p1',
+        'oib_edition',
       ])
       expect(screen.queryByTestId('profile-finding-storeys_above_ground@bldg1')).toBeNull()
       expect(screen.getByTestId('profile-findings-counts')).toHaveTextContent('7 values · 2 confirmed')
@@ -428,8 +428,8 @@ describe('ProfileStep', () => {
     it('asks nothing to be approved row by row: a value is changed or struck out', async () => {
       setup(PROFILE_REVIEW)
       expect(screen.queryByRole('button', { name: /^Use / })).toBeNull()
-      await userEvent.click(screen.getByRole('button', { name: '12.04.2023 for Eingereicht am is not right: discard' }))
-      expect(onDecide).toHaveBeenLastCalledWith([{ key: 'filed_on@p1', action: 'dismiss' }])
+      await userEvent.click(screen.getByRole('button', { name: '2023 for OIB-Ausgabe is not right: discard' }))
+      expect(onDecide).toHaveBeenLastCalledWith([{ key: 'oib_edition', action: 'dismiss' }])
     })
 
     it('changes a value with the wizard’s own control, written as the person’s answer', async () => {
@@ -538,12 +538,12 @@ describe('ProfileStep', () => {
 
   it('holds every control while a call is in flight, without ever disabling one', async () => {
     setup(PROFILE_REVIEW, { busy: true })
-    for (const name of ['12.04.2023 for Eingereicht am is not right: discard', 'Take everything and finish']) {
+    for (const name of ['2023 for OIB-Ausgabe is not right: discard', 'Take everything and finish']) {
       const control = screen.getByRole('button', { name })
       expect(control).toHaveAttribute('aria-disabled', 'true')
       expect(control).not.toBeDisabled()
     }
-    await userEvent.click(screen.getByRole('button', { name: '12.04.2023 for Eingereicht am is not right: discard' }))
+    await userEvent.click(screen.getByRole('button', { name: '2023 for OIB-Ausgabe is not right: discard' }))
     await userEvent.click(screen.getByRole('button', { name: 'Take everything and finish' }))
     expect(onDecide).not.toHaveBeenCalled()
     expect(onComplete).not.toHaveBeenCalled()
@@ -557,7 +557,7 @@ describe('ProfileStep', () => {
       expect(footer()).toHaveTextContent(`What you did not change, ${PRODUCT_NAME} takes as it is, with its source.`)
       await userEvent.click(within(footer()).getByRole('button', { name: 'Take everything and finish' }))
       expect(onDecide).toHaveBeenCalledWith([
-        { key: 'filed_on@p1', action: 'confirm' },
+        { key: 'oib_edition', action: 'confirm' },
         { key: 'building_type@bldg1', action: 'confirm' },
         { key: 'escape_level_m@bldg1', action: 'confirm' },
         { key: 'building_position@bldg1', action: 'confirm' },

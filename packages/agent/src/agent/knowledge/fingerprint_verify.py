@@ -25,6 +25,7 @@ FACT_LABELS = {
     "construction_method": "Bauweise",
     "uses": "Nutzung",
     "work_type": "Art des Vorhabens",
+    "oib_edition": "OIB-Richtlinien-Ausgabe, nach der geplant wurde",
 }
 
 STATED_QUESTION = {
@@ -36,7 +37,7 @@ STATED_QUESTION = {
     "criteria": {
         "true": (
             "The quoted words say so about this project, in these or equivalent words (a place in that "
-            "Bundesland, a construction of that kind, a use of that kind)."
+            "Bundesland, a construction of that kind, a use of that kind, the named edition)."
         ),
         "false": (
             "The quotes say something else, name the value only for a neighbour, a product, a norm or a "

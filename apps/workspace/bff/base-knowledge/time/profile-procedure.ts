@@ -1,14 +1,13 @@
 import { z } from 'zod'
 import { procedureSchema, type Procedure } from '@/lib/base-knowledge/wire/time'
-import type { ProcedureDateKey } from '@/lib/project-profile/intake-stages/project-basis'
 
 type ProfileFacts = Readonly<Record<string, { value?: unknown } | undefined>>
 
 const calendarDay = z.iso.date()
 const isDay = (value: unknown): value is string => calendarDay.safeParse(value).success
 
-function read(facts: ProfileFacts, name: ProcedureDateKey, procedureId: string): unknown {
-  return facts[`${name}@${procedureId}`]?.value ?? null
+function read(facts: ProfileFacts, key: string, procedureId: string): unknown {
+  return facts[`${key}@${procedureId}`]?.value ?? null
 }
 
 function dateOr<T extends string>(value: unknown, word: T): string | T | null {
@@ -17,8 +16,10 @@ function dateOr<T extends string>(value: unknown, word: T): string | T | null {
 }
 
 export function procedureFromProfile(facts: ProfileFacts, procedureId: string): Procedure {
+  const type = read(facts, 'procedure_type', procedureId)
   const filedOn = read(facts, 'filed_on', procedureId)
   return procedureSchema.parse({
+    procedureType: typeof type === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(type) ? type : null,
     filedOn: isDay(filedOn) ? filedOn : null,
     decidedOn: dateOr(read(facts, 'decided_on', procedureId), 'pending'),
     worksStartedOn: dateOr(read(facts, 'works_started_on', procedureId), 'not_started'),
@@ -26,8 +27,7 @@ export function procedureFromProfile(facts: ProfileFacts, procedureId: string): 
 }
 
 export function profileHasProcedure(facts: ProfileFacts, procedureId: string): boolean {
-  const asked = (PROFILE_PROCEDURE_IDS as readonly string[]).includes(procedureId)
-  return asked && Object.keys(facts).some((key) => key.endsWith(`@${procedureId}`))
+  return Object.keys(facts).some((key) => key.endsWith(`@${procedureId}`))
 }
 
 export const PROFILE_PROCEDURE_IDS = ['p1'] as const

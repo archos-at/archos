@@ -1,9 +1,0 @@
----
-# area: projects
-# date: 2026-12-24
-fixes:
-  - >
-    When you accept a project fact ARCHOS proposes, such as a building's
-    escape level, it now goes into the project's facts as confirmed by you. Before,
-    some of these changes failed on accepting or were filed under a name the project
-    does not read.

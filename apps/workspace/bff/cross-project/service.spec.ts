@@ -364,7 +364,7 @@ describe('searchAcrossProjects', () => {
     const facts = (federalState: string, gk: number) => ({
       facts: {
         federal_state: { value: federalState, confidence: 'confirmed' as const, source: 'onboarding' as const, updatedAt: '' },
-        'building_class@bldg1': { value: gk, confidence: 'confirmed' as const, source: 'onboarding' as const, updatedAt: '' },
+        building_class: { value: gk, confidence: 'confirmed' as const, source: 'onboarding' as const, updatedAt: '' },
       },
       goals: {},
       unknowns: [],

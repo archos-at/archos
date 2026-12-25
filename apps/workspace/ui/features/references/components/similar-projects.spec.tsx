@@ -12,7 +12,7 @@ const WOHNHAUS: SimilarProject = {
   name: 'Wohnhaus Mödling',
   period: { start: '2019-03-01', end: '2021-11-30' },
   federal_state: { value: 'Niederösterreich', confirmed: true },
-  filedOn: { value: '2019-03-14', confirmed: false },
+  oibEdition: { value: '2019', confirmed: false },
   alike: true,
   sharedTraits: [
     { value: 'Niederösterreich', confirmed: true },
@@ -45,7 +45,7 @@ const CONFIRMED: SimilarProject = {
   ...WOHNHAUS,
   id: 'proj-tulln',
   name: 'Bürogebäude Tulln',
-  filedOn: { value: '2015-09-02', confirmed: true },
+  oibEdition: { value: '2015', confirmed: true },
   sharedTraits: [{ value: 'Niederösterreich', confirmed: true }],
   decisions: [],
   permits: [],
@@ -73,14 +73,14 @@ describe('SimilarProjects', () => {
     expect(screen.getByText('2019–2021')).toBeInTheDocument()
   })
 
-  test('marks a filing day read from the documents as unconfirmed, and leaves a confirmed one unmarked', () => {
+  test('marks an edition read from the documents as unconfirmed, and leaves a confirmed one unmarked', () => {
     const { unmount } = render(<SimilarProjects projectId="current" page={page([{ ...WOHNHAUS, sharedTraits: [] }])} />)
     expect(screen.getByText(referencesCopy.messages.en.fields.unconfirmed)).toBeInTheDocument()
     unmount()
 
     render(<SimilarProjects projectId="current" page={page([CONFIRMED])} />)
     expect(screen.queryByText(referencesCopy.messages.en.fields.unconfirmed)).not.toBeInTheDocument()
-    expect(screen.getByText('Sep 2, 2015')).toBeInTheDocument()
+    expect(screen.getByText('OIB guidelines 2015')).toBeInTheDocument()
   })
 
   test('shows the decision with its origin and its source, and the permit with its requirement', () => {

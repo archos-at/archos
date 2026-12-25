@@ -147,21 +147,14 @@ beforeEach(() => {
 
 const patched = (extra: Partial<PatchedProjectProfile> = {}) => ({ ...extra }) as PatchedProjectProfile
 
-const CONFIRMED_BY_THE_DECIDER = [
-  ...PROFILE.patch,
-  { op: 'add', path: '/facts/federal_state/confidence', value: 'confirmed' },
-  { op: 'add', path: '/facts/federal_state/source', value: 'user_confirmed' },
-  { op: 'add', path: '/facts/federal_state/updatedAt', value: expect.any(String) },
-]
-
 describe('applying a profile change', () => {
-  it('patches the profile, confirmed by the decider, with its conversation and the decider’s language as the origin', async () => {
+  it('patches the profile with its conversation and the decider’s language as the origin', async () => {
     store.set(ID, profileRow())
     vi.mocked(patchProjectProfile).mockResolvedValue(patched())
 
     const { proposal } = await applyProposal(ID, run)
 
-    expect(patchProjectProfile).toHaveBeenCalledWith(SESSION, PROJECT, CONFIRMED_BY_THE_DECIDER, {
+    expect(patchProjectProfile).toHaveBeenCalledWith(SESSION, PROJECT, PROFILE.patch, {
       conversationId: CONVERSATION,
       locale: 'de',
     })
@@ -176,7 +169,7 @@ describe('applying a profile change', () => {
     store.set(ID, profileRow({ originConversationId: null, originMessageId: null }))
     vi.mocked(patchProjectProfile).mockResolvedValue(patched())
     await applyProposal(ID, run)
-    expect(patchProjectProfile).toHaveBeenCalledWith(SESSION, PROJECT, CONFIRMED_BY_THE_DECIDER, undefined)
+    expect(patchProjectProfile).toHaveBeenCalledWith(SESSION, PROJECT, PROFILE.patch, undefined)
   })
 
   it('counts a colleague’s concurrent accept of the same change as applied', async () => {

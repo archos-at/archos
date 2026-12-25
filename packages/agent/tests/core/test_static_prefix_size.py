@@ -17,7 +17,7 @@ from agent.tools.execute.description import execute_description
 from agent.tools.execute.prompted_operations import prompted_inputs
 from agent.tools.execute.turn_scope import EXECUTE
 
-SYSTEM_CEILING = 4_100
+SYSTEM_CEILING = 4_000
 TOOLS_CEILING = 20_000
 DOOR_TOOLS = {"search_operations", WORKSPACE_CALL}
 

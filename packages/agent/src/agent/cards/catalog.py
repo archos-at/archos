@@ -181,20 +181,7 @@ def render_card_index(*, include_model_backed: bool = True, exclude: frozenset[s
         doc = card_description(card_cls).strip().split("\n")[0]
         lines.append(f'  - "{type_value}": {doc}')
 
-    filed_by_the_agent = _bare_shapes(sorted((INTERACTIVE_CARD_TYPES & model_facing_card_types()) - withheld))
-    shapes = f"\n\nTheir shape:\n{filed_by_the_agent}" if filed_by_the_agent else ""
-    return "Card types:\n" + "\n".join(lines) + _interactive_note() + shapes
-
-
-def _bare_shapes(card_types: Iterable[str]) -> str:
-    from agent.cards.models import AnswerCard
-
-    by_type = {_card_type_of(c): c for c in AnswerCard.__args__}
-    nested: list[type] = []
-    lines = [f'  "{t}" = {_card_shape(by_type[t], nested)}' for t in card_types if t in by_type]
-    for model_cls in nested:
-        lines.append(f"  {model_cls.__name__} = {_shape(model_cls, nested, with_desc=False)}")
-    return "\n".join(lines)
+    return "Card types:\n" + "\n".join(lines) + _interactive_note()
 
 
 def render_card_details(card_types: Iterable[str]) -> str:

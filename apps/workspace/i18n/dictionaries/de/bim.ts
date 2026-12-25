@@ -310,8 +310,9 @@ export const bim: typeof en.bim = {
     key: {
       storeys_above_ground: 'Oberirdische Geschoße',
       storeys_below_ground: 'Unterirdische Geschoße',
-      escape_level_m: 'Fluchtniveau',
-      uses: 'Nutzungen',
+      escape_level: 'Fluchtniveau',
+      main_use: 'Hauptnutzung',
+      unit_count: 'Nutzungseinheiten',
     },
     confidence: {
       high: 'Hohe Verlässlichkeit',

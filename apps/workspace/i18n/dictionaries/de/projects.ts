@@ -235,12 +235,14 @@ export const projects: typeof en.projects = {
         edit: 'Im Briefing ergänzen',
         suggested: 'Vorschlag aus den Unterlagen',
         accept: 'Übernehmen',
+        oibEdition: 'OIB-Richtlinien {edition}',
         labels: {
           federal_state: 'Bundesland',
           building_class: 'Gebäudeklasse',
           construction_method: 'Bauweise',
           uses: 'Nutzungen',
           work_type: 'Art des Vorhabens',
+          oibEdition: 'OIB-Ausgabe',
         },
       },
       extract: {

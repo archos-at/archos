@@ -35,7 +35,7 @@ describe('profileReview', () => {
       'use_units@bldg1',
       'building_type@bldg1',
       'building_position@bldg1',
-      'filed_on@p1',
+      'oib_edition',
     ])
   })
 
@@ -54,7 +54,7 @@ describe('profileReview', () => {
 
   it('takes every open suggestion at once, never a confirmed or contested one', () => {
     expect(takeAllDecisions(PROFILE_REVIEW.groups)).toEqual([
-      { key: 'filed_on@p1', action: 'confirm' },
+      { key: 'oib_edition', action: 'confirm' },
       { key: 'building_type@bldg1', action: 'confirm' },
       { key: 'escape_level_m@bldg1', action: 'confirm' },
       { key: 'building_position@bldg1', action: 'confirm' },

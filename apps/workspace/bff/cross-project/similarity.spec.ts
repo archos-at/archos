@@ -3,16 +3,11 @@ import { describe, expect, it } from 'vitest'
 import type { Project } from '@/lib/db/schema/projects'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { buildIntakeProfile } from '@/lib/project-profile/intake-profile'
-import { factKey, intakeFact } from '@/lib/project-intake/fact-keys'
 import { SIMILARITY_WEIGHTS, federalStateOf, rankBySimilarity, sharedTraits, similarity, similarityFacts } from './similarity'
 
 type Profile = Project['profile']
 
-const onFirstBuilding = (key: string) => (!key.includes('@') && intakeFact(key).scope === 'building' ? factKey(key, { building: 'bldg1' }) : key)
-const placed = <T>(entries: Record<string, T>): Record<string, T> =>
-  Object.fromEntries(Object.entries(entries).map(([key, value]) => [onFirstBuilding(key), value]))
-
-function stored(facts: Record<string, unknown>, assumptions: Profile['assumptions'] = {}): Profile {
+function profile(facts: Record<string, unknown>, assumptions: Profile['assumptions'] = {}): Profile {
   return {
     facts: Object.fromEntries(
       Object.entries(facts).map(([key, value]) => [
@@ -25,9 +20,6 @@ function stored(facts: Record<string, unknown>, assumptions: Profile['assumption
     assumptions,
   }
 }
-
-const profile = (facts: Record<string, unknown>, assumptions: Profile['assumptions'] = {}): Profile =>
-  stored(placed(facts), placed(assumptions))
 
 function assumption(value: unknown, source: 'agent_suggested' | 'onboarding_default' = 'agent_suggested'): Profile['assumptions'][string] {
   return { value: value as string, status: 'unconfirmed', reason: 'Aus den Unterlagen', source, updatedAt: '' }
@@ -111,12 +103,6 @@ describe('similarityFacts', () => {
   it('reads every building’s class, and a use zone’s copy of a fact as no building’s', () => {
     expect(similarityFacts(profile({ 'building_class@bldg2': 'GK 2', 'building_class@bldg1': 4 })).building_class).toEqual([2, 4])
     expect(similarityFacts(profile({ 'uses@bldg1@residential': ['garage'] })).uses).toEqual([])
-  })
-
-  it('reads a fact of a building only on a building, as the intake and the brief read it', () => {
-    const nowhere = stored({ building_class: 4, uses: ['office'] }, { construction_method: assumption(['timber']) })
-    expect(similarityFacts(nowhere)).toMatchObject({ building_class: [], uses: [], construction_method: [] })
-    expect(similarityFacts(stored({ 'federal_state@bldg1': 'vienna' })).federal_state).toBeNull()
   })
 })
 

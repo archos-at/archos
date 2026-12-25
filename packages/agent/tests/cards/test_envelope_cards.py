@@ -23,29 +23,3 @@ class TestTheRenderedShapeIsTheValidatedShape:
         for card_type, example in CARD_EXAMPLES.items():
             validated, refusal = validate_model_card(example)
             assert refusal is None or refusal.kind == REFUSED_SYSTEM_TYPE, card_type
-
-
-class TestAProfileChangeProposesAPlainValue:
-    def test_a_value_written_as_a_whole_fact_is_proposed_as_its_plain_value(self):
-        card = {
-            **CARD_EXAMPLES["project_profile_patch"],
-            "patch": [
-                {
-                    "op": "add",
-                    "path": "/facts/escape_level_m@bldg1",
-                    "value": {"value": 25, "confidence": "confirmed", "source": "onboarding"},
-                }
-            ],
-        }
-        validated, refusal = validate_model_card(card)
-        assert refusal is None
-        assert validated is not None and validated["patch"][0]["value"] == 25
-
-    def test_an_object_that_is_no_fact_is_refused_for_repair(self):
-        card = {
-            **CARD_EXAMPLES["project_profile_patch"],
-            "patch": [{"op": "add", "path": "/facts/escape_level_m@bldg1", "value": {"metres": 25}}],
-        }
-        validated, refusal = validate_model_card(card)
-        assert validated is None
-        assert refusal is not None and refusal.kind == REFUSED_SHAPE

@@ -1,7 +1,6 @@
 import { BUILDING_ID_IN_KEY, buildingTag } from './intake-building-keys'
 import { flattenIntakeQuestions, questionsOfStage } from './intake-conditions'
 import { projectIntakeDefinitionV1 } from './intake-definition'
-import { PROCEDURE_DATE_QUESTIONS, PROJECT_BASIS_STAGE } from './intake-stages/project-basis'
 import { formatIntakeAnswer, questionForProfileKey } from './intake-vocabulary'
 import type { ProjectIntakeQuestion } from './intake-types'
 import { ProjectProfileSchema } from './types'
@@ -48,21 +47,14 @@ function humanizeKey(key: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
-const FACT_PATH = /^\/facts\/([^/]+)/
-
-const factNameOf = (question: ProjectIntakeQuestion): string | null =>
-  FACT_PATH.exec(question.writesTo ?? '')?.[1] ?? question.derives ?? null
-
 function questionByFactKey(): Map<string, { question: ProjectIntakeQuestion; stageId: string }> {
   const map = new Map<string, { question: ProjectIntakeQuestion; stageId: string }>()
-  const file = (question: ProjectIntakeQuestion, stageId: string) => {
-    const name = factNameOf(question)
-    if (name && !map.has(name)) map.set(name, { question, stageId })
-  }
   for (const stage of projectIntakeDefinitionV1.stages) {
-    for (const question of questionsOfStage(stage)) file(question, stage.id)
+    for (const question of questionsOfStage(stage)) {
+      const match = question.writesTo?.match(/^\/facts\/([^/]+)/)
+      if (match) map.set(match[1], { question, stageId: stage.id })
+    }
   }
-  for (const question of PROCEDURE_DATE_QUESTIONS) file(question, PROJECT_BASIS_STAGE.id)
   return map
 }
 
@@ -80,7 +72,10 @@ export function buildProjectBriefView(rawProfile: unknown): ProjectBriefView {
   const other: BriefFactGroup = { id: 'other', title: 'Additional context', facts: [] }
 
   const factKeys = Object.keys(profile.facts)
-  const rank = new Map([...byKey.keys()].map((key, i) => [key, i]))
+  const orderedBaseKeys = flattenIntakeQuestions(projectIntakeDefinitionV1)
+    .map((question) => question.writesTo?.match(/^\/facts\/([^/]+)/)?.[1])
+    .filter((key): key is string => Boolean(key))
+  const rank = new Map(orderedBaseKeys.map((key, i) => [key, i]))
   const orderedKeys = [...factKeys].sort((a, b) => {
     const ra = rank.get(baseKeyOf(a)) ?? Infinity
     const rb = rank.get(baseKeyOf(b)) ?? Infinity
