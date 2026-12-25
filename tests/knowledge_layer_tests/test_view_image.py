@@ -244,6 +244,15 @@ async def test_an_uploaded_image_is_shown_from_its_own_bytes(monkeypatch) -> Non
 
 
 @pytest.mark.asyncio
+async def test_an_image_with_braces_in_its_name_is_shown(monkeypatch) -> None:
+    _stored(monkeypatch, data=_png(), media="image/png")
+    result = await _invoke(monkeypatch, file_name="Foto {Nord}.jpg", collection="proj_1")
+
+    assert isinstance(result, View)
+    assert "Uploaded image 'Foto {Nord}.jpg'" in result.text and "200x100px" in result.text
+
+
+@pytest.mark.asyncio
 async def test_standalone_image_requires_collection(monkeypatch) -> None:
     result = await _invoke(monkeypatch, file_name="plan.png")
 

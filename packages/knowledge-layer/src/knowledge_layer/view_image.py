@@ -232,7 +232,12 @@ async def _read(stored: StoredFile, timeout: float, what: str) -> bytes | None:
 
 
 async def _raster_view(
-    image_bytes: bytes, region: Region | None, limits: ViewLimits, describe: str, what: str, tool: str
+    image_bytes: bytes,
+    region: Region | None,
+    limits: ViewLimits,
+    describe: Callable[[str], str],
+    what: str,
+    tool: str,
 ) -> View | str:
     try:
         if region is None:
@@ -247,7 +252,7 @@ async def _raster_view(
         logger.warning("look: image decode failed for %s: %s", what, e)
         return f"[{tool}] Could not decode {what}: {e}"
     if region is None:
-        return View(describe.format(size=f"{width}x{height}px"), jpeg_bytes, width, height)
+        return View(describe(f"{width}x{height}px"), jpeg_bytes, width, height)
     note_region_viewed()
     return View(_region_text(what, region, width, height, widened), jpeg_bytes, width, height, region, what=what)
 
@@ -304,6 +309,14 @@ async def _located(
         return f"[{tool}] {version_refusal_message(file_name, version, refused.reason)}"
 
 
+def _image_text(file_name: str, collection: str, size: str) -> str:
+    return (
+        f"Uploaded image '{file_name}' from collection '{collection}' "
+        f"({size}). This is the actual image the retrieved chunk "
+        "describes — inspect it for plans, drawings, scale and relationships."
+    )
+
+
 async def _uploaded_image(
     file_name: str,
     collection: str,
@@ -330,11 +343,7 @@ async def _uploaded_image(
     if image_bytes is None:
         return f"[{tool}] Could not fetch the stored bytes for '{file_name}' from the file service."
     note_collections_read([collection])
-    describe = (
-        f"Uploaded image '{file_name}' from collection '{collection}' "
-        "({size}). This is the actual image the retrieved chunk "
-        "describes — inspect it for plans, drawings, scale and relationships."
-    )
+    describe = partial(_image_text, file_name, collection)
     result = await _raster_view(image_bytes, region, limits, describe, f"the image '{file_name}'", tool)
     if not isinstance(result, View):
         return result
@@ -506,8 +515,7 @@ async def render_loaded_view(
     if contact_sheet:
         viewed = await _sheet_view(loaded, page_number, limits, what, tool)
     elif picture:
-        describe = _capital(what).replace("{", "{{").replace("}", "}}") + " ({size})."
-        viewed = await _raster_view(loaded, parsed, limits, describe, what, tool)
+        viewed = await _raster_view(loaded, parsed, limits, lambda size: f"{_capital(what)} ({size}).", what, tool)
     else:
         viewed = await _pdf_view(loaded, page_number, parsed, limits, what, tool)
     return _with_remaining(viewed)
