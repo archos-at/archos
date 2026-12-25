@@ -1,4 +1,5 @@
 import 'server-only'
+import { admitHandOver } from '@/lib/agent-api/acting-session'
 import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { recordDocumentAccess } from '@/lib/download-log/service'
@@ -13,6 +14,7 @@ export async function storedPagePicture(session: AuthorizedSession, documentId: 
     files.picture(doc.organizationId, fileOf(doc), page, longSide),
     () => new NotFoundError(`This document has no page ${page} that can be drawn`),
   )
+  admitHandOver(doc.filename, drawn)
   await recordDocumentAccess(session, doc, 'preview')
   return passedOn(drawn, {
     'Content-Type': 'image/jpeg',

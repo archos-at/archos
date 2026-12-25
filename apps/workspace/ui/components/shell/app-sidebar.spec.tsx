@@ -351,7 +351,6 @@ describe('AppSidebar - the project’s last chats under the sections', () => {
       { id: 'c2', title: 'Fluchtweglänge im Erdgeschoss', href: '/app/projects/p1/chat?session=c2', current: true },
     ],
     allHref: '/app/projects/p1/chat',
-    more: true,
     onOpen: vi.fn(),
     onOpenAll: vi.fn(),
     ...over,
@@ -393,8 +392,11 @@ describe('AppSidebar - the project’s last chats under the sections', () => {
     expect(chat).toHaveClass('text-foreground')
   })
 
-  test('a row shows what its chat is doing, and says it: working, waiting for an answer, answer ready, answer failed', () => {
+  test('one dot, one meaning: it stands on the chats that need the person, a new answer is a name in ink, and each row says its state', () => {
     const base = chats().items[0]!
+    const row = (name: string) => screen.getByRole('link', { name })
+    const hasDot = (name: string) => row(name).querySelector('[data-slot="your-turn-dot"]') !== null
+    const hasRing = (name: string) => row(name).querySelector('[data-slot="chat-working-ring"]') !== null
     renderWith(
       chats({
         items: [
@@ -406,11 +408,11 @@ describe('AppSidebar - the project’s last chats under the sections', () => {
         ],
       })
     )
-    expect(within(screen.getByRole('link', { name: 'Fluchtwege (working)' })).getByTestId('rail-chat-working')).toBeInTheDocument()
-    expect(within(screen.getByRole('link', { name: 'Stellplätze (waiting for your answer)' })).getByTestId('rail-chat-waiting')).toBeInTheDocument()
-    expect(within(screen.getByRole('link', { name: 'Abstandsflächen (answer ready)' })).getByTestId('rail-chat-answered')).toBeInTheDocument()
-    expect(within(screen.getByRole('link', { name: 'Barrierefreiheit (answer failed)' })).getByTestId('rail-chat-failed')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Brandschutz' }).querySelector('[data-testid^="rail-chat-"]')).toBeNull()
+    const rows = ['Fluchtwege (working)', 'Stellplätze (waiting for your answer)', 'Abstandsflächen (answer ready)', 'Barrierefreiheit (answer failed)', 'Brandschutz']
+    expect(rows.map(hasDot)).toEqual([false, true, false, true, false])
+    expect(rows.map(hasRing)).toEqual([true, false, false, false, false])
+    expect(within(row(rows[2]!)).getByText('Abstandsflächen')).toHaveClass('text-foreground', 'font-medium')
+    expect(within(row(rows[4]!)).getByText('Brandschutz')).not.toHaveClass('text-foreground')
   })
 
   test('with no chat open, „Chat“ stays the current place', () => {

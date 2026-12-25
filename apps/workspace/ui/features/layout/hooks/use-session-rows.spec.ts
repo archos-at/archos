@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { useChatStore } from '@/features/chat/store'
 import type { Conversation } from '@/features/chat/types'
+import { parseWireEvent, type WireEvent } from '@/adapters/api/wire-v2'
 import { taskThreadConversationId } from '@/lib/tasks/task-thread'
 import { useSessionRows } from './use-session-rows'
 
@@ -16,6 +17,15 @@ const conversation = (id: string, updatedAt: Date, content = ''): Conversation =
   createdAt: updatedAt,
   updatedAt,
 })
+
+const asksBack = (conversationId: string, turnId: string): WireEvent => {
+  const question = { interaction_id: 'i1', input: 'text' as const, text: 'Welches Bundesland?', options: [], placeholder: null, expires_at: 0 }
+  return parseWireEvent({
+    v: 2, conversation_id: conversationId, turn_id: turnId, seq: 1, ts: 1,
+    type: 'RUN_FINISHED', outcome: 'awaiting_input',
+    result: { message_id: 'answer-1', text: question.text, pending_interaction: question },
+  })!
+}
 
 describe('useSessionRows', () => {
   beforeEach(() => {
@@ -42,7 +52,7 @@ describe('useSessionRows', () => {
     const waiting = (patch: Partial<Conversation['messages'][number]> = {}): Conversation => ({
       ...conversation('waiting', new Date(2026, 8, 26)),
       messages: [
-        { id: 'w-1', role: 'assistant', content: 'Files: Share file', timestamp: new Date(2026, 8, 26), messageType: 'prompt', promptId: 'p1', promptProposalId: 'prop-1', ...patch },
+        { id: 'w-1', role: 'assistant', content: 'Files: Share file', timestamp: new Date(), messageType: 'prompt', promptId: 'p1', promptProposalId: 'prop-1', ...patch },
       ],
     })
     const activityWith = (chat: Conversation) => {
@@ -115,7 +125,7 @@ describe('useSessionRows', () => {
     expect(result.current[1]).toBe(olderBefore)
   })
 
-  test('a row says what its chat is doing: working, waiting for an answer, answer failed or ready, then nothing once opened', () => {
+  test('a row says what its chat is doing: working, answer failed or ready, then nothing once opened', () => {
     useChatStore.setState({ turns: {}, unseenAnswers: {} })
     const { result } = renderHook(() => useSessionRows())
     const activityOf = (id: string) => result.current.find((row) => row.id === id)!.activity
@@ -126,13 +136,6 @@ describe('useSessionRows', () => {
     expect(activityOf('older')).toBe('working')
     expect(result.current[0]).toBe(openBefore)
 
-    act(() => {
-      const { turns } = useChatStore.getState()
-      const interaction = { interaction_id: 'i1', input: 'text' } as never
-      useChatStore.setState({ turns: { ...turns, 'turn-1': { ...turns['turn-1']!, interaction } } })
-    })
-    expect(activityOf('older')).toBe('waiting')
-
     act(() => useChatStore.getState().failTurn('turn-1'))
     expect(activityOf('older')).toBe('failed')
 
@@ -141,6 +144,17 @@ describe('useSessionRows', () => {
 
     act(() => useChatStore.getState().selectConversation('older'))
     expect(activityOf('older')).toBeNull()
+  })
+
+  test('a chat whose turn ended on a question waits, also once it was opened', () => {
+    useChatStore.setState({ turns: {}, unseenAnswers: {} })
+    const { result } = renderHook(() => useSessionRows())
+    const activity = () => result.current.find((row) => row.id === 'older')!.activity
+    act(() => useChatStore.getState().beginTurn('older', 'turn-1'))
+    act(() => useChatStore.getState().applyTurnEvents([asksBack('older', 'turn-1')]))
+    expect(activity()).toBe('waiting')
+    act(() => useChatStore.getState().selectConversation('older'))
+    expect(activity()).toBe('waiting')
   })
 
   describe('each side lists only its own chats (ADR-0193)', () => {

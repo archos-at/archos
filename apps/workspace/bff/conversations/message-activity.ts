@@ -15,6 +15,8 @@ interface FanOutInput {
   conversationId: string
   visibility: ResourceVisibility
   actorUserId: string | null
+  /** Whose chat it is: a chat nobody else is in still tells its owner's other pages and devices. */
+  ownerUserId: string
   rows: Message[]
   turnStartedFor: readonly string[]
   emitAmbient: boolean
@@ -34,7 +36,12 @@ export async function fanOutMessageActivity(input: FanOutInput): Promise<void> {
           ? await countGrantsForResource('conversation', conversationId)
           : 0
       )
-    if (!shared) return
+    if (!shared) {
+      for (const row of input.rows) {
+        await publishToUsers([input.ownerUserId], { kind: 'conversation.message', conversationId, authorUserId: row.authorUserId, messageId: row.id })
+      }
+      return
+    }
 
     const participants = await resolveParticipants(organizationId, 'conversation', conversationId)
     if (participants.length === 0) return

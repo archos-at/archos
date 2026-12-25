@@ -9,6 +9,7 @@ import { createMessagesSlice } from './stores/messages-store'
 import { createSessionsSlice } from './stores/sessions-store'
 import { resetDraftDataSources } from './stores/session-navigation'
 import { createInteractionSlice } from './stores/interaction-store'
+import { createChatReadingSlice } from './stores/chat-reading'
 import { chatIndexKey, createResilientStorage, type PersistedChatState } from './stores/chat-storage'
 import { moveStoredChat } from './stores/chat-storage-rename'
 export { linkedSession, serverSideKey } from './stores/server-sides'
@@ -39,6 +40,7 @@ export const useChatStore = create<ChatStoreWithHydration>()(
         ...createMessagesSlice(set, get, store),
         ...createSessionsSlice(set, get, store),
         ...createInteractionSlice(set, get, store),
+        ...createChatReadingSlice(set, get, store),
         hasHydrated: false,
       }),
       {

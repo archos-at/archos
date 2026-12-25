@@ -68,7 +68,7 @@ describe('a save against an older version', () => {
     const text = textOf(refused)
     expect(refused.isError).toBe(true)
     expect(text).toMatch(/^Not saved: the profile is at "5", you sent "3"\. Changed since: storeys, by a person, 2026-12-17 09:30 UTC, now 5\./)
-    const printed = JSON.parse(/^Send: call-operation (\{.*\})$/m.exec(text)?.[1] ?? 'null') as { input: { ifMatch: string } }
+    const printed = JSON.parse(/^Send: (?:read|change|delete)-operation (\{.*\})$/m.exec(text)?.[1] ?? 'null') as { input: { ifMatch: string } }
     expect(printed.input.ifMatch).toBe('5')
 
     answers.set('project-profile-replace', { status: 200, ok: true, body: { saved: true } })

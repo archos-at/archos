@@ -16,11 +16,14 @@ import {
   type OperationResult,
   callOperation,
   checkedInput,
+  isBinaryBody,
   isRedirectBody,
   validateOperationInput,
 } from './dispatch'
 import { NOTHING_CHANGED, TRY_AGAIN, withFirstWords } from './first-words'
-import { inputRefusal, notRun, routingRefusal } from './input-refusal'
+import { inputRefusal, notRun, routingRefusal, sendLine } from './input-refusal'
+import { CLASS_TOOLS, type OperationClass, classOf } from './operation-class'
+import { SCRIPT_READ, SCRIPT_RUN } from './script-run-offer'
 import { versionConflict } from './version-conflict'
 import { changedOnFailure, nextStepAfter } from './after-refusal'
 import { correctedCall, shownTo, unknownOperation } from './unknown-operation'
@@ -32,7 +35,7 @@ import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { fromBackendResult, fromOperationResult, said, withRecords } from './discovery-results'
 import { faultsOf } from './input-faults'
 import { isRecord } from './json-record'
-import { type AgentOperation, PERSONAL_SHELF, annotationsOf } from './operation'
+import { type AgentOperation, PERSONAL_SHELF, annotationsOf, isMerged, withInputDefaults } from './operation'
 import { doorNameOf, findMergedOperation, renamedTo } from './catalog'
 import { oncePerKey } from './door-idempotency'
 import { proposeOperation } from './operation-proposals'
@@ -76,6 +79,11 @@ export async function runBackendOperation(
   page?: number,
 ): Promise<CallToolResult> {
   const startedAt = Date.now()
+  const held = heldToItsClass(ctx, { name: op.name }, op.annotations, given)
+  if (held) {
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status: 400, startedAt, problemCode: WRONG_TOOL })
+    return held
+  }
   const misfit = backendInputRefusal(ctx.principal, op, given)
   if (misfit) {
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status: 400, startedAt, problemCode: 'VALIDATION_ERROR' })
@@ -206,7 +214,50 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
     recordOperationCalled(ctx, { operation: found.name, domain: found.domain, decision: 'refused', status: 400, startedAt, problemCode: CODE_MODE_ONLY })
     return problemFailure(codeModeRefusal(found.name, routed.variant), 400, CODE_MODE_ONLY)
   }
+  const held = heldToItsClass(ctx, { name: found.name, variant: routed.variant, discriminator: isMerged(found) ? found.discriminator : undefined }, annotationsOf(op), given)
+  if (held) {
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status: 400, startedAt, problemCode: WRONG_TOOL })
+    return held
+  }
   return runRoute(ctx, op, input, { calledAs: found.name, requested: name, page, startedAt })
+}
+
+export const WRONG_TOOL = 'WRONG_TOOL'
+
+const CLASS_DOES: Readonly<Record<OperationClass, string>> = { read: 'only reads', change: 'changes something', delete: 'deletes, or changes who may do what' }
+
+interface Called {
+  readonly name: string
+  readonly variant?: string
+  readonly discriminator?: string
+}
+
+/** A call held to one class (`ctx.only`: the tool or script it came through) runs nothing of another. */
+function heldToItsClass(ctx: McpCallContext, { name, variant, discriminator }: Called, annotations: Parameters<typeof classOf>[0], given: object): CallToolResult | null {
+  const { only } = ctx
+  const needed = classOf(annotations)
+  if (!only || needed === only) return null
+  const what = variant && discriminator ? `${name} with ${discriminator} ${variant}` : name
+  if (ctx.codeRun) {
+    const where = needed === 'delete' ? `${CLASS_TOOLS.delete} on its own` : SCRIPT_RUN
+    return problemFailure(notRun(`${what} ${CLASS_DOES[needed]}, and ${SCRIPT_READ} only reads; call it with ${where}`), 400, WRONG_TOOL)
+  }
+  const reason = `${what} ${CLASS_DOES[needed]}: it runs with ${CLASS_TOOLS[needed]}, not ${CLASS_TOOLS[only]}`
+  return problemFailure(notRun(reason, sendLine(name, { ...given })), 400, WRONG_TOOL)
+}
+
+/** The refusal a held call gets, or null when it may go on to run or be refused for another reason. */
+export function wrongToolRefusal(ctx: McpCallContext, name: unknown, input: unknown): CallToolResult | null {
+  if (!ctx.only || typeof name !== 'string' || !isRecord(input ?? {})) return null
+  const found = findCallableOperation(ctx.principal, name)
+  if (!found) {
+    const backend = findVisibleBackendOperation(ctx.principal, name)
+    return backend ? heldToItsClass(ctx, { name: backend.name }, backend.annotations, (input ?? {}) as object) : null
+  }
+  const routed = visibleRoute(ctx.principal, found, (input ?? {}) as OperationInput)
+  if ('refusal' in routed || (routed.op.tier === 'code' && !ctx.codeRun)) return null
+  const discriminator = isMerged(found) ? found.discriminator : undefined
+  return heldToItsClass(ctx, { name: found.name, variant: routed.variant, discriminator }, annotationsOf(routed.op), (input ?? {}) as object)
 }
 
 interface RouteCall {
@@ -373,16 +424,19 @@ export async function executeOperation(
       return { refusal: problemFailure(refused, 403, 'FORBIDDEN', READ_GATE_DETAIL), status: 403, code: 'FORBIDDEN' }
     }
     const turn = turnOf(ctx.principal)
-    const result = await callOperation(op, withConversationOrigin(op, input, ctx.principal.conversationId), ctx.principal.session, 'agent', {
+    const asked = ctx.takesFiles ? withInputDefaults(input, op.scriptDefaults) : input
+    const result = await callOperation(op, withConversationOrigin(op, asked, ctx.principal.conversationId), ctx.principal.session, 'agent', {
       decisionSource: ctx.decisionSource,
       clientId: ctx.principal.clientId ?? undefined,
       ...reachOf(ctx),
       ...(turn ? { turn } : {}),
+      ...(ctx.takesFiles ? { takesFiles: ctx.takesFiles } : {}),
     })
     const late = annotationsOf(op).readOnlyHint ? await gate.afterRead(op, input) : null
     if (late) record(403, 'FORBIDDEN')
     else record(result.status, result.ok ? undefined : problemOf(result.status, result.body).code)
     if (late) {
+      discardFile(result.body)
       return { refusal: problemFailure(late, 403, 'FORBIDDEN', READ_GATE_DETAIL), status: 403, code: 'FORBIDDEN' }
     }
     if (isRedirectBody(result.body) && !(await gate.mayHandOnLink())) {
@@ -395,6 +449,10 @@ export async function executeOperation(
 }
 
 type RecordStatus = (status: number, problemCode?: string) => void
+
+function discardFile(body: unknown): void {
+  if (isBinaryBody(body)) void body.stream?.cancel().catch(() => undefined)
+}
 
 function operationFailure(op: AgentOperation, error: unknown, record: RecordStatus): CallToolResult {
   return failureOf(op, error, record).refusal
@@ -437,7 +495,7 @@ export function callOperationTool(ctx: McpCallContext, args: unknown): Promise<C
   const asked = pageAsked(args)
   if ('refusal' in asked) return Promise.resolve(problemFailure(asked.refusal, 400, 'VALIDATION_ERROR'))
   const call = rawCallOf(asked.call)
-  if (!call) return Promise.resolve(problemFailure('call-operation needs { name, input }, with an operation name from search-operations.', 400, 'VALIDATION_ERROR'))
+  if (!call) return Promise.resolve(problemFailure('A call needs { name, input }, with an operation name from search-operations.', 400, 'VALIDATION_ERROR'))
   if (isRecord(call.input)) return runOperation(ctx, call.name, call.input as OperationInput, asked.page)
   return Promise.resolve(problemFailure(inputNotAnObject(ctx, call.name, call.input), 400, 'VALIDATION_ERROR'))
 }

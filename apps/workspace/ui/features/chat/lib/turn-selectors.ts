@@ -1,4 +1,5 @@
 import type { ChatMessage, Conversation, PendingInteraction } from '../types'
+import { SAID_MESSAGE_TYPES as SAID_TYPES } from '@/lib/conversations/chat-attention'
 import type { TurnView } from '@/lib/turns/turn-fold'
 import { endsOnApproval, turnStartedBy } from './turn-row'
 
@@ -12,15 +13,15 @@ export const runningTurnIn = (
 
 import type { UnseenEnd } from '@/lib/turns/conversation-activity'
 
-export { conversationActivity, type ConversationActivity, type UnseenEnd } from '@/lib/turns/conversation-activity'
+export { type ConversationActivity, type UnseenEnd } from '@/lib/turns/conversation-activity'
 
 export const withUnseenAnswer = (
-  state: { unseenAnswers: Record<string, UnseenEnd>; currentConversation: { id: string } | null },
+  state: { unseenAnswers: Record<string, UnseenEnd>; chatOnScreen: string | null },
   conversationId: string,
   end: UnseenEnd = 'answered'
 ): Record<string, UnseenEnd> => {
   const marked = state.unseenAnswers[conversationId]
-  if (state.currentConversation?.id === conversationId || marked === end || marked === 'failed') return state.unseenAnswers
+  if (state.chatOnScreen === conversationId || marked === end || marked === 'failed') return state.unseenAnswers
   return { ...state.unseenAnswers, [conversationId]: end }
 }
 
@@ -48,7 +49,7 @@ export const turnStateFor = (
   }
 }
 
-export const SAID_MESSAGE_TYPES: ReadonlySet<string> = new Set(['user', 'assistant', 'agent_response', 'error', 'prompt'])
+export const SAID_MESSAGE_TYPES: ReadonlySet<string> = new Set(SAID_TYPES)
 
 const lastSaidIn = (messages: readonly ChatMessage[] | undefined): ChatMessage | undefined =>
   messages?.findLast((message) => SAID_MESSAGE_TYPES.has(message.messageType ?? ''))
