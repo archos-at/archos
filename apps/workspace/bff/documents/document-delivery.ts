@@ -201,6 +201,15 @@ async function releasedAfter(bytes: Response, name: string, served: () => Promis
   }
 }
 
+function readsInstead(doc: Document, contentType: string): string {
+  if (isIfcFilename(doc.filename)) return `This is a building model: read it with document-read {"how":"model","id":"${doc.id}"}.`
+  if (mediaTypeOf(contentType).startsWith('image/')) {
+    return `This is a picture: read what was seen on it with document-read {"how":"visual","id":"${doc.id}"}, or look at it with document-look {"document":"${doc.id}"}.`
+  }
+  const where = doc.projectId ? `"projectId":"${doc.projectId}"` : `"shelf":"${doc.scope === 'personal' ? 'personal' : 'office_shelf'}"`
+  return `Read its pages with passage-read {"document":"${doc.id}",${where}}, adding "page" or "clause".`
+}
+
 export async function getDocumentTextPreview(
   session: AuthorizedSession,
   documentId: string
@@ -212,8 +221,7 @@ export async function getDocumentTextPreview(
     throw new ApiError(
       415,
       'UNSUPPORTED_MEDIA_TYPE',
-      'Not a text document: only plain text, Markdown and CSV files are served as text. Read a PDF or an office ' +
-        'document by its pages with passage-read, or a version’s text with document-version-get `view: content`.',
+      `Not a text document: only plain text, Markdown and CSV files are served as text. ${readsInstead(doc, contentType)}`,
       { contentType }
     )
   }

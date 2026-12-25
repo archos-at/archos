@@ -19,6 +19,7 @@ import { RUN_PROPOSAL_CAP } from './proposal-budget'
 import { FileAllowance, RUN_FILE_LIMITS_WORDS, mediaTypeOfRunFile, runFilesOf } from './run-files'
 import { RUN_FILE_LINK_SECONDS, linkRunFile } from './script-run-link'
 import { type ToolReply, discardReply, sendReply } from './script-run-reply'
+import { saidOnce } from './said-once'
 import { SCRIPT_READ, SCRIPT_RUN, codeRunnerUrl, offersScriptRun } from './script-run-offer'
 import { notInAReadingScript, reads } from './script-read'
 import { type MountedDesign, NO_DESIGN, RUN_DESIGN_ROOT, bytesOf, designForRun } from './script-run-design'
@@ -411,7 +412,7 @@ export async function scriptResult(
   const head = `Run ${body.status} in ${body.durationMs} ms; ${calls.length} call${calls.length === 1 ? '' : 's'}${failed ? `, ${failed} refused` : ''}.`
   const lines = [
     head,
-    printValue(body.value),
+    printValue(saidOnce(body.value)),
     ...(body.stdout ? [`stdout:\n${quoted(body.stdout)}`] : []),
     ...(body.stderr ? [`stderr:\n${quoted(body.stderr)}`] : []),
     ...(changing.length > 0 ? [notInAReadingScript(changing)] : undeclaredLines(body)),

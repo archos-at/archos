@@ -33,6 +33,8 @@ const SAME_MEANING: readonly (readonly string[])[] = [
   ['user', 'userid', 'member', 'memberid', 'personid'],
   ['folder', 'folderid', 'parent', 'parentid', 'parentfolderid', 'targetfolderid', 'destination', 'destinationfolderid'],
   ['issueid', 'annotationid', 'markid'],
+  ['id', 'documentid', 'document'],
+  ['shelf', 'projectid'],
   ['status', 'state'],
   ['kind', 'type', 'category'],
   ['role', 'permission', 'level'],
