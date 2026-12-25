@@ -14,6 +14,10 @@ improvements:
     A count now stands under the answer as a button that shows every counted
     symbol on the plan. Places that are not certain have their own button,
     which leads through them one by one.
+  - >
+    A plan comparison opened inside another assistant now shows what is new in
+    orange and what is gone in blue on one drawing. Pressing a change glides to
+    it, and two fingers zoom the plan on a phone.
 fixes:
   - >
     On a phone, pressing a place in an answer now opens the plan at that
