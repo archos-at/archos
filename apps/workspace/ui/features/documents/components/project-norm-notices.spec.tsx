@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { act, render, screen, waitFor, within } from '@/test-utils'
-import type { NormsFetch } from '@/lib/office-shelf/project-norms/client'
+import type { JsonFetch } from '@/lib/api/json-client'
 import type { NormOffer, PlaceProjectNormsResponse, ProjectNormsResponse } from '@/lib/office-shelf/project-norms/wire'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { I18nProvider } from '@/i18n'
@@ -46,10 +46,10 @@ const placed = (extra: Partial<PlaceProjectNormsResponse> = {}): PlaceProjectNor
   ...extra,
 })
 
-function server(listed: ProjectNormsResponse[], answer: PlaceProjectNormsResponse = placed()): { run: NormsFetch; posted: unknown[] } {
+function server(listed: ProjectNormsResponse[], answer: PlaceProjectNormsResponse = placed()): { run: JsonFetch; posted: unknown[] } {
   const posted: unknown[] = []
   let reads = 0
-  const run: NormsFetch = async (_path, init) => {
+  const run: JsonFetch = async (_path, init) => {
     if (init?.method === 'POST') {
       posted.push(JSON.parse(String(init.body)))
       return Response.json(answer)
@@ -67,7 +67,7 @@ beforeEach(() => {
 })
 
 const notices = (
-  run: NormsFetch,
+  run: JsonFetch,
   awaiting?: ReadonlySet<string>,
   onAwaited?: (ids: readonly string[]) => void,
   folderId: string | null = null
@@ -205,7 +205,7 @@ describe('a folder opened while the previous one is still being read', () => {
   it('shows the open folder’s norms whichever answer comes last, and leaves the awaited ones to their folder', async () => {
     const onAwaited = vi.fn()
     let answerFirstFolder: (value: Response) => void = () => undefined
-    const run: NormsFetch = (path) =>
+    const run: JsonFetch = (path) =>
       path.includes('folder-b')
         ? Promise.resolve(Response.json(norms()))
         : new Promise((resolve) => (answerFirstFolder = resolve))
@@ -221,7 +221,7 @@ describe('a folder opened while the previous one is still being read', () => {
   })
 
   it('takes the previous folder’s offer away at once', async () => {
-    const run: NormsFetch = (path) =>
+    const run: JsonFetch = (path) =>
       path.includes('folder-b') ? new Promise(() => undefined) : Promise.resolve(Response.json(norms()))
     const { rerender } = render(notices(run, undefined, undefined, 'folder-a'))
     expect(await screen.findByTestId('project-norm-offer')).toBeInTheDocument()

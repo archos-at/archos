@@ -1,20 +1,6 @@
 import type { ZodType } from 'zod'
+import { request } from '@/lib/api/json-client'
 
-class RunRequestError extends Error {
-  constructor(readonly status: number) {
-    super(`Request failed with ${status}`)
-    this.name = 'RunRequestError'
-  }
+export function requestAs<T>(schema: ZodType<T, unknown>, path: string, init: RequestInit = {}): Promise<T> {
+  return request((url, options) => fetch(url, options), path, init, (value) => schema.parse(value))
 }
-
-export async function requestAs<T>(schema: ZodType<T, unknown>, path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init)
-  if (!response.ok) throw new RunRequestError(response.status)
-  return schema.parse(await response.json())
-}
-
-export const postJson = (body: unknown): RequestInit => ({
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify(body),
-})
