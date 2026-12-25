@@ -38,13 +38,6 @@ BUDGET_S = 60.0
 
 
 @dataclass(frozen=True)
-class Symbol:
-    kind: str
-    sure: float
-    meaning: str | None
-
-
-@dataclass(frozen=True)
 class Suggestion:
     kind: str
     found: int
@@ -56,7 +49,7 @@ class Count:
     example: ShareBox | None
     boxes: tuple[ShareBox, ...]
     total: int
-    symbol: Symbol | None = None
+    symbol: str | None = None
     unsure: tuple[ShareBox, ...] = ()
     within: ShareBox | None = None
     looked_for: str | None = None
@@ -308,9 +301,8 @@ def _on_sheet(
     return tuple(Suggestion(kind, number) for kind, number in ranked[:MAX_ON_SHEET])
 
 
-def _symbol(found: Sequence[Group], picked: Sequence[Shares | None] | None, home: Group | None) -> Symbol | None:
-    kind = next(iter(_wanted(found, picked, None, None, home)), None) if home is not None else None
-    return Symbol(kind, 1.0, None) if kind else None
+def _symbol(found: Sequence[Group], picked: Sequence[Shares | None] | None, home: Group | None) -> str | None:
+    return next(iter(_wanted(found, picked, None, None, home)), None) if home is not None else None
 
 
 def _not_looked_at(request: Request, what: str) -> NoNumber:
@@ -326,18 +318,11 @@ def _reading_order(boxes: Sequence[Box]) -> list[Box]:
     return sorted(boxes, key=lambda box: (round(box[1], 1), round(box[0], 1)))
 
 
-def _looks_like(symbol: Symbol | None) -> str:
-    if symbol is None:
-        return ""
-    looks = f"it looks like {inert(symbol.kind)}"
-    said = f"the sheet explains it as '{inert(symbol.meaning)}'" if symbol.meaning else ""
-    return " (" + "; ".join(part for part in (looks, said) if part) + ")"
-
-
 def _what(found: Count) -> str:
     if found.looked_for:
         return f"«{inert(found.looked_for)}»"
-    return "the symbol pointed at" + _looks_like(found.symbol)
+    looks = f" (it looks like {inert(found.symbol)})" if found.symbol else ""
+    return "the symbol pointed at" + looks
 
 
 def _example_line(found: Count) -> str:

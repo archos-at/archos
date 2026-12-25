@@ -8,7 +8,6 @@ from agent.drawings.sheet_answers import Answer
 from agent.drawings.sheet_answers import Cause
 from agent.drawings.sheet_answers import Measurement
 from agent.drawings.sheet_count import Count
-from agent.drawings.sheet_count import Symbol
 from agent.drawings.sheet_rooms import FoundRoom
 from agent.drawings.sheet_rooms import RoomsFound
 from agent.drawings.sheet_scale import display_ratio
@@ -68,10 +67,9 @@ def no_number(
 SCAN_READS_AS: frozenset[str] = frozenset({"uncalibrated", "none_in_reach"})
 
 
-def _symbol(symbol: Symbol | None) -> dict[str, Any] | None:
-    if symbol is None:
-        return None
-    return {"kind": symbol.kind, "sure": symbol.sure, "meaning": inert(symbol.meaning) if symbol.meaning else None}
+def _symbol(kind: str | None) -> dict[str, Any] | None:
+    # `sure` and `meaning` are constants the web app of the release before still requires; drop them next release
+    return {"kind": kind, "sure": 1.0, "meaning": None} if kind else None
 
 
 def count_record(found: Count) -> dict[str, Any]:
