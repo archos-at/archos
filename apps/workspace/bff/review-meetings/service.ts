@@ -20,6 +20,7 @@ import { findProjectInOrg } from '@/lib/projects/repository'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { minutesBcf } from './bcf'
 import { composeMinutes, itemTitle, minutesOf } from './minutes'
+import { tellOfMinutes } from './minutes-notice'
 import {
   endStaleMeetings,
   findLatestMeeting,
@@ -31,6 +32,7 @@ import {
   insertMinutes,
   latestRecordsOf,
   listMinutes,
+  markMinutesSent,
   openReviewSheets,
   recordsOfMeeting,
   roundPeopleOf,
@@ -400,7 +402,7 @@ export async function saveMinutes(session: AuthorizedSession, documentId: string
     return { personId: person.personId, name: person.name, label: person.label, external: person.external }
   })
   const content: MinutesContent = { ...draft.content, distribution }
-  const row = await insertMinutes({
+  const kept = await insertMinutes({
     organizationId: session.organizationId,
     documentId: doc.id,
     reviewId: draft.reviewId,
@@ -409,8 +411,9 @@ export async function saveMinutes(session: AuthorizedSession, documentId: string
     content,
     distribution: distribution.map((person) => person.personId),
     createdBy: session.userId,
-    sent: parsed.send,
   })
+  const sent = parsed.send && (await tellOfMinutes(doc, kept.id, distribution, session.userId))
+  const row = (sent && (await markMinutesSent(session.organizationId, kept.id, { by: session.userId, at: new Date() }))) || kept
   announce(session, doc.id, [], 'updated', PERSON)
   return { minutes: minutesSummary(row), content: composeMinutes(content, 'office') }
 }

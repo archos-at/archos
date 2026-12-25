@@ -133,9 +133,10 @@ describe.skipIf(!url)('review meetings and minutes, against Postgres', () => {
       content: { copy: 'office', items: [] },
       distribution: [ANNA, JAKOB],
       createdBy: MIRIAM,
-      sent: true,
     })
-    expect(saved).toMatchObject({ sentBy: MIRIAM, distribution: [ANNA, JAKOB] })
+    expect(saved).toMatchObject({ sentBy: null, sentAt: null, distribution: [ANNA, JAKOB] })
+    expect(await repo.markMinutesSent(OTHER_ORG, saved.id, { by: MIRIAM, at: asOf })).toBeNull()
+    expect(await repo.markMinutesSent(ORG, saved.id, { by: MIRIAM, at: asOf })).toMatchObject({ sentBy: MIRIAM, sentAt: asOf })
     expect((await repo.listMinutes(ORG, ids.doc)).map((row) => row.id)).toEqual([saved.id])
     expect((await repo.findMinutes(ORG, ids.doc, saved.id))?.content).toEqual({ copy: 'office', items: [] })
   })

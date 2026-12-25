@@ -22,6 +22,7 @@ const meetings = vi.hoisted(() => ({
   insertMinutes: vi.fn(),
   latestRecordsOf: vi.fn(),
   listMinutes: vi.fn(),
+  markMinutesSent: vi.fn(),
   openReviewSheets: vi.fn(),
   recordsOfMeeting: vi.fn(),
   roundPeopleOf: vi.fn(),
@@ -39,10 +40,12 @@ vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn(async ()
 vi.mock('@/lib/drawing-reviews/repository', () => ({ findReview: vi.fn(async () => null) }))
 vi.mock('@/lib/drawing-reviews/service', () => ({ reviewView: vi.fn() }))
 vi.mock('@/lib/organizations/service', () => ({ getOrganizationDisplayName: vi.fn() }))
-vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
+vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn(async () => null) }))
 vi.mock('@/lib/sharing/directory', () => ({
   loadOrganizationDirectory: vi.fn(async () => new Map([['user_anna', { userId: 'user_anna', name: 'Anna Berger' }]])),
 }))
+const inbox = vi.hoisted(() => ({ emitInboxItems: vi.fn(async () => 1) }))
+vi.mock('@/lib/inbox/service', () => inbox)
 vi.mock('./bcf', () => ({ minutesBcf: vi.fn() }))
 const flags = vi.hoisted(() => ({ meetings: true }))
 vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
@@ -50,7 +53,9 @@ vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
   isReviewMeetingsEnabled: () => flags.meetings,
 }))
 
-import { changeMeeting, recordItem } from './service'
+import { findReview } from '@/lib/drawing-reviews/repository'
+import { reviewView } from '@/lib/drawing-reviews/service'
+import { changeMeeting, recordItem, saveMinutes } from './service'
 
 const session = { organizationId: 'org-1', userId: 'user_miriam', name: 'Miriam Hofer', email: 'miriam@example.test' } as AuthorizedSession
 
@@ -201,5 +206,54 @@ describe('changeMeeting', () => {
       [DOC.id, []],
       ['doc-a103', []],
     ])
+  })
+})
+
+describe('saveMinutes', () => {
+  const inRound = (personId: string, external: boolean) => ({ personId, name: personId, label: null, external, role: 'responds', response: null, respondedAt: null })
+  const kept = { id: 'minutes-1', reviewId: 'review-1', meetingId: null, asOf: new Date('2026-12-04T15:00:00Z'), sentAt: null }
+  const sent = { ...kept, sentAt: new Date('2026-12-04T15:00:01Z') }
+
+  beforeEach(() => {
+    const people = [inRound('user_anna', false), inRound('guest_jakob', true)]
+    vi.mocked(findReview).mockResolvedValue({ id: 'review-1', startedAt: new Date('2026-12-01T09:00:00Z'), startedBy: 'user_miriam', people } as never)
+    vi.mocked(reviewView).mockReturnValue({ id: 'review-1', startedAt: '2026-12-01T09:00:00.000Z', dueOn: null, revisionNumber: 1, people } as never)
+    annotationService.listAnnotations.mockResolvedValue({ annotations: [] })
+    meetings.insertMinutes.mockResolvedValue(kept)
+    meetings.markMinutesSent.mockResolvedValue(sent)
+  })
+
+  it('puts sent minutes into the inbox of the colleagues on the distribution, never of a guest', async () => {
+    const { minutes } = await saveMinutes(session, DOC.id, { distribution: ['user_anna', 'guest_jakob'], send: true })
+
+    expect(inbox.emitInboxItems).toHaveBeenCalledWith([
+      expect.objectContaining({
+        recipientUserId: 'user_anna',
+        type: 'drawing_review.minutes_sent',
+        resourceId: DOC.id,
+        anchorId: 'minutes-1',
+        actorUserId: 'user_miriam',
+        payload: { subject: 'A-102' },
+      }),
+    ])
+    expect(minutes.sentAt).toBe(sent.sentAt.toISOString())
+  })
+
+  it.each([
+    ['saved without sending', { distribution: ['user_anna'], send: false }],
+    ['meant for guests only', { distribution: ['guest_jakob'], send: true }],
+  ])('tells nobody and does not count as sent when %s', async (_case, input) => {
+    const { minutes } = await saveMinutes(session, DOC.id, input)
+    expect(inbox.emitInboxItems).not.toHaveBeenCalled()
+    expect(meetings.markMinutesSent).not.toHaveBeenCalled()
+    expect(minutes.sentAt).toBeNull()
+  })
+
+  it('keeps the minutes and does not call them sent when the inbox did not take them', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    inbox.emitInboxItems.mockRejectedValueOnce(new Error('db hiccup'))
+    const { minutes } = await saveMinutes(session, DOC.id, { distribution: ['user_anna'], send: true })
+    expect(minutes).toMatchObject({ id: 'minutes-1', sentAt: null })
+    expect(meetings.markMinutesSent).not.toHaveBeenCalled()
   })
 })
