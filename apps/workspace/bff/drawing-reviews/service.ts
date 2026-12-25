@@ -294,6 +294,7 @@ export async function remindHolder(session: AuthorizedSession, documentId: strin
   const photos = await sitePhotosOfMarks(session, doc, [record.id]).catch(() => new Map<string, MarkSitePhotoView[]>())
   const holder = holderOf({ ...record, sitePhotos: photos.get(record.id) })
   if (!holder || holder === session.userId) throw new ConflictError('Nobody else has this item to move.')
+  if (isGuestId(holder)) throw new ConflictError('A guest of the review has no inbox to be reminded in. Write to them yourself.', { reason: 'holder-is-a-guest' })
   await onMarkNudged({
     organizationId: session.organizationId,
     documentId: doc.id,

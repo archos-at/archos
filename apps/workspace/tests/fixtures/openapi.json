@@ -17692,7 +17692,7 @@
       "post": {
         "operationId": "annotation-remind",
         "summary": "Remind whoever holds an item to move it",
-        "description": "Tells the person the item waits on now. Refused when it waits on nobody else.",
+        "description": "Tells the person the item waits on now. Refused when it waits on nobody else, or on a guest of the review, who has no inbox.",
         "tags": [
           "review"
         ],
