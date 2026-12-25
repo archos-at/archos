@@ -31,6 +31,31 @@ describe('one element’s shape', () => {
   })
 })
 
+describe('a mesh of more points than sixteen bits count', () => {
+  it('is drawn like any other', () => {
+    const steps = 300
+    const positions = new Float32Array(steps * steps * 3)
+    const indices: number[] = []
+    for (let z = 0; z < steps; z += 1) {
+      for (let x = 0; x < steps; x += 1) {
+        const at = z * steps + x
+        positions.set([x, 0, z], at * 3)
+        if (x + 1 < steps && z + 1 < steps) indices.push(at, at + steps, at + 1, at + 1, at + steps, at + steps + 1)
+      }
+    }
+    const terrain = { expressId: 7, positions, normals: new Float32Array(positions.length), indices: Uint32Array.from(indices), color: [1, 1, 1, 1] as [number, number, number, number] }
+    const site: ShapedElement = { globalId: 'site', ifcType: 'IfcSite', name: null, storeyName: null }
+
+    const [drawn] = shapeParts([terrain, square(0, 1)], new Map([[7, site]]))
+    const parts = readShapePart(unpacked(drawn!))
+
+    expect(parts.elements.map((element) => element.ifcType)).toContain('IfcSite')
+    expect(parts.vertices).toBe(steps * steps)
+    expect(parts.triangles.at(-1)).toBeGreaterThan(65_535)
+    expect(parts).toMatchObject({ parts: 2, leftOut: 0 })
+  })
+})
+
 describe('a model’s shape', () => {
   let elements: Map<number, ShapedElement>
   let part: ShapePart

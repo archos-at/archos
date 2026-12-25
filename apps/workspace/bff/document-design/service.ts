@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { authorize } from '@/lib/authz/decide'
+import { contentDisposition } from '@/lib/documents/content-disposition'
 import { FONTS_DIR, type LocalisedDesignSystem } from './folder'
 import { INLINE_TEXT_MAX_BYTES, type DesignSystemResolveQuery } from './design-system-wire'
 import { takenFiles } from './import/service'
@@ -134,12 +135,11 @@ export async function designSystemFile(session: AuthorizedSession, id: string, p
         : 'This design system has no file at that path; design-system-get `view: one` without `path` lists them.',
     )
   }
-  const filename = path.slice(path.lastIndexOf('/') + 1)
   return new Response(Buffer.from(bytes), {
     headers: {
       'Content-Type': 'application/octet-stream',
       'Content-Length': String(bytes.byteLength),
-      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Disposition': contentDisposition('attachment', path.slice(path.lastIndexOf('/') + 1)),
       ...(documentId ? { 'Cache-Control': 'private, max-age=300' } : { ETag: `"${system.revision}"` }),
     },
   })

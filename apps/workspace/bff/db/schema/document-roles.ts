@@ -1,5 +1,6 @@
 import { pgTable, uuid, text, timestamp, index, foreignKey, check } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
+import type { DocumentRole, RoleConfidence, RoleSource } from '@/lib/project-profile/document-roles'
 import { projects } from './projects'
 import { documents } from './documents'
 
@@ -10,10 +11,10 @@ export const documentRoles = pgTable(
     organizationId: text('organization_id').notNull(),
     projectId: uuid('project_id').notNull(),
     documentId: uuid('document_id').notNull(),
-    role: text('role').notNull(),
+    role: text('role').$type<DocumentRole>().notNull(),
     scopeInstanceId: text('scope_instance_id'),
-    confidence: text('confidence').notNull().default('declared'),
-    source: text('source').notNull().default('user'),
+    confidence: text('confidence').$type<RoleConfidence>().notNull().default('declared'),
+    source: text('source').$type<RoleSource>().notNull().default('user'),
     createdBy: text('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

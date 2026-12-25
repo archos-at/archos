@@ -37,7 +37,7 @@ export {
   type BimCheckConfirmation,
   type BimRuleResultWithConfirmation,
 } from './rule-confirmations'
-export { hasOpenWork, outstandingRules, rulesWithOpenWork } from './open-work'
+export { hasOpenWork, rulesWithOpenWork } from './open-work'
 export { renderBimRules } from './rule-report'
 export { diffBimCompliance, renderBimComplianceDiff, type BimComplianceChange, type BimComplianceTrend } from './compliance-diff'
 
@@ -86,6 +86,7 @@ const NON_OCCUPIED_WORDS = new Set([
 ])
 
 const NON_OCCUPIED_STEMS = [
+  'kinderwagen',
   'flur',
   'stiege',
   'treppe',
@@ -116,19 +117,36 @@ function nameWords(name: string): string[] {
     .filter((word) => word !== '')
 }
 
+/** Which dwelling a room belongs to, not what it is: "Vorraum Wohnung 3". */
+const DWELLING_WORDS = new Set(['wohnung', 'wohnungen'])
+
+const ROOM_ENDING = /r(?:aum|äume|aeume)$/
+
+/** How far into a compound the last of the stems reaches; its last part says what the room is, the parts before it what for. */
+function reachOf(word: string, stems: readonly string[]): number {
+  const named = word.replace(ROOM_ENDING, '')
+  return Math.max(
+    0,
+    ...stems.map((stem) =>
+      word.endsWith(stem) ? word.length : named.endsWith(stem) ? named.length : word.startsWith(stem) ? stem.length : 0
+    )
+  )
+}
+
 const UNINFORMATIVE_SPACE_TYPES = new Set(['', 'SPACE', 'INTERNAL', 'USERDEFINED', 'NOTDEFINED'])
 
 const isOccupiedSpace = (element: BimElement): boolean => {
   const predefined = (element.predefinedType ?? '').toUpperCase()
   if (!UNINFORMATIVE_SPACE_TYPES.has(predefined)) return false
-  const words = nameWords(element.name ?? '')
-  const edgeMatch = (word: string, stem: string): boolean =>
-    word.startsWith(stem) || word.endsWith(stem)
-  if (words.some((word) => OCCUPIED_MARKERS.some((marker) => edgeMatch(word, marker)))) return true
-  return !words.some(
-    (word) =>
-      NON_OCCUPIED_WORDS.has(word) || NON_OCCUPIED_STEMS.some((stem) => edgeMatch(word, stem))
-  )
+  const words = nameWords(element.name ?? '').filter((word) => !DWELLING_WORDS.has(word))
+  const leading = words.find((word) => /\D/.test(word)) ?? ''
+  if (leading === 'wc' || leading.startsWith('abstell')) return false
+  const uses = words.map((word) => {
+    const occupied = reachOf(word, OCCUPIED_MARKERS)
+    const other = NON_OCCUPIED_WORDS.has(word) ? word.length : reachOf(word, NON_OCCUPIED_STEMS)
+    return { occupied: occupied > 0 && occupied >= other, other: other > occupied }
+  })
+  return uses.some((use) => use.occupied) || !uses.some((use) => use.other)
 }
 
 export const BIM_RULES: RuleDefinition[] = [

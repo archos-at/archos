@@ -231,8 +231,9 @@ export const bim = {
       '{beforePassed}/{beforeFailed}/{beforeUndecidable} → {afterPassed}/{afterFailed}/{afterUndecidable} met/not met/not decidable',
     trend: {
       broken: 'newly not met',
-      undecidable: 'no longer decidable (the value is gone from the model)',
+      undecidable: 'now not decidable',
       moved: 'still not met, different count',
+      gone: 'nothing left to check',
       decidable: 'now decidable and met',
       resolved: 'now met',
     },

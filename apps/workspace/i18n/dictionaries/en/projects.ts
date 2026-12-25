@@ -483,7 +483,6 @@ export const projects = {
       takePhoto: 'Take photo',
       loading: 'Loading assignments …',
       boundAria: 'Assigned as {role}',
-      suggested: 'suggested',
       unbindAria: 'Stop keeping {name} as {role}',
       heldUntilSave: 'assigned when you save',
       discardAria: 'Do not keep {name} as {role}',

@@ -9,6 +9,7 @@ const SEEN_THROUGH = 0.9
 const STEPS = 65_535
 const VERTICES_A_PART = 60_000
 const MOST_PARTS = 40
+const MOST_VERTICES = VERTICES_A_PART * MOST_PARTS
 /** Two faces meeting at less than this angle are one surface, and no line is drawn between them. */
 const CREASE = Math.cos((28 * Math.PI) / 180)
 
@@ -178,18 +179,19 @@ function written(pieces: readonly Piece[], elements: ReadonlyMap<number, ShapedE
 
 export function shapeParts(meshes: Iterable<Mesh>, elements: ReadonlyMap<number, ShapedElement>): Uint8Array[] {
   const pieces: Piece[] = []
+  const tooLarge: Piece[] = []
   for (const mesh of meshes) {
     const type = elements.get(mesh.expressId)?.ifcType ?? mesh.ifcType ?? ''
     if ((mesh.geometryClass ?? 0) === TYPE_TEMPLATE || NOT_BUILT.has(type)) continue
     const piece = pieceOf(mesh)
-    if (piece && piece.points.length / 3 <= STEPS) pieces.push(piece)
+    if (piece) (piece.points.length / 3 <= MOST_VERTICES ? pieces : tooLarge).push(piece)
   }
   if (pieces.length === 0) return []
   const whole = pieces.map((piece) => piece.box).reduce(grown, emptyBox())
   const storeys = storeysOf(pieces, elements)
   const parts = groupedInParts(pieces.sort((a, b) => volume(b.box) - volume(a.box)))
   const drawn = parts.slice(0, MOST_PARTS)
-  const leftOut = new Set(parts.slice(MOST_PARTS).flatMap((part) => part.map((piece) => piece.expressId))).size
+  const leftOut = new Set([...tooLarge, ...parts.slice(MOST_PARTS).flat()].map((piece) => piece.expressId)).size
   return drawn.map((part, index) => written(part, elements, { part: index + 1, parts: drawn.length, leftOut, whole, storeys }))
 }
 

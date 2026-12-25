@@ -9,6 +9,7 @@ import {
   listBimElements,
   loadBimElementsForComparison,
   loadBimElementsForSchedule,
+  loadBimRooms,
   listBimPropertyCatalog,
   type BimModelHeader,
 } from './repository'
@@ -155,10 +156,7 @@ export async function runBimQuery(
 
     case 'schedule': {
       if (!model.summary) throw new BimModelNotReadyError('failed', 'Model has no summary')
-      const { elements, truncated } = await loadBimElementsForSchedule(
-        context.modelId,
-        context.organizationId
-      )
+      const { elements, truncated } = await loadBimRooms(context.modelId, context.organizationId)
       return finish({ ...modelBase, truncated, schedule: buildRoomSchedule(model.summary, elements) })
     }
 
@@ -218,19 +216,13 @@ export async function runBimQuery(
 
     case 'profile': {
       if (!model.summary) throw new BimModelNotReadyError('failed', 'Model has no summary')
-      const { elements, truncated } = await loadBimElementsForSchedule(
-        context.modelId,
-        context.organizationId
-      )
+      const { elements, truncated } = await loadBimRooms(context.modelId, context.organizationId)
       return finish({
         ...modelBase,
         truncated,
         profileSuggestions: deriveProfileSuggestions({
           summary: model.summary,
-          spaceNames: elements
-            .filter((element) => element.ifcType === 'IfcSpace')
-            .map((element) => element.name ?? '')
-            .filter(Boolean),
+          spaceNames: elements.map((element) => element.name ?? '').filter(Boolean),
         }),
       })
     }
@@ -246,17 +238,15 @@ export async function runBimQuery(
           'The model to compare against is not ready'
         )
       }
-      const [baseElements, revisionElements] = await Promise.all([
-        loadBimElementsForComparison(baseModel.id, context.organizationId, request.limit),
-        loadBimElementsForComparison(context.modelId, context.organizationId, request.limit),
-      ])
       return finish({
         ...modelBase,
-        comparison: compareModels({
-          base: baseElements.elements,
-          revision: revisionElements.elements,
-          truncated: baseElements.truncated || revisionElements.truncated,
-        }),
+        comparison: compareModels(
+          await loadBimElementsForComparison(
+            { base: baseModel.id, revision: context.modelId },
+            context.organizationId,
+            request.limit
+          )
+        ),
       })
     }
 

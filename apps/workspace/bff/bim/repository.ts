@@ -8,7 +8,7 @@ export { aggregateBimElements, countBimElementsByType } from './element-aggregat
 export type { BimGroupedCount } from './element-aggregation'
 export { PROPERTY_CATALOG_SCAN_LIMIT, listBimPropertyCatalog } from './property-catalog'
 export type { BimPropertyCatalog, BimPropertyCatalogEntry } from './property-catalog'
-export { loadBimElementsForComparison, loadBimElementsForSchedule } from './element-loading'
+export { loadBimElementsForComparison, loadBimElementsForSchedule, loadBimRooms } from './element-loading'
 export { loadBimRuleInputs, saveBimRuleInputs } from './rule-inputs-storage'
 export { deleteBimCheckConfirmation, listBimCheckConfirmations, upsertBimCheckConfirmation } from './check-confirmation-storage'
 export type { BimStoredConfirmation } from './check-confirmation-storage'
