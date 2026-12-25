@@ -19,6 +19,7 @@ from knowledge_layer.browse import folder_cards
 
 from .backend import EstateFile
 from .backend import glob_files
+from .glob import files_below
 
 README = "README.md"
 
@@ -241,7 +242,7 @@ def render_readme(
 def render_glob(files: Sequence[EstateFile], pattern: str, path: str | None) -> Listing:
     matched = glob_files(files, pattern, path)
     where = (path or "").rstrip("/") or "every place"
-    searched = len(files) if not path else len([f for f in files if fold(f.path).startswith(fold(path.rstrip("/")))])
+    searched = len(files_below(files, path)[0])
     if not matched:
         return Listing(
             text=f'No file matches "{pattern}" in {where} ({_count(searched, "file")} searched). '

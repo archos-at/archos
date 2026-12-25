@@ -281,7 +281,7 @@ class EstateBackend(BackendProtocol):
         if text is None or (not text.pages and not (wanted and text.page_count)):
             return ToolOutput(_empty_message(file), status="empty")
         if not file.paged:
-            return self._render_window(file, text, offset, limit, note)
+            return await asyncio.to_thread(self._render_window, file, text, offset, limit, note)
         mapped_note = ""
         if wanted is None and (offset > 0 or limit != DEFAULT_LINE_LIMIT):
             wanted = pages_for_lines(text.pages, offset, limit)
@@ -294,7 +294,9 @@ class EstateBackend(BackendProtocol):
             first = next((page.number for page in text.pages if page.text.strip()), text.pages[0].number)
             wanted = [first]
             outline = "" if version is not None else await self._outline(file)
-        return self._render_pages(file, text, wanted, note=note, extra_note=mapped_note, outline=outline)
+        return await asyncio.to_thread(
+            self._render_pages, file, text, wanted, note=note, extra_note=mapped_note, outline=outline
+        )
 
     def _render_pages(
         self,

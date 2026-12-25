@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import threading
+import tracemalloc
 from types import SimpleNamespace
 
 import pytest
@@ -28,6 +30,8 @@ from knowledge_layer_testing.estate_read import _page_reader
 
 from agent.common import file_service
 from agent.common.grounding_block import get_grounding_block
+from agent.common.licensed_text import LICENSED
+from agent.common.licensed_text import LicenceTerms
 from agent.common.stored_file import StoredFile
 from agent.common.tool_facts import collecting_facts
 from agent.knowledge.restricted_use import RestrictedUse
@@ -179,6 +183,29 @@ class TestTheBlocks:
         assert result.status == "empty" and "has 3 page(s)" in result.text
 
 
+class TestTheLicenceOfARead:
+    @pytest.fixture
+    def asked(self, monkeypatch) -> list[tuple[str, bool]]:
+        asked: list[tuple[str, bool]] = []
+
+        def licence(collection, file_name, *, unindexed=None, document_id=None):
+            asked.append((file_name, threading.current_thread() is threading.main_thread()))
+            return LicenceTerms(licence_class=LICENSED)
+
+        monkeypatch.setattr("knowledge_layer.estate.render.document_licence", licence)
+        return asked
+
+    async def test_several_pages_ask_the_store_once_and_off_the_event_loop(self, asked) -> None:
+        result = await _backend().read_file("/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md", pages="1-3")
+        assert [hit.licence.licensed for hit in result.hits] == [True, True, True]
+        assert asked == [("Brandschutzkonzept.pdf", False)]
+
+    async def test_a_window_of_a_text_file_asks_off_the_event_loop_too(self, asked) -> None:
+        result = await _backend().read_file("/project/Notiz.txt")
+        assert [hit.licence.licensed for hit in result.hits] == [True]
+        assert asked == [("Notiz.txt", False)]
+
+
 class TestPageAddresses:
     def test_the_three_spellings(self) -> None:
         assert parse_pages("3") == [3]
@@ -191,6 +218,16 @@ class TestPageAddresses:
     def test_what_cannot_be_served_is_refused_with_the_rule(self, raw: str) -> None:
         with pytest.raises(PagesRefused):
             parse_pages(raw)
+
+    def test_a_range_past_the_limit_is_refused_before_it_is_built(self) -> None:
+        tracemalloc.start()
+        try:
+            with pytest.raises(PagesRefused):
+                parse_pages("1-2000000")
+            _now, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        assert peak < 1_000_000
 
     def test_lines_map_onto_the_pages_they_fall_on(self) -> None:
         pages = [stored_pages.Page(number=n, text="a\nb") for n in (1, 2, 3)]

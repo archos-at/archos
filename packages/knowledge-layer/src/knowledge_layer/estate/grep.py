@@ -8,12 +8,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
-from typing import Literal
 
 from agent.common.estate_paths import MOUNT_ROOTS
 from agent.common.estate_paths import SHELF_MOUNTS
 from agent.common.estate_paths import EstatePath
-from agent.common.estate_paths import Mount
 from agent.common.estate_paths import PathRefused
 from agent.common.estate_paths import mount_of_path
 from agent.common.estate_paths import parse_estate_path
@@ -42,11 +40,9 @@ from .narrowing import FilesByDocument
 from .narrowing import Narrowing
 from .narrowing import narrowing
 from .narrowing import searched_files_of
-from .render import file_licence
 
 logger = logging.getLogger(__name__)
 
-OutputMode = Literal["files_with_matches", "content", "count"]
 OUTPUT_MODES: tuple[str, ...] = ("files_with_matches", "content", "count")
 
 MAX_STORED_VERIFY = 20
@@ -69,7 +65,6 @@ class DocumentMatches:
     shelf: str | None
     file: EstateFile | None
     pages: dict[int | None, int] = field(default_factory=dict)
-    verified_on: str = "chunks"
     texts: dict[int | None, str] = field(default_factory=dict)
     version: SourceVersion | None = None
 
@@ -239,7 +234,7 @@ async def _search(
     note_collections_read(doc.collection for doc in matches)
     head = _summary(query, where, matches, len(searched_files), gaps)
     if output_mode == "content":
-        return _content(head, matches, query, context_lines, max_count, gaps)
+        return await asyncio.to_thread(_content, head, matches, query, context_lines, max_count, gaps)
     return ToolOutput("\n".join([*head, *_file_lines(matches, output_mode, max_count), *_gap_lines(gaps), _next()]))
 
 
@@ -286,7 +281,7 @@ async def _search_version(
         text = None
     if text is None:
         return ToolOutput(f"{file.path}@{version.shown()} could not be read right now; try again.", status="error")
-    doc = DocumentMatches(file.row.collection, file.row.file_name, file.row.shelf, file, verified_on="stored")
+    doc = DocumentMatches(file.row.collection, file.row.file_name, file.row.shelf, file)
     doc.version = SourceVersion.of(text.served)
     for page in text.pages:
         found = _count(query, page.text)
@@ -303,7 +298,7 @@ async def _search_version(
         return ToolOutput("\n".join(line for line in (_no_match(query, where, 1, []), served) if line), status="ok")
     head = [*_summary(query, where, [doc], 1, []), *([served] if served else [])]
     if output_mode == "content":
-        return _content(head, [doc], query, context_lines, max_count, [])
+        return await asyncio.to_thread(_content, head, [doc], query, context_lines, max_count, [])
     return ToolOutput("\n".join([*head, *_file_lines([doc], output_mode, max_count), _next()]))
 
 
@@ -460,7 +455,7 @@ async def _verify_on_stored(docs: list[DocumentMatches], query: Query, backend: 
             if found:
                 pages[page.number] = found
                 texts[page.number] = page.text
-        doc.pages, doc.texts, doc.verified_on = pages, texts, "stored"
+        doc.pages, doc.texts = pages, texts
         doc.version = SourceVersion.of(getattr(text, "served", None))
 
     await asyncio.gather(*(recount(doc) for doc in candidates))
@@ -604,7 +599,7 @@ def _quoted_around(doc: DocumentMatches, page: int | None, query: Query, context
     found = _around(doc, page, query, context) if doc.texts.get(page) else []
     if not found:
         return []
-    licence = file_licence(doc.file.row) if doc.file is not None else None
+    licence = doc.file.licence if doc.file is not None else None
     if licence is not None and licence.licensed:
         found = [licensed_body("\n".join(found), licence)]
     where = f"{_display_path(doc)}#page={page}:" if page is not None else f"{_display_path(doc)}:"
@@ -621,7 +616,3 @@ def _context_index(picked: Sequence[tuple[DocumentMatches, int | None]], query: 
         return ""
     shown = "\n".join(out[:MAX_CONTEXT_INDEX_LINES])
     return f"Lines around the matches:\n{shown}\nCite the passages above, not these lines."
-
-
-def mount_label(mount: Mount | None) -> str:
-    return MOUNT_ROOTS[mount].rstrip("/") if mount else "every place"
