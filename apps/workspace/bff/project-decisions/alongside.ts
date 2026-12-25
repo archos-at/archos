@@ -25,7 +25,6 @@ const wordsIn = (text: string): string[] => text.match(/\p{L}[\p{L}\p{M}]*/gu) ?
 /** The letters by which a sentence names parts of a project: A and B in "Haus A und B". */
 const partsIn = (text: string): ReadonlySet<string> => new Set(text.match(/(?<![\p{L}\p{N}])\p{Lu}(?![\p{L}\p{N}])/gu) ?? [])
 
-/** Words such as "Haus" that mostly stand before the letter of a part say where, not what. */
 function wordsForParts(texts: readonly string[]): ReadonlySet<string> {
   const seen = new Map<string, { all: number; beforeLetter: number }>()
   for (const text of texts) {
@@ -38,13 +37,16 @@ function wordsForParts(texts: readonly string[]): ReadonlySet<string> {
   return new Set([...seen].filter(([, { all, beforeLetter }]) => beforeLetter * 2 > all).map(([word]) => word))
 }
 
+/** An opening word is a capital whatever it is, so a short one such as "Der" says nothing. */
+const opensASentence = (text: string, at: number): boolean => /(?:^|[.!?:])\s*$/u.test(text.slice(0, at))
+
 function weighed(text: string, forParts: ReadonlySet<string>): Words {
-  const words = wordsIn(text)
-  const namesThingsInCapitals = words.slice(1).some((word) => /^\p{Lu}\p{Ll}/u.test(word))
+  const words = [...text.matchAll(/\p{L}[\p{L}\p{M}]*/gu)].map(({ 0: word, index }) => ({ word, opens: opensASentence(text, index) }))
+  const namesThingsInCapitals = words.some(({ word, opens }) => !opens && /^\p{Lu}\p{Ll}/u.test(word))
   const weights = new Map<string, number>()
-  for (const word of words) {
+  for (const { word, opens } of words) {
     const small = /^\p{Ll}/u.test(word)
-    if (word.length < (small ? 4 : 3) || forParts.has(plain(word))) continue
+    if (word.length < (small || opens ? 4 : 3) || forParts.has(plain(word))) continue
     weights.set(plain(word), small && namesThingsInCapitals ? SMALL_WORD : 1)
   }
   return weights
@@ -57,15 +59,48 @@ function sameWord(a: string, b: string): number {
   return begins || (short.length >= 5 && long.endsWith(short)) ? PARTLY_THE_SAME_WORD : 0
 }
 
-function alike(waiting: Words, holding: Words, worth: (word: string) => number): number {
+interface Known {
+  readonly one: Holding
+  readonly total: number
+  readonly parts: ReadonlySet<string>
+}
+
+/** The words of all that holds, each compared once with a word of what waits however many decisions use either. */
+function lexiconOf(holding: readonly Holding[], forParts: ReadonlySet<string>) {
+  const usedBy = new Map<string, { at: number; weight: number }[]>()
+  const weights = holding.map(({ statement }) => weighed(statement, forParts))
+  weights.forEach((words, at) => {
+    for (const [word, weight] of words) {
+      const uses = usedBy.get(word)
+      if (uses) uses.push({ at, weight })
+      else usedBy.set(word, [{ at, weight }])
+    }
+  })
+  const worth = (word: string): number => 1 / (1 + Math.log10(usedBy.get(word)?.length ?? 1))
   const total = (words: Words): number => [...words].reduce((sum, [word, weight]) => sum + weight * worth(word), 0)
-  let shared = 0
-  for (const [word, weight] of holding) {
-    const most = Math.max(0, ...[...waiting].map(([other, otherWeight]) => sameWord(word, other) * Math.min(weight, otherWeight)))
-    shared += most * worth(word)
+  const known: Known[] = holding.map((one, at) => ({ one, total: total(weights[at]!), parts: partsIn(wholeText(one)) }))
+
+  const compared = new Map<string, { word: string; same: number }[]>()
+  const like = (asked: string): { word: string; same: number }[] => {
+    const found = compared.get(asked) ?? [...usedBy.keys()].map((word) => ({ word, same: sameWord(word, asked) })).filter(({ same }) => same > 0)
+    compared.set(asked, found)
+    return found
   }
-  const least = Math.min(total(waiting), total(holding))
-  return least === 0 ? 0 : Math.min(1, shared / least)
+
+  const likenessByPlace = (words: Words): ReadonlyMap<number, number> => {
+    const asked = new Map<string, { same: number; weight: number }[]>()
+    for (const [other, weight] of words) for (const { word, same } of like(other)) asked.set(word, [...(asked.get(word) ?? []), { same, weight }])
+    const shared = new Map<number, number>()
+    for (const [word, matches] of asked) {
+      for (const { at, weight } of usedBy.get(word) ?? []) {
+        const most = Math.max(...matches.map((match) => match.same * Math.min(match.weight, weight)))
+        shared.set(at, (shared.get(at) ?? 0) + most * worth(word))
+      }
+    }
+    const whole = total(words)
+    return new Map([...shared].map(([at, sum]) => [at, Math.min(1, sum / Math.min(whole, known[at]!.total))]))
+  }
+  return { known, likenessByPlace }
 }
 
 const isDisjoint = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size > 0 && b.size > 0 && ![...a].some((one) => b.has(one))
@@ -73,22 +108,22 @@ const wholeText = ({ statement, appliesTo }: Pick<WaitingOne, 'statement' | 'app
 
 export function holdingAlongside(waiting: readonly WaitingOne[], holding: readonly Holding[]): Map<string, Holding[]> {
   const forParts = wordsForParts([...waiting, ...holding].flatMap(({ statement, appliesTo }) => [statement, appliesTo ?? '']))
-  const known = holding.map((one) => ({ one, words: weighed(one.statement, forParts), parts: partsIn(wholeText(one)) }))
-  const uses = new Map<string, number>()
-  for (const { words } of known) for (const word of words.keys()) uses.set(word, (uses.get(word) ?? 0) + 1)
-  const worth = (word: string): number => 1 / (1 + Math.log10(uses.get(word) ?? 1))
+  const { known, likenessByPlace } = lexiconOf(holding, forParts)
+  const inFolders = new Map<string | null, number[]>()
+  known.forEach(({ one }, at) => (inFolders.get(one.folder) ?? inFolders.set(one.folder, []).get(one.folder)!).push(at))
 
   return new Map(
     waiting.map((asked) => {
       const { id, folder, replaces } = asked
-      const [words, parts] = [weighed(asked.statement, forParts), partsIn(wholeText(asked))]
-      const others = known
+      const likely = likenessByPlace(weighed(asked.statement, forParts))
+      const parts = partsIn(wholeText(asked))
+      const others = [...new Set([...[...likely].flatMap(([at, likeness]) => (likeness >= ALIKE_ANYWHERE ? [at] : [])), ...(folder === null ? [] : (inFolders.get(folder) ?? []))])]
+        .map((at) => ({ ...known[at]!, likeness: likely.get(at) ?? 0 }))
         .filter(({ one }) => one.id !== id && !replaces.includes(one.id))
-        .map((entry) => {
-          const inFolder = folder !== null && entry.one.folder === folder
-          const likeness = alike(words, entry.words, worth)
-          const rank = likeness + (inFolder ? SAME_FOLDER_FIRST : 0) - (isDisjoint(parts, entry.parts) ? ANOTHER_PART_LAST : 0)
-          return { one: entry.one, inFolder, likeness, rank }
+        .map(({ one, likeness, parts: theirs }) => {
+          const inFolder = folder !== null && one.folder === folder
+          const rank = likeness + (inFolder ? SAME_FOLDER_FIRST : 0) - (isDisjoint(parts, theirs) ? ANOTHER_PART_LAST : 0)
+          return { one, inFolder, likeness, rank }
         })
         .sort((a, b) => b.rank - a.rank || b.one.number - a.one.number)
       const folderKnows = others.some(({ inFolder, likeness }) => inFolder && likeness >= ALIKE_IN_ONE_FOLDER)

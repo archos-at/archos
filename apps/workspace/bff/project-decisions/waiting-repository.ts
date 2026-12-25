@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { projectDecisions, type ProjectDecisionRow } from '@/lib/db/schema/project-decisions'
 import { projects } from '@/lib/db/schema/projects'
@@ -49,7 +49,7 @@ export async function projectOfDecision(organizationId: string, decisionId: stri
   return row?.projectId ?? null
 }
 
-export async function markReminded({ organizationId, projectId, id, askedUserId }: ProjectDecisionRow, today: string, timeZone: string): Promise<boolean> {
+export async function markReminded({ organizationId, projectId, id, askedUserId, returnedAt }: ProjectDecisionRow, today: string, timeZone: string): Promise<boolean> {
   const marked = await withTenant({ organizationId }, () =>
     getDb()
       .update(projectDecisions)
@@ -60,7 +60,9 @@ export async function markReminded({ organizationId, projectId, id, askedUserId 
           eq(projectDecisions.id, id),
           eq(projectDecisions.status, 'unconfirmed'),
           sql`${projectDecisions.askedUserId} IS NOT DISTINCT FROM ${askedUserId}`,
-          or(isNotNull(projectDecisions.returnedAt), sql`(${projectDecisions.remindedAt} AT TIME ZONE ${timeZone})::date IS DISTINCT FROM ${today}::date`)
+          returnedAt === null
+            ? and(isNull(projectDecisions.returnedAt), sql`(${projectDecisions.remindedAt} AT TIME ZONE ${timeZone})::date IS DISTINCT FROM ${today}::date`)
+            : isNotNull(projectDecisions.returnedAt)
         )
       )
       .returning({ id: projectDecisions.id })

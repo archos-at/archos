@@ -210,6 +210,18 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
     expect((await repo.findDecision(scope(), row.id, reader(ENGINEER, { leads: true })))?.standing).toBe('not_decided')
   })
 
+  it('reminds nobody of what was sent back a moment ago, so that it is read first', async () => {
+    const row = await record('Rinne in Zink', { ...waiting, askedUserId: ENGINEER, createdBy: JUNIOR })
+    await repo.changeDecision(row, 'returned', person(ENGINEER), {})
+    expect(await awaited.markReminded(row, '2027-01-04', 'Europe/Vienna')).toBe(false)
+    const returned = await repo.findDecision(scope(), row.id, reader(JUNIOR))
+    expect(returned?.returnedAt).not.toBeNull()
+    expect(await awaited.markReminded(returned!, '2027-01-04', 'Europe/Vienna')).toBe(true)
+    const asked = await repo.findDecision(scope(), row.id, reader(JUNIOR))
+    expect(asked?.returnedAt).toBeNull()
+    await repo.changeDecision(asked!, 'denied', person(ENGINEER), { status: 'not_decided' })
+  })
+
   it('counts what waits for one person', async () => {
     const before = (await awaited.waitingDecisionsOf(scope(), ENGINEER)).waiting
     await record('Stütze 30/30', { ...waiting, askedUserId: ENGINEER })

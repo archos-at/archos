@@ -1,5 +1,6 @@
 import 'server-only'
 import { callDecisionSource, requirePersonDecision } from '@/lib/agent-api/person-decision'
+import { ConflictError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
 import { requireProjectAccess } from '@/lib/authz/projects'
@@ -7,6 +8,7 @@ import type { ProjectDecisionRow } from '@/lib/db/schema/project-decisions'
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
 import type { DirectoryPerson } from '@/lib/sharing/types'
 import type { DecisionActor, DecisionReader, DecisionScope, StandingDecision } from './repository'
+import { DECISION_REFUSAL } from './vocabulary'
 import type { DecisionView } from './wire'
 
 export type Directory = ReadonlyMap<string, DirectoryPerson>
@@ -41,6 +43,8 @@ export async function deskOf(session: AuthorizedSession, projectId: string, need
 }
 
 export const actorOf = (session: AuthorizedSession): DecisionActor => ({ userId: session.userId, source: callDecisionSource() })
+export const movedOn = () => new ConflictError('Somebody changed this decision a moment ago. Read it again.', { reason: DECISION_REFUSAL.moved })
+
 export const onDay = (at: Date | null): string | null => (at ? calendarDayIn(OFFICE_TIME_ZONE, at) : null)
 export const everybodysDesk = (desk: Desk): Desk => ({ ...desk, reader: { userId: null, leads: false }, closed: true, writes: false })
 

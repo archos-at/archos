@@ -60,6 +60,22 @@ it('leaves out another folder that shares one word, where its own folder knows t
   expect(near('Zaun 1,40 m', holding)).toContain('h2')
 })
 
+it.each([
+  ['Der Müllraum kommt in den Keller', 'Müllraum im Erdgeschoß neben dem Eingang'],
+  ['Der Handlauf ist aus Holz', 'Handlauf Edelstahl, geschliffen'],
+  ['Die Fenster werden in Kunststoff ausgeführt', 'Fenster in Holz-Alu'],
+])('gives an opening article no weight: %s', (statement, contradicted) => {
+  expect(near(statement, [holds(1, contradicted), holds(2, 'Der Aufzug hält in jedem Geschoß'), holds(3, 'Die Fassade wird verputzt')])).toEqual(['h1'])
+})
+
+it('compares two words once however long the log is, or this would never finish', () => {
+  const word = (kind: string, at: number) => `${kind}${Array.from(String(at), (digit) => 'abcdefghij'[Number(digit)]).join('')}`
+  const made = (at: number) => [word('Bau', at % 997), word('Werk', at % 613), word('Stelle', at % 401), word('Farbe', at % 811)].join(' ')
+  const holding = Array.from({ length: 30_000 }, (_, at) => holds(at, made(at)))
+  const waiting = Array.from({ length: 3_000 }, (_, at) => ({ id: `w${at}`, statement: made(at * 7), folder: null, replaces: [] }))
+  expect(holdingAlongside(waiting, holding).get('w1')![0]!.statement).toBe(made(7))
+})
+
 it('reads a sentence without capitals as well', () => {
   expect(near('wooden railing', [holds(1, 'railing in galvanised steel'), holds(2, 'playground between the houses')])).toEqual(['h1'])
 })
