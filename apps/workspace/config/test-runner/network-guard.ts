@@ -45,12 +45,15 @@ class InertEventSource {
   }
 }
 
+type PageSettings = { enableIframePageLoading: boolean; fetch: { interceptor: unknown } }
+
 export function refuseNetwork(): void {
   globalThis.EventSource ??= InertEventSource as unknown as typeof EventSource
-  const happyDOM = (globalThis as { happyDOM?: { settings: { fetch: { interceptor: unknown } } } }).happyDOM
+  const happyDOM = (globalThis as { happyDOM?: { settings: PageSettings } }).happyDOM
   const refused = { status: 503, statusText: 'Network disabled in tests', headers: { [NETWORK_REFUSED_HEADER]: 'refused' } }
   if (!happyDOM) return refuseNodeNetwork(refused)
   type RefusingWindow = { Response: typeof Response; Headers: typeof Headers }
+  happyDOM.settings.enableIframePageLoading = true
   happyDOM.settings.fetch.interceptor = {
     beforeAsyncRequest: async ({ window }: { window: RefusingWindow }) => new window.Response(null, refused),
     beforeSyncRequest: ({ request, window }: { request: Request; window: RefusingWindow }) => ({
