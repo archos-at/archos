@@ -25,7 +25,6 @@ from .agent_job_setup import prepare_models
 from .agent_job_setup import prepare_tools
 from .agent_job_setup import trace_metadata
 from .agent_run import _run_agent
-from .callbacks import AgentEventCallback
 from .event_store import BatchingEventStore
 from .event_store import EventStore
 from .job_cancellation import CancellationMonitor
@@ -98,7 +97,6 @@ class JobScope:
     ledger: RunLedgerFold | None = None
     auth_token_reset: Any = None
     plan_documents: PlanDocuments | None = None
-    agent_event_callback: AgentEventCallback | None = None
     card_snapshot: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -149,7 +147,7 @@ async def run_agent_job(
     except Exception as exc:
         await finish_failed(scope, request, exc)
     finally:
-        await _release(scope, request)
+        await _release(scope)
 
 
 class RunStoppedError(TimeoutError):
@@ -329,8 +327,7 @@ def _callbacks(scope: JobScope, request: JobRequest, fn_config: Any) -> tuple[li
     )
     scope.event_store = scope.ledger.observing(event_store)
     scope.ledger.start()
-    scope.agent_event_callback = AgentEventCallback(scope.event_store)
-    callbacks += [scope.agent_event_callback, SpanClosingProfilerHandler()]
+    callbacks.append(SpanClosingProfilerHandler())
     fn_type = getattr(fn_config, "type", None)
     if fn_type in _BUDGET_GUARDED_AGENT_TYPES:
         from agent.common import create_budget_guard_callback
@@ -341,7 +338,7 @@ def _callbacks(scope: JobScope, request: JobRequest, fn_config: Any) -> tuple[li
     return callbacks, verbose
 
 
-async def _release(scope: JobScope, request: JobRequest) -> None:
+async def _release(scope: JobScope) -> None:
     if scope.ledger is not None:
         await scope.ledger.close()
     if scope.event_store is not None and hasattr(scope.event_store, "flush"):
@@ -352,4 +349,3 @@ async def _release(scope: JobScope, request: JobRequest) -> None:
         from ._auth_context import job_auth_token
 
         job_auth_token.reset(scope.auth_token_reset)
-    AgentEventCallback.cleanup_job_urls(request.job_id)

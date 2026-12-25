@@ -15,7 +15,6 @@ from agent.citations.source_identity import source_lane
 from agent.citations.source_identity import source_origin_token
 from agent.citations.text_parsers import _PARSER_REGISTRY
 from agent.citations.text_parsers import register_source_parser
-from agent.citations.verification import cited_document_entries
 from agent.citations.verification import verify_citations
 from agent.citations.wire import source_entry_to_wire
 from agent.common.source_kinds import AGENT_AUTHORED_LANE
@@ -92,12 +91,6 @@ class TestATitleCitationResolves:
         report = "Claim [1].\n\n**Quellen:**\n- [1] OIB-Richtlinie 4, Ausgabe April 2019, S. 5"
         result = verify_citations(report, registry)
         assert len(result.removed_citations) == 1
-
-    def test_the_title_cited_document_counts_as_cited(self, registry):
-        text = "Claim [1].\n\n**Quellen:**\n- [1] OIB-Richtlinie 2.1, Ausgabe Mai 2023, S. 1"
-        assert [entry.citation_key for entry in cited_document_entries(text, registry)] == [
-            "oib-rl_2.1_ausgabe_mai_2023.pdf, p.1"
-        ]
 
 
 class TestNormalizeUrl:
@@ -2014,64 +2007,16 @@ class TestQualifiedKeysSurviveVerification:
         is_kl, key = is_knowledge_citation("oib-rl_2_ausgabe_mai_2023.pdf, p.1", None)
         assert (is_kl, key) == (True, "oib-rl_2_ausgabe_mai_2023.pdf, p.1")
 
+    def test_a_filename_inside_another_files_name_resolves_to_the_longer_one(self):
+        registry = SourceRegistry()
+        for name in ("Bauordnung.pdf", "NÖ Bauordnung.pdf"):
+            registry.add(SourceEntry(citation_key=f"{name}, p.3", source_type="knowledge_layer", collection="kb"))
+        assert is_knowledge_citation("NÖ Bauordnung.pdf, p.3", registry) == (True, "NÖ Bauordnung.pdf, p.3")
+
     def test_an_annotation_is_still_trimmed(self):
         is_kl, key = is_knowledge_citation("Plan.pdf (Internal)", self._registry())
         assert is_kl is True
         assert key == "Plan.pdf"
-
-
-class TestCitedDocumentsKeepTheirShelf:
-    @staticmethod
-    def _registry() -> SourceRegistry:
-        registry = SourceRegistry()
-        for collection in ("proj_alpha", "archiv_org1"):
-            registry.add(
-                SourceEntry(
-                    citation_key="Plan.pdf, p.3",
-                    source_type="knowledge_layer",
-                    collection=collection,
-                )
-            )
-        return registry
-
-    def test_the_qualified_shelf_is_the_one_marked_cited(self):
-        report = "Wie im Archivplan [1].\n\n**Quellen:**\n- [1] Plan.pdf (Bürobibliothek), p.3\n"
-        entries = cited_document_entries(report, self._registry())
-        assert [entry.collection for entry in entries] == ["archiv_org1"]
-
-    def test_both_shelves_are_cited_when_the_answer_names_both(self):
-        report = (
-            "Projekt [1] gegen Archiv [2].\n\n"
-            "**Quellen:**\n"
-            "- [1] Plan.pdf (Projektwissen), p.3\n"
-            "- [2] Plan.pdf (Bürobibliothek), p.3\n"
-        )
-        entries = cited_document_entries(report, self._registry())
-        assert {entry.collection for entry in entries} == {"proj_alpha", "archiv_org1"}
-
-    def test_an_unqualified_line_still_cites_one_document(self):
-        report = "Wie im Plan [1].\n\n**Quellen:**\n- [1] Plan.pdf, p.3\n"
-        assert len(cited_document_entries(report, self._registry())) == 1
-
-    def test_pages_of_one_document_are_one_cited_document(self):
-        registry = SourceRegistry()
-        for page in (3, 9):
-            registry.add(
-                SourceEntry(
-                    citation_key=f"Plan.pdf, p.{page}",
-                    source_type="knowledge_layer",
-                    collection="proj_alpha",
-                )
-            )
-        report = "Siehe Plan [1][2].\n\n**Quellen:**\n- [1] Plan.pdf, p.3\n- [2] Plan.pdf, p.9\n"
-        assert len(cited_document_entries(report, registry)) == 1
-
-    def test_a_filename_inside_another_lands_name_is_not_cited(self):
-        registry = SourceRegistry()
-        for name in ("Bauordnung.pdf", "NÖ Bauordnung.pdf"):
-            registry.add(SourceEntry(citation_key=f"{name}, p.3", source_type="knowledge_layer", collection="kb"))
-        report = "Abstand [1].\n\n**Quellen:**\n- [1] NÖ Bauordnung.pdf, p.3\n"
-        assert [entry.citation_key for entry in cited_document_entries(report, registry)] == ["NÖ Bauordnung.pdf, p.3"]
 
 
 class TestBindingStatusComesFromRolesOnly:

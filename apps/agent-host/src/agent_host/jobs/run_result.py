@@ -10,8 +10,6 @@ ANSWER_CONFIDENCE_FIELDS = (
 
 TEMPORARY_CONVERSATION_KEY = "temporary_conversation"
 
-TEMPORARY_CONVERSATION_SKIP = "temporary_conversation"
-
 
 def is_temporary_conversation(usage_context: dict | None) -> bool:
     return (usage_context or {}).get(TEMPORARY_CONVERSATION_KEY) is True

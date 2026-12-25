@@ -22,7 +22,6 @@ from agent.citations.references import CITATION_LINE_RE
 from agent.citations.references import INLINE_CITATION_RE
 from agent.citations.references import REFERENCE_SECTION_RE
 from agent.citations.references import URL_IN_LINE_RE
-from agent.citations.references import document_identity
 from agent.citations.references import drop_url
 from agent.citations.references import is_digest_shaped_line
 from agent.citations.references import is_knowledge_citation
@@ -337,25 +336,3 @@ def _repair_urls(ref_section: str, url_replacements: dict[str, str]) -> str:
             ref_section,
         )
     return ref_section
-
-
-def cited_document_entries(text: str, registry: SourceRegistry) -> list[SourceEntry]:
-    if not text:
-        return []
-    normalized = normalize_citation_syntax(text)
-    section_match = REFERENCE_SECTION_RE.search(normalized)
-    if section_match is None:
-        return []
-    section = normalize_source_section_layout(normalized[section_match.start() :])
-    cited: dict[tuple[str | None, ...], SourceEntry] = {}
-    for line in CITATION_LINE_RE.finditer(section):
-        ref_text = line.group(2).strip()
-        token = ORIGIN_TOKEN_RE.match(ref_text)
-        source = resolve_source_line(ref_text[token.end() :] if token else ref_text, registry)
-        if source.url or not source.citation_key:
-            continue
-        entry = registry.entry_for_citation_key(source.citation_key)
-        if entry is not None:
-            cited.setdefault(document_identity(entry), entry)
-    order = {id(entry): index for index, entry in enumerate(registry._citation_keys)}
-    return sorted(cited.values(), key=lambda entry: order.get(id(entry), len(order)))
