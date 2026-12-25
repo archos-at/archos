@@ -59,8 +59,8 @@ const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
   'bff/documents/reingest.ts: settled.status': "a read of the row answered to the caller of the stop, not a write",
   'bff/documents/cancel-wire.ts: statusAfterStop': "the stop answer's wire schema field, not a write",
   'bff/documents/repository/list.ts: documents.status': 'a SELECT projection, not a write',
-  'bff/documents/sheet-revisions-repository.ts: documentAnnotations.status':
-    "a SELECT of a review item's status (document_annotations), not documents.status",
+  'bff/documents/sheet-revisions-repository.ts: annotationItems.status':
+    "a SELECT of a review item's status (annotation_items), not documents.status",
   'bff/documents/repository/lookup-by-ref.ts: documents.status': 'a SELECT projection, not a write',
   'bff/documents/repository/name-lookup.ts: documents.status': 'a SELECT projection, not a write',
   'bff/documents/repository/storage.ts: documents.status': 'a SELECT projection, not a write',
