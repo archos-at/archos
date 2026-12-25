@@ -99,10 +99,17 @@ const writeEvent = (tx: DbTransaction, row: ProjectDecisionRow, act: DecisionAct
     before,
   })
 
+/** A replaced decision this reader may not read stays: they were never shown it, so leaving it out says nothing. */
 async function setReplacedIn(tx: DbTransaction, scope: DecisionScope, decisionId: string, replaces: readonly Replaced[], reader: DecisionReader): Promise<void> {
   await tx
     .delete(projectDecisionReplacements)
-    .where(and(eq(projectDecisionReplacements.organizationId, scope.organizationId), eq(projectDecisionReplacements.decisionId, decisionId)))
+    .where(
+      and(
+        eq(projectDecisionReplacements.organizationId, scope.organizationId),
+        eq(projectDecisionReplacements.decisionId, decisionId),
+        inArray(projectDecisionReplacements.replacesId, tx.select({ id: projectDecisions.id }).from(projectDecisions).where(and(within(scope), readableBy(reader))))
+      )
+    )
   if (replaces.length === 0) return
   const ids = replaces.map((one) => one.decisionId)
   const found = await tx

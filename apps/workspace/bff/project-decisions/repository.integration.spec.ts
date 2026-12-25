@@ -186,6 +186,14 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
     expect(await seen(lead)).toBe(0)
   })
 
+  it('keeps a replaced decision the person editing may not read, and takes back the rest', async () => {
+    const hidden = await record('Skonto 2 %', { ...confirmed, internal: true })
+    const open = await record('Zahlung in 30 Tagen', confirmed)
+    const both = await record('Zahlung in 14 Tagen', { ...confirmed, createdBy: JUNIOR }, [hidden, open].map(({ id }) => ({ decisionId: id, onlyFor: null })))
+    await repo.changeDecision(both, 'replaces_set', person(JUNIOR), {}, { replaces: [], reader: reader(JUNIOR) })
+    expect([await standingOf(hidden.id), await standingOf(open.id)]).toEqual(['replaced', 'confirmed'])
+  })
+
   it('leaves what was not decided to its author, the person asked and the lead', async () => {
     const row = await record('Lift ohne Glas', { ...waiting, createdBy: JUNIOR })
     await repo.changeDecision(row, 'denied', person(LEAD), { status: 'not_decided' })

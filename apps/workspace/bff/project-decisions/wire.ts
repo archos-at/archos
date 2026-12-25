@@ -207,7 +207,7 @@ export const decisionViewSchema = z.object({
   createdByName: z.string().nullable(),
   byAgent: z.boolean(),
   createdAt: z.string(),
-  may: z.object({ answer: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean() }),
+  may: z.object({ answer: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean() }),
   waitsForMe: z.boolean(),
 })
 export type DecisionView = z.infer<typeof decisionViewSchema>
@@ -222,6 +222,8 @@ export const decisionListSchema = z.object({
   hints: z.array(decisionHintSchema),
   topics: z.array(z.string()),
   mayRecord: z.boolean(),
+  /** The reader leads the project: what somebody without an account decided holds as soon as they record it. */
+  leads: z.boolean(),
 })
 export type DecisionList = z.infer<typeof decisionListSchema>
 

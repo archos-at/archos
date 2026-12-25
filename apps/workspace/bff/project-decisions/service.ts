@@ -99,11 +99,13 @@ function mayOf(row: StandingDecision, { reader, closed, writes }: Desk): Decisio
   const waits = !closed && row.status === 'unconfirmed' && (row.askedUserId === userId || leads)
   const droppable = row.status === 'open' && (row.createdBy === userId || leads)
   const corrects: readonly (string | null)[] = { open: [row.createdBy], unconfirmed: [row.createdBy, row.askedUserId], confirmed: [row.confirmedBy], not_decided: [] }[row.status]
+  const correct = writes && corrects.includes(userId)
   return {
     answer: waits || (writes && droppable),
-    correct: writes && corrects.includes(userId),
+    correct,
     sort: writes && row.status !== 'not_decided',
     decide: writes && row.status === 'open',
+    replace: (correct || (writes && leads)) && (row.status === 'unconfirmed' || row.status === 'confirmed'),
   }
 }
 
@@ -174,6 +176,7 @@ export async function listDecisions(session: AuthorizedSession, projectId: strin
     hints: withheld.map((row) => ({ topic: row.topic, teamStatement: row.teamStatement, askName: nameOf(directory, row.confirmedBy ?? row.createdBy) })),
     topics,
     mayRecord: desk.writes,
+    leads: desk.reader.leads,
   }
 }
 
@@ -370,10 +373,10 @@ export async function setReplaced(
 ): Promise<{ decision: DecisionView }> {
   const desk = await deskOf(session, projectId, 'write')
   const row = await currentAt(desk, decisionId, input.revision)
-  if (!mayOf(row, desk).correct && !desk.reader.leads) throw notYoursToCorrect()
   if (row.status !== 'confirmed' && row.status !== 'unconfirmed') {
     throw new ConflictError('Only a decision replaces another.', { reason: DECISION_REFUSAL.nothingToReplace })
   }
+  if (!mayOf(row, desk).replace) throw notYoursToCorrect()
   await change(desk, row, 'replaces_set', {}, replacedOf(input.replaces))
   return { decision: await viewOf(desk, decisionId) }
 }

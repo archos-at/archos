@@ -170,6 +170,25 @@
         "attachment-remove": "session-document-delete"
       }
     },
+    "decision-change": {
+      "discriminator": "act",
+      "defaultValue": null,
+      "routes": {
+        "record": "project-decision-record",
+        "correct": "project-decision-correct",
+        "decide": "project-decision-decide",
+        "replaces": "project-decision-replaces-set",
+        "answer": "project-decision-answer"
+      }
+    },
+    "decision-get": {
+      "discriminator": "view",
+      "defaultValue": "list",
+      "routes": {
+        "list": "project-decision-list",
+        "one": "project-decision-get"
+      }
+    },
     "design-system-change": {
       "discriminator": "act",
       "defaultValue": null,
@@ -1007,6 +1026,65 @@
     },
     "project-create": {
       "body": true
+    },
+    "project-decision-answer": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-correct": {
+      "params": [
+        "decisionId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-decide": {
+      "params": [
+        "decisionId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-get": {
+      "params": [
+        "decisionId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-list": {
+      "query": [
+        "standing",
+        "topic",
+        "waitingForMe",
+        "limit",
+        "cursor"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-record": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-replaces-set": {
+      "params": [
+        "decisionId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-delete": {
       "body": true,

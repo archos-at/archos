@@ -1,0 +1,22 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`what the author hears > says that it was confirmed 1`] = `
+[
+  "Nora hat bestätigt, was Sie festgehalten haben",
+  "Nora confirmed what you recorded",
+]
+`;
+
+exports[`what the author hears > says that it was denied 1`] = `
+[
+  "Nora sagt, das wurde nicht entschieden",
+  "Nora says this was not decided",
+]
+`;
+
+exports[`what the author hears > says that it was passed_on 1`] = `
+[
+  "Nora sagt, jemand anderer hat das entschieden",
+  "Nora says somebody else decided this",
+]
+`;
