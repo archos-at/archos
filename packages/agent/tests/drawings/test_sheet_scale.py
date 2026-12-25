@@ -498,3 +498,15 @@ def test_a_chain_whose_line_ends_at_its_end_ticks_is_read_between_each_pair_of_s
 
     spans = {figure.text: sheet_scale.dimension_span(sheet, figure) * 100 * PAPER_M_PER_PT for figure in sheet.figures}
     assert spans == pytest.approx({"4,06": 4.06, "2,80": 2.80, "9,14": 9.14}, abs=1e-3)
+
+
+def test_a_dimension_ends_at_a_stroke_that_stops_just_short_of_its_line():
+    page = SheetPage()
+    page.style(width=0.18)
+    page.line(200, 300, 300, 300)
+    page.line(198, 298, 202, 302)
+    page.line(300.7682, 300.3182, 305.7682, 305.3182)
+    page.text(244, 302, "3,53", size=7)
+    sheet = sheet_of(page)
+
+    assert sheet_scale.dimension_span(sheet, sheet.figures[0]) == pytest.approx(100.45, abs=0.01)

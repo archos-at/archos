@@ -144,7 +144,7 @@ export const CitationDocumentDialog: FC<{
       isImage={isImageTarget(target)}
       highlight={passage}
       regions={openedView ? undefined : regions}
-      highlightColor={!openedView && regions?.length ? EVIDENCE_INK : `var(--source-${headerSignal})`}
+      highlightColor={!openedView && regions?.length ? EVIDENCE_INK : undefined}
       quoteFormat={
         citation && !openedView
           ? ({ text, page: quotedPage }) =>

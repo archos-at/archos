@@ -7,8 +7,8 @@
  *   bun ci/checks/check_brand_rules.mjs --require-build   also fail when no built pages exist
  *   bun run check                                       in apps/website (runs this after astro check)
  *
- * Copy: every string of the website's dictionaries (apps/website/src/i18n/ui.ts and
- * src/i18n/pages/*.ts), both locales. Bun runs it because the dictionaries are TypeScript.
+ * Copy: every string of the website's dictionaries (apps/website/src/i18n/ui.ts,
+ * src/i18n/pages/*.ts and the entries in src/i18n/glossary and src/i18n/states), both locales. Bun runs it because the dictionaries are TypeScript.
  * CSS: the website's own CSS (src/styles/site.css, <style> blocks in .astro files) and the
  * design system's stylesheets (packages/brand/css/*.css: components, motion, covers, status, blocks).
  * Media: the built pages in apps/website/dist/client, when a build exists, for the AI tag.
@@ -30,7 +30,7 @@ const EMOJI = /[\p{Emoji_Presentation}\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B5
  * on word boundaries. Sources: Markenbasis p.12 ("Feste Begriffe", "Nicht so") and p.2 (Antonyme).
  */
 export const BANNED_TERMS = [
-  { pattern: /\bcopilot\b/i, reason: 'the product is a Workspace or a Plattform, never a Copilot (Markenbasis, Feste Begriffe)' },
+  { pattern: /(?<!\bMicrosoft (?:365 )?)\bcopilot\b/i, reason: 'the product is a Workspace or a Plattform, never a Copilot (Markenbasis, Feste Begriffe)' },
   { pattern: /\b(?:KI|AI)[- ]?(?:Workspace|Tool|Lösung|Solution)\b/i, reason: 'not "KI-Workspace"/"KI-Tool": AI is a property, not the product (Markenbasis, Feste Begriffe)' },
   { pattern: /\b(?:LLMs?|large language models?|reasoning[- ]?(?:modell|model)\w*|agentic)\b/i, reason: 'planning language, not AI jargon: say Modell, Planstand, Baurecht (Markenbasis, Planungssprache statt KI-Sprache)' },
   { pattern: /\b(?:revolution\w*|disrupt\w*|bahnbrechend\w*|game[- ]?changer\w*|next[- ]level|superkr(?:a|ä)ft\w*|superpower\w*)\b/i, reason: 'progress without utopia: no revolution or hype words (Markenbasis, Fortschritt ohne Utopie)' },
@@ -201,11 +201,12 @@ function filesUnder(dir, suffix) {
 }
 
 async function dictionaries() {
-  const pages = readdirSync(join(WEBSITE, 'src/i18n/pages')).filter((f) => f.endsWith('.ts'))
   const out = []
-  for (const file of pages) {
-    const mod = await import(join(WEBSITE, 'src/i18n/pages', file))
-    out.push({ file: `src/i18n/pages/${file}`, copy: mod.default, filled: false })
+  for (const dir of ['src/i18n/pages', 'src/i18n/glossary', 'src/i18n/states']) {
+    for (const name of readdirSync(join(WEBSITE, dir)).filter((f) => f.endsWith('.ts') && f !== 'index.ts')) {
+      const mod = await import(join(WEBSITE, dir, name))
+      out.push({ file: `${dir}/${name}`, copy: mod.default, filled: false })
+    }
   }
   const ui = await import(join(WEBSITE, 'src/i18n/ui.ts'))
   out.push({ file: 'src/i18n/ui.ts', copy: { de: ui.t('de'), en: ui.t('en') }, filled: true })

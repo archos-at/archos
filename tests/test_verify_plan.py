@@ -46,7 +46,13 @@ def test_a_ui_change_runs_the_specs_bun_finds_from_the_merge_base_and_those_that
     verify_plan, filters
 ) -> None:
     decided = verify_plan.plan(["apps/workspace/ui/features/tasks/components/run-ledger.tsx"], filters, READERS)
-    assert decided.tasks == ("lint:changed", "workspace:lint", "workspace:types", verify_plan.UI_CHANGED)
+    assert decided.tasks == (
+        "lint:changed",
+        "workspace:lint",
+        "workspace:types",
+        "workspace:blast-radius",
+        verify_plan.UI_CHANGED,
+    )
     assert decided.ui_specs == ("tests/english-names.spec.ts",)
     run = verify_plan.command("task", verify_plan.dataclasses.replace(decided, merge_base="abc123"))
     assert run[-2:] == ["BASE=abc123", "SPECS=tests/english-names.spec.ts"]
