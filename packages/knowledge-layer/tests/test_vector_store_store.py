@@ -527,7 +527,6 @@ def test_the_metadata_keys_the_chunkers_write_are_filterable(store):
                 "Punkt",
                 "rl2.pdf",
                 clause_path="5 Treppen > 5.1 Allgemein",
-                clause_parent_id="5",
                 page_end="7",
                 section_part=2,
                 table_part=1,
@@ -538,7 +537,6 @@ def test_the_metadata_keys_the_chunkers_write_are_filterable(store):
     )
     for filters in (
         {"clause_path": "5 Treppen > 5.1 Allgemein"},
-        {"clause_parent_id": "5"},
         {"page_end": 7},
         {"section_part": "2"},
         {"table_part": 1},

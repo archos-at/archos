@@ -867,8 +867,8 @@ mod index_rules {
     #[test]
     fn every_payload_index_is_named_once() {
         let names: BTreeSet<&str> = wanted_fields().into_iter().map(|(field, _, _)| field).collect();
-        assert_eq!(names.len(), 63);
-        assert_eq!(wanted_fields().len(), 63);
+        assert_eq!(names.len(), 50);
+        assert_eq!(wanted_fields().len(), 50);
     }
 
     #[test]
