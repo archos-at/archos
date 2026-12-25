@@ -129,6 +129,7 @@ export const skillsOperations = [
   },
   {
     name: 'skill-review',
+    startsModel: true,
     domain: 'skills',
     summary: 'Have the reviewer critique a skill draft',
     description:
