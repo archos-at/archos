@@ -145,7 +145,7 @@ export function DocumentReviewControls({
       setTyping(gesture)
       return
     }
-    onAct(gesture)
+    void onAct(gesture)
   }
 
   const send = async () => {
@@ -160,7 +160,7 @@ export function DocumentReviewControls({
 
   const confirmApprove = () => {
     if (!approvedChecked) return
-    onAct('approve')
+    void onAct('approve')
     setApproving(false)
     setApprovedChecked(false)
   }
@@ -210,10 +210,10 @@ export function DocumentReviewControls({
     const orderMessage = order.trim()
     const dueAt = due.trim() !== '' ? due.trim() : undefined
     if (reviewer === '') {
-      onAct('submit', dueAt === undefined ? { orderMessage } : { orderMessage, dueAt })
+      void onAct('submit', dueAt === undefined ? { orderMessage } : { orderMessage, dueAt })
       return
     }
-    onAct(
+    void onAct(
       'submit',
       dueAt === undefined
         ? { reviewerUserIds: [reviewer], orderMessage }
