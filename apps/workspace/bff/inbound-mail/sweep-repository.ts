@@ -279,6 +279,7 @@ export interface UnreadText {
   rawFileId: string
   readFileId: string | null
   readerFaultAt: Date
+  receivedAt: Date
   senderClass: InboundMailSenderClass | null
 }
 
@@ -287,14 +288,14 @@ export async function findUnreadTexts(now: Date, limit: number): Promise<UnreadT
   const rows = await select<UnreadText>(sql`
     SELECT m.id, m.organization_id AS "organizationId", m.project_id AS "projectId", m.address_id AS "addressId",
            m.raw_file_id AS "rawFileId", m.read_file_id AS "readFileId",
-           m.reader_fault_at AS "readerFaultAt", m.sender_class AS "senderClass"
+           m.reader_fault_at AS "readerFaultAt", m.received_at AS "receivedAt", m.sender_class AS "senderClass"
       FROM inbound_mails m
      WHERE m.status = 'waiting' AND m.reader_fault_at IS NOT NULL AND m.reader_fault_at < ${due}::timestamptz
        AND m.expires_at > ${now.toISOString()}::timestamptz AND m.raw_file_id IS NOT NULL
        AND EXISTS (SELECT 1 FROM inbound_mail_parts p WHERE p.mail_id = m.id AND p.kind = 'message' AND p.state = 'waiting')
      ORDER BY m.reader_fault_at
      LIMIT ${limit}`)
-  return rows.map((row) => ({ ...row, readerFaultAt: new Date(row.readerFaultAt) }))
+  return rows.map((row) => ({ ...row, readerFaultAt: new Date(row.readerFaultAt), receivedAt: new Date(row.receivedAt) }))
 }
 
 export interface RereadText {
