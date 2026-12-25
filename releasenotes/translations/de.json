@@ -576,6 +576,10 @@
     "de": "Eine Zählung zeigt jetzt „4 weitere wie dieses“ und „insgesamt 5 einschließlich dieses, wenn es in der Zeichnung und nicht in einer Legende vorkommt“; eine beibehaltene Zählung zeigt dasselbe."
   },
   {
+    "en": "A count now stands under the answer as a button that shows every counted symbol on the plan. Places that are not certain have their own button, which leads through them one by one.",
+    "de": "Die Anzahl wird jetzt unter der Antwort als Schaltfläche angezeigt, über die Sie jedes gezählte Symbol im Plan sehen. Unsichere Stellen haben eine eigene Schaltfläche, über die Sie sie nacheinander durchgehen."
+  },
+  {
     "en": "A count on a busy floor plan comes out the same each time you ask, with far fewer symbols left to check.",
     "de": "Eine Zählung auf einem dichten Grundriss ergibt bei jeder Anfrage dasselbe, mit deutlich weniger Symbolen zum Prüfen."
   },
@@ -1782,6 +1786,10 @@
   {
     "en": "A plan comparison in the chat numbers its changes, on both sheets and in the list, with the same numbers as the full comparison.",
     "de": "Ein Planvergleich im Chat nummeriert seine Änderungen sowohl auf den Plänen als auch in der Liste mit denselben Nummern wie der vollständige Vergleich."
+  },
+  {
+    "en": "A plan comparison opened inside another assistant now shows what is new in orange and what is gone in blue on one drawing. Pressing a change glides to it, and two fingers zoom the plan on a phone.",
+    "de": "Ein Planvergleich, der in einem anderen Assistenten geöffnet wird, zeigt jetzt auf einer Zeichnung in Orange, was neu ist, und in Blau, was weggefallen ist. Wenn Sie auf eine Änderung tippen, springt die Ansicht dorthin. Auf dem Smartphone können Sie den Plan mit zwei Fingern zoomen."
   },
   {
     "en": "A plan is read once per version: the first count shows every kind on the page with how many there are, and every count after that is instant.",
@@ -6756,6 +6764,10 @@
     "de": "Auf dem Smartphone öffnen sich Menüs, Filter und Auswahlfelder jetzt als Leiste am unteren Bildschirmrand – mit Zeilen, die groß genug für den Daumen sind. Wischen Sie die Leiste nach unten oder das Menü nach links, um es zu schließen."
   },
   {
+    "en": "On a phone, pressing a place in an answer now opens the plan at that place. Before, nothing visible happened.",
+    "de": "Auf dem Smartphone öffnet sich jetzt durch Tippen auf einen Ort in einer Antwort der Plan an dieser Stelle. Zuvor war keine sichtbare Reaktion erkennbar."
+  },
+  {
     "en": "On a phone, pressing and holding a file opened two menus on top of each other. Only the file's menu opens now.",
     "de": "Beim Gedrückthalten einer Datei auf dem Smartphone öffnen sich nicht mehr zwei Menüs übereinander, sondern nur noch das Dateimenü."
   },
@@ -7574,6 +7586,10 @@
   {
     "en": "Pointing at a folder in the search results shows its whole path again.",
     "de": "Wenn Sie in den Suchergebnissen mit dem Mauszeiger auf einen Ordner zeigen, wird sein vollständiger Pfad wieder angezeigt."
+  },
+  {
+    "en": "Pointing at such a name opens its dot on the plan with what ARCHOS says about it. If the place is out of view, the edge of the plan shows which way it lies.",
+    "de": "Wenn Sie mit dem Mauszeiger auf einen solchen Namen zeigen, öffnet sich der zugehörige Punkt im Plan samt den Angaben von ARCHOS dazu. Liegt der Ort außerhalb des sichtbaren Bereichs, zeigt der Planrand, in welcher Richtung er liegt."
   },
   {
     "en": "Points you pick to align a page, and the check of a site photo, start at once too.",
@@ -11198,6 +11214,10 @@
   {
     "en": "When an answer names an edition of a guideline or standard that binds at the project's site, it now also says since when it binds there and through which instrument, as the platform's records state.",
     "de": "Wenn eine Antwort eine am Projektstandort verbindliche Fassung einer Richtlinie oder Norm nennt, gibt sie nun auch an, seit wann diese dort verbindlich ist und durch welchen Rechtsakt – laut den Aufzeichnungen der Plattform."
+  },
+  {
+    "en": "When an answer names places on a plan, their names in the text are now buttons with the letter that stands on the plan. A click glides to the place, and a second click or Escape glides back.",
+    "de": "Wenn eine Antwort Orte auf einem Plan nennt, sind ihre Namen im Text jetzt Buttons mit dem jeweiligen Buchstaben auf dem Plan. Ein Klick scrollt sanft zum Ort, ein zweiter Klick oder Escape zurück."
   },
   {
     "en": "When an answer names the ordinance that makes an OIB guideline binding, such as the Styrian or Salzburg technical ordinance, it now quotes that ordinance's section from the official legal database instead of reporting that nothing was found.",
