@@ -322,8 +322,8 @@ describe("the platform MCP gateway, switched on", () => {
     expect(spec.retry).toMatchObject({ retryOn: { triggers: ["connect-failure", "refused-stream", "reset-before-request"] } });
     const rules = (spec.rateLimit as { global: { rules: Array<{ limit: unknown }> } }).global.rules;
     expect(rules.map((r) => r.limit)).toEqual([
-      { requests: 300, unit: "Minute" },
-      { requests: 300, unit: "Minute" },
+      { requests: 3000, unit: "Minute" },
+      { requests: 3000, unit: "Minute" },
     ]);
   });
 
