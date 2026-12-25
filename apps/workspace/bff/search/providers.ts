@@ -36,6 +36,7 @@ export const EXCERPT_MAX = 200
 interface Found<T> {
   hits: T[]
   total: number
+  totalIsLowerBound?: boolean
   olderHidden?: boolean
 }
 
@@ -63,7 +64,7 @@ export async function searchAnnotations(
     createdBy: filters.createdByMe ? reach.userId : null,
     documents,
   }
-  const [{ rows, total }, olderHidden] = await Promise.all([
+  const [{ rows, ...counted }, olderHidden] = await Promise.all([
     searchAnnotationRows(reach, query, pageOf(page)),
     documents.filters.currentOnly && page.offset === 0 ? findsAnnotationOnSuperseded(reach, query) : false,
   ])
@@ -88,7 +89,7 @@ export async function searchAnnotations(
       createdAt: row.createdAt.toISOString(),
     }
   })
-  return { hits, total, ...(olderHidden ? { olderHidden } : {}) }
+  return { hits, ...counted, ...(olderHidden ? { olderHidden } : {}) }
 }
 
 export async function searchFolders(
@@ -98,7 +99,7 @@ export async function searchFolders(
 ): Promise<Found<FolderHit>> {
   const term = text.trim()
   if (!term) return { hits: [], total: 0 }
-  const { rows, total } = await searchFolderRows(reach, term, pageOf(page))
+  const { rows, ...counted } = await searchFolderRows(reach, term, pageOf(page))
   const hits = rows.map((row): FolderHit => ({
     kind: 'folder',
     id: row.id,
@@ -108,7 +109,7 @@ export async function searchFolders(
     projectName: row.projectName,
     excerpt: row.description ? excerptAround(row.description, term, EXCERPT_MAX) : null,
   }))
-  return { hits, total }
+  return { hits, ...counted }
 }
 
 export function projectAddress(project: ReachedProject['project']): string | null {
@@ -142,7 +143,7 @@ export function searchProjects(
     status: project.status,
     excerpt: address,
   }))
-  return { hits, total: Math.min(matched.length, SEARCH_TOTAL_CAP) }
+  return { hits, total: matched.length }
 }
 
 export function conversationTagsNamedBy(text: string): string[] {
@@ -217,5 +218,5 @@ export async function searchConversations(
     projectName: row.projectId ? (names.get(row.projectId) ?? null) : null,
     updatedAt: row.updatedAt.toISOString(),
   }))
-  return { hits, total: readable.length }
+  return { hits, total: readable.length, ...(candidates.length >= SEARCH_TOTAL_CAP ? { totalIsLowerBound: true } : {}) }
 }
