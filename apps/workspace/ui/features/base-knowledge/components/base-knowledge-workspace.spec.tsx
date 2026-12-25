@@ -26,12 +26,13 @@ vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({ fileUpload: { acceptedTypes: '.pdf,.docx', acceptedMimeTypes: ['application/pdf'], maxFileSize: 100 * 1024 * 1024 } }),
 }))
 
-const shelfUpload = vi.hoisted(() => ({ stored: [] as { documentId: string; fileName: string }[], collections: [] as (string | undefined)[], asNorm: [] as (boolean | undefined)[] }))
+const shelfUpload = vi.hoisted(() => ({ stored: [] as { documentId: string; fileName: string }[], collections: [] as (string | undefined)[], asNorm: [] as (boolean | undefined)[], officeShelf: [] as (boolean | undefined)[] }))
 vi.mock('@/features/documents', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/documents')>()),
-  useOfficeShelfDocuments: (options: { collectionName?: string; asNorm?: boolean; onStored?: (uploads: { documentId: string; fileName: string }[]) => void }) => {
+  useDocumentUpload: (options: { collectionName?: string; asNorm?: boolean; officeShelf?: boolean; onStored?: (uploads: { documentId: string; fileName: string }[]) => void }) => {
     shelfUpload.collections.push(options.collectionName)
     shelfUpload.asNorm.push(options.asNorm)
+    shelfUpload.officeShelf.push(options.officeShelf)
     return {
       uploadFiles: async (files: File[]) => {
         options.onStored?.(shelfUpload.stored)
@@ -202,6 +203,7 @@ describe('BaseKnowledgeWorkspace', () => {
     await screen.findAllByTestId('base-knowledge-row')
     expect(shelfUpload.collections.at(-1)).toBe('archiv_org-1')
     expect(shelfUpload.asNorm.at(-1)).toBe(true)
+    expect(shelfUpload.officeShelf.at(-1)).toBe(true)
     await userEvent.upload(screen.getByTestId('project-upload-input'), [new File(['a'], 'a.pdf', { type: 'application/pdf' })])
 
     const dialog = await screen.findByTestId('norm-dialog')

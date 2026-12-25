@@ -7,7 +7,7 @@ import { ProjectFileWorkspace } from './project-file-workspace'
 import { FilePreviewHost } from './file-preview-host'
 import type { DocumentWireRow } from '../lib/file-item'
 import { SETTLING_POLL_MS } from '../hooks/use-settling-refresh'
-import { useProjectDocuments } from '../hooks/use-project-documents'
+import { useDocumentUpload } from '../hooks/use-document-upload'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import { findFileButton, renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
 
@@ -56,8 +56,8 @@ vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
   PdfViewerDialog: () => null,
 }))
 
-vi.mock('../hooks/use-project-documents', () => ({
-  useProjectDocuments: vi.fn().mockImplementation(() => ({
+vi.mock('../hooks/use-document-upload', () => ({
+  useDocumentUpload: vi.fn().mockImplementation(() => ({
     uploadFiles: mockUploadFiles,
     retryFile: vi.fn(),
     isUploading: false,
@@ -343,7 +343,7 @@ describe('ProjectFileWorkspace — the open file is on the URL', () => {
     )
     await waitFor(() => expect(useFilePreviewStore.getState().file?.id).toBe('doc-eg'))
 
-    vi.mocked(useProjectDocuments).mock.calls.at(-1)?.[0]?.onComplete?.()
+    vi.mocked(useDocumentUpload).mock.calls.at(-1)?.[0]?.onComplete?.()
     await waitFor(() => expect(documentCalls).toBe(1))
 
     await waitFor(() =>
@@ -382,7 +382,7 @@ describe('ProjectFileWorkspace — the open file is on the URL', () => {
     await vi.advanceTimersByTimeAsync(SETTLING_POLL_MS)
     await waitFor(() => expect(useFilePreviewStore.getState().file?.status).toBe('completed'))
 
-    vi.mocked(useProjectDocuments).mock.calls.at(-1)?.[0]?.onComplete?.()
+    vi.mocked(useDocumentUpload).mock.calls.at(-1)?.[0]?.onComplete?.()
     await waitFor(() => expect(documentCalls).toBe(1))
     await waitFor(() => expect(screen.getAllByText('Reading').length).toBeGreaterThan(0))
 

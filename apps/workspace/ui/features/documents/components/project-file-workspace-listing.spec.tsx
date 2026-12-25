@@ -7,7 +7,7 @@ import { server } from '@/mocks/server'
 import { act } from 'react'
 import { NormDialogProvider } from '@/components/norms/norm-dialog-slot'
 import { NormDialog } from '@/features/base-knowledge/components/norm-dialog'
-import { useProjectDocuments } from '../hooks/use-project-documents'
+import { useDocumentUpload } from '../hooks/use-document-upload'
 import { ProjectFileWorkspace } from './project-file-workspace'
 import type { DocumentWireRow } from '../lib/file-item'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -59,8 +59,8 @@ vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
   PdfViewerDialog: () => null,
 }))
 
-vi.mock('../hooks/use-project-documents', () => ({
-  useProjectDocuments: vi.fn().mockImplementation(() => ({
+vi.mock('../hooks/use-document-upload', () => ({
+  useDocumentUpload: vi.fn().mockImplementation(() => ({
     uploadFiles: mockUploadFiles,
     retryFile: vi.fn(),
     isUploading: false,
@@ -498,7 +498,7 @@ describe('ProjectFileWorkspace — norms that could go to the Bürobibliothek', 
     expect(await screen.findByTestId('project-norm-offer')).toBeInTheDocument()
     expect(screen.queryByTestId('norm-dialog')).not.toBeInTheDocument()
 
-    const onStored = vi.mocked(useProjectDocuments).mock.calls.at(-1)?.[0]?.onStored
+    const onStored = vi.mocked(useDocumentUpload).mock.calls.at(-1)?.[0]?.onStored
     act(() => onStored?.([{ documentId: 'doc-norm', fileName: 'OENORM_B_1600.pdf' }]))
 
     const dialog = await screen.findByTestId('norm-dialog')
