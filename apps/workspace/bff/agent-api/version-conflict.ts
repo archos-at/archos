@@ -131,7 +131,7 @@ const PAGES_PER_READ = 20
 
 function readInputOf(guard: VersionGuard, input: OperationInput, cursor: string | null): OperationInput {
   if (!guard.paged) return { params: input.params }
-  return { params: { id: input.params?.id }, query: { limit: PAGES_PER_READ, ...(cursor === null ? {} : { cursor }) } }
+  return { params: { id: String(input.params?.id) }, query: { limit: PAGES_PER_READ, ...(cursor === null ? {} : { cursor }) } }
 }
 
 async function currentOf(
