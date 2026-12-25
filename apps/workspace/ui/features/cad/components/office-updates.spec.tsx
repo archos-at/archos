@@ -111,7 +111,7 @@ describe('when the computers of the office take a new version', () => {
   it('saves a wait of some days, as many as were typed', async () => {
     const save = saving()
     draw(<OfficeUpdatesCard initial={standing({ mode: 'automatic' })} canEdit save={save} />)
-    expect(screen.getByTestId('office-updates-newest')).toHaveTextContent(/Neueste Version: 0\.1\.0\.148, erschienen/)
+    expect(screen.getByTestId('office-updates-newest')).toHaveTextContent(/Zuletzt erschienen: 0\.1\.0\.148, /)
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
     fireEvent.click(screen.getByRole('radio', { name: '7 Tage nach dem Erscheinen' }))
     fireEvent.change(screen.getByTestId('office-updates-days'), { target: { value: '14' } })
@@ -123,15 +123,26 @@ describe('when the computers of the office take a new version', () => {
     const save = saving()
     draw(<OfficeUpdatesCard initial={standing({ mode: 'manual', approvedVersion: '0.1.0.120' })} canEdit save={save} />)
     expect(screen.getByText(/^Freigeben darf, wer die Einstellungen des Büros verwaltet/)).toHaveTextContent('unter „Postfach“ eine Nachricht')
+    expect(screen.getByRole('link', { name: 'Postfach' })).toHaveAttribute('href', '/app/inbox')
     fireEvent.click(screen.getByRole('button', { name: '0.1.0.148 freigeben' }))
     await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ mode: 'manual', approvedVersion: '0.1.0.148' }))
     expect(await screen.findByText('Das Büro hat 0.1.0.148 freigegeben.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '0.1.0.148 freigeben' })).toBeNull()
   })
 
+  it('says, one press away, that what IT sets comes first, and how to try a version on one computer before the rest', () => {
+    draw(<OfficeUpdatesCard initial={standing({ mode: 'automatic' })} canEdit save={saving()} />)
+    expect(screen.queryByText(/UpdateDelayDays/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Was dabei geschieht' }))
+    expect(screen.getByText(/Was Ihre IT einstellt, gilt vor der Wahl hier\.$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Eine neue Version erst an einem Rechner ausprobieren/)).toHaveTextContent(
+      'Wählen Sie „Sobald sie erscheint“, und lassen Sie Ihre IT an allen anderen Rechnern „UpdateDelayDays“ auf 7 setzen. Dann bekommt der eine Rechner sie sofort, die übrigen eine Woche später.'
+    )
+  })
+
   it('offers no yes to a version that was taken back', () => {
     draw(<OfficeUpdatesCard initial={standing({ mode: 'manual', approvedVersion: null }, { version: '0.1.0.148', publishedAt: '2026-12-20T10:00:00Z', withdrawn: true })} canEdit save={saving()} />)
-    expect(screen.getByTestId('office-updates-newest')).toHaveTextContent('Neueste Version: 0.1.0.148, zurückgezogen, daher nimmt sie kein Rechner')
+    expect(screen.getByTestId('office-updates-newest')).toHaveTextContent('Zuletzt erschienen: 0.1.0.148, zurückgezogen, daher nimmt sie kein Rechner')
     expect(screen.queryByRole('button', { name: /freigeben/ })).toBeNull()
   })
 

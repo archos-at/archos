@@ -77,7 +77,7 @@ export function rolloutText(installers: readonly CadInstaller[], origin: string,
     ...systemsWithoutFile(installers).map((system) => t(`install.notYet.${system}`)),
     `${say('before')}\n${listed([say('versions'), say('rights'), say('network', { address: origin, port: portOf(origin), protocol: protocolOf(origin) }), ...downloads, t('install.office.its.tapir'), ...installers.filter(({ signed }) => !signed).map(({ system }) => say(`unsigned.${system}`)), ...checksums])}`,
     `${say('after')}\n${listed([...installers.map(({ system }) => say(`result.${system}`)), say('opens', { address: `${origin}${DOORWAY_PATH}` }), say(copiesModels ? 'copies' : 'copiesOff', { address: `${origin}${OFFICE_COPIES_PATH}`, rule: copyRule(t) }), ...installers.map(({ system }) => setApart(say(`tapirChecks.${system}`), onlineChecksCommand(system)).trimEnd())])}`,
-    `${say('later')}\n${listed([say('update', { address: `${origin}${OFFICE_COMPUTERS_PATH}` }), say('hold'), ...holdWith, ...installers.map(({ system }) => setApart(say('remove', { system: named(system) }), removalCommand(system))), signIn])}`,
+    `${say('later')}\n${listed([say('update', { address: `${origin}${OFFICE_COMPUTERS_PATH}` }), say('hold'), ...holdWith, say('reports'), ...installers.map(({ system }) => setApart(say('remove', { system: named(system) }), removalCommand(system))), signIn])}`,
     say('questions', { email: CONTACT_EMAIL }),
   ].join('\n\n')
 }

@@ -54,6 +54,8 @@ export const cadInstall: typeof en = {
       },
       workspace: {
         name: 'Bei {productName}, in {place}',
+        copied: 'Ein Modell kommt erst als 3D-Kopie in ein Projekt, wenn die Person, die es in Archicad offen hat, einmal zustimmt.',
+        reported: 'Jeder Rechner meldet hierher seinen Namen, seine Archicad-Version und die Namen der offenen Modelle, damit das Büro sieht, wer womit arbeitet.',
         without: 'Ohne Projekt wird nichts kopiert. Fragen und Antworten liegen auch hier, wie bei jedem Chat.',
         security: 'Mehr zur Datensicherheit',
       },
@@ -82,7 +84,7 @@ export const cadInstall: typeof en = {
       send: 'Diesen fertigen Text an Ihre IT schicken. Der Link zur Datei steht darin.',
       updates:
         'Später, neue Versionen: Sie kommen in der Regel von selbst, sobald an dem Rechner jemand bei {productName} angemeldet ist. Ihre IT braucht dafür nichts zu tun. Ab wann, wählt das Büro unter „{choice}“.',
-      updatesTold: 'Braucht eine neue Version die Freigabe des Büros oder Ihre IT, bekommt, wer die Personen verwaltet, eine Nachricht in {productName} unter „{inbox}“, keine E-Mail, einmal je Rechner und Version. Keine Nachricht kommt, wenn Ihre IT Updates abgeschaltet hat oder eine Version nur nicht durchkommt, etwa weil Archicad nie geschlossen wird. Das steht dann nur in der Liste.',
+      updatesTold: 'Wartet eine neue Version auf die Freigabe des Büros oder auf Ihre IT, bekommen alle, die die Personen verwalten, eine Nachricht im {inbox}, keine E-Mail, einmal je Rechner und Version. Keine Nachricht kommt, wenn Ihre IT Updates abgeschaltet hat oder eine Version nur nicht durchkommt, etwa weil Archicad nie geschlossen wird. Das steht dann nur in der Liste.',
       updatesDo: 'Was dann zu tun ist, steht in der Liste beim Rechner. Wartet die Version auf die Freigabe, geben Sie sie frei. Installiert Ihre IT sie, schicken Sie denselben Text noch einmal an Ihre IT: Er hat immer den Link zur neuesten Datei.',
     },
     its: {
@@ -135,6 +137,7 @@ export const cadInstall: typeof en = {
         windows: 'Windows, abschalten, als Administrator (statt off auch notify möglich). Für Gruppenrichtlinie oder Intune liegt die Vorlage nach der Installation in {folder}',
         macos: 'Mac: per Konfigurationsprofil (etwa mit Jamf) für {domain}. Ein Beispielprofil liegt nach der Installation unter {folder} (darin steht „automatic“; zum Abschalten auf „off“ oder „notify“ ändern)',
       },
+      reports: 'Was ein Rechner meldet, damit wir Fehler finden und {productName} verbessern, je Rechner: Einstellung „Telemetry“: „on“ (Voreinstellung: wie es genutzt wird und was schiefging), „errors“ (nur was schiefging) oder „off“ (nichts außer dem, was die Verbindung braucht). Sie steht in derselben Vorlage und demselben Profil wie „Updates“.',
       downloads: 'Die Dateien kommen von {hosts}. Diese Adresse und die, auf die sie weiterleitet, müssen erreichbar sein, auch für neue Versionen.',
       remove: 'Entfernen ({system}), bei geschlossenem Archicad:',
       signIn: 'Nach dem Entfernen: Eine Anmeldung, die in einem Benutzerkonto zurückbleibt, gilt nicht mehr, sobald das Büro die Verbindung dieses Rechners beendet: {address}. Welche zurückbleibt:',

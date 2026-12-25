@@ -6,7 +6,6 @@ import { Building2, Laptop, Sparkles, type LucideIcon } from 'lucide-react'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { organizationCopy } from '@/i18n/namespaces/organization'
-import { copyRule } from '@/lib/cad/copy-rule'
 import type { OfficeFacts } from '@/lib/cad/setup-wire'
 import { countryName } from '@/lib/format'
 import type { ModelMaker, OfficeModels } from '@/lib/model-config/model-makers'
@@ -36,7 +35,6 @@ export const More = ({ href, 'data-attr': dataAttr, children }: { href: string; 
 /** Three places, in the order the data travels: what stays, what is copied and what is asked. */
 export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element {
   const t = useTranslations(cadCopy, 'install.office.where')
-  const tCad = useTranslations(cadCopy)
   const tOrganization = useTranslations(organizationCopy)
   const { locale } = useLocale()
   const security = publicSiteLink(usePublicSiteUrl(), 'security', locale)
@@ -45,7 +43,7 @@ export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element
     <OfficeQuestion title={t('title')}>
       <ol className="grid gap-2 @xl:grid-cols-3" data-testid="cad-rollout-where">
         <Place icon={Laptop} name={t('computer.name')} lines={[t('computer.stays'), t('computer.changes')]} />
-        <Place icon={Building2} name={t('workspace.name', { place: facts.storedIn })} lines={[copyRule(tCad), t('workspace.without')]}>
+        <Place icon={Building2} name={t('workspace.name', { place: facts.storedIn })} lines={[t('workspace.copied'), t('workspace.reported'), t('workspace.without')]}>
           <PlaceLink place="officeCopies" data-attr="cad-rollout-copies" />
           {security && (
             <More href={security} data-attr="cad-rollout-security">

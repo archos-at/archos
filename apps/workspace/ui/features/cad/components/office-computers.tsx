@@ -157,7 +157,9 @@ function ComputerRow({ computer, onEnd }: { computer: OfficeComputerView; onEnd:
         {computer.version && (
           <p className="text-meta text-muted-foreground">
             {t('office.computers.version', { version: computer.version })}
-            {computer.knownNewest && ` · ${t('office.computers.newest')}`}
+            {computer.previewAfter
+              ? ` · ${t('office.computers.ahead', { version: computer.previewAfter })}`
+              : computer.knownNewest && ` · ${t('office.computers.newest')}`}
           </p>
         )}
         <ComputerUpdate computer={computer} />

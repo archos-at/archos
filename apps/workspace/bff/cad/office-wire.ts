@@ -28,6 +28,7 @@ export interface OfficeComputerView {
   newerVersion: string | null
   newerArrives: CadNewerArrives | null
   knownNewest: boolean
+  previewAfter: string | null
   updatesBy: CadMachineUpdates | null
   updatesItself: boolean
   update: OfficeComputerUpdate | null

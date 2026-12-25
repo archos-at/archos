@@ -386,10 +386,10 @@ void asksOnlyWhoIsConnectingAndLeavesCopyingToThePalette ()
 {
     const std::string german = textsIn (Language::German).connectExplanation;
     const std::string english = textsIn (Language::English).connectExplanation;
-    CHECK (german.find ("Ob es auch in ein Projekt kopiert wird, sehen Sie danach in der Palette (Men\xC3\xBC ") != std::string::npos);
-    CHECK (german.find (", sobald klar ist, zu welchem Projekt das Modell geh\xC3\xB6rt. Steht hier nicht Ihr Name, verbinden Sie nicht.") != std::string::npos);
-    CHECK (english.find ("Whether it is also copied into a project, you see afterwards in the palette (menu ") != std::string::npos);
-    CHECK (english.find (", once it is clear which project the model belongs to.") != std::string::npos);
+    CHECK (german.find ("kommt eine Kopie erst, wenn Sie in der Palette (Men\xC3\xBC ") != std::string::npos);
+    CHECK (german.find (") zustimmen. Steht hier nicht Ihr Name, verbinden Sie nicht.") != std::string::npos);
+    CHECK (english.find ("A copy goes into a project in ") != std::string::npos);
+    CHECK (english.find (" only once you agree to it in the palette (menu ") != std::string::npos);
     CHECK (english.find (" If this is not your name, do not connect.") != std::string::npos);
 }
 

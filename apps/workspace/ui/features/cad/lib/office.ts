@@ -23,5 +23,6 @@ export const ROLLOUT_PATH = CAD_PLACES.officeRollout.path
 export const OFFICE_COMPUTERS_PATH = CAD_PLACES.officeComputers.path
 export const OFFICE_COPIES_PATH = CAD_PLACES.officeCopies.path
 export const PEOPLE_PATH = '/app/organization/access'
+export const INBOX_PATH = '/app/inbox'
 /** Where a person ends their own sign-ins in browsers. */
 export const SESSIONS_PATH = '/app/profile#sessions'

@@ -506,9 +506,9 @@ export const cad = {
       model: { label: 'Your model', text: 'The Archicad file stays where it is. Only what you confirm is changed.' },
       installed: {
         label: 'Installed',
-        text: '“{productName} in Archicad” and Tapir, the free, open-source extension {productName} uses to talk to Archicad. That is why Archicad has the menus “{productName}” and “Tapir”.',
+        text: '“{productName} in Archicad”: the window in Archicad, a connection program that runs in the background while Archicad is open, and an update program that looks for new versions when the computer starts and every hour. Plus Tapir, the free, open-source extension {productName} uses to talk to Archicad. That is why Archicad has the menus “{productName}” and “Tapir”.',
       },
-      version: { label: 'Version', text: '{computers}' },
+      version: { label: 'Version', on: '{version} on “{computer}”' },
       updates: { label: 'New versions', text: 'They usually arrive by themselves while you are signed in on the computer, the window inside Archicad only once Archicad is closed, and nothing in your model changes.' },
       removal: {
         label: 'Removing',
@@ -577,6 +577,7 @@ export const cad = {
       projects: 'Last open: {projects}',
       version: '{productName} in Archicad {version}',
       newest: 'no newer version available',
+      ahead: 'a preview build, newer than the last release {version}',
       othersMore: 'Tapir or Archicad itself offers an update?',
       others:
         'The version above is that of {productName} in Archicad only. When Tapir in Archicad reports a new version, Tapir has looked on its own at GitHub, the website where Enzyme APD publishes Tapir. Leave that update out: {productName} brings the Tapir it needs, and your IT can stop the question, as the text for your IT says. When Archicad itself offers an update, it comes from Graphisoft, the maker of Archicad, and your IT decides on it as before. {productName} runs with Archicad 25 to 30.',
@@ -658,6 +659,8 @@ export const cad = {
     lead: 'Ask, check and change, right in your open model. Only what you confirm is changed.',
     versions: 'For Archicad 25 to 30. If the computer asks for a password you do not have while installing, your IT helps.',
     copies: 'Your Archicad file stays where it is. The first time, you choose its project in Archicad, and then whether versions of it are copied there. Nothing is copied before that. If you say yes, a new version goes there by itself in 3D when something has changed: when it is opened, when it is saved and two minutes after the last change. Everyone with access to the project can open it.',
+    copiesShort: 'Your Archicad file stays where it is. Nothing goes into a project until you agree in Archicad.',
+    copiesMore: 'What is copied and where you switch it off',
     copiesOff: 'Once a model is being copied, you can switch that off for it with the switch “{switch}”, if you may edit files in the project. It is in the project at the copied file, when you open it, and while the model is open in your Archicad also in your profile under',
     copiesOffice: 'The same switches for all models of the office, plus one for the whole office, are under',
     providers: 'Your questions go to providers of artificial intelligence, also outside the EU, with the details they need from the model.',

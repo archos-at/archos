@@ -10,7 +10,6 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadUpdatesCopy } from '@/i18n/namespaces/cad-updates'
-import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import {
   CAD_OFFICE_UPDATE_MODES,
   CAD_UPDATE_DELAY_DAYS,
@@ -20,6 +19,7 @@ import {
   type CadOfficeUpdatesStanding,
 } from '@/lib/cad/update-wire'
 import { formatMomentNamingToday } from '@/lib/format'
+import { InboxSentence } from './inbox-sentence'
 import { MoreInPlace } from './more-in-place'
 
 const FIRST_DELAY_DAYS = 7
@@ -43,7 +43,6 @@ const boundedDays = (typed: string): number =>
 
 export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates }: OfficeUpdatesCardProps): JSX.Element {
   const t = useTranslations(cadUpdatesCopy)
-  const tCollaboration = useTranslations(collaborationCopy)
   const { locale } = useLocale()
   const [standing, setStanding] = useState(initial)
   const [mode, setMode] = useState<CadOfficeUpdateMode>(initial.choice.mode)
@@ -98,10 +97,11 @@ export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates }
             </div>
           ))}
         </RadioGroup>
-        {mode === 'manual' && <p className="text-muted-foreground text-sm text-pretty">{t('card.manualHint', { inbox: tCollaboration('inbox.navLabel') })}</p>}
+        {mode === 'manual' && <p className="text-muted-foreground text-sm text-pretty"><InboxSentence say={(inbox) => t('card.manualHint', { inbox })} /></p>}
         <MoreInPlace label={t('card.how')} data-attr="office-updates-how">
           <p className="text-muted-foreground text-sm text-pretty">{t('card.howText')}</p>
           <p className="text-muted-foreground text-sm text-pretty">{t('card.off', { manual: t('card.manual') })}</p>
+          <p className="text-muted-foreground text-sm text-pretty">{t('card.tryFirst', { automatic: t('card.automatic') })}</p>
         </MoreInPlace>
         <p className="text-sm" data-testid="office-updates-newest">
           {newest === null

@@ -116,6 +116,9 @@ describe('the page that leads into the CAD program', () => {
     page(name)
     await download()
     const copies = screen.getByTestId('cad-setup-copies')
+    expect(copies.textContent).toContain('Ihre Archicad-Datei bleibt, wo sie ist. In ein Projekt kopiert wird erst, wenn Sie in Archicad zustimmen.')
+    expect(within(copies).queryByText(/Vorher wird nichts kopiert/)).toBeNull()
+    fireEvent.click(within(copies).getByRole('button', { name: 'Was kopiert wird und wo Sie es ausschalten' }))
     const card = 'Archicad auf Ihren Rechnern'
     expect(copies.textContent).toMatch(/beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung\. Alle mit Zugang zum Projekt können sie öffnen\..*in Ihrem Profil unter /)
     expect(copies.textContent).toContain(`in Ihrem Profil unter ${card}.`)
@@ -193,7 +196,7 @@ describe('the page that leads into the CAD program', () => {
     await state('linked')
     expect(screen.getByRole('status').textContent).toContain('Archicad ist verbunden')
     noDownload()
-    expect(screen.getByTestId('cad-setup-copies').textContent).toContain('das Projekt dazu und danach, ob Fassungen davon dorthin kopiert werden. Vorher wird nichts kopiert.')
+    expect(screen.getByTestId('cad-setup-copies').textContent).toContain('In ein Projekt kopiert wird erst, wenn Sie in Archicad zustimmen.')
     expect(screen.getByTestId('cad-setup-providers').textContent).toMatch(/^Ihre Fragen gehen mit den nötigen Angaben aus dem Modell an Anbieter künstlicher Intelligenz, auch außerhalb der EU\./)
     expect(screen.queryByText(/Ohne Projekt wird nichts kopiert/)).toBeNull()
     expect(onProject).not.toHaveBeenCalled()
@@ -426,8 +429,21 @@ describe('the connection in the profile', () => {
   it('says which version the reader’s computers run and how a new one comes, where the menu in the program leads', async () => {
     draw(SCENES['browser-linked'], <CadConnectionCard />)
     const about = await screen.findByTestId('cad-about')
-    expect(about).toHaveTextContent('Dell Precision 3660: 1.0.0')
+    expect(about).toHaveTextContent('Version1.0.0')
+    expect(about).not.toHaveTextContent('Dell Precision 3660')
     expect(about).toHaveTextContent('Sie kommen in der Regel von selbst')
+  })
+
+  it('names the computers beside their versions only where they run different ones', async () => {
+    card([device({ id: 'a', model: 'Dell Precision 3660', version: '1.0.0' }), device({ id: 'b', model: 'Lenovo ThinkStation P3', version: '1.1.0' })])
+    expect(await screen.findByTestId('cad-about')).toHaveTextContent('1.0.0 auf „Dell Precision 3660“, 1.1.0 auf „Lenovo ThinkStation P3“')
+  })
+
+  it('names every part it installed, the program in the background and the one for new versions too', async () => {
+    card([device()])
+    const about = await screen.findByTestId('cad-about')
+    expect(about).toHaveTextContent('ein Verbindungsprogramm, das im Hintergrund läuft, solange Archicad offen ist')
+    expect(about).toHaveTextContent('ein Programm für neue Versionen, das beim Start des Rechners und stündlich nachsieht')
   })
 
   it('says inside the program how it goes away again, before any computer is connected', async () => {

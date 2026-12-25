@@ -10,13 +10,13 @@ import { useArrival, useOpenedByArrival } from '@/hooks/use-arrival'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { cadUpdatesCopy } from '@/i18n/namespaces/cad-updates'
-import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { CONTACT_EMAIL } from '@/lib/brand'
 import type { CadInstaller, CadSystem, OfficeFacts } from '@/lib/cad/setup-wire'
 import { OfficeCopyingChoice, OfficeCopyingSwitch, useOfficeCopying } from '../hooks/office-copying'
 import { PEOPLE_PATH, ROLLOUT_ANCHOR } from '../lib/office'
 import { contractRequestHref, fileAddress, rolloutText, systemsWithoutFile, unbrokenParts } from '../lib/office-rollout'
 import { InstallerWarning } from './installer-warning'
+import { InboxSentence } from './inbox-sentence'
 import { MoreInPlace } from './more-in-place'
 import { HowToStop, More, OfficeQuestion, WhatHappensWhere } from './office-read'
 import { PlaceLink, usePlaceName } from './place-link'
@@ -52,7 +52,6 @@ function ItText({ text, unbroken, mark }: { text: string; unbroken: readonly str
 /** What the office manager does, and the one text their IT can work from. */
 function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const tCollaboration = useTranslations(collaborationCopy)
   const tUpdates = useTranslations(cadUpdatesCopy)
   const [copied, setCopied] = useState<'yes' | 'refused' | null>(null)
   const [reads, setReads] = useState(false)
@@ -111,7 +110,9 @@ function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.El
         <Step number={5}>
           <span className="flex flex-col gap-2" data-testid="cad-rollout-updates">
             <span>{t('install.office.mine.updates', { choice: tUpdates('card.title') })}</span>
-            <span>{t('install.office.mine.updatesTold', { inbox: tCollaboration('inbox.navLabel') })}</span>
+            <span>
+              <InboxSentence say={(inbox) => t('install.office.mine.updatesTold', { inbox })} />
+            </span>
             <span>{t('install.office.mine.updatesDo')}</span>
           </span>
           <span className="mt-1 block">

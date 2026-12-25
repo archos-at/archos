@@ -55,19 +55,19 @@ export async function currentOffer(env: NodeJS.ProcessEnv = process.env): Promis
   return { installers: CAD_SYSTEMS.flatMap((system) => addressedInstaller(system, env) ?? []), release: null, rules }
 }
 
-/** How the version a computer has stands to the one it should run; a version that is not dotted numbers stands nowhere. A newer one held back from it by a rollout is not named. */
+/** How the version a computer has stands to the one it should run; a version that is not dotted numbers stands nowhere. A newer one held back from it by a rollout is not named; one it runs past, a preview build, is. */
 export function versionStanding(
   offer: CadOffer,
   computer: Pick<CadDevice, 'id' | 'platform'>,
   has: string | null
-): Pick<OfficeComputerView, 'newerVersion' | 'knownNewest'> {
+): Pick<OfficeComputerView, 'newerVersion' | 'knownNewest' | 'previewAfter'> {
   const offered = offer.release
     ? releasedVersionFor(offer.release, offer.rules, computer.platform)
     : (offer.installers.find(({ system }) => system === computer.platform)?.version ?? null)
-  if (offered === null || has === null || !DOTTED_NUMBERS.test(has)) return { newerVersion: null, knownNewest: false }
+  if (offered === null || has === null || !DOTTED_NUMBERS.test(has)) return { newerVersion: null, knownNewest: false, previewAfter: null }
   const isNewer = isLaterVersion(offered, has)
   const reaches = offer.release === null || inRollout(computer.id, offered, offer.rules.shares[offered])
-  return { newerVersion: isNewer && reaches ? offered : null, knownNewest: !isNewer }
+  return { newerVersion: isNewer && reaches ? offered : null, knownNewest: !isNewer, previewAfter: isLaterVersion(has, offered) ? offered : null }
 }
 
 export function newerArrival(

@@ -146,7 +146,7 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
         </section>
         )}
         {(devices.length > 0 || host.inside) && (
-          <OnThisComputer systems={installedOn} versions={devices.flatMap((device) => (device.version ? [`${said(device).title}: ${device.version}`] : []))} />
+          <OnThisComputer systems={installedOn} versions={devices.flatMap((device) => (device.version ? [{ computer: said(device).title, version: device.version }] : []))} />
         )}
       </CardContent>
       <EndConnectionDialog leaving={leaving} onClose={() => setLeaving(null)} onEnd={disconnect} />
@@ -155,13 +155,15 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
 }
 
 /** What a person asks once it is installed: what happens to the model, what was installed, and how it goes away again. */
-function OnThisComputer({ systems, versions }: { systems: ReadonlySet<string | null>; versions: readonly string[] }): JSX.Element {
+function OnThisComputer({ systems, versions }: { systems: ReadonlySet<string | null>; versions: readonly { computer: string; version: string }[] }): JSX.Element {
   const t = useTranslations(cadCopy)
   const nameOf = usePlaceName()
+  const distinct = new Set(versions.map(({ version }) => version))
+  const versionText = distinct.size === 1 ? [...distinct][0] : versions.map((each) => t('connect.about.version.on', each)).join(', ')
   const facts = [
     { key: 'model', text: t('connect.about.model.text') },
     { key: 'installed', text: t('connect.about.installed.text') },
-    ...(versions.length > 0 ? [{ key: 'version', text: t('connect.about.version.text', { computers: versions.join(', ') }) } as const] : []),
+    ...(versionText ? [{ key: 'version', text: versionText } as const] : []),
     { key: 'updates', text: t('connect.about.updates.text') },
     { key: 'removal', text: [systems.has('windows') && t('connect.about.removal.windows'), systems.has('macos') && t('connect.about.removal.macos'), t('connect.about.removal.text')].filter(Boolean).join(' ') },
   ] as const

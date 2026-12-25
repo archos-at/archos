@@ -62,6 +62,15 @@ describe('the computers of the office', () => {
     expect(older).toHaveTextContent(/in Archicad 0\.9\.2.*neue Version 1\.0\.0 ist da, Ihre IT installiert sie/)
   })
 
+  it('calls a build later than the last release a preview of it, not the newest', async () => {
+    const [current] = officeComputers
+    const preview = { ...current, version: '1.0.3', previewAfter: '1.0.0' }
+    draw(<OfficeComputersCard seesAll client={client({ computers: () => Promise.resolve({ computers: [preview], notConnected: [] }) })} />)
+    const computer = await screen.findByTestId('office-computer')
+    expect(computer).toHaveTextContent('in Archicad 1.0.3 · eine Vorabversion, neuer als die zuletzt erschienene 1.0.0')
+    expect(computer).not.toHaveTextContent('keine neuere Version vorhanden')
+  })
+
   it('says what else can call something out of date, and what to do about each', async () => {
     draw(<OfficeComputersCard seesAll client={client()} />)
     await screen.findAllByTestId('office-computer')

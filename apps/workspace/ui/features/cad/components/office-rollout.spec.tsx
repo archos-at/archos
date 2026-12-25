@@ -160,7 +160,7 @@ describe('what the office sends its IT', () => {
     const [computer, workspace, provider, ...more] = within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem').map((place) => place.textContent)
     expect(more).toEqual([])
     expect(computer).toContain('Die Archicad-Datei bleibt hier.')
-    expect(workspace).toMatch(/in Wien.*kommt es erst dann als 3D-Kopie dorthin, wenn die Person, die es in Archicad offen hat, dort einmal „Ins Projekt kopieren“ gewählt hat\..*Ohne Projekt wird nichts kopiert/)
+    expect(workspace).toMatch(/in Wien.*Ein Modell kommt erst als 3D-Kopie in ein Projekt, wenn die Person, die es in Archicad offen hat, einmal zustimmt\..*seinen Namen, seine Archicad-Version und die Namen der offenen Modelle.*Ohne Projekt wird nichts kopiert/)
     expect(provider).toMatch(/auch außerhalb der EU.*Die KI-Anbieter behalten nichts von Ihrem Büro\. Fragen, Dokumente und Antworten werden dort nicht gespeichert/)
     cleanup()
     keeping = { kind: 'allowed' }
@@ -318,7 +318,8 @@ describe('new versions, later', () => {
     card(WINDOWS)
     const updates = screen.getByTestId('cad-rollout-updates')
     expect(updates).toHaveTextContent('Sie kommen in der Regel von selbst')
-    expect(updates).toHaveTextContent(`unter „${collaborationCopy.messages.de.inbox.navLabel}“, keine E-Mail, einmal je Rechner und Version.`)
+    expect(updates).toHaveTextContent(`bekommen alle, die die Personen verwalten, eine Nachricht im ${collaborationCopy.messages.de.inbox.navLabel}, keine E-Mail, einmal je Rechner und Version.`)
+    expect(within(updates).getByRole('link', { name: collaborationCopy.messages.de.inbox.navLabel })).toHaveAttribute('href', '/app/inbox')
     expect(updates).toHaveTextContent('Keine Nachricht kommt, wenn Ihre IT Updates abgeschaltet hat oder eine Version nur nicht durchkommt')
     expect(leadsTo('Verbundene Rechner des Büros')).toBe('/app/organization/cad#office-computers')
   })
@@ -330,6 +331,11 @@ describe('new versions, later', () => {
     expect(text()).toMatch(/in Archicad\\policy/)
     expect(text()).toContain(`für ${MAC_POLICY_DOMAIN}.`)
     expect(text()).toContain('darin steht „automatic“; zum Abschalten auf „off“ oder „notify“ ändern')
+  })
+
+  it('tells the IT what a computer reports and how to keep it to failures or to nothing, in the same template', () => {
+    card(WINDOWS, MACOS)
+    expect(text()).toMatch(/Einstellung „Telemetry“: „on“ \(Voreinstellung: wie es genutzt wird und was schiefging\), „errors“ \(nur was schiefging\) oder „off“ \(nichts außer dem, was die Verbindung braucht\)\. Sie steht in derselben Vorlage und demselben Profil wie „Updates“\./)
     expect(text()).toContain('nur, wenn Sie unten „notify“ oder „off“ einstellen')
     expect(text()).toContain(`/Library/Application Support/WorkspacePanel/policy/${MAC_POLICY_DOMAIN}.mobileconfig`)
   })
@@ -338,7 +344,7 @@ describe('new versions, later', () => {
 describe('when a model is copied', () => {
   const rule = copyRule(createTranslator(cadCopy.messages.de))
 
-  it('is said by the one rule, word for word, on the card, in the text for the IT and in the table of what is copied', async () => {
+  it('is said by the one rule, word for word, in the text for the IT and in the table of what is copied, and once in short beside it', async () => {
     const office: OfficeCadClient = {
       computers: () => Promise.resolve({ computers: [], notConnected: [] }),
       endComputer: () => Promise.resolve(),
@@ -358,7 +364,9 @@ describe('when a model is copied', () => {
     )
     unfoldAll()
     expect(rule).toContain('„Ins Projekt kopieren“ gewählt hat')
-    expect(within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem')[1]).toHaveTextContent(rule)
+    const where = within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem')[1]
+    expect(where).not.toHaveTextContent(rule)
+    expect(within(where).getByRole('link', { name: 'Was aus Archicad ins Projekt kopiert wird' })).toHaveAttribute('href', '/app/organization/cad#office-copies')
     expect(text()).toContain(`Danach: ${rule}`)
     expect(screen.getByText('Wann').parentElement).toHaveTextContent(rule)
     expect(document.body.textContent).not.toMatch(/von selbst in 3D hierher kopiert|kopiert .* es von selbst dorthin/)

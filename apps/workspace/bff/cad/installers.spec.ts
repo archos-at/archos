@@ -37,15 +37,15 @@ describe('the installers on offer', () => {
   })
 
   it.each([
-    ['an older build of the same release', '1.2.0.56', '1.2.0.57', false],
-    ['a build before the builds had numbers', '1.2.0', '1.2.0.57', false],
-    ['a build with a number of fewer digits', '1.2.0.9', '1.2.0.57', false],
-    ['the very build on offer', '1.2.0.57', null, true],
-    ['a later build than is on offer', '1.2.0.100', null, true],
-    ['a version that is no version', 'from source', null, false],
-  ])('tells a computer that runs %s (%s) of the newer build %s', async (_case, has, newer, newest) => {
+    ['an older build of the same release', '1.2.0.56', '1.2.0.57', false, null],
+    ['a build before the builds had numbers', '1.2.0', '1.2.0.57', false, null],
+    ['a build with a number of fewer digits', '1.2.0.9', '1.2.0.57', false, null],
+    ['the very build on offer', '1.2.0.57', null, true, null],
+    ['a later build than is on offer', '1.2.0.100', null, true, '1.2.0.57'],
+    ['a version that is no version', 'from source', null, false, null],
+  ])('tells a computer that runs %s (%s) of the newer build %s', async (_case, has, newer, newest, previewAfter) => {
     const offered = env({ CAD_INSTALLER_WINDOWS_URL: 'https://files.example.test/ARCHOS-in-Archicad-1.2.0.57.exe' })
-    expect(await standing('windows', has, offered)).toEqual({ newerVersion: newer, knownNewest: newest })
+    expect(await standing('windows', has, offered)).toEqual({ newerVersion: newer, knownNewest: newest, previewAfter })
   })
 
   it('knows no other system', async () => {

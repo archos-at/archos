@@ -9,7 +9,16 @@ improvements:
   - >
     The office's Archicad page opens on the connected computers. Setting up for the whole office is one line until
     you open it, and the longer explanations of new versions and of what is copied wait behind a click.
+  - >
+    Your profile names every part installed with Archicad, including the connection program in the background and the
+    one that looks for new versions, and the text for your IT names the setting for what a computer reports. When a
+    version waits for approval, the notice points to the inbox with a link.
+  - >
+    When you connect Archicad, it says plainly that nothing is copied into a project before you agree in the palette.
 fixes:
+  - >
+    A computer running a preview build is no longer called the newest version: the page says it runs ahead of the last
+    release.
   - >
     A change card no longer shows a success tick when one of its steps failed in Archicad, and it warns when a door
     would open onto the same room on both sides after the change.

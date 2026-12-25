@@ -52,6 +52,8 @@ export const cadInstall = {
       },
       workspace: {
         name: 'At {productName}, in {place}',
+        copied: 'A model only goes into a project as a 3D copy once the person who has it open in Archicad agrees.',
+        reported: 'Each computer reports its name, its Archicad version and the names of its open models here, so the office sees who works with what.',
         without: 'Without a project nothing is copied. Questions and answers are kept here too, as in every chat.',
         security: 'More about data security',
       },
@@ -80,7 +82,7 @@ export const cadInstall = {
       send: 'Send your IT this finished text. The link to the file is in it.',
       updates:
         'Later, new versions: they usually arrive by themselves as soon as someone on the computer is signed in to {productName}. Your IT has nothing to do for that. The office chooses from when, under “{choice}”.',
-      updatesTold: 'If a new version needs the office’s approval or your IT, whoever manages the people gets a message in {productName} under “{inbox}”, no e-mail, once per computer and version. No message comes if your IT switched updates off, or if a version just does not get through, for example because Archicad is never closed. That shows only in the list.',
+      updatesTold: 'If a new version waits for the office’s approval or for your IT, everyone who manages the people gets a message in the {inbox}, no e-mail, once per computer and version. No message comes if your IT switched updates off, or if a version just does not get through, for example because Archicad is never closed. That shows only in the list.',
       updatesDo: 'What to do then is in the list beside the computer. If the version waits for approval, approve it. If your IT installs it, send them the same text again: it always has the link to the newest file.',
     },
     its: {
@@ -133,6 +135,7 @@ export const cadInstall = {
         windows: 'Windows, switching off, as administrator (notify instead of off also works). For Group Policy or Intune, the template is after the installation in {folder}',
         macos: 'Mac: with a configuration profile (for example with Jamf) for {domain}. An example profile is after the installation at {folder} (it says “automatic”; change it to “off” or “notify” to switch updates off)',
       },
+      reports: 'What a computer reports so that we find faults and improve {productName}, per computer: setting “Telemetry”: “on” (the default: how it is used and what went wrong), “errors” (only what went wrong) or “off” (nothing beyond what the connection needs). It is in the same template and profile as “Updates”.',
       downloads: 'The files come from {hosts}. This address, and the ones it redirects to, have to be reachable, for new versions too.',
       remove: 'Removing ({system}), with Archicad closed:',
       signIn: 'After removing it: a sign-in left behind in a user account stops working once the office ends the connection of this computer: {address}. Which one is left behind:',
