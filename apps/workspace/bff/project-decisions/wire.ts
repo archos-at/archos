@@ -4,8 +4,6 @@ import { calendarDaySchema } from '@/lib/calendar-day'
 import {
   DECISION_ACTS,
   DECISION_ANSWERS,
-  DECISION_DOCUMENT_KINDS,
-  DECISION_DOCUMENT_STATES,
   DECISION_SOURCES,
   DECISION_STANDINGS,
   MAX_ANSWERS_AT_ONCE,
@@ -19,7 +17,9 @@ import {
   MAX_DECISION_STATEMENT,
   MAX_REPLACED_AT_ONCE,
 } from './vocabulary'
+import { decisionViewSchema, linkedDecisionSchema } from './view'
 
+export * from './view'
 export {
   DECISION_REFUSAL,
   MAX_DECIDER_NAME,
@@ -219,74 +219,6 @@ export const listDecisionsQuerySchema = z.object({
 })
 export type ListDecisionsQuery = z.infer<typeof listDecisionsQuerySchema>
 
-export const linkedDecisionSchema = z.object({
-  decisionId: z.string().nullable(),
-  number: z.number().nullable(),
-  statement: z.string().nullable(),
-  confirmed: z.boolean(),
-})
-export type LinkedDecision = z.infer<typeof linkedDecisionSchema>
-
-export const decisionSourceSchema = z.object({
-  id: z.string(),
-  label: z.string().nullable(),
-  quote: z.string().nullable(),
-  documentName: z.string().nullable(),
-  documentId: z.string().nullable(),
-  kind: z.enum(DECISION_DOCUMENT_KINDS).nullable(),
-  state: z.enum(DECISION_DOCUMENT_STATES).nullable(),
-  changedAt: z.string().nullable(),
-  versionId: z.string().nullable(),
-  addedByName: z.string().nullable(),
-  addedAt: z.string(),
-  mayTakeOff: z.boolean(),
-})
-export type DecisionSourceView = z.infer<typeof decisionSourceSchema>
-
-export const decisionViewSchema = z.object({
-  id: z.string(),
-  number: z.number(),
-  path: z.string(),
-  statement: z.string(),
-  question: z.string().nullable(),
-  folder: z.string().nullable(),
-  appliesTo: z.string().nullable(),
-  standing: z.enum(DECISION_STANDINGS),
-  decidedByUserId: z.string().nullable(),
-  decidedByName: z.string().nullable(),
-  decidedOn: z.string().nullable(),
-  withoutProof: z.boolean(),
-  reason: z.string().nullable(),
-  askedUserId: z.string().nullable(),
-  askedName: z.string().nullable(),
-  confirmedByUserId: z.string().nullable(),
-  confirmedByName: z.string().nullable(),
-  confirmedAt: z.string().nullable(),
-  internal: z.boolean(),
-  replaces: z.array(linkedDecisionSchema),
-  replacedBy: z.array(linkedDecisionSchema),
-  sources: z.array(decisionSourceSchema),
-  revision: z.number(),
-  createdByName: z.string().nullable(),
-  byAgent: z.boolean(),
-  createdAt: z.string(),
-  questionByName: z.string().nullable(),
-  questionAt: z.string().nullable(),
-  readByNames: z.array(z.string()).nullable(),
-  alongside: z.array(z.object({ decisionId: z.string(), number: z.number(), statement: z.string(), folder: z.string().nullable(), appliesTo: z.string().nullable() })),
-  remindedAt: z.string().nullable(),
-  promisedFor: z.string().nullable(),
-  may: z.object({ remind: z.boolean(), answer: z.boolean(), takeBack: z.boolean(), withdraw: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean(), attach: z.boolean() }),
-  waitsForMe: z.boolean(),
-})
-export type DecisionView = z.infer<typeof decisionViewSchema>
-
-export const namedDecisionSchema = decisionViewSchema.pick({
-  id: true, number: true, statement: true, question: true, standing: true, folder: true, appliesTo: true, reason: true, decidedByName: true, decidedOn: true, withoutProof: true,
-  internal: true, readByNames: true, askedName: true, replaces: true, alongside: true, sources: true, revision: true,
-})
-export type NamedDecision = z.infer<typeof namedDecisionSchema>
-
 export const decisionFolderSchema = z.object({ name: z.string(), holds: z.number(), unconfirmed: z.number(), open: z.number(), replaced: z.number() })
 export type DecisionFolder = z.infer<typeof decisionFolderSchema>
 
@@ -346,12 +278,3 @@ export const renameDecisionFolderSchema = z
 export type RenameDecisionFolderRequest = z.infer<typeof renameDecisionFolderSchema>
 /** Afterwards nobody can tell what lay where, so an agent never does it alone. */
 export const mixesFolders = ({ from, to, join }: Partial<RenameDecisionFolderRequest>): boolean => join === true || from === null || to === null
-
-export const DECISION_PARAM = 'decision'
-export const decisionsHref = (projectId: string): string => `/app/projects/${encodeURIComponent(projectId)}/files/decisions`
-/** The readable address: the number decides, the folder is for whoever reads it. */
-export const decisionHref = (projectId: string, { folder, number }: { folder: string | null; number: number }): string =>
-  [decisionsHref(projectId), ...(folder === null ? [] : [encodeURIComponent(folder)]), number].join('/')
-export const decisionIdHref = (projectId: string, decisionId: string): string => `${decisionsHref(projectId)}?${DECISION_PARAM}=${encodeURIComponent(decisionId)}`
-export const DECISIONS_WAITING_PARAM = 'waiting'
-export const decisionsWaitingHref = (projectId: string): string => `${decisionsHref(projectId)}?${DECISIONS_WAITING_PARAM}=me`

@@ -6,7 +6,7 @@ import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import { isNotTrue, atInstant, notAfterInstant } from '@/lib/db/predicates'
 import { canonicalItem } from './canonical-rows'
 import { foldedOnItsAnchor, groupAnchorPattern, type InboxTypeScope, isIn, typeFilter } from './inbox-item-predicates'
-import { NEVER_PUT_AWAY } from './inbox-state'
+import { NEVER_PUT_AWAY } from './inbox-vocabulary'
 import { storedInboxTypesOf } from './types'
 
 const mayBePutAway = notInArray(inboxItems.type, [...NEVER_PUT_AWAY])

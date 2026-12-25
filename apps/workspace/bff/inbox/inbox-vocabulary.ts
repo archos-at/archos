@@ -57,3 +57,5 @@ export const INBOX_ITEM_TYPES = [
   'decision.answered',
 ] as const
 export type InboxItemType = (typeof INBOX_ITEM_TYPES)[number]
+
+export const NEVER_PUT_AWAY: readonly InboxItemType[] = ['decision.confirm_requested']

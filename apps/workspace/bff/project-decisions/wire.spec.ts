@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decisionPath } from './address'
-import { answerDecisionsSchema, decisionHref, recordDecisionSchema, setReplacedSchema } from './wire'
+import { decisionHref } from './href'
+import { answerDecisionsSchema, recordDecisionSchema, setReplacedSchema } from './wire'
 
 const ID = '7c1d6f0e-4b52-4c1e-9a0b-3f5e2d8a1c44'
 const answers = (given: Record<string, unknown>) => answerDecisionsSchema.safeParse({ answers: [{ decisionId: ID, revision: 1, ...given }] }).success

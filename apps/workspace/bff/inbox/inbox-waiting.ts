@@ -6,7 +6,7 @@ import { listUnansweredGuests, type UnansweredGuest } from '@/lib/drawing-review
 import { publishToUser } from '@/lib/events/bus'
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
 import { decisionsAwaitedBy, remindOfDecision, type Awaited } from '@/lib/project-decisions/reminders'
-import { decisionHref } from '@/lib/project-decisions/wire'
+import { decisionHref } from '@/lib/project-decisions/href'
 import { listProjectNamesInOrg } from '@/lib/projects/repository'
 import { enqueueInboxPushes } from '@/lib/push/enqueue'
 import { resolvePeople } from '@/lib/sharing/directory'

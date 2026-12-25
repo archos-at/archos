@@ -2,7 +2,7 @@ import 'server-only'
 
 import { PERSONAL_SHELF_COLLECTION_PREFIX } from '@/lib/personal-shelf/collection'
 import { projectIssueHref } from '@/lib/project-issues/wire'
-import { decisionHref, decisionIdHref } from '@/lib/project-decisions/wire'
+import { decisionHref, decisionIdHref } from '@/lib/project-decisions/href'
 import { SEARCH_KINDS, type SearchKind } from '@/lib/search/search-wire'
 import { describeResource } from '@/lib/sharing/registry'
 import type { OperationInput } from './dispatch'

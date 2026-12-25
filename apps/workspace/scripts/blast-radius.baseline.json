@@ -694,6 +694,8 @@
   "bff/pricing/service.ts": 472,
   "bff/product-feedback/repository.ts": 546,
   "bff/product-feedback/types.ts": 562,
+  "bff/project-decisions/view.ts": 444,
+  "bff/project-decisions/vocabulary.ts": 595,
   "bff/project-intake/class-shift.ts": 452,
   "bff/project-intake/derivation-view.ts": 452,
   "bff/project-intake/derivations.ts": 459,

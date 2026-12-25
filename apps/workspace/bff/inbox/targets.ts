@@ -13,7 +13,7 @@ import {
   PROPOSAL_ANCHORED_INBOX_TYPES,
   REVISION_INBOX_TYPES,
 } from './registry'
-import { decisionIdHref, decisionsWaitingHref } from '@/lib/project-decisions/wire'
+import { decisionIdHref, decisionsWaitingHref } from '@/lib/project-decisions/href'
 import { findOwnUploadBatch } from '@/lib/upload-batches/service'
 import { getOwnProductFeedback } from '@/lib/product-feedback/repository'
 import { feedbackThreadHref } from '@/lib/product-feedback/types'

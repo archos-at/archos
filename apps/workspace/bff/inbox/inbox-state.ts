@@ -1,4 +1,4 @@
-import { INBOX_ITEM_TYPES, type InboxItemType } from './inbox-vocabulary'
+import { INBOX_ITEM_TYPES, NEVER_PUT_AWAY, type InboxItemType } from './inbox-vocabulary'
 import type { InboxItemView } from './types'
 
 /** The four places an item can be. It is always in exactly one, and `placeOf` is the only thing that says which. */
@@ -67,8 +67,6 @@ export const INBOX_SETTLED_BY: Partial<Record<InboxItemType, InboxSettledBy>> = 
   'base_knowledge.new_edition': 'remedy',
   'document.mentioned': 'finish',
 }
-
-export const NEVER_PUT_AWAY: readonly InboxItemType[] = ['decision.confirm_requested']
 
 export const ENDED_BY_READER: readonly InboxItemType[] = INBOX_ITEM_TYPES.filter((type) => INBOX_SETTLED_BY[type] === 'finish')
 
