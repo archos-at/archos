@@ -548,6 +548,13 @@
         "projectsSearched": {
           "type": "integer"
         },
+        "projectsUnread": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Names of projects the caller may open that could not be read this time."
+        },
         "nextOffset": {
           "type": [
             "integer",
@@ -579,6 +586,7 @@
         "hits",
         "projectsInScope",
         "projectsSearched",
+        "projectsUnread",
         "nextOffset",
         "handOut"
       ]

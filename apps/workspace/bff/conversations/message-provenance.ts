@@ -262,10 +262,6 @@ export const ANSWER_DEGRADED_REASONS = [
   'basis_unread',
 ] as const
 
-export const LEGACY_DEGRADED_REASON: Readonly<Record<string, AnswerDegradedReason>> = {
-  grundlage_unread: 'basis_unread',
-}
-
 const stringList = (value: unknown, maxItems: number, maxChars: number): string[] | undefined => {
   if (!Array.isArray(value)) return undefined
   const items = value
@@ -573,12 +569,7 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
     const reasons = [
       ...new Set(
         input.degradedReasons
-          .map((reason) =>
-            oneOf(
-              typeof reason === 'string' ? (LEGACY_DEGRADED_REASON[reason] ?? reason) : reason,
-              ANSWER_DEGRADED_REASONS
-            )
-          )
+          .map((reason) => oneOf(reason, ANSWER_DEGRADED_REASONS))
           .filter((reason): reason is AnswerDegradedReason => reason !== undefined)
       ),
     ]

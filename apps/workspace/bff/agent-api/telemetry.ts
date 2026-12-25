@@ -1,13 +1,16 @@
+import type { FileAllowance } from './run-files'
 import 'server-only'
 
 import { captureServer } from '@/lib/analytics/posthog-server'
-import { type DoorCallTrace, recordToolCallTrace } from '@/lib/langfuse/tool-call-trace'
+import { type DoorCallTrace, reasonOf, recordToolCallTrace } from '@/lib/langfuse/tool-call-trace'
 import { type CallDoor, callDoorOf, sessionSourceOf } from './call-origin'
 import { variantOfRoute } from './catalog/merged-routes'
 import type { Confirmation } from './confirmation'
+import type { OperationClass } from './operation-class'
 import type { CallDecision } from './policy'
 import type { AgentPrincipal } from './principal'
 import type { ProposalBudget } from './proposal-budget'
+import type { Why } from './refusal-reason'
 
 export interface McpCallContext {
   principal: AgentPrincipal
@@ -20,6 +23,10 @@ export interface McpCallContext {
   via?: CallVia
   askPath?: AskPath
   codeRun?: true
+  /** The caller puts a file answer on disk, so it is streamed rather than sent in the result, within what the run may still read. */
+  takesFiles?: FileAllowance
+  /** The one class of operation the tool or script this call came through may run. */
+  only?: OperationClass
   answersRunsAsTasks?: boolean
   proposals?: ProposalBudget
 }
@@ -64,19 +71,24 @@ export function recordOperationCalled(
     problemCode?: string
     looks?: Readonly<Record<string, string | number>>
     notShown?: string
+    /** Given when `operation` is a door name, which may also be the route of its default variant; `null` for none. */
+    variant?: string | null
+    why?: Why
   },
 ): void {
   const { principal } = ctx
   const endedAt = Date.now()
-  const of = call.operation === null ? undefined : variantOfRoute(call.operation)
+  const of = call.operation === null || call.variant !== undefined ? undefined : variantOfRoute(call.operation)
   const operation = of?.operation ?? call.operation
-  const variant = of?.variant ?? null
+  const variant = of?.variant ?? call.variant ?? null
+  const why = call.status < 400 ? {} : (call.why ?? {})
   void recordToolCallTrace({
     operation,
     variant,
     ...(call.problemCode ? { problemCode: call.problemCode } : {}),
     ...(call.looks ? { looks: call.looks } : {}),
     ...(call.notShown ? { notShown: call.notShown } : {}),
+    ...why,
     domain: call.domain,
     door: callDoorOf(ctx),
     decision: call.decision,
@@ -107,6 +119,7 @@ export function recordOperationCalled(
       decision: call.decision,
       ...(ctx.decisionSource ? { decision_source: ctx.decisionSource } : {}),
       status: call.status,
+      ...(call.status < 400 ? {} : { reason: reasonOf({ ...call, ...why }), ...(why.fields?.length ? { fields: why.fields.join(',') } : {}) }),
       duration_ms: endedAt - call.startedAt,
       client_id: principal.clientId,
       ...protocolProperties(ctx),

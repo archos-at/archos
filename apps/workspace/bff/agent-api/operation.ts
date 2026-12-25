@@ -50,6 +50,8 @@ export interface AgentOperation {
   readonly shownOnce?: readonly string[]
   readonly bodyEncoding?: BodyEncoding
   readonly binaryResponse?: readonly string[]
+  /** What a script-run call leaves out means here, where it differs from a direct call. */
+  readonly scriptDefaults?: OperationExample
   readonly readOnly?: boolean
   readonly destructive?: boolean
   readonly personDecides?: true
@@ -103,7 +105,6 @@ export type ProposalEnd = { as: 'done' } | { as: 'failed'; reason: string } | { 
 export interface PreparedWrite {
   readonly operation: string
   readonly input: OperationInput
-  /** What the person is asked, in a sentence of theirs; without it the operation's own summary. */
   readonly summary?: string
 }
 
@@ -227,7 +228,7 @@ export function isCodeOperation(op: DoorOperation, values?: readonly string[]): 
   return shown.length > 0 && codeValuesOf(op, shown).length === shown.length
 }
 
-export const CODE_MODE_LINE = 'It runs only from code mode: name the operation in a script-run script and call it there, not with call-operation. search-operations with `code: true` lists it.'
+export const CODE_MODE_LINE = 'It runs only from code mode: name the operation in a script-run script and call it there, not directly. search-operations with `code: true` lists it.'
 
 export function isDestructiveVariant(routes: VariantRoutes): boolean {
   return routesOf(routes).some((route) => routeAnnotations(route).destructiveHint)

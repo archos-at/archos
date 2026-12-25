@@ -112,6 +112,7 @@ backend:
   - 'apps/workspace/app/api/internal/usage/route.ts'
   - 'apps/workspace/app/icon.svg'
   - 'apps/workspace/backfills/files-adopt-stored-objects/backfill.json'
+  - 'apps/workspace/backfills/qdrant-removed-field-indexes/backfill.json'
   - 'apps/workspace/bff/agent-api/backend-operations.ts'
   - 'apps/workspace/bff/agent-api/catalog/merged-routes.ts'
   - 'apps/workspace/bff/agent-api/exposure.config.ts'
@@ -281,6 +282,15 @@ workspace:
   - 'taskfiles/files.yml'
   # The card-schemas hook fails a card model change that leaves this file behind.
   - 'contracts/cards/schemas.json'
+  # bff/agent-api/script-run-files.integration.spec.ts builds and starts the code runner.
+  - 'apps/code-runner/src/**'
+  - 'apps/code-runner/bin/**'
+  - 'apps/code-runner/build/**'
+  - 'apps/code-runner/config.capnp'
+  - 'apps/code-runner/libraries.json'
+  - 'apps/code-runner/package.json'
+  - 'apps/code-runner/bun.lock'
+  - 'taskfiles/code-runner.yml'
   # The same wire v2 recordings, read by the UI's store and socket specs
   # (apps/workspace/tests/test-utils/wire-v2-fixtures.ts).
   - 'contracts/wire/**'

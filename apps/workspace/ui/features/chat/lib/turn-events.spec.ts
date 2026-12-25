@@ -202,6 +202,10 @@ describe('answerDegradations', () => {
     expect(answerDegradations(steps)).toEqual(['no_valid_citations', 'no_report_file'])
   })
 
+  test('a step stored with the former reason token still says the basis was not read', () => {
+    expect(answerDegradations([technical('degraded', { degraded: true, reasons: ['grundlage_unread'] })])).toEqual(['basis_unread'])
+  })
+
   test('no record is the ordinary case', () => {
     expect(answerDegradations(fixtureSteps('turn-answered.jsonl'))).toEqual([])
   })

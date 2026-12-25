@@ -1,3 +1,4 @@
+import workspacePackage from '../../package.json'
 import catalogue from './view-libraries.json'
 
 export interface ViewLibrary {
@@ -9,9 +10,17 @@ export interface ViewLibrary {
 export const VIEW_LIBRARIES_ROOT = catalogue.root
 const isStaged = (entry: [string, string | undefined]): entry is [string, string] => entry[1] !== undefined
 
+const pins: Readonly<Record<string, string>> = workspacePackage.dependencies
+
+function pinnedVersion(name: string): string {
+  const version = pins[name]
+  if (!version) throw new Error(`package.json does not pin the view library ${name}`)
+  return version
+}
+
 export const VIEW_LIBRARIES: readonly ViewLibrary[] = catalogue.libraries.map((library) => ({
   package: library.package,
-  version: library.version,
+  version: pinnedVersion(library.package),
   files: Object.fromEntries(Object.entries(library.files).filter(isStaged)),
 }))
 

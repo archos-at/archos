@@ -1365,64 +1365,6 @@
       "title": "InteractionOption",
       "type": "object"
     },
-    "InteractionRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "conversation_id": {
-          "minLength": 1,
-          "title": "Conversation Id",
-          "type": "string"
-        },
-        "name": {
-          "const": "interaction_request",
-          "default": "interaction_request",
-          "title": "Name",
-          "type": "string"
-        },
-        "seq": {
-          "minimum": 0,
-          "title": "Seq",
-          "type": "integer"
-        },
-        "ts": {
-          "minimum": 0,
-          "title": "Ts",
-          "type": "integer"
-        },
-        "turn_id": {
-          "minLength": 1,
-          "title": "Turn Id",
-          "type": "string"
-        },
-        "type": {
-          "const": "CUSTOM",
-          "default": "CUSTOM",
-          "title": "Type",
-          "type": "string"
-        },
-        "v": {
-          "const": 2,
-          "default": 2,
-          "title": "V",
-          "type": "integer"
-        },
-        "value": {
-          "$ref": "#/$defs/InteractionRequestValue"
-        }
-      },
-      "required": [
-        "value",
-        "conversation_id",
-        "turn_id",
-        "seq",
-        "ts",
-        "type",
-        "name",
-        "v"
-      ],
-      "title": "InteractionRequest",
-      "type": "object"
-    },
     "InteractionRequestValue": {
       "additionalProperties": false,
       "properties": {
@@ -1497,89 +1439,6 @@
         "expires_at"
       ],
       "title": "InteractionRequestValue",
-      "type": "object"
-    },
-    "InteractionResolved": {
-      "additionalProperties": false,
-      "properties": {
-        "conversation_id": {
-          "minLength": 1,
-          "title": "Conversation Id",
-          "type": "string"
-        },
-        "name": {
-          "const": "interaction_resolved",
-          "default": "interaction_resolved",
-          "title": "Name",
-          "type": "string"
-        },
-        "seq": {
-          "minimum": 0,
-          "title": "Seq",
-          "type": "integer"
-        },
-        "ts": {
-          "minimum": 0,
-          "title": "Ts",
-          "type": "integer"
-        },
-        "turn_id": {
-          "minLength": 1,
-          "title": "Turn Id",
-          "type": "string"
-        },
-        "type": {
-          "const": "CUSTOM",
-          "default": "CUSTOM",
-          "title": "Type",
-          "type": "string"
-        },
-        "v": {
-          "const": 2,
-          "default": 2,
-          "title": "V",
-          "type": "integer"
-        },
-        "value": {
-          "$ref": "#/$defs/InteractionResolvedValue"
-        }
-      },
-      "required": [
-        "value",
-        "conversation_id",
-        "turn_id",
-        "seq",
-        "ts",
-        "type",
-        "name",
-        "v"
-      ],
-      "title": "InteractionResolved",
-      "type": "object"
-    },
-    "InteractionResolvedValue": {
-      "additionalProperties": false,
-      "properties": {
-        "interaction_id": {
-          "minLength": 1,
-          "title": "Interaction Id",
-          "type": "string"
-        },
-        "outcome": {
-          "enum": [
-            "answered",
-            "expired",
-            "cancelled"
-          ],
-          "title": "Outcome",
-          "type": "string"
-        }
-      },
-      "required": [
-        "interaction_id",
-        "outcome"
-      ],
-      "title": "InteractionResolvedValue",
       "type": "object"
     },
     "InteractionResponse": {
@@ -2411,14 +2270,21 @@
       "additionalProperties": false,
       "properties": {
         "code": {
-          "enum": [
-            "workflow_error",
-            "auth_error",
-            "access_lost",
-            "interaction_expired"
+          "anyOf": [
+            {
+              "enum": [
+                "workflow_error",
+                "auth_error",
+                "access_lost"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ],
           "title": "Code",
-          "type": "string"
+          "x-unknown-as-null": true
         },
         "conversation_id": {
           "minLength": 1,
@@ -3938,19 +3804,6 @@
           "title": "Answer Confidence Capped Reason",
           "x-unknown-as-null": true
         },
-        "answer_confidence_reason": {
-          "anyOf": [
-            {
-              "maxLength": 300,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Answer Confidence Reason"
-        },
         "answer_confidence_version": {
           "anyOf": [
             {
@@ -4090,19 +3943,6 @@
           },
           "title": "Retrieval Ledger",
           "type": "array"
-        },
-        "retry_after_seconds": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Retry After Seconds"
         },
         "routing_decision": {
           "anyOf": [
@@ -4510,23 +4350,6 @@
           "description": "Post the answer as the agent's reply in the thread of focus_region.annotation_id, else of trigger.annotation_id, readable by everyone who can read the document. Ignored without either. Sent only to a server whose hello accepts 'user_message.reply_in_thread', and without a focus_region.annotation_id only to one that accepts 'user_message.reply_in_thread.trigger'.",
           "title": "Reply In Thread"
         },
-        "source_preset": {
-          "anyOf": [
-            {
-              "enum": [
-                "law",
-                "project",
-                "office"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Source Preset"
-        },
         "text": {
           "minLength": 1,
           "title": "Text",
@@ -4777,8 +4600,6 @@
                 "card": "#/$defs/Card",
                 "card_refused": "#/$defs/CardRefused",
                 "heartbeat": "#/$defs/Heartbeat",
-                "interaction_request": "#/$defs/InteractionRequest",
-                "interaction_resolved": "#/$defs/InteractionResolved",
                 "masthead": "#/$defs/Masthead",
                 "rejected": "#/$defs/Rejected",
                 "stage": "#/$defs/Stage",
@@ -4806,12 +4627,6 @@
               },
               {
                 "$ref": "#/$defs/Stage"
-              },
-              {
-                "$ref": "#/$defs/InteractionRequest"
-              },
-              {
-                "$ref": "#/$defs/InteractionResolved"
               },
               {
                 "$ref": "#/$defs/Rejected"
@@ -4874,8 +4689,6 @@
               "card": "#/$defs/Card",
               "card_refused": "#/$defs/CardRefused",
               "heartbeat": "#/$defs/Heartbeat",
-              "interaction_request": "#/$defs/InteractionRequest",
-              "interaction_resolved": "#/$defs/InteractionResolved",
               "masthead": "#/$defs/Masthead",
               "rejected": "#/$defs/Rejected",
               "stage": "#/$defs/Stage",
@@ -4903,12 +4716,6 @@
             },
             {
               "$ref": "#/$defs/Stage"
-            },
-            {
-              "$ref": "#/$defs/InteractionRequest"
-            },
-            {
-              "$ref": "#/$defs/InteractionResolved"
             },
             {
               "$ref": "#/$defs/Rejected"

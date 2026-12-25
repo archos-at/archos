@@ -6,6 +6,8 @@ import { SHORTCUTS_PREFERENCE_KEY } from '@/hooks/use-shortcuts-preference'
 import { ShellSearchButton } from './shell-search-button'
 import { useShellOverlays } from './shell-overlays'
 import { useProjectOverview } from './project-overview-entry'
+import { useRailSide } from './rail-side'
+import { JUMP_HINTS_AFTER_MS } from './shortcuts'
 
 const push = vi.fn()
 let pathname = '/app/projects'
@@ -236,6 +238,36 @@ describe('KeyboardShortcuts', () => {
 
     act(() => useShellOverlays.getState().setPaletteOpen(true))
     expect(await screen.findByPlaceholderText('Find files, chats and projects …')).toBeInTheDocument()
+  })
+
+  test('the first key of a jump, held for a moment, shows the second keys; a jump or a pause takes them away', async () => {
+    const shown = () => useShellOverlays.getState().jumpHints
+    render(<KeyboardShortcuts authRequired />)
+
+    fireEvent.keyDown(window, { key: 'g' })
+    expect(shown()).toBe(false)
+    await waitFor(() => expect(shown()).toBe(true))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(shown()).toBe(false)
+
+    fireEvent.keyDown(window, { key: 'g' })
+    fireEvent.keyDown(window, { key: 'o' })
+    await new Promise((resolve) => setTimeout(resolve, JUMP_HINTS_AFTER_MS + 40))
+    expect(shown()).toBe(false)
+  })
+
+  test('on a page of the office a jump stays with the side the rail shows, and the rail moves at once', () => {
+    pathname = '/app/inbox'
+    useRailSide.getState().stand({ mode: 'project', projectId: 'p2' })
+    render(<KeyboardShortcuts authRequired />)
+
+    fireEvent.keyDown(window, { key: 'g' })
+    fireEvent.keyDown(window, { key: 'f' })
+
+    expect(push).toHaveBeenCalledExactlyOnceWith('/app/projects/p2/files')
+    expect(useRailSide.getState().pending).toEqual({ mode: 'project', projectId: 'p2', path: '/app/projects/p2/files' })
+    useRailSide.getState().settle()
+    useRailSide.getState().stand(null)
   })
 
   test('keydown listener is removed on unmount', () => {

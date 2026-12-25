@@ -16,6 +16,7 @@ from httpx import AsyncClient
 from knowledge_layer.search import office_for
 
 from agent import project_context
+from agent.knowledge.base import RankedGroups
 from agent.knowledge.factory import clear_active_retriever
 from agent.knowledge.factory import set_active_retriever
 from agent.project_context import ORGANIZATION_ID_HEADER
@@ -83,7 +84,7 @@ def _retriever(seen: list[str | None]) -> MagicMock:
 
     async def search_grouped(query, collections, **_kwargs):
         seen.append(office_for(collections))
-        return []
+        return RankedGroups()
 
     retriever = MagicMock()
     retriever.backend_name = "test"

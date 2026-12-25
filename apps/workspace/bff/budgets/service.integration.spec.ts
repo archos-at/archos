@@ -186,20 +186,24 @@ describe.skipIf(!url)('budgets service against live Postgres', () => {
     { scope: 'organization' as const, subjectId: null },
     { scope: 'member' as const, subjectId: 'user_1' },
     { scope: 'project' as const, subjectId: 'project_1' },
-  ])('takes a new $scope limit after the office changed its unit, and only that one holds', async ({ scope, subjectId }) => {
+  ])('keeps one $scope limit per unit, so a new one leaves the other unit’s standing', async ({ scope, subjectId }) => {
     const { findActivePolicy, insertPolicySuperseding } = await import('./repository')
     const org = `org_unit_${scope}_${Date.now()}`
     const save = (unit: 'credit' | 'token', monthlyLimit: string) =>
       insertPolicySuperseding({ organizationId: org, scope, subjectId, unit, dailyLimit: null, monthlyLimit, createdBy: 'admin_1', note: null })
+    const holds = async (unit: 'credit' | 'token') => (await findActivePolicy(org, scope, subjectId, unit))?.id
 
     await inTenant(org, async () => {
       const credits = await save('credit', '500')
       const tokens = await save('token', '100000')
-      expect(tokens.supersedesId).toBe(credits.id)
-      expect((await findActivePolicy(org, scope, subjectId, 'token'))?.id).toBe(tokens.id)
-      expect(await findActivePolicy(org, scope, subjectId, 'credit')).toBeNull()
+      expect(tokens.supersedesId).toBeNull()
+      expect(await holds('credit')).toBe(credits.id)
+      expect(await holds('token')).toBe(tokens.id)
 
-      expect((await save('credit', '700')).supersedesId).toBe(tokens.id)
+      const raised = await save('credit', '700')
+      expect(raised.supersedesId).toBe(credits.id)
+      expect(await holds('credit')).toBe(raised.id)
+      expect(await holds('token')).toBe(tokens.id)
     })
   })
 

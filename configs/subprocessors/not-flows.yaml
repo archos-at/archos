@@ -47,8 +47,6 @@ hosts:
   feld72.at: a pilot office's site, linked from its logo on the website; the page loads nothing from it
   gernergernerplus.com: a pilot office's site, linked from its logo on the website; the page loads nothing from it
   arxiv.org: two research papers, linked where the website cites their figures; the page loads nothing from it
-  support.claude.com: the maker's instructions, linked where the website explains connecting an assistant; the page loads nothing from it
-  help.openai.com: the maker's instructions, linked where the website explains connecting an assistant; the page loads nothing from it
   api.indexnow.org: an operator's script (apps/website/scripts/submit-to-search.mjs) sends it the public addresses of our own website; no product data
   eur-lex.europa.eu: a citation in the EU knowledge pack (configs/knowledge-packs/eu.json), a source a reviewer opens; nothing fetches it
   a1.net: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
@@ -104,12 +102,9 @@ env:
   CMS_SOCIAL_HANDOFF_API_KEY: a key for our own website CMS
   CORPUS_EXPORT_TOKEN: a token our own internal route checks
   DEFAULT_ACCOUNT_KEY: a constant's name, not a variable
-  FILES_AGENT_TOKEN: the agent's token to our own file service
   FILES_CALLBACK_TOKEN: our own file service's token to our own internal routes
   FILES_CALLER_KEY: the public keys our own file service verifies its callers' tokens by
   FILES_GRANT_TOKEN: a token our own internal route checks
-  FILES_TOKEN: a caller's token to our own file service
-  FILES_WEB_TOKEN: the web app's token to our own file service
   FILES_SIGNING_KEY: the key our own BFF signs its file service tokens with
   FILES_MODEL_CALLS_PER_KEY: how many model calls the file service has in flight on one key, a count
   FILING_CHOICE_METADATA_KEY: a constant's name (a key in a document's metadata), not a variable

@@ -36,7 +36,7 @@ export default async function AppShellLayout({
   const lastSide = sideOfLastPlace((await cookies()).get(LAST_PLACE_COOKIE)?.value, projectIds)
 
   return (
-    <RailChatsProvider projectIds={projectIds}>
+    <RailChatsProvider projectIds={projectIds} lastSide={lastSide}>
     <OfficeLookProvider officeName={chrome.organizationName} rights={chrome.officeLook}>
     <ShellNormDialog>
     <CadOfferProvider offered={chrome.cadSetupOffered}>

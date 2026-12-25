@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-25
+features:
+  - >
+    Claude or another connected assistant can now work on your files themselves,
+    for example fill in your own Raumbuch.xlsx and keep its other sheets and
+    formulas, or put a plan page on a slide.

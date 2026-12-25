@@ -117,7 +117,7 @@ test("a run calls tools at most 50 times", async () => {
   );
   assert.equal(body.status, "ok", body.stderr);
   assert.equal(body.value.done, 50);
-  assert.match(body.value.message, /at most 50 times/);
+  assert.match(body.value.message, /A run may call tools at most 50 times/);
   assert.equal(calls.length, 50);
 });
 
@@ -276,9 +276,90 @@ test("a run that removes its own folder answers as an error the script made", as
   assert.equal(http, 200);
   assert.equal(body.status, "error");
   assert.match(body.stderr, /could not be read after the run/);
+  assert.equal(body.fault, undefined);
 });
 
 test("a tool error that says timed out is an error, not the run's own time limit", async () => {
   const { body } = await runner.runWithTools({ tools: ["ifc_query"], source: waiting }, async () => ({ ok: false, error: "the search timed out" }));
   assert.equal(body.status, "error");
+});
+
+const answeredFiles = (files) => async () => ({ ok: true, value: {}, files });
+
+test("files a call answers are on disk, and come back only when the script changed them", async () => {
+  const bytes = Buffer.alloc(3 * 1024 * 1024, 7);
+  const { body } = await runner.runWithTools(
+    {
+      tools: ["document_get"],
+      source: `import { tools } from "agent-tools";
+        import { readFile, writeFile } from "node:fs/promises";
+        export default async () => {
+          const [a, b] = await Promise.all([tools.document_get({}), tools.document_get({})]);
+          const [first] = a.files;
+          await writeFile(b.files[0].path, "changed");
+          return { paths: [first.path, b.files[0].path], name: first.name, size: (await readFile(first.path)).length };
+        };`,
+    },
+    answeredFiles([{ name: "../Plan ü.pdf", mimeType: "application/pdf", bytes }]),
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, { paths: ["/workspace/files/1/Plan ü.pdf", "/workspace/files/2/Plan ü.pdf"], name: "../Plan ü.pdf", size: bytes.length });
+  assert.deepEqual(body.files.map((file) => file.path), ["/workspace/files/2/Plan ü.pdf"]);
+  assert.deepEqual(body.deleted, []);
+});
+
+test("files past what a run takes are refused in the script", async () => {
+  const { body } = await runner.runWithTools(
+    {
+      tools: ["document_get"],
+      source: `import { tools } from "agent-tools";
+        export default async () => {
+          await tools.document_get({});
+          return tools.document_get({}).catch((error) => error.message);
+        };`,
+    },
+    answeredFiles([{ name: "gross.bin", mimeType: "application/octet-stream", bytes: Buffer.alloc(30 * 1024 * 1024, 1) }]),
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.match(body.value, /document_get: A run reads at most/);
+});
+
+const MiB = 1024 * 1024;
+
+test("a file at the cap is read whole, and one above it is refused", async () => {
+  const { body } = await runner.runWithTools(
+    {
+      tools: ["document_get"],
+      source: `import { tools } from "agent-tools";
+        import { readFile } from "node:fs/promises";
+        export default async () => (await readFile((await tools.document_get({})).files[0].path)).byteLength;`,
+    },
+    answeredFiles([{ name: "plan.pdf", mimeType: "application/pdf", bytes: Buffer.alloc(30 * MiB, 7) }]),
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.equal(body.value, 30 * MiB);
+
+  const above = await runner.runWithTools(
+    {
+      tools: ["document_get"],
+      source: `import { tools } from "agent-tools";
+        export default async () => tools.document_get({}).catch((error) => error.message);`,
+    },
+    answeredFiles([{ name: "plan.pdf", mimeType: "application/pdf", bytes: Buffer.alloc(30 * MiB + 1, 7) }]),
+  );
+  assert.match(above.body.value, /document_get: A run reads at most/);
+});
+
+test("names that still collide after numbering do not overwrite each other", async () => {
+  const { body } = await runner.runWithTools(
+    {
+      tools: ["document_get"],
+      source: `import { tools } from "agent-tools";
+        import { readFile } from "node:fs/promises";
+        export default async () => Promise.all((await tools.document_get({})).files.map(async (file) => String.fromCharCode(...(await readFile(file.path)))));`,
+    },
+    answeredFiles(["a", "3-a", "a"].map((name, at) => ({ name, mimeType: "text/plain", bytes: Buffer.from(String(at)) }))),
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, ["0", "1", "2"]);
 });

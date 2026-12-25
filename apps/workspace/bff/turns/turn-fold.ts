@@ -15,7 +15,7 @@ type StepOf<K extends string> = Extract<Extract<WireEvent, { type: 'STEP_FINISHE
 
 export type KeyedCard = NonNullable<TurnResult['cards']>[number]
 export type WireSource = NonNullable<TurnResult['sources']>[number]
-export type InteractionRequestValue = Named<'interaction_request'>['value']
+export type InteractionRequestValue = NonNullable<TurnResult['pending_interaction']>
 export type StageValue = Named<'stage'>['value']
 export type StageId = StageValue['stage']
 export type TurnOutcome = Extract<WireEvent, { type: 'RUN_FINISHED' }>['outcome']
@@ -46,7 +46,7 @@ export interface TurnView {
   lastBeatAt?: number
   beatEveryMs?: number
   result?: TurnResult
-  error?: { code: string; message: string }
+  error?: { code: string | null; message: string }
   effort?: ChatEffort
   shownAtStop?: string
   stoppedLate?: boolean
@@ -386,10 +386,6 @@ const applyCustom = (view: TurnView, event: Extract<WireEvent, { type: 'CUSTOM' 
       return { ...view, lastBeatAt: event.ts, beatEveryMs: event.value.every_ms }
     case 'stage':
       return { ...view, stages: { ...view.stages, [event.value.stage]: event.value } }
-    case 'interaction_request':
-      return { ...view, interaction: event.value }
-    case 'interaction_resolved':
-      return view.interaction?.interaction_id === event.value.interaction_id ? { ...view, interaction: undefined } : view
     case 'rejected':
       return view
     case 'steer_received':

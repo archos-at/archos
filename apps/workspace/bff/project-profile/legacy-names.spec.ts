@@ -7,8 +7,6 @@ import { BUILDING_ID_PREFIX } from './intake-building-keys'
 import {
   LEGACY_PROFILE_KEYS,
   LEGACY_PROFILE_TOKENS,
-  normalizeLegacyProfile,
-  normalizeLegacyPromptView,
   normalizeProfileKey,
   normalizeProfilePatchOperation,
   normalizeProfilePatchPath,
@@ -70,54 +68,6 @@ describe('normalizeProfileValue', () => {
   })
 })
 
-describe('normalizeLegacyProfile', () => {
-  const stored = {
-    facts: {
-      bundesland: { value: 'wien', confidence: 'confirmed', source: 'onboarding', updatedAt: 'x' },
-      'gebaeudeklasse@bw1': {
-        value: 3,
-        confidence: 'confirmed',
-        source: 'onboarding',
-        updatedAt: 'x',
-        evidence: [
-          { kind: 'derivation', rule: 'gebaeudeklasse', citation: 'OIB-RL 2', inputs: [{ key: 'geschosse_oberirdisch@bw1', value: 3, suggested: false }] },
-        ],
-      },
-    },
-    goals: { kontext_ziele: 'x' },
-    unknowns: ['bgf_oberirdisch@bw1'],
-    assumptions: {
-      'nutzungen@bw1': { value: ['wohnen'], status: 'unconfirmed', reason: 'r', source: 'agent_suggested', updatedAt: 'x', alternatives: [{ value: ['buero'], evidence: [], recordedAt: 'x' }] },
-    },
-  }
-
-  it('renames keys, tokens, building ids and derivation evidence everywhere', () => {
-    const out = normalizeLegacyProfile(stored) as typeof stored
-    expect(Object.keys(out.facts)).toEqual(['federal_state', 'building_class@bldg1'])
-    expect(out.facts['federal_state' as keyof typeof out.facts]).toMatchObject({ value: 'vienna' })
-    expect(JSON.stringify(out.facts)).toContain('"rule":"building_class"')
-    expect(JSON.stringify(out.facts)).toContain('"key":"storeys_above_ground@bldg1"')
-    expect(Object.keys(out.goals)).toEqual(['context_goals'])
-    expect(out.unknowns).toEqual(['gfa_above_ground@bldg1'])
-    expect(JSON.stringify(out.assumptions)).toContain('["residential"]')
-    expect(JSON.stringify(out.assumptions)).toContain('["office"]')
-  })
-
-  it('is idempotent and does not mutate its argument', () => {
-    const before = JSON.stringify(stored)
-    const once = normalizeLegacyProfile(stored)
-    expect(JSON.stringify(stored)).toBe(before)
-    expect(normalizeLegacyProfile(once)).toEqual(once)
-  })
-
-  it('lets the new-name entry win when both are present', () => {
-    const out = normalizeLegacyProfile({
-      facts: { bundesland: { value: 'wien' }, federal_state: { value: 'tirol' } },
-    }) as { facts: Record<string, { value: string }> }
-    expect(out.facts).toEqual({ federal_state: { value: 'tyrol' } })
-  })
-})
-
 describe('profile patches', () => {
   it('renames a path, with or without /value and with the encoded @ suffix', () => {
     expect(normalizeProfilePatchPath('/facts/bundesland')).toBe('/facts/federal_state')
@@ -143,51 +93,5 @@ describe('profile patches', () => {
     })
     const current = { op: 'add', path: '/facts/federal_state', value: 'vienna' }
     expect(normalizeProfilePatchOperation(current)).toBe(current)
-  })
-})
-
-describe('normalizeLegacyPromptView', () => {
-  it('renames the keys and tokens of every line form', () => {
-    const view = [
-      'PROJECT_CONTEXT v1',
-      '',
-      'confirmed:',
-      '- bundesland=wien',
-      '- nutzungen@bw1=wohnen,buero',
-      '- project_name=Haus Wien',
-      '',
-      'unknown:',
-      '- bgf_oberirdisch@bw1',
-      '',
-      'assumptions:',
-      '- erschliessung=teilweise [Vorschlag: a.pdf, S. 2]',
-      '',
-      'contested:',
-      '- bundesland: wien | alternativ: tirol (a.pdf, S. 1)',
-    ].join('\n')
-    expect(normalizeLegacyPromptView(view)).toBe(
-      [
-        'PROJECT_CONTEXT v1',
-        '',
-        'confirmed:',
-        '- federal_state=vienna',
-        '- uses@bldg1=residential,office',
-        '- project_name=Haus Wien',
-        '',
-        'unknown:',
-        '- gfa_above_ground@bldg1',
-        '',
-        'assumptions:',
-        '- servicing=partial [Vorschlag: a.pdf, S. 2]',
-        '',
-        'contested:',
-        '- federal_state: vienna | alternativ: tyrol (a.pdf, S. 1)',
-      ].join('\n')
-    )
-  })
-
-  it('renames nothing in a view that is already new', () => {
-    const view = 'confirmed:\n- federal_state=vienna\n- country=at'
-    expect(normalizeLegacyPromptView(view)).toBe(view)
   })
 })

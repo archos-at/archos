@@ -16,6 +16,8 @@ import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { isFrameworkControlFlow } from '@/lib/analytics/control-flow-error'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
+import { cn } from '@/lib/utils'
+import { ACCOUNT_MENU_ROW } from './account-menu-row'
 import { FIRST_PLACE } from './landing'
 
 const AFTER_SWITCH = FIRST_PLACE
@@ -64,11 +66,11 @@ export function OrganizationSwitcherMenu({
 
   return (
     <DropdownMenuSub>
-      <DropdownMenuSubTrigger className="gap-2" data-testid="user-menu-switch-organization">
-        <ArrowLeftRight className="size-4 text-muted-foreground" aria-hidden />
+      <DropdownMenuSubTrigger className={ACCOUNT_MENU_ROW} data-testid="user-menu-switch-organization">
+        <ArrowLeftRight aria-hidden />
         {t('userMenu.switchOrganization')}
       </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="w-56">
+      <DropdownMenuSubContent className="w-60 phone:px-4">
         {organizations.map((organization) => (
           <DropdownMenuItem
             key={organization.id}
@@ -77,7 +79,7 @@ export function OrganizationSwitcherMenu({
               event.preventDefault()
               void switchTo(organization.id)
             }}
-            className="gap-2"
+            className={cn(ACCOUNT_MENU_ROW, organization.current && 'data-[disabled]:opacity-100')}
           >
             <span className="flex-1 truncate">{organization.name}</span>
             {organization.current && <Check className="size-4" aria-label={t('userMenu.currentOrganization')} />}

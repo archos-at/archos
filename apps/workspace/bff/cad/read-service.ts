@@ -14,7 +14,7 @@ export function readCad(
   projectId: string,
   input: output<typeof cadReadInputSchema>,
   signal: AbortSignal
-): Promise<unknown> {
+) {
   switch (input.view) {
     case 'status':
       return getProjectCad(session, projectId)

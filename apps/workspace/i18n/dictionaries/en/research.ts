@@ -187,8 +187,8 @@ export const research = {
 
 
   sessionsPanel: {
-    title: 'Chat history',
-    close: 'Close chat history',
+    title: 'All chats',
+    close: 'Close all chats',
     countLabel: '{count, plural, one {# chat} other {# chats}}',
     countLabelOne: '1 chat',
     syncedNote:

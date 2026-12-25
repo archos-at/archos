@@ -1,21 +1,24 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 
-import { projectIdFromPathname, under } from '@/components/shell/org-sections'
-import { PERSONAL_CHAT_PATH, railModeOf } from '@/components/shell/rail-mode'
+import { under } from '@/components/shell/org-sections'
+import { PERSONAL_CHAT_PATH } from '@/components/shell/rail-mode'
 import { readLastProjectId } from '@/components/shell/recent-projects'
-import { shownSide, useRailSide } from '@/components/shell/rail-side'
+import { shownSide, useRailSide, type RailSide } from '@/components/shell/rail-side'
+import { useStandingSide } from '@/components/shell/use-standing-side'
+import { railChatsOf } from '@/components/shell/rail-chat-order'
 import { RAIL_CHAT_LIMIT, RailChatsSource, type RailChats } from '@/components/shell/rail-chats'
 import { confirmedOnSide } from '@/features/chat/confirmed-on-side'
 import { serverSideKey, useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { researchCopy } from '@/i18n/namespaces/research'
-import { useSessionRows, type SessionRow } from '../hooks/use-session-rows'
+import { useCallingChats, useSessionRows, type SessionRow } from '../hooks/use-session-rows'
 import { useAuth } from '@/adapters/auth'
+import { useLiveEvents } from '@/features/collaboration/live-events'
 import { useChatDeleteFeedback } from '../hooks/use-chat-delete-feedback'
 import { useLayoutStore } from '../store'
 import { DeleteConfirmationModal } from './DeleteConfirmationModal'
@@ -24,33 +27,46 @@ export function chatPathOf(projectId: string | null): string {
   return projectId ? `/app/projects/${encodeURIComponent(projectId)}/chat` : PERSONAL_CHAT_PATH
 }
 
-export function newestWithCurrent<T>(rows: readonly T[], limit: number, isCurrent: (row: T) => boolean): T[] {
-  const newest = rows.slice(0, limit)
-  if (newest.some(isCurrent)) return newest
-  const current = rows.find(isCurrent)
-  return current ? [...rows.slice(0, limit - 1), current] : newest
-}
+const REFRESH_AFTER_MS = 800
 
+/** Loads the rail's lists again shortly after something changed in them; several changes at once ask once. */
+function useRailRefresh(load: () => void): () => void {
+  const loadLatest = useEffectEvent(load)
+  const expireServerSides = useChatStore((s) => s.expireServerSides)
+  const [changes, setChanges] = useState(0)
+  useEffect(() => {
+    if (changes === 0) return
+    const timer = setTimeout(() => {
+      expireServerSides()
+      loadLatest()
+    }, REFRESH_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [changes, expireServerSides])
+  return useCallback(() => setChanges((count) => count + 1), [])
+}
 
 export function RailChatsProvider({
   children,
   projectIds,
+  lastSide,
   pathname: pathnameOverride,
 }: {
   children: ReactNode
   projectIds: readonly string[]
+  lastSide?: RailSide
   pathname?: string
 }): JSX.Element {
   const routerPathname = usePathname()
   const pathname = pathnameOverride ?? routerPathname ?? ''
-  const routeMode = railModeOf(pathname)
   const pending = useRailSide((state) => state.pending)
-  const shown = shownSide(pending, routeMode ? { mode: routeMode, projectId: projectIdFromPathname(pathname) } : null)
-  const mode = shown?.mode ?? null
-  const projectId = shown?.projectId ?? null
+  const standing = useStandingSide(pathname, lastSide, projectIds)
+  const { mode, projectId } = shownSide(pending, standing.side)
   const side = mode === 'project' ? projectId : null
   const sideRows = useSessionRows(side)
-  const listing = useChatStore((s) => (mode === null ? undefined : s.serverSides[serverSideKey(mode, side)]))
+  const [lastProjectId, setLastProjectId] = useState<string | null>(null)
+  useEffect(() => setLastProjectId(readLastProjectId(projectIds)), [projectIds, mode])
+  const callingOnOtherSide = useCallingChats(mode === 'personal' ? lastProjectId : null, mode === 'project' || lastProjectId !== null)
+  const listing = useChatStore((s) => s.serverSides[serverSideKey(mode, side)])
   const loadServerConversations = useChatStore((s) => s.loadServerConversations)
   const openId = useChatStore((s) => s.currentConversation?.id ?? null)
   const selectConversation = useChatStore((s) => s.selectConversation)
@@ -100,7 +116,7 @@ export function RailChatsProvider({
     },
     [loadServerConversations]
   )
-  const loading = mode !== null && listing === undefined && loadingSides.has(serverSideKey(mode, side))
+  const loading = listing === undefined && loadingSides.has(serverSideKey(mode, side))
   const onWarmOtherSide = useCallback((): void => {
     if (mode === 'project') loadSide(null)
     const recent = mode === 'personal' ? readLastProjectId(projectIds) : null
@@ -117,29 +133,43 @@ export function RailChatsProvider({
     if (mode === 'personal') loadSide(null)
     else if (mode === 'project' && projectId) loadSide(projectId)
   }, [mode, projectId, loadSide, userId])
+  const refreshSides = useRailRefresh(() => {
+    loadSide(side)
+    onWarmOtherSide()
+  })
+  useLiveEvents({
+    enabled: userId !== null,
+    onEvent: (event) => {
+      if (event.kind !== 'conversation.message' && event.kind !== 'conversation.awaiting') return
+      if (event.conversationId !== useChatStore.getState().chatOnScreen) refreshSides()
+    },
+    onRefresh: refreshSides,
+  })
   const warmedOnMount = useRef(false)
   useEffect(() => {
-    if (mode === null || warmedOnMount.current) return
+    if (warmedOnMount.current) return
     warmedOnMount.current = true
     onWarmOtherSide()
-  }, [mode, onWarmOtherSide])
+  }, [onWarmOtherSide])
 
-  const value = useMemo<RailChats | null>(() => {
-    if (mode === null) return null
+  const leaving = pending !== null
+  const value = useMemo<RailChats>(() => {
+    const isCurrent = (row: SessionRow): boolean => !leaving && onChatPath(row.projectId) && row.id === openId
     return {
-      items: newestWithCurrent(rows, RAIL_CHAT_LIMIT, (row) => onChatPath(row.projectId) && row.id === openId).map((row) => ({
+      items: railChatsOf(rows, RAIL_CHAT_LIMIT, (row) => onChatPath(row.projectId) && row.id === openId).map((row) => ({
         id: row.id,
         title: row.contentLocked ? tCollab('rightsLost.neutralTitle') : row.title.trim() || (row.titleProvisional ? '' : t('sessionsPanel.untitledSession')),
         provisional: !row.contentLocked && row.titleProvisional,
         href: `${chatPathOf(row.projectId)}?session=${encodeURIComponent(row.id)}`,
-        current: onChatPath(row.projectId) && row.id === openId,
+        current: isCurrent(row),
         temporary: row.temporary,
         projectId: row.projectId,
         shared: row.shared,
         locked: row.contentLocked,
         activity: row.activity,
+        lastAt: new Date(row.date).toISOString(),
       })),
-      chatOpen: rows.some((row) => onChatPath(row.projectId) && row.id === openId),
+      chatOpen: rows.some(isCurrent),
       allHref,
       onAllHref: pathname === allHref,
       onOpen,
@@ -147,10 +177,10 @@ export function RailChatsProvider({
       onRename: updateConversationTitle,
       onDelete: setDeleting,
       onWarmOtherSide,
-      more: rows.length > RAIL_CHAT_LIMIT,
+      callingOnOtherSide,
       loading,
     }
-  }, [mode, rows, loading, allHref, pathname, onChatPath, openId, onOpen, onOpenAll, updateConversationTitle, onWarmOtherSide, t, tCollab])
+  }, [leaving, rows, loading, allHref, pathname, onChatPath, openId, onOpen, onOpenAll, updateConversationTitle, onWarmOtherSide, callingOnOtherSide, t, tCollab])
 
   const confirmDelete = async (): Promise<void> => {
     if (!deleting) return

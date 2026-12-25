@@ -14,6 +14,7 @@ from ifc_spatial.accessibility_floor import _spaces_by_side
 from ifc_spatial.accessibility_records import _Frame
 from ifc_spatial.accessibility_records import _FreeFloor
 
+from .clearance import opening_width
 from .envelope import Answer
 from .envelope import MissingFact
 from .envelope import computed
@@ -36,7 +37,8 @@ def clear_approach(model: SpatialModel, door_global_id: str) -> Answer[dict[str,
             method,
             "clearApproach",
             "eine Tür, ein Fenster oder eine Öffnung",
-            "für die Bewegungsfläche eines ganzen Raums: turningCircle(); für das lichte Maß: clearOpeningWidth()",
+            "für die Bewegungsfläche eines ganzen Raums: turningCircle(); "
+            "für das lichte Maß: passageWidth bzw. openingWidth",
         )
 
     geo, missing = _geometry_or_answer(model, subject, method)
@@ -46,32 +48,27 @@ def clear_approach(model: SpatialModel, door_global_id: str) -> Answer[dict[str,
     if frame is None:
         return _no_plane(model, subject, method)
 
-    from .clearance import clear_opening_width
-
-    aperture = clear_opening_width(model, door_global_id)
-    if not aperture.decidable or not aperture.value:
+    aperture, width, width_of = _strip_width(model, subject)
+    if width is None:
         return undecidable(
             from_=[door_global_id],
             method=method,
             provenance="computed",
             missing=aperture.missing
             or MissingFact(
-                what=f"die lichte Öffnungsbreite von {door_global_id}",
+                what=f"die lichte Breite von {door_global_id}",
                 remedy="Ohne lichte Breite ist die Breite des zu prüfenden Streifens unbestimmt.",
             ),
         )
-    width = float(aperture.value["width"])
-
     spaces = _spaces_by_side(model, subject, frame)
     sides: list[dict[str, Any]] = []
     for sign in (1.0, -1.0):
         sides.append(_approach_on(model, subject, frame, sign, spaces.get(sign), width))
 
     caveat = (
-        f"{_NOT_A_VERDICT} Gemessen ist die Tiefe eines {width:.3f} m breiten Streifens — der lichten "
-        "Öffnungsbreite — senkrecht vor der Öffnung, bis er zum ersten Mal aus der freien Bodenfläche "
-        f"herausragt. {aperture.value['via']} war die Grundlage der Breite. Der Hauptwert zählt nur FESTE "
-        "Bauteile; „withFurnishing“ wiederholt ihn mit der losen Möblierung."
+        f"{_NOT_A_VERDICT} Gemessen ist die Tiefe eines {width:.3f} m breiten Streifens — {width_of} — "
+        "senkrecht vor der Öffnung, bis er zum ersten Mal aus der freien Bodenfläche herausragt. "
+        "Der Hauptwert zählt nur FESTE Bauteile; „withFurnishing“ wiederholt ihn mit der losen Möblierung."
     )
     caveat += (
         " Nicht berücksichtigt ist der Schwenkbereich des Türblatts: es zählt in der Lage, in der es "
@@ -86,13 +83,29 @@ def clear_approach(model: SpatialModel, door_global_id: str) -> Answer[dict[str,
         )
 
     return computed(
-        {"width": round(width, 4), "sides": sides},
+        {"width": round(width, 4), "widthIsUpperBound": not aperture.decidable, "sides": sides},
         unit="m",
         tolerance=DIMENSION_TOLERANCE,
         from_=[door_global_id, *[s["space"] for s in sides if s["space"]]],
         method=method,
         caveat=caveat,
     )
+
+
+def _strip_width(model: SpatialModel, subject: Any) -> tuple[Answer[dict[str, Any]], float | None, str]:
+    from .door_passage import passage_width
+
+    is_door = subject.is_a("IfcDoor")
+    aperture = passage_width(model, subject.GlobalId) if is_door else opening_width(model, subject.GlobalId)
+    found = aperture.value or {}
+    width = found.get("width") if aperture.decidable else found.get("atMost")
+    if not is_door:
+        width_of = "die Rohbaulichte"
+    elif aperture.decidable:
+        width_of = "die lichte Durchgangsbreite"
+    else:
+        width_of = "die Obergrenze der lichten Durchgangsbreite"
+    return aperture, None if width is None else float(width), width_of
 
 
 def _approach_on(

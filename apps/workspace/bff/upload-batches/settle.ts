@@ -13,13 +13,8 @@ import { queueIntakeReadsAfterUpload } from '@/lib/project-intake/trigger'
 import { queueFilingReviewsAfterSettle } from '@/lib/filing/trigger'
 import { loadOrganizationDirectoryStrict } from '@/lib/sharing/directory'
 import { quarantineNoticePayload } from '@/lib/upload-screening/quarantine'
-import { auditOwedQuarantines } from '@/lib/upload-screening/quarantine-audit'
-import {
-  listOwedQuarantineNotices,
-  oweQuarantineNotices,
-  quarantineNoticesSent,
-  type OwedQuarantineNotice,
-} from './owed-quarantine-notices'
+import { auditOwedQuarantines, QUARANTINE_AUDIT_GRACE_MS, QUARANTINE_AUDIT_WINDOW_MS } from '@/lib/upload-screening/quarantine-audit'
+import { listUntoldQuarantineDecisions, markQuarantineReviewersTold } from '@/lib/upload-screening/repository'
 import { batchIdsOfDocuments, completeSettledBatches, latestBatchDocumentAt, reopenCompletedBatches } from './repository'
 import { uploadReportFor } from './upload-report-service'
 
@@ -117,14 +112,23 @@ export async function quarantineReviewersOf(organizationId: string, document: Do
 
 async function onQuarantined(organizationId: string, documentIds: readonly string[]): Promise<void> {
   await auditOwedQuarantines(organizationId, documentIds)
-  const untold = await tellQuarantineReviewers(organizationId, documentIds)
-  if (untold.length === 0) return
-  await oweQuarantineNotices(untold.map((documentId) => ({ organizationId, documentId }))).catch((error: unknown) =>
-    console.error(`[upload-batches] the notices about ${untold.join(', ')} were not kept for the sweep:`, error)
-  )
+  await tellAndNote(organizationId, documentIds)
 }
 
-/** The documents whose reviewers could not be told; the caller owes them the notice. */
+/** A document left unnoted keeps its decision untold, and the sweep tells its reviewers. */
+async function tellAndNote(organizationId: string, documentIds: readonly string[]): Promise<number> {
+  const untold = await tellQuarantineReviewers(organizationId, documentIds)
+  const told = documentIds.filter((documentId) => !untold.includes(documentId))
+  try {
+    await markQuarantineReviewersTold(organizationId, told, new Date())
+  } catch (error) {
+    console.warn(`[upload-batches] that the reviewers of ${told.join(', ')} were told was not noted:`, error)
+    return 0
+  }
+  return told.length
+}
+
+/** Returns the documents whose reviewers could not be told. */
 async function tellQuarantineReviewers(organizationId: string, documentIds: readonly string[]): Promise<string[]> {
   const emissions: InboxEmission[] = []
   const untold: string[] = []
@@ -161,17 +165,20 @@ async function quarantineEmissions(organizationId: string, documentId: string): 
   }))
 }
 
-export async function sendOwedQuarantineNotices(): Promise<number> {
-  const owed = await listOwedQuarantineNotices()
-  const sent: OwedQuarantineNotice[] = []
-  for (const organizationId of new Set(owed.map((notice) => notice.organizationId))) {
-    const notices = owed.filter((notice) => notice.organizationId === organizationId)
-    const documentIds = notices.map((notice) => notice.documentId)
-    const untold = await withSystemReader(organizationId, 'ingestion-recovery', () =>
-      tellQuarantineReviewers(organizationId, documentIds)
+export const QUARANTINE_NOTICE_SWEEP_LIMIT = 50
+
+export async function sendOwedQuarantineNotices(now: Date = new Date()): Promise<number> {
+  const owed = await listUntoldQuarantineDecisions(
+    new Date(now.getTime() - QUARANTINE_AUDIT_WINDOW_MS),
+    new Date(now.getTime() - QUARANTINE_AUDIT_GRACE_MS),
+    QUARANTINE_NOTICE_SWEEP_LIMIT
+  )
+  let told = 0
+  for (const organizationId of new Set(owed.map((decision) => decision.organizationId))) {
+    const documentIds = new Set(
+      owed.filter((decision) => decision.organizationId === organizationId).map((decision) => decision.documentId)
     )
-    sent.push(...notices.filter((notice) => !untold.includes(notice.documentId)))
+    told += await withSystemReader(organizationId, 'ingestion-recovery', () => tellAndNote(organizationId, [...documentIds]))
   }
-  if (sent.length > 0) await quarantineNoticesSent(sent)
-  return sent.length
+  return told
 }

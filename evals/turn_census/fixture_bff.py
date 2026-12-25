@@ -252,6 +252,7 @@ class FixtureOffice:
             "hits": kept,
             "projectsInScope": len(scope),
             "projectsSearched": len(page),
+            "projectsUnread": [],
             "nextOffset": following if following < len(scope) else None,
             "handOut": _hand_out(
                 [{**item, "status": item["project"]["status"]} for item in (*decisions, *permits, *kept)]

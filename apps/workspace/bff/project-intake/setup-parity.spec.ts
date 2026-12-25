@@ -8,7 +8,8 @@ import { AUSTRIA_RELEASED, parityCases, parityRow } from './setup-parity.fixture
 type Row = ReturnType<typeof parityRow>
 
 const FIXTURE: Row[] = JSON.parse(readFileSync(join(process.cwd(), 'tests/fixtures/setup-parity.json'), 'utf8'))
-const ROWS = parityCases().map((parityCase) => parityRow(parityCase))
+const CASES = await parityCases()
+const ROWS = CASES.map((parityCase) => parityRow(parityCase))
 const READINGS = ['needs', 'derivations', 'register', 'derived'] as const
 
 function differences(index: number): string[] {
@@ -46,7 +47,7 @@ describe('the setup on records, against develop', () => {
 
   it('reads every profile the same once Austria’s pack is released as from the build’s records', () => {
     expect(AUSTRIA_RELEASED.some((record) => record.id.startsWith('shipped:'))).toBe(false)
-    const released = parityCases().map((parityCase) => parityRow(parityCase, AUSTRIA_RELEASED))
+    const released = CASES.map((parityCase) => parityRow(parityCase, AUSTRIA_RELEASED))
     expect(released).toEqual(ROWS)
   })
 })

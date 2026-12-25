@@ -260,10 +260,7 @@ export const proposalListQueryShape = z.object({
     .max(MAX_LISTED_PROPOSALS)
     .default(MAX_LISTED_PROPOSALS)
     .describe(`Page size (default and most ${MAX_LISTED_PROPOSALS}).`),
-  cursor: z
-    .union([z.guid(), z.string().regex(PROPOSAL_CURSOR)])
-    .optional()
-    .describe('The previous `nextCursor`.'),
+  cursor: z.string().regex(PROPOSAL_CURSOR).optional().describe('The previous `nextCursor`.'),
 })
 
 export const proposalListQuerySchema = proposalListQueryShape.refine(

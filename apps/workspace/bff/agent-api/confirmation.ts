@@ -29,6 +29,7 @@ import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { ApiError } from '@/lib/api/errors'
+import { wrongToolRefusal } from './discovery-call'
 import { problemFailure, problemOf } from './door-problem'
 import { NOT_ALLOWED } from './first-words'
 import { isRecord } from './json-record'
@@ -158,7 +159,7 @@ function refusalWithoutThePerson(ctx: McpCallContext, call: PendingCall): CallTo
   const confirmation = op.requiresPersonConfirmation
   if (!confirmation && !op.personDecides && !op.personDecidesWhen?.(input)) return null
   const origin = configuredAppOrigin()
-  recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'person_required', status: 403, startedAt: Date.now() })
+  recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'person_required', status: 403, startedAt: Date.now(), why: { reason: 'needs_person' } })
   return personRequiredResult(call.operation, origin && confirmation ? `${origin}${confirmation.decideAt(input)}` : null)
 }
 
@@ -301,6 +302,7 @@ export async function confirmThenRun(
   call: PendingCall | null,
   run: (ctx: McpCallContext) => Promise<CallToolResult>,
 ): Promise<CallToolResult | InputRequiredResult> {
+  if (call && wrongToolRefusal(ctx, call.operation, call.input)) return run(ctx)
   const confirmation = ctx.confirmation
   if (call && !(confirmation && declaresFormElicitation(req))) {
     const refused = refusalWithoutThePerson(ctx, call)
@@ -364,7 +366,7 @@ async function answered(
   const answer = inputResponse(req.mcpReq.inputResponses, CONFIRM_INPUT)
   if (answer.kind !== 'elicit') return ask(ctx, req, confirmation, judged, call)
   if (answer.action !== 'accept' || answer.content?.confirm !== true) {
-    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'declined', status: 403, startedAt: Date.now() })
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'declined', status: 403, startedAt: Date.now(), why: { reason: 'declined' } })
     auditDecision(ctx.principal, op, input, 'declined')
     return declinedResult(call.operation)
   }

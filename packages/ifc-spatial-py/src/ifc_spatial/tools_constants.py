@@ -7,6 +7,7 @@ from . import accessibility as acc
 from . import circulation as circ
 from . import clearance as clr
 from . import daylight as dl
+from . import door_passage as dp
 from . import operators as op
 from . import relations as extra
 from . import stairs as st
@@ -52,7 +53,8 @@ MEASURE_FN: dict[str, Callable[[SpatialModel, str], Answer[Any]]] = {
     "lightEntryArea": op.light_entry_area,
     "egressPath": circ.egress_path,
     "reachableFrom": circ.reachable_from,
-    "clearWidth": clr.clear_opening_width,
+    "openingWidth": clr.opening_width,
+    "passageWidth": dp.passage_width,
     "orientedExtent": clr.oriented_extent,
     "roomDepth": dl.room_depth,
     "stairGeometry": st.stair_geometry,
@@ -80,7 +82,8 @@ MEASURE_SUBJECT: dict[str, tuple[str, ...]] = {
     "turningCircle": ("IfcSpace",),
     "balustrade": ("IfcSpace",),
     "sillAndHead": ("IfcWindow", "IfcDoor"),
-    "clearWidth": ("IfcOpeningElement", "IfcDoor", "IfcWindow"),
+    "openingWidth": ("IfcOpeningElement", "IfcDoor", "IfcWindow"),
+    "passageWidth": ("IfcDoor",),
     "azimuth": ("IfcWall", "IfcWallStandardCase", "IfcCurtainWall", "IfcPlate", "IfcWindow", "IfcDoor"),
     "thresholdHeight": ("IfcDoor",),
     "clearApproach": ("IfcDoor",),
@@ -96,7 +99,8 @@ MEASURE_SLOW_PER_ELEMENT: frozenset[str] = frozenset({"balustrade", "headroom", 
 SLOW_DEFAULT_LIMIT = 12
 
 MEASURE_HEADLINE: dict[str, str] = {
-    "clearWidth": "width",
+    "openingWidth": "width",
+    "passageWidth": "width",
     "turningCircle": "diameter",
     "lightEntryArea": "percent",
     "headroom": "headroom",

@@ -117,7 +117,7 @@ describe('turn socket', () => {
     await socket.connect()
     latest().greet()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    latest().receive(frameOf(4, { type: 'RUN_ERROR', code: 'budget_exhausted', message: 'x' }, 't1'))
+    latest().receive(frameOf(4, { type: 'RUN_ERROR', code: 'workflow_error', message: 5 }, 't1'))
     expect(events).toEqual([])
     expect(latest().closed).toBe(true)
     expect(statuses.at(-1)).toBe('outdated')

@@ -304,6 +304,7 @@ interface SearchedPage {
   found: FoundHit[]
   covered: number
   searched: Project[]
+  unread: Project[]
 }
 
 async function searchPage(
@@ -313,8 +314,12 @@ async function searchPage(
   reach: Pick<AudienceReach, 'restrictedFolders'>,
   current: Pick<Project, 'profile'> | null
 ): Promise<SearchedPage> {
+  const refused = new Set<string>()
   const planned = await inPool(page, SEARCH_CONCURRENCY, (project) =>
-    planProjectSearch(session, project.id).catch(() => null)
+    planProjectSearch(session, project.id).catch((error: unknown) => {
+      if (error instanceof NotFoundError) refused.add(project.id)
+      return null
+    })
   )
   if (page.length > 0 && planned.every((plan) => plan === null)) {
     throw new UpstreamError('No project of the page could be authorized for the search')
@@ -343,7 +348,13 @@ async function searchPage(
     })
     return foundHitsOf(plan.project, found, request, reach, async () => plan.access)
   })
-  return { found: perProject.flat(), covered, searched: page.slice(0, covered).filter((_, at) => planned[at] !== null) }
+  const reached = page.slice(0, covered)
+  return {
+    found: perProject.flat(),
+    covered,
+    searched: reached.filter((_, at) => planned[at] !== null),
+    unread: reached.filter((project, at) => planned[at] === null && !refused.has(project.id)),
+  }
 }
 
 function tagFiltersOf(request: CrossProjectSearchRequest): GroupedSearchFilters | undefined {
@@ -424,7 +435,7 @@ export async function searchAcrossProjects(
     current ?? (caller.currentProjectId ? { id: caller.currentProjectId, profile: null } : null)
   )
   const page = scope.slice(request.offset, request.offset + CROSS_PROJECT_PAGE_PROJECTS)
-  const { found: documents, covered, searched } = await searchPage(caller.session, page, request, reach, current)
+  const { found: documents, covered, searched, unread } = await searchPage(caller.session, page, request, reach, current)
   const memoryScopes = decisionScopes(caller.session, searched, reach)
   const [decided, permitted] = await Promise.all([
     memoryScopes.then((scopes) => searchProjectDecisions(caller.session.organizationId, scopes, request.query)),
@@ -456,6 +467,7 @@ export async function searchAcrossProjects(
         ...kept.map((found) => found.hit.project.id),
         ...decisions.map(({ decision }) => decision.project.id),
         ...permits.map(({ permit }) => permit.project.id),
+        ...unread.map((project) => project.id),
       ],
       folderIds: [
         ...kept.map((found) => found.folderId).filter((folderId): folderId is string => folderId !== null),
@@ -472,8 +484,10 @@ export async function searchAcrossProjects(
     hits: kept.map((found) => found.hit),
     projectsInScope: scope.length,
     projectsSearched: searched.length,
+    projectsUnread: unread.map((project) => project.name),
     nextOffset: next < scope.length ? next : null,
     handOut: handOutNote([
+      ...unread.map((project) => ({ collection: project.collectionName, status: projectStatusOf(project), restricted: false })),
       ...decisions.map(({ decision }) => ({ ...decision, status: decision.project.status })),
       ...permits.map(({ permit }) => ({ ...permit, status: permit.project.status })),
       ...kept.map((found) => ({ ...found.hit, status: found.hit.project.status, restricted: found.folderId !== null })),

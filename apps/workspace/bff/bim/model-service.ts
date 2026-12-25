@@ -1,4 +1,5 @@
 import 'server-only'
+import { admitHandOver } from '@/lib/agent-api/acting-session'
 import { fileOf } from '@/lib/documents/file-of'
 import { requirePersonalShelfDoor } from '@/lib/documents/personal-shelf-door'
 import { files } from '@/lib/files/client'
@@ -218,6 +219,7 @@ export async function getModelShapePart(session: AuthorizedSession, modelId: str
   const document = await getAccessibleDocument(session, model.documentId, 'read')
   const shape = partOf(await modelShape({ modelId: model.id, organizationId: session.organizationId, fileId: fileOf(document) }), part)
   if (!shape) throw new NotFoundError(`This model has no part ${part} to draw`)
+  admitHandOver(document.filename, shape)
   if (part === 1) await recordDocumentAccess(session, document, 'model')
   return shape
 }

@@ -123,7 +123,7 @@ class TestRun:
 
     async def test_a_refused_turn_delivers_one_refused_terminal_and_no_stage(self, harness, monkeypatch):
         async def refuse(agent, state, **_kwargs):
-            yield TurnOutcome(state=None, refusal=TurnRefusal("Gerade zu viele Anfragen.", 15))
+            yield TurnOutcome(state=None, refusal=TurnRefusal("Gerade zu viele Anfragen."))
 
         monkeypatch.setattr(register_mod, "answer_turn", refuse)
 
@@ -131,7 +131,6 @@ class TestRun:
 
         assert terminal.outcome == "refused"
         assert terminal.result.text == "Gerade zu viele Anfragen."
-        assert terminal.result.retry_after_seconds == 15
         assert harness["scheduled"] == []
 
     async def test_the_focus_of_one_turn_does_not_leak_into_the_next(self, harness):
@@ -157,7 +156,7 @@ class TestTurnLedgers:
 
     async def test_a_refusal_posts_the_root_span_carrying_its_outcome(self, harness, monkeypatch):
         def refuse(_organization_id):
-            raise TurnAdmissionError("Gerade zu viele Anfragen.", retry_after_seconds=7)
+            raise TurnAdmissionError("Gerade zu viele Anfragen.")
 
         monkeypatch.setattr(admission_mod, "admit_turn_async", refuse)
 
@@ -165,7 +164,6 @@ class TestTurnLedgers:
 
         assert terminal.outcome == "refused"
         assert terminal.result.text == "Gerade zu viele Anfragen."
-        assert terminal.result.retry_after_seconds == 7
 
         spans = harness["spans"]
         root = self._root(spans)

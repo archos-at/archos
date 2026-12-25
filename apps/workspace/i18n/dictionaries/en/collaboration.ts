@@ -317,7 +317,6 @@ export const collaboration = {
       late: '{count} overdue',
       news: '{count, plural, one {# unread update} other {# unread updates}}',
       open: 'Open inbox',
-      back: 'Leave the inbox',
     },
     page: {
       nothingOpen: 'All seen. What comes in next opens here.',

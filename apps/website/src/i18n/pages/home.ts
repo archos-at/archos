@@ -64,11 +64,12 @@ const de = {
   },
   assistants: {
     title: 'Auch in Claude\nund ChatGPT.',
-    text: '{name} ist der MCP-Server für Architekturbüros. Verbinden Sie den Assistenten, den Sie schon nutzen, und er arbeitet mit demselben Werkzeug wie Ihr Büro.',
-    link: 'So verbinden Sie ihn',
+    text: 'Verbinden Sie den Assistenten, den Sie schon nutzen. Dann arbeitet er mit allem, was Ihr Büro weiß.',
+    link: 'So arbeitet er mit Ihrem Büro',
   },
   built: {
     title: 'Gebaut für Architektur- & Planungsbüros. Für das ganze Projekt.',
+    links: { buildingLaw: 'Baurecht durchsuchen', revisions: 'Planstände vergleichen' },
     imageAlt: '{name} im Grundriss: Rückfrage von Tobias Kern, Aufgabe für Lena Hofer und eine Frage an {name} zum Fluchtweg, die Plan und Brandschutzkonzept liest',
     features: [
       {
@@ -206,11 +207,12 @@ const en: typeof de = {
   },
   assistants: {
     title: 'In Claude\nand ChatGPT, too.',
-    text: '{name} is the MCP server for architecture firms. Connect the assistant you already use, and it works with the same tools as your firm.',
-    link: 'How to connect it',
+    text: 'Connect the assistant you already use. It then works with everything your firm knows.',
+    link: 'How it works with your firm',
   },
   built: {
     title: 'Built for architecture and planning firms. For the whole project.',
+    links: { buildingLaw: 'Search building law', revisions: 'Compare plan revisions' },
     imageAlt: '{name} on the floor plan: a query from Tobias Kern, a task for Lena Hofer and a question to {name} about the escape route, which reads the plan and the fire safety concept',
     features: [
       {

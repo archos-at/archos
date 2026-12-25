@@ -31,7 +31,6 @@ _TRANSPARENCY_METADATA_KEYS = (
     "degraded_reasons",
     "citations_removed",
     "answer_confidence",
-    "answer_confidence_reason",
     "answer_confidence_capped_reason",
     "answer_meta",
     "findings",

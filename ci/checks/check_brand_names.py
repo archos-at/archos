@@ -35,6 +35,7 @@ EXCLUDED = re.compile(
             r"^apps/website/src/data/changelog\.json$",  # generated from releasenotes/, excluded above
             r"^apps/cms/src/seed/blog-posts\.json$",  # generated from the website's posts, checked there
             r"^apps/workspace/bff/release-notes/release-notes\.generated\.json$",  # the same, the app's copy
+            r"^apps/workspace/bff/agent-api/answer-shapes\.generated\.json$",  # wire field names, checked at source
             r"^packages/brand/signatures/",  # email signatures, generated from identity.json
             r"(^|/)public/",  # published assets: their URLs are public
             r"(^|/)(uv\.lock|bun\.lockb?|package-lock\.json|apm\.lock\.yaml)$",  # rendered from manifests

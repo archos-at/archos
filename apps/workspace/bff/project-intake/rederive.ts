@@ -1,7 +1,6 @@
 import 'server-only'
 import { ConflictError } from '@/lib/api/errors'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
-import { normalizeLegacyProfile } from '@/lib/project-profile/legacy-names'
 import { seedProjectProfile } from '@/lib/project-profile/profile-service'
 import { sitePlacement } from '@/lib/base-knowledge/context/site'
 import { postalCodeSuggestion } from '@/lib/projects/intake-seed'
@@ -51,7 +50,7 @@ export async function rederiveProject(organizationId: string, projectId: string,
   for (let attempt = 1; ; attempt += 1) {
     const state = await findProjectProfileInOrg(projectId, organizationId)
     if (!state) return 'unchanged'
-    const stored = normalizeLegacyProfile(state.profile) as ProjectProfile
+    const stored = state.profile as ProjectProfile
     const placed = withPlacementRecorded(stored, office, now)
     const plan = planRederive(placed, projectIntakeDefinitionV1, { now: now.toISOString(), records: office.records, lawWithheld, dismissed })
     if (placed === stored && plan.changedKeys.length === 0) return 'unchanged'

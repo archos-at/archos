@@ -871,39 +871,6 @@ describe('Stop', () => {
   })
 })
 
-describe('a question for the asker', () => {
-  const hitl = wireEvents('turn-hitl.jsonl')
-  const TURN = hitl[0]!.turn_id
-  const HITL_CONVERSATION = hitl[0]!.conversation_id
-
-  it("answers a choice with the option's id, and the turn goes on to its answer", async () => {
-    const { result } = openTurn(hitl)
-    deliver(hitl.filter((event) => event.seq <= 4))
-    expect(result.current.pendingInteraction).toEqual({ turnId: TURN, interactionId: 'ask_01J9Z6', input: 'choice' })
-
-    act(() => result.current.respondToInteraction('1'))
-
-    expect(sentOf('interaction_response')).toEqual([
-      {
-        type: 'interaction_response',
-        conversation_id: HITL_CONVERSATION,
-        turn_id: TURN,
-        interaction_id: 'ask_01J9Z6',
-        answer: { option_id: '1' },
-      },
-    ])
-    expect(messages().find((message) => message.messageType === 'prompt')).toMatchObject({
-      isPromptResponded: true,
-      promptResponse: '1',
-    })
-
-    deliver(hitl.filter((event) => event.seq > 4))
-    const finish = hitl.find((event) => event.type === 'RUN_FINISHED')!
-    const answered = finish.type === 'RUN_FINISHED' ? finish.result : undefined
-    expect(messages().at(-1)).toMatchObject({ id: answered?.message_id, content: answered?.text })
-  })
-})
-
 describe('a question the turn ended on (awaiting_input)', () => {
   const REPLY = 'bf1b3b18-bf98-573b-8e22-6db79bf4f639'
   const QUESTION = {

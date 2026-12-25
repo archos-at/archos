@@ -99,7 +99,7 @@ async function dismissParts(
     .returning()
   const dismissed = await tx
     .update(inboundMailParts)
-    .set({ state: 'dismissed', endedAt: now, updatedAt: now })
+    .set({ state: 'dismissed', endedAt: now, lastFailure: null, updatedAt: now })
     .where(and(inArray(inboundMailParts.id, parts.map((part) => part.id)), eq(inboundMailParts.state, 'waiting')))
     .returning({ id: inboundMailParts.id })
   if (dismissed.length !== parts.length) throw new PartNotWaitingError(mail.id)

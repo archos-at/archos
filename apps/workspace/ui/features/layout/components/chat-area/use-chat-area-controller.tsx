@@ -8,6 +8,7 @@ import { filesArrivedWith } from '@/features/chat/message-files'
 import { withoutReplacedQuestions } from '@/features/chat/replaced-questions'
 import { startsTurn } from '@/features/chat/turn-rows'
 import { useAnswerRevealStore } from '@/features/chat/stores/answer-reveal-store'
+import { useReadOnScreen } from '@/features/chat/read-on-screen'
 import { useMessageAnchor } from '@/features/collaboration/hooks/use-message-anchor'
 import { useSharedThread } from '@/features/collaboration/hooks/use-shared-thread'
 import { useSpectatedTurn } from '@/features/collaboration/hooks/use-spectated-turn'
@@ -103,6 +104,8 @@ export function useChatAreaController({
     enabled: canCollaborate,
     currentUserId,
   })
+
+  useReadOnScreen(shared)
 
   const isForeignTurn = Boolean(
     shared && turnInFlight && turnInFlight.actorUserId !== currentUserId && !isStreaming

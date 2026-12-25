@@ -1,16 +1,13 @@
 import { internalApiRoute, parseJsonBody } from '@/lib/api/handler'
 import { applyRunLedgerOp } from '@/lib/runs/service'
-import { z } from 'zod'
-import { modernizeRunLedger, runLedgerRequestSchema } from '@/lib/runs/run-ledger-types'
-
-const requestSchema = z.preprocess(modernizeRunLedger, runLedgerRequestSchema)
+import { runLedgerRequestSchema } from '@/lib/runs/run-ledger-types'
 
 type Params = { runId: string }
 
 export const POST = internalApiRoute<Params>(
   'Run Ledger',
   async ({ request, params }) => {
-    const op = await parseJsonBody(request, requestSchema)
+    const op = await parseJsonBody(request, runLedgerRequestSchema)
     return applyRunLedgerOp(params.runId, op)
   },
   {

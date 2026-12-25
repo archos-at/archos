@@ -20,6 +20,7 @@ import {
   Scissors,
   Trash2,
   Undo2,
+  UserRound,
   FolderKanban,
   Keyboard,
   ListOrdered,
@@ -34,7 +35,9 @@ import {
   X,
 } from 'lucide-react'
 
-import { jumpSections, type ProjectSectionFlags } from './project-sections'
+import { jumpSections, type ProjectSectionFlags, type ProjectSectionKey } from './project-sections'
+import { NEW_PERSONAL_CHAT_HREF, PERSONAL_CHAT_PATH, PERSONAL_SHELF_PATH } from './rail-mode'
+import type { RailSide } from './rail-side'
 
 export type ShortcutIcon = ComponentType<{ className?: string }>
 
@@ -60,6 +63,9 @@ export function modifierLabel(platform: string | undefined | null): '⌘' | 'Ctr
 export const LEADER_KEY = 'g'
 
 export const LEADER_TIMEOUT_MS = 1500
+
+/** Whoever knows the second key has pressed it by now; whoever waits is shown it. */
+export const JUMP_HINTS_AFTER_MS = 180
 
 const MODIFIER_KEYS: ReadonlySet<string> = new Set([
   'Alt',
@@ -91,11 +97,27 @@ export interface JumpTarget {
   key: string
   label: { namespace: 'nav' | 'collaboration' | 'shortcuts'; key: string }
   href: (projectId: string | null) => string | null
+  /** Where the same key leads on the personal side, for a section that has its counterpart there. */
+  personalHref?: string
   scoped: boolean
   icon: ShortcutIcon
 }
 
+export const PERSONAL_JUMP_KEY = 'm'
+
+const PERSONAL_COUNTERPART: Partial<Record<ProjectSectionKey, string>> = {
+  chat: NEW_PERSONAL_CHAT_HREF,
+  files: PERSONAL_SHELF_PATH,
+}
+
 const OFFICE_JUMP_TARGETS: readonly JumpTarget[] = [
+  {
+    key: PERSONAL_JUMP_KEY,
+    label: { namespace: 'nav', key: 'railModePersonal' },
+    href: () => PERSONAL_CHAT_PATH,
+    scoped: false,
+    icon: UserRound,
+  },
   {
     key: 'p',
     label: { namespace: 'nav', key: 'projectSwitcher.allProjects' },
@@ -121,6 +143,7 @@ export function jumpTargets(flags: ShortcutFlags): JumpTarget[] {
       if (!projectId) return null
       return section.segment ? `/app/projects/${projectId}/${section.segment}` : `/app/projects/${projectId}`
     },
+    personalHref: PERSONAL_COUNTERPART[section.key],
     scoped: !section.href,
     icon: section.icon,
   }))
@@ -131,10 +154,11 @@ export function jumpTargets(flags: ShortcutFlags): JumpTarget[] {
 export function resolveJump(
   key: string,
   flags: ShortcutFlags,
-  projectId: string | null,
+  side: RailSide | null,
 ): string | null {
   const target = jumpTargets(flags).find((candidate) => candidate.key === key.toLowerCase())
-  return target ? target.href(projectId) : null
+  if (!target) return null
+  return target.href(side?.projectId ?? null) ?? (side?.mode === 'personal' ? (target.personalHref ?? null) : null)
 }
 
 export type ShortcutGroupId = 'general' | 'navigation' | 'chat' | 'search' | 'files' | 'model' | 'review' | 'inbox' | 'inboundMail'

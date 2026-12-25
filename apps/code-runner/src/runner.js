@@ -163,6 +163,12 @@ function statusOf(result) {
   return "error";
 }
 
+const REFUSED_BEFORE_RUNNING = /is not configured for the codemode backend|but no default|^Workspace (code|runtime|capability) .*(exceeds|must|cannot)/;
+
+function ofTheSource(error) {
+  return error?.name === "SyntaxError" || REFUSED_BEFORE_RUNNING.test(String(error?.message));
+}
+
 export class Runner extends DurableObject {
   async fetch(request) {
     let run;
@@ -175,11 +181,16 @@ export class Runner extends DurableObject {
     }
     const started = Date.now();
     const browser = browserHost(this.env);
-    const tools = toolsHost(this.env, run.tools);
+    const fetched = new Map();
+    const tools = toolsHost(this.env, run.tools, async (path, bytes) => {
+      await ws.fs.mkdir(path.slice(0, path.lastIndexOf("/")), { recursive: true });
+      await ws.fs.writeFile(path, bytes);
+      fetched.set(path, await sha256(bytes));
+    });
     const ws = new Workspace({ storage: this.ctx.storage, backends: [backend(this.env, librariesFor(run.source, run.files), browser, tools)] });
     try {
       await ws.ready();
-      const result = await runIn(ws.stub(), run);
+      const result = await runIn(ws.stub(), run, fetched);
       if (browser.state.busy && result.status === "error") return json(503, { error: "busy" });
       return json(200, { ...result, durationMs: Date.now() - started });
     } finally {
@@ -190,7 +201,7 @@ export class Runner extends DurableObject {
   }
 }
 
-async function runIn(ws, run) {
+async function runIn(ws, run, fetched) {
   const sent = new Map();
   await ws.fs.mkdir(WORKSPACE_ROOT, { recursive: true });
   for (const file of run.files) {
@@ -200,11 +211,13 @@ async function runIn(ws, run) {
     sent.set(file.path, await sha256(bytes));
   }
   const outcome = await execute(ws, run);
-  const collected = await collectChanged(ws, sent).catch((error) => ({
+  const collected = await collectChanged(ws, sent, fetched).catch((error) => ({
+    fault: error?.code === "ENOENT" ? undefined : "runner",
     error: `The files under ${WORKSPACE_ROOT}/ could not be read after the run: ${error instanceof Error ? error.message : String(error)}`,
   }));
   if (collected.error) {
-    return { ...outcome, status: "error", stderr: explainedStderr(`${outcome.stderr}${outcome.stderr ? "\n" : ""}${collected.error}`), files: [] };
+    const stderr = explainedStderr(`${outcome.stderr}${outcome.stderr ? "\n" : ""}${collected.error}`);
+    return { ...outcome, status: "error", stderr, files: [], fault: collected.fault ?? outcome.fault };
   }
   return { ...outcome, files: collected.files, deleted: collected.deleted };
 }
@@ -217,6 +230,7 @@ async function execute(ws, run) {
   } catch (error) {
     return { ...failed, stderr: truncate(`TypeScript: ${error.message}`) };
   }
+  let started = false;
   try {
     const handle = await ws.runtime.exec(source, {
       backend: "codemode",
@@ -224,6 +238,7 @@ async function execute(ws, run) {
       input: run.input,
       timeoutMs: run.timeoutMs,
     });
+    started = true;
     const result = await handle.result();
     return {
       status: statusOf(result),
@@ -232,11 +247,13 @@ async function execute(ws, run) {
       stderr: explainedStderr(result.stderr),
     };
   } catch (error) {
-    return { ...failed, stderr: explainedStderr(error instanceof Error ? error.message : String(error)) };
+    const fault = started || !ofTheSource(error) ? "runner" : undefined;
+    return { ...failed, stderr: explainedStderr(error instanceof Error ? error.message : String(error)), fault };
   }
 }
 
-async function collectChanged(ws, sent) {
+/** A file the run sent in or read through a tool comes back only when the script changed it. */
+async function collectChanged(ws, sent, fetched) {
   const entries = await ws.fs.find(WORKSPACE_ROOT, "**", { limit: LIMITS.maxEntries + 1 });
   if (entries.length > LIMITS.maxEntries) return { error: `The run left more than ${LIMITS.maxEntries} entries under ${WORKSPACE_ROOT}/.` };
   const files = [];
@@ -247,7 +264,7 @@ async function collectChanged(ws, sent) {
     const path = entry.path.startsWith("/") ? entry.path : `${WORKSPACE_ROOT}/${entry.path}`;
     present.add(path);
     const stored = new Uint8Array(await new Response(await ws.fs.readFile(path)).arrayBuffer());
-    if (sent.get(path) === (await sha256(stored))) continue;
+    if ((sent.get(path) ?? fetched.get(path)) === (await sha256(stored))) continue;
     const bytes = isOfficeFile(path) ? withoutDirectoryEntries(stored) : stored;
     total += bytes.byteLength;
     if (total > LIMITS.maxOutputBytes) {

@@ -19,6 +19,7 @@ export const documentQuarantineDecisions = pgTable(
     checked: text('checked').notNull().default(''),
     uploadedBy: text('uploaded_by').notNull(),
     auditedAt: timestamp('audited_at', { withTimezone: true }),
+    toldAt: timestamp('told_at', { withTimezone: true }),
   },
   (table) => ({
     dispatchKey: unique('document_quarantine_decisions_dispatch_key').on(
@@ -44,6 +45,9 @@ export const documentQuarantineDecisions = pgTable(
     due: index('document_quarantine_decisions_due_idx')
       .on(table.decidedAt)
       .where(sql`${table.auditedAt} IS NULL`),
+    untold: index('document_quarantine_decisions_untold_idx')
+      .on(table.decidedAt)
+      .where(sql`${table.toldAt} IS NULL`),
   })
 )
 

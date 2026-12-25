@@ -155,11 +155,10 @@ def _scoped_entries(search_config: Any) -> list[Any]:
     from knowledge_layer.browse import _session_collection
     from knowledge_layer.search import resolve_base_collection
     from knowledge_layer.search import restrict_scope_to_shelf
-    from knowledge_layer.search import restrict_scope_to_turn
     from knowledge_layer.search import scoped_collections_for_site
 
     scope = scoped_collections_for_site(search_config, _session_collection(), resolve_base_collection(search_config))
-    return restrict_scope_to_shelf(restrict_scope_to_turn(scope), _shelf_var.get())
+    return restrict_scope_to_shelf(scope, _shelf_var.get())
 
 
 @dataclass(frozen=True)

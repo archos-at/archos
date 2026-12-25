@@ -19,6 +19,7 @@ import {
 import { refusalResult } from './door-problem'
 import { EVIDENCE_KEY, MAX_EVIDENCE_CHARS, evidenceOf } from './evidence-record'
 import { isRecord } from './json-record'
+import { runFile, withRunFiles } from './run-files'
 import { withLinks } from './links'
 import { type AgentOperation, annotationsOf } from './operation'
 import { RECORDS_META_KEY } from './records-meta'
@@ -32,6 +33,25 @@ function structuredOf(value: unknown): Structured {
 
 export function said(text: string, value: unknown): CallToolResult {
   return { content: [{ type: 'text', text }], structuredContent: structuredOf(value) }
+}
+
+export function textOf(result: CallToolResult): string | undefined {
+  return result.content
+    ?.filter((part) => part.type === 'text')
+    .map((part) => (part as { text: string }).text)
+    .join('\n')
+}
+
+/** What a script-run call of an operation resolves to. */
+export function valueOf(result: CallToolResult): unknown {
+  if (result.structuredContent !== undefined) return result.structuredContent
+  const text = textOf(result)
+  if (text === undefined) return null
+  try {
+    return JSON.parse(text)
+  } catch {
+    return text
+  }
 }
 
 export function failure(message: string): CallToolResult {
@@ -53,6 +73,7 @@ function operationUri(opName: string, name: string): string {
 function binaryResult(opName: string, file: BinaryBody): CallToolResult {
   const mimeType = file.contentType?.split(';')[0]?.trim() || 'application/octet-stream'
   const label = file.filename ? `"${file.filename}", ` : ''
+  if (file.stream) return withRunFiles({ content: [] }, [runFile(opName, file.filename, mimeType, file.bytes, file.stream, file.admitted)])
   if (file.tooLarge || file.base64 === undefined) {
     return {
       content: [
@@ -84,6 +105,7 @@ function redirectResult(opName: string, location: string): CallToolResult {
       },
       { type: 'resource_link', uri: location, name: opName, description: 'Expires shortly; request it again when needed.' },
     ],
+    structuredContent: { redirect: true, location },
   }
 }
 
