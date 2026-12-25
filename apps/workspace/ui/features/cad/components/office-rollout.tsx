@@ -192,11 +192,11 @@ export function OfficeRolloutCard({ installers, facts }: { installers: readonly 
           className="hover:bg-muted/50 duration-quick flex w-full items-center gap-3 rounded-surface px-6 py-4 text-left transition-colors ease-out motion-reduce:transition-none"
           data-attr="cad-rollout-open"
         >
-          <span className="bg-muted text-muted-foreground rounded-control flex size-9 shrink-0 items-center justify-center">
+          <span className="bg-muted text-muted-foreground rounded-control flex size-8 shrink-0 items-center justify-center">
             <Laptop className="size-4" aria-hidden />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="font-medium">{nameOf('officeRollout')}</span>
+            <span className="text-sm leading-5 font-medium">{nameOf('officeRollout')}</span>
             <span className="text-muted-foreground text-sm text-pretty">{t('install.office.card')}</span>
           </span>
           <ChevronRight
