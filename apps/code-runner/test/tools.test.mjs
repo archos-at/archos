@@ -117,7 +117,7 @@ test("a run calls tools at most 50 times", async () => {
   );
   assert.equal(body.status, "ok", body.stderr);
   assert.equal(body.value.done, 50);
-  assert.match(body.value.message, /at most 50 times/);
+  assert.match(body.value.message, /A run may call tools at most 50 times/);
   assert.equal(calls.length, 50);
 });
 
@@ -276,6 +276,7 @@ test("a run that removes its own folder answers as an error the script made", as
   assert.equal(http, 200);
   assert.equal(body.status, "error");
   assert.match(body.stderr, /could not be read after the run/);
+  assert.equal(body.fault, undefined);
 });
 
 test("a tool error that says timed out is an error, not the run's own time limit", async () => {

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { SenderPartyView } from '@/lib/project-parties/project-parties-wire'
 import { DOCUMENT_TYPE_TAGS } from '@/lib/documents/tag-vocabulary'
 import type { PreselectionBlock } from '@/lib/mail-thread/mail-threading'
 import type { ThreadMatchStrength } from '@/lib/mail-thread/mail-thread-vocabulary'
@@ -248,6 +249,8 @@ export interface InboundMailView extends InboundMailSenderRiskView {
   ifMatch: string
   subject: string | null
   sender: InboundMailSenderView | null
+  /** The project party of the sender (of the forwarded original for an office member); null for none to ask about. */
+  senderParty: SenderPartyView | null
   participants: MailParticipant[]
   sentAt: string | null
   receivedAt: string
