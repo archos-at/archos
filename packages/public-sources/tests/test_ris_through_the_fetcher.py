@@ -6,7 +6,7 @@ from public_sources import routing
 from public_sources.client import SourceClient
 from public_sources.client import SourceRequestError
 from public_sources.fetcher import make_app
-from ris_adapter.client import RIS_SOURCE_ID
+from public_sources.law_lookups import RIS_SOURCE_ID
 
 _SEARCH_BODY = {
     "OgdSearchResult": {

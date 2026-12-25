@@ -138,18 +138,18 @@ def test_a_script_runs_the_tests_that_reach_it(verify_plan, filters) -> None:
 
 
 def test_each_suite_runs_the_extra_test_files_under_its_own_roots(verify_plan) -> None:
-    extra = ("apps/agent-host/tests/test_a.py", "packages/ris-adapter/tests/test_b.py", "tests/test_c.py")
+    extra = ("apps/agent-host/tests/test_a.py", "packages/public-sources/tests/test_b.py", "tests/test_c.py")
     assert verify_plan.by_suite(extra) == {
         "core": ["tests/test_c.py"],
         "api": ["apps/agent-host/tests/test_a.py"],
-        "sources": ["packages/ris-adapter/tests/test_b.py"],
+        "sources": ["packages/public-sources/tests/test_b.py"],
     }
     decided = verify_plan.Plan(tasks=("be:verify:affected",), py_extra=extra)
     run = verify_plan.command("task", decided, testmon=Path("/clone/testmon/key"))
     assert run[-4:] == [
         "EXTRA_CORE=tests/test_c.py",
         "EXTRA_API=apps/agent-host/tests/test_a.py",
-        "EXTRA_SOURCES=packages/ris-adapter/tests/test_b.py",
+        "EXTRA_SOURCES=packages/public-sources/tests/test_b.py",
         "TESTMON_DIR=/clone/testmon/key",
     ]
 
