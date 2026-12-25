@@ -19,6 +19,7 @@ import {
   createSkill,
   deleteSkill,
   updateSkill,
+  SkillApiError,
   type CreateSkillInput,
   type SkillCategoryListItem,
   type SkillScope,
@@ -52,7 +53,6 @@ import {
 } from '../lib/skill-editor-schema'
 import { CONTROL_ID, STEP_FOR_FIELD, STEP_KEYS, type StepKey } from '../lib/skill-editor-steps'
 import { buildMarkdownLabels } from '../lib/markdown-editor-labels'
-import type { SkillPersistence } from '../lib/skill-persistence'
 import { SkillAvailabilitySection } from './skill-editor-dialog/availability-section'
 import { SkillCategorySection } from './skill-editor-dialog/category-section'
 import { SkillPreferredCardsSection } from './skill-editor-dialog/preferred-cards-section'
@@ -60,13 +60,10 @@ import { SkillEditorFooter } from './skill-editor-dialog/footer'
 import { SkillEditorConfirmDialogs } from './skill-editor-dialog/confirm-dialogs'
 import { SkillEditorHeader } from './skill-editor-dialog/header'
 
-export type { SkillPersistence } from '../lib/skill-persistence'
-
 interface SkillEditorDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   skill: SkillListItem | null
-  persistence?: SkillPersistence
   holder?: { scope: SkillScope; projectId?: string }
   categories?: SkillCategoryListItem[]
   onSaved: () => void
@@ -76,7 +73,6 @@ export function SkillEditorDialog({
   open,
   onOpenChange,
   skill,
-  persistence,
   holder,
   categories = [],
   onSaved,
@@ -152,6 +148,11 @@ export function SkillEditorDialog({
 
   const schema = useMemo(() => buildSkillEditorSchema(t), [t])
 
+  const refusalReason = (error: unknown): string | null => {
+    if (!(error instanceof SkillApiError) || error.status >= 500) return null
+    return error.status === 409 ? t('editor.nameTaken') : error.serverMessage
+  }
+
   const form = useAppForm({
     defaultValues: {
       name: source?.name ?? '',
@@ -177,14 +178,7 @@ export function SkillEditorDialog({
           : document
 
       try {
-        if (persistence) {
-          await persistence.save(payload, enabled)
-          toast.success(
-            isEdit
-              ? (persistence.successMessage?.edit ?? t('editor.updateSuccess'))
-              : (persistence.successMessage?.create ?? t('editor.createSuccess')),
-          )
-        } else if (isEdit) {
+        if (isEdit) {
           await updateSkill(skill.id!, payload)
           toast.success(t('editor.updateSuccess'))
         } else {
@@ -198,15 +192,16 @@ export function SkillEditorDialog({
           toast.success(t('editor.createSuccess'))
         }
         capturePosthog(isEdit ? 'skill_updated' : 'skill_created', {
-          scope: persistence ? 'platform' : (holder?.scope ?? skill?.scope ?? 'organization'),
+          scope: holder?.scope ?? skill?.scope ?? 'organization',
           enabled,
           hidden,
           preferred_card_count: preferredCards.length,
         })
         onSaved()
-      } catch {
-        setFormError(t('editor.saveError'))
-        toast.error(t('editor.saveError'))
+      } catch (error) {
+        const reason = refusalReason(error) ?? t('editor.saveError')
+        setFormError(reason)
+        toast.error(reason)
       }
     },
   })
@@ -266,15 +261,12 @@ export function SkillEditorDialog({
 
   const markdownLabels = useMemo<MarkdownEditorLabels>(() => buildMarkdownLabels(t), [t])
 
-  const canDelete = isEdit && (persistence ? Boolean(persistence.remove) : true)
-
   const confirmDelete = async () => {
     if (!skill) return
     setDeleting(true)
     try {
-      if (persistence?.remove) await persistence.remove()
-      else await deleteSkill(skill.id!)
-      capturePosthog('skill_deleted', { scope: persistence ? 'platform' : 'organization' })
+      await deleteSkill(skill.id!)
+      capturePosthog('skill_deleted', { scope: skill.scope })
       setConfirmOpen(false)
       onSaved()
     } catch {
@@ -331,26 +323,11 @@ export function SkillEditorDialog({
           else requestClose()
         }}
       >
-        {/* A reading column, not a page.
-
-            This used to be a `sm:max-w-5xl` two-column form: the document on
-            the left, a rail of eight settings on the right, everything at once.
-            It asked an author to hold the whole skill in their head before
-            they had written a line of it, and the rail — agents, cards,
-            category, two switches — sat at the same weight as the description,
-            which is the ONE field that decides whether the skill is ever
-            picked.
-
-            It is a stepped form now, the same shape and the same `Stepper` the
-            task builder wears, because it asks the same kind of thing: a short
-            sequence of questions where knowing how many are left is what
-            decides whether somebody finishes. Everything that is not the
-            document is behind one „Erweitert" on the last step. */}
         <DialogContent
           fullScreenOnMobile
           className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 phone:pt-[env(safe-area-inset-top)] phone:pb-[env(safe-area-inset-bottom)] sm:max-w-2xl"
         >
-          <SkillEditorHeader isEdit={isEdit} persistence={persistence} />
+          <SkillEditorHeader isEdit={isEdit} />
 
           <form
             onSubmit={(event) => {
@@ -399,7 +376,6 @@ export function SkillEditorDialog({
                             advice in their head. */}
                         <SkillFindingList
                           findings={review.findingsFor('name')}
-                          variant="inline"
                           stale={review.stale}
                           data-testid="skill-findings-name"
                         />
@@ -434,13 +410,8 @@ export function SkillEditorDialog({
                             </div>
                           )}
                         </form.AppField>
-                        {/* The reviewer's findings about THIS field, under it. The
-                            critique belongs beside the thing criticised: an author revising
-                            the description should not have to walk two steps back carrying the
-                            advice in their head. */}
                         <SkillFindingList
                           findings={review.findingsFor('description')}
-                          variant="inline"
                           stale={review.stale}
                           data-testid="skill-findings-description"
                         />
@@ -480,13 +451,8 @@ export function SkillEditorDialog({
                         )
                       }}
                     </form.AppField>
-                    {/* The reviewer's findings about THIS field, under it. The
-                        critique belongs beside the thing criticised: an author revising
-                        the instructions should not have to walk two steps back carrying the
-                        advice in their head. */}
                     <SkillFindingList
                       findings={review.findingsFor('body')}
-                      variant="inline"
                       stale={review.stale}
                       data-testid="skill-findings-body"
                     />
@@ -541,7 +507,6 @@ export function SkillEditorDialog({
                                 setHidden={setHidden}
                                 enabled={enabled}
                                 setEnabled={setEnabled}
-                                persistence={persistence}
                               />
                               <SkillCategorySection
                                 categoryId={categoryId}
@@ -571,7 +536,7 @@ export function SkillEditorDialog({
               formError={formError}
               step={step}
               stepIndex={stepIndex}
-              canDelete={canDelete}
+              canDelete={isEdit}
               reviewChecked={review.gate.checked}
               saveButton={saveButton}
               onBack={() => (stepIndex === 0 ? requestClose() : goTo(stepIndex - 1))}
@@ -593,7 +558,6 @@ export function SkillEditorDialog({
         setConfirmOpen={setConfirmOpen}
         deleting={deleting}
         skillName={skill?.name ?? ''}
-        persistence={persistence}
         onConfirmDelete={() => void confirmDelete()}
       />
     </>

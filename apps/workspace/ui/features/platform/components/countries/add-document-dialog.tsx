@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { FilePlus2 } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { BusyButton } from '@/components/ui/busy-button'
@@ -9,17 +9,16 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { LoadError } from '@/components/ui/load-error'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { type AddDocumentResult, type CountryWorkView, keyPart } from '@/lib/base-knowledge/platform/document-add-wire'
 import { KNOWLEDGE_WORK_KINDS } from '@/lib/base-knowledge/wire/vocab'
+import { addDocument, type DocumentToAdd } from './add-document-request'
+import { Picker } from './picker'
 import { usePlatformJson } from './use-platform-json'
-
-const BASE = '/api/platform/knowledge/countries'
-const KNOWN_CODES = ['EDITION_EXISTS', 'HOST_NOT_ON_SOURCE', 'EGRESS_REFUSED', 'NOT_A_PDF', 'NOT_PRINTED'] as const
 
 const NEW = '+new'
 const TEXT_KEYS = ['url', 'publishedAt', 'titleText', 'title', 'designation', 'label', 'inForceFrom'] as const
@@ -27,6 +26,7 @@ type TextKey = (typeof TEXT_KEYS)[number]
 const EMPTY = {
   from: 'url',
   file: null as File | null,
+  named: '',
   workKey: '',
   kind: 'statute',
   ...(Object.fromEntries(TEXT_KEYS.map((key) => [key, ''])) as Record<TextKey, string>),
@@ -44,57 +44,23 @@ export function guessFromName(name: string, works: readonly CountryWorkView[]): 
   return { workKey: named?.work.workKey ?? null, label, title: stem.replace(/[_-]+/g, ' ').trim() }
 }
 
-function prefilled(draft: Draft, name: string, works: readonly CountryWorkView[]): Draft {
-  const guess = guessFromName(name, works)
-  const workKey = draft.workKey || guess.workKey || (works.length === 0 ? NEW : '')
+function prefilled(draft: Draft, works: readonly CountryWorkView[] | null): Draft {
+  if (!draft.named) return draft
+  const guess = guessFromName(draft.named, works ?? [])
+  const workKey = draft.workKey || guess.workKey || (works?.length === 0 ? NEW : '')
   return { ...draft, workKey, title: draft.title || (workKey === NEW ? guess.title : ''), label: draft.label || (guess.label ?? '') }
 }
 
-function requestOf(countryId: string, draft: Draft): [string, RequestInit] {
+function documentOf(draft: Draft): DocumentToAdd {
+  const { label, inForceFrom } = draft
   const work = draft.workKey === NEW ? { title: draft.title, designation: draft.designation || null, kind: draft.kind } : { workKey: draft.workKey }
-  if (draft.from === 'url') {
-    const body = JSON.stringify({ url: draft.url, work, label: draft.label, inForceFrom: draft.inForceFrom || null })
-    return [`${BASE}/${countryId}/documents`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }]
-  }
-  const form = new FormData()
-  if (draft.file) form.set('file', draft.file)
-  for (const key of ['label', 'inForceFrom', 'publishedAt', 'titleText'] as const) form.set(key, draft[key])
-  form.set('work', JSON.stringify(work))
-  return [`${BASE}/${countryId}/documents/upload`, { method: 'POST', body: form }]
+  const upload = draft.from === 'upload' && draft.file ? { file: draft.file, titleText: draft.titleText } : null
+  return { work, label, inForceFrom, url: upload ? draft.publishedAt : draft.url, upload }
 }
 
 function complete(draft: Draft): boolean {
   const source = draft.from === 'url' ? draft.url.trim() !== '' : draft.file !== null && draft.publishedAt.trim() !== '' && draft.titleText.trim() !== ''
   return source && draft.workKey !== '' && (draft.workKey !== NEW || draft.title.trim() !== '') && draft.label.trim() !== ''
-}
-
-function Picker(props: {
-  label: string
-  value: string
-  options: [string, string][]
-  onChange: (value: string) => void
-  placeholder?: string
-  why?: string
-  testId?: string
-}): JSX.Element {
-  return (
-    <Field>
-      <FieldLabel>{props.label}</FieldLabel>
-      <Select value={props.value} onValueChange={props.onChange}>
-        <SelectTrigger className="w-full" aria-label={props.label} data-testid={props.testId}>
-          <SelectValue placeholder={props.placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          {props.options.map(([value, label]) => (
-            <SelectItem key={value} value={value}>
-              {label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {props.why ? <FieldDescription>{props.why}</FieldDescription> : null}
-    </Field>
-  )
 }
 
 export function AddDocumentDialog(props: {
@@ -106,8 +72,8 @@ export function AddDocumentDialog(props: {
 }): JSX.Element {
   const { countryId, open, onAdded, onReview } = props
   const t = useTranslations(platformCopy)
-  const works = usePlatformJson<{ works: CountryWorkView[] }>(open ? `${BASE}/${countryId}/works` : null)
-  const known = works.load.state === 'ready' ? works.load.value.works : []
+  const works = usePlatformJson<{ works: CountryWorkView[] }>(open ? `/api/platform/knowledge/countries/${countryId}/works` : null)
+  const known = works.load.state === 'ready' ? works.load.value.works : null
   const [draft, setDraft] = useState<Draft>(EMPTY)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -115,9 +81,13 @@ export function AddDocumentDialog(props: {
   const set = (patch: Partial<Draft>): void => setDraft((current) => ({ ...current, ...patch }))
   const a = (key: string): string => t(`countryPages.addDocument.${key}`)
 
+  useEffect(() => {
+    if (known) setDraft((current) => prefilled(current, known))
+  }, [known])
+
   const field = (key: TextKey, type = 'text', why?: string): JSX.Element => {
     const control = { id: `add-document-${key}`, value: draft[key], onChange: (event: { target: { value: string } }) => set({ [key]: event.target.value }) }
-    const leave = key === 'url' ? () => (draft.url ? setDraft((current) => prefilled(current, current.url, known)) : null) : undefined
+    const leave = key === 'url' ? () => (draft.url ? setDraft((current) => prefilled({ ...current, named: current.url }, known)) : null) : undefined
     return (
       <Field>
         <FieldLabel htmlFor={control.id}>{a(key === 'title' ? 'workTitle' : key)}</FieldLabel>
@@ -142,18 +112,17 @@ export function AddDocumentDialog(props: {
   const pickFile = (file: File | null): void => {
     const pdf = !file || file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
     setError(pdf ? null : a('errors.NOT_A_PDF'))
-    if (pdf) setDraft((current) => (file ? prefilled({ ...current, file }, file.name, known) : { ...current, file: null }))
+    if (pdf) setDraft((current) => (file ? prefilled({ ...current, file, named: file.name }, known) : { ...current, file: null }))
   }
 
   const submit = async (): Promise<void> => {
     setBusy(true)
     setError(null)
-    const response = await fetch(...requestOf(countryId, draft)).catch(() => null)
+    const answer = await addDocument(countryId, documentOf(draft), t)
     setBusy(false)
-    if (response?.ok) return void (setDone((await response.json()) as AddDocumentResult), onAdded())
-    const problem = ((await response?.json().catch(() => null)) ?? {}) as { code?: string; detail?: string }
-    const code = KNOWN_CODES.find((one) => one === problem.code)
-    setError(code ? a(`errors.${code}`) : (problem.detail ?? a('errors.failed')))
+    if ('refused' in answer) return setError(answer.refused)
+    setDone(answer.added)
+    onAdded()
   }
 
   return (
@@ -201,17 +170,22 @@ export function AddDocumentDialog(props: {
                 {field('titleText', 'text', 'titleTextWhy')}
               </>
             )}
-            <Picker
-              label={a('work')}
-              value={draft.workKey}
-              placeholder={a('pickWork')}
-              testId="add-document-work"
-              options={[
-                ...known.map((work): [string, string] => [work.workKey, work.designation ? `${work.designation} – ${work.title}` : work.title]),
-                [NEW, a('newWork')],
-              ]}
-              onChange={(workKey) => set({ workKey })}
-            />
+            {works.load.state === 'error' ? (
+              <LoadError title={a('worksError')} onRetry={works.reload} />
+            ) : (
+              <Picker
+                label={a('work')}
+                value={draft.workKey}
+                placeholder={a('pickWork')}
+                testId="add-document-work"
+                disabled={known === null}
+                options={[
+                  ...(known ?? []).map((work): [string, string] => [work.workKey, work.designation ? `${work.designation} – ${work.title}` : work.title]),
+                  [NEW, a('newWork')],
+                ]}
+                onChange={(workKey) => set({ workKey })}
+              />
+            )}
             {draft.workKey === NEW ? (
               <>
                 {field('title')}

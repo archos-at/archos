@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { PlatformAccessProvider } from '@/features/platform/platform-access'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
@@ -140,5 +141,53 @@ describe('the owner’s path through the law map', () => {
     expect(stub.calls.map((call) => call.path).filter((path) => path !== '/review')).toEqual(['/decision', '/publish', '/publish'])
     expect(stub.calls.find((call) => call.path === '/decision')?.body).toMatchObject({ decision: 'approve', role: 'domain_expert', override: { reason: 'One operator on dev; nobody else can approve it.' } })
     expect(await screen.findByRole('button', { name: 'Roll back' })).toBeInTheDocument()
+  })
+
+  test('says so when a verdict does not reach the server, and lets the reviewer try again', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') throw new TypeError('Failed to fetch')
+      return stub.fetch(url, init)
+    }))
+    const user = userEvent.setup()
+    render(
+      <PlatformAccessProvider permissions={PERMISSIONS}>
+        <LawMapPage countryId="XA" today="2026-11-11" />
+      </PlatformAccessProvider>,
+    )
+    await user.click(await screen.findByTestId('next-to-confirm'))
+    const yes = (await screen.findAllByTestId(/^confirm-/))[0]!
+    const tick = screen.queryByRole('checkbox')
+    if (tick) await user.click(tick)
+    await user.click(yes)
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Not saved: the server could not be reached'))
+    expect(yes).toBeEnabled()
+  })
+
+  test('marks the row of regions outside the request while a statute in it waits', async () => {
+    stub.state.revisions.push(revision('work', 'work:building-act-s', { kind: 'statute', title: 'Building Act Suedland', territoryIds: ['XA-2'] }))
+    render(
+      <PlatformAccessProvider permissions={PERMISSIONS}>
+        <LawMapPage countryId="XA" today="2026-11-11" />
+      </PlatformAccessProvider>,
+    )
+    expect(await screen.findByTestId('unplaced')).toHaveTextContent('waits for review')
+  })
+
+  test('says in words why an edition was refused', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) =>
+      url === '/api/platform/knowledge/countries/XA/documents' ? Response.json({ code: 'EDITION_EXISTS', detail: 'server words' }, { status: 409 }) : stub.fetch(url, init),
+    ))
+    const user = userEvent.setup()
+    render(
+      <PlatformAccessProvider permissions={PERMISSIONS}>
+        <LawMapPage countryId="XA" today="2026-11-11" />
+      </PlatformAccessProvider>,
+    )
+    await user.click(await screen.findByTestId('works'))
+    await user.click(await screen.findByTestId('add-edition-work:mc-2'))
+    await user.type(screen.getByLabelText('Edition, as printed'), '2023')
+    await user.type(screen.getByLabelText('The PDF at its publisher (address)'), 'https://gazette.xa.example/mc-2.pdf')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    expect(await screen.findByText(/This work already has that edition/)).toBeInTheDocument()
   })
 })

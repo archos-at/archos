@@ -55,7 +55,7 @@ export const platformKnowledgeOperations = [
     summary: 'Read the platform’s base knowledge by country, and the review queue',
     description:
       'Per country: released records by type (territory, authority, work, edition, manifestation), open change requests, ' +
-      'entitled offices and editions past their check target; and the queue: the submitted change requests awaiting review, ' +
+      'entitled offices, editions past their check target and how its last golden run went; and the queue: the submitted change requests awaiting review, ' +
       'and every request approved alone (`approval: single`) whose second review is still due.',
     method: 'GET',
     path: '/api/platform/knowledge',

@@ -262,3 +262,12 @@ export interface GoldenRunView {
   datasetRun: string | null
   cases: GoldenRunCaseView[]
 }
+
+export interface GoldenRunOutcome {
+  startedAt: string
+  finishedAt: string | null
+  inPreview: boolean
+  cases: number
+  settled: number
+  passed: number
+}

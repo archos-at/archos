@@ -48,8 +48,6 @@ import { RunElapsed } from './run-block/run-elapsed'
 import { WRAPPING_CHIP } from './run-block/run-doc-chip'
 import type { RunBlockProps } from './run-block/run-block-props'
 
-export type { RunBlockProps, RunBlockReview } from './run-block/run-block-props'
-
 function trackTone(status: RunStatus): StageTrackTone {
   switch (status) {
     case 'done':

@@ -116,13 +116,46 @@ describe('CountryKnowledge', () => {
     expect(await screen.findByTestId('country-review-waiting')).toHaveTextContent('MA 37')
     await user.click(screen.getByRole('tab', { name: 'Works and editions' }))
     expect(await screen.findByText('No texts yet')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add a document' })).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Sources' }))
     expect(await screen.findByText('No source yet')).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Rules' }))
     expect(await screen.findByText('No rules yet')).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Quality' }))
     expect(await screen.findByText('No test questions yet')).toBeInTheDocument()
+  })
+
+  test('offers to add a document only to staff who may', async () => {
+    serve()
+    window.history.replaceState(null, '', '?section=works')
+    const reading = render(withPermissions([PLATFORM_PERMISSIONS.settingsView]))
+    expect(await screen.findByText('No texts yet')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add a document' })).not.toBeInTheDocument()
+    expect(screen.getByText(/You can view this country’s works/)).toBeInTheDocument()
+    reading.unmount()
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeWrite]))
+    expect(await screen.findByRole('button', { name: 'Add a document' })).toBeInTheDocument()
+  })
+
+  test.each([
+    ['a finished run', { startedAt: '2026-11-11T10:00:00Z', finishedAt: '2026-11-11T10:40:00Z', inPreview: false, cases: 35, settled: 35, passed: 31 }, /31 of 35 passed/],
+    ['a run still going', { startedAt: '2026-11-11T10:00:00Z', finishedAt: null, inPreview: false, cases: 35, settled: 12, passed: 11 }, /12 of 35 answered so far, 11 of them passed/],
+    ['a run over a change request', { startedAt: '2026-11-11T10:00:00Z', finishedAt: '2026-11-11T10:40:00Z', inPreview: true, cases: 3, settled: 3, passed: 3 }, /questions of a change request in preview/],
+    ['no run', null, /No run yet/],
+  ])('shows how many test questions a country has and how the last run went: %s', async (_name, lastGoldenRun, words) => {
+    serve()
+    const routed = fetchMock.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>
+    const [country] = OVERVIEW.countries
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      url === '/api/platform/knowledge' ? Response.json({ ...OVERVIEW, countries: [{ ...country, released: { ...country.released, golden_case: 35 }, lastGoldenRun }] }) : routed(url, init),
+    )
+    window.history.replaceState(null, '', '/')
+    const user = userEvent.setup()
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView]))
+    expect(await screen.findByTestId('country-section-overview')).toHaveTextContent(words)
+    await user.click(screen.getByRole('tab', { name: 'Quality' }))
+    expect(await screen.findByTestId('country-section-quality')).toHaveTextContent(words)
+    expect(screen.getByTestId('country-section-quality')).toHaveTextContent('35 test questions published')
+    expect(screen.queryByText('No test questions yet')).not.toBeInTheDocument()
   })
 
   test('lists a country’s texts by work and edition, and a draft to attach one in', async () => {

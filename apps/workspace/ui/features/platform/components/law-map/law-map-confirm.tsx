@@ -9,13 +9,9 @@ import { Textarea } from '@/components/ui/textarea'
 import { useTranslations } from '@/i18n'
 import { lawMapCopy } from '@/i18n/namespaces/law-map'
 import { verdictCalls, type ReviewUnit } from '@/lib/base-knowledge/platform/law-map-review'
+import { refusal } from '../change-request-release'
 
 const BASE = '/api/platform/knowledge/change-requests'
-
-async function refusal(response: Response): Promise<string> {
-  const body = (await response.json().catch(() => null)) as { error?: string } | null
-  return body?.error ?? String(response.status)
-}
 
 export interface ConfirmContext {
   requestId: string
@@ -42,13 +38,13 @@ export function ConfirmBar({ unit, context, yes }: { unit: ReviewUnit; context: 
     try {
       const calls = verdictCalls(unit, decision, { note, sourceChecked: checked })
       for (const call of calls) {
-        const response = await fetch(`${BASE}/${context.requestId}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(call) })
-        if (response.status === 409 && context.authored && saved === 0) {
+        const response = await fetch(`${BASE}/${context.requestId}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(call) }).catch(() => null)
+        if (response?.status === 409 && context.authored && saved === 0) {
           setWaits(true)
           return
         }
-        if (!response.ok) {
-          toast.error(t(saved > 0 ? 'partlySaved' : 'failed', { reason: await refusal(response) }))
+        if (!response?.ok) {
+          toast.error(t(saved > 0 ? 'partlySaved' : 'failed', { reason: response ? await refusal(response) : t('unreachable') }))
           context.onDone(false)
           return
         }

@@ -1,5 +1,4 @@
 import type { SourceStatusView } from '@/lib/base-knowledge/platform/source-service'
-import type { AddDocumentResult } from '@/lib/base-knowledge/platform/document-add-wire'
 import type { CaptureView, ChangeRequestSummary, ProposalView } from '@/lib/base-knowledge/platform/wire'
 
 const BASE = '/api/platform/knowledge'
@@ -45,18 +44,4 @@ export async function propose(requestId: string, records: unknown[], dryRun: boo
     throw new Refused(body?.detail ?? '422')
   }
   return json<ProposalView>(response)
-}
-
-export async function addDocument(countryId: string, input: { workKey: string; label: string; inForceFrom: string | null; url: string; file: File | null; titleText: string }): Promise<AddDocumentResult> {
-  if (input.file) {
-    const form = new FormData()
-    form.append('file', input.file)
-    form.append('work', JSON.stringify({ workKey: input.workKey }))
-    form.append('label', input.label)
-    form.append('inForceFrom', input.inForceFrom ?? '')
-    form.append('publishedAt', input.url)
-    form.append('titleText', input.titleText)
-    return json<AddDocumentResult>(await fetch(`${BASE}/countries/${countryId}/documents/upload`, { method: 'POST', body: form }))
-  }
-  return json<AddDocumentResult>(await post(`${BASE}/countries/${countryId}/documents`, { url: input.url, work: { workKey: input.workKey }, label: input.label, inForceFrom: input.inForceFrom }))
 }
