@@ -186,7 +186,8 @@ $name = 'updatertest'
 $password = [Convert]::ToBase64String((1..18 | ForEach-Object { Get-Random -Maximum 256 })) + 'a1!'
 $secure = ConvertTo-SecureString $password -AsPlainText -Force
 New-LocalUser -Name $name -Password $secure -AccountNeverExpires | Out-Null
-$person = New-Object Management.Automation.PSCredential ".\$name", $secure
+$batchLogon = (New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-559').Translate([Security.Principal.NTAccount]).Value.Split('\')[1]
+Add-LocalGroupMember -Group $batchLogon -Member $name
 $results = Join-Path $env:PUBLIC 'updater-test-results.txt'
 $asPerson = @"
 `$ErrorActionPreference = 'Continue'
@@ -199,7 +200,13 @@ try { Set-Content '$(Join-Path $updater 'outcomes.jsonl')' 'forged' -ErrorAction
 Move-Item (Join-Path $offers 'person.json') (Join-Path $env:PUBLIC 'updater-test-offer.json')
 $script = Join-Path $env:PUBLIC 'updater-test-person.ps1'
 Set-Content $script $asPerson -Encoding UTF8
-RunUpdater { Start-Process powershell.exe -Credential $person -LoadUserProfile -Wait -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script }
+$personTask = 'updater-test-person'
+RunUpdater {
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
+    Register-ScheduledTask -TaskName $personTask -TaskPath '\' -Action $action -User $name -Password $password -RunLevel Limited | Out-Null
+    Start-ScheduledTask -TaskName $personTask -TaskPath '\'
+}
+Unregister-ScheduledTask -TaskName $personTask -TaskPath '\' -Confirm:$false
 $told = Get-Content $results -Raw
 Assert ($told -match 'offer=True') 'a standard user may leave an offer'
 Assert ($told -match 'forged=False') 'but may not write what the updater tells'
