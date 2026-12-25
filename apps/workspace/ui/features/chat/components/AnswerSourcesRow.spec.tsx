@@ -97,7 +97,7 @@ describe('AnswerSourcesRow in a closed project (ADR-0090)', () => {
     const { CurrentProjectProvider } = await import('@/features/projects/lib/current-project')
     render(
       <CurrentProjectProvider
-        value={{ id: 'p1', name: 'Seestadt D12', status: 'closed', closedAt: null, readsBecauseClosed: false }}
+        value={{ id: 'p1', name: 'Seestadt D12', status: 'closed', closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'closed', pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }}
       >
         <AnswerSourcesRow documents={[projectDoc, oibDoc]} anchorPrefix="test-" />
       </CurrentProjectProvider>
@@ -108,7 +108,7 @@ describe('AnswerSourcesRow in a closed project (ADR-0090)', () => {
   test('says nothing of the kind in an active project', async () => {
     const { CurrentProjectProvider } = await import('@/features/projects/lib/current-project')
     render(
-      <CurrentProjectProvider value={{ id: 'p1', name: 'Seestadt D12', status: 'active', closedAt: null, readsBecauseClosed: false }}>
+      <CurrentProjectProvider value={{ id: 'p1', name: 'Seestadt D12', status: 'active', closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'active', pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }}>
         <AnswerSourcesRow documents={[projectDoc]} anchorPrefix="test-" />
       </CurrentProjectProvider>
     )
@@ -120,7 +120,7 @@ describe('AnswerSourcesRow in a closed project (ADR-0090)', () => {
     const fromClosed: CitedDocument = { ...projectDoc, id: 'doc-ref', project: { id: 'p9', name: 'Wohnbau Graz', status: 'closed' } }
     const fromRunning: CitedDocument = { ...projectDoc, id: 'doc-run', project: { id: 'p8', name: 'Schule Linz', status: 'active' } }
     render(
-      <CurrentProjectProvider value={{ id: 'p1', name: 'Seestadt D12', status: 'closed', closedAt: null, readsBecauseClosed: false }}>
+      <CurrentProjectProvider value={{ id: 'p1', name: 'Seestadt D12', status: 'closed', closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'closed', pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }}>
         <AnswerSourcesRow documents={[fromClosed, fromRunning]} anchorPrefix="test-" />
       </CurrentProjectProvider>
     )
@@ -139,7 +139,7 @@ describe('AnswerSourcesRow precedents from another project (ADR-0094)', () => {
     snippet: 'Die Traufe ist hinterlüftet ausgeführt.',
     loci: [{ key: 'l1', page: 3, number: 1, isCited: true }],
   }
-  const current = { id: 'p1', name: 'Seestadt D12', status: 'active' as const, closedAt: null, readsBecauseClosed: false }
+  const current = { id: 'p1', name: 'Seestadt D12', status: 'active' as const, closedAt: null, readsBecauseClosed: false, lifecycle: { status: 'active', pausedAt: null, closedAt: null, closedOutcome: null, suggestedOutcome: null, endedOn: null, startedOn: null, suggestedEndedOn: null }, canChangeStatus: false }
 
   afterEach(() => useChatStore.setState({ projectId: null }))
 

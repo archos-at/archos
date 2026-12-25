@@ -9,8 +9,8 @@ export interface CurrentProject {
   status: ProjectStatus
   closedAt: string | null
   readsBecauseClosed: boolean
-  lifecycle?: ProjectLifecycleView
-  canChangeStatus?: boolean
+  lifecycle: ProjectLifecycleView
+  canChangeStatus: boolean
 }
 
 const CurrentProjectContext = createContext<CurrentProject | null>(null)
