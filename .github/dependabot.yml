@@ -1,7 +1,8 @@
 version: 2
 
 # Once a month, two pull requests per entry at most: `*-routine` (minor and patch) merges itself
-# when CI OK passes (ci/dependabot_merge.py), `*-to-read` holds everything a person decides.
+# when CI OK passes (ci/dependabot_merge.py), `*-to-read` waits, unannounced, in the list of the
+# next promotion. A person hears of an update that breaks and of a security fix that is held.
 # Security updates come at once, whatever the schedule says. `cooldown` leaves a release time to
 # be found out as broken or compromised before it is taken.
 updates:
@@ -88,6 +89,8 @@ updates:
       # (ADR-0103). Moving it to 7 removes that API. It goes when 7.1's lands.
       - dependency-name: "typescript-api"
         versions: [">=7"]
+      - dependency-name: "mermaid"
+        update-types: ["version-update:semver-major"]
       - dependency-name: "bun-types"
       # The runtime is Node 22 (`FROM node:22-slim` in the Dockerfiles,
       # node-version "22" in CI), so newer @types/node majors type APIs that
@@ -138,8 +141,11 @@ updates:
       # Node 22 is the runtime.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # 13 leaves formulas and the hand-drawn look to plugins; the chat preview draws with 12 too.
+      # 13 leaves formulas and the hand-drawn look to plugins; the chat and the renderer move together.
       - dependency-name: "mermaid"
+        update-types: ["version-update:semver-major"]
+      # Payload takes graphql 16 only.
+      - dependency-name: "graphql"
         update-types: ["version-update:semver-major"]
       # `astro check` and @payloadcms/plugin-mcp run on TypeScript's JS API, which 7 drops.
       - dependency-name: "typescript"
@@ -234,8 +240,9 @@ updates:
     directories:
       - "/"
       - "/.github/actions/*"
+    # A workflow keeps its owners (CODEOWNERS), so each of these asks both for a review.
     schedule:
-      interval: monthly
+      interval: quarterly
       time: "06:00"
       timezone: Europe/Vienna
     cooldown:

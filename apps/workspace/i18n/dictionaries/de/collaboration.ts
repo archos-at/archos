@@ -322,7 +322,6 @@ export const collaboration: typeof en.collaboration = {
       late: '{count} überfällig',
       news: '{count, plural, one {# ungelesene Neuigkeit} other {# ungelesene Neuigkeiten}}',
       open: 'Postfach öffnen',
-      back: 'Postfach verlassen',
     },
     page: {
       nothingOpen: 'Alles gesehen. Was als Nächstes hereinkommt, öffnet sich hier.',

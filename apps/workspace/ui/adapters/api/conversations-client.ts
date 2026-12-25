@@ -1,5 +1,6 @@
 import type { Conversation } from '@/lib/db/schema/conversations'
 import type { Message } from '@/lib/db/schema/messages'
+import type { ChatAttention } from '@/lib/conversations/chat-attention'
 import { fetchThreadHistory } from '@/lib/conversations/history-client'
 import type { MessageView } from '@/lib/conversations/message-view'
 import { ApiRequestError, refusalOf } from './api-error'
@@ -24,7 +25,7 @@ export interface ConversationTitleResult {
   error?: string
 }
 
-export type ListedConversation = Conversation & { contentLocked?: boolean; shared?: boolean }
+export type ListedConversation = Conversation & { contentLocked?: boolean; shared?: boolean; attention?: ChatAttention | null }
 
 export interface RestrictingOtherProject {
   id: string
@@ -185,6 +186,16 @@ export const conversationsClient = {
 
   async listMessages(conversationId: string): Promise<MessageView[]> {
     return (await conversationsClient.listReadableMessages(conversationId)).messages
+  },
+
+  async markRead(id: string, lastReadMessageId: string): Promise<void> {
+    const res = await fetch(`/api/conversations/${encodeURIComponent(id)}/read`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lastReadMessageId }),
+      keepalive: true,
+    })
+    if (!res.ok) throw new ApiRequestError('Failed to keep how far the conversation was read', res.status)
   },
 
   async listReadableMessages(conversationId: string): Promise<{ messages: MessageView[]; withheldFrom?: string }> {

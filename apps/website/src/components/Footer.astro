@@ -3,6 +3,7 @@ import { navigation, type NavLink } from '../i18n/nav';
 import { localePath, type Locale } from '../i18n/paths';
 import { format, t } from '../i18n/ui';
 import identity from '../lib/identity';
+import FooterViaduct from './FooterViaduct.astro';
 import Wordmark from './Wordmark.astro';
 
 interface FooterColumn {
@@ -75,4 +76,9 @@ const homeHref = Astro.props.homeHref ?? localePath('home', locale);
       <button type="button" class="site-footer-consent" data-consent-open hidden>{ui.cookieSettings}</button>
     </div>
   </div>
+  <FooterViaduct label={ui.footerDrawing} />
 </footer>
+
+<style>
+  .ui-footer { padding-bottom: 0; }
+</style>

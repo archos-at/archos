@@ -31,7 +31,9 @@ import {
 import { variantKey } from './variants'
 import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations, visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
-import { SCRIPT_RUN, offersScriptRun } from './script-run-offer'
+import { SCRIPT_READ, SCRIPT_RUN, offersScriptRun } from './script-run-offer'
+import { CLASS_TOOLS, classOf, toolsOf } from './operation-class'
+import { takesOneCallTool } from './discovery-meta-tools'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
 export const DEFAULT_SEARCH_LIMIT = 10
@@ -45,6 +47,7 @@ interface Hit {
   readOnly: boolean
   destructive: boolean
   destructiveWhen?: string
+  callWith?: string
   codeOnly?: true
   codeOnlyWhen?: string
   value?: string
@@ -228,19 +231,25 @@ function catalogHit(principal: AgentPrincipal, op: DoorOperation, scope: SearchS
     readOnly: annotations.readOnlyHint,
     destructive: annotations.destructiveHint,
     ...(when ? { destructiveWhen: when } : {}),
+    ...callWith(principal, () => toolsOf(op, values)),
     ...codeMarks(principal, op, scope),
     ...(value === undefined ? {} : { value }),
     input: shownInput(principal, op, value),
   }
 }
 
-function backendHit(op: BackendOperation): Hit {
+function callWith(principal: AgentPrincipal, tools: () => string): Pick<Hit, 'callWith'> {
+  return takesOneCallTool(principal) ? {} : { callWith: tools() }
+}
+
+function backendHit(principal: AgentPrincipal, op: BackendOperation): Hit {
   return {
     name: op.name,
     summary: op.summary,
     domain: op.domain,
     readOnly: op.annotations.readOnlyHint,
     destructive: op.annotations.destructiveHint,
+    ...callWith(principal, () => CLASS_TOOLS[classOf(op.annotations)]),
     input: inputLine(op.inputSchema as JsonSchemaNode),
   }
 }
@@ -291,7 +300,7 @@ function rank(ctx: McpCallContext, { asked, of: score }: Standing, domain: strin
     }))
   const backend = offered.backend
     .filter((op) => !domain || op.domain === domain)
-    .map((op): Ranked => ({ name: op.name, score: score(op, [op.name]), hit: () => backendHit(op) }))
+    .map((op): Ranked => ({ name: op.name, score: score(op, [op.name]), hit: () => backendHit(ctx.principal, op) }))
   return [...catalog, ...backend]
     .filter((ranking) => ranking.score > 0)
     .sort((a, b) => b.score - a.score || coverage(b.name) - coverage(a.name))
@@ -475,7 +484,7 @@ function hiddenCodeMatchNote(ctx: McpCallContext, asked: Asked, domain: string |
 }
 
 const SCRIPT_TOGETHER =
-  `If the work takes another call as well, put them all in one ${SCRIPT_RUN} script instead (\`await tools.project_list({ … })\`, the name with _ for -).`
+  `If the work takes another call as well, put them all in one script instead: ${SCRIPT_READ} to only read, ${SCRIPT_RUN} to also change (\`await tools.project_list({ … })\`, the name with _ for -).`
 
 const NOT_CLOSE =
   'None of these is close to what was asked for. Read what each does before calling one; if none fits, try other words or call report-missing-operation.'
@@ -502,12 +511,13 @@ export function searchOperations(ctx: McpCallContext, args: unknown): CallToolRe
   const persons = listsAll ? null : personsMatch(ctx, standing, domain, hits[0]?.score ?? 0, unknown.length === 0)
   const clear = persons?.outranks || unknown.length > 0 ? null : clearMatch(hits.slice(0, limit), query)
   const match = clear ? describedForSearch(ctx, clear.name, clear.hit().value) : null
+  const run = takesOneCallTool(ctx.principal) ? 'call-operation' : 'the tool under `call with`'
   const alone =
     shown.length === 0
       ? nothingMatched(ctx, unknown)
       : match
-        ? 'Call call-operation with the clear match, or describe-operation for another.'
-        : 'Call call-operation with the name and the input shown; fields in brackets are optional, and describe-operation explains them.'
+        ? `Call ${run} with the clear match, or describe-operation for another.`
+        : `Call ${run} with the name and the input shown; fields in brackets are optional, and describe-operation explains them.`
   const next = shown.length > 0 && offersScriptRun(ctx.principal) ? `${alone} ${SCRIPT_TOGETHER}` : alone
   const codeNote = code || unknown.length > 0 ? null : hiddenCodeMatchNote(ctx, asked, domain, hits)
   const notes = [

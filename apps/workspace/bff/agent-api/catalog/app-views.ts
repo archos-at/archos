@@ -60,7 +60,7 @@ export const APP_VIEWS = [
     drawsResultOf: ['agent-ask-get', 'passage-check'],
     toolNote:
       'shows the person the answer with each citation opening the passage on its page, and what no source backs. An ask: wait for the answer with ' +
-      'call-operation and call this tool once, after it is "completed". An answer of your own: call passage-check once with it and its quotes.',
+      'read-operation and call this tool once, after it is "completed". An answer of your own: call passage-check once with it and its quotes.',
   },
   {
     uri: OPEN_POINTS_URI,
@@ -91,7 +91,7 @@ export const APP_VIEWS = [
     drawsResultOf: ['bim-model-query'],
     toolNote:
       'shows the building in 3D with the elements the answer names coloured: `compliance` what fails and what is undecidable, `elements` what matches, ' +
-      '`schedule` the rooms with their areas. Read and count with call-operation; call this tool once, when the person should see where.',
+      '`schedule` the rooms with their areas. Read and count with read-operation; call this tool once, when the person should see where.',
   },
   {
     uri: PLAN_MEASURE_URI,
@@ -102,7 +102,7 @@ export const APP_VIEWS = [
     drawsResultOf: ['document-measure'],
     toolNote:
       'shows the drawing with the measured length, the rooms or the counted symbols outlined on it, where the person checks them and keeps them on the sheet. ' +
-      'Find the points with call-operation; call this tool once, for the measurement your answer rests on.',
+      'Find the points with read-operation; call this tool once, for the measurement your answer rests on.',
   },
   {
     uri: SITE_PLAN_URI,
@@ -113,7 +113,7 @@ export const APP_VIEWS = [
     drawsResultOf: ['dxf-measure'],
     toolNote:
       'draws the site with the parcel, its buildings, their setbacks and the buildable area, where the person opens a neighbour and tries another setback. ' +
-      'Look the figures up and read with call-operation; call this tool once, for the parcel your answer is about.',
+      'Look the figures up and read with read-operation; call this tool once, for the parcel your answer is about.',
   },
   {
     uri: QUESTION_CARD_URI,

@@ -1,30 +1,15 @@
 import type { FC } from 'react'
-import { CircleAlert, CircleCheck, FileCheck2, Loader2, MessageCircleQuestion, MessageSquare } from 'lucide-react'
+import { FileCheck2, MessageSquare } from 'lucide-react'
+import { ChatStateMark } from '@/components/ui/chat-state-mark'
 import { cn } from '@/lib/utils'
+import { isYourTurn } from '@/lib/turns/conversation-activity'
 import type { Session } from '../../types'
 
+/** The state in the row's disc, in the rail's own marks; what the chat is where it has none. */
 export const SessionStatusIcon: FC<{ session: Session }> = ({ session }) => {
-  const base = 'size-4 shrink-0'
-
-  if (session.activity === 'waiting') {
-    return <MessageCircleQuestion className={cn(base, 'text-accent-primary')} aria-hidden="true" />
-  }
-
-  if (session.activity === 'working') {
-    return <Loader2 className={cn(base, 'text-accent-primary animate-spin motion-reduce:animate-none')} aria-hidden="true" />
-  }
-
-  if (session.activity === 'answered') {
-    return <CircleCheck className={cn(base, 'text-success')} aria-hidden="true" />
-  }
-
-  if (session.activity === 'failed') {
-    return <CircleAlert className={cn(base, 'text-destructive')} aria-hidden="true" />
-  }
-
-  if (session.hasCompletedReport) {
-    return <FileCheck2 className={cn(base, 'text-success')} aria-hidden="true" />
-  }
-
-  return <MessageSquare className={cn(base, 'text-muted-foreground')} aria-hidden="true" />
+  const base = 'text-muted-foreground size-4 shrink-0'
+  if (isYourTurn(session.activity)) return <ChatStateMark state={session.activity} className="size-2" />
+  if (session.activity === 'working') return <ChatStateMark state="working" className="size-4" />
+  if (session.hasCompletedReport) return <FileCheck2 className={cn(base, 'text-success')} aria-hidden="true" />
+  return <MessageSquare className={base} aria-hidden="true" />
 }

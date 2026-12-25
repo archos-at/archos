@@ -175,11 +175,16 @@ export class Runner extends DurableObject {
     }
     const started = Date.now();
     const browser = browserHost(this.env);
-    const tools = toolsHost(this.env, run.tools);
+    const fetched = new Map();
+    const tools = toolsHost(this.env, run.tools, async (path, bytes) => {
+      await ws.fs.mkdir(path.slice(0, path.lastIndexOf("/")), { recursive: true });
+      await ws.fs.writeFile(path, bytes);
+      fetched.set(path, await sha256(bytes));
+    });
     const ws = new Workspace({ storage: this.ctx.storage, backends: [backend(this.env, librariesFor(run.source, run.files), browser, tools)] });
     try {
       await ws.ready();
-      const result = await runIn(ws.stub(), run);
+      const result = await runIn(ws.stub(), run, fetched);
       if (browser.state.busy && result.status === "error") return json(503, { error: "busy" });
       return json(200, { ...result, durationMs: Date.now() - started });
     } finally {
@@ -190,7 +195,7 @@ export class Runner extends DurableObject {
   }
 }
 
-async function runIn(ws, run) {
+async function runIn(ws, run, fetched) {
   const sent = new Map();
   await ws.fs.mkdir(WORKSPACE_ROOT, { recursive: true });
   for (const file of run.files) {
@@ -200,7 +205,7 @@ async function runIn(ws, run) {
     sent.set(file.path, await sha256(bytes));
   }
   const outcome = await execute(ws, run);
-  const collected = await collectChanged(ws, sent).catch((error) => ({
+  const collected = await collectChanged(ws, sent, fetched).catch((error) => ({
     error: `The files under ${WORKSPACE_ROOT}/ could not be read after the run: ${error instanceof Error ? error.message : String(error)}`,
   }));
   if (collected.error) {
@@ -236,7 +241,8 @@ async function execute(ws, run) {
   }
 }
 
-async function collectChanged(ws, sent) {
+/** A file the run sent in or read through a tool comes back only when the script changed it. */
+async function collectChanged(ws, sent, fetched) {
   const entries = await ws.fs.find(WORKSPACE_ROOT, "**", { limit: LIMITS.maxEntries + 1 });
   if (entries.length > LIMITS.maxEntries) return { error: `The run left more than ${LIMITS.maxEntries} entries under ${WORKSPACE_ROOT}/.` };
   const files = [];
@@ -247,7 +253,7 @@ async function collectChanged(ws, sent) {
     const path = entry.path.startsWith("/") ? entry.path : `${WORKSPACE_ROOT}/${entry.path}`;
     present.add(path);
     const stored = new Uint8Array(await new Response(await ws.fs.readFile(path)).arrayBuffer());
-    if (sent.get(path) === (await sha256(stored))) continue;
+    if ((sent.get(path) ?? fetched.get(path)) === (await sha256(stored))) continue;
     const bytes = isOfficeFile(path) ? withoutDirectoryEntries(stored) : stored;
     total += bytes.byteLength;
     if (total > LIMITS.maxOutputBytes) {

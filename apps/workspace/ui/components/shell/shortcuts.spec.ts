@@ -4,9 +4,12 @@
 import { describe, test, expect } from 'vitest'
 
 import { railSections } from './project-sections'
+import type { RailSide } from './rail-side'
+import { PERSONAL_SIDE } from './shell-side'
 import {
   jumpTargets,
   modifierLabel,
+  PERSONAL_JUMP_KEY,
   resolveJump,
   type ShortcutFlags,
 } from './shortcuts'
@@ -19,6 +22,8 @@ const ALL: ShortcutFlags = {
 }
 
 const MINIMAL: ShortcutFlags = {}
+
+const IN_PROJECT: RailSide = { mode: 'project', projectId: 'p1' }
 
 describe('jumpTargets', () => {
   test('every leader key is unique under every flag combination', () => {
@@ -69,13 +74,24 @@ describe('resolveJump', () => {
     expect(resolveJump('c', ALL, null)).toBeNull()
   })
 
+  test('on the personal side the same keys lead to the chats and files of the person', () => {
+    expect(resolveJump('c', ALL, PERSONAL_SIDE)).toBe('/app/personal/chat?new=1')
+    expect(resolveJump('f', ALL, PERSONAL_SIDE)).toBe('/app/personal-shelf')
+    expect(resolveJump('s', ALL, PERSONAL_SIDE)).toBeNull()
+  })
+
+  test('one key leads to the personal side from anywhere', () => {
+    expect(resolveJump(PERSONAL_JUMP_KEY, ALL, IN_PROJECT)).toBe('/app/personal/chat')
+    expect(resolveJump(PERSONAL_JUMP_KEY, MINIMAL, null)).toBe('/app/personal/chat')
+  })
+
   test('unbound and gated-off keys resolve to null', () => {
-    expect(resolveJump('z', ALL, 'p1')).toBeNull()
-    expect(resolveJump('a', MINIMAL, 'p1')).toBeNull()
+    expect(resolveJump('z', ALL, IN_PROJECT)).toBeNull()
+    expect(resolveJump('a', MINIMAL, IN_PROJECT)).toBeNull()
   })
 
   test('the second key is matched case-insensitively', () => {
-    expect(resolveJump('F', ALL, 'p1')).toBe('/app/projects/p1/files')
+    expect(resolveJump('F', ALL, IN_PROJECT)).toBe('/app/projects/p1/files')
   })
 })
 

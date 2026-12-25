@@ -584,7 +584,7 @@ def test_the_free_depth_in_front_of_a_door_is_the_room_behind_it(house: SpatialM
 
 def test_the_width_measured_is_the_clear_opening_width(house: SpatialModel) -> None:
     answer = ac.clear_approach(house, INTERNAL_DOOR)
-    assert answer.value["width"] == pytest.approx(cl.clear_opening_width(house, INTERNAL_DOOR).value["width"], abs=1e-6)
+    assert answer.value["width"] == pytest.approx(cl.opening_width(house, INTERNAL_DOOR).value["width"], abs=1e-6)
     assert answer.value["width"] == pytest.approx(0.810, abs=0.001)
 
 
