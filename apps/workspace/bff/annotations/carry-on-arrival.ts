@@ -5,7 +5,7 @@ import type { ComparisonAnswer } from '@/lib/db/schema/revision-comparisons'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import { isAssignable, PERSON } from './annotation-access'
 import { announce, markEvent } from './annotation-events'
-import { traceSettled } from './annotation-notifications'
+import { traceCarried } from './annotation-notifications'
 import { replacingDocumentOf } from './carry'
 import { landingOf, type CarriedPlace } from './carry-place'
 import { carryInPlace, markCarryPlace } from './carry-repository'
@@ -63,7 +63,7 @@ async function carryAcross(session: AuthorizedSession, arrival: Arrival, mark: A
   })
   if (!row) return null
   await markCarryPlace(session.organizationId, row.id, landing.carryPlace)
-  traceSettled(session, mark.id, true)
+  traceCarried(session, mark.id, arrival.newer, row, PERSON)
   return row.id
 }
 
