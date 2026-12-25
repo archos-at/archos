@@ -30,6 +30,7 @@ pythonpath = [
 ]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
+env = ["D:OPENBLAS_NUM_THREADS=1"]
 markers = [
   "live: needs a real model behind OPENROUTER_API_KEY; deselected unless -m live",
   "code_runner: starts the real code runner; deselected unless -m code_runner",
