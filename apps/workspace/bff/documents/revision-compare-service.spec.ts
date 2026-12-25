@@ -75,7 +75,7 @@ describe('compareRevisionVisually', () => {
       async (rows) => rows.map((row) => ({
           ...row,
           pageCount: 1,
-          metadata: deliveredAs(row.filename, 'h'),
+          metadata: deliveredAs((row as Document).filename, 'h'),
           revisionFacts: { revision: row.id === 'doc-b' ? 'C' : 'A' },
         })) as never
     )
