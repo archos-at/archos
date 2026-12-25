@@ -27,6 +27,7 @@ const mockDocumentsStore = {
   setError: vi.fn(),
   clearError: vi.fn(),
   updateTrackedFile: vi.fn(),
+  dismissTrackedFiles: vi.fn(),
   setLoadingFiles: vi.fn(),
   trackedFiles: [] as TrackedFile[],
   isUploading: false,
@@ -81,6 +82,9 @@ describe('UploadOrchestrator', () => {
     mockDocumentsStore.trackedFiles = []
     mockDocumentsStore.updateTrackedFile.mockImplementation((id: string, patch: Partial<TrackedFile>) => {
       mockDocumentsStore.trackedFiles = mockDocumentsStore.trackedFiles.map((file) => (file.id === id ? { ...file, ...patch } : file))
+    })
+    mockDocumentsStore.dismissTrackedFiles.mockImplementation((ids: string[]) => {
+      mockDocumentsStore.trackedFiles = mockDocumentsStore.trackedFiles.filter((file) => !ids.includes(file.id))
     })
     UploadOrchestrator.cleanup()
   })
@@ -246,6 +250,36 @@ describe('UploadOrchestrator', () => {
 
       expect(mockDocumentsStore.trackedFiles[0]).toMatchObject({ status: 'ingesting', inFlight: waiting })
       expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    test('leaves the tray when its document is gone, and is not asked about again', async () => {
+      mockDocumentsStore.trackedFiles = [reading(), reading({ id: 'row-2', serverFileId: 'doc-2' })]
+      const fetchMock = vi.fn(async (url: string) =>
+        url.includes('doc-1')
+          ? new Response(null, { status: 404 })
+          : new Response(JSON.stringify({ id: 'doc-2', status: 'processing' }), { status: 200 }),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+
+      UploadOrchestrator.watchDocuments(['row-1', 'row-2'])
+      await vi.advanceTimersByTimeAsync(2 * FALLBACK_POLL_MS)
+
+      expect(mockDocumentsStore.trackedFiles.map((file) => file.id)).toEqual(['row-2'])
+      expect(fetchMock.mock.calls.filter(([url]) => url.includes('doc-1'))).toHaveLength(1)
+    })
+
+    test('held by the screening keeps the verdict that says why', async () => {
+      mockDocumentsStore.trackedFiles = [reading()]
+      const quarantine = { reasons: [{ kind: 'term', term: 'Honorar', count: 1 }] }
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(JSON.stringify({ id: 'doc-1', status: 'quarantined', quarantine }), { status: 200 })),
+      )
+
+      UploadOrchestrator.watchDocuments(['row-1'])
+      await vi.advanceTimersByTimeAsync(FALLBACK_POLL_MS)
+
+      expect(mockDocumentsStore.trackedFiles[0]).toMatchObject({ status: 'held', quarantine })
     })
 
     test('with nothing followed a hint asks nothing', async () => {
