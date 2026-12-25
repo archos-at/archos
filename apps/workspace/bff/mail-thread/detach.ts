@@ -272,20 +272,6 @@ async function moveEntry(
 
   const batchId = await openQuietBatch(session, projectId, INBOUND_THREAD_APPEND_EFFECTS)
   try {
-    const left = refusedOr(
-      await uploadThreadVersion({
-        session,
-        projectId,
-        folderId: source.document.folderId,
-        filename: source.document.filename,
-        markdown: sourceRendition.markdown,
-        facts: mailThreadIngestFacts(remaining, source.thread.locale),
-        current: source.document,
-        screeningRelease: false,
-        uploadBatchId: batchId,
-        request: move.request,
-      })
-    )
     const folder =
       destination.kind === 'new'
         ? await ensureTargetFolder(session, projectId, {
@@ -312,6 +298,20 @@ async function moveEntry(
         facts: mailThreadIngestFacts(targetEntries, targetLocale),
         current: destination.kind === 'existing' ? destination.target.document : null,
         screeningRelease: destination.kind === 'new' && destination.screeningRelease,
+        uploadBatchId: batchId,
+        request: move.request,
+      })
+    )
+    const left = refusedOr(
+      await uploadThreadVersion({
+        session,
+        projectId,
+        folderId: source.document.folderId,
+        filename: source.document.filename,
+        markdown: sourceRendition.markdown,
+        facts: mailThreadIngestFacts(remaining, source.thread.locale),
+        current: source.document,
+        screeningRelease: false,
         uploadBatchId: batchId,
         request: move.request,
       })

@@ -57,6 +57,7 @@ vi.mock('@/lib/upload-screening/service', async (importOriginal) => ({
 
 import { InsufficientStorageError } from '@/lib/api/errors'
 import { recordAuditEventAfterCommit } from '@/lib/audit/after-commit'
+import { folderReadOnlyError } from '@/lib/authz/folder-access-rule'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { MailThreadEntryAttachmentRow, MailThreadEntryRow, MailThreadRow } from '@/lib/db/schema/mail-thread'
 import { uploadDocument, type UploadSource } from '@/lib/documents/shelf-upload'
@@ -231,10 +232,10 @@ const textOf = (file: UploadSource): Promise<string> => {
 }
 
 describe('moving a message into another thread', () => {
-  it('writes the thread it leaves without it first, then the thread it joins with it, then moves the row', async () => {
+  it('writes the thread it joins with it first, then the thread it leaves without it, then moves the row', async () => {
     const result = await detach({ action: 'append', mailThreadId: TARGET })
 
-    const [left, joined] = vi.mocked(uploadDocument).mock.calls.map((call) => call[1])
+    const [joined, left] = vi.mocked(uploadDocument).mock.calls.map((call) => call[1])
     expect(left!.file.name).toBe('Statik.md')
     const leftText = await textOf(left!.file)
     expect(leftText).toContain('Die Statik bleibt hier.')
@@ -324,17 +325,12 @@ describe('moving a message into another thread', () => {
     expect(uploadDocument).not.toHaveBeenCalled()
   })
 
-  it('moves nothing when the second upload is refused; the first thread brings the section back with its next Fassung', async () => {
-    vi.mocked(uploadDocument).mockImplementationOnce(async (_session, input) => ({
-      documentId: `doc-${SOURCE}`,
-      jobId: 'j',
-      status: 'pending',
-      filename: input.file.name,
-    }))
+  it('leaves the thread it is in untouched when the thread it should join takes no more', async () => {
     vi.mocked(uploadDocument).mockRejectedValueOnce(new InsufficientStorageError('full'))
     await expect(detach({ action: 'append', mailThreadId: TARGET })).rejects.toMatchObject({
       details: { reason: 'upload_refused', failure: 'quota' },
     })
+    expect(vi.mocked(uploadDocument).mock.calls.map(([, input]) => input.file.name)).toEqual(['Einreichung.md'])
     expect(commitDetach).not.toHaveBeenCalled()
   })
 })
@@ -374,7 +370,7 @@ describe('what the moved section names of its attachments (RT-S13)', () => {
   it('stops naming a file and its folder the joined thread’s readers may not open', async () => {
     filedIn('board')
     await detach({ action: 'append', mailThreadId: TARGET })
-    const joined = await textOf(vi.mocked(uploadDocument).mock.calls[1]![1].file)
+    const joined = await textOf(vi.mocked(uploadDocument).mock.calls[0]![1].file)
     expect(joined).not.toContain('Honorarvereinbarung')
     expect(joined).not.toContain('Vorstand')
     expect(joined).toContain('1 Anhang nur im Original')
@@ -389,7 +385,7 @@ describe('what the moved section names of its attachments (RT-S13)', () => {
         : { ...writable(TARGET, 'Einreichung.md'), document: { ...writable(TARGET, 'Einreichung.md').document, folderId: 'board-sub' } }
     )
     await detach({ action: 'append', mailThreadId: TARGET })
-    expect(await textOf(vi.mocked(uploadDocument).mock.calls[1]![1].file)).toContain('Honorarvereinbarung.pdf')
+    expect(await textOf(vi.mocked(uploadDocument).mock.calls[0]![1].file)).toContain('Honorarvereinbarung.pdf')
     expect(vi.mocked(commitDetach).mock.calls[0]![0].unnamedPositions).toEqual([])
   })
 
@@ -418,7 +414,7 @@ describe('moving a message into a new thread', () => {
   it('starts it under a name that passes the name check and is free, in the source thread’s locale', async () => {
     await detach({ action: 'create', name: 'Einreichung Statik' })
     const commit = vi.mocked(commitDetach).mock.calls[0]![0] as DetachCommit
-    expect(vi.mocked(uploadDocument).mock.calls[1]![1].file.name).toBe('Einreichung Statik.md')
+    expect(vi.mocked(uploadDocument).mock.calls[0]![1].file.name).toBe('Einreichung Statik.md')
     expect(commit.newThread).toMatchObject({
       documentId: 'doc-new',
       locale: 'de',
@@ -457,6 +453,15 @@ describe('moving a message into a new thread', () => {
     })
     expect(uploadDocument).not.toHaveBeenCalled()
     await detach({ action: 'create', name: 'Gehaltsliste', screeningRelease: 'name' })
-    expect(vi.mocked(uploadDocument).mock.calls[1]![1]).toMatchObject({ screeningRelease: true })
+    expect(vi.mocked(uploadDocument).mock.calls[0]![1]).toMatchObject({ screeningRelease: true })
+  })
+
+  it('writes nothing when its new folder would stand in one the person may only read', async () => {
+    vi.mocked(ensureProjectFolderPaths).mockRejectedValueOnce(folderReadOnlyError())
+    await expect(
+      detach({ action: 'create', name: 'Statik extern', newFolderPath: 'Statik/Extern' })
+    ).rejects.toMatchObject({ details: { reason: 'upload_refused', failure: 'access' } })
+    expect(uploadDocument).not.toHaveBeenCalled()
+    expect(commitDetach).not.toHaveBeenCalled()
   })
 })

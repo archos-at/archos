@@ -35,6 +35,7 @@ import type { InboundMailDecisionRow } from '@/lib/db/schema/inbound-mail'
 import type { MailThreadEntryRow, MailThreadRow } from '@/lib/db/schema/mail-thread'
 import { contentDigest } from '@/lib/documents/content-digest'
 import { uploadDocument } from '@/lib/documents/shelf-upload'
+import { ReplacedDocumentGoneError } from '@/lib/documents/unique-conflicts'
 import {
   heldMail,
   MAIL_ID,
@@ -552,7 +553,7 @@ describe('appending to a thread', () => {
       folderId: 'open',
       uploadBatchId: 'batch-1',
       documentType: 'correspondence',
-      screeningRelease: false,
+      onConflict: { replaces: THREAD_DOC },
       mailThread: { message_count: 2, locale: 'de', latest_sent_at: '2026-10-21T08:14:00Z' },
     })
     expect(input.file.name).toBe('Statik Einreichung.md')
@@ -570,6 +571,12 @@ describe('appending to a thread', () => {
     })
     for (const section of before.markdown.split(/\n(?=## )/).slice(1))
       expect(uploaded).toContain(section.trim())
+  })
+
+  it('fails `thread_document_gone` when the document goes while its next Fassung is uploaded', async () => {
+    vi.mocked(uploadDocument).mockRejectedValueOnce(new ReplacedDocumentGoneError(THREAD_DOC))
+    expect(await appendInboundMessage(request())).toEqual({ kind: 'failed', failure: 'thread_document_gone' })
+    expect(commitAppend).not.toHaveBeenCalled()
   })
 
   it('commits the entry with its Fassung, its ids, the part filed and the original moving, after the upload', async () => {
