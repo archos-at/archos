@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getBackendUrl } from '@/lib/backend-url'
 import { InternalServiceUnavailableError, internalServiceHeaders } from '@/lib/internal-auth'
 
@@ -72,7 +73,7 @@ export async function callPublicSources(path: string, body: unknown, timeoutMs =
   }
   let response: Response
   try {
-    response = await fetch(`${base}${path}`, {
+    response = await agentHostFetch(`${base}${path}`, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(body),

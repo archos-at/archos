@@ -7,13 +7,12 @@ import { AnatomyMasthead } from './AnswerAnatomy'
 
 const render = (ui: ReactElement) =>
   rtlRender(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )
 
 const verdictCard: AnatomyVerdict = {
-  type: 'verdict_header',
   verdict: 'REI 60',
   subject: 'Feuerwiderstand tragender Bauteile',
   reference: {

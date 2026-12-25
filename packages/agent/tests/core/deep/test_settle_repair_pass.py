@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 
@@ -10,6 +11,8 @@ from agent_testing.deep_turn import tool_call
 from langchain_core.messages import AIMessage
 from langchain_core.tools import tool
 
+from agent.cards import registry as registry_module
+from agent.cards.card_examples import CARD_EXAMPLES
 from agent.core.deep.middleware.settle import SettleModels
 
 pytestmark = pytest.mark.usefixtures("kb_source")
@@ -37,7 +40,7 @@ def _patch_llm(reply: str = CORRECT) -> MagicMock:
 
 async def _turn(answer: str, *, patch_llm=None, repair_pass: bool = True):
     script = [tool_call("knowledge_search", {"query": "Treppe"}), AIMessage(answer + SOURCES)]
-    models = SettleModels(quote_patch=patch_llm, repair_pass=repair_pass)
+    models = SettleModels(card_repair=patch_llm, repair_pass=repair_pass)
     return await run_deep_turn(script, [knowledge_search], question="Treppenhoehe?", models=models)
 
 
@@ -90,3 +93,17 @@ async def test_without_a_small_model_the_repair_is_off():
 
     assert "wenigstens 2,10 m" in turn.answer
     assert turn.answer_result["answer_quotes_verified"] is False
+
+
+async def test_a_card_the_validator_refuses_is_rewritten_by_the_small_model():
+    fixed = CARD_EXAMPLES["building_section"]
+    broken = {**fixed, "storeys": "EG, 1.OG"}
+    small = _patch_llm(json.dumps(fixed))
+    token = registry_module.set_card_registry(registry := registry_module.CardRegistry())
+    try:
+        await _turn(f"{VERBATIM}\n\n```card\n{json.dumps(broken)}\n```", patch_llm=small)
+    finally:
+        registry_module.reset_card_registry(token)
+
+    assert [card["type"] for card in registry.snapshot()] == ["building_section"]
+    assert small.ainvoke.await_count == 1

@@ -7,14 +7,13 @@ import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
-import type { GeocodeResult } from '@/lib/geocoding/types'
 import type { SameAddressClient, SameAddressResponse } from '@/lib/projects/same-address-client'
 
 export function SameAddressNotice({
   place,
   client,
 }: {
-  place: Pick<GeocodeResult, 'label' | 'lat' | 'lon'>
+  place: { label: string; lat?: number; lon?: number }
   client: SameAddressClient
 }): JSX.Element {
   const t = useTranslations(projectsCopy)

@@ -1,0 +1,13 @@
+---
+# area: agents
+# date: 2026-12-25
+fixes:
+  - >
+    A change the agent proposed for a folder of your own shelf (move, copy or
+    delete) is now carried out when you accept it, instead of failing with "not
+    found".
+  - >
+    After duplicating a page, the suggested way back now removes the copy, not
+    the original. Answers after other changes are corrected too: a delegated
+    task can be followed and taken back, a removed note is named, and a repeated
+    or outdated change says what happened and what is current.

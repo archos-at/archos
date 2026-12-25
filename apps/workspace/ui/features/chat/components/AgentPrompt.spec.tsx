@@ -4,7 +4,6 @@ import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { AgentPrompt } from './AgentPrompt'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useChatStore } from '../store'
-import { useLayoutStore } from '@/features/layout/store'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 vi.mock('@/shared/components/MarkdownRenderer', () => ({
@@ -95,44 +94,6 @@ describe('AgentPrompt', () => {
   })
 })
 
-describe('AgentPrompt — three-way plan decision', () => {
-  const THREE_WAY_CONTENT =
-    '**Research Plan Preview**\n\n**Title:** Brandschutz in Wien\n\n**Sections:**\n  1. Einleitung\n\n---\n' +
-    'Reply **approve** to proceed, **shallow** for a quick answer instead, ' +
-    '**cancel** to dismiss, or provide feedback to revise the plan.'
-
-  beforeEach(() => {
-    useChatStore.setState({ respondToInteractionFn: null })
-  })
-
-  test('renders all three actions and sends the wire keyword for each', async () => {
-    const user = userEvent.setup()
-    const respond = vi.fn()
-    useChatStore.setState({ respondToInteractionFn: respond })
-
-    render(<AgentPrompt content={THREE_WAY_CONTENT} />)
-
-    await user.click(screen.getByRole('button', { name: /cancel the research/i }))
-    await user.click(screen.getByRole('button', { name: /answer the question briefly/i }))
-    await user.click(screen.getByRole('button', { name: /approve plan/i }))
-
-    expect(respond.mock.calls.map((c) => c[0])).toEqual(['cancel', 'shallow', 'approve'])
-  })
-
-  test('strips the whole envelope line and localizes the plan scaffolding', () => {
-    useChatStore.setState({ respondToInteractionFn: vi.fn() })
-
-    render(<AgentPrompt content={THREE_WAY_CONTENT} />)
-
-    const markdown = screen.getByTestId('markdown')
-    expect(markdown).not.toHaveTextContent(/reply/i)
-    expect(markdown).not.toHaveTextContent(/provide feedback/i)
-    expect(markdown).not.toHaveTextContent('Research Plan Preview')
-    expect(markdown).toHaveTextContent('Research plan')
-    expect(markdown).toHaveTextContent('Brandschutz in Wien')
-  })
-})
-
 describe('AgentPrompt — a question addressed to somebody else', () => {
   beforeEach(() => {
     useChatStore.setState({ respondToInteractionFn: vi.fn() })
@@ -160,19 +121,6 @@ describe('AgentPrompt — a question addressed to somebody else', () => {
     expect(respond).not.toHaveBeenCalled()
   })
 
-  test('withholds the approve/reject buttons too', () => {
-    render(
-      <AgentPrompt
-        content="Do you approve this plan?"
-        isAddressee={false}
-        addresseeName="Matthias Bigl"
-      />
-    )
-
-    expect(screen.queryByRole('button', { name: /approve/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /reject/i })).not.toBeInTheDocument()
-  })
-
   test('an ANSWERED prompt needs no waiting line — it shows the decision', () => {
     render(
       <AgentPrompt
@@ -189,7 +137,7 @@ describe('AgentPrompt — a question addressed to somebody else', () => {
   })
 })
 
-describe('AgentPrompt — the plan card', () => {
+describe('AgentPrompt — the record of a research plan', () => {
   const PLAN = {
     title: 'Brandschutz in Wien',
     sections: ['Gebäudeklasse', 'Fluchtwege'],
@@ -204,104 +152,35 @@ describe('AgentPrompt — the plan card', () => {
     'Reply **approve** to proceed, **shallow** for a quick answer instead, ' +
     '**cancel** to dismiss, or provide feedback to revise the plan.'
 
-  beforeEach(() => {
-    useChatStore.setState({ respondToInteractionFn: null })
-  })
-
-  test('renders the sections, the genre and the depth as controls, and hides the fence', () => {
+  test('a plan nobody decided reads as text, with nothing to press', () => {
     useChatStore.setState({ respondToInteractionFn: vi.fn() })
     render(<AgentPrompt content={CONTENT} />)
     expect(screen.getAllByTestId('plan-point').map((li) => li.textContent)).toEqual([
       'Gebäudeklasse',
       'Fluchtwege',
     ])
-    expect(screen.getByRole('radio', { name: 'Compliance review' })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    )
-    expect(screen.getByRole('radio', { name: 'Short review' })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    )
-    expect(screen.queryByText(/plan_json/)).not.toBeInTheDocument()
+    expect(screen.getByTestId('plan-genre')).toHaveTextContent('Compliance review')
+    expect(screen.getByTestId('plan-depth')).toHaveTextContent('Short review')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    const markdown = screen.getByTestId('markdown')
+    expect(markdown).toHaveTextContent('Research plan')
+    expect(markdown).toHaveTextContent('Brandschutz in Wien')
+    expect(markdown).not.toHaveTextContent(/reply|plan_json/i)
   })
 
-  test('an untouched plan approves with the bare keyword', async () => {
-    const respond = vi.fn()
-    useChatStore.setState({ respondToInteractionFn: respond })
-    render(<AgentPrompt content={CONTENT} />)
-    await userEvent.setup().click(screen.getByRole('button', { name: /approve plan/i }))
-    expect(respond).toHaveBeenCalledWith('approve')
-  })
-
-  test('a struck point, a new point and a changed depth travel with the approval', async () => {
+  test('the record shows the documents the approval named', async () => {
     const user = userEvent.setup()
-    const respond = vi.fn()
-    useChatStore.setState({ respondToInteractionFn: respond })
-    render(<AgentPrompt content={CONTENT} />)
-    await user.click(screen.getByRole('button', { name: 'Remove section: Fluchtwege' }))
-    await user.type(
-      screen.getByRole('textbox', { name: 'Add a section' }),
-      'Landesabweichungen{enter}'
-    )
-    await user.click(screen.getByRole('radio', { name: 'Full opinion' }))
-    await user.click(screen.getByRole('button', { name: /approve plan/i }))
-    const reply = respond.mock.calls[0]?.[0] as string
-    expect(reply.startsWith('approve {')).toBe(true)
-    expect(JSON.parse(reply.slice('approve '.length))).toEqual({
-      sections: ['Gebäudeklasse', 'Landesabweichungen'],
-      genre: 'inspection_report',
-      depth: 'expert_report',
-      basis: [],
-      excluded: [],
-    })
-  })
-
-  test('the composer’s sources travel with the approval as the Rahmen', async () => {
-    const respond = vi.fn()
-    useChatStore.setState({ respondToInteractionFn: respond })
-    useLayoutStore.setState({
-      enabledDataSourceIds: ['knowledge_base'],
-      availableDataSources: [
-        { id: 'knowledge_base', name: 'Wissensbasis' },
-        { id: 'web_search', name: 'Web' },
-      ],
-    })
-    try {
-      render(<AgentPrompt content={CONTENT} />)
-      expect(screen.getByTestId('plan-frame')).toHaveTextContent('Wissensbasis')
-      expect(screen.getByTestId('plan-frame')).not.toHaveTextContent('Web')
-      await userEvent.setup().click(screen.getByRole('button', { name: /approve plan/i }))
-      const reply = respond.mock.calls[0]?.[0] as string
-      expect(JSON.parse(reply.slice('approve '.length))).toMatchObject({
-        data_sources: ['knowledge_base'],
-      })
-    } finally {
-      useLayoutStore.setState({ enabledDataSourceIds: [], availableDataSources: null })
-    }
-  })
-
-  test('the documents the reader names travel with the approval', async () => {
-    const user = userEvent.setup()
-    const respond = vi.fn()
-    useChatStore.setState({ respondToInteractionFn: respond })
     const content = CONTENT.replace(
       '"depth":"quick_check"',
-      '"depth":"quick_check","basis":[],"excluded":[],"documents":[{"name":"Einreichplan.pdf","title":"Einreichplan EG","shelf":"project"},{"name":"alt.pdf","shelf":"office_shelf"}]'
+      '"depth":"quick_check","documents":[{"name":"Einreichplan.pdf","title":"Einreichplan EG"}]'
     )
-    render(<AgentPrompt content={content} />)
-    await user.click(screen.getByTestId('plan-documents-pick'))
-    await user.click(screen.getByRole('button', { name: 'Read in full: Einreichplan EG' }))
-    await user.click(screen.getByRole('button', { name: 'Exclude: alt.pdf' }))
-    await user.click(screen.getByRole('button', { name: 'Done' }))
+    render(
+      <AgentPrompt content={content} isResponded response='approve {"basis":["Einreichplan.pdf"],"excluded":["alt.pdf"]}' />
+    )
+    await user.click(screen.getByTestId('plan-record-toggle'))
     expect(screen.getByTestId('plan-basis')).toHaveTextContent('Einreichplan EG')
     expect(screen.getByTestId('plan-excluded')).toHaveTextContent('alt.pdf')
-    await user.click(screen.getByRole('button', { name: /approve plan/i }))
-    const reply = respond.mock.calls[0]?.[0] as string
-    expect(JSON.parse(reply.slice('approve '.length))).toMatchObject({
-      basis: ['Einreichplan.pdf'],
-      excluded: ['alt.pdf'],
-    })
   })
 
   test('an edited approval folds to one line naming the approved plan', () => {
@@ -322,7 +201,7 @@ describe('AgentPrompt — the plan card', () => {
     await user.click(screen.getByTestId('plan-record-toggle'))
     const points = screen.getAllByTestId('plan-point').map((row) => row.textContent)
     expect(points).toEqual(['Nur Fluchtwege'])
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.getByTestId('plan-genre')).toBeInTheDocument()
   })
 
   test('a bare approval counts the plan it was shown', () => {
@@ -335,16 +214,17 @@ describe('AgentPrompt — the plan card', () => {
     expect(screen.getByTestId('plan-record')).toHaveTextContent(chatCopy.messages.en.agentPrompt.responseShallow)
   })
 
-  test('the leaving decision is out of reach while it fades', async () => {
+  test('the leaving line is out of reach while it fades', async () => {
     useChatStore.setState({ respondToInteractionFn: vi.fn() })
-    const { rerender } = render(<AgentPrompt content={CONTENT} />)
-    rerender(<AgentPrompt content={CONTENT} isResponded response="approve" />)
+    const options = opts('Nur Kern B')
+    const { rerender } = render(<AgentPrompt content="Welcher Kern?" options={options} isAddressee={false} />)
+    rerender(
+      <AgentPrompt content="Welcher Kern?" options={options} isAddressee={false} isResponded response="o1" />
+    )
 
-    const leaving = await screen.findByRole('button', { name: /approve plan/i, hidden: true })
-    const slot = leaving.closest('[inert]')
+    const slot = screen.getByTestId('agent-prompt-awaiting-other').closest('[inert]')
     expect(slot).not.toBeNull()
     expect(slot).toHaveAttribute('aria-hidden', 'true')
     expect(slot).toHaveClass('pointer-events-none')
-    expect(await screen.findByTestId('plan-record')).toBeInTheDocument()
   })
 })

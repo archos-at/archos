@@ -44,7 +44,7 @@ MOVED = {
     "shared/wire/": "contracts/wire (row 4)",
     "sources/": "packages/<distribution> (row 6)",
     "sources/knowledge_layer/": "packages/knowledge-layer (row 6)",
-    "sources/ris_adapter/": "packages/ris-adapter (row 6)",
+    "sources/ris_adapter/": "packages/public-sources (row 6)",
     "sources/tavily_web_search/": "packages/tavily-web-search (row 6)",
     "src/aiq_agent/": "packages/agent/src/aiq_agent (row 8)",
     "tests/aiq_agent/": "packages/agent/tests (row 8)",

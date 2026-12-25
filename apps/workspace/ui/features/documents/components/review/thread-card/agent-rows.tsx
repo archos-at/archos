@@ -27,7 +27,7 @@ export function AgentThreadRow({ ask, review }: { ask: CanvasAsk; review: Docume
       type="button"
       className="text-muted-foreground hover:text-foreground ml-auto shrink-0 self-start rounded p-0.5"
       aria-label={t('review.piloti.close')}
-      onClick={() => review.piloti.dismiss(ask.id)}
+      onClick={() => review.agent.dismiss(ask.id)}
     >
       <X className="size-3" aria-hidden />
     </button>
@@ -40,7 +40,7 @@ export function AgentThreadRow({ ask, review }: { ask: CanvasAsk; review: Docume
       setAdoptFailed(false)
       try {
         await review.reply(annotationId, body)
-        review.piloti.dismiss(ask.id)
+        review.agent.dismiss(ask.id)
       } catch {
         setAdoptFailed(true)
       } finally {
@@ -79,7 +79,7 @@ export function AgentThreadRow({ ask, review }: { ask: CanvasAsk; review: Docume
       ) : (
         <span className="flex min-w-0 flex-1 items-center gap-2 text-xs">
           <span className="text-muted-foreground">{t('review.piloti.replyFailed')}</span>
-          <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => review.piloti.retry(ask.id)}>
+          <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => review.agent.retry(ask.id)}>
             {t('review.piloti.retry')}
           </Button>
           {close}

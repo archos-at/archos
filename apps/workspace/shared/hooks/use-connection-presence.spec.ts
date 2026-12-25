@@ -29,8 +29,9 @@ afterEach(() => {
 describe('useConnectionPresence — navigator.onLine transitions', () => {
   test('returns to connected when connectivity is restored', () => {
     vi.useFakeTimers()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }))
     const { result } = renderHook(() =>
-      useConnectionPresence({ enablePing: false, debounceMs: 100 }),
+      useConnectionPresence({ debounceMs: 100 }),
     )
 
     act(() => {

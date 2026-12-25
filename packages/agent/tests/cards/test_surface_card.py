@@ -295,37 +295,6 @@ class TestWhereASurfaceIsTaught:
         assert refusal.hint is not None and "COMPOSE." in refusal.hint
         assert '"ifc_model_picker"' in refusal.hint and "shape:" in refusal.hint
 
-    async def test_emit_card_refuses_a_surface(self):
-        import json
-        from unittest.mock import MagicMock
-
-        from agent.cards.register import EmitCardConfig
-        from agent.cards.register import emit_card
-        from agent.cards.registry import CardRegistry
-        from agent.cards.registry import reset_card_registry
-        from agent.cards.registry import set_card_registry
-
-        registry = CardRegistry()
-        token = set_card_registry(registry)
-        try:
-            async with emit_card(EmitCardConfig(), MagicMock()) as info:
-                message = await info.single_fn(card_json=json.dumps(_tabs()))
-        finally:
-            reset_card_registry(token)
-        assert message.startswith("Error:") and "'surface'" in message
-        assert registry.snapshot() == []
-
-    async def test_describe_card_does_not_offer_a_surface(self):
-        from unittest.mock import MagicMock
-
-        from agent.cards.register import DescribeCardConfig
-        from agent.cards.register import describe_card
-
-        async with describe_card(DescribeCardConfig(), MagicMock()) as info:
-            message = await info.single_fn(card_types="surface")
-        assert message.startswith("No such card type: surface.")
-        assert "surface" not in message.split("Available types:")[1]
-
     def test_the_post_hoc_validator_drops_a_surface(self):
         from agent.cards.models import validate_cards
 
@@ -346,11 +315,6 @@ class TestWhereASurfaceIsTaught:
         from agent.cards.prompt import build_card_generation_prompt
 
         assert '"surface"' not in build_card_generation_prompt()
-
-    def test_the_emit_card_index_withholds_the_surface(self):
-        from agent.cards.register import _build_tool_description
-
-        assert '"surface"' not in _build_tool_description()
 
 
 class TestPipelineRecital:

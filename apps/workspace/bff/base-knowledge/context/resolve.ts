@@ -9,7 +9,6 @@ import { interpretedEditions } from './interpretations'
 import { periodsOf } from './periods'
 import type { ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind, RelationTransition } from '../wire/vocab'
 import {
-  GATE_STATES,
   MAX_CONTEXT_TEXT_CHARS,
   MAX_CONTEXT_USES,
   MAX_CONTEXT_EDITIONS,
@@ -160,10 +159,6 @@ function commentariesOf(graph: KnowledgeGraph, boundWorks: ReadonlySet<string | 
 }
 
 export { countryOf }
-
-export function weakerGate(a: GateState, b: GateState): GateState {
-  return GATE_STATES.indexOf(a) <= GATE_STATES.indexOf(b) ? a : b
-}
 
 export function coverageAt(
   graph: KnowledgeGraph,

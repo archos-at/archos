@@ -1,7 +1,6 @@
-import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import type { PageSizePt } from '@/lib/drawing-calibrations/display-ratio'
 import type { CalibrationPoint } from '@/lib/drawing-calibrations/wire'
-import { documentParameters, loadPdfjs, maxCanvasPixels, rasterFor } from '@/features/knowledge/page-clip'
+import { documentParameters, loadPdfjs, renderCrop } from '@/features/knowledge/page-clip'
 import { spanCrop, type ProposedCalibration } from './calibration-proposal'
 
 export type ClipPoint = { x: number; y: number }
@@ -55,24 +54,7 @@ export async function drawCalibrationClip(options: {
     const crop = spanCrop(base, from, to, fit.width / LEGIBLE_PX_PER_PT)
     const aspect = crop.width / crop.height
     const width = Math.max(1, Math.round(Math.min(fit.width, fit.maxHeight * aspect)))
-    const scale = width / crop.width
-    const raster = rasterFor({
-      width,
-      height: crop.height * scale,
-      dpr: window.devicePixelRatio,
-      maxPixels: maxCanvasPixels(isCoarsePointer()),
-    })
-    const pixels = scale * raster.ratio
-    const viewport = page.getViewport({
-      scale: pixels,
-      offsetX: -crop.x * pixels,
-      offsetY: -crop.y * pixels,
-    })
-    canvas.width = raster.width
-    canvas.height = raster.height
-    const render = page.render({ canvas, viewport })
-    signal.addEventListener('abort', () => render.cancel(), { once: true })
-    await render.promise
+    await renderCrop({ page, canvas, crop, width, signal })
     if (signal.aborted) return { status: 'unavailable' }
     const inClip = (point: CalibrationPoint): ClipPoint => ({
       x: (point.x * base.width - crop.x) / crop.width,

@@ -20,7 +20,6 @@
     "evals/oib-retrieval/src/oib_retrieval/qdrant_parity/variants.py::measure": 99,
     "evals/oib-retrieval/src/oib_retrieval/runner.py::main": 140,
     "evals/oib-retrieval/src/oib_retrieval/runner.py::run_arm": 64,
-    "packages/agent/src/agent/cards/register.py::emit_card": 85,
     "packages/agent/src/agent/common/citation_events.py::build_turn_events": 93,
     "packages/agent/src/agent/knowledge/inventory.py::render_inventory_block": 91,
     "packages/agent/src/agent/knowledge/norm_store.py::NormRegistryStore.put": 62,

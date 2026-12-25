@@ -75,8 +75,8 @@ export function PageNav({ current, count, onPage }: { current: number; count: nu
   }
   const commit = (): void => {
     const next = Number.parseInt(draft, 10)
+    setDraft(String(current))
     if (Number.isFinite(next)) onPage(next)
-    else setDraft(String(current))
   }
   return (
     <nav className="flex items-center gap-1" aria-label={t('compare.pageNavigation')}>

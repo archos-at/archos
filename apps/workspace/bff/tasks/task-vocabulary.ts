@@ -13,9 +13,6 @@ export const LEGACY_TASK_KINDS: Readonly<Record<string, TaskKind>> = {
 export const canonicalTaskKind = (value: unknown): unknown =>
   typeof value === 'string' ? (LEGACY_TASK_KINDS[value] ?? value) : value
 
-export const TASK_STATUSES = ['queued', 'running', 'succeeded', 'failed', 'interrupted'] as const
-export type TaskStatus = (typeof TASK_STATUSES)[number]
-
 export const DEFINITION_TRIGGERS = ['manual', 'once', 'schedule'] as const
 export type DefinitionTrigger = (typeof DEFINITION_TRIGGERS)[number]
 

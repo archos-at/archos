@@ -15,7 +15,7 @@ const field = () => screen.getByTestId('page-picker-search')
 function open(holding: string[] = []) {
   const onPick = vi.fn()
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <PagePicker label="Zu Seite hinzufügen" nearProjectId="proj-1" holding={new Set(holding)} onPick={onPick} />
     </I18nProvider>
   )
@@ -124,7 +124,7 @@ describe('picking a page', () => {
     const { asked, handler } = searchRoute(() => [pageHit(2, 'Notizen', { shelf: 'personal', projectId: null, projectName: null }), pageHit(3, 'Diese', { shelf: 'personal', projectId: null, projectName: null })])
     server.use(handler)
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <PagePicker label="In eine Seite verschieben" shelf={{ scope: 'personal' }} except={new Set([pageId(3)])} onPick={vi.fn()} />
       </I18nProvider>
     )

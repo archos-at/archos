@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { renderHook, waitFor } from '@/test-utils'
 import { HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
@@ -65,6 +65,29 @@ describe('useProjectInventory', () => {
 
     const { result } = renderHook(() => useProjectInventory('proj-1', true))
 
+    await waitFor(() => expect(result.current.documents?.map((doc) => doc.name)).toEqual(['Plan.pdf']))
+  })
+
+  it('keeps no empty list when the project listing fails, and reads again when asked again', async () => {
+    let answered = 0
+    server.use(
+      shelfGet('project', '/api/documents', () =>
+        ++answered === 1
+          ? HttpResponse.json({}, { status: 500 })
+          : HttpResponse.json({ documents: [row('p1', 'Plan.pdf')] })
+      ),
+      shelfGet('office_shelf', '/api/documents', () => HttpResponse.json({ documents: [] }))
+    )
+    const onFailed = vi.fn()
+    const { result, rerender } = renderHook(({ enabled }) => useProjectInventory('proj-1', enabled, onFailed), {
+      initialProps: { enabled: true },
+    })
+
+    await waitFor(() => expect(onFailed).toHaveBeenCalledTimes(1))
+    expect(result.current.documents).toBeNull()
+
+    rerender({ enabled: false })
+    rerender({ enabled: true })
     await waitFor(() => expect(result.current.documents?.map((doc) => doc.name)).toEqual(['Plan.pdf']))
   })
 })

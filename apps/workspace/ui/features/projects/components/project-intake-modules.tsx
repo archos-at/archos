@@ -83,13 +83,7 @@ export function ModuleList({
                   !complete && state !== 'current' && 'border-border text-muted-foreground'
                 )}
               >
-                {/* The step NUMBER, not `stage.id`. Modul I (Projektgrundlagen)
-                    deliberately runs before Modul H (Zusammenfassung) — the
-                    documents are inputs to the B and C answers, and the
-                    summary is the save gate, so it has to be last — which
-                    makes a letter column read "… G, I, H" and look like a
-                    bug. The letter still anchors the content header, where it
-                    ties back to the spec. */}
+                {/* The step number, not `stage.id`: the stages do not run in letter order. */}
                 {complete && state !== 'current' ? <Check className="size-3.5" aria-hidden /> : index + 1}
               </span>
               <span className="flex min-w-0 flex-col">

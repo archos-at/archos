@@ -52,11 +52,6 @@ import { LEADER_KEY, MOD, type JumpTarget } from './shortcuts'
 import { NEW_PROJECT_PATH, PROJECT_OVERVIEW_PATH } from './landing'
 import { openOverviewFor } from './project-overview-entry'
 
-export function projectIdFromPathname(pathname: string): string | null {
-  const match = /^\/app\/projects\/([^/]+)/.exec(pathname)
-  return match ? match[1] : null
-}
-
 const PALETTE_ITEM_CLASS = 'pointer-coarse:min-h-11 pointer-coarse:text-[15px]'
 
 const DESKTOP_PALETTE_CLASS = 'md:top-[15%] md:max-w-2xl!'
@@ -89,7 +84,6 @@ export interface CommandPaletteProps {
   instant?: boolean
   onOpenChange: (open: boolean) => void
   authRequired: boolean
-  canViewOrganization: boolean
   showConnectors?: boolean
   destinations?: readonly JumpTarget[]
   projectId?: string | null
@@ -122,7 +116,7 @@ interface PaletteEntry {
 
 const entryValue = (entry: PaletteEntry): string => `entry-${entry.key}`
 
-export function CommandPalette({ open, instant = true, onOpenChange, authRequired, canViewOrganization, showConnectors = false, destinations = [], projectId = null }: CommandPaletteProps) {
+export function CommandPalette({ open, instant = true, onOpenChange, authRequired, showConnectors = false, destinations = [], projectId = null }: CommandPaletteProps) {
   const router = useRouter()
   const tNav = useTranslations(navCopy)
   const tCollab = useTranslations(collaborationCopy)
@@ -193,7 +187,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
       : []),
     { key: 'new-project', label: tNav('projectSwitcher.newProject'), icon: Plus, run: () => openOverviewFor(NEW_PROJECT_PATH, instant ? 'keyboard' : 'pointer') },
     { key: 'all-projects', label: tNav('projectSwitcher.allProjects'), icon: FolderKanban, run: () => openOverviewFor(PROJECT_OVERVIEW_PATH, instant ? 'keyboard' : 'pointer'), jump: 'p' },
-    ...(canViewOrganization ? [{ key: 'organization', label: tNav('userMenu.organization'), icon: Building2, run: () => router.push('/app/organization'), jump: 'o' }] : []),
+    { key: 'organization', label: tNav('userMenu.organization'), icon: Building2, run: () => router.push('/app/organization'), jump: 'o' },
     { key: 'profile', label: tNav('userMenu.profile'), icon: UserRound, run: () => router.push('/app/profile') },
     ...(showConnectors ? [{ key: 'connectors', label: tNav('sections.connectors'), icon: Cable, run: () => router.push(OWN_CONNECTORS_PAGE) }] : []),
     { key: 'toggle-theme', label: t('toggleTheme'), icon: theme === 'dark' ? Sun : Moon, run: toggleTheme, changesSomething: true },

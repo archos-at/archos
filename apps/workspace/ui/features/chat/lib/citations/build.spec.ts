@@ -4,14 +4,8 @@ import type { ReportSourceEntry } from '@/features/layout/lib/report-citations'
 import type { TraceLaneCard } from '@/lib/conversations/message-provenance'
 import type { CitationSource } from '../../types'
 import { buildCitationModel } from './build'
-import {
-  answerDocuments,
-  bibliographyRows,
-  referencesByNumber,
-  splitAnswerBody,
-  unusedDocuments,
-} from './views'
-import { CitationAccumulator, citationNumbers, citedPages, isCited } from './model'
+import { answerDocuments, bibliographyRows, referencesByNumber, splitAnswerBody } from './views'
+import { CitationAccumulator, citationNumbers, citedPages, isCited, type CitedDocument } from './model'
 
 const OIB_FILE = 'oib-rl_2.1_ausgabe_mai_2023.pdf'
 const OIB_TITLE = 'OIB-Richtlinie 2.1, Ausgabe Mai 2023'
@@ -38,6 +32,8 @@ const writtenEntry = (number: number, page: number): ReportSourceEntry => ({
   markdown: `${OIB_FILE}, p.${page}`,
   sourceKind: 'kb',
 })
+
+const unread = (docs: CitedDocument[]): CitedDocument[] => docs.filter((doc) => doc.loci.length > 0 && !isCited(doc))
 
 describe('buildCitationModel', () => {
   it('folds one document cited at four pages into ONE document with four loci', () => {
@@ -261,7 +257,7 @@ describe('buildCitationModel', () => {
 
     expect(docs).toHaveLength(2)
     expect(answerDocuments(docs).map((doc) => doc.fileName)).toEqual([OIB_FILE])
-    expect(unusedDocuments(docs).map((doc) => doc.fileName)).toEqual([
+    expect(unread(docs).map((doc) => doc.fileName)).toEqual([
       'oib-rl_4_ausgabe_mai_2023.pdf',
     ])
     const cited = answerDocuments(docs)[0]!
@@ -282,7 +278,7 @@ describe('buildCitationModel', () => {
     ]
     const docs = buildCitationModel({ citations: [], traceLanes: lanes })
 
-    expect(unusedDocuments(docs).map((doc) => doc.shelf)).toEqual(['project'])
+    expect(unread(docs).map((doc) => doc.shelf)).toEqual(['project'])
   })
 
   it('is order-independent — a late citation_use only raises a locus', () => {

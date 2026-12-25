@@ -1,4 +1,4 @@
-import { isAgentMentionId, type MentionInput } from '@/lib/mentions/types'
+import { isAgentMentionId } from '@/lib/mentions/types'
 
 export interface DraftMention {
   targetId: string
@@ -119,17 +119,6 @@ export function reconcileMentions(
   }
 
   return kept
-}
-
-export function toMentionInputs(mentions: readonly DraftMention[]): MentionInput[] {
-  const seen = new Set<string>()
-  const inputs: MentionInput[] = []
-  for (const mention of mentions) {
-    if (seen.has(mention.targetId)) continue
-    seen.add(mention.targetId)
-    inputs.push({ targetId: mention.targetId })
-  }
-  return inputs
 }
 
 export function humanMentions(mentions: readonly DraftMention[]): DraftMention[] {

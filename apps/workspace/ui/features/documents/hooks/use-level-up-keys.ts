@@ -2,7 +2,7 @@
 
 import { useEffect, type RefObject } from 'react'
 import type { FolderNavigation } from '../lib/file-browser-contract'
-import { typingInto } from './use-selection-gestures'
+import { typing } from '@/components/ui/typing-target'
 
 type LevelKey = Pick<KeyboardEvent, 'key' | 'altKey' | 'metaKey' | 'ctrlKey' | 'shiftKey'>
 
@@ -29,7 +29,7 @@ export function useLevelUpKeys(
       if (event.defaultPrevented || !isLevelUpKey(event, selecting)) return
       const target = event.target
       const inPane = target === document.body || (target instanceof Node && root.current?.contains(target) === true)
-      if (!inPane || typingInto(target)) return
+      if (!inPane || typing(target)) return
       event.preventDefault()
       onNavigate(parentId)
     }

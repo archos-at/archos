@@ -14,23 +14,18 @@ import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
 import type { IntakeDecision, Need } from '@/lib/project-intake/types'
 import { usePressed } from '../hooks/use-pressed'
 import { questionOfNeed } from '../lib/display'
-import { IntakeSection } from './intake-atoms'
 
 export function NeedAnswer({
   need,
   canDecide,
   busy,
   onDecide,
-  withUnknown = true,
-  showFoundIn = true,
   trailing,
 }: {
   need: Need
   canDecide: boolean
   busy: boolean
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
-  withUnknown?: boolean
-  showFoundIn?: boolean
   trailing?: ReactNode
 }): JSX.Element {
   const t = useTranslations(projectIntakeCopy)
@@ -49,7 +44,7 @@ export function NeedAnswer({
         onSetAnswer={(_key, value) => setDraft(value)}
         onSetMode={() => undefined}
       />
-      {showFoundIn && need.foundIn.length > 0 && (
+      {need.foundIn.length > 0 && (
         <p className="text-muted-foreground text-xs">
           {t('questions.foundIn', { documents: need.foundIn.join(', ') })}
         </p>
@@ -67,21 +62,19 @@ export function NeedAnswer({
         >
           {t('questions.answer')}
         </BusyButton>
-        {withUnknown && (
-          <BusyButton
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={!canDecide}
-            busy={markingUnknown}
-            blocked={busy}
-            busyLabel={t('busy.unknown')}
-            aria-label={t('questions.unknownAria', { label: need.label })}
-            onClick={() => markUnknown(() => onDecide([{ key: need.key, action: 'unknown' }]))}
-          >
-            {t('questions.unknown')}
-          </BusyButton>
-        )}
+        <BusyButton
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={!canDecide}
+          busy={markingUnknown}
+          blocked={busy}
+          busyLabel={t('busy.unknown')}
+          aria-label={t('questions.unknownAria', { label: need.label })}
+          onClick={() => markUnknown(() => onDecide([{ key: need.key, action: 'unknown' }]))}
+        >
+          {t('questions.unknown')}
+        </BusyButton>
         {trailing}
       </div>
     </div>
@@ -134,13 +127,11 @@ export function InterviewSection({
   canDecide,
   busy,
   onDecide,
-  bare = false,
 }: {
   needs: readonly Need[]
   canDecide: boolean
   busy: boolean
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
-  bare?: boolean
 }): JSX.Element | null {
   const t = useTranslations(projectIntakeCopy)
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(() => new Set())
@@ -148,8 +139,8 @@ export function InterviewSection({
   if (needs.length === 0) return null
   const current = waiting[0]
   const answered = needs.length - waiting.length
-  const body = (
-    <>
+  return (
+    <div data-testid="intake-interview">
       {current ? (
         <QuestionCard
           key={current.key}
@@ -168,17 +159,6 @@ export function InterviewSection({
           </Button>
         </p>
       )}
-    </>
-  )
-  if (bare) return <div data-testid="intake-interview">{body}</div>
-  return (
-    <IntakeSection
-      label={t('interview.heading')}
-      count={needs.length}
-      description={t('interview.description')}
-      testId="intake-interview"
-    >
-      {body}
-    </IntakeSection>
+    </div>
   )
 }

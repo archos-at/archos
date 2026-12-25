@@ -51,7 +51,7 @@ const answered = async (proposed: ViewerActionCall) => {
 
 const draw = () =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <ViewerActionRow messageId="answer-1" />
     </I18nProvider>
   )

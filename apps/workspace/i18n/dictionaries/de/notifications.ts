@@ -32,6 +32,7 @@ export const notifications: typeof en.notifications = {
     },
   },
   devices: {
+    loadFailed: 'Ihre Geräte konnten nicht geladen werden.',
     title: 'Ihre Geräte',
     empty: 'Noch kein Gerät erhält Benachrichtigungen.',
     thisDevice: 'Dieses Gerät',

@@ -12,7 +12,7 @@ import { carryOnArrival, type Arrival, type ComparedPage } from '@/lib/annotatio
 import { tellNewRevision } from '@/lib/documents/revision-told'
 import type { RevisionFound } from './changes-queue'
 import { isOpenItem } from '@/lib/annotations/types'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
@@ -293,7 +293,7 @@ async function keepPage(
 
 /** Lay the new Fassung on the one it replaces, sheet pair by sheet pair, and keep every change once (ADR-0218). */
 export async function compareRevisions(organizationId: string, payload: RevisionChangesPayload): Promise<ChangesOutcome> {
-  const session = await resolvePinnedRequesterSession({ ...payload.actor, organizationId })
+  const session = await resolvePinnedRequesterSessionStrict({ ...payload.actor, organizationId })
   if (!session) return skipped('the person is no longer a member')
   const revisions = await revisionsOf(session, payload)
   if (typeof revisions === 'string') return skipped(revisions)
@@ -354,7 +354,7 @@ export async function compareRevisions(organizationId: string, payload: Revision
 }
 
 async function keepGivenUp(organizationId: string, payload: RevisionChangesPayload): Promise<void> {
-  const session = await resolvePinnedRequesterSession({ ...payload.actor, organizationId })
+  const session = await resolvePinnedRequesterSessionStrict({ ...payload.actor, organizationId })
   const revisions = session && (await revisionsOf(session, payload))
   if (!session || !revisions || typeof revisions === 'string') return
   await keepInterrupted(pairOf(organizationId, revisions), revisions.number)

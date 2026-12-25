@@ -178,7 +178,7 @@ export function AnswerMarker({ node }: NodeProps) {
   const t = useTranslations(commonCopy)
   const cases = useCasesDecision()
   const marker = prop(node, 'dataMarker')
-  if (marker === 'applies' && cases) return null
+  if (marker === 'applies' && cases?.known) return null
   if (marker === 'current') return <MarkChip>{t('markdown.stepCurrent')}</MarkChip>
   if (marker === 'applies') return <MarkChip>{t('markdown.caseApplies')}</MarkChip>
   if (marker === 'recommended') return <MarkChip>{t('markdown.recommended')}</MarkChip>
@@ -208,14 +208,13 @@ export function AnswerBlockquote({ node, children }: React.ComponentPropsWithout
   const href = prop(element, 'dataExcerptHref') ?? null
   const stamp = element ? stampForQuote(quoteStamps, textOf(element), Number(number)) : null
   const checked = stamp && stamp.status !== 'unchecked' ? stamp : null
-  const locus = checked?.status === 'verbatim' && !renderSource ? stampLocus(checked) : undefined
   return (
     <ExcerptFigure
       number={number}
       paraphrase={checked?.status === 'not_found'}
       stamp={
         checked ? (
-          <QuoteStampLine verbatim={checked.status === 'verbatim'} number={checked.number ?? Number(number)} locus={locus} />
+          <QuoteStampLine verbatim={checked.status === 'verbatim'} number={checked.number ?? Number(number)} />
         ) : undefined
       }
       source={renderSource?.({ number: Number(number), href, stamp: checked })}
@@ -223,11 +222,6 @@ export function AnswerBlockquote({ node, children }: React.ComponentPropsWithout
       {children}
     </ExcerptFigure>
   )
-}
-
-function stampLocus(stamp: { page?: number; clause?: string }): string | undefined {
-  const parts = [stamp.clause ? `Pkt. ${stamp.clause}` : null, stamp.page ? `S. ${stamp.page}` : null].filter(Boolean)
-  return parts.length > 0 ? parts.join(' · ') : undefined
 }
 
 export function TaskCellContent({ node }: NodeProps) {

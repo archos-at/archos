@@ -96,6 +96,7 @@ async function renderPage(runs: TaskRunView[], pickedRunId: string | null = null
       projectId="p1"
       task={shown}
       lastRun={runs[0] ?? null}
+      lastGroundedRun={null}
       pickedRunId={pickedRunId}
       pickedRun={null}
       canManage
@@ -246,4 +247,85 @@ describe('a file of the basis the reader may not open', () => {
     expect(screen.getAllByTestId('task-basis-file')).toHaveLength(2)
     expect(screen.getByTestId('basis-hidden')).toHaveTextContent('The basis includes 2 files you may not open.')
   })
+})
+
+describe('a run the schedule recorded without reading anything', () => {
+  const skipped = run({ id: 'r3', status: 'skipped', createdAt: '2026-12-08T09:00:00.000Z', grounding: null })
+  const before = run({ id: 'r0', createdAt: '2026-11-20T09:00:00.000Z' })
+
+  test('hides no newer version and keeps the rerun on the earlier ones', async () => {
+    await renderPage([skipped, run(), before])
+    expect(screen.getByTestId('task-basis-newer')).toHaveTextContent('1 file has a newer version')
+    fireEvent.pointerDown(screen.getByTestId('task-page-rerun-options'), { button: 0, ctrlKey: false, pointerType: 'mouse' })
+    const exact = await screen.findByTestId('rerun-exact')
+    expect(exact).not.toHaveAttribute('data-disabled')
+    fireEvent.click(exact)
+    expect(runJob).toHaveBeenCalledWith('p1', 't1', { mode: 'exact', fromRunId: 'r1' })
+  })
+
+  test('does not make the run after it a first run', async () => {
+    const after = run({ id: 'r4', createdAt: '2026-12-09T09:00:00.000Z' })
+    await renderPage([after, skipped, before])
+    expect(screen.getAllByTestId('run-ledger-change')[0]).not.toHaveTextContent('first run')
+  })
+
+  test('the oldest row shown of a longer history does not claim to be the first', async () => {
+    const many = Array.from({ length: 21 }, (_, index) =>
+      run({ id: `m${index}`, grounding: index === 20 ? null : read() }),
+    )
+    await renderPage(many)
+    const rows = screen.getAllByTestId('run-ledger-change')
+    expect(rows).toHaveLength(20)
+    expect(rows[19]).not.toHaveTextContent('first run')
+  })
+})
+
+test('one failed poll does not end the polling of an active run', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    await renderPage([run({ status: 'running' })])
+    listJobRuns.mockRejectedValueOnce(new Error('offline'))
+    listJobRuns.mockResolvedValue([run()])
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_100)
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_100)
+    })
+    expect(screen.getByTestId('run-ledger-row')).toHaveAttribute('data-status', 'succeeded')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a run started elsewhere reaches the open page', async () => {
+  listJobRuns.mockResolvedValue([run()])
+  const page = (lastRun: TaskRunView) => (
+    <TaskPage
+      projectId="p1"
+      task={task}
+      lastRun={lastRun}
+      lastGroundedRun={null}
+      pickedRunId={null}
+      pickedRun={null}
+      canManage
+      onChanged={() => {}}
+      onDeleted={() => {}}
+      onEdit={() => {}}
+      onRan={() => {}}
+      onPickRun={pickRun}
+      onBack={back}
+    />
+  )
+  const view = render(page(run()))
+  await act(async () => {
+    await Promise.resolve()
+  })
+  const next = run({ id: 'r9', createdAt: '2026-12-09T09:00:00.000Z' })
+  listJobRuns.mockResolvedValue([next, run()])
+  view.rerender(page(next))
+  await act(async () => {
+    await Promise.resolve()
+  })
+  expect(screen.getByTestId('run-result')).toHaveAttribute('data-run-id', 'r9')
 })

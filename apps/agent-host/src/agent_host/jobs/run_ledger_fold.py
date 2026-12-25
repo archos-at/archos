@@ -14,22 +14,17 @@ from agent.common.run_ledger import MAX_NAME_CHARS
 from agent.common.run_ledger import MAX_REFERENCE_ID_CHARS
 from agent.common.run_ledger import MAX_SHELF_CHARS
 from agent.common.run_ledger import MAX_TITLE_CHARS
-from agent.common.run_ledger import RunError
 from agent.common.run_ledger import RunFinishError
-from agent.common.run_ledger import RunLedger
 from agent.common.run_ledger import RunLedgerAppendRequest
 from agent.common.run_ledger import RunLedgerDoc
 from agent.common.run_ledger import RunLedgerFinishRequest
 from agent.common.run_ledger import RunResult
 from agent.common.run_ledger import RunStatus
 from agent.common.run_ledger import next_run_status
-from agent.common.run_ledger import to_wire
 
 from .run_ledger_client import RunLedgerClient
 
 logger = logging.getLogger(__name__)
-
-RUN_LEDGER_EVENT_TYPE = "run.ledger"
 
 JOB_ERROR_EVENT_TYPE = "job.error"
 JOB_CANCELLED_EVENT_TYPE = "job.cancelled"
@@ -55,7 +50,6 @@ class RunLedgerFold:
         *,
         job_id: str,
         run_id: str | None = None,
-        event_store: Any | None = None,
         client: RunLedgerClient | None = None,
         loop: asyncio.AbstractEventLoop | None = None,
         autoflush: bool = True,
@@ -63,18 +57,13 @@ class RunLedgerFold:
     ) -> None:
         self._job_id = job_id
         self._run_id = run_id
-        self._event_store = event_store
         self._client = client if client is not None else RunLedgerClient()
         self._loop = (loop if loop is not None else _running_loop()) if autoflush else None
         self._lock = threading.RLock()
 
-        started = _now()
-        self._started_at = started
         self._status = "created"
         self._result: RunResult | None = None
         self._error_reason: str | None = None
-        self._finished_at: str | None = None
-        self._updated_at = started
         self._basis: list[RunLedgerDoc] = [doc for doc in map(_basis_doc, basis or []) if doc][:MAX_BASIS_DOCS]
         self._sent_basis: int = 0
 
@@ -170,11 +159,8 @@ class RunLedgerFold:
             self._dirty = False
             self._flush_now = False
             self._last_flush = time.monotonic()
-            self._updated_at = _now()
-            snapshot = self._ledger_wire()
             body = self._pending_append()
 
-        self._emit_snapshot(snapshot)
         if body is None or not self._run_id:
             return
         if await self._client.append(self._run_id, body):
@@ -187,7 +173,6 @@ class RunLedgerFold:
         with self._lock:
             if status is not None:
                 self._status = next_run_status(self._status, status)
-            self._finished_at = _now()
             self._flush_now = True
         await self.flush(force=True)
         await self._send_finish()
@@ -203,32 +188,6 @@ class RunLedgerFold:
         except Exception:  # noqa: BLE001 — best-effort by contract
             logger.warning("Job %s: the run ledger could not be finished", self._job_id, exc_info=True)
 
-    def snapshot(self) -> dict[str, Any] | None:
-        with self._lock:
-            return self._ledger_wire()
-
-    def _ledger_wire(self) -> dict[str, Any] | None:
-        try:
-            return to_wire(self._ledger())
-        except Exception:  # noqa: BLE001 — a payload this tier cannot build is a log line, not a failure
-            logger.warning("Job %s: the run ledger could not be built", self._job_id, exc_info=True)
-            return None
-
-    def _ledger(self) -> RunLedger:
-        error = None
-        if self._error_reason is not None:
-            error = RunError(reason=self._error_reason)
-        return RunLedger(
-            runId=self._run_id or self._job_id,
-            status=self._status,
-            result=self._result,
-            error=error,
-            basis=list(self._basis) or None,
-            startedAt=self._started_at,
-            updatedAt=self._updated_at,
-            finishedAt=self._finished_at,
-        )
-
     def _pending_append(self) -> RunLedgerAppendRequest | None:
         status = self._status if self._status != self._sent_status else None
         basis = list(self._basis) if len(self._basis) != self._sent_basis else None
@@ -242,14 +201,6 @@ class RunLedgerFold:
                 self._sent_status = body.status
             if body.basis is not None:
                 self._sent_basis = len(body.basis)
-
-    def _emit_snapshot(self, ledger: dict[str, Any] | None) -> None:
-        if ledger is None or self._event_store is None:
-            return
-        try:
-            self._event_store.store({"type": RUN_LEDGER_EVENT_TYPE, "data": {"ledger": ledger}})
-        except Exception:  # noqa: BLE001 — best-effort by contract
-            logger.warning("Job %s: could not emit the run.ledger snapshot", self._job_id, exc_info=True)
 
 
 class FoldingEventStore:

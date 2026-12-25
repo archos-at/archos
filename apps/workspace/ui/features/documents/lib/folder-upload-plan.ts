@@ -432,10 +432,6 @@ export function filesToUpload(plan: Pick<FolderUploadPlan, 'files'>): PlannedFil
   return plan.files.filter((file) => file.action === 'new' || (file.conflict !== undefined && file.conflict.choice !== 'skip'))
 }
 
-export function conflictedFiles(plan: Pick<FolderUploadPlan, 'files'>): PlannedFile[] {
-  return plan.files.filter((file) => file.conflict !== undefined)
-}
-
 export function samePlanOutcome(a: FolderUploadPlan, b: FolderUploadPlan): boolean {
   const fileKey = (planned: PlannedFile): string =>
     [planned.action, planned.targetPath, planned.revisionOf?.of.id ?? '', planned.revisionOf?.chosen ?? '', planned.onConflict ?? ''].join('\u0000')

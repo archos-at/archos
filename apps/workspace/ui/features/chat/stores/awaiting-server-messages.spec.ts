@@ -24,7 +24,6 @@ const client = vi.hoisted(() => ({
     return { messages: await this.listMessages(id) }
   }),
   createMessage: vi.fn().mockResolvedValue({}),
-  createMessages: vi.fn(),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: client }))
@@ -143,7 +142,7 @@ describe('a conversation the server listed without its messages', () => {
     useChatStore.getState().selectConversation('s_open')
 
     await flush()
-    expect(client.delete).toHaveBeenCalledWith('s_srv')
+    expect(client.delete).toHaveBeenCalledWith('s_srv', { onlyIfEmpty: true })
   })
 
   it.each([

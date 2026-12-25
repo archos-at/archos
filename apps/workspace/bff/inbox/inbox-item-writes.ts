@@ -6,7 +6,7 @@ import { documents } from '@/lib/db/schema/documents'
 import { inboxItems, type InboxItem, type NewInboxItem } from '@/lib/db/schema/inbox'
 import { projects } from '@/lib/db/schema/projects'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
-import { canonicalItem, canonicalRows, storedItem } from './canonical-rows'
+import { canonicalRows, storedItem } from './canonical-rows'
 
 /** What is new wakes the row wherever it was. A muted kind arrives read and done, so it takes both from what comes in. */
 const AS_IT_ARRIVES = {
@@ -20,26 +20,6 @@ const AS_IT_ARRIVES = {
   askedAt: sql`case
     when ${inboxItems.resolvedAt} is null and ${inboxItems.inertAt} is null and (excluded.asked_by is null or excluded.asked_by = ${inboxItems.askedBy}) then ${inboxItems.askedAt}
     else excluded.asked_at end`,
-}
-
-export async function upsertInboxItem(values: NewInboxItem): Promise<InboxItem> {
-  const db = getDb()
-  const [row] = await db
-    .insert(inboxItems)
-    .values(storedItem(values))
-    .onConflictDoUpdate({
-      target: [inboxItems.recipientUserId, inboxItems.groupKey],
-      set: {
-        count: sql`${inboxItems.count} + excluded.count`,
-        updatedAt: new Date(),
-        actorUserId: values.actorUserId ?? null,
-        anchorId: values.anchorId ?? null,
-        payload: values.payload ?? {},
-        ...AS_IT_ARRIVES,
-      },
-    })
-    .returning()
-  return row && canonicalItem(row)
 }
 
 export async function upsertInboxItems(values: NewInboxItem[]): Promise<InboxItem[]> {
@@ -122,7 +102,7 @@ export async function pruneInboxItemsOlderThan(cutoff: Date, limit = 1000): Prom
   const stale = await db
     .select({ id: inboxItems.id })
     .from(inboxItems)
-    .where(lt(inboxItems.createdAt, cutoff))
+    .where(and(lt(inboxItems.createdAt, cutoff), lt(inboxItems.updatedAt, cutoff)))
     .limit(limit)
   if (stale.length === 0) return 0
   const rows = await db

@@ -136,8 +136,6 @@ const KIND_WORDS = z.string().trim().min(1).max(60)
 const symbolSchema = z
   .object({
     kind: KIND_WORDS.describe('What the symbol is, in the words the sheet uses for it.'),
-    sure: z.number().min(0).max(1),
-    meaning: z.string().max(200).nullable().describe('The line of the sheet (a legend) that says what the symbol means.'),
   })
   .nullish()
   .catch(null)

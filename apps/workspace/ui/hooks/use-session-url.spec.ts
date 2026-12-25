@@ -107,6 +107,18 @@ describe('useSessionUrl', () => {
   })
 
   describe('initial URL sync', () => {
+    test('a bare chat link reopens the person\'s own chat, not a newer one the agent started', () => {
+      mockChatStore.currentUserId = 'user-1'
+      const own = conversation({ id: 'own', messages: [message()], updatedAt: new Date(Date.now() - 600_000) })
+      const agents = conversation({ id: 'agents', startedByAgent: true, updatedAt: new Date() })
+      mockChatStore.conversations = [agents, own]
+      mockChatStore.getUserConversations.mockReturnValue([agents, own])
+
+      renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      expect(mockChatStore.selectConversation).toHaveBeenCalledWith('own')
+    })
+
     test('selects conversation when session exists in URL', async () => {
       mockSearchParams = new URLSearchParams('session=session-123')
       mockChatStore.currentUserId = 'user-1'
@@ -206,11 +218,11 @@ describe('useSessionUrl', () => {
 
   describe('resuming the last session when the URL carries none', () => {
     const conv = (over: Partial<Conversation> = {}): Conversation =>
-      conversation({ updatedAt: new Date(Date.now() - 60_000), messages: [message()], ...over })
+      conversation({ userId: 'u-1', updatedAt: new Date(Date.now() - 60_000), messages: [message()], ...over })
 
     test('opens the most recent session and puts it back in the URL', () => {
       mockChatStore.currentUserId = 'u-1'
-      mockChatStore.getUserConversations.mockReturnValue([conv({ id: 'recent' })])
+      mockChatStore.conversations = [conv({ id: 'recent' })]
 
       renderHook(() => useSessionUrl({ isAuthenticated: true }))
 
@@ -221,7 +233,7 @@ describe('useSessionUrl', () => {
     test('a bare chat link reopens the chat open on this side, not the newest one (the phone’s Chat tab)', () => {
       mockChatStore.currentUserId = 'u-1'
       mockChatStore.currentConversation = conv({ id: 'left', userId: 'u-1', updatedAt: new Date(Date.now() - 3 * 60 * 60 * 1000) })
-      mockChatStore.getUserConversations.mockReturnValue([conv({ id: 'newer', userId: 'u-1' }), mockChatStore.currentConversation])
+      mockChatStore.conversations = [conv({ id: 'newer', userId: 'u-1' }), mockChatStore.currentConversation]
 
       renderHook(() => useSessionUrl({ isAuthenticated: true }))
 
@@ -243,9 +255,7 @@ describe('useSessionUrl', () => {
 
     test('leaves a stale session alone — a new day starts fresh', () => {
       mockChatStore.currentUserId = 'u-1'
-      mockChatStore.getUserConversations.mockReturnValue([
-        conv({ id: 'stale', updatedAt: new Date(Date.now() - 36 * 60 * 60 * 1000) }),
-      ])
+      mockChatStore.conversations = [conv({ id: 'stale', updatedAt: new Date(Date.now() - 36 * 60 * 60 * 1000) })]
 
       renderHook(() => useSessionUrl({ isAuthenticated: true }))
 
@@ -255,7 +265,7 @@ describe('useSessionUrl', () => {
 
     test('does not resume for a signed-out visitor', () => {
       mockChatStore.currentUserId = null
-      mockChatStore.getUserConversations.mockReturnValue([conv({ id: 'recent' })])
+      mockChatStore.conversations = [conv({ id: 'recent' })]
 
       renderHook(() => useSessionUrl({ isAuthenticated: false }))
 
@@ -265,12 +275,12 @@ describe('useSessionUrl', () => {
 
   describe('„Neuer Chat“ (?new=1) wins over resuming the last chat', () => {
     const recent = (): Conversation =>
-      conversation({ id: 'recent', updatedAt: new Date(Date.now() - 60_000), messages: [message()] })
+      conversation({ id: 'recent', userId: 'u-1', updatedAt: new Date(Date.now() - 60_000), messages: [message()] })
 
     test('arriving with ?new=1 neither resumes the last chat nor writes the URL', () => {
       mockSearchParams = new URLSearchParams('new=1')
       mockChatStore.currentUserId = 'u-1'
-      mockChatStore.getUserConversations.mockReturnValue([recent()])
+      mockChatStore.conversations = [recent()]
 
       renderHook(() => useSessionUrl({ isAuthenticated: true }))
 
@@ -281,7 +291,7 @@ describe('useSessionUrl', () => {
     test('once the new-chat flow drops ?new=1, the empty draft stays and the old chat is not reopened', () => {
       mockSearchParams = new URLSearchParams('new=1')
       mockChatStore.currentUserId = 'u-1'
-      mockChatStore.getUserConversations.mockReturnValue([recent()])
+      mockChatStore.conversations = [recent()]
       const { rerender } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
 
       mockSearchParams = new URLSearchParams()
@@ -295,7 +305,7 @@ describe('useSessionUrl', () => {
       mockSearchParams = new URLSearchParams('session=s_linked')
       mockChatStore.currentUserId = 'u-1'
       mockChatStore.serverConversationsLoaded = false
-      mockChatStore.getUserConversations.mockReturnValue([recent()])
+      mockChatStore.conversations = [recent()]
       const { result, rerender } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
       expect(mockChatStore.selectConversation).not.toHaveBeenCalled()
 

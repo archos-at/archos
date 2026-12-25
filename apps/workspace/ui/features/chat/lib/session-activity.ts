@@ -1,7 +1,8 @@
+import { NOTICE_MESSAGE_TYPES } from '@/lib/conversations/notice-message-types'
 import { isLiveStatus, runDisplayStatus } from '@/lib/runs/run-vocabulary'
 import type { ChatMessage, Conversation } from '../types'
 
-const NOTICES: ReadonlySet<ChatMessage['messageType']> = new Set(['status', 'error'])
+const NOTICES: ReadonlySet<ChatMessage['messageType']> = new Set(NOTICE_MESSAGE_TYPES)
 
 export const isEmptyChat = ({
   messages,

@@ -33,7 +33,6 @@ export default async function AppLayout({ children }: AppLayoutProps): Promise<J
         shortcuts = (
           <KeyboardShortcuts
             authRequired={isAuthRequired()}
-            canViewOrganization
             showKnowledge={isProjectKnowledgePageEnabled(session)}
             showAutomation={isAutomationEnabled(session)}
             canAccessOfficeShelf={navFlags.canAccessOfficeShelf}

@@ -18,6 +18,7 @@ from ..documents.scratch import LARGE_RESULTS_ROOT
 from ..documents.scratch import delete_conversation_scratch
 from ..documents.scratch import write_scratch
 from .runner_client import WORKSPACE
+from .workspace_files import size_text
 
 logger = logging.getLogger(__name__)
 
@@ -53,10 +54,6 @@ class ToolData:
     file: dict[str, str] | None = None
 
 
-def _size(count: int) -> str:
-    return f"{count / 1024:.1f} KB" if count < 1024 * 1024 else f"{count / (1024 * 1024):.1f} MB"
-
-
 def _document(data: ToolData, path: str) -> bytes:
     document = {
         "path": path,
@@ -73,7 +70,7 @@ def _document(data: ToolData, path: str) -> bytes:
 
 def _count(data: ToolData, size: int) -> str:
     rows = f"{data.rows} {data.row_noun}, " if data.rows is not None else ""
-    return f"{rows}{_size(size)}"
+    return f"{rows}{size_text(size)}"
 
 
 _handed_to_the_door: ContextVar[list[ToolData] | None] = ContextVar("handed_to_the_door", default=None)
@@ -124,7 +121,7 @@ async def _keep_file(conversation_id: str, file: dict[str, str]) -> str:
     if refused:
         return f"The file {file['name']} was not kept: {refused}"
     return (
-        f"The file is at {path} ({_size(len(body))}), unseen by the person: present_draft shows it, and "
+        f"The file is at {path} ({size_text(len(body))}), unseen by the person: present_draft shows it, and "
         "`conversation-message-change` `act: draft-file` puts it into the project when asked."
     )
 
@@ -164,7 +161,7 @@ async def _keep_in_scratch(conversation_id: str, data: ToolData) -> str:
     body = _document(data, path)
     if len(body) > MAX_DATA_BYTES:
         return (
-            f"This result is too large to hand to execute ({_size(len(body))}, at most "
+            f"This result is too large to hand to execute ({size_text(len(body))}, at most "
             f"{MAX_DATA_BYTES // (1024 * 1024)} MB): narrow the query to hand it over."
         )
     if not await _written(conversation_id, path, body.decode()):

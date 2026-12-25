@@ -43,6 +43,7 @@ import {
   type AccessLogRow,
   type ReadableFolders,
 } from './repository'
+import { isUuid } from '@/lib/ids'
 
 export type LoggedDocument = Pick<
   Document,
@@ -160,7 +161,6 @@ export interface DownloadLogPage {
   retentionDays: number
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const CURSOR_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/
 
 export function encodeCursor(cursor: AccessLogCursor): string {
@@ -172,7 +172,7 @@ export function decodeCursor(raw: string): AccessLogCursor {
     const parsed: unknown = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'))
     if (Array.isArray(parsed) && typeof parsed[0] === 'string' && typeof parsed[1] === 'string') {
       const [occurredAt, id] = parsed
-      if (CURSOR_TIME.test(occurredAt) && UUID.test(id)) return { occurredAt, id }
+      if (CURSOR_TIME.test(occurredAt) && isUuid(id)) return { occurredAt, id }
     }
   } catch {
     // Falls through to the refusal below: a cursor is opaque, and a damaged one is a bad request.
@@ -185,7 +185,7 @@ async function toFilter(organizationId: string, query: DownloadLogQuery): Promis
   if (query.userId) filter.userId = query.userId
   const document = query.document?.trim()
   if (document) {
-    if (UUID.test(document)) filter.documentId = document.toLowerCase()
+    if (isUuid(document)) filter.documentId = document.toLowerCase()
     else filter.documentName = document
   }
   if (query.from || query.to) {

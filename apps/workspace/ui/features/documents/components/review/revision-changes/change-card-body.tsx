@@ -41,7 +41,7 @@ export function ChangeCardBody({
   const change = annotation.change
   const noted = (annotation.notedBy ?? []).some((note) => note.personId === personId)
   const number = change?.revision ?? revision?.number ?? null
-  const day = revision?.uploadedAt ? formatShortDay(revision.uploadedAt.slice(0, 10), locale, localCalendarDay()) : null
+  const day = revision?.uploadedAt ? formatShortDay(localCalendarDay(new Date(revision.uploadedAt)), locale, localCalendarDay()) : null
   const provenance =
     number && day
       ? revision?.uploadedByName

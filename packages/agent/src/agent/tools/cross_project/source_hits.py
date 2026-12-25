@@ -42,6 +42,42 @@ def _source_project(project: dict[str, Any], name: str) -> SourceProject:
 _SNIPPET_ELLIPSIS = "…"
 
 
+def _project_hit(
+    project: dict[str, Any],
+    name: str,
+    source_name: str,
+    *,
+    collection: str,
+    title: str,
+    body: str,
+    page: int | None = None,
+    score: float = 1.0,
+    truncated: bool = False,
+    document_id: str | None = None,
+) -> GroundingHit:
+    key = f"{source_name} ({name})"
+    return GroundingHit(
+        citation_key=f"{key}, p.{page}" if page is not None else key,
+        file_name=source_name,
+        document_id=document_id,
+        page=page,
+        shelf=Shelf.PROJECT,
+        collection=collection,
+        doc_class=None,
+        display_title=title,
+        folder_path=None,
+        clause=None,
+        score=score,
+        content_type="text",
+        provenance=None,
+        stored_image_index=None,
+        status_note=None,
+        body=body,
+        body_truncated=truncated,
+        project=_source_project(project, name),
+    )
+
+
 def _hit(raw: dict[str, Any]) -> GroundingHit | None:
     project = raw.get("project") if isinstance(raw.get("project"), dict) else {}
     filename, collection, project_id = raw.get("filename"), raw.get("collection"), project.get("id")
@@ -51,27 +87,18 @@ def _hit(raw: dict[str, Any]) -> GroundingHit | None:
     page = raw.get("page") if isinstance(raw.get("page"), int) and raw.get("page") > 0 else None
     snippet = str(raw.get("snippet") or "").strip()
     truncated = snippet.endswith(_SNIPPET_ELLIPSIS)
-    key = f"{filename} ({name})"
     document_id = raw.get("documentId")
-    return GroundingHit(
-        citation_key=f"{key}, p.{page}" if page is not None else key,
-        file_name=filename,
-        document_id=document_id if isinstance(document_id, str) and document_id else None,
-        page=page,
-        shelf=Shelf.PROJECT,
+    return _project_hit(
+        project,
+        name,
+        filename,
         collection=collection,
-        doc_class=None,
-        display_title=plain_text(raw.get("title")) or filename,
-        folder_path=None,
-        clause=None,
-        score=float(raw.get("score") or 0.0),
-        content_type="text",
-        provenance=None,
-        stored_image_index=None,
-        status_note=None,
+        title=plain_text(raw.get("title")) or filename,
         body=snippet.removesuffix(_SNIPPET_ELLIPSIS).rstrip() if truncated else snippet,
-        body_truncated=truncated,
-        project=_source_project(project, name),
+        page=page,
+        score=float(raw.get("score") or 0.0),
+        truncated=truncated,
+        document_id=document_id if isinstance(document_id, str) and document_id else None,
     )
 
 
@@ -118,24 +145,13 @@ def _decision_hits(decisions: list[dict[str, Any]]) -> list[GroundingHit]:
         project = items[0]["project"]
         name = plain_text(project.get("name")) or "Projekt"
         hits.append(
-            GroundingHit(
-                citation_key=f"{MEMORY_SOURCE_NAME} ({name})",
-                file_name=MEMORY_SOURCE_NAME,
-                page=None,
-                shelf=Shelf.PROJECT,
+            _project_hit(
+                project,
+                name,
+                MEMORY_SOURCE_NAME,
                 collection=str(items[0]["collection"]),
-                doc_class=None,
-                display_title="Festgehaltene Entscheidungen (aus dem Projektgedächtnis, kein Dokument)",
-                folder_path=None,
-                clause=None,
-                score=1.0,
-                content_type="text",
-                provenance=None,
-                stored_image_index=None,
-                status_note=None,
+                title="Festgehaltene Entscheidungen (aus dem Projektgedächtnis, kein Dokument)",
                 body="\n".join(_decision_line(item) for item in items),
-                body_truncated=False,
-                project=_source_project(project, name),
             )
         )
     return hits
@@ -148,27 +164,17 @@ def _permit_hits(permits: list[dict[str, Any]]) -> list[GroundingHit]:
         name = plain_text(project.get("name")) or "Projekt"
         first = next((r for r in item.get("requirements") or [] if isinstance(r, dict)), {})
         page = first.get("page") if isinstance(first.get("page"), int) and first.get("page") > 0 else None
-        key = f"{item['fileName']} ({name})"
         body, truncated = capped_body(permit_body(item))
         hits.append(
-            GroundingHit(
-                citation_key=f"{key}, p.{page}" if page is not None else key,
-                file_name=str(item["fileName"]),
-                page=page,
-                shelf=Shelf.PROJECT,
+            _project_hit(
+                project,
+                name,
+                str(item["fileName"]),
                 collection=str(item["collection"]),
-                doc_class=None,
-                display_title=permit_title(item),
-                folder_path=None,
-                clause=None,
-                score=1.0,
-                content_type="text",
-                provenance=None,
-                stored_image_index=None,
-                status_note=None,
+                title=permit_title(item),
                 body=body,
-                body_truncated=truncated,
-                project=_source_project(project, name),
+                page=page,
+                truncated=truncated,
             )
         )
     return hits
@@ -184,22 +190,11 @@ BRIEF_SOURCE_NAME = "Projektdaten"
 
 def _brief_hit(project: dict[str, Any], body: str) -> GroundingHit:
     name = plain_text(project.get("name")) or "Projekt"
-    return GroundingHit(
-        citation_key=f"{BRIEF_SOURCE_NAME} ({name})",
-        file_name=BRIEF_SOURCE_NAME,
-        page=None,
-        shelf=Shelf.PROJECT,
+    return _project_hit(
+        project,
+        name,
+        BRIEF_SOURCE_NAME,
         collection=str(project["collection"]),
-        doc_class=None,
-        display_title="Eckdaten und Zusammenfassung (aus den Projektdaten, kein Dokument)",
-        folder_path=None,
-        clause=None,
-        score=1.0,
-        content_type="text",
-        provenance=None,
-        stored_image_index=None,
-        status_note=None,
+        title="Eckdaten und Zusammenfassung (aus den Projektdaten, kein Dokument)",
         body=body,
-        body_truncated=False,
-        project=_source_project(project, name),
     )

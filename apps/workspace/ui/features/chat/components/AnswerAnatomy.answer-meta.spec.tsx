@@ -1,28 +1,11 @@
 import { render } from '@/test-utils'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { AgentResponse } from './AgentResponse'
-import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
-import type { ChatStoreWithHydration } from '../store'
 import { resetDecidedProposals } from '@/features/cards/decided-proposals'
 
-const storeFixture = vi.hoisted(() => ({ projectId: null as string | null }))
+vi.mock('../store', () => import('@/test-utils/signed-out-chat'))
 
-vi.mock('../store', () => ({
-  useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
-    const state: DeepPartial<ChatStoreWithHydration> = {
-      currentConversation: null,
-      projectId: storeFixture.projectId,
-      patchConversationMessage: vi.fn(),
-    }
-    return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-  }),
-}))
-
-vi.mock('@/adapters/auth', () => ({
-  useAuth: () => ({
-    accessToken: null,
-  }),
-}))
+vi.mock('@/adapters/auth', () => import('@/test-utils/signed-out-chat'))
 
 vi.mock('@/shared/components/MarkdownRenderer', () => ({
   MarkdownRenderer: ({ content }: { content: string }) => <span>{content}</span>,
@@ -31,7 +14,6 @@ vi.mock('@/shared/components/MarkdownRenderer', () => ({
 describe('AgentResponse', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    storeFixture.projectId = null
     resetDecidedProposals()
   })
 
@@ -110,16 +92,6 @@ describe('AgentResponse', () => {
       )
       expect(container.textContent?.match(/In GK 4 gilt REI 60\./g)).toHaveLength(1)
       expect(container.querySelector('header')).toBeNull()
-    })
-
-    test('a genuinely different summary still headlines the answer', () => {
-      const { container } = render(
-        <AgentResponse
-          content="REI 60 gilt, und maßgeblich ist das Fluchtniveau."
-          answerMeta={answerMeta}
-        />
-      )
-      expect(container.querySelector('header')?.textContent).toContain('In GK 4 gilt REI 60')
     })
   })
 })

@@ -60,7 +60,7 @@ const card = (fields: Partial<Extract<AnswerCard, { type: 'page' }>> = {}): Answ
 
 const show = (...cards: AnswerCard[]) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AnswerCards cards={cards} />
     </I18nProvider>
   )

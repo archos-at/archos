@@ -3,6 +3,13 @@ import { CARD_DECISIONS } from '@/features/cards/card-decision'
 import { CONVERSATION_ENGAGEMENTS } from '@/lib/db/schema/conversations'
 import { MAX_MENTIONS_PER_MESSAGE, MAX_MESSAGES_PER_REQUEST } from '@/lib/limits/catalog'
 
+export const deleteConversationQuerySchema = z.object({
+  onlyIfEmpty: z
+    .enum(['true'])
+    .optional()
+    .describe('Erase the chat only while it holds no message; otherwise the answer is a conflict and the chat stays.'),
+})
+
 export const createConversationSchema = z.object({
   id: z.string().min(1).max(128),
   title: z.string().nullable().optional(),

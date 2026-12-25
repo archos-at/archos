@@ -24,8 +24,6 @@ function DropdownMenu({ open, defaultOpen = false, onOpenChange, ...props }: Rea
   )
 }
 
-const DropdownMenuPortal = DropdownMenuPrimitive.Portal
-
 /** A mouse opens the menu when its button goes down. A finger opens it with the whole tap: a sheet that slides in under a finger still down would take the rest of the tap for a choice. */
 const DropdownMenuTrigger = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Trigger>,
@@ -51,8 +49,6 @@ const DropdownMenuTrigger = React.forwardRef<
   )
 })
 DropdownMenuTrigger.displayName = DropdownMenuPrimitive.Trigger.displayName
-
-const DropdownMenuGroup = DropdownMenuPrimitive.Group
 
 const DropdownMenuSub = DropdownMenuPrimitive.Sub
 
@@ -249,10 +245,8 @@ DropdownMenuSubContent.displayName = DropdownMenuPrimitive.SubContent.displayNam
 
 export {
   DropdownMenu,
-  DropdownMenuPortal,
   DropdownMenuTrigger,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuItem,
   DropdownMenuItemText,

@@ -68,7 +68,7 @@ function office(
 
 const renderEditor = (props: { canManage: boolean; projectId?: string; designsInChat?: boolean }) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <OfficeLookProvider officeName="Büro Berger" rights={{ canManage: props.canManage, designsInChat: true, holder: 'o:u' }}>
         <DesignSystemEditor designsInChat {...props} />
       </OfficeLookProvider>

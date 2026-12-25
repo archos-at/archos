@@ -1,7 +1,17 @@
 import type { PagePoint } from '@/lib/annotations/measure-shapes'
-import type { TapeCount, TapeRooms } from '@/lib/drawing-tape/wire'
+import type { TapeCount } from '@/lib/drawing-tape/wire'
 
 export type ShareBox = [number, number, number, number]
+/** Where a pointer stands on the page lying under `element`, as shares of it. */
+export const share = (element: HTMLElement, event: { clientX: number; clientY: number }): PagePoint | null => {
+  const rect = element.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return null
+  const clamp = (value: number) => Math.min(1, Math.max(0, value))
+  return [clamp((event.clientX - rect.left) / rect.width), clamp((event.clientY - rect.top) / rect.height)]
+}
+
+export const px = (points: readonly PagePoint[], size: PageSize) => points.map(([x, y]) => [x * size.width, y * size.height] as const)
+
 export interface PageSize {
   width: number
   height: number
@@ -29,11 +39,10 @@ export function polygonArea(polygon: readonly Corner[]): number {
   return Math.abs(sum / 2)
 }
 
-export function roomAt(found: TapeRooms | null, at: PagePoint): number | null {
-  if (!found) return null
+export function roomIndexAt(rooms: readonly { points: readonly Corner[] }[], at: Corner): number | null {
   let best: number | null = null
   let smallest = Infinity
-  found.rooms.forEach((room, index) => {
+  rooms.forEach((room, index) => {
     if (!inside(at, room.points)) return
     const area = polygonArea(room.points)
     if (area < smallest) {
@@ -93,7 +102,6 @@ export type SymbolKind = NonNullable<TapeCount['symbol']>['kind']
 export interface SymbolCount {
   kind: SymbolKind | null
   lookedFor: string | null
-  meaning: string | null
   example: ShareBox
   hits: CountHit[]
   kinds: TapeCount['kinds']
@@ -108,7 +116,6 @@ export function symbolCountOf(count: TapeCount): SymbolCount {
   return {
     kind: count.symbol?.kind ?? null,
     lookedFor: count.lookedFor ?? null,
-    meaning: count.symbol?.meaning ?? null,
     example: count.example,
     hits: [
       ...(count.pointed && !count.exampleInLegend ? [{ box: count.example, sure: true }] : []),

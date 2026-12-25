@@ -56,7 +56,6 @@ vi.mock('./repository', () => ({
   listOpenRequestsForResource: vi.fn(),
   listOpenRequestsForSubject: vi.fn(),
   resolveRequests: vi.fn(),
-  voidOpenRequestsForResource: vi.fn(),
   voidOpenRequestsForSubject: vi.fn(),
 }))
 

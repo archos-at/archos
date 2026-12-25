@@ -40,20 +40,8 @@ class DimensionCheck(CardModel):
                 "the OIB limit. If `value` is unknown, leave it null and set status\n"
                 "'needs_input'.\n"
                 "\n"
-                "## Why a number here carries where it came from\n"
-                "\n"
-                "This block used to be `label / value / required / unit / comparator /\n"
-                "status` and nothing else, and that made the card the least honest surface in\n"
-                "the product. `ifc_measure` answers „gemessen: 2.47 m (±5 mm) — aus der\n"
-                "Geometrie berechnet, nicht deklariert“, the assistant repeats that in the\n"
-                "prose, and the card beside it drew **2.47 m ✓** — indistinguishable from a\n"
-                "figure the architect had stated in their own file. The card is the part a\n"
-                "reviewer screenshots into a submission, so the surface that dropped the\n"
-                "qualifier was the surface most likely to be forwarded without it.\n"
-                "\n"
-                "Three fields close that, and all three are OPTIONAL: a card built from the\n"
-                "Bestimmung alone (a limit with no model behind it) has nothing to put in\n"
-                'them, and a null here means "not stated", never "declared".'
+                "Say where a measured `value` came from (`provenance`, and `tolerance` for a\n"
+                "computed one); null means 'not stated', never 'declared'."
             )
         }
     )
@@ -183,7 +171,7 @@ class StairDiagramCard(CardModel):
     title: str = Field(min_length=1, description="Title, e.g. 'Treppenlauf – Steigungsverhältnis'")
     riser_count: int = Field(gt=0, description="Number of steps in the flight (drawn)")
     riser_height: DimensionCheck = Field(description="Steigung (rise) per step; typical limit <= 18 cm")
-    tread_depth: DimensionCheck = Field(description="Auftritt (going) per step; typical limit >= 28 cm")
+    tread_depth: DimensionCheck = Field(description="Auftritt (going) per step; typical limit >= 27 cm on a main stair")
     width: DimensionCheck = Field(description="Usable flight width; limit depends on Gebäudeklasse")
     comfort_note: str | None = Field(default=None, description="Result of the 2×Steigung + Auftritt comfort check")
     reference: NormReference = Field(description="Source of the step-geometry limits")
@@ -199,9 +187,8 @@ class DimensionDiagramCard(CardModel):
                 "corridor width, threshold, a barrier-free lift cabin). The renderer picks a\n"
                 "prebuilt template for `shape` and draws each dimension arrow where it is\n"
                 "measured, coloured by status — preventing the Stocklichte-vs-Durchgangslichte\n"
-                "misread. `lift_cabin` took over the cabin half of the retired\n"
-                "`elevator_requirement` card: Kabinenbreite, Kabinentiefe and lichte\n"
-                "Türbreite, drawn on a cabin plan."
+                "misread. `lift_cabin` draws Kabinenbreite, Kabinentiefe and lichte Türbreite\n"
+                "on a cabin plan."
             )
         }
     )
@@ -232,7 +219,7 @@ class SetbackPlanCard(CardModel):
                 "`coverage` or `density` is given — a readout of Bebauungsgrad (built area /\n"
                 "parcel) and GFZ (BGF / parcel) against the Bebauungsplan's limits. The\n"
                 "renderer computes the ratios from the areas; the model supplies areas and\n"
-                "limits only. The readout took over the retired `density_check` card."
+                "limits only."
             )
         }
     )

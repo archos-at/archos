@@ -287,7 +287,7 @@ def parse_source(raw: dict[str, Any], directory: Path | None = None) -> Source:
 
 
 def parse_inline_source(raw: dict[str, Any]) -> Source:
-    source = parse_source(raw)
+    source = parse_source(_without_retired_keys(raw))
     if source.terms.licence == "licensed":
         raise SourceError(
             f"source {source.id!r} is licensed: its text may not be kept in a configured record (ADR-0164)"
@@ -306,8 +306,30 @@ def parse_inline_source(raw: dict[str, Any]) -> Source:
     return source
 
 
+# drop after release 2027-W02: stored revisions are append-only and may still carry these
+_RETIRED_LOOKUP_KEYS = ("case_law_signals", "search_guidance")
+_RETIRED_COLLECTION_KEYS = ("plannable", "guide")
+_RETIRED_TERRITORY_KEYS = ("fact_keys", "fact_values")
+
+
+def _without(block: Any, keys: tuple[str, ...]) -> Any:
+    return {k: v for k, v in block.items() if k not in keys} if isinstance(block, dict) else block
+
+
+def _without_retired_keys(raw: dict[str, Any]) -> dict[str, Any]:
+    lookup = _without(raw.get("lookup"), _RETIRED_LOOKUP_KEYS)
+    if not isinstance(lookup, dict):
+        return raw
+    if isinstance(lookup.get("collections"), list | tuple):
+        lookup["collections"] = [_without(c, _RETIRED_COLLECTION_KEYS) for c in lookup["collections"]]
+    if "territory" in lookup:
+        lookup["territory"] = _without(lookup["territory"], _RETIRED_TERRITORY_KEYS)
+    return {**raw, "lookup": lookup}
+
+
 def parse_released_source(raw: dict[str, Any]) -> Source:
     try:
+        raw = _without_retired_keys(raw)
         source = Source.model_validate({**raw, "fixtures": raw.get("fixtures") or ()}, context={_RELEASED: True})
     except Exception as exc:
         raise SourceError(f"source {raw.get('id', '?')!r} is invalid: {exc}") from exc

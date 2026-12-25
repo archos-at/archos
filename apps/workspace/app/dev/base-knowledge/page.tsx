@@ -155,7 +155,7 @@ function Preview(): JSX.Element {
 
 export default function BaseKnowledgeDevPage(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <TooltipProvider>
         <Suspense>
           <Preview />

@@ -431,6 +431,13 @@ describe('IntakeSetupView', () => {
       expect(onDecide).not.toHaveBeenCalled()
     })
 
+    it.each(['project', 'filing'])('keeps the bar and the footer on the %s step, where its actions stand', (step) => {
+      at(`?setup=${step}`)
+      setup(INTAKE_READY)
+      expect(screen.getByTestId('intake-setup-footer')).toBeInTheDocument()
+      expect(screen.getByRole('navigation', { name: 'Steps of the setup' })).toBeInTheDocument()
+    })
+
     it('keeps the profile open to changes once the setup is over', () => {
       setup({ ...INTAKE_READY, status: 'completed' })
       expect(screen.getByTestId('setup-step-profile')).toHaveAttribute('data-can-decide', 'true')

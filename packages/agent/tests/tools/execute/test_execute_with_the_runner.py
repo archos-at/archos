@@ -14,6 +14,7 @@ from typing import Any
 
 import openpyxl
 import pytest
+from agent_testing.code_run import run_report
 from pydantic import BaseModel
 
 from agent import project_context
@@ -26,7 +27,7 @@ from agent.tools.documents import draft_store
 from agent.tools.documents import register as filing_tools
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import draft_namespace
-from agent.tools.execute.run import execute
+from agent.tools.execute import run
 from agent.tools.workspace.client import ToolResult
 
 pytestmark = pytest.mark.code_runner
@@ -214,7 +215,7 @@ async def test_office_files_made_in_a_run_land_in_the_drafts(
     reports: dict[str, str] = {}
     for name, script in (("memo", MEMO), ("area schedule", AREA_SCHEDULE), ("chart", CHART)):
         started = time.monotonic()
-        reports[name] = await execute(runner_url, _presenting(script), tools=_present_tool())
+        reports[name] = await run_report(runner_url, _presenting(script), tools=_present_tool())
         timings[name] = time.monotonic() - started
 
     for name, report in reports.items():
@@ -253,7 +254,7 @@ async def test_office_files_made_in_a_run_land_in_the_drafts(
     assert {card["path"] for card in _draft_cards(conversation)} == {DOCX, XLSX, SVG}
 
     started = time.monotonic()
-    rewrite = await execute(runner_url, RENAME_A_ROOM)
+    rewrite = await run_report(runner_url, RENAME_A_ROOM)
     timings["rewrite"] = time.monotonic() - started
     assert rewrite.startswith("status: ok"), rewrite
     assert f"files written: {XLSX} (" in rewrite
@@ -271,7 +272,7 @@ async def test_office_files_made_in_a_run_land_in_the_drafts(
 async def test_a_thrown_error_comes_back_on_stderr_and_keeps_nothing(
     runner_url: str, conversation: CardRegistry
 ) -> None:
-    report = await execute(runner_url, THROWS)
+    report = await run_report(runner_url, THROWS)
 
     assert report.startswith("status: error")
     assert "Raum fehlt: Zimmer 3" in report
@@ -281,15 +282,16 @@ async def test_a_thrown_error_comes_back_on_stderr_and_keeps_nothing(
 
 
 async def test_an_endless_loop_is_stopped_and_reported_as_a_timeout(
-    runner_url: str, conversation: CardRegistry
+    runner_url: str, conversation: CardRegistry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    report = await execute(runner_url, LOOPS, timeout_seconds=1)
+    monkeypatch.setattr(run, "DEFAULT_TIMEOUT_S", 1)
+    report = await run_report(runner_url, LOOPS)
 
     assert report.startswith("status: timeout"), report
     assert "did not stop at its time limit" in report
     assert "files written: none" in report
 
-    after = await execute(runner_url, "export default async function () { return 6 * 7; }")
+    after = await run_report(runner_url, "export default async function () { return 6 * 7; }")
     assert after.startswith("status: ok")
     assert "value: 42" in after
 
@@ -329,7 +331,7 @@ async def test_a_raumbuch_of_300_rooms_is_built_from_a_handed_over_model_result(
     assert kept is not None, answer
     path = kept.group(1)
 
-    report = await execute(runner_url, RAUMBUCH, data=[path])
+    report = await run_report(runner_url, RAUMBUCH, data=[path])
 
     assert report.startswith("status: ok"), report
     assert f"data read: {path} at /workspace/in/{path.rsplit('/', 1)[1]}" in report
@@ -394,7 +396,7 @@ async def test_a_script_calls_the_model_query_itself_and_computes_on_each_answer
         coroutine=query, name="bim_model_query", description="bim_model_query", args_schema=_QueryInput
     )
 
-    report = await execute(runner_url, PER_STOREY, tools={"bim_model_query": tool})
+    report = await run_report(runner_url, PER_STOREY, tools={"bim_model_query": tool})
 
     assert report.startswith("status: ok"), report
     assert "tools called: 4 (bim_model_query ×4)" in report
@@ -489,7 +491,7 @@ async def test_a_script_compares_two_states_and_both_passages_are_registered_to_
             capturing_grounding_blocks(),
             nested_calls.grounding(_Nested(GroundingMiddleware(), None, "call-1").ground),
         ):
-            report = await execute(runner_url, TWO_STATES, tools={"law_lookup": law_lookup})
+            report = await run_report(runner_url, TWO_STATES, tools={"law_lookup": law_lookup})
     finally:
         reset_session_registry(token)
         reset_registry()
@@ -529,7 +531,7 @@ async def test_a_run_gets_the_design_system_and_typst_sets_text_in_its_face(
     answer = {"name": "fixture default", "scope": "platform", "revision": "c0ffee00" + "0" * 56, "files": files}
     monkeypatch.setattr(bff_http, "get_json", lambda path, **_: answer)
 
-    report = await execute(runner_url, SET_IN_THE_MOUNTED_FACE)
+    report = await run_report(runner_url, SET_IN_THE_MOUNTED_FACE)
 
     assert report.startswith("status: ok"), report
     assert "design system in the run: fixture default (r c0ffee00) at /workspace/design/" in report

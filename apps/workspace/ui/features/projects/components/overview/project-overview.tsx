@@ -37,7 +37,7 @@ import { ProjectLifecycleCard } from '../project-lifecycle-card'
 import { useProjectLifecycle } from '../../lib/use-project-lifecycle'
 import { ProjectRenameDialog } from '../project-rename-dialog'
 import { ProjectRecord } from '../project-record'
-import type { ProjectUsageView } from '../settings/usage-settings'
+import type { ProjectUsage } from '@/lib/budgets/project-usage'
 import { ActivityPanel, type ProjectActivityView } from './activity-panel'
 import { DocumentsTile } from './documents-tile'
 import { MembersTile, MemoryTile } from './live-tiles'
@@ -62,7 +62,7 @@ export interface OverviewSetupProgress {
 export interface ProjectOverviewProps {
   data: ProjectOverviewData
   activity: ProjectActivityView
-  usage: ProjectUsageView | null
+  usage: ProjectUsage | null
   memory: MemoryGlance | null
   projectRecord?: ProjectRecordView
   similar?: ReactNode

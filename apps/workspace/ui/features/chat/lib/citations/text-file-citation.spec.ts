@@ -4,7 +4,7 @@ import type { CitationSource } from '../../types'
 import { toQuoteList, toTechnicalText } from '../source-citation'
 import { buildCitationModel } from './build'
 import { encodeCitationLink, parseCitationLink, resolveCitationLink } from './deep-link'
-import { citationNumbers, documentClauses, documentPages, locusOf, refPage } from './model'
+import { citationNumbers, documentClauses, documentPages, refPage } from './model'
 import { resolveCitationTarget } from './target'
 import { referencesByNumber } from './views'
 
@@ -43,7 +43,7 @@ describe('the passages of a cited Markdown file', () => {
     expect(documentPages(document)).toEqual([])
     expect(refPage({ document, locus: document.loci[0] })).toBeUndefined()
     expect(documentClauses(document)).toEqual(['3.1'])
-    expect(locusOf(cited('Protokoll.md', 1, 1)).page).toBeUndefined()
+    expect(document.loci.map((locus) => locus.page)).toEqual([undefined, undefined])
   })
 
   it('keep the page a PDF is cited by', () => {

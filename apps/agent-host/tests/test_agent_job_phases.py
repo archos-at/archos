@@ -22,6 +22,7 @@ from agent_host.jobs import agent_job
 from agent_host.jobs import agent_job_setup
 from agent_host.jobs import job_cancellation
 from agent_host.jobs import job_outcome
+from agent_host.jobs import run_ledger_fold
 from agent_host.jobs.agent_job import JobRequest
 from agent_host.jobs.agent_job import run_agent_job
 from agent_host.jobs.event_store import EventStore
@@ -234,9 +235,7 @@ class _Agent:
     async def run(self, state: ResearchAgentState) -> str:
         self._seen["state"] = state
         await asyncio.sleep(0.01)
-        self._seen["told"] = [
-            event["data"]["ledger"]["status"] for event in self._seen["events"] if event["type"] == "run.ledger"
-        ]
+        self._seen["told"] = list(self._seen["appended"])
         return "Die Traufhöhe beträgt 9 m."
 
 
@@ -249,7 +248,15 @@ def seen(monkeypatch, statuses) -> dict[str, Any]:
 
     store = _Store()
     builder = SimpleNamespace(_telemetry_exporters={})
-    seen: dict[str, Any] = {"events": store.events}
+    seen: dict[str, Any] = {"appended": []}
+
+    class Ledger:
+        async def append(self, _run_id, body):
+            seen["appended"].append(body.status)
+            return True
+
+        async def finish(self, _run_id, _body):
+            return True
 
     @asynccontextmanager
     async def from_config(config):
@@ -278,6 +285,7 @@ def seen(monkeypatch, statuses) -> dict[str, Any]:
     monkeypatch.setattr(agent_job, "prepare_models", models)
     monkeypatch.setattr(agent_job, "prepare_tools", tools)
     monkeypatch.setattr(agent_job, "_create_agent_instance", lambda **kwargs: _Agent(seen))
+    monkeypatch.setattr(run_ledger_fold, "RunLedgerClient", Ledger)
     monkeypatch.setattr(agent_job, "BatchingEventStore", lambda _raw: store)
     monkeypatch.setattr(agent_job, "EventStore", lambda *_args: None)
     monkeypatch.setattr(job_outcome, "_run_report_passes", passes)

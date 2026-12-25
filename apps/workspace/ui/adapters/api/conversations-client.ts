@@ -2,7 +2,7 @@ import type { Conversation } from '@/lib/db/schema/conversations'
 import type { Message } from '@/lib/db/schema/messages'
 import { fetchThreadHistory } from '@/lib/conversations/history-client'
 import type { MessageView } from '@/lib/conversations/message-view'
-import { ApiRequestError } from './api-error'
+import { ApiRequestError, refusalOf } from './api-error'
 import { CONVERSATION_LIST_PAGE } from '@/features/chat/lib/conversation-list-page'
 
 export interface ConversationSummary {
@@ -36,16 +36,6 @@ export interface OwnConversationsDeleted {
   held: { id: string; title: string | null }[]
 }
 
-async function deleteFailure(res: Response): Promise<ApiRequestError> {
-  const body = (await res.json().catch(() => null)) as {
-    error?: unknown
-    details?: { reason?: unknown } | null
-  } | null
-  const reason = typeof body?.details?.reason === 'string' ? body.details.reason : null
-  const message = typeof body?.error === 'string' ? body.error : `Failed to delete: ${res.status}`
-  return new ApiRequestError(message, res.status, reason)
-}
-
 export class ConversationRightsLostError extends Error {
   constructor() {
     super('You no longer have the rights to view this conversation.')
@@ -57,6 +47,16 @@ async function throwIfRightsLost(res: Response): Promise<void> {
   if (res.status !== 403) return
   const body = (await res.clone().json().catch(() => null)) as { code?: unknown } | null
   if (body?.code === 'RESOURCE_RIGHTS_LOST') throw new ConversationRightsLostError()
+}
+
+async function patchMessage(conversationId: string, messageId: string, body: Record<string, unknown>, what: string): Promise<Message> {
+  const res = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) throw new ApiRequestError(`Failed to update message ${what}`, res.status)
+  return res.json()
 }
 
 export const conversationsClient = {
@@ -166,11 +166,12 @@ export const conversationsClient = {
     return res.json()
   },
 
-  async delete(id: string): Promise<void> {
-    const res = await fetch(`/api/conversations/${encodeURIComponent(id)}`, {
+  async delete(id: string, { onlyIfEmpty = false }: { onlyIfEmpty?: boolean } = {}): Promise<void> {
+    const query = onlyIfEmpty ? '?onlyIfEmpty=true' : ''
+    const res = await fetch(`/api/conversations/${encodeURIComponent(id)}${query}`, {
       method: 'DELETE',
     })
-    if (!res.ok) throw await deleteFailure(res)
+    if (!res.ok) throw await refusalOf(res, 'Failed to delete')
   },
 
   async deleteOwn(side: { projectId: string | null }): Promise<OwnConversationsDeleted> {
@@ -178,7 +179,7 @@ export const conversationsClient = {
       ? new URLSearchParams({ place: 'project', projectId: side.projectId })
       : new URLSearchParams({ place: 'personal' })
     const res = await fetch(`/api/conversations?${params.toString()}`, { method: 'DELETE' })
-    if (!res.ok) throw await deleteFailure(res)
+    if (!res.ok) throw await refusalOf(res, 'Failed to delete')
     return (await res.json()) as OwnConversationsDeleted
   },
 
@@ -212,89 +213,20 @@ export const conversationsClient = {
     return res.json()
   },
 
-  async createMessages(
-    conversationId: string,
-    messages: Array<{ id: string; role: string; content: string; messageType?: string; metadata?: unknown; createdAt?: string }>,
-  ): Promise<Message[]> {
-    const res = await fetch(
-      `/api/conversations/${encodeURIComponent(conversationId)}/messages`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(messages),
-      },
-    )
-    await throwIfRightsLost(res)
-    if (!res.ok) throw new Error('Failed to create messages')
-    return res.json()
+  async updateMessageCardInteractions(conversationId: string, messageId: string, cardInteractions: Record<string, { decision: string; decidedAt: string }>): Promise<Message> {
+    return patchMessage(conversationId, messageId, { cardInteractions }, 'card interactions')
   },
 
-  async updateMessageCardInteractions(
-    conversationId: string,
-    messageId: string,
-    cardInteractions: Record<string, { decision: string; decidedAt: string }>,
-  ): Promise<Message> {
-    const res = await fetch(
-      `/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`,
-      {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cardInteractions }),
-      },
-    )
-    if (!res.ok) throw new Error('Failed to update message card interactions')
-    return res.json()
+  async updateMessageProvenance(conversationId: string, messageId: string, provenance: Record<string, unknown>): Promise<Message> {
+    return patchMessage(conversationId, messageId, { provenance }, 'provenance')
   },
 
-  async updateMessageProvenance(
-    conversationId: string,
-    messageId: string,
-    provenance: Record<string, unknown>,
-  ): Promise<Message> {
-    const res = await fetch(
-      `/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`,
-      {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ provenance }),
-      },
-    )
-    if (!res.ok) throw new ApiRequestError('Failed to update message provenance', res.status)
-    return res.json()
+  async updateMessageStages(conversationId: string, messageId: string, stages: Record<string, unknown>): Promise<Message> {
+    return patchMessage(conversationId, messageId, { stages }, 'stages')
   },
 
-  async updateMessageStages(
-    conversationId: string,
-    messageId: string,
-    stages: Record<string, unknown>,
-  ): Promise<Message> {
-    const res = await fetch(
-      `/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`,
-      {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stages }),
-      },
-    )
-    if (!res.ok) throw new ApiRequestError('Failed to update message stages', res.status)
-    return res.json()
-  },
-
-  async updateMessagePromptState(
-    conversationId: string,
-    messageId: string,
-    promptState: { response: string },
-  ): Promise<Message> {
-    const res = await fetch(
-      `/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`,
-      {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ promptState }),
-      },
-    )
-    if (!res.ok) throw new Error('Failed to update message prompt state')
-    return res.json()
+  async updateMessagePromptState(conversationId: string, messageId: string, promptState: { response: string }): Promise<Message> {
+    return patchMessage(conversationId, messageId, { promptState }, 'prompt state')
   },
 
   async cutStoppedAnswer(

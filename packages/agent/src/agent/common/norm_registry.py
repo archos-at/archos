@@ -88,10 +88,6 @@ FEDERAL_STATE_TOKENS: dict[str, str | None] = {
     "outside_austria": None,
 }
 
-_STRUCTURED_FEDERAL_STATE_RE = re.compile(r"\b(?:federal_state|bundesland)=([a-z_]+)")
-
-_MIN_TOPIC_LENGTH = 4
-
 
 class VerifySeed(BaseModel):
     title_query: str
@@ -146,10 +142,6 @@ class NormsFile(BaseModel):
 
 class NormRegistry(BaseModel):
     entries: list[NormEntry] = Field(default_factory=list)
-
-
-def _normalize(text: str) -> str:
-    return text.strip().lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
 
 
 _db_loader: Callable[[], NormsFile | None] | None = None
@@ -270,50 +262,6 @@ def reset_registry_cache() -> None:
             _db_cache_reset()
         except Exception:  # noqa: BLE001 — cache invalidation must never break callers
             logger.warning("norm_registry: db loader cache reset failed", exc_info=True)
-
-
-def _entry_needles(entry: NormEntry) -> list[str]:
-    return [needle for needle in (entry.title, entry.short, *entry.aliases, *entry.topics) if needle]
-
-
-def match_entries(registry: NormRegistry, query: str) -> list[NormEntry]:
-    normalized_query = _normalize(query)
-    if not normalized_query:
-        return []
-    matches: list[NormEntry] = []
-    for entry in registry.entries:
-        for needle in _entry_needles(entry):
-            term = _normalize(needle)
-            if len(term) >= _MIN_TOPIC_LENGTH and term in normalized_query:
-                matches.append(entry)
-                break
-    return matches
-
-
-def extract_federal_state(text: str | None) -> str | None:
-    if not text:
-        return None
-    normalized = _normalize(text)
-    structured = _STRUCTURED_FEDERAL_STATE_RE.search(normalized)
-    if structured:
-        return FEDERAL_STATE_TOKENS.get(normalize_profile_token("federal_state", structured.group(1)))
-    for state in BUNDESLAENDER:
-        if _normalize(state) in normalized:
-            return state
-    return None
-
-
-_STATES_IN_CODE_ORDER = ("Burgenland", "Kärnten", "Niederösterreich", "Oberösterreich", "Salzburg", "Steiermark")
-STATE_OF_TERRITORY: dict[str, str] = {
-    f"AT-{n}": state for n, state in enumerate((*_STATES_IN_CODE_ORDER, "Tirol", "Vorarlberg", "Wien"), 1)
-}
-
-
-def resolve_federal_state() -> str | None:
-    from agent.common.knowledge_context import turn_knowledge_context
-
-    chain = next(iter(turn_knowledge_context().chains.values()), ())
-    return next((STATE_OF_TERRITORY[node] for node in chain if node in STATE_OF_TERRITORY), None)
 
 
 def focus_entries(entries: list[NormEntry], federal_state: str | None) -> list[NormEntry]:

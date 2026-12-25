@@ -21,10 +21,9 @@ export const KEEPS_DRAWER_OPEN = { 'data-keeps-drawer-open': '' } as const
 
 export function SidebarDrawerPanel({
   drawer,
-  side,
   children,
   ...props
-}: React.ComponentProps<'div'> & { drawer: SidebarDrawer; side: 'left' | 'right' }): React.JSX.Element {
+}: React.ComponentProps<'div'> & { drawer: SidebarDrawer }): React.JSX.Element {
   useBackCloses(drawer.open, () => drawer.onOpenChange(false), drawer.page)
   return (
     <DrawerPrimitive.Root open={drawer.open} onOpenChange={drawer.onOpenChange}>
@@ -41,14 +40,12 @@ export function SidebarDrawerPanel({
         <DrawerPrimitive.Content
           aria-describedby={undefined}
           data-slot="sidebar-drawer"
-          data-side={side}
-          onTouchStart={(event) => side === 'left' && dragAway(event, 'left', () => drawer.onOpenChange(false))}
+          data-side="left"
+          onTouchStart={(event) => dragAway(event, 'left', () => drawer.onOpenChange(false))}
           className={cn(
-            'text-sidebar-foreground bg-sidebar fixed inset-y-0 z-50 flex h-[var(--visual-viewport-bottom,100dvh)] w-[min(85vw,20rem)] flex-col',
+            'text-sidebar-foreground bg-sidebar fixed inset-y-0 left-0 z-50 flex h-[var(--visual-viewport-bottom,100dvh)] w-[min(85vw,20rem)] flex-col',
             'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:duration-deliberate data-[state=open]:ease-entrance',
-            side === 'left'
-              ? 'left-0 pl-[env(safe-area-inset-left)] data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left'
-              : 'right-0 pr-[env(safe-area-inset-right)] data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right',
+            'pl-[env(safe-area-inset-left)] data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left',
             PANEL_EXIT,
             OVERLAY_REDUCED,
           )}

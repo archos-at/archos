@@ -6,9 +6,9 @@ import pytest
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
 
+from agent import project_context
 from agent.common import law_gate
 from agent.common import nested_calls
-from agent.common.bff_http import SignedEnvelope
 from agent.tools.execute.code_tools import CodeTools
 from agent.tools.workspace import register
 from agent.tools.workspace.client import ToolResult
@@ -47,7 +47,7 @@ def door(monkeypatch: pytest.MonkeyPatch) -> dict[str, ToolResult | WorkspaceErr
         return answer
 
     monkeypatch.setattr(register, "call_tool_result", call_tool_result)
-    monkeypatch.setattr(register, "_envelope", lambda: SignedEnvelope(header="c", signature="s"))
+    monkeypatch.setattr(project_context, "get_request_envelope_from_context", lambda: ("c", "s"))
     monkeypatch.setattr(law_gate, "law_sources_withheld", lambda **_: frozenset())
     return answers
 

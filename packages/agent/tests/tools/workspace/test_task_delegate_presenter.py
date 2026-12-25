@@ -141,15 +141,17 @@ class TestPrepare:
         assert sent == []
         assert [step.failure for step in emitted.steps if step.kind == "action"] == [None, "misfit"]
 
-    async def test_the_goal_is_collapsed_and_bounded(self, monkeypatch, sent, answers) -> None:
+    async def test_the_goal_is_collapsed_and_one_too_long_is_refused_whole(self, monkeypatch, sent, answers) -> None:
         in_project(monkeypatch)
         await delegate({"params": {"id": PROJECT}, "body": {**BODY, "goal": "  Schreib   den\n  Aktenvermerk  "}})
         assert sent_input(sent[-1])["body"]["goal"] == "Schreib den Aktenvermerk"
 
-        await delegate(
+        posted = len(sent)
+        answer = await delegate(
             {"params": {"id": PROJECT}, "body": {**BODY, "goal": "x" * (presenters.TASK_GOAL_MAX_CHARS + 50)}}
         )
-        assert len(sent_input(sent[-1])["body"]["goal"]) == presenters.TASK_GOAL_MAX_CHARS
+        assert "at most 500 characters; this one has 550" in answer
+        assert len(sent) == posted
 
     async def test_a_refusal_reaches_the_model_as_its_answer_not_as_an_error(self, monkeypatch) -> None:
         in_project(monkeypatch, project=None)

@@ -126,7 +126,7 @@ function stubFetch(list: BaseKnowledgeList, folders = BASE_KNOWLEDGE_FOLDERS) {
 
 const renderWorkspace = () =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <TooltipProvider>
         <BaseKnowledgeWorkspace uploadCollection="archiv_org-1" />
         <StoreHost />
@@ -407,7 +407,7 @@ describe('BaseKnowledgeWorkspace', () => {
     expect(navigation.push).toHaveBeenCalledWith('/app/base-knowledge?entry=oenorm-b-1600&file=oenorm-b-1600', { scroll: false })
     navigation.search = 'entry=oenorm-b-1600&file=oenorm-b-1600'
     rerender(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <TooltipProvider>
           <BaseKnowledgeWorkspace />
           <StoreHost />

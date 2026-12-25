@@ -71,15 +71,8 @@ def describe_card_catalog() -> dict[str, Any]:
             }
         )
 
-    seen: set[type] = set()
     building_blocks: dict[str, list[dict[str, Any]]] = {}
-    i = 0
-    while i < len(nested):
-        model_cls = nested[i]
-        i += 1
-        if model_cls in seen:
-            continue
-        seen.add(model_cls)
+    for model_cls in nested:
         building_blocks[model_cls.__name__] = _field_specs(model_cls, nested)
 
     return {"cards": cards, "buildingBlocks": building_blocks}
@@ -87,6 +80,13 @@ def describe_card_catalog() -> dict[str, Any]:
 
 def shape_hint_for(card_type: str) -> str | None:
     return render_card_details([card_type]) or None
+
+
+def _building_block_lines(nested: list[type]) -> list[str]:
+    lines: list[str] = []
+    for model_cls in nested:
+        lines.append(f"  {model_cls.__name__} = {_shape(model_cls, nested, with_desc=True)}")
+    return lines
 
 
 def render_card_catalog(*, include_model_backed: bool = True, exclude: frozenset[str] = frozenset()) -> str:
@@ -106,16 +106,7 @@ def render_card_catalog(*, include_model_backed: bool = True, exclude: frozenset
         shape = _card_shape(card_cls, nested)
         card_lines.append(f'  - "{type_value}": {doc}\n      shape: {shape}')
 
-    seen: set[type] = set()
-    block_lines: list[str] = []
-    i = 0
-    while i < len(nested):
-        model_cls = nested[i]
-        i += 1
-        if model_cls in seen:
-            continue
-        seen.add(model_cls)
-        block_lines.append(f"  {model_cls.__name__} = {_shape(model_cls, nested, with_desc=True)}")
+    block_lines = _building_block_lines(nested)
 
     examples = "\n".join(
         f"  {type_value}:\n    {json.dumps(payload, ensure_ascii=False)}"
@@ -193,23 +184,6 @@ def render_card_index(*, include_model_backed: bool = True, exclude: frozenset[s
     return "Card types:\n" + "\n".join(lines) + _interactive_note()
 
 
-def card_index_entries(
-    *, include_model_backed: bool = False, exclude: frozenset[str] = frozenset()
-) -> list[tuple[str, str]]:
-    from agent.cards.models import AnswerCard
-
-    withheld = SYSTEM_CARD_TYPES | exclude
-    if not include_model_backed:
-        withheld |= MODEL_BACKED_CARD_TYPES
-    entries: list[tuple[str, str]] = []
-    for card_cls in AnswerCard.__args__:
-        type_value = _card_type_of(card_cls)
-        if type_value in withheld:
-            continue
-        entries.append((type_value, card_description(card_cls).strip().split("\n")[0]))
-    return entries
-
-
 def render_card_details(card_types: Iterable[str]) -> str:
     from agent.cards.models import AnswerCard
 
@@ -228,16 +202,7 @@ def render_card_details(card_types: Iterable[str]) -> str:
     nested: list[type] = []
     card_lines = [f'  - "{t}"\n      shape: {_card_shape(by_type[t], nested)}' for t in wanted]
 
-    seen: set[type] = set()
-    block_lines: list[str] = []
-    i = 0
-    while i < len(nested):
-        model_cls = nested[i]
-        i += 1
-        if model_cls in seen:
-            continue
-        seen.add(model_cls)
-        block_lines.append(f"  {model_cls.__name__} = {_shape(model_cls, nested, with_desc=True)}")
+    block_lines = _building_block_lines(nested)
 
     examples = "\n".join(
         f"  {t}:\n    {json.dumps(CARD_EXAMPLES[t], ensure_ascii=False)}" for t in wanted if t in CARD_EXAMPLES

@@ -129,7 +129,6 @@ const defaultCommon = {
     'Wie viele Rettungswege brauche ich für ein Bürogebäude der Gebäudeklasse 4 in Wien?',
   answerConfidence: 'high' as const,
   citations,
-  enabledDataSources: ['OIB-Korpus', 'RIS', 'Projektdokumente'],
   messageFiles: [{ id: 'f1', fileName: 'Grundriss_EG.pdf' }],
 }
 
@@ -314,7 +313,6 @@ const branchesCommon = {
   defaultOpen: true,
   userQuestion:
     'Für ein sechsgeschossiges Bürogebäude der Gebäudeklasse 5 in Wien mit einer Bruttogeschossfläche von 1.200 m² pro Ebene: Wie viele bauliche Rettungswege sind nach OIB-Richtlinie 2 erforderlich, und welche Anforderungen gelten für die maximale Fluchtweglänge sowie die Ausbildung der Treppenhäuser?',
-  enabledDataSources: ['OIB-Korpus', 'RIS', 'Projektdokumente'],
   escalationReason: 'shallow→deep',
 }
 
@@ -333,7 +331,6 @@ const liveCommon = {
   isThinking: true as const,
   defaultOpen: true,
   userQuestion: defaultCommon.userQuestion,
-  enabledDataSources: defaultCommon.enabledDataSources,
 }
 
 const workCommon = {

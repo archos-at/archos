@@ -49,8 +49,8 @@ async function personal(session: AuthorizedSession, rest: Record<string, unknown
   const note: NewPersonalNote = agent
     ? await personalNoteOfAgent(rest, session.organizationId)
     : { ...parsed(createPersonalMemorySchema, rest), provenanceType: 'user' }
-  const { item, created } = await createPersonalMemoryItem(owner, note)
-  return { body: { item, created }, status: created ? 201 : 200 }
+  const written = await createPersonalMemoryItem(owner, note)
+  return { body: { ...written }, status: written.created ? 201 : 200 }
 }
 
 async function project(session: AuthorizedSession, projectId: string, rest: Record<string, unknown>, agent: boolean): Promise<WrittenNote> {

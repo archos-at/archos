@@ -180,23 +180,6 @@ def _match_registry() -> nr.NormRegistry:
     )
 
 
-class TestMatching:
-    def test_match_on_alias(self):
-        matches = nr.match_entries(_match_registry(), "Was sagt das Wiener Garagengesetz?")
-        assert [e.id for e in matches] == ["garagengesetz-wien"]
-
-    def test_match_on_topic(self):
-        matches = nr.match_entries(_match_registry(), "Stellplatzpflicht in Wien")
-        assert [e.id for e in matches] == ["garagengesetz-wien"]
-
-    def test_no_match(self):
-        assert nr.match_entries(_match_registry(), "Wetterbericht für morgen") == []
-        assert nr.match_entries(_match_registry(), "") == []
-
-    def test_short_terms_never_match(self):
-        assert nr.match_entries(_match_registry(), "bo") == []
-
-
 class TestFocus:
     def test_drops_other_states_and_puts_own_first(self):
         entries = list(_match_registry().entries)  # garagengesetz-wien (Wien), bo-tirol (Tirol), aschg (federal)
@@ -208,22 +191,6 @@ class TestFocus:
     def test_noop_without_federal_state(self):
         entries = list(_match_registry().entries)
         assert nr.focus_entries(entries, None) == entries
-
-
-class TestExtractFederalState:
-    def test_structured_token_beats_name_probing(self):
-        assert nr.extract_federal_state("federal_state=lower_austria; Baustelle nahe Wien") == "Niederösterreich"
-
-    def test_structured_ausserhalb_returns_none(self):
-        assert nr.extract_federal_state("federal_state=outside_austria; Wien erwähnt") is None
-
-    def test_umlaut_variants_probed(self):
-        assert nr.extract_federal_state("Bauvorhaben in Kärnten") == "Kärnten"
-        assert nr.extract_federal_state("Bauvorhaben in Kaernten") == "Kärnten"
-
-    def test_no_federal_state(self):
-        assert nr.extract_federal_state("kein Landesbezug") is None
-        assert nr.extract_federal_state(None) is None
 
 
 class TestOibDocClass:
@@ -936,10 +903,6 @@ class TestRegistryStoredBeforeTheEnglishNames:
     def test_german_state_tokens_of_a_stored_registry_are_read_as_english_ones(self):
         stored = nr.NormsFile.model_validate({"states": {"wien": "Wien", "ausserhalb_oesterreichs": None}})
         assert stored.states == {"vienna": "Wien", "outside_austria": None}
-
-    def test_a_prompt_view_line_of_an_older_pod_still_names_the_state(self):
-        assert nr.extract_federal_state("confirmed:\n- bundesland=niederoesterreich") == "Niederösterreich"
-        assert nr.extract_federal_state("confirmed:\n- federal_state=lower_austria") == "Niederösterreich"
 
 
 class TestTheGermanRanksStillRead:

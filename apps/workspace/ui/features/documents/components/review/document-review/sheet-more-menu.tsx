@@ -15,7 +15,6 @@ import {
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { sheetReviewCopy } from '@/i18n/namespaces/sheet-review'
-import type { CanvasAskState } from '../../../hooks/use-canvas-ask'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import { documentReviewOf } from '../../../lib/document-review-ask'
 import type { SheetScreen } from '../sheet/use-sheet-screen'
@@ -23,7 +22,6 @@ import type { SheetScreen } from '../sheet/use-sheet-screen'
 /** The ⋯ of a drawing's header (v1): everything the mockup keeps off the header and the pill. */
 export function SheetMoreMenu({
   review,
-  agent,
   sheet,
   agentOffered,
   exportMenu,
@@ -32,7 +30,6 @@ export function SheetMoreMenu({
   copyText,
 }: {
   review: DocumentReview
-  agent: CanvasAskState
   sheet: SheetScreen
   agentOffered: boolean
   exportMenu: ReactNode
@@ -43,6 +40,7 @@ export function SheetMoreMenu({
   const t = useTranslations(sheetReviewCopy)
   const tf = useTranslations(filesCopy)
   const { compare } = sheet
+  const { agent } = review
   const check = agentOffered && !documentReviewOf(agent.asks) ? { busy: agent.busy, onCheck: () => agent.ask({ text: tf('review.reviewSeed'), region: null, effort: 'medium' }) } : null
   const rooms = { on: sheet.roomsLayer, ready: sheet.roomsReady, onChange: sheet.setRoomsLayer }
   const link = popoutHref ? { onCopy: () => copyText(new URL(popoutHref, window.location.href).toString()), onWindow: popout } : null

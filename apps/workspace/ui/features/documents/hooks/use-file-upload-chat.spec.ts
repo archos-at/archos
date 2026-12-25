@@ -303,7 +303,7 @@ describe('useFileUpload — chat attachments', () => {
     fetchMock.mockResolvedValue({
       ok: false,
       status: 409,
-      json: async () => ({ error: { message: 'Legal hold' } }),
+      json: async () => ({ error: 'Legal hold' }),
     })
     const { result } = renderChat()
 

@@ -14,10 +14,6 @@ export function forgetArrivals(messageId: string): void {
   for (const key of arrived) if (key.startsWith(prefix)) arrived.delete(key)
 }
 
-export function resetArrivalsForTests(): void {
-  arrived.clear()
-}
-
 const LiveContext = createContext(false)
 
 export const CardSlotLiveProvider = LiveContext.Provider

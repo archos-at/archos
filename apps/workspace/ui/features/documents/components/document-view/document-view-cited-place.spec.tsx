@@ -119,6 +119,16 @@ describe('„An dieser Stelle öffnen“ brings the cited place into view', () =
     expect(screen.getByTestId('inline-viewer').dataset.focusKey).toMatch(/^cited:cite_b:/)
     expect(screen.getByTestId('inline-viewer').dataset.focusKey).not.toBe(first)
   })
+  it('does not carry the place looked at on one plan over to the next', async () => {
+    const view = render(<DocumentView placement="page" file={FILE} projectId="proj-1" />)
+    await screen.findByTestId('inline-viewer')
+    cite('cite_a', [0.2, 0.4, 0.3, 0.5])
+    await waitFor(() => expect(screen.getByTestId('inline-viewer').dataset.focusKey).toMatch(/^cited:cite_a:/))
+
+    view.rerender(<DocumentView placement="page" file={{ ...FILE, id: 'doc-2' }} projectId="proj-1" />)
+
+    expect((await screen.findByTestId('inline-viewer')).dataset.focusKey).toBe('')
+  })
   it('leaves the reader on the page read since when the view gets wider or narrower', async () => {
     const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(480)
     const reflows: (() => void)[] = []

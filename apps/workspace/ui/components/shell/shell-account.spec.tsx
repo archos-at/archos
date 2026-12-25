@@ -21,7 +21,6 @@ const switchToOrganization = vi.fn(() => new Promise<void>(() => {}))
 vi.mock('@workos-inc/authkit-nextjs/components', () => ({ useAuth: () => ({ switchToOrganization }) }))
 vi.mock('@/adapters/auth/use-auth', () => ({ useAuth: () => ({ user: null, signOut: vi.fn() }) }))
 vi.mock('@/features/collaboration/hooks/use-inbox', () => ({ useInboxBadge: () => ({ pending: 0, unread: 0 }) }))
-vi.mock('@/hooks/use-last-project-section', () => ({ useRecordProjectSection: () => {}, pruneProjectSections: () => {} }))
 vi.mock('./project-switcher', () => ({ ProjectSwitcher: () => <div /> }))
 vi.mock('./connection-band', () => ({ ConnectionBand: () => null }))
 vi.mock('@/components/brand/logo', () => ({ Logo: () => <div /> }))
@@ -45,12 +44,10 @@ const ACCOUNT = {
     { id: 'org_1', name: 'Musterarchitektur ZT GmbH', current: true },
     { id: 'org_2', name: 'feld72 Architekten', current: false },
   ],
-  canManageOrganization: true,
-  canViewOrganization: true,
   canManagePlatform: false,
 } satisfies Required<ShellAccount>
 
-const ACCOUNT_KEYS = ['authRequired', 'canManageOrganization', 'canManagePlatform', 'canViewOrganization', 'organizationName', 'organizations', 'user']
+const ACCOUNT_KEYS = ['authRequired', 'canManagePlatform', 'organizationName', 'organizations', 'user']
 
 afterEach(() => {
   avatars.length = 0

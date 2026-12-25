@@ -3,10 +3,7 @@ import { revisionQuestionAnswerSchema } from '@/lib/documents/document-wire'
 import { OLDER_REVISION_CHOICES, sheetRevisionsQuerySchema } from '@/lib/documents/sheet-revisions-wire'
 import type { AgentOperation } from '../operation'
 import { uploadBodySchemaWith } from '../upload-wire'
-
-const documentParams = z.object({
-  id: z.string().describe('The document id, from a project document listing or workspace-search.'),
-})
+import { documentParams } from './document-params'
 
 export const sheetRevisionOperations = [
   {
@@ -22,7 +19,6 @@ export const sheetRevisionOperations = [
     path: '/api/documents/[id]/revisions',
     params: documentParams,
     query: sheetRevisionsQuerySchema,
-    readOnly: true,
     load: () => import('@/app/api/documents/[id]/revisions/route'),
   },
   {
@@ -35,7 +31,6 @@ export const sheetRevisionOperations = [
     method: 'GET',
     path: '/api/documents/[id]/revisions/[versionId]',
     params: documentParams.extend({ versionId: z.string() }),
-    readOnly: true,
     load: () => import('@/app/api/documents/[id]/revisions/[versionId]/route'),
   },
   {
@@ -68,7 +63,6 @@ export const sheetRevisionOperations = [
     method: 'GET',
     path: '/api/documents/[id]/revision-question',
     params: documentParams,
-    readOnly: true,
     load: () => import('@/app/api/documents/[id]/revision-question/route'),
   },
   {

@@ -69,6 +69,9 @@ export const platform = {
       work: 'Law, standard or directive',
       edition: 'Edition',
       manifestation: 'Text',
+      relation: 'Relation',
+      source: 'Source',
+      golden_case: 'Test case',
     },
     kinds: {
       technical_standard: 'Technical standard',
@@ -82,6 +85,11 @@ export const platform = {
       district: 'District',
       municipality: 'Municipality',
       city_district: 'City district',
+      ordinance: 'Ordinance',
+      administrative_regulation: 'Administrative regulation',
+      directive: 'Directive',
+      intergovernmental_agreement: 'Intergovernmental agreement',
+      model_code: 'Model code',
     },
     functions: {
       building_permit: 'Building permits',

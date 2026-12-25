@@ -8,7 +8,6 @@ describe('planFan — sources pack into columns, never a forced single column', 
   test('REGRESSION: more sources than fit widen into stacked columns — not one vertical chain', () => {
     const fan = planFan(DESKTOP_W, 8)
     expect(fan.columns.length).toBeGreaterThan(1)
-    expect(fan.grouped).toBe(false)
     expect(fan.columns.flat()).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
   })
 
@@ -17,7 +16,7 @@ describe('planFan — sources pack into columns, never a forced single column', 
       for (const n of [1, 3, 5, 9]) {
         const fan = planFan(width, n)
         const fanW = fan.columns.length * fan.colW + (fan.columns.length - 1) * fan.gap
-        expect(fan.fanX + fanW).toBeLessThanOrEqual(fan.contentW)
+        expect(fanW).toBeLessThanOrEqual(fan.contentW)
       }
     }
   })

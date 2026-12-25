@@ -20,6 +20,7 @@ import { documentRoomsCopy } from '@/i18n/namespaces/document-rooms'
 import { countedArea } from '@/lib/document-rooms/room-facts'
 import type { RoomPageView, RoomView } from '@/lib/document-rooms/wire'
 import { cn } from '@/lib/utils'
+import { useElementSize, type ElementSize } from '../../hooks/use-element-size'
 import type { SheetTape } from '../../hooks/use-sheet-tape'
 import { areaInDoubt, areaWhileMoving, roomAt, roomBox, roomTitle, withCorner, type Place } from '../../lib/plan-rooms'
 import { at, onPage, placeCard, pointIn } from '../../lib/review-overlay-geometry'
@@ -37,7 +38,6 @@ const KEY_STEP_FAR_PX = 10
 const ROOM_CARD_WIDTH = 288
 const ROOM_CARD_SPAN = ROOM_CARD_WIDTH + 16
 
-type Size = { width: number; height: number }
 type RoomTape = Pick<SheetTape, 'load' | 'targetsOf'>
 
 interface Drag {
@@ -50,24 +50,6 @@ interface Drag {
 }
 
 const shares = (points: readonly Place[]): string => points.map(([x, y]) => `${x},${y}`).join(' ')
-
-function useLayerSize(layer: RefObject<HTMLDivElement | null>): Size {
-  const [size, setSize] = useState<Size>({ width: 0, height: 0 })
-  useEffect(() => {
-    const node = layer.current
-    if (!node || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) =>
-      setSize((current) =>
-        current.width === entry.contentRect.width && current.height === entry.contentRect.height
-          ? current
-          : { width: entry.contentRect.width, height: entry.contentRect.height }
-      )
-    )
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [layer])
-  return size
-}
 
 /** Rest and click on the paper itself: a pin, a card or a handle lives in the overlay and answers for itself. */
 function usePaperPointer(
@@ -153,7 +135,7 @@ export function PlanRoomsLayer({
   checkScale?: CheckScale
 }): JSX.Element | null {
   const layer = useRef<HTMLDivElement | null>(null)
-  const size = useLayerSize(layer)
+  const size = useElementSize(layer)
   const view = rooms.pageOf(page)
   const shown = view?.state === 'read' ? view.rooms : []
   const [rested, setRested] = useState<string | null>(null)
@@ -240,7 +222,7 @@ function SelectedRoom({
   index: number
   rooms: PlanRooms
   tape: RoomTape
-  size: Size
+  size: ElementSize
   layer: RefObject<HTMLDivElement | null>
   cardBeside: boolean
   checkScale: CheckScale
@@ -379,7 +361,7 @@ function SelectedRoom({
   )
 }
 
-function cardStyle(room: RoomView, size: Size): CSSProperties {
+function cardStyle(room: RoomView, size: ElementSize): CSSProperties {
   const anchor = placeCard(roomBox(room), size, ROOM_CARD_SPAN)
   const place = at(anchor.x, anchor.y)
   if (anchor.placement === 'right') return { ...place, marginLeft: 12 }
@@ -399,7 +381,7 @@ function RoomCardBeside({
   page: RoomPageView
   index: number
   rooms: PlanRooms
-  size: Size
+  size: ElementSize
   checkScale: CheckScale
 }): JSX.Element {
   return (

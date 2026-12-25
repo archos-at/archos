@@ -112,9 +112,10 @@
   "apps/workspace/ui/features/chat/components/CitationMarker.tsx": 1,
   "apps/workspace/ui/features/chat/components/SourcePreview.tsx": 4,
   "apps/workspace/ui/features/chat/components/reasoning/flow/round-kind.ts": 4,
+  "apps/workspace/ui/features/chat/components/source-preview/citation-law-text-dialog.tsx": 4,
   "apps/workspace/ui/features/chat/components/source-preview/document-target.ts": 2,
-  "apps/workspace/ui/features/chat/components/source-preview/ris-preview-chip.tsx": 6,
-  "apps/workspace/ui/features/chat/components/source-preview/source-document-dialog.tsx": 14,
+  "apps/workspace/ui/features/chat/components/source-preview/ris-preview-chip.tsx": 4,
+  "apps/workspace/ui/features/chat/components/source-preview/source-document-dialog.tsx": 10,
   "apps/workspace/ui/features/chat/lib/citation-export.ts": 5,
   "apps/workspace/ui/features/chat/lib/citations/build.ts": 2,
   "apps/workspace/ui/features/chat/lib/citations/index.ts": 1,
@@ -223,8 +224,6 @@
   "packages/public-sources/src/public_sources/egress.py": 1,
   "packages/public-sources/src/public_sources/engines/__init__.py": 6,
   "packages/public-sources/src/public_sources/engines/ris_xml.py": 20,
-  "packages/public-sources/src/public_sources/source.py": 2,
-  "packages/ris-adapter/": 1,
-  "packages/ris-adapter/src/ris_adapter/": 1,
-  "packages/ris-adapter/src/ris_adapter/client.py": 10
+  "packages/public-sources/src/public_sources/law_lookups.py": 10,
+  "packages/public-sources/src/public_sources/source.py": 2
 }

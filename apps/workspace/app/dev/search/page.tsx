@@ -129,7 +129,7 @@ function SearchPreview(): JSX.Element {
 
 export default function SearchPreviewPage(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Suspense fallback={<div />}>
         <SearchPreview />
       </Suspense>

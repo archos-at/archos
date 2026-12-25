@@ -60,7 +60,7 @@ def store(monkeypatch: pytest.MonkeyPatch) -> StandIn:
     monkeypatch.setattr(sheet_source, "resolve_document", resolve)
     monkeypatch.setattr(sheet_source, "licence_of", no_licence)
     monkeypatch.setattr(sheet_source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
-    monkeypatch.setattr(sheet_source.bff_http, "get_json", get_json)
+    monkeypatch.setattr(bff_http, "get_json", get_json)
     store.looked_up = looked_up  # type: ignore[attr-defined]
     turn_file_kinds.set_stated(frozenset({"pdf"}))  # the BFF stated a PDF: the entitlement is on
     yield store
@@ -225,7 +225,7 @@ async def test_a_cached_sheet_is_never_handed_to_a_caller_the_bff_refuses(store:
     def refuse(path: str, **kwargs: Any) -> dict[str, Any]:
         raise bff_http.BffRefusedError("refused", status=403, body={})
 
-    monkeypatch.setattr(sheet_source.bff_http, "get_json", refuse)
+    monkeypatch.setattr(bff_http, "get_json", refuse)
 
     assert await _run(operation="sheet") == f"'{FILE}' is not a file this conversation may read."
 
@@ -543,7 +543,7 @@ async def test_a_listing_and_a_sheet_without_a_document_id_propose_nothing(store
     def get_json(path: str, **kwargs: Any) -> dict[str, Any]:
         return {"fileId": FILE_ID}
 
-    monkeypatch.setattr(sheet_source.bff_http, "get_json", get_json)
+    monkeypatch.setattr(bff_http, "get_json", get_json)
     assert "drawing-calibration-change" not in await _run(operation="clearance", **CLEARANCE)
 
 
@@ -622,7 +622,7 @@ async def test_a_name_the_bff_finds_twice_asks_which_one_and_reads_nothing(
     def ambiguous(path: str, **kwargs: Any) -> dict[str, Any]:
         raise bff_http.BffRefusedError("refused", status=409, body={"details": {"reason": "ambiguous_name"}})
 
-    monkeypatch.setattr(sheet_source.bff_http, "get_json", ambiguous)
+    monkeypatch.setattr(bff_http, "get_json", ambiguous)
 
     text = await _run(operation="sheet")
 

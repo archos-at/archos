@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { readConnector } from '@/adapters/api/connector-chat-client'
+import { readConnector } from '@/adapters/api/connectors-client'
 import type { ConnectorToolView } from '@/lib/connectors/wire'
 import { singleLine } from '@/lib/text/graphemes'
 import type { ProposedConnectorCall } from '../lib/connector-call'

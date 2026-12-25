@@ -4,39 +4,20 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from knowledge_layer import stored_pages
-from knowledge_layer.browse import FileRow
-from knowledge_layer.estate import EstateBackend
+from deepagents.backends import CompositeBackend
 from langgraph.store.memory import InMemoryStore
 
-from agent.citations.extraction import extract_sources_from_tool_result
 from agent.common import data_sources
 from agent.common import tool_calls
-from agent.common.grounding_block import begin_grounding_capture
-from agent.common.grounding_block import end_grounding_capture
-from agent.common.tool_facts import hits_from_artifact
+from agent.core.deep.backend import _AtTheDoor
+from agent.skills import SKILLS_ROOT
+from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.documents.draft_store import draft_namespace
-from agent.tools.documents.filesystem import NO_DRAFTS
-from agent.tools.documents.tools import filesystem_tools
+from agent.tools.documents.filesystem import _DraftRoute
+from agent.tools.documents.tools import chat_filesystem
 
 PATH = "/project/Gutachten/Brandschutzkonzept.pdf.md"
-ROW = FileRow(file_name="Brandschutzkonzept.pdf", shelf="project", collection="proj_a", folder="Gutachten")
-
-
-def _estate() -> EstateBackend:
-    async def rows():
-        return [ROW]
-
-    async def none():
-        return []
-
-    async def pages(collection, file_name, *, wanted=None, document_id=None, opening=False):
-        texts = {1: "Der Fluchtweg führt ins Freie.", 2: "Keine Sprinkler."}
-        items = [stored_pages.Page(number=n, text=t) for n, t in texts.items() if wanted is None or n in wanted]
-        return stored_pages.PageText(pages=items, origin="stored", page_count=2)
-
-    return EstateBackend(SimpleNamespace(), rows_loader=rows, restricted_loader=none, page_reader=pages)
 
 
 @pytest.fixture
@@ -44,33 +25,15 @@ def drafts() -> DraftBackend:
     return DraftBackend(store=InMemoryStore(), conversation_id="conv-1")
 
 
-@pytest.fixture(autouse=True)
-def _capture():
-    token = begin_grounding_capture()
-    try:
-        yield
-    finally:
-        end_grounding_capture(token)
-
-
-def _runtime() -> SimpleNamespace:
-    return SimpleNamespace(tool_call_id=f"call-{uuid4().hex[:6]}", state={}, context=None, store=None, config={})
-
-
-def _tools(drafts: DraftBackend | None) -> dict:
-    return {tool.name: tool for tool in filesystem_tools(drafts, _estate())}
+def _tools(drafts: DraftBackend, skills=None) -> dict:
+    routes = {DRAFT_ROOT: _DraftRoute(drafts), **({SKILLS_ROOT: skills} if skills is not None else {})}
+    backend = CompositeBackend(default=_AtTheDoor(), routes=routes, artifacts_root="/")
+    return {tool.name: tool for tool in chat_filesystem(backend, evict_tokens=20_000).tools}
 
 
 async def _call(tools: dict, name: str, **args):
-    return await tools[name].coroutine(runtime=_runtime(), **args)
-
-
-class TestWhatIsBound:
-    def test_with_drafts_the_four_verbs(self, drafts: DraftBackend) -> None:
-        assert list(_tools(drafts)) == ["ls", "read_file", "write_file", "edit_file", "glob", "grep"]
-
-    def test_without_a_conversation_only_the_readers(self) -> None:
-        assert list(_tools(None)) == ["ls", "read_file", "glob", "grep"]
+    runtime = SimpleNamespace(tool_call_id=f"call-{uuid4().hex[:6]}", state={}, context=None, store=None, config={})
+    return await tools[name].coroutine(runtime=runtime, **args)
 
 
 class TestTheDrafts:
@@ -91,49 +54,11 @@ class TestTheDrafts:
         refused = await _call(_tools(drafts), "write_file", file_path="/project/x.md", content="x")
         assert refused.status == "error" and "permission denied" in refused.content
 
-    async def test_the_legacy_root_still_reads(self, drafts: DraftBackend) -> None:
+    async def test_a_drafts_grep_is_the_stock_literal_grep(self, drafts: DraftBackend) -> None:
         tools = _tools(drafts)
-        await _call(tools, "write_file", file_path="/drafts/a.md", content="# A")
-        read = await _call(tools, "read_file", file_path="/entwuerfe/a.md")
-        assert "# A" in read.content
-
-    async def test_a_turn_without_drafts_says_so(self) -> None:
-        refused = await _call(_tools(None), "read_file", file_path="/drafts/a.md")
-        assert refused.status == "error" and refused.content == NO_DRAFTS
-
-
-class TestTheEstate:
-    async def test_a_read_is_a_grounding_block_with_its_records_on_the_artifact(self) -> None:
-        message = await _call(_tools(None), "read_file", file_path=PATH, pages="2")
-        assert message.status == "success"
-        assert "\n[1] p.2\n" in message.content
-        hits = hits_from_artifact(message.artifact)
-        assert hits is not None and [hit.citation_key for hit in hits] == ["Brandschutzkonzept.pdf, p.2"]
-
-    async def test_capture_reads_the_artifact_first(self) -> None:
-        message = await _call(_tools(None), "read_file", file_path=PATH, pages="1")
-        entries = extract_sources_from_tool_result(
-            "read_file", "text the turn never rendered", artifact=message.artifact
-        )
-        assert [entry.citation_key for entry in entries] == ["Brandschutzkonzept.pdf, p.1"]
-        assert entries[0].chunk_text == "Der Fluchtweg führt ins Freie."
-
-    async def test_a_draft_read_registers_no_source(self, drafts: DraftBackend) -> None:
-        tools = _tools(drafts)
-        await _call(tools, "write_file", file_path="/drafts/a.md", content="# A\nSiehe https://example.org")
-        read = await _call(tools, "read_file", file_path="/drafts/a.md")
-        assert read.artifact is None
-        assert extract_sources_from_tool_result("read_file", read.content) == []
-
-    async def test_parallel_calls_keep_their_own_records(self) -> None:
-        import asyncio
-
-        tools = _tools(None)
-        one, two = await asyncio.gather(
-            _call(tools, "read_file", file_path=PATH, pages="1"), _call(tools, "read_file", file_path=PATH, pages="2")
-        )
-        assert [hit.page for hit in hits_from_artifact(one.artifact)] == [1]
-        assert [hit.page for hit in hits_from_artifact(two.artifact)] == [2]
+        await _call(tools, "write_file", file_path="/drafts/a.md", content="# A\nFluchtweg hier")
+        found = await _call(tools, "grep", pattern="Fluchtweg", path="/drafts/")
+        assert "/drafts/a.md" in found.content and found.artifact is None
 
 
 class TestTheRound:
@@ -152,48 +77,23 @@ class TestTheRound:
 
 
 class TestTheSkillsRoute:
-    def _tools(self, drafts: DraftBackend | None) -> dict:
+    async def test_a_skill_reads_through_the_stock_tool(self, drafts: DraftBackend) -> None:
         from agent.skills.backend import SkillsBackend
         from agent.skills.models import Skill
 
         skill = Skill(
             name="fire-safety", description="Brandschutz.", body="# Brandschutz\n\nErst die GK.", origin="org"
         )
-        skills = SkillsBackend((skill,))
-        return {tool.name: tool for tool in filesystem_tools(drafts, _estate(), skills=skills)}
-
-    async def test_a_skill_reads_through_the_stock_tool(self, drafts: DraftBackend) -> None:
-        read = await _call(self._tools(drafts), "read_file", file_path="/skills/fire-safety/SKILL.md", limit=1000)
+        tools = _tools(drafts, SkillsBackend((skill,)))
+        read = await _call(tools, "read_file", file_path="/skills/fire-safety/SKILL.md", limit=1000)
         assert read.status != "error", read.content
         assert "Erst die GK." in read.content and read.artifact is None
-        assert "/skills/" in self._tools(drafts)["read_file"].description
-
-    async def test_the_estate_and_the_drafts_still_read(self, drafts: DraftBackend) -> None:
-        tools = self._tools(drafts)
-        estate = await _call(tools, "read_file", file_path=PATH, pages="1")
-        assert "\n[1] p.1\n" in estate.content
-        await _call(tools, "write_file", file_path="/drafts/a.md", content="# A")
-        assert "# A" in (await _call(tools, "read_file", file_path="/drafts/a.md")).content
-
-    async def test_a_skill_is_never_writable_and_reads_without_a_conversation(self) -> None:
-        tools = self._tools(None)
-        assert set(tools) == {"ls", "read_file", "glob", "grep"}
-        read = await _call(tools, "read_file", file_path="/skills/fire-safety/SKILL.md")
-        assert read.status != "error", read.content
 
     def test_a_skill_read_is_no_source_and_no_toggle(self, monkeypatch) -> None:
         monkeypatch.setattr(data_sources, "get_source_id_for_tool", {"knowledge_search": "knowledge_layer"}.get)
         args = {"file_path": "/skills/fire-safety/SKILL.md"}
         assert data_sources.source_id_for_call("read_file", args) is None
         assert data_sources.disabled_source_notice("read_file", {"knowledge_layer"}, args) is None
-
-
-class TestGrepOnTheDrafts:
-    async def test_a_drafts_grep_is_the_stock_literal_grep(self, drafts: DraftBackend) -> None:
-        tools = _tools(drafts)
-        await _call(tools, "write_file", file_path="/drafts/a.md", content="# A\nFluchtweg hier")
-        found = await _call(tools, "grep", pattern="Fluchtweg", path="/drafts/")
-        assert "/drafts/a.md" in found.content and found.artifact is None
 
 
 class TestKnowledgeSearchPath:

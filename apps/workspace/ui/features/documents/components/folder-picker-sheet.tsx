@@ -3,19 +3,13 @@
 import type { ComponentType, JSX } from 'react'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Folder, FolderOpen } from 'lucide-react'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { SearchField } from '@/components/ui/search-field'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import type { FolderDestination } from '../lib/folder-path-label'
-import { FolderCreateContext, insideNewFolderForm, NewFolderButton, NewFolderForm } from './folder-picker-create'
+import { FolderCreateContext, NewFolderButton, NewFolderForm } from './folder-picker-create'
+import { PickerDialog } from './picker-dialog'
 
 export const FOLDER_ROW =
   'hover:bg-hover focus-visible:ring-ring duration-snap flex min-h-11 w-full items-center gap-3 rounded-control px-2 py-2 text-left text-sm transition-colors ease-out focus-visible:ring-2 disabled:pointer-events-none motion-reduce:transition-none'
@@ -167,24 +161,10 @@ export function FolderPickerSheet({
 }: FolderPickerSheetProps): JSX.Element {
   const t = useTranslations(filesCopy)
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="gap-3"
-        closeLabel={t('picker.close')}
-        onCloseAutoFocus={onCloseAutoFocus}
-        onEscapeKeyDown={(event) => {
-          if (insideNewFolderForm(event.target)) event.preventDefault()
-        }}
-        data-testid="folder-picker"
-      >
-        <DialogHeader>
-          <DialogTitle className="pr-10 text-base leading-snug">{title}</DialogTitle>
-          <DialogDescription className="sr-only">{description ?? t('picker.description')}</DialogDescription>
-        </DialogHeader>
-        {/* Mounted only while open, so the search starts empty every time. */}
-        {failed ? <p className="text-muted-foreground px-2 py-6 text-center text-sm">{t('copyRun.foldersLoadError')}</p> : <FolderPickerList {...list} />}
-      </DialogContent>
-    </Dialog>
+    <PickerDialog open={open} onOpenChange={onOpenChange} title={title} description={description} onCloseAutoFocus={onCloseAutoFocus}>
+      {/* Mounted only while open, so the search starts empty every time. */}
+      {failed ? <p className="text-muted-foreground px-2 py-6 text-center text-sm">{t('copyRun.foldersLoadError')}</p> : <FolderPickerList {...list} />}
+    </PickerDialog>
   )
 }
 

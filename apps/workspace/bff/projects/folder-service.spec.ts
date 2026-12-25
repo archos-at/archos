@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
 vi.mock('@/lib/authz/folder-access-repository', () => ({
-  listProjectDocumentCollections: vi.fn(async () => []),
   listProjectFolderTree: vi.fn(async () => []),
 }))
 vi.mock('./collection-placement', () => ({

@@ -143,7 +143,6 @@ import {
 } from '@/lib/proposals/repository'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { MAX_OPERATION_SUMMARY_LENGTH } from '@/lib/proposals/types'
-import { requireProposable, type KindPayload } from '@/lib/proposals/kinds'
 import { applyProposal, createProposal, dismissProposal, getProposal, listOpenProposals } from '@/lib/proposals/service'
 import { proposalReachRefusal } from './conversation-audience'
 import { MAX_PROPOSED_INPUT_CHARS, proposeOperation } from './operation-proposals'
@@ -447,9 +446,6 @@ describe('an organization-scoped operation proposal (a turn in no project)', () 
     await expect(
       createProposal(ASKER, { projectId: null, kind: 'memory', payload: memory, conversationId: 'conv_1', answerMessageId: null })
     ).rejects.toMatchObject({ status: 422 })
-    expect(() => requireProposable({ kind: 'memory', payload: memory } as KindPayload, 'organization')).toThrow(
-      expect.objectContaining({ status: 422 })
-    )
     expect(insertProposedChange).not.toHaveBeenCalled()
   })
 

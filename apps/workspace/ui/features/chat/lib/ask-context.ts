@@ -54,5 +54,5 @@ export function sendMetadataOf(conversationId: string | undefined) {
     .map((file) => ({ id: file.id, fileName: file.fileName }))
   const dataSourcesForMessage = knowledgeLayerAvailable ? Array.from(new Set([...enabled, 'knowledge_layer'])) : enabled
   const unknownSelection = availableDataSources === null && dataSourcesForMessage.length === 0
-  return { dataSourcesForMessage, dataSourcesOnWire: unknownSelection ? null : dataSourcesForMessage, messageFiles }
+  return { dataSourcesOnWire: unknownSelection ? null : dataSourcesForMessage, messageFiles }
 }

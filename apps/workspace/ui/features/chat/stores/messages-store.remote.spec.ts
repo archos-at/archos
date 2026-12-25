@@ -21,7 +21,6 @@ const mockConversationsClient = vi.hoisted(() => ({
   delete: vi.fn().mockResolvedValue(undefined),
   listMessages: vi.fn().mockResolvedValue([]),
   createMessage: vi.fn().mockResolvedValue(undefined),
-  createMessages: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({
   conversationsClient: mockConversationsClient,
@@ -83,7 +82,6 @@ describe('insertRemoteMessages', () => {
       turns: {},
     })
     mockConversationsClient.createMessage.mockClear()
-    mockConversationsClient.createMessages.mockClear()
   })
 
   test('skips ids already present — an echo of our own write renders once', () => {
@@ -200,7 +198,6 @@ describe('insertRemoteMessages', () => {
     expect(state.isLoading).toBe(true)
     expect(state.currentUserMessageId).toBe('m1')
     expect(mockConversationsClient.createMessage).not.toHaveBeenCalled()
-    expect(mockConversationsClient.createMessages).not.toHaveBeenCalled()
   })
 
   test('an arriving message counts as activity; a corrected one does not reshuffle the list', () => {

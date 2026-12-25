@@ -1,4 +1,5 @@
-import { postJson, requestAs } from '@/lib/projects/run-client'
+import { json } from '@/lib/api/json-client'
+import { requestAs } from '@/lib/projects/run-client'
 import { documentBinRunSchema, documentBinTermsSchema, type DocumentBinRunView, type DocumentBinTerms } from './types'
 
 export const DOCUMENT_BIN_RUNS_PATH = '/api/documents/bin-runs'
@@ -13,7 +14,7 @@ export function startDocumentBinRun(documentIds: readonly string[], folderIds: r
   return requestAs(
     documentBinRunSchema,
     DOCUMENT_BIN_RUNS_PATH,
-    postJson(folderIds.length > 0 ? { documentIds, folderIds } : { documentIds })
+    json('POST', folderIds.length > 0 ? { documentIds, folderIds } : { documentIds })
   )
 }
 

@@ -28,7 +28,7 @@ SCHEMA_ARGUMENT = {
     "_ask": 3,
 }
 SOURCE_ROOTS = tuple(
-    ROOT / "packages" / package / "src" for package in ("agent", "ris-adapter", "tavily-web-search", "knowledge-layer")
+    ROOT / "packages" / package / "src" for package in ("agent", "tavily-web-search", "knowledge-layer")
 )
 FORWARDED_SCHEMA_PARAMETERS = frozenset({"schema", "reply_model"})
 

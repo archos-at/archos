@@ -28,7 +28,7 @@ import { dismissMails, findCandidateDocuments, findLiveFolders, findMailParts, f
 import { onlySenderReleases } from './sender-class'
 import { senderFactsOf, senderRiskLevel } from './sender-risk'
 import { readStagedObject } from './staging'
-import { isForwardSubject } from './subject'
+import { forwardedAuthor } from './subject'
 import { scoreMailDecision } from './suggest-scores'
 import { threadGroupsOf } from './thread-groups'
 import { groupParts, loadMailViews, mailViews, masked, maskRulesFor, summaryView } from './mail-views'
@@ -117,8 +117,8 @@ export async function getInboundMailText(session: AuthorizedSession, projectId: 
 }
 
 function forwardedFromOf(mail: InboundMailRow, rules: ContentScreenRules | null): InboundMailTextView['forwardedFrom'] {
-  if (!isForwardSubject(mail.subject) || !(mail.originalAuthorName || mail.originalAuthorAddress)) return null
-  return { name: masked(mail.originalAuthorName, rules), address: masked(mail.originalAuthorAddress, rules) }
+  const author = forwardedAuthor(mail)
+  return author && { name: masked(author.name, rules), address: masked(author.address, rules) }
 }
 
 const SERVED_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp'])

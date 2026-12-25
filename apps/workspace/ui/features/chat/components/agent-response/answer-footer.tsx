@@ -23,11 +23,9 @@ type Controller = ReturnType<typeof useAgentResponseController>
 export function AnswerFooter({
   controller,
   sources,
-  withActions = true,
 }: {
   controller: Controller
   sources: ReactNode
-  withActions?: boolean
 }) {
   const t = useTranslations(chatCopy)
   const phone = useMediaQuery(PHONE_QUERY)
@@ -90,7 +88,7 @@ export function AnswerFooter({
     }
   }
 
-  const actions = withActions ? controller.answerActions : null
+  const actions = controller.answerActions
   const detailsInMenu = phone && Boolean(actions)
 
   return (

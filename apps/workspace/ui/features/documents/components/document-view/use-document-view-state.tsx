@@ -204,7 +204,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     viewerUserId,
     revision: reviewRevision,
     changeItems: false,
-    piloti: {
+    agent: {
       projectId: scope === 'officeShelf' ? null : projectId,
       fileName: file.filename,
       shownName: documentTitle(file),

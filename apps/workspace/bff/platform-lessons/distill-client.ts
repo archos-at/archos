@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getBackendUrl } from '@/lib/backend-url'
 import type { DistillOutcome } from './types'
 
@@ -37,7 +38,7 @@ export async function distillReport(request: DistillRequest): Promise<DistillOut
 
   let response: Response
   try {
-    response = await fetch(`${getBackendUrl()}/v1/lesson-distill`, {
+    response = await agentHostFetch(`${getBackendUrl()}/v1/lesson-distill`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

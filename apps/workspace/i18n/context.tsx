@@ -4,15 +4,12 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from 'react'
 import {
   defaultLocale,
-  isLocale,
   LOCALE_COOKIE,
   LOCALE_COOKIE_MAX_AGE_SECONDS,
   localeNames,
@@ -20,8 +17,7 @@ import {
 } from './config'
 import { translatorFor, type Namespace } from './namespace'
 import type { Translator } from './translate'
-import { fetchUserPreferences, patchUserPreferences } from '@/lib/user-preferences/client'
-import { fetchOrgDefaultLocale } from '@/lib/organizations/client'
+import { patchUserPreferences } from '@/lib/user-preferences/client'
 
 interface I18nContextValue {
   locale: Locale
@@ -38,62 +34,19 @@ function writeLocaleCookie(locale: Locale): void {
 
 export interface I18nProviderProps {
   initialLocale: Locale
-  fixedLocale?: boolean
   children: ReactNode
 }
 
-export function I18nProvider({
-  initialLocale,
-  fixedLocale = false,
-  children,
-}: I18nProviderProps): ReactNode {
+export function I18nProvider({ initialLocale, children }: I18nProviderProps): ReactNode {
   const [locale, setLocaleState] = useState<Locale>(initialLocale)
-  const hydratedRef = useRef(false)
-  const localeRef = useRef(initialLocale)
-  localeRef.current = locale
 
-  const applyLocale = useCallback((next: Locale): void => {
+  const setLocale = useCallback((next: Locale): void => {
     setLocaleState(next)
     writeLocaleCookie(next)
     if (typeof document !== 'undefined') {
       document.documentElement.lang = next
     }
-  }, [])
-
-  const chosenRef = useRef(false)
-
-  const setLocale = useCallback(
-    (next: Locale): void => {
-      chosenRef.current = true
-      applyLocale(next)
-      void patchUserPreferences({ locale: next })
-    },
-    [applyLocale]
-  )
-
-  useEffect(() => {
-    if (fixedLocale || hydratedRef.current) return
-    hydratedRef.current = true
-
-    let cancelled = false
-    void (async () => {
-      const prefs = await fetchUserPreferences()
-      if (cancelled || chosenRef.current) return
-
-      if (isLocale(prefs.locale)) {
-        if (prefs.locale !== localeRef.current) applyLocale(prefs.locale)
-        return
-      }
-
-      const orgLocale = await fetchOrgDefaultLocale()
-      if (cancelled || chosenRef.current || !isLocale(orgLocale)) return
-      if (orgLocale !== localeRef.current) applyLocale(orgLocale)
-    })()
-
-    return () => {
-      cancelled = true
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void patchUserPreferences({ locale: next })
   }, [])
 
   const value = useMemo<I18nContextValue>(

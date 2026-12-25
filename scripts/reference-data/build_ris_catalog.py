@@ -8,7 +8,6 @@ from datetime import date
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "packages" / "ris-adapter" / "src"))
 
 import importlib.util  # noqa: E402
 
@@ -16,9 +15,9 @@ import httpx  # noqa: E402
 import yaml  # noqa: E402
 from public_sources.client import SourceClient  # noqa: E402
 from public_sources.engines import RIS_IN_FORCE_UNTIL  # noqa: E402
-from ris_adapter.client import RIS_SOURCE_ID  # noqa: E402
-from ris_adapter.client import federal_state_param  # noqa: E402
-from ris_adapter.client import hits_titled  # noqa: E402
+from public_sources.law_lookups import RIS_SOURCE_ID  # noqa: E402
+from public_sources.law_lookups import federal_state_param  # noqa: E402
+from public_sources.law_lookups import hits_titled  # noqa: E402
 
 
 def _standalone_module(module_name: str, module_path: Path):

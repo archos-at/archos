@@ -1,35 +1,18 @@
+import { json, request } from '@/lib/api/json-client'
 import type { RoomResponse, RoomsListResponse } from './wire'
-
-export class RoomsRequestError extends Error {
-  constructor(
-    readonly status: number,
-    readonly reason: string | null,
-    message: string
-  ) {
-    super(message)
-    this.name = 'RoomsRequestError'
-  }
-}
 
 const roomsPath = (documentId: string) => `/api/documents/${encodeURIComponent(documentId)}/rooms`
 const roomPath = (documentId: string, roomId: string) => `${roomsPath(documentId)}/${encodeURIComponent(roomId)}`
 
 export const roomsExportHref = (documentId: string): string => `${roomsPath(documentId)}/export`
 
-async function answered<T>(response: Response): Promise<T> {
-  const body: unknown = await response.json().catch(() => null)
-  if (response.ok) return body as T
-  const error = (body ?? {}) as { error?: string; details?: { reason?: unknown } }
-  const reason = typeof error.details?.reason === 'string' ? error.details.reason : null
-  throw new RoomsRequestError(response.status, reason, error.error ?? `Request failed with ${response.status}`)
-}
-
 const sent = (method: 'POST' | 'PATCH', body: unknown, signal?: AbortSignal): RequestInit => ({
-  method,
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify(body),
+  ...json(method, body),
   signal,
 })
+
+const answered = <T>(path: string, init: RequestInit): Promise<T> =>
+  request((url, options) => fetch(url, options), path, init, (body) => body as T)
 
 export async function listRoomPages(
   documentId: string,
@@ -41,7 +24,7 @@ export async function listRoomPages(
   if (query.cursor) params.set('cursor', query.cursor)
   if (query.limit !== undefined) params.set('limit', String(query.limit))
   const search = params.size > 0 ? `?${params}` : ''
-  return answered(await fetch(`${roomsPath(documentId)}${search}`, { method: 'GET', signal: options.signal }))
+  return answered(`${roomsPath(documentId)}${search}`, { method: 'GET', signal: options.signal })
 }
 
 export async function readRoomPage(
@@ -50,7 +33,7 @@ export async function readRoomPage(
   options: { signal?: AbortSignal; trigger?: 'opened' | 'retry' } = {}
 ): Promise<RoomsListResponse> {
   const trigger = options.trigger ?? 'opened'
-  return answered(await fetch(`${roomsPath(documentId)}/read`, sent('POST', { page, trigger }, options.signal)))
+  return answered(`${roomsPath(documentId)}/read`, sent('POST', { page, trigger }, options.signal))
 }
 
 export async function correctRoom(
@@ -59,7 +42,7 @@ export async function correctRoom(
   body: { points: [number, number][]; expectedRevision: number },
   options: { signal?: AbortSignal } = {}
 ): Promise<RoomResponse> {
-  return answered(await fetch(roomPath(documentId, roomId), sent('PATCH', body, options.signal)))
+  return answered(roomPath(documentId, roomId), sent('PATCH', body, options.signal))
 }
 
 export async function revertRoomCorrection(
@@ -70,5 +53,5 @@ export async function revertRoomCorrection(
   options: { signal?: AbortSignal } = {}
 ): Promise<RoomResponse> {
   const path = `${roomPath(documentId, roomId)}/corrections/${encodeURIComponent(correctionId)}/revert`
-  return answered(await fetch(path, sent('POST', { expectedRevision }, options.signal)))
+  return answered(path, sent('POST', { expectedRevision }, options.signal))
 }

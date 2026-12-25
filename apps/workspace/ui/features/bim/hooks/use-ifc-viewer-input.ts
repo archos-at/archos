@@ -1,6 +1,6 @@
 import { capturePosthogException } from '@/lib/analytics/posthog'
 import { useCallback, useEffect, useRef } from 'react'
-import { prefersReducedMotion } from '../lib/reduced-motion'
+import { prefersReducedMotion } from '@/components/motion'
 import type { BimViewerElement } from '../lib/model-index'
 import type { Vec3 } from '../lib/viewpoint'
 import { quietUnderfoot } from '../lib/pick-through'

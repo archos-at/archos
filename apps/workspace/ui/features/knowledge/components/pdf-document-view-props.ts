@@ -24,11 +24,9 @@ export interface PdfDocumentViewProps {
   quoteFormat?: (quote: { text: string; page: number }) => string
   onFindSimilar?: (passage: { text: string; page: number }) => void
   onLoadError?: () => void
-  ground?: 'stage' | 'host'
   bleed?: boolean
   pageOverlay?: (page: number) => ReactNode
   toolbarLead?: ReactNode
-  toolbarLeadFirst?: boolean
   toolbarNote?: ReactNode
   /** `compact`: the pill a drawing review shows, tools, then `toolbarZoomLead` with the zoom, then `toolbarTrail`; no rail, search or zoom steps.
    * `plan`: the one view's bar, `toolbarLead` alone, page turning only for a set of pages and the zoom only once zoomed away from the fit; search comes through `searchRequest`. */

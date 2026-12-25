@@ -6,7 +6,6 @@ import { useIsPresent } from 'motion/react'
 import { AnimatePresence, motion, motionInstant, motionQuick, motionSnapExit } from '@/components/motion'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { DECISION_BUTTON, DECISION_ROW } from '@/features/cards/components/card-chrome'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useLocale, useTranslations } from '@/i18n'
@@ -15,15 +14,7 @@ import { formatTime } from '@/shared/utils/format-time'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
 import { BranchOptions } from './reasoning/BranchOptions'
 import { useChatStore } from '../store'
-import { useLayoutStore } from '@/features/layout/store'
-import {
-  approvalReply,
-  parsePlanFence,
-  PlanChecklist,
-  planFromReply,
-  stripPlanFence,
-  type PlanShape,
-} from './PlanChecklist'
+import { parsePlanFence, PlanChecklist, planFromReply, stripPlanFence, type PlanShape } from './PlanChecklist'
 import type { StoredPromptOption } from '@/lib/conversations/message-prompt'
 
 const APPROVAL_PROMPT_RE =
@@ -65,22 +56,10 @@ export const AgentPrompt: FC<AgentPromptProps> = ({
   const { locale } = useLocale()
   const respondToInteractionFn = useChatStore((state) => state.respondToInteractionFn)
   const isApprovalPrompt = APPROVAL_PROMPT_RE.test(content)
-  const showApprovalButtons =
-    isApprovalPrompt && !isResponded && !!respondToInteractionFn && isAddressee
   const plan = useMemo(
     () => (isApprovalPrompt ? parsePlanFence(content) : null),
     [content, isApprovalPrompt]
   )
-  const [editedPlan, setEditedPlan] = useState<PlanShape | null>(null)
-  const shownPlan = editedPlan ?? plan
-  const enabledSourceIds = useLayoutStore((s) => s.enabledDataSourceIds)
-  const availableSources = useLayoutStore((s) => s.availableDataSources)
-  const frame = useMemo(() => {
-    if (!plan) return undefined
-    const ids = enabledSourceIds.filter((id) => (availableSources ?? []).some((s) => s.id === id))
-    const labels = ids.map((id) => (availableSources ?? []).find((s) => s.id === id)?.name ?? id)
-    return { ids, labels }
-  }, [plan, enabledSourceIds, availableSources])
   const displayContent = isApprovalPrompt
     ? stripPlanFence(content)
         .replace(APPROVAL_PROMPT_STRIP_RE, '')
@@ -99,26 +78,9 @@ export const AgentPrompt: FC<AgentPromptProps> = ({
       : undefined
   const responseLabel = responseKey ? t(responseKey) : response
 
-  const handleApprove = useCallback(() => {
-    if (isResponded) return
-    respondToInteractionFn?.(
-      plan && shownPlan ? approvalReply(plan, shownPlan, frame?.ids ?? []) : 'approve'
-    )
-  }, [isResponded, respondToInteractionFn, plan, shownPlan, frame])
-
-  const handleShallow = useCallback(() => {
-    if (isResponded) return
-    respondToInteractionFn?.('shallow')
-  }, [isResponded, respondToInteractionFn])
-
-  const handleCancel = useCallback(() => {
-    if (isResponded) return
-    respondToInteractionFn?.('cancel')
-  }, [isResponded, respondToInteractionFn])
-
   const decidedPlan = useMemo(
-    () => (plan ? (editedPlan ?? planFromReply(plan, response)) : null),
-    [plan, editedPlan, response]
+    () => (plan ? planFromReply(plan, response) : null),
+    [plan, response]
   )
   const approved = responseKey === APPROVAL_RESPONSE_KEYS.approve
   const recordLabel =
@@ -172,30 +134,22 @@ export const AgentPrompt: FC<AgentPromptProps> = ({
             />
           )}
 
-          {/* The decision and its receipt, one slot (see the module note). */}
           <AnswerSlot answered={isResponded}>
             {isResponded ? (
               <>
                 {/* A colleague's settled list for a choice prompt is the options
                     above; every other prompt echoes its answer here. */}
                 {options.length === 0 && plan && decidedPlan ? (
-                  <PlanRecord label={recordLabel} plan={decidedPlan} frame={frame} />
+                  <PlanRecord label={recordLabel} plan={decidedPlan} />
                 ) : (
                   options.length === 0 && <ResponseDisplay response={responseLabel} />
                 )}
               </>
             ) : (
               <>
-                {shownPlan && (
-                  <PlanChecklist
-                    plan={shownPlan}
-                    disabled={!isAddressee || !respondToInteractionFn}
-                    frame={frame}
-                    onChange={setEditedPlan}
-                  />
-                )}
+                {plan && <PlanChecklist plan={plan} />}
 
-                {/* Why a colleague has no buttons. Without a line here the card
+                {/* Why a colleague cannot pick. Without a line here the card
                     reads as broken rather than as somebody else's turn. */}
                 {!isAddressee && (
                   <p data-testid="agent-prompt-awaiting-other" className="text-muted-foreground text-xs">
@@ -203,55 +157,6 @@ export const AgentPrompt: FC<AgentPromptProps> = ({
                       ? t('agentPrompt.awaitingOther', { name: addresseeName })
                       : t('agentPrompt.awaitingSomeone')}
                   </p>
-                )}
-
-                {/* Localized instruction + duration/cost expectation for plan
-                    approval prompts, shown at the decision point. */}
-                {isApprovalPrompt && isAddressee && (
-                  <div className="flex flex-col gap-1">
-                    <span className="text-foreground text-sm">
-                      {t('agentPrompt.approvalInstructionThreeWay')}
-                    </span>
-                    <span className="text-muted-foreground text-xs">{t('agentPrompt.durationHint')}</span>
-                  </div>
-                )}
-
-                {/* The plan decision: the deep run first, then a quick shallow
-                    answer instead, then cancel outright. The card chrome's
-                    decision row: stacked and full width on a phone, where the
-                    primary used to wrap alone onto a second line, and in the
-                    reading order of the other decisions (the main action
-                    first). */}
-                {showApprovalButtons && (
-                  <div className={DECISION_ROW}>
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={handleApprove}
-                      aria-label={t('agentPrompt.approvePlan')}
-                      className={DECISION_BUTTON}
-                    >
-                      {t('agentPrompt.startResearch')}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={handleShallow}
-                      aria-label={t('agentPrompt.answerShallowAria')}
-                      className={DECISION_BUTTON}
-                    >
-                      {t('agentPrompt.answerShallow')}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleCancel}
-                      aria-label={t('agentPrompt.cancelResearchAria')}
-                      className={DECISION_BUTTON}
-                    >
-                      {t('agentPrompt.cancelResearch')}
-                    </Button>
-                  </div>
                 )}
               </>
             )}
@@ -306,11 +211,7 @@ const AnswerSlotBody: FC<{ children: ReactNode }> = ({ children }) => {
   )
 }
 
-const PlanRecord: FC<{
-  label?: string
-  plan: PlanShape
-  frame?: { ids: string[]; labels: string[] }
-}> = ({ label, plan, frame }) => {
+const PlanRecord: FC<{ label?: string; plan: PlanShape }> = ({ label, plan }) => {
   const t = useTranslations(chatCopy)
   const [open, setOpen] = useState(false)
   return (
@@ -335,7 +236,7 @@ const PlanRecord: FC<{
         </CollapsibleTrigger>
       </div>
       <CollapsibleContent>
-        <PlanChecklist plan={plan} disabled frame={frame} onChange={() => undefined} />
+        <PlanChecklist plan={plan} />
       </CollapsibleContent>
     </Collapsible>
   )

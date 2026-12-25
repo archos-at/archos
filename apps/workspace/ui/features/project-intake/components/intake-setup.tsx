@@ -13,28 +13,11 @@ import { uploadPhase } from '@/features/documents/upload-phase'
 import { useFilingSuggestions } from '@/features/documents/hooks/use-filing-suggestions'
 import { useTranslations } from '@/i18n'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
-import type { ProjectIntakeClient } from '@/lib/project-intake/client'
-import type { IntakeView } from '@/lib/project-intake/types'
-import { useIntake, type UseIntake } from '../hooks/use-intake'
+import type { UseIntake } from '../hooks/use-intake'
 import { useIntakeUpload } from '../hooks/use-intake-upload'
 import { IntakeSetupView } from './intake-setup-view'
 import type { SetupStepId } from './steps/types'
 import { withArrivedFiles } from '../lib/arrived-files'
-
-export interface IntakeSetupProps {
-  projectId: string
-  projectName?: string
-  collectionName: string
-  initial: IntakeView | null
-  projectClosed: boolean
-  dropKey?: string | null
-  client?: ProjectIntakeClient
-}
-
-export function IntakeSetup({ initial, ...rest }: IntakeSetupProps): JSX.Element {
-  if (initial === null) return <NoIntakeSetup projectId={rest.projectId} />
-  return <ConnectedSetup initial={initial} {...rest} />
-}
 
 export function NoIntakeSetup({ projectId }: { projectId: string }): JSX.Element {
   const t = useTranslations(projectIntakeCopy)
@@ -51,28 +34,6 @@ export function NoIntakeSetup({ projectId }: { projectId: string }): JSX.Element
         }
       />
     </div>
-  )
-}
-
-function ConnectedSetup({
-  projectId,
-  projectName,
-  collectionName,
-  initial,
-  projectClosed,
-  dropKey = null,
-  client,
-}: Omit<IntakeSetupProps, 'initial'> & { initial: IntakeView }): JSX.Element {
-  const intake = useIntake({ projectId, initial, client })
-  return (
-    <IntakeSetupSession
-      intake={intake}
-      projectId={projectId}
-      projectName={projectName}
-      collectionName={collectionName}
-      projectClosed={projectClosed}
-      dropKey={dropKey}
-    />
   )
 }
 

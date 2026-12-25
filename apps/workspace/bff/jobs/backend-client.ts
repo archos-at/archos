@@ -1,3 +1,4 @@
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import type { KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import 'server-only'
 import { getBackendUrl } from '@/lib/backend-url'
@@ -82,7 +83,7 @@ export async function submitJob(
 
   let response: Response
   try {
-    response = await fetch(`${getBackendUrl()}/v1/internal/skills/submit`, {
+    response = await agentHostFetch(`${getBackendUrl()}/v1/internal/skills/submit`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -140,7 +141,7 @@ export async function cancelBackendJob(
 ): Promise<void> {
   let response: Response
   try {
-    response = await fetch(
+    response = await agentHostFetch(
       `${getBackendUrl()}/v1/jobs/async/job/${encodeURIComponent(backendJobId)}/cancel`,
       {
         method: 'POST',
@@ -174,7 +175,7 @@ export async function killActiveBackendJobs(): Promise<BackendKillResult> {
   const tokenHeaders = serviceHeaders((message, status) => new JobCancelError(message, status))
   let response: Response
   try {
-    response = await fetch(`${getBackendUrl()}/v1/internal/jobs/kill-active`, {
+    response = await agentHostFetch(`${getBackendUrl()}/v1/internal/jobs/kill-active`, {
       method: 'POST',
       headers: { Accept: 'application/json', ...tokenHeaders },
       signal: AbortSignal.timeout(KILL_TIMEOUT_MS),
@@ -235,7 +236,7 @@ export async function fetchBackendJobOutcome(
     `?organization_id=${encodeURIComponent(organizationId)}`
   let response: Response
   try {
-    response = await fetch(url, {
+    response = await agentHostFetch(url, {
       headers: { Accept: 'application/json', ...tokenHeaders },
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     })

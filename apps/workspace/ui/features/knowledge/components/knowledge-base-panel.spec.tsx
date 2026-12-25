@@ -112,6 +112,15 @@ describe('KnowledgeBasePanel', () => {
     expect(screen.getByRole('button', { name: /Try again/ })).toBeDefined()
   })
 
+  it('shows the error, not the empty invitation, when the project listing fails', async () => {
+    mockEndpoints()
+    server.use(http.get('/api/documents', () => new HttpResponse(null, { status: 500 })))
+    render(<KnowledgeBasePanel projectId="proj-1" />)
+
+    expect(await screen.findByRole('button', { name: /Try again/ })).toBeDefined()
+    expect(screen.queryByText(/No project documents yet/)).toBeNull()
+  })
+
   it('explains when the index has not been built yet', async () => {
     mockEndpoints({
       corpus: {
