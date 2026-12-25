@@ -1,8 +1,7 @@
 import type { CompareAlignment, PageSize, PageSource, RenderHandle } from '../types'
 import { alignmentMatrix, commonStage, IDENTITY, type Matrix } from './pages'
 import { pageRaster, regionRaster } from './page-source'
-import type { LayInks } from './picture-inks'
-import { NEWER_INK, OLDER_INK, openingInks, overlayInks, PAPER, rgbCss } from './tint'
+import { NEWER_INK, OLDER_INK, openingInks, overlayInks, PAPER, rgbCss, type InkRaster } from './tint'
 
 interface Sheet {
   source: PageSource
@@ -49,7 +48,7 @@ export function overlaySource(
   newer: Sheet | null,
   alignment: CompareAlignment | null | undefined,
   lone: readonly LoneOpening[] = [],
-  inks: LayInks = overlayInks,
+  inks: (older: Uint8ClampedArray, newer: Uint8ClampedArray, raster: InkRaster) => void = overlayInks,
 ): PageSource {
   const both = commonStage([older, newer].filter((sheet): sheet is Sheet => sheet !== null).map(({ size }) => size)) ?? { width: 0, height: 0 }
   return {
@@ -100,7 +99,7 @@ export function overlaySource(
       const promise = Promise.all([layDown(older, onNewer ?? IDENTITY), layDown(newer, IDENTITY)]).then(([before, after]) => {
         if (cancelled || !before || !after) return
         const drawn = lone.length > 0 ? after.data.slice() : null
-        inks(before.data, after.data, raster)
+        inks(before.data, after.data, { width: raster.width, height: raster.height, perUnit: scale * (raster.width / view.width) })
         const sheet = newer ?? older
         if (drawn && sheet) {
           const across = (share: number) => ((share * sheet.size.width * scale - view.x) * raster.width) / view.width

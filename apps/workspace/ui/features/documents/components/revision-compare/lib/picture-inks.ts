@@ -5,7 +5,7 @@ interface Raster {
   height: number
 }
 
-export type LayInks = (older: Uint8ClampedArray, newer: Uint8ClampedArray, raster: Raster) => void
+type LayInks = (older: Uint8ClampedArray, newer: Uint8ClampedArray, raster: Raster) => void
 
 type Ink = Uint8Array<ArrayBuffer>
 

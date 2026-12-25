@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { isMinor, NO_VISIBLE_CHANGE, parseRevisionVisualChanges } from './revision-compare-types'
+import { isMinor, NO_VISIBLE_CHANGE, parseRevisionVisualChanges, worthALook } from './revision-compare-types'
 
 const REGION = { page: 1, x: 0.2, y: 0.3, w: 0.1, h: 0.25, label: 'Wand verschoben' }
 
@@ -93,5 +93,18 @@ describe('parseRevisionVisualChanges', () => {
 
     expect(parsed.regions).toHaveLength(12)
     expect(parsed.summary).toHaveLength(8)
+  })
+})
+
+describe('worthALook', () => {
+  const small = { triage: { kind: 'sheet' as const, sure: 0.9, matters: 0.1 } }
+  const big = { triage: { kind: 'dimension' as const, sure: 0.9, matters: 0.9 } }
+
+  it('leaves out the small changes and says how many there are', () => {
+    expect(worthALook([small, big, small], (item) => item)).toEqual({ worth: [big], minor: 2 })
+  })
+
+  it('keeps them where nothing else changed', () => {
+    expect(worthALook([small], (item) => item)).toEqual({ worth: [small], minor: 0 })
   })
 })

@@ -107,8 +107,10 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
   const entrance = arrivesLive
     ? 'animate-in fade-in-0 duration-base ease-entrance motion-reduce:animate-none'
     : undefined
-  const documents = answerDocuments(allDocuments)
+  const evidence = answerDocuments(allDocuments)
+  const documents = evidence.filter(({ isNamedByCard }) => !isNamedByCard)
   if (documents.length === 0) {
+    if (evidence.length > 0) return null
     const isSubstantive = routingDecision !== 'meta' && routingDecision !== 'error'
     if (!isSubstantive) return null
     if (isStreaming) {
