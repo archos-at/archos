@@ -1328,7 +1328,7 @@ class TestTheRefusalPutsTheEnginesPhraseAfterAColon:
 
 class TestAWrongOperatorIsNotAWrongId:
     WRONG_KIND = (
-        "clearOpeningWidth() erwartet eine Öffnung, ein Fenster oder eine Tür — IfcPlate "
+        "openingWidth() erwartet eine Öffnung, ein Fenster oder eine Tür — IfcPlate "
         "(GlobalId 3cUkl32) ist das nicht. Das ist ein Fehler im Aufruf, kein Befund über den "
         "Export: an dieser Datei ist nichts zu ändern. für eine Wand: hosts()"
     )

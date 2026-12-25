@@ -16,7 +16,7 @@ def _same_element(a_global_id: str, method: str) -> Answer[dict[str, Any]]:
         method=method,
         provenance="computed",
         missing=MissingFact(
-            what="clearWidth() hat zweimal dasselbe Bauteil bekommen",
+            what="clearance() hat zweimal dasselbe Bauteil bekommen",
             remedy=(
                 "Ein lichtes Maß braucht zwei verschiedene Bauteile — die beiden Laibungen einer "
                 "Öffnung, zwei Wände eines Gangs, Handlauf und Wand. Für das lichte Maß EINER Öffnung "

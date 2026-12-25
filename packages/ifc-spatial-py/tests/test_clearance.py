@@ -441,7 +441,7 @@ def test_a_footprint_with_no_area_has_no_oriented_box() -> None:
 
 def test_the_answers_carry_the_envelope_the_rest_of_the_library_does(house: SpatialModel) -> None:
     for answer, method, sources in (
-        (cl.clear_width(house, ROOF, PARTITION), f"clearWidth({ROOF}, {PARTITION})", [ROOF, PARTITION]),
+        (cl.clear_width(house, ROOF, PARTITION), f"clearance({ROOF}, {PARTITION})", [ROOF, PARTITION]),
         (cl.oriented_extent(house, CHAIR), f"orientedExtent({CHAIR})", [CHAIR]),
     ):
         assert answer.method == method  # the method reads back like the call

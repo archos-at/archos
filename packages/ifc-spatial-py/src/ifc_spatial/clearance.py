@@ -35,7 +35,7 @@ AXIS_ALIGNED_DEGREES = 0.5
 
 
 def clear_width(model: SpatialModel, a_global_id: str, b_global_id: str) -> Answer[dict[str, Any]]:
-    method = f"clearWidth({a_global_id}, {b_global_id})"
+    method = f"clearance({a_global_id}, {b_global_id})"
     first = _require(model, a_global_id, method)
     second = _require(model, b_global_id, method)
 

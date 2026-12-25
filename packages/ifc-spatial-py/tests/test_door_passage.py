@@ -7,6 +7,7 @@ import pytest
 from ifc_spatial import accessibility as acc
 from ifc_spatial import clearance as cl
 from ifc_spatial import door_passage as dp
+from ifc_spatial import tools_measure as measure_tools
 from ifc_spatial.model import SpatialModel
 from ifc_writer import Writer
 from ifc_writer import gid
@@ -24,6 +25,20 @@ DOORS: dict[str, dict[str, Any]] = {
     "Sliding": {"operation": "SLIDING_TO_LEFT", "lining": 0.05},
     "Undefined": {"operation": "NOTDEFINED", "lining": 0.05},
     "Published": {"operation": "SLIDING_TO_LEFT", "published": 0.77},
+    "FullPanel": {"operation": "SINGLE_SWING_LEFT", "lining": 0.05, "panels": [("SWINGING", 1.0)]},
+    "PartLeaf": {"operation": "SINGLE_SWING_LEFT", "lining": 0.05, "panels": [("SWINGING", 0.6)]},
+    "Sidelight": {
+        "operation": "SINGLE_SWING_LEFT",
+        "lining": 0.05,
+        "panels": [("SWINGING", 0.7), ("FIXEDPANEL", 0.3)],
+    },
+    "HiddenFix": {
+        "operation": "SINGLE_SWING_LEFT",
+        "lining": 0.05,
+        "panels": [("SWINGING", None), ("FIXEDPANEL", None)],
+    },
+    "NoWidth": {"operation": "SINGLE_SWING_LEFT", "lining": 0.05, "nominal": None},
+    "Exact": {"operation": "SINGLE_SWING_LEFT", "lining": 0.075, "nominal": 0.95},
 }
 
 
@@ -37,7 +52,7 @@ def doors(tmp_path_factory: pytest.TempPathFactory) -> SpatialModel:
             "IfcDoor",
             GlobalId=gid(tag),
             Name=tag,
-            OverallWidth=OPENING,
+            OverallWidth=spec.get("nominal", OPENING),
             ObjectPlacement=writer.placement,
             Representation=writer.box(tag, (x, x + OPENING, 0.0, 0.1, 0.0, 2.0)),
         )
@@ -45,6 +60,16 @@ def doors(tmp_path_factory: pytest.TempPathFactory) -> SpatialModel:
         if "lining" in spec:
             sets.append(
                 f.create_entity("IfcDoorLiningProperties", GlobalId=gid(tag + "L"), LiningThickness=spec["lining"])
+            )
+        for number, (operation, ratio) in enumerate(spec.get("panels", [])):
+            sets.append(
+                f.create_entity(
+                    "IfcDoorPanelProperties",
+                    GlobalId=gid(f"{tag}P{number}"),
+                    PanelOperation=operation,
+                    PanelWidth=ratio,
+                    PanelPosition="NOTDEFINED",
+                )
             )
         kind = f.create_entity(
             "IfcDoorType",
@@ -82,8 +107,42 @@ def test_a_lined_swing_door_passes_less_than_its_opening(doors: SpatialModel) ->
     assert "LiningThickness" in passage.caveat
 
 
-def test_a_double_door_says_its_width_needs_both_leaves(doors: SpatialModel) -> None:
-    assert "beiden Flügeln" in dp.passage_width(doors, gid("Double")).caveat
+def test_a_double_door_is_undecidable_and_names_the_width_of_both_leaves(doors: SpatialModel) -> None:
+    answer = dp.passage_width(doors, gid("Double"))
+    assert not answer.decidable
+    assert answer.value["bothLeaves"] == pytest.approx(0.785)
+    assert answer.value["atMost"] == pytest.approx(0.785)
+    assert "Gehflügel" in answer.missing.what
+
+
+def test_a_survey_does_not_count_a_double_door_as_a_passage(doors: SpatialModel) -> None:
+    surveyed = measure_tools.survey(lambda _: doors, {"measure": "passageWidth", "ifc_type": "IfcDoor"})
+    answers = {r["globalId"]: r["answer"] for r in surveyed["results"]}
+    assert not answers[gid("Double")]["decidable"]
+    decided = [a for a in answers.values() if a["decidable"]]
+    assert surveyed["summary"]["spreadOver"] == len(decided)
+
+
+@pytest.mark.parametrize(("tag", "width"), [("FullPanel", 0.785), ("PartLeaf", 0.471), ("Sidelight", 0.5495)])
+def test_a_leaf_beside_a_fixed_part_passes_only_its_share(doors: SpatialModel, tag: str, width: float) -> None:
+    assert dp.passage_width(doors, gid(tag)).value["width"] == pytest.approx(width)
+
+
+def test_a_fixed_part_of_unstated_width_leaves_the_passage_undecidable(doors: SpatialModel) -> None:
+    answer = dp.passage_width(doors, gid("HiddenFix"))
+    assert not answer.decidable
+    assert "PanelWidth" in answer.missing.what
+
+
+def test_a_door_without_overall_width_is_not_worked_out_from_the_rough_opening(doors: SpatialModel) -> None:
+    answer = dp.passage_width(doors, gid("NoWidth"))
+    assert not answer.decidable
+    assert answer.value["atMost"] == pytest.approx(0.885)
+    assert "OverallWidth" in answer.missing.what
+
+
+def test_a_passage_of_exactly_the_limit_reads_as_the_limit(doors: SpatialModel) -> None:
+    assert dp.passage_width(doors, gid("Exact")).value["width"] == 0.8
 
 
 @pytest.mark.parametrize(

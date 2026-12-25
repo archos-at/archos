@@ -98,8 +98,8 @@ MEASURES: dict[str, str] = {
     ),
     "passageWidth": (
         "Durchgangslichte of a door: the width a norm's door or escape-route width compares. From a "
-        "published ClearWidth, or the door lining and operation type; where neither gives it, undecidable "
-        "with the opening as upper bound"
+        "published ClearWidth, or the door's OverallWidth, lining, operation type and leaf share; otherwise "
+        "undecidable with an upper bound, as is a double door, whose two leaves together are 'bothLeaves'"
     ),
     "orientedExtent": (
         "length/width/height along the element's own axes plus its bearing from north. Use for anything "

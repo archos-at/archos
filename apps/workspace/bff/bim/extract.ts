@@ -297,9 +297,27 @@ function doorSets(store: IfcDataStore, expressId: number): BimPropertySets {
   add('IfcDoor', 'OperationType', attribute(expressId, 'OperationType'))
   if (typeId !== undefined) add('IfcDoorType', 'OperationType', attribute(typeId, 'OperationType'))
   const typeSets: unknown = typeId === undefined ? undefined : store.getEntity(typeId)?.attributes?.[5]
-  for (const id of [...related(RelationshipType.DefinesByProperties), ...(Array.isArray(typeSets) ? typeSets : [])]) {
-    if (typeof id !== 'number' || store.getEntity(id)?.type.toUpperCase() !== 'IFCDOORLININGPROPERTIES') continue
+  const definitions = (ifcClass: string) => {
+    const of = (ids: readonly unknown[]) =>
+      ids.filter((id): id is number => typeof id === 'number' && store.getEntity(id)?.type.toUpperCase() === ifcClass)
+    const occurrence = of(related(RelationshipType.DefinesByProperties))
+    return occurrence.length ? occurrence : of(Array.isArray(typeSets) ? typeSets : [])
+  }
+  for (const id of definitions('IFCDOORLININGPROPERTIES')) {
     add('IfcDoorLiningProperties', 'LiningThickness', attribute(id, 'LiningThickness'))
+  }
+  const panels = definitions('IFCDOORPANELPROPERTIES').map((id) => ({
+    fixed: String(attribute(id, 'PanelOperation')).includes('FIXEDPANEL'),
+    ratio: attribute(id, 'PanelWidth'),
+  }))
+  if (panels.length) {
+    const moving = panels.filter((panel) => !panel.fixed)
+    add('IfcDoorPanelProperties', 'SwingingPanels', moving.length)
+    add('IfcDoorPanelProperties', 'FixedPanels', panels.length - moving.length)
+    const ratios = moving.map((panel) => panel.ratio).filter((ratio) => typeof ratio === 'number' && ratio > 0)
+    if (ratios.length && ratios.length === moving.length) {
+      add('IfcDoorPanelProperties', 'PanelWidth', (ratios as number[]).reduce((sum, ratio) => sum + ratio, 0))
+    }
   }
   return out
 }

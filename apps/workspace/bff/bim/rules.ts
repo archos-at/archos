@@ -15,7 +15,7 @@ import type {
   RuleDefinition,
 } from './rule-types'
 import { toCentimetres, toMetres } from './length-units'
-import { decimal, measure, round } from './reading-format'
+import { decimal, measure, round, meetsLength } from './reading-format'
 import { judgeDoorPassage } from './door-passage'
 import { compareFireRating, FIRE_RESISTANCE_R_MINUTES } from './fire-resistance'
 import { classifyStorey, STOREY_LABEL } from './storey-position'
@@ -144,6 +144,11 @@ const isOccupiedSpace = (element: BimElement): boolean => {
   return uses.some((use) => use.occupied) || !uses.some((use) => use.other)
 }
 
+/** Unit conversion noise only: a riser is declared, and 18,04 cm is over 18. */
+const riserFits = (centimetres: number) => round(centimetres, 6) <= 18
+const treadFits = (centimetres: number) => round(centimetres, 6) >= 28
+const highEnough = meetsLength((metres) => metres >= 2.5)
+
 export const BIM_RULES: RuleDefinition[] = [
   {
     id: 'oib4-stair-rise-run-ratio',
@@ -171,12 +176,12 @@ export const BIM_RULES: RuleDefinition[] = [
         }
       }
       const ratio = round(2 * riser + tread, 1)
-      const ok = ratio >= 59 && ratio <= 65 && riser <= 18 && tread >= 28
+      const ok = ratio >= 59 && ratio <= 65 && riserFits(riser) && treadFits(tread)
       return {
         status: ok ? 'pass' : 'fail',
         reading:
-          `2h + b = ${decimal(ratio, 1)} cm (h = ${measure(riser, (h) => h <= 18, 1)} cm, ` +
-          `b = ${measure(tread, (b) => b >= 28, 1)} cm) — ` +
+          `2h + b = ${decimal(ratio, 1)} cm (h = ${measure(riser, riserFits, 1)} cm, ` +
+          `b = ${measure(tread, treadFits, 1)} cm) — ` +
           'Schwellwert 59–65 cm, h ≤ 18 cm, b ≥ 28 cm',
       }
     },
@@ -208,8 +213,8 @@ export const BIM_RULES: RuleDefinition[] = [
       )
       if (clear !== null) {
         return {
-          status: clear >= 2.5 ? 'pass' : 'fail',
-          reading: `Lichte Raumhöhe ${measure(clear, (h) => h >= 2.5)} m — Schwellwert ≥ 2,50 m`,
+          status: highEnough(clear) ? 'pass' : 'fail',
+          reading: `Lichte Raumhöhe ${measure(clear, highEnough)} m — Schwellwert ≥ 2,50 m`,
         }
       }
 
@@ -224,11 +229,11 @@ export const BIM_RULES: RuleDefinition[] = [
           missing: 'Qto_SpaceBaseQuantities.FinishCeilingHeight',
         }
       }
-      if (gross < 2.5) {
+      if (!highEnough(gross)) {
         return {
           status: 'fail',
           reading:
-            `Brutto-Raumhöhe ${measure(gross, (h) => h >= 2.5)} m — die lichte Raumhöhe ist ` +
+            `Brutto-Raumhöhe ${measure(gross, highEnough)} m — die lichte Raumhöhe ist ` +
             'kleiner und liegt damit unter dem Schwellwert von 2,50 m',
         }
       }
