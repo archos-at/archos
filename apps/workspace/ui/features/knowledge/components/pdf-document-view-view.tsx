@@ -27,7 +27,7 @@ import type { PdfDocumentViewController } from './use-pdf-document-view-controll
 const FOOT_CLEAR_PX = 16
 
 export function PdfDocumentViewView({ controller }: { controller: PdfDocumentViewController }) {
-  const { isInPlace, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, onPaint, openSearch, page, namedPages, pageOverlay, pages, passageMissing, passagePage, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, stageOverlay, onStageMenu, coveredFootPx, title, toolbarLead, toolbarNote, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
+  const { isInPlace, before, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, onPaint, openSearch, page, namedPages, pageOverlay, pages, passageMissing, passagePage, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, stageOverlay, onStageMenu, coveredFootPx, title, toolbarLead, toolbarNote, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
   if (loadState === 'failed' && onLoadError) return null
   if (loadState === 'failed' || loadState === 'locked' || loadState === 'wrong-password') {
     return (
@@ -71,6 +71,14 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
           />
         )}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          {before.lingers && (
+            <div
+              ref={before.hold}
+              aria-hidden
+              data-testid="pdf-page-before"
+              className={cn('duration-base pointer-events-none absolute inset-0 transition-opacity ease-out motion-reduce:transition-none', isInPlace && 'opacity-0')}
+            />
+          )}
           {/* Focusable on purpose. A bare scrollable div is not reachable by
               keyboard in most engines, so without a tabindex a keyboard-only
               reader could tab to the zoom buttons and still have no way to move

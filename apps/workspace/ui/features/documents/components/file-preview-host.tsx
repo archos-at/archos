@@ -229,11 +229,12 @@ export function FilePreviewHost({
     if (!peeking) return
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
       if (event.key !== 'Escape' || event.defaultPrevented || typing(event.target)) return
-      if (!(event.target instanceof Element) || !event.target.closest('[data-shows-beside]')) return
+      const isNowhere = event.target === document.body
+      if (!isNowhere && !(event.target instanceof Element && event.target.closest('[data-shows-beside]'))) return
       dismissPeek(hide)
     }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
   }, [peeking, hide])
 
   const refreshStatus = useCallback(async () => {

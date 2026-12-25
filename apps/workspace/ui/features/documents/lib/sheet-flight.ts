@@ -25,6 +25,8 @@ export type Place = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>
 const TRAVEL_SECONDS = 0.6
 const TRAVEL_EASE: [number, number, number, number] = [0.4, 0, 0.1, 1]
 const RETURN_SECONDS = 0.46
+/** Beyond this share out of view the sheet was zoomed in: it would cross the chat as a cut-off piece, so it shows itself only once it is nearly whole. */
+const PEEKS_OUT = 0.05
 /** The share of the way after which the answer closes the gap the sheet left. */
 const CLEAR_OF_ANSWER = 0.42
 /** How long the sheet waits for a view to open, and over its place for a page that is not drawn yet. */
@@ -212,7 +214,11 @@ export function returnSheet(sheet: HTMLElement | null, { documentId, page }: { d
   }
   show(0)
   document.body.append(copy.node)
-  copy.node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 })
+  const wasZoomedIn = hidden.some((side) => side > PEEKS_OUT)
+  copy.node.animate(
+    wasZoomedIn ? [{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1, offset: 0.75 }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 1 }],
+    { duration: wasZoomedIn ? RETURN_SECONDS * 1000 : 120 },
+  )
   useSheetFlight.setState({ documentId, heading: 'picture', hasLeft: true })
   const land = (): void => {
     if (current !== flight) return

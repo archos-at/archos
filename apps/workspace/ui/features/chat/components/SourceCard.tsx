@@ -69,7 +69,7 @@ export const SourceCard: FC<{ document: CitedDocument; anchorPrefix: string; num
         variant="card"
         detail="title"
         className={cn(
-          'static border-0 bg-transparent p-0 shadow-none after:absolute after:inset-0 after:rounded-surface hover:bg-transparent active:transform-none',
+          'static border-0 bg-transparent p-0 shadow-none after:absolute after:inset-0 after:rounded-surface hover:bg-transparent active:[scale:none]!',
           'focus-visible:ring-0 focus-visible:outline-none! focus-visible:after:ring-2 focus-visible:after:ring-ring',
           '[&_[title]]:text-[13px] [&_[title]]:leading-[18px] [&_[title]]:[overflow-wrap:anywhere] [&_[title]]:hyphens-auto [&_[title]]:[hyphenate-limit-chars:12_5_5]',
         )}
