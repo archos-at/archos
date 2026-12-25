@@ -88,17 +88,7 @@ export function useInboundMailWaiting(
   client: InboundMailListReader = listReader,
 ): InboundMailWaiting {
   const active = enabled && projectId !== null
-  const subscribe = useCallback(
-    (listener: () => void) => {
-      if (!active || !projectId) return () => {}
-      const entry = entryFor(projectId)
-      entry.listeners.add(listener)
-      return () => entry.listeners.delete(listener)
-    },
-    [active, projectId],
-  )
-  const snapshot = useCallback(() => (active && projectId ? entryFor(projectId).state : UNKNOWN), [active, projectId])
-  const state = useSyncExternalStore(subscribe, snapshot, () => UNKNOWN)
+  const state = useInboundMailWaitingShown(active ? projectId : null)
 
   useEffect(() => {
     if (!active || !projectId) return
