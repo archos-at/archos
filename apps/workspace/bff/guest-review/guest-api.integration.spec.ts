@@ -343,9 +343,10 @@ describe.skipIf(!url)('a guest by link against live Postgres', () => {
   it('lists what is shared with them and nothing of the office-only item', async () => {
     const response = await items.GET(asGuest('/api/guest/review/items'))
     expect(response.status).toBe(200)
-    const body = (await response.json()) as { annotations: { id: string }[]; canMeasure: boolean }
+    const body = (await response.json()) as { annotations: { id: string }[]; canMeasure: boolean; canMention: boolean }
     expect(body.annotations.map((entry) => entry.id)).toEqual([ids.shared])
     expect(body.canMeasure).toBe(false)
+    expect(body.canMention).toBe(false)
     expect(JSON.stringify(body)).not.toContain(SECRET)
     expect(JSON.stringify(body)).not.toContain(ids.hidden)
   })

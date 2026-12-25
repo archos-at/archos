@@ -103,7 +103,7 @@ export function guestSession(guest: GuestContext): GuestSessionView {
 
 export async function listGuestItems(guest: GuestContext): Promise<z.input<typeof annotationListResponseSchema>> {
   const [records, context] = await Promise.all([listOf(guest), viewContext(guest)])
-  return { annotations: guestItems(records, context), canAnnotate: guest.review.closedAt === null, canMeasure: false }
+  return { annotations: guestItems(records, context), canAnnotate: guest.review.closedAt === null, canMeasure: false, canMention: false }
 }
 
 export async function readGuestItem(guest: GuestContext, annotationId: string): Promise<AnnotationResponse> {
