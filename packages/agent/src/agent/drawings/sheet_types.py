@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 from array import array
 from collections.abc import Mapping
 from collections.abc import Sequence
@@ -25,10 +24,6 @@ class Segment:
     dashed: bool
     fill_edge: bool
     colour: int
-
-    @property
-    def length(self) -> float:
-        return math.hypot(self.x1 - self.x0, self.y1 - self.y0)
 
 
 @dataclass(frozen=True)

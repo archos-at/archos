@@ -137,10 +137,6 @@ class Span:
     askew_degrees: float
 
     @property
-    def length_pt(self) -> float:
-        return math.dist(*self.points)
-
-    @property
     def widest_stroke_pt(self) -> float:
         return max(self.start.width, self.end.width)
 

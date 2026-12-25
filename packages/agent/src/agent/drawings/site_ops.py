@@ -13,8 +13,6 @@ from .parcels import Parcel
 from .site import Footprint
 from .site import Site
 
-OPERATIONS = ("overview", "parcels", "parcel", "setbacks", "buildable", "distance", "texts", "layers")
-
 _EDGE_M = 0.5
 
 

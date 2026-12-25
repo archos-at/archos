@@ -87,10 +87,6 @@ def union_length(spans: Iterable[tuple[float, float]]) -> float:
     return total
 
 
-def unit(vector: np.ndarray) -> np.ndarray:
-    return vector / max(float(np.linalg.norm(vector)), 1e-12)
-
-
 def degrees_apart(first: float, second: float) -> float:
     apart = abs(first - second) % 180
     return min(apart, 180 - apart)

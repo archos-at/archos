@@ -28,10 +28,6 @@ def _key(boxes: Sequence[Box]) -> tuple:
     return ("symbol_groups", tuple(tuple(round(value, 1) for value in box) for box in boxes))
 
 
-def key_of(found: Sequence[Group]) -> tuple:
-    return tuple(group.members for group in found)
-
-
 def _page(sheet: Sheet) -> tuple[np.ndarray, float]:
     image = sheet_reading.page_image(sheet, PAGE_PX).convert("L")
     return 255 - np.asarray(image), sheet_reading.factor_of(sheet, image)

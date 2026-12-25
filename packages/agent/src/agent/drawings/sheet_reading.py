@@ -16,7 +16,6 @@ from typing import get_args
 from agent.common import decisions
 from agent.drawings import sheet_figures
 from agent.drawings import sheet_scale
-from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Figure
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
@@ -157,7 +156,6 @@ class Space:
 class SheetReading:
     labels: tuple[Label, ...]
     spaces: tuple[Space, ...]
-    model: str = ""
 
 
 def _without_label(line: str, label: str) -> str:
@@ -306,12 +304,10 @@ def factor_of(sheet: Sheet, image) -> float:
     return image.width / sheet.width_pt
 
 
-def page_png(
-    sheet: Sheet, tags: Sequence[SpaceCandidate] = (), frame: Box | None = None, long_side: int = IMAGE_LONG_SIDE_PX
-) -> bytes:
+def page_png(sheet: Sheet, tags: Sequence[SpaceCandidate] = ()) -> bytes:
     from PIL import ImageDraw
 
-    image = page_image(sheet, long_side).convert("RGB")
+    image = page_image(sheet, IMAGE_LONG_SIDE_PX).convert("RGB")
     factor = factor_of(sheet, image)
     draw = ImageDraw.Draw(image)
     font = _font(14)
@@ -320,13 +316,6 @@ def page_png(
         left, top, right, bottom = draw.textbbox((x, y), tag.tag, font=font, anchor="mm")
         draw.rectangle((left - 3, top - 2, right + 3, bottom + 2), fill="white", outline=TAG_COLOUR, width=2)
         draw.text((x, y), tag.tag, fill=TAG_COLOUR, font=font, anchor="mm")
-    if frame is not None:
-        pad = 4
-        draw.rectangle(
-            (frame[0] * factor - pad, frame[1] * factor - pad, frame[2] * factor + pad, frame[3] * factor + pad),
-            outline=TAG_COLOUR,
-            width=3,
-        )
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     return buffer.getvalue()
@@ -414,7 +403,7 @@ def answered(
             return None
         kind: Use = use if use in USES else "other"  # type: ignore[assignment]
         read_spaces.append(Space(space.tag, space.anchor, round(is_room, 3), kind, round(distribution.get(kind, 0), 3)))
-    return SheetReading(tuple(read_labels), tuple(read_spaces), decision.model)
+    return SheetReading(tuple(read_labels), tuple(read_spaces))
 
 
 def _memo_key(labels: Sequence[LabelCandidate], spaces: Sequence[SpaceCandidate]) -> tuple:
