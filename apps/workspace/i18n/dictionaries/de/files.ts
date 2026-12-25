@@ -708,6 +708,15 @@ export const files: typeof en.files = {
         'Der Ordner, seine Unterordner und {documents, plural, one {# Dokument} other {# Dokumente}} werden sofort gelöscht, mit allen Fassungen und Vorschauen. Das lässt sich nicht rückgängig machen.',
     },
     selectEntry: '„{name}“ auswählen',
+    forDocument: {
+      restoreError: 'Das Dokument konnte nicht wiederhergestellt werden. Bitte versuchen Sie es erneut.',
+      purgeDescription: 'Das Dokument wird sofort gelöscht, mit allen Fassungen und Vorschauen. Das lässt sich nicht rückgängig machen.',
+      purgeWithSubpages:
+        'Die Seite und {count, plural, one {ihre Unterseite} other {ihre # Unterseiten}} werden sofort gelöscht, mit allen Fassungen und Vorschauen. Das lässt sich nicht rückgängig machen.',
+      purgeDerived: 'Was {productName} daraus abgeleitet hat, folgt der Einstellung Ihrer Organisation.',
+      held: 'Für dieses Dokument gilt eine Aufbewahrungspflicht. Es kann gerade nicht gelöscht werden.',
+      purgeError: 'Das Dokument konnte nicht endgültig gelöscht werden. Bitte versuchen Sie es erneut.',
+    },
     selectAll: 'Alle auswählen',
     selected: '{count} ausgewählt',
     restoreSelected: 'Wiederherstellen',

@@ -700,6 +700,15 @@ export const files = {
         'The folder, its subfolders and {documents, plural, one {# document} other {# documents}} are deleted now, with every revision and preview. This cannot be undone.',
     },
     selectEntry: 'Select “{name}”',
+    forDocument: {
+      restoreError: 'The document could not be restored. Please try again.',
+      purgeDescription: 'The document is deleted now, with every revision and preview. This cannot be undone.',
+      purgeWithSubpages:
+        'The page and {count, plural, one {its subpage} other {its # subpages}} are deleted now, with every revision and preview. This cannot be undone.',
+      purgeDerived: 'What {productName} derived from this follows your organization’s setting.',
+      held: 'This document is under a retention obligation and cannot be deleted right now.',
+      purgeError: 'The document could not be permanently deleted. Please try again.',
+    },
     selectAll: 'Select all',
     selected: '{count} selected',
     restoreSelected: 'Restore',
