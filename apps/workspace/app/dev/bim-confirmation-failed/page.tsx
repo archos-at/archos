@@ -11,7 +11,7 @@ const RULE: BimRuleResultWithConfirmation = {
   confirmation: null,
   confirmationStale: false,
   richtlinie: 'OIB 2',
-  clause: '3',
+  clause: '2.2.1',
   titleDe: 'Tragende Bauteile — Feuerwiderstand',
   thresholdDe: 'Feuerwiderstand nach Gebäudeklasse (GK1 R 30 … GK5 REI 90)',
   applicable: true,

@@ -331,6 +331,20 @@ describe('summarizeBimRules', () => {
   })
 })
 
+describe('the clause each rule cites', () => {
+  it('is the point that states the requirement, in the edition the rule names', () => {
+    expect(Object.fromEntries(BIM_RULES.map(({ id, designation, clause }) => [id, `${designation} ${clause}`]))).toEqual({
+      'oib4-stair-rise-run-ratio': 'OIB-Richtlinie 4 3.2.1',
+      'oib4-door-clear-width': 'OIB-Richtlinie 4 2.7.1',
+      'oib3-room-height': 'OIB-Richtlinie 3 11.2.2',
+      'oib2-fire-resistance-load-bearing': 'OIB-Richtlinie 2 2.2.1',
+      'oib6-u-value-external-wall': 'OIB-Richtlinie 6 4.4.1',
+      'oib6-u-value-window': 'OIB-Richtlinie 6 4.4.1',
+      'oib5-sound-insulation-declared': 'OIB-Richtlinie 5 2.3',
+    })
+  })
+})
+
 describe('a rule judges only on its basis at the site', () => {
   const FIRE = 'oib2-fire-resistance-load-bearing'
   const wall = (fireRating: string): BimElement =>
@@ -358,7 +372,7 @@ describe('a rule judges only on its basis at the site', () => {
       expect(result).toMatchObject({ applicable: true, passed: 0, failed: 0, undecidable: 1, missing: [], hint: reason })
       expect(result?.unknowns[0]?.reading).toContain(reason)
       expect(rulesWithOpenWork(results).map((rule) => rule.ruleId)).not.toContain(FIRE)
-      expect(renderBimRules(results)).toContain(`OIB-Richtlinie 2, Ausgabe Mai 2023 3 — Tragende Bauteile — Feuerwiderstand: ${reason}`)
+      expect(renderBimRules(results)).toContain(`OIB-Richtlinie 2, Ausgabe Mai 2023 2.2.1 — Tragende Bauteile — Feuerwiderstand: ${reason}`)
     }
   })
 

@@ -12,7 +12,7 @@ function rule(
     confirmation: null,
     confirmationStale: false,
     richtlinie: 'OIB 2',
-    clause: '3',
+    clause: '2.2.1',
     titleDe: 'Tragende Bauteile — Feuerwiderstand',
     thresholdDe: 'Feuerwiderstand nach Gebäudeklasse (GK1 R 30 … GK5 REI 90)',
     applicable: true,
@@ -31,7 +31,7 @@ const RULES: BimRuleResultWithConfirmation[] = [
   rule({
     ruleId: 'oib4-door-clear-width',
     richtlinie: 'OIB 4',
-    clause: '3',
+    clause: '2.7.1',
     titleDe: 'Türen — lichte Durchgangsbreite',
     thresholdDe: 'lichte Durchgangsbreite ≥ 0,80 m',
     passed: 22,
@@ -56,7 +56,7 @@ const RULES: BimRuleResultWithConfirmation[] = [
   rule({
     ruleId: 'oib4-stair-rise-run-ratio',
     richtlinie: 'OIB 4',
-    clause: '2.2',
+    clause: '3.2.1',
     titleDe: 'Treppen — Steigungsverhältnis',
     thresholdDe: '2 × Steigung + Auftritt = 59–65 cm, Steigung ≤ 18 cm, Auftritt ≥ 28 cm',
     passed: 3,
@@ -85,7 +85,7 @@ const RULES: BimRuleResultWithConfirmation[] = [
   rule({
     ruleId: 'oib3-room-height',
     richtlinie: 'OIB 3',
-    clause: '2',
+    clause: '11.2.2',
     titleDe: 'Aufenthaltsräume — lichte Raumhöhe',
     thresholdDe: 'lichte Raumhöhe ≥ 2,50 m',
     passed: 9,
@@ -104,7 +104,7 @@ const RULES: BimRuleResultWithConfirmation[] = [
   rule({
     ruleId: 'oib6-u-value-external-wall',
     richtlinie: 'OIB 6',
-    clause: '4.1',
+    clause: '4.4.1',
     titleDe: 'Außenwände — Wärmedurchgangskoeffizient',
     thresholdDe: 'U ≤ 0,35 W/m²K',
     applicable: false,
@@ -114,6 +114,7 @@ const RULES: BimRuleResultWithConfirmation[] = [
   rule({
     ruleId: 'oib5-sound-insulation-declared',
     richtlinie: 'OIB 5',
+    clause: '2.3',
     titleDe: 'Trennbauteile — Schalldämmung deklariert',
     thresholdDe: 'bewertetes Schalldämm-Maß am Bauteil hinterlegt',
   }),

@@ -137,7 +137,7 @@ const COMPLIANCE = {
     {
       ruleId: 'oib2-fire-resistance-load-bearing',
       richtlinie: 'OIB 2',
-      clause: '3',
+      clause: '2.2.1',
       titleDe: 'Tragende Bauteile — Feuerwiderstand',
       thresholdDe: 'Feuerwiderstand nach Gebäudeklasse (GK1 R 30 … GK5 REI 90)',
       applicable: true,
@@ -152,7 +152,7 @@ const COMPLIANCE = {
     {
       ruleId: 'oib3-room-height',
       richtlinie: 'OIB 3',
-      clause: '2',
+      clause: '11.2.2',
       titleDe: 'Aufenthaltsräume — lichte Raumhöhe',
       thresholdDe: 'lichte Raumhöhe ≥ 2,50 m',
       applicable: true,

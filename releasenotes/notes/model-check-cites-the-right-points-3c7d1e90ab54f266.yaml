@@ -1,0 +1,8 @@
+---
+# area: bim
+# date: 2026-12-25
+fixes:
+  - >
+    The requirement check of a building model cites the point of the
+    OIB-Richtlinie that states each requirement. Until now all seven rules
+    named a wrong point.
