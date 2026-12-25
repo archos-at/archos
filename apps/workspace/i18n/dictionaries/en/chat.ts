@@ -250,6 +250,7 @@ export const chat = {
     copyCitationAria: 'Copy citation for {label}',
     copyFailed: 'The citation could not be copied.',
     citeAll: 'Cite',
+    copiedAsPlainList: 'The {format} export failed. A plain source list was copied instead.',
     citeAsLabel: 'Copy all sources as',
     formats: {
       quotes: { label: 'Quoted passages', hint: 'The cited sentences, as a list' },
@@ -2201,6 +2202,14 @@ export const chat = {
     referenceCopied: 'Reference copied',
   },
   errorRegistry: {
+    answerTimedOut: {
+      title: 'Answer took too long',
+      message: 'The answer took too long and was stopped. Please ask again, perhaps more narrowly.',
+    },
+    providerBusy: {
+      title: 'AI provider at capacity',
+      message: 'The AI provider is at capacity for the moment, so there is no answer. Please ask again in a minute.',
+    },
     connectionLost: {
       title: 'Connection lost',
       message: 'Lost connection to the server. Please check your network.',

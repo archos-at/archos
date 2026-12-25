@@ -45,7 +45,7 @@ export const ErrorBanner: FC<ErrorBannerProps> = ({
 
   const displayMessage =
     message || (errorMeta.messageKey ? t(errorMeta.messageKey) : errorMeta.defaultMessage)
-  const displayTitle = errorMeta.titleKey ? t(errorMeta.titleKey) : errorMeta.title
+  const displayTitle = t(errorMeta.titleKey)
   const variant = errorMeta.status === 'error' ? 'destructive' : errorMeta.status
   const StatusIcon = errorMeta.status === 'error' ? XCircle : AlertTriangle
 
