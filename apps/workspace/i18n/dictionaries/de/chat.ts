@@ -195,6 +195,7 @@ export const chat: typeof en.chat = {
     points: '{count} offene Punkte für Sie',
   },
   greeting: {
+    smallHours: 'Hallo',
     morning: 'Guten Morgen',
     afternoon: 'Guten Tag',
     evening: 'Guten Abend',
