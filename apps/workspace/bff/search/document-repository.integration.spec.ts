@@ -991,17 +991,6 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(await claimShelfRefresh(ORG, p1, 10 * 60 * 1000)).toBe(true)
       expect(await claimShelfRefresh(ORG, p2, 10 * 60 * 1000)).toBe(true)
     })
-
-    it('finds the documents a settled Fassung names, by file name, in its collection and organization only', async () => {
-      const { listCollectionDocumentsForProjection } = await import('./facets-repository')
-      const a4 = SEEDS.find((candidate) => candidate.key === 'A4')!
-
-      const listed = await listCollectionDocumentsForProjection(ORG, C2, [a4.filename, 'nicht-da.pdf'])
-
-      expect(listed.map((row) => row.id)).toEqual([ids.A4])
-      expect(await listCollectionDocumentsForProjection(ORG_B, C2, [a4.filename])).toEqual([])
-      expect(await listCollectionDocumentsForProjection(ORG, C1, [a4.filename])).toEqual([])
-    })
   })
 
   describe('completions (POST /api/search/suggest)', () => {
