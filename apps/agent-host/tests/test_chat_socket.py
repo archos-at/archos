@@ -1142,7 +1142,7 @@ async def test_stages_follow_the_terminal_on_the_turn_s_seq(harness, monkeypatch
     sock = h.connect()
     sock.client(type="user_message", message_id="t1", text="?")
     await until(lambda: sock.events() and sock.events()[-1]["type"] == "RUN_FINISHED")
-    await until(lambda: h.registry.running(CONV) is None)
+    await until(lambda: CONV not in h.registry._turns)
 
     delivered = await h.registry.send_stage(CONV, "t1", StageValue(stage="follow_ups", status="empty"))
     wire = h.registry.wire(CONV, "t1")
