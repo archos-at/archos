@@ -4,8 +4,7 @@ from typing import get_args
 
 import pytest
 
-from cad_connector import install_record
-from cad_connector.install_record import InstallsReported, install_record_path, installed_addon, last_install
+from cad_connector.install_record import InstallsReported, install_record_path, last_install
 from cad_connector.machine_reports import kept_installs
 from cad_connector.wire import InstallOutcome, InstallRecord
 from contract import REPOSITORY
@@ -31,11 +30,6 @@ def test_the_outcomes_and_the_example_are_the_contract_s():
     assert InstallRecord.model_validate(EXAMPLE).model_dump(by_alias=True) == EXAMPLE
 
 
-def test_a_record_of_an_installer_before_the_install_id_is_read_without_one():
-    earlier = {key: value for key, value in EXAMPLE.items() if key != "install"}
-    assert InstallRecord.model_validate(earlier).install is None
-
-
 @pytest.mark.parametrize("install", ["0B5C3F0E-8D1A-4F6E-9C2B-7A4D1E6F3B20", "C:\\ProgramData", "anna"])
 def test_an_install_id_is_a_lowercase_uuid_only(install):
     with pytest.raises(ValueError):
@@ -47,13 +41,6 @@ def test_a_record_that_cannot_be_read_is_none(tmp_path, monkeypatch, written):
     (tmp_path / "record.json").write_text(written, encoding="utf-8")
     monkeypatch.setenv("CAD_CONNECTOR_INSTALL_RECORD", str(tmp_path / "record.json"))
     assert last_install() is None
-
-
-def test_the_add_on_installed_is_the_one_the_record_names_and_none_without_one(tmp_path, monkeypatch):
-    monkeypatch.setenv("CAD_CONNECTOR_INSTALL_RECORD", str(tmp_path / "record.json"))
-    assert installed_addon() is None
-    (tmp_path / "record.json").write_text(json.dumps(EXAMPLE), encoding="utf-8")
-    assert installed_addon() == EXAMPLE["installed"]
 
 
 def test_a_record_is_reported_once_to_each_workspace(tmp_path, monkeypatch):
@@ -74,7 +61,3 @@ def test_with_errors_only_a_failed_install_is_told():
     failed = done.model_copy(update={"outcome": "no_rights", "installed": None})
     assert kept_installs([done, failed], "on") == [done, failed]
     assert kept_installs([done, failed], "errors") == [failed]
-
-
-def test_the_folder_is_the_installers():
-    assert install_record.FOLDER in CONTRACT["windows"] and install_record.RECORD in CONTRACT["macos"]

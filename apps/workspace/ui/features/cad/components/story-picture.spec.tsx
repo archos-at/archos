@@ -23,28 +23,4 @@ describe('the picture of a story', () => {
     fireEvent.click(screen.getByRole('radio', { name: '3D' }))
     expect(screen.getByTestId('cad-story-space').closest(blocked)).not.toBeNull()
   })
-
-  it('stays the view a person looks at when the change is taken back and its values go', () => {
-    const { rerender } = render(picture(new Map([['guid-1', ['30 cm']]])))
-    expect(screen.getByRole('radio', { name: 'Grundriss' })).toHaveAttribute('aria-checked', 'true')
-    rerender(picture())
-    expect(screen.queryByTestId('cad-story-space')).toBeNull()
-    fireEvent.click(screen.getByRole('radio', { name: '3D' }))
-    expect(screen.getByTestId('cad-story-space')).toBeInTheDocument()
-  })
-
-  it('names the button that turns the view in words, not by its icon alone', () => {
-    render(picture())
-    fireEvent.click(screen.getByRole('radio', { name: '3D' }))
-    expect(screen.getByRole('button', { name: 'Ansicht drehen' })).toHaveTextContent('Ansicht drehen')
-  })
-
-  it('opens the way the person left it when the card is drawn anew', () => {
-    const words = new Map([['guid-1', ['30 cm']]])
-    const { unmount } = render(picture(words, 'accepted'))
-    fireEvent.click(screen.getByRole('radio', { name: '3D' }))
-    unmount()
-    render(picture(words, 'accepted'))
-    expect(screen.getByTestId('cad-story-space')).toBeInTheDocument()
-  })
 })

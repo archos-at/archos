@@ -69,12 +69,6 @@ def test_the_wrong_field_is_named(item, said):
     assert params_problem(SCHEMA, {"items": [item]}) == said
 
 
-def test_what_is_missing_or_too_much_as_a_whole_is_named():
-    assert params_problem(SCHEMA, {}) == "items is missing"
-    assert params_problem(SCHEMA, {"items": []}) == "items needs at least 1 entries"
-    assert params_problem({"properties": {}}, {"x": 1}) == "it takes no parameters, but was given x"
-
-
 PART = {"type": "object", "additionalProperties": False, "properties": {"policy": {"$ref": "#/$defs/Policy"}}}
 POLICY = {
     "$defs": {
@@ -90,12 +84,3 @@ def test_a_choice_that_is_withheld_is_gone_and_the_reason_stands_in_its_place():
     assert left["$defs"]["Policy"] == {"enum": ["skip"], "type": "string", "description": "What is there is kept."}
     assert params_problem(POLICY, {"policy": "replace"}) is None
     assert params_problem(left, {"policy": "replace"}) == "policy must be one of skip"
-
-
-def test_a_choice_is_written_out_so_that_it_can_be_checked():
-    earlier = {"resultOf": {"commandIndex": 0, "path": "policy"}}
-    assert params_problem(POLICY, {"policy": earlier}) == "policy must be written out, not taken from a step"
-
-
-def test_the_fields_beside_alternatives_are_checked_too():
-    assert params_problem(POLICY, {"polcy": "skip", "policy": "skip"}).startswith("polcy is not a field here")

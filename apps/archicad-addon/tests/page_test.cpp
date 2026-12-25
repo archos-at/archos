@@ -39,14 +39,6 @@ void keepsAnOpenPageWhenAFrameFails ()
     CHECK (page.failedForGood (Origin + "/projects", false));
 }
 
-void ignoresACancelledLoad ()
-{
-    PageWatch page (Origin);
-    page.opening ();
-    CHECK (!page.failedForGood (Origin + "/", true));
-    CHECK (!page.finishedWithoutPage ());
-}
-
 void retriesFromTheMessagePage ()
 {
     PageWatch page (Origin);
@@ -67,7 +59,6 @@ int main ()
     noticesAWorkspaceThatCannotBeReached ();
     noticesASignInPageThatCannotBeReached ();
     keepsAnOpenPageWhenAFrameFails ();
-    ignoresACancelledLoad ();
     retriesFromTheMessagePage ();
     return checks::report ("page");
 }

@@ -1,8 +1,6 @@
 from change_requests import change
 
 REWRITE_LABELS, PLACE_LABELS = "elements_modify_labels", "elements_create_labels"
-REWRITE_DIMENSIONS = "elements_modify_associative_dimensions"
-PLACE_DIMENSIONS = "elements_create_associative_dimensions"
 RENAME = "navigator_rename_navigator_item"
 
 
@@ -25,17 +23,6 @@ def placing(*parents: str, **given) -> dict:
 
 def placing_each(*parents: str, **given) -> dict:
     return change(steps=tuple(step for one in parents for step in placing(one, **given)["steps"]))
-
-
-def texting(guid: str, **text) -> dict:
-    items = [{"elementId": {"guid": guid}, "witnessPointTexts": [text]}]
-    return one_step(REWRITE_DIMENSIONS, {"dimensionsWithDetails": items})
-
-
-def measuring(*points: tuple[float, str | None], floor: int = 0) -> dict:
-    witness = [{"coordinate": {"x": x, "y": 0}} | ({"elementId": {"guid": guid}} if guid else {}) for x, guid in points]
-    place = {"referencePoint": {"x": 0, "y": -2}, "direction": {"x": 1, "y": 0}, "floorIndex": floor}
-    return one_step(PLACE_DIMENSIONS, {"dimensionsData": [{**place, "witnessPoints": witness}]})
 
 
 def renaming(*layouts: tuple[str, dict], note: str = NOTE) -> dict:

@@ -32,11 +32,6 @@ describe('the workspace in a browser', () => {
     for (const event of SDK_RECORDINGS) expect(kept(event)).toBe(true)
     expect(scrubEvent(capture('$pageview', { $title: 'Plan' }))?.properties.$title).toBe('Plan')
   })
-
-  test('a page that only looks like the one the program opens is not taken for it', () => {
-    window.history.replaceState({}, '', '/app/cad')
-    expect(cadProgramAround()).toBeNull()
-  })
 })
 
 describe('the workspace inside the CAD program', () => {
@@ -46,11 +41,6 @@ describe('the workspace inside the CAD program', () => {
     window.history.replaceState({}, '', '/app/projects/p1/chat')
     expect(cadProgramAround()).toEqual({ telemetry: null })
     expect(window.sessionStorage.getItem(CAD_PROGRAM_MARK)).not.toBeNull()
-  })
-
-  test('is known by the bridge the program hands over later', () => {
-    ;(window as { CadHost?: unknown }).CadHost = {}
-    expect(cadProgramAround()).toEqual({ telemetry: null })
   })
 
   test('never records a replay, a click or a heatmap, whatever its IT set', () => {

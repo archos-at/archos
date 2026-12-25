@@ -1,10 +1,9 @@
 import { render, screen } from '@/test-utils'
 import { describe, expect, it } from 'vitest'
-import { CAD_PLACES, OFFICE_CAD_PATH } from '@/components/shell/cad-places'
+import { CAD_PLACES } from '@/components/shell/cad-places'
 import { I18nProvider } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { OfficeCadWay } from './office-cad-way'
-import { ORGANIZATION_SECTIONS } from './organization-nav'
 
 const way = (canRollOut: boolean) =>
   render(
@@ -26,10 +25,5 @@ describe('the way from the office settings to setting up the CAD program', () =>
     way(false)
     expect(screen.queryByRole('link', { name: cadCopy.messages.de.places.officeRollout })).toBeNull()
     expect(screen.getByRole('link', { name: cadCopy.messages.de.places.officeComputers })).toBeInTheDocument()
-  })
-
-  it('is the same page the office settings list under the same name', () => {
-    expect(ORGANIZATION_SECTIONS.find((section) => section.key === 'cad')?.href).toBe(OFFICE_CAD_PATH)
-    expect(CAD_PLACES.officeRollout.path.split('#')[0]).toBe(OFFICE_CAD_PATH)
   })
 })

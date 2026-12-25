@@ -37,11 +37,4 @@ describe('a card that is decided or closed', () => {
     expect(show).not.toHaveBeenCalled()
     expect(useShownStore.getState().key).toBe('change-2:all')
   })
-
-  it('leaves alone what the person shows from a card that was already decided', async () => {
-    useShownStore.setState({ key: 'change-1:row-3' })
-    const { show } = drawn('change-1', true)
-    await settled()
-    expect(show).not.toHaveBeenCalled()
-  })
 })

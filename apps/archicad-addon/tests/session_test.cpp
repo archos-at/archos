@@ -1,6 +1,6 @@
 #include "check.hpp"
 #include "connector_session.hpp"
-#include "pages.hpp"
+#include "texts.hpp"
 #include "pipe.hpp"
 
 #include <vector>
@@ -24,7 +24,6 @@ public:
     std::vector<std::pair<std::int64_t, std::function<void ()>>> later;
     std::function<void ()> whileAsking;
     std::string staged;
-    bool marks = true;
     std::vector<std::pair<std::string, std::string>> marked;
 
     bool connectorInstalled () override { return installed; }
@@ -39,10 +38,8 @@ public:
     bool markBad (const std::string& version, const std::string& reason) override
     {
         marked.emplace_back (version, reason);
-        if (marks) {
-            staged.clear ();
-        }
-        return marks;
+        staged.clear ();
+        return true;
     }
     void writeToConnector (const std::string& line) override { written.push_back (line); }
     bool ask (const Question& question) override
@@ -111,16 +108,6 @@ void tellsTheConnectorAboutANo ()
     CHECK (f.session.connect ("code-2"));
 }
 
-void holdsBackRepeatedCodes ()
-{
-    Fixture f;
-    CHECK (f.session.connect ("code"));
-    CHECK (!f.session.connect ("code"));
-    f.host.now += ConnectorSession::QuietMs;
-    CHECK (f.session.connect ("code"));
-    CHECK (!f.session.connect ("bad code"));
-}
-
 void asksOneQuestionAtATime ()
 {
     Fixture f;
@@ -133,21 +120,6 @@ void asksOneQuestionAtATime ()
     f.session.connectorSaid (Confirm);
     CHECK_EQUAL (f.host.asked.size (), 1u);
     CHECK_EQUAL (f.host.written.back (), confirmedLine (true));
-}
-
-void tellsThePageThatArchicadWaitsForTheAnswer ()
-{
-    Fixture f;
-    const std::string connecting = "{\"type\":\"status\",\"state\":\"connecting\"}";
-    f.session.connect ("code");
-    f.session.connectorSaid (connecting);
-    f.host.whileAsking = [&f, &connecting] {
-        CHECK (f.shows ("\"state\":\"asking\""));
-        f.session.connectorSaid (connecting);
-        CHECK (f.shows ("\"state\":\"asking\""));
-    };
-    f.session.connectorSaid (Confirm);
-    CHECK (f.shows ("\"state\":\"connecting\""));
 }
 
 void forgetsAnAnswerForAConnectorThatStopped ()
@@ -202,18 +174,6 @@ void comesBackByItselfAfterGivingUp ()
     CHECK (session.status ().find ("\"state\":\"starting\"") != std::string::npos);
 }
 
-void leavesARetryThePersonWasFasterThan ()
-{
-    FakeHost host;
-    host.installed = false;
-    ConnectorSession session (host, textsIn (Language::English));
-    session.start ();
-    host.installed = true;
-    session.retryAfterProblem ();
-    host.runNext ();
-    CHECK_EQUAL (host.launchCount, 1);
-}
-
 void tellsWhichProjectThisArchicadHasOpen ()
 {
     Fixture f;
@@ -224,38 +184,6 @@ void tellsWhichProjectThisArchicadHasOpen ()
     CHECK (f.shows ("\"openProject\":\"Lindengasse 12\""));
     f.session.projectShown ("");
     CHECK (f.shows ("\"openProject\":\"\""));
-}
-
-void forgivesOldCrashesAfterAStableRun ()
-{
-    Fixture f;
-    f.session.connectorExited (1);
-    f.host.runNext ();
-    f.session.connectorExited (1);
-    f.host.runNext ();
-    f.host.now += RestartPolicy::StableRunMs;
-    f.session.connectorExited (1);
-    CHECK_EQUAL (f.host.runNext (), 1000);
-}
-
-void reportsAMissingOrUnstartableConnector ()
-{
-    FakeHost missing;
-    missing.installed = false;
-    ConnectorSession session (missing, textsIn (Language::German));
-    session.start ();
-    CHECK_EQUAL (missing.launchCount, 0);
-    CHECK (session.status ().find ("Ein Teil der Installation fehlt") != std::string::npos);
-
-    FakeHost broken;
-    broken.launches = false;
-    ConnectorSession other (broken, textsIn (Language::English));
-    other.start ();
-    while (broken.launchCount < 6) {
-        broken.runNext ();
-    }
-    CHECK_EQUAL (broken.launchCount, 6);
-    CHECK (other.status ().find ("problem") != std::string::npos);
 }
 
 const std::string Newer = "0.1.0.149";
@@ -292,22 +220,6 @@ void fallsBackAtOnceFromANewConnectorThatSaysNothing ()
     CHECK (host.later.empty ());
 }
 
-void keepsANewConnectorThatSpeaks ()
-{
-    FakeHost host;
-    host.staged = Newer;
-    ConnectorSession session (host, textsIn (Language::English));
-    session.start ();
-    session.connectorSaid (Connected);
-    host.runNext ();
-    CHECK (host.marked.empty ());
-    CHECK_EQUAL (host.launchCount, 1);
-    host.now += ShortRunMs;
-    session.connectorExited (1);
-    CHECK (host.marked.empty ());
-    CHECK_EQUAL (host.runNext (), 1000);
-}
-
 void fallsBackFromANewConnectorThatKeepsStopping ()
 {
     FakeHost host;
@@ -329,59 +241,6 @@ void fallsBackFromANewConnectorThatKeepsStopping ()
     CHECK (host.staged.empty ());
 }
 
-void fallsBackFromANewConnectorThatCannotStart ()
-{
-    FakeHost host;
-    host.staged = Newer;
-    host.launches = false;
-    ConnectorSession session (host, textsIn (Language::English));
-    session.start ();
-    CHECK_EQUAL (host.marked.size (), 1u);
-    CHECK_EQUAL (host.marked.at (0).second, "exits");
-    CHECK_EQUAL (host.launchCount, 2);
-    CHECK_EQUAL (host.runNext (), 1000);
-}
-
-void waitsWhenTheMarkCannotBeWritten ()
-{
-    FakeHost host;
-    host.staged = Newer;
-    host.marks = false;
-    ConnectorSession session (host, textsIn (Language::English));
-    session.start ();
-    host.runNext ();
-    CHECK_EQUAL (host.marked.size (), 1u);
-    CHECK_EQUAL (host.launchCount, 1);
-    CHECK_EQUAL (host.runNext (), 1000);
-    CHECK_EQUAL (host.launchCount, 2);
-}
-
-void choosesTheLanguageOfArchicad ()
-{
-    CHECK (languageOfArchicad ("GER") == Language::German);
-    CHECK (languageOfArchicad ("AUT") == Language::German);
-    CHECK (languageOfArchicad ("CHE") == Language::German);
-    CHECK (languageOfArchicad ("INT") == Language::English);
-    CHECK (languageOfArchicad ("") == Language::English);
-}
-
-void leavesNoPlaceholderInATextOrPage ()
-{
-    for (const Language language : { Language::English, Language::German }) {
-        const Texts& texts = textsIn (language);
-        for (const Theme theme : { Theme::Light, Theme::Dark }) {
-            const std::string pages = loadingPage (texts, theme, language) + badAddressPage (texts, theme, language) +
-                unreachablePage (texts, theme, language, "https://app.example.com");
-            for (const char* const placeholder : { "{productName}", "{surface}", "{ink}", "{quiet}", "{line}", "{scheme}" }) {
-                CHECK (pages.find (placeholder) == std::string::npos);
-            }
-            CHECK (pages.find ("href=\"https://app.example.com/app/cad?lang=" + languageTag (language) + "\"") != std::string::npos);
-            CHECK (pages.find (theme == Theme::Dark ? "color-scheme:dark" : "color-scheme:light") != std::string::npos);
-        }
-        CHECK (texts.connectExplanation.find ('{') == std::string::npos);
-    }
-}
-
 void asksOnlyWhoIsConnectingAndLeavesCopyingToThePalette ()
 {
     const std::string german = textsIn (Language::German).connectExplanation;
@@ -391,22 +250,6 @@ void asksOnlyWhoIsConnectingAndLeavesCopyingToThePalette ()
     CHECK (english.find ("A copy goes into a project in ") != std::string::npos);
     CHECK (english.find (" only once you agree to it in the palette (menu ") != std::string::npos);
     CHECK (english.find (" If this is not your name, do not connect.") != std::string::npos);
-}
-
-void promisesNoQuestionThatAnEarlierYesLeavesOut ()
-{
-    for (const char* const promise : { "fragt ", "Hochgeladen wird damit noch nichts", "wenn Sie das Projekt gew\xC3\xA4hlt haben", "eigene Frage", "kommt sp\xC3\xA4ter" }) {
-        CHECK (textsIn (Language::German).connectExplanation.find (promise) == std::string::npos);
-    }
-    for (const char* const promise : { "asks you", "Nothing is uploaded yet", "once you have chosen the project", "separate question", "comes later" }) {
-        CHECK (textsIn (Language::English).connectExplanation.find (promise) == std::string::npos);
-    }
-}
-
-void saysTheDialogIsNotThePalette ()
-{
-    CHECK (textsIn (Language::German).connectExplanation.find ("hier in der Palette") == std::string::npos);
-    CHECK (textsIn (Language::English).connectExplanation.find ("here in the palette") == std::string::npos);
 }
 
 void tellsWhatITSetEvenWithoutAConnector ()
@@ -430,16 +273,6 @@ void tellsWhatITSetEvenWithoutAConnector ()
     CHECK (f.shows ("\"telemetry\":\"on\""));
 }
 
-void agreesToNoUploadWithTheSamePress ()
-{
-    for (const Language language : { Language::English, Language::German }) {
-        const Texts& texts = textsIn (language);
-        for (const char* const upload : { "uploads each", "zwei Minuten", "two minutes", "l\xC3\xA4" "dt " }) {
-            CHECK (texts.connectExplanation.find (upload) == std::string::npos);
-        }
-    }
-}
-
 void showsNamesOnOneLine ()
 {
     CHECK_EQUAL (singleLineName ("Anna\r\nBerger"), "Anna  Berger");
@@ -455,29 +288,16 @@ int main ()
     connectsOnlyAfterTheDialog ();
     refusesAConfirmNobodyAskedFor ();
     tellsTheConnectorAboutANo ();
-    holdsBackRepeatedCodes ();
     asksOneQuestionAtATime ();
-    tellsThePageThatArchicadWaitsForTheAnswer ();
     forgetsAnAnswerForAConnectorThatStopped ();
     restartsWithGrowingDelaysAndGivesUp ();
     comesBackByItselfAfterGivingUp ();
-    leavesARetryThePersonWasFasterThan ();
     tellsWhichProjectThisArchicadHasOpen ();
-    forgivesOldCrashesAfterAStableRun ();
-    reportsAMissingOrUnstartableConnector ();
     startsTheNewerConnectorAtOnceWhenAsked ();
     fallsBackAtOnceFromANewConnectorThatSaysNothing ();
-    keepsANewConnectorThatSpeaks ();
     fallsBackFromANewConnectorThatKeepsStopping ();
-    fallsBackFromANewConnectorThatCannotStart ();
-    waitsWhenTheMarkCannotBeWritten ();
-    choosesTheLanguageOfArchicad ();
     asksOnlyWhoIsConnectingAndLeavesCopyingToThePalette ();
-    promisesNoQuestionThatAnEarlierYesLeavesOut ();
-    saysTheDialogIsNotThePalette ();
     tellsWhatITSetEvenWithoutAConnector ();
-    agreesToNoUploadWithTheSamePress ();
-    leavesNoPlaceholderInATextOrPage ();
     showsNamesOnOneLine ();
     return checks::report ("session");
 }

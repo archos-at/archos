@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type { CadTrail, CadUndone } from '../take-back-wire'
-import type { CadCallKind, CadChangeInput, CadChangeRow, CadOutdatedZone, CadResult } from '../wire'
+import type { CadCallKind, CadChangeInput, CadChangeRow, CadResult } from '../wire'
 
 type Fields = Record<string, unknown>
 
@@ -8,8 +8,6 @@ export interface ModelElement {
   type: string
   elementId: string
   properties: Record<string, string | null>
-  formulas?: Record<string, string>
-  overwritten?: Set<string>
   details: Fields
 }
 
@@ -25,11 +23,7 @@ export class FakeProgram {
   readonly elements = new Map<string, ModelElement>()
   readonly asked: { kind: CadCallKind; input: Fields }[] = []
   undoSteps: string[] = []
-  answerNextWriteWith: CadResult | null = null
-  alsoChanged: CadChangeRow[] = []
   picture: Fields = {}
-  zonesBeside: CadOutdatedZone[] = []
-  answerZonesWith: CadResult | null = null
   undoesByName = false
   editedSince: string[] = []
   staysOtherwise: string[] = []
@@ -43,9 +37,7 @@ export class FakeProgram {
     this.asked.push({ kind, input })
     if (kind === 'call') return { outcome: 'completed', result: { answer: this.describe(input), nextPageToken: null } }
     if (kind === 'show') return { outcome: 'completed', result: { shown: 1, notFound: [], window: 'plan' } }
-    if (kind === 'zones') return this.answerZonesWith ?? { outcome: 'completed', result: { updatedZones: this.zonesBeside, outdatedZones: [] } }
     if (kind === 'undo') return { outcome: 'completed', result: this.undo(input.trail as CadTrail) }
-    if (kind === 'elements') return { outcome: 'completed', result: this.walk(input) }
     if (kind !== 'rehearse' && kind !== 'apply') return { outcome: 'completed', result: {} }
     const unknown = Object.keys(input).filter((name) => !KNOWN_FIELDS.has(name))
     if (unknown.length > 0) return failed('invalid', `Extra inputs are not permitted: ${unknown.join(', ')}`)
@@ -54,11 +46,6 @@ export class FakeProgram {
     if (typeof rows === 'string') return failed('refused', rows)
     const basis = this.basisOf(change, rows)
     if (kind === 'rehearse') return { outcome: 'completed', result: { basis, changes: rows, unchanged: 0, ...this.picture } }
-    if (this.answerNextWriteWith) {
-      const answer = this.answerNextWriteWith
-      this.answerNextWriteWith = null
-      return answer
-    }
     if (basis !== change.basis) return failed('drift', 'The model changed since the preview.')
     const former = this.kept()
     const written = this.write(change, rows)
@@ -67,7 +54,7 @@ export class FakeProgram {
     const trail = { name: change.title, steps: [change.title], before: {}, after: {} }
     return {
       outcome: 'completed',
-      result: { changes: written, verified: written.length, unverified: 0, undoName: change.title, ...(this.undoesByName ? { trail, takeBack: 'whole', stays: [] } : {}), alsoChanged: this.alsoChanged, ...(this.zonesBeside.length > 0 ? { outdatedZones: this.zonesBeside, zonesFollow: true } : {}) },
+      result: { changes: written, verified: written.length, unverified: 0, undoName: change.title, ...(this.undoesByName ? { trail, takeBack: 'whole', stays: [] } : {}) },
     }
   }
 
@@ -81,7 +68,7 @@ export class FakeProgram {
   }
 
   private kept(): string {
-    return JSON.stringify([...this.elements].map(([guid, { overwritten, ...element }]) => [guid, { ...element, overwritten: [...(overwritten ?? [])] }]))
+    return JSON.stringify([...this.elements])
   }
 
   private undo({ steps }: CadTrail): CadUndone {
@@ -89,17 +76,8 @@ export class FakeProgram {
     for (const _ of steps) this.undoSteps.pop()
     const former = steps.map(() => this.formers.pop()).at(-1) ?? '[]'
     this.elements.clear()
-    for (const [guid, element] of JSON.parse(former)) this.elements.set(guid, { ...element, overwritten: new Set(element.overwritten) })
+    for (const [guid, element] of JSON.parse(former)) this.elements.set(guid, element)
     return this.staysOtherwise.length > 0 ? { takenBack: false, why: 'differs', elements: this.staysOtherwise } : { takenBack: true, why: null, elements: [] }
-  }
-
-  /** Its elements stand in a circle, in the order they were added. */
-  private walk(input: Fields): Fields {
-    const types = input.types as string[] | undefined
-    const start = isRecord(input.walk) ? input.walk.startAt : null
-    const rows = [...this.elements].filter(([, { type }]) => !types || types.includes(type)).map(([guid, { type, elementId, properties }]) => ({ guid, type, elementId, story: 0, values: properties }))
-    const at = Math.max(0, rows.findIndex(({ guid }) => guid === start))
-    return { rows: [...rows.slice(at), ...rows.slice(0, at)], total: rows.length }
   }
 
   private describe(input: Fields): Fields {
@@ -133,15 +111,11 @@ export class FakeProgram {
       after: null,
       ...over,
     })
-    for (const { guid, property, value, useDefault = false } of change.properties) {
+    for (const { guid, property, value } of change.properties) {
       const element = this.elements.get(guid)
       if (!element) return `No element ${guid}`
       const before = element.properties[property] ?? null
-      const formula = element.formulas?.[property]
-      const wasCalculated = formula !== undefined && !element.overwritten?.has(property)
-      const beforeStatus = wasCalculated ? ('calculated' as const) : ('own' as const)
-      const after = useDefault ? formula : value
-      if (before !== after || wasCalculated !== useDefault) rows.push(row(guid, element, { field: property, before, after, beforeStatus }))
+      if (before !== value) rows.push(row(guid, element, { field: property, before, after: value, beforeStatus: 'own' }))
     }
     for (const step of change.steps) {
       for (const item of this.itemsOf(step)) {
@@ -170,12 +144,9 @@ export class FakeProgram {
   }
 
   private write(change: CadChangeInput, rows: CadChangeRow[]): CadChangeRow[] {
-    for (const { guid, property, value, useDefault } of change.properties) {
+    for (const { guid, property, value } of change.properties) {
       const element = this.elements.get(guid)
-      if (!element) continue
-      element.properties[property] = useDefault ? (element.formulas?.[property] ?? null) : String(value)
-      if (useDefault) element.overwritten?.delete(property)
-      else (element.overwritten ??= new Set()).add(property)
+      if (element) element.properties[property] = String(value)
     }
     const made: string[] = []
     for (const step of change.steps) {

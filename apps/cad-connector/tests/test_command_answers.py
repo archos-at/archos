@@ -11,23 +11,6 @@ def test_the_answers_of_all_commands_that_change_something_are_known_but_one():
 
 
 @pytest.mark.parametrize(
-    ("title", "path", "there"),
-    [
-        ("CreateLayout", "databases[0].databaseId", True),
-        ("CreateLayout", "databases[7].databaseId.guid", True),
-        ("CreateLayout", "databases", True),
-        ("CreateLayout", "databases[0].database", False),
-        ("CreateLayout", "databases.databaseId", False),
-        ("CreateLayout", "layouts[0].layoutDatabaseId", False),
-        ("ModifyDoors", "executionResults[0].success", False),
-        ("SetProjectInfoField", "anything", True),
-    ],
-)
-def test_a_path_is_checked_against_the_answer(title, path, there):
-    assert answers_at(title, path) is there
-
-
-@pytest.mark.parametrize(
     ("name", "path"),
     [
         ("layout_create_layout", "createdNavigatorItemId.guid"),

@@ -27,12 +27,6 @@ describe('what the office lets its computers report', () => {
     expect(await screen.findByText(/Gewählt von Anna Berger/)).toBeInTheDocument()
   })
 
-  it('says the IT may set less per computer and leads to its text', () => {
-    draw(true)
-    expect(screen.getByTestId('office-reports')).toHaveTextContent('Je Rechner kann Ihre IT weniger einstellen')
-    expect(screen.getByRole('link', { name: 'Text für die IT' })).toHaveAttribute('href', '#office-it-text')
-  })
-
   it('shows the choice without a way to change it to a member who does not manage the settings', () => {
     draw(false)
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull()

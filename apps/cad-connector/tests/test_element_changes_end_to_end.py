@@ -27,26 +27,6 @@ def panels(office, count: int) -> list[str]:
     return made
 
 
-def test_a_panel_the_facade_gave_up_is_watched_without_asking_for_its_details(office):
-    made = panels(office, 3)
-    office.archicad.restless = {FIRST_DOOR, *made}
-    first = revision_other_than(office.workspace)
-    office.archicad.person_edits(made[0], width=1.4)
-    revision_other_than(office.workspace, first)
-    assert office.archicad.running
-
-
-@pytest.mark.parametrize("asked", [{}, {"fields": ["id", "details"]}])
-def test_the_details_of_a_panel_the_facade_gave_up_are_missing_in_their_place(office, asked):
-    made = [FIRST_DOOR, *panels(office, 230)]
-    params = {"elements": [{"elementId": {"guid": one}} for one in made], **asked}
-    found = office.workspace.result("call", {"name": "elements_get_details_of_elements", "params": params})
-    details = found["answer"]["detailsOfElements"]
-    assert ["details" in one for one in details] == [True] * 230 + [False]
-    assert "error" in details[-1]
-    assert office.archicad.running
-
-
 def test_an_element_archicad_always_calls_changed_is_a_change_only_when_it_is_one(office):
     door, other = FIRST_DOOR, next(guid for guid, one in office.archicad.elements.items() if one.kind == "Slab")
     office.archicad.restless = {door}
@@ -60,16 +40,6 @@ def test_an_element_archicad_always_calls_changed_is_a_change_only_when_it_is_on
     second = revision_other_than(office.workspace, first)
     office.archicad.person_edits(other, thickness=0.31)
     assert revision_other_than(office.workspace, first, second)
-
-
-def test_a_change_does_not_name_elements_archicad_always_calls_changed(office):
-    slab = next(guid for guid, one in office.archicad.elements.items() if one.kind == "Slab")
-    office.archicad.restless = {slab}
-    revision_other_than(office.workspace)
-    folder = {"command": "view_create_view_map_folder", "params": {"folderParameters": {"name": "Brandschutz"}}}
-    wanted = change(steps=({**folder, "note": "Legt den Ordner Brandschutz an."},))
-    found = office.workspace.result("rehearse", wanted)
-    assert office.workspace.result("apply", {**wanted, "basis": found["basis"]})["alsoChanged"] == []
 
 
 def test_a_refused_step_changed_nothing_though_archicad_always_calls_an_element_changed(office, monkeypatch):

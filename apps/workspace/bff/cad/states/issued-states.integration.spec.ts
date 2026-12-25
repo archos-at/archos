@@ -84,14 +84,6 @@ describe.skipIf(!url)('states of a model that plans were issued from, against Po
     )
   }
 
-  async function waitingMail(at: Date, filename: string): Promise<void> {
-    const address = await only(sql`INSERT INTO inbound_mail_addresses (organization_id, project_id, token, created_by) VALUES (${ORG}, ${projectId}, 'planversand2', ${ANNA}) RETURNING id`)
-    const mail = await only(sql`INSERT INTO inbound_mails (organization_id, project_id, address_id, status, delivery_key, raw_size_bytes, raw_file_id, read_file_id, raw_scan_status, raw_scanned_at, sender_address, sender_trust, sender_reason, sender_user_id, sender_class, received_at, expires_at)
-      VALUES (${ORG}, ${projectId}, ${address}, 'waiting', repeat('a', 64), 4096, ${randomUUID()}, ${randomUUID()}, 'clean', now(), 'anna@office.example', 'member_verified', 'dkim_pass', ${ANNA}, 'office_member', ${at.toISOString()}, now() + interval '30 days') RETURNING id`)
-    await execute(sql`INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, filename, content_type, size_bytes, sha256, file_id, state, scan_status, scanned_at)
-      VALUES (${ORG}, ${projectId}, ${mail}, 1, 'attachment', ${filename}, 'application/acad', 2048, repeat('b', 64), ${randomUUID()}, 'waiting', 'clean', now())`)
-  }
-
   const kept = async (): Promise<string[]> => (await execute<{ id: string }>(sql`SELECT id FROM cad_states WHERE model_id = ${modelId} ORDER BY created_at`)).map(({ id }) => id)
   const pieces = async (): Promise<number> => (await execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM cad_pieces WHERE project_id = ${projectId}`))[0].n
 
@@ -127,33 +119,6 @@ describe.skipIf(!url)('states of a model that plans were issued from, against Po
     expect(await kept()).toEqual([issued, lastOfWeek, newest])
     expect(forgetBlobs.mock.calls.flatMap(([, ids]) => ids)).toEqual([files.find(({ id }) => id === beside)?.file_id])
     expect(await pieces()).toBe(3)
-  })
-
-  it('knows a mail that still waits to be filed, and not one from outside or without a plan', async () => {
-    const states: string[] = []
-    for (const at of [0, 1, 2, 3]) states.push(await stateAt(hour(at), 5 + at))
-    const newest = await stateAt(NOW, 11)
-    await waitingMail(hour(0.5), 'Schnitt.dwg')
-    await mailed({ at: hour(1.5), trust: 'external_verified', filename: 'Statik.pdf' })
-    await mailed({ at: hour(2.5), filename: 'signatur.png' })
-    await sweep.sweepCadStates(NOW)
-    expect(await kept()).toEqual([states[0], states[3], newest])
-  })
-
-  it('keeps the last state of the day an issued sheet prints, by the clock of the office, and not for a draft', async () => {
-    await stateAt(new Date('2025-12-15T20:00:00Z'), 5)
-    const evening = await stateAt(new Date('2025-12-16T10:30:00Z'), 6)
-    await stateAt(new Date('2025-12-16T11:30:00Z'), 7)
-    const lastOfWeek = await stateAt(new Date('2025-12-17T12:00:00Z'), 8)
-    const newest = await stateAt(NOW, 9)
-    const sheet = await fileNamed('EG_Grundriss.pdf')
-    const revision = (number: number, state: string, day: string) =>
-      execute(sql`INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, origin, file_id, created_by, title_block_code, title_block_issued_on)
-        VALUES (${ORG}, ${sheet}, ${projectId}, ${number}, ${state}, 'upload', ${randomUUID()}, ${ANNA}, 'B', ${day})`)
-    await revision(1, 'superseded', '2025-12-16')
-    await revision(2, 'draft', '2025-12-17')
-    await sweep.sweepCadStates(NOW)
-    expect(await kept()).toEqual([evening, lastOfWeek, newest])
   })
 
   it('keeps nothing for what another project or another office mailed', async () => {

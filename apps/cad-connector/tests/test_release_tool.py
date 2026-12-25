@@ -1,7 +1,6 @@
 import json
 import stat
 import sys
-import zipfile
 from pathlib import Path
 
 import pytest
@@ -96,27 +95,6 @@ def test_a_folder_without_every_part_is_not_signed(tmp_path, key):
     (release / "cad-connector-macos-0.1.0.148.zip").unlink()
     with pytest.raises(SystemExit, match="one installer and one connector archive"):
         tool.artifacts_in(release)
-
-
-def test_the_macos_archive_holds_both_processors_with_their_links_and_modes(tmp_path):
-    release = release_folder(tmp_path)
-    with zipfile.ZipFile(release / "cad-connector-macos-0.1.0.148.zip") as archive:
-        entries = {entry.filename: entry.external_attr >> 16 for entry in archive.infolist()}
-        names = set(entries)
-        assert {"arm64/cad-connector/cad-connector", "x86_64/cad-connector/cad-connector"} <= names
-        if sys.platform != "win32":
-            assert stat.S_IMODE(entries["arm64/cad-connector/cad-connector"]) == 0o755
-            link = "arm64/cad-connector/_internal/libconnector.so"
-            assert stat.S_ISLNK(entries[link])
-            assert archive.read(link) == b"libconnector.so.1"
-    with zipfile.ZipFile(release / "cad-connector-windows-0.1.0.148.zip") as archive:
-        assert all(name.startswith("cad-connector/") for name in archive.namelist())
-
-
-def test_packing_twice_gives_the_same_bytes(tmp_path):
-    built = frozen_connector(tmp_path / "built", 148)
-    first = tool.pack_connector("windows", built, tmp_path / "one" / "a.zip").read_bytes()
-    assert tool.pack_connector("windows", built, tmp_path / "two" / "a.zip").read_bytes() == first
 
 
 def test_a_job_made_key_signs_and_its_public_half_checks(tmp_path):

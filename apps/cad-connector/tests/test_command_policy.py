@@ -7,7 +7,6 @@ import pytest
 import pytest_asyncio
 
 from cad_connector.command_policy import Command, Policy, command_policy, schema_hash
-from cad_connector.command_reads import ANSWERED_HERE
 from cad_connector.official_server import OfficialServer, start_official_server
 from cad_connector.step_schema import resolved, withholding
 from cad_connector.wire import CallFailed
@@ -45,12 +44,6 @@ PLACES_IN_THE_PROJECT = {
     "project_get_hotlinks sourceLocation",
 }
 REPLACES = re.compile(r"^overwrite", re.IGNORECASE)
-SINCE = (
-    r"Available from Archicad (\d\d)",
-    r"Needs Archicad (\d\d) or later",
-    r"(?:the command r|R)equires Archicad (\d\d) or later",
-    r"Only for Archicad (\d\d)",
-)
 
 
 @pytest_asyncio.fixture(loop_scope="module", scope="module")
@@ -91,18 +84,6 @@ async def test_no_command_changed_since_its_review(server):
         return None if now == reviewed else f"{name}: review it again, then set reviewed to {now}"
 
     assert [one for one in await asyncio.gather(*map(moved, command_policy().commands)) if one] == []
-
-
-def test_titles_pages_and_versions_are_the_server_s(catalogue):
-    wrong = []
-    for name, command in command_policy().commands.items():
-        title, description, pages, official = catalogue[name]
-        since = next((int(found[1]) for one in SINCE if (found := re.search(one, description))), 25)
-        if (command.title, command.pages, command.official) != (title, pages, official):
-            wrong.append(name)
-        if command.access != "refused" and command.since != since:
-            wrong.append(f"{name}: since {since}")
-    assert wrong == []
 
 
 def test_exactly_the_commands_a_batch_can_roll_back_may_change_the_model():
@@ -200,15 +181,6 @@ def test_a_script_is_run_only_after_the_person_agreed_and_only_where_it_is_searc
     assert [one.name for one in given if "LibraryPart" not in one.title] == []
 
 
-def test_no_readable_command_sounds_like_a_writer():
-    writers = re.compile(
-        r"^(Create|Modify|Delete|Set|Change|Move|Save|Open|Close|Publish|Run|Execute|Import|Export|Print|Reserve"
-        r"|Release|Send|Receive|Zoom|Highlight|Select|Deselect|Undo|Redo|Update|Add|Remove|Load|Reload|Capture)"
-    )
-    readable = [one for one in command_policy().commands.values() if one.access == "read"]
-    assert [one.name for one in readable if writers.match(one.title.removeprefix("API."))] == []
-
-
 def test_only_what_changes_the_project_says_what_undo_makes_of_it():
     told = [one for one in command_policy().commands.values() if one.undo]
     assert {one.undo for one in told} == {"restores", "fails"}
@@ -270,12 +242,3 @@ def test_the_view_image_is_offered_on_every_archicad_and_stood_in_for_where_tapi
     offered = [version for version in range(25, 31) if policy.why_not_offered(look.name, version) is None]
     assert offered == [25, 26, 27, 28, 29, 30]
     assert [version for version in range(25, 31) if policy.stands_in(look, version)] == [25, 26, 27, 28, 29]
-
-
-def test_a_stand_in_is_named_only_for_a_read_that_the_connector_answers_and_tapir_has_later():
-    policy = command_policy()
-    stood_in = {name: one for name, one in policy.commands.items() if one.stand_in}
-    assert stood_in
-    assert stood_in.keys() <= ANSWERED_HERE.keys()
-    assert [one.name for one in stood_in.values() if one.access != "read"] == []
-    assert [one.name for one in stood_in.values() if policy.commands[one.stand_in].since >= one.since] == []

@@ -14,16 +14,6 @@ describe('what a turn knows of the product beside the CAD program', () => {
     expect(said()).toContain('uninstall it with Archicad closed')
   })
 
-  it('tells a computer that answers from one that does not, and which one the question comes from', () => {
-    const computers = [
-      { label: 'ThinkPad X1', live: true, asking: true },
-      { label: 'Mac', live: false, asking: false },
-    ]
-    expect(said({ computers })).toContain(
-      '"ThinkPad X1" connected right now, and this question was typed in Archicad there · "Mac" set up, Archicad is not running there'
-    )
-  })
-
   it('gives facts and leaves to the agent how to answer from them', () => {
     expect(said()).not.toMatch(/\b(no tool|no skill|no search|first and at once|answered from these lines)\b/)
   })

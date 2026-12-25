@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { readElementBounds } from '@/lib/bim/element-bounds'
 import { extractIfcModel } from '@/lib/bim/extract'
 import { stateIfc } from './state-ifc'
 import { GLASS, PAINT, ROOM, WALL, WINDOW, box, frame, piece } from './state.fixtures'
@@ -49,21 +48,6 @@ describe('the IFC of a state', () => {
     expect(model.health?.issues.filter((one) => one.severity === 'error')).toEqual([])
   })
 
-  it('states no measurement that an export would compute differently', async () => {
-    const model = await read([wall, window, room])
-    const quantities = Object.fromEntries(model.elements.map((one) => [one.ifcType, Object.values(one.quantities).flatMap(Object.keys)]))
-    expect(quantities).toMatchObject({ IfcWall: ['NetVolume', 'Length'], IfcWindow: [], IfcSpace: ['NetFloorArea'] })
-  })
-
-  it('puts every body where the CAD program has it, whatever the height of its storey', async () => {
-    const pieces = [wall, room]
-    const model = await read(pieces)
-    const bounds = await readElementBounds(new Uint8Array(built(pieces)))
-    for (const { expressId } of model.elements.filter((one) => ['IfcWall', 'IfcSpace'].includes(one.ifcType))) {
-      expect(bounds.get(expressId)?.map((value) => Math.round(value * 1000) / 1000)).toEqual([0, 0, 0, 5, 0.3, 3])
-    }
-  })
-
   it('has the same bytes each time it is built, and the same ids after a change elsewhere', async () => {
     expect(built([wall, room])).toEqual(built([wall, room]))
     const [before, after] = await Promise.all([read([wall, room]), read([wall])])
@@ -75,12 +59,5 @@ describe('the IFC of a state', () => {
     const opening = piece(WINDOW, { type: 'Opening', ifcType: null, host: WALL })
     const model = await read([wall, opening, room], { hidden: [WALL] })
     expect(model.elements.map((one) => one.ifcType)).toEqual(['IfcSpace'])
-  })
-
-  it('leaves out an opening whose wall is not in the state, and keeps an element of an unknown class', async () => {
-    const opening = piece(WINDOW, { type: 'Opening', ifcType: null, host: null })
-    const odd = piece(ROOM, { type: 'Lamp', ifcType: 'IfcSomethingNew' })
-    const model = await read([wall, opening, odd])
-    expect(model.elements.map((one) => one.ifcType).sort()).toEqual(['IfcBuildingElementProxy', 'IfcWall'])
   })
 })

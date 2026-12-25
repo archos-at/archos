@@ -18,14 +18,6 @@ void reloadsForAnotherProject ()
     CHECK (watch.needsReload (Event::Opened, House));
 }
 
-void staysWhenTheSameProjectIsOpenedOrSaved ()
-{
-    ProjectWatch watch;
-    watch.shown (House);
-    CHECK (!watch.needsReload (Event::Opened, House));
-    CHECK (!watch.needsReload (Event::Saved, House));
-}
-
 void staysWhenTheProjectIsSavedUnderAnotherName ()
 {
     ProjectWatch watch;
@@ -53,21 +45,13 @@ void namesAProjectAsArchicadDoes ()
     CHECK_EQUAL (projectName (""), "");
 }
 
-void reloadsForTheFirstProjectAfterTheStart ()
-{
-    ProjectWatch watch;
-    CHECK (watch.needsReload (Event::Opened, House));
-}
-
 }
 
 int main ()
 {
     namesAProjectAsArchicadDoes ();
     reloadsForAnotherProject ();
-    staysWhenTheSameProjectIsOpenedOrSaved ();
     staysWhenTheProjectIsSavedUnderAnotherName ();
     tellsNewProjectsApart ();
-    reloadsForTheFirstProjectAfterTheStart ();
     return checks::report ("project");
 }

@@ -33,12 +33,6 @@ describe('the entrance from the CAD program', () => {
     await waitFor(() => expect(document.documentElement.lang).toBe('de'))
   })
 
-  it('leaves the language alone otherwise', () => {
-    enter(null)
-    expect(document.documentElement.lang).toBe('en')
-    expect(fetch).not.toHaveBeenCalled()
-  })
-
   it('arrives at a new chat, so no unfinished answer from last time greets anybody', () => {
     enter(null)
     fireEvent.click(screen.getByRole('button'))

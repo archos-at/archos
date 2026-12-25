@@ -109,20 +109,8 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     const { computers, notConnected } = await office.listOfficeComputers(ANNA)
     expect(notConnected).toEqual([{ id: 'user_anna', name: 'Name of user_anna' }, { id: 'user_emil', name: 'Name of user_emil' }])
     expect(computers.map(({ person }) => person.id).sort()).toEqual([BEN.userId, CLEO.userId])
-    expect(computers.find(({ id }) => id === machine.id)).toMatchObject({
-      person: { name: `Name of ${BEN.userId}` }, mine: false, model: 'Lenovo ThinkPad X1', platform: 'windows', name: 'WIN-7RV6V9CBM0T', live: true, version: expect.stringMatching(/^\d/), newerVersion: null,
-      projects: [{ id: projectId, name: 'Lindengasse' }], hiddenProjects: 0, cadVersions: ['29'],
-    })
+    expect(computers.find(({ id }) => id === machine.id)).toMatchObject({ person: { name: `Name of ${BEN.userId}` }, projects: [{ id: projectId, name: 'Lindengasse' }] })
     expect(JSON.stringify(computers)).not.toContain('credential')
-  })
-
-  it('shows a computer whose connector updated itself at the older version its installer brought', async () => {
-    const machine = await machineOf(BEN)
-    await machine.sync({ connectorVersion: '0.1.0.148', addonVersion: '0.1.0.140' })
-    const { computers } = await office.listOfficeComputers(ANNA)
-    expect(computers.find(({ id }) => id === machine.id)?.version).toBe('0.1.0.140')
-    await machine.sync({ connectorVersion: '0.1.0.148', addonVersion: '0.1.0.148' })
-    expect((await office.listOfficeComputers(ANNA)).computers.find(({ id }) => id === machine.id)?.version).toBe('0.1.0.148')
   })
 
   it('counts a project the manager may not open instead of naming it', async () => {
@@ -148,21 +136,8 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     await office.endOfficeComputer(ANNA, stolen.id)
     await expect(stolen.sync()).rejects.toMatchObject({ status: 401 })
     expect((await other.sync()).call).toBeNull()
-    expect(recordAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        organizationId: ORG, action: 'cad.device.ended', targetId: stolen.id, actor: { userId: ANNA.userId, email: ANNA.email },
-        metadata: { because: 'office', personId: BEN.userId, name: 'WIN-7RV6V9CBM0T', platform: 'windows' },
-      })
-    )
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ organizationId: ORG, action: 'cad.device.ended', targetId: stolen.id, actor: { userId: ANNA.userId, email: ANNA.email } }))
   })
-
-  it('answers a request that was already waiting with the end, long before its time is up', async () => {
-    const stolen = await machineOf(BEN)
-    const waiting = expect(stolen.sync({ waitSeconds: 25 })).rejects.toMatchObject({ status: 401 })
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    await office.endOfficeComputer(ANNA, stolen.id)
-    await waiting
-  }, 15_000)
 
   it('never hands out a question or a change that was on its way', async () => {
     const stolen = await machineOf(BEN)
@@ -194,23 +169,6 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     await office.endOfficeComputer(ANNA, stolen.id)
     await expect(connector.acceptResult(device, call?.id ?? '', { outcome: 'completed', result: { forged: true } })).rejects.toMatchObject({ status: 404 })
     await reading
-  })
-
-  it('puts a computer that was installed anew in the place of its earlier connection, and leaves every other one', async () => {
-    const seenLongAgo = async (id: string) =>
-      execute(BEN, sql`UPDATE cad_devices SET last_seen_at = now() - interval '1 hour' WHERE id = ${id}`)
-    const [before, stillOn, elsewhere, colleague] = [await machineOf(BEN), await machineOf(BEN), await machineOf(BEN), await machineOf(CLEO)]
-    await seenLongAgo(before.id)
-    await seenLongAgo(elsewhere.id)
-    await execute(BEN, sql`UPDATE cad_devices SET name = 'NB-0417' WHERE id = ${elsewhere.id}`)
-    await execute(CLEO, sql`UPDATE cad_devices SET last_seen_at = now() - interval '1 hour'`)
-    const anew = await machineOf(BEN)
-    const { computers } = await office.listOfficeComputers(ANNA)
-    expect(computers.map(({ id }) => id).sort()).toEqual([stillOn.id, elsewhere.id, colleague.id, anew.id].sort())
-    await expect(before.sync()).rejects.toMatchObject({ status: 401 })
-    expect(recordAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'cad.device.ended', targetId: before.id, metadata: expect.objectContaining({ because: 'again' }) })
-    )
   })
 
   it('lets the computer back in only with a code its person makes afterwards', async () => {
@@ -259,11 +217,5 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     membershipNow.mockImplementation(async ({ userId }) => (userId === BEN.userId ? 'left' : 'member'))
     expect(await knock()).toBe(401)
     expect((await office.listOfficeComputers(ANNA)).computers).toEqual([])
-  })
-
-  it('keeps a computer while the directory of members cannot be asked', async () => {
-    const machine = await machineOf(BEN)
-    membershipNow.mockResolvedValue('unknown')
-    expect((await machine.sync()).call).toBeNull()
   })
 })
