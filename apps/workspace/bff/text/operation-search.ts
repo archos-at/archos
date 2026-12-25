@@ -114,27 +114,36 @@ function wordsOf(text: string): string[] {
 
 export const WORD_PREFIX_MIN_LENGTH = 4
 
-function wordMatches(word: string, token: string): boolean {
-  if (token === word) return true
-  if (word.length >= WORD_PREFIX_MIN_LENGTH && token.startsWith(word)) return true
-  return stemSearchWord(token) === stemSearchWord(word)
+interface SoughtWord {
+  readonly word: string
+  readonly stem: string
+}
+
+function soughtWord(word: string): SoughtWord {
+  return { word, stem: stemSearchWord(word) }
 }
 
 interface IndexedText {
   readonly tokens: ReadonlySet<string>
   readonly stems: ReadonlySet<string>
+  readonly sortedTokens: readonly string[]
 }
 
 interface IndexedOperation {
   readonly name: IndexedText
   readonly summary: IndexedText
   readonly description: IndexedText
-  readonly lead: string | undefined
+  readonly lead: SoughtWord | undefined
+}
+
+function matches(sought: SoughtWord, token: SoughtWord): boolean {
+  if (sought.stem === token.stem) return true
+  return sought.word.length >= WORD_PREFIX_MIN_LENGTH && token.word.startsWith(sought.word)
 }
 
 function indexText(words: readonly string[]): IndexedText {
   const tokens = new Set(words)
-  return { tokens, stems: new Set([...tokens].map(stemSearchWord)) }
+  return { tokens, stems: new Set([...tokens].map(stemSearchWord)), sortedTokens: [...tokens].sort() }
 }
 
 const INDEXED = new WeakMap<SearchableOperation, IndexedOperation>()
@@ -143,29 +152,25 @@ function indexOperation(op: SearchableOperation): IndexedOperation {
   const known = INDEXED.get(op)
   if (known) return known
   const summary = wordsOf(op.summary)
-  const indexed = { name: indexText(wordsOf(op.name)), summary: indexText(summary), description: indexText(wordsOf(op.description)), lead: summary[0] }
+  const indexed = { name: indexText(wordsOf(op.name)), summary: indexText(summary), description: indexText(wordsOf(op.description)), lead: summary[0] === undefined ? undefined : soughtWord(summary[0]) }
   INDEXED.set(op, indexed)
   return indexed
 }
 
-function contains({ tokens, stems }: IndexedText, word: string): boolean {
-  if (tokens.has(word) || stems.has(stemSearchWord(word))) return true
-  if (word.length < WORD_PREFIX_MIN_LENGTH) return false
-  for (const token of tokens) if (token.startsWith(word)) return true
-  return false
+function someStartsWith(sorted: readonly string[], prefix: string): boolean {
+  let from = 0
+  let to = sorted.length
+  while (from < to) {
+    const middle = (from + to) >>> 1
+    if ((sorted[middle] as string) < prefix) from = middle + 1
+    else to = middle
+  }
+  return sorted[from]?.startsWith(prefix) ?? false
 }
 
-function rarityOf(corpus: readonly IndexedOperation[]): (word: string) => number {
-  if (corpus.length === 0) return () => 1
-  const cache = new Map<string, number>()
-  return (word) => {
-    const known = cache.get(word)
-    if (known !== undefined) return known
-    const df = corpus.filter((op) => contains(op.name, word) || contains(op.summary, word) || contains(op.description, word)).length
-    const weight = Math.log(1 + corpus.length / (1 + df))
-    cache.set(word, weight)
-    return weight
-  }
+function contains({ tokens, stems, sortedTokens }: IndexedText, { word, stem }: SoughtWord): boolean {
+  if (tokens.has(word) || stems.has(stem)) return true
+  return word.length >= WORD_PREFIX_MIN_LENGTH && someStartsWith(sortedTokens, word)
 }
 
 function rankedWordGroups(query: string): string[][] {
@@ -175,7 +180,7 @@ function rankedWordGroups(query: string): string[][] {
 }
 
 export function queryLineMatcher(query: string): (line: string) => boolean {
-  const words = rankedWordGroups(query).flat()
+  const words = rankedWordGroups(query).flat().map(soughtWord)
   if (words.length === 0) return () => false
   return (line) => {
     const indexed = indexText(wordsOf(line))
@@ -201,39 +206,65 @@ export function saysNothingButANameOf(query: string): (name: string) => boolean 
 
 export function objectsNoOperationKnows(query: string, corpus: readonly SearchableOperation[]): string[] {
   const operations = corpus.map(indexOperation)
-  const actions = new Set(operations.flatMap(({ lead }) => (lead === undefined ? [] : [stemSearchWord(lead)])))
-  const named = (word: string) => operations.some(({ name, summary }) => contains(name, word) || contains(summary, word))
-  const mentioned = (word: string) => operations.some(({ description }) => contains(description, word))
-  const groups = rankedWordGroups(query)
-  const isAsked = (group: string[], place: number) => (place === 0 || place === groups.length - 1) && group.some((word) => actions.has(stemSearchWord(word)))
+  const actions = new Set(operations.flatMap(({ lead }) => (lead === undefined ? [] : [lead.stem])))
+  const named = (sought: SoughtWord) => operations.some(({ name, summary }) => contains(name, sought) || contains(summary, sought))
+  const mentioned = (sought: SoughtWord) => operations.some(({ description }) => contains(description, sought))
+  const groups = rankedWordGroups(query).map((group) => group.map(soughtWord))
+  const isAsked = (group: readonly SoughtWord[], place: number) => (place === 0 || place === groups.length - 1) && group.some(({ stem }) => actions.has(stem))
   const objects = groups.filter((group, place) => !isAsked(group, place))
-  const unknown = objects.filter((group) => !group.some((word) => named(word) || mentioned(word)))
-  return objects.some((group) => group.some(named)) ? [] : unknown.flatMap(([word]) => (word === undefined ? [] : [word]))
+  const unknown = objects.filter((group) => !group.some((sought) => named(sought) || mentioned(sought)))
+  return objects.some((group) => group.some(named)) ? [] : unknown.flatMap(([first]) => (first === undefined ? [] : [first.word]))
 }
 
-export function operationScorer(
-  query: string,
-  corpus: readonly SearchableOperation[] = [],
-): (op: SearchableOperation) => number {
-  const groups = rankedWordGroups(query)
-  const listsAll = query.trim() === ''
-  const rarity = rarityOf(corpus.map(indexOperation))
-  return (op) => {
-    if (groups.length === 0) return listsAll ? 1 : 0
-    const indexed = indexOperation(op)
-    const { lead } = indexed
-    const placeOf = (word: string): number =>
-      (contains(indexed.name, word) ? 3 : 0) +
-      (contains(indexed.summary, word) ? 2 : 0) +
-      (contains(indexed.description, word) ? 1 : 0) +
-      (lead !== undefined && wordMatches(word, lead) ? 1 : 0)
-    let total = 0
-    let matched = 0
-    for (const group of groups) {
-      const score = Math.max(...group.map((word) => placeOf(word) * rarity(word)))
-      if (score > 0) matched += 1
-      total += score
+type OperationScorer = (op: SearchableOperation) => number
+
+function placesOfWords(): (op: IndexedOperation, sought: SoughtWord) => number {
+  const known = new Map<IndexedOperation, Map<string, number>>()
+  return (op, sought) => {
+    let places = known.get(op)
+    if (!places) known.set(op, (places = new Map()))
+    let place = places.get(sought.word)
+    if (place === undefined) {
+      place = (contains(op.name, sought) ? 3 : 0) + (contains(op.summary, sought) ? 2 : 0) + (contains(op.description, sought) ? 1 : 0)
+      places.set(sought.word, place)
     }
-    return Math.round(total * (matched / groups.length) * 1e6) / 1e6
+    return place
   }
+}
+
+export function operationScorers(query: string): (corpus: readonly SearchableOperation[]) => OperationScorer {
+  const groups = rankedWordGroups(query).map((group) => group.map(soughtWord))
+  const listsAll = query.trim() === ''
+  const placeOf = placesOfWords()
+  return (corpus) => {
+    const operations = corpus.map(indexOperation)
+    const rarities = new Map<string, number>()
+    const rarityOf = (sought: SoughtWord): number => {
+      if (operations.length === 0) return 1
+      const known = rarities.get(sought.word)
+      if (known !== undefined) return known
+      const holding = operations.filter((op) => placeOf(op, sought) > 0).length
+      const rarity = Math.log(1 + operations.length / (1 + holding))
+      rarities.set(sought.word, rarity)
+      return rarity
+    }
+    return (op) => {
+      if (groups.length === 0) return listsAll ? 1 : 0
+      const indexed = indexOperation(op)
+      const { lead } = indexed
+      const leads = (sought: SoughtWord) => (lead !== undefined && matches(sought, lead) ? 1 : 0)
+      let total = 0
+      let matched = 0
+      for (const group of groups) {
+        const score = Math.max(...group.map((sought) => (placeOf(indexed, sought) + leads(sought)) * rarityOf(sought)))
+        if (score > 0) matched += 1
+        total += score
+      }
+      return Math.round(total * (matched / groups.length) * 1e6) / 1e6
+    }
+  }
+}
+
+export function operationScorer(query: string, corpus: readonly SearchableOperation[] = []): OperationScorer {
+  return operationScorers(query)(corpus)
 }
