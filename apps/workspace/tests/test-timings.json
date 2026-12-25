@@ -2181,7 +2181,6 @@
   "ui/features/documents/components/document-actions/use-document-actions.spec.tsx": 984,
   "ui/features/documents/components/document-archive-action.spec.tsx": 233,
   "ui/features/documents/components/document-dossier.spec.tsx": 214,
-  "ui/features/documents/components/document-lifecycle-position.spec.tsx": 238,
   "ui/features/documents/components/document-review-controls.spec.tsx": 1065,
   "ui/features/documents/components/document-revisions-decisions.spec.tsx": 1942,
   "ui/features/documents/components/document-revisions-links.spec.tsx": 1601,

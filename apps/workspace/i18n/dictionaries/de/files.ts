@@ -1693,25 +1693,9 @@ export const files: typeof en.files = {
       },
     },
     meaning: {
-      draftLive: 'Entwurf einer neuen Fassung. {productName} antwortet weiter aus der veröffentlichten Fassung.',
-      draftAlone: 'Entwurf. {productName} antwortet erst daraus, wenn sie freigegeben ist.',
-      inReviewLive: 'Wartet auf Freigabe. {productName} antwortet aus der veröffentlichten Fassung.',
-      inReviewAlone: 'Wartet auf Freigabe. Bis dahin antwortet {productName} nicht daraus.',
-      changesRequestedLive:
-        'Änderungen angefordert. {productName} antwortet aus der veröffentlichten Fassung, bis die überarbeitete freigegeben ist.',
-      changesRequestedAlone:
-        'Änderungen angefordert. {productName} antwortet erst aus der überarbeiteten Fassung, wenn sie freigegeben ist.',
-      published: '{productName} antwortet aus dieser Fassung.',
-      rejectedLive: 'Abgelehnt. {productName} antwortet aus der veröffentlichten Fassung.',
-      rejectedAlone: 'Abgelehnt. {productName} antwortet nicht daraus.',
-      discardedLive: 'Verworfen. {productName} antwortet aus der veröffentlichten Fassung.',
-      discardedAlone: 'Verworfen. {productName} antwortet nicht daraus.',
       behind: 'Beruht auf Fassung {base}; Fassung {current} ist neuer.',
       behindUnknown: 'Fassung {current} wurde aktuell, nachdem dieser Entwurf begonnen wurde.',
-      superseded: 'Durch eine neuere Fassung ersetzt.',
       archived: 'Stillgelegt. Nicht mehr in der Dateiliste, {productName} zitiert sie nicht mehr.',
-      none: 'Noch keine Fassung.',
-      olderRevision: 'Ältere Fassung. {productName} antwortet aus der neueren.',
     },
     comment: {
       reasonLabel: 'Grund der Ablehnung',

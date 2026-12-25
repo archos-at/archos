@@ -1675,25 +1675,9 @@ export const files = {
       },
     },
     meaning: {
-      draftLive: 'A draft of a new revision. {productName} keeps answering from the published revision.',
-      draftAlone: 'A draft. {productName} answers from it only once it is approved.',
-      inReviewLive: 'Waiting for approval. {productName} answers from the published revision.',
-      inReviewAlone: 'Waiting for approval. Until then {productName} does not answer from it.',
-      changesRequestedLive:
-        'Changes requested. {productName} answers from the published revision until the reworked one is approved.',
-      changesRequestedAlone:
-        'Changes requested. {productName} answers from the reworked revision only once it is approved.',
-      published: '{productName} answers from this revision.',
-      rejectedLive: 'Rejected. {productName} answers from the published revision.',
-      rejectedAlone: 'Rejected. {productName} does not answer from it.',
-      discardedLive: 'Discarded. {productName} answers from the published revision.',
-      discardedAlone: 'Discarded. {productName} does not answer from it.',
       behind: 'Based on revision {base}; revision {current} is newer.',
       behindUnknown: 'Revision {current} became current after this draft was started.',
-      superseded: 'Replaced by a newer revision.',
       archived: 'Retired. Gone from the file list; {productName} stops citing it.',
-      none: 'No revision yet.',
-      olderRevision: 'An older revision. {productName} answers from the newer one.',
     },
     comment: {
       reasonLabel: 'Reason for rejection',
