@@ -7,7 +7,7 @@ import { deliveryOf, indexDisagreement } from './index-in-name'
 const HASH = 'sha256:aa'
 const stored = (name: string, revision: string) => ({
   filename: name,
-  metadata: deliveryOf({ name }, HASH),
+  arrivedNameIndex: deliveryOf({ name }, HASH).arrivedNameIndex,
   contentHash: HASH,
   pageCount: 1,
   revisionFacts: { revision },
@@ -71,7 +71,7 @@ describe('indexDisagreement', () => {
 
   it.each([
     ['other content stands under the name than it arrived with', { contentHash: 'sha256:bb' }],
-    ['its arrival under a name was never recorded', { metadata: null }],
+    ['its arrival under a name was never recorded', { arrivedNameIndex: null }],
     ['it has two pages, one title block being one page’s', { pageCount: 2 }],
   ])('says nothing where %s', (_case, change) => {
     expect(indexDisagreement({ ...stored('Plan_Index_B.pdf', 'C'), ...change })).toBeNull()

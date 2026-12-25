@@ -1,3 +1,4 @@
+import { arrivedNameIndexOf, type ArrivedNameIndex } from './arrived-name-index'
 import { documentDisplayName, readsAsFileName, splitDocumentName, type NamedDocument } from './display-name'
 import { printedRevisionCode, type RevisionFacts } from './revision-facts'
 
@@ -22,7 +23,7 @@ export interface IndexDisagreement {
 }
 
 export interface ReadDocument extends NamedDocument {
-  metadata: unknown
+  arrivedNameIndex?: ArrivedNameIndex | null
   contentHash?: string | null
   pageCount?: number | null
   revisionFacts?: RevisionFacts | null
@@ -48,21 +49,16 @@ function statedIndex(name: string): string | null {
   return ENDS_THE_NAME.test(withoutMarksOneByOne(after)) && !isShortForDatedFrom ? code : null
 }
 
-function recordedIn(metadata: unknown): { index: string; contentHash: string } | null {
-  const recorded = (metadata as { arrivedNameIndex?: { index?: unknown; contentHash?: unknown } } | null | undefined)?.arrivedNameIndex
-  return typeof recorded?.index === 'string' && typeof recorded.contentHash === 'string' ? { index: recorded.index, contentHash: recorded.contentHash } : null
-}
-
 /** A replaced document keeps its old name, so what the arriving name states is recorded with the content. */
 export function deliveryOf(file: { name: string; copyOf?: { metadata: unknown } }, contentHash: string) {
   const index = file.copyOf ? null : statedIndex(file.name)
-  const recorded = file.copyOf ? recordedIn(file.copyOf.metadata) : index && { index, contentHash }
+  const recorded = file.copyOf ? arrivedNameIndexOf(file.copyOf.metadata) : index && { index, contentHash }
   return recorded ? { arrivedNameIndex: recorded } : {}
 }
 
 /** One page, one title block, against a name that still states the index its content arrived under. */
 export function indexDisagreement(document: ReadDocument): IndexDisagreement | null {
-  const recorded = recordedIn(document.metadata)
+  const recorded = document.arrivedNameIndex
   const printed = printedRevisionCode(document.revisionFacts?.revision)
   if (!recorded || recorded.contentHash !== document.contentHash || document.pageCount !== 1 || !printed || !COMPARABLE.test(printed)) return null
   const name = documentDisplayName(document)

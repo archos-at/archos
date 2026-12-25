@@ -9,12 +9,10 @@ vi.mock('./revision-links-loader', () => ({ loadRevisionLinks: vi.fn(async () =>
 vi.mock('@/lib/annotations/repository', () => ({ tallyLiveMarks: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/assignments/service', () => ({ listAssignmentsWithoutAccessCheck: vi.fn(async () => ({})) }))
 vi.mock('@/lib/authz/feature-flags', () => ({ isCollaborationEnabled: vi.fn(() => false) }))
-vi.mock('@/lib/sheets/drawn-documents', () => ({ documentsDrawnOnPageOne: vi.fn(async () => new Set(['doc-1'])) }))
 
 import { tallyLiveMarks } from '@/lib/annotations/repository'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { memberReader } from './document-reader'
-import { deliveryOf } from './index-in-name'
 import type { DocumentListRow } from './repository'
 import { toListedDocuments } from './shelf-listing'
 
@@ -63,25 +61,5 @@ describe('toListedDocuments: the open Anmerkungen on each row', () => {
       ['doc-1', { open: 2, proposed: 1, forYou: 1 }],
       ['doc-2', null],
     ])
-  })
-})
-
-describe('toListedDocuments: a file name that contradicts its title block', () => {
-  it('says the name’s index on a drawing and not on a letter, without handing out what the row recorded', async () => {
-    const named = (id: string) => ({
-      ...row(id),
-      filename: 'Plan_Index_B.pdf',
-      contentHash: 'sha256:aa',
-      screenedHash: 'sha256:aa',
-      pageCount: 1,
-      metadata: deliveryOf({ name: 'Plan_Index_B.pdf' }, 'sha256:aa'),
-      revisionFacts: { revision: 'C' },
-    })
-
-    const [drawing, letter] = await toListedDocuments(session, [named('doc-1'), named('doc-2')], memberReader('user-anna'))
-
-    expect(drawing.revisionFacts).toEqual({ revision: 'C', fileNameSaysIndex: 'B' })
-    expect(letter.revisionFacts).toEqual({ revision: 'C' })
-    expect(drawing).not.toHaveProperty('metadata')
   })
 })

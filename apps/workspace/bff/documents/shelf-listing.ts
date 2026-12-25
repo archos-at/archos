@@ -11,8 +11,7 @@ import type { DocumentLevelPage, DocumentListRow } from './repository'
 import { keepReadable, type ListingReader, type ShelfReader } from './document-reader'
 import { canRetryRow } from './retry-policy'
 import { quarantineVerdictOf, type QuarantineVerdict } from '@/lib/upload-screening/quarantine'
-import { indexDisagreement, withIndexInName } from './index-in-name'
-import { documentsDrawnOnPageOne } from '@/lib/sheets/drawn-documents'
+import { arrivedNameIndexOf, type ArrivedNameIndex } from './arrived-name-index'
 
 export type ListedDocument = Omit<
   DocumentListRow,
@@ -31,6 +30,7 @@ export type ListedDocument = Omit<
     retryable?: boolean
     revision?: RevisionLinks | null
     sourceDeletedAt?: string | null
+    arrivedNameIndex?: ArrivedNameIndex | null
     marks?: MarkTally | null
     quarantine: QuarantineVerdict | null
   }
@@ -49,9 +49,7 @@ export async function toListedDocuments(
 ): Promise<ListedDocument[]> {
   const reconciled = keepReadable(await reconcileDocumentStatuses(rows, session.organizationId, 'read'), reader)
 
-  const named = reconciled.filter((row) => indexDisagreement(row)).map((row) => row.id)
-  const [drawn, revision, marks] = await Promise.all([
-    documentsDrawnOnPageOne(session.organizationId, named, reader),
+  const [revision, marks] = await Promise.all([
     loadRevisionLinks(session, reconciled, reader),
     tallyLiveMarks(
       session.organizationId,
@@ -74,7 +72,6 @@ export async function toListedDocuments(
       ...row
     }) => ({
       ...row,
-      revisionFacts: withIndexInName({ ...row, metadata }, drawn.has(row.id)) ?? undefined,
       quarantine: quarantineVerdictOf({ quarantine }),
       retryable: canRetryRow({
         status: row.status,
@@ -84,6 +81,7 @@ export async function toListedDocuments(
         ingestRetryable,
       }),
       sourceDeletedAt: sourceDeletedAtOf(metadata),
+      arrivedNameIndex: arrivedNameIndexOf(metadata),
       revision: revision.get(row.id) ?? null,
       marks: marks.get(row.id) ?? null,
     })

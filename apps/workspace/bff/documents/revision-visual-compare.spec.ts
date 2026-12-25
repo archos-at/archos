@@ -9,13 +9,12 @@ import type { Document } from '@/lib/db/schema/documents'
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn() }))
-vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ shelfReaderFor: vi.fn() }))
 vi.mock('@/lib/sheets/drawn-documents', () => ({ documentsDrawnOnPageOne: vi.fn(async () => new Set(['doc-b', 'doc-a'])) }))
 
 import { getAccessibleDocument } from './access'
 import { deliveryOf } from './index-in-name'
 import { reconcileDocumentStatuses } from './reconcile-status'
-import { compareRevisionVisually } from './revision-compare-service'
+import { compareRevisionVisually } from './revision-visual-compare'
 import { NO_VISIBLE_CHANGE, parseRevisionVisualChanges } from './revision-compare-types'
 
 const session = { userId: 'user-1', organizationId: 'org-1', email: 'a@b.test' } as AuthorizedSession

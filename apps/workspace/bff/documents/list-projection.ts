@@ -5,6 +5,8 @@ import type { DocumentWireRow } from '@/features/documents/lib/file-item'
 import type { ProjectFolderRow } from '@/lib/projects/folder-service'
 import type { ListedDocument } from './shelf-listing'
 import { summarizeDocumentVersions } from './lifecycle'
+import { indexDisagreement, withIndexInName } from './index-in-name'
+import { documentsDrawnOnPageOne } from '@/lib/sheets/drawn-documents'
 import { entryIdsForDocuments } from '@/lib/base-knowledge/store/document-entries'
 import { mailThreadsOfDocuments, type DocumentMailThread } from '@/lib/mail-thread/document-threads'
 import { pageFactsOf } from '@/lib/pages/shelf-facts'
@@ -66,17 +68,20 @@ export async function toDocumentWireRows(
   const { organizationId } = session
   const ids = rows.map((row) => row.id)
   const shelfIds = officeShelf ? ids : []
-  const [versions, entries, threads, pages] = await Promise.all([
+  const contradicted = rows.filter((row) => indexDisagreement(row)).map((row) => row.id)
+  const [versions, entries, threads, pages, drawn] = await Promise.all([
     summarizeDocumentVersions(organizationId, ids),
     entryIdsForDocuments(organizationId, shelfIds),
     officeShelf ? new Map() : mailThreadsOfDocuments(organizationId, ids),
     pageFactsOf(session, rows),
+    documentsDrawnOnPageOne(organizationId, contradicted),
   ])
   return rows.map((row) => {
     const listed = toDocumentWireRow(row, versions.get(row.id))
     const pageFacts = pages.get(row.id) ?? null
     return {
       ...listed,
+      revisionFacts: withIndexInName(row, drawn.has(row.id)),
       editedAt: pageFacts?.editedAt ?? listed.editedAt,
       baseKnowledgeEntryId: entries.get(row.id) ?? null,
       mailThread: threads.get(row.id) ?? null,
