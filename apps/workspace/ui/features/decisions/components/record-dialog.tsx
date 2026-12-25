@@ -141,10 +141,12 @@ export function RecordDialog({
   }, [recording.kind, typed, holding, matters, draft.changes, folderToAskAbout])
   const candidates = (earlier ? [earlier] : beside).filter((one) => coversAll(draft, one))
   const changes = candidates.find(({ id }) => id === draft.changes)?.id ?? null
+  const ended = recording.kind === 'new' && recording.after?.confirmedByUserId ? recording.after : null
   const write = async (replaced: string | null, place: Pick<Draft, 'folder' | 'appliesTo'>, besides: readonly SameMatter[] = []): Promise<DecisionView> => {
     if (question) return decideQuestion(projectId, question.id, { revision: question.revision, statement, ...decided, ...reason })
     const appliesTo = place.appliesTo?.trim()
     const folder = place.folder?.trim()
+    const replaces = isQuestion ? [] : [...(ended && coversAll(place, ended) ? [ended.id] : []), ...(replaced ? [replaced] : [])]
     return recordDecision(projectId, {
       newDecisionId,
       statement,
@@ -152,7 +154,7 @@ export function RecordDialog({
       ...(folder && { folder }),
       ...(appliesTo && { appliesTo }),
       ...reason,
-      ...(!isQuestion && replaced && { replaces: [replaced] }),
+      ...(replaces.length > 0 && { replaces }),
       ...(besides.length > 0 && { beside: besides.map(({ id }) => id) }),
       ...((draft.internal || readersAsked) && { internal: draft.internal }),
       ...(draft.attached.length > 0 && { documentIds: draft.attached.map(({ id }) => id) }),

@@ -479,15 +479,15 @@ describe('answering', () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 
-  it('says on the page of one that no longer holds what does, in the same place, and is not asked about the rest of the folder', async () => {
-    log = [decision(1, 'Holzwolldecke', { folder: 'Decken', appliesTo: 'Haus B', standing: 'outdated' }), decision(3, 'Übergabe im März', { folder: 'Decken', appliesTo: 'Haus B' })]
+  it.each([{ held: true }, { held: false }])('says on the page of one that no longer holds what does, in the same place, and is not asked about the rest of the folder (held: $held)', async ({ held }) => {
+    log = [decision(1, 'Holzwolldecke', { folder: 'Decken', appliesTo: 'Haus B', standing: 'outdated', confirmedByUserId: held ? 'someone' : null }), decision(3, 'Übergabe im März', { folder: 'Decken', appliesTo: 'Haus B' })]
     write = () => ok({ decision: decision(2, 'Gipsdecke', { folder: 'Decken' }) })
     const user = show(log[0])
     expect(screen.getByTestId('decision-standing')).toHaveTextContent('No longer holds')
     await press(user, 'instead')
     await user.type(await screen.findByTestId('decision-statement'), 'Gipsdecke{Enter}')
     await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Gipsdecke', decidedByUserId: 'me', folder: 'Decken', appliesTo: 'Haus B' })
+    expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Gipsdecke', decidedByUserId: 'me', folder: 'Decken', appliesTo: 'Haus B', ...(held && { replaces: [log[0].id] }) })
   })
 
   it('gives the focus back to what opened a window', async () => {
