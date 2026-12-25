@@ -404,6 +404,7 @@ const READS_WITHOUT_PROJECT_CONTENT: Readonly<Record<string, string>> = {
   'citation-style-get': "the office country's released citation style, a platform record that belongs to no project",
   'inbox-summary-get': 'a count of waiting items, no item',
   'organization-cad-updates-get': 'when the office’s computers take a new version of the connector, and which version is the newest',
+  'organization-cad-reports-get': 'what the office’s computers report on how the connector is used, and who chose it',
   'feedback-report-list': "the person's own product feedback to the product team, which belongs to no project",
   'feedback-office-report-list': "the office's product feedback to the product team, which belongs to no project",
   'office-shelf-folder-list': 'the office shelf, which belongs to no project',

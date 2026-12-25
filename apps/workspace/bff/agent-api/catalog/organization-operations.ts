@@ -40,7 +40,8 @@ export const organizationGet = mergeOperations({
     'holds with their entity, reason and id, which needs the compliance permission; `computers` the computers whose ' +
     'Archicad is connected, whose they are and when last seen, which needs org:members:manage; `model-copies` which ' +
     'Archicad models leave copies in which project, since when; `cad-updates` when the computers take a new version of the ' +
-    'Archicad connection, as the office chose, and the newest version there is. Confirm a convention or place a ' +
+    'Archicad connection, as the office chose, and the newest version there is; `cad-reports` what those computers report on ' +
+    'how the connection is used, as the office chose. Confirm a convention or place a ' +
     'hold with organization-change.',
   discriminator: 'view',
   variants: routesNamed(ROUTES, MERGED_ROUTES['organization-get']),
@@ -81,7 +82,8 @@ export const organizationChange = mergeOperations({
     'permission and answers the hold. Releasing one is the person’s own decision, with control-change. ' +
     '`computer-end` ends the connection of a lost or stolen computer (`deviceId` from organization-get `view: computers`): its access ' +
     'is dead at once, but its person stays signed in to their browser until they end that in their profile; needs org:members:manage. ' +
-    '`cad-updates` chooses when the office’s computers take a new version of the Archicad connection, or says yes to one; needs org:settings:manage.',
+    '`cad-updates` chooses when the office’s computers take a new version of the Archicad connection, or says yes to one; needs org:settings:manage. ' +
+    '`cad-reports` chooses what those computers report on how the connection is used (`level` on, errors or off); needs org:settings:manage.',
   discriminator: 'act',
   variants: routesNamed(ROUTES, MERGED_ROUTES['organization-change']),
 })

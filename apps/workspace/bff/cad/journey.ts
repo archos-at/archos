@@ -73,7 +73,7 @@ export interface CadWhere {
   uuid?: string
 }
 
-/** A step of a computer is kept only as far as its IT allows; a step without one, such as a download, always. */
+/** A step of a computer is kept only as far as its IT and its office allow (`reportedComputer`); a step without one, such as a download, always. */
 export function captureCadStep<S extends CadStep>({ owner, computer, program, timestamp, uuid }: CadWhere, step: S, properties: CadJourney[S]): boolean {
   if (computer && !telemetryAllows(computer.telemetry, signalOf(step, properties))) return false
   return captureServer({

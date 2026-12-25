@@ -6848,6 +6848,20 @@
     "organization-cad-updates-get"
    ]
   },
+  "organization-get#cad-reports": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-cad-reports-get"
+   ]
+  },
   "organization-get#usage": {
    "kind": "variant",
    "domain": "organization",
@@ -7259,6 +7273,20 @@
    "reason": null,
    "routes": [
     "organization-cad-updates-set"
+   ]
+  },
+  "organization-change#cad-reports": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-cad-reports-set"
    ]
   },
   "design-system-get#resolved": {

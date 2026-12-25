@@ -521,7 +521,7 @@ describe('the decision about a change', () => {
   })
 })
 
-const showing = (models: CadModelView[]): Promise<CadConnectionView> => Promise.resolve({ sharesModels: true, installers: [], devices: [], models })
+const showing = (models: CadModelView[]): Promise<CadConnectionView> => Promise.resolve({ sharesModels: true, officeReports: 'on', installers: [], devices: [], models })
 
 describe('the doorway', () => {
   beforeEach(() => {

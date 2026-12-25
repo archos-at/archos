@@ -21,6 +21,7 @@ import { createRoleSchema, updateRoleSchema } from '@/lib/authz/role-wire'
 import { createCredentialSchema, providerModeSchema } from '@/lib/llm-credentials/credential-wire'
 import { uploadScreeningPolicySchema } from '@/lib/upload-screening/policy'
 import type { AgentOperation } from '../operation'
+import { organizationCadReports } from './organization-cad-reports'
 import { organizationCadUpdates } from './organization-cad-updates'
 import { organizationComputers } from './organization-computers'
 import { organizationModelSharing } from './organization-model-sharing'
@@ -533,6 +534,7 @@ export const organizationOperations = [
   ...organizationModelSharing,
   ...organizationComputers,
   ...organizationCadUpdates,
+  ...organizationCadReports,
   {
     name: 'organization-deleted-folder-content-get',
     domain: 'organization',

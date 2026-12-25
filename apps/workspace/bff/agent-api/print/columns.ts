@@ -2,6 +2,7 @@ import type { OperationName } from '../catalog'
 import { isRecord } from '../json-record'
 import { callOfRoute } from './call'
 import { cadChange, cadCheck, cadRead, cadShow } from './cad'
+import { officeReports } from './cad-reports'
 import { cadReleases, officeUpdates } from './cad-updates'
 import { isEmpty, type Row } from './cell'
 import { connectedComputers, modelCopies, modelSharing } from './connected-models'
@@ -340,6 +341,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'organization-model-sharing-get': modelSharing,
   'organization-computers-get': connectedComputers,
   'organization-cad-updates-get': officeUpdates,
+  'organization-cad-reports-get': officeReports,
   'platform-cad-releases-get': cadReleases,
   'organization-model-copies-get': modelCopies,
   'connector-overview-get': connectors,

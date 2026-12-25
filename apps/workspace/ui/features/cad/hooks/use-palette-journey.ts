@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { noteCadProgramTelemetry } from '@/lib/analytics/cad-program'
 import { capturePosthog, capturePosthogException, stopPosthogReplay } from '@/lib/analytics/posthog'
+import { stricterTelemetry, type CadTelemetry } from '@/lib/cad/machine-telemetry'
 import { isPaletteAtWork, paletteStepOf, type PaletteStep } from '../lib/palette-steps'
 import type { Station } from '../lib/station'
 import type { CadHostState } from './use-cad-host'
@@ -30,8 +31,9 @@ function tell(step: PaletteStep): void {
     })
 }
 
-export function usePaletteJourney({ inside, status }: CadHostState, station: Station): void {
-  const telemetry = status?.telemetry ?? null
+/** `office`: what the office lets its computers report, null until known; until both are known only failures are told. */
+export function usePaletteJourney({ inside, status }: CadHostState, station: Station, office: CadTelemetry | null): void {
+  const telemetry = status?.telemetry && office ? stricterTelemetry(status.telemetry, office) : null
   const state = status?.state ?? null
   useEffect(() => {
     if (!inside) return

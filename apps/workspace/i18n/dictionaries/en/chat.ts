@@ -1515,6 +1515,8 @@ export const chat = {
         modelCopiesDelete: { doing: 'Deletes all copies of the model', done: 'All copies of the model deleted', name: 'Delete all copies of the model' },
         cadUpdatesRead: { doing: 'Reads when the office’s computers take a new version', done: 'Read when the office’s computers take a new version', name: 'Read when the computers take a new version' },
         cadUpdatesSet: { doing: 'Sets when the office’s computers take a new version', done: 'Set when the office’s computers take a new version', name: 'Set when the computers take a new version' },
+        cadReportsRead: { doing: 'Reads what the office’s computers report', done: 'Read what the office’s computers report', name: 'Read what the computers report' },
+        cadReportsSet: { doing: 'Sets what the office’s computers report', done: 'Set what the office’s computers report', name: 'Set what the computers report' },
         computersRead: { doing: 'Reads the connected computers', done: 'Connected computers read', name: 'Read the connected computers' },
         computerEnd: { doing: 'Ends the connection of the computer', done: 'Connection of the computer ended', name: 'End the connection of the computer' },
         openModelUnlink: { doing: 'Removes the model from the project', done: 'Model removed from the project', name: 'Remove the model from the project' },

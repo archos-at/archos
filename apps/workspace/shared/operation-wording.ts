@@ -277,6 +277,8 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'office-shelf-root-sort-start': { step: 'documents', phrase: 'rootSort', card: 'operation_proposal' },
   'organization-cad-updates-get': { step: 'office', phrase: 'cadUpdatesRead', card: null },
   'organization-cad-updates-set': { step: 'office', phrase: 'cadUpdatesSet', card: 'operation_proposal' },
+  'organization-cad-reports-get': { step: 'office', phrase: 'cadReportsRead', card: null },
+  'organization-cad-reports-set': { step: 'office', phrase: 'cadReportsSet', card: 'operation_proposal' },
   'organization-computer-end': { step: 'office', phrase: 'computerEnd', card: 'operation_proposal', destructive: true },
   'organization-computers-get': { step: 'office', phrase: 'computersRead', card: null },
   'organization-countries-get': { step: 'corpus', phrase: 'knowledgeRead', card: null },

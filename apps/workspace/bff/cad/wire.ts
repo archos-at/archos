@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { cadCautionSchema, type CadCaution } from './caution-wire'
-import { CAD_TELEMETRY } from './machine-telemetry'
+import { CAD_TELEMETRY, type CadTelemetry } from './machine-telemetry'
 import { cadMeasuredFromSchema } from './read-wire'
 import { compositeLayersSchema, type CadPicture, type CadPlan } from './picture'
 import type { CadInstaller } from './setup-wire'
@@ -537,6 +537,7 @@ export interface CadDeviceView {
 
 export interface CadConnectionView {
   sharesModels: boolean
+  officeReports: CadTelemetry
   installers: CadInstaller[]
   devices: CadDeviceView[]
   models: CadModelView[]

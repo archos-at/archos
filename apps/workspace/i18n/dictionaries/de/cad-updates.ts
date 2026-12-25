@@ -27,6 +27,14 @@ export const cadUpdates: typeof en = {
     chosen: 'Gewählt {time}',
     readOnly: 'Das ändert, wer die Einstellungen des Büros verwalten darf.',
   },
+  reports: {
+    title: 'Was die Rechner melden',
+    description: 'Die Rechner mit Archicad melden, wie {productName} genutzt wird und was schiefging, damit wir Fehler finden. Hier wählt das Büro für alle.',
+    on: 'Nutzung und Fehler',
+    errors: 'Nur Fehler',
+    off: 'Nichts außer der Verbindung',
+    perComputer: 'Je Rechner kann Ihre IT weniger einstellen, wie es im {itText} steht; es gilt, was weniger meldet.',
+  },
   computer: {
     automatic: 'aktualisiert sich selbst',
     notify: 'neue Versionen installiert Ihre IT',

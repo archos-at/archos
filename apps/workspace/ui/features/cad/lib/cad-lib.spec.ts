@@ -145,7 +145,7 @@ describe('where the person stands', () => {
     problems: [],
   }
   const connection = (over: Partial<CadConnectionView>): CadConnectionView => ({
-    sharesModels: true, installers: [],
+    sharesModels: true, officeReports: 'on', installers: [],
     devices: [device],
     models: [],
     ...over,

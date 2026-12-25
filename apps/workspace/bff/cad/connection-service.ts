@@ -16,6 +16,7 @@ import { CODE_LIFETIME_MS, cadTokens } from './credential'
 import type { CadCode } from './link-wire'
 import { insertCode, listDevices, listLiveModels, unlinkProject, type LiveModel } from './device-repository'
 import { installerAddress, listInstallers } from './installers'
+import { officeReports } from './office-reports'
 import { captureCadStep, noteCadStep } from './journey'
 import { tellPerson, type CadOwner } from './live'
 import { linkToModel, type LinkChoice } from './states/model-link'
@@ -37,9 +38,15 @@ export async function requireCadProject(session: AuthorizedSession, projectId: s
 export async function getConnection(session: AuthorizedSession, now = new Date()): Promise<CadConnectionView> {
   requireCadConnector(session)
   const owner = personOf(session)
-  const [devices, live, sharesModels, installers] = await Promise.all([listDevices(owner), listLiveModels(owner, now), modelSharingOn(session.organizationId), listInstallers()])
+  const [devices, live, sharesModels, reports, installers] = await Promise.all([
+    listDevices(owner),
+    listLiveModels(owner, now),
+    modelSharingOn(session.organizationId),
+    officeReports(session.organizationId),
+    listInstallers(),
+  ])
   const models = await withoutLostProjects(session, live)
-  return { sharesModels, installers, devices: devices.map((device) => deviceView(device, now)), models: models.map(modelView) }
+  return { sharesModels, officeReports: reports, installers, devices: devices.map((device) => deviceView(device, now)), models: models.map(modelView) }
 }
 
 export async function getInstaller(session: AuthorizedSession, system: string | undefined): Promise<Response> {

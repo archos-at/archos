@@ -10,6 +10,9 @@ features:
     When installing ARCHOS in Archicad fails, the installer now tells ARCHOS how it ended and why, as far as
     your office's IT allows, also on a computer that was never connected, so we can help without asking you
     for the installer's log. This report carries no name, no office and no path or name of the computer.
+  - >
+    Whoever manages your office's settings can choose the same for every computer at once, under Archicad
+    in the organization settings. Where the office and the IT differ, the one that reports less holds.
 improvements:
   - >
     The Archicad palette is never recorded on screen, and in the browser a recording shows a model change and

@@ -366,7 +366,7 @@ describe('the offer to set the program up', () => {
 
 describe('the connection in the profile', () => {
   const card = (devices: ReturnType<typeof device>[]) =>
-    draw({ connection: { sharesModels: true, installers: [], devices, models: [] } }, <CadConnectionCard />)
+    draw({ connection: { sharesModels: true, officeReports: 'on', installers: [], devices, models: [] } }, <CadConnectionCard />)
 
   it('leads a person without a computer to the page', async () => {
     card([])
@@ -459,7 +459,7 @@ describe('the connection in the profile', () => {
 
   it('ends the connection of a computer on the second press, and shows it gone', async () => {
     const devices = [device()]
-    const scene = { connection: { sharesModels: true, installers: [], devices, models: [] } }
+    const scene = { connection: { sharesModels: true, officeReports: 'on' as const, installers: [], devices, models: [] } }
     const connection = () => Promise.resolve({ ...scene.connection, devices: [...devices] })
     const removeDevice = vi.fn(async () => void devices.pop())
     draw(scene, <CadConnectionCard />, { ...fakeCadClient(scene), connection, removeDevice })

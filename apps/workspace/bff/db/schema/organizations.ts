@@ -39,4 +39,6 @@ export const DEDICATED_ROUTE_SETTINGS = {
     'who switched the sharing of CAD models and when is written by PUT /api/organization/model-sharing with the switch itself',
   cadUpdates:
     'when the computers of the office take a new version of the CAD connector is changed through PUT /api/organization/cad-updates, which validates the choice and audits it',
+  cadReports:
+    'what the computers of the office report on how the CAD connector is used is changed through PUT /api/organization/cad-reports, which validates the level and audits it',
 } as const

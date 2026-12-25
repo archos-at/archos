@@ -8,6 +8,8 @@ vi.mock('@/lib/analytics/posthog-server', () => ({
   serverEventIdentity: (distinctId: string) => ({ distinctId, properties: {}, options: {} }),
   serverSuperProperties: () => ({ release: 'test', service: 'workspace' }),
 }))
+const officeLevel = vi.hoisted(() => ({ now: 'on' as 'on' | 'errors' | 'off' }))
+vi.mock('./office-reports', () => ({ officeReports: vi.fn(async () => officeLevel.now) }))
 vi.mock('./computer-facts', async () => {
   const actual = await vi.importActual<typeof import('./computer-facts')>('./computer-facts')
   return { ...actual, recordComputerFacts: vi.fn(async (device, facts) => ({ ...device, ...facts })), findComputer: vi.fn() }
@@ -47,6 +49,18 @@ describe('a report a computer sends on itself', () => {
     captureServer.mockClear()
     vi.mocked(recordComputerFacts).mockClear()
     resetFailureWindowsForTests()
+    officeLevel.now = 'on'
+  })
+
+  it('keeps to the office where it chose less than the IT: nothing under off, only failures under errors', async () => {
+    officeLevel.now = 'off'
+    await acceptReport(device, report('on'))
+    expect(events()).toEqual([])
+    expect(exceptions()).toEqual([])
+    officeLevel.now = 'errors'
+    await acceptReport(device, report('on'))
+    expect(events().map(({ event, properties }) => [event, properties.outcome, properties.telemetry])).toEqual([['cad_install_finished', 'no_rights', 'errors']])
+    expect(exceptions().length).toBeGreaterThan(0)
   })
 
   it('first writes what its IT allows and the versions it runs', async () => {

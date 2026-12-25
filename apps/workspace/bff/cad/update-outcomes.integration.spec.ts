@@ -119,6 +119,21 @@ describe.skipIf(!url)('updates of the connector, against Postgres', () => {
     expect(updateEvents().map(({ event }) => event)).toEqual(counted)
   })
 
+  it('tells product analytics only failures once the office chose errors, though the IT of the computer allows everything', async () => {
+    const { saveOfficeReports } = await import('./office-reports')
+    const manager = sessionOf('user_anna', ORG, [ORG_PERMISSIONS.settingsManage])
+    const machine = await machineOf(BEN)
+    await saveOfficeReports(manager, { level: 'errors' }, new Request('https://office.test'))
+    try {
+      captureServer.mockClear()
+      await machine.sync({ telemetry: 'on', updates: [told('staged', '2026-12-24T09:00:00Z'), told('failed', '2026-12-24T09:30:00Z', 'sha256')] })
+      expect(await updatesSeenBy(BEN)).toEqual(['staged', 'failed'])
+      expect(updateEvents()).toEqual([expect.objectContaining({ event: 'cad_update_failed', properties: expect.objectContaining({ telemetry: 'errors' }) })])
+    } finally {
+      await saveOfficeReports(manager, { level: 'on' }, new Request('https://office.test'))
+    }
+  })
+
   it('shows the office what the IT of each computer set and the newest update it told of', async () => {
     const machine = await machineOf(BEN)
     await machine.sync({ machineUpdates: 'automatic', updates: [told('staged', '2026-12-24T09:00:00Z'), told('rolled_back', '2026-12-24T10:00:00Z', 'no_status')] })

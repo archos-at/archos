@@ -10,6 +10,10 @@ export const CAD_AUDIT_SCHEMAS = /** @type {const} */ ({
     targets: [{ type: 'cad_model' }],
     metadata: { projectId: 'string', documentId: 'string', copies: 'number' },
   },
+  'org.cad_reports.updated': {
+    targets: [{ type: 'organization' }],
+    metadata: { level: 'string', previous: 'string' },
+  },
   'org.cad_updates.updated': {
     targets: [{ type: 'organization' }],
     metadata: { mode: 'string', previous: 'string', delayDays: 'number', approvedVersion: 'string' },

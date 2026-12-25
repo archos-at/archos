@@ -2,7 +2,7 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { getPosthogServer, organizationProperties, serverEventIdentity, serverSuperProperties } from '@/lib/analytics/posthog-server'
 import type { CadDevice } from '@/lib/db/schema/cad'
-import { computerOf, recordComputerFacts, type CadComputer } from './computer-facts'
+import { recordComputerFacts, reportedComputer, type CadComputer } from './computer-facts'
 import { captureCadStep, computerProperties } from './journey'
 import { telemetryAllows } from './machine-telemetry'
 import type { CadFailure, CadInstallRecord, CadReport } from './report-wire'
@@ -124,7 +124,7 @@ export async function acceptReport(device: CadDevice, report: CadReport, now = n
     ...(report.addonVersion ? { addonVersion: report.addonVersion } : {}),
     ...(report.archicadLanguage ? { cadLanguage: report.archicadLanguage } : {}),
   })
-  const computer = { ...computerOf(recorded), connectorVersion: report.connectorVersion }
+  const computer = { ...(await reportedComputer(recorded)), connectorVersion: report.connectorVersion }
   for (const install of report.installs) noteInstall(computer, install, now.getTime())
   if (!telemetryAllows(computer.telemetry, 'failure')) return
   for (const failure of report.failures) noteFailure(computer, failure, now.getTime())

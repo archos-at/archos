@@ -40,26 +40,38 @@ beforeEach(() => {
 
 describe('what the palette tells of itself', () => {
   it('says nothing in a browser', () => {
-    renderHook(() => usePaletteJourney({ looked: true, inside: false, status: null }, waiting('signed-out')))
+    renderHook(() => usePaletteJourney({ looked: true, inside: false, status: null }, waiting('signed-out'), 'on'))
     expect(posthog.capturePosthog).not.toHaveBeenCalled()
     expect(posthog.stopPosthogReplay).not.toHaveBeenCalled()
   })
 
   it('stops replay, keeps the level its IT set, and says it was opened once the program told that level', () => {
-    const { rerender } = renderHook(({ said }) => usePaletteJourney(inside(said), linked), {
+    const { rerender } = renderHook(({ said }) => usePaletteJourney(inside(said), linked, 'on'), {
       initialProps: { said: status('starting', { telemetry: null }) as HostStatus | null },
     })
     expect(posthog.stopPosthogReplay).toHaveBeenCalled()
     expect(events()).toEqual([])
     rerender({ said: status('connected', { telemetry: 'errors' as CadTelemetry }) })
     rerender({ said: status('connected', { telemetry: 'on' as CadTelemetry }) })
-    renderHook(() => usePaletteJourney(inside(status('connected')), linked))
+    renderHook(() => usePaletteJourney(inside(status('connected')), linked, 'on'))
     expect(posthog.capturePosthog.mock.calls).toEqual([['cad_palette_opened', { state: 'connected' }]])
     expect(window.sessionStorage.getItem('cad-program-telemetry')).toBe('on')
   })
 
+  it('keeps to the office where it allows less than the IT, and tells nothing but failures until the office is known', () => {
+    const { rerender } = renderHook(({ office }) => usePaletteJourney(inside(status('connected')), linked, office), {
+      initialProps: { office: null as CadTelemetry | null },
+    })
+    expect(events()).toEqual([])
+    expect(window.sessionStorage.getItem('cad-program-telemetry')).toBe('untold')
+    rerender({ office: 'errors' })
+    expect(window.sessionStorage.getItem('cad-program-telemetry')).toBe('errors')
+    rerender({ office: 'off' })
+    expect(window.sessionStorage.getItem('cad-program-telemetry')).toBe('off')
+  })
+
   it('tells a signed-out palette once while it stays so, and again after it was at work in between', () => {
-    const { rerender } = renderHook(({ station }) => usePaletteJourney(inside(status('connected')), station), {
+    const { rerender } = renderHook(({ station }) => usePaletteJourney(inside(status('connected')), station, 'on'), {
       initialProps: { station: waiting('signed-out') },
     })
     rerender({ station: waiting('loading') })
@@ -71,7 +83,7 @@ describe('what the palette tells of itself', () => {
 
   it('names what the add-on reports as a failure, grouped by its reason, and never the model or the office', () => {
     renderHook(() =>
-      usePaletteJourney(inside(status('problem', { reason: 'connector_missing' })), waiting('missing'))
+      usePaletteJourney(inside(status('problem', { reason: 'connector_missing' })), waiting('missing'), 'on')
     )
     expect(posthog.capturePosthog).toHaveBeenCalledWith('cad_palette_problem', {
       kind: 'missing',

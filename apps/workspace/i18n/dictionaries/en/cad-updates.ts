@@ -25,6 +25,14 @@ export const cadUpdates = {
     chosen: 'Chosen {time}',
     readOnly: 'Whoever may manage the settings of the office changes this.',
   },
+  reports: {
+    title: 'What the computers report',
+    description: 'The computers with Archicad report how {productName} is used and what went wrong, so we find faults. The office chooses here for all of them.',
+    on: 'Use and faults',
+    errors: 'Only faults',
+    off: 'Nothing beyond the connection',
+    perComputer: 'Your IT can set less per computer, as the {itText} says; whichever reports less holds.',
+  },
   computer: {
     automatic: 'updates itself',
     notify: 'your IT installs new versions',

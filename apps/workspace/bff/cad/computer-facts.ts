@@ -4,7 +4,8 @@ import { getDb } from '@/lib/db'
 import { cadDevices, cadInstances, type CadDevice, type CadInstance } from '@/lib/db/schema/cad'
 import { withTenant } from '@/lib/db/tenant-context'
 import type { CadOwner } from './live'
-import type { CadTelemetry } from './machine-telemetry'
+import { stricterTelemetry, type CadTelemetry } from './machine-telemetry'
+import { officeReports } from './office-reports'
 
 /** What analytics may know of a computer: its system, its versions and what its IT allows; never its name or what it has open. */
 export interface CadComputer {
@@ -22,7 +23,7 @@ export interface CadProgram {
   tapirVersion: string | null
 }
 
-export const computerOf = (device: CadDevice): CadComputer => ({
+const computerOf = (device: CadDevice): CadComputer => ({
   id: device.id,
   owner: { organizationId: device.organizationId, userId: device.userId },
   platform: device.platform,
@@ -31,6 +32,11 @@ export const computerOf = (device: CadDevice): CadComputer => ({
   cadLanguage: device.cadLanguage,
   telemetry: device.telemetry,
 })
+
+export async function reportedComputer(device: CadDevice): Promise<CadComputer> {
+  const computer = computerOf(device)
+  return { ...computer, telemetry: stricterTelemetry(computer.telemetry, await officeReports(device.organizationId)) }
+}
 
 export const programOf = (instance: Pick<CadInstance, 'cadVersion' | 'addonVersion'>): CadProgram => ({
   cadVersion: instance.cadVersion,
@@ -47,7 +53,7 @@ const instancesOf = (owner: CadOwner) => and(eq(cadInstances.organizationId, own
 
 /** The person's own computer and, when asked, the program it runs; null once the computer is no longer connected. */
 export async function findComputer(owner: CadOwner, deviceId: string, instanceId?: string | null): Promise<CadPlace | null> {
-  return withTenant(owner, async () => {
+  const found = await withTenant(owner, async () => {
     const [device] = await getDb()
       .select()
       .from(cadDevices)
@@ -61,8 +67,9 @@ export async function findComputer(owner: CadOwner, deviceId: string, instanceId
           .where(and(instancesOf(owner), eq(cadInstances.deviceId, deviceId), eq(cadInstances.id, instanceId)))
           .limit(1)
       : []
-    return { computer: computerOf(device), program: instance ? programOf(instance) : null }
+    return { device, program: instance ? programOf(instance) : null }
   })
+  return found && { computer: await reportedComputer(found.device), program: found.program }
 }
 
 export type CadComputerFacts = Partial<Pick<CadDevice, 'telemetry' | 'addonVersion' | 'cadLanguage'>>

@@ -15,16 +15,16 @@ const LAPTOP = device({
 })
 
 const STATES: Record<string, CadScene> = {
-  'two-machines': { connection: { sharesModels: true, installers: INSTALLERS, devices: [device(), LAPTOP], models: [] } },
-  sharing: { connection: { sharesModels: true, installers: INSTALLERS, devices: [device()], models: [model()] }, shared: [sharedModel()] },
+  'two-machines': { connection: { sharesModels: true, officeReports: 'on', installers: INSTALLERS, devices: [device(), LAPTOP], models: [] } },
+  sharing: { connection: { sharesModels: true, officeReports: 'on', installers: INSTALLERS, devices: [device()], models: [model()] }, shared: [sharedModel()] },
   'sharing-asks': { connection: connection({ models: [model({ linkedModelId: null, shares: null })] }) },
   'sharing-paused': {
-    connection: { sharesModels: true, installers: INSTALLERS, devices: [device()], models: [model()] },
+    connection: { sharesModels: true, officeReports: 'on', installers: INSTALLERS, devices: [device()], models: [model()] },
     shared: [sharedModel({ standing: standing({ copying: pausedBy('Anna Berger', 30) }), current: false })],
   },
-  trouble: { connection: { sharesModels: true, installers: INSTALLERS, devices: [device({ problems: [{ reason: 'not_answering', message: 'x' }] })], models: [] } },
-  none: { connection: { sharesModels: true, installers: INSTALLERS, devices: [], models: [] } },
-  'none-no-file': { connection: { sharesModels: true, installers: [], devices: [], models: [] } },
+  trouble: { connection: { sharesModels: true, officeReports: 'on', installers: INSTALLERS, devices: [device({ problems: [{ reason: 'not_answering', message: 'x' }] })], models: [] } },
+  none: { connection: { sharesModels: true, officeReports: 'on', installers: INSTALLERS, devices: [], models: [] } },
+  'none-no-file': { connection: { sharesModels: true, officeReports: 'on', installers: [], devices: [], models: [] } },
   loading: { connection: 'loading' },
   failed: { connection: 'failed' },
 }

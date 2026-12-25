@@ -701,7 +701,8 @@
         "model-config": "organization-model-config-set",
         "model-config-activate": "organization-model-config-version-activate",
         "computer-end": "organization-computer-end",
-        "cad-updates": "organization-cad-updates-set"
+        "cad-updates": "organization-cad-updates-set",
+        "cad-reports": "organization-cad-reports-set"
       }
     },
     "organization-get": {
@@ -716,6 +717,7 @@
         "computers": "organization-computers-get",
         "model-copies": "organization-model-copies-get",
         "cad-updates": "organization-cad-updates-get",
+        "cad-reports": "organization-cad-reports-get",
         "usage": "organization-usage-get",
         "usage-notice": "organization-usage-notice-get",
         "budgets": "organization-budget-get"
@@ -3807,6 +3809,10 @@
       "body": true
     },
     "organization-budget-set": {
+      "body": true
+    },
+    "organization-cad-reports-get": {},
+    "organization-cad-reports-set": {
       "body": true
     },
     "organization-cad-updates-get": {},

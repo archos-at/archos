@@ -478,6 +478,7 @@ export const MERGED_ROUTES = {
     computers: 'organization-computers-get',
     'model-copies': 'organization-model-copies-get',
     'cad-updates': 'organization-cad-updates-get',
+    'cad-reports': 'organization-cad-reports-get',
     usage: 'organization-usage-get',
     'usage-notice': 'organization-usage-notice-get',
     budgets: 'organization-budget-get',
@@ -507,6 +508,7 @@ export const MERGED_ROUTES = {
     'model-config-activate': 'organization-model-config-version-activate',
     'computer-end': 'organization-computer-end',
     'cad-updates': 'organization-cad-updates-set',
+    'cad-reports': 'organization-cad-reports-set',
   },
   'design-system-get': {
     resolved: 'design-system-resolve',

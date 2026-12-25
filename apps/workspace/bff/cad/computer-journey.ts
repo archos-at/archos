@@ -1,7 +1,7 @@
 import 'server-only'
 import type { CadCall, CadDevice } from '@/lib/db/schema/cad'
 import { noteChangeSettled } from './change-journey'
-import { computerOf, findComputer, recordComputerFacts } from './computer-facts'
+import { findComputer, recordComputerFacts, reportedComputer } from './computer-facts'
 import { sameMachine } from './device-ending'
 import { liveSince } from './device-repository'
 import { captureCadStep, type CadCallEnd } from './journey'
@@ -14,7 +14,7 @@ const ownerOf = (device: CadDevice): CadOwner => ({ organizationId: device.organ
 export async function noteConnected(device: CadDevice, telemetry: CadTelemetry, before: readonly CadDevice[]): Promise<boolean> {
   const recorded = await recordComputerFacts(device, { telemetry })
   const again = before.some((one) => one.id !== device.id && sameMachine(one, device))
-  return captureCadStep({ owner: ownerOf(device), computer: computerOf(recorded) }, 'cad_computer_connected', { again })
+  return captureCadStep({ owner: ownerOf(device), computer: await reportedComputer(recorded) }, 'cad_computer_connected', { again })
 }
 
 /** `device` as it stood before this sync: a computer back after a while, or with another connector, is one more in use. */
@@ -27,7 +27,7 @@ export async function noteSync(device: CadDevice, report: CadSyncRequest, now: D
   return captureCadStep(
     {
       owner: ownerOf(device),
-      computer: { ...computerOf(recorded), connectorVersion: report.connectorVersion },
+      computer: { ...(await reportedComputer(recorded)), connectorVersion: report.connectorVersion },
       program: first ? { cadVersion: first.archicadVersion, tapirVersion: first.tapirVersion } : null,
     },
     'cad_computer_online',

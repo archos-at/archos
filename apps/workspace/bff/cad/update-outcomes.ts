@@ -3,7 +3,7 @@ import { getDb } from '@/lib/db'
 import type { CadDevice } from '@/lib/db/schema/cad'
 import { cadDeviceUpdates } from '@/lib/db/schema/cad-updates'
 import { withTenant } from '@/lib/db/tenant-context'
-import { computerOf } from './computer-facts'
+import { reportedComputer } from './computer-facts'
 import { captureCadStep, type CadStep } from './journey'
 import type { CadUpdateOutcome, CadUpdateTold } from './update-wire'
 
@@ -16,7 +16,7 @@ export const UPDATE_EVENTS = {
   withdrawn: 'cad_update_withdrawn',
 } as const satisfies Record<CadUpdateOutcome, CadStep>
 
-/** Keeps what a computer told of its updates, each once however often it is sent, and counts each the first time it comes, as far as the computer's IT allows. */
+/** Keeps what a computer told of its updates, each once however often it is sent, and counts each the first time it comes, as far as the computer's IT and its office allow. */
 export async function recordUpdatesTold(device: CadDevice, told: readonly CadUpdateTold[], now = new Date()): Promise<number> {
   if (told.length === 0) return 0
   const owner = { organizationId: device.organizationId, userId: device.userId }
@@ -40,8 +40,9 @@ export async function recordUpdatesTold(device: CadDevice, told: readonly CadUpd
       .onConflictDoNothing()
       .returning({ version: cadDeviceUpdates.version, part: cadDeviceUpdates.part, outcome: cadDeviceUpdates.outcome, reason: cadDeviceUpdates.reason })
   )
+  const computer = await reportedComputer(device)
   for (const one of kept) {
-    captureCadStep({ owner, computer: computerOf(device) }, UPDATE_EVENTS[one.outcome], {
+    captureCadStep({ owner, computer }, UPDATE_EVENTS[one.outcome], {
       version: one.version,
       from_version: fromVersion,
       part: one.part,

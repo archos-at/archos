@@ -534,7 +534,7 @@ export default function ModelMarksDevPage(): JSX.Element {
   const client = useMemo(
     () =>
       fakeCadClient({
-        connection: { installers: [], devices: [], sharesModels: true, models: scene ? [openModel({ linkedProjectId: PROJECT_ID })] : [] },
+        connection: { installers: [], devices: [], sharesModels: true, officeReports: 'on', models: scene ? [openModel({ linkedProjectId: PROJECT_ID })] : [] },
         show: params.has('missing') ? 'missing' : undefined,
       }),
     [scene]

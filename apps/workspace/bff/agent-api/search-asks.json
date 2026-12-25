@@ -2399,6 +2399,14 @@
         "neue Versionen der Archicad-Verbindung erst eine Woche nach Erscheinen auf die Rechner des Büros lassen"
       ]
     },
+    "organization-change#cad-reports": {
+      "en": [
+        "report only errors from the office computers with Archicad"
+      ],
+      "de": [
+        "von den Archicad-Rechnern des Büros nur Fehler melden lassen"
+      ]
+    },
     "organization-change#computer-end": {
       "en": [
         "end the connection of a stolen office computer"
@@ -2429,6 +2437,14 @@
       ],
       "de": [
         "wann die Rechner des Büros eine neue Version der Archicad-Verbindung bekommen"
+      ]
+    },
+    "organization-get#cad-reports": {
+      "en": [
+        "what do the office computers with Archicad report"
+      ],
+      "de": [
+        "was die Rechner des Büros mit Archicad melden"
       ]
     },
     "organization-get#computers": {

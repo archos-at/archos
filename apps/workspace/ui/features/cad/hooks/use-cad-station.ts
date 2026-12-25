@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useOnline } from '@/hooks/use-online'
 import type { CadEvent } from '@/lib/cad/live-events'
+import type { CadTelemetry } from '@/lib/cad/machine-telemetry'
 import type { CadConnectionView } from '@/lib/cad/wire'
 import { whoIsSignedIn } from '@/shared/session/who-is-signed-in'
 import type { HostStatus } from '../lib/host'
@@ -20,6 +21,7 @@ const RECOVERY_POLL_MS = 4_000
 /** A project just opened reaches the server within seconds; after this it is no longer waited for. */
 export const FIRST_PATIENCE_MS = 12_000
 export const LAST_PATIENCE_MS = 45_000
+const OUTSIDE_ANY_OFFICE: CadTelemetry = 'on'
 
 export interface CadStation {
   host: CadHostState
@@ -137,6 +139,6 @@ export function useCadStation(office: string | null = null): CadStation {
     useShownStore.setState({ focus: projectId && projectKey ? { projectId, projectKey } : null })
   }, [projectId, projectKey])
 
-  usePaletteJourney(host, station)
+  usePaletteJourney(host, station, signedOut ? OUTSIDE_ANY_OFFICE : (data?.officeReports ?? null))
   return { host, connection, station, pick }
 }

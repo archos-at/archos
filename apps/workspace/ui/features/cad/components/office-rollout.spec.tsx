@@ -162,6 +162,7 @@ describe('what the office sends its IT', () => {
     expect(more).toEqual([])
     expect(computer).toContain('Die Archicad-Datei bleibt hier.')
     expect(workspace).toMatch(/in Wien.*Ein Modell kommt erst als 3D-Kopie in ein Projekt, wenn die Person, die es in Archicad offen hat, einmal zustimmt\..*seinen Namen, seine Archicad-Version und die Namen der offenen Modelle.*wie [^ ]+ genutzt wird und was schiefging\. Das werten wir mit PostHog aus, einem Unternehmen in den Vereinigten Staaten, gespeichert in Deutschland\. Voreingestellt ist es an.*Ohne Projekt wird nichts kopiert/)
+    expect(workspace).toContain('Für alle Rechner schränkt das Büro es weiter unten unter „Was die Rechner melden“ ein, Ihre IT je Rechner')
     expect(provider).toMatch(/auch außerhalb der EU.*Die KI-Anbieter behalten nichts von Ihrem Büro\. Fragen, Dokumente und Antworten werden dort nicht gespeichert/)
     cleanup()
     keeping = { kind: 'allowed' }
@@ -351,7 +352,7 @@ describe('new versions, later', () => {
 
   it('tells the IT what a computer reports and how to keep it to failures or to nothing, in the same template', () => {
     card(WINDOWS, MACOS)
-    expect(text()).toMatch(/Einstellung „Telemetry“: „on“ \(Voreinstellung: wie es genutzt wird und was schiefging\), „errors“ \(nur was schiefging\) oder „off“ \(nichts außer dem, was die Verbindung braucht\)\. Sie steht in derselben Vorlage und demselben Profil wie „Updates“\./)
+    expect(text()).toMatch(/Einstellung „Telemetry“: „on“ \(Voreinstellung: wie es genutzt wird und was schiefging\), „errors“ \(nur was schiefging\) oder „off“ \(nichts außer dem, was die Verbindung braucht\)\. Sie steht in derselben Vorlage und demselben Profil wie „Updates“\. Hat das Büro in .+ weniger gewählt, gilt das\./)
     expect(text()).toContain('nur, wenn Sie unten „notify“ oder „off“ einstellen')
     expect(text()).toContain(`/Library/Application Support/WorkspacePanel/policy/${MAC_POLICY_DOMAIN}.mobileconfig`)
   })
