@@ -61,33 +61,26 @@ export function RevisionLines({
       </div>
     )
   }
-  for (const [key, link, words] of [
-    ['from', annotation.carriedFrom, 'review.carriedFrom'],
-    ['to', annotation.carriedTo, 'review.carriedTo'],
-  ] as const) {
-    if (!link) continue
-    const text = t(words, { name: link.documentName, number: link.number })
+  const linked = [
+    ...([
+      ['from', annotation.carriedFrom, 'review.carriedFrom'],
+      ['to', annotation.carriedTo, 'review.carriedTo'],
+    ] as const).flatMap(([key, link, words]) =>
+      link ? [{ key, testId: `thread-carried-${key}`, link, text: t(words, { name: link.documentName, number: link.number }) }] : []
+    ),
+    ...(annotation.alsoIn ?? []).map((link) => ({
+      key: `also-${link.annotationId}`,
+      testId: 'thread-also-in',
+      link,
+      text: t('review.finding.alsoIn', {
+        places: t('review.finding.alsoInPlace', { name: link.documentName, number: link.number, page: link.page }),
+      }),
+    })),
+  ]
+  for (const { key, testId, link, text } of linked) {
     const href = linkTo(link)
     lines.push(
-      <p key={key} className="flex items-start gap-1.5" data-testid={`thread-carried-${key}`}>
-        <Link2 className="mt-px size-3 shrink-0" aria-hidden />
-        {href ? (
-          <NextLink href={href} replace className="hover:text-foreground underline underline-offset-2">
-            {text}
-          </NextLink>
-        ) : (
-          text
-        )}
-      </p>
-    )
-  }
-  for (const link of annotation.alsoIn ?? []) {
-    const text = t('review.finding.alsoIn', {
-      places: t('review.finding.alsoInPlace', { name: link.documentName, number: link.number, page: link.page }),
-    })
-    const href = linkTo(link)
-    lines.push(
-      <p key={`also-${link.annotationId}`} className="flex items-start gap-1.5" data-testid="thread-also-in">
+      <p key={key} className="flex items-start gap-1.5" data-testid={testId}>
         <Link2 className="mt-px size-3 shrink-0" aria-hidden />
         {href ? (
           <NextLink href={href} replace className="hover:text-foreground underline underline-offset-2">
