@@ -419,7 +419,7 @@ export const cad: typeof en.cad = {
     failedTitle: 'Die Verbindung ließ sich nicht laden',
     lastSeen: 'Zuletzt gesehen',
     states: {
-      loading: 'Ihr Modell wird gesucht',
+      loading: 'Verbindung zu Archicad wird geprüft',
       connecting: 'Archicad wird verbunden',
       asking: 'Archicad wartet auf Ihre Antwort: Bestätigen Sie dort, dass Sie es sind.',
       slow: 'Archicad braucht länger als sonst.',
@@ -643,7 +643,7 @@ export const cad: typeof en.cad = {
       failed: 'Die Modelle ließen sich nicht laden',
       none: 'Noch gehört kein Archicad-Modell zu einem Projekt.',
       hidden: '{count, plural, one {# weiteres Modell liegt} other {# weitere Modelle liegen}} dort, wo Sie nicht hineinsehen dürfen.',
-      inProject: 'Projekt {project}',
+      inProject: 'Projekt „{project}“ in {productName}',
       inProjects: 'in {count} Projekten',
       projectNamed: '„{project}“',
       whereNew: {

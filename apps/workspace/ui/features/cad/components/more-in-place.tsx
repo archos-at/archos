@@ -3,7 +3,9 @@
 import type { JSX, ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { cn } from '@/lib/utils'
 
 /** What only a few people need, one press away. */
 export const MoreInPlace = ({
@@ -21,7 +23,13 @@ export const MoreInPlace = ({
 }): JSX.Element => (
   <Collapsible open={open} onOpenChange={onOpenChange} className="group/more flex min-w-0 flex-col">
     <CollapsibleTrigger asChild>
-      <Button type="button" variant="ghost" size="sm" className="text-muted-foreground -ml-2 self-start px-2" data-attr={dataAttr}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className={cn(WRAPPING_LABEL.sm, 'text-muted-foreground -ml-2 flex-nowrap items-start justify-start self-start px-2 text-left text-pretty')}
+        data-attr={dataAttr}
+      >
         <ChevronRight
           className="duration-quick transition-transform ease-out group-data-[state=open]/more:rotate-90 motion-reduce:transition-none"
           aria-hidden

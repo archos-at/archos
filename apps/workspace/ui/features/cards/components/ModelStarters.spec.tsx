@@ -91,13 +91,13 @@ test('inside the program the tiles have their place while the model is looked fo
   const place = await screen.findByTestId('model-start-place')
   expect(place.className).toContain('invisible')
   expect(place.querySelectorAll('button')).toHaveLength(3)
-  expect(screen.getByText('Looking for your model').className).toContain('visible')
+  expect(screen.getByText('Checking the connection to Archicad').className).toContain('visible')
   expect(screen.queryByText('the project itself')).toBeNull()
   unmount()
 
   render(<Inside scene="linked">{start}</Inside>)
   await waitFor(() => expect(screen.getByTestId('model-start-place').className).not.toContain('invisible'))
-  expect(screen.queryByText('Looking for your model')).toBeNull()
+  expect(screen.queryByText('Checking the connection to Archicad')).toBeNull()
 })
 
 test('inside the program a linked model offers the one way to the switches, under the name the connect dialog and their heading use', async () => {

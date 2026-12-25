@@ -5,12 +5,17 @@ import { useArrival, useOpenedByArrival } from './use-arrival'
 const Place = ({ id }: { id: string }) => <div ref={useArrival(id)} id={id} />
 
 const scrolled = vi.fn()
+let placeTop = 0
 Element.prototype.scrollIntoView = function (this: Element) {
   scrolled(this.id)
+  placeTop = 0
 }
 afterEach(() => {
   scrolled.mockClear()
   window.location.hash = ''
+  placeTop = 0
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('useArrival', () => {
@@ -29,6 +34,51 @@ describe('useArrival', () => {
   it('leaves the page where it is without such a link', () => {
     render(<Place id="computers" />)
     expect(scrolled).not.toHaveBeenCalled()
+  })
+
+  describe('while what stands above the place is still loading', () => {
+    let frames: FrameRequestCallback[] = []
+    let now = 0
+    const nextFrame = (): void => {
+      const due = frames
+      frames = []
+      for (const frame of due) frame(now)
+    }
+    const pushedDown = (): void => {
+      placeTop = 300
+      nextFrame()
+    }
+    const arrived = (): void => {
+      vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame))
+      vi.stubGlobal('cancelAnimationFrame', () => void (frames = []))
+      vi.spyOn(performance, 'now').mockImplementation(() => now)
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => DOMRect.fromRect({ y: placeTop }))
+      frames = []
+      now = 0
+      window.location.hash = '#computers'
+      render(<Place id="computers" />)
+    }
+
+    it('keeps bringing the place back into view', () => {
+      arrived()
+      pushedDown()
+      pushedDown()
+      expect(scrolled.mock.calls).toEqual([['computers'], ['computers'], ['computers']])
+    })
+
+    it('lets go once the person scrolls', () => {
+      arrived()
+      window.dispatchEvent(new Event('wheel'))
+      pushedDown()
+      expect(scrolled.mock.calls).toEqual([['computers']])
+    })
+
+    it('lets go once the page has settled', () => {
+      arrived()
+      now = 2000
+      pushedDown()
+      expect(scrolled.mock.calls).toEqual([['computers']])
+    })
   })
 })
 

@@ -2,14 +2,34 @@
 
 import { useCallback, useEffect, useLayoutEffect, useState, type RefCallback } from 'react'
 
-/** A page that shows its skeleton first has not drawn this place yet when the router looks for it, and stays at the top. */
+/** A page that shows its skeleton first has not drawn this place when the router looks for it, nor what loads above it later and, at the top, pushes it away. */
 export function useArrival<E extends Element>(id: string): RefCallback<E> {
-  return useCallback(
-    (place: E | null) => {
-      if (place && window.location.hash === `#${id}`) place.scrollIntoView()
-    },
-    [id]
-  )
+  return useCallback((place: E | null) => (place && window.location.hash === `#${id}` ? keptInViewWhileThePageSettles(place) : undefined), [id])
+}
+
+const SETTLED_AFTER_MS = 2000
+const OWN_SCROLLING = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
+
+function keptInViewWhileThePageSettles(place: Element): () => void {
+  place.scrollIntoView()
+  let top = place.getBoundingClientRect().top
+  let frame = 0
+  const settledAt = performance.now() + SETTLED_AFTER_MS
+  const stop = (): void => {
+    cancelAnimationFrame(frame)
+    for (const event of OWN_SCROLLING) window.removeEventListener(event, stop)
+  }
+  const follow = (): void => {
+    if (performance.now() >= settledAt) return stop()
+    if (place.getBoundingClientRect().top !== top) {
+      place.scrollIntoView()
+      top = place.getBoundingClientRect().top
+    }
+    frame = requestAnimationFrame(follow)
+  }
+  for (const event of OWN_SCROLLING) window.addEventListener(event, stop, { passive: true })
+  frame = requestAnimationFrame(follow)
+  return stop
 }
 
 type SameDocumentNavigation = Pick<EventTarget, 'addEventListener' | 'removeEventListener'>

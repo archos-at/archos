@@ -23,3 +23,6 @@ improvements:
     While Archicad is busy, for example with an open menu, the window beside it says so instead of asking you to close a window that is not there.
   - >
     A link to a folded part of the office's Archicad page now brings that part to the top once it has opened, and „Für das ganze Büro einrichten“ shows the arrow of something that opens in place, not of a link.
+  - >
+    „Über ARCHOS in Archicad“ now lands on its section also the first time, while the parts above it are still loading, and a model's project is named as the project in ARCHOS, not to be mistaken for the Archicad file.
+    While the window waits for Archicad it says „Verbindung zu Archicad wird geprüft“, and a long fold title takes a second line instead of being cut off.

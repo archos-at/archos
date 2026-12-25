@@ -405,7 +405,7 @@ export const cad = {
     failedTitle: 'The connection could not be loaded',
     lastSeen: 'Last seen',
     states: {
-      loading: 'Looking for your model',
+      loading: 'Checking the connection to Archicad',
       connecting: 'Connecting to Archicad',
       asking: 'Archicad is waiting for your answer: confirm there that it is you.',
       slow: 'Archicad is taking longer than usual.',
@@ -626,7 +626,7 @@ export const cad = {
       failed: 'The models could not be loaded',
       none: 'No Archicad model belongs to a project yet.',
       hidden: '{count, plural, one {# more model is} other {# more models are}} where you may not look.',
-      inProject: 'Project {project}',
+      inProject: 'Project “{project}” in {productName}',
       inProjects: 'in {count} projects',
       projectNamed: '“{project}”',
       whereNew: {
