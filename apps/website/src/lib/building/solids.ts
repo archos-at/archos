@@ -13,15 +13,11 @@ export interface Box {
 export interface Solid extends Box {
   material: Material
   level: number
-  /** A part only one of the two plan states has. */
   only?: 'before' | 'after'
-  /** The name a scene addresses this part by. */
   id?: string
   /** Heights at which a line runs around the solid: the sheets of a stack, the boards of a cladding. */
   courses?: readonly number[]
-  /** A wall that ends below the cut, under a window: seen from above, not cut. */
-  low?: boolean
-  /** Lines printed on the top face, in metres from its corner x0, y0. */
+  belowCut?: boolean
   print?: readonly (readonly [ax: number, ay: number, bx: number, by: number])[]
 }
 
@@ -29,14 +25,13 @@ export type Segment = readonly [Vec3, Vec3]
 
 export interface Shaped {
   solid: Solid
-  /** Outlines of the five faces a viewer above the ground can see, without the seams between solids of one material. */
   edges: { top: Segment[]; west: Segment[]; east: Segment[]; south: Segment[]; north: Segment[] }
 }
 
 const NEAR = 1e-3
 const inside = (value: number, from: number, to: number): boolean => value > from + NEAR / 2 && value < to - NEAR / 2
 const holds = (box: Box, [x, y, z]: Vec3): boolean => inside(x, box.x0, box.x1) && inside(y, box.y0, box.y1) && inside(z, box.z0, box.z1)
-const joins = (a: Solid, b: Solid): boolean => a.material === b.material && a.only === b.only && a.level === b.level && a.low === b.low
+const joins = (a: Solid, b: Solid): boolean => a.material === b.material && a.only === b.only && a.level === b.level && a.belowCut === b.belowCut
 
 const along = ([ax, ay, az]: Vec3, [bx, by, bz]: Vec3, share: number): Vec3 =>
   [ax + (bx - ax) * share, ay + (by - ay) * share, az + (bz - az) * share]
@@ -110,7 +105,6 @@ export function covers(a: Box, b: Box, towardsX: number, towardsY: number): numb
   return apart[0]
 }
 
-/** The order to draw solids in, from the back to the front, for a viewer above them. */
 export function backToFront(solids: readonly Box[], towardsX: number, towardsY: number): number[] {
   const behind: number[][] = solids.map(() => [])
   for (let a = 0; a < solids.length; a += 1) {

@@ -7,7 +7,6 @@ const still = matchMedia('(prefers-reduced-motion: reduce)')
 const hovers = matchMedia('(hover: hover) and (pointer: fine)')
 
 const LEAN_MS = 220
-/** This close to a plan, the building stops leaning: a plan lies square. */
 const SQUARE_FROM = 30
 const EDGE_FADE = 48
 const TURN_DEGREES = 0.28
@@ -27,25 +26,19 @@ interface Tween {
 }
 
 export interface Look {
-  /** Where a point of the building is, in pixels from the top left of the visual. */
   at: (point: Vec3, level?: number) => readonly [x: number, y: number]
   pen: Pen
   colours: Colours
   metre: number
-  /** Where the drawing begins, beside the words. */
   left: number
 }
 
 export interface StageOptions {
   building: Building
   pose: Pose
-  /** The width and height the poster was drawn at, so the canvas takes its place exactly. */
   poster: { width: number; height: number }
-  /** How far the building leans towards the pointer, in degrees. */
   lean?: number
-  /** Whether a drag turns the building. */
   turns?: boolean
-  /** Draws over the building and places the labels, on every frame. */
   over?: (look: Look) => void
 }
 
@@ -63,7 +56,6 @@ export interface Stage {
   takeOver: () => void
   pause: () => void
   resume: () => void
-  /** Told whenever the story starts, stands still or ends. */
   onState: (tell: (state: 'playing' | 'paused' | 'ended') => void) => void
 }
 
@@ -282,7 +274,6 @@ export function mountStage(root: HTMLElement, { building, pose: first, poster, l
   return stage
 }
 
-/** Calls back once, when a good part of the visual is on the screen. */
 export function whenSeen(root: HTMLElement, then: () => void, share = 0.45): void {
   const seen = new IntersectionObserver((entries) => {
     if (!entries.some((entry) => entry.isIntersecting)) return
@@ -315,7 +306,6 @@ export function typeOut(stage: Stage, element: HTMLElement, lasts: number): Prom
 export const arrive = (...elements: (Element | null | undefined)[]): void => elements.forEach((element) => element?.classList.add('is-in'))
 export const leave = (...elements: (Element | null | undefined)[]): void => elements.forEach((element) => element?.classList.remove('is-in'))
 
-/** The button that holds the story, lets it go on, and plays it again. */
 export function wireStoryButton(root: HTMLElement, stage: Stage, replay: () => void): void {
   const button = root.querySelector<HTMLButtonElement>('[data-story]')
   if (!button) return

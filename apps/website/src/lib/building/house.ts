@@ -8,7 +8,6 @@ export const FLOORS = [0.15, 3, 5.85, 8.7] as const
 export const STOREYS = 3
 /** The storey the plan states differ on, and whose clear height the section measures. */
 export const UPPER = 1
-/** The height a floor plan is cut at, above its floor. */
 export const PLAN_CUT = 1.25
 
 const SLAB = 0.35
@@ -28,7 +27,6 @@ interface Opening {
 type Only = Solid['only']
 interface Named { only?: Only; id?: string }
 
-/** The two walls whose fire rating the model check misses. */
 const UNRATED: Named = { id: 'unrated' }
 
 const solids: Solid[] = []
@@ -37,10 +35,10 @@ const lines: FloorLine[] = []
 /** A wall along x or y with its openings cut out: piers, sills, lintels and panes. */
 function wall(level: number, axis: 'x' | 'y', from: number, to: number, across: number, thickness: number, openings: readonly Opening[] = [], named: Named = {}): void {
   const floor = FLOORS[level]
-  const add = (material: Solid['material'], a0: number, a1: number, z0: number, z1: number, inset = 0, low = false): void => {
+  const add = (material: Solid['material'], a0: number, a1: number, z0: number, z1: number, inset = 0, belowCut = false): void => {
     if (a1 - a0 < 0.01 || z1 - z0 < 0.01) return
     const [b0, b1] = [across + inset, across + thickness - inset]
-    solids.push({ material, level, ...named, ...(low && { low }), z0: floor + z0, z1: floor + z1, ...(axis === 'x' ? { x0: a0, x1: a1, y0: b0, y1: b1 } : { x0: b0, x1: b1, y0: a0, y1: a1 }) })
+    solids.push({ material, level, ...named, ...(belowCut && { belowCut }), z0: floor + z0, z1: floor + z1, ...(axis === 'x' ? { x0: a0, x1: a1, y0: b0, y1: b1 } : { x0: b0, x1: b1, y0: a0, y1: a1 }) })
   }
   let reached = from
   for (const { at, width, sill = 0, head = 2.2, glass = false } of openings) {
@@ -105,7 +103,6 @@ const every = (from: number, to: number, bay: number, opening: Omit<Opening, 'at
   return found
 }
 
-/** The rooms behind the corridor on every storey: a stair, washrooms, stores. */
 function core(level: number, end: number, partitions: readonly number[]): void {
   wall(level, 'x', OUTER, end, CORRIDOR.to, INNER, [
     { at: 3.1, width: 1 },
@@ -152,7 +149,6 @@ function groundFloor(): void {
   for (const x of [28.6, 31.6, 34.6]) singleDesk(level, x, 10.7)
 }
 
-/** Upper floor: offices. The later plan state adds a meeting room, a run of cupboards and a second door. */
 function upperFloor(): void {
   const level = UPPER
   solids.push({ material: 'slab', level, id: 'floor-1', x0: 0, x1: LENGTH, y0: 0, y1: DEPTH, z0: FLOORS[1] - SLAB, z1: FLOORS[1] })
@@ -189,7 +185,6 @@ function upperFloor(): void {
   for (const x of [21.6, 24.4, 28.6, 31.6, 34.6]) singleDesk(level, x, 10.7)
 }
 
-/** Top floor: shorter than the others, with a terrace on the roof beside it. */
 function topFloor(): void {
   const level = 2
   solids.push({ material: 'slab', level, id: 'floor-2', x0: 0, x1: LENGTH, y0: 0, y1: DEPTH, z0: FLOORS[2] - SLAB, z1: FLOORS[2] })

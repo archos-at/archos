@@ -6,9 +6,9 @@ export type District = (typeof DISTRICTS)[number]
 
 const SHEET = { wide: 0.9, deep: 1.26, thick: 0.05 }
 const GAP = { x: 0.42, y: 0.42 }
-const GRID = { cols: 4, rows: 5 }
-const DISTRICT_WIDE = GRID.cols * (SHEET.wide + GAP.x) - GAP.x
-export const DISTRICT_DEEP = GRID.rows * (SHEET.deep + GAP.y) - GAP.y
+const STACKS = { cols: 4, rows: 5 }
+const DISTRICT_WIDE = STACKS.cols * (SHEET.wide + GAP.x) - GAP.x
+export const DISTRICT_DEEP = STACKS.rows * (SHEET.deep + GAP.y) - GAP.y
 const STREET = 1.5
 
 export const sheetId = (district: District, col: number, row: number): string => `${district}-${col}-${row}`
@@ -35,8 +35,8 @@ function print(district: District, col: number, row: number): NonNullable<Solid[
 }
 
 const solids: Solid[] = DISTRICTS.flatMap((district, seed) =>
-  Array.from({ length: GRID.cols * GRID.rows }, (_, i): Solid[] => {
-    const [col, row] = [i % GRID.cols, Math.floor(i / GRID.cols)]
+  Array.from({ length: STACKS.cols * STACKS.rows }, (_, i): Solid[] => {
+    const [col, row] = [i % STACKS.cols, Math.floor(i / STACKS.cols)]
     const [x0, y0] = corner(district, col, row)
     const height = stackHeight(col, row, seed)
     const plan = { x0, y0, x1: x0 + SHEET.wide, y1: y0 + SHEET.deep }

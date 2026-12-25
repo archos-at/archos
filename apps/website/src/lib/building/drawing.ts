@@ -6,26 +6,20 @@ export interface Camera {
   /** Turn around the vertical axis and tilt, in degrees. A tilt of 90 is the plan, 0 the elevation. */
   yaw: number
   pitch: number
-  /** The point of the building in the middle of the picture. */
   x: number
   y: number
   z: number
-  /** Metres from the left to the right edge of the picture. */
   across: number
 }
 
-/** Everything about a drawing that can move. */
 export interface Pose extends Camera {
   /** The horizontal cut takes away what is above this height, the vertical one what is in front of this depth. */
   cutZ: number
   cutY: number
   /** 0 is the plan state before, 1 the one after. */
   revision: number
-  /** Metres between the storeys when the model is taken apart. */
   apart: number
-  /** Metres added to the clear height of the storey `tallLevel`. */
   taller: number
-  /** The storey looked at on its own, by how much. */
   alone: number
   aloneLevel: number
 }
@@ -50,10 +44,8 @@ export interface Line {
   alpha?: number
 }
 
-/** Lines lying on the floor of a storey, under its walls. */
 export interface FloorLine extends Line {
   level: number
-  /** A line only the later plan state has. */
   only?: 'after'
 }
 
@@ -67,7 +59,6 @@ export interface Tree {
   radius: number
 }
 
-/** A figure for scale, standing in the picture of a section. */
 export interface Person {
   at: Vec3
   level: number
@@ -85,9 +76,7 @@ export interface Building {
 
 export interface Extras {
   floorLines?: readonly FloorLine[]
-  /** How far a named part is lifted, in metres. */
   lifted?: ReadonlyMap<string, number>
-  /** How strongly a named part is marked, 0 to 1. */
   marked?: ReadonlyMap<string, number>
 }
 
@@ -95,7 +84,6 @@ const RAD = Math.PI / 180
 const FLAT = 1e-3
 
 export interface Projection {
-  /** The picture's coordinates of a point, in metres from the picture's middle. */
   (point: Vec3): Flat
 }
 
@@ -112,17 +100,14 @@ const clamp = (value: number, from: number, to: number): number => Math.min(to, 
 
 export interface Drawing {
   building: Building
-  /** Where a height of the building stands in this pose: storeys apart, one of them taller. */
   heightAt(z: number, level: number, pose: Pose): number
   draw(pen: Pen, pose: Pose, colours: Colours, metre: number, extras?: Extras): void
 }
 
-/** Half the outline of a standing figure, from the feet up, as shares of its height. */
 const FIGURE: readonly Flat[] = [
   [0.012, 0], [0.075, 0], [0.07, 0.03], [0.062, 0.26], [0.085, 0.47], [0.1, 0.5], [0.112, 0.62], [0.118, 0.76], [0.09, 0.815], [0.032, 0.84], [0.03, 0.865],
 ]
 const HEAD = { middle: 0.93, radius: 0.066 }
-/** A section looks level: beyond this tilt, figures are left out. */
 const LEVEL_LOOK = 12
 
 const TREE_ARMS: readonly Vec3[] = Array.from({ length: 26 }, (_, i) => {
@@ -213,7 +198,7 @@ export function drawingOf(building: Building): Drawing {
       const height = (z: number): number => heightAt(grown(z), level, pose) + lift
       const [low, high] = [height(solid.z0), height(topBefore)]
       const { alpha } = strokeOf(level)
-      const cutTop = (material === 'wall' && !solid.low) || (material === 'slab' && solid.z1 > pose.cutZ + FLAT)
+      const cutTop = (material === 'wall' && !solid.belowCut) || (material === 'slab' && solid.z1 > pose.cutZ + FLAT)
       const cutFront = solid.y0 < pose.cutY - FLAT && (material === 'wall' || material === 'slab')
       const poche = mark > 0.5 ? colours.mark : colours.ink
       const line = mark > 0.5 ? colours.mark : material === 'furniture' ? colours.soft : colours.ink

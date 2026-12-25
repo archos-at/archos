@@ -4,7 +4,6 @@ import { DEPTH, house, LENGTH } from './house'
 
 /** The longest way to a safe place outside that OIB-Richtlinie 2 allows, in metres (Ausgabe Mai 2023, 5.1.1). */
 export const LONGEST_WAY = 40
-/** The two ends of the corridor. The building has the first door; the second is the one a visitor can add. */
 export const EXITS: readonly Flat[] = [[0, 8.05], [LENGTH, 8.05]]
 export type ExitCount = 1 | 2
 
@@ -70,7 +69,6 @@ function ways(exits: ExitCount): Ways {
   return all
 }
 
-/** How far the distances run on under walls and furniture, so a contour line ends below them and not in front. */
 const CELLS_UNDER = 6
 
 /** The distances as a surface whose contour lines run around the walls. Its x and y are plan metres. */
@@ -102,7 +100,6 @@ export interface WayOut {
   metres: number
 }
 
-/** The shortest way out from the free place nearest to a point, pulled tight around the corners. */
 export function wayOut([x, y]: Flat, exits: ExitCount = 1): WayOut {
   const { ways: field, open } = ways(exits)
   let start = -1
