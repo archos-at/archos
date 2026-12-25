@@ -259,7 +259,7 @@ class TestLinking:
         post.assert_called_once()
 
     async def test_the_organization_header_reaches_the_credential_resolution(self, app, store):
-        with patch("agent_host.routes.document_revisions._llm_settings") as settings:
+        with patch("agent_host.routes.document_revisions.llm_settings") as settings:
             settings.return_value = MagicMock(api_key="")
             await _put(app, LINK, headers=ORG_HEADERS)
         settings.assert_called_once_with("org_1")

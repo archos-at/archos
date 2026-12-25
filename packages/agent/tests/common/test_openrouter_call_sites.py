@@ -51,7 +51,7 @@ def _rel(path: Path) -> str:
 
 def test_the_scan_sees_the_known_call_sites():
     scanned = {_rel(p) for p in _python_files()}
-    assert "apps/agent-host/src/agent_host/routes/generate_summary.py" in scanned
+    assert "apps/agent-host/src/agent_host/routes/_llm_call.py" in scanned
     assert "packages/knowledge-layer/src/knowledge_layer/search/cross_encoder.py" in scanned
     assert "packages/agent/src/agent/common/decisions.py" in scanned
 

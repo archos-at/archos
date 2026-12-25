@@ -33,9 +33,9 @@ from agent.knowledge.document_sheets import read_document_sheets
 from agent.knowledge.schema import AvailableDocument
 from agent.observability.direct_trace import observed_generation
 
+from ._llm_call import llm_settings
 from .collection_routes import _require_ingestor
 from .document_edits import _no_summary_404
-from .generate_summary import _llm_settings
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +61,7 @@ async def _request_change_summary(
     settled, answer = settled_change(before, after)
     if settled:
         return answer
-    cred = await asyncio.to_thread(_llm_settings, organization_id)
+    cred = await asyncio.to_thread(llm_settings, organization_id)
     if not cred.api_key:
         return None
     payload = cred.request_body(

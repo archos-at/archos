@@ -135,7 +135,7 @@ def provider(monkeypatch):
     monkeypatch.setattr(route, "limited_async_http_client", client)
     monkeypatch.setattr(polish, "limited_async_http_client", client)
     monkeypatch.setattr(route, "_credential", lambda _org: Provider.credential)
-    monkeypatch.setattr(polish, "_llm_settings", lambda _org: Provider.polish_credential)
+    monkeypatch.setattr(polish, "llm_settings", lambda _org: Provider.polish_credential)
     monkeypatch.setattr(polish, "_small_model_override", lambda _org: None)
     monkeypatch.delenv(polish.POLISH_MODEL_ENV, raising=False)
     booked: list[dict] = []
@@ -441,7 +441,7 @@ def _settings(model: str = "yaml/model", source: str = "env", base_url: str = "h
 
 def test_the_write_up_runs_on_the_fast_model_then_the_organizations_small_model(monkeypatch):
     monkeypatch.delenv(polish.POLISH_MODEL_ENV, raising=False)
-    monkeypatch.setattr(polish, "_llm_settings", _settings())
+    monkeypatch.setattr(polish, "llm_settings", _settings())
     monkeypatch.setattr(polish, "_small_model_override", lambda org: "vendor/small" if org else None)
 
     assert [r.cred.model for r in polish.polish_routes("org_1")] == [polish.DEFAULT_POLISH_MODEL, "vendor/small"]
@@ -452,9 +452,9 @@ def test_the_write_up_runs_on_the_fast_model_then_the_organizations_small_model(
 
 def test_an_own_key_writes_up_on_its_own_model_only(monkeypatch):
     monkeypatch.setattr(polish, "_small_model_override", lambda _org: None)
-    monkeypatch.setattr(polish, "_llm_settings", _settings("own/model", source="byok"))
+    monkeypatch.setattr(polish, "llm_settings", _settings("own/model", source="byok"))
     assert [(r.cred.model, r.provider) for r in polish.polish_routes("org_1")] == [("own/model", {})]
-    monkeypatch.setattr(polish, "_llm_settings", _settings("gpt-4o-mini", base_url="https://api.openai.com/v1"))
+    monkeypatch.setattr(polish, "llm_settings", _settings("gpt-4o-mini", base_url="https://api.openai.com/v1"))
     assert [r.cred.model for r in polish.polish_routes("org_1")] == ["gpt-4o-mini"]
 
 

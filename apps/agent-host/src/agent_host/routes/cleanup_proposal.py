@@ -14,7 +14,7 @@ from ..models.writing_requests import CleanupCandidate
 from ..models.writing_requests import CleanupDocumentFacts
 from ..models.writing_requests import CleanupProposalRequest
 from ..models.writing_requests import CleanupProposalResponse
-from .generate_summary import _llm_settings
+from ._llm_call import llm_settings
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +98,7 @@ def add_cleanup_proposal_routes(router: APIRouter) -> None:
         if not request.documents:
             return CleanupProposalResponse()
 
-        cred = await asyncio.to_thread(_llm_settings, x_organization_id)
+        cred = await asyncio.to_thread(llm_settings, x_organization_id)
         if not cred.api_key:
             return CleanupProposalResponse(error="llm_not_configured")
 
