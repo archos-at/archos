@@ -34,10 +34,7 @@ from knowledge_layer.browse import fold
 
 from .constants import _PAGES_ITEM  # noqa: F401
 from .constants import DEFAULT_LINE_LIMIT  # noqa: F401
-from .constants import GLOB_TOOL  # noqa: F401
-from .constants import GREP_TOOL  # noqa: F401
 from .constants import IMAGE_EXTENSIONS  # noqa: F401
-from .constants import LS_TOOL  # noqa: F401
 from .constants import MAX_READ_CHARS  # noqa: F401
 from .constants import MAX_READ_PAGES  # noqa: F401
 from .constants import MAX_SUGGESTIONS  # noqa: F401

@@ -10,6 +10,10 @@ from agent.common.estate_paths import MOUNT_ROOTS
 from agent.common.estate_paths import EstatePath
 from agent.common.estate_paths import Mount
 from knowledge_layer.browse import _card_lines
+from knowledge_layer.browse import _count
+from knowledge_layer.browse import _folder_matches
+from knowledge_layer.browse import _in_folder
+from knowledge_layer.browse import _subfolders
 from knowledge_layer.browse import fold
 from knowledge_layer.browse import folder_cards
 
@@ -42,39 +46,18 @@ class Listing:
     error: bool = False
 
 
-def _count(number: int, noun: str) -> str:
-    return f"{number} {noun}{'' if number == 1 else 's'}"
-
-
 def _relative_folder(file: EstateFile) -> str:
     return "" if file.mount == "law" else file.row.folder
 
 
 def in_folder(files: Sequence[EstateFile], mount: Mount, folder: str) -> list[EstateFile]:
-    wanted = fold(folder)
-    out = []
-    for file in files:
-        if file.mount != mount:
-            continue
-        here = fold(_relative_folder(file))
-        if not wanted or here == wanted or here.startswith(wanted + "/"):
-            out.append(file)
-    return out
+    return [file for file in files if file.mount == mount and (not folder or _in_folder(file.row, folder))]
 
 
 def stored_folder(files: Sequence[EstateFile], mount: Mount, folder: str) -> str | None:
-    wanted = fold(folder)
-    if not wanted:
+    if not folder:
         return ""
-    for file in files:
-        if file.mount != mount:
-            continue
-        parts = _relative_folder(file).split("/") if _relative_folder(file) else []
-        for depth in range(1, len(parts) + 1):
-            candidate = "/".join(parts[:depth])
-            if fold(candidate) == wanted:
-                return candidate
-    return None
+    return _folder_matches([file.row for file in files if file.mount == mount], folder)
 
 
 def has_real_readme(files: Sequence[EstateFile], mount: Mount, folder: str) -> bool:
@@ -108,19 +91,9 @@ def _file_line(file: EstateFile) -> str:
     return f"{file.leaf:<34} {' · '.join(bits)}".rstrip()
 
 
-def _subfolders(files: Sequence[EstateFile], folder: str) -> list[tuple[str, int]]:
-    depth = len(folder.split("/")) if folder else 0
-    counts: dict[str, int] = {}
-    spelling: dict[str, str] = {}
-    for file in files:
-        here = _relative_folder(file)
-        if folder and not f"{fold(here)}/".startswith(f"{fold(folder)}/"):
-            continue
-        below = here.split("/")[depth:] if here else []
-        if below:
-            name = spelling.setdefault(fold(below[0]), below[0])
-            counts[name] = counts.get(name, 0) + 1
-    return sorted(counts.items(), key=lambda item: fold(item[0]))
+def _subfolder_names(files: Sequence[EstateFile], folder: str) -> list[tuple[str, int]]:
+    counted, _here = _subfolders([file.row for file in files if file.mount != "law"], folder)
+    return [(path.rpartition("/")[2], count) for path, count in counted]
 
 
 def _mount_line(mount: Mount, count: int, *, own_shelf: bool) -> str | None:
@@ -182,7 +155,7 @@ def render_folder(
     root = MOUNT_ROOTS[mount] + (f"{folder}/" if folder else "")
     if depth > 1:
         return _render_tree(selected, root, folder, depth, _with_described(abstracts, described), in_flight)
-    subfolders = _subfolders(selected, folder)
+    subfolders = _subfolder_names(selected, folder)
     here = sorted(
         (file for file in selected if fold(_relative_folder(file)) == fold(folder)), key=lambda f: fold(f.leaf)
     )
