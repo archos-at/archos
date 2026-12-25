@@ -2796,6 +2796,10 @@
     "de": "ARCHOS kann die Seiten einer OIB-Richtlinie sowie der anderen ihm bekannten Gesetze und Standards wieder lesen. Seit gestern erscheint bei einem solchen Leseversuch die Meldung „Darf in dieser Unterhaltung nicht gelesen werden“, sodass sich die Antwort allein auf Suchtreffer stützen muss."
   },
   {
+    "en": "ARCHOS could call a change it offered a \"Karte\". It now calls it a suggestion, as you see it.",
+    "de": "ARCHOS bezeichnet eine angebotene Änderung als „Karte“. Jetzt nennt es sie, wie Sie sehen, einen Vorschlag."
+  },
+  {
     "en": "ARCHOS could promise checks against building law that your office cannot run yet, and could tell an administrator to ask their administrator. It now says from the start when no building law is available to your office, and that the provider of your ARCHOS workspace releases it, with how to reach them, not anyone in the office.",
     "de": "ARCHOS konnte Baurechtsprüfungen versprechen, die Ihr Büro noch nicht durchführen kann, und Administratoren auffordern, ihren Administrator zu fragen. Jetzt weist ARCHOS von Anfang an darauf hin, wenn für Ihr Büro kein Baurecht verfügbar ist, und dass der Anbieter Ihres ARCHOS-Workspace es freischaltet – samt Kontaktdaten statt Verweis auf jemanden im Büro."
   },
@@ -3272,6 +3276,10 @@
     "de": "Eine Antwort mit Zeichnung oder Codeblock erscheint nicht mehr als roher Text."
   },
   {
+    "en": "An answer could point to a suggestion below it that never appeared. ARCHOS now hears in the same turn that the suggestion could not be shown, and either fixes it or no longer mentions it.",
+    "de": "Eine Antwort konnte auf einen Vorschlag darunter verweisen, der nie angezeigt wurde. ARCHOS erkennt jetzt noch im selben Durchgang, wenn ein Vorschlag nicht angezeigt werden konnte, und behebt das Problem oder erwähnt ihn nicht mehr."
+  },
+  {
     "en": "An answer from ARCHOS to an outside agent can no longer be read by someone who has lost access to the project or has left the office.",
     "de": "Eine Antwort von ARCHOS an eine externe Person ist für Personen, die keinen Zugriff mehr auf das Projekt haben oder das Büro verlassen haben, nicht mehr lesbar."
   },
@@ -3690,6 +3698,10 @@
   {
     "en": "Answers are easier to scan: the first line gives the value in bold, checks by building class appear as tables with references, procedures as numbered steps, and open items as a task list.",
     "de": "Antworten lassen sich schneller überfliegen: Die erste Zeile nennt den Wert fett, Prüfungen je Gebäudeklasse stehen in Tabellen mit Verweisen, Abläufe als nummerierte Schritte und offene Punkte als Aufgabenliste."
+  },
+  {
+    "en": "Answers are sized by your question: a short question gets a short answer, without a table or a block it does not need, and an answer no longer ends with a list of sources of its own beside the one ARCHOS adds. ARCHOS also keeps the formal address when you write casually.",
+    "de": "Die Antworten richten sich nach dem Umfang Ihrer Frage: Auf eine kurze Frage folgt eine kurze Antwort – ohne unnötige Tabelle oder Textblock. Außerdem endet eine Antwort nicht mehr mit einer eigenen Quellenliste zusätzlich zu jener, die ARCHOS hinzufügt. ARCHOS verwendet auch dann die formelle Anrede, wenn Sie informell schreiben."
   },
   {
     "en": "Answers can now quote the edition of an OIB guideline that actually binds in your Land: the April 2019 guidelines in Burgenland, Steiermark and Vorarlberg, and the 2019, 2025 and 2015 editions of OIB-RL 6 where a Land still applies them.",
@@ -10366,6 +10378,10 @@
   {
     "en": "The subprocessor page in the legal section now names everyone who receives your data, including address search, voice dictation and our team's Slack notices, with the legal basis for each transfer, and says plainly that the AI reads whole pages of a document when a question needs them.",
     "de": "Die Seite zu den Unterauftragsverarbeitern im Rechtsbereich nennt jetzt alle, die Ihre Daten erhalten – darunter die Adresssuche, die Spracheingabe und die Slack-Mitteilungen unseres Teams – samt Rechtsgrundlage für jede Übermittlung und hält klar fest, dass die KI ganze Dokumentseiten liest, wenn eine Frage dies erfordert."
+  },
+  {
+    "en": "The suggested next questions could ask ARCHOS for what it had just said it cannot do, or for details only you know. They now leave those out.",
+    "de": "Die vorgeschlagenen Folgefragen konnten ARCHOS nach Dingen fragen, die es gerade als nicht möglich bezeichnet hatte, oder nach Details, die nur Sie kennen. Solche Fragen werden nun nicht mehr vorgeschlagen."
   },
   {
     "en": "The summary of an image no longer starts with a stray text marker.",
