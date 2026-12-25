@@ -3,6 +3,7 @@ import { SCREENING_DETECTORS } from '@/lib/upload-screening/policy'
 import type { SenderTrust } from '@/lib/inbound-mail/inbound-mail-vocabulary'
 import type { MailOriginView } from '@/lib/inbound-mail/inbound-mail-wire'
 import type { PartyLabelView } from '@/lib/project-parties/project-parties-wire'
+import type { TopicLabelView } from '@/lib/project-topics/project-topics-wire'
 import type { MailThreadWaitingReason } from './mail-thread-vocabulary'
 import type {
   MailThreadAttachmentDisposition,
@@ -177,6 +178,7 @@ export interface MailThreadEntryView {
   receivedAt: string
   firstVersion: { id: string; number: number } | null
   party: PartyLabelView | null
+  topics: TopicLabelView[]
   original: { scanStatus: 'pending' | 'clean' | 'infected' | 'failed' } | null
   attachments: MailThreadAttachmentView[]
   filedBy: string
@@ -204,6 +206,8 @@ export interface MailThreadView extends MailThreadSummaryView {
   counterpart: PartyLabelView | null
   /** „Statik – 14.10.2026 – Träger DG“: counterpart, day of the first mail, the thread's matter; derived, never stored. */
   partyName: string | null
+  topics: TopicLabelView[]
+  canEditTopics: boolean
   participantDomains: string[]
   entries: MailThreadEntryView[]
   follows: MailThreadFollowView[]

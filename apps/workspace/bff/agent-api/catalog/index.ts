@@ -31,6 +31,7 @@ import { foldersOperations } from './folders'
 import { personalShelfOperations } from './personal-shelf'
 import { knowledgeOperations } from './knowledge'
 import { mailOperations } from './mail'
+import { mailTopicOperations } from './mail-topics'
 import { organizationOperations } from './organization'
 import { organizationInvitationOperations } from './organization-invitations'
 import { platformOperations } from './platform'
@@ -65,6 +66,7 @@ const unordered = [
   ...binOperations,
   ...personalShelfOperations,
   ...mailOperations,
+  ...mailTopicOperations,
   ...reviewOperations,
   ...versionDraftOperations,
   ...pageOperations,

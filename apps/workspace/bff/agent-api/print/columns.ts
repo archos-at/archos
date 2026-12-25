@@ -193,6 +193,61 @@ const partyRulesAndRoles = (body: Row): Partial<Layout> => {
   }
 }
 
+const TOPIC_COLUMNS = [
+  column('id'),
+  column('name'),
+  column('definition'),
+  column('tags', 'tags', ({ tags }) => (Array.isArray(tags) && tags.length > 0 ? tags.join(', ') : null)),
+]
+
+const TOPIC_MAIL_COLUMNS = [
+  column('entryId'),
+  column('threadId'),
+  dayColumn('sent', 'sentAt'),
+  column('from', 'sender'),
+  column('party', 'party', ({ party }) => at(party, 'name')),
+  column('thread', 'threadName'),
+  column('heading'),
+  column('there through', 'via'),
+]
+
+const topicsReadOnly = (body: Row): string[] => (body.canEdit === false ? ['The person may read the topics but not change them.'] : [])
+
+const AGREEMENT_COLUMNS = [
+  column('id'),
+  column('state', 'status'),
+  column('quote'),
+  column('mail sent', 'mail', ({ mail }) => String(at(mail, 'sentAt') ?? '').slice(0, 10) || null),
+  column('written by', 'mail', ({ mail }) => at(mail, 'sender')),
+  column('entryId', 'mail', ({ mail }) => at(mail, 'entryId')),
+  column('quoted by', 'marked', ({ marked }) => at(marked, 'name')),
+  column('confirmed by', 'confirmed', ({ confirmed }) => at(confirmed, 'name')),
+  column('revoked because', 'revoked', ({ revoked }) => at(revoked, 'reason')),
+]
+
+const agreementsOf = (body: Row): Partial<Layout> => {
+  const all = recordsIn(at(body.agreements, 'all'))
+  const current = at(at(body.agreements, 'current'), 'id')
+  return {
+    facts: [current ? `The agreed state is agreement ${String(current)}.` : 'Nothing is agreed on this topic yet.'],
+    sections: all.length > 0 ? [titled(all, AGREEMENT_COLUMNS, 'Agreed states and proposals')] : [],
+  }
+}
+
+const topicPage = (body: Row): Partial<Layout> => {
+  const agreed = agreementsOf(body)
+  return {
+    facts: [
+      ...(isRecord(body.topic) ? [`Topic: ${String(body.topic.name)} (id ${String(body.topic.id)}).`] : []),
+      ...(isRecord(body.topic) && body.topic.definition ? [String(body.topic.definition)] : []),
+      ...(body.truncated === true ? ['More mails than this page holds; the newest are shown.'] : []),
+      ...(agreed.facts ?? []),
+      ...topicsReadOnly(body),
+    ],
+    sections: agreed.sections,
+  }
+}
+
 const UPLOADED_FILE_COLUMNS = [column('id'), column('name'), column('folder'), dayColumn('added', 'uploadedAt'), column('by')]
 
 const outcomeOf = (label: string): Column => ({ label, keys: ['counts'], of: ({ counts }) => at(counts, label) || null })
@@ -382,6 +437,8 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'platform-cad-releases-get': cadReleases,
   'organization-model-copies-get': modelCopies,
   'project-parties-get': list('parties', 'parties', PARTY_COLUMNS, partyRulesAndRoles),
+  'project-topics-get': list('topics', 'topics', TOPIC_COLUMNS, (body) => ({ facts: topicsReadOnly(body) })),
+  'project-topic-get': list('mails', 'e-mails', TOPIC_MAIL_COLUMNS, topicPage),
   'connector-overview-get': connectors,
   'connector-get': connector,
   'connector-chat-get': connectorsInChat,
