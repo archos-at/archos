@@ -120,8 +120,8 @@ def _clear_width_caveat(value: float, first: Any, second: Any, box_distance: flo
     return caveat
 
 
-def clear_opening_width(model: SpatialModel, opening_or_filler_global_id: str) -> Answer[dict[str, Any]]:
-    method = f"clearOpeningWidth({opening_or_filler_global_id})"
+def opening_width(model: SpatialModel, opening_or_filler_global_id: str) -> Answer[dict[str, Any]]:
+    method = f"openingWidth({opening_or_filler_global_id})"
     subject = _require(model, opening_or_filler_global_id, method)
     kind = model.kind_of(subject)
 
@@ -129,11 +129,11 @@ def clear_opening_width(model: SpatialModel, opening_or_filler_global_id: str) -
         _wrong_kind(
             subject,
             method,
-            "clearOpeningWidth",
+            "openingWidth",
             "eine Öffnung, ein Fenster oder eine Tür",
             (
-                "für eine Wand: hosts() liefert ihre Öffnungen, danach clearOpeningWidth() je Öffnung; "
-                "für den lichten Abstand zwischen zwei Bauteilen: clearWidth()"
+                "für eine Wand: hosts() liefert ihre Öffnungen, danach openingWidth() je Öffnung; "
+                "für den lichten Abstand zwischen zwei Bauteilen: clearance"
             ),
         )
 
@@ -193,9 +193,8 @@ def _measured_projection(model: SpatialModel, subject: Any, kind: str) -> tuple[
 def _opening_caveat(via: str, filled: float) -> str:
     caveat = (
         "Gemessen ist die ROHBAULICHTE — die lichte Öffnung im Rohbau, projiziert auf die Öffnungsebene. "
-        "Die lichte DURCHGANGSBREITE einer Tür wird zwischen den fertigen Zargenfalzen gemessen und ist bei "
-        "einer üblichen Tür 15–25 % kleiner. Welches der beiden Maße die Bestimmung meint, entscheidet die "
-        "Bestimmung; hier wird nur gemessen."
+        "Die lichte DURCHGANGSBREITE einer Tür ist kleiner (Zarge, Falz, Türblatt) und ist das Maß, das "
+        "Normen vergleichen: dafür passageWidth."
     )
     if via != "IfcOpeningElement":
         caveat += (
@@ -305,7 +304,7 @@ __all__ = [
     "AXIS_ALIGNED_DEGREES",
     "CLEARANCE_BUDGET_SECONDS",
     "CLEARANCE_MAX_TRIANGLE_PAIRS",
-    "clear_opening_width",
     "clear_width",
+    "opening_width",
     "oriented_extent",
 ]
