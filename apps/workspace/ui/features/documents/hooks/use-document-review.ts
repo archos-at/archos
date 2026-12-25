@@ -50,11 +50,7 @@ import { useRevisionChanges } from './use-revision-changes'
 import { isGuestId } from '@/lib/drawing-reviews/wire'
 
 export type { BallKey, CarriedGroup, ReviewDraft, ReviewRevision, ReviewTool }
-export { CARRY_GROUPS_MAX } from './use-carried-annotations'
-export { HINT_READ_ONE_BY_ONE } from './use-annotation-list'
 export { MARK_NEWS_SETTLE_MS, UNREAD_READ_DELAY_MS } from './use-unread-review-marks'
-export { readMarkNews } from '../lib/mark-news'
-
 
 export const CARRY_AT_ONCE = 4
 const NO_MARKS: readonly AnnotationView[] = []
