@@ -28,6 +28,7 @@ export const projects = {
       description: 'Neither a name, an address nor a client matches your search.',
       clear: 'Clear search',
     },
+    loadError: 'Your projects could not be loaded.',
     empty: {
       title: 'You are not in a project yet',
       description: 'Projects appear here as soon as a colleague adds you or you create one yourself.',

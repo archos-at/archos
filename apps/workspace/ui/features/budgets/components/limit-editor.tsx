@@ -22,6 +22,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { formatDecimalInput, parseDecimalInput } from '@/lib/text/parse-decimal'
+import { budgetLimitSchema } from '@/lib/budgets/platform-contract'
 
 export interface PolicyDto {
   id: string
@@ -36,8 +37,8 @@ export type LimitInput = { ok: true; value: number | null } | { ok: false }
 export const readLimit = (value: string, locale: string): LimitInput => {
   const parsed = parseDecimalInput(value, locale)
   if (parsed.status === 'blank') return { ok: true, value: null }
-  if (parsed.status === 'valid' && parsed.value >= 0) return { ok: true, value: parsed.value }
-  return { ok: false }
+  if (parsed.status === 'invalid' || !budgetLimitSchema.safeParse(parsed.value).success) return { ok: false }
+  return { ok: true, value: parsed.value }
 }
 
 const limitText = (stored: string | null | undefined, locale: string): string =>

@@ -239,7 +239,7 @@ describe('a wake that runs', () => {
 
     const { headers } = sentRequest()
     expect(headers['x-chat-mode']).toBe('headless')
-    expect(headers['x-user-id']).toBe('user_anna')
+    expect(headers['x-organization-id']).toBe('org_1')
     expect(headers).not.toHaveProperty('authorization')
     const envelope = verifyRequestContextEnvelope(
       headers['x-request-context'],

@@ -17,6 +17,7 @@ import { useProjectOverview } from './project-overview-entry'
 
 export interface ProjectOverviewWindowProps {
   projects: OverviewProject[]
+  failed?: boolean
   viewerActivity: Record<string, string>
   officeCountry?: string | null
   /** What scrolls under the projects („Kürzlich gelöscht“), handed in by the layout. */
@@ -25,6 +26,7 @@ export interface ProjectOverviewWindowProps {
 
 export function ProjectOverviewWindow({
   projects,
+  failed,
   viewerActivity,
   officeCountry,
   after,
@@ -92,6 +94,7 @@ export function ProjectOverviewWindow({
         <DialogDescription className="sr-only">{t('portfolio.title')}</DialogDescription>
         <ProjectOverview
           projects={projects}
+          failed={failed}
           viewerActivity={viewerActivity}
           autoOpenCreate={create}
           officeCountry={officeCountry}

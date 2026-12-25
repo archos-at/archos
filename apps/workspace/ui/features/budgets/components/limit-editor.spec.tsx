@@ -43,4 +43,17 @@ describe('the limit dialog (LimitEditor)', () => {
     expect(document.getElementById('limit-monthly-p1')).toHaveValue('1,125')
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled()
   })
+
+  it('says so while you type a limit larger than can be saved', async () => {
+    const user = userEvent.setup()
+    render(editor('100'))
+    await user.click(screen.getByRole('button', { name: 'Edit limit' }))
+    const monthly = document.getElementById('limit-monthly-p1') as HTMLInputElement
+    await user.clear(monthly)
+    await user.type(monthly, '100000000')
+
+    expect(monthly).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText(/99,999,999/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
 })

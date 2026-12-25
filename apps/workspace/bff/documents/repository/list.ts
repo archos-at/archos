@@ -17,6 +17,7 @@ export interface DocumentListRow {
   filename: string
   projectId: string | null
   scope: DocumentScope
+  ownerUserId?: string | null
   displayName: string | null
   fileSize: number | null
   contentType: string | null

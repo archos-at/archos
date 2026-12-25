@@ -38,7 +38,16 @@ export interface SessionDocumentListResult {
   documents: Array<
     Omit<
       DocumentListRow,
-      'projectId' | 'scope' | 'metadata' | 'createdBy' | 'screeningOutcome' | 'screenedHash' | 'quarantine'
+      | 'projectId'
+      | 'scope'
+      | 'ownerUserId'
+      | 'metadata'
+      | 'createdBy'
+      | 'screeningOutcome'
+      | 'screenedHash'
+      | 'quarantine'
+      | 'ingestFailureCategory'
+      | 'ingestRetryable'
     > &
       DocumentMetadata & {
         uploadedAt: string | Date
@@ -72,6 +81,9 @@ export async function listSessionDocuments(
         createdBy: _createdBy,
         projectId: _projectId,
         scope: _scope,
+        ownerUserId: _owner,
+        ingestFailureCategory: _failure,
+        ingestRetryable: _retryable,
         screeningOutcome: _screening,
         screenedHash: _screened,
         quarantine,

@@ -3,12 +3,8 @@
  * The headers a chat turn's socket upgrade carries to the backend, from the
  * turn context the BFF resolved (`resolveTurnContext`, `./turn-context.ts`).
  *
- * Two callers, one copy. `server.js` proxies a browser's upgrade and sets these
- * on the forwarded request; the wake job (`lib/annotations/wake-job.ts`) opens
- * the socket itself, as the person whose act woke the agent (ADR-0106). Both
- * build the headers here, from the same data, so a field one of them forgets
- * cannot exist: before this, the mapping lived inline in `server.js` and the
- * wake would have been its second copy.
+ * Whoever opens a turn's socket builds its headers here, whether it forwards a
+ * browser's upgrade or connects itself.
  *
  * The envelope builder below is the only one; `request-context.ts` mints with
  * it. It is plain CommonJS because `server.js` requires this file at startup
@@ -100,9 +96,7 @@ function requesterOf(value) {
  * `conversationId` and `issuedAt` make it a credential (ADR-0054): which
  * conversation asked, and when it was minted.
  *
- * Fail-open note (dev): with no secret the envelope is still minted and
- * forwarded, unsigned; the backend skips the signature check only when it has
- * no token configured either.
+ * With no secret the envelope goes out unsigned, and the backend refuses it.
  *
  * @param {EnvelopeInput} input
  * @param {string | null | undefined} secret
@@ -155,14 +149,9 @@ function hmacHex(json, secret) {
   return crypto.createHmac('sha256', secret).update(json, 'utf8').digest('hex')
 }
 
-/** @param {unknown} value */
-const base64urlJson = (value) => Buffer.from(JSON.stringify(value), 'utf8').toString('base64url')
-
 /**
- * Every header the upgrade carries for one turn context: the individual
- * service headers under their new names (`x-budget`, `x-organization-id`, ...,
- * the DUAL-WRITE the backend reads beside the envelope) and the signed
- * envelope, built from the SAME values.
+ * Every header the upgrade carries for one turn context: the organization, the
+ * person's own credential and the signed envelope, which holds everything else.
  *
  * An authenticated context (organization and user) sends its prompt blocks by
  * the per-turn `POST /api/internal/turn-context` instead (`contextTransport:
@@ -180,18 +169,8 @@ function turnContextHeaders(data, { issuedAt, secret }) {
   /** @type {Record<string, string>} */
   const headers = {}
   const authenticated = Boolean(data.organizationId && data.userId)
-  if (data.organizationId) {
-    headers['x-organization-id'] = data.organizationId
-    if (data.userId) headers['x-user-id'] = data.userId
-  }
+  if (data.organizationId) headers['x-organization-id'] = data.organizationId
   if (data.accessToken) headers.authorization = `Bearer ${data.accessToken}`
-  if (data.projectId) headers['x-project-id'] = data.projectId
-  headers['x-feature-memory-reflection'] = data.memoryReflectionEnabled ? 'true' : 'false'
-  if (data.modelOverrides) headers['x-model-overrides'] = base64urlJson(data.modelOverrides)
-  if (data.budget) headers['x-budget'] = base64urlJson(data.budget)
-  if (Array.isArray(data.disabledSources) && data.disabledSources.length > 0) {
-    headers['x-disabled-sources'] = base64urlJson(data.disabledSources)
-  }
   Object.assign(
     headers,
     buildRequestContextEnvelopeHeaders(

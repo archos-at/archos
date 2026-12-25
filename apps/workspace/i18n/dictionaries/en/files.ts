@@ -143,6 +143,7 @@ export const files = {
     noInlinePreview: 'No inline preview for this file type. Download the file to view the full document.',
     textTruncated:
       'Only the beginning of this file is shown. Download it to read the whole thing.',
+    rowsTruncated: 'Only the first {count} rows of this table are shown. Download the file to see them all.',
     passageMissing: 'Passage no longer found:',
     citedMissing: 'The cited passage is no longer in this text.',
     status: 'Status',
