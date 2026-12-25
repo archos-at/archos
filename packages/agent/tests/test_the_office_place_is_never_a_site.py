@@ -8,13 +8,13 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from agent_testing.model_facing_text import ROOT
-from agent_testing.model_facing_text import SNAPSHOT
 
 from agent.common import edition_notes
 from agent.common import knowledge_context
 from agent.knowledge.law_lookup import address
 from agent.knowledge.law_lookup import description
+from scripts.generate.model_facing_text import ROOT
+from scripts.generate.model_facing_text import SNAPSHOT
 
 MODEL_FACING_FILES = (
     SNAPSHOT,
