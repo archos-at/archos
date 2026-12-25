@@ -3,6 +3,9 @@
 import { useEffect, useRef, type FC, type ReactNode } from 'react'
 import { ListPlus } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
+import { FOCUS_RING } from '@/components/ui/focus-ring'
+import { PlaceDot } from '@/components/ui/place-dot'
+import { PRESSABLE_SMALL } from '@/components/ui/press'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
@@ -42,8 +45,7 @@ export const EnergyClassChip: FC<{ rating: string }> = ({ rating }) => {
   )
 }
 
-const LETTER_CHIP =
-  'mx-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-current align-[1px] text-[11px] font-semibold no-underline'
+const LETTER_CHIP = 'mx-0.5 inline-flex shrink-0 rounded-full align-[-3px] no-underline'
 
 export const PlaceLetterMark: FC<{ letter: string; className?: string }> = ({ letter, className }) => {
   const t = useTranslations(commonCopy)
@@ -52,9 +54,10 @@ export const PlaceLetterMark: FC<{ letter: string; className?: string }> = ({ le
       title={t('markdown.placeLetter', { letter })}
       data-testid="answer-place"
       data-letter={letter}
-      className={cn(LETTER_CHIP, 'text-foreground', className)}
+      className={cn(LETTER_CHIP, className)}
     >
-      {letter}
+      <span className="sr-only">{letter}</span>
+      <PlaceDot mark={letter} className="select-none" />
     </abbr>
   )
 }
@@ -71,6 +74,7 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
   if (places && !places.has(letter)) return <>{letter}</>
   const open = places?.open
   if (!open) return <PlaceLetterMark letter={letter} />
+  const { hover } = places
   return (
     <button
       ref={chip}
@@ -81,19 +85,17 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
       data-testid="answer-place"
       data-letter={letter}
       data-attr="answer-place-letter"
+      onPointerEnter={(event) => event.pointerType === 'mouse' && hover?.(letter, true)}
+      onPointerLeave={() => hover?.(letter, false)}
+      onFocus={(event) => event.currentTarget.matches(':focus-visible') && hover?.(letter, true)}
+      onBlur={() => hover?.(letter, false)}
       onClick={(event) => {
         event.stopPropagation()
         open(letter, event.currentTarget)
       }}
-      className={cn(
-        LETTER_CHIP,
-        'cursor-pointer transition-colors duration-quick ease-out motion-reduce:transition-none',
-        'focus-visible:ring-2 focus-visible:ring-ring/50',
-        'pointer-coarse:size-[1.625rem]',
-        lit ? 'bg-foreground text-background border-foreground' : 'text-foreground hover:bg-hover'
-      )}
+      className={cn(LETTER_CHIP, 'cursor-pointer', PRESSABLE_SMALL, FOCUS_RING)}
     >
-      {letter}
+      <PlaceDot mark={letter} active={Boolean(lit) || places.hovered === letter} className="pointer-coarse:size-[1.625rem]" />
     </button>
   )
 }

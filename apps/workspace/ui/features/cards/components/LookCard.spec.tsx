@@ -56,7 +56,7 @@ describe('LookCard', () => {
     expect(reference).toHaveTextContent('Laufbreite 1,10 m')
   })
 
-  test('draws a place the answer names as a shown place under its circled letter, the mark the answer’s text uses', () => {
+  test('draws a place the answer names as a shown place under its lettered dot, the mark the answer’s text uses', () => {
     const [named] = parsed([
       { origin: 'answer', letter: 'A', page: 2, scope: 'point', point: [0.4, 0.5] },
     ])
@@ -66,8 +66,7 @@ describe('LookCard', () => {
     expect(item).toHaveTextContent('Shown on p. 2')
     const letter = within(item).getByTestId('answer-place')
     expect(letter).toHaveAttribute('data-letter', 'A')
-    expect(letter.className).toContain('rounded-full')
-    expect(letter.className).toContain('size-5')
+    expect(letter.querySelector('[data-slot="place-dot"]')).toHaveTextContent('A')
     expect(lookItemPlace(DOCUMENT, named).label).toBe('A')
     expect(screen.queryByRole('button', { name: 'Explanation' })).toBeNull()
   })

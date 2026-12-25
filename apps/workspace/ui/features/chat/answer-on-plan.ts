@@ -9,13 +9,20 @@ export interface AnswerPointer {
   key: number
 }
 
+export interface HoveredPlace {
+  messageId: string
+  letter: string
+}
+
 interface AnswerOnPlanState {
   picked: string | null
   pointed: AnswerPointer | null
+  /** The place the pointer or the focus rests on, in the text or on the plan. */
+  hovered: HoveredPlace | null
   shownOn: Readonly<Record<string, PlanRevision | null>>
 }
 
-export const useAnswerOnPlan = create<AnswerOnPlanState>(() => ({ picked: null, pointed: null, shownOn: {} }))
+export const useAnswerOnPlan = create<AnswerOnPlanState>(() => ({ picked: null, pointed: null, hovered: null, shownOn: {} }))
 
 let issued = 0
 
@@ -33,7 +40,18 @@ export function pointAnswerPlace(
   return issued
 }
 
-export const forgetAnswerPick = (): void => useAnswerOnPlan.setState({ picked: null, pointed: null })
+export const forgetAnswerPick = (): void => useAnswerOnPlan.setState({ picked: null, pointed: null, hovered: null })
+
+export const letGoOfAnswerPlace = (): void => useAnswerOnPlan.setState({ pointed: null })
+
+export const hoverAnswerPlace = (messageId: string, letter: string): void =>
+  useAnswerOnPlan.setState({ hovered: { messageId, letter } })
+
+/** Clears the hover only while it still rests on that place, so leaving one dot never clears the next. */
+export const leaveAnswerPlace = (messageId: string, letter: string): void =>
+  useAnswerOnPlan.setState((state) =>
+    state.hovered?.messageId === messageId && state.hovered.letter === letter ? { hovered: null } : state
+  )
 
 export function showAnswersOn(documentId: string, revision: PlanRevision | null): () => void {
   useAnswerOnPlan.setState((state) => ({ shownOn: { ...state.shownOn, [documentId]: revision } }))

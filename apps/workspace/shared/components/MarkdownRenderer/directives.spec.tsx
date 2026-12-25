@@ -1,4 +1,4 @@
-import { render, screen, within } from '@/test-utils'
+import { fireEvent, render, screen, within } from '@/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
 import { MarkdownRenderer } from './MarkdownRenderer'
@@ -379,8 +379,23 @@ describe(':place in an answer about a plan', () => {
       </AnswerDataProvider>
     )
     const chip = screen.getByRole('button', { name: 'Show place A in the document' })
-    expect(chip.className).toContain('pointer-coarse:size-[1.625rem]')
+    expect(chip.querySelector('[data-slot="place-dot"]')?.className).toContain('pointer-coarse:size-[1.625rem]')
     expect(chip.className).not.toContain('after:-inset')
+  })
+
+  it('tells the plan which letter the mouse rests on, and lights the one the plan points at', () => {
+    const hover = vi.fn()
+    render(
+      <AnswerDataProvider value={{ places: { lit: null, hovered: 'B', has: () => true, hover, open: vi.fn() } }}>
+        <MarkdownRenderer content={':place[A]{page=1 x=0.1 y=0.2} :place[B]{page=1 x=0.4 y=0.2}'} />
+      </AnswerDataProvider>
+    )
+    const [a, b] = screen.getAllByTestId('answer-place')
+    expect(a!.querySelector('[data-active]')).toBeNull()
+    expect(b!.querySelector('[data-active]')).not.toBeNull()
+    fireEvent.pointerEnter(a!, { pointerType: 'mouse' })
+    fireEvent.pointerLeave(a!, { pointerType: 'mouse' })
+    expect(hover.mock.calls).toEqual([['A', true], ['A', false]])
   })
 
   it.each([

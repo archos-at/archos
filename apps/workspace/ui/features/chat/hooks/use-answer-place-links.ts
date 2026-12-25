@@ -7,7 +7,7 @@ import { openAnswerPlace } from '@/features/documents/open-answer-place'
 import type { PagePlace } from '@/features/knowledge/page-clip'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { useAnswerOnPlan } from '../answer-on-plan'
+import { hoverAnswerPlace, leaveAnswerPlace, useAnswerOnPlan } from '../answer-on-plan'
 
 const pagePlaceOf = (letter: AnswerLetter): PagePlace => ({
   document: { id: letter.documentId, name: letter.documentName, shelf: 'stored' },
@@ -51,6 +51,7 @@ export function useAnswerPlaceLinks({
   const pointed = useAnswerOnPlan((state) =>
     state.pointed?.from === 'plan' && state.pointed.messageId === messageId ? state.pointed : null
   )
+  const hovered = useAnswerOnPlan((state) => (state.hovered && state.hovered.messageId === messageId ? state.hovered.letter : null))
   const links = useMemo(() => {
     if (!settled) return undefined
     const open = (id: string, at: Date) => (letter: string, opener: HTMLElement) => {
@@ -64,9 +65,11 @@ export function useAnswerPlaceLinks({
     }
     return {
       lit: pointed ? { letter: pointed.letter, key: pointed.key } : null,
+      hovered,
       has: (letter: string) => letters.has(letter),
+      hover: messageId ? (letter: string, over: boolean) => (over ? hoverAnswerPlace : leaveAnswerPlace)(messageId, letter) : undefined,
       open: messageId && answeredAt ? open(messageId, answeredAt) : undefined,
     }
-  }, [settled, messageId, answeredAt, letters, pointed, projectId, t])
+  }, [settled, messageId, answeredAt, letters, pointed, hovered, projectId, t])
   return { links, revision, closeRevisionPlace }
 }

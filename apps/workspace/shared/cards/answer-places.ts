@@ -1,3 +1,4 @@
+import { placeWords } from '@/lib/text/place-words'
 import { shownSpotLetters } from './look'
 
 export type PlanBox = readonly [x: number, y: number, w: number, h: number]
@@ -149,6 +150,7 @@ export interface AnswerMessage {
   id: string
   role: string
   timestamp: Date
+  content?: string
   cards?: readonly unknown[]
 }
 
@@ -156,12 +158,15 @@ export interface AnswerOnPlan {
   messageId: string
   places: LetteredPlace[]
   rings: AnswerRing[]
+  /** What the answer says about each lettered place. */
+  words: ReadonlyMap<string, string>
 }
 
 export function answerOnPlan(message: AnswerMessage, documentId: string, revision: PlanRevision | null = null): AnswerOnPlan | null {
   if (message.role !== 'assistant') return null
   const { lettered, rings } = answerPlacesOf(message.cards, { documentId, answeredAt: new Date(message.timestamp), revision })
-  return lettered.length > 0 || rings.length > 0 ? { messageId: message.id, places: lettered, rings } : null
+  if (lettered.length === 0 && rings.length === 0) return null
+  return { messageId: message.id, places: lettered, rings, words: placeWords(message.content ?? '') }
 }
 
 export function shownAnswer(
