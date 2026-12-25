@@ -122,7 +122,7 @@ export async function pruneInboxItemsOlderThan(cutoff: Date, limit = 1000): Prom
   const stale = await db
     .select({ id: inboxItems.id })
     .from(inboxItems)
-    .where(lt(inboxItems.createdAt, cutoff))
+    .where(and(lt(inboxItems.createdAt, cutoff), lt(inboxItems.updatedAt, cutoff)))
     .limit(limit)
   if (stale.length === 0) return 0
   const rows = await db

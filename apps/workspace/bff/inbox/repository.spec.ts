@@ -36,6 +36,7 @@ import {
   resolveOpenItemsAnchoredOn,
   resolveOpenItemsOfType,
   markItemsInertAnchoredOn,
+  pruneInboxItemsOlderThan,
   upsertInboxItem,
   upsertInboxItems,
 } from './repository'
@@ -453,5 +454,13 @@ describe('resolveOpenItemsOfType', () => {
   it('touches nothing for an empty type list', async () => {
     expect(await resolveOpenItemsOfType({ organizationId: 'org_1', types: [] })).toEqual([])
     expect(captured).toHaveLength(0)
+  })
+})
+
+describe('pruneInboxItemsOlderThan', () => {
+  it('goes by the last arrival, so a collapsed request still in use stays', async () => {
+    await pruneInboxItemsOlderThan(new Date('2026-01-01T00:00:00Z'))
+
+    expect(onlyQuery().sql).toMatch(/"created_at" < \$1 and "inbox_items"\."updated_at" < \$2/)
   })
 })
