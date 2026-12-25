@@ -24,7 +24,7 @@ import {
   type ProjectMemoryEntry,
 } from '@/adapters/api/project-memory-client'
 import { applyProjectProfileFact } from '@/adapters/api/project-profile-client'
-import { invalidateProjectFacts } from '@/features/chat/hooks/use-project-facts'
+import { invalidateProjectFacts } from '@/hooks/use-project-facts'
 
 export interface ClosingDebriefProps {
   projectId: string

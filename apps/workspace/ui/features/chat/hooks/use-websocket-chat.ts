@@ -31,7 +31,6 @@ import {
   registerCanvasChatSteerer,
   type CanvasChatSteer,
   type CanvasFocus,
-  type CanvasFocusRegion,
 } from '../lib/canvas-bridge'
 import { askContextOf, chatInStore, isOpenChat, sendMetadataOf } from '../lib/ask-context'
 import { takeAskFrame } from '../ask-frame'

@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 
 import { projectTourUrl } from '@/lib/onboarding/product-tour'
 import { motionDeliberate, useMotionToken } from '@/components/motion'
-import { invalidateProjectFacts } from '@/features/chat/hooks/use-project-facts'
+import { invalidateProjectFacts } from '@/hooks/use-project-facts'
 
 import { useLocale, useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
