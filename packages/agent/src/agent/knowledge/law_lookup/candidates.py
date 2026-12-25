@@ -277,7 +277,7 @@ def _not_in_force(hit, law: LawSource) -> Candidate:
 async def live_candidates(
     search: Search, address: Address, trace: LookupTrace, query: str = "", as_of: str = ""
 ) -> list[Candidate]:
-    if not search.law.lookup.search:
+    if not search.law.lookup.search or not (query.strip() or address.law):
         return []
     plan = search_plan(search, address, trace, query)
     hits = await _hits(search, _search_args(search.law, plan, as_of))
