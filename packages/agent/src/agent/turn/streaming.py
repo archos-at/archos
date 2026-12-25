@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
+from agent.cards.registry import awaits_decision
 from agent.common.wire_v2 import AnswerRetractedBody
 from agent.common.wire_v2 import CardBody
 from agent.common.wire_v2 import CardRefusedBody
@@ -69,7 +70,8 @@ class TurnTextFold:
                 _Stretch(snapshot.text, snapshot.text, list(snapshot.sources), mastheads, dict(current.cards))
             )
         elif isinstance(body, AnswerRetractedBody):
-            self._replace(_Stretch(mastheads=[(self._seq, None)]))
+            proposals = {index: held for index, held in current.cards.items() if _awaits_decision(held[1])}
+            self._replace(_Stretch(mastheads=[(self._seq, None)], cards=proposals))
         elif isinstance(body, MastheadBody):
             current.mastheads.append((self._seq, body.value.answer_meta))
         elif isinstance(body, CardBody):
@@ -103,14 +105,14 @@ class TurnTextFold:
         sources = list(stretch.sources) if resolved and text.strip(_STOP_WHITESPACE) else []
         if shown is None:
             return StoppedAnswer(text=_CARD_MARKER.sub("", text).strip(_STOP_WHITESPACE), sources=sources)
-        cards = _placed_cards(stretch, text, shown.seq)
-        text = _NUMBERED_CARD_MARKER.sub(lambda m: m.group(0) if int(m.group(1)) <= len(cards) else "", text)
+        placed = _placed_cards(stretch, text, shown.seq)
+        text = _NUMBERED_CARD_MARKER.sub(lambda m: m.group(0) if int(m.group(1)) <= len(placed) else "", text)
         mastheads = [meta for at, meta in stretch.mastheads if at <= shown.seq]
         return StoppedAnswer(
             text=text.strip(_STOP_WHITESPACE),
             sources=sources,
             answer_meta=mastheads[-1] if mastheads else None,
-            cards=cards,
+            cards=[*placed, *_unplaced_proposals(stretch, len(placed), shown.seq)],
         )
 
 
@@ -123,6 +125,18 @@ def _placed_cards(stretch: _Stretch, text: str, seq: int) -> list[KeyedCard]:
             break
         cards.append(card)
     return cards
+
+
+def _unplaced_proposals(stretch: _Stretch, placed: int, seq: int) -> list[KeyedCard]:
+    return [
+        card
+        for index, (arrived_at, card) in sorted(stretch.cards.items())
+        if index >= placed and arrived_at <= seq and card is not None and _awaits_decision(card)
+    ]
+
+
+def _awaits_decision(held: KeyedCard | None) -> bool:
+    return held is not None and awaits_decision(held.card)
 
 
 def note_settled_replaced(settled: str | None, terminal: str) -> bool:

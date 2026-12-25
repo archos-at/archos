@@ -1,0 +1,15 @@
+---
+# area: bim
+# date: 2026-12-24
+improvements:
+  - >
+    A proposed change in Archicad names each room it updates with its area
+    before and after, and a warning about some of the elements has a button
+    beside it that leaves exactly those out.
+fixes:
+  - >
+    One value Archicad refuses during the preview no longer hides every other
+    value the change moves along with it, and scrolling past the end of an
+    answer no longer opens an empty panel. Showing elements in Archicad is one
+    button with one name, and their colours end in one place above the message
+    field.

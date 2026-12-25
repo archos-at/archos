@@ -30,6 +30,26 @@ interface Exemption {
 }
 
 const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
+  'GET /api/cad/connection': {
+    category: 'other',
+    reason: 'the person’s own machines, for their settings; an agent reads what is open on them through cad-read `view: status`',
+  },
+  'POST /api/cad/connection': {
+    category: 'other',
+    reason: 'makes the one-time code that connects a machine: a credential the person carries to it themselves',
+  },
+  'GET /api/cad/installer/[system]': {
+    category: 'other',
+    reason: 'a program the person downloads and starts on their own machine; an agent has no machine to install it on',
+  },
+  'DELETE /api/cad/devices/[deviceId]': {
+    category: 'other',
+    reason: 'cuts one of the person’s own machines off, in their settings; an agent ends any of the office’s through organization-change `act: computer-end`',
+  },
+  'GET /api/projects/[id]/cad/changes/[changeId]': {
+    category: 'ui-state',
+    reason: 'one change on its card; an agent reads the same through cad-read `view: change`',
+  },
   'PUT /api/documents/[id]/page': {
     category: 'ui-state',
     reason: 'the whole text the page editor saves while a person types; an agent changes the same page by exact edits through wiki-edit',
@@ -250,6 +270,7 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'PUT /api/organization/download-log/retention': 'control',
   'PUT /api/organization/deleted-folder-content': 'control',
   'PUT /api/organization/confidential-release': 'control',
+  'PUT /api/organization/model-sharing': 'control',
   'PUT /api/organization/connectors': 'control',
   'PUT /api/connectors/[id]/settings': 'control',
   'PUT /api/conversations/[id]/connectors': 'control',
@@ -269,6 +290,7 @@ const CONFIG_PATH_PREFIXES = [
   '/api/projects/[id]/upload-screening',
   '/api/organization/deleted-folder-content',
   '/api/organization/confidential-release',
+  '/api/organization/model-sharing',
   '/api/organization/connectors',
   '/api/organization/download-log/retention',
   '/api/organization/audit-portal',

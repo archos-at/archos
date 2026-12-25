@@ -1,0 +1,8 @@
+---
+# area: bim
+# date: 2026-12-23
+features:
+  - >
+    You can now also ask for what Archicad does with files: publish a publisher set, load favorites or a hotlink module,
+    write an IFC file, or change a library part. The card names every file and library before you decide, says when a
+    step cannot be taken back, and no file you already have is written over.

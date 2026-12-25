@@ -8,6 +8,8 @@ import { projectRootAccess } from '@/lib/projects/folder-service'
 import { NavigationTrailLabel, ProjectSectionFrame } from '@/components/shell'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { FilePreviewBridge } from '@/features/documents/components/file-preview-host'
+import { CadOfficeProvider } from '@/features/cad'
+import { officeBesideModel } from '@/lib/cad/office'
 import { ProjectFileDrop } from '@/features/documents/components/project-file-drop'
 import { CurrentProjectProvider } from '@/features/projects/lib/current-project'
 import { ProjectStatusBanner } from '@/features/projects/components/project-status-banner'
@@ -56,7 +58,7 @@ export default async function ProjectLayout({
     const { id } = await params
     const access = await requireProjectAccess(session, id, 'project:view')
 
-    const [current, rootAccess, inboundMail, setupOpen] = await Promise.all([
+    const [current, rootAccess, inboundMail, setupOpen, cadOffice] = await Promise.all([
       findProjectInOrg(id, session.organizationId),
       projectRootAccess(session, id).catch((error: unknown): 'read' => {
         console.error('[projects] could not ask the root access for the project drop:', error)
@@ -70,6 +72,7 @@ export default async function ProjectLayout({
           return false
         }
       ),
+      officeBesideModel(),
     ])
     if (!current) notFound()
     const canChangeStatus =
@@ -100,29 +103,31 @@ export default async function ProjectLayout({
           }}
         >
           <ProjectStatusBanner />
-          <FilePreviewBridge side={id}>
-            {/* A file dropped on any page of the project lands in its Dateien;
-                a closed project takes none, and a reader who may only read at
-                its root is told so. */}
-            <ProjectFileDrop
-              projectId={id}
-              disabled={current.status === 'closed'}
-              rootAccess={rootAccess}
-              mailArchives={isMailImportEnabled(session)}
-            >
-              <ProjectSectionFrame projectId={id} projectName={current.name} inboundMail={inboundMail} decisions={isDecisionLogEnabled(session)}>
-                {children}
-              </ProjectSectionFrame>
-              {/* The setup, as a sheet over whichever project page is open (`?setup=<step>`, KAN-82). */}
-              <ProjectSetupSheet
+          <CadOfficeProvider value={cadOffice}>
+            <FilePreviewBridge side={id}>
+              {/* A file dropped on any page of the project lands in its Dateien;
+                  a closed project takes none, and a reader who may only read at
+                  its root is told so. */}
+              <ProjectFileDrop
                 projectId={id}
-                projectName={current.name}
-                collectionName={current.collectionName}
-                projectClosed={current.status === 'closed'}
-                setupOpen={setupOpen}
-              />
-            </ProjectFileDrop>
-          </FilePreviewBridge>
+                disabled={current.status === 'closed'}
+                rootAccess={rootAccess}
+                mailArchives={isMailImportEnabled(session)}
+              >
+                <ProjectSectionFrame projectId={id} projectName={current.name} inboundMail={inboundMail} decisions={isDecisionLogEnabled(session)}>
+                  {children}
+                </ProjectSectionFrame>
+                {/* The setup, as a sheet over whichever project page is open (`?setup=<step>`, KAN-82). */}
+                <ProjectSetupSheet
+                  projectId={id}
+                  projectName={current.name}
+                  collectionName={current.collectionName}
+                  projectClosed={current.status === 'closed'}
+                  setupOpen={setupOpen}
+                />
+              </ProjectFileDrop>
+            </FilePreviewBridge>
+          </CadOfficeProvider>
         </CurrentProjectProvider>
       </>
     )

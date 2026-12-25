@@ -53,6 +53,7 @@ export const INBOX_ITEM_TYPES = [
   'drawing_review.minutes_sent',
   'document.review_decided',
   'document.mentioned',
+  'cad.computer_outdated',
   'decision.confirm_requested',
   'decision.answered',
 ] as const

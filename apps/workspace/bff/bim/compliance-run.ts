@@ -8,6 +8,7 @@ import {
   saveBimRuleInputs,
   type BimModelHeader,
 } from './repository'
+import { askOnlyForCarried, notCarriedBy } from './not-carried'
 import { buildStoredRuleInputs, readStoredRuleInputs } from './rule-inputs'
 import { basisKey, ruleBases } from './rule-basis'
 import { BIM_RULES, missingPropertyShoppingList, runBimRules, summarizeBimRules } from './rules'
@@ -53,12 +54,13 @@ export async function complianceRun(
 
   const truncated = loaded.truncated || header.summary?.truncatedAt != null
 
-  const compliance = runBimRules(loaded.elements, {
+  const results = runBimRules(loaded.elements, {
     ...facts,
     bases,
     lengthScale: header.summary?.units.length?.siScale ?? null,
     storeys: storeyFacts(header.summary),
   })
+  const compliance = askOnlyForCarried(results, notCarriedBy(header.summary?.header))
   const computed: CachedCompliance = {
     truncated,
     compliance,

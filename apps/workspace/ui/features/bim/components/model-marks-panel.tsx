@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 import type { MarksNotice, ModelMarks } from '../hooks/use-model-marks'
 import { snapshotHref } from '../lib/viewpoint-client'
 import { ModelMarksBcf } from './model-marks-bcf'
+import { ShowMark } from './show-in-program'
 import { ViewerSheet } from './viewer'
 
 type Translate = ReturnType<typeof useTranslations>
@@ -263,12 +264,12 @@ function OpenMark({
   const src = pictureSrc(marks, annotation)
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="-ml-2 gap-1"
+          className="mr-auto -ml-2 gap-1"
           onClick={() => marks.openMark(null)}
           data-attr="model-mark-back"
         >
@@ -276,6 +277,7 @@ function OpenMark({
           {t('marks.all')}
         </Button>
         <JumpButton marks={marks} annotation={annotation} />
+        {marks.documentId && <ShowMark key={annotation.id} documentId={marks.documentId} mark={annotation} />}
       </div>
       <ViewPicture
         key={src ?? 'no-picture'}

@@ -11,7 +11,9 @@ import {
 } from './citations'
 import { bindAbbreviations, documentEdition, documentShortName, nameForPerson } from './document-names'
 import { isReadingOperation } from './reading-operations'
+import { joinedSteps, type FailedSteps } from './failed-steps'
 import { retrievalRounds } from './retrieval-rounds'
+import { OPEN_WORK_STATUS } from './turn-event-keys'
 import {
   allRows,
   isInterrupted,
@@ -35,7 +37,7 @@ import {
   sentenceKind,
   workParts,
 } from './work-sentence'
-import { isConnectorStep, isKnownChange, outcomeUnclear } from './workspace-operations'
+import { isConnectorStep, isKnownChange, operationWording, outcomeUnclear } from './workspace-operations'
 
 const TOKEN = String.raw`(?:\d+[a-z]?(?:\.\d+[a-z]?)*\.?|[a-z](?:\.\d+)*)`
 const NAMED = String.raw`(?:(?:Art|Tab|Abb|Anh|Abs|Pkt|lit|Z)\.\s*|(?:Artikel|Tabelle|Tab|Abbildung|Anhang|Anlage|Absatz|Punkt|Ziffer|Z|Kapitel|Abschnitt)\s+)${TOKEN}`
@@ -289,10 +291,18 @@ const openPoint = (
   const card = row.action.target ? cardForTarget(row.action.target, cards) : undefined
   const action = card ? { ...row.action, title: cardName(card) } : row.action
   if (outcomeUnclear(action)) return t('thinking.node.basis.openUnclear', { name: operationName(t, action) })
+  if (action.failure === 'not_open') return t('thinking.node.basis.openModelNotOpen')
+  if (action.failure === 'other_model')
+    return action.openModel
+      ? t(`thinking.node.basis.openOtherModel.${action.openModel.link}`, { name: action.openModel.name })
+      : t('thinking.node.basis.openOtherModel.unnamed')
+  if (action.failure === 'not_answering') return t('thinking.node.basis.openModelNotAnswering')
   if (action.failure === 'misfit')
     return isKnownChange(action)
       ? t('thinking.node.basis.openMisfitChange', { name: operationName(t, action) })
       : t('thinking.node.basis.openMisfit', { call: callNoun(t, action) })
+  if (action.status === 'error' && operationWording(action) && !isConnectorStep(action))
+    return t('thinking.node.basis.openFailedOperation', { name: operationName(t, action) })
   if (action.status === 'error') return t('thinking.node.basis.openFailed', { call: callNoun(t, action) })
   if (interrupted) return t('thinking.node.basis.openInterrupted', { call: callNoun(t, action) })
   if (action.incomplete)
@@ -419,9 +429,11 @@ export interface DerivationOverview {
   steps: number
   cited: number
   failed: number
+  failedBy: FailedSteps
   open: number
   nothingWorked: boolean
   researched: boolean
+  readOpenWork: boolean
   single: WorkRow | null
 }
 
@@ -446,6 +458,7 @@ export function derivationOverview(
     steps: drawn.reduce((total, gist) => total + (gist?.calls ?? 1), 0),
     cited,
     failed: drawn.reduce((total, gist) => total + (gist?.failed ?? 0), 0),
+    failedBy: joinedSteps(drawn.map((gist) => gist?.failedBy)),
     open: drawn.reduce((total, gist) => total + (gist?.misses ?? 0), 0),
     nothingWorked:
       cited === 0 && settled.some((row) => row.action.status === 'error') && !settled.some((row) => row.action.status === 'ok'),
@@ -454,6 +467,7 @@ export function derivationOverview(
       rounds.length > 0 ||
       prefetch.size > 0 ||
       steps.some((step) => step.kind === 'look' || step.kind === 'sources' || (step.kind === 'tool' && step.tool !== ASK_USER_TOOL)),
+    readOpenWork: steps.some((step) => step.kind === 'status' && step.turnEvent?.key === OPEN_WORK_STATUS),
     single:
       only &&
       !only.running &&

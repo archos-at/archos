@@ -29,6 +29,7 @@ import {
 import { goesOnUnder, threadTurns } from '../../lib/thread-turns'
 import { ROW_GAP_PX } from './chat-area-helpers'
 import { useThreadScrollState, useThreadFollow } from '../../hooks/use-thread-scroll'
+import { useAnsweredQuestion } from '../../hooks/use-answered-question'
 import { useThreadAnchor } from '../../hooks/use-thread-anchor'
 import { useHandback } from '../../hooks/use-handback'
 import { useTurnStatus } from '../../hooks/use-turn-status'
@@ -317,7 +318,7 @@ export function useChatAreaController({
   const turnLiveRef = useRef(turnLive)
   turnLiveRef.current = turnLive
 
-  const { handleScroll, handleScrollToLatest, fitAnchorSpacer } = useThreadFollow(scroll, {
+  const { handleScroll, handleScrollToLatest, fitAnchorSpacer, settleAnchorSpacer } = useThreadFollow(scroll, {
     activeConversationId: currentConversation?.id,
     listReady,
     isEmpty,
@@ -325,6 +326,15 @@ export function useChatAreaController({
     turnLiveRef,
     stepsPhaseRef,
     reducedMotionRef,
+  })
+  useEffect(() => {
+    if (!turnLive) settleAnchorSpacer()
+  }, [turnLive, settleAnchorSpacer])
+  const answerId = useAnsweredQuestion(scroll, {
+    conversationId: currentConversation?.id,
+    messages: displayableMessages,
+    ownTurnRunning: isStreaming && !isForeignTurn,
+    scrollToLatest: handleScrollToLatest,
   })
   const lastAnchorRef = useRef<string | null | undefined>(null)
   const heldAnchorId = goesOnUnder(threadLayout, currentUserMessageId, lastAnchorRef.current)
@@ -334,6 +344,7 @@ export function useChatAreaController({
     isEmpty,
     currentUserMessageId: heldAnchorId,
     lastQuestionId: threadLayout.lastQuestionId,
+    answerId,
     unreadDividerBeforeId,
     isForeignTurn,
     spectatingLive,

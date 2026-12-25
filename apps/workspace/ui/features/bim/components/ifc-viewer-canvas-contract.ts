@@ -18,9 +18,13 @@ export interface ModelHeights {
 
 export interface IfcViewerCanvasProps {
   sourceUrl: string
+  newerSourceUrl?: string | null
+  onNewerShown?: () => void
+  onNewerFailed?: () => void
   elements: readonly BimViewerElement[]
   colorOverrides?: Map<number, Rgba>
   isolatedExpressIds?: Set<number> | null
+  framedExpressIds?: ReadonlySet<number> | null
   isolatedByPersonExpressIds?: ReadonlySet<number> | null
   hiddenExpressIds?: ReadonlySet<number> | null
   boxedExpressId?: number | null

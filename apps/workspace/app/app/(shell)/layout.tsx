@@ -5,17 +5,20 @@ import { AppShellChrome } from '@/components/shell/app-shell-chrome'
 import { RailChatsProvider } from '@/features/layout/components/rail-chats-provider'
 import { ChatResumeRecorder } from '@/features/chat/components/chat-resume-recorder'
 import { WaitingTextField } from '@/features/chat/components/WaitingTextField'
+import { CadOfferProvider } from '@/features/cad'
 import { UnseenNewsProvider } from '@/components/shell/unseen-news'
 import { RouteFocus } from '@/shared/components/route-focus'
 import { LoadingHandover } from '@/components/shell/loading-handover'
 import { PageArrivals } from '@/components/shell/page-arrivals'
 import { MainScrollMemory } from '@/components/shell/main-scroll-memory'
+import { PAGE_SCROLL } from '@/components/shell/page-scroll'
 import { LAST_PLACE_COOKIE } from '@/components/shell/landing'
 import { sideOfLastPlace } from '@/components/shell/shell-side'
 import { resolveShellChrome } from '@/lib/shell/chrome'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
 import { OwnPageOffer } from '@/features/documents/components/own-page-offer'
 import { RecentlyDeleted } from '@/features/projects/components/recently-deleted'
+import { CadWayIn } from '@/components/shell/cad-way-in'
 import { OfficeLookProvider } from '@/features/design-systems/office-look'
 import { ShellNormDialog } from './shell-norm-dialog'
 import { PhoneMenuMark } from './phone-menu-mark'
@@ -37,6 +40,8 @@ export default async function AppShellLayout({
     <OfficeLookProvider officeName={chrome.organizationName} rights={chrome.officeLook}>
     <UnseenNewsProvider state={chrome.whatsNew}>
     <ShellNormDialog>
+    <CadOfferProvider offered={chrome.cadSetupOffered}>
+    <CadWayIn open={chrome.cadAvailable}>
     <AppShellChrome
       projects={chrome.projects}
       projectsFailed={chrome.projectsFailed}
@@ -69,7 +74,7 @@ export default async function AppShellLayout({
       <main
         id="main-content"
         tabIndex={-1}
-        className="page-slot bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto max-md:pt-[var(--phone-main-top,0px)]"
+        className={`page-slot bg-background relative flex min-h-0 min-w-0 flex-1 flex-col ${PAGE_SCROLL}`}
       >
         <RouteFocus />
         <PageArrivals />
@@ -82,6 +87,8 @@ export default async function AppShellLayout({
       <OwnPageOffer />
       <PersonInks inks={chrome.personInks} />
     </AppShellChrome>
+    </CadWayIn>
+    </CadOfferProvider>
     </ShellNormDialog>
     </UnseenNewsProvider>
     </OfficeLookProvider>

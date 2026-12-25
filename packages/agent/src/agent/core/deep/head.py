@@ -125,7 +125,10 @@ def _proposals(context: ChatTurnContext) -> str:
     return _section(
         "Decided proposals",
         context.turn.proposal_decisions,
-        "`accepted` is settled, `declined` is raised again only with new evidence.",
+        "`accepted` is settled. `taken back` was accepted and undone since, so the model stands as before it. "
+        "`declined` you raise again only with new evidence; when the person asks for it, do it. "
+        "A line is one past decision with its own count and moment, never the proposal at hand: "
+        "a model change counts the elements it wrote then, so name what it changed, how many and when.",
     )
 
 

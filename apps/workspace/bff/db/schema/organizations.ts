@@ -33,4 +33,12 @@ export const DEDICATED_ROUTE_SETTINGS = {
     'what happens to content derived from deleted folders is changed through PUT /api/organization/deleted-folder-content, which validates the choice',
   llmProviderMode:
     'whose account the model calls run on is switched through PUT /api/organization/llm-credentials/mode, which requires org:models:manage and audits it',
+  modelSharing:
+    'whether linked CAD models share their state with their project is switched through PUT /api/organization/model-sharing, which takes a boolean and audits it',
+  modelSharingChoice:
+    'who switched the sharing of CAD models and when is written by PUT /api/organization/model-sharing with the switch itself',
+  cadUpdates:
+    'when the computers of the office take a new version of the CAD connector is changed through PUT /api/organization/cad-updates, which validates the choice and audits it',
+  cadReports:
+    'what the computers of the office report on how the CAD connector is used is changed through PUT /api/organization/cad-reports, which validates the level and audits it',
 } as const

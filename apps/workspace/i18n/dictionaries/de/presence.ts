@@ -18,6 +18,7 @@ export const presence: typeof en.presence = {
     title: 'Sie sind abgemeldet',
     description:
       'Ihre Anmeldung ist abgelaufen. Melden Sie sich in einem neuen Tab wieder an. Diese Seite bleibt offen, mit allem, was Sie eingegeben haben, und macht danach an dieser Stelle weiter.',
+    descriptionInside: 'Melden Sie sich wieder an, dann geht es hier weiter.',
     signIn: 'Anmelden',
     later: 'Später',
   },

@@ -449,7 +449,8 @@ function FilePreviewSplit({
 export function FilePreviewBridge({ side, children }: { side: string | null | undefined; children: ReactNode }): JSX.Element {
   useLayoutEffect(() => useFilePreviewStore.getState().showOn(side), [side])
   const split = useFilePeekBesideChat()
-  useEffect(() => closePageLeftBehind, [])
+  const pathname = usePathname()
+  useEffect(() => closePageLeftBehind, [pathname])
   useEffect(followOpenChat, [])
   useEffect(followPages, [])
   return (
@@ -465,7 +466,8 @@ export function FilePreviewBridge({ side, children }: { side: string | null | un
 
 function closePageLeftBehind(): void {
   const preview = useFilePreviewStore.getState()
-  if (preview.file && preview.mode === 'modal' && !preview.handoff) preview.close()
+  if (!preview.file || preview.mode !== 'modal' || preview.handoff) return
+  if (new URL(window.location.href).searchParams.get('doc') !== preview.file.id) preview.close()
 }
 
 function dismissPeek(hide: () => void): void {

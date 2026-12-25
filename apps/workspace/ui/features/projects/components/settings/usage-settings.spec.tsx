@@ -9,7 +9,7 @@ const usage = (overrides: Partial<ProjectUsage> = {}): ProjectUsage => ({
   unit: 'credit',
   day: { amount: 10, events: 4 },
   month: { amount: 120, events: 40 },
-  perModel: [{ model: 'anthropic/claude-sonnet-5-5', month: { amount: 120, events: 40 } }],
+  perModel: [{ model: 'anthropic/claude-sonnet-5.5', month: { amount: 120, events: 40 } }],
   projectLimit: null,
   orgLimit: { unit: 'credit', dailyLimit: 100, monthlyLimit: 1000 },
   blockedScope: null,
@@ -26,7 +26,13 @@ describe('UsageSettings', () => {
       'No project limit. Only the organization’s limit applies.'
     )
     expect(screen.getByRole('button', { name: 'Set limit' })).toBeInTheDocument()
-    expect(screen.getByText('anthropic/claude-sonnet-5-5')).toBeInTheDocument()
+  })
+
+  test('names each model as people say it, its id in the tooltip', () => {
+    render(<UsageSettings projectId="p1" usage={usage()} activity={null} canEditLimit />)
+
+    expect(screen.getByText('Claude Sonnet 5.5')).toHaveAttribute('title', 'anthropic/claude-sonnet-5.5')
+    expect(screen.queryByText('anthropic/claude-sonnet-5.5')).toBeNull()
   })
 
   test('an activity that could not be read leaves the limit to set', () => {
