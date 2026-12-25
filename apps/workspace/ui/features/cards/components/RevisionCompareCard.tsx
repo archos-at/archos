@@ -1,22 +1,25 @@
 'use client'
 
-import type { FC } from 'react'
-import { ChevronRight } from 'lucide-react'
-import { Card } from '@/components/ui/card'
-import { SectionLabel } from '@/components/ui/section-label'
+import { useEffect, useLayoutEffect, useRef, type FC } from 'react'
+import { Check, ChevronRight } from 'lucide-react'
+import { HeightExpand } from '@/components/motion/height-arrival'
+import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
+import { PlaceDot } from '@/components/ui/place-dot'
+import { showCitedInView } from '@/features/chat/cited-in-view'
+import { hoverChange, pointChange, useComparedOnPlan, useLookedAtChange } from '@/features/chat/compared-on-plan'
 import { MARK_INK, rgbCss } from '@/features/documents/components/revision-compare/lib/tint'
-import { PagePlaceButton } from '@/features/knowledge/components/page-place-button'
-import { PageRegionThumbnail } from '@/features/knowledge'
+import { PageRegionThumbnail, type NumberedPageRegion } from '@/features/knowledge'
 import type { PagePlace } from '@/features/knowledge/lib/page-place'
-import type { PageRegion } from '@/shared/page-region'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { returnSheet, sendSheet, useIsSheetInTheAir, useIsSheetOnItsWay, useSheetFlight } from '@/features/documents/sheet-flight'
+import { useFilePreviewStore } from '@/features/documents/file-preview'
 import { requestRevisionCompare } from '@/lib/documents/compare-request'
-import { byImportance, isMinor, type CompareRegion } from '@/lib/documents/revision-compare-types'
+import { NO_VISIBLE_CHANGE, isMinor, numberRegions, worthALook, type NumberedRegion } from '@/lib/documents/revision-compare-types'
 import { sharedSheetName } from '@/lib/documents/sheet-name'
 import { cn } from '@/lib/utils'
+import { comparedRegions, comparisonKey } from '@/shared/cards/compared-on-plan'
 import type { AnswerCard } from '@/shared/cards/schemas'
-import { CARD_SHELL } from './card-chrome'
 
 type RevisionCompareData = Extract<AnswerCard, { type: 'revision_compare' }>
 
@@ -28,43 +31,24 @@ interface RevisionCompareCardProps {
   page: RevisionCompareData['page']
   changes: RevisionCompareData['changes']
   summary: RevisionCompareData['summary']
-  alignment?: RevisionCompareData['alignment']
   eager?: boolean
 }
 
-const THUMBNAIL_MAX_HEIGHT = 260
+const THUMBNAIL_MAX_HEIGHT = 272
 
 const MARK_COLOR = rgbCss(MARK_INK)
 
-export const changeRegions = (changes: RevisionCompareData['changes']): PageRegion[] =>
-  (changes ?? []).flatMap(({ region }) => {
-    const [x, y, w, h] = region
-    return [{ box: [x, y, Math.min(1, x + w), Math.min(1, y + h)] as PageRegion['box'] }]
-  })
-
-const BOX_CORNERS = [
-  [0, 1],
-  [2, 1],
-  [0, 3],
-  [2, 3],
-] as const
-
-export const olderRegions = (marks: PageRegion[], alignment: readonly number[] | null | undefined): PageRegion[] => {
-  if (!alignment || alignment.length !== 6) return marks
-  const [a, b, c, d, e, f] = alignment
-  const determinant = a * d - b * c
-  if (Math.abs(determinant) < 1e-9) return marks
-  const back = (x: number, y: number): [number, number] => [
-    (d * (x - e) - c * (y - f)) / determinant,
-    (a * (y - f) - b * (x - e)) / determinant,
-  ]
-  return marks.map(({ box }) => {
-    const corners = BOX_CORNERS.map(([ix, iy]) => back(box[ix], box[iy]))
-    const xs = corners.map(([x]) => Math.min(1, Math.max(0, x)))
-    const ys = corners.map(([, y]) => Math.min(1, Math.max(0, y)))
-    return { box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as PageRegion['box'] }
-  })
+/** The changes worth a look, numbered as the comparison they open in numbers them, and how many small ones only that comparison shows. */
+export const numberedChanges = (changes: RevisionCompareData['changes'], page: number): { listed: NumberedRegion[]; minor: number } => {
+  const { worth, minor } = worthALook(numberRegions(comparedRegions(changes, page)), ({ region }) => region)
+  return { listed: worth, minor }
 }
+
+export const changeRegions = (changes: readonly NumberedRegion[]): NumberedPageRegion[] =>
+  changes.map(({ number, region }) => {
+    const { x, y, w, h } = region
+    return { box: [x, y, Math.min(1, x + w), Math.min(1, y + h)], number, quiet: isMinor(region) }
+  })
 
 export const sidePlace = (id: string, name: string, page: number): PagePlace => ({
   document: { id, name, shelf: 'stored' },
@@ -73,145 +57,148 @@ export const sidePlace = (id: string, name: string, page: number): PagePlace => 
   region: null,
 })
 
-export const rankedChanges = (
-  changes: RevisionCompareData['changes'],
-): { shown: NonNullable<RevisionCompareData['changes']>; folded: number } => {
-  const ranked = byImportance(changes ?? [])
-  const worth = ranked.filter((change) => !isMinor(change))
-  if (worth.length === 0) return { shown: ranked, folded: 0 }
-  return { shown: worth, folded: ranked.length - worth.length }
-}
+const sheetIn = (picture: HTMLElement | null): HTMLElement | null => picture?.querySelector<HTMLElement>('[data-slot=page-sheet]') ?? null
 
-export const compareOverlays = (changes: RevisionCompareData['changes'], page: number): CompareRegion[] =>
-  (changes ?? []).map(({ region: [x, y, w, h], label, triage }) => ({
-    page,
-    x,
-    y,
-    w,
-    h,
-    label,
-    ...(triage ? { triage } : {}),
-  }))
+const ROW = 'flex w-full items-start gap-2.5 px-4 py-2 text-left text-sm transition-colors duration-quick ease-out motion-reduce:transition-none'
 
-export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({
-  olderId,
-  newerId,
-  olderName,
-  newerName,
-  page,
-  changes,
-  summary,
-  alignment,
-  eager,
-}) => {
+/** What a comparison found, as one numbered list. A press shows the change on the plan beside the chat; while the plan stands there, the card needs no picture of its own. */
+export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, newerId, olderName, newerName, page, changes, summary, eager }) => {
   const t = useTranslations(chatCopy)
-  const marks = changeRegions(changes)
-  const before = olderRegions(marks, alignment)
-  const sides = [
-    { key: 'older', id: olderId, name: olderName || t('cards.revisionCompare.older') },
-    { key: 'newer', id: newerId, name: newerName || t('cards.revisionCompare.newer') },
-  ] as const
+  const key = comparisonKey(olderId, newerId, page)
+  const { listed, minor } = numberedChanges(changes, page)
+  const isInView = useFilePreviewStore((state) => state.file?.id === newerId && !state.hidden)
+  const isDrawn = useComparedOnPlan((state) => state.drawnOn[newerId] === key)
+  const onPlan = isDrawn && isInView
+  const picture = useRef<HTMLButtonElement | null>(null)
+  const isOnItsWay = useIsSheetOnItsWay(newerId)
+  const isInTheAir = useIsSheetInTheAir(newerId)
+  const hasLeft = useSheetFlight((state) => state.hasLeft)
+  const { pressed, hovered } = useLookedAtChange(key)
+  const wasOnPlan = useRef(onPlan)
+  useLayoutEffect(() => {
+    if (wasOnPlan.current && !onPlan) returnSheet(sheetIn(picture.current), { documentId: newerId, page })
+    wasOnPlan.current = onPlan
+  }, [onPlan, newerId, page])
+  const list = useRef<HTMLOListElement | null>(null)
+  useEffect(() => {
+    if (onPlan && document.activeElement === picture.current) list.current?.querySelector('button')?.focus({ preventScroll: true })
+  }, [onPlan])
   const sheet = sharedSheetName(olderName, newerName)
   const title = sheet ? t('cards.revisionCompare.title', { sheet, page }) : t('cards.revisionCompare.page', { page })
-  const { shown, folded } = rankedChanges(changes)
+  const older = olderName ?? t('cards.revisionCompare.older')
+  const newer = newerName ?? t('cards.revisionCompare.newer')
   const comparable = Boolean(olderName && newerName)
   const openCompare = (): void => {
     if (!olderName || !newerName) return
     requestRevisionCompare({
       older: { id: olderId, filename: olderName },
       newer: { id: newerId, filename: newerName },
-      overlays: compareOverlays(changes, page),
+      overlays: comparedRegions(changes, page),
       page,
+    })
+  }
+  const show = (number: number | null): void => {
+    if (onPlan) {
+      const stepsBack = number !== null && pressed === number
+      pointChange(key, stepsBack ? null : number)
+      if (stepsBack) hoverChange(key, number, false)
+      return
+    }
+    pointChange(key, number)
+    sendSheet(sheetIn(picture.current), { documentId: newerId, page })
+    void showCitedInView({ documentId: newerId, documentName: newer, page }).then(({ outcome }) => {
+      if (outcome === 'refused' || outcome === 'failed') openCompare()
     })
   }
 
   return (
-    <Card
-      data-testid="revision-compare-card"
-      className={cn(
-        CARD_SHELL,
-        'relative gap-3 p-4 transition-colors duration-quick ease-out sm:p-5',
-        comparable && 'has-[[data-compare-open]:hover]:bg-hover',
-      )}
-    >
-      <div className="flex flex-col gap-1">
-        <SectionLabel>{t('cards.revisionCompare.eyebrow')}</SectionLabel>
-        <p className="card-title text-foreground" data-testid="revision-compare-title">
+    <div data-testid="revision-compare-card" data-shows-beside="" className="bg-card text-card-foreground rounded-surface border-base flex flex-col overflow-hidden border">
+      <HeightExpand open={!(isOnItsWay ? hasLeft : onPlan)} testId="revision-compare-picture">
+        <button
+          ref={picture}
+          type="button"
+          data-testid="revision-compare-show"
+          data-attr="revision-compare-show"
+          data-focus-inset=""
+          aria-label={t('cards.revisionCompare.open', { side: newer, page })}
+          tabIndex={onPlan ? -1 : undefined}
+          onClick={() => show(null)}
+          className={cn('duration-quick border-base flex w-full justify-center border-b p-3 transition-colors ease-out motion-reduce:transition-none', !isInTheAir && 'hover:bg-hover', FOCUS_RING_INSET)}
+        >
+          <PageRegionThumbnail
+            place={sidePlace(newerId, newer, page)}
+            color={MARK_COLOR}
+            maxHeight={THUMBNAIL_MAX_HEIGHT}
+            clip={false}
+            className={cn(isInTheAir && 'invisible')}
+            marks={changeRegions(listed)}
+            lazy={!eager}
+            label={t('cards.revisionCompare.side', { side: newer, page })}
+          />
+        </button>
+      </HeightExpand>
+      <div className="flex flex-col gap-0.5 px-4 pt-3 pb-2">
+        <p className="text-foreground text-sm font-medium" data-testid="revision-compare-title">
           {title}
         </p>
+        <p className="card-caption text-muted-foreground [overflow-wrap:anywhere]" title={`${older} → ${newer}`}>
+          {t('cards.revisionCompare.against', { name: older })}
+        </p>
       </div>
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {sides.map((side) => (
-          <li key={side.key} data-testid="revision-compare-side" data-side={side.key} className="min-w-0">
-            {comparable ? (
-              <div className="flex min-w-0 flex-col gap-1.5 p-1">
-                <PageRegionThumbnail
-                  place={sidePlace(side.id, side.name, page)}
-                  color={MARK_COLOR}
-                  maxHeight={THUMBNAIL_MAX_HEIGHT}
-                  clip={false}
-                  marks={side.key === 'older' ? before : marks}
-                  lazy={!eager}
-                  label={t('cards.revisionCompare.side', { side: side.name, page })}
-                />
-                <span className="card-caption text-muted-foreground px-0.5">{side.name}</span>
-              </div>
-            ) : (
-              <PagePlaceButton
-                place={sidePlace(side.id, side.name, page)}
-                marks={side.key === 'older' ? before : marks}
-                color={MARK_COLOR}
-                label={t('cards.revisionCompare.open', { side: side.name, page })}
-                thumbnailMaxHeight={THUMBNAIL_MAX_HEIGHT}
-                eager={eager}
-                className="w-full"
+      {listed.length > 0 ? (
+        <ol ref={list} data-testid="revision-compare-summary" className="pb-1.5">
+          {listed.map(({ number, region }) => (
+            <li key={number} data-testid="revision-compare-change">
+              <button
+                type="button"
+                data-attr="revision-compare-change"
+                data-focus-inset=""
+                data-lit={hovered === number || undefined}
+                aria-pressed={onPlan && pressed === number}
+                onPointerMove={() => hovered !== number && !isInTheAir && hoverChange(key, number, true)}
+                onPointerLeave={() => hoverChange(key, number, false)}
+                onFocus={() => hoverChange(key, number, true)}
+                onBlur={() => hoverChange(key, number, false)}
+                onClick={() => show(number)}
+                className={cn(ROW, 'data-lit:bg-hover aria-pressed:bg-selected dark:aria-pressed:bg-foreground/10 pointer-coarse:min-h-11', FOCUS_RING_INSET)}
               >
-                <span className="card-caption text-muted-foreground px-0.5">{side.name}</span>
-              </PagePlaceButton>
-            )}
-          </li>
-        ))}
-      </ul>
-      {shown.length > 0 ? (
-        <div className="flex flex-col gap-1">
-          <ul data-testid="revision-compare-summary" className="card-caption text-foreground flex list-disc flex-col gap-0.5 pl-5">
-            {shown.map((change, index) => (
-              <li key={index} data-testid="revision-compare-change">
-                {change.label}
-              </li>
-            ))}
-          </ul>
-          {folded > 0 && (
-            <p className="card-caption text-muted-foreground pl-5" data-testid="revision-compare-minor">
-              {t('cards.revisionCompare.minor', { count: folded })}
-            </p>
+                <PlaceDot mark={number} quiet={isMinor(region)} />
+                <span className={cn('min-w-0', isMinor(region) ? 'text-muted-foreground' : 'text-foreground font-medium')}>
+                  {region.label}
+                </span>
+              </button>
+            </li>
+          ))}
+          {minor > 0 && !comparable && (
+            <li className="card-caption text-muted-foreground py-2 pr-4 pl-[46px]" data-testid="revision-compare-minor">
+              {t('cards.revisionCompare.minor', { count: minor })}
+            </li>
           )}
-        </div>
+        </ol>
       ) : (
-        <ul data-testid="revision-compare-summary" className="card-caption text-foreground flex list-disc flex-col gap-0.5 pl-5">
+        <ul data-testid="revision-compare-summary" className="pb-1.5">
           {summary.map((line, index) => (
-            <li key={index}>{line}</li>
+            <li key={index} className={ROW}>
+              {line === NO_VISIBLE_CHANGE && <Check aria-hidden className="text-muted-foreground mt-0.5 size-4 shrink-0" />}
+              <span className="first-letter:uppercase">{line}</span>
+            </li>
           ))}
         </ul>
       )}
       {comparable && (
         <button
           type="button"
-          data-compare-open=""
           data-testid="revision-compare-open"
           data-attr="revision-compare-open"
+          data-focus-inset=""
           aria-label={t('cards.revisionCompare.openCompareLabel', { title })}
           onClick={openCompare}
-          className={cn(
-            'card-caption text-foreground inline-flex min-h-8 items-center gap-1 self-start font-medium pointer-coarse:min-h-11',
-            'after:absolute after:inset-0 after:rounded-[inherit] after:content-[""]',
-            'rounded-control focus-visible:after:ring-2 focus-visible:after:ring-ring',
-          )}
+          className={cn(ROW, 'border-base text-muted-foreground hover:text-foreground hover:bg-hover items-center gap-1 border-t pointer-coarse:min-h-11', FOCUS_RING_INSET)}
         >
-          {t('cards.revisionCompare.openCompare')}
+          {minor > 0 ? t('cards.revisionCompare.openAllInCompare', { count: listed.length + minor }) : t('cards.revisionCompare.openCompare')}
           <ChevronRight aria-hidden className="size-3.5" />
         </button>
       )}
-    </Card>
+    </div>
   )
 }
