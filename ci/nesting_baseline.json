@@ -97,7 +97,7 @@
   "packages/ifc-spatial-py/src/ifc_spatial/accessibility_threshold.py": 2,
   "packages/ifc-spatial-py/src/ifc_spatial/briefing_dialect.py": 5,
   "packages/ifc-spatial-py/src/ifc_spatial/briefing_report.py": 1,
-  "packages/ifc-spatial-py/src/ifc_spatial/briefing_rooms.py": 7,
+  "packages/ifc-spatial-py/src/ifc_spatial/briefing_rooms.py": 4,
   "packages/ifc-spatial-py/src/ifc_spatial/cache.py": 1,
   "packages/ifc-spatial-py/src/ifc_spatial/fire_compartments.py": 7,
   "packages/ifc-spatial-py/src/ifc_spatial/fire_distance.py": 2,
