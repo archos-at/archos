@@ -77,6 +77,17 @@ export function targetForPath(path: string, folders: readonly FolderOption[], fo
   return existing ? { kind: 'existing', folderId: existing.id, path: existing.path } : { kind: 'new', path: normalized }
 }
 
+export function targetForFolderId(folderId: string | null, folders: readonly FolderOption[]): FolderTarget {
+  const folder = folders.find((option) => option.id === folderId)
+  return folder ? { kind: 'existing', folderId: folder.id, path: folder.path } : ROOT_TARGET
+}
+
+export function folderDestinations(folders: readonly FolderOption[]) {
+  return folders
+    .filter((folder) => folder.writable)
+    .map((folder) => ({ folder: { id: folder.id, name: folder.name, parentId: folder.parentId }, label: folder.path.split('/').join(' / ') }))
+}
+
 function attachmentDraft(entry: AttachmentCase, folders: readonly FolderOption[], copy: DraftCopy): AttachmentDraft {
   const { part } = entry
   const suggestion: PartSuggestion | null = readSuggestion(part.suggestion)

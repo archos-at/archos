@@ -325,7 +325,7 @@ export function FilingDialog({
               <CheckLine checked={draft.acknowledgeSender} onCheckedChange={(value) => onDraft((current) => ({ ...current, acknowledgeSender: value }))} disabled={filing} testId="acknowledge-sender" className="text-sm">
                 <span className="text-foreground inline-flex items-start gap-1.5 font-medium">
                   <ShieldAlert className="text-warning mt-0.5 size-4 shrink-0" aria-hidden />
-                  {/* What the person affirms, never „… Ablegen“: a box ending in the verb read as if ticking filed. */}
+                  {/* What the person affirms, never „… Ablegen“: a box ending in the verb reads as if ticking it files the mail. */}
                   {summary.claimedWriter
                     ? t('bar.acknowledgeClaimedMail', { name: summary.claimedWriter })
                     : t(summary.ownClaimedMail ? 'bar.acknowledgeOwnMail' : impersonation ? 'bar.acknowledgeImpersonation' : 'bar.acknowledgeSender')}
@@ -354,7 +354,6 @@ export function FilingDialog({
             <section ref={attachmentsRef} className="flex flex-col gap-2" data-testid="filing-step-attachments">
               {restOpen && selectableIds.length >= 2 && (
                 <AttachmentsHeading
-                  bulk
                   selectable={selectableIds.length}
                   checked={checkedIds.length}
                   folders={folders}
@@ -522,7 +521,7 @@ export function FilingDialog({
               aria-describedby={blocked ? blockersId : undefined}
               data-testid="decision-file"
             >
-              {/* The forged mail's yes has its own verb: „Ablegen“ read as every other filing. */}
+              {/* The forged mail's yes has its own verb, apart from every other filing. */}
               {nothing ? t('bar.dismiss') : impersonation && !summary.ownClaimedMail ? t('bar.fileGenuine') : t('bar.file')}
             </BusyButton>
           ) : (
