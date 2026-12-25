@@ -282,7 +282,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         }
         stageCorner={
           interactive && !(narrow && (measuring || asking)) && !questionNamesTheSheet ? (
-            <div className="flex flex-col items-start gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
               {review.revisions.isCurrent && (
                 <FileNameIndexNote
