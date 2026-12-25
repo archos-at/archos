@@ -3332,6 +3332,10 @@
     "de": "Eine Antwort, die selbst darauf hinweist, dass eine ihrer Grundlagen noch offen oder ungeprüft ist – etwa welche Fassung am Standort maßgeblich ist –, wird neben diesem Hinweis nicht mehr mit hoher, sondern mit mittlerer Konfidenz angezeigt; der Chip nennt den Grund."
   },
   {
+    "en": "An answer that looked nothing up no longer claims to rest on general expertise; its line now says only that nothing was looked up and no source is cited.",
+    "de": "Eine Antwort, bei der nichts nachgeschlagen wurde, beruft sich nicht mehr auf allgemeine Expertise; in ihrer Zeile steht nun nur noch, dass nichts nachgeschlagen wurde, und es wird keine Quelle angeführt."
+  },
+  {
     "en": "An answer that names its law in square brackets in the text, with an unnumbered line under Sources, now keeps that law as its source instead of showing the answer without one.",
     "de": "Eine Antwort, die ein Gesetz im Text in eckigen Klammern nennt und es unter „Quellen“ in einer unnummerierten Zeile aufführt, behält dieses Gesetz nun als Quelle, statt ohne Quellenangabe angezeigt zu werden."
   },
@@ -6648,6 +6652,10 @@
     "de": "Am Computer befindet sich der Titel jeder Seite an derselben Stelle, und Organisationsseiten nutzen die volle Breite."
   },
   {
+    "en": "On a long page of your office's settings, the menu on the left now stays in view while you scroll, instead of scrolling away and leaving an empty strip.",
+    "de": "Auf einer langen Seite mit den Einstellungen Ihres Büros bleibt das Menü links jetzt beim Scrollen sichtbar, statt mitzuscrollen und einen leeren Streifen zu hinterlassen."
+  },
+  {
     "en": "On a model placed at its real height above sea level, the cut of a storey now lands a metre above that storey's floor instead of somewhere else in the building.",
     "de": "Bei einem Modell auf seiner tatsächlichen Höhe über dem Meeresspiegel liegt die Schnittebene eines Geschosses jetzt einen Meter über dessen Fußboden statt an einer anderen Stelle im Gebäude."
   },
@@ -8078,6 +8086,10 @@
   {
     "en": "Searching the documents from outside a project, for example \"OIB 2\", now works without naming a shelf: it reads the office shelf and the OIB guidelines, as the description of the search says, instead of asking for a shelf first.",
     "de": "Die Suche nach Dokumenten außerhalb eines Projekts, zum Beispiel nach „OIB 2“, funktioniert jetzt ohne Angabe einer Ablage: Wie in der Suchbeschreibung angegeben, durchsucht sie die Büroablage und die OIB-Richtlinien, statt zuerst nach einer Ablage zu fragen."
+  },
+  {
+    "en": "Searching the documents now finds a word that a page splits at the end of a line, such as \"Gän-ge\", or that carries a hidden hyphen; quotes and citations still show the text as the page prints it, and a compound such as \"Brand- und Schallschutz\" stays two words.",
+    "de": "Bei der Suche in Dokumenten werden jetzt auch Wörter gefunden, die am Zeilenende getrennt sind, etwa „Gän-ge“, oder einen unsichtbaren Trennstrich enthalten; Zitate und Quellenangaben geben weiterhin den Text so wieder, wie er auf der Seite gedruckt ist, und eine Zusammensetzung wie „Brand- und Schallschutz“ bleibt aus zwei Wörtern bestehen."
   },
   {
     "en": "Searching the law by a word now gives you the text of the provisions that use it. Before, you got the table of contents of each law and had to ask again for the right one.",
@@ -9644,6 +9656,10 @@
     "de": "Die Liste der Passagen in einer geöffneten Quelle ist jetzt eine einfache Zeilenliste mit den Zitiernummern, der Seite und den ersten beiden Zeilen jeder Passage; die Passage, die Sie gerade lesen, ist schattiert."
   },
   {
+    "en": "The list of people names each role in words alone, without its code under the name, and the AI settings speak of your office's own account with the AI provider instead of a \"provider key\".",
+    "de": "In der Personenliste wird jede Rolle ausgeschrieben und ohne Code unter dem Namen angezeigt; in den KI-Einstellungen ist statt von einem „Provider Key“ nun von Ihrem eigenen Konto beim KI-Anbieter die Rede."
+  },
+  {
     "en": "The list of references now always sits beside the document and shows which passage you are reading, and the toolbar shows the page you are on.",
     "de": "Die Fundstellenliste steht jetzt immer neben dem Dokument und zeigt, welche Stelle Sie gerade lesen, und die Werkzeugleiste zeigt die aktuelle Seite."
   },
@@ -9842,6 +9858,10 @@
   {
     "en": "The page stays smooth while an answer is arriving, even in a long conversation; it used to stutter and react late to typing.",
     "de": "Die Seite bleibt flüssig, während eine Antwort erscheint, auch in einem langen Verlauf; bisher stockte sie und reagierte verzögert auf Eingaben."
+  },
+  {
+    "en": "The page that creates your office and the minutes of a meeting open again when you go to them directly, instead of saying the page does not exist.",
+    "de": "Die Seite zur Erstellung Ihres Büros und das Besprechungsprotokoll lassen sich wieder direkt öffnen, statt anzuzeigen, dass die Seite nicht existiert."
   },
   {
     "en": "The page that says a sign-in expired now leads on to the workspace once you are signed in, instead of staying on the error.",
@@ -12174,6 +12194,10 @@
   {
     "en": "While research runs, its block shows the evidence gathered so far in each round. Jetzt schreiben ends the research after the current round and writes the report from what has been found.",
     "de": "Während die Recherche läuft, zeigt ihr Block je Runde die bisher gesammelten Belege. „Jetzt schreiben“ beendet die Recherche nach der laufenden Runde und schreibt den Bericht aus dem, was bisher gefunden wurde."
+  },
+  {
+    "en": "While the agent rereads what it already knows about your project, the status no longer says it is searching your documents. It names a search only when one runs.",
+    "de": "Während der Agent erneut durchgeht, was er bereits über Ihr Projekt weiß, zeigt der Status nicht mehr an, dass er Ihre Dokumente durchsucht. Eine Suche wird nur angezeigt, wenn tatsächlich eine läuft."
   },
   {
     "en": "While the model is cut, each component fades from the colour covering most of its surface, so a blue couch no longer turns white and a wooden door no longer turns dark from its handle.",
