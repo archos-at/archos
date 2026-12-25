@@ -16,7 +16,7 @@ import {
   type IfcDataStore,
   type MaterialInfo,
 } from '@ifc-lite/parser'
-import type { SpatialNode } from '@ifc-lite/data'
+import { IfcTypeEnum, type SpatialHierarchy, type SpatialNode } from '@ifc-lite/data'
 import { validateModel } from './validate'
 import type {
   BimClassification,
@@ -48,12 +48,12 @@ const CONTAINER_KIND_BY_TYPE: Record<string, BimContainerKind> = {
 }
 
 const SPATIAL_NODE_TYPE_NAMES: Record<number, string> = {
-  1: 'IfcProject',
-  2: 'IfcSite',
-  3: 'IfcBuilding',
-  4: 'IfcBuildingStorey',
-  5: 'IfcSpace',
-  6: 'IfcSpatialZone',
+  [IfcTypeEnum.IfcProject]: 'IfcProject',
+  [IfcTypeEnum.IfcSite]: 'IfcSite',
+  [IfcTypeEnum.IfcBuilding]: 'IfcBuilding',
+  [IfcTypeEnum.IfcBuildingStorey]: 'IfcBuildingStorey',
+  [IfcTypeEnum.IfcSpace]: 'IfcSpace',
+  [IfcTypeEnum.IfcSpatialZone]: 'IfcSpatialZone',
 }
 
 export interface ExtractIfcOptions {
@@ -162,11 +162,12 @@ interface ContainerInfo {
 
 function walkSpatial(
   store: IfcDataStore,
-  root: SpatialNode | null | undefined
+  hierarchy: SpatialHierarchy | null | undefined
 ): { tree: BimSpatialNode | null; storeys: BimStorey[]; containers: Map<number, ContainerInfo> } {
   const storeys: BimStorey[] = []
   const containers = new Map<number, ContainerInfo>()
-  if (!root) return { tree: null, storeys, containers }
+  if (!hierarchy) return { tree: null, storeys, containers }
+  const nodeAsContainer = new Map<number, ContainerInfo>()
 
   const visit = (
     node: SpatialNode,
@@ -184,15 +185,13 @@ function walkSpatial(
 
     const elements = node.elements ?? []
     if (kind) {
-      for (const elementId of elements) {
-        containers.set(elementId, {
-          kind,
-          globalId,
-          name,
-          storeyGlobalId: storey?.globalId ?? null,
-          storeyName: storey?.name ?? null,
-        })
-      }
+      nodeAsContainer.set(node.expressId, {
+        kind,
+        globalId,
+        name,
+        storeyGlobalId: storey?.globalId ?? null,
+        storeyName: storey?.name ?? null,
+      })
     }
 
     if (ifcType === 'IfcBuildingStorey') {
@@ -228,7 +227,12 @@ function walkSpatial(
     }
   }
 
-  return { tree: visit(root, null), storeys, containers }
+  const tree = visit(hierarchy.project, null)
+  for (const [elementId, containerId] of hierarchy.elementToContainer ?? []) {
+    const container = nodeAsContainer.get(containerId)
+    if (container) containers.set(elementId, container)
+  }
+  return { tree, storeys, containers }
 }
 
 function selectElementTypes(store: IfcDataStore): string[] {
@@ -322,7 +326,7 @@ export async function extractIfcModel(
   }
   const parseMs = Date.now() - startedAt
 
-  const { tree, storeys, containers } = walkSpatial(store, store.spatialHierarchy?.project)
+  const { tree, storeys, containers } = walkSpatial(store, store.spatialHierarchy)
   const units = extractProjectUnits(store.source, store.entityIndex)
 
   const elements: BimElement[] = []
