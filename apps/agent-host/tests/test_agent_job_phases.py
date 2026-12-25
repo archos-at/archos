@@ -274,6 +274,8 @@ async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(monkeypatc
 
     async def run_agent(**kwargs):
         seen["run"] = kwargs
+        await asyncio.sleep(0.01)
+        seen["told"] = [event["data"]["ledger"]["status"] for event in store.events if event["type"] == "run.ledger"]
         return "Die Traufhöhe beträgt 9 m."
 
     async def passes(**kwargs):
@@ -306,6 +308,7 @@ async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(monkeypatc
 
     assert statuses == ["running", "success"]
     assert seen["run"]["input_text"] == "q"
+    assert seen["told"] == ["running"], "the run said it had started while the agent worked"
     assert seen["passes"]["report"] == "Die Traufhöhe beträgt 9 m."
     assert (seen["turn"]["conversation_id"], seen["turn"]["answer"]) == ("c-1", "Die Traufhöhe beträgt 9 m.")
     assert seen["notify"] == "success"

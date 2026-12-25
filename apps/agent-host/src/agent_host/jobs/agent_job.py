@@ -328,6 +328,7 @@ def _callbacks(scope: JobScope, request: JobRequest, fn_config: Any) -> tuple[li
         basis=[doc.model_dump() for doc in plan_documents.basis] if plan_documents else None,
     )
     scope.event_store = scope.ledger.observing(event_store)
+    scope.ledger.start()
     scope.agent_event_callback = AgentEventCallback(scope.event_store)
     callbacks += [scope.agent_event_callback, SpanClosingProfilerHandler()]
     fn_type = getattr(fn_config, "type", None)
