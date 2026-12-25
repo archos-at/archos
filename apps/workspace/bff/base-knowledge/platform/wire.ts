@@ -24,7 +24,7 @@ import {
 import { rulesetValuesSchema } from '@/lib/base-knowledge/wire/ruleset'
 import { identifierSchemeSchema, sourceRecordFields } from '@/lib/base-knowledge/wire/source'
 import { MAX_SOURCE_REFS } from '@/lib/base-knowledge/chain/source-refs'
-import { goldenCaseFields } from '@/lib/base-knowledge/wire/golden-case'
+import { goldenCaseFields, type GoldenRunOutcome } from '@/lib/base-knowledge/wire/golden-case'
 import { appliesWhenTableSchema } from '@/lib/base-knowledge/wire/applies-when'
 import { transitionTableSchema } from '@/lib/base-knowledge/wire/time'
 import { zoneSchema } from '@/lib/base-knowledge/wire/zone'
@@ -548,6 +548,7 @@ export interface CountryCoverage {
   openRequests: number
   entitledOffices: number
   overdueEditions: number
+  lastGoldenRun: GoldenRunOutcome | null
 }
 
 export interface PlatformKnowledgeOverview {

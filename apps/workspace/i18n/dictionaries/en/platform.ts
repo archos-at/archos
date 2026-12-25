@@ -369,6 +369,7 @@ export const platform = {
     works: {
       addTitle: 'Add a document',
       addDescription: 'A document becomes the text of an edition, inside a change request that a reviewer approves. Drafts already open are listed here.',
+      readOnly: 'You can view this country’s works, but you do not have permission to add documents.',
       attach: 'Attach a text',
       title: 'Works and editions with a text',
       description: 'Each edition with the text offices read, or the request it is still in.',
@@ -417,9 +418,14 @@ export const platform = {
     },
     quality: {
       title: 'Quality',
-      description: 'Test questions with their expected answer, run on every release.',
+      description: 'Test questions with their expected answer, and how the answers did in the last run.',
       emptyTitle: 'No test questions yet',
       none: 'This country has no test questions and no run yet. Once test questions exist as records, their last result shows here.',
+      questions: '{count, plural, one {# test question} other {# test questions}} published.',
+      noRun: 'No run yet.',
+      finished: 'Last run on {date}: {passed} of {cases} passed.',
+      running: 'Run of {date}: {settled} of {cases} answered so far, {passed} of them passed.',
+      inPreview: 'It asked the questions of a change request in preview.',
     },
   },
   orgUsage: {

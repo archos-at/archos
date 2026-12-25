@@ -93,6 +93,7 @@ export function CountryPage({ countryId }: { countryId: string }): JSX.Element {
     openRequests: 0,
     entitledOffices: 0,
     overdueEditions: 0,
+    lastGoldenRun: null,
   }
   const step = countryNextStep(coverage, value.queue)
   const drafts = requests.load.state === 'ready' ? requests.load.value.changeRequests.filter((one) => one.status === 'draft') : []
@@ -146,7 +147,7 @@ export function CountryPage({ countryId }: { countryId: string }): JSX.Element {
           <ReviewSection requests={requests.load} onRetry={requests.reload} onOpen={open} />
         </TabsContent>
         <TabsContent value="quality">
-          <QualitySection />
+          <QualitySection coverage={coverage} />
         </TabsContent>
       </Tabs>
       <ChangeRequestDialog id={request} onClose={() => open(null)} onChanged={reloadAll} />

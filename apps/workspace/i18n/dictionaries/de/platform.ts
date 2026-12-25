@@ -373,6 +373,7 @@ export const platform: typeof en.platform = {
     works: {
       addTitle: 'Dokument hinzufügen',
       addDescription: 'Ein Dokument wird zum Text einer Ausgabe, in einem Änderungsantrag, den die Prüfung freigibt. Offene Entwürfe stehen hier.',
+      readOnly: 'Sie können die Werke dieses Landes ansehen, aber keine Dokumente hinzufügen.',
       attach: 'Text anhängen',
       title: 'Werke und Ausgaben mit Text',
       description: 'Jede Ausgabe mit dem Text, den die Büros lesen, oder dem Antrag, in dem er noch steckt.',
@@ -421,9 +422,14 @@ export const platform: typeof en.platform = {
     },
     quality: {
       title: 'Qualität',
-      description: 'Prüffragen mit erwarteter Antwort, die bei jeder Veröffentlichung laufen.',
+      description: 'Prüffragen mit erwarteter Antwort und wie die Antworten im letzten Lauf abschnitten.',
       emptyTitle: 'Noch keine Prüffragen',
       none: 'Für dieses Land gibt es noch keine Prüffragen und keinen Lauf. Sobald Prüffragen als Einträge vorliegen, steht ihr letztes Ergebnis hier.',
+      questions: '{count, plural, one {# Prüffrage} other {# Prüffragen}} veröffentlicht.',
+      noRun: 'Noch kein Lauf.',
+      finished: 'Letzter Lauf am {date}: {passed} von {cases} bestanden.',
+      running: 'Lauf vom {date}: {settled} von {cases} bisher beantwortet, davon {passed} bestanden.',
+      inPreview: 'Er stellte die Prüffragen eines Änderungsantrags in der Vorschau.',
     },
   },
   orgUsage: {
