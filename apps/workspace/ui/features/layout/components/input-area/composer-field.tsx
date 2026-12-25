@@ -15,6 +15,26 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { useEnterSends } from '../../hooks/use-enter-sends'
 import type { InputAreaController } from './use-input-area-controller'
 
+function comboboxAttributes(controller: InputAreaController) {
+  const { reference, slash, mentionPickerOpen, mentionAria } = controller
+  const pickerAria = reference.open
+    ? reference.aria
+    : slash.open
+      ? slash.aria
+      : mentionPickerOpen
+        ? mentionAria
+        : null
+  if (!pickerAria) return null
+  return {
+    role: 'combobox',
+    'aria-expanded': true,
+    'aria-haspopup': 'listbox',
+    'aria-autocomplete': 'list',
+    'aria-controls': pickerAria.listboxId ?? undefined,
+    'aria-activedescendant': pickerAria.activeOptionId ?? undefined,
+  } as const
+}
+
 export function ComposerField({ controller, resting = false }: { controller: InputAreaController; resting?: boolean }) {
   const enterSends = useEnterSends()
   const phone = useMediaQuery(PHONE_QUERY)
@@ -47,44 +67,7 @@ export function ComposerField({ controller, resting = false }: { controller: Inp
             ? controller.t('inputArea.responseInput')
             : controller.t('inputArea.chatMessageInput')
         }
-        role={
-          controller.mentionPickerOpen || controller.slash.open || controller.reference.open
-            ? 'combobox'
-            : undefined
-        }
-        aria-expanded={
-          controller.mentionPickerOpen || controller.slash.open || controller.reference.open
-            ? true
-            : undefined
-        }
-        aria-haspopup={
-          controller.mentionPickerOpen || controller.slash.open || controller.reference.open
-            ? 'listbox'
-            : undefined
-        }
-        aria-autocomplete={
-          controller.mentionPickerOpen || controller.slash.open || controller.reference.open
-            ? 'list'
-            : undefined
-        }
-        aria-controls={
-          controller.reference.open
-            ? (controller.reference.aria.listboxId ?? undefined)
-            : controller.slash.open
-              ? (controller.slash.aria.listboxId ?? undefined)
-              : controller.mentionPickerOpen
-                ? (controller.mentionAria.listboxId ?? undefined)
-                : undefined
-        }
-        aria-activedescendant={
-          controller.reference.open
-            ? (controller.reference.aria.activeOptionId ?? undefined)
-            : controller.slash.open
-              ? (controller.slash.aria.activeOptionId ?? undefined)
-              : controller.mentionPickerOpen
-                ? (controller.mentionAria.activeOptionId ?? undefined)
-                : undefined
-        }
+        {...comboboxAttributes(controller)}
       />
 
       {/* A chat that drew on another project (ADR-0094): which, and what that
