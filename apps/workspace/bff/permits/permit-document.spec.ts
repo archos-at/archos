@@ -20,7 +20,7 @@ import { findPermitDocument } from './repository'
 
 const DRAFT = '4f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f'
 const SUBMISSION = '5a0d2e3f-4c5b-4d6e-9f70-8b9cad1e2f30'
-const row = (id: string) => [id, 'p1', 'proj_c', 'Bescheid.pdf']
+const row = (id: string) => [id, 'p1', 'Bescheid.pdf']
 
 beforeEach(() => {
   captured.length = 0
