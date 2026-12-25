@@ -1182,6 +1182,7 @@ export const collaboration = {
     spectatorApproval: '{productName} is waiting for permission to use “{call}”.',
     spectatorFailed: 'This turn ended with an error.',
     composerBusy: '{productName} is answering {name}’s question — you can send once it finishes.',
+    composerBusyUnnamed: '{productName} is answering another person’s question — you can send once it finishes.',
     accessLost:
       'This conversation is no longer available to you. What you see is a local copy and will not update.',
     viewerNotice: 'You can read along here. An owner can give you write access from the sharing dialog.',

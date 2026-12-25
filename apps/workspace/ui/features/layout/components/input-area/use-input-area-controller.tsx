@@ -29,7 +29,7 @@ import { useTypingBroadcast } from '@/features/collaboration/hooks/use-typing-br
 import {
   useThreadRole,
   useThreadSharing,
-  useTurnActorName,
+  useTurnActor,
 } from '@/shared/collaboration/thread-sharing'
 import { insertMention } from '@/lib/mentions/mention-text'
 import { type MentionCandidate } from '@/lib/mentions/types'
@@ -211,7 +211,7 @@ export function useInputAreaController({
   const holdEnter = useMotionToken(motionQuick)
   const holdExit = useMotionToken(motionQuickExit)
 
-  const otherPersonsTurnName = useTurnActorName(canCollaborate ? currentSessionId : null)
+  const otherPersonsTurn = useTurnActor(canCollaborate ? currentSessionId : null)
 
   const myThreadRole = useThreadRole(canCollaborate ? currentSessionId : null)
   const threadSharing = useThreadSharing(canCollaborate ? currentSessionId : null)
@@ -224,7 +224,7 @@ export function useInputAreaController({
     mayChatInProject: canChatInProject,
     isBusy,
     isResponseMode,
-    otherPersonsTurn: Boolean(otherPersonsTurnName),
+    otherPersonsTurn: otherPersonsTurn !== null,
     ownTurnStreaming: showStop,
   })
 
@@ -565,7 +565,7 @@ export function useInputAreaController({
     canCollaborate,
     isViewerInSharedThread,
     cannotChatInProject,
-    otherPersonsTurnName,
+    otherPersonsTurn,
     taggedHumans,
     agentTagged,
     threadAwaitsHuman: threadAwaitsHuman && !isResponseMode,

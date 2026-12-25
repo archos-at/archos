@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import { AtSign, Eye } from 'lucide-react'
 import type { Translator } from '@/i18n/translate'
+import type { TurnActor } from '@/shared/collaboration/thread-sharing'
 
 interface ComposerHintInput {
   canCollaborate: boolean
   isViewerInSharedThread: boolean
   cannotChatInProject: boolean
-  otherPersonsTurnName: string | null
+  otherPersonsTurn: TurnActor | null
   taggedHumans: readonly { display: string }[]
   agentTagged: boolean
   threadAwaitsHuman: boolean
@@ -19,7 +20,7 @@ export function renderComposerHint({
   canCollaborate,
   isViewerInSharedThread,
   cannotChatInProject,
-  otherPersonsTurnName,
+  otherPersonsTurn,
   taggedHumans,
   agentTagged,
   threadAwaitsHuman,
@@ -50,14 +51,18 @@ export function renderComposerHint({
         <span>{tChat('composer.noProjectChatPermission')}</span>
       </p>
     )
-  } else if (canCollaborate && otherPersonsTurnName) {
+  } else if (canCollaborate && otherPersonsTurn) {
     composerHint = (
       <p
         data-testid="composer-busy-hint"
         className="text-muted-foreground mt-2 flex items-start gap-1.5 text-xs leading-relaxed"
         role="note"
       >
-        <span>{tCollab('thread.composerBusy', { name: otherPersonsTurnName })}</span>
+        <span>
+          {otherPersonsTurn.name === null
+            ? tCollab('thread.composerBusyUnnamed')
+            : tCollab('thread.composerBusy', { name: otherPersonsTurn.name })}
+        </span>
       </p>
     )
   } else if (taggedHumans.length > 0 && !agentTagged) {
