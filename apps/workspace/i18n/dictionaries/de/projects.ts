@@ -493,7 +493,6 @@ export const projects: typeof en.projects = {
       takePhoto: 'Foto aufnehmen',
       loading: 'Zuordnungen werden geladen …',
       boundAria: 'Zugeordnet als {role}',
-      suggested: 'vorgeschlagen',
       unbindAria: '{name} nicht mehr als {role} führen',
       heldUntilSave: 'wird beim Speichern zugeordnet',
       discardAria: '{name} nicht als {role} führen',

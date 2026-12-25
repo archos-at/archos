@@ -68,7 +68,7 @@ describe('IfcComplianceDiff', () => {
 
   it('calls out a requirement that stopped being checkable', () => {
     diff()
-    expect(screen.getByText('no longer decidable (the value is gone from the model)')).toBeInTheDocument()
+    expect(screen.getByText('now not decidable')).toBeInTheDocument()
   })
 
   it('shows both sides so a trend is evidence rather than a claim', () => {

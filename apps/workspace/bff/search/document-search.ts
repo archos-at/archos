@@ -195,10 +195,17 @@ export async function contentPrefilter(
 interface ContentResult {
   hits: BackendSearchHit[] | null
   partial: boolean
+  filesCut: boolean
   ms: number
 }
 
-const NO_CONTENT: ContentResult = { hits: [], partial: false, ms: 0 }
+const NO_CONTENT: ContentResult = { hits: [], partial: false, filesCut: false, ms: 0 }
+
+function reachesFileLimit(hits: readonly BackendSearchHit[]): boolean {
+  const files = new Map<string, number>()
+  for (const { collection } of hits) files.set(collection, (files.get(collection) ?? 0) + 1)
+  return hits.length >= CONTENT_CANDIDATES || [...files.values()].some((count) => count >= CONTENT_FILES_PER_COLLECTION)
+}
 
 async function contentHits(
   reach: SearchReach,
@@ -214,9 +221,9 @@ async function contentHits(
       ...(filters ? { filters } : {}),
       purpose: 'workspace_search',
     })
-    return { hits, partial: named.length < collections.length, ms: performance.now() - started }
+    return { hits, partial: named.length < collections.length, filesCut: reachesFileLimit(hits), ms: performance.now() - started }
   } catch (error) {
-    if (error instanceof UpstreamError) return { hits: null, partial: true, ms: performance.now() - started }
+    if (error instanceof UpstreamError) return { hits: null, partial: true, filesCut: false, ms: performance.now() - started }
     throw error
   }
 }
@@ -418,7 +425,7 @@ async function searchDocuments(
     section: {
       hits,
       total: result.total,
-      totalIsLowerBound: Boolean(text) && (content.partial || found.length >= CONTENT_CANDIDATES),
+      totalIsLowerBound: Boolean(text) && (content.partial || content.filesCut),
       nextCursor: nextOffset < result.total && nextOffset <= SEARCH_OFFSET_MAX ? encodeSearchCursor('document', nextOffset) : null,
       ...(text ? { similar: result.similar ?? 0 } : {}),
       ...(olderHidden ? { olderHidden } : {}),
@@ -433,14 +440,14 @@ async function searchDocuments(
 
 function sectionOf<T extends SearchResponse['sections'][SearchKind]>(
   kind: SearchKind,
-  result: { hits: NonNullable<T>['hits']; total: number; olderHidden?: boolean },
+  result: { hits: NonNullable<T>['hits']; total: number; totalIsLowerBound?: boolean; olderHidden?: boolean },
   offset: number
 ): NonNullable<T> {
   const next = offset + result.hits.length
   return {
     hits: result.hits,
     total: result.total,
-    totalIsLowerBound: false,
+    totalIsLowerBound: result.totalIsLowerBound === true,
     nextCursor: next < result.total && next <= SEARCH_OFFSET_MAX ? encodeSearchCursor(kind, next) : null,
     ...(result.olderHidden ? { olderHidden: true } : {}),
   } as NonNullable<T>

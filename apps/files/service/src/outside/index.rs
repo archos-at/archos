@@ -4,7 +4,7 @@ mod fields;
 
 use crate::domain::{Digest, DocumentId, Org, Scope};
 use crate::outside::provider::Secret;
-use crate::read::references::references;
+use crate::read::references::{Reference, references};
 use crate::read::understanding::Learned;
 use crate::read::understanding::document::TypeTag;
 use caseless::default_case_fold_str;
@@ -385,8 +385,9 @@ impl Index {
         let collection = Collection::of(entry.scope.as_str());
         let bm25 = self.opened(collection, dense_size as u64).await?;
         let mut shared = written(document_fields(entry, OffsetDateTime::now_utc().unix_timestamp()));
-        let own_type = entry.learned.and_then(|learned| learned.document.as_ref()).and_then(|understood| said_as(&understood.facts.document_type));
-        shared.insert("references".to_owned(), json!(references(passages.iter().map(|passage| passage.text.as_str()), own_type.as_deref())));
+        let own_type = entry.learned.and_then(|learned| learned.document.as_ref()).map(|understood| understood.facts.document_type);
+        let named: Vec<String> = references(passages, own_type).iter().map(Reference::indexed).collect();
+        shared.insert("references".to_owned(), json!(named));
         let document = entry.id.0.to_string();
         let version = hex::encode(&entry.sha256.0);
         let content_hash = content_hash_of(entry);

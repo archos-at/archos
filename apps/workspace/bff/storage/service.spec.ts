@@ -34,10 +34,10 @@ vi.mock('@/lib/authz/platform', async (importOriginal) => {
 })
 
 import { PlatformAccessDeniedError } from '@/lib/authz/platform'
-import type { AuthorizedSession, UserSession } from '@/lib/auth/types'
+import type { UserSession } from '@/lib/auth/types'
 import {
   assertWithinStorageQuota,
-  getStorageOverview,
+  getOrganizationStorage,
   getStorageQuotaBytes,
   setStorageQuota,
   STORAGE_QUOTA_SETTING,
@@ -114,16 +114,10 @@ describe('storage quota', () => {
     })
   })
 
-  describe('getStorageOverview', () => {
+  describe('getOrganizationStorage', () => {
     it('carries the effective per-file upload limit', async () => {
-      const member: AuthorizedSession = {
-        ...platformSession(),
-        organizationId: 'org-member',
-        organizationMembershipId: 'om-2',
-        role: 'member',
-      }
       getOrgSettings.mockResolvedValue({ settings: { maxUploadFileBytes: 40e6 } })
-      const overview = await getStorageOverview(member)
+      const overview = await getOrganizationStorage('org-member')
       expect(overview.effectiveMaxUploadFileBytes).toBe(40e6)
     })
   })

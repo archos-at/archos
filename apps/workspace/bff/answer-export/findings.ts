@@ -14,7 +14,7 @@ export function findingsBlocks(findings: unknown, t: Translator): DocBlock[] {
       ? [
           item.reference.document,
           item.reference.section,
-          page ? `S. ${page}` : undefined,
+          page ? t('page', { page }) : undefined,
         ]
           .filter(Boolean)
           .join(' · ')

@@ -40,7 +40,7 @@ interface AuditEventFields {
   organizationId: string
   actor: AuditActor
   targetType: string
-  targetId?: string | null
+  targetId: string | null
   alsoTargets?: readonly { type: string; id: string | null | undefined }[]
   metadata?: Record<string, string | number | boolean | null | undefined>
   request?: Request

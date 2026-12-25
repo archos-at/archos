@@ -235,8 +235,9 @@ export const bim: typeof en.bim = {
       '{beforePassed}/{beforeFailed}/{beforeUndecidable} → {afterPassed}/{afterFailed}/{afterUndecidable} erfüllt/nicht erfüllt/nicht entscheidbar',
     trend: {
       broken: 'neu nicht erfüllt',
-      undecidable: 'nicht mehr entscheidbar (Wert im Modell entfallen)',
+      undecidable: 'jetzt nicht entscheidbar',
       moved: 'weiterhin nicht erfüllt, andere Anzahl',
+      gone: 'nichts mehr zu prüfen',
       decidable: 'jetzt entscheidbar und erfüllt',
       resolved: 'jetzt erfüllt',
     },

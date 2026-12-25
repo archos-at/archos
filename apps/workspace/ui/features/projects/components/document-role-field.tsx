@@ -297,11 +297,6 @@ export function DocumentRoleField({
               <CheckCircle2 className="text-primary size-4 shrink-0" aria-hidden />
               <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{documentTitle(binding)}</span>
-              {binding.confidence === 'suggested' && (
-                <span className="text-muted-foreground shrink-0 rounded border border-dashed px-1.5 py-0.5 font-mono text-[10px]">
-                  {tRole('suggested')}
-                </span>
-              )}
               <Button
                 type="button"
                 variant="ghost"

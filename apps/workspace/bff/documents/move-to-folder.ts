@@ -104,7 +104,8 @@ export async function moveDocumentToFolder(
   const document = await findDocumentForSession(session, input.documentId)
 
   if (!document) return { ok: false, error: 'Document not found.' }
-  if (input.expectedFolderId !== undefined && document.folderId !== input.expectedFolderId) {
+  const isWhereItGoes = document.folderId === input.folderId
+  if (input.expectedFolderId !== undefined && document.folderId !== input.expectedFolderId && !isWhereItGoes) {
     return { ok: false, error: MOVED_SINCE_MESSAGE, movedSince: true }
   }
   const shelf = documentShelf(document)
@@ -130,7 +131,7 @@ export async function moveDocumentToFolder(
     return { ok: false, error: FOLDER_NOT_FOUND[shelf.kind] }
   }
 
-  if (document.folderId === input.folderId) {
+  if (isWhereItGoes) {
     return {
       ok: true,
       document: { id: document.id, folderId: document.folderId },

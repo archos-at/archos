@@ -15,9 +15,10 @@ export async function runReadingSettled(organizationId: string, payload: Reading
   if (!told || !isSearchable(told)) return
   const row = await findDocumentInOrg(payload.documentId, organizationId, internalRead('ingest'))
   if (!row || row.status !== 'completed') return
-  await projectReadings(organizationId, [{ documentId: told.id, metadata: metadataOfLearned(told), superseded: supersededOf(told) }])
+  const reading = { documentId: told.id, metadata: metadataOfLearned(told), superseded: supersededOf(told) }
+  await projectReadings(organizationId, [reading])
   publishShelfChanged(organizationId, documentShelf(row))
   await storePageMapOf(organizationId, told)
   await storePermitRecordOf(organizationId, told)
-  await linkChosenRevision(organizationId, row, attempt)
+  if (await linkChosenRevision(organizationId, row, attempt)) await projectReadings(organizationId, [reading])
 }

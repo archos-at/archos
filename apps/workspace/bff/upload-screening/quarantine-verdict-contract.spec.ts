@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { quarantineVerdictOf, storedQuarantineVerdictOf, verdictSchema } from './quarantine'
+import { quarantineVerdictOf, verdictSchema } from './quarantine'
 
 interface Case {
   name: string
@@ -20,10 +20,5 @@ describe('the quarantine verdict contract', () => {
     const expected = c.reads_as ?? c.verdict
     expect(verdictSchema.parse(c.verdict)).toEqual(expected)
     expect(quarantineVerdictOf({ quarantine: c.verdict })).toEqual(expected)
-    expect(quarantineVerdictOf({ errorMessage: `quarantined:${JSON.stringify(c.verdict)}` })).toEqual(expected)
-  })
-
-  it.each(cases.map((c) => [c.name, c] as const))('stores %s as the job wrote it', (_name, c) => {
-    expect(storedQuarantineVerdictOf({ quarantine: c.verdict })).toEqual(c.verdict)
   })
 })

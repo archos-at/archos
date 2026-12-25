@@ -6,6 +6,7 @@ import { runWithTenantSlot, withTenant } from '@/lib/db/tenant-context'
 import { requireGuest, type GuestContext } from '@/lib/guest-review/access'
 import { DEFAULT_MUTATION_LIMIT, GUEST_REQUEST_LIMIT } from '@/lib/limits/catalog'
 import { enforceLimit } from '@/lib/limits/enforce'
+import type { LimitRule } from '@/lib/limits/types'
 import { errorResponse, resolveParams, successResponse, type NextRouteContext } from './handler'
 
 export interface GuestApiContext<TParams = Record<string, never>> {
@@ -16,6 +17,7 @@ export interface GuestApiContext<TParams = Record<string, never>> {
 
 interface GuestRouteOptions {
   readonly authz: { readonly enforcedBy: string }
+  readonly limit?: LimitRule
   readonly status?: number
 }
 
@@ -42,7 +44,7 @@ export function guestApiRoute<TParams = Record<string, string | string[]>>(
         if (MUTATING_METHODS.has(request.method.toUpperCase())) requireSameOrigin(request)
         const guest = await requireGuest(request)
         await enforceLimit(GUEST_REQUEST_LIMIT, guestSubject(guest))
-        if (MUTATING_METHODS.has(request.method.toUpperCase())) await enforceLimit(DEFAULT_MUTATION_LIMIT, guestSubject(guest))
+        if (MUTATING_METHODS.has(request.method.toUpperCase())) await enforceLimit(options.limit ?? DEFAULT_MUTATION_LIMIT, guestSubject(guest))
         const params = (await resolveParams(context)) as TParams
         const result = await withTenant({ organizationId: guest.organizationId }, () => handler({ request, guest, params }))
         return successResponse(result, options.status ?? 200)

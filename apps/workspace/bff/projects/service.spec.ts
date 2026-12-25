@@ -19,10 +19,6 @@ vi.mock('./repository', () => ({
   setProjectWorkosResourceId: vi.fn(),
 }))
 
-const countDocumentsByProject = vi.fn()
-vi.mock('@/lib/documents/repository', () => ({
-  countDocumentsByProject: (...args: unknown[]) => countDocumentsByProject(...args),
-}))
 
 const getHiddenFolderIds = vi.fn()
 vi.mock('@/lib/authz/folder-access', async () => ({

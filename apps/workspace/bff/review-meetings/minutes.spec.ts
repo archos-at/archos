@@ -155,6 +155,14 @@ describe('minutesOf', () => {
     ])
   })
 
+  it('lists a correction carried onto the revision and closed on it with that revision, not with the next', () => {
+    const done = { status: 'resolved', doneHow: 'changed', closedAt: '2026-12-02T09:00:00.000Z', revisionNumber: 3 } as const
+    const annotations = [source(2, { ...done, title: 'Raised on 2, checked on 3', carryPlace: 'placed' }), source(5, { ...done, title: 'Raised and closed on 3' })]
+    const answersIn = (revisionNumber: number) => minutesOf(input({ annotations, revisionNumber })).changes.rows.map((change) => change.answers)
+    expect(answersIn(3)).toEqual([2])
+    expect(answersIn(4)).toEqual([5])
+  })
+
   it('says no meeting decided anything when none was held', () => {
     const without = minutesOf(input({ meeting: null, records: [] }))
     expect(without.meeting).toBeNull()

@@ -47,6 +47,23 @@ describe('metadataOfLearned', () => {
     expect(meta.revisionFacts).toEqual({ documentNumber: 'EP-101', revision: 'C', revisionDate: '2026-03-02', scale: '1:100', title: 'Grundriss EG', page: 1 })
   })
 
+  it('keeps what the document refers to, and when, where and with what a photo was taken', () => {
+    const references = [{ kind: 'document' as const, key: 'building_description', label: 'Baubeschreibung', pages: [2, 5] }]
+    const capture = { captured_at: '2026-08-27T10:15:30+02:00', position: { latitude: 48.208367, longitude: 16.366667 }, camera: 'Canon EOS R6' }
+    const meta = metadataOfLearned(read({ references, capture }))
+
+    expect(meta.docReferences).toEqual(references)
+    expect(meta.capture).toEqual({ capturedAt: '2026-08-27T10:15:30+02:00', latitude: 48.208367, longitude: 16.366667, camera: 'Canon EOS R6' })
+    expect(metadataOfLearned(read({ capture: { camera: 'Canon EOS R6' } })).capture).toEqual({ camera: 'Canon EOS R6' })
+  })
+
+  it('reads an answer of a file service that tells neither references nor a photo record', () => {
+    const meta = metadataOfLearned(read({}))
+
+    expect(meta.docReferences).toBeUndefined()
+    expect(meta.capture).toBeUndefined()
+  })
+
   it('names the kinds of content read', () => {
     const drawn = learned()
     drawn.coverage = { ...drawn.coverage, drawings: 1, drawings_read: 1 }

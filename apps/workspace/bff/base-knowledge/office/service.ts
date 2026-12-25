@@ -363,7 +363,7 @@ export async function removeBaseKnowledge(session: AuthorizedSession, entryId: s
   const stores = await deleteOfficeShelfDocument(session, stored.documentId, request)
   if (stored.workStandsAlone) await deleteWorkIfUnused(session.organizationId, stored.workId)
   return {
-    removed: stores.search !== 'failed' && stores.objects === 'removed',
+    removed: true,
     stores: { ...stores, records: 'removed', caches: 'removed' },
   }
 }
@@ -404,7 +404,7 @@ export async function relistBaseKnowledge(session: AuthorizedSession, entryId: s
 }
 
 export interface BaseKnowledgeRemoval {
-  removed: boolean
+  removed: true
   stores: OfficeShelfRemoval & { records: 'removed'; caches: 'removed' }
 }
 

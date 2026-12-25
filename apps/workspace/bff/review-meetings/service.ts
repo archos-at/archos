@@ -20,17 +20,18 @@ import { findProjectInOrg } from '@/lib/projects/repository'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { minutesBcf } from './bcf'
 import { composeMinutes, itemTitle, minutesOf } from './minutes'
+import { tellOfMinutes } from './minutes-notice'
 import {
   endStaleMeetings,
   findLatestMeeting,
   findMeeting,
   findMinutes,
-  findOverlappingMeeting,
   findRunningMeeting,
   insertMeeting,
   insertMinutes,
   latestRecordsOf,
   listMinutes,
+  markMinutesSent,
   openReviewSheets,
   recordsOfMeeting,
   roundPeopleOf,
@@ -240,9 +241,6 @@ export async function startMeeting(session: AuthorizedSession, documentId: strin
     throw new UnprocessableError('Only someone in the review is marked present.', { field: 'present', reason: 'not-in-review' })
   }
   await endStaleMeetings(session.organizationId, ids, new Date(Date.now() - DAY_MS))
-  if (await findOverlappingMeeting(session.organizationId, ids)) {
-    throw new ConflictError('A meeting is already running on one of these sheets.')
-  }
   const here = new Set([session.userId, ...parsed.present])
   const id = await insertMeeting({
     organizationId: session.organizationId,
@@ -251,7 +249,7 @@ export async function startMeeting(session: AuthorizedSession, documentId: strin
     startedBy: session.userId,
     people: invited.map((person) => ({ ...person, present: here.has(person.personId) })),
   })
-  if (!id) throw new ConflictError('A meeting is already running on this sheet.')
+  if (!id) throw new ConflictError('A meeting is already running on one of these sheets.')
   announceMeeting(session, ids)
   return { meeting: await meetingView(session, (await findMeeting(session.organizationId, id)) as MeetingRecord) }
 }
@@ -400,7 +398,7 @@ export async function saveMinutes(session: AuthorizedSession, documentId: string
     return { personId: person.personId, name: person.name, label: person.label, external: person.external }
   })
   const content: MinutesContent = { ...draft.content, distribution }
-  const row = await insertMinutes({
+  const kept = await insertMinutes({
     organizationId: session.organizationId,
     documentId: doc.id,
     reviewId: draft.reviewId,
@@ -409,8 +407,9 @@ export async function saveMinutes(session: AuthorizedSession, documentId: string
     content,
     distribution: distribution.map((person) => person.personId),
     createdBy: session.userId,
-    sent: parsed.send,
   })
+  const sent = parsed.send && (await tellOfMinutes(doc, kept.id, distribution, session.userId))
+  const row = (sent && (await markMinutesSent(session.organizationId, kept.id, { by: session.userId, at: new Date() }))) || kept
   announce(session, doc.id, [], 'updated', PERSON)
   return { minutes: minutesSummary(row), content: composeMinutes(content, 'office') }
 }

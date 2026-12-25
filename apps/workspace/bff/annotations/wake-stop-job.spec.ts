@@ -85,6 +85,14 @@ describe('runAgentWakeStop', () => {
     expect(cancelHeadlessTurn).toHaveBeenCalledTimes(1)
   })
 
+  it('stops the turn of a wake that was taken back while it was starting', async () => {
+    vi.mocked(findWake).mockResolvedValue(wake('suppressed'))
+
+    await runAgentWakeStop('org_1', PAYLOAD, NOT_LAST)
+
+    expect(cancelHeadlessTurn).toHaveBeenCalledTimes(1)
+  })
+
   it('takes a turn that is not running as the stop already done', async () => {
     vi.mocked(cancelHeadlessTurn).mockResolvedValue({ kind: 'not_running' })
 

@@ -14,35 +14,46 @@ export interface SwapExpectation {
   contentHash?: string
 }
 
+type VersionPatch = Partial<Omit<NewDocumentVersion, 'id' | 'organizationId' | 'documentId'>>
+
+async function swapVersion(
+  tx: Pick<Transaction, 'update'>,
+  versionId: string,
+  organizationId: string,
+  expected: SwapExpectation,
+  patch: VersionPatch,
+): Promise<DocumentVersion | undefined> {
+  const [row] = await tx
+    .update(documentVersions)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(
+      and(
+        eq(documentVersions.id, versionId),
+        eq(documentVersions.organizationId, organizationId),
+        eq(documentVersions.state, expected.state),
+        roundCondition(expected.round),
+        expected.contentHash === undefined ? undefined : eq(documentVersions.contentHash, expected.contentHash),
+      ),
+    )
+    .returning()
+  return row
+}
+
 export async function compareAndSwapVersionState(
   versionId: string,
   organizationId: string,
   expected: SwapExpectation,
-  patch: Partial<Omit<NewDocumentVersion, 'id' | 'organizationId' | 'documentId'>>,
+  patch: VersionPatch,
   review?: ReviewRoundWrite,
 ): Promise<DocumentVersion | null> {
   const db = getDb()
-  const swap = (tx: Pick<Transaction, 'update'>) =>
-    tx
-      .update(documentVersions)
-      .set({ ...patch, updatedAt: new Date() })
-      .where(
-        and(
-          eq(documentVersions.id, versionId),
-          eq(documentVersions.organizationId, organizationId),
-          eq(documentVersions.state, expected.state),
-          roundCondition(expected.round),
-          expected.contentHash === undefined ? undefined : eq(documentVersions.contentHash, expected.contentHash),
-        ),
-      )
-      .returning()
   if (!review) {
-    const [row] = await swap(db)
+    const row = await swapVersion(db, versionId, organizationId, expected, patch)
     return row ?? null
   }
   try {
     return await db.transaction(async (tx) => {
-      const [row] = await swap(tx)
+      const row = await swapVersion(tx, versionId, organizationId, expected, patch)
       if (!row) throw new LostCompareAndSwap()
       await writeReviewRound(tx, row, review, expected.round)
       return row
@@ -122,7 +133,7 @@ export async function promoteVersionToPublished(
   documentId: string,
   organizationId: string,
   expected: SwapExpectation,
-  patch: Partial<Omit<NewDocumentVersion, 'id' | 'organizationId' | 'documentId'>> = {},
+  patch: VersionPatch = {},
   review?: ReviewRoundWrite,
   expectedCurrentVersionId?: string | null,
 ): Promise<{ version: DocumentVersion; superseded: DocumentVersion[] } | null> {
@@ -142,20 +153,7 @@ export async function promoteVersionToPublished(
         )
         .returning()
 
-      const [swapped] = await tx
-        .update(documentVersions)
-        .set({ ...patch, updatedAt: new Date() })
-        .where(
-          and(
-            eq(documentVersions.id, versionId),
-            eq(documentVersions.organizationId, organizationId),
-            eq(documentVersions.state, expected.state),
-            roundCondition(expected.round),
-            expected.contentHash === undefined ? undefined : eq(documentVersions.contentHash, expected.contentHash),
-          ),
-        )
-        .returning()
-
+      const swapped = await swapVersion(tx, versionId, organizationId, expected, patch)
       if (!swapped) throw new LostCompareAndSwap()
       if (review) await writeReviewRound(tx, swapped, review, expected.round)
 

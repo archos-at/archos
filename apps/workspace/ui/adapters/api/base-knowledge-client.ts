@@ -121,13 +121,9 @@ export const recordBaseKnowledgeCheck = async (entryId: string, body: RecordChec
     'record a check',
   )
 
-export interface BaseKnowledgeRemovalReceipt {
-  removed: boolean
-  stores: { search: 'removed' | 'failed' | 'none'; objects: 'removed' | 'partial' }
+export const removeBaseKnowledge = async (entryId: string): Promise<void> => {
+  await json<unknown>(await fetch(`${ENDPOINT}/${encodeURIComponent(entryId)}`, { method: 'DELETE' }), 'remove base knowledge')
 }
-
-export const removeBaseKnowledge = async (entryId: string): Promise<BaseKnowledgeRemovalReceipt> =>
-  json(await fetch(`${ENDPOINT}/${encodeURIComponent(entryId)}`, { method: 'DELETE' }), 'remove base knowledge')
 
 export const recognizeNorms = async (body: RecognizeBody): Promise<NormRecognition> =>
   json(await fetch(`${ENDPOINT}/recognize`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) }), 'recognise norms')

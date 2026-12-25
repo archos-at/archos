@@ -492,6 +492,10 @@ export const collaboration: typeof en.collaboration = {
         titleNoActor: '{subject} wurde geprüft',
         variants: RESPONSES,
       },
+      drawingReviewMinutesSent: {
+        title: '{actor} hat Ihnen das Protokoll zu {subject} geschickt',
+        titleNoActor: 'Das Protokoll zu {subject} liegt für Sie bereit',
+      },
       documentReviewDecided: {
         title: '{actor} hat über {subject} entschieden',
         variants: {

@@ -86,6 +86,15 @@ describe('the query schema', () => {
     expect(JSON.stringify(result.error?.issues)).toContain('groupProperty')
   })
 
+  it('refuses a sum, an average or a bound of nothing', () => {
+    for (const metric of ['sum', 'avg', 'min', 'max']) {
+      const result = bimQuerySchema.safeParse({ op: 'aggregate', metric })
+      expect(result.error?.issues.map((issue) => issue.path), metric).toEqual([['quantity']])
+      expect(bimQuerySchema.safeParse({ op: 'aggregate', metric, quantity: 'NetVolume' }).success, metric).toBe(true)
+    }
+    expect(bimQuerySchema.safeParse({ op: 'aggregate' }).success).toBe(true)
+  })
+
   it.each(['overview', 'health', 'schedule', 'types', 'profile'] as const)(
     'rejects a filter handed to %s, which reads the whole model',
     (op) => {

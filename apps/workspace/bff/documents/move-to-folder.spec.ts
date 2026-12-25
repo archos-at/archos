@@ -178,6 +178,15 @@ describe('moveDocumentToFolder', () => {
     expect(db.updates).toHaveLength(0)
   })
 
+  it('counts a document already in its destination as there, whatever folder it was expected in, so a repeated move succeeds', async () => {
+    db.selects = [[{ ...DOCUMENT, folderId: 'folder-1' }], [{ id: 'folder-1', path: 'A' }]]
+
+    const result = await moveDocumentToFolder({ documentId: 'doc-1', folderId: 'folder-1', expectedFolderId: null }, SESSION)
+
+    expect(result).toMatchObject({ ok: true, changed: false })
+    expect(db.updates).toHaveLength(0)
+  })
+
   it('starts no move of a batch after its deadline', async () => {
     const outcomes = await moveDocumentsToFolders(
       [

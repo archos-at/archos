@@ -485,6 +485,10 @@ export const collaboration = {
         titleNoActor: '{subject} was reviewed',
         variants: RESPONSES,
       },
+      drawingReviewMinutesSent: {
+        title: '{actor} sent you the minutes of {subject}',
+        titleNoActor: 'The minutes of {subject} are ready for you',
+      },
       documentReviewDecided: {
         title: '{actor} decided on {subject}',
         variants: {
