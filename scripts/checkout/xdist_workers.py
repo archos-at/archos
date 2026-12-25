@@ -4,11 +4,16 @@ from collections.abc import Mapping
 
 import psutil
 
-WORKER_BYTES = 5 * 2**30 // 4
+FASTEST_WORKERS = 8
+WORKER_BYTES = 3 * 2**30 // 2
 
 
 def workers_for(cpus: int, free_bytes: int, worker_bytes: int = WORKER_BYTES) -> int:
-    return max(1, min(cpus, free_bytes // worker_bytes))
+    return max(1, min(cpus, FASTEST_WORKERS, free_bytes // worker_bytes))
+
+
+def workers_beside_the_ui(cpus: int, free_bytes: int) -> int:
+    return workers_for(cpus // 2, free_bytes // 2)
 
 
 def free_memory() -> int:
