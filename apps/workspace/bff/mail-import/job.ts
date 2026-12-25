@@ -9,7 +9,7 @@ import {
 } from '@/lib/db/schema/mail-imports'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
 import { isAuthzRefusal } from '@/lib/api/errors'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import { requireFolderWrite } from '@/lib/authz/folder-access'
 import { resolveShelfFolderPath } from '@/lib/documents/folder-path'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
@@ -462,7 +462,7 @@ async function settleStale(row: MailImport): Promise<'aborted' | 'requeued' | 'f
 }
 
 async function requeue(row: MailImport): Promise<boolean> {
-  const session = await resolvePinnedRequesterSession({
+  const session = await resolvePinnedRequesterSessionStrict({
     userId: row.userId,
     email: row.userEmail,
     organizationId: row.organizationId,

@@ -1,6 +1,6 @@
 import 'server-only'
 import type { ZodType } from 'zod'
-import { resolvePinnedRequesterSession, resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { runModelPictureJob } from '@/lib/bim/model-picture-store'
 import { runBimExtractJob } from '@/lib/documents/model-extraction-job'
@@ -89,7 +89,7 @@ function handler<TPayload extends { requester: JobRequester }>(
   return async ({ organizationId, payload }) => {
     const parsed = schema.parse(payload)
     const { userId, email } = parsed.requester
-    const session = await resolvePinnedRequesterSession({ userId, email, organizationId })
+    const session = await resolvePinnedRequesterSessionStrict({ userId, email, organizationId })
     if (!session) {
       console.warn(`[jobs] ${userId} is no longer a member of ${organizationId}; ending a job they asked for`)
       return { done: true, payload: parsed }
@@ -120,7 +120,7 @@ function systemSliceHandler<TPayload extends object>(
 const mailImportHandler: JobHandler = async ({ organizationId, payload }) => {
   const parsed = mailImportPayloadSchema.parse(payload)
   const { userId, email } = parsed.requester
-  const session = await resolvePinnedRequesterSession({ userId, email, organizationId })
+  const session = await resolvePinnedRequesterSessionStrict({ userId, email, organizationId })
   return runMailImportSlice(session, parsed, organizationId)
 }
 
