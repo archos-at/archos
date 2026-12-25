@@ -27,6 +27,7 @@ from agent.common.question_language import question_language
 from agent.common.question_language import trace_metadata as question_language_metadata
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import parse_shelf
+from agent.common.source_kinds import shelf_qualifier
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.head import head_messages
 from agent.core.deep.stack import BuildContext
@@ -40,7 +41,6 @@ from agent.core.prompt import focus_file_path
 from agent.core.prompt import focus_passage_block
 from agent.core.prompt import focus_region_block
 from agent.core.prompt import record_static_prompt_metadata
-from agent.core.prompt import shelf_label
 from agent.core.prompt import trigger_block
 from agent.knowledge.inventory_notes import attached_files_paragraph
 from agent.knowledge.inventory_notes import in_flight_paragraph
@@ -216,7 +216,7 @@ def _focus(turn: Any, tool_names: Sequence[str]) -> str | None:
     if not turn.focus_file_name:
         return None
     personal = personal_shelf_drawable() and parse_shelf(turn.focus_shelf) not in _OUTSIDE_MEINE_ABLAGE
-    label = shelf_label(Shelf.PERSONAL if personal else turn.focus_shelf)
+    label = shelf_qualifier(Shelf.PERSONAL if personal else turn.focus_shelf)
     path = None if personal else focus_file_path(turn, tool_names)
     head = (
         f"## Open file: **{turn.focus_file_name}**" + (f" ({label})" if label else "") + (f", `{path}`" if path else "")

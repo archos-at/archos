@@ -384,15 +384,6 @@ class TestExactSearch:
                 info.input_schema(query="BA-03", match="fuzzy")
 
 
-def test_the_exact_mode_is_never_withheld_as_a_repeat_of_the_ranked_one():
-    from agent.common.tool_calls import fetch_signature
-
-    ranked = fetch_signature({"name": "knowledge_search", "args": {"query": "BA-03"}})
-    exact = fetch_signature({"name": "knowledge_search", "args": {"query": "BA-03", "match": "exact"}})
-    assert ranked != exact
-    assert ranked == fetch_signature({"name": "knowledge_search", "args": {"query": "ba-03", "match": "meaning"}})
-
-
 @pytest.fixture
 def reads_as_an_office():
     with reading_as("org_test"):

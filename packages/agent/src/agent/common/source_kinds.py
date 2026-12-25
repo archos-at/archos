@@ -189,21 +189,8 @@ _QUALIFIER_SHELVES: dict[str, Shelf] = {
 
 
 def shelf_qualifier(shelf: Shelf | str | None) -> str | None:
-    match parse_shelf(shelf):
-        case Shelf.OFFICE_SHELF:
-            return SHELF_QUALIFIERS[Shelf.OFFICE_SHELF]
-        case Shelf.PROJECT:
-            return SHELF_QUALIFIERS[Shelf.PROJECT]
-        case Shelf.SESSION:
-            return SHELF_QUALIFIERS[Shelf.SESSION]
-        case Shelf.BASE:
-            return SHELF_QUALIFIERS[Shelf.BASE]
-        case Shelf.PERSONAL:
-            return SHELF_QUALIFIERS[Shelf.PERSONAL]
-        case None:
-            return None
-        case other:  # pragma: no cover — unreachable until a member is added
-            raise AssertionError(f"unhandled shelf: {other!r}")
+    parsed = parse_shelf(shelf)
+    return SHELF_QUALIFIERS[parsed] if parsed is not None else None
 
 
 def shelf_for_qualifier(qualifier: str | None) -> Shelf | None:
