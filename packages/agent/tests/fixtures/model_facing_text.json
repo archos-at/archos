@@ -10385,6 +10385,7 @@
         "schema": {
           "$defs": {
             "_Absence": {
+              "additionalProperties": false,
               "properties": {
                 "not_read": {
                   "description": "One line, in the answer's language and in plain words: the document, list or place the statement depends on that was not read; 'none' when everything it depends on was.",
@@ -10414,6 +10415,7 @@
               "type": "object"
             },
             "_Finding": {
+              "additionalProperties": false,
               "properties": {
                 "citation": {
                   "description": "The [N] marker the statement carries, or 'none'.",
@@ -10468,6 +10470,7 @@
               "type": "object"
             }
           },
+          "additionalProperties": false,
           "description": "The structured output.",
           "properties": {
             "absences": {
