@@ -103,7 +103,6 @@ function assertQdrantSecrets(cfg: pulumi.Config): void {
   }
   const s3Collides = [
     "seaweedfsSecretKey",
-    "seaweedfsBackendReadSecretKey",
     "seaweedfsTenantAdminSecretKey",
     "langfuseS3SecretKey",
   ].find((other) => raw(other) === raw("qdrantS3SecretKey"));
