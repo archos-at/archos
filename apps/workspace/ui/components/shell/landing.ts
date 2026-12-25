@@ -30,7 +30,7 @@ export function landingPath(lastPlace: string | undefined, reachable?: readonly 
   return opens ? `/app/projects/${projectId}/chat?new=1` : FIRST_PLACE
 }
 
-function safeDecode(value: string): string | null {
+export function safeDecode(value: string): string | null {
   try {
     return decodeURIComponent(value)
   } catch {

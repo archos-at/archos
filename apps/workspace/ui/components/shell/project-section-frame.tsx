@@ -70,8 +70,6 @@ function subpageOf(pathname: string): Subpage | null {
   return SUBPAGE_SET.has(key) ? (key as Subpage) : null
 }
 
-export { SECTION_CONTENT_WIDTH, SECTION_HEADER_CLASS, SECTION_READING_COLUMN } from './section-layout'
-
 const ActionsContext = createContext<(node: ReactNode, onTitleLine?: boolean) => void>(() => {})
 
 const TabsSlotContext = createContext<HTMLElement | null | undefined>(undefined)
@@ -145,17 +143,6 @@ export function ProjectSectionBack({ href, to }: SectionBack): null {
 }
 
 
-
-export function SectionActionsInline({ children }: { children: ReactNode }): JSX.Element {
-  const [actions, setActionsNode] = useState<ReactNode>(null)
-  const setActions = useCallback((node: ReactNode) => setActionsNode(node), [])
-  return (
-    <ActionsContext.Provider value={setActions}>
-      {actions && <div data-testid="section-actions-inline">{actions}</div>}
-      {children}
-    </ActionsContext.Provider>
-  )
-}
 
 function FilesTabs({ projectId, inboundMail, pathname }: { projectId: string; inboundMail: boolean; pathname: string }): JSX.Element {
   const t = useTranslations(navCopy)
@@ -256,10 +243,7 @@ export function ProjectSectionFrame({
     <TabsSlotContext.Provider value={tabsSlot}>
     <SectionToolRowScope enabled={files && !phone}>
       <div className="@container/section flex h-full min-h-0 flex-col">
-        {/* Every section's head is the design system's content container (1280px, 32px margins, `listing-container`),
-            centred with it from a 1440px section, and so is every section's page: the title stands on the content's
-            left edge on every page. Only Dateien had it; the Übersicht's title stood at the screen's edge over a page
-            centred at 1152px (review of 2026-11-11). The band and its rule run the section's width. */}
+        {/* One content container for every section's head and page, so the title stands on the content's left edge. */}
         {files ? (
           <ShelfHead
             crumb={[projectName, t('projectTeam')]}

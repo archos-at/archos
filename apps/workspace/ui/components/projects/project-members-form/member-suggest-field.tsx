@@ -60,11 +60,6 @@ export function MemberSuggestField({
 
   return (
     <FieldShell label={label} htmlFor={field.name} errors={errors} className={containerClassName}>
-      {/* The suggestion list is the shared floating `PopoverContent` anchored
-          to the field, not a hand-rolled absolute panel: same floating
-          chrome, same outside-click/Escape contract. Keyboard behaviour is
-          ported unchanged (ArrowUp/Down move, Enter picks, Escape closes) and
-          rows grow to the touch floor on a coarse pointer. */}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverAnchor asChild>
           <Input

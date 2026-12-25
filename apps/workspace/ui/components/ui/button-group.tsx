@@ -22,19 +22,4 @@ function ButtonGroup({
   )
 }
 
-function ButtonGroupSeparator({
-  className,
-  ...props
-}: React.ComponentProps<'div'>): React.JSX.Element {
-  return (
-    <div
-      data-slot="button-group-separator"
-      role="separator"
-      aria-orientation="vertical"
-      className={cn('mx-0.5 h-5 w-px shrink-0 bg-border', className)}
-      {...props}
-    />
-  )
-}
-
-export { ButtonGroup, ButtonGroupSeparator }
+export { ButtonGroup }

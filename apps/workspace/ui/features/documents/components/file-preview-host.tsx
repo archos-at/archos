@@ -416,7 +416,6 @@ function FilePreviewSplit({
   return (
     <DockedSplit
       id="file-ask"
-      side="end"
       open={split}
       width={peekWidth}
       minWidth={FILE_PEEK_WIDTH_MIN}

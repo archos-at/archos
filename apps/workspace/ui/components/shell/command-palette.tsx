@@ -52,11 +52,6 @@ import { LEADER_KEY, MOD, type JumpTarget } from './shortcuts'
 import { NEW_PROJECT_PATH, PROJECT_OVERVIEW_PATH } from './landing'
 import { openOverviewFor } from './project-overview-entry'
 
-export function projectIdFromPathname(pathname: string): string | null {
-  const match = /^\/app\/projects\/([^/]+)/.exec(pathname)
-  return match ? match[1] : null
-}
-
 const PALETTE_ITEM_CLASS = 'pointer-coarse:min-h-11 pointer-coarse:text-[15px]'
 
 const DESKTOP_PALETTE_CLASS = 'md:top-[15%] md:max-w-2xl!'

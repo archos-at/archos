@@ -149,9 +149,7 @@ export function SidebarUserMenu({
         </span>
         {!compact && (
           <>
-            {/* The person's name alone: the organisation's name heads its
-                doorways just above, and the menu's header says it too. */}
-            {/* 13px at 500, muted as the rail's rows at rest: one step under the 14px ink it had (owner decision 2026-11-11). */}
+            {/* The person's name alone: the organisation's name stands just above and in the menu's header. */}
             <span className="text-muted-foreground group-hover/user:text-foreground min-w-0 flex-1 truncate text-[13px] font-medium">{displayName}</span>
             {/* Says the row opens something, as the switcher's chevrons do. */}
             {beforeChevron && <span aria-hidden data-slot="user-menu-reserved" className={cn('shrink-0', beforeChevron)} />}

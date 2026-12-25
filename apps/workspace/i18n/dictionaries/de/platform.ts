@@ -71,6 +71,9 @@ export const platform: typeof en.platform = {
       work: 'Gesetz, Norm oder Weisung',
       edition: 'Ausgabe',
       manifestation: 'Text',
+      relation: 'Beziehung',
+      source: 'Quelle',
+      golden_case: 'Prüffall',
     },
     kinds: {
       technical_standard: 'Technische Norm',
@@ -84,6 +87,11 @@ export const platform: typeof en.platform = {
       district: 'Bezirk',
       municipality: 'Gemeinde',
       city_district: 'Gemeindebezirk',
+      ordinance: 'Verordnung',
+      administrative_regulation: 'Verwaltungsvorschrift',
+      directive: 'EU-Richtlinie',
+      intergovernmental_agreement: 'Staatsvertrag',
+      model_code: 'Mustervorschrift',
     },
     functions: {
       building_permit: 'Baubewilligung',
