@@ -68,7 +68,7 @@ class TestValidate:
     def test_a_fact_that_cites_anything_but_a_direct_child_is_dropped(self, documents):
         draft = build.validate(_reply(facts=[_fact("Eine Behauptung.", *documents)]), INPUTS)
 
-        assert (draft.key_facts, draft.dropped_facts) == ((), 1)
+        assert draft.key_facts == ()
 
     def test_at_most_eight_facts(self):
         facts = [_fact(f"Fakt {n}.", "Statik.pdf") for n in range(12)]

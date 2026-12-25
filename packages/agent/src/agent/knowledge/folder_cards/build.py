@@ -95,7 +95,6 @@ class FolderCardDraft:
     abstract: str
     key_facts: tuple[KeyFact, ...]
     abstract_hash: str
-    dropped_facts: int = 0
 
 
 class GenerationRejected(ValueError):
@@ -402,4 +401,4 @@ def validate(reply: CardReply, inputs: FolderInputs) -> FolderCardDraft:
             facts.append(fact)
     if dropped:
         logger.info("folder card %s: dropped %d key fact(s) citing no child", inputs.folder_path, dropped)
-    return FolderCardDraft(abstract, tuple(facts), abstract_hash(abstract), dropped)
+    return FolderCardDraft(abstract, tuple(facts), abstract_hash(abstract))

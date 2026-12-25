@@ -64,10 +64,6 @@ class Search:
     catalog_path: str = ""
 
 
-def _terms(address: Address, query: str) -> str:
-    return " ".join(part for part in (query.strip(), address.law.strip()) if part)
-
-
 async def collect_candidates(search: Search, address: Address, trace: LookupTrace, as_of: str = "", query: str = ""):
     if as_of:
         return await dated_candidates(search, address, trace, as_of, query)
