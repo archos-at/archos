@@ -31,7 +31,7 @@ class _Sequence:
     async def __aexit__(self, *exc) -> bool:
         return False
 
-    async def post(self, url, json, headers):  # noqa: A002 - httpx kw name
+    async def request(self, _method, url, *, json, headers):
         type(self).calls.append({"url": url, "json": json})
         answer = type(self).answers.pop(0)
         if isinstance(answer, BaseException):

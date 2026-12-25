@@ -5,15 +5,10 @@ import logging
 from typing import Any
 from typing import Literal
 
-import httpx
-
-from ..internal_api import internal_base_url
-from ..internal_api import internal_headers
-from ..internal_retry import send_with_retry
+from ..internal_api import call_internal
+from ..internal_api import internal_api_configured
 
 logger = logging.getLogger(__name__)
-
-_NOTIFY_TIMEOUT_SECONDS = 10.0
 
 JobOutcomeStatus = Literal["success", "failure", "interrupted"]
 
@@ -32,10 +27,8 @@ async def notify_job_outcome(
     cards: list[dict] | None = None,
     expect_run: bool = False,
 ) -> bool:
-    base_url = internal_base_url()
-    headers = internal_headers()
     organization_id = _organization_id(usage_context)
-    if not base_url or headers is None or not organization_id:
+    if not internal_api_configured() or not organization_id:
         logger.debug("Job %s: outcome not reported (internal BFF route not configured or no tenant)", job_id)
         return False
 
@@ -48,13 +41,13 @@ async def notify_job_outcome(
         payload["report"] = report
         if cards:
             payload["cards"] = cards
-    url = f"{base_url.rstrip('/')}/api/internal/jobs/{job_id}/outcome"
-
-    async def _send() -> httpx.Response:
-        async with httpx.AsyncClient(timeout=_NOTIFY_TIMEOUT_SECONDS) as client:
-            return await client.post(url, json=payload, headers=headers)
-
-    response = await send_with_retry(_send, label=f"Job {job_id}: outcome report", retry_not_found=expect_run)
+    response = await call_internal(
+        "POST",
+        f"/api/internal/jobs/{job_id}/outcome",
+        payload,
+        label=f"Job {job_id}: outcome report",
+        retry_not_found=expect_run,
+    )
     if response is None:
         return False
     if response.status_code == 404:

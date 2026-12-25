@@ -8,16 +8,14 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
 
-import httpx
+from httpx import Response
 
 from agent.knowledge.scoping import signed_scope_names
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_SIG_HEADER
 from agent.project_context import RequestContext
 
-from ..internal_api import internal_base_url
-from ..internal_api import internal_headers
-from ..internal_retry import send_with_retry
+from ..internal_api import call_internal
 from .access import JOB_ENVELOPE_MAX_AGE_MS
 from .access import verified_envelope
 
@@ -140,18 +138,13 @@ async def renew_run_envelope(run_id: str | None, *, job_id: str) -> RunEnvelope 
     if not run_id:
         logger.info("Job %s: its request envelope is due for renewal and it has no run to renew it for", job_id)
         return None
-    base_url = internal_base_url()
-    headers = internal_headers()
-    if not base_url or headers is None:
-        logger.warning("Run %s: internal BFF route not configured; its request envelope is not renewed", run_id)
-        return None
-    url = f"{base_url.rstrip('/')}/api/internal/runs/{quote(run_id, safe='')}/envelope"
-
-    async def _send() -> httpx.Response:
-        async with httpx.AsyncClient(timeout=RENEW_TIMEOUT_SECONDS) as client:
-            return await client.post(url, json={}, headers=headers)
-
-    response = await send_with_retry(_send, label=f"Run {run_id}: request envelope renewal")
+    response = await call_internal(
+        "POST",
+        f"/api/internal/runs/{quote(run_id, safe='')}/envelope",
+        {},
+        label=f"Run {run_id}: request envelope renewal",
+        timeout=RENEW_TIMEOUT_SECONDS,
+    )
     if response is None:
         return None
     if response.status_code == 200:
@@ -167,7 +160,7 @@ async def renew_run_envelope(run_id: str | None, *, job_id: str) -> RunEnvelope 
     return None
 
 
-def _json(response: httpx.Response) -> Any:
+def _json(response: Response) -> Any:
     try:
         return response.json()
     except Exception:  # noqa: BLE001 — a body that is not JSON is a malformed answer, not a crash

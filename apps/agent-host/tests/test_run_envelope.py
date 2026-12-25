@@ -134,7 +134,7 @@ class _BFF:
     async def __aexit__(self, *exc) -> None:
         return None
 
-    async def post(self, url, *, json, headers):
+    async def request(self, _method, url, *, json, headers):
         type(self).calls.append({"url": url, "json": json, "headers": headers})
         status, body = type(self).answers.pop(0) if len(type(self).answers) > 1 else type(self).answers[0]
         return _Response(status, body)
@@ -144,7 +144,7 @@ class _BFF:
 def bff():
     _BFF.calls = []
     _BFF.answers = [(500, None)]
-    with mock.patch("agent_host.jobs.run_envelope.httpx.AsyncClient", _BFF):
+    with mock.patch("agent_host.internal_api.httpx.AsyncClient", _BFF):
         yield _BFF
 
 
