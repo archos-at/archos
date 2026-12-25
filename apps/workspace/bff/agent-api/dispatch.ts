@@ -218,6 +218,7 @@ export async function readResponseBody(response: Response, takesFile = false): P
 
 export function checkedInput(op: AgentOperation, given: OperationInput): OperationInput {
   const input = withInputDefaults(op.rewriteInput ? { ...given, ...op.rewriteInput(given) } : given, op.inputDefaults)
+  if (!annotationsOf(op).readOnlyHint) return input
   return {
     ...input,
     ...(op.query && input.query ? { query: asQueryText(op.query, input.query) as Record<string, unknown> } : {}),

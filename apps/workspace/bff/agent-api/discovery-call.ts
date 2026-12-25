@@ -21,7 +21,7 @@ import {
   validateOperationInput,
 } from './dispatch'
 import { NOTHING_CHANGED, TRY_AGAIN, withFirstWords } from './first-words'
-import { inputRefusal, notRun, routingRefusal, sendLine } from './input-refusal'
+import { inputRefusal, notRun, routingRefusal, sendLine, takesSecrets } from './input-refusal'
 import { CLASS_TOOLS, type OperationClass, classOf } from './operation-class'
 import { type Why, whyAnswered, whyFaults } from './refusal-reason'
 import { SCRIPT_READ, SCRIPT_RUN } from './script-run-offer'
@@ -30,7 +30,7 @@ import { changedOnFailure, nextStepAfter } from './after-refusal'
 import { correctedCall, shownTo, unknownOperation } from './unknown-operation'
 import { READ_REFUSALS } from './conversation-audience'
 import { backendInputRefusal, backendReadAsMeant } from './backend-input'
-import { readAsMeant } from './first-guess'
+import { ranLine, readAsMeant } from './first-guess'
 import { READ_GATE_DETAIL, problemFailure, problemOf, refusalResult } from './door-problem'
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
@@ -87,7 +87,7 @@ export async function runBackendOperation(
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status: 400, startedAt, problemCode: WRONG_TOOL })
     return held
   }
-  const sent = backendReadAsMeant(ctx.principal, op, given)
+  const { sent, repaired } = ctx.codeRun ? { sent: given, repaired: false } : backendReadAsMeant(ctx.principal, op, given)
   const misfit = backendInputRefusal(ctx.principal, op, sent)
   if (misfit) {
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status: 400, startedAt, problemCode: 'VALIDATION_ERROR', why: whyFaults(misfit.faults) })
@@ -130,7 +130,8 @@ export async function runBackendOperation(
     const refusedInput = result.status === 422 ? backendInputRefusal(ctx.principal, op, sent, true) : null
     record(result.status, observes ? observedLawLookup(input, result) : undefined, { ...saidOf(op, result), ...(refusedInput ? { why: whyFaults(refusedInput.faults) } : {}) })
     if (refusedInput) return problemFailure(refusedInput.text, 422, problemOf(422, result.body).code)
-    return fromBackendResult(op, result, { codeRun: ctx.codeRun === true, signedTurn: turn !== undefined }, { call: { name: op.name, input: given }, page })
+    const answer = fromBackendResult(op, result, { codeRun: ctx.codeRun === true, signedTurn: turn !== undefined }, { call: { name: op.name, input: given }, page })
+    return repaired ? saying(answer, ranLine(op.name, sent, false)) : answer
   } catch (error) {
     console.error('[mcp] backend operation failed', op.name, error)
     record(500, undefined, { problemCode: 'INTERNAL_ERROR' })
@@ -211,7 +212,8 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
     recordOperationCalled(ctx, { operation: null, domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt, ...problemCodeOf(refusal) })
     return refusal
   }
-  const meant = readAsMeant(found, { ...given }, shownTo(ctx.principal, found))
+  const asWritten = { ...given }
+  const meant = ctx.codeRun ? asWritten : readAsMeant(found, asWritten, shownTo(ctx.principal, found))
   const routed = visibleRoute(ctx.principal, found, meant)
   if ('refusal' in routed) {
     const status = routed.feature ? 403 : routed.code === 'UNKNOWN_OPERATION' ? 404 : 400
@@ -232,7 +234,14 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status: 400, startedAt, problemCode: WRONG_TOOL })
     return held
   }
-  return runRoute(ctx, op, input, { calledAs: found.name, requested: name, page, startedAt })
+  const answer = await runRoute(ctx, op, input, { calledAs: found.name, requested: name, page, startedAt })
+  return meant === asWritten ? answer : saying(answer, ranLine(found.name, meant, takesSecrets(found)))
+}
+
+function saying(result: CallToolResult, line: string): CallToolResult {
+  const [first, ...rest] = result.content
+  if (first?.type !== 'text') return { ...result, content: [{ type: 'text', text: line }, ...result.content] }
+  return { ...result, content: [{ ...first, text: `${line}\n${first.text}` }, ...rest] }
 }
 
 export const WRONG_TOOL = 'WRONG_TOOL'
